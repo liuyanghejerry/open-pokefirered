@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M248 真新镇邻居交互）**：248 个里程碑（M1 资产管线 → M248
-Daisy/TOWN_MAP），318 测试全绿（app 249 + data 69），构建零警告。**累积完成面**：
+**当前状态（M249 名字代入与家中交互）**：249 个里程碑（M1 资产管线 →
+M249 占位符代入/电视），320 测试全绿（app 251 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,21 @@ Daisy/TOWN_MAP），318 测试全绿（app 249 + data 69），构建零警告。
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百四十九轮：名字代入与家中交互）
+
+- [x] 249. {PLAYER}/{RIVAL} 代入 + 玩家家电视/NES + 标牌读取
+  - [x] **占位符代入**（StringExpandPlaceholders 语义）：Dialogue 增
+      with_names——{PLAYER}/{RIVAL} 替换为存档名（此前 GameText 直接
+      丢弃占位符，"{PLAYER}'s house" 显示成 "'s house"）；NPC 与
+      标牌默认文本路径全部接入（镇牌/家牌/研究所牌/Trainer Tips/
+      NES/邻居 NPC 等全图生效）
+  - [x] **电视朝向分支**（EventScript_TV）：面北读电影文本
+      （"Four boys are walking on railroad tracks...I better go,
+      too!"——MovieOnTVFourBoysOnRailroad），其他方向
+      "Oops, wrong side..."
+  - [x] 测试：house_signs_substitute_names（RED's house 精确断言）、
+      tv_reads_movie_from_front；251+69=320 全绿
 
 ## 里程碑（第二百四十八轮：真新镇邻居交互）
 

@@ -1115,6 +1115,13 @@ impl Dialogue {
         Self { pages, page: 0, revealed: 0, page_len }
     }
 
+    /// Dialogue with {PLAYER}/{RIVAL} placeholder substitution (decomp
+    /// StringExpandPlaceholders — the base GameText strips them, but these
+    /// names are known here).
+    fn with_names(text: &str, player: &str, rival: &str) -> Self {
+        Self::new(&text.replace("{PLAYER}", player).replace("{RIVAL}", rival))
+    }
+
     /// Full text of all pages (joined) — for tests.
     #[cfg(test)]
     fn text(&self) -> String {
@@ -5887,6 +5894,30 @@ mod tests {
         assert!(d.text().contains("please give"), "{}", d.text());
     }
 
+    /// House signs substitute the player/rival names ({PLAYER}'s house).
+    #[test]
+    fn house_signs_substitute_names() {
+        let mut g = game_on("PalletTown", 4, 8);
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        press(&mut g, GbButton::Up); // face the sign at (4,7)
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("player's house sign");
+        assert_eq!(d.text().trim(), "RED's house");
+    }
+
+    /// Player's TV: the movie shows only from the front; the wrong-side line
+    /// otherwise (FRLG EventScript_TV facing check).
+    #[test]
+    fn tv_reads_movie_from_front() {
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 6, 2);
+        press(&mut g, GbButton::Up); // face the TV at (6,1)
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("tv");
+        assert!(d.text().contains("Four boys are walking"), "{}", d.text());
+        assert!(d.text().contains("I better go, too"), "{}", d.text());
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9930,7 +9961,8 @@ His machine began to hum!".into(),
                     }
                 }
                 if let Some(text) = self.npcs[i].text.clone() {
-                    self.dialogue = Some(Dialogue::new(&text));
+                    self.dialogue =
+                        Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
                 }
                 return;
             }
@@ -9978,9 +10010,21 @@ His machine began to hum!".into(),
                     return;
                 }
             }
-            // Silph Co locked doors: CARD KEY opens them (decomp
-            // EventScript_TryUnlockDoor -> needs FLAG_HIDE_SILPH_CO_5F_CARD_KEY).
+            // Player's house TV (FRLG EventScript_TV): facing north reads the
+            // movie; any other side gets the wrong-side line.
             if let Some(sign) = self.events.bg_at(fx, fy) {
+                if sign.script == "PalletTown_PlayersHouse_1F_EventScript_TV" {
+                    if facing == Direction::Up {
+                        self.dialogue = Some(Dialogue::new(
+                            "There's a movie on TV.\\nFour boys are walking on railroad\\ltracks.\\p...I better go, too.",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new("Oops, wrong side..."));
+                    }
+                    return;
+                }
+                // Silph Co locked doors: CARD KEY opens them (decomp
+                // EventScript_TryUnlockDoor -> needs FLAG_HIDE_SILPH_CO_5F_CARD_KEY).
                 if let Some(door) = firered_data::silph_doors::door_by_script(&sign.script) {
                     let locked = !self.story_flags.iter().any(|f| f == &door.flag);
                     if !locked {
@@ -10000,7 +10044,8 @@ His machine began to hum!".into(),
             // Route signs / trainer tips (bg events): read the text.
             if let Some(sign) = self.events.bg_at(fx, fy) {
                 if let Some(text) = sign.text.clone() {
-                    self.dialogue = Some(Dialogue::new(&text));
+                    self.dialogue =
+                        Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
                     return;
                 }
             }
