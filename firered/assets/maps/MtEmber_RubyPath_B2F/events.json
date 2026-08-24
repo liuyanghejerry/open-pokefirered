@@ -1,0 +1,121 @@
+{
+ "warps": [
+  {
+   "x": 1,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "MtEmber_RubyPath_B1F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 13,
+   "y": 9,
+   "elevation": 3,
+   "dest_map_name": "MtEmber_RubyPath_B3F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PUSHABLE_BOULDER",
+   "x": 9,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 0,
+   "movement_range_y": 0,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_StrengthBoulder",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PUSHABLE_BOULDER",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 0,
+   "movement_range_y": 0,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_StrengthBoulder",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PUSHABLE_BOULDER",
+   "x": 12,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 0,
+   "movement_range_y": 0,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_StrengthBoulder",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCK_SMASH_ROCK",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_RockSmash",
+   "flag": "FLAG_TEMP_12"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCK_SMASH_ROCK",
+   "x": 1,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_RockSmash",
+   "flag": "FLAG_TEMP_13"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCK_SMASH_ROCK",
+   "x": 4,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_RockSmash",
+   "flag": "FLAG_TEMP_14"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCK_SMASH_ROCK",
+   "x": 5,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "EventScript_RockSmash",
+   "flag": "FLAG_TEMP_15"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

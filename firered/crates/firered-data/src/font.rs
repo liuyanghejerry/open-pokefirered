@@ -1,0 +1,153 @@
+//! FireRed latin font (from `graphics/fonts/latin_normal`) and text layout.
+//!
+//! Glyph geometry follows gbagfx's latfont conversion: char codes index
+//! 16x16 glyphs directly (verified against the width table in the decomp's
+//! `src/text.c`). Glyph bytes are 2bpp: 0 = background, 1..3 = ink shades.
+
+use crate::font_gen::{ascii_to_code, GLYPHS, WIDTHS};
+
+/// Glyph cell size in pixels (height includes ascender+descender space).
+pub const GLYPH_W: usize = 16;
+pub const GLYPH_H: usize = 16;
+/// 2bpp: 16 px per row = 4 bytes.
+const BYTES_PER_ROW: usize = 4;
+
+/// The font's ink shades (palette index 1..3 of latin_normal.png):
+/// dark gray ink, mid gray, white highlight.
+pub const INK_SHADES: [u8; 4] = [0, 0x58, 0xD8, 0xF8];
+
+pub struct LatinFont;
+
+impl LatinFont {
+    /// Advance width of `code` in pixels (from the game's own width table).
+    pub fn width(code: u16) -> usize {
+        WIDTHS.get(code as usize).copied().unwrap_or(6) as usize
+    }
+
+    /// Map an ASCII byte to its font code.
+    pub fn code(b: u8) -> Option<u16> {
+        ascii_to_code(b)
+    }
+
+    /// Shade (0..3) of glyph pixel `(gx, gy)` for `code`.
+    pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
+        if gx >= GLYPH_W || gy >= GLYPH_H {
+            return 0;
+        }
+        let off = code as usize * (GLYPH_H * BYTES_PER_ROW) + gy * BYTES_PER_ROW + gx / 4;
+        let Some(&b) = GLYPHS.get(off) else { return 0 };
+        (b >> ((3 - (gx % 4)) * 2)) & 3
+    }
+}
+
+/// A page of dialogue: raw text with the decomp's inline escapes
+/// (`\n` line break, `\p` paragraph/page break, `$` end).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameText(pub String);
+
+impl GameText {
+    pub fn new(s: &str) -> Self {
+        // Strip {TOKEN} placeholders ({PLAYER}/{RIVAL}) — we have no save data.
+        let mut out = String::with_capacity(s.len());
+        let mut chars = s.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '{' {
+                for c2 in chars.by_ref() {
+                    if c2 == '}' {
+                        break;
+                    }
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        Self(out)
+    }
+
+    /// Split into pages: `\p` breaks pages, `\n` breaks lines within a page,
+    /// `$` (and the end of text) terminates.
+    pub fn pages(&self) -> Vec<Vec<String>> {
+        let mut pages = Vec::new();
+        let mut lines: Vec<String> = vec![String::new()];
+        let mut chars = self.0.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => match chars.next() {
+                    Some('n') => lines.push(String::new()),
+                    Some('p') => {
+                        pages.push(std::mem::take(&mut lines));
+                        lines = vec![String::new()];
+                    }
+                    Some(other) => {
+                        lines.last_mut().unwrap().push('\\');
+                        lines.last_mut().unwrap().push(other);
+                    }
+                    None => lines.last_mut().unwrap().push('\\'),
+                },
+                '$' => break,
+                _ => lines.last_mut().unwrap().push(c),
+            }
+        }
+        pages.push(lines);
+        pages
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ascii_mapping_matches_charmap() {
+        assert_eq!(LatinFont::code(b'A'), Some(0xBB));
+        assert_eq!(LatinFont::code(b'a'), Some(0xD5));
+        assert_eq!(LatinFont::code(b' '), Some(0x00));
+        assert_eq!(LatinFont::code(b'0'), Some(0xA1));
+    }
+
+    #[test]
+    fn widths_match_ink() {
+        // For a sample of ASCII, the glyph's ink extent must fit the declared
+        // width (the table is the game's own).
+        for b in b"AMWilm09!." {
+            let code = LatinFont::code(*b).unwrap();
+            let w = LatinFont::width(code);
+            let mut min = usize::MAX;
+            let mut max = 0usize;
+            for y in 0..GLYPH_H {
+                for x in 0..GLYPH_W {
+                    if LatinFont::shade(code, x, y) != 0 {
+                        min = min.min(x);
+                        max = max.max(x);
+                    }
+                }
+            }
+            assert!(max < w + 2 && min < w, "{}: ink {}..{} vs width {}", *b as char, min, max, w);
+        }
+    }
+
+    #[test]
+    fn glyph_pixels_decode() {
+        // '0' (0xA1) is a closed ring: it must have ink in both the upper and
+        // lower halves and in the left and right columns.
+        let code = 0xA1;
+        let ink = |x, y| LatinFont::shade(code, x, y) != 0;
+        assert!(ink(3, 3) && ink(3, 11), "0 must have top+bottom ink");
+        assert!(ink(1, 6) && ink(5, 6), "0 must have left+right ink");
+    }
+
+    #[test]
+    fn game_text_pages() {
+        let t = GameText::new("Hello\\nWorld\\pBye$ignored");
+        let pages = t.pages();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0], vec!["Hello", "World"]);
+        assert_eq!(pages[1], vec!["Bye"]);
+    }
+
+    #[test]
+    fn game_text_strips_placeholders() {
+        let t = GameText::new("Hi, {PLAYER}!\\nBye, {RIVAL}.");
+        assert_eq!(t.0, "Hi, !\\nBye, .");
+    }
+}

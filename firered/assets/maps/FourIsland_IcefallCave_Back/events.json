@@ -1,0 +1,105 @@
+{
+ "warps": [
+  {
+   "x": 12,
+   "y": 23,
+   "elevation": 0,
+   "dest_map_name": "FourIsland_IcefallCave_1F",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_ICEFALL_ROCKET1",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKET_M",
+   "x": 11,
+   "y": 14,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "FLAG_HIDE_ICEFALL_CAVE_ROCKETS"
+  },
+  {
+   "local_id": "LOCALID_ICEFALL_ROCKET2",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKET_M",
+   "x": 13,
+   "y": 14,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "FLAG_HIDE_ICEFALL_CAVE_ROCKETS"
+  },
+  {
+   "local_id": "LOCALID_ICEFALL_LORELEI",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LORELEI",
+   "x": 12,
+   "y": 16,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FourIsland_IcefallCave_Back_EventScript_Lorelei",
+   "flag": "FLAG_HIDE_ICEFALL_CAVE_LORELEI",
+   "text": "{PLAYER}, thank you.\\nBut this is awful\u2026\\pI was born and raised here on\\nthese islands.\\pI had no idea that those horrible\\ncriminals were loose here\u2026"
+  },
+  {
+   "local_id": "LOCALID_ICEFALL_ROCKET3",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKET_M",
+   "x": 10,
+   "y": 15,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "FLAG_HIDE_ICEFALL_CAVE_ROCKETS"
+  }
+ ],
+ "coord_events": [
+  {
+   "type": "trigger",
+   "x": 11,
+   "y": 18,
+   "elevation": 3,
+   "var": "VAR_MAP_SCENE_ICEFALL_CAVE_BACK",
+   "var_value": "0",
+   "script": "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene"
+  },
+  {
+   "type": "trigger",
+   "x": 12,
+   "y": 18,
+   "elevation": 3,
+   "var": "VAR_MAP_SCENE_ICEFALL_CAVE_BACK",
+   "var_value": "0",
+   "script": "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene"
+  },
+  {
+   "type": "trigger",
+   "x": 13,
+   "y": 18,
+   "elevation": 3,
+   "var": "VAR_MAP_SCENE_ICEFALL_CAVE_BACK",
+   "var_value": "0",
+   "script": "FourIsland_IcefallCave_Back_EventScript_LoreleiRocketsScene"
+  }
+ ],
+ "bg_events": [],
+ "connections": []
+}

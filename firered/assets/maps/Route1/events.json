@@ -1,0 +1,59 @@
+{
+ "warps": [],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 6,
+   "y": 28,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route1_EventScript_MartClerk",
+   "flag": "0",
+   "text": "Hi!\\nI work at a POK\u00e9MON MART.\\pIt's part of a convenient chain\\nselling all sorts of items.\\pPlease, visit us in VIRIDIAN CITY.\\pI know, I'll give you a sample.\\nHere you go!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 19,
+   "y": 16,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 3,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route1_EventScript_Boy",
+   "flag": "0",
+   "text": "See those ledges along the road?\\pIt's a bit scary, but you can jump\\nfrom them.\\pYou can get back to PALLET TOWN\\nquicker that way."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 31,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "Route1_EventScript_RouteSign",
+   "text": "ROUTE 1\\nPALLET TOWN - VIRIDIAN CITY"
+  }
+ ],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": -12,
+   "map_name": "ViridianCity"
+  },
+  {
+   "direction": "down",
+   "offset": 0,
+   "map_name": "PalletTown"
+  }
+ ]
+}

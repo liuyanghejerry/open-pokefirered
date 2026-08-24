@@ -1,0 +1,36 @@
+{
+ "warps": [
+  {
+   "x": 5,
+   "y": 1,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_LostCave_Room1",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 8,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_LostCave_Room13",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 5,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_LostCave_Room1",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 2,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_LostCave_Room7",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

@@ -1,0 +1,23 @@
+{
+ "map_name": "Route20",
+ "map_id": "MAP_ROUTE20",
+ "layout_id": "LAYOUT_ROUTE20",
+ "map_width": 120,
+ "map_height": 20,
+ "border_width": 2,
+ "border_height": 2,
+ "num_tiles_in_primary": 640,
+ "secondary_tile_count": 128,
+ "primary_metatile_count": 640,
+ "secondary_metatile_count": 64,
+ "num_palettes": 13,
+ "num_pals_in_primary": 7,
+ "primary_tileset": "gTileset_General",
+ "secondary_tileset": "gTileset_CinnabarIsland",
+ "music": "MUS_ROUTE3",
+ "weather": "WEATHER_SUNNY",
+ "map_type": "MAP_TYPE_ROUTE",
+ "allow_running": true,
+ "allow_cycling": true,
+ "show_map_name": true
+}

@@ -1,0 +1,141 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "PewterCity_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_JIGGLYPUFF",
+   "x": 2,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_Jigglypuff",
+   "flag": "0",
+   "text": "JIGGLYPUFF: Puu pupuu!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "What!?\\pTEAM ROCKET is at MT. MOON?\\nHuh?\\pI'm on the phone!\\nScram!"
+  },
+  {
+   "local_id": "LOCALID_PEWTER_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 1,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "Yawn!\\pWhen JIGGLYPUFF sings, POK\u00e9MON get\\ndrowsy\u2026\\p\u2026Me, too\u2026\\nSnore\u2026"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+   "x": 13,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "MysteryEventClub_EventScript_Woman",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GBA_KID",
+   "x": 10,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_GBAKid1",
+   "flag": "0",
+   "text": "I really want a PIKACHU, so I'm\\ntrading my CLEFAIRY for one."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GBA_KID",
+   "x": 14,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_PokemonCenter_1F_EventScript_GBAKid2",
+   "flag": "0",
+   "text": "I'm trading POK\u00e9MON with that kid\\nthere.\\pI had two PIKACHU, so I figured\\nI might as well trade one."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

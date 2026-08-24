@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SSAnne_2F_Corridor",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 1,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SSAnne_2F_Room1_EventScript_Gentleman",
+   "flag": "0",
+   "text": "I've journeyed far and wide, but in\\nall my travels I've never seen\\lany POK\u00e9MON sleep like this one!\\pIt was something like this!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

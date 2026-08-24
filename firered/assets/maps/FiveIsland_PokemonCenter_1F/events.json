@@ -1,0 +1,98 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "FiveIsland_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_FIVE_ISLAND_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 9,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_PokemonCenter_1F_EventScript_CooltrainerF",
+   "flag": "0",
+   "text": "You're on a quest to catch every\\nsingle kind of POK\u00e9MON?\\p\u2026How incredible. Please tell me if\\nyou catch a strong one!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CHEF",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_PokemonCenter_1F_EventScript_Chef",
+   "flag": "0",
+   "text": "I'm on my way to prepare a meal\\nfor a certain high-society person."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's LORELEI!\\pKnown for her logical, calculated,\\nand cool battling style, LORELEI\\lhas a surprising secret!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's LORELEI!\\pKnown for her logical, calculated,\\nand cool battling style, LORELEI\\lhas a surprising secret!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

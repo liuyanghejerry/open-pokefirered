@@ -1,0 +1,96 @@
+{
+ "warps": [
+  {
+   "x": 5,
+   "y": 14,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 6,
+   "y": 14,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 7,
+   "y": 14,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BROCK",
+   "x": 6,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Gym_EventScript_Brock",
+   "flag": "0",
+   "trainer_id": "LEADER_BROCK",
+   "text": "I took you for granted, and so\\nI lost.\\pAs proof of your victory, I confer\\non you this\u2026the official POK\u00e9MON\\lLEAGUE BOULDERBADGE.\\p{FONT_NORMAL}{PLAYER} received the BOULDERBADGE\\nfrom BROCK!{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}\\p{FONT_MALE}Just having the BOULDERBADGE makes\\nyour POK\u00e9MON more powerful.\\pIt also enables the use of the\\nmove FLASH outside of battle.\\pOf course, a POK\u00e9MON must know the\\nmove FLASH to use it."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CAMPER",
+   "x": 3,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "4",
+   "script": "PewterCity_Gym_EventScript_Liam",
+   "flag": "0",
+   "trainer_id": "CAMPER_LIAM",
+   "text": "Darn!\\pLight-years isn't time\u2026\\nIt measures distance!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GYM_GUY",
+   "x": 7,
+   "y": 12,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Gym_EventScript_GymGuy",
+   "flag": "0",
+   "text": "Hiya!\\nDo you want to dream big?\\pDo you dare to dream of becoming\\nthe POK\u00e9MON champ?\\pI'm no TRAINER, but I can advise\\nyou on how to win.\\pLet me take you to the top!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Gym_EventScript_GymStatue",
+   "text": "PEWTER POK\u00e9MON GYM\\nLEADER: BROCK\\pWINNING TRAINERS:\\n{RIVAL}"
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Gym_EventScript_GymStatue",
+   "text": "PEWTER POK\u00e9MON GYM\\nLEADER: BROCK\\pWINNING TRAINERS:\\n{RIVAL}"
+  }
+ ],
+ "connections": []
+}

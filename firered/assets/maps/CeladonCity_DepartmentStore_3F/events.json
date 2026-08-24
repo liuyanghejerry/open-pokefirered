@@ -1,0 +1,204 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 1,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_Elevator",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 9,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_2F",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 3,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_4F",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 10,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_CounterTutor",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GBA_KID",
+   "x": 11,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_GBAKid1",
+   "flag": "0",
+   "text": "Captured POK\u00e9MON are registered\\nwith an ID No. and the OT.\\pOT stands for \u201cOriginal TRAINER\u201d -\\nthe TRAINER that caught it first."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GBA_KID",
+   "x": 4,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_GBAKid3",
+   "flag": "0",
+   "text": "Come on, HAUNTER!\\pI love HAUNTER!\\nI collect them!\\pHuh?\\pHAUNTER turned into a different\\nPOK\u00e9MON while being traded!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GBA_KID",
+   "x": 1,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_GBAKid2",
+   "flag": "0",
+   "text": "All right!\\pMy buddy's going to trade me his\\nKANGASKHAN for my HAUNTER!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_GIRL",
+   "x": 9,
+   "y": 14,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_LittleGirl",
+   "flag": "0",
+   "text": "You can identify POK\u00e9MON you get\\nin trades by their ID Numbers."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_FloorSign",
+   "text": "3F: TV GAME SHOP"
+  },
+  {
+   "type": "sign",
+   "x": 2,
+   "y": 8,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_TV1",
+   "text": "An RPG!\\nThere's no time for that!"
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 8,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_TV2",
+   "text": "A sports game!\\nDad'll like that!"
+  },
+  {
+   "type": "sign",
+   "x": 2,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_TV3",
+   "text": "A puzzle game!\\nLooks addictive!"
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_TV4",
+   "text": "A fighting game!\\nLooks tough!"
+  },
+  {
+   "type": "sign",
+   "x": 1,
+   "y": 8,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_SuperNES",
+   "text": "It's a Super NES."
+  },
+  {
+   "type": "sign",
+   "x": 1,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_SuperNES",
+   "text": "It's a Super NES."
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 8,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_SuperNES",
+   "text": "It's a Super NES."
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_SuperNES",
+   "text": "It's a Super NES."
+  },
+  {
+   "type": "sign",
+   "x": 2,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_Poster",
+   "text": "Red and Green!\\nBoth are POK\u00e9MON!"
+  },
+  {
+   "type": "sign",
+   "x": 0,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_DepartmentStore_3F_EventScript_Poster",
+   "text": "Red and Green!\\nBoth are POK\u00e9MON!"
+  }
+ ],
+ "connections": []
+}

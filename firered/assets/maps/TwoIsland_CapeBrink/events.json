@@ -1,0 +1,42 @@
+{
+ "warps": [
+  {
+   "x": 12,
+   "y": 16,
+   "elevation": 0,
+   "dest_map_name": "TwoIsland_CapeBrink_House",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "hidden_item",
+   "x": 16,
+   "y": 28,
+   "elevation": 3,
+   "item": "ITEM_PP_MAX",
+   "flag": "FLAG_HIDDEN_ITEM_TWO_ISLAND_CAPE_BRINK_PP_MAX",
+   "quantity": 1,
+   "underfoot": true
+  },
+  {
+   "type": "hidden_item",
+   "x": 15,
+   "y": 13,
+   "elevation": 3,
+   "item": "ITEM_RARE_CANDY",
+   "flag": "FLAG_HIDDEN_ITEM_TWO_ISLAND_CAPE_BRINK_RARE_CANDY",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": [
+  {
+   "direction": "down",
+   "offset": -24,
+   "map_name": "TwoIsland"
+  }
+ ]
+}

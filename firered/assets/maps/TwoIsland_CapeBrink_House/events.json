@@ -1,0 +1,32 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "TwoIsland_CapeBrink",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_CAPE_BRINK_TUTOR",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CHANNELER",
+   "x": 4,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "TwoIsland_CapeBrink_House_EventScript_StarterTutor",
+   "flag": "0",
+   "text": "I perfected the ultimate move of\\nits type\u2026\\pBut will no one take it for\\nfuture use?\\p\u2026Hm? Hmmm!\\pY-you\u2026\\nTh-that {STR_VAR_1}\u2026"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

@@ -1,0 +1,60 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 2,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_House3_EventScript_Dontae",
+   "flag": "0",
+   "text": "Hello, there! Do you happen to\\nhave a {STR_VAR_1}?\\pWould you agree to a trade for\\nmy {STR_VAR_2}?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_WOMAN",
+   "x": 7,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_House3_EventScript_OldWoman",
+   "flag": "0",
+   "text": "My husband likes trading POK\u00e9MON.\\pYou're collecting POK\u00e9MON for your\\nPOK\u00e9DEX, aren't you?\\pWould you please trade with him?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

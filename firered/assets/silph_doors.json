@@ -1,0 +1,1708 @@
+[
+ {
+  "map": "SilphCo_2F",
+  "flag": "FLAG_SILPH_2F_DOOR_1",
+  "lock_script": "SilphCo_2F_EventScript_Door1",
+  "close": [
+   {
+    "x": 5,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 9,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 9,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 5,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 5,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_2F",
+  "flag": "FLAG_SILPH_2F_DOOR_2",
+  "lock_script": "SilphCo_2F_EventScript_Door2",
+  "close": [
+   {
+    "x": 5,
+    "y": 15,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 15,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 5,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_3F",
+  "flag": "FLAG_SILPH_3F_DOOR_1",
+  "lock_script": "SilphCo_3F_EventScript_Door1",
+  "close": [
+   {
+    "x": 9,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 10,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 9,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 10,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 9,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 10,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 9,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 10,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 9,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 10,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 9,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 10,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_3F",
+  "flag": "FLAG_SILPH_3F_DOOR_2",
+  "lock_script": "SilphCo_3F_EventScript_Door2",
+  "close": [
+   {
+    "x": 20,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 20,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 20,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 20,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 20,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 21,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 20,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 21,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_4F",
+  "flag": "FLAG_SILPH_4F_DOOR_1",
+  "lock_script": "SilphCo_4F_EventScript_Door1",
+  "close": [
+   {
+    "x": 3,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 4,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 3,
+    "y": 17,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 4,
+    "y": 17,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 4,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 3,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 4,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 3,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 4,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 4,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_4F",
+  "flag": "FLAG_SILPH_4F_DOOR_2",
+  "lock_script": "SilphCo_4F_EventScript_Door2",
+  "close": [
+   {
+    "x": 14,
+    "y": 11,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 15,
+    "y": 11,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 14,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 15,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 15,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 14,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 15,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 14,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 15,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 15,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_5F",
+  "flag": "FLAG_SILPH_5F_DOOR_1",
+  "lock_script": "SilphCo_5F_EventScript_Door1",
+  "close": [
+   {
+    "x": 7,
+    "y": 8,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 8,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 7,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 8,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 7,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 8,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_5F",
+  "flag": "FLAG_SILPH_5F_DOOR_2",
+  "lock_script": "SilphCo_5F_EventScript_Door2",
+  "close": [
+   {
+    "x": 7,
+    "y": 17,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 17,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 18,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 18,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 19,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 19,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 7,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 8,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 7,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 8,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 7,
+    "y": 19,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 8,
+    "y": 19,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_5F",
+  "flag": "FLAG_SILPH_5F_DOOR_3",
+  "lock_script": "SilphCo_5F_EventScript_Door3",
+  "close": [
+   {
+    "x": 18,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 19,
+    "y": 12,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 18,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 19,
+    "y": 13,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 18,
+    "y": 14,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 19,
+    "y": 14,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 18,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 19,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 18,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 19,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 18,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 19,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_6F",
+  "flag": "FLAG_SILPH_6F_DOOR",
+  "lock_script": "SilphCo_6F_EventScript_Door",
+  "close": [
+   {
+    "x": 5,
+    "y": 14,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 14,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 15,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 15,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 5,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_7F",
+  "flag": "FLAG_SILPH_7F_DOOR_1",
+  "lock_script": "SilphCo_7F_EventScript_Door1",
+  "close": [
+   {
+    "x": 11,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 11,
+    "y": 9,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 9,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 11,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 12,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 11,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 12,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 12,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_7F",
+  "flag": "FLAG_SILPH_7F_DOOR_2",
+  "lock_script": "SilphCo_7F_EventScript_Door2",
+  "close": [
+   {
+    "x": 24,
+    "y": 7,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 25,
+    "y": 7,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 24,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 25,
+    "y": 8,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 25,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 24,
+    "y": 7,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 25,
+    "y": 7,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 24,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 25,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 25,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_7F",
+  "flag": "FLAG_SILPH_7F_DOOR_3",
+  "lock_script": "SilphCo_7F_EventScript_Door3",
+  "close": [
+   {
+    "x": 25,
+    "y": 13,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 26,
+    "y": 13,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 25,
+    "y": 14,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 26,
+    "y": 14,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 26,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 25,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 26,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 25,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 26,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 26,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_8F",
+  "flag": "FLAG_SILPH_8F_DOOR",
+  "lock_script": "SilphCo_8F_EventScript_Door",
+  "close": [
+   {
+    "x": 5,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 5,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 5,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_9F",
+  "flag": "FLAG_SILPH_9F_DOOR_1",
+  "lock_script": "SilphCo_9F_EventScript_Door1",
+  "close": [
+   {
+    "x": 2,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 3,
+    "y": 9,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 2,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 3,
+    "y": 10,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 2,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 3,
+    "y": 11,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 2,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 3,
+    "y": 9,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 2,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 3,
+    "y": 10,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 2,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 3,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_9F",
+  "flag": "FLAG_SILPH_9F_DOOR_2",
+  "lock_script": "SilphCo_9F_EventScript_Door2",
+  "close": [
+   {
+    "x": 12,
+    "y": 15,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopLeft",
+    "id": 960,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 15,
+    "meta": "METATILE_SilphCo_VerticalBarrier_TopRight",
+    "id": 961,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 16,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidLeft",
+    "id": 962,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 16,
+    "meta": "METATILE_SilphCo_VerticalBarrier_MidRight",
+    "id": 963,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 17,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomLeft",
+    "id": 964,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 17,
+    "meta": "METATILE_SilphCo_VerticalBarrier_BottomRight",
+    "id": 965,
+    "imp": 1
+   }
+  ],
+  "open": [
+   {
+    "x": 12,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Wall_LeftEdge",
+    "id": 839,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 15,
+    "meta": "METATILE_SilphCo_Wall_RightEdge",
+    "id": 838,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 13,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 12,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor_WallLeftCorner",
+    "id": 825,
+    "imp": 0
+   },
+   {
+    "x": 13,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor_WallRightCorner",
+    "id": 826,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_9F",
+  "flag": "FLAG_SILPH_9F_DOOR_3",
+  "lock_script": "SilphCo_9F_EventScript_Door3",
+  "close": [
+   {
+    "x": 21,
+    "y": 6,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 6,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 7,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 7,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 21,
+    "y": 6,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 6,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 21,
+    "y": 7,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 7,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 8,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_9F",
+  "flag": "FLAG_SILPH_9F_DOOR_4",
+  "lock_script": "SilphCo_9F_EventScript_Door4",
+  "close": [
+   {
+    "x": 21,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 21,
+    "y": 13,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 13,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 22,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 21,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 21,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 22,
+    "y": 14,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_10F",
+  "flag": "FLAG_SILPH_10F_DOOR",
+  "lock_script": "SilphCo_10F_EventScript_Door",
+  "close": [
+   {
+    "x": 12,
+    "y": 11,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 11,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 12,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 12,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 13,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 12,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 13,
+    "y": 11,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 12,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 13,
+    "y": 12,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 13,
+    "y": 13,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ },
+ {
+  "map": "SilphCo_11F",
+  "flag": "FLAG_SILPH_11F_DOOR",
+  "lock_script": "SilphCo_11F_EventScript_Door",
+  "close": [
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopLeft",
+    "id": 944,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_TopRight",
+    "id": 945,
+    "imp": 1
+   },
+   {
+    "x": 5,
+    "y": 17,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomLeft",
+    "id": 952,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 17,
+    "meta": "METATILE_SilphCo_HorizontalBarrier_BottomRight",
+    "id": 953,
+    "imp": 1
+   },
+   {
+    "x": 6,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   }
+  ],
+  "open": [
+   {
+    "x": 5,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 16,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 5,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor_ShadeFull",
+    "id": 821,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 17,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   },
+   {
+    "x": 6,
+    "y": 18,
+    "meta": "METATILE_SilphCo_Floor",
+    "id": 820,
+    "imp": 0
+   }
+  ]
+ }
+]

@@ -1,0 +1,177 @@
+{
+ "warps": [],
+ "objects": [
+  {
+   "local_id": "LOCALID_ROUTE24_ROCKET",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 12,
+   "y": 15,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route24_EventScript_Rocket",
+   "flag": "FLAG_HIDE_NUGGET_BRIDGE_ROCKET",
+   "trainer_id": "TEAM_ROCKET_GRUNT_6",
+   "text": "Congratulations! You beat our\\nfive contest TRAINERS!\\pYou just earned a fabulous prize!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CAMPER",
+   "x": 12,
+   "y": 19,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route24_EventScript_Ethan",
+   "flag": "0",
+   "trainer_id": "CAMPER_ETHAN",
+   "text": "Whoa!\\nToo much!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 10,
+   "y": 22,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route24_EventScript_Reli",
+   "flag": "0",
+   "trainer_id": "LASS_RELI",
+   "text": "I lost, too!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 12,
+   "y": 25,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route24_EventScript_Timmy",
+   "flag": "0",
+   "trainer_id": "YOUNGSTER_TIMMY",
+   "text": "Ow!\\nStomped flat!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 10,
+   "y": 28,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route24_EventScript_Ali",
+   "flag": "0",
+   "trainer_id": "LASS_ALI",
+   "text": "How could I lose?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 12,
+   "y": 31,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route24_EventScript_Cale",
+   "flag": "0",
+   "trainer_id": "BUG_CATCHER_CALE",
+   "text": "Whoo!\\nGood stuff!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CAMPER",
+   "x": 5,
+   "y": 21,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "5",
+   "script": "Route24_EventScript_Shane",
+   "flag": "0",
+   "trainer_id": "CAMPER_SHANE",
+   "text": "I thought not!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",
+   "x": 11,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route24_EventScript_ItemTM45",
+   "flag": "FLAG_HIDE_ROUTE24_TM45",
+   "item": "TM45"
+  }
+ ],
+ "coord_events": [
+  {
+   "type": "trigger",
+   "x": 10,
+   "y": 15,
+   "elevation": 3,
+   "var": "VAR_MAP_SCENE_ROUTE24",
+   "var_value": "0",
+   "script": "Route24_EventScript_RocketTriggerLeft"
+  },
+  {
+   "type": "trigger",
+   "x": 11,
+   "y": 15,
+   "elevation": 3,
+   "var": "VAR_MAP_SCENE_ROUTE24",
+   "var_value": "0",
+   "script": "Route24_EventScript_RocketTriggerRight"
+  }
+ ],
+ "bg_events": [
+  {
+   "type": "hidden_item",
+   "x": 19,
+   "y": 4,
+   "elevation": 3,
+   "item": "ITEM_PECHA_BERRY",
+   "flag": "FLAG_HIDDEN_ITEM_ROUTE24_PECHA_BERRY",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": [
+  {
+   "direction": "down",
+   "offset": -12,
+   "map_name": "CeruleanCity"
+  },
+  {
+   "direction": "right",
+   "offset": 0,
+   "map_name": "Route25"
+  }
+ ]
+}

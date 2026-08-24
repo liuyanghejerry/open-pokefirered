@@ -1,0 +1,29 @@
+{
+ "warps": [
+  {
+   "x": 17,
+   "y": 30,
+   "elevation": 3,
+   "dest_map_name": "FourIsland",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 10,
+   "y": 21,
+   "elevation": 3,
+   "dest_map_name": "FourIsland_IcefallCave_1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 9,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FourIsland_IcefallCave_1F",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

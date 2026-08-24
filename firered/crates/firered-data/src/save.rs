@@ -1,0 +1,223 @@
+//! Persistent save state: what a save file contains and how it round-trips.
+//! File I/O lives in the app (the data crate stays I/O-free); this module only
+//! defines the serialized shape and sanity checks.
+
+use crate::items::Bag;
+use crate::pokedex::Mon;
+use serde::{Deserialize, Serialize};
+
+/// Facing directions in the same order the actor uses.
+pub const FACING_DOWN: u8 = 0;
+pub const FACING_UP: u8 = 1;
+pub const FACING_LEFT: u8 = 2;
+pub const FACING_RIGHT: u8 = 3;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SaveState {
+    /// Asset map name (registry key).
+    pub map: String,
+    /// Player metatile position.
+    pub x: i32,
+    pub y: i32,
+    /// 0=down 1=up 2=left 3=right.
+    pub facing: u8,
+    pub party: Vec<Mon>,
+    pub bag: Bag,
+    /// Trainer ids defeated so far (map trainers don't rematch).
+    #[serde(default)]
+    pub defeated_trainers: Vec<String>,
+    /// Object scripts of ground items already picked up (item balls, fossils).
+    #[serde(default)]
+    pub picked_items: Vec<String>,
+    /// Money (₽). New game starts with 3,000 (FRLG default).
+    #[serde(default = "default_money")]
+    pub money: u32,
+    /// Player name (empty = unset; UI falls back to RED).
+    #[serde(default)]
+    pub player_name: String,
+    /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
+    #[serde(default)]
+    pub got_bike: bool,
+    /// Felled cut trees ("map:x:y" keys).
+    #[serde(default)]
+    pub cut_trees: Vec<String>,
+    /// Safari Zone visit in progress (paid, steps remaining).
+    #[serde(default)]
+    pub safari_active: bool,
+    #[serde(default)]
+    pub safari_steps: u32,
+    /// Game Corner coins.
+    #[serde(default)]
+    pub coins: u32,
+    /// Route 5 Day-Care slot (deposited mon + accumulated steps).
+    #[serde(default)]
+    pub daycare: Option<DaycareSlot>,
+    /// Hall of Fame records: (species, level) snapshots per champion run.
+    #[serde(default)]
+    pub hall_of_fame: Vec<Vec<(String, u8)>>,
+    /// Pokédex: species seen / caught (by id).
+    #[serde(default)]
+    pub dex_seen: Vec<String>,
+    #[serde(default)]
+    pub dex_caught: Vec<String>,
+    /// One-time story flags ("master_ball", "lapras_given", ...).
+    #[serde(default)]
+    pub story_flags: Vec<String>,
+    /// Repel steps remaining (decomp VAR_REPEL_STEP_COUNT; 0 = inactive).
+    #[serde(default)]
+    pub repel_steps: u32,
+    /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
+    #[serde(default)]
+    pub running_shoes: bool,
+    /// OPTION text speed: 0 SLOW / 1 MID / 2 FAST (chars per tick).
+    #[serde(default = "default_text_speed")]
+    pub text_speed: u8,
+    /// OPTION battle animation on/off (off doubles the hit/dash anim tick).
+    #[serde(default = "default_battle_anim")]
+    pub battle_anim: bool,
+    /// Dynamic warp origin (elevator return point; decomp dynamicWarp).
+    #[serde(default)]
+    pub dynamic_warp_origin: Option<(String, i32, i32)>,
+    /// Pushed Strength boulders: original tile -> new position.
+    #[serde(default)]
+    pub boulder_moves: Vec<BoulderMove>,
+    /// Rock-Smashed rocks ("map:x:y" keys, like cut_trees).
+    #[serde(default)]
+    pub smashed_rocks: Vec<String>,
+    /// Pokémon Center PC: boxed monsters and deposited items.
+    #[serde(default)]
+    pub pc_mons: Vec<Mon>,
+    #[serde(default = "default_empty_bag")]
+    pub pc_items: Bag,
+}
+
+fn default_empty_bag() -> Bag {
+    Bag::default()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoulderMove {
+    pub map: String,
+    pub x: i32,
+    pub y: i32,
+    pub nx: i32,
+    pub ny: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DaycareSlot {
+    pub mon: Mon,
+    pub steps: u32,
+}
+
+fn default_money() -> u32 {
+    3000
+}
+
+fn default_text_speed() -> u8 {
+    1
+}
+
+fn default_battle_anim() -> bool {
+    true
+}
+
+impl SaveState {
+    /// JSON round-trip: serialize then deserialize must be lossless.
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("save serializes")
+    }
+
+    pub fn from_json(s: &str) -> Result<Self, String> {
+        serde_json::from_str(s).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pokedex::Pokedex;
+
+    fn sample_state() -> SaveState {
+        let d = Pokedex::load();
+        let mut party = vec![Mon::new(&d, "CHARMANDER", 7, &["SCRATCH", "GROWL", "EMBER"])];
+        party[0].status = Some(crate::battle::StatusCondition::Sleep(3));
+        party[0].exp = 130;
+        let mut bag = Bag::starter();
+        bag.take("POKE_BALL");
+        bag.add("GREAT_BALL", 2);
+        SaveState {
+            map: "Route1".into(),
+            x: 12,
+            y: 6,
+            facing: FACING_RIGHT,
+            party,
+            bag,
+            defeated_trainers: vec!["BUG_CATCHER_SAMMY".into()],
+            picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
+            money: 3000,
+            player_name: "RED".into(),
+            got_bike: false,
+            cut_trees: vec!["Route25:30:3".into()],
+            safari_active: false,
+            safari_steps: 0,
+            coins: 200,
+            daycare: None,
+            hall_of_fame: Vec::new(),
+            dex_seen: Vec::new(),
+            dex_caught: Vec::new(),
+            story_flags: vec!["master_ball".into()],
+            repel_steps: 0,
+            running_shoes: false,
+            text_speed: 1,
+            battle_anim: true,
+            dynamic_warp_origin: None,
+            boulder_moves: vec![BoulderMove {
+                map: "SeafoamIslands_B4F".into(),
+                x: 8,
+                y: 18,
+                nx: 8,
+                ny: 12,
+            }],
+            pc_mons: Vec::new(),
+            pc_items: Bag::default(),
+            smashed_rocks: vec![],
+        }
+    }
+
+    #[test]
+    fn save_round_trips_losslessly() {
+        let s = sample_state();
+        let json = s.to_json();
+        let back = SaveState::from_json(&json).expect("parse");
+        assert_eq!(s, back, "round-trip must be lossless");
+        assert_eq!(back.bag.count("POKE_BALL"), 4);
+        assert_eq!(back.party[0].moves.len(), 3);
+        assert_eq!(back.party[0].status, Some(crate::battle::StatusCondition::Sleep(3)));
+        assert_eq!(back.defeated_trainers, vec!["BUG_CATCHER_SAMMY"]);
+        assert_eq!(back.picked_items.len(), 1);
+        assert_eq!(back.money, 3000);
+        assert_eq!(back.cut_trees, vec!["Route25:30:3"]);
+    }
+
+    /// Shiny flag round-trips with the party, and old saves without the
+    /// field deserialize as non-shiny (compat).
+    #[test]
+    fn shiny_flag_round_trips_and_defaults_false() {
+        let mut s = sample_state();
+        s.party[0].shiny = true;
+        let back = SaveState::from_json(&s.to_json()).expect("parse");
+        assert!(back.party[0].shiny, "shiny survives save round-trip");
+        // Stripping the field from the JSON must load as false (old saves).
+        // Stripping the field from the JSON must load as false (old saves).
+        let json = s.to_json().replace("],\n      \"shiny\": true", "]");
+        let legacy = SaveState::from_json(&json).expect("old save parses");
+        assert!(!legacy.party[0].shiny, "old save defaults to non-shiny");
+    }
+
+    #[test]
+    fn corrupt_json_is_rejected() {
+        assert!(SaveState::from_json("{ nope").is_err());
+        assert!(SaveState::from_json("{}").is_err());
+    }
+}

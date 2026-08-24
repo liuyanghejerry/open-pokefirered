@@ -1,0 +1,23 @@
+{
+ "map_name": "SSAnne_CaptainsOffice",
+ "map_id": "MAP_SSANNE_CAPTAINS_OFFICE",
+ "layout_id": "LAYOUT_SSANNE_CAPTAINS_OFFICE",
+ "map_width": 9,
+ "map_height": 10,
+ "border_width": 2,
+ "border_height": 2,
+ "num_tiles_in_primary": 640,
+ "secondary_tile_count": 256,
+ "primary_metatile_count": 640,
+ "secondary_metatile_count": 336,
+ "num_palettes": 13,
+ "num_pals_in_primary": 7,
+ "primary_tileset": "gTileset_General",
+ "secondary_tileset": "gTileset_SSAnne",
+ "music": "MUS_SS_ANNE",
+ "weather": "WEATHER_NONE",
+ "map_type": "MAP_TYPE_INDOOR",
+ "allow_running": true,
+ "allow_cycling": false,
+ "show_map_name": true
+}

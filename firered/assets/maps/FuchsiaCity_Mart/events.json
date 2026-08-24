@@ -1,0 +1,93 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "FuchsiaCity_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 6,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_Mart_EventScript_Gentleman",
+   "flag": "0",
+   "text": "Don't they have any pennants\\npromoting the SAFARI ZONE?\\pHow about some paper lanterns?\\nAren't there even any calendars?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 9,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_Mart_EventScript_CooltrainerF",
+   "flag": "0",
+   "text": "Did you try X SPEED?\\nIt speeds up a POK\u00e9MON in battle."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "ULTRA_BALL",
+  "GREAT_BALL",
+  "SUPER_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "MAX_REPEL"
+ ],
+ "marts": {
+  "FuchsiaCity_Mart_Items": [
+   "ULTRA_BALL",
+   "GREAT_BALL",
+   "SUPER_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "MAX_REPEL"
+  ]
+ }
+}

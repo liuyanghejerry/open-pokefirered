@@ -1,0 +1,83 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SixIsland",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "SixIsland_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_WOMAN",
+   "x": 8,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_Mart_EventScript_OldWoman",
+   "flag": "0",
+   "text": "Play with POK\u00e9MON lots and live\\na long life!\\pTake AGATHA, for example.\\pShe set a record for being the\\noldest-ever ELITE FOUR member.\\pShe spurs me to do bigger things."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PICNICKER",
+   "x": 7,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_Mart_EventScript_Picnicker",
+   "flag": "0",
+   "text": "I should buy some MAIL and write\\nhim a letter\u2026"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "ULTRA_BALL",
+  "FULL_RESTORE",
+  "MAX_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "ESCAPE_ROPE",
+  "MAX_REPEL",
+  "DREAM_MAIL"
+ ],
+ "marts": {
+  "SixIsland_Mart_Items": [
+   "ULTRA_BALL",
+   "FULL_RESTORE",
+   "MAX_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "ESCAPE_ROPE",
+   "MAX_REPEL",
+   "DREAM_MAIL"
+  ]
+ }
+}

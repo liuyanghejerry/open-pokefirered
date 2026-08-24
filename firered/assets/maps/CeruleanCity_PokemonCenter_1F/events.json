@@ -1,0 +1,142 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "CeruleanCity_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_CERULEAN_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "Have you heard about BILL?\\pEveryone calls him a POK\u00e9MANIAC!\\pI think people are just jealous of\\nBILL, though.\\pWho wouldn't want to boast about\\ntheir POK\u00e9MON?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKER",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_Rocker",
+   "flag": "0",
+   "text": "That BILL!\\pI heard that he'll do whatever it\\ntakes to get rare POK\u00e9MON.\\pHe's not above doing all sorts\\nof things, I've heard."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "BILL has lots of POK\u00e9MON!\\nHe collects rare ones, too!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 3,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_Lass",
+   "flag": "0",
+   "text": "Why don't you go upstairs and try\\ntrading POK\u00e9MON with your friends?\\pYou could get a lot more variety\\nby trading.\\pThe POK\u00e9MON you get in trades grow\\nquickly, too."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_PokemonJournalMisty",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: CERULEAN GYM\\nLEADER MISTY!\\pMISTY is said to worship LORELEI\\nof the ELITE FOUR."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_PokemonCenter_1F_EventScript_PokemonJournalMisty",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: CERULEAN GYM\\nLEADER MISTY!\\pMISTY is said to worship LORELEI\\nof the ELITE FOUR."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

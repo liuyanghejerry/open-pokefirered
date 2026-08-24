@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_3",
+   "x": 10,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_House1_EventScript_Woman",
+   "flag": "0",
+   "text": "Don't worry about buying anything\\nfor dinner tonight!\\p\u2026That's what my husband said when\\nhe went off fishing today.\\pI'm not sure if I can count on him\\nto live up to that promise."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

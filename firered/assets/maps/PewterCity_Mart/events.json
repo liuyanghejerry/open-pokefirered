@@ -1,0 +1,97 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 8,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Mart_EventScript_Youngster",
+   "flag": "0",
+   "text": "A shady old guy sucked me into\\nbuying this weird fish POK\u00e9MON!\\pIt's totally weak and it cost \u00a5500!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 6,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Mart_EventScript_Boy",
+   "flag": "0",
+   "text": "Good things can happen if you raise\\nPOK\u00e9MON diligently.\\pEven the weak ones can surprise\\nyou if you don't give up on them."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "PewterCity_Mart_Items"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "POKE_BALL",
+  "POTION",
+  "ANTIDOTE",
+  "PARALYZE_HEAL",
+  "AWAKENING",
+  "BURN_HEAL",
+  "ESCAPE_ROPE",
+  "REPEL"
+ ],
+ "marts": {
+  "PewterCity_Mart_Items": [
+   "POKE_BALL",
+   "POTION",
+   "ANTIDOTE",
+   "PARALYZE_HEAL",
+   "AWAKENING",
+   "BURN_HEAL",
+   "ESCAPE_ROPE",
+   "REPEL"
+  ]
+ }
+}

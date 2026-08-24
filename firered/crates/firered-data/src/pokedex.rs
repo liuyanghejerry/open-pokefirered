@@ -1,0 +1,272 @@
+//! Species base stats and battle moves, parsed from the decomp's
+//! `species_info.h` and `battle_moves.h` (see assets/pokedex.json), plus the
+//! Gen III stat formulas used to build a battle-ready [`Mon`] at a level.
+
+use serde::Deserialize;
+
+const POKEDEX_JSON: &str = include_str!("../../../assets/pokedex.json");
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct SpeciesData {
+    pub name: String,
+    pub base_hp: u16,
+    pub base_atk: u16,
+    pub base_def: u16,
+    pub base_speed: u16,
+    pub base_spatk: u16,
+    pub base_spdef: u16,
+    /// `TYPE_*` constant names, in slot order.
+    #[serde(default)]
+    pub types: Vec<String>,
+    pub catch_rate: u8,
+    pub exp_yield: u16,
+    /// Safari Zone flee rate (species_info.h safariZoneFleeRate); a
+    /// nonzero value scales the bounce-escape chance in Safari battles.
+    #[serde(default)]
+    pub flee_rate: u8,
+    /// Two ability slots from species_info.h ("NONE" = empty).
+    #[serde(default)]
+    pub abilities: Vec<String>,
+    /// Gender byte: 255 = genderless, else female-per-255 ratio.
+    #[serde(default = "default_genderless")]
+    pub gender_ratio: u8,
+}
+
+fn default_genderless() -> u8 {
+    255
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct MoveData {
+    pub name: String,
+    pub power: u8,
+    /// `TYPE_*` constant name.
+    pub move_type: String,
+    /// Numeric type id (TYPE_NORMAL = 0 ...).
+    pub type_id: u8,
+    pub accuracy: u8,
+    pub pp: u8,
+    /// Battle effect id (e.g. `EFFECT_HIT`, `EFFECT_ATTACK_DOWN`,
+    /// `EFFECT_BURN_HIT`, `EFFECT_PARALYZE`).
+    #[serde(default)]
+    pub effect: String,
+    /// Secondary effect chance (%; 0 = none).
+    #[serde(default)]
+    pub secondary_effect_chance: u8,
+    /// Move priority (QUICK_ATTACK = 1; default 0; lower acts first).
+    #[serde(default)]
+    pub priority: i8,
+    /// PROTECT/DETECT blocks this move (decomp FLAG_PROTECT_AFFECTED);
+    /// self-boosts (SWORDS_DANCE etc.) pass through. Old data = true.
+    #[serde(default = "default_true")]
+    pub protect_affected: bool,
+    /// Move targets the user itself (SWORDS_DANCE, RECOVER; MOVE_TARGET_USER).
+    #[serde(default)]
+    pub target_user: bool,
+    /// Contact move (decomp FLAG_MAKES_CONTACT) — contact-ability triggers.
+    #[serde(default)]
+    pub makes_contact: bool,
+}
+
+// Deserialize target with a private name to avoid clashing with the public one.
+#[derive(Deserialize)]
+struct PokedexJson {
+    #[serde(default)]
+    types: std::collections::BTreeMap<String, u8>,
+    species: Vec<SpeciesData>,
+    moves: Vec<MoveData>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Full imported dataset (species by name, moves by name, type name -> id).
+pub struct Pokedex {
+    species: Vec<SpeciesData>,
+    moves: Vec<MoveData>,
+    types: std::collections::BTreeMap<String, u8>,
+}
+
+impl Pokedex {
+    pub fn load() -> Self {
+        let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
+        Self { species: raw.species, moves: raw.moves, types: raw.types }
+    }
+
+    pub fn species(&self, name: &str) -> Option<&SpeciesData> {
+        self.species.iter().find(|s| s.name == name)
+    }
+
+    /// National index (position in the species table; the NONE dummy sits
+    /// at 0, so BULBASAUR is 1 — matching the official numbering).
+    pub fn national_no(&self, name: &str) -> Option<u16> {
+        self.species.iter().position(|s| s.name == name).map(|i| i as u16)
+    }
+
+    /// Every species name in table order (including the NONE dummy at 0).
+    pub fn species_names(&self) -> Vec<String> {
+        self.species.iter().map(|s| s.name.clone()).collect()
+    }
+
+    pub fn move_(&self, name: &str) -> Option<&MoveData> {
+        self.moves.iter().find(|m| m.name == name)
+    }
+
+    /// All known moves (METRONOME picker).
+    pub fn all_moves(&self) -> impl Iterator<Item = &MoveData> {
+        self.moves.iter()
+    }
+
+    /// Numeric id of a `TYPE_*` name (None if unknown).
+    pub fn type_id(&self, type_name: &str) -> Option<u8> {
+        self.types.get(type_name).copied()
+    }
+
+    /// Reverse lookup: numeric id -> `TYPE_*` name (None if unknown).
+    pub fn type_name(&self, id: u8) -> Option<&str> {
+        self.types
+            .iter()
+            .find(|(_, v)| **v == id)
+            .map(|(k, _)| k.as_str())
+    }
+}
+
+/// A battle-ready Pokémon: species + level + computed stats + moves.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Mon {
+    pub species: String,
+    pub level: u8,
+    pub max_hp: u16,
+    pub hp: u16,
+    pub attack: u16,
+    pub defense: u16,
+    pub speed: u16,
+    pub sp_atk: u16,
+    pub sp_def: u16,
+    /// Type ids in slot order (1 or 2 entries).
+    pub type_ids: Vec<u8>,
+    /// Known moves: (name, remaining PP).
+    pub moves: Vec<(String, u8)>,
+    /// Persisting status condition (None by default; carried out of battle).
+    pub status: Option<crate::battle::StatusCondition>,
+    /// Total accumulated experience points.
+    pub exp: u32,
+    /// Moves this mon knew at some point but forgot (move relearner fodder).
+    #[serde(default)]
+    pub known_moves: Vec<String>,
+    /// Shiny (FRLG: GET_SHINY_VALUE(otId, personality) < 8 → 1/8192).
+    /// Old saves without the field load as false.
+    #[serde(default)]
+    pub shiny: bool,
+    /// Active ability (first non-NONE slot; "NONE" when absent). Old saves
+    /// without the field load as None.
+    #[serde(default)]
+    pub ability: Option<String>,
+    /// Mon gender: None = genderless, Some(true) = female. Derived from the
+    /// species ratio at build time (simplified: >=50% female => female).
+    #[serde(default)]
+    pub female: Option<bool>,
+    /// Held item (hold-items simplified: only auto-berries are wired).
+    #[serde(default)]
+    pub held_item: Option<String>,
+}
+
+impl Mon {
+    /// Build a wild-style mon (EV 0, IV 0 unless `ivs` given) with moves.
+    pub fn new(dex: &Pokedex, species: &str, level: u8, moves: &[&str]) -> Self {
+        Self::new_with_ivs(dex, species, level, moves, [0; 6])
+    }
+
+    /// Build a mon with explicit IVs (stats via the Gen III formula).
+    pub fn new_with_ivs(
+        dex: &Pokedex,
+        species: &str,
+        level: u8,
+        moves: &[&str],
+        ivs: [u8; 6],
+    ) -> Self {
+        let s = dex
+            .species(species)
+            .unwrap_or_else(|| panic!("species {species} not in pokedex"));
+        let (iv_hp, iv_atk, iv_def, iv_spd, iv_spa, iv_spd2) = (
+            ivs[0], ivs[1], ivs[2], ivs[3], ivs[4], ivs[5],
+        );
+        let max_hp = crate::growth::stat_hp_iv(s.base_hp, level, iv_hp);
+        Self {
+            species: s.name.clone(),
+            level,
+            max_hp,
+            hp: max_hp,
+            attack: crate::growth::stat_other_iv(s.base_atk, level, iv_atk),
+            defense: crate::growth::stat_other_iv(s.base_def, level, iv_def),
+            speed: crate::growth::stat_other_iv(s.base_speed, level, iv_spd),
+            sp_atk: crate::growth::stat_other_iv(s.base_spatk, level, iv_spa),
+            sp_def: crate::growth::stat_other_iv(s.base_spdef, level, iv_spd2),
+            type_ids: s.types.iter().filter_map(|t| dex.type_id(t)).collect(),
+            moves: moves
+                .iter()
+                .map(|&n| (n.to_string(), dex.move_(n).map(|m| m.pp).unwrap_or(0)))
+                .collect(),
+            status: None,
+            exp: crate::growth::Growth::load()
+                .exp_for_level(&s.name, level),
+            known_moves: moves.iter().map(|n| n.to_string()).collect(),
+            shiny: false,
+            ability: s.abilities.iter().find(|a| a.as_str() != "NONE").cloned(),
+            female: if s.gender_ratio >= 255 {
+                None
+            } else {
+                Some(s.gender_ratio >= 128)
+            },
+            held_item: None,
+        }
+    }
+
+    pub fn is_fainted(&self) -> bool {
+        self.hp == 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pokedex_loads() {
+        let d = Pokedex::load();
+        assert!(d.species.len() > 380);
+        assert!(d.moves.len() > 350);
+    }
+
+    #[test]
+    fn pidgey_base_stats_match_decomp() {
+        let d = Pokedex::load();
+        let p = d.species("PIDGEY").expect("PIDGEY");
+        assert_eq!((p.base_hp, p.base_atk, p.base_def, p.base_speed), (40, 45, 40, 56));
+        assert_eq!(p.types, vec!["TYPE_NORMAL", "TYPE_FLYING"]);
+        assert_eq!(d.type_id("TYPE_FLYING"), Some(2));
+    }
+
+    #[test]
+    fn tackle_matches_decomp() {
+        let d = Pokedex::load();
+        let t = d.move_("TACKLE").expect("TACKLE");
+        assert_eq!((t.power, t.accuracy, t.pp), (35, 95, 35));
+        assert_eq!(t.type_id, 0);
+        let gu = d.move_("GUST").expect("GUST");
+        assert_eq!(gu.move_type, "TYPE_FLYING");
+    }
+
+    #[test]
+    fn mon_stats_use_gen3_formula() {
+        let d = Pokedex::load();
+        // Pidgey lv3: HP = floor(2*40*3/100)+3+10 = 2+13 = 15
+        let m = Mon::new(&d, "PIDGEY", 3, &["TACKLE"]);
+        assert_eq!(m.max_hp, 15);
+        // Atk = floor(2*45*3/100)+5 = 2+5 = 7
+        assert_eq!(m.attack, 7);
+        assert_eq!(m.hp, m.max_hp);
+        assert_eq!(m.type_ids, vec![0, 2]);
+    }
+}

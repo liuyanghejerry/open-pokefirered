@@ -1,0 +1,29 @@
+{
+ "warps": [
+  {
+   "x": 13,
+   "y": 95,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_B1F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 3,
+   "y": 1,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_SummitPath_2F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 26,
+   "y": 1,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_BasePath_B1F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

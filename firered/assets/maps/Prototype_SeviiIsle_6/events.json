@@ -1,0 +1,13 @@
+{
+ "warps": [],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": 0,
+   "map_name": "ThreeIsland"
+  }
+ ]
+}

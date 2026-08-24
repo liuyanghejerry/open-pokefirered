@@ -1,0 +1,164 @@
+{
+ "warps": [
+  {
+   "x": 11,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "PewterCity_Museum_1F",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SCIENTIST",
+   "x": 10,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Museum_2F_EventScript_Scientist",
+   "flag": "0",
+   "text": "This month, we're running a space\\nexhibit."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 4,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 3,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Museum_2F_EventScript_Man",
+   "flag": "0",
+   "text": "MOON STONE, huh?\\pWhat's so special about it?\\nLooks like an ordinary rock to me."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_2",
+   "x": 0,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 3,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Museum_2F_EventScript_OldMan",
+   "flag": "0",
+   "text": "July 20, 1969!\\pHumankind first set foot on the\\nmoon that day.\\pI bought a color TV just so I\\ncould watch that news."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_GIRL",
+   "x": 15,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Museum_2F_EventScript_LittleGirl",
+   "flag": "0",
+   "text": "I want a PIKACHU!\\nIt's so cute!\\pI asked my daddy to catch me one!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 16,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_Museum_2F_EventScript_BaldingMan",
+   "flag": "0",
+   "text": "Yeah, a PIKACHU soon, I promise!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 6,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_MoonStone",
+   "text": "A meteorite that fell on MT. MOON.\\nIt is thought to be a MOON STONE."
+  },
+  {
+   "type": "sign",
+   "x": 15,
+   "y": 5,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 14,
+   "y": 5,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 16,
+   "y": 5,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 14,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 15,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 16,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_SpaceShuttle",
+   "text": "Space Shuttle"
+  },
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 5,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "PewterCity_Museum_2F_EventScript_MoonStone",
+   "text": "A meteorite that fell on MT. MOON.\\nIt is thought to be a MOON STONE."
+  }
+ ],
+ "connections": []
+}

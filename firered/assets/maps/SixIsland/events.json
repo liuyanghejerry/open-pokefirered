@@ -1,0 +1,93 @@
+{
+ "warps": [
+  {
+   "x": 11,
+   "y": 23,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_Harbor",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 11,
+   "y": 11,
+   "elevation": 0,
+   "dest_map_name": "SixIsland_PokemonCenter_1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 16,
+   "y": 17,
+   "elevation": 0,
+   "dest_map_name": "SixIsland_House",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 20,
+   "y": 11,
+   "elevation": 0,
+   "dest_map_name": "SixIsland_Mart",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 10,
+   "y": 15,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_EventScript_Boy",
+   "flag": "0",
+   "text": "When you're this far away from the\\ncity, the sky at night is fantastic."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_HIKER",
+   "x": 15,
+   "y": 13,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_EventScript_Hiker",
+   "flag": "0",
+   "text": "Keep going this way and you'll get\\nto the WATER PATH.\\pStay on that and you'll get to\\nthe RUIN VALLEY."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 17,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "SixIsland_EventScript_IslandSign",
+   "text": "SIX ISLAND\\nFortune Island of Aged Wisdom"
+  },
+  {
+   "type": "hidden_item",
+   "x": 9,
+   "y": 7,
+   "elevation": 3,
+   "item": "ITEM_LEPPA_BERRY",
+   "flag": "FLAG_HIDDEN_ITEM_SIX_ISLAND_LEPPA_BERRY",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": [
+  {
+   "direction": "right",
+   "offset": -40,
+   "map_name": "SixIsland_WaterPath"
+  }
+ ]
+}

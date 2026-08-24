@@ -1,0 +1,82 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "ViridianForest",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 7,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "ViridianForest",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 8,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "ViridianForest",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 7,
+   "y": 1,
+   "elevation": 3,
+   "dest_map_name": "Route2",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route2_ViridianForest_NorthEntrance_EventScript_Youngster",
+   "flag": "0",
+   "text": "Many POK\u00e9MON live only in forests \\nand caves.\\pYou need to be persistent and look\\neverywhere to get different kinds."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route2_ViridianForest_NorthEntrance_EventScript_OldMan",
+   "flag": "0",
+   "text": "Have you noticed the skinny trees\\non the roadside?\\pThey can be cut down by a special\\nPOK\u00e9MON move, I hear."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 10,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route2_ViridianForest_NorthEntrance_EventScript_CooltrainerF",
+   "flag": "0",
+   "text": "Do you know the evolution-cancel\\ntechnique?\\pWhen a POK\u00e9MON is evolving, you\\ncan stop the process.\\pIt's a technique for raising\\nPOK\u00e9MON the way they are."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

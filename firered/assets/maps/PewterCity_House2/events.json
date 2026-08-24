@@ -1,0 +1,60 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 6
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 6
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 6
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 3,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_House2_EventScript_OldMan",
+   "flag": "0",
+   "text": "POK\u00e9MON learn new techniques as\\nthey grow.\\pBut some moves must be taught to\\nthem by people."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_BOY",
+   "x": 5,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN_AND_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_House2_EventScript_LittleBoy",
+   "flag": "0",
+   "text": "A POK\u00e9MON becomes easier to \\ncatch if it has a status problem.\\pSleep, poison, burn, or paralysis\u2026\\nThose are all effective.\\pBut catching POK\u00e9MON is never\\na sure thing!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

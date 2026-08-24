@@ -1,0 +1,141 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "VermilionCity_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_VERMILION_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_Man",
+   "flag": "0",
+   "text": "My POK\u00e9MON was poisoned!\\nIt fainted while we were walking!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_HIKER",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_Hiker",
+   "flag": "0",
+   "text": "Even if they are the same level,\\nPOK\u00e9MON can have very different\\lstats and abilities.\\pA POK\u00e9MON raised by a TRAINER is\\nstronger than one in the wild."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 14,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "It is true that a higher-level\\nPOK\u00e9MON will be more powerful\u2026\\pBut, all POK\u00e9MON will have weak\\npoints against specific types.\\pSo, there appears to be no\\nuniversally strong POK\u00e9MON."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 6,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_PokemonJournalLtSurge",
+   "flag": "FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: VERMILION GYM\\nLEADER LT. SURGE!\\pLT. SURGE is rumored to have been\\na pilot while home in America.\\pHe used the electricity generated\\nby POK\u00e9MON to power his plane."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonCenter_1F_EventScript_PokemonJournalLtSurge",
+   "flag": "FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: VERMILION GYM\\nLEADER LT. SURGE!\\pLT. SURGE is rumored to have been\\na pilot while home in America.\\pHe used the electricity generated\\nby POK\u00e9MON to power his plane."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

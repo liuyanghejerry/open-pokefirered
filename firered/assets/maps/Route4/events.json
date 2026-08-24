@@ -1,0 +1,189 @@
+{
+ "warps": [
+  {
+   "x": 19,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "MtMoon_1F",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 32,
+   "y": 5,
+   "elevation": 0,
+   "dest_map_name": "MtMoon_B1F",
+   "dest_warp_id": 7
+  },
+  {
+   "x": 12,
+   "y": 5,
+   "elevation": 0,
+   "dest_map_name": "Route4_PokemonCenter_1F",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+   "x": 9,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_EventScript_Woman",
+   "flag": "0",
+   "text": "Ouch! I tripped over a rocky\\nPOK\u00e9MON, GEODUDE!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 75,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "4",
+   "script": "Route4_EventScript_Crissy",
+   "flag": "0",
+   "trainer_id": "LASS_CRISSY",
+   "text": "After all I did to catch them!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",
+   "x": 67,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_EventScript_ItemTM05",
+   "flag": "FLAG_HIDE_ROUTE4_TM05",
+   "item": "TM05"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 15,
+   "y": 14,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_EventScript_Boy",
+   "flag": "0",
+   "text": "Oh, wow, that's the BOULDERBADGE!\\nYou got it from BROCK, didn't you?\\pBROCK is cool. He's not just tough.\\nPeople like and respect him.\\pI want to become a GYM LEADER\\nlike him."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BLACK_BELT",
+   "x": 47,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_EventScript_MegaPunchTutor",
+   "flag": "0",
+   "text": "A punch of roaring ferocity!\\pPacked with destructive power!\\pWhen the chips are down,\\nMEGA PUNCH is the ultimate attack!\\lYou agree, yes?\\pNow!\\nLet me teach it to your POK\u00e9MON!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BLACK_BELT",
+   "x": 50,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_EventScript_MegaKickTutor",
+   "flag": "0",
+   "text": "A kick of brutal ferocity!\\pPacked with destructive power!\\pWhen you get right down to it,\\nMEGA KICK is the ultimate attack!\\lDon't you agree?\\pOkay!\\nI'll teach it to your POK\u00e9MON!"
+  },
+  {
+   "type": "clone",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_M",
+   "x": 109,
+   "y": 3,
+   "target_local_id": "LOCALID_CERULEAN_CAVE_GUARD",
+   "target_map": "MAP_CERULEAN_CITY"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 18,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "Route4_EventScript_MtMoonSign",
+   "text": "MT. MOON\\nTunnel Entrance"
+  },
+  {
+   "type": "sign",
+   "x": 34,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "Route4_EventScript_RouteSign",
+   "text": "ROUTE 4\\nMT. MOON - CERULEAN CITY"
+  },
+  {
+   "type": "hidden_item",
+   "x": 43,
+   "y": 2,
+   "elevation": 3,
+   "item": "ITEM_GREAT_BALL",
+   "flag": "FLAG_HIDDEN_ITEM_ROUTE4_GREAT_BALL",
+   "quantity": 1,
+   "underfoot": false
+  },
+  {
+   "type": "hidden_item",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "item": "ITEM_PERSIM_BERRY",
+   "flag": "FLAG_HIDDEN_ITEM_ROUTE4_PERSIM_BERRY",
+   "quantity": 1,
+   "underfoot": false
+  },
+  {
+   "type": "hidden_item",
+   "x": 67,
+   "y": 17,
+   "elevation": 3,
+   "item": "ITEM_RAZZ_BERRY",
+   "flag": "FLAG_HIDDEN_ITEM_ROUTE4_RAZZ_BERRY",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": [
+  {
+   "direction": "down",
+   "offset": -60,
+   "map_name": "Route3"
+  },
+  {
+   "direction": "right",
+   "offset": -10,
+   "map_name": "CeruleanCity"
+  }
+ ]
+}

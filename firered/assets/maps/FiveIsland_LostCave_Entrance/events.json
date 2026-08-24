@@ -1,0 +1,22 @@
+{
+ "warps": [
+  {
+   "x": 5,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_ResortGorgeous",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 5,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_LostCave_Room1",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

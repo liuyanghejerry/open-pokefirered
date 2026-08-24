@@ -1,0 +1,75 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "PewterCity",
+   "dest_warp_id": 4
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 1,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_House1_EventScript_BaldingMan",
+   "flag": "0",
+   "text": "Our POK\u00e9MON's an outsider, so it's\\nfinicky and hard to handle.\\pAn outsider is a POK\u00e9MON that you\\nget in a trade.\\pIt grows fast, but it may ignore an\\nunskilled TRAINER in battle.\\pIf only we had some BADGES\u2026"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_BOY",
+   "x": 5,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_House1_EventScript_LittleBoy",
+   "flag": "0",
+   "text": "NIDORAN, sit!"
+  },
+  {
+   "local_id": "LOCALID_PEWTER_HOUSE_NIDORAN",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NIDORAN_M",
+   "x": 6,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "PewterCity_House1_EventScript_Nidoran",
+   "flag": "0"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

@@ -1,0 +1,149 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MR_FUJI",
+   "x": 3,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_MrFuji",
+   "flag": "FLAG_HIDE_POKEHOUSE_FUJI",
+   "item": "POKE_FLUTE",
+   "text": "MR. FUJI: {PLAYER}\u2026\\pYour POK\u00e9DEX quest is one that\\nrequires strong dedication.\\pWithout deep love for POK\u00e9MON,\\nyour quest may fail.\\pI'm not sure if this will help you,\\nbut I'd like you to have it."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NIDORINO",
+   "x": 1,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_Nidorino",
+   "flag": "0",
+   "text": "NIDORINO: Gaoo!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PSYDUCK",
+   "x": 9,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_Psyduck",
+   "flag": "0",
+   "text": "PSYDUCK: Gwappa!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_BOY",
+   "x": 9,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_LittleBoy",
+   "flag": "0",
+   "text": "It's so warm!\\nPOK\u00e9MON are so nice to hug."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 3,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_Youngster",
+   "flag": "0",
+   "text": "That's odd, MR. FUJI isn't here.\\nWhere'd he go?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_GIRL",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_LittleGirl",
+   "flag": "0",
+   "text": "This is really MR. FUJI's house.\\pHe's really kind.\\pHe looks after abandoned and\\norphaned POK\u00e9MON."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_PokemonFanMagazine",
+   "text": "POK\u00e9MON FAN MAGAZINE\\nMonthly Grand Prize Drawing!\\pThe application form is\u2026\\pGone! It's been clipped out.\\nSomeone must have applied already."
+  },
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_Bookshelf",
+   "text": "POK\u00e9MON magazines line the shelf.\\pPOK\u00e9MON INSIDER\u2026\\pPOK\u00e9MON FAN\u2026"
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_VolunteerPokemonHouse_EventScript_Bookshelf",
+   "text": "POK\u00e9MON magazines line the shelf.\\pPOK\u00e9MON INSIDER\u2026\\pPOK\u00e9MON FAN\u2026"
+  }
+ ],
+ "connections": []
+}

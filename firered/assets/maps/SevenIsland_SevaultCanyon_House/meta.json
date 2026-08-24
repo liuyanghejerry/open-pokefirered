@@ -1,0 +1,23 @@
+{
+ "map_name": "SevenIsland_SevaultCanyon_House",
+ "map_id": "MAP_SEVEN_ISLAND_SEVAULT_CANYON_HOUSE",
+ "layout_id": "LAYOUT_HOUSE3",
+ "map_width": 11,
+ "map_height": 9,
+ "border_width": 2,
+ "border_height": 2,
+ "num_tiles_in_primary": 640,
+ "secondary_tile_count": 160,
+ "primary_metatile_count": 640,
+ "secondary_metatile_count": 184,
+ "num_palettes": 13,
+ "num_pals_in_primary": 7,
+ "primary_tileset": "gTileset_Building",
+ "secondary_tileset": "gTileset_GenericBuilding2",
+ "music": "MUS_SEVII_67",
+ "weather": "WEATHER_NONE",
+ "map_type": "MAP_TYPE_INDOOR",
+ "allow_running": false,
+ "allow_cycling": false,
+ "show_map_name": false
+}

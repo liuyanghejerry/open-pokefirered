@@ -1,0 +1,99 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 4
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PIDGEY",
+   "x": 0,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 4,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_House_EventScript_Pidgey",
+   "flag": "0",
+   "text": "PIDGEY: Kurukkoo!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 4,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_House_EventScript_Lass",
+   "flag": "0",
+   "text": "\u2026Thank you for writing.\\nI hope to see you soon!\\p\u2026Hey!\\nDon't look at my letter!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 6,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_House_EventScript_Youngster",
+   "flag": "0",
+   "text": "The COPYCAT is cute!\\nI'm getting her a POK\u00e9 DOLL."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLIPBOARD",
+   "x": 5,
+   "y": 4,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "0"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "SaffronCity_House_EventScript_Letter",
+   "text": "I was given a PP UP as a gift.\\pIt's used to increase the PP of\\na POK\u00e9MON's move.\\pI should use it on a powerful move\\nwith only a few PP."
+  }
+ ],
+ "connections": []
+}

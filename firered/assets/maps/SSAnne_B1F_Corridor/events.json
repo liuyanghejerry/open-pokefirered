@@ -1,0 +1,61 @@
+{
+ "warps": [
+  {
+   "x": 19,
+   "y": 3,
+   "elevation": 3,
+   "dest_map_name": "SSAnne_1F_Corridor",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 2,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_B1F_Room1",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 6,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_B1F_Room2",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 10,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_B1F_Room3",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 14,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_B1F_Room4",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 18,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_B1F_Room5",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "hidden_item",
+   "x": 21,
+   "y": 5,
+   "elevation": 3,
+   "item": "ITEM_HYPER_POTION",
+   "flag": "FLAG_HIDDEN_ITEM_SSANNE_B1F_CORRIDOR_HYPER_POTION",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": []
+}

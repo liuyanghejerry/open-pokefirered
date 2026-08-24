@@ -1,0 +1,94 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "ThreeIsland",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "ThreeIsland_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PICNICKER",
+   "x": 2,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Mart_EventScript_Picnicker",
+   "flag": "0",
+   "text": "Is it true?\\pCELADON DEPT. STORE is several\\ntimes bigger than this shop?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Mart_EventScript_BugCatcher",
+   "flag": "0",
+   "text": "I sometimes buy medicine here.\\pBut a lot of people heal POK\u00e9MON\\nwith BERRIES from BERRY FOREST.\\pAfter all, BERRIES are free and\\nthey never run out."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 6,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Mart_EventScript_Youngster",
+   "flag": "0",
+   "text": "Those BIKERS were about to trash\\nthis POK\u00e9MON MART.\\pAm I glad they decided to leave!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "ULTRA_BALL",
+  "HYPER_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "ESCAPE_ROPE",
+  "MAX_REPEL"
+ ],
+ "marts": {
+  "ThreeIsland_Mart_Items": [
+   "ULTRA_BALL",
+   "HYPER_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "ESCAPE_ROPE",
+   "MAX_REPEL"
+  ]
+ }
+}

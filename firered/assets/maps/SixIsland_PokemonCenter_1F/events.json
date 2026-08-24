@@ -1,0 +1,83 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "SixIsland",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "SixIsland_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_SIX_ISLAND_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "local_id": "LOCALID_SIX_ISLAND_RIVAL",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BLUE",
+   "x": 5,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "FLAG_HIDE_SIX_ISLAND_POKECENTER_RIVAL"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_HIKER",
+   "x": 13,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_PokemonCenter_1F_EventScript_Hiker",
+   "flag": "0",
+   "text": "For ten years, I've searched for\\nRUINS.\\pNo, make that twenty years.\\pI get this feeling that there's\\nsomething hidden on this island."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_2",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_PokemonCenter_1F_EventScript_OldMan",
+   "flag": "0",
+   "text": "You know of POK\u00e9MON that evolve\\nonly upon trading, yes?\\pBut did you know that there are\\nstill others?\\pSome POK\u00e9MON evolve only when\\ntraded while holding specific items."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

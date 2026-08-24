@@ -1,0 +1,114 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "LavenderTown",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "LavenderTown_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 6,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_Mart_EventScript_BaldingMan",
+   "flag": "0",
+   "text": "I'm searching for items that raise\\nthe stats of POK\u00e9MON.\\pThey're effective over the course\\nof a single battle.\\pX ATTACK, X DEFEND, X SPEED, \\nand X SPECIAL are what I'm after.\\pDo you know where I can get them?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKER",
+   "x": 9,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_Mart_EventScript_Rocker",
+   "flag": "0",
+   "text": "Did you buy some REVIVES?\\nThey revive any fainted POK\u00e9MON!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 9,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_Mart_EventScript_Youngster",
+   "flag": "0",
+   "text": "Sometimes, a TRAINER duo will\\nchallenge you with two POK\u00e9MON\\lat the same time.\\pIf that happens, you have to send\\nout two POK\u00e9MON to battle, too."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "GREAT_BALL",
+  "SUPER_POTION",
+  "REVIVE",
+  "ANTIDOTE",
+  "PARALYZE_HEAL",
+  "BURN_HEAL",
+  "ICE_HEAL",
+  "ESCAPE_ROPE",
+  "SUPER_REPEL"
+ ],
+ "marts": {
+  "LavenderTown_Mart_Items": [
+   "GREAT_BALL",
+   "SUPER_POTION",
+   "REVIVE",
+   "ANTIDOTE",
+   "PARALYZE_HEAL",
+   "BURN_HEAL",
+   "ICE_HEAL",
+   "ESCAPE_ROPE",
+   "SUPER_REPEL"
+  ]
+ }
+}

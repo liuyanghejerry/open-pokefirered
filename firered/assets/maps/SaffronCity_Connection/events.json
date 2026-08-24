@@ -1,0 +1,28 @@
+{
+ "warps": [],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": 0,
+   "map_name": "Route5"
+  },
+  {
+   "direction": "down",
+   "offset": 12,
+   "map_name": "Route6"
+  },
+  {
+   "direction": "left",
+   "offset": 10,
+   "map_name": "Route7"
+  },
+  {
+   "direction": "right",
+   "offset": 10,
+   "map_name": "Route8"
+  }
+ ]
+}

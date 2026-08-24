@@ -1,0 +1,182 @@
+{
+ "warps": [],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 70,
+   "y": 13,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route3_EventScript_Youngster",
+   "flag": "0",
+   "text": "Whew\u2026 I better take a rest\u2026\\nGroan\u2026\\pThat tunnel from CERULEAN takes a\\nlot out of you!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 40,
+   "y": 11,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "3",
+   "script": "Route3_EventScript_Robin",
+   "flag": "0",
+   "trainer_id": "LASS_ROBIN",
+   "text": "That's it?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 32,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "4",
+   "script": "Route3_EventScript_James",
+   "flag": "0",
+   "trainer_id": "BUG_CATCHER_JAMES",
+   "text": "Done like dinner!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 30,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "5",
+   "script": "Route3_EventScript_Sally",
+   "flag": "0",
+   "trainer_id": "LASS_SALLY",
+   "text": "Be nice!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 25,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route3_EventScript_Greg",
+   "flag": "0",
+   "trainer_id": "BUG_CATCHER_GREG",
+   "text": "If I had new POK\u00e9MON, I would've\\nwon!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 29,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "5",
+   "script": "Route3_EventScript_Calvin",
+   "flag": "0",
+   "trainer_id": "YOUNGSTER_CALVIN",
+   "text": "Lost!\\nLost! Lost!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 19,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "5",
+   "script": "Route3_EventScript_Janice",
+   "flag": "0",
+   "trainer_id": "LASS_JANICE",
+   "text": "You're mean!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 12,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "3",
+   "script": "Route3_EventScript_Colton",
+   "flag": "0",
+   "trainer_id": "BUG_CATCHER_COLTON",
+   "text": "You beat me again!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 17,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "Route3_EventScript_Ben",
+   "flag": "0",
+   "trainer_id": "YOUNGSTER_BEN",
+   "text": "I don't believe it!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 72,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "Route3_EventScript_RouteSign",
+   "text": "ROUTE 3\\nMT. MOON AHEAD"
+  },
+  {
+   "type": "hidden_item",
+   "x": 26,
+   "y": 9,
+   "elevation": 3,
+   "item": "ITEM_ORAN_BERRY",
+   "flag": "FLAG_HIDDEN_ITEM_ROUTE3_ORAN_BERRY",
+   "quantity": 1,
+   "underfoot": false
+  }
+ ],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": 60,
+   "map_name": "Route4"
+  },
+  {
+   "direction": "left",
+   "offset": -10,
+   "map_name": "PewterCity"
+  }
+ ]
+}

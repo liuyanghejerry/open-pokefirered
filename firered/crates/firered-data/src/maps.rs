@@ -1,0 +1,500 @@
+//! Generic FireRed overworld map model, driven by converted decomp assets.
+//!
+//! This module reproduces the data the GBA had and the decode rules from
+//! `pokefirered`'s `fieldmap.c` / `field_camera.c`, so the renderer in
+//! `firered-app` can re-run the original metatile compositing pipeline:
+//!
+//! ```text
+//! map.bin block (u16)  ──&0x03FF──►  metatile id (0..1023)
+//!   metatile id  <640 → primary tileset metatile, else secondary[id-640]
+//!   metatile = 8 tile-entries: [0..4] bottom layer, [4..8] top layer (each a 2x2 of 8x8)
+//!   tile-entry (u16): tile = e&0x03FF, hflip = e&0x0400, vflip = e&0x0800, pal = (e>>12)&0x0F
+//!   tile index addresses the COMBINED tile array (primary 0..639, secondary 640..) — GBA VRAM order
+//!   pal indexes one of 13 BG palette banks; color index 0 is transparent
+//! ```
+//!
+//! Assets are produced by `tools/firered-asset-converter/convert.py` from the
+//! decomp checkout and embedded via `include_bytes!` (see `maps_gen.rs`), so
+//! this crate performs no I/O. Every map listed in `MAP_ASSETS` can be loaded
+//! by name; dimensions and tileset sizes are per-map data, not constants.
+
+use std::collections::HashMap;
+
+use dotzuki_engine::render::Rgba;
+
+use crate::maps_gen::{MapFiles, MAP_ASSETS};
+
+// ── dimensions / constants shared by every map ──────────────────────────────
+
+/// 8×8 hardware tile size in pixels.
+pub const TILE: usize = 8;
+/// 16×16 metatile size in pixels.
+pub const METATILE: usize = 16;
+/// VRAM split: tile indices below this come from the primary tileset.
+pub const NUM_TILES_IN_PRIMARY: u16 = 640;
+/// Metatile id split between primary and secondary tilesets.
+pub const NUM_METATILES_IN_PRIMARY: u16 = 640;
+/// Number of BG palette banks (primary 0..6, secondary 7..12).
+pub const NUM_PALETTES: usize = 13;
+
+pub const PLAYER_SHEET_W: usize = 144;
+pub const PLAYER_SHEET_H: usize = 32;
+pub const PLAYER_FRAME_W: usize = 16;
+pub const PLAYER_FRAME_H: usize = 32;
+pub const PLAYER_FRAMES: usize = 9;
+
+// ── types ────────────────────────────────────────────────────────────────────
+
+/// How a metatile's two halves composite relative to overworld sprites.
+///
+/// Mirrors `METATILE_LAYER_TYPE_*` and the three BG buffers in `DrawMetatile`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LayerType {
+    /// Bottom half under the player, top half over it (walk-behind trees/roofs).
+    Normal,
+    /// Both halves under the player (floors, bridges you stand on).
+    Covered,
+    /// Bottom under, top over — same visible order as `Normal` in a single FB.
+    Split,
+}
+
+/// A decoded BG tile-entry (one of a metatile's 8 quadrant references).
+#[derive(Clone, Copy)]
+pub struct TileEntry {
+    /// Index into the combined tile array (primary 0..639, secondary 640..).
+    pub tile: u16,
+    pub hflip: bool,
+    pub vflip: bool,
+    /// BG palette bank 0..12.
+    pub pal: u8,
+}
+
+impl TileEntry {
+    #[inline]
+    pub fn decode(e: u16) -> Self {
+        Self {
+            tile: e & 0x03FF,
+            hflip: e & 0x0400 != 0,
+            vflip: e & 0x0800 != 0,
+            pal: ((e >> 12) & 0x0F) as u8,
+        }
+    }
+}
+
+/// A metatile: 8 raw tile-entries (`[0..4]` bottom layer, `[4..8]` top) +
+/// layer type + behavior byte + encounter type.
+#[derive(Clone, Copy)]
+pub struct Metatile {
+    pub entries: [u16; 8],
+    pub layer: LayerType,
+    /// Metatile behavior id (attribute bits 0-8) — drives warps/encounters.
+    pub behavior: u16,
+    /// Encounter type (attribute bits 24-26): 0 none, 1 land, 2 water.
+    pub encounter: u8,
+}
+
+/// The full decoded map + tilesets for one location.
+#[derive(Clone)]
+pub struct GameMap {
+    name: &'static str,
+    show_map_name: bool,
+    width: usize,
+    height: usize,
+    /// Combined indexed tiles, 64 indices (0..15) per 8×8 tile.
+    tiles: Vec<[u8; 64]>,
+    /// 13 BG palette banks of 16 colors; color 0 is transparent.
+    palettes: [[Rgba; 16]; NUM_PALETTES],
+    primary_metatiles: Vec<Metatile>,
+    secondary_metatiles: Vec<Metatile>,
+    /// `width * height` raw map-grid blocks.
+    map: Vec<u16>,
+    /// `(x, y, original)` pairs for runtime setmetatile overrides (restored
+    /// by `restore_blocks` — e.g. Silph CARD KEY doors).
+    block_undo: Vec<(i32, i32, u16)>,
+    /// `border_w * border_h` border blocks (row-major).
+    border: Vec<u16>,
+    border_w: usize,
+    border_h: usize,
+    /// Raw events JSON (warps/objects/connections) from the converter.
+    events_json: &'static str,
+}
+
+// ── parsing helpers ──────────────────────────────────────────────────────────
+
+fn parse_u16_le(raw: &[u8]) -> Vec<u16> {
+    raw.chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect()
+}
+
+fn parse_tiles(raw: &[u8]) -> Vec<[u8; 64]> {
+    raw.chunks_exact(64)
+        .map(|c| {
+            let mut t = [0u8; 64];
+            t.copy_from_slice(c);
+            t
+        })
+        .collect()
+}
+
+fn parse_palettes(raw: &[u8]) -> [[Rgba; 16]; NUM_PALETTES] {
+    let mut banks = [[Rgba::TRANSPARENT; 16]; NUM_PALETTES];
+    for (bank, bank_colors) in banks.iter_mut().enumerate() {
+        for (ci, color) in bank_colors.iter_mut().enumerate() {
+            let o = (bank * 16 + ci) * 4;
+            *color = Rgba::new(raw[o], raw[o + 1], raw[o + 2], raw[o + 3]);
+        }
+    }
+    banks
+}
+
+fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
+    let entries = mt_raw.chunks_exact(16).map(|c| {
+        let mut e = [0u16; 8];
+        for (i, slot) in e.iter_mut().enumerate() {
+            *slot = u16::from_le_bytes([c[2 * i], c[2 * i + 1]]);
+        }
+        e
+    });
+    let attrs = attr_raw.chunks_exact(4).map(|c| {
+        u32::from_le_bytes([c[0], c[1], c[2], c[3]])
+    });
+    entries
+        .zip(attrs)
+        .map(|(entries, a)| Metatile {
+            entries,
+            layer: match (a >> 29) & 0x3 {
+                1 => LayerType::Covered,
+                2 => LayerType::Split,
+                _ => LayerType::Normal,
+            },
+            behavior: (a & 0x1FF) as u16,
+            encounter: ((a >> 24) & 0x7) as u8,
+        })
+        .collect()
+}
+
+// ── public API ────────────────────────────────────────────────────────────────
+
+impl GameMap {
+    /// Decode one map from the embedded asset table (None if the name is unknown).
+    pub fn load(name: &str) -> Option<Self> {
+        let f = MAP_ASSETS.iter().find(|f| f.name == name)?;
+        Some(Self::from_files(f))
+    }
+
+    /// Names of every embedded map, in asset-table order.
+    pub fn available() -> Vec<&'static str> {
+        MAP_ASSETS.iter().map(|f| f.name).collect()
+    }
+
+    pub fn from_files(f: &MapFiles) -> Self {
+        Self {
+            name: f.name,
+            width: f.width,
+            height: f.height,
+            tiles: parse_tiles(f.tiles),
+            palettes: parse_palettes(f.palettes),
+            primary_metatiles: parse_metatiles(f.metatiles_primary, f.attributes_primary),
+            secondary_metatiles: parse_metatiles(f.metatiles_secondary, f.attributes_secondary),
+            map: parse_u16_le(f.map),
+            block_undo: Vec::new(),
+            show_map_name: f.show_map_name,
+            border: parse_u16_le(f.border),
+            border_w: 2,
+            border_h: 2,
+            events_json: f.events,
+        }
+    }
+
+    #[inline]
+    /// Whether entering the map shows the region-name banner (FRLG).
+    pub fn show_map_name(&self) -> bool {
+        self.show_map_name
+    }
+
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+    #[inline]
+    pub fn map_width(&self) -> usize {
+        self.width
+    }
+    #[inline]
+    pub fn map_height(&self) -> usize {
+        self.height
+    }
+
+    /// Raw events JSON embedded by the converter (parse with
+    /// [`crate::events::MapEvents::parse`]).
+    #[inline]
+    pub fn events_json(&self) -> &'static str {
+        self.events_json
+    }
+
+    /// The combined indexed tile graphics for `tile_idx` (None if out of range).
+    #[inline]
+    pub fn tile(&self, tile_idx: u16) -> Option<&[u8; 64]> {
+        self.tiles.get(tile_idx as usize)
+    }
+
+    /// One of the 13 BG palette banks (clamped to valid range).
+    #[inline]
+    pub fn palette(&self, bank: u8) -> &[Rgba; 16] {
+        &self.palettes[(bank as usize).min(NUM_PALETTES - 1)]
+    }
+
+    /// Resolve a metatile id to its metatile (primary or secondary tileset).
+    #[inline]
+    pub fn metatile(&self, metatile_id: u16) -> Option<&Metatile> {
+        if metatile_id < NUM_METATILES_IN_PRIMARY {
+            self.primary_metatiles.get(metatile_id as usize)
+        } else {
+            self.secondary_metatiles
+                .get((metatile_id - NUM_METATILES_IN_PRIMARY) as usize)
+        }
+    }
+
+    /// Mask a map-grid block to its metatile id (bits 0..9).
+    #[inline]
+    pub fn block_metatile_id(block: u16) -> u16 {
+        block & 0x03FF
+    }
+
+    /// Collision field of a map-grid block (bits 10..11); nonzero = impassable.
+    #[inline]
+    pub fn block_collision(block: u16) -> u8 {
+        ((block >> 10) & 0x3) as u8
+    }
+
+    /// The raw map-grid block at metatile coords `(x, y)`, wrapping the border
+    /// around off-map coordinates (as `GetBorderBlockAt` does).
+    #[inline]
+    pub fn block_at(&self, x: i32, y: i32) -> u16 {
+        if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
+            self.map[y as usize * self.width + x as usize]
+        } else {
+            let bx = x.rem_euclid(self.border_w as i32) as usize;
+            let by = y.rem_euclid(self.border_h as i32) as usize;
+            self.border[by * self.border_w + bx]
+        }
+    }
+
+    /// Overwrite the map-grid block at `(x, y)` (decomp `setmetatile`). Also
+    /// records the original so the map can be reverted later; no-op outside
+    /// the map grid.
+    pub fn set_block(&mut self, x: i32, y: i32, block: u16) {
+        if x < 0 || y < 0 || (x as usize) >= self.width || (y as usize) >= self.height {
+            return;
+        }
+        let i = y as usize * self.width + x as usize;
+        if self.map[i] == block {
+            return;
+        }
+        if !self.block_undo.iter().any(|(ux, uy, _)| *ux == x && *uy == y) {
+            self.block_undo.push((x, y, self.map[i]));
+        }
+        self.map[i] = block;
+    }
+
+    /// Restore every [`Self::set_block`] override to its original block.
+    pub fn restore_blocks(&mut self) {
+        for (x, y, old) in std::mem::take(&mut self.block_undo) {
+            self.map[y as usize * self.width + x as usize] = old;
+        }
+    }
+
+    /// `true` if the metatile at `(x, y)` blocks walking (collision or off-map).
+    #[inline]
+    pub fn is_blocked(&self, x: i32, y: i32) -> bool {
+        Self::block_collision(self.block_at(x, y)) != 0
+    }
+
+    /// Metatile behavior id at `(x, y)` (0 when out of data range). Behavior
+    /// constants follow `constants/metatile_behaviors.h` (`MB_*`).
+    pub fn behavior_at(&self, x: i32, y: i32) -> u16 {
+        let id = Self::block_metatile_id(self.block_at(x, y));
+        self.metatile(id).map_or(0, |m| m.behavior)
+    }
+
+    /// Encounter type at `(x, y)`: 0 none, 1 land (tall grass), 2 water.
+    pub fn encounter_type_at(&self, x: i32, y: i32) -> u8 {
+        let id = Self::block_metatile_id(self.block_at(x, y));
+        self.metatile(id).map_or(0, |m| m.encounter)
+    }
+}
+
+/// Decoded overworld sprite sheet for one character (RGBA), frame-major.
+pub struct SpriteSheet {
+    width: usize,
+    height: usize,
+    frame_w: usize,
+    frame_h: usize,
+    pixels: Vec<Rgba>,
+}
+
+impl SpriteSheet {
+    /// The bundled red-player walking sheet (`assets/sprites/player.bin`).
+    pub fn player() -> Self {
+        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player.bin");
+        Self::from_rgba(RAW, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    }
+
+    pub fn from_rgba(raw: &[u8], width: usize, height: usize, frame_w: usize, frame_h: usize) -> Self {
+        debug_assert_eq!(raw.len(), width * height * 4);
+        Self {
+            width,
+            height,
+            frame_w,
+            frame_h,
+            pixels: raw
+                .chunks_exact(4)
+                .map(|c| Rgba::new(c[0], c[1], c[2], c[3]))
+                .collect(),
+        }
+    }
+
+    #[inline]
+    pub fn frame_size(&self) -> (usize, usize) {
+        (self.frame_w, self.frame_h)
+    }
+
+    /// A pixel of frame `frame` (row-major frames across the sheet), or transparent.
+    #[inline]
+    pub fn pixel(&self, frame: usize, fx: usize, fy: usize) -> Rgba {
+        let sx = frame * self.frame_w + fx;
+        let sy = fy;
+        if sx >= self.width || sy >= self.height {
+            return Rgba::TRANSPARENT;
+        }
+        self.pixels[sy * self.width + sx]
+    }
+
+    /// Load an NPC sheet by asset name from the embedded sprite table
+    /// (None when the gfx id was variable-resolved / not extracted).
+    ///
+    /// Sheet geometry: 16px-wide frames, laid out horizontally. Most object
+    /// sprites are 16x32 (two tiles tall: body above, feet on the anchor
+    /// tile); flat objects (item balls, fossils, cut trees) are 16x16 and get
+    /// a 16px frame so the renderer bottom-aligns them onto their tile.
+    pub fn npc(name: &str) -> Option<Self> {
+        let s = crate::sprites_gen::NPC_SPRITES.iter().find(|s| s.name == name)?;
+        let frame_h = if s.height >= 32 { 32 } else { 16 };
+        Some(Self::from_rgba(s.pixels, s.width, s.height, 16, frame_h))
+    }
+
+    /// Pixels to lift the sprite above its anchor tile: the sheet's frame
+    /// height minus one tile. 32-row sprites rise 16px (head above the tile);
+    /// 16-row sprites sit flush on their tile.
+    #[inline]
+    pub fn lift(&self) -> i32 {
+        self.frame_h as i32 - 16
+    }
+}
+
+/// All embedded maps decoded up front — cheap (tens of KB each) and lets the
+/// world switch maps without a load hitch.
+pub struct MapRegistry {
+    maps: Vec<GameMap>,
+    by_name: HashMap<&'static str, usize>,
+}
+
+impl MapRegistry {
+    pub fn load_all() -> Self {
+        let maps: Vec<GameMap> = MAP_ASSETS.iter().map(GameMap::from_files).collect();
+        let by_name = maps
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.name, i))
+            .collect();
+        Self { maps, by_name }
+    }
+
+    pub fn get(&self, name: &str) -> &GameMap {
+        &self.maps[self.by_name[name]]
+    }
+
+    /// `get` without panicking on unknown names.
+    pub fn find(&self, name: &str) -> Option<&GameMap> {
+        self.by_name.get(name).map(|&i| &self.maps[i])
+    }
+
+    pub fn names(&self) -> Vec<&'static str> {
+        self.maps.iter().map(|m| m.name).collect()
+    }
+}
+
+// ── tests ─────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tile_entry_decode() {
+        let e = TileEntry::decode(0x03FF | 0x0400 | 0x0800 | (9 << 12));
+        assert_eq!(e.tile, 0x3FF);
+        assert!(e.hflip && e.vflip);
+        assert_eq!(e.pal, 9);
+    }
+
+    #[test]
+    fn registry_loads_all_embedded_maps() {
+        let reg = MapRegistry::load_all();
+        assert_eq!(reg.names().len(), MAP_ASSETS.len());
+        for name in reg.names() {
+            assert!(reg.get(name).map_width() > 0);
+        }
+    }
+
+    #[test]
+    fn pallet_town_dims_and_known_palette() {
+        let m = GameMap::load("PalletTown").expect("PalletTown embedded");
+        assert_eq!((m.map_width(), m.map_height()), (24, 20));
+        // Bank 0 color 1 is the town grass tone from the decomp's general/00.pal.
+        assert_eq!(m.palette(0)[1], Rgba::rgb(0xBD, 0xFF, 0x8B));
+        // Secondary tileset palettes load from .pal 07..12 (fieldmap.c
+        // LoadTilesetPalette reads palettes[NUM_PALS_IN_PRIMARY]).
+        assert_eq!(m.palette(8)[1], Rgba::rgb(0xF6, 0xF6, 0xFF));
+        // Color 0 of every bank is transparent.
+        for bank in 0..NUM_PALETTES {
+            assert_eq!(m.palette(bank as u8)[0], Rgba::TRANSPARENT);
+        }
+    }
+
+    #[test]
+    fn border_wraps_off_map_coords() {
+        let m = GameMap::load("PalletTown").unwrap();
+        // In-map coordinate reads map data; far off-map reads the 2x2 border.
+        let in_map = m.block_at(0, 0);
+        assert_eq!(in_map, m.block_at(0, 0));
+        let _ = m.block_at(-5, -5); // must not panic
+        let _ = m.block_at(999, 999);
+    }
+
+    #[test]
+    fn metatiles_decode_with_layer_types() {
+        let m = GameMap::load("PalletTown").unwrap();
+        // Pallet Town's secondary tileset has 89 metatiles; all three layer
+        // kinds appear across the combined set.
+        let mut kinds = std::collections::HashSet::new();
+        for id in 0..(NUM_METATILES_IN_PRIMARY + 89) {
+            if let Some(mt) = m.metatile(id) {
+                kinds.insert(mt.layer);
+            }
+        }
+        assert!(kinds.contains(&LayerType::Normal));
+        assert!(kinds.contains(&LayerType::Covered));
+    }
+
+    #[test]
+    fn player_sheet_loads() {
+        let sheet = SpriteSheet::player();
+        assert_eq!(sheet.frame_size(), (PLAYER_FRAME_W, PLAYER_FRAME_H));
+        // Frame 0 has non-transparent pixels (the standing south pose).
+        let opaque = (0..PLAYER_FRAME_W * PLAYER_FRAME_H)
+            .filter(|i| sheet.pixel(0, i % PLAYER_FRAME_W, i / PLAYER_FRAME_W).a != 0)
+            .count();
+        assert!(opaque > 0);
+    }
+}

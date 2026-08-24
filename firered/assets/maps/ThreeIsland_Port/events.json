@@ -1,0 +1,81 @@
+{
+ "warps": [
+  {
+   "x": 16,
+   "y": 4,
+   "elevation": 0,
+   "dest_map_name": "ThreeIsland_DunsparceTunnel",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 38,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "ThreeIsland_DunsparceTunnel",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 12,
+   "y": 13,
+   "elevation": 3,
+   "dest_map_name": "ThreeIsland_Harbor",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_3",
+   "x": 14,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Port_EventScript_Woman",
+   "flag": "0",
+   "text": "Aiyeeh!\\pWh-who are you?!\\nI\u2026 I'll call the police!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BIKER",
+   "x": 8,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WALK_RIGHT_AND_LEFT",
+   "movement_range_x": 3,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Port_EventScript_Biker1",
+   "flag": "FLAG_HIDE_THREE_ISLAND_BIKERS",
+   "text": "We're the KANTO RIDER FEDERATION!\\nVroom! Vavavavooom! Vroom!\\pMy bike's wimpy, so I have to\\nmake exhaust noises myself!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BIKER",
+   "x": 13,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WALK_SEQUENCE_UP_RIGHT_DOWN_LEFT",
+   "movement_range_x": 2,
+   "movement_range_y": 2,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ThreeIsland_Port_EventScript_Biker2",
+   "flag": "FLAG_HIDE_THREE_ISLAND_BIKERS",
+   "text": "Hey, hey, lady!\\nFork over some spending money!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": 0,
+   "map_name": "ThreeIsland"
+  }
+ ]
+}

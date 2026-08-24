@@ -1,0 +1,36 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 9,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_RuinValley",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 6,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_DottedHole_B1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 13,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_DottedHole_SapphireRoom",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 6,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_DottedHole_B1F",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

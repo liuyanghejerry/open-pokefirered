@@ -1,0 +1,88 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_Condominiums_Roof",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_Condominiums_Roof",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 5,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_Condominiums_Roof",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BLACK_BELT",
+   "x": 3,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_RoofRoom_EventScript_BlackBelt",
+   "flag": "0",
+   "text": "There is nothing that I don't know,\\nlike I wrote on the blackboard.\\pI know about the world of POK\u00e9MON\\nin your GAME BOY ADVANCE!\\pGet together with your friends and\\nenjoy trading POK\u00e9MON!"
+  },
+  {
+   "local_id": "LOCALID_EEVEE_POKEBALL",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",
+   "x": 7,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall",
+   "flag": "FLAG_HIDE_EEVEE_BALL"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_Condominiums_RoofRoom_EventScript_Blackboard",
+   "text": "POK\u00e9MON Lecture\\pPlaying with the Wireless Adapter"
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_Condominiums_RoofRoom_EventScript_Blackboard",
+   "text": "POK\u00e9MON Lecture\\pPlaying with the Wireless Adapter"
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_Condominiums_RoofRoom_EventScript_TMsPamphlet",
+   "text": "It's a pamphlet on TMs.\\p\u2026 \u2026\\pThere are fifty TMs in all.\\pThere are also seven HMs that\\ncan be used repeatedly.\\pSILPH CO."
+  }
+ ],
+ "connections": []
+}

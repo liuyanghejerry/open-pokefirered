@@ -1,0 +1,48 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SSAnne_B1F_Corridor",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_FISHER",
+   "x": 5,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "SSAnne_B1F_Room1_EventScript_Barny",
+   "flag": "0",
+   "trainer_id": "FISHERMAN_BARNY",
+   "text": "Darn!\\nI let that one get away!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SAILOR",
+   "x": 3,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "2",
+   "script": "SSAnne_B1F_Room1_EventScript_Phillip",
+   "flag": "0",
+   "trainer_id": "SAILOR_PHILLIP",
+   "text": "Argh!\\nBeaten by a kid!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

@@ -1,0 +1,113 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "SevenIsland",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "SevenIsland_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_SEVEN_ISLAND_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 11,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_OldMan",
+   "flag": "0",
+   "text": "On this island, different events\\noccur depending on connections.\\pWhat are those connections?\\pThey are for you to discover on\\nyour own."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SAILOR",
+   "x": 14,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_Sailor",
+   "flag": "0",
+   "text": "Did you ride a SEAGALLOP ferry\\nto get here?\\pThere are at least ten of those\\nhigh-speed ships.\\pI don't know where they all go,\\nthough."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BEAUTY",
+   "x": 4,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_Beauty",
+   "flag": "0",
+   "text": "If you're confident, you should\\ncheck out TRAINER TOWER."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's AGATHA!\\pIn her youth, AGATHA and PROF.\\nOAK were rivals who vied for\\lsupremacy as TRAINERS."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's AGATHA!\\pIn her youth, AGATHA and PROF.\\nOAK were rivals who vied for\\lsupremacy as TRAINERS."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

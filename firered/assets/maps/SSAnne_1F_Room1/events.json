@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "dest_map_name": "SSAnne_1F_Corridor",
+   "dest_warp_id": 6
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 2,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 2,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SSAnne_1F_Room1_EventScript_Gentleman",
+   "flag": "0",
+   "text": "Ssh\u2026!\\nI'm a GLOBAL POLICE agent.\\pI'm on the trail of TEAM ROCKET.\\nThey're up to nothing good!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

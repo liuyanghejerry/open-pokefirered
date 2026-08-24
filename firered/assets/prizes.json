@@ -1,0 +1,24 @@
+{
+ "CeladonCity_GameCorner_PrizeRoom": {
+  "items": {
+   "TM13": 4000,
+   "TM23": 3500,
+   "TM24": 4000,
+   "TM30": 4500,
+   "TM35": 4000,
+   "SMOKE_BALL": 800,
+   "MIRACLE_SEED": 1000,
+   "CHARCOAL": 1000,
+   "MYSTIC_WATER": 1000,
+   "YELLOW_FLUTE": 1600
+  },
+  "mons": {
+   "ABRA": 180,
+   "CLEFAIRY": 500,
+   "DRATINI": 2800,
+   "PINSIR": 2500,
+   "SCYTHER": 5500,
+   "PORYGON": 9999
+  }
+ }
+}

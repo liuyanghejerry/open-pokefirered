@@ -1,0 +1,96 @@
+{
+ "warps": [
+  {
+   "x": 12,
+   "y": 14,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland_Harbor",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 18,
+   "y": 6,
+   "elevation": 0,
+   "dest_map_name": "FiveIsland_PokemonCenter_1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 12,
+   "y": 6,
+   "elevation": 0,
+   "dest_map_name": "FiveIsland_House1",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 22,
+   "y": 9,
+   "elevation": 0,
+   "dest_map_name": "FiveIsland_House2",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_FISHER",
+   "x": 8,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_EventScript_Fisher",
+   "flag": "0",
+   "text": "It's been getting busier around\\nthese parts lately.\\pI haven't been catching many good\\nfish lately, either."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+   "x": 16,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_EventScript_BugCatcher",
+   "flag": "0",
+   "text": "Oh, this stinks. I wanted to play in\\nthe MEADOW.\\pBut they put up a weird building\\non it, so I can't play there."
+  },
+  {
+   "type": "clone",
+   "graphics_id": "OBJ_EVENT_GFX_CUT_TREE",
+   "x": 32,
+   "y": 9,
+   "target_local_id": "LOCALID_FIVE_ISLAND_MEADOW_BORDER_TREE",
+   "target_map": "MAP_FIVE_ISLAND_MEADOW"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 20,
+   "y": 8,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "FiveIsland_EventScript_IslandSign",
+   "text": "FIVE ISLAND\\nChrono Island: Where Time Goes"
+  }
+ ],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": -48,
+   "map_name": "FiveIsland_WaterLabyrinth"
+  },
+  {
+   "direction": "right",
+   "offset": 0,
+   "map_name": "FiveIsland_Meadow"
+  }
+ ]
+}

@@ -1,0 +1,170 @@
+{
+ "warps": [
+  {
+   "x": 2,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_Condominiums_2F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 4,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_Condominiums_Roof",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 12,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_Condominiums_Roof",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 11,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_Condominiums_2F",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_ROCKER",
+   "x": 0,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Programmer",
+   "flag": "0",
+   "text": "Me?\\nI'm the programmer!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 3,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Designer",
+   "flag": "0",
+   "text": "Is that right?\\pI'm the game designer!\\pFilling up your POK\u00e9DEX is tough,\\nbut don't quit!\\pWhen you finish, come tell me!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_POKE_MANIAC",
+   "x": 4,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_3F_EventScript_GraphicArtist",
+   "flag": "0",
+   "text": "I'm the graphic artist!\\nI drew you!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+   "x": 0,
+   "y": 13,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Writer",
+   "flag": "0",
+   "text": "I wrote the story!\\nIsn't ERIKA cute?\\pI like MISTY a lot, too!\\nOh, and SABRINA, I like her!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_Condominiums_3F_EventScript_DevelopmentRoomSign",
+   "text": "GAME FREAK Development Room"
+  },
+  {
+   "type": "sign",
+   "x": 1,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer1",
+   "text": "It's the game program! Messing with\\nit could bug out the game!"
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer2",
+   "text": "Someone's playing a game instead of\\nworking!"
+  },
+  {
+   "type": "sign",
+   "x": 1,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer3",
+   "text": "It's the script!\\nBetter not look at the ending!"
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_Condominiums_3F_EventScript_DevelopmentRoomSign",
+   "text": "GAME FREAK Development Room"
+  },
+  {
+   "type": "sign",
+   "x": 0,
+   "y": 12,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer3",
+   "text": "It's the script!\\nBetter not look at the ending!"
+  },
+  {
+   "type": "sign",
+   "x": 0,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer1",
+   "text": "It's the game program! Messing with\\nit could bug out the game!"
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "CeladonCity_Condominiums_3F_EventScript_Computer2",
+   "text": "Someone's playing a game instead of\\nworking!"
+  }
+ ],
+ "connections": []
+}

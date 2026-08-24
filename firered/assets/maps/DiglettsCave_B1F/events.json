@@ -1,0 +1,22 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 3,
+   "elevation": 3,
+   "dest_map_name": "DiglettsCave_NorthEntrance",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 82,
+   "y": 71,
+   "elevation": 3,
+   "dest_map_name": "DiglettsCave_SouthEntrance",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

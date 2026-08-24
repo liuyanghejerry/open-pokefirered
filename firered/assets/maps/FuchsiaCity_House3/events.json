@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 10
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 4,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_House3_EventScript_MoveDeleter",
+   "flag": "0",
+   "text": "Uh\u2026\\nOh, yes, I'm the MOVE DELETER.\\pI can make POK\u00e9MON forget their\\nmoves.\\pWould you like me to do that?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

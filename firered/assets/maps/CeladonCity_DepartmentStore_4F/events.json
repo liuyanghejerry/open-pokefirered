@@ -1,0 +1,103 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 1,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_Elevator",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 3,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_3F",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 9,
+   "y": 2,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_5F",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 6,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_4F_EventScript_Man",
+   "flag": "0",
+   "text": "I'm getting a present for my\\ngirlfriend.\\pI guess a POK\u00e9 DOLL will be it.\\nIt's the popular thing."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 10,
+   "y": 11,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_4F_EventScript_Youngster",
+   "flag": "0",
+   "text": "I heard something useful.\\pIf a wild POK\u00e9MON appears, you can\\ndistract it with a POK\u00e9 DOLL.\\pYou can run away while the wild\\nPOK\u00e9MON is distracted."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 3,
+   "y": 13,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 3,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_4F_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "CeladonCity_DepartmentStore_4F_Items"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_4F_EventScript_FloorSign",
+   "text": "Express yourself with gifts!\\n4F: WISE MAN GIFTS\\pEvolution Special!\\nElement STONES on sale now!"
+  }
+ ],
+ "connections": [],
+ "mart": [
+  "POKE_DOLL",
+  "RETRO_MAIL",
+  "FIRE_STONE",
+  "THUNDER_STONE",
+  "WATER_STONE",
+  "LEAF_STONE"
+ ],
+ "marts": {
+  "CeladonCity_DepartmentStore_4F_Items": [
+   "POKE_DOLL",
+   "RETRO_MAIL",
+   "FIRE_STONE",
+   "THUNDER_STONE",
+   "WATER_STONE",
+   "LEAF_STONE"
+  ]
+ }
+}

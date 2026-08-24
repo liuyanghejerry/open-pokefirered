@@ -1,0 +1,15 @@
+{
+ "warps": [
+  {
+   "x": 11,
+   "y": 15,
+   "elevation": 3,
+   "dest_map_name": "SevenIsland_TanobyRuins",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

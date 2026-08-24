@@ -1,0 +1,257 @@
+{
+ "warps": [
+  {
+   "x": 14,
+   "y": 14,
+   "elevation": 3,
+   "dest_map_name": "MtEmber_RubyPath_B5F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 4,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "MtEmber_RubyPath_B3F",
+   "dest_warp_id": 2
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleABC",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleABC",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleABC",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleGHI",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleGHI",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleGHI",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleMNO",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleMNO",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleMNO",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 3,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleTUV",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleTUV",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleTUV",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleDEF",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleDEF",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleDEF",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleJKL",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleJKL",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleJKL",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BraillePQRS",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 11,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BraillePeriod",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 11,
+   "y": 9,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleComma",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BraillePQRS",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BraillePQRS",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ",
+   "text": ""
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ",
+   "text": ""
+  }
+ ],
+ "connections": []
+}

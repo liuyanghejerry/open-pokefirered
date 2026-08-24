@@ -1,0 +1,90 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 10,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity",
+   "dest_warp_id": 9
+  },
+  {
+   "x": 4,
+   "y": 9,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity",
+   "dest_warp_id": 9
+  },
+  {
+   "x": 5,
+   "y": 10,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity",
+   "dest_warp_id": 9
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_WOMAN",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Hotel_EventScript_Receptionist",
+   "flag": "0",
+   "text": "POK\u00e9MON?\\nNo, this is a hotel for people.\\pWe're full up, unfortunately."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BEAUTY",
+   "x": 3,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Hotel_EventScript_Beauty",
+   "flag": "0",
+   "text": "I'm on vacation with my brother and\\nboyfriend.\\pCELADON is such a pretty city!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 9,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Hotel_EventScript_BeautyBoyfriend",
+   "flag": "0",
+   "text": "Why?\\nWhy did she bring her brother?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_BOY",
+   "x": 2,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_Hotel_EventScript_BeautyBrother",
+   "flag": "0",
+   "text": "Yippee! I'm on vacation!\\nMy sis brought me along! Awesome!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

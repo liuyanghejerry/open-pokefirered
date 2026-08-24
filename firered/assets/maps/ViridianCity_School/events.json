@@ -1,0 +1,108 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 0,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_SCHOOL_WOMAN",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_2",
+   "x": 6,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_School_EventScript_Woman",
+   "flag": "0",
+   "text": "Okay!\\pBe sure to read what's on the\\nblackboard carefully!"
+  },
+  {
+   "local_id": "LOCALID_SCHOOL_LASS",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 4,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_School_EventScript_Lass",
+   "flag": "0",
+   "text": "Whew! I'm trying to memorize all my\\nnotes."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "ViridianCity_School_EventScript_Notebook",
+   "text": "Let's check out the notebook.\\pFirst page\u2026\\pPOK\u00e9 BALLS are used to catch\\nPOK\u00e9MON.\\pUp to six POK\u00e9MON can be carried\\nin your party.\\pPeople who raise and battle\\nwith POK\u00e9MON are called TRAINERS."
+  },
+  {
+   "type": "sign",
+   "x": 5,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "ViridianCity_School_EventScript_Blackboard",
+   "text": "The blackboard lists POK\u00e9MON\\nSTATUS problems during battles."
+  },
+  {
+   "type": "sign",
+   "x": 4,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "ViridianCity_School_EventScript_Blackboard",
+   "text": "The blackboard lists POK\u00e9MON\\nSTATUS problems during battles."
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 2,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "ViridianCity_School_EventScript_PokemonJournal",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: PROF. OAK,\\nthe POK\u00e9MON Researcher!\\pPROF. OAK reportedly lives with his\\ngrandchildren DAISY and {RIVAL}."
+  },
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 2,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_NORTH",
+   "script": "ViridianCity_School_EventScript_PokemonJournal",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature: PROF. OAK,\\nthe POK\u00e9MON Researcher!\\pPROF. OAK reportedly lives with his\\ngrandchildren DAISY and {RIVAL}."
+  }
+ ],
+ "connections": []
+}

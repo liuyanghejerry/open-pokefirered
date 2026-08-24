@@ -1,0 +1,97 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 6
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 6
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "FuchsiaCity",
+   "dest_warp_id": 6
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "FuchsiaCity_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_FUCHSIA_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_PokemonCenter_1F_EventScript_Man",
+   "flag": "0",
+   "text": "You can't become a good TRAINER\\nwith just one strong POK\u00e9MON.\\pBut raising many POK\u00e9MON evenly\\nis no easy task, either."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 13,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_PokemonCenter_1F_EventScript_CooltrainerF",
+   "flag": "0",
+   "text": "There's a narrow trail west of\\nVIRIDIAN CITY.\\pIt goes to the POK\u00e9MON LEAGUE HQ.\\nThe HQ governs all TRAINERS."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 4,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FuchsiaCity_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "If you're working on a POK\u00e9DEX,\\nvisit the SAFARI ZONE.\\pAll sorts of rare POK\u00e9MON breed\\nthere."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

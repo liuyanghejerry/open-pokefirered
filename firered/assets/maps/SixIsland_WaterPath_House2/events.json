@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SixIsland_WaterPath",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MAN",
+   "x": 7,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP_AND_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SixIsland_WaterPath_House2_EventScript_Man",
+   "flag": "0",
+   "text": "My height is 67.0 inches on the\\nbutton.\\pI know it is this precisely because\\nmy neighbor measured me."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

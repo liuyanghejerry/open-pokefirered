@@ -1,0 +1,14 @@
+[package]
+name = "firered-app"
+version.workspace = true
+edition.workspace = true
+description = "FireRed/LeafGreen color demo app — showcases GBA-style 16-color rendering"
+
+[dependencies]
+firered-data = { path = "../firered-data" }
+dotzuki-engine = { workspace = true }
+dotzuki-renderer = { workspace = true }
+dotzuki-app = { workspace = true }
+log = "0.4"
+env_logger = "0.11"
+clap = { version = "4", features = ["derive"] }

@@ -1,0 +1,100 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SevenIsland",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "SevenIsland_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 6,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_Mart_EventScript_Lass",
+   "flag": "0",
+   "text": "POK\u00e9MON have personalities of their\\nown, just like people.\\pMy PIKACHU has a HASTY nature,\\nso it grew to be a speedy POK\u00e9MON."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_FISHER",
+   "x": 9,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_Mart_EventScript_Fisher",
+   "flag": "0",
+   "text": "I need to fish on SEVEN ISLAND.\\pThat will complete my fishing tour\\nof the SEVII ISLANDS.\\pI'd better stock up on some\\nPOK\u00e9 BALLS first, though."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_HIKER",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SevenIsland_Mart_EventScript_Hiker",
+   "flag": "0",
+   "text": "Okay, preparations are complete\\nfor me to explore the RUINS."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "ULTRA_BALL",
+  "GREAT_BALL",
+  "FULL_RESTORE",
+  "MAX_POTION",
+  "HYPER_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "ESCAPE_ROPE",
+  "MAX_REPEL"
+ ],
+ "marts": {
+  "SevenIsland_Mart_Items": [
+   "ULTRA_BALL",
+   "GREAT_BALL",
+   "FULL_RESTORE",
+   "MAX_POTION",
+   "HYPER_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "ESCAPE_ROPE",
+   "MAX_REPEL"
+  ]
+ }
+}

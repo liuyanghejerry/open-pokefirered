@@ -1,0 +1,171 @@
+{
+ "warps": [
+  {
+   "x": 11,
+   "y": 16,
+   "elevation": 3,
+   "dest_map_name": "IndigoPlateau_Exterior",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 4,
+   "y": 1,
+   "elevation": 3,
+   "dest_map_name": "PokemonLeague_LoreleisRoom",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 1,
+   "y": 14,
+   "elevation": 4,
+   "dest_map_name": "IndigoPlateau_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 0,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "IndigoPlateau_PokemonCenter_1F_Items"
+  },
+  {
+   "local_id": "LOCALID_LEAGUE_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 13,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GYM_GUY",
+   "x": 7,
+   "y": 14,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_GymGuy",
+   "flag": "0",
+   "text": "Yo!\\nChamp in the making!\\pAt the POK\u00e9MON LEAGUE, you will\\nface the ELITE FOUR all in a row.\\pIf you lose, you have to start all\\nover again!\\pThis is it!\\nGo for it!"
+  },
+  {
+   "local_id": "LOCALID_LEAGUE_DOOR_GUARD",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 5,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard",
+   "flag": "0",
+   "text": "From here on, you face the\\nELITE FOUR one by one.\\pIf you win, a door opens to the\\nnext TRAINER. Good luck!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BLACK_BELT",
+   "x": 23,
+   "y": 13,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_BlackBelt",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "AGATHA's GHOST-type POK\u00e9MON are\\nhorrifically terrifying in toughness.\\pI took my FIGHTING-type POK\u00e9MON\\nand raised them to the max.\\pI went at AGATHA feeling pretty\\nconfident, but she whupped us.\\pThat old lady's also got a really\\nshort fuse, too.\\pIt doesn't take anything to get\\nthat scary lady hollering."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 22,
+   "y": 9,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's LANCE!\\pLANCE's grandfather is thought to\\nbe the elder of a famous clan of\\ldragon masters."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_M",
+   "x": 16,
+   "y": 15,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_CooltrainerM",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "Maybe becoming an ELITE FOUR\\nmember is in the blood.\\pFrom what I've heard, LANCE has\\na cousin who's a GYM LEADER\\lsomewhere far away."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 23,
+   "y": 9,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "IndigoPlateau_PokemonCenter_1F_EventScript_PokemonJournal",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nELITE FOUR's LANCE!\\pLANCE's grandfather is thought to\\nbe the elder of a famous clan of\\ldragon masters."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "ULTRA_BALL",
+  "GREAT_BALL",
+  "FULL_RESTORE",
+  "MAX_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "MAX_REPEL"
+ ],
+ "marts": {
+  "IndigoPlateau_PokemonCenter_1F_Items": [
+   "ULTRA_BALL",
+   "GREAT_BALL",
+   "FULL_RESTORE",
+   "MAX_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "MAX_REPEL"
+  ]
+ }
+}

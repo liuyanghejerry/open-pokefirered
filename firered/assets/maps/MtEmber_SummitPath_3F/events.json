@@ -1,0 +1,22 @@
+{
+ "warps": [
+  {
+   "x": 2,
+   "y": 4,
+   "elevation": 0,
+   "dest_map_name": "MtEmber_SummitPath_2F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 11,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "MtEmber_Exterior",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

@@ -1,0 +1,143 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CinnabarIsland",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "CinnabarIsland",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 0,
+   "dest_map_name": "CinnabarIsland",
+   "dest_warp_id": 3
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "CinnabarIsland_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_CINNABAR_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_F",
+   "x": 2,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_CooltrainerF",
+   "flag": "0",
+   "text": "I came to visit the CINNABAR GYM,\\nbut the door is locked tight.\\pThere should be a key for it\\nsomewhere.\\pCould it be in that burned-out\\nmansion?\\pThe GYM LEADER's friend used to\\nlive there, they say."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 9,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "Do you have lots of friends?\\pLinking up with the usual friends\\nis fun, of course.\\pBut how about visiting the\\nUNION ROOM every so often?\\pWho knows, you may end up making\\nnew friends.\\pI think it would be worth your time\\nto check the UNION ROOM."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 14,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "POK\u00e9MON can still learn techniques\\nafter canceling evolution.\\pEvolution can wait until new moves\\nhave been learned."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_PokemonJournalMrFuji",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nMR. FUJI of POK\u00e9MON HOUSE!\\pEditor: The shy MR. FUJI turned\\ndown our interview requests.\\pHe is a kindly man who is adored\\nand respected in LAVENDER TOWN."
+  },
+  {
+   "type": "object",
+   "graphics_id": "0",
+   "x": 3,
+   "y": 1,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_INVISIBLE",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_PokemonJournalMrFuji",
+   "flag": "FLAG_HIDE_POSTGAME_GOSSIPERS",
+   "text": "POK\u00e9MON JOURNAL\\pSpecial Feature:\\nMR. FUJI of POK\u00e9MON HOUSE!\\pEditor: The shy MR. FUJI turned\\ndown our interview requests.\\pHe is a kindly man who is adored\\nand respected in LAVENDER TOWN."
+  },
+  {
+   "local_id": "LOCALID_CINNABAR_POKEMON_CENTER_BILL",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BILL",
+   "x": 11,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonCenter_1F_EventScript_Bill",
+   "flag": "FLAG_HIDE_CINNABAR_POKECENTER_BILL",
+   "text": "BILL: Hey, you kept me waiting!\\nReady to set sail to ONE ISLAND?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

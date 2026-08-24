@@ -1,0 +1,23 @@
+{
+ "map_name": "CinnabarIsland_PokemonLab_Entrance",
+ "map_id": "MAP_CINNABAR_ISLAND_POKEMON_LAB_ENTRANCE",
+ "layout_id": "LAYOUT_CINNABAR_ISLAND_POKEMON_LAB_ENTRANCE",
+ "map_width": 28,
+ "map_height": 11,
+ "border_width": 2,
+ "border_height": 2,
+ "num_tiles_in_primary": 640,
+ "secondary_tile_count": 112,
+ "primary_metatile_count": 640,
+ "secondary_metatile_count": 175,
+ "num_palettes": 13,
+ "num_pals_in_primary": 7,
+ "primary_tileset": "gTileset_Building",
+ "secondary_tileset": "gTileset_Lab",
+ "music": "MUS_CINNABAR",
+ "weather": "WEATHER_NONE",
+ "map_type": "MAP_TYPE_INDOOR",
+ "allow_running": false,
+ "allow_cycling": false,
+ "show_map_name": false
+}

@@ -1,0 +1,22 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 11,
+   "y": 5,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_Fork",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

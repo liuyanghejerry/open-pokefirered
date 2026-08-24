@@ -1,0 +1,141 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 5,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 6,
+   "y": 10,
+   "elevation": 3,
+   "dest_map_name": "VermilionCity",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 5,
+   "y": 4,
+   "elevation": 4,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_Chairman",
+   "flag": "0",
+   "text": "I chair the POK\u00e9MON Fan Club!\\pI raise more than a hundred\\nPOK\u00e9MON!\\pI'm very fussy when it comes to\\nPOK\u00e9MON! I surely am!\\pSo\u2026\\pDid you come visit to hear about\\nmy POK\u00e9MON?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WORKER_F",
+   "x": 6,
+   "y": 4,
+   "elevation": 4,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_WorkerF",
+   "flag": "0",
+   "text": "Our CHAIRMAN is very vocal about\\nPOK\u00e9MON."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PIKACHU",
+   "x": 7,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_Pikachu",
+   "flag": "0",
+   "text": "PIKACHU: Chu! Pikachu!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SEEL",
+   "x": 4,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_Seel",
+   "flag": "0",
+   "text": "SEEL: Kyuoo!"
+  },
+  {
+   "local_id": "LOCALID_POKEMON_FAN_CLUB_WOMAN",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+   "x": 4,
+   "y": 5,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_Woman",
+   "flag": "0",
+   "text": "I just adore my SEEL!\\nIt's so lovable!\\pIt squeals, \u201cKyuuuh,\u201d when I\\nhug it!"
+  },
+  {
+   "local_id": "LOCALID_POKEMON_FAN_CLUB_FAT_MAN",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+   "x": 7,
+   "y": 5,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "VermilionCity_PokemonFanClub_EventScript_FatMan",
+   "flag": "0",
+   "text": "Won't you admire my PIKACHU's\\nadorable tail?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 2,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "VermilionCity_PokemonFanClub_EventScript_RulesSign1",
+   "text": "Let's all listen politely to other\\nTRAINERS!"
+  },
+  {
+   "type": "sign",
+   "x": 9,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "VermilionCity_PokemonFanClub_EventScript_RulesSign2",
+   "text": "If someone brags, brag right back!"
+  }
+ ],
+ "connections": []
+}

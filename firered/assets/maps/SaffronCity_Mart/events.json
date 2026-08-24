@@ -1,0 +1,93 @@
+{
+ "warps": [
+  {
+   "x": 3,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 5
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "SaffronCity",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 2,
+   "y": 3,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_Mart_EventScript_Clerk",
+   "flag": "0",
+   "mart_label": "SaffronCity_Mart_Items"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 1,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_Mart_EventScript_Youngster",
+   "flag": "0",
+   "text": "MAX REPEL keeps weaker POK\u00e9MON\\nfrom appearing.\\pMAX REPEL stays effective longer\\nthan SUPER REPEL."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LASS",
+   "x": 9,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_UP_AND_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "SaffronCity_Mart_EventScript_Lass",
+   "flag": "0",
+   "text": "REVIVE is costly, but it revives\\nfainted POK\u00e9MON!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": [],
+ "mart": [
+  "GREAT_BALL",
+  "HYPER_POTION",
+  "REVIVE",
+  "FULL_HEAL",
+  "ESCAPE_ROPE",
+  "MAX_REPEL"
+ ],
+ "marts": {
+  "SaffronCity_Mart_Items": [
+   "GREAT_BALL",
+   "HYPER_POTION",
+   "REVIVE",
+   "FULL_HEAL",
+   "ESCAPE_ROPE",
+   "MAX_REPEL"
+  ]
+ }
+}

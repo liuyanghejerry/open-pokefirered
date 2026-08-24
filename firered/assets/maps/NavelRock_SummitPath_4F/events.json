@@ -1,0 +1,22 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 4,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_SummitPath_3F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 2,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "NavelRock_SummitPath_5F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

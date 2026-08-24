@@ -1,0 +1,31 @@
+{
+ "warps": [
+  {
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "dest_map_name": "FiveIsland",
+   "dest_warp_id": 3
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 2,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 2,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "FiveIsland_House2_EventScript_OldMan",
+   "flag": "0",
+   "text": "That MEADOW has belonged to our\\nfamily for generations.\\pI should have had a giant mansion\\nbuilt on it.\\pIt would be preferable to having\\nthose thugs run wild on it!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

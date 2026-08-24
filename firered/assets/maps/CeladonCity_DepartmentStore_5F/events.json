@@ -1,0 +1,128 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 1,
+   "elevation": 0,
+   "dest_map_name": "CeladonCity_DepartmentStore_Elevator",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 9,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_DepartmentStore_4F",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 3,
+   "y": 2,
+   "elevation": 3,
+   "dest_map_name": "CeladonCity_DepartmentStore_Roof",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 11,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_5F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "POK\u00e9MON stat enhancers can be\\nbought only here.\\pHP UP increases the base HP of a\\nPOK\u00e9MON.\\pCALCIUM raises the base SP. ATK\\nstat of one POK\u00e9MON.\\pZINC boosts the base SP. DEF stat\\nof one POK\u00e9MON.\\pCARBOS enhances the base SPEED\\nstat."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SAILOR",
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_5F_EventScript_Sailor",
+   "flag": "0",
+   "text": "I'm here for POK\u00e9MON stat\\nenhancers.\\pPROTEIN increases the base ATTACK\\npower.\\pIRON increases the base DEFENSE\\nstat."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 1,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 2,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_5F_EventScript_ClerkXItems",
+   "flag": "0",
+   "mart_label": "CeladonCity_DepartmentStore_5F_XItems"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLERK",
+   "x": 1,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 2,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeladonCity_DepartmentStore_5F_EventScript_ClerkVitamins",
+   "flag": "0",
+   "mart_label": "CeladonCity_DepartmentStore_5F_Vitamins"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 8,
+   "y": 1,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeladonCity_DepartmentStore_5F_EventScript_FloorSign",
+   "text": "5F: DRUGSTORE"
+  }
+ ],
+ "connections": [],
+ "mart": [
+  "X_ATTACK",
+  "X_DEFEND",
+  "X_SPEED",
+  "X_SPECIAL",
+  "X_ACCURACY",
+  "GUARD_SPEC",
+  "DIRE_HIT"
+ ],
+ "marts": {
+  "CeladonCity_DepartmentStore_5F_XItems": [
+   "X_ATTACK",
+   "X_DEFEND",
+   "X_SPEED",
+   "X_SPECIAL",
+   "X_ACCURACY",
+   "GUARD_SPEC",
+   "DIRE_HIT"
+  ],
+  "CeladonCity_DepartmentStore_5F_Vitamins": [
+   "HP_UP",
+   "PROTEIN",
+   "IRON",
+   "CALCIUM",
+   "ZINC",
+   "CARBOS"
+  ]
+ }
+}

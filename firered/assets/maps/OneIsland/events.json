@@ -1,0 +1,112 @@
+{
+ "warps": [
+  {
+   "x": 14,
+   "y": 5,
+   "elevation": 0,
+   "dest_map_name": "OneIsland_PokemonCenter_1F",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 19,
+   "y": 9,
+   "elevation": 0,
+   "dest_map_name": "OneIsland_House1",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 8,
+   "y": 11,
+   "elevation": 0,
+   "dest_map_name": "OneIsland_House2",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 12,
+   "y": 18,
+   "elevation": 3,
+   "dest_map_name": "OneIsland_Harbor",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_ONE_ISLAND_BILL",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BILL",
+   "x": 12,
+   "y": 16,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "0x0",
+   "flag": "FLAG_HIDE_ONE_ISLAND_BILL"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+   "x": 16,
+   "y": 12,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "OneIsland_EventScript_OldMan",
+   "flag": "0",
+   "text": "Here we are on an island smack in\\nthe middle of nowhere.\\pWe're lucky to have an upstanding\\nyoung man like CELIO here.\\pMy granddaughter was in a tizzy\\nover CELIO's friend.\\pSomething about a famous\\nPOK\u00e9MANIAC?\\pI'm not sure what that means, but\\nCELIO is quite the man!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 13,
+   "y": 9,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN_AND_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "OneIsland_EventScript_BaldingMan",
+   "flag": "0",
+   "text": "Hi, sight-seeing, are you?\\nIsn't the warm climate here great?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 14,
+   "y": 13,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "OneIsland_EventScript_IslandSign",
+   "text": "ONE ISLAND\\nFriends Gather at Knot Island"
+  },
+  {
+   "type": "sign",
+   "x": 15,
+   "y": 6,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "OneIsland_EventScript_PokemonNetCenterSign",
+   "text": "Expanding the POK\u00e9MON World!\\nPOK\u00e9MON NET CENTER"
+  }
+ ],
+ "connections": [
+  {
+   "direction": "down",
+   "offset": 0,
+   "map_name": "OneIsland_TreasureBeach"
+  },
+  {
+   "direction": "right",
+   "offset": -120,
+   "map_name": "OneIsland_KindleRoad"
+  }
+ ]
+}

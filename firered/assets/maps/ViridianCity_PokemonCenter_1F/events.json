@@ -1,0 +1,97 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "ViridianCity",
+   "dest_warp_id": 0
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "ViridianCity_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_VIRIDIAN_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_PokemonCenter_1F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "Please feel free to use that PC in\\nthe corner.\\pThe receptionist told me so.\\nIt's so kind of her!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_PokemonCenter_1F_EventScript_Boy",
+   "flag": "0",
+   "text": "There's a POK\u00e9MON CENTER in every\\ntown ahead.\\pThey charge no money, so don't\\nbe shy about healing POK\u00e9MON."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 2,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "ViridianCity_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "POK\u00e9MON CENTERS heal your tired,\\nhurt, or fainted POK\u00e9MON.\\pThey make all POK\u00e9MON completely\\nhealthy."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

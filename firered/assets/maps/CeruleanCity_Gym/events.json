@@ -1,0 +1,112 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 18,
+   "elevation": 3,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 8,
+   "y": 18,
+   "elevation": 3,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 4
+  },
+  {
+   "x": 9,
+   "y": 18,
+   "elevation": 3,
+   "dest_map_name": "CeruleanCity",
+   "dest_warp_id": 4
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SWIMMER_M_WATER",
+   "x": 10,
+   "y": 12,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "1",
+   "script": "CeruleanCity_Gym_EventScript_Luis",
+   "flag": "0",
+   "trainer_id": "SWIMMER_MALE_LUIS",
+   "text": "That can't be!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_PICNICKER",
+   "x": 4,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NORMAL",
+   "trainer_sight_or_berry_tree_id": "4",
+   "script": "CeruleanCity_Gym_EventScript_Diana",
+   "flag": "0",
+   "trainer_id": "PICNICKER_DIANA",
+   "text": "You overwhelmed me!"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_MISTY",
+   "x": 8,
+   "y": 6,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_Gym_EventScript_Misty",
+   "flag": "0",
+   "trainer_id": "LEADER_MISTY",
+   "text": "Wow!\\nYou're too much!\\pAll right!\\pYou can have the CASCADEBADGE to\\nshow you beat me."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GYM_GUY",
+   "x": 7,
+   "y": 16,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CeruleanCity_Gym_EventScript_GymGuy",
+   "flag": "0",
+   "text": "Yo!\\nChamp in the making!\\pLet me give you some advice!\\pThe LEADER, MISTY, is a pro who\\nuses WATER-type POK\u00e9MON.\\pYou can drain all their water with\\nGRASS-type POK\u00e9MON.\\pOr, you might use ELECTRIC-type\\nPOK\u00e9MON and zap them!"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 6,
+   "y": 17,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeruleanCity_Gym_EventScript_GymStatue",
+   "text": "CERULEAN POK\u00e9MON GYM\\nLEADER: MISTY\\pWINNING TRAINERS:\\n{RIVAL}"
+  },
+  {
+   "type": "sign",
+   "x": 10,
+   "y": 17,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "CeruleanCity_Gym_EventScript_GymStatue",
+   "text": "CERULEAN POK\u00e9MON GYM\\nLEADER: MISTY\\pWINNING TRAINERS:\\n{RIVAL}"
+  }
+ ],
+ "connections": []
+}

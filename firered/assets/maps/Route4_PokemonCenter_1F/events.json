@@ -1,0 +1,126 @@
+{
+ "warps": [
+  {
+   "x": 6,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "Route4",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 7,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "Route4",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 8,
+   "y": 8,
+   "elevation": 3,
+   "dest_map_name": "Route4",
+   "dest_warp_id": 2
+  },
+  {
+   "x": 1,
+   "y": 6,
+   "elevation": 4,
+   "dest_map_name": "Route4_PokemonCenter_2F",
+   "dest_warp_id": 0
+  }
+ ],
+ "objects": [
+  {
+   "local_id": "LOCALID_ROUTE4_NURSE",
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_NURSE",
+   "x": 7,
+   "y": 2,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_Nurse",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BALDING_MAN",
+   "x": 1,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_MagikarpSalesman",
+   "flag": "0"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+   "x": 12,
+   "y": 5,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_Gentleman",
+   "flag": "0",
+   "text": "TEAM ROCKET attacks CERULEAN\\ncitizens\u2026\\pNot a day goes by without TEAM\\nROCKET being in the news."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 5,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_Boy",
+   "flag": "0",
+   "text": "Okay, set six POK\u00e9 BALLS in my\\nbelt\u2026\\pYeah, that'll do it. At most, you\\ncan have six POK\u00e9MON with you."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+   "x": 14,
+   "y": 4,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_Youngster",
+   "flag": "0",
+   "text": "Sometimes, you'll have too many\\nPOK\u00e9MON with you to add any more.\\pIn that case, you should just\\nstore some using any PC."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_CLIPBOARD",
+   "x": 12,
+   "y": 6,
+   "elevation": 0,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "Route4_PokemonCenter_1F_EventScript_Newspaper",
+   "flag": "0",
+   "text": "It's a newspaper."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

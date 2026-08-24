@@ -1,0 +1,46 @@
+{
+ "warps": [
+  {
+   "x": 7,
+   "y": 9,
+   "elevation": 3,
+   "dest_map_name": "CinnabarIsland_PokemonLab_Entrance",
+   "dest_warp_id": 5
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 11,
+   "y": 8,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_UP",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett",
+   "flag": "0",
+   "text": "I'm looking for the POK\u00e9MON\\n{STR_VAR_1}!\\pWanna trade one for my\\n{STR_VAR_2}?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_SCIENTIST",
+   "x": 12,
+   "y": 3,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_FossilScientist",
+   "flag": "0",
+   "text": "Hiya!\\pI am important doctor.\\nYes, very much so, indeed.\\pHere, I study rare POK\u00e9MON fossils.\\nAll the time, I study.\\pYou!\\nHave you a fossil for me?"
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [],
+ "connections": []
+}

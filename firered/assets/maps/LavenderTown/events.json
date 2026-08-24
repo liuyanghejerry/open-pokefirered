@@ -1,0 +1,149 @@
+{
+ "warps": [
+  {
+   "x": 18,
+   "y": 6,
+   "elevation": 0,
+   "dest_map_name": "PokemonTower_1F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 6,
+   "y": 5,
+   "elevation": 0,
+   "dest_map_name": "LavenderTown_PokemonCenter_1F",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 10,
+   "y": 11,
+   "elevation": 0,
+   "dest_map_name": "LavenderTown_VolunteerPokemonHouse",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 5,
+   "y": 16,
+   "elevation": 0,
+   "dest_map_name": "LavenderTown_House1",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 10,
+   "y": 16,
+   "elevation": 0,
+   "dest_map_name": "LavenderTown_House2",
+   "dest_warp_id": 1
+  },
+  {
+   "x": 20,
+   "y": 15,
+   "elevation": 0,
+   "dest_map_name": "LavenderTown_Mart",
+   "dest_warp_id": 1
+  }
+ ],
+ "objects": [
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_LITTLE_GIRL",
+   "x": 19,
+   "y": 10,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+   "movement_range_x": 2,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_EventScript_LittleGirl",
+   "flag": "0",
+   "text": "Do you believe in ghosts?"
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_WORKER_M",
+   "x": 12,
+   "y": 12,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_EventScript_WorkerM",
+   "flag": "0",
+   "text": "This town is known as the grave\\nsite of POK\u00e9MON.\\pMemorial services are held in\\nPOK\u00e9MON TOWER."
+  },
+  {
+   "type": "object",
+   "graphics_id": "OBJ_EVENT_GFX_BOY",
+   "x": 10,
+   "y": 7,
+   "elevation": 3,
+   "movement_type": "MOVEMENT_TYPE_FACE_LEFT_AND_RIGHT",
+   "movement_range_x": 1,
+   "movement_range_y": 1,
+   "trainer_type": "TRAINER_TYPE_NONE",
+   "trainer_sight_or_berry_tree_id": "0",
+   "script": "LavenderTown_EventScript_Boy",
+   "flag": "0",
+   "text": "Ghosts appeared in POK\u00e9MON TOWER.\\pI think they're the spirits of\\nPOK\u00e9MON that the ROCKETS killed."
+  }
+ ],
+ "coord_events": [],
+ "bg_events": [
+  {
+   "type": "sign",
+   "x": 12,
+   "y": 4,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_EventScript_SilphScopeNotice",
+   "text": "New SILPH SCOPE!\\nMake the Invisible Plain to See!\\pSILPH CO."
+  },
+  {
+   "type": "sign",
+   "x": 15,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_EventScript_TownSign",
+   "text": "LAVENDER TOWN\\nThe Noble Purple Town"
+  },
+  {
+   "type": "sign",
+   "x": 21,
+   "y": 7,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_EventScript_PokemonTowerSign",
+   "text": "POK\u00e9MON TOWER\\nBecalm the Spirits of POK\u00e9MON"
+  },
+  {
+   "type": "sign",
+   "x": 7,
+   "y": 11,
+   "elevation": 0,
+   "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+   "script": "LavenderTown_EventScript_VolunteerHouseSign",
+   "text": "LAVENDER VOLUNTEER\\nPOK\u00e9MON HOUSE"
+  }
+ ],
+ "connections": [
+  {
+   "direction": "up",
+   "offset": 0,
+   "map_name": "Route10"
+  },
+  {
+   "direction": "down",
+   "offset": 0,
+   "map_name": "Route12"
+  },
+  {
+   "direction": "left",
+   "offset": 0,
+   "map_name": "Route8"
+  }
+ ]
+}
