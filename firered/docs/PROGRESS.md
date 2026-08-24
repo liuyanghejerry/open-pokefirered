@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M255 枯根票检与红莲门锁）**：255 个里程碑（M1 资产管线 → M255
-票检/门锁），327 测试全绿（app 258 + data 69），构建零警告。**累积完成面**：
+**当前状态（M256 游戏中心海报暗门）**：256 个里程碑（M1 资产管线 → M256
+海报暗门），328 测试全绿（app 259 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,25 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十六轮：游戏中心海报暗门）
+
+- [x] 256. 玉虹游戏中心海报开关 → 火箭基地暗门（FRLG poster setmetatile）
+  - [x] **OnLoad 隐藏**：进图时 (15..17,2) 楼梯瓦片替换为
+      Floor_ShadeFull（0x292，无 warp 行为）——此前地图数据天生
+      "已开"，未按开关也能直接走进火箭基地；new()/enter_map 两路
+      均处理（旗标 opened_rocket_hideout 进存档）
+  - [x] **海报开关**（EventScript_Poster，(11,1)）：A 键推开关 →
+      setmetatile 精确复刻（15,2=Floor_StairsTop 可走/0x6E 站立
+      warp；16-17,2 楼梯可视为阻挡；16-17,3 紫墙楼梯阻挡——对齐
+      参考第四参 collision）+ 参考文本（"A switch behind the
+      poster!? Let's push it!"）
+  - [x] **走入 warp**：(15,2) 踏入即进 RocketHideout_B1F（行为
+      0x6E 已在 standing warp 集）；既有 Giovanni/SILPH SCOPE 链
+      不变（测试适配先按开关）
+  - [x] 测试：poster_opens_rocket_hideout_stairs（隐藏→开关→
+      走入 B1F 全链）、rocket_hideout_giovanni_and_scope 适配；
+      259+69=328 全绿
 
 ## 里程碑（第二百五十五轮：枯根票检与红莲门锁）
 

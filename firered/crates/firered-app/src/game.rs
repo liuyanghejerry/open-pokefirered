@@ -1379,6 +1379,12 @@ impl FireRedGame {
             .clone();
         // Silph doors lock/unlock on entry (no flags at fresh-game time).
         apply_silph_doors(&mut map, &[]);
+        // Game Corner stairwell hides under floor until the poster switch.
+        if map.name() == "CeladonCity_GameCorner" {
+            map.set_block(15, 2, 0x0292); // Floor_ShadeFull (OnLoad setmetatile)
+            map.set_block(16, 2, 0x0292);
+            map.set_block(17, 2, 0x0292);
+        }
         let events = MapEvents::parse(map.events_json()).map_err(|e| e.to_string())?;
         let player = SpriteSheet::player();
 
@@ -2422,6 +2428,25 @@ impl FireRedGame {
         self.bike_riding = false;
         let mut map = self.registry.get(map_name).clone();
         apply_silph_doors(&mut map, &self.story_flags);
+        // Game Corner stairwell (FRLG OnLoad setmetatile): hidden under
+        // floor tiles until the poster switch is pushed.
+        if map_name == "CeladonCity_GameCorner" {
+            if !self.story_flags.iter().any(|f| f == "opened_rocket_hideout") {
+                map.set_block(15, 2, 0x0292); // Floor_ShadeFull
+                map.set_block(16, 2, 0x0292);
+                map.set_block(17, 2, 0x0292);
+            } else {
+                for &(bx, by, block) in &[
+                    (15i32, 2i32, 0x029Du16),
+                    (16, 2, 0x129E),
+                    (17, 2, 0x129F),
+                    (16, 3, 0x12A6),
+                    (17, 3, 0x12A7),
+                ] {
+                    map.set_block(bx, by, block);
+                }
+            }
+        }
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
         self.map_banner = if self.map.show_map_name() {
@@ -5576,9 +5601,23 @@ mod tests {
     /// boss fight that reveals it.
     #[test]
     fn rocket_hideout_giovanni_and_scope() {
-        let mut g = game_on("CeladonCity_GameCorner", 14, 2);
-        // The back-door pad (15,2) is a walkable standing warp (beh 0x6E) —
-        // step right onto it.
+        let mut g = game_on("CeladonCity_GameCorner", 11, 2);
+        // Open the back door: press the poster switch (FRLG poster scene).
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        g.update(&input);
+        input.release(GbButton::Up);
+        press(&mut g, GbButton::A);
+        for _ in 0..10 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        // The back-door pad (15,2) is now a walkable standing warp (0x6E).
+        g.teleport(13, 2);
+        step(&mut g, GbButton::Right, STEP);
         step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.map.name(), "RocketHideout_B1F");
         g.teleport(17, 3);
@@ -6249,6 +6288,39 @@ mod tests {
         g2.bag.add("SECRET_KEY", 1);
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "key opens the gym");
+    }
+
+    /// Game Corner poster: pushing the switch opens the stairwell blocks
+    /// into the Rocket Hideout (setmetatile semantics from the reference).
+    #[test]
+    fn poster_opens_rocket_hideout_stairs() {
+        let mut g = game_on("CeladonCity_GameCorner", 11, 2);
+        // The stair tile starts hidden under plain floor before the switch
+        // (OnLoad setmetatile: Floor_ShadeFull, no warp behavior).
+        assert_ne!(g.map.behavior_at(15, 2), 0x6E, "stair hidden pre-switch");
+        assert!(g.map.is_blocked(15, 2) == false);
+        // Face the poster at (11,1) and press A.
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        g.update(&input);
+        input.release(GbButton::Up);
+        assert_eq!(g.actor.tile(), (11, 2));
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "poster text");
+        assert!(g.story_flags.iter().any(|f| f == "opened_rocket_hideout"));
+        assert!(!g.map.is_blocked(15, 2), "stair top walkable");
+        // Close the poster text, then approach along walkable row 2.
+        for _ in 0..10 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        g.teleport(13, 2);
+        step(&mut g, GbButton::Right, STEP); // (14,2)
+        step(&mut g, GbButton::Right, STEP); // (15,2) — warp fires
+        assert_eq!(g.map.name(), "RocketHideout_B1F", "stairs lead to the hideout");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
@@ -10406,6 +10478,31 @@ His machine began to hum!".into(),
                     }
                     return;
                 }
+            }
+            // Game Corner poster (FRLG EventScript_Poster): pushing the
+            // switch behind it opens the stairwell into the Rocket Hideout
+            // (setmetatile stairs at 15..17, 2..3; metatile labels from
+            // metatile_labels.h, collision bits preserved per the script's
+            // fourth argument).
+            if let Some(sign) = self.events.bg_at(fx, fy) {
+                if sign.script == "CeladonCity_GameCorner_EventScript_Poster"
+                    && !self.story_flags.iter().any(|f| f == "opened_rocket_hideout")
+                {
+                    self.story_flags.push("opened_rocket_hideout".into());
+                    // (block = metatile | collision<<10; the script's fourth
+                    // arg is the collision: 15,2 walkable stair top, the rest
+                    // drawn as stairs/wall but blocked.)
+                    for &(bx, by, block) in &[
+                        (15u32, 2u32, 0x029Du16), // Floor_StairsTop, walkable
+                        (16, 2, 0x129E),          // StairsTop, blocked
+                        (17, 2, 0x129F),          // StairsBottom, blocked
+                        (16, 3, 0x12A6),          // PurpleWall_StairsTop
+                        (17, 3, 0x12A7),          // PurpleWall_stairsBottom
+                    ] {
+                        self.map.set_block(bx as i32, by as i32, block);
+                    }
+                }
+                // (fall through to the poster text below)
             }
             // Player's house TV (FRLG EventScript_TV): facing north reads the
             // movie; any other side gets the wrong-side line.
