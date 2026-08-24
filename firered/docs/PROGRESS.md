@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M256 游戏中心海报暗门）**：256 个里程碑（M1 资产管线 → M256
-海报暗门），328 测试全绿（app 259 + data 69），构建零警告。**累积完成面**：
+**当前状态（M258 Saffron 门禁 TEA 链）**：258 个里程碑（M1 资产管线 → M258
+TEA 门禁），329 测试全绿（app 260 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,23 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十八轮：Saffron 门禁 TEA 链）
+
+- [x] 258. 玉虹公寓茶妇人 TEA → Saffron 门屋卫兵放行（FRLG 全链）
+  - [x] **审计先行（M257 计划项）**：薰衣草镇/宝可梦塔/志愿者之家无
+      coord 触发，Fuji/Poke Flute/Marowak 链 M51 已对齐——无需返工
+  - [x] **茶妇人**（CeladonCity_Condominiums_1F EventScript_TeaWoman，
+      (2,9)）："Try this instead" → TEA 入包 + 获得句 + 赞茶句；复访
+      转 MyDearMonsKeepMeCompany；修复对象 item 字段误入地面拾取
+      分支（guard 列表加 TeaWoman）
+  - [x] **门屋卫兵**（Route7/8 Entrance GuardTrigger，(6,4..6)）：无
+      TEA 递交时 "I'm on guard duty. Gee, I'm thirsty...the road's
+      closed." + 推回；递交 TEA（消耗）→ "Glug glug...You can go
+      on through" + "share this TEA with the other guards"——
+      guards_given_tea 旗标开全部门屋（参考 FLAG_GOT_TEA 语义）
+  - [x] 测试：tea_opens_saffron_gates（赠茶一次性→无茶拦→递交放行
+      三段）；260+69=329 全绿
 
 ## 里程碑（第二百五十六轮：游戏中心海报暗门）
 
