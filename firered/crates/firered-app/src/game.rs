@@ -1329,6 +1329,8 @@ pub struct FireRedGame {
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
+    /// Oak's intercept dialogue finished: warp into his lab (starter scene).
+    pending_oak_lab_warp: bool,
     /// Story flag to set when the scripted wild battle in flight is WON
     /// (Pokemon Tower ghost Marowak -> "marowak_calmed").
     pub story_battle: Option<&'static str>,
@@ -1407,13 +1409,8 @@ impl FireRedGame {
             icons: firered_data::IconDb::load(&Pokedex::load()),
             rng: EncounterRng::new(0x1F2E3D4C),
             last_behavior: 0,
-            party: vec![Mon::new(
-                &Pokedex::load(),
-                "CHARMANDER",
-                5,
-                &["SCRATCH", "GROWL"],
-            )],
-            bag: firered_data::Bag::starter(),
+            party: Vec::new(), // empty until Oak's starter (decomp ZeroPlayerPartyMons)
+            bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
             defeated_trainers: Vec::new(),
             picked_items: Vec::new(),
             cut_trees: Vec::new(),
@@ -1447,6 +1444,7 @@ impl FireRedGame {
             notice: None,
             map_banner: None,
             pending_encounter: None,
+            pending_oak_lab_warp: false,
             story_battle: None,
             battle: None,
             menu: None,
@@ -1650,6 +1648,9 @@ impl FireRedGame {
     /// Use bag slot `index` on the lead mon (overworld BAG page). Returns the
     /// feedback message; the item is consumed only when it has an effect.
     fn use_bag_item_on_lead(&mut self, index: usize) -> String {
+        if self.party.is_empty() {
+            return "You have no POKéMON!".into();
+        }
         let Some((name, _)) = self.bag.slots.get(index) else {
             return String::new();
         };
@@ -1916,6 +1917,10 @@ impl FireRedGame {
     /// display name uses "<CLASS> <NAME>" (gym leaders show their name only,
     /// e.g. "BROCK").
     fn start_trainer_battle(&mut self, trainer_id: &str) {
+        // Pre-starter guard: with no POKéMON the player can't battle anyone.
+        if self.party.is_empty() {
+            return;
+        }
         let db = firered_data::TrainerDb::load();
         let mons = db.build_party(&self.pokedex, trainer_id);
         if mons.is_empty() {
@@ -2013,6 +2018,9 @@ impl FireRedGame {
     /// sight trainer that faces the player — no wall between — challenges the
     /// player. Returns the trainer id if a battle should start.
     fn check_sight_trainer(&self) -> Option<String> {
+        if self.party.is_empty() {
+            return None; // no POKéMON: trainers don't challenge yet
+        }
         let (px, py) = self.actor.tile();
         for npc in &self.npcs {
             let Some(tid) = npc.trainer_id.clone() else { continue };
@@ -2079,6 +2087,9 @@ impl FireRedGame {
     }
 
     pub fn grant_exp(&mut self, species: String, level: u8) {
+        if self.party.is_empty() {
+            return;
+        }
         let g = firered_data::Growth::load();
         let dex = &self.pokedex;
         let Some(sp) = dex.species(&species) else { return };
@@ -2508,6 +2519,25 @@ impl FireRedGame {
             }
             return;
         }
+
+        // Oak's grass intercept (FRLG PalletTown_EventScript_OakTrigger*):
+        // heading for the tall-grass north exit with no POKéMON of your own,
+        // Oak stops you and leads you to the lab. The reference walks Oak in
+        // and warps into the starter scene; here the trigger plays his lines
+        // and sends the player to the lab door.
+        if self.map.name() == "PalletTown"
+            && matches!((x, y), (12, 1) | (13, 1))
+            && self.party.is_empty()
+            && !self.story_flags.iter().any(|f| f == "oak_intercept_done")
+        {
+            self.story_flags.push("oak_intercept_done".into());
+            self.actor.set_facing(Direction::Down);
+            self.dialogue = Some(Dialogue::new(
+                "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
+            ));
+            self.pending_oak_lab_warp = true;
+            return;
+        }
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -2543,7 +2573,11 @@ impl FireRedGame {
         }
 
         // Wild encounter: stepping onto a land-encounter tile (tall grass).
-        if self.map.encounter_type_at(x, y) == 1 {
+        // With no POKéMON, wild encounters are suppressed (a pre-starter
+        // player never rolls the table; the Oak intercept owns this edge).
+        if self.party.is_empty() {
+            self.last_behavior = self.map.behavior_at(x, y);
+        } else if self.map.encounter_type_at(x, y) == 1 {
             let behavior_now = self.map.behavior_at(x, y);
             let entering = behavior_now != self.last_behavior;
             self.last_behavior = behavior_now;
@@ -3116,8 +3150,14 @@ mod tests {
         // test drives them explicitly — most tests exercise the overworld.
         g.story_flags.push("oak_intro_seen".into());
         g.story_flags.push("pika_intro_seen".into());
+        g.story_flags.push("starter_chosen".into());
         g.player_name = "RED".into();
         g.rival_name = "BLUE".into();
+        // The overworld tests play post-starter: give the standard lead
+        // (CHARMANDER Lv5, decomp givemon for the starter scene).
+        let dex = firered_data::Pokedex::load();
+        g.party.push(firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH", "GROWL"]));
+        g.bag = firered_data::Bag::starter();
         g.teleport(x, y);
         g
     }
@@ -3865,6 +3905,10 @@ mod tests {
 
         // 5. Pewter City → Gym → Brock victory.
         let mut g = FireRedGame::new("PewterCity_Gym").unwrap();
+        g.story_flags.push("starter_chosen".into());
+        let dex = firered_data::Pokedex::load();
+        g.party
+            .push(firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH", "GROWL"]));
         g.teleport(6, 10);
         for _ in 0..5 {
             step(&mut g, GbButton::Up, STEP);
@@ -5656,8 +5700,7 @@ mod tests {
     /// else; afterwards they're plain decorations.
     #[test]
     fn oak_lab_starter_choice() {
-        let mut g = game_on("PalletTown_ProfessorOaksLab", 8, 5);
-        g.story_flags.push("oak_intro_seen".into()); // skip the intro speech
+        let mut g = fresh_game("PalletTown_ProfessorOaksLab", 8, 5);
         g.player_name = "RED".into(); // skip the naming screen
         press(&mut g, GbButton::Up); // face the BULBASAUR ball (8,4)
         press(&mut g, GbButton::A);
@@ -5667,17 +5710,59 @@ mod tests {
         );
         assert!(g.party[0].moves.iter().any(|(n, _)| n == "TACKLE"));
         assert!(g.story_flags.iter().any(|f| f == "starter_chosen"));
+        // The rival takes the counter starter (FRLG: player Bulbasaur ->
+        // rival Charmander).
+        assert!(g.story_flags.iter().any(|f| f == "rival_starter_CHARMANDER"));
         // Second ball now refuses (starter already chosen).
-        let mut g2 = game_on("PalletTown_ProfessorOaksLab", 10, 5);
-        g2.story_flags.push("oak_intro_seen".into()); // skip the intro speech
-        g2.player_name = "RED".into(); // skip the naming screen
+        let mut g2 = fresh_game("PalletTown_ProfessorOaksLab", 10, 5);
+        g2.player_name = "RED".into();
+        g2.rival_name = "BLUE".into();
         g2.story_flags.push("starter_chosen".into());
         press(&mut g2, GbButton::Up); // face the CHARMANDER ball
         press(&mut g2, GbButton::A);
         assert!(
-            g2.party.iter().all(|m| m.species == "CHARMANDER"),
+            g2.party.iter().all(|m| m.species == "CHARMANDER") || g2.party.is_empty(),
             "no second starter"
         );
+    }
+
+    /// Oak's grass intercept: heading up Pallet Town's north exit with no
+    /// POKéMON plays his warning and warps the player into the lab.
+    #[test]
+    fn oak_intercepts_north_exit() {
+        let mut g = fresh_game("PalletTown", 12, 3);
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        g.story_flags.push("oak_intro_seen".into());
+        g.story_flags.push("pika_intro_seen".into());
+        step(&mut g, GbButton::Up, STEP); // onto (12,2)...
+        step(&mut g, GbButton::Up, STEP); // ...the (12,1) trigger tile
+        let d = g.dialogue.as_ref().expect("Oak's warning dialogue");
+        let text = d.text();
+        assert!(text.contains("Hey! Wait!"), "{text}");
+        assert!(text.contains("Wild POKéMON live in tall grass!"), "{text}");
+        assert!(text.contains("Here, come with me!"), "{text}");
+        // Page through it: the warp into the lab fires on close.
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.dialogue.is_none());
+        assert_eq!(g.map.name(), "PalletTown_ProfessorOaksLab", "led into the lab");
+        assert_eq!(g.actor.tile(), (6, 12), "starter-scene entry tile");
+        assert!(g.story_flags.iter().any(|f| f == "oak_intercept_done"));
+        // Reaching the exit again later (post-starter) doesn't re-trigger.
+        let mut g2 = fresh_game("PalletTown", 12, 2);
+        g2.player_name = "RED".into();
+        g2.story_flags.push("oak_intercept_done".into());
+        let dex = firered_data::Pokedex::load();
+        g2.party.push(firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH"]));
+        step(&mut g2, GbButton::Up, STEP); // onto (12,1) — free to pass
+        step(&mut g2, GbButton::Up, STEP); // (12,0)
+        step(&mut g2, GbButton::Up, STEP); // off the edge -> Route1
+        assert_eq!(g2.map.name(), "Route1", "connection north opens with a party");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
@@ -7518,18 +7603,33 @@ mod tests {
     /// Mom start healing the party afterwards).
     #[test]
     fn lab_rival_challenges_after_starter() {
-        let mut g = game_on("PalletTown_ProfessorOaksLab", 8, 5);
+        let mut g = fresh_game("PalletTown_ProfessorOaksLab", 8, 5);
         g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
         g.story_flags.push("oak_intro_seen".into());
         g.story_flags.push("pika_intro_seen".into());
         // Choose BULBASAUR via the ball at (8,4).
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert_eq!(g.party[0].species, "BULBASAUR");
+        // Page through Oak's confirmation + rival-takes-his dialogue.
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         // Face the rival at (5,4): teleport next to him, press A.
         g.teleport(5, 5);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        // "Wait! Let's check out our POKéMON!" then the battle.
+        for _ in 0..10 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         let b = g.battle.as_ref().expect("rival battle starts");
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_OAKS_LAB_CHARMANDER"));
         assert_eq!(b.enemy.species, "CHARMANDER", "counter starter");
@@ -8947,6 +9047,14 @@ impl GameLoop for FireRedGame {
                 }
                 if !keep {
                     self.dialogue = None;
+                    // Oak's intercept ends by leading the player into the lab
+                    // (PalletTown_EventScript_OakTrigger warps to the starter
+                    // scene: MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB 6,12).
+                    if self.pending_oak_lab_warp {
+                        self.pending_oak_lab_warp = false;
+                        self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
+                        self.actor.set_facing(Direction::Up);
+                    }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
                 d.tick(1 + self.text_speed as usize); // OPTION text speed
@@ -9061,7 +9169,9 @@ impl GameLoop for FireRedGame {
                 }
                 // S.S. Anne captain: teach CUT to the lead mon.
                 if self.npcs[i].is_captain {
-                    self.learn_cut();
+                    if !self.party.is_empty() {
+                        self.learn_cut();
+                    }
                     return;
                 }
                 // Silph president: one-time MASTER BALL (FRLG SilphCo 11F).
@@ -9216,17 +9326,19 @@ His machine began to hum!".into(),
                     }
                     return;
                 }
-                // Mom: after the lab-rival defeat she heals the party
-                // (FRLG MomHeal); before that she points to Prof. Oak.
+                // Mom: before the lab rival is beaten she points to Prof. Oak
+                // (FRLG Text_AllBoysLeaveOakLookingForYou); afterwards she
+                // heals the party (MomHeal: rest + LookingGreatTakeCare).
                 if self.npcs[i].script == "PalletTown_PlayersHouse_1F_EventScript_Mom" {
                     if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab") {
                         self.heal_party();
-                        self.dialogue = Some(Dialogue::new(
-                            "MOM: You look good in your POKéMON adventure! \\pLet me get your POKéMON healed up for you.",
-                        ));
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "MOM: {}!\\nYou should take a quick rest.\\pMOM: Oh, good! You and your\\nPOKéMON are looking great.\\lTake care now!",
+                            self.player_name,
+                        )));
                     } else {
                         self.dialogue = Some(Dialogue::new(
-                            "MOM: ...Right.\nAll boys leave home someday.\nIt said so on TV. \\pOh, yes. PROF. OAK, next door, was\nlooking for you.",
+                            "MOM: ...Right.\\nAll boys leave home someday.\\lIt said so on TV.\\pOh, yes. PROF. OAK, next door, was\\nlooking for you.",
                         ));
                     }
                     return;
@@ -9345,6 +9457,10 @@ His machine began to hum!".into(),
                     .iter()
                     .find(|(frag, _)| self.npcs[i].script.contains(frag))
                 {
+                    if self.party.is_empty() {
+                        self.notice = Some("You have no POKéMON!".into());
+                        return;
+                    }
                     let lead = &mut self.party[0];
                     if lead.moves.iter().any(|(n, _)| n == mv) {
                         self.notice =
@@ -9468,35 +9584,53 @@ His machine began to hum!".into(),
                     }
                     return;
                 }
-                // Pallet lab starter balls: pick the partner at the very
-                // start (before any other party mon) — BULBASAUR/SQUIRTLE/
-                // CHARMANDER at Lv5 with their canonical moves.
+                // Pallet lab starter balls (FRLG): confirm the choice with
+                // Oak's exact words, then the rival takes the counter-pick.
                 if self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall"
                     || self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_SquirtleBall"
                     || self.npcs[i].script
                         == "PalletTown_ProfessorOaksLab_EventScript_CharmanderBall"
                 {
-                    let (species, moves): (&str, &[&str]) =
+                    let (species, moves, confirm): (&str, &[&str], &str) =
                         if self.npcs[i].script.contains("Bulbasaur") {
-                            ("BULBASAUR", &["TACKLE", "GROWL"])
+                            ("BULBASAUR", &["TACKLE", "GROWL"],
+                             "Ah! BULBASAUR is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nGRASS POKéMON BULBASAUR?")
                         } else if self.npcs[i].script.contains("Squirtle") {
-                            ("SQUIRTLE", &["TACKLE", "TAIL_WHIP"])
+                            ("SQUIRTLE", &["TACKLE", "TAIL_WHIP"],
+                             "Ah! SQUIRTLE is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nWATER POKéMON SQUIRTLE?")
                         } else {
-                            ("CHARMANDER", &["SCRATCH", "GROWL"])
+                            ("CHARMANDER", &["SCRATCH", "GROWL"],
+                             "Ah! CHARMANDER is your choice.\\nYou should raise it patiently.\\pSo, {P}, you're claiming the\\nFIRE POKéMON CHARMANDER?")
                         };
-                    if self.story_flags.iter().any(|f| f == "starter_chosen")
-                        || self.party.len() > 1
-                        || !self.party.iter().all(|m| m.species == "CHARMANDER")
-                    {
-                        if let Some(text) = self.npcs[i].text.clone() {
-                            self.dialogue = Some(Dialogue::new(&text));
-                        }
+                    if self.story_flags.iter().any(|f| f == "starter_chosen") {
+                        // All three taken: Oak's last-mon line for leftovers.
+                        self.dialogue = Some(Dialogue::new(
+                            "That's OAK's last POKéMON.",
+                        ));
                     } else {
                         self.party.clear();
-                        self.party.push(firered_data::Mon::new(&self.pokedex, species, 5, moves));
+                        self.party
+                            .push(firered_data::Mon::new(&self.pokedex, species, 5, moves));
                         self.story_flags.push("starter_chosen".into());
                         self.dex_catch(species);
-                        self.notice = Some(format!("{} was your very first partner!", species));
+                        let rival_species = if species == "BULBASAUR" {
+                            "CHARMANDER"
+                        } else if species == "SQUIRTLE" {
+                            "BULBASAUR"
+                        } else {
+                            "SQUIRTLE"
+                        };
+                        self.story_flags.push(format!("rival_starter_{}", rival_species));
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "{}\\pThis POKéMON is really quite\\nenergetic!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: I'll take this one, then!\\p{} received the {}\\nfrom PROF. OAK!\\p{}: My POKéMON looks a lot\\ntougher than yours.",
+                            confirm.replace("{P}", &self.player_name),
+                            self.player_name,
+                            species,
+                            self.rival_name,
+                            self.rival_name,
+                            rival_species,
+                            self.rival_name,
+                        )));
                     }
                     return;
                 }
@@ -9504,6 +9638,10 @@ His machine began to hum!".into(),
                 // BIG_MUSHROOM (or two TINY_MUSHROOMs), FRLG trade rules;
                 // teaches the oldest forgotten move to the lead.
                 if self.npcs[i].script == "TwoIsland_House_EventScript_MoveManiac" {
+                    if self.party.is_empty() {
+                        self.notice = Some("You have no POKéMON!".into());
+                        return;
+                    }
                     let lead = &mut self.party[0];
                     let relearnable = lead
                         .known_moves
