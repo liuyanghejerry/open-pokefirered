@@ -107,6 +107,11 @@ struct Cli {
     /// of the map.
     #[arg(long)]
     title: bool,
+
+    /// With --screenshot: start the new-game cut-scene (controls guide +
+    /// Pikachu pages + Oak speech) instead of the overworld.
+    #[arg(long)]
+    intro: bool,
 }
 
 fn main() {
@@ -168,6 +173,7 @@ fn main() {
             cli.levelup,
             cli.menu,
             cli.gym,
+            cli.intro,
             cli.save.as_deref(),
         );
         return;
@@ -236,7 +242,9 @@ impl GameLoop for TitleScreen {
         }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
             if self.cursor == 0 || !self.has_save {
-                // NEW GAME
+                // NEW GAME: the controls-guide + Pikachu + Oak-speech
+                // cut-scene runs first; the bedroom loads when it ends.
+                self.game.start_intro();
                 self.started = true;
                 return;
             }
@@ -446,12 +454,16 @@ fn screenshot(
     levelup: bool,
     menu: bool,
     gym: bool,
+    intro: bool,
     save_to: Option<&str>,
 ) {
     let mut game = FireRedGame::new(map_name).unwrap_or_else(|e| {
         eprintln!("Unknown map '{map_name}': {e}.\nAvailable: {:?}", firered_data::GameMap::available());
         std::process::exit(1);
     });
+    if intro {
+        game.start_intro();
+    }
     game.overlay_top = !skip_top;
     if let Some(s) = spawn {
         if let Some((x, y)) = s.split_once(',') {

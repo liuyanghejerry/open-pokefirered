@@ -63,7 +63,8 @@
   "defeated_trainers": [],
   "picked_items": [],
   "money": 3000,
-  "player_name": "",
+  "player_name": "RED",
+  "rival_name": "BLUE",
   "got_bike": false,
   "cut_trees": [],
   "safari_active": false,
@@ -73,7 +74,10 @@
   "hall_of_fame": [],
   "dex_seen": [],
   "dex_caught": [],
-  "story_flags": [],
+  "story_flags": [
+    "oak_intro_seen",
+    "pika_intro_seen"
+  ],
   "repel_steps": 0,
   "running_shoes": false,
   "text_speed": 1,

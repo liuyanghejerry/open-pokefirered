@@ -394,50 +394,326 @@ impl PcMenu {
     }
 }
 
-/// Name-entry overlay (FRLG naming screen): a 6×7 letter grid, directionals
-/// to pick, A to append (max 7), END to confirm.
-pub(crate) struct NameEntry {
-    cursor: usize,
-    name: String,
+/// New-game cut-scene (decomp `oak_speech.c` scene chain): the controls
+/// guide, the Pikachu intro pages, Oak's speech, and both naming screens
+/// run on a dedicated screen (their own background art in the original).
+/// When it finishes, the game enters the world in the player's bedroom.
+///
+/// The naming screens reuse [`NameEntry`] as a nested overlay.
+pub(crate) struct IntroScene {
+    /// Which text page is showing, indexing PAGES below in play order.
+    page: usize,
+    /// Characters revealed by the typewriter on the current page.
+    revealed: usize,
+    /// Open naming screen (player name first, rival second), if any.
+    name_entry: Option<NameEntry>,
 }
 
-impl NameEntry {
-    const GRID: [[char; 7]; 6] = [
-        ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
-        ['H', 'I', 'J', 'K', 'L', 'M', 'N'],
-        ['O', 'P', 'Q', 'R', 'S', 'T', 'U'],
-        ['V', 'W', 'X', 'Y', 'Z', ' ', ' '],
-        ['1', '2', '3', '4', '5', '6', '7'],
-        ['D', 'E', 'L', ' ', 'E', 'N', 'D'],
-    ];
+/// Page texts in play order — the reference's `gControlsGuide_Text_*`,
+/// `gPikachuIntro_Text_Page*`, and `gOakSpeech_Text_*` (controls-guide and
+/// Pikachu pages use the reference's own line breaks; the Oak speech joins
+/// its segments in sequence). `…` renders as "..." (latin font).
+const INTRO_PAGES: [&str; 13] = [
+    // Controls guide (3 pages)
+    "The various buttons will be explained in\\nthe order of their importance.\\p\\fMoves the main character.\\nAlso used to choose various data\\nheadings.\\p\\fUsed to confirm a choice, check\\nthings, chat, and scroll text.\\p\\fUsed to exit, cancel a choice,\\nand cancel a mode.\\p\\fPress this button to open the\\nMENU.\\p\\fUsed to shift items and to use\\na registered item.\\p\\fIf you need help playing the\\ngame, or on how to do things,\\npress the L or R Button.",
+    // (split below per-page at runtime)
+    "",
+    "",
+    // Pikachu intro (3 pages)
+    "In the world which you are about to\\nenter, you will embark on a grand\\nadventure with you as the hero.\\pSpeak to people and check things\\nwherever you go, be it towns, roads,\\nor caves. Gather information and\\nhints from every source.",
+    "New paths will open to you by helping\\npeople in need, overcoming challenges,\\nand solving mysteries.\\pAt times, you will be challenged by\\nothers and attacked by wild creatures.\\nBe brave and keep pushing on.",
+    "Through your adventure, we hope\\nthat you will interact with all sorts\\nof people and achieve personal growth.\\nThat is our biggest objective.\\pPress the A Button, and let your\\nadventure begin!",
+    // Oak speech
+    "Hello, there!\\nGlad to meet you!\\pWelcome to the world of POKéMON!\\pMy name is OAK.\\pPeople affectionately refer to me\\nas the POKéMON PROFESSOR.",
+    "This world...\\p...is inhabited far and wide by\\ncreatures called POKéMON.",
+    "For some people, POKéMON are pets.\\nOthers use them for battling.\\pAs for myself...\\pI study POKéMON as a profession.",
+    "But first, tell me a little about\\nyourself.",
+    "Let's begin with your name.\\nWhat is it?",
+    // (the grandson/rival and Let's-go pages are dynamic — see update)
+    "",
+    "",
+];
 
-    pub fn new() -> Self {
-        Self { cursor: 0, name: String::new() }
+impl IntroScene {
+    fn new() -> Self {
+        Self { page: 0, revealed: 0, name_entry: None }
+    }
+
+    /// Page text with the decomp's `\f` splits broken into separate pages:
+    /// the six controls-guide screens the original cycles one at a time.
+    fn page_texts() -> Vec<String> {
+        let mut pages: Vec<String> = Vec::new();
+        // Controls guide: split INTRO_PAGES[0] on \f into its 6 screens.
+        for seg in INTRO_PAGES[0].split("\\f") {
+            pages.push(seg.to_string());
+        }
+        // Pikachu pages + Oak speech (fixed entries).
+        for &t in INTRO_PAGES.iter().skip(1) {
+            if !t.is_empty() {
+                pages.push(t.to_string());
+            }
+        }
+        pages
+    }
+
+    /// Total chars on the current page (newline escapes excluded from the
+    /// reveal count the same way Dialogue does).
+    fn page_len(text: &str) -> usize {
+        GameText::new(text).pages().iter().flatten().map(|l| l.len()).sum()
+    }
+
+    /// Advance one frame: typewriter, A to page/finish, nesting the naming
+    /// screens between the speech's player-name and rival-name prompts.
+    /// Returns the finished player/rival names when the scene completes.
+    fn update(
+        &mut self,
+        input: &InputState,
+        player_name: &mut String,
+        rival_name: &mut String,
+    ) -> Option<(String, String)> {
+        let texts = Self::page_texts();
+        let n = texts.len();
+        // Naming overlays take priority while open.
+        if let Some(mut entry) = self.name_entry.take() {
+            if entry.update(input).is_some() {
+                let typed = entry.name().trim().to_string();
+                let final_name =
+                    if typed.is_empty() { entry.default_name().to_string() } else { typed };
+                if entry.is_rival() {
+                    // Rival confirmed: continue at the "was it R?" page.
+                    *rival_name = final_name;
+                    self.page = n + 2;
+                    self.revealed = 0;
+                } else {
+                    // Player confirmed: the grandson pages lead the rival
+                    // naming screen (page n+1's advance opens it).
+                    *player_name = final_name;
+                    self.page = n + 1;
+                    self.revealed = 0;
+                }
+                return None;
+            }
+            self.name_entry = Some(entry);
+            return None;
+        }
+        let Some(text) = self.current_text(&texts, player_name, rival_name) else {
+            return None;
+        };
+        let plen = Self::page_len(&text);
+        if self.revealed < plen {
+            self.revealed += 1;
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                self.revealed = plen; // A skips to the full page
+            }
+            return None;
+        }
+        if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+            self.revealed = 0;
+            self.page += 1;
+            // Naming screens hook in: after "What is it?" (last scripted
+            // page) the player names; after the grandson re-ask page the
+            // rival names (decomp Task_OakSpeech_DoNamingScreen points).
+            if self.page == n && player_name.is_empty() {
+                self.name_entry = Some(NameEntry::new(false));
+            } else if self.page == n + 2 && rival_name.is_empty() {
+                self.name_entry = Some(NameEntry::new(true));
+            } else if self.page > n + 3 {
+                return Some((player_name.clone(), rival_name.clone()));
+            }
+        }
+        None
+    }
+
+    /// The text for the current page: the scripted pages, then the four
+    /// dynamic ones (grandson ask / re-ask / confirm / Let's go).
+    fn current_text(&self, texts: &[String], player_name: &str, rival_name: &str) -> Option<String> {
+        let n = texts.len();
+        Some(match self.page {
+            p if p < n => texts[p].clone(),
+            p if p == n => "This is my grandson.\\pHe's been your rival since you both\\nwere babies.\\p...Erm, what was his name now?".into(),
+            p if p == n + 1 => "Your rival's name, what was it now?".into(),
+            p if p == n + 2 => format!("...Er, was it {R}?", R = if rival_name.is_empty() { "BLUE" } else { rival_name }),
+            _ => format!(
+                "That's right! I remember now!\\nHis name is {R}!\\p{P}!\\pYour very own POKéMON legend is\\nabout to unfold!\\pA world of dreams and adventures\\nwith POKéMON awaits! Let's go!",
+                R = rival_name,
+                P = player_name,
+            ),
+        })
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer, player_name: &str, rival_name: &str) {
+        // Naming screen overlays the scene.
+        if let Some(entry) = &self.name_entry {
+            entry.draw(fb);
+            return;
+        }
+        // Scene background: the original shows bg art per stage; a flat
+        // near-black stage with the standard dialogue box reads closest.
+        for py in 0..SCREEN_H as u32 {
+            for px in 0..SCREEN_W as u32 {
+                fb.set_pixel(px, py, Rgba::rgb(0x18, 0x20, 0x28));
+            }
+        }
+        let texts = Self::page_texts();
+        let Some(text) = self.current_text(&texts, player_name, rival_name) else { return };
+        let d = Dialogue::new(&text);
+        let pages = &d.pages;
+        // Which in-scene sub-page is showing (by revealed chars): the cut-
+        // scene advances sub-pages on the same skip-to-full-then-A cadence,
+        // so show the sub-page the reveal count has reached.
+        let mut remaining = self.revealed;
+        let mut last = &pages[0];
+        let mut last_rem = remaining.min(Self::sub_len(last));
+        for page in pages.iter() {
+            let plen: usize = page.iter().map(|l| l.chars().count()).sum();
+            if remaining >= plen {
+                remaining -= plen;
+                last = page;
+                last_rem = plen;
+                continue;
+            }
+            last = page;
+            last_rem = remaining;
+            break;
+        }
+        self.draw_intro_box(fb, last, last_rem);
+    }
+
+    fn sub_len(page: &[String]) -> usize {
+        page.iter().map(|l| l.chars().count()).sum()
+    }
+
+    /// Dialogue box for the cut-scene: bottom panel, 2 lines at a time,
+    /// typewriter by `revealed` chars within this sub-page.
+    fn draw_intro_box(&self, fb: &mut FrameBuffer, lines: &[String], revealed: usize) {
+        let box_y = SCREEN_H - 2 * 16 - 12;
+        let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x60, 0x60, 0x60);
+        for y in box_y..SCREEN_H {
+            for x in 0..SCREEN_W {
+                let edge = y == box_y || y == SCREEN_H - 1 || x == 0 || x == SCREEN_W - 1;
+                fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
+            }
+        }
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        // Show at most the last 2 lines of this sub-page window (the box is
+        // 2 lines tall; earlier lines scroll off like the original's box).
+        let start = lines.len().saturating_sub(2);
+        let mut remaining = revealed;
+        for (i, line) in lines.iter().enumerate().skip(start) {
+            let take = remaining.min(line.chars().count());
+            let shown: String = line.chars().take(take).collect();
+            crate::battle::draw_text(fb, 12, box_y + 8 + (i - start) as i32 * 16, &shown, ink);
+            remaining -= take;
+        }
+    }
+}
+
+/// Name-entry overlay (FRLG naming screen): three keyboard pages
+/// (UPPER / LOWER / SYMBOLS) cycled by the PAGE key, plus DEL (backspace)
+/// and END (OK) buttons — decomp `sKeyboardChars` / `sButtonKeyRoles`.
+/// The Latin font has no ♂♀/quote glyphs, so the symbols page keeps the
+/// renderable subset of the reference layout.
+pub(crate) struct NameEntry {
+    /// Cursor (row, col). Rows 0..4 are the keyboard, row 4 holds the
+    /// PAGE / DEL / END buttons.
+    row: usize,
+    col: usize,
+    page: usize,
+    name: String,
+    rival: bool,
+}
+
+/// Keyboard pages in decomp order (sKeyboardChars): rows are padded to the
+/// widest row so the flat column count matches the reference's 8-column
+/// letter pages.
+const KB_PAGES: [[&str; 4]; 3] = [
+    ["ABCDEF .", "GHIJKL ,", "MNOPQRS ", "TUVWXYZ "], // letters upper
+    ["abcdef .", "ghijkl ,", "mnopqrs ", "tuvwxyz "], // letters lower
+    ["01234   ", "56789   ", "!? -/   ", ". ,     "], // symbols
+];
+/// Bottom button row (decomp KEY_ROLE_PAGE / BACKSPACE / OK).
+const BUTTONS: [&str; 3] = ["PAGE", "DEL", "END"];
+/// Page indices in decomp KBPAGE_* order (upper -> lower -> symbols cycle).
+#[cfg(test)]
+pub(crate) const KB_PAGE_UPPER: usize = 0;
+#[cfg(test)]
+pub(crate) const KB_PAGE_LOWER: usize = 1;
+#[cfg(test)]
+pub(crate) const KB_PAGE_SYMBOLS: usize = 2;
+/// FRLG name buffers: 7 characters + terminator.
+const NAME_MAX: usize = 7;
+
+impl NameEntry {
+    pub fn new(rival: bool) -> Self {
+        Self { row: 0, col: 0, page: 0, name: String::new(), rival }
+    }
+
+    /// Whether this entry names the rival (vs the player).
+    pub fn is_rival(&self) -> bool {
+        self.rival
+    }
+
+    /// Name-choice default when END is pressed on an empty input
+    /// (decomp gNameChoice_Red / gNameChoice_Green).
+    pub fn default_name(&self) -> &'static str {
+        if self.rival { "BLUE" } else { "RED" }
+    }
+
+    fn row_len(&self) -> usize {
+        if self.row < 4 { 8 } else { BUTTONS.len() }
+    }
+
+    fn move_right(&mut self) {
+        self.col += 1;
+        if self.col >= self.row_len() {
+            self.col = 0;
+            self.row = (self.row + 1) % 5;
+        }
+    }
+
+    fn move_left(&mut self) {
+        if self.col == 0 {
+            self.row = (self.row + 4) % 5;
+            self.col = self.row_len() - 1;
+        } else {
+            self.col -= 1;
+        }
     }
 
     /// Some(()) when the name is finalised.
     pub fn update(&mut self, input: &InputState) -> Option<()> {
         if input.is_just_pressed(GbButton::Up) {
-            self.cursor = (self.cursor + 7) % 42;
+            self.row = (self.row + 4) % 5;
+            self.col = self.col.min(self.row_len() - 1);
         }
         if input.is_just_pressed(GbButton::Down) {
-            self.cursor = (self.cursor + 7) % 42;
+            self.row = (self.row + 1) % 5;
+            self.col = self.col.min(self.row_len() - 1);
         }
         if input.is_just_pressed(GbButton::Left) {
-            self.cursor = (self.cursor + 41) % 42;
+            self.move_left();
         }
         if input.is_just_pressed(GbButton::Right) {
-            self.cursor = (self.cursor + 1) % 42;
+            self.move_right();
         }
         if input.is_just_pressed(GbButton::A) {
-            let (r, c) = (self.cursor / 7, self.cursor % 7);
-            let ch = Self::GRID[r][c];
-            if ch == 'E' && r == 5 && c == 4 {
-                return Some(()); // END cell
+            if self.row == 4 {
+                return match self.col {
+                    0 => {
+                        self.page = (self.page + 1) % KB_PAGES.len();
+                        self.col = 0;
+                        None
+                    }
+                    1 => {
+                        self.name.pop();
+                        None
+                    }
+                    _ => Some(()), // END
+                };
             }
-            if ch == 'D' && r == 5 && c == 0 {
-                self.name.pop(); // DEL cell
-            } else if ch != ' ' && self.name.len() < 7 {
+            let ch = KB_PAGES[self.page][self.row].as_bytes()[self.col] as char;
+            if ch != ' ' && self.name.chars().count() < NAME_MAX {
                 self.name.push(ch);
             }
         }
@@ -456,22 +732,32 @@ impl NameEntry {
             }
         }
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
-        crate::battle::draw_text(fb, 12, 8, "Your name?", ink);
-        let shown = if self.name.is_empty() { "RED" } else { &self.name };
+        let title = if self.rival { "RIVAL NAME?" } else { "YOUR NAME?" };
+        crate::battle::draw_text(fb, 12, 8, title, ink);
+        let shown = if self.name.is_empty() { self.default_name() } else { &self.name };
         crate::battle::draw_text(fb, 12, 28, shown, ink);
-        for (r, row) in Self::GRID.iter().enumerate() {
-            for (c, ch) in row.iter().enumerate() {
-                let i = r * 7 + c;
+        for (r, row) in KB_PAGES[self.page].iter().enumerate() {
+            for (c, ch) in row.chars().enumerate() {
                 let x = 12 + c as i32 * 24;
-                let y = 60 + r as i32 * 16;
-                if i == self.cursor {
+                let y = 56 + r as i32 * 16;
+                if r == self.row && c == self.col {
                     crate::battle::draw_cursor(fb, x - 6, y);
                 }
-                let s: String = if *ch == ' ' { " ".into() } else { ch.to_string() };
-                crate::battle::draw_text(fb, x, y, &s, ink);
+                if ch != ' ' {
+                    let s = ch.to_string();
+                    crate::battle::draw_text(fb, x, y, &s, ink);
+                }
             }
         }
-        crate::battle::draw_text(fb, 12, 146, "A:pick  DEL:del  END:done", ink);
+        for (c, label) in BUTTONS.iter().enumerate() {
+            let x = 12 + c as i32 * 60;
+            let y = 56 + 4 * 16;
+            if self.row == 4 && c == self.col {
+                crate::battle::draw_cursor(fb, x - 6, y);
+            }
+            crate::battle::draw_text(fb, x, y, label, ink);
+        }
+        crate::battle::draw_text(fb, 12, 146, "A:pick  PAGE/DEL/END", ink);
     }
 }
 
@@ -1021,12 +1307,17 @@ pub struct FireRedGame {
     pub elevator_menu: Option<ElevatorMenu>,
     /// Player name (empty until the Oak naming screen finishes).
     pub player_name: String,
+    /// Rival name (empty until the rival naming screen finishes).
+    pub rival_name: String,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     pub got_bike: bool,
     /// Currently riding the bike (not persisted; resets to walking).
     pub bike_riding: bool,
     /// Open name-entry overlay (FRLG naming screen), if any.
     pub name_entry: Option<NameEntry>,
+    /// New-game cut-scene (controls guide + Pikachu pages + Oak speech +
+    /// naming), drawn instead of the world until it finishes.
+    pub intro: Option<IntroScene>,
     /// Badge-gated tiles that refused a crossing (runtime only; cleared when
     /// the badge count changes).
     blocked_gates: Vec<(String, i32, i32)>,
@@ -1149,6 +1440,7 @@ impl FireRedGame {
             pc_menu: None,
             elevator_menu: None,
             player_name: String::new(),
+            rival_name: String::new(),
             got_bike: false,
             bike_riding: false,
             name_entry: None,
@@ -1167,10 +1459,19 @@ impl FireRedGame {
             last_frame: Instant::now(),
             show_debug: false,
             overlay_top: true,
+            intro: None,
         };
         game.center_camera();
         game.camera.update(0.0);
         Ok(game)
+    }
+
+    /// Start the new-game cut-scene (decomp StartNewGameScene): controls
+    /// guide → Pikachu intro pages → Oak speech → naming. Runs on its own
+    /// screen; the world only appears afterwards (CB2_NewGame warps to the
+    /// player's bedroom).
+    pub fn start_intro(&mut self) {
+        self.intro = Some(IntroScene::new());
     }
 
     /// Place the player on a metatile (debug/testing helper).
@@ -1214,6 +1515,7 @@ impl FireRedGame {
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
             boulder_moves: self.boulder_moves.clone(),
             player_name: self.player_name.clone(),
+            rival_name: self.rival_name.clone(),
             got_bike: self.got_bike,
             pc_mons: self.pc_mons.clone(),
             pc_items: self.pc_items.clone(),
@@ -1242,6 +1544,7 @@ impl FireRedGame {
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
         self.boulder_moves = s.boulder_moves.clone();
         self.player_name = s.player_name.clone();
+        self.rival_name = s.rival_name.clone();
         self.got_bike = s.got_bike;
         self.bike_riding = false;
         self.pc_mons = s.pc_mons.clone();
@@ -2091,7 +2394,7 @@ impl FireRedGame {
 
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
     /// Placement is not a "step", so arrival-tile warps don't fire from it.
-    fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
+    pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
         self.bike_riding = false;
         let mut map = self.registry.get(map_name).clone();
         apply_silph_doors(&mut map, &self.story_flags);
@@ -2545,13 +2848,15 @@ impl FireRedGame {
     // ── rendering ───────────────────────────────────────────────────────────
 
     /// Draw one 4-tile half of a metatile (`base` = 0 bottom layer, 4 top layer).
-    fn draw_half(&self, fb: &mut FrameBuffer, entries: &[u16; 8], base: usize, ox: i32, oy: i32) {
+    /// `map` is the source map (the neighbor for connection-edge tiles, which
+    /// carry their own tileset and palettes).
+    fn draw_half(&self, fb: &mut FrameBuffer, map: &GameMap, entries: &[u16; 8], base: usize, ox: i32, oy: i32) {
         for q in 0..4 {
             let e = TileEntry::decode(entries[base + q]);
-            let Some(tile) = self.map.tile(e.tile) else {
+            let Some(tile) = map.tile(e.tile) else {
                 continue;
             };
-            let pal = self.map.palette(e.pal);
+            let pal = map.palette(e.pal);
             let qx = ox + (q as i32 % 2) * TILE_I;
             let qy = oy + (q as i32 / 2) * TILE_I;
             for row in 0..8usize {
@@ -2579,12 +2884,37 @@ impl FireRedGame {
         }
     }
 
+    /// The map and local coordinates a world-space metatile `(mx, my)` renders
+    /// from: the current map when in bounds, else the connected neighbor map at
+    /// its translated coordinate (the GBA's map-connection edge rendering —
+    /// `FillSouthConnection` etc. copy neighbor rows into the scroll window, so
+    /// walking toward an edge shows the neighbor's tiles, not a border wrap).
+    /// Off-neighbor coordinates fall back to that map's own border blocks
+    /// (`block_at` wraps), matching the real border band beyond connections.
+    fn tile_source(&self, mx: i32, my: i32) -> (&GameMap, i32, i32) {
+        let w = self.map.map_width() as i32;
+        let h = self.map.map_height() as i32;
+        if mx >= 0 && my >= 0 && mx < w && my < h {
+            return (&self.map, mx, my);
+        }
+        let dims = |name: &str| {
+            self.registry.find(name).map(|m| (m.map_width() as i32, m.map_height() as i32))
+        };
+        if let Some((name, nx, ny)) = resolve_connection(&self.events, w, h, mx, my, &dims) {
+            if let Some(m) = self.registry.find(&name) {
+                return (m, nx, ny);
+            }
+        }
+        (&self.map, mx, my)
+    }
+
     /// Draw a metatile's contribution to one pass (`over` = the layer in front of
     /// the player). See [`LayerType`] for the bottom/middle/top mapping.
     fn draw_metatile(&self, fb: &mut FrameBuffer, mx: i32, my: i32, cam_x: i32, cam_y: i32, over: bool) {
-        let block = self.map.block_at(mx, my);
+        let (map, lx, ly) = self.tile_source(mx, my);
+        let block = map.block_at(lx, ly);
         let id = GameMap::block_metatile_id(block);
-        let Some(metatile) = self.map.metatile(id) else {
+        let Some(metatile) = map.metatile(id) else {
             return;
         };
         let ox = mx * MT - cam_x;
@@ -2592,13 +2922,13 @@ impl FireRedGame {
         if over {
             // Top half draws over the player for NORMAL/SPLIT metatiles.
             if metatile.layer != LayerType::Covered {
-                self.draw_half(fb, &metatile.entries, 4, ox, oy);
+                self.draw_half(fb, map, &metatile.entries, 4, ox, oy);
             }
         } else {
             // Bottom half always behind the player; COVERED's top half too.
-            self.draw_half(fb, &metatile.entries, 0, ox, oy);
+            self.draw_half(fb, map, &metatile.entries, 0, ox, oy);
             if metatile.layer == LayerType::Covered {
-                self.draw_half(fb, &metatile.entries, 4, ox, oy);
+                self.draw_half(fb, map, &metatile.entries, 4, ox, oy);
             }
         }
     }
@@ -2781,6 +3111,20 @@ mod tests {
     use super::*;
 
     fn game_on(map: &str, x: i32, y: i32) -> FireRedGame {
+        let mut g = FireRedGame::new(map).unwrap();
+        // Skip the new-game intros (Oak speech + naming + pika pages) unless a
+        // test drives them explicitly — most tests exercise the overworld.
+        g.story_flags.push("oak_intro_seen".into());
+        g.story_flags.push("pika_intro_seen".into());
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        g.teleport(x, y);
+        g
+    }
+
+    /// A pristine new game at `(x, y)` — no intro flags, empty names — for
+    /// tests that drive the opening sequence itself.
+    fn fresh_game(map: &str, x: i32, y: i32) -> FireRedGame {
         let mut g = FireRedGame::new(map).unwrap();
         g.teleport(x, y);
         g
@@ -4697,6 +5041,7 @@ mod tests {
             cut_trees: vec![],
             money: 3000,
             player_name: "RED".into(),
+            rival_name: "BLUE".into(),
             got_bike: false,
             safari_active: false,
             safari_steps: 0,
@@ -7732,100 +8077,122 @@ mod tests {
         assert!(non_blank > 0, "dex row icon drawn (non_blank={})", non_blank);
     }
 
-    /// New-game intro: the first visit to Oak's lab plays his opening
-    /// speech once; reloading with the flag set keeps it silent.
+    /// New-game cut-scene: NEW GAME starts the controls-guide + Pikachu +
+    /// Oak-speech scene on its own screen (no map behind it); the world
+    /// loads into the bedroom only when it finishes.
     #[test]
-    fn oak_intro_plays_once() {
-        let mut g = game_on("PalletTown_ProfessorOaksLab", 3, 8);
+    fn new_game_intro_scene_flow() {
+        let mut g = fresh_game("PalletTown", 6, 8); // any map: the scene covers it
+        g.start_intro();
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
-        let d = g.dialogue.as_ref().expect("intro dialogue");
-        let text = d.text();
-        assert!(text.contains("Welcome to the world of POKéMON"), "{text}");
-        assert!(text.contains("POKéMON PROFESSOR"), "{text}");
-        assert!(g.story_flags.iter().any(|f| f == "oak_intro_seen"));
-        // Persisted: a reloaded game never replays it.
-        let save = g.to_save();
-        let mut g2 = FireRedGame::new("PalletTown_ProfessorOaksLab").unwrap();
-        g2.load_save(&save);
-        input.begin_frame();
-        g2.update(&input);
-        assert!(g2.dialogue.is_none(), "no second intro");
-    }
-
-    /// Pikachu intro: the first visit to the player's house reads the
-    /// opening pages once; persisted flag suppresses a replay.
-    #[test]
-    fn pika_intro_plays_once() {
-        let mut g = game_on("PalletTown_PlayersHouse_1F", 5, 9);
-        let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        let d = g.dialogue.as_ref().expect("pika intro");
-        let text = d.text();
-        assert!(text.contains("grand adventure with you as the hero"), "{text}");
-        assert!(text.contains("Press the A Button"), "{text}");
-        assert!(g.story_flags.iter().any(|f| f == "pika_intro_seen"));
-        // Reload: silent.
-        let save = g.to_save();
-        let mut g2 = FireRedGame::new("PalletTown_PlayersHouse_1F").unwrap();
-        g2.load_save(&save);
-        input.begin_frame();
-        g2.update(&input);
-        assert!(g2.dialogue.is_none(), "no second intro");
-    }
-
-    /// Name-entry: after Oak's intro the naming screen appears; typing
-    /// RED confirms and the name persists in the save.
-    #[test]
-    fn name_entry_types_red() {
-        fn move_to(g: &mut FireRedGame, r: usize, c: usize) {
-            let want = r * 7 + c;
-            for _ in 0..50 {
-                let cur = g.name_entry.as_ref().unwrap().cursor;
-                if cur == want {
-                    return;
-                }
-                let d = if (want + 42 - cur) % 42 <= 21 { GbButton::Right } else { GbButton::Left };
-                press(g, d);
-            }
-            panic!("cursor stuck at {}", g.name_entry.as_ref().unwrap().cursor);
-        }
-        // First lab visit: intro -> naming screen.
-        let mut g = game_on("PalletTown_ProfessorOaksLab", 3, 8);
-        let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        // Close the intro by paging through it.
-        for _ in 0..20 {
-            input.begin_frame();
-            input.press(GbButton::A);
-            g.update(&input);
-            input.release(GbButton::A);
-            if g.name_entry.is_some() {
+        assert!(g.intro.is_some(), "cut-scene owns the screen");
+        // Page through the scripted pages (6 controls + 3 pika + 5 speech):
+        // each A finishes the typewriter, the next A advances.
+        for _ in 0..60 {
+            press(&mut g, GbButton::A); // finish typewriter
+            press(&mut g, GbButton::A); // advance page
+            if g.intro.as_ref().unwrap().name_entry.is_some() {
                 break;
             }
         }
-        input.begin_frame();
-        g.update(&input); // one more frame for the overlay to appear
-        assert!(g.name_entry.is_some(), "naming screen after intro");
-        // R (r2,c3), E (r0,c4), D (r0,c3), END (r5,c4).
-        move_to(&mut g, 2, 3);
-        press(&mut g, GbButton::A);
-        move_to(&mut g, 0, 4);
-        press(&mut g, GbButton::A);
-        move_to(&mut g, 0, 3);
-        press(&mut g, GbButton::A);
-        move_to(&mut g, 5, 4);
-        press(&mut g, GbButton::A);
-        assert_eq!(g.player_name, "RED", "name confirmed");
-        assert!(g.name_entry.is_none(), "overlay closed");
-        // Persists.
+        let e = g.intro.as_ref().unwrap().name_entry.as_ref().expect("player naming");
+        assert!(!e.is_rival(), "player names first");
+        // Type RED: R (r2,c5), E (r0,c4), D (r0,c3), END (r4,c2).
+        fn move_to(g: &mut FireRedGame, r: usize, c: usize) {
+            for _ in 0..80 {
+                let e = g.intro.as_ref().unwrap().name_entry.as_ref().unwrap();
+                if (e.row, e.col) == (r, c) {
+                    return;
+                }
+                press(g, GbButton::Right);
+            }
+            panic!("cursor stuck");
+        }
+        for &(r, c) in &[(2usize, 5usize), (0, 4), (0, 3), (4, 2)] {
+            move_to(&mut g, r, c);
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.player_name, "RED", "player name confirmed");
+        // Grandson pages, then the rival naming screen.
+        for _ in 0..60 {
+            press(&mut g, GbButton::A);
+            press(&mut g, GbButton::A);
+            if g.intro.as_ref().unwrap().name_entry.is_some() {
+                break;
+            }
+        }
+        assert!(
+            g.intro.as_ref().unwrap().name_entry.as_ref().unwrap().is_rival(),
+            "rival naming screen"
+        );
+        // Type BLUE: B (r0,c1), L (r1,c5), U (r3,c1), E (r0,c4), END.
+        for &(r, c) in &[(0usize, 1usize), (1, 5), (3, 1), (0, 4), (4, 2)] {
+            move_to(&mut g, r, c);
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.rival_name, "BLUE", "rival name confirmed");
+        // Send-off pages, then the scene ends: the world loads in the bedroom.
+        for _ in 0..60 {
+            press(&mut g, GbButton::A);
+            press(&mut g, GbButton::A);
+            if g.intro.is_none() {
+                break;
+            }
+        }
+        assert!(g.intro.is_none(), "cut-scene finished");
+        assert_eq!(g.map.name(), "PalletTown_PlayersHouse_2F", "spawns in the bedroom");
+        assert_eq!(g.actor.tile(), (6, 6), "CB2_NewGame warp dest");
+        // Names persist through save/load.
         let save = g.to_save();
-        let mut g2 = FireRedGame::new("PalletTown_ProfessorOaksLab").unwrap();
+        let mut g2 = FireRedGame::new("PalletTown").unwrap();
         g2.load_save(&save);
         assert_eq!(g2.player_name, "RED");
+        assert_eq!(g2.rival_name, "BLUE");
+    }
+
+    /// Naming screen keyboard: PAGE cycles pages, DEL removes a character,
+    /// and the reference layouts load (decomp sKeyboardChars).
+    #[test]
+    fn name_entry_page_and_del() {
+        let mut g = fresh_game("PalletTown", 6, 8);
+        g.start_intro();
+        // Page through to the player naming screen.
+        for _ in 0..60 {
+            press(&mut g, GbButton::A);
+            press(&mut g, GbButton::A);
+            if g.intro.as_ref().unwrap().name_entry.is_some() {
+                break;
+            }
+        }
+        let e = g.intro.as_ref().unwrap().name_entry.as_ref().unwrap();
+        assert_eq!(e.name(), "");
+        fn entry(g: &FireRedGame) -> &NameEntry {
+            g.intro.as_ref().unwrap().name_entry.as_ref().unwrap()
+        }
+        let move_to = |g: &mut FireRedGame, r: usize, c: usize| {
+            for _ in 0..80 {
+                if (entry(g).row, entry(g).col) == (r, c) {
+                    return;
+                }
+                press(g, GbButton::Right);
+            }
+        };
+        press(&mut g, GbButton::A); // A at (0,0)
+        move_to(&mut g, 0, 1);
+        press(&mut g, GbButton::A); // B
+        assert_eq!(entry(&g).name(), "AB");
+        move_to(&mut g, 4, 1);
+        press(&mut g, GbButton::A); // DEL
+        assert_eq!(entry(&g).name(), "A");
+        move_to(&mut g, 4, 0);
+        press(&mut g, GbButton::A); // PAGE -> lower
+        assert_eq!(entry(&g).page, KB_PAGE_LOWER);
+        press(&mut g, GbButton::A); // PAGE -> symbols
+        assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
+        press(&mut g, GbButton::A); // PAGE -> back to upper
+        assert_eq!(entry(&g).page, KB_PAGE_UPPER);
     }
 
     /// WALK_SEQUENCE NPC: MT_EMBER's crush girl loops her route (DOWN_RIGHT_
@@ -8236,6 +8603,24 @@ impl GameLoop for FireRedGame {
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
 
+        // New-game cut-scene owns the screen until it finishes; the world
+        // only loads afterwards (decomp: scene → CB2_NewGame → bedroom).
+        if let Some(mut intro) = self.intro.take() {
+            if let Some((player, rival)) =
+                intro.update(input, &mut self.player_name, &mut self.rival_name)
+            {
+                self.player_name = player;
+                self.rival_name = rival;
+                // CB2_NewGame: enter the player's bedroom for free play.
+                self.story_flags.push("oak_intro_seen".into());
+                self.story_flags.push("pika_intro_seen".into());
+                self.enter_map("PalletTown_PlayersHouse_2F", 6, 6);
+                return; // this frame fades in; movement resumes next frame
+            }
+            self.intro = Some(intro);
+            return;
+        }
+
         // Region banner fades out over ~2.5 seconds.
         if let Some((_, t)) = &mut self.map_banner {
             *t = t.saturating_sub(1);
@@ -8527,50 +8912,29 @@ impl GameLoop for FireRedGame {
             }
         }
 
-        // New-game intro: the first visit to Prof. Oak's lab runs his
-        // opening speech (decomp gOakSpeech_Text_* sequence; the nickname
-        // and starter choice follow in the existing lab flow).
-        if !self.story_flags.iter().any(|f| f == "oak_intro_seen")
-            && self.map.name() == "PalletTown_ProfessorOaksLab"
-            && self.dialogue.is_none()
-        {
-            self.story_flags.push("oak_intro_seen".into());
-            let speech = "Hello, there!\\nGlad to meet you! \\pWelcome to the world of POKéMON! \\pMy name is OAK. \\pPeople affectionately refer to me\\nas the POKéMON PROFESSOR. \\pThis world...\\nis inhabited far and wide by\\ncreatures called POKéMON. \\pFor some people, POKéMON are pets.\\nOthers use them for battling.\\pAs for myself...\\pI study POKéMON as a profession.";
-            self.dialogue = Some(Dialogue::new(speech));
-            return;
-        }
+        // New-game intro: a NEW GAME enters the world with the Oak speech
+        // immediately (decomp CB2_NewGame → oak speech intro), so it fires
+        // wherever the player spawns — the lab fallback covers old saves and
+        // screenshot spawns that start inside the lab directly.
+        // (The new-game intro — controls guide, Pikachu pages, Oak speech,
+        // and both naming screens — runs as the dedicated cut-scene started
+        // by NEW GAME; see IntroScene. It no longer triggers from a map.)
 
-        // Opening cut-scene text (Pikachu intro, FR-only): the first visit
-        // to the player's house after a NEW GAME reads the three pages.
-        if !self.story_flags.iter().any(|f| f == "pika_intro_seen")
-            && self.map.name() == "PalletTown_PlayersHouse_1F"
-            && self.dialogue.is_none()
-            && self.name_entry.is_none()
-        {
-            self.story_flags.push("pika_intro_seen".into());
-            let speech = "In the world which you are about to enter, you will embark on a grand adventure with you as the hero. \\pSpeak to people and check things wherever you go, be it towns, roads, or caves. Gather information and hints from every source. \\pNew paths will open to you by helping people in need, overcoming challenges, and solving mysteries. \\pAt times, you will be challenged by others and attacked by wild creatures. Be brave and keep pushing on. \\pThrough your adventure, we hope that you will interact with all sorts of people and achieve personal growth. That is our biggest objective. \\pPress the A Button, and let your adventure begin!";
-            self.dialogue = Some(Dialogue::new(speech));
-            return;
-        }
-
-        // Name-entry overlay takes over input while open (after the intro).
+        // Name-entry overlay takes over input while open (the in-game
+        // renaming contexts, e.g. the Name Rater, reuse this screen).
         if let Some(entry) = self.name_entry.as_mut() {
             if entry.update(input).is_some() {
-                let n = entry.name().trim().to_string();
-                let final_name = if n.is_empty() { "RED".into() } else { n };
-                self.player_name = final_name.clone();
+                let typed = entry.name().trim().to_string();
+                let final_name =
+                    if typed.is_empty() { entry.default_name().to_string() } else { typed };
+                if entry.is_rival() {
+                    self.rival_name = final_name.clone();
+                } else {
+                    self.player_name = final_name.clone();
+                }
                 self.name_entry = None;
-                self.notice = Some(format!("Your name is {}!", final_name));
                 return;
             }
-            return;
-        }
-        // The naming screen fires after the intro in Oak's lab (until set).
-        if self.player_name.is_empty()
-            && self.map.name() == "PalletTown_ProfessorOaksLab"
-            && self.dialogue.is_none()
-        {
-            self.name_entry = Some(NameEntry::new());
             return;
         }
 
@@ -9382,6 +9746,11 @@ His machine began to hum!".into(),
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
+        // New-game cut-scene replaces the world screen.
+        if let Some(intro) = &self.intro {
+            intro.draw(fb, &self.player_name, &self.rival_name);
+            return;
+        }
         // Battle replaces the overworld screen.
         if let Some(b) = self.battle.as_mut() {
             b.draw(fb);

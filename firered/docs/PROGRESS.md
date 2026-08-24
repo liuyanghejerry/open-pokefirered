@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M243 结算·收官）**：243 个里程碑（M1 资产管线 → M243 属性转化），
-316 测试全绿（app 247 + data 69），构建零警告。**累积完成面**：
+**当前状态（M245 开场三修）**：245 个里程碑（M1 资产管线 → M245 开场链
+修正），315 测试全绿（app 246 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -786,6 +786,43 @@
   - [x] 战斗 REVIVE/MAX_REVIVE：复活队中倒下的备份（半血/满血清状态）；
       无倒下宠时不消耗并提示；敌对报复一击（同治疗道具）
   - [x] finish() 全队 HP/状态回写（战斗内切换/复活不再丢失）
+
+## 里程碑（第二百四十五轮：开场三修）
+
+- [x] 245. 开场链对照修正（Oak 演讲 / 命名屏 / 地图边缘渲染）
+  - [x] **NEW GAME 直达独立过场**（decomp StartNewGameScene → … →
+      CB2_NewGame 语义重排）：NEW GAME 启动 IntroScene 专用过场屏
+      （不叠在地图上）——操作指南 6 屏（gControlsGuide_Text_*，
+      \f 分屏）→ 皮卡丘引导 3 页（gPikachuIntro_Text_Page*）→ Oak
+      演讲 5 段（gOakSpeech_Text_*）→ 玩家命名屏 → grandson 两问 →
+      对手命名屏 → "was it R?" 确认 → Let's go! 收尾；过场结束后才
+      CB2_NewGame warp 玩家家 2F 卧室 (6,6)（new_game.c
+      WarpToPlayersRoom 坐标），自由行动自此开始
+  - [x] **Oak 演讲**：对照 `data/text/new_game_intro.inc` 的
+      gOakSpeech_Text_* 序列重排——补齐尾段 "But first, tell me a
+      little about yourself.\pLet's begin with your name. What is it?"
+      （此前演讲在 "profession." 戛然而止直接跳命名屏）；…省略号
+      统一渲染为 "..."（latin 字体无 … 字形）
+  - [x] **命名屏重写**（对照 `src/naming_screen.c` sKeyboardChars）：
+      旧 6×7 临时网格 → 参考版三页键盘（UPPER/LOWER/SYMBOLS，
+      PAGE 键循环）+ 底部 PAGE/DEL/END 三键（sButtonKeyRoles）；
+      字符集按 latin 字体可渲染子集（无 ♂♀/引号）；空名默认
+      RED/BLUE（gNameChoice）
+  - [x] **双命名流程**（gOakSpeech 全链）：玩家名确认 →
+      "This is my grandson... what was his name now?" → 对手命名屏 →
+      "That's right! His name is X!... Let's go!" 收尾；
+      SaveState 增 rival_name 字段（round-trip + 旧档默认空）
+  - [x] **地图边缘渲染修正**：draw_metatile 不再把图外坐标交给
+      border 2×2 重复块——tile_source() 经 resolve_connection 翻译到
+      邻图坐标系，用邻图自己的瓦片/调色板渲染（对应 GBA
+      FillSouthConnection 等把邻图行拷进滚动窗口的行为）；
+      连接之外的远图外坐标仍落 border（与真机边带一致）。
+      截图对照：真新镇北缘 0..55px 行全部变化（Route1 南缘瓦片），
+      图内 56..159px 逐像素不变
+  - [x] 测试：new_game_intro_scene_flow（过场全链：6+3+5 屏翻页 →
+      RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
+      双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
+      246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
 
 ## 里程碑（第二百二十九轮：收官）
 
