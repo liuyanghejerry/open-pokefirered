@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M249 名字代入与家中交互）**：249 个里程碑（M1 资产管线 →
-M249 占位符代入/电视），320 测试全绿（app 251 + data 69），构建零警告。**累积完成面**：
+**当前状态（M250 常磐市主线触发）**：250 个里程碑（M1 资产管线 → M250
+常磐触发），321 测试全绿（app 252 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,23 @@ M249 占位符代入/电视），320 测试全绿（app 251 + data 69），构�
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十轮：常磐市主线触发）
+
+- [x] 250. 常磐市三个 coord 触发（FRLG map_script_2 语义）
+  - [x] **私地拦路**（EventScript_RoadBlocked，(22,11)）：未获图鉴时
+      踏上南路触发垫 → "I absolutely forbid you from going through
+      here! This is private property!" + 面南推回姿态
+  - [x] **道馆门锁**（EventScript_GymDoorLocked，(36,11)）：无七徽章
+      踏门阶 → "VIRIDIAN GYM's doors are locked..."；七徽章后放行
+      （Giovanni 回归语义，与既有徽章门禁一致）
+  - [x] **捕捉教程**（TutorialTrigger Left/Right，(20,8)/(22,8)）：
+      持图鉴首次踏入侧道 → 老人 "I've had my coffee..." 全文 +
+      捕捉建议（ShowYouHowToCatchMons）；旗标 old_man_tutorial_done
+      一次性；TutorialOldMan A 键交互同步（教程后转
+      WeakenMonsFirstToCatch 复述）
+  - [x] 测试：viridian_triggers_road_and_gym（拦路/锁门/七徽章放行/
+      教程一次性四断言）；252+69=321 全绿
 
 ## 里程碑（第二百四十九轮：名字代入与家中交互）
 
