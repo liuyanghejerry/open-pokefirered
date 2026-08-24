@@ -281,9 +281,9 @@ impl GameLoop for TitleScreen {
         blit_rgba_rect(fb, LOGO, 256, 3, 3, 166, 61, (GBA_SCREEN_WIDTH as usize - 166) / 2, 10);
 
         // The green "FIRERED VERSION" banner (source clip x=180..250, y=1..38)
-        // sits below the wordmark, centred in the middle of the screen as in
-        // the original title.
-        blit_rgba_rect(fb, LOGO, 256, 180, 1, 71, 38, (GBA_SCREEN_WIDTH as usize - 71) / 2, 78);
+        // sits just below the wordmark, centred and over the sky as in the
+        // original title.
+        blit_rgba_rect(fb, LOGO, 256, 180, 1, 71, 38, (GBA_SCREEN_WIDTH as usize - 71) / 2, 64);
 
         // Animated flames along the bottom edge (FireRed title effect).
         draw_flames(fb, self.frame);
@@ -367,12 +367,14 @@ fn blit_rgba_rect(
 fn draw_flames(fb: &mut FrameBuffer, frame: u32) {
     const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
     const S: usize = 16;
-    const NF: usize = 10;
+    // Only the yellow->orange flame frames (0..=5); the later green ember frames
+    // read as the wrong colour, so they are skipped.
+    const NF: usize = 6;
     const XS: [usize; 9] = [6, 32, 58, 84, 110, 136, 162, 188, 214];
     let y = 138usize;
     let base = ((frame / 6) as usize) % NF;
     for (i, &x) in XS.iter().enumerate() {
-        let fi = (base + i * 3) % NF;
+        let fi = (base + i) % NF;
         for py in 0..S {
             for px in 0..S {
                 let si = ((fi * S * S) + py * S + px) * 4;
