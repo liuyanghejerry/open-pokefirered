@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M253 华蓝对手伏击战）**：253 个里程碑（M1 资产管线 → M253
-华蓝 Rival 战），324 测试全绿（app 255 + data 69），构建零警告。**累积完成面**：
+**当前状态（M254 华蓝火箭抢夺战）**：254 个里程碑（M1 资产管线 → M254
+Grunt/TM28），325 测试全绿（app 256 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,20 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十四轮：华蓝火箭抢夺战）
+
+- [x] 254. 华蓝被抢院子 Grunt 触战 + TM28 归还（FRLG GruntTrigger）
+  - [x] **接近触发**（(33,5)/(33,7) 触发垫）：GruntIntro 全文
+      （"Hey! Stay out! It's not your yard!... I'm an innocent
+      bystander!"）→ 对话关闭接 TEAM_ROCKET_GRUNT_5 战（Machop17/
+      Drowzee17）；talk-battle 框架扩展（TRAINER_TYPE_NONE +
+      trainerbattle_no_intro 泛化到 Grunt）
+  - [x] **战败结算**：GruntDefeat 摘要 + "I'll return the TM I
+      stole" → TM28 入包（RecoveredTM28FromGrunt，带 {PLAYER} 名）；
+      Grunt 对象离场（removeobject 语义）；旗标一次性
+  - [x] 测试：cerulean_grunt_returns_tm28（接近→开战→TM28→离场
+      全链）；256+69=325 全绿
 
 ## 里程碑（第二百五十三轮：华蓝市对手伏击战）
 

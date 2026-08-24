@@ -1340,6 +1340,8 @@ pub struct FireRedGame {
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
     pending_cerulean_rival: Option<String>,
+    /// Cerulean grunt intro finished: start his battle.
+    pending_cerulean_grunt: bool,
     /// Story flag to set when the scripted wild battle in flight is WON
     /// (Pokemon Tower ghost Marowak -> "marowak_calmed").
     pub story_battle: Option<&'static str>,
@@ -1455,6 +1457,7 @@ impl FireRedGame {
             pending_encounter: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
+            pending_cerulean_grunt: false,
             story_battle: None,
             battle: None,
             menu: None,
@@ -2641,6 +2644,23 @@ impl FireRedGame {
                 R = self.rival_name,
                 P = self.player_name,
             )));
+            return;
+        }
+
+        // Cerulean City robbed yard (FRLG GruntTrigger, approach tiles
+        // (33,5)/(33,7)): the TEAM ROCKET GRUNT challenges, and his defeat
+        // returns the stolen TM28.
+        if self.map.name() == "CeruleanCity"
+            && matches!((x, y), (33, 5) | (33, 7))
+            && !self
+                .defeated_trainers
+                .contains(&"TEAM_ROCKET_GRUNT_5".to_string())
+            && !self.party.is_empty()
+        {
+            self.dialogue = Some(Dialogue::new(
+                "Hey! Stay out!\\nIt's not your yard!\\p...Huh?\\nMe?\\pI'm an innocent bystander!\\nDon't you believe me?",
+            ));
+            self.pending_cerulean_grunt = true;
             return;
         }
 
@@ -6116,6 +6136,46 @@ mod tests {
         assert!(g2.dialogue.is_none(), "ambush fires once");
     }
 
+    /// Cerulean robbed yard: approaching the grunt's fence triggers his
+    /// battle; his defeat returns the stolen TM28 and he leaves.
+    #[test]
+    fn cerulean_grunt_returns_tm28() {
+        let mut g = game_on("CeruleanCity", 33, 4);
+        g.player_name = "RED".into();
+        step(&mut g, GbButton::Down, STEP); // onto (33,5)
+        let d = g.dialogue.as_ref().expect("grunt intro");
+        assert!(d.text().contains("innocent bystander"), "{}", d.text());
+        for _ in 0..20 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("grunt battle starts");
+        assert_eq!(b.trainer_id.as_deref(), Some("TEAM_ROCKET_GRUNT_5"));
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+            b.player.level = 30;
+            b.player.max_hp = 80;
+            b.player.hp = 80;
+            b.player.attack = 90;
+            b.player.speed = 90;
+            b.player.moves = vec![("TACKLE".to_string(), 35)];
+        }
+        for _ in 0..3000 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert_eq!(g.bag.count("TM28"), 1, "TM28 recovered");
+        assert!(g.story_flags.iter().any(|f| f == "cerulean_tm28_returned"));
+        assert!(
+            !g.npcs.iter().any(|n| n.script == "CeruleanCity_EventScript_Grunt"),
+            "grunt left the yard"
+        );
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9155,6 +9215,21 @@ impl GameLoop for FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
+                    // Cerulean robbed-yard grunt defeat: he returns the
+                    // stolen TM28 (FRLG RecoveredTM28FromGrunt).
+                    if tid == "TEAM_ROCKET_GRUNT_5"
+                        && self.map.name() == "CeruleanCity"
+                        && !self.story_flags.iter().any(|f| f == "cerulean_tm28_returned")
+                    {
+                        self.story_flags.push("cerulean_tm28_returned".into());
+                        self.bag.add("TM28", 1);
+                        self.npcs
+                            .retain(|n| n.script != "CeruleanCity_EventScript_Grunt");
+                        self.notice = Some(format!(
+                            "{} recovered TM28 from\nthe TEAM ROCKET GRUNT.",
+                            self.player_name,
+                        ));
+                    }
                     // Cerulean rival defeat (EventScript_Rival): the
                     // post-battle brag + the FAME CHECKER gift, once.
                     if tid.starts_with("RIVAL_CERULEAN_")
@@ -9434,6 +9509,11 @@ impl GameLoop for FireRedGame {
                     else if let Some(tid) = self.pending_cerulean_rival.take() {
                         self.start_trainer_battle(&tid);
                     }
+                    // The robbed-yard grunt's intro likewise.
+                    else if self.pending_cerulean_grunt {
+                        self.pending_cerulean_grunt = false;
+                        self.start_trainer_battle("TEAM_ROCKET_GRUNT_5");
+                    }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
                 d.tick(1 + self.text_speed as usize); // OPTION text speed
@@ -9516,8 +9596,10 @@ impl GameLoop for FireRedGame {
                         || self.npcs[i].is_gym_leader
                         // Talk-battle trainers (decomp trainerbattle_no_intro
                         // on a TRAINER_TYPE_NONE object, e.g. Mt. Moon's
-                        // SUPER_NERD_MIGUEL fossil guardian).
-                        || self.npcs[i].script.contains("Miguel");
+                        // SUPER_NERD_MIGUEL and Cerulean's robbed-yard GRUNT).
+                        || self.npcs[i].script.contains("Miguel")
+                        || self.npcs[i].script.ends_with("EventScript_Grunt")
+                        && self.map.name() == "CeruleanCity";
                     if battles && !self.defeated_trainers.contains(&tid) {
                         self.start_trainer_battle(&tid);
                         return;
