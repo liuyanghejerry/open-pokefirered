@@ -76,7 +76,8 @@
   "dex_caught": [],
   "story_flags": [
     "oak_intro_seen",
-    "pika_intro_seen"
+    "pika_intro_seen",
+    "starter_chosen"
   ],
   "repel_steps": 0,
   "running_shoes": false,

@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M245 开场三修）**：245 个里程碑（M1 资产管线 → M245 开场链
-修正），315 测试全绿（app 246 + data 69），构建零警告。**累积完成面**：
+**当前状态（M246 主线对齐·真新镇开场链）**：246 个里程碑（M1 资产管线 →
+M246 开场主线），316 测试全绿（app 247 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -824,7 +824,31 @@
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
 
-## 里程碑（第二百二十九轮：收官）
+## 里程碑（第二百四十六轮：主线对齐·真新镇开场链）
+
+- [x] 246. 真新镇开场主线对齐（开局状态/Oak 拦截/选宠/Mom）
+  - [x] **开局状态对齐**（decomp NewGameInitData）：新游戏空队伍
+      （ZeroPlayerPartyMons）+ 空背包（ClearBag）——此前开局自带
+      CHARMANDER Lv5 与 4 件道具
+  - [x] **战前保护**：无宝可梦时野遇不触发、训练家视线战不触发、
+      start_trainer_battle/辅导机/MoveManiac/BAG 使用/learn_cut/
+      grant_exp 全部带空队伍守卫（"You have no POKéMON!"）
+  - [x] **Oak 草丛拦截**（PalletTown_EventScript_OakTrigger*）：无宠踏上
+      北出口触发垫 (12,1)/(13,1) → "OAK: Hey! Wait! Don't go out! ..."
+      （Text_OakDontGoOut + OakGrassUnsafeNeedMon 全文）→ 对话结束
+      warp 实验室 (6,12)（对齐 VAR_MAP_SCENE=1 选宠场景入口）；
+      旗标 oak_intercept_done 持久化，有宠后自由通行
+  - [x] **选宠对话链重写**：三球交互改为 Oak 确认句
+      （Text_OakChoosing* 全文）→ "This POKéMON is really quite
+      energetic!" → 玩家获得句 → 对手拿克制宠（玩家 Bulbasaur →
+      对手 Charmander，旗标 rival_starter_*）→ "My POKéMON looks
+      a lot tougher than yours."；已选后三球转 Oak 遗留台词条
+  - [x] **Mom 对话对齐**：战前 AllBoysLeaveOakLookingForYou /
+      战后 MomHeal（YouShouldTakeQuickRest + LookingGreatTakeCare，
+      带 {PLAYER} 名字代入）
+  - [x] 测试：oak_intercepts_north_exit（拦截→warp 实验室→有宠通行
+      北上 Route1）、选宠/对手战测试适配新流程（fresh_game 带
+      空队+确认对话翻页）；247+69=316 全绿
 
 - [x] 244. 终局验证+收官（M243 结算）
   - [x] 全量验证：316 测试全绿、构建零警告
