@@ -9,7 +9,7 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 use dotzuki_renderer::window::GameLoop;
-use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
+use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, LatinFont};
 
 use crate::game::FireRedGame;
 
@@ -202,12 +202,14 @@ struct TitleScreen {
     cursor: usize,
     has_save: bool,
     started: bool,
+    menu_open: bool,
+    frame: u32,
 }
 
 impl TitleScreen {
     fn new(game: FireRedGame) -> Self {
         let has_save = std::path::Path::new("save.json").is_file();
-        Self { game, cursor: 0, has_save, started: false }
+        Self { game, cursor: 0, has_save, started: false, menu_open: false, frame: 0 }
     }
 }
 
@@ -215,8 +217,17 @@ impl GameLoop for TitleScreen {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
+        self.frame = self.frame.wrapping_add(1);
         if self.started {
             self.game.update(input);
+            return;
+        }
+        if !self.menu_open {
+            // Original flow: title art + blinking PRESS START. Press A/Start
+            // to open the NEW GAME / CONTINUE menu.
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
+                self.menu_open = true;
+            }
             return;
         }
         let entries = if self.has_save { 2 } else { 1 };
@@ -252,57 +263,140 @@ impl GameLoop for TitleScreen {
             self.game.draw(fb);
             return;
         }
-        for py in 0..GBA_SCREEN_HEIGHT {
-            for px in 0..GBA_SCREEN_WIDTH {
-                fb.set_pixel(px, py, Rgba::rgb(0x18, 0x28, 0x48));
+        // Baked title background: teal sky + flower field + orange frame + the
+        // real Charizard box art (240x160 RGBA, opaque).
+        const BG: &[u8] = include_bytes!("../../../assets/title_screen.bin");
+        blit_rgba(
+            fb,
+            BG,
+            GBA_SCREEN_WIDTH as usize,
+            GBA_SCREEN_HEIGHT as usize,
+            0,
+            0,
+        );
+
+        // Real FireRed title logo (256x64), scaled to 224x56 and centred over
+        // the sky. Green key (0,255,41) and alpha 0 pixels are dropped.
+        const LOGO: &[u8] = include_bytes!("../../../assets/title_logo.bin");
+        blit_rgba_scaled(
+            fb,
+            LOGO,
+            256,
+            64,
+            224,
+            56,
+            (GBA_SCREEN_WIDTH as usize - 224) / 2,
+            12,
+        );
+
+        if self.menu_open {
+            // NEW GAME / CONTINUE menu, centred over the field.
+            let cx = (GBA_SCREEN_WIDTH as usize / 2) as i32;
+            let mut y = 104i32;
+            let mut i = 0usize;
+            if self.cursor == 0 {
+                crate::battle::draw_cursor(fb, cx - 34, y);
+            }
+            crate::battle::draw_text(fb, cx - 20, y, "NEW GAME", Rgba::rgb(0xF8, 0xF8, 0xF8));
+            i += 1;
+            if self.has_save {
+                y += 20;
+                if self.cursor == i {
+                    crate::battle::draw_cursor(fb, cx - 34, y);
+                }
+                crate::battle::draw_text(fb, cx - 20, y, "CONTINUE", Rgba::rgb(0xF8, 0xF8, 0xF8));
+            }
+        } else {
+            // Blinking PRESS START, matching the original title.
+            if (self.frame / 16) % 2 == 0 {
+                let s = "PRESS START";
+                let w = text_width(s);
+                let x = ((GBA_SCREEN_WIDTH as i32 - w) / 2).max(0);
+                crate::battle::draw_text(fb, x, 126, s, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            }
+            draw_copyright(fb, 148);
+        }
+    }
+}
+
+/// Blit an opaque RGBA buffer 1:1 into the frame buffer.
+fn blit_rgba(fb: &mut FrameBuffer, data: &[u8], w: usize, h: usize, ox: usize, oy: usize) {
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            let px = ox + x;
+            let py = oy + y;
+            if px < GBA_SCREEN_WIDTH as usize && py < GBA_SCREEN_HEIGHT as usize {
+                fb.set_pixel(px as u32, py as u32, Rgba::new(data[i], data[i + 1], data[i + 2], 255));
             }
         }
-        // Real FireRed title logo bitmap (256x64), scaled to 224px wide.
-        const LOGO: &[u8] = include_bytes!("../../../assets/title_logo.bin");
-        const W: usize = 256;
-        const H: usize = 64;
-        const DW: usize = 224;
-        let ox = ((GBA_SCREEN_WIDTH as usize - DW) / 2) as i32;
-        let oy = 16 as i32;
-        for y in 0..H {
-            for x in 0..DW {
-                let src_x = x * W / DW;
-                let i = (y * W + src_x) * 4;
-                let px = &LOGO[i..i + 4];
-                if px[3] != 0 {
-                    // Keyed background is RGB(0,255,41); the 256->224
-                    // downscale above is nearest-neighbor, so background
-                    // pixels keep that exact color.
-                    if px[0] == 0 && px[1] == 255 && px[2] == 41 {
-                        continue;
-                    }
-                    fb.set_pixel((ox + x as i32) as u32, (oy + y as i32) as u32, Rgba::new(px[0], px[1], px[2], 255));
+    }
+}
+
+/// Nearest-neighbour downscale blit of an RGBA buffer (drops alpha-0 and the
+/// green title-logo key).
+fn blit_rgba_scaled(
+    fb: &mut FrameBuffer,
+    data: &[u8],
+    sw: usize,
+    sh: usize,
+    dw: usize,
+    dh: usize,
+    ox: usize,
+    oy: usize,
+) {
+    for y in 0..dh {
+        let sy = y * sh / dh;
+        for x in 0..dw {
+            let sx = x * sw / dw;
+            let i = (sy * sw + sx) * 4;
+            if data[i + 3] != 0 {
+                if data[i] == 0 && data[i + 1] == 255 && data[i + 2] == 41 {
+                    continue;
+                }
+                let px = ox + x;
+                let py = oy + y;
+                if px < GBA_SCREEN_WIDTH as usize && py < GBA_SCREEN_HEIGHT as usize {
+                    fb.set_pixel(px as u32, py as u32, Rgba::new(data[i], data[i + 1], data[i + 2], 255));
                 }
             }
         }
-        // Menu entries below the logo.
-        let mut y = 96 as i32;
-        let mut i = 0usize;
-        if self.cursor == 0 {
-            crate::battle::draw_cursor(fb, 56, y);
-        }
-        crate::battle::draw_text(fb, 70, y, "NEW GAME", Rgba::rgb(0xF8, 0xF8, 0xF8));
-        i += 1;
-        if self.has_save {
-            y += 20;
-            if self.cursor == i {
-                crate::battle::draw_cursor(fb, 56, y);
-            }
-            crate::battle::draw_text(fb, 70, y, "CONTINUE", Rgba::rgb(0xF8, 0xF8, 0xF8));
-        }
-        crate::battle::draw_text(
-            fb,
-            40,
-            GBA_SCREEN_HEIGHT as i32 - 24,
-            "SELECT  A:ok",
-            Rgba::rgb(0x98, 0xB8, 0xD8),
-        );
     }
+}
+
+/// Width in pixels of a string in the game's Latin font (used to centre text).
+fn text_width(s: &str) -> i32 {
+    let mut w = 0i32;
+    for ch in s.chars() {
+        match LatinFont::code(ch as u8) {
+            Some(c) => w += LatinFont::width(c) as i32 + 1,
+            None => w += 8,
+        }
+    }
+    w
+}
+
+/// Bottom-centre "©2004 GAME FREAK inc." line (the © glyph is not in the
+/// Latin set, so it is drawn as a small ring).
+fn draw_copyright(fb: &mut FrameBuffer, y: i32) {
+    let txt = "2004 GAME FREAK inc.";
+    let total = text_width(txt) + 10;
+    let x = ((GBA_SCREEN_WIDTH as i32 - total) / 2).max(0);
+    let ccx = x + 4;
+    let ccy = y + 4;
+    for dy in -3i32..=3 {
+        for dx in -3i32..=3 {
+            let d = dx * dx + dy * dy;
+            if (8..=14).contains(&d) {
+                let px = ccx + dx;
+                let py = ccy + dy;
+                if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, Rgba::rgb(0xF8, 0xF8, 0xF8));
+                }
+            }
+        }
+    }
+    crate::battle::draw_text(fb, x + 10, y, txt, Rgba::rgb(0xF8, 0xF8, 0xF8));
 }
 
 /// Headless render harness for visual verification.
