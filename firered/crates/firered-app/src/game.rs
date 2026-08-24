@@ -2664,6 +2664,45 @@ impl FireRedGame {
             return;
         }
 
+        // Vermilion S.S. ANNE ticket check (FRLG CheckTicket*, (22..23,33)):
+        // the sailor asks for the ticket — flashing it lets you pass.
+        if self.map.name() == "VermilionCity"
+            && y == 33
+            && (22..=23).contains(&x)
+            && !self.story_flags.iter().any(|f| f == "ss_ticket_checked")
+            && !self.party.is_empty()
+        {
+            if self.bag.count("SS_TICKET") > 0 {
+                self.story_flags.push("ss_ticket_checked".into());
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} flashed the S.S. TICKET!\\pGreat!\\nWelcome to the S.S. ANNE!",
+                    P = self.player_name,
+                )));
+            } else {
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} doesn't have the needed\\nS.S. TICKET.\\pSorry!\\pYou need a ticket to get aboard.",
+                    P = self.player_name,
+                )));
+                // Push back one tile south (the sailor blocks the gangway).
+                self.actor.place(x, y + 1, Direction::Up);
+                self.center_camera();
+            }
+            return;
+        }
+
+        // Cinnabar gym door (FRLG GymDoorLocked, (20,5)): locked until the
+        // SECRET KEY from the Pokémon Mansion B1F unlocks it
+        // (CheckUnlockGym -> FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY).
+        if self.map.name() == "CinnabarIsland"
+            && matches!((x, y), (20, 5))
+            && self.bag.count("SECRET_KEY") == 0
+        {
+            self.dialogue = Some(Dialogue::new("The door is locked..."));
+            self.actor.place(x, y + 1, Direction::Up);
+            self.center_camera();
+            return;
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -6174,6 +6213,42 @@ mod tests {
             !g.npcs.iter().any(|n| n.script == "CeruleanCity_EventScript_Grunt"),
             "grunt left the yard"
         );
+    }
+
+    /// S.S. ANNE ticket check: the sailor at the Vermilion gangway asks for
+    /// the ticket — without it you're turned away; with it you board.
+    #[test]
+    fn vermilion_ticket_check() {
+        // No ticket: refused and pushed back.
+        let mut g = game_on("VermilionCity", 22, 34);
+        g.player_name = "RED".into();
+        step(&mut g, GbButton::Up, STEP); // onto (22,33)
+        let d = g.dialogue.as_ref().expect("ticket check");
+        assert!(d.text().contains("doesn't have the needed"), "{}", d.text());
+        assert_eq!(g.actor.tile(), (22, 34), "pushed back south");
+        // With the ticket: flashed and let through (once).
+        let mut g2 = game_on("VermilionCity", 22, 34);
+        g2.player_name = "RED".into();
+        g2.bag.add("SS_TICKET", 1);
+        step(&mut g2, GbButton::Up, STEP);
+        let d = g2.dialogue.as_ref().expect("ticket check");
+        assert!(d.text().contains("flashed the S.S. TICKET"), "{}", d.text());
+        assert_eq!(g2.actor.tile(), (22, 33), "allowed to stand at the dock");
+    }
+
+    /// Cinnabar gym door stays locked until the SECRET KEY from the mansion.
+    #[test]
+    fn cinnabar_gym_needs_secret_key() {
+        let mut g = game_on("CinnabarIsland", 20, 6);
+        step(&mut g, GbButton::Up, STEP); // onto (20,5)
+        let d = g.dialogue.as_ref().expect("locked");
+        assert!(d.text().contains("locked"), "{}", d.text());
+        assert_eq!(g.actor.tile(), (20, 6), "pushed back down");
+        // With the key the doorstep is quiet.
+        let mut g2 = game_on("CinnabarIsland", 20, 6);
+        g2.bag.add("SECRET_KEY", 1);
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.dialogue.is_none(), "key opens the gym");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
