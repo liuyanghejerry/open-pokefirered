@@ -1338,6 +1338,8 @@ pub struct FireRedGame {
     pub pending_encounter: Option<(String, u8)>,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
+    /// Cerulean rival intro finished: start the pending rival battle.
+    pending_cerulean_rival: Option<String>,
     /// Story flag to set when the scripted wild battle in flight is WON
     /// (Pokemon Tower ghost Marowak -> "marowak_calmed").
     pub story_battle: Option<&'static str>,
@@ -1452,6 +1454,7 @@ impl FireRedGame {
             map_banner: None,
             pending_encounter: None,
             pending_oak_lab_warp: false,
+            pending_cerulean_rival: None,
             story_battle: None,
             battle: None,
             menu: None,
@@ -2615,6 +2618,29 @@ impl FireRedGame {
             self.dialogue = Some(Dialogue::new(
                 "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!\\pIf you have the right stuff,\\ngo take on BROCK!",
             ));
+            return;
+        }
+
+        // Cerulean City rival ambush (FRLG RivalTrigger*, (22..24,6)): the
+        // rival stops the player north of the gym square, battles, and
+        // leaves the FAME CHECKER behind.
+        if self.map.name() == "CeruleanCity"
+            && y == 6
+            && (22..=24).contains(&x)
+            && !self.story_flags.iter().any(|f| f == "cerulean_rival_done")
+            && !self.party.is_empty()
+        {
+            let pick = match self.party[0].species.as_str() {
+                "BULBASAUR" => "RIVAL_CERULEAN_CHARMANDER",
+                "SQUIRTLE" => "RIVAL_CERULEAN_BULBASAUR",
+                _ => "RIVAL_CERULEAN_SQUIRTLE",
+            };
+            self.pending_cerulean_rival = Some(pick.to_string());
+            self.dialogue = Some(Dialogue::new(&format!(
+                "{R}: Yo! {P}!\\pYou're still struggling along back\\nhere?\\pI'm doing great! I caught a bunch\\nof strong and smart POKéMON!\\pHere, let me see what you caught,\\n{P}!",
+                R = self.rival_name,
+                P = self.player_name,
+            )));
             return;
         }
 
@@ -6046,6 +6072,50 @@ mod tests {
         assert_eq!(b.trainer_id.as_deref(), Some("SUPER_NERD_MIGUEL"));
     }
 
+    /// Cerulean City rival ambush: stepping onto the north lane triggers his
+    /// intro, the battle, and the FAME CHECKER gift on victory.
+    #[test]
+    fn cerulean_rival_ambush_and_fame_checker() {
+        let mut g = game_on("CeruleanCity", 22, 7);
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        step(&mut g, GbButton::Up, STEP); // onto (22,6)
+        let d = g.dialogue.as_ref().expect("rival intro");
+        assert!(d.text().contains("Yo! RED!"), "{}", d.text());
+        // Page through the intro: the battle starts.
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("rival battle starts");
+        assert!(b.trainer_id.as_deref().unwrap_or("").starts_with("RIVAL_CERULEAN_"));
+        // Quick win.
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+            b.player.level = 30;
+            b.player.max_hp = 80;
+            b.player.hp = 80;
+            b.player.attack = 90;
+            b.player.speed = 90;
+            b.player.moves = vec![("TACKLE".to_string(), 35)];
+        }
+        for _ in 0..3000 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.story_flags.iter().any(|f| f == "cerulean_rival_done"));
+        assert_eq!(g.bag.count("FAME_CHECKER"), 1, "fame checker granted");
+        // The lane stays quiet afterwards.
+        let mut g2 = game_on("CeruleanCity", 22, 7);
+        g2.story_flags.push("cerulean_rival_done".into());
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.dialogue.is_none(), "ambush fires once");
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9085,6 +9155,21 @@ impl GameLoop for FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
+                    // Cerulean rival defeat (EventScript_Rival): the
+                    // post-battle brag + the FAME CHECKER gift, once.
+                    if tid.starts_with("RIVAL_CERULEAN_")
+                        && !self.story_flags.iter().any(|f| f == "cerulean_rival_done")
+                    {
+                        self.story_flags.push("cerulean_rival_done".into());
+                        self.bag.add("FAME_CHECKER", 1);
+                        let p = self.player_name.clone();
+                        let r = self.rival_name.clone();
+                        self.notice = Some(format!(
+                            "{R}: Hey, guess what?\nI went to BILL's and got him to\nshow me his rare POKéMON.\n...\nOh, yeah, right. I feel sorry for you.\nSo here, I'll give you a little\npresent as a favor.\n{P} received the FAME CHECKER!",
+                            R = r,
+                            P = p,
+                        ));
+                    }
                     // Oak's-lab rival defeat (EndRivalBattle): the party is
                     // healed, the rival leaves, and Mom's healing unlocks.
                     if tid.starts_with("RIVAL_OAKS_LAB_")
@@ -9344,6 +9429,10 @@ impl GameLoop for FireRedGame {
                         self.pending_oak_lab_warp = false;
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
+                    }
+                    // The Cerulean rival's intro ends by starting his battle.
+                    else if let Some(tid) = self.pending_cerulean_rival.take() {
+                        self.start_trainer_battle(&tid);
                     }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
