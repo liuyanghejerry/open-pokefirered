@@ -5850,6 +5850,43 @@ mod tests {
         assert!(text.contains("five POKé BALLs"), "{text}");
     }
 
+    /// Daisy's staged lines + TOWN MAP gift: after the parcel is delivered
+    /// she hands over the map once, then falls back to her rest reminder.
+    #[test]
+    fn daisy_gives_town_map_after_parcel() {
+        let mut g = fresh_game("PalletTown_RivalsHouse", 9, 6);
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        // Pre-parcel: the plain greeting.
+        press(&mut g, GbButton::Right); // face Daisy at (10,6)
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("greeting");
+        assert!(d.text().contains("My brother, BLUE"), "{}", d.text());
+        for _ in 0..20 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        // Post-parcel: the errand reward with the TOWN_MAP.
+        g.story_flags.push("parcel_delivered".into());
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("TOWN_MAP"), 1, "town map granted");
+        assert!(g.story_flags.iter().any(|f| f == "got_town_map"));
+        let d = g.dialogue.as_ref().expect("map gift");
+        assert!(d.text().contains("received a TOWN MAP"), "{}", d.text());
+        for _ in 0..20 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        // After: the rest reminder.
+        press(&mut g, GbButton::A);
+        let d = g.dialogue.as_ref().expect("rest reminder");
+        assert!(d.text().contains("please give"), "{}", d.text());
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9534,6 +9571,52 @@ His machine began to hum!".into(),
                     } else if let Some(text) = self.npcs[i].text.clone() {
                         self.dialogue = Some(Dialogue::new(&text));
                     }
+                    return;
+                }
+                // Rival's house Daisy (FRLG EventScript_Daisy): staged lines —
+                // greeting, post-rival, then the TOWN MAP errand gift, and
+                // afterwards the POKéMON-rest reminder.
+                if self.npcs[i].script == "PalletTown_RivalsHouse_EventScript_Daisy" {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    if !self.story_flags.iter().any(|f| f == "got_town_map")
+                        && self.story_flags.iter().any(|f| f == "parcel_delivered")
+                    {
+                        // EventScript_GiveTownMap: errand reward.
+                        self.story_flags.push("got_town_map".into());
+                        self.bag.add("TOWN_MAP", 1);
+                        self.npcs.retain(|n| n.script != "PalletTown_RivalsHouse_EventScript_TownMap");
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "Grandpa asked you to run an\\nerrand?\\pGee, that's lazy of him.\\nHere, this will help you.\\p{P} received a TOWN MAP\\nfrom DAISY.\\pYou can use the TOWN MAP to find\\nout where you are, or check the\\lnames of places.",
+                            P = p,
+                        )));
+                    } else if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
+                        && !self.story_flags.iter().any(|f| f == "got_town_map")
+                    {
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "DAISY: {P}, I heard you had\\na battle against {R}.\\pI wish I'd seen that!",
+                            P = p,
+                            R = r,
+                        )));
+                    } else if self.story_flags.iter().any(|f| f == "got_town_map") {
+                        self.dialogue = Some(Dialogue::new(
+                            "DAISY: Just like people, POKéMON\\nare living things.\\pWhen they get tired, please give\\nthem a rest.",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "DAISY: Hi, {P}!\\pMy brother, {R}, is out at\\nGrandpa's LAB.",
+                            P = p,
+                            R = r,
+                        )));
+                    }
+                    return;
+                }
+                // Rival's house wall map: once Daisy's copy is taken it reads
+                // as the Kanto map (FRLG Text_ItsBigMapOfKanto).
+                if self.npcs[i].script == "PalletTown_RivalsHouse_EventScript_TownMap" {
+                    self.dialogue = Some(Dialogue::new(
+                        "It's a big map of the KANTO region.\\nNow this would be useful!",
+                    ));
                     return;
                 }
                 // Saffron Dojo pedestals: one Hitmon Lv25 from the Master
