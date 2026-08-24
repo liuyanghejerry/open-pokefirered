@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M251 尼比市助手与道馆引导）**：251 个里程碑（M1 资产管线 →
-M251 尼比助手），321 测试全绿（app 252 + data 69），构建零警告。**累积完成面**：
+**当前状态（M252 月见山化石守护者）**：252 个里程碑（M1 资产管线 → M252
+Miguel 对话战），323 测试全绿（app 254 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,18 @@ M251 尼比助手），321 测试全绿（app 252 + data 69），构建零警告
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十二轮：月见山化石守护者）
+
+- [x] 252. 月见山 B2F 化石守护者 Miguel（对话开战型训练家）
+  - [x] **talk-battle 训练家框架**：TRAINER_TYPE_NONE 但脚本持有
+      trainerbattle_no_intro 的对象（MtMoon_B2F EventScript_Miguel /
+      SUPER_NERD_MIGUEL，Grimer/Voltorb/Koffing Lv12）——A 键直接开战；
+      此前该类对象完全无法交战（视线战/A 键都不覆盖）
+  - [x] 战败后从 defeated_trainers 过滤消失（既有 spawn 逻辑复用）；
+      化石二选一（DomeFossil/HelixFossil giveitem 球）既有机制不变
+  - [x] 测试：mt_moon_miguel_talk_battle（贴身短按面向 + A 开战，
+      顺带断言 Miguel 挡格）；254+69=323 全绿
 
 ## 里程碑（第二百五十一轮：尼比市助手与道馆引导）
 

@@ -6019,6 +6019,33 @@ mod tests {
         assert!(g4.dialogue.is_none(), "tutorial fires once");
     }
 
+#[test]
+    fn dbg_miguel_press() {
+        let mut g = game_on("MtMoon_B2F", 13, 10);
+        press(&mut g, GbButton::Up);
+        eprintln!("player tile after Up: {:?} facing {:?}", g.actor.tile(), g.actor.facing());
+        press(&mut g, GbButton::A);
+        eprintln!("after A: battle={:?}", g.battle.is_some());
+    }
+
+    /// Mt. Moon fossil guardian MIGUEL is a talk-battle trainer
+    /// (trainerbattle_no_intro on a TRAINER_TYPE_NONE object): pressing A
+    /// starts his Super Nerd battle.
+    #[test]
+    fn mt_moon_miguel_talk_battle() {
+        let mut g = game_on("MtMoon_B2F", 13, 12);
+        // One short Up tap only turns the player (Miguel blocks the tile).
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        g.update(&input);
+        input.release(GbButton::Up);
+        assert_eq!(g.actor.tile(), (13, 12), "Miguel blocks the step");
+        press(&mut g, GbButton::A);
+        let b = g.battle.as_ref().expect("Miguel battle starts on A");
+        assert_eq!(b.trainer_id.as_deref(), Some("SUPER_NERD_MIGUEL"));
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9397,7 +9424,11 @@ impl GameLoop for FireRedGame {
                 // Trainer: battle (gym leaders too, even with TRAINER_TYPE_NONE).
                 if let Some(tid) = self.npcs[i].trainer_id.clone() {
                     let battles = self.npcs[i].trainer_type == "TRAINER_TYPE_NORMAL"
-                        || self.npcs[i].is_gym_leader;
+                        || self.npcs[i].is_gym_leader
+                        // Talk-battle trainers (decomp trainerbattle_no_intro
+                        // on a TRAINER_TYPE_NONE object, e.g. Mt. Moon's
+                        // SUPER_NERD_MIGUEL fossil guardian).
+                        || self.npcs[i].script.contains("Miguel");
                     if battles && !self.defeated_trainers.contains(&tid) {
                         self.start_trainer_battle(&tid);
                         return;
