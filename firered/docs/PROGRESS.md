@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M247 包裹与图鉴链）**：247 个里程碑（M1 资产管线 → M247
-包裹→图鉴主线），317 测试全绿（app 248 + data 69），构建零警告。**累积完成面**：
+**当前状态（M248 真新镇邻居交互）**：248 个里程碑（M1 资产管线 → M248
+Daisy/TOWN_MAP），318 测试全绿（app 249 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,20 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百四十八轮：真新镇邻居交互）
+
+- [x] 248. 对手之家 Daisy 分支对话 + TOWN_MAP 授予
+  - [x] **Daisy 四段台词**（EventScript_Daisy 分支链）：默认问候
+      （"My brother, BLUE, is out at Grandpa's LAB"）→ 战胜对手后
+      （"I heard you had a battle..."）→ 交付包裹后给 TOWN_MAP
+      （ErrandForGrandpaThisWillHelp + ReceivedTownMapFromDaisy +
+      ExplainTownMap 全文，墙上地图对象随之移除）→ 之后转
+      PleaseGiveMonsRest 提醒
+  - [x] **墙上地图对象**（EventScript_TownMap）：ItsBigMapOfKanto
+      文本；被 Daisy 赠图后移除（removeobject 语义）
+  - [x] 测试：daisy_gives_town_map_after_parcel（问候→赠图→提醒
+      三段断言 + TOWN_MAP 入包）；249+69=318 全绿
 
 ## 里程碑（第二百四十七轮：包裹与图鉴链）
 
