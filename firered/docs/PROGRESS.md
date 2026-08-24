@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M254 华蓝火箭抢夺战）**：254 个里程碑（M1 资产管线 → M254
-Grunt/TM28），325 测试全绿（app 256 + data 69），构建零警告。**累积完成面**：
+**当前状态（M255 枯根票检与红莲门锁）**：255 个里程碑（M1 资产管线 → M255
+票检/门锁），327 测试全绿（app 258 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,22 @@ Grunt/TM28），325 测试全绿（app 256 + data 69），构建零警告。**�
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十五轮：枯根票检与红莲门锁）
+
+- [x] 255. S.S. ANNE 票检 + 红莲道馆 SECRET_KEY 门锁（FRLG coord 触发）
+  - [x] **枯根码头票检**（CheckTicket Left/Right，(22..23,33)）：水手
+      "Welcome to the S.S. ANNE! Excuse me, do you have a ticket?"——
+      无 SS_TICKET → "{PLAYER} doesn't have the needed S.S. TICKET..."
+      + 推回一格；有票 → "flashed the S.S. TICKET!" 放行（旗标
+      ss_ticket_checked 一次性）
+  - [x] **红莲道馆门锁**（GymDoorLocked，(20,5)）："The door is
+      locked..." + 推回——解锁条件为公馆 B1F 的 SECRET_KEY
+      （CheckUnlockGym → FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY，
+      修正初版的"徽章数"误设）；钥匙道具球已在公馆 B1F 可捡
+  - [x] 测试：vermilion_ticket_check（拒/放行+推回双断言）、
+      cinnabar_gym_needs_secret_key（锁/钥匙开门双断言）；
+      258+69=327 全绿
 
 ## 里程碑（第二百五十四轮：华蓝火箭抢夺战）
 
