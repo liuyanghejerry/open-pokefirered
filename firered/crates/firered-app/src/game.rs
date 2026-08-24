@@ -2728,6 +2728,31 @@ impl FireRedGame {
             return;
         }
 
+        // Saffron gate houses (FRLG Route7/8 GuardTrigger, (6,4..6)): the
+        // thirsty guard blocks the pass without TEA; handing it over opens
+        // every gate (FLAG_GOT_TEA + ThanksIllShareTeaWithGuards).
+        if matches!(self.map.name(), "Route8_WestEntrance" | "Route7_EastEntrance")
+            && x == 6
+            && (4..=6).contains(&y)
+            && !self.story_flags.iter().any(|f| f == "guards_given_tea")
+        {
+            if self.bag.count("TEA") > 0 {
+                self.bag.take("TEA");
+                self.story_flags.push("guards_given_tea".into());
+                self.dialogue = Some(Dialogue::new(
+                    "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
+                ));
+            } else {
+                self.dialogue = Some(Dialogue::new(
+                    "I'm on guard duty.\\nGee, I'm thirsty, though!\\pOh, wait there, the road's closed.",
+                ));
+                // Push back below the guard line.
+                self.actor.place(x, 7, Direction::Up);
+                self.center_camera();
+            }
+            return;
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -6323,6 +6348,63 @@ mod tests {
         assert_eq!(g.map.name(), "RocketHideout_B1F", "stairs lead to the hideout");
     }
 
+    /// Saffron gate chain: the tea lady in Celadon's condos gives the TEA;
+    /// handing it to a gate guard opens all the Route 5-8 gate houses.
+    #[test]
+    fn tea_opens_saffron_gates() {
+        // 1. Tea lady grants TEA once.
+        let mut g = game_on("CeladonCity_Condominiums_1F", 2, 10);
+        g.player_name = "RED".into();
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        g.update(&input);
+        input.release(GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("TEA"), 1, "tea granted");
+        let d = g.dialogue.as_ref().expect("tea text");
+        assert!(d.text().contains("Try this instead"), "{}", d.text());
+        for _ in 0..20 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        // Second talk: the after-tea line, no second TEA.
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("TEA"), 1);
+        assert!(g.dialogue.as_ref().unwrap().text().contains("MEOWTH"));
+
+        // 2. Route 8 gate: blocked without TEA handed over.
+        let mut g2 = game_on("Route8_WestEntrance", 6, 7);
+        g2.bag.take("TEA");
+        step(&mut g2, GbButton::Up, STEP); // onto (6,6)
+        assert!(g2.dialogue.as_ref().unwrap().text().contains("road's closed"));
+        assert_eq!(g2.actor.tile(), (6, 7), "pushed back");
+
+        // 3. With TEA: handed over, all gates open.
+        let mut g3 = game_on("Route8_WestEntrance", 6, 7);
+        g3.bag.add("TEA", 1);
+        step(&mut g3, GbButton::Up, STEP);
+        assert!(g3
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .text()
+            .contains("You can go on through"));
+        assert_eq!(g3.bag.count("TEA"), 0, "tea consumed");
+        assert!(g3.story_flags.iter().any(|f| f == "guards_given_tea"));
+        for _ in 0..30 {
+            if g3.dialogue.is_none() {
+                break;
+            }
+            press(&mut g3, GbButton::A);
+        }
+        // Walking through is quiet now.
+        step(&mut g3, GbButton::Up, STEP);
+        assert!(g3.dialogue.is_none(), "gate open");
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -9708,7 +9790,8 @@ impl GameLoop for FireRedGame {
                 if let Some(item) = self.npcs[i].item.clone() {
                     if !(self.npcs[i].is_president
                         || self.npcs[i].is_lapras_guy
-                        || self.npcs[i].script.contains("MrFuji"))
+                        || self.npcs[i].script.contains("MrFuji")
+                        || self.npcs[i].script.contains("TeaWoman"))
                     {
                         self.pick_up_item(i, &item);
                         return;
@@ -10088,6 +10171,25 @@ His machine began to hum!".into(),
                             "DAISY: Hi, {P}!\\pMy brother, {R}, is out at\\nGrandpa's LAB.",
                             P = p,
                             R = r,
+                        )));
+                    }
+                    return;
+                }
+                // Celadon Condominiums tea lady (FRLG EventScript_TeaWoman):
+                // she hands over the TEA that opens Saffron's gate guards.
+                if self.npcs[i].script == "CeladonCity_Condominiums_1F_EventScript_TeaWoman" {
+                    if self.bag.count("TEA") > 0
+                        || self.story_flags.iter().any(|f| f == "got_tea")
+                    {
+                        self.dialogue = Some(Dialogue::new(
+                            "My dear POKéMON keep me company.\\nMEOWTH even brings money home!",
+                        ));
+                    } else {
+                        self.story_flags.push("got_tea".into());
+                        self.bag.add("TEA", 1);
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "You shouldn't spend all your money\\non drinks.\\pTry this instead.\\p{} received the TEA!\\pNothing beats thirst like some hot\\nTEA.\\pIt really is the best.",
+                            self.player_name,
                         )));
                     }
                     return;
