@@ -2604,6 +2604,20 @@ impl FireRedGame {
             }
         }
 
+        // Pewter City gym-guide triggers (FRLG GymGuideTrigger*): walking
+        // the gym approach lanes pulls the guide's follow-me intro once.
+        if self.map.name() == "PewterCity"
+            && matches!((x, y), (42, 21) | (42, 22) | (42, 23))
+            && !self.story_flags.iter().any(|f| f == "pewter_gym_guide_done")
+            && !self.defeated_trainers.iter().any(|t| t == "LEADER_BROCK")
+        {
+            self.story_flags.push("pewter_gym_guide_done".into());
+            self.dialogue = Some(Dialogue::new(
+                "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!\\pIf you have the right stuff,\\ngo take on BROCK!",
+            ));
+            return;
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -9852,19 +9866,20 @@ His machine began to hum!".into(),
                     return;
                 }
                 // Pewter City aide: hands over the RUNNING SHOES (FRLG
-                // PewterCity_EventScript_RunningShoesAide + text.inc).
+                // EventScript_AideGiveRunningShoes full text chain).
                 if self.npcs[i].script == "PewterCity_EventScript_RunningShoesAide" {
                     if self.running_shoes {
                         self.dialogue = Some(Dialogue::new(
-                            "Press the B Button to run.\nBut only where there's room to run!",
+                            "Press the B Button to run.\\nBut only where there's room to run!",
                         ));
                     } else {
                         self.running_shoes = true;
                         self.story_flags
                             .push("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY".into());
-                        self.dialogue = Some(Dialogue::new(
-                            "You received the RUNNING SHOES from the AIDE! \\pThe AIDE explains: \\nPress the B Button to run. \\nBut only where there's room to run!",
-                        ));
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "Oh, {P}!\\nI'm glad I caught up to you.\\nI'm PROF. OAK's AIDE.\\pI've been asked to deliver this,\\nso here you go.\\p{P} received the\\nRUNNING SHOES from the AIDE.\\pPress the B Button to run.\\nBut only where there's room to run!\\pWell, I must be going back to\\nthe LAB.\\nBye-bye!\\pThere's a letter attached...\\pDear {P},\\pHere is a pair of RUNNING SHOES\\nfor my beloved challenger.\\pRemember, I'll always cheer for\\nyou! Don't ever give up!\\pFrom Mom",
+                            P = self.player_name,
+                        )));
                         self.npcs.remove(i);
                     }
                     return;
