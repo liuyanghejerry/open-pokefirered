@@ -35,6 +35,9 @@ pub struct SaveState {
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
+    /// Rival name (empty = unset; UI falls back to BLUE).
+    #[serde(default)]
+    pub rival_name: String,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     #[serde(default)]
     pub got_bike: bool,
@@ -157,6 +160,7 @@ mod tests {
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
             money: 3000,
             player_name: "RED".into(),
+            rival_name: "BLUE".into(),
             got_bike: false,
             cut_trees: vec!["Route25:30:3".into()],
             safari_active: false,
