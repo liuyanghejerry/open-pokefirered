@@ -2434,6 +2434,22 @@ impl FireRedGame {
         self.sprites = sprites;
         self.npcs = npcs;
         self.dialogue = None;
+        // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
+        // beating the lab rival hands over OAK'S PARCEL — the clerk calls the
+        // player over and gives it (Text_YouCameFromPallet/TakeThisToProfOak).
+        if map_name == "ViridianCity_Mart"
+            && self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
+            && self.bag.count("OAKS_PARCEL") == 0
+            && !self.story_flags.iter().any(|f| f == "got_pokedex")
+            && !self.story_flags.iter().any(|f| f == "parcel_delivered")
+        {
+            self.story_flags.push("parcel_scene".into());
+            self.dialogue = Some(Dialogue::new(&format!(
+                "Hey!\nYou came from PALLET TOWN?\\pYou know PROF. OAK, right?\nHis order came in.\nCan I get you to take it to him?\\p{} received OAK'S PARCEL\nfrom the POKéMON MART clerk.",
+                self.player_name,
+            )));
+            self.bag.add("OAKS_PARCEL", 1);
+        }
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -5765,6 +5781,75 @@ mod tests {
         assert_eq!(g2.map.name(), "Route1", "connection north opens with a party");
     }
 
+    /// Parcel chain: after the lab rival is beaten, the Viridian Mart clerk
+    /// hands over OAK'S PARCEL on entry; delivering it to Oak grants the
+    /// POKéDEX and five POKé BALLs (FRLG ReceiveDexScene).
+    #[test]
+    fn parcel_delivery_grants_pokedex() {
+        // Beat the rival first (fresh lab game, quick win).
+        let mut g = fresh_game("PalletTown_ProfessorOaksLab", 8, 5);
+        g.player_name = "RED".into();
+        g.rival_name = "BLUE".into();
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A); // choose BULBASAUR
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        g.teleport(5, 5);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        for _ in 0..10 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+            b.player.level = 12;
+            b.player.max_hp = 40;
+            b.player.hp = 40;
+            b.player.attack = 60;
+            b.player.speed = 80;
+            b.player.moves = vec![("TACKLE".to_string(), 35)];
+        }
+        for _ in 0..2000 {
+            press(&mut g, GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab"));
+
+        // Enter the Viridian Mart: the parcel scene fires immediately.
+        g.enter_map("ViridianCity_Mart", 6, 9);
+        assert_eq!(g.bag.count("OAKS_PARCEL"), 1, "parcel received");
+        let d = g.dialogue.as_ref().expect("parcel scene");
+        assert!(d.text().contains("You came from PALLET TOWN?"));
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+
+        // Deliver to Oak.
+        g.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
+        g.teleport(6, 4);
+        press(&mut g, GbButton::Up); // face Oak at (6,3)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("OAKS_PARCEL"), 0, "parcel handed over");
+        assert!(g.story_flags.iter().any(|f| f == "got_pokedex"));
+        assert_eq!(g.bag.count("POKE_BALL"), 5, "five balls granted");
+        let d = g.dialogue.as_ref().expect("dex scene");
+        let text = d.text();
+        assert!(text.contains("POKéDEX"), "{text}");
+        assert!(text.contains("five POKé BALLs"), "{text}");
+    }
+
     /// Prof. Oak rates the dex after the National upgrade (FRLG
     /// PokedexRating): seen/caught counts with a tier line.
     #[test]
@@ -8804,13 +8889,22 @@ impl GameLoop for FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
-                    // Oak's-lab rival defeat: unlocks Mom's healing line and
-                    // removes the rival (any starter variant).
+                    // Oak's-lab rival defeat (EndRivalBattle): the party is
+                    // healed, the rival leaves, and Mom's healing unlocks.
                     if tid.starts_with("RIVAL_OAKS_LAB_")
                         && !self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
                     {
                         self.story_flags.push("beat_rival_in_oaks_lab".into());
+                        self.heal_party(); // special HealPlayerParty
                         self.npcs.retain(|n| n.script != "PalletTown_ProfessorOaksLab_EventScript_Rival");
+                        // Text_RivalGoToughenMyMon ("Smell you later!")
+                        let p = self.player_name.clone();
+                        let r = self.rival_name.clone();
+                        self.notice = Some(format!(
+                            "{R}: Okay! I'll make my\nPOKéMON battle to toughen it up!\n{P}! Gramps!\nSmell you later!",
+                            R = r,
+                            P = p,
+                        ));
                     }
                     // Champion victory: write the Hall of Fame record, and the
                     // National Dex becomes available at Oak's lab.
@@ -9381,6 +9475,26 @@ His machine began to hum!".into(),
                     return;
                 }
                 if self.npcs[i].script == "PalletTown_ProfessorOaksLab_EventScript_ProfOak" {
+                    // Parcel delivery (FRLG ReceiveDexScene): handing over
+                    // OAK'S PARCEL triggers the full POKéDEX handout — the
+                    // rival bursts in, Oak gives both dexes, five POKé BALLS,
+                    // and his dream speech; the rival leaves.
+                    if !self.story_flags.iter().any(|f| f == "got_pokedex")
+                        && self.bag.count("OAKS_PARCEL") > 0
+                    {
+                        self.bag.take("OAKS_PARCEL");
+                        self.story_flags.push("parcel_delivered".into());
+                        self.story_flags.push("got_pokedex".into());
+                        self.bag.add("POKE_BALL", 5);
+                        let p = self.player_name.clone();
+                        let r = self.rival_name.clone();
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "OAK: Oh, {P}!\\nHow is my POKéMON doing?\\p...So, you brought my OAK'S PARCEL.\\nThanks! This is the custom POKé BALL I ordered!\\p{R}: Gramps!\\pOAK: Ah, {R}!\\nWhat did you call me here for?\\pOAK: I have a request for you two.\\nHere, on the desk...\\pIt's the POKéDEX!\\nTake these with you!\\p{P} received the POKéDEX\\nfrom PROF. OAK!\\pOAK: Catch POKéMON to gather data for it!\\nAlso, take these with you — five POKé BALLs!\\p{P} received five POKé BALLs!\\pOAK: A complete POKéMON guide was my dream.\\nWith it, the POKéMON all around the world...\\p{R}: Just leave it all to me, Gramps!\\n{P}, don't tell my SIS not to give you a TOWN MAP!\\p{R} left the lab.",
+                            P = p,
+                            R = r,
+                        )));
+                        return;
+                    }
                     if !self.story_flags.iter().any(|f| f == "got_pokedex")
                         && self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
                     {

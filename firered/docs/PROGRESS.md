@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M246 主线对齐·真新镇开场链）**：246 个里程碑（M1 资产管线 →
-M246 开场主线），316 测试全绿（app 247 + data 69），构建零警告。**累积完成面**：
+**当前状态（M247 包裹与图鉴链）**：247 个里程碑（M1 资产管线 → M247
+包裹→图鉴主线），317 测试全绿（app 248 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,24 @@ M246 开场主线），316 测试全绿（app 247 + data 69），构建零警告
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百四十七轮：包裹与图鉴链）
+
+- [x] 247. 对手战后链 + 常磐包裹→图鉴主线（FRLG ReceiveDexScene）
+  - [x] **对手战后**（EventScript_EndRivalBattle）：胜利即
+      HealPlayerParty 全队治疗 + 对手离场台词
+      （Text_RivalGoToughenMyMon "Smell you later!"，带双方名字）
+  - [x] **包裹场景**（ViridianCity_Mart ParcelScene）：击败实验室对手
+      后首次进常磐商店，店员自动叫住玩家——"You came from PALLET
+      TOWN?" → "His order came in. Can I get you to take it to him?"
+      → OAK'S PARCEL 入包（KEY ITEM）；已交后不再触发
+  - [x] **图鉴授予**（EventScript_ReceiveDexScene 全链文本）：带包裹
+      与 Oak 对话 → 消耗包裹 → 对手闯入（"Gramps!"）→ Oak 双图鉴
+      授予 → 5×POKE_BALL → "A complete POKéMON guide was my dream"
+      → 对手 "don't tell my SIS..." 离场；got_pokedex/parcel_delivered
+      旗标持久化
+  - [x] 测试：parcel_delivery_grants_pokedex（对手战→商店拿包裹→
+      交 Oak→图鉴+5 球全链断言）；248+69=317 全绿
 
 ## 里程碑（第二百四十六轮：主线对齐·真新镇开场链）
 
