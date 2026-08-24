@@ -275,19 +275,18 @@ impl GameLoop for TitleScreen {
             0,
         );
 
-        // Real FireRed title logo (256x64), scaled to 224x56 and centred over
-        // the sky. Green key (0,255,41) and alpha 0 pixels are dropped.
+        // Real FireRed title wordmark (source clip x=3..168, y=3..63) centred
+        // over the sky. Green key (0,255,41) and alpha 0 pixels are dropped.
         const LOGO: &[u8] = include_bytes!("../../../assets/title_logo.bin");
-        blit_rgba_scaled(
-            fb,
-            LOGO,
-            256,
-            64,
-            224,
-            56,
-            (GBA_SCREEN_WIDTH as usize - 224) / 2,
-            12,
-        );
+        blit_rgba_rect(fb, LOGO, 256, 3, 3, 166, 61, (GBA_SCREEN_WIDTH as usize - 166) / 2, 10);
+
+        // The green "FIRERED VERSION" banner (source clip x=180..250, y=1..38)
+        // sits below the wordmark, centred in the middle of the screen as in
+        // the original title.
+        blit_rgba_rect(fb, LOGO, 256, 180, 1, 71, 38, (GBA_SCREEN_WIDTH as usize - 71) / 2, 78);
+
+        // Animated flames along the bottom edge (FireRed title effect).
+        draw_flames(fb, self.frame);
 
         if self.menu_open {
             // NEW GAME / CONTINUE menu, centred over the field.
@@ -333,23 +332,22 @@ fn blit_rgba(fb: &mut FrameBuffer, data: &[u8], w: usize, h: usize, ox: usize, o
     }
 }
 
-/// Nearest-neighbour downscale blit of an RGBA buffer (drops alpha-0 and the
-/// green title-logo key).
-fn blit_rgba_scaled(
+/// Copy a w×h crop from an RGBA buffer (row stride `sw`) to (ox,oy), skipping
+/// alpha-0 pixels and the green title-logo key.
+fn blit_rgba_rect(
     fb: &mut FrameBuffer,
     data: &[u8],
     sw: usize,
-    sh: usize,
-    dw: usize,
-    dh: usize,
+    sx: usize,
+    sy: usize,
+    w: usize,
+    h: usize,
     ox: usize,
     oy: usize,
 ) {
-    for y in 0..dh {
-        let sy = y * sh / dh;
-        for x in 0..dw {
-            let sx = x * sw / dw;
-            let i = (sy * sw + sx) * 4;
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((sy + y) * sw + (sx + x)) * 4;
             if data[i + 3] != 0 {
                 if data[i] == 0 && data[i + 1] == 255 && data[i + 2] == 41 {
                     continue;
@@ -358,6 +356,32 @@ fn blit_rgba_scaled(
                 let py = oy + y;
                 if px < GBA_SCREEN_WIDTH as usize && py < GBA_SCREEN_HEIGHT as usize {
                     fb.set_pixel(px as u32, py as u32, Rgba::new(data[i], data[i + 1], data[i + 2], 255));
+                }
+            }
+        }
+    }
+}
+
+/// Animated FireRed title flames: a row of 16x16 sprites along the bottom edge,
+/// each cycling through the baked 10-frame strip (assets/title_flames.bin).
+fn draw_flames(fb: &mut FrameBuffer, frame: u32) {
+    const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
+    const S: usize = 16;
+    const NF: usize = 10;
+    const XS: [usize; 9] = [6, 32, 58, 84, 110, 136, 162, 188, 214];
+    let y = 138usize;
+    let base = ((frame / 6) as usize) % NF;
+    for (i, &x) in XS.iter().enumerate() {
+        let fi = (base + i * 3) % NF;
+        for py in 0..S {
+            for px in 0..S {
+                let si = ((fi * S * S) + py * S + px) * 4;
+                if FL[si + 3] != 0 {
+                    let gx = x + px;
+                    let gy = y + py;
+                    if gx < GBA_SCREEN_WIDTH as usize && gy < GBA_SCREEN_HEIGHT as usize {
+                        fb.set_pixel(gx as u32, gy as u32, Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255));
+                    }
                 }
             }
         }
