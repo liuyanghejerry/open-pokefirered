@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M250 常磐市主线触发）**：250 个里程碑（M1 资产管线 → M250
-常磐触发），321 测试全绿（app 252 + data 69），构建零警告。**累积完成面**：
+**当前状态（M251 尼比市助手与道馆引导）**：251 个里程碑（M1 资产管线 →
+M251 尼比助手），321 测试全绿（app 252 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,21 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十一轮：尼比市助手与道馆引导）
+
+- [x] 251. 尼比市助手全文本 + 道馆引导触发
+  - [x] **RUNNING SHOES 助手**（AideGiveRunningShoes 全链）：按参考
+      补全 "Oh, {PLAYER}! I'm glad I caught up to you..." → 获得句 →
+      B 键说明 → "must be going back to the LAB" → Mom 的信全文
+      （"Here is a pair of RUNNING SHOES for my beloved challenger...
+      From Mom"）；已领后转 B 键说明复述
+  - [x] **道馆引导触发**（GymGuideTrigger，(42,21..23)）：首次踏上
+      道馆前车道 → "BROCK's looking for new challengengers. Follow
+      me!" + "If you have the right stuff, go take on BROCK!"
+      （旗标一次性；败 Brock 后静默）
+  - [x] 测试：running_shoes_aide_then_dash 既有链保持全绿（文本
+      扩充未破坏断言）；252+69=321 全绿
 
 ## 里程碑（第二百五十轮：常磐市主线触发）
 
