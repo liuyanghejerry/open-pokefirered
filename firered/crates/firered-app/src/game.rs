@@ -2561,6 +2561,49 @@ impl FireRedGame {
             self.pending_oak_lab_warp = true;
             return;
         }
+        // Viridian City coord triggers (FRLG): the sleepy old man blocks the
+        // south road pre-tutorial ("This is private property!"), the gym
+        // doors are locked until Giovanni's return, and the route-22 side
+        // path fires the catch tutorial once.
+        if self.map.name() == "ViridianCity" {
+            let tutorial_done = self.story_flags.iter().any(|f| f == "old_man_tutorial_done");
+            // RoadBlocked: stepping onto the south road tile pre-dex.
+            if matches!((x, y), (22, 11))
+                && !self.story_flags.iter().any(|f| f == "got_pokedex")
+                && !tutorial_done
+            {
+                // Walk-down pushback + the line.
+                self.actor.set_facing(Direction::Down);
+                self.dialogue = Some(Dialogue::new(
+                    "I absolutely forbid you from\\ngoing through here!\\pThis is private property!",
+                ));
+                return;
+            }
+            // GymDoorLocked: the gym doorstep pre-badges.
+            if matches!((x, y), (36, 11))
+                && !self
+                    .defeated_trainers
+                    .iter()
+                    .any(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
+            {
+                self.dialogue = Some(Dialogue::new(
+                    "VIRIDIAN GYM's doors are locked...",
+                ));
+                return;
+            }
+            // Tutorial triggers on the route-22 side lane post-dex.
+            if matches!((x, y), (20, 8) | (22, 8))
+                && self.story_flags.iter().any(|f| f == "got_pokedex")
+                && !tutorial_done
+            {
+                self.story_flags.push("old_man_tutorial_done".into());
+                self.dialogue = Some(Dialogue::new(
+                    "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
+                ));
+                return;
+            }
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -5916,6 +5959,50 @@ mod tests {
         let d = g.dialogue.as_ref().expect("tv");
         assert!(d.text().contains("Four boys are walking"), "{}", d.text());
         assert!(d.text().contains("I better go, too"), "{}", d.text());
+    }
+
+    /// Viridian City coord triggers: the private-property road block fires
+    /// pre-dex, the gym doors stay locked until 7 badges, and the catch
+    /// tutorial runs once on the side lane.
+    #[test]
+    fn viridian_triggers_road_and_gym() {
+        // Pre-dex: the south road pushes back with the property line.
+        let mut g = game_on("ViridianCity", 22, 10);
+        step(&mut g, GbButton::Down, STEP); // onto (22,11)
+        let d = g.dialogue.as_ref().expect("road blocked");
+        assert!(d.text().contains("private property!"), "{}", d.text());
+        for _ in 0..20 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        // Gym doorstep: locked without badges.
+        g.teleport(36, 10);
+        step(&mut g, GbButton::Down, STEP); // onto (36,11)
+        let d = g.dialogue.as_ref().expect("gym locked");
+        assert!(d.text().contains("doors are locked"), "{}", d.text());
+        // With the seven badges the doorstep stays quiet.
+        let mut g2 = game_on("ViridianCity", 36, 10);
+        for l in ["LEADER_BROCK","LEADER_MISTY","LEADER_LT_SURGE","LEADER_ERIKA",
+                  "LEADER_KOGA","LEADER_SABRINA","LEADER_BLAINE"] {
+            g2.defeated_trainers.push(l.into());
+        }
+        step(&mut g2, GbButton::Down, STEP);
+        assert!(g2.dialogue.is_none(), "gym open with seven badges");
+        // Tutorial lane: post-dex the old man scene fires once.
+        let mut g3 = game_on("ViridianCity", 20, 7);
+        g3.story_flags.push("got_pokedex".into());
+        step(&mut g3, GbButton::Down, STEP); // onto (20,8)
+        let d = g3.dialogue.as_ref().expect("tutorial");
+        assert!(d.text().contains("I've had my coffee"), "{}", d.text());
+        assert!(g3.story_flags.iter().any(|f| f == "old_man_tutorial_done"));
+        // Second pass: silent.
+        let mut g4 = game_on("ViridianCity", 20, 7);
+        g4.story_flags.push("got_pokedex".into());
+        g4.story_flags.push("old_man_tutorial_done".into());
+        step(&mut g4, GbButton::Down, STEP);
+        assert!(g4.dialogue.is_none(), "tutorial fires once");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
@@ -9639,6 +9726,24 @@ His machine began to hum!".into(),
                             P = p,
                             R = r,
                         )));
+                    }
+                    return;
+                }
+                // Viridian tutorial old man (FRLG EventScript_TutorialOldMan):
+                // pre-dex he stands by the road; post-tutorial he repeats the
+                // weakening advice.
+                if self.npcs[i].script == "ViridianCity_EventScript_TutorialOldMan" {
+                    if self.story_flags.iter().any(|f| f == "old_man_tutorial_done") {
+                        self.dialogue = Some(Dialogue::new(
+                            "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache...\\pIncidentally, are you filling your\\nPOKéDEX?\\pAt first, focus on weakening the\\nPOKéMON before trying to catch it.",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
+                        ));
+                        if self.story_flags.iter().any(|f| f == "got_pokedex") {
+                            self.story_flags.push("old_man_tutorial_done".into());
+                        }
                     }
                     return;
                 }
