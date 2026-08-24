@@ -1,0 +1,88 @@
+{
+  "map": "Route1",
+  "x": 12,
+  "y": 11,
+  "facing": 0,
+  "party": [
+    {
+      "species": "CHARMANDER",
+      "level": 5,
+      "max_hp": 18,
+      "hp": 18,
+      "attack": 10,
+      "defense": 9,
+      "speed": 11,
+      "sp_atk": 11,
+      "sp_def": 10,
+      "type_ids": [
+        10,
+        10
+      ],
+      "moves": [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ],
+      "status": null,
+      "exp": 135,
+      "known_moves": [
+        "SCRATCH",
+        "GROWL"
+      ],
+      "shiny": false,
+      "ability": "BLAZE",
+      "female": false,
+      "held_item": null
+    }
+  ],
+  "bag": {
+    "slots": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ]
+  },
+  "defeated_trainers": [],
+  "picked_items": [],
+  "money": 3000,
+  "player_name": "",
+  "got_bike": false,
+  "cut_trees": [],
+  "safari_active": false,
+  "safari_steps": 0,
+  "coins": 200,
+  "daycare": null,
+  "hall_of_fame": [],
+  "dex_seen": [],
+  "dex_caught": [],
+  "story_flags": [],
+  "repel_steps": 0,
+  "running_shoes": false,
+  "text_speed": 1,
+  "battle_anim": true,
+  "dynamic_warp_origin": null,
+  "boulder_moves": [],
+  "smashed_rocks": [],
+  "pc_mons": [],
+  "pc_items": {
+    "slots": []
+  }
+}

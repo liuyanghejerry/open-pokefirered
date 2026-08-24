@@ -1,0 +1,1254 @@
+//! Battle core: Gen III damage formula, type effectiveness, and escape odds —
+//! following the decomp's `src/pokemon.c CalculateBaseDamage`,
+//! `src/battle_script_commands.c TypeCalc`, and `src/battle_main.c
+//! TryRunFromBattle`. No items/abilities/weather/stat stages (all zero in this
+//! simulation), which reduces the formulas to their base form.
+
+use crate::pokedex::{Mon, MoveData};
+
+const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
+
+/// Type-effectiveness table entry: (attacking type, defending type, ×10
+/// multiplier — 0 immune, 5 half, 10 normal, 20 double).
+pub struct TypeChart {
+    triples: Vec<(String, String, u8)>,
+}
+
+// ── stat stages (Gen III) ────────────────────────────────────────────────────
+
+/// Gen III stage ratios (`gStatStageRatios` in src/pokemon.c): stage -6..+6
+/// -> (numerator, denominator). Applied as `stat * num / den`.
+const STAGE_RATIOS: [(u8, u8); 13] = [
+    (10, 40), (10, 35), (10, 30), (10, 25), (10, 20), (10, 15), (10, 10),
+    (15, 10), (20, 10), (25, 10), (30, 10), (35, 10), (40, 10),
+];
+
+/// Which stat a stage-affecting move (or battle stat) targets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatKind {
+    Attack,
+    Defense,
+    Speed,
+    SpAtk,
+    SpDef,
+    Accuracy,
+    Evasion,
+}
+
+/// Stat stages for one battler: -6..+6 each, 0 neutral. `accuracy`/`evasion`
+/// use their own ratio table (see [`accuracy_eff`]) and never feed `apply`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatStages {
+    pub attack: i8,
+    pub defense: i8,
+    pub speed: i8,
+    pub sp_atk: i8,
+    pub sp_def: i8,
+    pub accuracy: i8,
+    pub evasion: i8,
+}
+
+impl Default for StatStages {
+    fn default() -> Self {
+        Self {
+            attack: 0,
+            defense: 0,
+            speed: 0,
+            sp_atk: 0,
+            sp_def: 0,
+            accuracy: 0,
+            evasion: 0,
+        }
+    }
+}
+
+impl StatStages {
+    fn get(&self, k: StatKind) -> i8 {
+        match k {
+            StatKind::Attack => self.attack,
+            StatKind::Defense => self.defense,
+            StatKind::Speed => self.speed,
+            StatKind::SpAtk => self.sp_atk,
+            StatKind::SpDef => self.sp_def,
+            StatKind::Accuracy => self.accuracy,
+            StatKind::Evasion => self.evasion,
+        }
+    }
+
+    fn set(&mut self, k: StatKind, v: i8) {
+        *match k {
+            StatKind::Attack => &mut self.attack,
+            StatKind::Defense => &mut self.defense,
+            StatKind::Speed => &mut self.speed,
+            StatKind::SpAtk => &mut self.sp_atk,
+            StatKind::SpDef => &mut self.sp_def,
+            StatKind::Accuracy => &mut self.accuracy,
+            StatKind::Evasion => &mut self.evasion,
+        } = v;
+    }
+
+    /// Apply a stage change; returns whether anything changed (clamped at ±6).
+    pub fn modify(&mut self, k: StatKind, delta: i8) -> bool {
+        let old = self.get(k);
+        self.set(k, (old + delta).clamp(-6, 6));
+        self.get(k) != old
+    }
+
+    /// Effective stat value: `base * ratio / den` (integer division, like the
+    /// decomp's `APPLY_STAT_MOD`).
+    pub fn apply(&self, k: StatKind, base: u16) -> u16 {
+        let (num, den) = STAGE_RATIOS[(self.get(k) + 6) as usize];
+        (base as u32 * num as u32 / den as u32).min(65535) as u16
+    }
+}
+
+// ── status conditions ────────────────────────────────────────────────────────
+
+/// Primary status condition on one battler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum StatusCondition {
+    None,
+    Poison,
+    Burn,
+    Paralysis,
+    /// Remaining sleep turns (the decomp stores 2..5 on inflict).
+    Sleep(u8),
+    Freeze,
+    /// Confusion with remaining turns (0 = rolled at inflict; 2..5).
+    Confusion(u8),
+}
+
+impl StatusCondition {
+    pub fn is_none(self) -> bool {
+        matches!(self, StatusCondition::None)
+    }
+
+    /// One-letter marker for UI ("P", "B", "R", "S", "F").
+    pub fn marker(self) -> &'static str {
+        match self {
+            StatusCondition::None => "",
+            StatusCondition::Poison => "PSN",
+            StatusCondition::Burn => "BRN",
+            StatusCondition::Paralysis => "PAR",
+            StatusCondition::Sleep(_) => "SLP",
+            StatusCondition::Freeze => "FRZ",
+            StatusCondition::Confusion(_) => "CNF",
+        }
+    }
+}
+
+/// Ability-based status immunity (LIMBER/INSOMNIA/VITAL_SPIRIT/IMMUNITY/
+/// WATER_VEIL/MAGMA_ARMOR).
+pub fn status_immune(ability: Option<&str>, status: StatusCondition) -> bool {
+    match status {
+        StatusCondition::Poison => ability == Some("IMMUNITY"),
+        StatusCondition::Burn => {
+            ability == Some("WATER_VEIL") || ability == Some("MAGMA_ARMOR")
+        }
+        StatusCondition::Paralysis => ability == Some("LIMBER"),
+        StatusCondition::Sleep(_) => {
+            ability == Some("INSOMNIA") || ability == Some("VITAL_SPIRIT")
+        }
+        _ => false,
+    }
+}
+
+/// End-of-turn residual damage for poison/burn: `maxHP / 8`, min 1
+/// (`ENDTURN_POISON` / `ENDTURN_BURN` in src/battle_util.c).
+pub fn residual_damage(cond: StatusCondition, max_hp: u16) -> u16 {
+    match cond {
+        StatusCondition::Poison | StatusCondition::Burn => (max_hp / 8).max(1),
+        _ => 0,
+    }
+}
+
+/// Turn-start mobility check. Returns `Ok(())` to act, or a blocking reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockReason {
+    /// Still asleep; returns remaining turns.
+    Sleep(u8),
+    /// Frozen this turn (20% chance to thaw each turn: `Random() % 5 == 0`).
+    Frozen,
+    /// Fully paralyzed (25%: `Random() % 4 == 0`).
+    Paralyzed,
+}
+
+/// Sleep tick: decrement the counter; `None` when the mon wakes this turn.
+pub fn sleep_tick(sleep: u8) -> Option<u8> {
+    if sleep <= 1 {
+        None // wakes
+    } else {
+        Some(sleep - 1)
+    }
+}
+
+/// Roll sleep duration on inflict: `(Random() & 3) + 2` → 2..5 turns.
+pub fn roll_sleep_duration(roll4: u32) -> u8 {
+    (roll4 % 4) as u8 + 2
+}
+
+// ── move effect resolution ───────────────────────────────────────────────────
+
+/// What a move does beyond (or instead of) damage, resolved from its
+/// `EFFECT_*` id and secondary-effect chance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoveEffect {
+    /// Pure damage.
+    Hit,
+    /// Damage + a chance to inflict a status (chance in %, 0 = certain).
+    StatusHit { status: StatusCondition, chance: u8 },
+    /// Damage + a stat stage change on the target.
+    StatDownHit { stat: StatKind, stages: i8 },
+    /// Direct status infliction (no damage).
+    InflictStatus(StatusCondition),
+    /// Direct stat stage change on the target (no damage).
+    StatStage { stat: StatKind, stages: i8 },
+    /// Sets the attacker's focus-energy flag (+2 crit stage, once per battle).
+    FocusEnergy,
+    /// Damaging move with a 1/4 self-recoil (TAKE_DOWN class).
+    Recoil,
+    /// Damaging move that heals the attacker for 1/2 the damage.
+    Absorb,
+    /// LEECH_SEED: plants a seed — end of turn drains 1/8 max HP to the
+    /// attacker's side.
+    LeechSeed,
+    /// PROTECT/DETECT: shields this turn — incoming moves are absorbed.
+    Protect,
+    /// ENDURE: this turn the user survives a lethal hit at 1 HP.
+    Endure,
+    /// EFFECT_RESTORE_HP: heals the user to half of its max HP.
+    HealHalf,
+    /// Damaging flinch move (chance % to stop the target this turn).
+    FlinchHit { chance: u8 },
+    /// EFFECT_REST: full heal + self-sleep two turns.
+    Rest,
+    /// EFFECT_HEAL_BELL: cures all statuses on the user's side.
+    HealBell,
+    /// EFFECT_RECHARGE: after this hit the user must recharge (skip the
+    /// next turn).
+    Recharge,
+    /// EFFECT_TRAP (WRAP/BIND/CLAMP/FIRE_SPIN): pins the target for 2-5
+    /// turns, draining 1/16 max HP at end of each.
+    TrapHit { chance: u8 },
+    /// EFFECT_RAMPAGE (THRASH/PETAL_DANCE/OUTRAGE): locks the user into the
+    /// move for 2-3 turns, ending in confusion.
+    Rampage,
+    /// EFFECT_OHKO (FISSURE/HORN_DRILL...): hitting knocks the victim out
+    /// outright; the move's accuracy is the base chance.
+    Ohko,
+    /// EFFECT_SEMI_INVULNERABLE (FLY/DIG/DIVE): turn one prepares and
+    /// evades; turn two releases the attack.
+    SemiInvul,
+    /// Fixed damage (SONICBOOM 20 / DRAGON_RAGE 40).
+    FixedDamage(u16),
+    /// Damage equals the attacker's level (SEISMIC_TOSS/NIGHT_SHADE).
+    LevelDamage,
+    /// Damage equals half the target's current HP (SUPER_FANG).
+    HalfTargetHp,
+    /// Sets the battle weather for 5 turns (RAIN/SUN/SANDSTORM/HAIL).
+    SetWeather(u8),
+    /// SOLAR_BEAM: instant in sunlight, charges a turn otherwise.
+    SolarBeam,
+    /// MOONLIGHT/MORNING_SUN/SYNTHESIS: weather-scaled heal (2/3 in
+    /// favourable weather, 1/4 in unfavourable).
+    WeatherHeal,
+    /// SWAGGER/FLATTER: confuses the foe and boosts its attack two stages.
+    Swagger,
+    /// ATTRACT: infatuates an opposite-gender foe (50% of turns it can't act).
+    Attract,
+    /// Damaging hit that boosts the attacker's own stat (METAL_CLAW etc.).
+    StatUpHit { stat: StatKind, stages: i8 },
+    /// Damaging hit that boosts all of the attacker's stats (ANCIENT_POWER).
+    AllStatUpHit,
+    /// EXPLOSION/SELF_DESTRUCT: the user faints after the hit.
+    Explosion,
+    /// ROLLOUT/ICE_BALL: consecutive uses double the power (cap x4).
+    Rollout,
+    /// ERUPTION/WATER_SPOUT: power scales with current HP (linear, Gen3
+    /// approximate).
+    HpScaled,
+    /// MEAN_LOOK/SPIDER_WEB/BLOCK: the target cannot escape the battle.
+    MeanLook,
+    /// FORESIGHT/ODOR_SLEUTH: the target can no longer evade.
+    Foresight,
+    /// FUTURE_SIGHT: strikes two turns later (simplified: fixed 100).
+    FutureSight,
+    /// COUNTER: reflects double the physical damage taken this turn.
+    Counter,
+    /// MIRROR COAT: reflects double the special damage taken this turn.
+    MirrorCoat,
+    /// BIDE: charge two turns absorbing damage, then return double.
+    Bide,
+    /// SUBSTITUTE: creates a 1/4-HP decoy that absorbs hits/status.
+    Substitute,
+    /// Damaging hit that lowers the user's own special attack 2 stages
+    /// (OVERHEAT/PSYCHO_BOOST).
+    SelfSpAtkDown2,
+    /// Damaging hit that lowers the user's own attack and defense 1 stage
+    /// (SUPERPOWER).
+    SelfAtkDefDown,
+    /// SPLASH: does literally nothing.
+    Splash,
+    /// JUMP_KICK/HI_JUMP_KICK: a miss crashes the user (1/8 max HP).
+    RecoilIfMiss,
+    /// BELLY_DRUM: halve own HP and maximise the Attack stage (+6).
+    BellyDrum,
+    /// PAIN_SPLIT: both mons end up at the average of their HP.
+    PainSplit,
+    /// SPITE: the target's last move loses 4 PP.
+    Spite,
+    /// MIND_READER/LOCK_ON: the user's next strike never misses.
+    LockOn,
+    /// FLAIL/REVERSAL: base power 20..200 scaling with remaining HP
+    /// (decomp sFlailHpScaleToPowerTable over 48 fractions).
+    Flail,
+    /// MIMIC/SKETCH: permanently replace the user's slot with the target's
+    /// last move.
+    Mimic,
+    /// RAPID_SPIN: damaging hit that clears the user's own bind/leech.
+    RapidSpin,
+    /// MIST: 5 turns of stat-drop protection for the user's side.
+    Mist,
+    /// SAFEGUARD: 5 turns of status protection for the user's side.
+    Safeguard,
+    /// TAUNT: the target cannot use non-damaging moves for 2 turns.
+    Taunt,
+    /// FURY_CUTTER: consecutive hits double the power (cap 5 hits, miss
+    /// resets).
+    FuryCutter,
+    /// MAGNITUDE: a random magnitude rolls a base power of 10..150.
+    Magnitude,
+    /// PSYWAVE: level-scaled random damage 50%..150% in 10% steps.
+    Psywave,
+    /// Multi-strike: 2-5 hits (split evenly in this engine), double hit
+    /// exactly 2, TRIPLE_KICK averages 2x (1+2+3 over three kicks).
+    MultiHit { min_hits: u16, max_hits: u16, dmg_mult: u32 },
+    /// YAWN: the target falls asleep at the end of the next turn.
+    Yawn,
+    /// MEMENTO: the user faints and the target loses 2 Attack & Sp. Atk.
+    Memento,
+    /// STOCKPILE: bank a charge (max 3) for SPIT_UP/SWALLOW.
+    Stockpile,
+    /// SPIT_UP: damage = base × stored charges (consumed).
+    SpitUp,
+    /// SWALLOW: heal by the stored charges (consumed).
+    Swallow,
+    /// GRUDGE: if the user faints this turn, the killer's move loses all PP.
+    Grudge,
+    /// DESTINY_BOND: if the user faints this turn, the killer faints too.
+    DestinyBond,
+    /// FOCUS_PUNCH: a -3 priority punch that fails if the user took any
+    /// damage this turn.
+    FocusPunch,
+    /// RECYCLE: restore a hold item used last turn.
+    Recycle,
+    /// Two-stat self boost (BULK_UP/CALM_MIND/COSMIC_POWER/DRAGON_DANCE).
+    MultiBoost { a: StatKind, b: StatKind },
+    /// HAZE: reset every stat stage on both sides.
+    Haze,
+    /// PSYCH_UP: copy the target's stat stages onto the user.
+    PsychUp,
+    /// THIEF/COVET: on a hit, steal the target's hold item.
+    Thief,
+    /// KNOCK_OFF: on a hit, knock the target's hold item off.
+    KnockOff,
+    /// ENDEAVOR: damage = the target's HP minus the user's HP.
+    Endeavor,
+    /// PRESENT: 40/80/120 power rolls, or heal the target 1/4 max HP.
+    Present,
+    /// NIGHTMARE: a sleeping target loses 1/4 max HP each night.
+    Nightmare,
+    /// TELEPORT: escape a wild battle (fails against trainers).
+    Teleport,
+    /// LIGHT_SCREEN/REFLECT: 5 turns of halved special/physical hits.
+    Screen { special: bool },
+    /// DISABLE: the target's last move is unusable for 2-5 turns.
+    Disable,
+    /// ENCORE: the target is forced to repeat its last move for 3-6 turns.
+    Encore,
+    /// TORMENT: the target cannot repeat its previous move.
+    Torment,
+    /// CURSE: ghost users curse the foe (1/4 max nightly drain); others
+    /// gain Attack/Defense and lose Speed.
+    Curse,
+    /// WISH: two turns later the side heals half of its max HP.
+    Wish,
+    /// ROAR/WHIRLWIND: wild battles end; trainer battles force a switch.
+    Roar,
+    /// SKILL_SWAP: swap the two sides' abilities (fails if either is NONE).
+    SkillSwap,
+    /// ROLE_PLAY: the user copies the target's ability.
+    RolePlay,
+    /// METRONOME: randomly becomes another (non-forbidden) move.
+    Metronome,
+    /// CHARGE: the user's next electric move deals double damage.
+    Charge,
+    /// REVENGE: -4 priority; doubles if the user was hit this turn.
+    Revenge,
+    /// FAKE_OUT: first-turn strike with a guaranteed flinch.
+    FakeOut,
+    /// REFRESH: clear the user's own poison/burn/paralysis.
+    Refresh,
+    /// INGRAIN: each turn end the user recovers 1/16 max HP.
+    Ingrain,
+    /// SLEEP_TALK: while asleep, use a random other move (no cost).
+    SleepTalk,
+    /// PERISH_SONG: both sides faint in three turns (SOUNDPROOF immune).
+    PerishSong,
+    /// UPROAR: lock the user into the move for 3 turns.
+    Uproar,
+    /// RAGE: each hit taken during the rage raises Attack one stage.
+    Rage,
+    /// TRICK: swap the two sides' held items.
+    Trick,
+    /// SPIKES: the foe's incoming switch-ins take 1/8 max HP (single layer).
+    Spikes,
+    /// Two-stat target drop (TICKLE: Attack & Defense -1).
+    MultiDrop { a: StatKind, b: StatKind },
+    /// PAY_DAY: a plain hit that scatters coins (money is not tracked).
+    PayDay,
+    /// HIDDEN_POWER: fixed 60 power in this engine (IV derivation omitted).
+    HiddenPower,
+    /// WEATHER_BALL: 100 power on a changed weather, else 50.
+    WeatherBall,
+    /// BRICK_BREAK: a damaging hit that shatters the foe's screens.
+    BrickBreak,
+    /// MAGIC_COAT: bounce a foe's status move back (simplified: deflect).
+    MagicCoat,
+    /// SNATCH: steal the foe's upcoming status move (simplified: block).
+    Snatch,
+    /// Two-turn charge family: SKULL_BASH (def +1 while charging) /
+    /// RAZOR_WIND / SKY_ATTACK.
+    ChargeUp,
+    /// BATON_PASS: switch out passing the stat stages (and leech/bind).
+    BatonPass,
+    /// IMPRISON: the user's known moves cannot be used by the foe.
+    Imprison,
+    /// BEAT_UP: every healthy party member strikes (5 + atk/10 each).
+    BeatUp,
+    /// MUD_SPORT / WATER_SPORT: 5 turns of halved electric / fire hits.
+    Sport { electric: bool },
+    /// MIRROR_MOVE: copy the foe's last move and play it out.
+    MirrorMove,
+    /// CONVERSION: the user becomes the foe's type(s).
+    Conversion,
+}
+
+/// Parse a move's effect id into a [`MoveEffect`]. Covers the early-game set;
+/// unknown effects fall back to plain `Hit`.
+pub fn move_effect(mv: &MoveData) -> MoveEffect {
+    let chance = mv.secondary_effect_chance;
+    match mv.effect.as_str() {
+        "EFFECT_POISON_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Poison,
+            chance,
+        },
+        "EFFECT_BURN_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Burn,
+            chance,
+        },
+        "EFFECT_PARALYZE_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Paralysis,
+            chance,
+        },
+        "EFFECT_FREEZE_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Freeze,
+            chance,
+        },
+        "EFFECT_SLEEP_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Sleep(2),
+            chance,
+        },
+        "EFFECT_POISON" => MoveEffect::InflictStatus(StatusCondition::Poison),
+        "EFFECT_BURN" => MoveEffect::InflictStatus(StatusCondition::Burn),
+        "EFFECT_PARALYZE" => MoveEffect::InflictStatus(StatusCondition::Paralysis),
+        "EFFECT_SLEEP" => MoveEffect::InflictStatus(StatusCondition::Sleep(2)),
+        "EFFECT_FREEZE" => MoveEffect::InflictStatus(StatusCondition::Freeze),
+        "EFFECT_CONFUSE" => MoveEffect::InflictStatus(StatusCondition::Confusion(0)),
+        "EFFECT_CONFUSE_HIT" => MoveEffect::StatusHit {
+            status: StatusCondition::Confusion(0),
+            chance,
+        },
+        "EFFECT_RECOIL" => MoveEffect::Recoil,
+        "EFFECT_ABSORB" => MoveEffect::Absorb,
+        "EFFECT_LEECH_SEED" => MoveEffect::LeechSeed,
+        "EFFECT_PROTECT" => MoveEffect::Protect,
+        "EFFECT_ENDURE" => MoveEffect::Endure,
+        "EFFECT_RESTORE_HP" => MoveEffect::HealHalf,
+        "EFFECT_FLINCH_HIT" | "EFFECT_FLINCH_MINIMIZE_HIT" => {
+            MoveEffect::FlinchHit { chance }
+        },
+        "EFFECT_REST" => MoveEffect::Rest,
+        "EFFECT_RECHARGE" => MoveEffect::Recharge,
+        "EFFECT_TRAP" => MoveEffect::TrapHit { chance },
+        "EFFECT_RAMPAGE" => MoveEffect::Rampage,
+        "EFFECT_OHKO" => MoveEffect::Ohko,
+        "EFFECT_SEMI_INVULNERABLE" => MoveEffect::SemiInvul,
+        "EFFECT_ATTACK_DOWN" => MoveEffect::StatStage { stat: StatKind::Attack, stages: -1 },
+        "EFFECT_DEFENSE_DOWN" => MoveEffect::StatStage { stat: StatKind::Defense, stages: -1 },
+        "EFFECT_SPEED_DOWN" => MoveEffect::StatStage { stat: StatKind::Speed, stages: -1 },
+        "EFFECT_SPECIAL_ATTACK_DOWN" => MoveEffect::StatStage { stat: StatKind::SpAtk, stages: -1 },
+        "EFFECT_SPECIAL_DEFENSE_DOWN" => MoveEffect::StatStage { stat: StatKind::SpDef, stages: -1 },
+        "EFFECT_ACCURACY_DOWN" => MoveEffect::StatStage { stat: StatKind::Accuracy, stages: -1 },
+        "EFFECT_EVASION_DOWN" => MoveEffect::StatStage { stat: StatKind::Evasion, stages: -1 },
+        "EFFECT_EVASION_UP" => MoveEffect::StatStage { stat: StatKind::Evasion, stages: 1 },
+        "EFFECT_ATTACK_UP" => MoveEffect::StatStage { stat: StatKind::Attack, stages: 1 },
+        "EFFECT_DEFENSE_UP" => MoveEffect::StatStage { stat: StatKind::Defense, stages: 1 },
+        "EFFECT_SPEED_UP" => MoveEffect::StatStage { stat: StatKind::Speed, stages: 1 },
+        "EFFECT_SPECIAL_ATTACK_UP" => MoveEffect::StatStage { stat: StatKind::SpAtk, stages: 1 },
+        "EFFECT_SPECIAL_DEFENSE_UP" => MoveEffect::StatStage { stat: StatKind::SpDef, stages: 1 },
+        "EFFECT_ACCURACY_UP" => MoveEffect::StatStage { stat: StatKind::Accuracy, stages: 1 },
+        "EFFECT_ATTACK_UP_2" => MoveEffect::StatStage { stat: StatKind::Attack, stages: 2 },
+        "EFFECT_DEFENSE_UP_2" => MoveEffect::StatStage { stat: StatKind::Defense, stages: 2 },
+        "EFFECT_SPEED_UP_2" => MoveEffect::StatStage { stat: StatKind::Speed, stages: 2 },
+        "EFFECT_SPECIAL_ATTACK_UP_2" => MoveEffect::StatStage { stat: StatKind::SpAtk, stages: 2 },
+        "EFFECT_SPECIAL_DEFENSE_UP_2" => MoveEffect::StatStage { stat: StatKind::SpDef, stages: 2 },
+        "EFFECT_DEFENSE_CURL" | "EFFECT_MINIMIZE" | "EFFECT_SCREENS" => {
+            MoveEffect::StatStage { stat: StatKind::Defense, stages: 1 }
+        },
+        "EFFECT_FOCUS_ENERGY" => MoveEffect::FocusEnergy,
+        "EFFECT_ATTACK_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::Attack, stages: -1 }
+        }
+        "EFFECT_DEFENSE_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::Defense, stages: -1 }
+        }
+        "EFFECT_SPECIAL_DEFENSE_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::SpDef, stages: -1 }
+        }
+        "EFFECT_SPECIAL_ATTACK_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::SpAtk, stages: -1 }
+        }
+        "EFFECT_SOFTBOILED" | "EFFECT_RESTORE_HP_2" => MoveEffect::HealHalf,
+        "EFFECT_HEAL_BELL" => MoveEffect::HealBell,
+        "EFFECT_SONICBOOM" => MoveEffect::FixedDamage(20),
+        "EFFECT_DRAGON_RAGE" => MoveEffect::FixedDamage(40),
+        "EFFECT_LEVEL_DAMAGE" => MoveEffect::LevelDamage,
+        "EFFECT_SUPER_FANG" => MoveEffect::HalfTargetHp,
+        "EFFECT_RAIN_DANCE" => MoveEffect::SetWeather(1),
+        "EFFECT_SUNNY_DAY" => MoveEffect::SetWeather(2),
+        "EFFECT_SANDSTORM" => MoveEffect::SetWeather(3),
+        "EFFECT_HAIL" => MoveEffect::SetWeather(4),
+        "EFFECT_SOLAR_BEAM" => MoveEffect::SolarBeam,
+        "EFFECT_MOONLIGHT" | "EFFECT_MORNING_SUN" | "EFFECT_SYNTHESIS" => {
+            MoveEffect::WeatherHeal
+        },
+        "EFFECT_SWAGGER" | "EFFECT_FLATTER" => MoveEffect::Swagger,
+        "EFFECT_TEETER_DANCE" => MoveEffect::InflictStatus(StatusCondition::Confusion(0)),
+        "EFFECT_ATTRACT" => MoveEffect::Attract,
+        "EFFECT_ATTACK_UP_HIT" => MoveEffect::StatUpHit { stat: StatKind::Attack, stages: 1 },
+        "EFFECT_DEFENSE_UP_HIT" => MoveEffect::StatUpHit { stat: StatKind::Defense, stages: 1 },
+        "EFFECT_ATTACK_DOWN_2" => MoveEffect::StatStage { stat: StatKind::Attack, stages: -2 },
+        "EFFECT_DEFENSE_DOWN_2" => MoveEffect::StatStage { stat: StatKind::Defense, stages: -2 },
+        "EFFECT_SPEED_DOWN_2" => MoveEffect::StatStage { stat: StatKind::Speed, stages: -2 },
+        "EFFECT_SPECIAL_DEFENSE_DOWN_2" => MoveEffect::StatStage { stat: StatKind::SpDef, stages: -2 },
+        "EFFECT_ALL_STATS_UP_HIT" => MoveEffect::AllStatUpHit,
+        "EFFECT_EXPLOSION" => MoveEffect::Explosion,
+        "EFFECT_ROLLOUT" => MoveEffect::Rollout,
+        "EFFECT_ERUPTION" | "EFFECT_WATER_SPOUT" => MoveEffect::HpScaled,
+        "EFFECT_MEAN_LOOK" => MoveEffect::MeanLook,
+        "EFFECT_FORESIGHT" => MoveEffect::Foresight,
+        "EFFECT_FUTURE_SIGHT" => MoveEffect::FutureSight,
+        "EFFECT_COUNTER" => MoveEffect::Counter,
+        "EFFECT_MIRROR_COAT" => MoveEffect::MirrorCoat,
+        "EFFECT_BIDE" => MoveEffect::Bide,
+        "EFFECT_SUBSTITUTE" => MoveEffect::Substitute,
+        "EFFECT_OVERHEAT" => MoveEffect::SelfSpAtkDown2,
+        "EFFECT_SUPERPOWER" => MoveEffect::SelfAtkDefDown,
+        "EFFECT_SPLASH" => MoveEffect::Splash,
+        "EFFECT_RECOIL_IF_MISS" => MoveEffect::RecoilIfMiss,
+        "EFFECT_BELLY_DRUM" => MoveEffect::BellyDrum,
+        "EFFECT_PAIN_SPLIT" => MoveEffect::PainSplit,
+        "EFFECT_SPITE" => MoveEffect::Spite,
+        "EFFECT_LOCK_ON" => MoveEffect::LockOn,
+        "EFFECT_DREAM_EATER" => MoveEffect::Absorb,
+        "EFFECT_FLAIL" => MoveEffect::Flail,
+        "EFFECT_MIMIC" | "EFFECT_SKETCH" => MoveEffect::Mimic,
+        "EFFECT_RAPID_SPIN" => MoveEffect::RapidSpin,
+        "EFFECT_MIST" => MoveEffect::Mist,
+        "EFFECT_SAFEGUARD" => MoveEffect::Safeguard,
+        "EFFECT_SNORE" => MoveEffect::FlinchHit { chance },
+        "EFFECT_TAUNT" => MoveEffect::Taunt,
+        "EFFECT_FURY_CUTTER" => MoveEffect::FuryCutter,
+        "EFFECT_MAGNITUDE" => MoveEffect::Magnitude,
+        "EFFECT_PSYWAVE" => MoveEffect::Psywave,
+        "EFFECT_GRUDGE" => MoveEffect::Grudge,
+        "EFFECT_FOCUS_PUNCH" => MoveEffect::FocusPunch,
+        "EFFECT_RECYCLE" => MoveEffect::Recycle,
+        "EFFECT_BULK_UP" => MoveEffect::MultiBoost { a: StatKind::Attack, b: StatKind::Defense },
+        "EFFECT_CALM_MIND" => MoveEffect::MultiBoost { a: StatKind::SpAtk, b: StatKind::SpDef },
+        "EFFECT_COSMIC_POWER" => MoveEffect::MultiBoost { a: StatKind::Defense, b: StatKind::SpDef },
+        "EFFECT_DRAGON_DANCE" => MoveEffect::MultiBoost { a: StatKind::Attack, b: StatKind::Speed },
+        "EFFECT_HAZE" => MoveEffect::Haze,
+        "EFFECT_PSYCH_UP" => MoveEffect::PsychUp,
+        "EFFECT_TORMENT" => MoveEffect::Torment,
+        "EFFECT_METRONOME" => MoveEffect::Metronome,
+        "EFFECT_REFRESH" => MoveEffect::Refresh,
+        "EFFECT_PERISH_SONG" => MoveEffect::PerishSong,
+        "EFFECT_UPROAR" => MoveEffect::Uproar,
+        "EFFECT_SPIKES" => MoveEffect::Spikes,
+        "EFFECT_TICKLE" => MoveEffect::MultiDrop { a: StatKind::Attack, b: StatKind::Defense },
+        "EFFECT_WEATHER_BALL" => MoveEffect::WeatherBall,
+        "EFFECT_SNATCH" => MoveEffect::Snatch,
+        "EFFECT_CONVERSION" => MoveEffect::Conversion,
+        // PURSUIT's switch-doubling is resolved by the switch-turn model
+        // (plan_turn); as a strike it is a plain Hit.
+        "EFFECT_PURSUIT" => MoveEffect::Hit,
+        "EFFECT_MIRROR_MOVE" => MoveEffect::MirrorMove,
+        "EFFECT_MUD_SPORT" => MoveEffect::Sport { electric: true },
+        "EFFECT_WATER_SPORT" => MoveEffect::Sport { electric: false },
+        "EFFECT_BEAT_UP" => MoveEffect::BeatUp,
+        "EFFECT_BATON_PASS" => MoveEffect::BatonPass,
+        "EFFECT_IMPRISON" => MoveEffect::Imprison,
+        "EFFECT_SKULL_BASH" | "EFFECT_RAZOR_WIND" | "EFFECT_SKY_ATTACK" => MoveEffect::ChargeUp,
+        "EFFECT_BRICK_BREAK" => MoveEffect::BrickBreak,
+        "EFFECT_MAGIC_COAT" => MoveEffect::MagicCoat,
+        "EFFECT_PAY_DAY" => MoveEffect::PayDay,
+        "EFFECT_HIDDEN_POWER" => MoveEffect::HiddenPower,
+        "EFFECT_TRICK" => MoveEffect::Trick,
+        "EFFECT_RAGE" => MoveEffect::Rage,
+        "EFFECT_INGRAIN" => MoveEffect::Ingrain,
+        "EFFECT_SLEEP_TALK" => MoveEffect::SleepTalk,
+        "EFFECT_CHARGE" => MoveEffect::Charge,
+        "EFFECT_REVENGE" => MoveEffect::Revenge,
+        "EFFECT_FAKE_OUT" => MoveEffect::FakeOut,
+        "EFFECT_WILL_O_WISP" => MoveEffect::InflictStatus(StatusCondition::Burn),
+        "EFFECT_SKILL_SWAP" => MoveEffect::SkillSwap,
+        "EFFECT_ROLE_PLAY" => MoveEffect::RolePlay,
+        "EFFECT_ROAR" => MoveEffect::Roar,
+        "EFFECT_CURSE" => MoveEffect::Curse,
+        "EFFECT_WISH" => MoveEffect::Wish,
+        "EFFECT_DISABLE" => MoveEffect::Disable,
+        "EFFECT_ENCORE" => MoveEffect::Encore,
+        "EFFECT_LIGHT_SCREEN" => MoveEffect::Screen { special: true },
+        "EFFECT_REFLECT" => MoveEffect::Screen { special: false },
+        "EFFECT_PRESENT" => MoveEffect::Present,
+        "EFFECT_NIGHTMARE" => MoveEffect::Nightmare,
+        "EFFECT_TELEPORT" => MoveEffect::Teleport,
+        "EFFECT_THIEF" => MoveEffect::Thief,
+        "EFFECT_KNOCK_OFF" => MoveEffect::KnockOff,
+        "EFFECT_ENDEAVOR" => MoveEffect::Endeavor,
+        "EFFECT_TOXIC" => MoveEffect::InflictStatus(StatusCondition::Poison),
+        "EFFECT_DESTINY_BOND" => MoveEffect::DestinyBond,
+        "EFFECT_STOCKPILE" => MoveEffect::Stockpile,
+        "EFFECT_SPIT_UP" => MoveEffect::SpitUp,
+        "EFFECT_SWALLOW" => MoveEffect::Swallow,
+        "EFFECT_YAWN" => MoveEffect::Yawn,
+        "EFFECT_MEMENTO" => MoveEffect::Memento,
+        "EFFECT_MULTI_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 5, dmg_mult: 1 },
+        "EFFECT_DOUBLE_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 2, dmg_mult: 1 },
+        "EFFECT_TRIPLE_KICK" => MoveEffect::MultiHit { min_hits: 3, max_hits: 3, dmg_mult: 2 },
+        "EFFECT_SPEED_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::Speed, stages: -1 }
+        }
+        "EFFECT_ACCURACY_DOWN_HIT" => {
+            MoveEffect::StatDownHit { stat: StatKind::Accuracy, stages: -1 }
+        }
+        _ => MoveEffect::Hit,
+    }
+}
+
+/// Secondary effects apply `chance`% of the time (0 = 100% for direct-effect
+/// moves like THUNDER_WAVE; on *_HIT moves the decomp rolls the listed %).
+pub fn secondary_triggers(chance: u8, roll: u32) -> bool {
+    if chance == 0 {
+        return true;
+    }
+    roll % 100 < chance as u32
+}
+
+impl TypeChart {
+    pub fn load() -> Self {
+        let raw: Vec<[serde_json::Value; 3]> =
+            serde_json::from_str(TYPECHART_JSON).expect("typechart parses");
+        let triples = raw
+            .into_iter()
+            .map(|t| {
+                (
+                    t[0].as_str().unwrap().to_string(),
+                    t[1].as_str().unwrap().to_string(),
+                    t[2].as_u64().unwrap() as u8,
+                )
+            })
+            .collect();
+        Self { triples }
+    }
+
+    /// ×10 multiplier of `move_type_id` against one defender type.
+    fn mul_vs(&self, dex: &crate::pokedex::Pokedex, atk_type_id: u8, def_type_id: u8) -> Option<u8> {
+        let atk_name = dex.type_name(atk_type_id)?;
+        let def_name = dex.type_name(def_type_id)?;
+        self.triples
+            .iter()
+            .find(|(a, d, _)| *a == atk_name && *d == def_name)
+            .map(|(_, _, m)| *m)
+            .or(Some(10))
+    }
+
+    /// Combined ×10 multiplier of a move type against a mon (both type slots).
+    /// LEVITATE makes the defender immune to Ground moves entirely.
+    pub fn effectiveness(
+        &self,
+        dex: &crate::pokedex::Pokedex,
+        move_type_id: u8,
+        defender: &Mon,
+    ) -> u16 {
+        if defender.ability.as_deref() == Some("LEVITATE")
+            && dex.type_name(move_type_id) == Some("TYPE_GROUND")
+        {
+            return 0;
+        }
+        // FLASH_FIRE (Gen3 simplified): immune to Fire moves.
+        if defender.ability.as_deref() == Some("FLASH_FIRE")
+            && dex.type_name(move_type_id) == Some("TYPE_FIRE")
+        {
+            return 0;
+        }
+        // Absorb abilities: WATER_ABSORB / VOLT_ABSORB (immunity part;
+        // the healing part is not modelled).
+        if matches!(defender.ability.as_deref(), Some("WATER_ABSORB" | "VOLT_ABSORB")) {
+            let t = dex.type_name(move_type_id);
+            if (t == Some("TYPE_WATER") && defender.ability.as_deref() == Some("WATER_ABSORB"))
+                || (t == Some("TYPE_ELECTRIC")
+                    && defender.ability.as_deref() == Some("VOLT_ABSORB"))
+            {
+                return 0;
+            }
+        }
+        let mut acc: u16 = 10;
+        for &def_type in &defender.type_ids {
+            acc = acc * self.mul_vs(dex, move_type_id, def_type).unwrap_or(10) as u16 / 10;
+        }
+        acc
+    }
+}
+
+/// One damage calculation. Returns `(damage, effectiveness_x10)` — damage is 0
+/// when the move is immune.
+///
+/// Formula (decomp `CalculateBaseDamage` + `APPLY_STAT_MOD`): base stats are
+/// first scaled by the attacker/defender stat stages, burn halves physical
+/// attack, then `dmg = (atk * power * (2L/5 + 2)) / def / 50`, physical floor
+/// 1, `+2`; then STAB ×1.5 and type multipliers via `TypeCalc`.
+pub fn calc_damage_ctx(
+    dex: &crate::pokedex::Pokedex,
+    chart: &TypeChart,
+    attacker: &Mon,
+    attacker_stages: &StatStages,
+    attacker_status: StatusCondition,
+    defender: &Mon,
+    defender_stages: &StatStages,
+    mv: &MoveData,
+) -> (u16, u16) {
+    let eff_x10 = chart.effectiveness(dex, mv.type_id, defender);
+    if eff_x10 == 0 {
+        return (0, 0);
+    }
+
+    // Physical vs special split: Gen III physical types are
+    // NORMAL/FIGHTING/FLYING/GROUND/ROCK/BUG/GHOST/POISON/STEEL.
+    let physical = matches!(
+        mv.move_type.as_str(),
+        "TYPE_NORMAL"
+            | "TYPE_FIGHTING"
+            | "TYPE_FLYING"
+            | "TYPE_GROUND"
+            | "TYPE_ROCK"
+            | "TYPE_BUG"
+            | "TYPE_GHOST"
+            | "TYPE_POISON"
+            | "TYPE_STEEL"
+    );
+    let (atk, def) = if physical {
+        let mut a = attacker_stages.apply(StatKind::Attack, attacker.attack);
+        if matches!(attacker_status, StatusCondition::Burn) {
+            a /= 2; // burn halves physical attack
+        }
+        // GUTS: a statused attacker's physical strike is boosted ×1.5.
+        if attacker.ability.as_deref() == Some("GUTS")
+            && !matches!(attacker_status, StatusCondition::None)
+        {
+            a = a * 15 / 10;
+        }
+        (a as u32, defender_stages.apply(StatKind::Defense, defender.defense) as u32)
+    } else {
+        (
+            attacker_stages.apply(StatKind::SpAtk, attacker.sp_atk) as u32,
+            defender_stages.apply(StatKind::SpDef, defender.sp_def) as u32,
+        )
+    };
+
+    // Base damage: every intermediate step is integer division (like the C).
+    let level_term = 2 * attacker.level as u32 / 5 + 2;
+    let mut dmg = atk * mv.power as u32;
+    dmg *= level_term;
+    dmg /= def;
+    dmg /= 50;
+    if dmg == 0 && physical {
+        dmg = 1;
+    }
+    dmg += 2; // the trailing +2 of CalculateBaseDamage
+
+    // TypeCalc: effectiveness then STAB.
+    dmg = dmg * eff_x10 as u32 / 10;
+    if attacker.type_ids.contains(&mv.type_id) {
+        dmg = dmg * 15 / 10;
+    }
+    // Pinch abilities (Gen3): OVERGROW/BLAZE/TORRENT/SWARM boost at 1/3 HP.
+    if attacker.hp as u32 * 3 <= attacker.max_hp as u32 {
+        let pinch = matches!(
+            (attacker.ability.as_deref(), mv.move_type.as_str()),
+            (Some("OVERGROW"), "TYPE_GRASS")
+                | (Some("BLAZE"), "TYPE_FIRE")
+                | (Some("TORRENT"), "TYPE_WATER")
+                | (Some("SWARM"), "TYPE_BUG")
+        );
+        if pinch {
+            dmg = dmg * 15 / 10;
+        }
+    }
+    (dmg.min(u16::MAX as u32) as u16, eff_x10)
+}
+
+/// Back-compat wrapper with neutral stages and no status.
+pub fn calc_damage(
+    dex: &crate::pokedex::Pokedex,
+    chart: &TypeChart,
+    attacker: &Mon,
+    defender: &Mon,
+    mv: &MoveData,
+) -> (u16, u16) {
+    calc_damage_ctx(
+        dex,
+        chart,
+        attacker,
+        &StatStages::default(),
+        StatusCondition::None,
+        defender,
+        &StatStages::default(),
+        mv,
+    )
+}
+
+/// Accuracy check: `rand % 100 < accuracy` (accuracy 0 means never-miss,
+/// and effective accuracy above 100 from stages always hits).
+pub fn move_hits(accuracy: u32, roll: u32) -> bool {
+    if accuracy == 0 {
+        return true;
+    }
+    roll % 100 < accuracy
+}
+
+/// Accuracy/evasion stage ratio table (`sAccuracyStageRatios` in
+/// battle_script_commands.c): buff -6..+6 -> (dividend, divisor) applied to
+/// the move's base accuracy.
+const ACC_EFF_STAGE_RATIOS: [(u32, u32); 13] = [
+    (33, 100),
+    (36, 100),
+    (43, 100),
+    (50, 100),
+    (60, 100),
+    (75, 100),
+    (1, 1),
+    (133, 100),
+    (166, 100),
+    (2, 1),
+    (233, 100),
+    (133, 50),
+    (3, 1),
+];
+
+/// Effective accuracy percentage after accuracy/evasion stages (decomp
+/// `Cmd_accuracycheck`): `buff = acc_stage - eva_stage` clamped to -6..+6,
+/// then `ratio_dividend * base_acc / ratio_divisor`. Base accuracy 0
+/// (never-miss sentinel) stays always-hit.
+pub fn accuracy_eff(accuracy: u8, acc_stage: i8, eva_stage: i8) -> u32 {
+    if accuracy == 0 {
+        return 101; // always hits: `roll % 100 < 101`
+    }
+    let buff = (acc_stage - eva_stage).clamp(-6, 6);
+    let (num, den) = ACC_EFF_STAGE_RATIOS[(buff + 6) as usize];
+    num as u32 * accuracy as u32 / den
+}
+
+/// Critical-hit stage from focus energy / high-crit moves
+/// (decomp `Cmd_critcalc` - the held-item effects are omitted here).
+pub fn crit_stage(focus_energy: bool, high_crit: bool) -> u8 {
+    let mut stage = 2 * (focus_energy as u8) + (high_crit as u8);
+    if usize::from(stage) >= CRIT_CHANCES.len() {
+        stage = (CRIT_CHANCES.len() - 1) as u8;
+    }
+    stage
+}
+
+/// `sCriticalHitChance`: 1/N chance per stage. Crit if `roll % N == 0`.
+pub const CRIT_CHANCES: [u32; 5] = [16, 8, 4, 3, 2];
+
+/// Roll the critical hit (decomp: `!(Random() % sCriticalHitChance[stage])`).
+pub fn crit_rolls(stage: u8, roll: u32) -> bool {
+    let n = CRIT_CHANCES[stage as usize];
+    roll % n == 0
+}
+
+/// Whether the move's effect id grants a +1 high-crit stage (decomp
+/// `Cmd_critcalc`: HIGH_CRITICAL / SKY_ATTACK / BLAZE_KICK / POISON_TAIL).
+pub fn move_high_crit(effect: &str) -> bool {
+    matches!(
+        effect,
+        "EFFECT_HIGH_CRITICAL" | "EFFECT_SKY_ATTACK" | "EFFECT_BLAZE_KICK" | "EFFECT_POISON_TAIL"
+    )
+}
+
+/// Escape attempt (`TryRunFromBattle`): faster-or-equal player always escapes;
+/// otherwise `playerSpeed * 128 / enemySpeed + runTries * 30 > rand(0..=255)`.
+pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32) -> bool {
+    if player.speed >= enemy.speed {
+        return true;
+    }
+    let speed_var =
+        player.speed as u32 * 128 / enemy.speed as u32 + run_tries as u32 * 30;
+    speed_var > rand256
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pokedex::Pokedex;
+
+    #[test]
+    fn type_chart_loads_and_matches_decomp_values() {
+        let c = TypeChart::load();
+        assert!(c.triples.len() >= 110);
+        let d = Pokedex::load();
+        let eff = |atk: &str, def: &str| -> u16 {
+            let atk_id = d.type_id(atk).unwrap();
+            let def_id = d.type_id(def).unwrap();
+            // build a fake mon with a single type
+            let mut m = Mon::new(&d, "PIDGEY", 5, &[]);
+            m.type_ids = vec![def_id];
+            c.effectiveness(&d, atk_id, &m)
+        };
+        assert_eq!(eff("TYPE_FIRE", "TYPE_ROCK"), 5);
+        assert_eq!(eff("TYPE_ELECTRIC", "TYPE_GROUND"), 0);
+        assert_eq!(eff("TYPE_WATER", "TYPE_FIRE"), 20);
+        assert_eq!(eff("TYPE_NORMAL", "TYPE_GRASS"), 10);
+        // dual type multiplies: FIRE vs (GRASS, WATER...) typical cases
+        assert_eq!(eff("TYPE_FIGHTING", "TYPE_NORMAL"), 20);
+    }
+
+    #[test]
+    fn damage_matches_hand_computed_value() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        // Charmander lv5 Scratch (35, NORMAL) vs Pidgey lv3.
+        let atk_mon = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        let def_mon = Mon::new(&d, "PIDGEY", 3, &[]);
+        let scratch = d.move_("SCRATCH").unwrap().clone();
+        // atk = floor(2*52*5/100)+5 = 10; def = floor(2*40*3/100)+5 = 7
+        assert_eq!(atk_mon.attack, 10);
+        assert_eq!(def_mon.defense, 7);
+        let (dmg, eff) = calc_damage(&d, &c, &atk_mon, &def_mon, &scratch);
+        // base = 10*35*(2*5/5+2)=350*4=1400; /7=200; /50=4; +2=6
+        // NORMAL vs NORMAL/FIGHTING: eff=10 -> 6; no STAB (CHARMANDER is FIRE)
+        assert_eq!((dmg, eff), (6, 10));
+    }
+
+    #[test]
+    fn stab_and_effectiveness_apply() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        // Charmander lv5 EMBER (FIRE, 40) vs Pidgey (NORMAL/FLYING): eff 10,
+        // STAB applies -> boosted vs the plain-type case.
+        let atk_mon = Mon::new(&d, "CHARMANDER", 5, &[]);
+        let def_mon = Mon::new(&d, "PIDGEY", 3, &[]);
+        let ember = d.move_("EMBER").unwrap().clone();
+        let (dmg, eff) = calc_damage(&d, &c, &atk_mon, &def_mon, &ember);
+        assert_eq!(eff, 10);
+        assert!(dmg > 0);
+        // vs a GEODUDE (ROCK/GROUND) EMBER is not very effective.
+        let rock = Mon::new(&d, "GEODUDE", 3, &[]);
+        let (dmg_rock, eff_rock) = calc_damage(&d, &c, &atk_mon, &rock, &ember);
+        assert_eq!(eff_rock, 5);
+        assert!(dmg_rock < dmg);
+        // GUST (FLYING) vs GEODUDE (ROCK/GROUND): FLYING->ROCK 0.5x,
+        // FLYING->GROUND neutral => net 5 (Gen III has no flying-vs-ground row).
+        let gust = d.move_("GUST").unwrap().clone();
+        let (_, eff_gust) = calc_damage(&d, &c, &def_mon, &rock, &gust);
+        assert_eq!(eff_gust, 5);
+    }
+
+    #[test]
+    fn immunity_deals_zero() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        // THUNDERBOLT vs a pure GROUND mon: immune.
+        let atk = Mon::new(&d, "PIKACHU", 10, &[]);
+        let mut ground = Mon::new(&d, "GEODUDE", 5, &[]);
+        ground.type_ids = vec![d.type_id("TYPE_GROUND").unwrap()];
+        let tb = d.move_("THUNDERBOLT").unwrap().clone();
+        let (dmg, eff) = calc_damage(&d, &c, &atk, &ground, &tb);
+        assert_eq!((dmg, eff), (0, 0));
+    }
+
+    #[test]
+    fn escape_follows_speed_rule() {
+        let d = Pokedex::load();
+        let fast = Mon::new(&d, "RATTATA", 10, &[]);
+        let slow = Mon::new(&d, "RATTATA", 3, &[]);
+        // Faster player always escapes.
+        assert!(try_run(&fast, &slow, 0, 0));
+        // Slower player: odds grow with run tries; check both bounds.
+        let mut escaped_ever = false;
+        for r in 0..8u8 {
+            for roll in 0..=255u32 {
+                if try_run(&slow, &fast, r, roll) {
+                    escaped_ever = true;
+                    // At speedVar = 128*3/10... = 38+30r; escape iff roll < speedVar
+                }
+            }
+        }
+        assert!(escaped_ever);
+        // Deterministic point: RATTATA lv3 speed 9, lv10 speed 19.
+        // speedVar(0 tries) = 9*128/19 = 60 -> roll 59 escapes, 60 doesn't.
+        assert_eq!(slow.speed, 9);
+        assert_eq!(fast.speed, 19);
+        assert!(try_run(&slow, &fast, 0, 59));
+        assert!(!try_run(&slow, &fast, 0, 60));
+    }
+
+    #[test]
+    fn accuracy_roll() {
+        assert!(move_hits(95, 0));
+        assert!(!move_hits(50, 50));
+        // 100% accuracy always hits (any roll % 100 < 100).
+        assert!(move_hits(100, 100));
+        assert!(move_hits(100, 99));
+        // accuracy 0 = never-miss sentinel in our data model.
+        assert!(move_hits(0, 12345));
+    }
+
+    #[test]
+    fn accuracy_stage_ratios_follow_decomp() {
+        // Neutral: unchanged.
+        assert_eq!(accuracy_eff(75, 0, 0), 75);
+        // +1 acc: 133/100.
+        assert_eq!(accuracy_eff(75, 1, 0), 75 * 133 / 100);
+        // -1 eva on the defender = +1 buff for the attacker.
+        assert_eq!(accuracy_eff(75, 0, -1), 75 * 133 / 100);
+        // -1 acc: 75/100.
+        assert_eq!(accuracy_eff(75, -1, 0), 75 * 75 / 100);
+        // Buff clamped at +6 (3x).
+        assert_eq!(accuracy_eff(75, 6, 0), 225);
+        assert_eq!(accuracy_eff(75, 6, -6), 225);
+        // Never-miss sentinel stays always-hit even with -6 acc.
+        assert!(move_hits(accuracy_eff(0, -6, 0), 0));
+        assert!(move_hits(accuracy_eff(0, -6, 0), 999));
+        // Stage-modified accuracy: 50% at -1 acc of a 70% move -> 52 (70*75/100).
+        assert_eq!(accuracy_eff(70, -1, 0), 52);
+        assert!(!move_hits(accuracy_eff(70, -1, 0), 52));
+        assert!(move_hits(accuracy_eff(70, -1, 0), 51));
+    }
+
+    #[test]
+    fn crit_chance_table_follows_decomp() {
+        // sCriticalHitChance = {16, 8, 4, 3, 2}; crit iff roll % N == 0.
+        assert_eq!(CRIT_CHANCES, [16, 8, 4, 3, 2]);
+        assert_eq!(crit_stage(false, false), 0);
+        assert_eq!(crit_stage(true, false), 2);
+        assert_eq!(crit_stage(false, true), 1);
+        assert_eq!(crit_stage(true, true), 3);
+        assert_eq!(crit_stage(true, true), 3);
+        assert!(crit_rolls(0, 0) && crit_rolls(0, 16));
+        assert!(!crit_rolls(0, 1));
+        assert!(crit_rolls(1, 8));
+        assert!(!crit_rolls(4, 1));
+        assert!(crit_rolls(4, 2));
+    }
+
+    #[test]
+    fn high_crit_move_ids() {
+        assert!(move_high_crit("EFFECT_HIGH_CRITICAL"));
+        assert!(move_high_crit("EFFECT_SKY_ATTACK"));
+        assert!(move_high_crit("EFFECT_BLAZE_KICK"));
+        assert!(move_high_crit("EFFECT_POISON_TAIL"));
+        assert!(!move_high_crit("EFFECT_HIT"));
+        assert!(!move_high_crit("EFFECT_TACKLE"));
+    }
+
+    #[test]
+    fn stat_stages_follow_decomp_ratios() {
+        let mut s = StatStages::default();
+        assert_eq!(s.apply(StatKind::Attack, 100), 100); // neutral
+        s.modify(StatKind::Attack, -1);
+        assert_eq!(s.apply(StatKind::Attack, 100), 66); // 10/15
+        s.modify(StatKind::Attack, -6);
+        assert_eq!(s.attack, -6);
+        assert_eq!(s.apply(StatKind::Attack, 100), 100 * 10 / 40); // 25
+        let mut p = StatStages::default();
+        for _ in 0..6 {
+            p.modify(StatKind::Defense, 1);
+        }
+        assert_eq!(p.apply(StatKind::Defense, 50), 50 * 40 / 10);
+        assert!(!p.modify(StatKind::Defense, 1)); // clamped: no change
+    }
+
+    #[test]
+    fn damage_responds_to_stages_and_burn() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        let atk_mon = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        let def_mon = Mon::new(&d, "PIDGEY", 3, &[]);
+        let scratch = d.move_("SCRATCH").unwrap().clone();
+        let neutral =
+            calc_damage_ctx(&d, &c, &atk_mon, &StatStages::default(), StatusCondition::None,
+                            &def_mon, &StatStages::default(), &scratch).0;
+
+        // GROWL once: attack 10 -> 10*10/15 = 6.
+        let mut stages = StatStages::default();
+        stages.modify(StatKind::Attack, -1);
+        let lowered =
+            calc_damage_ctx(&d, &c, &atk_mon, &stages, StatusCondition::None,
+                            &def_mon, &StatStages::default(), &scratch).0;
+        assert!(lowered < neutral);
+
+        // Burn halves the (staged) physical attack.
+        let burned =
+            calc_damage_ctx(&d, &c, &atk_mon, &StatStages::default(), StatusCondition::Burn,
+                            &def_mon, &StatStages::default(), &scratch).0;
+        assert!(burned < neutral);
+
+        // Defense down raises damage.
+        let mut dstages = StatStages::default();
+        dstages.modify(StatKind::Defense, -2);
+        let pierced =
+            calc_damage_ctx(&d, &c, &atk_mon, &StatStages::default(), StatusCondition::None,
+                            &def_mon, &dstages, &scratch).0;
+        assert!(pierced > neutral);
+    }
+
+    #[test]
+    fn status_mechanics() {
+        // Residual damage: poison/burn = maxHP/8 (min 1).
+        assert_eq!(residual_damage(StatusCondition::Poison, 64), 8);
+        assert_eq!(residual_damage(StatusCondition::Burn, 7), 1);
+        assert_eq!(residual_damage(StatusCondition::None, 64), 0);
+        assert_eq!(residual_damage(StatusCondition::Paralysis, 64), 0);
+
+        // Sleep duration 2..5 and tick-down to wake.
+        assert_eq!(roll_sleep_duration(0), 2);
+        assert_eq!(roll_sleep_duration(3), 5);
+        assert_eq!(sleep_tick(1), None); // wakes on last turn
+        assert_eq!(sleep_tick(3), Some(2));
+
+        // Secondary chance rolls (POISON_STING 30%).
+        assert!(secondary_triggers(30, 0));
+        assert!(secondary_triggers(30, 29));
+        assert!(!secondary_triggers(30, 30));
+        // Direct-effect moves (chance 0) always trigger.
+        assert!(secondary_triggers(0, 9999));
+    }
+
+    #[test]
+    fn move_effects_parse() {
+        let d = Pokedex::load();
+        let growl = d.move_("GROWL").unwrap().clone();
+        assert_eq!(
+            move_effect(&growl),
+            MoveEffect::StatStage { stat: StatKind::Attack, stages: -1 }
+        );
+        let sting = d.move_("POISON_STING").unwrap().clone();
+        assert_eq!(
+            move_effect(&sting),
+            MoveEffect::StatusHit { status: StatusCondition::Poison, chance: 30 }
+        );
+        let twave = d.move_("THUNDER_WAVE").unwrap().clone();
+        assert_eq!(
+            move_effect(&twave),
+            MoveEffect::InflictStatus(StatusCondition::Paralysis)
+        );
+        let ember = d.move_("EMBER").unwrap().clone();
+        assert_eq!(
+            move_effect(&ember),
+            MoveEffect::StatusHit { status: StatusCondition::Burn, chance: 10 }
+        );
+        let scratch = d.move_("SCRATCH").unwrap().clone();
+        assert_eq!(move_effect(&scratch), MoveEffect::Hit);
+    }
+
+    /// Pinch abilities: OVERGROW at 1/3 HP boosts Grass moves ×1.5; full
+    /// HP gets no boost. FLASH_FIRE makes its bearer immune to Fire.
+    #[test]
+    fn pinch_abilities_and_flash_fire() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        let mut bulb = Mon::new(&d, "BULBASAUR", 20, &["VINE_WHIP"]);
+        assert_eq!(bulb.ability.as_deref(), Some("OVERGROW"));
+        let vine = d.move_("VINE_WHIP").unwrap().clone();
+        let target = Mon::new(&d, "RATTATA", 19, &["TACKLE"]);
+        let stages = StatStages::default();
+        let (dmg_full, _) = calc_damage_ctx(
+            &d, &c, &bulb, &stages, StatusCondition::None,
+            &target, &stages, &vine,
+        );
+        bulb.hp = (bulb.max_hp / 3).max(1);
+        let (dmg_low, _) = calc_damage_ctx(
+            &d, &c, &bulb, &stages, StatusCondition::None,
+            &target, &stages, &vine,
+        );
+        assert!(
+            dmg_low > dmg_full && dmg_low >= dmg_full * 15 / 10 - 1,
+            "pinch boosts (full {dmg_full} low {dmg_low})"
+        );
+        // FLASH_FIRE (VULPIX) blocks Fire moves outright.
+        let vulpix = Mon::new(&d, "VULPIX", 15, &["EMBER"]);
+        assert_eq!(vulpix.ability.as_deref(), Some("FLASH_FIRE"));
+        let fire_id = d.type_id("TYPE_FIRE").unwrap();
+        assert_eq!(c.effectiveness(&d, fire_id, &vulpix), 0, "flash fire blocks");
+    }
+
+    /// WATER_ABSORB / VOLT_ABSORB immunity, and GUTS boosting a statused
+    /// attacker's physical damage.
+    #[test]
+    fn absorb_and_guts_abilities() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        let poliwag = Mon::new(&d, "POLIWAG", 10, &["WATER_GUN"]);
+        assert_eq!(poliwag.ability.as_deref(), Some("WATER_ABSORB"));
+        let water_id = d.type_id("TYPE_WATER").unwrap();
+        assert_eq!(c.effectiveness(&d, water_id, &poliwag), 0, "water absorb");
+        let jolteon = Mon::new(&d, "JOLTEON", 20, &["THUNDERBOLT"]);
+        assert_eq!(jolteon.ability.as_deref(), Some("VOLT_ABSORB"));
+        let elec_id = d.type_id("TYPE_ELECTRIC").unwrap();
+        assert_eq!(c.effectiveness(&d, elec_id, &jolteon), 0, "volt absorb");
+        // GUTS (MACHOP): status boosts its physical Low Kick.
+        let ratta = Mon::new(&d, "MACHOP", 20, &["TAKE_DOWN"]);
+        assert_eq!(ratta.ability.as_deref(), Some("GUTS"));
+        let target = Mon::new(&d, "PIKACHU", 19, &["THUNDERSHOCK"]);
+        let stages = StatStages::default();
+        let qa = d.move_("TAKE_DOWN").unwrap().clone();
+        let (d1, _) = calc_damage_ctx(
+            &d, &c, &ratta, &stages, StatusCondition::None,
+            &target, &stages, &qa,
+        );
+        let (d2, _) = calc_damage_ctx(
+            &d, &c, &ratta, &stages, StatusCondition::Poison,
+            &target, &stages, &qa,
+        );
+        assert!(
+            d2 > d1 && d2 >= d1 * 15 / 10 - 1,
+            "guts boosts (clean {d1} statused {d2})"
+        );
+    }
+    /// Status-immunity abilities: LIMBER blocks paralysis, IMMUNITY poison,
+    /// WATER_VEIL burn, INSOMNIA sleep; non-matching statuses still land.
+    #[test]
+    fn status_immunity_abilities() {
+        assert!(status_immune(Some("LIMBER"), StatusCondition::Paralysis));
+        assert!(status_immune(Some("IMMUNITY"), StatusCondition::Poison));
+        assert!(status_immune(Some("WATER_VEIL"), StatusCondition::Burn));
+        assert!(status_immune(Some("INSOMNIA"), StatusCondition::Sleep(3)));
+        assert!(status_immune(Some("VITAL_SPIRIT"), StatusCondition::Sleep(2)));
+        assert!(!status_immune(Some("LIMBER"), StatusCondition::Poison));
+        assert!(!status_immune(None, StatusCondition::Paralysis));
+    }
+}

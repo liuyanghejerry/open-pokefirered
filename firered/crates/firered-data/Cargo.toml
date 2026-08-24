@@ -1,0 +1,15 @@
+[package]
+name = "firered-data"
+version.workspace = true
+edition.workspace = true
+description = "FireRed/LeafGreen color palette data for GBA-style rendering"
+
+[dependencies]
+dotzuki-engine = { workspace = true }
+dotzuki-renderer = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[features]
+default = ["serde"]
+serde = ["dep:serde", "dep:serde_json"]

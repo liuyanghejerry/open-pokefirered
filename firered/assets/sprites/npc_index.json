@@ -1,0 +1,497 @@
+{
+ "agatha": {
+  "width": 48,
+  "height": 32
+ },
+ "articuno": {
+  "width": 32,
+  "height": 32
+ },
+ "balding_man": {
+  "width": 160,
+  "height": 32
+ },
+ "beauty": {
+  "width": 160,
+  "height": 32
+ },
+ "biker": {
+  "width": 320,
+  "height": 32
+ },
+ "bill": {
+  "width": 144,
+  "height": 32
+ },
+ "black_belt": {
+  "width": 160,
+  "height": 32
+ },
+ "blaine": {
+  "width": 48,
+  "height": 32
+ },
+ "blue": {
+  "width": 144,
+  "height": 32
+ },
+ "boy": {
+  "width": 160,
+  "height": 32
+ },
+ "brock": {
+  "width": 48,
+  "height": 32
+ },
+ "bruno": {
+  "width": 48,
+  "height": 32
+ },
+ "bug_catcher": {
+  "width": 160,
+  "height": 32
+ },
+ "cable_club_receptionist": {
+  "width": 48,
+  "height": 32
+ },
+ "camper": {
+  "width": 160,
+  "height": 32
+ },
+ "captain": {
+  "width": 144,
+  "height": 32
+ },
+ "celio": {
+  "width": 144,
+  "height": 32
+ },
+ "channeler": {
+  "width": 160,
+  "height": 32
+ },
+ "chansey": {
+  "width": 48,
+  "height": 16
+ },
+ "chef": {
+  "width": 144,
+  "height": 32
+ },
+ "clefairy": {
+  "width": 48,
+  "height": 16
+ },
+ "clerk": {
+  "width": 144,
+  "height": 32
+ },
+ "clipboard": {
+  "width": 16,
+  "height": 16
+ },
+ "cooltrainer_f": {
+  "width": 160,
+  "height": 32
+ },
+ "cooltrainer_m": {
+  "width": 160,
+  "height": 32
+ },
+ "crush_girl": {
+  "width": 160,
+  "height": 32
+ },
+ "cubone": {
+  "width": 48,
+  "height": 16
+ },
+ "cut_tree": {
+  "width": 64,
+  "height": 16
+ },
+ "daisy": {
+  "width": 144,
+  "height": 32
+ },
+ "doduo": {
+  "width": 48,
+  "height": 16
+ },
+ "erika": {
+  "width": 48,
+  "height": 32
+ },
+ "fat_man": {
+  "width": 144,
+  "height": 32
+ },
+ "fearow": {
+  "width": 48,
+  "height": 16
+ },
+ "fisher": {
+  "width": 160,
+  "height": 32
+ },
+ "fossil": {
+  "width": 16,
+  "height": 16
+ },
+ "gba_kid": {
+  "width": 48,
+  "height": 32
+ },
+ "gentleman": {
+  "width": 160,
+  "height": 32
+ },
+ "giovanni": {
+  "width": 144,
+  "height": 32
+ },
+ "gym_guy": {
+  "width": 144,
+  "height": 32
+ },
+ "hiker": {
+  "width": 160,
+  "height": 32
+ },
+ "ho_oh": {
+  "width": 64,
+  "height": 32
+ },
+ "item_ball": {
+  "width": 16,
+  "height": 16
+ },
+ "jigglypuff": {
+  "width": 48,
+  "height": 16
+ },
+ "kangaskhan": {
+  "width": 48,
+  "height": 16
+ },
+ "koga": {
+  "width": 48,
+  "height": 32
+ },
+ "lance": {
+  "width": 48,
+  "height": 32
+ },
+ "lapras": {
+  "width": 48,
+  "height": 16
+ },
+ "lapras_doll": {
+  "width": 32,
+  "height": 32
+ },
+ "lass": {
+  "width": 160,
+  "height": 32
+ },
+ "little_boy": {
+  "width": 144,
+  "height": 16
+ },
+ "little_girl": {
+  "width": 160,
+  "height": 16
+ },
+ "lorelei": {
+  "width": 144,
+  "height": 32
+ },
+ "lt_surge": {
+  "width": 48,
+  "height": 32
+ },
+ "lugia": {
+  "width": 64,
+  "height": 32
+ },
+ "machoke": {
+  "width": 48,
+  "height": 16
+ },
+ "machop": {
+  "width": 48,
+  "height": 16
+ },
+ "man": {
+  "width": 160,
+  "height": 32
+ },
+ "meowth": {
+  "width": 48,
+  "height": 16
+ },
+ "meteorite": {
+  "skipped": true
+ },
+ "mewtwo": {
+  "width": 16,
+  "height": 16
+ },
+ "mg_deliveryman": {
+  "width": 48,
+  "height": 32
+ },
+ "misty": {
+  "width": 48,
+  "height": 32
+ },
+ "moltres": {
+  "width": 32,
+  "height": 32
+ },
+ "mom": {
+  "width": 48,
+  "height": 32
+ },
+ "mr_fuji": {
+  "width": 144,
+  "height": 32
+ },
+ "nidoran_f": {
+  "width": 48,
+  "height": 16
+ },
+ "nidoran_m": {
+  "width": 48,
+  "height": 16
+ },
+ "nidorino": {
+  "width": 48,
+  "height": 16
+ },
+ "nurse": {
+  "width": 64,
+  "height": 32
+ },
+ "old_amber": {
+  "width": 16,
+  "height": 16
+ },
+ "old_man_1": {
+  "width": 160,
+  "height": 32
+ },
+ "old_man_2": {
+  "width": 144,
+  "height": 32
+ },
+ "old_woman": {
+  "width": 144,
+  "height": 32
+ },
+ "picnicker": {
+  "width": 160,
+  "height": 32
+ },
+ "pidgeot": {
+  "width": 48,
+  "height": 16
+ },
+ "pidgey": {
+  "width": 48,
+  "height": 16
+ },
+ "pikachu": {
+  "width": 48,
+  "height": 16
+ },
+ "pokedex": {
+  "width": 16,
+  "height": 16
+ },
+ "poke_maniac": {
+  "width": 160,
+  "height": 32
+ },
+ "policeman": {
+  "width": 144,
+  "height": 32
+ },
+ "poliwrath": {
+  "width": 48,
+  "height": 16
+ },
+ "prof_oak": {
+  "width": 144,
+  "height": 32
+ },
+ "psyduck": {
+  "width": 48,
+  "height": 16
+ },
+ "pushable_boulder": {
+  "width": 16,
+  "height": 16
+ },
+ "rocker": {
+  "width": 160,
+  "height": 32
+ },
+ "rocket_f": {
+  "width": 144,
+  "height": 32
+ },
+ "rocket_m": {
+  "width": 144,
+  "height": 32
+ },
+ "rock_smash_rock": {
+  "width": 64,
+  "height": 16
+ },
+ "ruby": {
+  "width": 16,
+  "height": 16
+ },
+ "sabrina": {
+  "width": 48,
+  "height": 32
+ },
+ "sailor": {
+  "width": 160,
+  "height": 32
+ },
+ "sapphire": {
+  "width": 16,
+  "height": 16
+ },
+ "scientist": {
+  "width": 160,
+  "height": 32
+ },
+ "seagallop": {
+  "width": 64,
+  "height": 64
+ },
+ "seel": {
+  "width": 48,
+  "height": 16
+ },
+ "slowbro": {
+  "width": 48,
+  "height": 16
+ },
+ "slowpoke": {
+  "width": 48,
+  "height": 16
+ },
+ "snorlax": {
+  "width": 32,
+  "height": 32
+ },
+ "spearow": {
+  "width": 48,
+  "height": 16
+ },
+ "ss_anne": {
+  "width": 128,
+  "height": 64
+ },
+ "swimmer_f_land": {
+  "width": 160,
+  "height": 32
+ },
+ "swimmer_f_water": {
+  "width": 160,
+  "height": 32
+ },
+ "swimmer_m_land": {
+  "width": 160,
+  "height": 32
+ },
+ "swimmer_m_water": {
+  "width": 160,
+  "height": 32
+ },
+ "town_map": {
+  "width": 32,
+  "height": 16
+ },
+ "trainer_tower_dude": {
+  "width": 48,
+  "height": 32
+ },
+ "tuber_f": {
+  "width": 160,
+  "height": 16
+ },
+ "tuber_m_water": {
+  "width": 160,
+  "height": 16
+ },
+ "union_room_receptionist": {
+  "width": 48,
+  "height": 32
+ },
+ "var_0": {
+  "skipped": true
+ },
+ "var_1": {
+  "skipped": true
+ },
+ "var_2": {
+  "skipped": true
+ },
+ "var_3": {
+  "skipped": true
+ },
+ "var_4": {
+  "skipped": true
+ },
+ "var_5": {
+  "skipped": true
+ },
+ "var_6": {
+  "skipped": true
+ },
+ "var_7": {
+  "skipped": true
+ },
+ "voltorb": {
+  "width": 48,
+  "height": 16
+ },
+ "wigglytuff": {
+  "width": 48,
+  "height": 16
+ },
+ "woman_1": {
+  "width": 160,
+  "height": 32
+ },
+ "woman_2": {
+  "width": 160,
+  "height": 32
+ },
+ "woman_3": {
+  "width": 144,
+  "height": 32
+ },
+ "worker_f": {
+  "width": 160,
+  "height": 32
+ },
+ "worker_m": {
+  "width": 160,
+  "height": 32
+ },
+ "youngster": {
+  "width": 160,
+  "height": 32
+ },
+ "zapdos": {
+  "width": 32,
+  "height": 32
+ }
+}

@@ -1,0 +1,395 @@
+//! Wild encounter tables and the roll logic, following the decomp's
+//! `src/wild_encounter.c`:
+//!
+//! - step onto a land-encounter tile (metatile attribute bits 24-26 == 1)
+//! - 60% "global dice" gate (only when the previous tile's behavior differed)
+//! - rate test: `rand % 1600 < rate * 16`
+//! - slot by weights [20,20,10,10,10,10,5,5,4,4,1,1] / 100
+//! - level uniform in [min, max]
+//!
+//! Randomness flows through a seedable LCG so tests (and later replays) are
+//! deterministic.
+
+use serde::Deserialize;
+
+const ENCOUNTERS_JSON: &str = include_str!("../../../assets/encounters.json");
+
+/// `MAX_ENCOUNTER_RATE` — rate*16 tested against this.
+const MAX_ENCOUNTER_RATE: u32 = 1600;
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct WildMon {
+    pub species: String,
+    pub min_level: u8,
+    pub max_level: u8,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct LandMons {
+    pub rate: u16,
+    pub mons: Vec<WildMon>,
+}
+
+/// One map's encounter tables (land + optional surf water).
+#[derive(Deserialize, Debug, Clone)]
+pub struct MapTable {
+    pub rate: u16,
+    #[serde(default)]
+    pub mons: Vec<WildMon>,
+    #[serde(default)]
+    pub water: Option<LandMons>,
+    #[serde(default)]
+    pub fishing: Option<LandMons>,
+}
+
+#[derive(Deserialize)]
+struct EncountersFile {
+    land_slot_weights: Option<Vec<u8>>,
+    #[serde(default)]
+    fishing_slot_rates: Option<Vec<u8>>,
+    #[serde(default)]
+    fishing_groups: Option<std::collections::BTreeMap<String, Vec<u8>>>,
+    maps: std::collections::BTreeMap<String, MapTable>,
+}
+
+/// Simple deterministic LCG (same shape as the GBA's Random()).
+#[derive(Debug, Clone)]
+pub struct EncounterRng {
+    state: u32,
+}
+
+impl EncounterRng {
+    pub fn new(seed: u32) -> Self {
+        Self { state: seed.wrapping_mul(2654435761).wrapping_add(1) }
+    }
+
+    /// Next value in `0..bound` (mod reduction, like the decomp's `Random() % n`).
+    pub fn next(&mut self, bound: u32) -> u32 {
+        // GBA LCG: state = state * 0x41C64E6D + 0x6073
+        self.state = self
+            .state
+            .wrapping_mul(0x41C6_4E6D)
+            .wrapping_add(0x6073);
+        (self.state >> 16) % bound
+    }
+}
+
+/// All imported encounter tables, keyed by asset map name.
+pub struct EncounterTables {
+    maps: std::collections::BTreeMap<String, MapTable>,
+    land_slot_weights: Vec<u8>,
+    /// Fishing slot weights (decomp ChooseWildMonIndex_Fishing thresholds):
+    /// the 10 per-slot weights are cumulative within each rod's group.
+    fishing_slot_rates: Vec<u8>,
+    /// Rod -> slot ids (e.g. old_rod [0,1], good_rod [2,3,4], super_rod [5..9]).
+    fishing_groups: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+impl EncounterTables {
+    pub fn load() -> Self {
+        let f: EncountersFile = serde_json::from_str(ENCOUNTERS_JSON).expect("encounters parse");
+        let land_slot_weights = f.land_slot_weights.unwrap_or_default();
+        Self {
+            maps: f.maps,
+            land_slot_weights,
+            fishing_slot_rates: f.fishing_slot_rates.unwrap_or_default(),
+            fishing_groups: f.fishing_groups.unwrap_or_default(),
+        }
+    }
+
+    pub fn land(&self, map_name: &str) -> Option<&MapTable> {
+        self.maps.get(map_name)
+    }
+
+    /// Surf table for `map_name` (water encounters), if any.
+    pub fn water(&self, map_name: &str) -> Option<&LandMons> {
+        self.land(map_name)?.water.as_ref()
+    }
+
+    /// Fishing table for `map_name` (per-map 10-slot table shared by rods).
+    pub fn fishing(&self, map_name: &str) -> Option<&LandMons> {
+        self.land(map_name)?.fishing.as_ref()
+    }
+
+    /// Pick a fishing slot for `rod` (decomp `ChooseWildMonIndex_Fishing`):
+    /// a single roll over the rod's group; the group's cumulative weights
+    /// pick the slot. Falls back to a uniform pick when metadata is missing.
+    fn fishing_slot(&self, rod: &str, table_len: usize, roll: u32) -> usize {
+        let key = rod.to_lowercase();
+        let Some(slots) = self.fishing_groups.get(&key) else {
+            return (roll as usize) % table_len;
+        };
+        if slots.is_empty() {
+            return 0;
+        }
+        // Cumulative weight across the group's slots.
+        let mut total: u32 = 0;
+        for &s in slots {
+            total += self
+                .fishing_slot_rates
+                .get(s as usize)
+                .copied()
+                .unwrap_or(0) as u32;
+        }
+        if total == 0 {
+            return slots[0] as usize;
+        }
+        let mut r = roll % total;
+        for &s in slots {
+            let w = self
+                .fishing_slot_rates
+                .get(s as usize)
+                .copied()
+                .unwrap_or(0) as u32;
+            if r < w {
+                return s as usize;
+            }
+            r -= w;
+        }
+        *slots.last().unwrap() as usize
+    }
+
+    /// Fishing roll for `rod` (`OLD_ROD`/`GOOD_ROD`/`SUPER_ROD`): rate test,
+    /// then a weighted slot within that rod's group.
+    pub fn roll_fishing(
+        &self,
+        map_name: &str,
+        rod: &str,
+        rng: &mut EncounterRng,
+    ) -> Option<(String, u8)> {
+        let table = self.fishing(map_name)?;
+        if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
+            return None;
+        }
+        if table.mons.is_empty() {
+            return None;
+        }
+        let slot = self.fishing_slot(rod, table.mons.len(), rng.next(101));
+        let mon = table.mons.get(slot)?;
+        let level = if mon.min_level == mon.max_level {
+            mon.min_level
+        } else {
+            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
+        };
+        Some((mon.species.clone(), level))
+    }
+
+    /// Surf encounter roll: every completed step on water tests the water
+    /// rate; the slot is uniform over the water table.
+    pub fn roll_water(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        let table = self.water(map_name)?;
+        if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
+            return None;
+        }
+        if table.mons.is_empty() {
+            return None;
+        }
+        let mon = &table.mons[(rng.next(table.mons.len() as u32)) as usize];
+        let level = if mon.min_level == mon.max_level {
+            mon.min_level
+        } else {
+            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
+        };
+        Some((mon.species.clone(), level))
+    }
+
+    /// Weighted slot pick — mirrors `ChooseWildMonIndex_Land` with the weights
+    /// from wild_encounters.json's fields metadata (sums to 100).
+    pub fn pick_slot(&self, rand100: u32) -> usize {
+        let mut acc = 0u32;
+        for (i, w) in self.land_slot_weights.iter().enumerate() {
+            acc += *w as u32;
+            if rand100 < acc {
+                return i;
+            }
+        }
+        self.land_slot_weights.len().saturating_sub(1)
+    }
+
+    /// Full encounter roll for a completed step onto a land tile.
+    /// `entering` = the previous tile had a different behavior (grass edge).
+    /// Returns `(species, level)` when an encounter fires.
+    pub fn roll(&self, map_name: &str, entering: bool, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        let table = self.land(map_name)?;
+        // Global dice: 60% pass, only when entering grass from a different tile.
+        if entering && rng.next(100) >= 60 {
+            return None;
+        }
+        // Rate test: rate * 16 against % 1600.
+        if rng.next(MAX_ENCOUNTER_RATE) >= table.rate as u32 * 16 {
+            return None;
+        }
+        let slot = self.pick_slot(rng.next(100));
+        let mon = table.mons.get(slot)?;
+        let level = if mon.min_level == mon.max_level {
+            mon.min_level
+        } else {
+            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
+        };
+        Some((mon.species.clone(), level))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fishing_rod_slot_groups_follow_decomp() {
+        let t = EncounterTables::load();
+        // Metadata imported from wild_encounters.json fields.
+        assert_eq!(
+            t.fishing_groups.get("old_rod").map(|v| v.as_slice()),
+            Some([0, 1].as_slice())
+        );
+        assert_eq!(t.fishing_groups.get("good_rod").map(|v| v.as_slice()), Some([2, 3, 4].as_slice()));
+        assert_eq!(
+            t.fishing_groups.get("super_rod").map(|v| v.as_slice()),
+            Some([5, 6, 7, 8, 9].as_slice())
+        );
+        // Slot weights: 70/30 (old), 60/20/20 (good), 40/40/15/4/1 (super).
+        assert_eq!(&t.fishing_slot_rates[0..2], &[70, 30][..]);
+        assert_eq!(&t.fishing_slot_rates[2..5], &[60, 20, 20][..]);
+        assert_eq!(&t.fishing_slot_rates[5..10], &[40, 40, 15, 4, 1][..]);
+        // Group slot picking: within-group weighted (roll in [0, total)).
+        assert_eq!(t.fishing_slot("OLD_ROD", 10, 0), 0);
+        assert_eq!(t.fishing_slot("OLD_ROD", 10, 69), 0);
+        assert_eq!(t.fishing_slot("OLD_ROD", 10, 70), 1);
+        assert_eq!(t.fishing_slot("OLD_ROD", 10, 99), 1);
+        assert_eq!(t.fishing_slot("GOOD_ROD", 10, 59), 2);
+        assert_eq!(t.fishing_slot("GOOD_ROD", 10, 60), 3);
+        assert_eq!(t.fishing_slot("GOOD_ROD", 10, 80), 4);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 39), 5);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 40), 6);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 79), 6);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 80), 7);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 94), 7);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 95), 8);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 98), 8);
+        assert_eq!(t.fishing_slot("SUPER_ROD", 10, 99), 9);
+        // Unknown rod: uniform fallback.
+        assert_eq!(t.fishing_slot("UNKNOWN_ROD", 10, 42), 42 % 10);
+    }
+
+    #[test]
+    fn fishing_roll_respects_rod_group() {
+        let t = EncounterTables::load();
+        // VermilionCity: slot 0/1 are MAGIKARP Lv5 — the only Old Rod catch.
+        let mut rng = EncounterRng::new(1);
+        let mut old_only = true;
+        let mut seen = 0;
+        for _ in 0..200 {
+            if let Some((sp, _)) = t.roll_fishing("VermilionCity", "OLD_ROD", &mut rng) {
+                seen += 1;
+                if sp != "MAGIKARP" {
+                    old_only = false;
+                }
+            }
+        }
+        assert!(seen > 0, "some bites");
+        assert!(old_only, "old rod catches only its slots on Vermilion");
+    }
+
+    #[test]
+    fn route1_table_imported() {
+        let t = EncounterTables::load();
+        let r1 = t.land("Route1").expect("Route1 encounters");
+        assert_eq!(r1.rate, 21);
+        assert_eq!(r1.mons.len(), 12);
+        assert_eq!(r1.mons[0].species, "PIDGEY");
+        assert_eq!((r1.mons[0].min_level, r1.mons[0].max_level), (3, 3));
+        // Slots only contain PIDGEY / RATTATA on Route 1.
+        assert!(r1.mons.iter().all(|m| matches!(m.species.as_str(), "PIDGEY" | "RATTATA")));
+    }
+
+    #[test]
+    fn mtmoon_route_tables_imported() {
+        // The Mt. Moon chapter tables (FireRed variant): Route3/Route4 are
+        // 12-slot land tables; MtMoon_B1F is Paras-only in FireRed.
+        let t = EncounterTables::load();
+        let r3 = t.land("Route3").expect("Route3 encounters");
+        assert_eq!(r3.rate, 21);
+        assert_eq!(r3.mons.len(), 12);
+        assert!(r3.mons.iter().any(|m| m.species == "SPEAROW"));
+        assert!(r3.mons.iter().any(|m| m.species == "JIGGLYPUFF"));
+        let r4 = t.land("Route4").expect("Route4 encounters");
+        assert_eq!(r4.rate, 21);
+        assert!(r4.mons.iter().any(|m| m.species == "RATTATA"));
+        assert!(r4.mons.iter().any(|m| m.species == "EKANS"));
+        let f1 = t.land("MtMoon_1F").expect("MtMoon_1F encounters");
+        assert_eq!(f1.rate, 7);
+        assert!(f1.mons.iter().any(|m| m.species == "ZUBAT"));
+        let b1 = t.land("MtMoon_B1F").expect("MtMoon_B1F encounters");
+        // FireRed B1F floor is all Paras.
+        assert!(b1.mons.iter().all(|m| m.species == "PARAS"));
+        let b2 = t.land("MtMoon_B2F").expect("MtMoon_B2F encounters");
+        assert!(b2.mons.iter().any(|m| m.species == "CLEFAIRY"));
+        assert!(b2.mons.iter().any(|m| m.species == "GEODUDE"));
+    }
+
+    #[test]
+    fn rocktunnel_route_encounters() {
+        let t = EncounterTables::load();
+        let r9 = t.land("Route9").expect("Route9");
+        assert_eq!(r9.rate, 21);
+        assert!(r9.mons.iter().any(|m| m.species == "EKANS"));
+        let r10 = t.land("Route10").expect("Route10");
+        assert!(r10.mons.iter().any(|m| m.species == "VOLTORB"));
+        let t1 = t.land("RockTunnel_1F").expect("tunnel 1F");
+        assert_eq!(t1.rate, 7);
+        assert!(t1.mons.iter().any(|m| m.species == "MACHOP"));
+        assert!(t1.mons.iter().any(|m| m.species == "ONIX"));
+        let b1 = t.land("RockTunnel_B1F").expect("tunnel B1F");
+        assert_eq!(b1.rate, 7);
+        assert!(b1.mons.iter().any(|m| m.species == "MACHOP"));
+    }
+
+    #[test]
+    fn slot_weights_sum_and_pick() {
+        let t = EncounterTables::load();
+        assert_eq!(t.land_slot_weights.iter().map(|&w| w as u32).sum::<u32>(), 100);
+        assert_eq!(t.pick_slot(0), 0);
+        assert_eq!(t.pick_slot(19), 0);
+        assert_eq!(t.pick_slot(20), 1);
+        assert_eq!(t.pick_slot(99), 11);
+    }
+
+    #[test]
+    fn roll_is_deterministic_and_fires() {
+        let t = EncounterTables::load();
+        // Find a seed that fires within a reasonable number of steps (rate 21
+        // -> ~21% per step plus the entering gate, so a few steps suffice).
+        let mut fired = None;
+        for seed in 0..64u32 {
+            let mut rng = EncounterRng::new(seed);
+            for _ in 0..50 {
+                if let Some((species, level)) = t.roll("Route1", false, &mut rng) {
+                    assert!(matches!(species.as_str(), "PIDGEY" | "RATTATA"));
+                    assert!((2..=5).contains(&level));
+                    fired = Some((seed, species, level));
+                    break;
+                }
+            }
+            if fired.is_some() {
+                break;
+            }
+        }
+        assert!(fired.is_some(), "some seed must produce an encounter");
+
+        // Same seed sequence -> same outcomes.
+        let (seed, _, _) = fired.unwrap();
+        let mut a = EncounterRng::new(seed);
+        let mut b = EncounterRng::new(seed);
+        for _ in 0..8 {
+            assert_eq!(a.next(1000), b.next(1000));
+        }
+    }
+
+    #[test]
+    fn maps_without_table_never_fire() {
+        let t = EncounterTables::load();
+        let mut rng = EncounterRng::new(1);
+        assert!(t.roll("PalletTown", false, &mut rng).is_none());
+        assert!(t.roll("NoSuchMap", true, &mut rng).is_none());
+    }
+}

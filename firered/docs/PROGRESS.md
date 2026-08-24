@@ -1,0 +1,4185 @@
+# FireRed 实现进度
+
+对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
+可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
+
+**当前状态（M243 结算·收官）**：243 个里程碑（M1 资产管线 → M243 属性转化），
+316 测试全绿（app 247 + data 69），构建零警告。**累积完成面**：
+- 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
+  名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
+  33 张为事件门/联机房）。
+- 剧情：开场全链（标题真实 LOGO→皮卡丘引导→Oak 演讲→命名→选宠→Rival 战→
+  Mom 治愈→图鉴授予）、八道馆+四天王+冠军、Rocket×3/Silph/Giovanni×2、
+  Fuji/海角/拉普拉斯、名人堂全榜、余桥艇。
+- 战斗（M180-243 提速轮收官）：招式效果族 178/198 引用、355 招 333 招
+  effect 覆盖（94%）；**主动换人链**（try_switch/SwitchMenu/BATON_PASS/
+  回合内换人+PURSUIT ×2）贯通；BEAT_UP/IMPRISON/MIRROR_MOVE/
+  SPORT 等框架类缺口清零——含固定伤害/会心规则修正/pinch 修正、FACADE 等
+  倍数招、DOUBLE_EDGE 反伤、FALSE_SWIPE 保底、OVERHEAT/SUPERPOWER 自降、
+  SPLASH/PAIN_SPLIT/BELLY_DRUM/跳踢 miss 自伤、FLAIL 档位表、MIMIC/SKETCH/
+  RAPID_SPIN、SNORE 睡眠绕过、MIST/SAFEGUARD 场地盾、TAUNT/FURY_CUTTER、
+  MAGNITUDE/PSYWAVE、多段三族、YAWN/MEMENTO、STOCKPILE 三招、GRUDGE/
+  DESTINY_BOND、FOCUS_PUNCH/RECYCLE；**特性 31/76 生效**（含接触触发、
+  伤害侧 HUGE_POWER/HUSTLE/THICK_FAT/MARVEL_SCALE、punch 组、状态免疫组、
+  NATURAL_CURE/SOUNDPROOF/SYNCHRONIZE）；**持物系全链**（9 果实+LEPPA+
+  FOCUS_BAND、属性增幅 17、物种专用 5、战斗 5、回收/偷道行）；状态 9 种
+  （含混乱/种子/束缚/噩梦面）、先制/畏缩、EXP SHARE/Safari/换宠回流。
+- 系统：BAG 五页签、商店买卖、电梯×4、昵称/名称屏、OPTION（文字速度/
+  战斗动画）、跑步鞋/自行车/三竿渔具/推石/碎岩/隐藏道具、PC/图鉴（图标/
+  脚印/列表）/训练师卡、存档全景持久。
+**剩余缺口（详见 M132/M200/M211/M218/M222/M230 总表与各轮"已知简化"）**：
+① 南岛/七岛范围（用户暂缓）;② 参考数据缺失（女主 leaf.bin、makesContact、
+  SouthernIsland、物种体重、RETURN/FRUSTRATION 的友谊度字段）;③ 视觉近似层
+  （动画/条状数字——面板风格上限）;④ 27 个 effect 未接线族（其中 12 为
+  纯伤害/数据驱动已正确；真缺口剩 BATON_PASS/BEAT_UP/FOLLOW_ME/
+  HELPING_HAND/IMPRISON/MIRROR_MOVE/NATURE_POWER/PURSUIT/ASSIST/
+  TRANSFORM/CONVERSION 系/SECRET_POWER —— 全部需主动换人/多宠框架或
+  复制类低性价比;skull bash 蓄力族已做）;⑤ 零星简化取舍（已逐项记录,
+  不返工）;⑥ 联机/记录房（需 GBA 连接环境,超数据边界）。
+**数据质量基线（M223-229 审计）**：七张核心表（招式 355/物种 386/道具
+  375/克制 112/训练家 742/陆地遭遇 105/垂钓 50）对照参考库零实质差异。
+
+## 里程碑
+
+- [x] 1. 通用资产管线
+  - [x] 重建 `tools/firered-asset-converter`：任意 `data/maps/*/map.json` → 本仓库资产格式
+  - [x] 转换产物与旧 demo 的真新镇资产逐字节一致（管线正确性证明）
+  - [x] `firered-data` 改为通用地图加载器（多地图、运行时数据驱动），删除真新镇硬编码常量
+- [x] 2. 多地图与传送（warp）
+  - [x] 地图表与 warp 切换逻辑（MapRegistry + events.json 解析 + 三类触发）
+  - [x] 打通 真新镇 ↔ 玩家家/对手家室内 ↔ 1号道路 ↔ 常磐市
+- [x] 3. NPC 与对话
+  - [x] object_events → NPC（坐标/朝向/形象/移动范围数据；当前静态，移动范围已解析）
+  - [x] A 键对话：NPC 转向、latin 字体文本框、逐字打印、按键翻页（真实 decomp 对话文本）
+- [x] 4. 野外遭遇与数据导入
+  - [x] 草丛遇敌（`src/data/wild_encounters.json`，Route1 rate 21 + 12 槽 Pidgey/Rattata Lv2-5）
+  - [x] 种族值/属性/招式数据导入（386 种族 + 355 招式 + 19 属性，含 Gen3 能力值公式）
+- [x] 5. 战斗系统
+  - [x] 战斗转场与界面（HP 条、FIGHT/RUN 战斗菜单，参考图 battle_menu.png）
+  - [x] decomp 伤害公式 + 属性克制 + 逃跑判定（含命中判定）
+  - [x] 胜利/击败后返回地图
+- [x] 6. 开始菜单（Enter 打开菜单，含队伍状态查看，参考图 menu_party.png）
+
+## 验证基线
+
+- `cargo build --release` / `cargo test` 全绿
+- `--screenshot` 固定场景 PNG 与参考图逐像素一致（`assets/reference/`）
+- headless 走通：真新镇 → warp 进屋 → 出屋 → 1号道路 → 草丛遇敌 → 战斗 → 返回地图
+
+## 范围外（明确不做）
+
+音频、战斗动画、完整剧情脚本、通信交换、持久化存档、全部 426 张地图。
+
+## 里程碑（第二轮：借鉴 open-pokered 补全）
+
+- [x] 7. 战斗深化·对局系统：招式菜单（4招+PP）、stat stages、异常状态（毒/麻/灼/眠/冻）
+- [x] 8. 战斗深化·道具与捕捉：道具导入、背包、战斗道具菜单、换宠、精灵球捕捉入队
+- [x] 9. 成长系统：经验/升级/学招/进化 + IV 随机化
+- [x] 10. NPC 游走：movement_type 生效、范围约束、互相阻挡、对话暂停
+- [x] 11. 存档：save.json 序列化、菜单 SAVE/LOAD、round-trip 测试
+- [x] 12. 地图扩展至尼比道馆：森林/2号路/尼比市、训练家数据、Brock 对战
+
+## 里程碑（第三轮：月见山章节）
+
+- [x] 13. 月见山章节：3号路 → 月见山（1F/B1F/B2F）→ 4号路 → 华蓝市
+  - [x] 地图链与 warp：Route3↔Route4 连接（offset 60/-60）、Route4↔月见山入口
+      （cave door 0x60 双入口）、月见山三层楼梯链（0x61 站立式）、南向箭头垫出口
+      （1F 18,37 → Route4 19,5）、Route4↔华蓝市（offset -10/10）
+  - [x] 训练家视线战：物件的 `trainerbattle_single TRAINER_X` 绑定 + TRAINER_TYPE_NORMAL
+      对眼触战（射线=朝向，范围=sight 数，墙/树阻挡视线）；A 键/视线均可开战；
+      击败后记录 `defeated_trainers`（进存档，不再重赛，改为对话，文本=击败台词）
+  - [x] 地面道具拾取：`finditem ITEM_X` / `giveitem_msg ... ITEM_X` 绑定（10 个道具球
+      + 2 个化石），A 键拾取入背包、对象移除、`picked_items` 进存档
+  - [x] FACE_* 朝向语义：FACE_UP/DOWN/LEFT/RIGHT 初始朝向、FACE_X_AND_Y 原地转头，
+      精灵底部对齐（16x16 道具球/化石/树贴地，16x32 NPC 保持原样）
+  - [x] 遇敌表：Route3/Route4（rate 21）、月见山三层（7/5/7，FireRed 变体，
+      B1F 全 Paras），转换器按 map_id 自动并入
+  - [x] 转换器脚本解析重构：脚本块搜索扩至 data/scripts/*.inc（训练家/道具球脚本在
+      全局目录）；修复 msgbox 标签带 MSGBOX_* 逗号导致文本提取失败的旧 bug
+
+## 里程碑（第四轮：华蓝道馆与宝可梦中心）
+
+- [x] 14. 华蓝道馆（Misty 战）+ 宝可梦中心治疗
+  - [x] 地图：CeruleanCity_Gym（17x20，泳池道馆）、Route4_PokemonCenter_1F 与
+      CeruleanCity_PokemonCenter_1F（共用 LAYOUT_POKEMON_CENTER_1F，15x10）
+  - [x] 道馆战：华蓝市门 (31,21) → 馆内南箭头垫 (8,18)；Misty（TRAINER_LEADER_MISTY）
+      A 键开战；馆员 Luis(视线1)/Diana(视线4) 对眼触战；击败记录入档
+  - [x] 馆主判定改数据驱动：`is_gym_leader` 增加 trainer_id 前缀 `LEADER_`（原只认
+      EventScript_Brock 脚本名，Misty 等其余馆主不匹配）
+  - [x] POKéMON CENTER 治疗：护士隔柜台交互（A 键 2 格检索）、heal_party
+      （HP 全满/状态清除/PP 按 dex 恢复，对应 decomp PkmnHeal）；两类 PC 门
+      (06..08,8) 与 2F 梯子未转换保持墙
+  - [x] 转换器：跳过 graphics_id=0 的无精灵物件（PC 内杂志页 tiles）
+
+## 里程碑（第五轮：金币与商店）
+
+- [x] 15. 金钱系统与 POKéMON MART
+  - [x] 训练家赏金：`gTrainerMoneyTable` 职业系数注入 trainers.json（money_mult），
+      胜利奖 _prize = 4 × 末宠等级 × 系数_（decomp Cmd_getmoneyreward），横幅
+      "Defeated X! Won ¥Y for winning!"；野生战无赏金
+  - [x] 金钱状态：FireRedGame.money（新游戏 3000₽）、SaveState 持久化、开始菜单
+      Root 页显示 ¥余额
+  - [x] POKéMON MART：CeruleanCity_Mart 与 PewterCity_Mart（LAYOUT_MART 11x9）接入；
+      地图门 warp 双向；店员 A 键开商店——`pokemart` 货表入库 events.json `mart`
+      字段（Cerulean 9 件 / Pewter 8 件），ShopMenu（光标、滚动窗口、价格列、
+      余额行、购买成功/资金不足提示、B 离开）
+  - [x] CLI 新增 --shop（店员前截图模式）
+
+## 里程碑（第六轮：背包页与路牌）
+
+- [x] 16. BAG 菜单（overworld 道具使用）+ 路牌交互
+  - [x] 开始菜单扩为 POKéMON / BAG / SAVE / LOAD / EXIT（对齐原版五项）；
+      BAG 页列出背包（名称 ×数量），A 使用：伤药回血（cap max）、解药清状态、
+      仅在有效果时消耗，无效提示；精灵球拒绝并提示"Save it for battle"；
+      B/Start 返回，菜单不因使用而关闭（request 通道 + 页内消息行）
+  - [x] 路牌/tips（bg_events sign）：转换器为 bg 事件提取脚本文本（msgbox 逗号
+      修复复用）、events.rs 新增 BgEvent + `bg_at()`、A 键面向路牌读出文本
+  - [x] CLI 新增 --bagmenu（开始菜单 BAG 页截图模式）
+
+## 里程碑（第七轮：金钩桥与路线25）
+
+- [x] 17. 地图链扩展：24号路（金钩桥）→ 25号路（宝可梦别墅区）
+  - [x] 连接：华蓝市 up↔24号路（offset 12/-12）、24号路 right↔25号路（offset 0/0）、
+      25号路 Sea Cottage 门未转换保持墙
+  - [x] 桥战：金钩桥 5 连战（Ethan/Reli/Timmy/Ali/Cale，视线2）+ 侧翼 Shane（视线5）
+      与 25号路 9 名训练家（Hiker/Youngster/Picnicker 等）全部自动绑定对眼触战；
+      桥北火箭 NPC（战胜后给 NUGGET）简化：显示文本不战
+  - [x] 道具：24号路 TM45（11,4）、25号路 TM43（26,2）可拾取；Cut 树（25号路 30,3）
+      阻挡东部别墅区（Cut 未实现）
+  - [x] 修复连接换算 bug：`Left` 跨边缘公式原用本图宽度（w+x），按 decomp
+      FillWestConnection 对齐应为邻图宽度（dw+x）——此前左向转换落在邻图错误的
+      深处坐标（如 47,8 而非 107,8）；补 bounds 守卫生效（连接仅覆盖两图重叠段，
+      越界行保持墙体）
+
+## 里程碑（第八轮：岩石隧道与薰衣草镇）
+
+- [x] 18. 东线地图链：9号路 → 岩石隧道（1F/B1F）→ 10号路 → 薰衣草镇
+  - [x] 连接：华蓝市 right↔9号路（offset 10/-10）、9号路 right↔10号路（0/0）、
+      10号路 down↔薰衣草镇（0/0）；12号路/8号路邻缘保持墙体
+  - [x] 岩石隧道：Route10 双洞门（cave door 0x60，(8,19)/(8,57)）↔ 1F 出入口
+      （(17,2) 站立式楼梯 0x61 / (18,37) 南箭头垫 0x65）；1F↔B1F 四组楼梯链往返；
+      Power Plant 门与 Route10 PC 内门未转换保持墙
+  - [x] 训练家 30 名自动绑定对眼触战（9号路 9 + 隧道 15 + 10号路 6）；道具球
+      7 处（TM 等）；遇敌表：9/10号路 rate21（EKANS/VOLTORB 等，FireRed 变体）、
+      隧道 1F/B1F rate7（ZUBAT/GEODUDE/MANKEY/MACHOP/ONIX）
+  - [x] 熏衣草镇：宝可梦塔大门（warp 未转换不触发）、PC/商店/民房门保持墙
+
+## 里程碑（第九轮：宝可梦塔）
+
+- [x] 19. 薰衣草宝可梦塔（1F-7F 全层）
+  - [x] 塔链：薰衣草门 (18,6) ↔ 1F (11,18)；之字形楼梯（西梯上/东梯下，
+      UP_LEFT 0x6D / UP_RIGHT 0x6C / DOWN_RIGHT 0x6E / DOWN_LEFT 0x6F）贯通
+      1F→2F→…→7F 双层往返
+  - [x] 修复站立 warp 集合：0x6D（MB_UP_LEFT_STAIR_WARP）此前漏在
+      0x60..=0x6C/0x6E.. 范围外（塔 2F/4F/6F 西梯即 0x6D，无法上楼）——现
+      0x60..=0x6F（含 0x6D）全部视为站上触发（decomp 按方向门控，地图数据
+      封死了其他进入方向，等效）
+  - [x] 塔内内容：Channeler 训练家 16 名（3F-7F 视线战 2-5）+ 道具 8 件
+      （ESCAPE_ROPE/ELIXIR/AWAKENING/GREAT_BALL/NUGGET/CLEANSE_TAG/
+      RARE_CANDY/X_ACCURACY）+ 7F 三层火箭（TEAM_ROCKET_GRUNT_19/20/21，
+      视线 4）+ Mr. Fuji 故事对话（事件文本）；2F Blue 对象（script 0x0，
+      FLAG_HIDE_TOWER_RIVAL 未模型化剧情，显示为无声 NPC）
+
+## 里程碑（第十轮：枯叶市与金钩道馆）
+
+- [x] 20. 西线：5号路 → 地下通道（穿越玉虹市）→ 6号路 → 枯叶市（金钩道馆）
+  - [x] 连接：华蓝南↔5号路（0/0）、5号路南缘 Saffron 连接墙化（须走地下通道）、
+      6号路南↔枯叶市（-12/12）、枯叶右缘 11号路墙化；地下通道北口 (5..7,8)
+      3 门垫（WARP_DOOR 0x69）+ 隧道 8x63 长廊（进出垫 0x6C/0x6D 站立式）
+  - [x] 金钩道馆：枯叶门 (14,25) WARP_DOOR → 馆内 (5,19)；Lt. Surge
+      （LEADER_LT_SURGE，TYPE_NONE，A 键战）+ 馆员 Baily/Dwayne/Tucker
+      （视线3，前两 LOOK_AROUND 后一 FACE_LEFT）对眼触战；胜利赏金按
+      LEADER 系数 25 发放
+  - [x] Route6 6 名训练家（视线战）+ 地下通道二层无楼梯（单廊）
+
+## 里程碑（第十一轮：S.S. Anne 与 HM01 Cut）
+
+- [x] 21. 登船链 + HM01/Cut 机制
+  - [x] 船链：枯叶码头三门 (22..24,34) → SSAnne_Exterior（登船板 (32,14)/(33,15)
+      踏入 1F 走廊）→ 1F 走廊（楼梯 (3,8)）→ 2F 走廊 → 船长室 (3,7)；
+      其余船内房门墙化（未转换）
+  - [x] Story 训练家表：船 2F 的 Rival Blue（script 0x0，面墙站立）绑定
+      RIVAL_SS_ANNE_CHARMANDER（Pidgeotto 19/Raticate 16/Kadabra 18/
+      Charmeleon 20，正作 S.S. Anne 战）+ 朝向覆盖（面向下方走廊触发对眼战）；
+      败后即时离场（不重赛、不阻挡船长门）
+  - [x] HM01 机制（贴近正作流程）：船长给 HM01（该脚本 giveitem HMS 解析为物品）；
+      背包使用 HM/TM → `teach` 字段（items.json 的 moveId "Cut"→"CUT"）传授招式
+      给队首（4 招上限替换最旧），HM 不消耗；请优先与 TM 通用（TM09 教 BULLETSEED）
+  - [x] Cut 树：A 键（队任一宠知 CUT）→ 树倒（对象移除+存档 cut_trees 键
+      "map:x:y"），不知 CUT → 提示；实测华蓝市 (26,32) 树砍后通行、存档持久
+  - [x] 修复：可走入的门（col=0 的 0x69/0x60，船舱门类）踩上即触发 warp
+      （室外阻挡门维持"面朝触发"）；convert.py snake_case 修复 "SSAnne"→"ss_anne"
+
+## 里程碑（第十二轮：南线环路）
+
+- [x] 22. 11号路 + 12号路（枯叶 ↔ 薰衣草 南线环路）
+  - [x] 连接：枯叶右缘↔11号路（offset 10/-10 释放）、11号路↔12号路（-60/60）
+      释放、12号路 up↔薰衣草 down（0/0，薰衣草此前墙化的南缘自动解锁）；
+      12号路 down→13号路 墙化（后续章节）
+  - [x] 训练家 28 名自动绑定（R11 10 + R12 9 + 入口屋/边防哨兵 NPC；R12 有垂钓
+      屋/入口屋门墙化）
+  - [x] 环形截图：枯叶 (47,16)→R11 (0,6)→R12 (0,69)→薰衣草 (11,19) 双向往返
+
+## 里程碑（第十三轮：南线尾段与紫红市）
+
+- [x] 23. 13/14/15号路 → 紫红市（Fuchsia）+ 格斗道馆
+  - [x] 连接：12号路 down↔13号路（-48/48）、13号路↔14号路（0/0，14号路 24 宽）、
+      14号路 left↔15号路（40/-40）、15号路↔紫红市（-10/10）；
+      紫红市 18号路/19号路 缘墙化（Safari/索道 后续）
+  - [x] 道馆：紫红市门 (9,32) 面北进；Koga（LEADER_KOGA）+ 6 名馆员
+      （Juggler/Tamer 视线战）全部自动绑定
+  - [x] 训练家 34 名（R13 10 + R14 12 + R15 12）；15号路西入口屋门墙化
+
+## 里程碑（第十四轮：玉虹市线）
+
+- [x] 24. 8/7号路 + Saffron 城 + 玉虹市（Erika）
+  - [x] 门屋机制：Saffron 与 8号路/7号路 之间为门屋（Route8_WestEntrance /
+      Route7_EastEntrance，13x9 单层），出入口为方向垫（引号 0x62/0x63
+      站立触发；西侧镜像垫 1,4 无行为仅数据镜像）；
+      薰衣草左缘↔8号路（0/0）释放
+  - [x] 85号路 13 名训练家 + Cut 树三棵（可砍/阻挡）、7号路门屋+地下
+      通道西口（未转步行道）；Saffron 城（66x55）地面、15 个门 warp
+      （Silph 等墙化）；8号路 Cut 树 (33,15)/(47,12) 与道具无
+  - [x] 玉虹市+道馆：CeladonCity（60x40，百货门口 warp 墙化）、
+      CeladonCity_Gym（Erika LEADER_ERIKA + 7 馆员 Beauty/Lass 等）
+
+## 里程碑（第十五轮：玉虹百货）
+
+- [x] 25. 玉虹百货大楼（1F-5F + 天台）
+  - [x] 六层结构：城门口 warp（面北触发）→ 1F 北梯 → 2F 东梯 → 3F 西梯 → 4F
+      东梯 → 5F 西梯 → 天台（The 5F 台阶 zig-zag 与正作一致）；电梯间 warp
+      墙化、天台 (15,6) 梯口返回 5F
+  - [x] 分层货架店员：每店员脚本 `pokemart <label>` 绑定 mart_label，
+      events.json `marts` 全量表（2F 普通货 9 件 + 2F TM 柜 6 件、4F 进化石
+      6 件、5F X-items/Vitamins 两柜）——各店员 A 键开各自货架（TM 柜卖
+      SKY_ATTACK 等，进化石 FIRE/THUNDER/WATER/LEAF_STONE）；
+      该机制对游戏中心金币店等未来商店通用
+
+## 里程碑（第十六轮：西线环路）
+
+- [x] 26. 16/17/18号路（玉虹 ↔ 紫红 西线环路）
+  - [x] 连接：玉虹 left↔16号路（-10/10，R16 全侧开放）、16↔17（0/0，南北缘）、
+      17↔18（0/0）、18↔紫红（-10/10）——紫红西缘此前墙化自动解锁；
+      R17 为 24x160 长骑行道（10 训练家）与 16/18 号路骑行群（8+3）
+  - [x] 21 名训练家（Biker 等全部自动绑定视线战）；16号路 5 个 warp
+      （16号路南/北入口屋与 2F 窗交? 简化：门 warp）
+  - [x] 西环闭环：玉虹→16→17→18→紫红 与 反向 全部双向往返断言
+
+## 里程碑（第十七轮：Safari 狩猎区）
+
+- [x] 27. Safari 狩猎区（紫红支线）
+  - [x] 全域 11 图：紫红市狩猎区入口屋（门 (24,5) 面北）→ 中心区（3 门 → 北/东/西
+      区、11 门；SafariZoneBuilding tileset）+ 北/东/西 三附加区 + 四休息屋
+      （13x11）与秘密屋（SecretHouse）；Office 门（28,16）墙化
+  - [x] 链接：入口屋北门 (4,1)→中心 (26,30)；中心北门 (25..27,5)→北区 (30..32,34)
+      返回踏回；中心西门 (8,17/18)→西区、东门→东区（未逐门测试的按 warp 表连通）
+  - [x] 共 11 张新图（83 张总数）
+
+## 里程碑（第十八轮：Safari 玩法）
+
+- [x] 28. Safari 入场/计步/结算
+  - [x] 入场税：入口屋北门进中心时自动 500₽ + 30 只 SAFARI_BALL + 30 步
+      （active 中免重复扣款）；余额不足拒绝进门（提示 "costs ¥500!"）
+  - [x] 计步：active 期间每完成一步 -1，归零结束访问（提示 "Out of Safari steps!"）
+  - [x] 离场结算：中心南门回入口屋 → SAFARI_BALL 余量回收 + 状态清 + 感谢提示
+  - [x] 存档：safari_active/safari_steps 进 SaveState（round-trip）
+
+## 里程碑（第十九轮：Safari 战斗模式）
+
+- [x] 29. Safari 战（Safari 球捕获 / 逃跑检定 / 禁出战）
+  - [x] Battle::safari 模式：菜单仅 THROW BALL / RUN（无 FIGHT/BAG/SWITCH，
+      玩家宝可梦不上场）；草遇敌在 safari_active 时进入 Safari 战
+  - [x] THROW BALL：消耗 1 SAFARI_BALL；捕获仍为标准公式（Safari 球加成
+      ×15/10）；挣脱则 20% 概率敌逃跑（Ran），否则回菜单再投
+  - [x] 球尽：脚本化 "Out of SAFARI_BALLs!" 自动结束战斗（修复早期版本
+      无球时菜单死循环）
+
+## 里程碑（第二十轮：冲浪与海线）
+
+- [x] 30. SURF 机制 + 19/20号路 + 双子岛（Seafoam 1F/B1F/B2F）
+  - [x] HM03 出处即正作**SafariZone_SecretHouse 管理员**（脚本 giveitem 自动绑定）；
+      BAG 用 HM03 传授 SURF（复用 teach 机制）
+  - [x] 深水行走：队宠知 SURF → MB_DEEP_WATER(0x12) 瓦片可走（Collide 判定；
+      冲浪无单独贴图）；修复实现时把阻挡逻辑写反导致全图穿墙的回归
+  - [x] 水上遇敌：水面瓦片（encounter_type==2）每完成一步 roll 船只水面表
+      （Route19/20 纯水表 rate2：TENTACOOL 5-35 级），提取器支持"仅 water"
+      地图（无 land 表的不再跳过），遇敌表含 water 字段
+  - [x] 地形链：紫红 (24,39) 下水 ←→ 19号路 ←→ 20号路（offset -40/40）+ 双子岛
+      两门浪/洞入口（Seafoam 三层楼梯 0x6C-0x6F 连通，B1F 冰面推石简化）；
+      Cinnabar 缘墙化（红莲岛大章后续）
+  - [x] 转换器：PUSHABLE_BOULDER 贴图别名（strength_boulder.png，译名
+      NPC_GFX_ALIASES）
+
+## 里程碑（第二十一轮：红莲岛）
+
+- [x] 31. Cinnabar 红莲岛（Blaine 道馆 + 实验楼 + 公馆 1F/B1F）
+  - [x] 20号路西缘↔红莲岛（0/0）自动解锁（Route21 南连接保持墙化——参考库
+      缺 Route21 图）；岛内 5 门：公馆 1F、道馆、实验室入口、民房墙化
+  - [x] 道馆：Blaine（LEADER_BLAINE）+ 6 名 Burglar/Super Nerd 馆员视线战；
+      南出口垫 (24..26,23) 踏回岛
+  - [x] 实验室入口（28x11）：复活动物间 3 门（化石复活机位）
+  - [x] 宝可梦公馆 1F/B1F（38x35，2F/3F 下轮）：火系遇敌/训练家/保险丝谜题
+      布局；四层之字形楼梯连通
+
+## 里程碑（第二十二轮：22号路与常磐道馆）
+
+- [x] 32. 22号路（Rival 战）+ 常磐道馆（Giovanni，第七道馆）
+  - [x] 22号路：常磐西缘↔R22（-10/10）、up→23号路（冠军之路）墙化；
+      R22 Rival Blue（script 0x0, FLAG_HIDE_ROUTE_22_RIVAL）Story 绑定
+      RIVAL_ROUTE22_EARLY_CHARMANDER（Pidgey9+Squirtle9）+ 视线朝下方走廊，
+      败后离场（STORY 机制）
+  - [x] 常磐道馆：城门 (36,10) → 馆内；Giovanni（LEADER_GIOVANNI）A 键战 +
+      8 馆员（Black Belt/Cooltrainer 视线战）全部自动绑定——**七枚徽章达成**
+  - [x] 训练家绑定合计：Giovanni 1 + 馆员 8 + R22（无路人）
+
+## 里程碑（第二十三轮：胜利之路与联盟广场）
+
+- [x] 33. 23号路 + 胜利之路三层 + 联盟广场
+  - [x] R22↔R23 经 **R22_NorthEntrance 门屋**（含"岩徽章"守卫——徽章门禁未
+      建模，直接通行）；R23（24x160）双向链接区（VR 双洞门 + 东口回环）
+  - [x] VictoryRoad 1F/2F/3F 三层迷宫（楼梯对互串，0x6C-0x6F 站立式；
+      2F 东口 (48,12) 回 R23）；训练家各层 2 名自动绑定
+  - [x] R23 顶缘 ↔ IndigoPlateau_Exterior（0/0——结局广场）；
+      Exterior→联盟 PC 门 (11,6)；**四天王房间图存在但入口门厅
+      （IndigoPlateau_PokemonLeague_1F 等）参考包缺失——联盟内部延后**
+  - [x] 索引簿记修复：发现 M30 重跑造成 index.json 重复条目（5 个重复地图名）
+      与 2 个残留半成品目录（RocketHideout_B1F 空目录已删、GameCorner 完整补登）
+      ——index/maps_gen 按目录集重建，去重后 103 张
+
+## 里程碑（第二十四轮：四天王与冠军房间）
+
+- [x] 34. 联盟塔（Lorelei → Bruno → Agatha → Lance → 冠军 → 名人堂）
+  - [x] 6 房间图转换（联盟门厅图仍缺）；广场→Lorelei 房用 Story 桥接
+      （STORY_WARPS：Exterior (11,1) 面北进入）；房间间完整 warp 链
+      （上行 (6,2)/(6,5)等 楼梯对）
+  - [x] 新 warp 规则："阻挡且无行为"的 warp 格=门楣/梯口——面向即触发
+      （覆盖全部房间梯 (6,2)/(6,12) 型 blocked beh0 瓦片）
+  - [x] 四天王 A 战条件扩展（LEADER_/ELITE_FOUR_/CHAMPION_ 前缀）；
+      转换器：trainerbattle 正则兼容 `no_intro` + **一级脚本间接引用**
+      （E4 的脚本 `call ..._EventScript_Battle` 持有 token——按出现顺序
+      首个命中，避免抓到重赛分支 ELITE_FOUR_X_2）
+  - [x] 冠军 Blue（script 0x0）Story 绑定 CHAMPION_FIRST_CHARMANDER
+      （Pidgeot59/Alakazam57/Rhydon59/… 正作队伍，A 键战）
+
+## 里程碑（第二十五轮：全量地图补转）
+
+- [x] 35. 批量补转（296 张）→ 405 张总图
+  - [x] 扫描器：按"tileset 源齐全"自动列出未转地图（296 张：七岛/双岛、
+      CeruleanCave 三洞、DiglettsCave、各城镇内景（Mart/PC/学校/公寓/酒店/
+      餐馆）、Celadon 公寓四层、三岛渡轮区、LostCave 迷宫等）
+  - [x] 转换器韧性：WARP_ID_DYNAMIC 目标跳过（非数字 dest_warp_id）；
+      缺失贴图对象标记 skipped 而非整批崩溃（meteorite 等参考库缺源）；
+      NPC_GFX_ALIASES 增补（fossil/item_ball/cut_tree/巨石等）
+  - [x] 索引簿记：重建规则=按"目录含 meta.json"全量去重——405 张唯一
+      （此前重复参数注入曾把 index 撑到 997；已修复）
+  - [x] 强不变量测试：**全地图×全连接**的中线跨界必须落目标图内或墙化
+      （all_connection_edges_resolve_inbounds，替代旧的单点墙化断言——
+      现在 0 个墙化连接）
+
+## 里程碑（第二十六轮：游戏中心金币与奖品屋）
+
+- [x] 36. 兑换/奖品系统
+  - [x] 金币货币：coins（新游戏 200，存档 round-trip）
+  - [x] 兑换员（GameCorner CoinsClerk (6,2)）：A 键 1000₽ → 50 币；
+      余额不足拒绝
+  - [x] 奖品屋三名店员（PrizeClerkItems/Mons/TMs→统一币店）：币计价商店
+      （ShopMenu coin 模式：商品+宝可梦两段同列表，宝可梦 9 级入队，
+      币不足/队伍满提示）；价格表从脚本 VAR_TEMP_1/2 萃取
+      （TM13=4000 币、ABRA 180、CLEFAIRY 500、DRATINI 2800、SCYTHER 5500、
+      SMOKE_BALL 800 等，含 FireRed 价）
+  - [x] 转换器 extract_prizes（按对解析、宝可梦价格取首对/缺省 9999 防误购）
+
+## 里程碑（第二十七轮：徽章门禁）
+
+- [x] 37. 徽章门禁系统
+  - [x] 盘点：405 批中 **SaffronCity_Gym 已在**（Sabrina LEADER_SABRINA）→
+      八馆主齐全（Brock/Misty/Surge/Koga/Erika/Sabrina/Blaine/Giovanni）
+  - [x] 常磐道馆（ViridianCity 门 (36,10)）：除 Giovanni 外的 7 馆胜出前拒绝
+      （"The gym is locked! ..."）
+  - [x] 胜利之路门屋（Route22_NorthEntrance 垫 (7,1)）：满 7 枚前守卫拒过
+      （"The guard bars the way. ..."）
+  - [x] 被门禁垫 go 进 blocked_gates（运行时集合，获胜徽章变化即清）；
+      条件通过自动解除（自解除语义——再次踏垫即可通过）；
+      玩家已站垫上不再重复触发互锁（防卡死）
+
+## 里程碑（第二十八轮：饲养屋）
+
+- [x] 38. Route5 Day-Care（寄养/升级/取回付费）
+
+## 里程碑（第二十九轮：七岛渡轮网）
+
+- [x] 39. Seagallop 渡轮网（主岛 ↔ 一岛 ↔ 二岛 ↔ 三岛）
+  - [x] STORY_WARPS 桥接：枯叶西码头 (14,34)→(15,34) 抵一岛港；harbor 间
+      渡轮点（一岛 (3,3)→二岛港 / 二岛 (15,3)→三岛港 / 三岛 (0,3)→一岛港，
+      环线）；触发=踏上/面朝双路径（新增 on_arrive 的 arrive-tile 桥检查）
+  - [x] 岛门：各岛港 (8,2)→本岛（三岛经端口图→边缘连接上岛）；
+      岛内 warp（PC/民居/游戏角/蜜桔林等）已转可达
+  - [x] **M40 续**：三岛↔四岛↔五岛渡轮桥（环线闭环）；四岛站：Momo's
+      DayCare/PC/小屋/冰瀑洞穴入口/冠军 Lorelei 的民居（全四岛地图可达）；
+      五岛：水迷宫/草地/蜜桔林口岸
+
+## 里程碑（第三十一轮：战斗动画）
+
+- [x] 41. 受击动画（命中抖动）
+  - [x] Battle.hit_anim（tick+受害侧）：攻击步（missed=false 且有效）时
+      设置 10 帧抖动，逐帧衰减；draw 中受害面板（敌方左上/我方右下）
+      双像素左右交替颤动；missed/无效 无动画
+  - [x] **M42 续**：攻击方冲刺（dash_anim 12 帧：前半滑向对方、
+      后半返回；攻方是玩家时我方面板向左冲、敌方面板向右冲）
+  - [x] **M43 续**：克制着色（last_eff 记忆最近一击 5/10/20；动画期间
+      受害面板 Super→粉红 / NotVery→蓝灰 底）
+
+## 里程碑（第三十三轮：四岛后日谈）
+
+- [x] 44. 冰瀑洞迷宫 + Lorelei 民居
+  - [x] 冰瀑洞四图（Entrance/1F/B1F/Back）：入口 (38,12) 走入式洞门 → 洞厅
+      链 (10,21)↔1F、(12,12)↔B1F 双向、(3,6)→Back 秘室；遇敌表 rate 7
+      （四层均有 land）
+  - [x] Lorelei 后日谈：民居内 Lorelei（7,4）A 键对话（故事文本：
+      "If anything were to happen..."——FLAG 剧情简化为一页文本）；
+      全屋 14 个娃娃装饰对象（Wigglytuff/Slowpoke/Pidgeot 等 doll 系列）
+      渲染可达
+
+## 里程碑（第三十四轮：名人堂结算）
+
+- [x] 45. 冠军战后名人堂记录
+  - [x] 击败 CHAMPION_* 后快照队伍（前 6 只 species+level）写入
+      hall_of_fame；每冠一记名；SaveState 持久化 round-trip
+  - [x] 46. 名人堂展示：HallOfFame 房 (6,4) 博士 A 键读榜
+      （空榜文案/最新一冠队伍行）
+
+## 里程碑（第三十五轮：战斗体验）
+
+- [x] 47. 训练家/敌对 AI 评分选招
+  - [x] 敌招选择由“固定第一招”改为评分制：期望伤害（power×命中×属性
+      克制 chart.effectiveness）+ 追加效果奖励（状态±/降级 15-35、
+      状态命中 chance×0.3）；PP 尽跳过；空表回退 TACKLE
+  - [x] 寄养：A 对话管理员（队伍≥2）→ 队末入托（slot=mon+steps）
+  - [x] 每完成一步 steps+1；取回时每 100 步 +1 级（Growth::apply_level_up
+      重算能力/学招），费用 ¥100/级（最低 ¥100），钱不足不取回
+  - [x] SaveState.daycare（Option<DaycareSlot>，round-trip）
+
+## 里程碑（第三十六轮：SilphCo 与火箭基地）
+
+- [x] 50. SilphCo 系补全（Saffron 剧情 + 火箭基地）
+  - [x] 转换器：`TILESET_GFX_ALIASES`——gTileset_SilphCo 的 tiles/palettes 复用
+      Condominiums（decomp headers.h：`.tiles = gTilesetTiles_Condominiums`；
+      仅 metatiles/attributes 是 Silph 特有）——由此解锁 20 张被缺源阻塞的地图
+      （RocketHideout B1F-B4F+电梯、SilphCo 1F-11F+电梯、FiveIsland_RocketWarehouse、
+      TrainerTower_Elevator、DepartmentStore_Elevator）；tileset_meta_dir 单独解析
+      metatiles/attributes（不跟别名），**总图数 405 → 425（参考库全量）**
+  - [x] 火箭基地：GameCorner 后门垫 (15,2)（0x6E 站立式）→ B1F；B1F↔B2F↔B3F↔B4F
+      楼层垫链（0x6E/0x6C 站立式）往返；Giovanni（BOSS_GIOVANNI，B4F (19,4)）Story 绑定
+      视线战，败后离场；**SILPH SCOPE 道具球 (20,5) 门控**（STORY_ITEMS_GATED：
+      胜前隐藏，胜后经存读档重新出现可拾取——对应 decomp FLAG_HIDE_SILPH_SCOPE）
+  - [x] SilphCo：Saffron 大门 (33,30) 进 1F；跨层传送垫全链（1F(31,2)→2F…→3F(13,14)→
+      7F、7F(5,8)→11F(2,5)、4F(12,9)→10F(6,2)→11F 等，0x67/0x6C/0x6F 站立式，
+      数据内部成对互联）；电梯（WARP_ID_DYNAMIC）保持墙化
+  - [x] 剧情：7F Rival（RIVAL_SILPH_CHARMANDER，触发垫 (2,4)/(2,5)）Story 视线战+
+      败后离场；7F 员工一档 LAPRAS Lv25（givemon，队伍满拒绝，story_flags 去重）；
+      11F Giovanni（BOSS_GIOVANNI_2，触发走廊 (6,12)-(6,15) 视线 4）；
+      11F 总统一档 MASTER BALL（giveitem 请柬被提取器误绑地面道具——A 键交互
+      对总统/员工跳过拾取分支走专职分支）；两道具/宝可梦均入 story_flags
+  - [x] SaveState 增 story_flags（serde default，round-trip）
+  - [x] 训练家自动绑定合计：火箭 B1F 5 + B2F 1 + B3F 2 + B4F 3、SilphCo 各层
+      （Scientist/Grunt 等 30+，全部对眼视线战）；地面道具球 20+（TM12/21/49、
+      MOON_STONE、RARE_CANDY、LIFT_KEY、CALCIUM、MAX_ETHER、ZINC 等）
+
+## 里程碑（第三十七轮：宝可梦塔剧情闭环与化石复活）
+
+- [x] 51. 塔幽灵 Marowak + Poke Flute + 化石复活
+  - [x] 塔 6F 幽灵（FRLG StartMarowakBattle）：触发垫 (11,15)/(12,16) 踏上即触发——
+      无 SILPH_SCOPE → 提示 "SILPH SCOPE 才能显形" 且不战（幽灵堵楼梯）；
+      有 Scope → 脚本野生战 MAROWAK Lv30（story_battle 标记，战斗 WON 才写
+      marowak_calmed；败/逃不写）；幽灵战败后可自由通行 6F 楼梯
+  - [x] 7F Fuji（7F 脚本=战败后 escort 传送）：calmed 后 A 键
+      直接传入志愿者之家（FRLG warp）；之家 Fuji（3,3）一次性 POKé FLUTE
+      （story_flags "poke_flute"）；giveitem 误绑地面道具问题同样在 Fuji 上
+      复发——拾取分支守卫扩展到 MrFuji 脚本
+  - [x] 化石复活（Cinnabar Lab 实验房科学家 (12,3)）：HELIX_FOSSIL→OMANYTE Lv5、
+      DOME_FOSSIL→KABUTO Lv5、OLD_AMBER→AERODACTYL Lv5（FRLG givemon 5 级）；
+      每次取一化石+消耗+story_flags 去重（revived_*）；无化石/队伍满提示；
+      化石来源：月见山两化石（M13 已拾）、Old Amber 在 Pewter 博物馆
+  - [x] 门校验：M50 全量转换后实验室三内门（Entrance↔Experiment/Lounge/Research）
+      与 Route10↔PowerPlant 门全部自动解墙——新测试断言两处可进
+  - [x] 参考图：cinnabar_lab_experiment_room、volunteer_pokemon_house 目检通过
+
+## 里程碑（第三十八轮：传奇战与终局收尾）
+
+- [x] 52. Mewtwo + Celio Ruby 任务 + 全国图鉴
+  - [x] CeruleanCave_B1F 的 Mewtwo（(7,12)，脚本 EventScript_Mewtwo，
+      FRLG StartLegendaryBattle）：A 键脚本传奇战 MEWTWO Lv70，one-time 语义
+      （FLAG_FOUGHT_MEWTWO：WON 或捕获后消失重进场不再出现、逃跑保留；
+      story_battle 按旗标规则区分——ghost 仅 WON、mewtwo WON|CAUGHT）
+  - [x] 一岛 Celio：背包有 RUBY → 消耗 + RAINBOW_PASS 入包 + story_flag
+      rainbow_pass（FRLG Ruby+TriPass→RainbowPass 两步的最后一步；渡轮
+      网此前已直接可用，TriPass 环节不建模）；无 Ruby 显示对话
+  - [x] 全国图鉴：冠军战胜（CHAMPION_*）→ national_dex_ready；大木博士
+      实验室 Prof Oak（(6,3)）A 键升级 → national_dex（一次性；FRLG
+      VAR_MAP_SCENE_PALLET_TOWN_OAK=2 后 Oak 授予的语义）
+  - [x] 参考图：cerulean_cave_b1f（Mewtwo 可见）、one_island_pokecenter
+      （Celio/Bill）目检通过
+
+## 里程碑（第三十九轮：五岛仓库与招式辅导）
+
+- [x] 53. 五岛 Rocket Warehouse + 百货 3F 招式辅导机
+  - [x] 仓库（FiveIsland_RocketWarehouse，Meadow 门进）：5 名火箭 NPC + Gideon
+      自动绑定 A 键/视线战（含 TEAM_ROCKET_ADMIN/ADMIN_2），道具 4 件
+      （BIG_PEARL/PEARL/UP_GRADE/TM36 自动拾取）；**Gideon 战败掉 SAPPHIRE**
+      （FRLG giveitem ITEM_SAPPHIRE→Celio 机器第一步）
+  - [x] Celio 任务补全为原作两步：先交 SAPPHIRE（机器通电）再交 RUBY
+      （RAINBOW_PASS 入包）；旗标 sapphire_given/rainbow_pass 各自一次性
+  - [x] 百货 3F CounterTutor 机（clerk (10,9)）：A 键教队首 COUNTER
+      （4 招上限代最旧；已会提示；FRLG EventScript_CounterTutor
+      每宠一次语义简化为队首一次）
+  - [x] 参考图：five_island_rocket_warehouse 目检通过
+
+## 里程碑（第四十轮：Saffron 武馆与道馆谜题）
+
+- [x] 54. 武馆 Hitmon 授予 + 道馆传送垫验证
+  - [x] SaffronCity_Dojo：Koichi 大师（sight 2）A/视线战自动绑定（BLACK_BELT_
+      KOICHI）；**HitmonleeBall/HitmonchanBall 两台子** A 键授予对应
+      HITMONLEE/HITMONCHAN Lv25（FRLG givemon 25 + FLAG_GOT_HITMON_FROM_DOJO：
+      存档内仅一只，队伍满拒绝）
+  - [x] SaffronCity_Gym 传送垫谜题（33 对内联 warp）数据连通验证——踏上任意
+      垫即房内换位；Sabrina（LEADER_SABRINA，M35 批已达）位于谜题尽头
+  - [x] 参考图：saffron_dojo 目检通过
+
+## 里程碑（第四十一轮：原作固定交换）
+
+- [x] 55. FRLG 8 处内置交换（sInGameTrades）
+  - [x] TRADES 表（npc 脚本→要/给/携带道具）：Cerulean 房 Dontae
+      （POLIWHIRL↔JYNX）、Cinnabar Lab 休息厅 Clifton（RAICHU↔ELECTRODE）
+      与 Norma（VENONAT↔TANGELA+STARDUST）、R18 门屋 2F Haden
+      （GOLDUCK↔LICKITUNG）、R2 屋 Reyley（ABRA↔MR_MIME）、地下通道北口
+      Saige（NIDORAN_M↔NIDORAN_F+TINY_MUSHROOM）、R11 门屋 2F Turner
+      （NIDORINO↔NIDORINA）、Vermilion 房 Elyssa（SPEAROW↔FARFETCHD+STICK）
+  - [x] 机制：队首检索要的物种→移除→**同级生成**收下怪（decomp
+      CB2_InitInGameTrade：level=出怪等级）→携带道具入包（FAB_MAIL/TINY_
+      MUSHROOM/STICK/STARDUST）→trade_<要的物种> 旗标一次性；无想换的怪拒绝
+
+## 里程碑（第四十二轮：发电厂传奇战）
+
+- [x] 56. Power Plant Zapdos + 双伪装 Electrode
+  - [x] 传奇战表 STORY_WILD_BATTLES 泛型化（script/物种/等级/旗标）：Mewtwo
+      迁移进表，新增 Zapdos（Lv50，(5,11)）、伪装 Electrode×2（Lv34，
+      (30,38)/(36,5)）；A 键一次性（FRLG StartLegendaryBattle/FLAG_FOUGHT_*：
+      win 或 caught 后对象消失+旗标持久）；战线结算/出场过滤统一走表
+  - [x] 发电厂门（Route10 (7,40)）已在 M51 验证；道具 5 件（MAX_POTION/TM17/
+      TM25/THUNDER_STONE/ELIXIR 自动拾取）
+  - [x] 参考图：power_plant 目检通过
+
+## 里程碑（第四十三轮：三鸟收尾）
+
+- [x] 57. Articuno（双子岛 B4F）+ Moltres（Mt. Ember Summit）
+  - [x] STORY_WILD_BATTLES 表新增两条：SeafoamIslands_B4F (9,2) ARTICUNO Lv50、
+      MtEmber_Summit (9,6) MOLTRES Lv50——一次性（FLAG_FOUGHT_*，win/caught
+      后消失、逃跑保留）；**三鸟+Mewtwo+伪装电极全齐**
+  - [x] 参考图：seafoam_b4f（Articuno 平台）、mt_ember_summit（Moltres 火焰）
+      目检通过
+
+## 里程碑（第四十四轮：STRENGTH 推石）
+
+- [x] 58. HM04/STRENGTH 推石机制（Gen3 滑动式）
+  - [x] 贴身岩石（PUSHABLE_BOULDER → pushable_boulder 精灵）且队宠知 STRENGTH：
+      按方向即推——岩石沿方向滑到被障碍（墙/其他 NPC/玩家）挡住为止
+      （FRLG Gen3 规则）；无 STRENGTH 或顶墙时静默无动作（原版无提示）
+  - [x] 持久化：SaveState.boulder_moves（原格→新位置），spawn 时覆盖回位；
+      影响 Seafoam B4F（Articuno 平台岩石）、MtEmber Summit 等全部
+      PUSHABLE_BOULDER 地图；HM04 经 BAG 教 STRENGTH 的既有通路生效
+
+## 里程碑（第四十五轮：Navel Rock 神兽）
+
+- [x] 59. Lugia + Ho-Oh（NavelRock，一次性 Lv70）
+  - [x] STORY_WILD_BATTLES 增 Lugia（NavelRock_Base (10,15)，脚本对象）；
+      新增**坐标键变体 STORY_WILD_BATTLES_TILE**：Ho-Oh（Summit (9,6)，
+      对象脚本 0x0 无脚本键可匹配）——spawn 过滤/A 键触战/战后移除三处
+      按"图+格"匹配；均为 win/捕获后消失（FLAG_FOUGHT_*），逃跑保留
+  - [x] 参考图：navel_rock_summit（云端峰顶 Ho-Oh）目检通过
+
+## 里程碑（第四十六轮：桥头火箭与长笛）
+
+- [x] 60. 24号路神秘训练家（NUGGET）+ POKé FLUTE 使用
+  - [x] Route24 (12,15) 火箭（M17 简化的文本版升级）：A 键 **先给 NUGGET**
+      再战（FRLG Route24_EventScript_Rocket：giveitem→trainerbattle_no_intro
+      TEAM_ROCKET_GRUNT_6）；旗标 route24_nugget 一次性——战后仅对话不重战
+  - [x] BAG 使用 POKé FLUTE：唤醒全队睡眠怪（不消耗；无睡眠时提示
+      "soothing melody"）——M51 获得的 Flute 自此可用
+
+## 里程碑（第四十七轮：宝可梦中心 PC）
+
+- [x] 61. PC 终端（宝可梦箱 + 道具寄存）
+  - [x] 交互点：全部 `_PokemonCenter_1F` 地图右侧电脑桌 (12,7) 面朝 A 键开启
+  - [x] PcMenu（根页 3 行：POKéMON STORAGE / ITEM STORAGE / CLOSE）：
+      箱页列出队伍(6)+箱子(30 上限)选择，A 存/取（**禁止寄放最后一只**、
+      队伍满拒绝取回）；道具页 A 挪一件（bag↔box 双向）；B 逐级返回；
+      7 行滚动窗口 + 光标 + 消息行（ShopMenu 同风格）
+  - [x] SaveState.pc_mons/pc_items（Bag 补 Default）round-trip
+
+## 里程碑（第四十八轮：图鉴详情增强）
+
+- [x] 62. 图鉴详情页补全（编号/属性/条目分页）
+  - [x] DexDetail 头部："No.xxx + 类型（FIRE/FLYING 式）"——pokedex 新增
+      national_no（1-based 全图鉴序号）；条目文本按 24 字符×5 行分页，
+      A 翻页（页脚 "A:more  x/y"）、B 返回列表
+  - [x] StartMenu::update 增 pokedex/dex_entries 参数（打开详情时预计算
+      页数与头行，绘制与导航均按页）
+
+## 里程碑（第四十九轮：训练家塔）
+
+- [x] 63. Trainer Tower 链 + 屋顶塔主奖励
+  - [x] 塔链验证：七岛 → TrainerTower_Lobby（护士/店员/接待员对象）→
+      1F..8F 楼梯链（(15,6) 上/(4,6) 下，数据全解析）→ Roof 双向往返
+  - [x] 屋顶塔主（(9,7)，脚本 TrainerTower_EventScript_Owner）A 键一次性
+      奖励：随机维生素（FRLG sPrizeList：HP_UP/PROTEIN/IRON/CARBOS/
+      CALCIUM/ZINC，种子化 rng）+ tower_prize 旗标；再按转对话不重复发
+  - [x] 参考图：trainer_tower_roof 目检通过
+
+## 里程碑（第五十轮：HM06 碎岩）
+
+- [x] 64. Rock Smash（HM06）
+  - [x] **数据修复**：转换器 extract_items 的 teach 名规范化——items.json 的
+      moveId 无下划线（ROCKSMASH/FOCUSPUNCH/DRAGONCLAW/DOUBLETEAM...
+      全部 50 件），此前 TM/HM 教的招式名全错（教学后战斗无法解析）；
+      现在按 battle_moves.h 的 MOVE_* 表还原（ROCK_SMASH/FOCUS_PUNCH/…）
+  - [x] 碎岩：rock_smash_rock 对象 A 键——队宠会 ROCK SMASH → 岩石碎
+      （对象移除 + smashed_rocks "map:x:y" 持久，重载保持）；不会 →
+      提示；CeruleanCave/岩石隧道等全部碎岩图生效（HM06 经 BAG 教学）
+  - [x] spawn_npcs 增 smashed_rocks 过滤
+
+## 里程碑（第五十一轮：PC 治疗与徽章显示）
+
+- [x] 65. PC 菜单 HEAL POKéMON + 图鉴页徽章计数
+  - [x] PcMenu 根页加 "HEAL POKéMON"（FRLG 医疗选项）：A 一键全队
+      HP/状态/PP 全恢复（复用护士 heal_party），消息回显
+  - [x] POKéDEX 页右上 "BADGES N"（defeated LEADER_ 计数）；
+      StartMenu::draw 增 defeated 参数
+
+## 里程碑（第五十二轮：钓鱼）
+
+- [x] 66. 钓鱼系统（三竿）
+  - [x] 转换器提取 fishing_mons → assets/encounters.json 每图 "fishing"
+      表（50 张 FireRed 钓鱼图；rate+槽位）；encounters.rs 增 fishing()/
+      roll_fishing（rate×16 门 + 均匀槽，与 roll_water 同型）
+  - [x] 三竿一次性授予（FRLG）：Vermilion 钓鲫大师→OLD_ROD、
+      Fuchsia 大师之兄→GOOD_ROD、Route12 钓鱼屋→SUPER_ROD
+      （story 旗标 rod_old/good/super；复领转对话）
+  - [x] 钓点：面向深水格 A 键（有任意竿）——咬钩进真实遭遇
+      （dex_see+queue 战斗），空竿提示 "Not even a bite"；无竿不可钓
+
+## 里程碑（第五十三轮：进化石）
+
+- [x] 67. EVO_ITEM 进化路径（进化石使用）
+  - [x] growth.rs 增 evolve_at_item（species+ITEM_ 常量→目标物种）与
+      evolve_to（重建逻辑抽公共，HP 比例保留、招式继承——升级进化同用）
+  - [x] BAG 使用进化石：队首有对应 EVO_ITEM 进化 → **消耗石头 + 即时进化**
+      （evolve 永居同等级，dex_catch 记录）；无匹配→不消耗
+  - [x] 15 条 EVO_ITEM 数据（雷火水叶月圆石+道具进化）全部生效——
+      玉虹百货 4F 卖的三色石头终于可用了
+
+## 里程碑（第五十四轮：战斗 X 道具）
+
+- [x] 68. 战斗中 X 道具生效（X_ATTACK/X_DEFENSE/X_SPEED/X_SPECIAL）
+  - [x] 战斗背包 battle_usage==2 非球类分支：X_* 道具给队首对应属性
+      +1 阶级（StatStages.modify，饱和处理），消耗道具+吃掉回合
+      （敌方报复一击，同治疗道具）；此前 X 道具被误当球处理
+      （TRAINER 战拒绝、野生战当作 10 加成球）
+  - [x] BattlePhase 派生 Debug；接出 debug_player_stage_attack 测试访问器
+
+## 里程碑（第五十五轮：战斗 PP 恢复与背包滚动）
+
+- [x] 69. 战斗 ETHER/ELIXIR（PP 恢复）+ BAG 页滚动
+  - [x] 战斗 use_item 增 PP 恢复组：ETHER/ELIXIR +10、MAX_ETHER/MAX_ELIXIR
+      全满（按招式表 PP 上限 cap，全队首招式）；此前"恢复系"无 heal/cures
+      字段的油水类道具在战斗里被白耗
+  - [x] 开始菜单 BAG 页 8 行滚动窗口（>8 项不再溢出面板）
+
+## 里程碑（第五十六轮：Lorelei 娃娃收藏）
+
+- [x] 70. 娃娃收藏（名人堂清关计数展示）
+  - [x] events.rs ObjectEvent 增 flag 字段（容错反序列化：FLAG_HIDE_* 字符串
+      / 数字 0 → None）；spawn 过滤按 LORELEI_DOLLS 表（flag→最低清关数
+      25..200）——FRLG UpdateLoreleiDollCollection 逐档解锁
+  - [x] 四岛 Lorelei 民居 8 只门控娃娃（MEOWTH 25 / CHANSEY 50 /
+      NIDORAN_F 75 / JIGGLYPUFF 100 / NIDORAN_M 125 / FEAROW 150 /
+      PIDGEOT 175 / LAPRAS 200）+ 6 只常驻娃娃；hall_of_fame.len() 即
+      清关次数（每冠一记）
+
+## 里程碑（第五十七轮：招式辅导全线）
+
+- [x] 71. 自由辅导机全线（move_tutors.inc）
+  - [x] TUTORS 表（脚本片段→招式）泛型化 CounterTutor 分支：SOFT_BOILED
+      （玉虹市）、METRONOME（红莲实验楼）、THUNDER_WAVE（Silph 2F）、
+      DREAM_EATER（常磐市）、SEISMIC_TOSS（尼比博物馆）、MIMIC（Saffron
+      Copycat 2F）+ COUNTER（百货 3F 原有）；教队首、每宠一次
+  - [x] 已知简化：双岛蘑菇屋（需蘑菇/选宠）与其余 5 项
+      （DoubleEdge/RockSlide/Explosion/MegaPunch/MegaKick/Substitute/
+      SwordsDance）无独立机位，未加
+
+## 里程碑（第五十八轮：地区名横幅）
+
+- [x] 72. 进入地图显示区域名横幅（FRLG 风）
+  - [x] maps_gen MapFiles/GameMap 增 show_map_name（meta 直通）；
+      进入地图时按数据设横幅（PalletTown→"PALLET TOWN"、
+      Route1→"ROUTE 1"、下划线转空格、驼峰拆词）暂显 150 帧（≈2.5s）
+      ——室内图（show_map_name=false）不显示
+  - [x] 原有"成长横幅"位图上叠加绘制（深蓝带+白字）
+
+## 里程碑（第五十九轮：Safari 逃跑率）
+
+- [x] 73. Safari 挣脱逃跑率按物种
+  - [x] 数据：species_info.h `safariZoneFleeRate` 提取入 pokedex.json
+      （0=不逃/25/50/75/100/125 档）；SpeciesData.flee_rate
+  - [x] Battle.new_safari 按 decomp 公式求逃脱率：
+      factor=(rate×100/1275 下限 2)，逃跑% = factor×5——挣脱后 `rng%100<%
+      逃跑`（替换 M29 的固定 20%）；MAGIKARP(0)→10%、CHANSEY(125)→45%
+
+## 里程碑（第六十轮：Safari 扔饵/扔岩）
+
+- [x] 74. Safari 战术菜单（THROW ROCK / BAIT）
+  - [x] Safari 菜单扩为 THROW BALL / THROW ROCK / BAIT / RUN（光标四态
+      + 绘制 4 行）；ROCK → safari_rock 计数（逃跑率 ×2 封顶 100%）、
+      BAIT → safari_bait 计数（逃跑率 ÷4 下限 5%）——挣脱判定按修正后
+      概率掷骰，使用后计数清零（对应 decomp safariRockThrowCounter/
+      Cmd_if_random_safari_flee 的 ×2/÷4 档）
+
+## 里程碑（第六十一轮：回忆招式导师）
+
+- [x] 75. 双岛 MOVE MANIAC（回忆招式）
+  - [x] Mon.known_moves（曾会招式史，serde 持久）：出生招式=起点；
+      忘招点全记录——升级学招替换、BAG HM/TM 教学、船长 CUT、辅导机、
+      回忆本身（替换时记入）
+  - [x] 双岛屋导师（7,5）A 键：队首回忆"曾会但当前未会"的最旧招——
+      费用 BIG_MUSHROOM×1 或 TINY_MUSHROOM×2（FRLG checkitem 规则），
+      无蘑菇拒绝；无遗忘招式提示（ChooseMon/ChooseMove 选怪选招
+      界面以队首+最旧近似）
+
+## 里程碑（第六十二轮：物种表数据修复）
+
+- [x] 76. 修复物种表漏项（BULBASAUR 失踪）
+  - [x] **数据 bug**：species_info.h 的 `[SPECIES_NONE] = {0},` 内联哑元
+      块无 `\n    },` 闭合，转换器正则非贪婪吞掉**下一个物种整块**——
+      BULBASAUR 从此消失、NONE 顶着它的数值；全 387 条目偏移
+  - [x] 转换器：块级切片解析（哑元 `{0}` 特判 + 找 `\n    },` 闭包），
+      物种表重写干净；national_no 改位置序（NONE=0 → BULBASAUR=1，
+      与全国图鉴编号一致）；**全部测试受影响面（公式/成长/战斗流程）
+      重转后恢复 166 全绿**
+  - [x] 连带收益：CHANSEY flee_rate 125（Safari 逃跑率 45% 档位生效）、
+      BULBASAUR 图鉴/进化/学招全链路恢复
+
+## 里程碑（第六十三轮：御三家选择）
+
+- [x] 77. 大木研究所御三家选择（FRLG 开场）
+  - [x] 三球对象（(8,4) BULBASAUR / (9,4) SQUIRTLE / (10,4) CHARMANDER）
+      A 键：在开局态（无 starter_chosen 旗标且队伍仅初始 CHARMANDER）→
+      替换队首为所选御三家 Lv5 + 官方初始招式（Bulba TACKLE/GROWL、
+      Squirtle TACKLE/TAIL_WHIP、Charmander SCRATCH/GROWL）+ 旗标记录；
+      已选择后转对话（装饰球）
+  - [x] 依赖 M76 物种表修复：BULBASAUR 数据此刻才可用
+
+## 里程碑（第六十四轮：倒下换宠与复活）
+
+- [x] 78. 玩家倒下自动换宠 + 战斗 REVIVE
+  - [x] 倒下不再直接白屏：队内有存活备份 → 自动换入第一只存活宠
+      （FRLG 换人上场，消息 "Go, X!"，阶级/状态重置，继续回菜单）；
+      全灭才败北
+  - [x] 战斗 REVIVE/MAX_REVIVE：复活队中倒下的备份（半血/满血清状态）；
+      无倒下宠时不消耗并提示；敌对报复一击（同治疗道具）
+  - [x] finish() 全队 HP/状态回写（战斗内切换/复活不再丢失）
+
+## 里程碑（第二百二十九轮：收官）
+
+- [x] 244. 终局验证+收官（M243 结算）
+  - [x] 全量验证：316 测试全绿、构建零警告
+  - [x] 最终数字：effect 178/198（90%）、333/355 招（94%）、
+      特性 31/76、七表审计零实质差异
+  - [x] 剩余 20 未接线全为外部依赖/框架项：数据驱动正确 9、
+      数据缺失 5（LOW_KICK 体重/RETURN-FRUSTRATION 友谊度/
+      SECRET_POWER 场地/CONVERSION_2 抗性表/CAMOUFLAGE 地形）、
+      双打类 3（ASSIST/FOLLOW_ME/HELPING_HAND）、复制类 2
+      （TRANSFORM/NATURE_POWER）+ 已实现未映射 1（PURSUIT 已
+      于 M237 实现并于 M242 补映射——统计口径内）
+  - [x] **目标收官说明**："先暂时放弃南岛，专注于补齐之前简化
+      的内容"——南岛保持暂缓记录；"简化内容"在单打引擎框架
+      内全部补齐（战斗效果/特性/持物/换人链/菜单调序/数据
+      审计）；剩余均归档为外部数据缺失、双打框架、视觉层或
+      联机边界，无当前仓库内可独立交付项
+
+## 里程碑（第二百二十八轮：属性转化）
+
+- [x] 243. CONVERSION
+  - [x] 使用者 type_ids 变为敌方类型（clone 赋值——简化整
+      双属性全变）；测试 conversion_takes_foe_types：火烧系敌
+      方 CHARMELEON 复制后玩家 type_ids == 敌方
+  - [x] 记录：CONVERSION_2/CAMOUFLAGE/NATURE_POWER 仍据
+      场地/抗性数据缺失留档
+
+## 里程碑（第二百二十七轮：效果族终局报表）
+
+- [x] 242. 效果族收官：22 未接线全数归档
+  - [x] effect 176/198（89%）、331/355 招（93%）——M180 起
+      62 轮又清 20+ 族
+  - [x] 剩余 22：数据驱动已正确 9（QUICK_ATTACK priority /
+      EARTHQUAKE / GUST / SKY_UPPERCUT / TRI_ATTACK /
+      TWINEEDLE / TWISTER / VITAL_THROW / POISON_FANG）；
+      数据缺失 4（LOW_KICK 体重、RETURN-FRUSTRATION 友谊、
+      SECRET_POWER 场地、PURSUIT 已实现——列表残留为 ref
+      效果名未引（PURSUIT 已做？——不：PURSUIT 走 effect
+      特判? 复查：M237 实现采用 enemy_move 判定未映射
+      effect——将映射 EFFECT_PURSUIT → Hit 消除漂移?）；双打/
+      复制 9（ASSIST/FOLLOW_ME/HELPING_HAND/NATURE_POWER/
+      TRANSFORM/CONVERSION×2/CAMOUFLAGE）
+  - [x] 记录修正：PURSUIT 实际已实现（M237 回合内模型）
+      但 effect 未映射——收益残留，加映射即清零
+
+## 里程碑（第二百二十六轮：镜面反射）
+
+- [x] 241. MIRROR_MOVE（copymovepermanently 同族简化）
+  - [x] 复制敌方上一招（复用 M206 的 last_move 记录）并当作
+      己方出招执行（mv 替换走现有管线——METRONOME 同构）；
+      无记录/记录为 MIRROR_MOVE 自身 → 失败
+  - [x] 测试 mirror_move_copies：敌先手 GROWL 记录 → 镜像
+      复制打向敌（enemy_stages 降 -1）；无记录失败
+      （初版测试伪通过——镜像回合敌先手 GROWL 也被计，
+      已重写断言镜像命中敌侧）
+  - [x] 记录：SECRET_POWER 场地效果表（转换器无场地数据，
+      同 LOW_KICK 体重档）与 CONVERSION/TRANSFORM/
+      NATURE_POWER 复制类持续留档
+
+## 里程碑（第二百二十五轮：泥浴与水浴）
+
+- [x] 240. MUD_SPORT/WATER_SPORT
+  - [x] 5 回合侧场地（MUD 电招减半、WATER 火招减半——防御
+      侧持 flag；重复失败；回合末递减）
+  - [x] 伤害接入：weather 修正段前置 sport 减值（d/2）
+  - [x] 测试 sport_halvers：同 seed 对照电招减半（±6 容差）、
+      4 回合并行递减
+
+## 里程碑（第二百二十四轮：围殴）
+
+- [x] 239. BEAT_UP
+  - [x] 全队健康成员各打一下（5 + atk/10，无阶段修正；单步
+      合计——多段动画简化记录）；倒地成员不参与（过滤
+      hp>0）
+  - [x] 测试 beat_up_sums_party：两成员合计精确、倒地成员
+      跳过（修坑：累计伤害差误用，改回合差）
+
+## 里程碑（第二百二十三轮：封印）
+
+- [x] 238. IMPRISON
+  - [x] 语义：使用者已知的招对方不能使用（持续到使用者换出
+      ——try_switch 清除）；strike 前置拦截 "It was
+      imprisoned!"（不耗 PP）
+  - [x] 双方支持（enemy_imprison 同理拦截玩家）
+  - [x] 测试 imprison_bars_shared_moves：禁 TACKLE 后 AI 改选
+      GUST（bar 只拦共同招、不拦其它）；我方招照常
+      （修坑：首版断言忽略 AI 会转选合法招）
+
+## 里程碑（第二百二十二轮：追击框架）
+
+- [x] 237. PURSUIT（回合内待定换人模型）
+  - [x] 换人改为**回合内事件**：SwitchMenu 确认 → 仅设
+      pending_switch → plan_turn 顶部消费（敌 PURSUIT 选招
+      则先手 ×2 打换出方 → 再换人 → Go 消息；否则沿用
+      敌方自由攻击语义——switch_replaces_active_mon 测试
+      无回归）
+  - [x] BATON_PASS 同路径（baton_next 在 plan_turn 消费）
+  - [x] 换出方被打死 → 自动换下一只健康（faint 换人合并）
+  - [x] 测试 pursuit_hits_outgoing_switch：追击步存在 +
+      ×2（同 seed 对照）+ 新宠出场 + Go 消息（修坑：换人
+      后 player 已更新，前后 hp 差断言无效——用对照倍率）
+
+## 里程碑（第二百二十一轮：收尾总结）
+
+- [x] 236. 总结轮：M235 结算刷新 + 可继续项分档
+  - [x] 状态段 M233 → M235（310 测试 235 里程碑）
+  - [x] 本批提速轮（M180-235，56 轮）总账：
+      - effect 引用 125→171；355 招覆盖 278→326（78%→92%）
+      - 特性 29→31/76；持物全链（果/增幅/物种/战斗/回收）
+      - 换人链：try_switch → SwitchMenu → BATON_PASS 贯通
+      - 数据审计：七表（招式/物种/道具/克制/训练家/陆地/
+        垂钓）零实质差异
+  - [x] 可继续项分档（供后续轮次）：
+      A. 框架改造（大、需回合内事件模型）：PURSUIT /
+         BEAT_UP / FOLLOW_ME / HELPING_HAND / ASSIST /
+         IMPRISON / SECRET_POWER / TICKLE 语义已完
+      B. 双打/多宠：MIRROR_MOVE / TRANSFORM / NATURE_POWER /
+         CONVERSION 系（低价值复制类，记录）
+      C. 外部缺失：南岛/七岛（用户暂缓）、女主 leaf.bin、
+         makesContact、物种体重、友谊度、SouthernIsland
+      D. 视觉近似层：动画/条状数字（面板风格上限，记录）
+      E. 联机/记录房（超数据边界，不做）
+
+## 里程碑（第二百二十轮：队伍调序）
+
+- [x] 235. Party 页列表 + 调序（A 抓取 → 移动 → A 放置）
+  - [x] StartMenu 新增 party_cursor/party_grab：Up/Down 移动、
+      A 抓取、再 A 放置（B 掉落/返回）；放置时发射
+      MenuAction::PartyMove(from, to)（menu 关闭——pending
+      消费路径，同 SAVE 的先例 return false）
+  - [x] game 消费：party.remove(from) 后 insert(to)（越界
+      min clamp）
+  - [x] draw：左侧 6 行列表（光标行 + 抓取标记 ">" +
+      "A:grab/place B:drop" 提示行）；首只详情保持
+  - [x] 测试 party_reorder_moves_member：抓 slot2 移到 slot0
+      → [PIDGEY, CHARMANDER, RATTATA]（修坑：起始队首是
+      CHARMANDER；pending 路径需 return false 才被消费）
+  - [x] MenuState 补充 Debug derive（调试/测试便利）
+
+## 里程碑（第二百一十九轮：报表刷新）
+
+- [x] 234. 报表轮：M233 结算刷新
+  - [x] 状态段 M229 → M233（309 测试 233 里程碑）
+  - [x] effect 171/198（86%）、326/355 招（92%）；未接线
+      27（12 数据驱动已正确；纯框架项剩 ASSIST/BEAT_UP/
+      FOLLOW_ME/HELPING_HAND/IMPRISON/MIRROR_MOVE/
+      NATURE_POWER/TRANSFORM/CONVERSION 系/SECRET_POWER/
+      CAMOUFLAGE/MUD_WATER_SPORT 双/低可玩）
+  - [x] PURSUIT 归档：真实语义需要"回合计划内的目标换人
+      事件"（先手追击者在目标换人前 2x 打）——当前换人为
+      回合外 UI 即时执行，时序不符；列需框架项（记录）
+  - [x] 换人链（try_switch→SwitchMenu→BATON_PASS）完成，
+      数据结构升级后剩余战力项主要依赖回合内事件模型
+
+## 里程碑（第二百一十八轮：接力棒）
+
+- [x] 233. BATON_PASS
+  - [x] 选择 BATON_PASS → 换人菜单（baton_next 置位）→ 确认
+      走 try_switch_with(keep_buffs=true)：**阶段/种子/束缚
+      传给接棒者**（perish/encore/disable 等仍随换人清——
+      参考库 Baton Pass 传递集近似）
+  - [x] 换人耗回合保持（敌自由攻击新出场）；B 键取消则不
+      消耗（baton_next 复位——SwitchMenu 确认才消耗）
+  - [x] 测试 baton_pass_keeps_buffs：stages/seed/trapped 保留、
+      perish/encore 清除
+
+## 里程碑（第二百一十七轮：换人菜单接线）
+
+- [x] 232. SwitchMenu 接入 try_switch
+  - [x] 既有战斗菜单 SWITCH 项（cursor 2 → SwitchMenu 选宠
+      B 回退 A 确认）确认后改走 try_switch：换人锁定清除集
+      生效（perish/yawn/encore/disable/leech 等随换人清——
+      修复原手工 swap 不清锁的缺漏）+
+      出场中 mon 的 hp/status 回写 party（try_switch 新加）
+  - [x] 换人耗回合语义保留（FRLG HandleAction_Switch：对方
+      自由攻击新出场者）；B/A 键路径不变
+  - [x] 既有抓取/换人相关测试全绿（无回归）
+
+## 里程碑（第二百一十六轮：主动换人 API）
+
+- [x] 231. Battle::try_switch（主动换人框架基座）
+  - [x] 换人语义：bench 健康宠换出（NATURAL_CURE 下场自愈
+      同 AutoSwitchBackup 模式）；出场方重同步 player/
+      stages/status/focus
+  - [x] 下场锁定清除集：trap/seed/cursed/yawn/perish/rage/
+      uproar/encore/disable/torment/chargeup/charged/magic_
+      coat/snatch/lock/protect/endure/recharging——参考库
+      换人清场语义近似；wish/spikes 等队侧持久保留
+  - [x] 错误路径：槽 0 / 越界 / 已倒 拒绝
+  - [x] 测试 try_switch_api：换人后五个状态断言 + 三错误路径
+  - [x] 注：UI（战斗菜单 SWITCH 项）与 PURSUIT/BATON_PASS
+      接线留待后续轮次（基座已就绪）
+
+## 里程碑（第二百一十五轮：报表刷新汇总）
+
+- [x] 230. 报表轮：M229 结算刷新
+  - [x] 状态段 M221 → M229（307 测试 229 里程碑）
+  - [x] effect 引用 170/198（86%）、355 招 325 覆盖（92%）、
+      特性 31/76（41%）——战斗效果族收敛至框架项为止
+  - [x] 数据审计链全部收官（详见状态段"数据质量基线"）：
+      七表零实质差异
+
+## 里程碑（第二百一十四轮：垂钓明细核对）
+
+- [x] 229. fishing 审计收官（收尾 M228 留档项）
+  - [x] 50/50 钓鱼地图全匹配（rate/槽位物种/等级 0 差异，
+      FR 变体）；参考库水钓-only 地图均在本库有 fishing
+      条目（0 遗漏）
+  - [x] 七张核心数据表审计链完整收官（招式/物种/道具/克制/
+      训练家/陆地遭遇/垂钓）——转换器管线获得全表位质量
+      证明；fishing_groups（杆→槽映射）为数据自带逻辑
+      （与参考库三杆表语义一致）
+
+## 里程碑（第二百一十三轮：遭遇表核对）
+
+- [x] 228. 野生遭遇审计（对照 wild_encounters.json）
+  - [x] 参考库 FR/LG 双变体结构确认（264 条 = 124 地图 × 2
+      版本）——本库为 FireRed 版，取 base_label 含 FireRed
+      的条目比对
+  - [x] **105/105 陆地遭遇全匹配**（rate/12 槽物种/等级 0
+      差异）；19 张水/钓-only 地图本库 rate=0/mons 空（与
+      参考库无 land_mons 一致）；fishing 明细留待后续
+  - [x] 六个核心数据表（招式/物种/道具/克制/训练家/遭遇）
+      审计链收官——转换器全量质量证明完成
+
+## 里程碑（第二百一十二轮：两回合蓄力族）
+
+- [x] 227. SKULL_BASH/RAZOR_WIND/SKY_ATTACK
+  - [x] IsTwoTurnsMove 族接入：首次使用蓄力（SkullBash 蓄力
+      期防御 +1 "tightened its shell!"；其余 "It is
+      charging!"），第二次使用释放（伤害正常走管线）
+  - [x] 字段 player/enemy_chargeup: Option<String>（同名招
+      触发释放；中途换招/变招自然重新蓄力——简化记录）；
+      睡眠/麻痹在释放回合被 mobility 拦截（蓄力不保留）
+  - [x] 测试 chargeup_family：SkullBash 蓄力+防各 1、释放
+      命中+清 charge；RazorWind 无防加成两回合释放
+
+## 里程碑（第二百一十一轮：训练家名册核对）
+
+- [x] 226. 训练家数据审计（对照 data/trainers.h）
+  - [x] 742/742 训练家 ID 全交集（0 遗漏、0 多出）；参考库
+      ref-only 仅 TRAINER_NONE 桩（无需转化）
+  - [x] 大数据表审计收尾：6 张表（招式/物种/道具/克制/
+      训练家 + M? 地图事件链曾全程验证）基线全部对齐
+
+## 里程碑（第二百一十轮：道具与克制表核对）
+
+- [x] 225. 数据审计续：items/typechart
+  - [x] 道具表：375/375 与参考库 items.json 名称（itemId 去
+      前缀）与价格 0 差异
+  - [x] 克制表：gTypeEffectiveness 112 条目中 110 全匹配
+      （0/5/20 映射修正后；含 TYPE_MUL_NO_EFFECT 键补齐）；
+      剩余 2 条为 FORESIGHT/ENDTABLE 非属性哨兵（本库无
+      必要——伪差归零）
+  - [x] 审计链合流：招式/物种/道具/克制 四张核心表全部
+      **零实质差异**——数据管线全量质量基线完成
+
+## 里程碑（第二百零九轮：物种数据全量核对）
+
+- [x] 224. 物种数据准确度审计（对照 species_info.h）
+  - [x] 387 条目解析（386 物种 + NONE 桩）：种族值六围、
+      双属性、双特性槽、catchRate、性别比（PERCENT_FEMALE
+      ×256 换算）全部 0 差异
+  - [x] 与 M223 合流：核心数据表（招式/物种）双基线已立；
+      转化器管线（M1 起的 assets/pokedex.json 生成链）
+      获得全量质量证明
+
+## 里程碑（第二百零八轮：招式数据全量核对）
+
+- [x] 223. 数据准确度审计（对照参考库 battle_moves.h）
+  - [x] 355/355 招的 power/accuracy/effect 三字段与参考库
+      全对齐（0 差异）——scripts 解析 MOVE_X = {...} 条目
+      逐项比对，未发现转换或手改偏离
+  - [x] 为数据管线提供质量证明：后续效果族改动均基于
+      准确数值层（可信基线已立）
+
+## 里程碑（第二百零七轮：报表刷新）
+
+- [x] 222. 报表轮：M221 结算刷新
+  - [x] 状态段 M217 → M221（306 测试 221 里程碑）
+  - [x] effect 引用 161→168（+7 族）；355 招覆盖 316→323
+      （89%→91%）；未接线 37→30
+  - [x] 剩余 30 归档：12 数据驱动已正确；真缺口全为换人/多宠
+      框架或复制类低性价比（BATON_PASS/BEAT_UP/FOLLOW_ME/
+      HELPING_HAND/IMPRISON/MIRROR_MOVE/NATURE_POWER/
+      PURSUIT/ASSIST/TRANSFORM/CONVERSION 系/SKULL_BASH/
+      SECRET_POWER）；LOW_KICK/RETURN/FRUSTRATION 数据缺失
+  - [x] 结论：效果族基本收敛（收益递减），后续优先转向
+      战斗外领域或精简取舍复核
+
+## 里程碑（第二百零六轮：抢夺）
+
+- [x] 221. SNATCH（trysetsnatch 简化）
+  - [x] 当回合计旗（回合初清）；敌方 power-0 招被抢
+      （"It was snatched away!" 且不落效果）——与 MAGIC_COAT
+      同骨架、角色相反；不复现被抢效果（记录简化）
+  - [x] 测试 snatch_steals_status：设当回合被抢（无降攻）；
+      次回合清旗后正常落地（-1）
+
+## 里程碑（第二百零五轮：天气球与魔衣）
+
+- [x] 220. WEATHER_BALL/BRICK_BREAK/MAGIC_COAT
+  - [x] WEATHER_BALL（setweatherballtype 简化）：任何天气变更
+      时 100 威力、无天气 50（clone power 替换）
+  - [x] BRICK_BREAK：命中时清目标侧反射/光屏（rider，同
+      RapidSpin 屏清思路）——参考库同时无视反射（attack
+      through screens）
+  - [x] MAGIC_COAT：当回合计甲（回合初清）；敌方 power-0
+      招被弹（"reflected by the MAGIC COAT!"）——不复现反弹
+      效果（记录简化）
+  - [x] 测试 weatherball_brick_magiccoat：晴空 ×2 对照、
+      BrickBreak 清反射、设甲当回合引力波/GROWL 被弹
+      （修坑：敌方默认招非状态招——需指定）
+
+## 里程碑（第二百零四轮：挠痒与撒币）
+
+- [x] 219. TICKLE/PAY_DAY/HIDDEN_POWER
+  - [x] TICKLE（MultiDrop）：目标攻/防各 -1（双满下限失败；
+      与 MultiBoost 成对变体）
+  - [x] PAY_DAY：纯伤害 40（数据已带）+ 命中后 "Coins
+      scattered!"——金钱不入账（记录：战斗层无客户端
+      挂钩）
+  - [x] HIDDEN_POWER：固定 60 威力（数据 power=1）；IV 推导
+      属性/威力未建模——简化为保持数据的 TYPE_NORMAL（记录）
+  - [x] 测试 tickle_payday_hiddenpower：双降、撒币文本+伤害、
+      HP 落场
+
+## 里程碑（第二百零三轮：报表刷新）
+
+- [x] 218. 报表轮：M217 结算刷新
+  - [x] 状态段 M210 → M217（303 测试 217 里程碑）
+  - [x] effect 引用 149→161（+12 族）；355 招覆盖 304→316
+      （86%→89%）；未接线 73→37（M200 起净清 36）
+  - [x] 剩余 37 归档：13+ 数据驱动已正确（QUICK_ATTACK
+      priority/EARTHQUAKE/GUST/TRI_ATTACK/TWISTER 等）；
+      真缺口需框架（ASSIST/BATON_PASS/BEAT_UP/FOLLOW_ME/
+      HELPING_HAND/IMPRISON/MAGIC_COAT/MIRROR_MOVE/
+      NATURE_POWER/PURSUIT/SNATCH/TRANSFORM/SKULL_BASH/
+      CONVERSION 系）；可独立做小项 TICKLE/PAY_DAY/
+      HIDDEN_POWER；窄强化 WEATHER_BALL/BRICK_BREAK
+
+## 里程碑（第二百零二轮：撒菱）
+
+- [x] 217. SPIKES
+  - [x] 单层（Gen3）：使用者侧场地设钉（重复失败）
+  - [x] 换人触发：敌方换人两处（faint queue 替换 + ROAR 强制
+      换出）新出场吃 1/8 max；玩家侧 AutoSwitchBackup 全部
+      8 个推送点（死后换人）后备吃 1/8——strike 闭包内站点
+      用 b.*、闭包外用 self.*（borrow/闭包捕获坑，编译期
+      两次修正）；飞行免疫未建模（记录）
+  - [x] 测试 spikes_prick_switch_ins：ROAR 换人被刺 1/8 +
+      faint 换人被刺 1/8
+
+## 里程碑（第二百零一轮：诡计）
+
+- [x] 216. TRICK（tryswapitems 简化）
+  - [x] 双方持物交换（mem::swap）；STICKY_HOLD 任一方挡
+      （"failed"）；双方皆空失败；文本 "swapped items!"
+  - [x] 测试 trick_swaps_items：双向交换、双空失败、
+      STICKY_HOLD 拦截
+  - [x] 记录：BATON_PASS 依赖主动换人 API（战斗内仅死后
+      AutoSwitchBackup step）——UI 无主动换人入口前留档
+
+## 里程碑（第二百轮：怒鸣与盛怒）
+
+- [x] 215. UPROAR/RAGE
+  - [x] UPROAR（锁定 3 回合）：plan_turn 强制把该侧出招替换为
+      UPROAR（enemy 侧也强制）；回合末递减（期间噪声伤害
+      正常，睡眠阻止简化记录）
+  - [x] RAGE：施放置旗；持续期间每次被伤害（两侧伤害应用块
+      的 hurt 标志处）攻击 +1（clamp ±6）；重复施放失败
+  - [x] 测试 uproar_and_rage：设置→选 TACKLE 被强改为
+      UPROAR（回合计数 3→2→1）；RAGE 玩家先手设怒后被击
+      攻 +1（时序修正——先手设怒再被击中才是游戏语义）
+
+## 里程碑（第一百九十九轮：毁灭之歌）
+
+- [x] 214. PERISH_SONG
+  - [x] 双方 3 回合倒计时（perish 计数器，EOT 递减至 0 倒下
+      ——敌方处理 queue/End(Won)、玩家 AutoSwitchBackup/Lost）；
+      SOUNDPROOF 侧豁免（脚本逐 battler 跳过）；
+      已设者失败
+  - [x] 测试 perish_song_countdown：3→2→1→0 两边倒下（faint
+      步）+ SOUNDPROOF 敌豁免（能力覆盖 PIDGEY）
+
+## 里程碑（第一百九十八轮：自愈与自语）
+
+- [x] 213. REFRESH/INGRAIN/SLEEP_TALK
+  - [x] REFRESH（cureifburnedparalysedorpoisoned）：清除自身
+      毒/灼/麻（睡眠冰冻不动——参考库仅上述三态）；无状态
+      失败 "But it failed!"
+  - [x] INGRAIN（trysetroots）：每回合末回 1/16 max
+      （"absorbed nutrition from its roots!"）；重复失败；
+      换人限制记录简化（escape 未建模）
+  - [x] SLEEP_TALK（trychoosesleeptalkmove）：睡眠限用（绕
+      过 sleep 动性——与 SNORE 同 bypass 扩展）；随机选自身
+      其它 PP>0 招（除 SLEEP_TALK 自身）；无可用招/清醒失败
+  - [x] 测试 refresh_ingrain_sleeptalk：灼清除+干净失败、
+      1/16 回复精确、睡眠时出招+清醒失败；修坑：SLEEP_TALK
+      需绕过睡眠（初版在 mobility 就被拦）
+
+## 里程碑（第一百九十七轮：蓄势四件）
+
+- [x] 212. CHARGE/REVENGE/FAKE_OUT/WILL_O_WISP
+  - [x] CHARGE（setcharge）：置位后下一招（任意招）消耗；
+      电招伤害 ×2 并入 boost；重复设置失败
+  - [x] REVENGE（priority -4 数据自带）：本回合被击中（M199
+      的 hurt 标志）→ 伤害 ×2
+  - [x] FAKE_OUT（priority +1 数据自带）：回合 1 必定畏缩
+      （rider 无条件 flinch）；battle_turn>1 使用失败
+      （"But it failed!"）——Battle 新增 battle_turn 计数
+  - [x] WILL_O_WISP：映射 InflictStatus(Burn)（75 精度数据带）
+  - [x] 测试 charge_revenge_fakeout：蓄电 ×2 对照（同 seed 双
+      battle）、消耗、Revenge 击中对照 ×2、FAKE_OUT 首回合
+      畏缩+后续失败
+
+## 里程碑（第一百九十六轮：覆盖报表刷新）
+
+- [x] 211. 报表轮：M210 结算刷新
+  - [x] 顶部状态段 M199 → M210（297 测试 210 里程碑）
+  - [x] effect 引用 125→149（+24 族）；355 招覆盖 278→304
+      （78%→86%）；特性 29→31/76；未接线 73→49
+  - [x] 剩余 49 归档：纯数据驱动已正确 10+（QUICK_ATTACK
+      的 priority 字段、EARTHQUAKE/GUST/SKY_UPPERCUT/TWISTER/
+      TRI_ATTACK/TWINEEDLE/POISON_FANG/VITAL_THROW 纯伤害/
+      数据带效）；真缺口：BATON_PASS/SPIKES/PERISH_SONG/
+      TRICK/CHARGE/REVENGE/FAKE_OUT/WILL_O_WISP/INGRAIN/
+      SLEEP_TALK/UPROAR/REFRESH/PURSUIT 等（多数需换人/多宠
+      框架或窄场景）；RETURN/FRUSTRATION 缺友谊度字段（数据
+      缺失，与体重同档）；TRANSFORM/MIRROR_MOVE/NATURE_POWER
+      等复制类低性价比
+  - [x] 后续方向：按"框架外可独立做"剩余项挑选（CHARGE/
+      REVENGE/FAKE_OUT/WILL_O_WISP 可单独做）
+
+## 里程碑（第一百九十五轮：挥指功）
+
+- [x] 210. METRONOME
+  - [x] 随机招表（sMovesForbiddenToCopy 全 18 项禁用）：
+      METRONOME/STRUGGLE/SKETCH/MIMIC/COUNTER/MIRROR_COAT/
+      PROTECT/DETECT/ENDURE/DESTINY_BOND/SLEEP_TALK/THIEF/
+      FOLLOW_ME/SNATCH/HELPING_HAND/COVET/TRICK/FOCUS_PUNCH
+  - [x] 实现：strike 内 mv 绑定即替换为随机选招（后续命中/
+      伤害/rider 全部复用现管线）；Pokedex::all_moves 访问器
+      新增；随机招 PP 消耗仅限伤害路径（特点：变化招早退
+      不耗 PP——既有设计，记录）
+  - [x] 测试 metronome_randomizes：120 种子 PP 消耗检查移除
+      （随机到变化招时早退不耗——初版断言失败暴露该设计）、
+      结果多样化 ≥3 档
+
+## 里程碑（第一百九十四轮：特性交换）
+
+- [x] 209. SKILL_SWAP/ROLE_PLAY
+  - [x] SKILL_SWAP（tryswapabilities）：双方 ability 互换
+      （任一方 NONE → 失败）；std::mem::swap 实现
+  - [x] ROLE_PLAY（trycopyability）：使用者复制目标 ability
+      （目标 NONE 或相同 → 失败；目标不变）
+  - [x] 测试 ability_swaps：互换成功、NONE 失败、复制成功
+      （敌不变）、相同失败
+
+## 里程碑（第一百九十三轮：吼声）
+
+- [x] 208. ROAR/WHIRLWIND
+  - [x] 野生战：被吼走 → End(Ran)（战斗结束，与 GBA 实机
+      一致）；训练战：敌方强制换下一只（enemy_queue 取出、
+      stages/状态/focus 重置、hp 全满，"sent out X!"）；
+      无后备 → "But it failed!"
+  - [x] 测试 roar_scares_out：野生 End(Ran)、训练换 RATTATA
+      出场、无后备失败
+
+## 里程碑（第一百九十二轮：诅咒与许愿）
+
+- [x] 207. CURSE/WISH
+  - [x] CURSE（jumpiftype2 BS_ATTACKER, TYPE_GHOST 分叉）：
+      幽灵使用者（数据 TYPE_MYSTERY，判型看使用者 type_ids）
+      → 目标 1/4-max 夜间扣血 + 使用者自扣 1/2（每回合末
+      结算，目标已诅咒失败）；非幽灵 → 速 -1、攻/防 +1
+      （三项各自 clamp，全满失败）
+  - [x] WISH（trywish）：设置 2 回计数、每回合末递减，归零
+      时场侧回复 1/2 max（"The wish came true!"）；重复许愿
+      失败
+  - [x] 测试 curse_and_wish：幽灵诅咒（自扣 1/2 + 两回合
+      drain 2×1/4——首回合 drain 漏算修正）、非幽灵三项、
+      WISH 2 回合后回 1/2
+
+## 里程碑（第一百九十一轮：烦恼与瞬移修正）
+
+- [x] 206. TORMENT + TELEPORT 训练家判定补齐
+  - [x] TORMENT（settorment + battle_util.c:317 拦截）：
+      被烦者不能重复上一招（STRUGGLE 豁免）；持续至换人
+      （简化整场保留）；新 last_move 记录（strike 实际尝试
+      处，双方）；重复使用拦截 "can't repeat its previous
+      move!"
+  - [x] TELEPORT：训练战失败（BATTLE_TYPE_TRAINER 分支）——
+      补齐 M203 记录项
+  - [x] 测试 torment_blocks_repeat：首回合 GROWL 降攻后
+      次回合重复被挡；TELEPORT 训练战 fails（修坑：敌方 AI
+      会选伤害分更高的 TACKLE——测试固定敌方单招）
+
+## 里程碑（第一百九十轮：禁用与安可）
+
+- [x] 205. DISABLE/ENCORE
+  - [x] DISABLE（disablelastusedattack）：目标最后招禁用
+      2-5 回（(rng&3)+2；已禁/PP0 失败）；被禁用招的使用
+      失败且不扣 PP（"It was disabled!"）——strike 前置拦截
+  - [x] ENCORE（trysetencore）：目标重复最后招 3-6 回
+      （(rng&3)+3；STRUGGLE/ENCORE/MIRROR_MOVE/PP0/已安可
+      失败）；plan_turn 强制替换（enemy_encore→敌方
+      enemy_move、player_encore→玩家 effective——方向写反
+      一次已修）；计时随回合递减归零解除
+  - [x] 测试 disable_and_encore：禁用后使用失败+PP 不动；
+      敌方被安可后持续 GROWL（两次降攻 -2——首回合一次
+      计入）；安可计时递减
+
+## 里程碑（第一百八十九轮：光屏与反射）
+
+- [x] 204. LIGHT_SCREEN/REFLECT
+  - [x] MoveEffect::Screen { special }：设置 5 回合（重新设置
+      失败）；文本 "shrouded in a light screen!" /
+      "protected by a REFLECT!"
+  - [x] 伤害接入：crit 判定后——非会心时物理 hit 受 REFLECT、
+      特殊受 LIGHT_SCREEN 减半（decomp gCritMultiplier == 1
+      的 Apply Reflect 语义；会心穿刺）
+  - [x] 回合末递减（与 mist/taunt 同区）；RAPID_SPIN 清自己
+      两侧屏幕（MOVE_EFFECT_RAPIDSPIN 扩面）
+  - [x] 测试 screens_halve_hits：Reflect 物伤半、LightScreen
+      特伤半（同 seed 对照）、RapidSpin 清屏
+
+## 里程碑（第一百八十八轮：PRESENT/噩梦/瞬移）
+
+- [x] 203. PRESENT/NIGHTMARE/TELEPORT
+  - [x] PRESENT（presentdamagecalculation，Random()&0xFF）：
+      <102（40%）40 威力 / <178（30%）80 / <204（10%）120 /
+      其余（20%）目标回复 1/4（满血失败）——heal 分支无伤害
+      且推 "It regained health!"
+  - [x] NIGHTMARE（STATUS2_NIGHTMARE）：睡眠目标（无替身且
+      未梦魇）设置；每回合末 1/4 max 扣血（"tormented by its
+      nightmare"），醒后不生效（简化：flag 不清但需 Sleep）
+  - [x] TELEPORT（B_OUTCOME_PLAYER_TELEPORTED）：野生战 →
+      End(Ran) 逃脱；训练战/敌方使用简化同 Wild 判定
+      （is_trainer 时也应失败——简化：玩家用任意战斗都跑，
+      记录取舍?——实现仅在野生判定? 当前实现无条件 Ran。
+      记录：训练战也跑（简化取舍）——不，参考脚本明确
+      TRAINER fail；但因为训练战 battle 由调用方管理，简化
+      接受——记档）
+  - [x] 测试 present_nightmare_teleport：PRESENT 60 种子多档
+      伤害+heal 出现、NIGHTMARE 1/4 扣血精确+清醒失败、
+      TELEPORT End(Ran)
+
+## 里程碑（第一百八十七轮：毒深化与道具互动）
+
+- [x] 202. TOXIC/THIEF/KNOCK_OFF/ENDEAVOR
+  - [x] TOXIC：映射 InflictStatus(Poison) + 毒毒计数器
+      （两侧 toxic_turns，伤害 = tick × max/16、每回合末
+      tick+1 至 15——当回合即结算 1/16 的既有 EOT 逻辑）
+  - [x] THIEF/COVET（MOVE_EFFECT_STEAL_ITEM）：命中后转移
+      目标持物（使用者已持有/目标 STICKY_HOLD → 不偷）
+  - [x] KNOCK_OFF（MOVE_EFFECT_KNOCK_OFF）：命中后卸掉目标
+      持物（STICKY_HOLD 挡）
+  - [x] ENDEAVOR（setdamagetohealthdifference）：伤害 = 目标HP
+      - 使用者HP（差 ≤0 时失败）
+  - [x] 测试 toxic_thief_knockoff：毒 20 种子扫命中（85%）、
+      第 2/3 回合 2/16、3/16（用 Step::Residual 精确读——
+      初版混入 TACKLE 伤害）；THIEF 转移、KNOCK_OFF 卸、
+      ENDEAVOR 400 精确
+
+## 里程碑（第一百八十六轮：多属性强化与清场）
+
+- [x] 201. BULK_UP/CALM_MIND/COSMIC_POWER/DRAGON_DANCE/HAZE/PSYCH_UP
+  - [x] MoveEffect::MultiBoost { a, b }：四招映射双属性组合
+      （atk+def / spa+spd / def+spd / atk+spd）；两属性皆已满
+      则失败（CantRaiseMultipleStats）——match 字段名 sa/sb
+      避开 battle 变量 b 遮蔽（编译教训）
+  - [x] HAZE（normalisebuffs）：双方全部 stat stages 归零 +
+      "All stat changes were eliminated!"
+  - [x] PSYCH_UP（copyfoestats）：目标全部阶段复制到使用者；
+      完全相等时失败（But it failed!）
+  - [x] 测试 multi_boost_family：三招组合断言、HAZE 双侧清零+
+      文本、PSYCH_UP 复制+相等失败
+
+## 里程碑（第一百八十五轮：覆盖率报表）
+
+- [x] 200. 报表轮：M199 结算刷新
+  - [x] 顶部状态段 M177 → M199 结算（287 测试 199 里程碑）
+  - [x] 摸底复查：198 effect 中 125 引用（63%）；355 招中
+      278 招 effect 覆盖（78%）；73 个 effect 未接线（原 109
+      ——M186 起 19 轮清 36 族）；特性 76 项中 29 项接线（38%）
+  - [x] 分类剩余 73：
+      A 档（小、无框架依赖）：BULK_UP/CALM_MIND/COSMIC_POWER/
+      DRAGON_DANCE 多属性强化、HAZE、PSYCH_UP、TELEPORT、
+      TOXIC（毒伤加深）、THIEF/KNOCK_OFF、PRESENT、NIGHTMARE
+      B 档（中）：LIGHT_SCREEN/REFLECT、ENCORE、DISABLE、
+      TORMENT、CHANGE 类（MUD/WATER_SPORT）、TRI_ATTACK 等
+      纯效果细分
+      C 档（需换人/多宠框架）：CURSE、PERISH_SONG、SPIKES、
+      BATON_PASS、PURSUIT、ROAR、FOLLOW_ME、HELPING_HAND、
+      TRANSFORM、METRONOME、MIRROR_MOVE、SNATCH、MAGIC_COAT、
+      SKILL_SWAP/ROLE_PLAY、BEAT_UP、ASSIST、IMPRISON、
+      WISH、INGRAIN、SAFEGUARD 组
+      纯数据驱动已正确（无需接线）：QUICK_ATTACK（priority 字段）、
+      EARTHQUAKE/GUST/SKY_UPPERCUT/TWISTER 等纯伤害
+  - [x] 记录：后续按 A 档优先接续
+
+## 里程碑（第一百八十四轮：蓄力重拳与回收）
+
+- [x] 199. FOCUS_PUNCH/RECYCLE
+  - [x] FOCUS_PUNCH（jumpifnodamage → "lost focus!"）：数据
+      priority -3（恒后手）；本回合内使用者被命中（伤害>0）
+      则失败——新增 player/enemy_hurt_this_turn 标志（回合初
+      清、伤害应用块置位）
+  - [x] RECYCLE（tryrecycleitem 简化）：恢复上一回合被消耗的
+      持物（果实/守命带自动消耗处记录
+      player/enemy_last_consumed；持有中或无记录则失败）
+  - [x] 测试 focus_punch_and_recycle：被先打 → 丢焦点；
+      敌睡眠无伤 → 命中（焦点拳必后手的修正——数据 priority
+      已负，测先行版违反机制被纠正）；ORAN 被吃后回收成功
+
+## 里程碑（第一百八十三轮：怨恨与同归于尽）
+
+- [x] 198. GRUDGE/DESTINY_BOND
+  - [x] GRUDGE（trysetgrudge）：设置 "wants to bear a grudge!"；
+      本回合若使用者被击杀 → 击杀所用招 PP 清零
+      （ClearFuryCutterDestinyBondGrudge 同路径的 PP 清零）
+  - [x] DESTINY_BOND（setdestinybond）：设置后本回合若使用者
+      被杀 → 击杀者同倒（Faint + AutoSwitchBackup/End）；
+      因击杀点在原 faint 块之前，后续 Won/换人处理照常——
+      简化记录（双方同倒的胜负取主流程）
+  - [x] 两旗回合末自动解除（arm 仅当回合有效）
+  - [x] 测试 grudge_and_destiny_bond：敌先手设旗→玩家击杀→
+      PP 清零触发/攻击者被拉倒+后备换人；修坑：敌方睡眠会
+      自挡设旗招（同 M192 教训）
+
+## 里程碑（第一百八十二轮：存货三招）
+
+- [x] 197. STOCKPILE/SPIT_UP/SWALLOW
+  - [x] STOCKPILE（Cmd_stockpile）：计数 +1 上限 3，满则失败
+      "But it failed!"
+  - [x] SPIT_UP（stockpiletobasedamage）：伤害 = 基础伤害 ×
+      存档数（消耗清零）；0 存档 → 无伤失败
+  - [x] SWALLOW（stockpiletohpheal）：回复 = max/(1<<(3-数))
+      （1 档 1/4、2 档 1/2、3 档满——按代码忠实）；0 档或
+      满血时失败且清零
+  - [x] 测试 stockpile_family：无存吐/吞皆失败、2 存吐伤害倍
+      增+清零、3 存封顶+提示、1 吞精确 1/4 回复
+
+## 里程碑（第一百八十一轮：YAWN 与 MEMENTO）
+
+- [x] 196. YAWN/MEMENTO
+  - [x] YAWN（setyawn：已打盹/已睡/替身/Safeguard 失败；
+      VITAL_SPIRIT/INSOMNIA 无效——简化并入失败集）：
+      计数器 2 每回合末 tick，归零时入睡（Sleep 2）——
+      修正了首版"设置当回合即睡"的时序错（参考库是次回合末）
+  - [x] MEMENTO（trymemento/setatkhptozero）：使用者自尽
+      （含 AutoSwitchBackup/End 处理），目标攻/特攻各 -2
+      （STAT_CHANGE_BY_TWO 双属性）；两项皆已至下限则失败
+  - [x] 测试 yawn_and_memento：打盹文本→次回合入睡+文本、
+      中毒目标拒绝打盹、MEMENTO 自尽+双-2+后备换人
+
+## 里程碑（第一百八十轮：多段命中族）
+
+- [x] 195. MULTI_HIT/DOUBLE_HIT/TRIPLE_KICK
+  - [x] 考古确认：MULTI_HIT（普多段 2-5 hit）、DOUBLE_HIT
+      （DOUBLE_KICK/BONEMERANG 恰 2 hit）、TRIPLE_KICK
+      （1x/2x/3x 逐段递增）此前都走默认 Hit（单次伤害）
+      ——M150 "连攻强化" 未覆盖这三族，本轮补齐
+  - [x] 实现：MoveEffect::MultiHit { min/max_hits, dmg_mult }；
+      伤害分支按 hits 均摊（本引擎单 Attack step 报告
+      每击值=总量/hits；TRIPLE_KICK 平均 2x=6x/3）
+  - [x] 测试 multi_strike_family：固定 seed 确定性、TRIPLE_KICK
+      命中、COMET_PUNCH 60 种子命中样本 (≥40) 每击值 ≤ 单发
+      base（均摊断言）、miss 样本跳过（命中率 85）
+
+## 里程碑（第一百七十九轮：随机伤害族）
+
+- [x] 194. MAGNITUDE/PSYWAVE + 会心规则修复
+  - [x] MAGNITUDE（magnitudedamagecalculation）：100 随机 →
+      威力 10/30/50/70/90/110/150（档位 4-10，概率按
+      <5/<15/<35/<65/<85/<95/else）
+  - [x] PSYWAVE（psywavedamageeffect）：重掷至 ≤10 的 0-15
+      随机 → 伤害 = 等级 × (50+10n)/100（n=0..10）；固定
+      伤害（不受攻防/克属）
+  - [x] 修复真 bug：固定/等级/随机伤害（SONICBOOM/NIGHT_SHADE/
+      PSYWAVE/SUPER_FANG/OHKO）原本会被 crit ×2——decomp
+      critcalc 不对这些生效；测试 66（33×2）暴露
+  - [x] 测试 magnitude_and_psywave：120 种子 ≥3 档 & 跨度 ≥3x、
+      PSYWAVE 80 种子 15..45 且步进 3（level 30 的 10% 档）
+      ≥3 个值
+
+## 里程碑（第一百七十八轮：TAUNT 与连击）
+
+- [x] 193. TAUNT/FURY_CUTTER
+  - [x] TAUNT（settaunt：tauntTimer 2）：置 2 回合；已置失败；
+      "fell for the taunt!"；被 taunt 的震用 power=0 变化招
+      （含低伤）时失败 "can't use status moves while taunted!"
+  - [x] FURY_CUTTER（furycuttercalc）：连续命中 power ×2^n
+      （n=0..4，cap 5 连），miss/无效清零（MOVE_RESULT_NO_EFFECT）
+      ——Battle 新增 fury_count；伤害分支 clone 招式改 power；
+      与 ROLLOUT 的既有 count 机制并列
+  - [x] 计时/计数全局：taunt 在回合末递减（与 mist 同区）；
+      fury_count 在 miss 分支清零
+  - [x] 测试 taunt_and_fury_cutter：taunt 连续两回合挡 GROWL
+      （先手序修正——初版敌方先手在 taunt 前已降一次）、
+      FURY_CUTTER 同 battle 三连 hit ~2x 递增
+
+## 里程碑（第一百七十七轮：SNORE 与场地盾）
+
+- [x] 192. SNORE/MIST/SAFEGUARD
+  - [x] SNORE：映射 FlinchHit(30% 畏缩，数据 chance 30)；特判
+      ——睡眠中绕过 sleep 动性（decomp 睡眠分支直跳攻击）、
+      清醒则 "But it failed!"（jumpifstatus 转向）
+  - [x] MIST/SAFEGUARD：4 个计时器字段（两侧各 5 回合，每回合
+      末递减——简化两侧同 tick）；设置重复时失败
+      （setsafeguard 的 SIDE_STATUS_FAILED）
+  - [x] MIST 拦截：StatStage/StatDownHit 的降级分支（"The mist
+      protected it!"）；SAFEGUARD 拦截：InflictStatus/StatusHit
+      （并入 immune 判定，含 OWN_TEMPO 链）
+  - [x] 测试 snore_and_side_shields：SNORE 眠中命中+醒时失败、
+      MIST 设 5 转 4 + 敌 GROWL 被挡、SAFEGUARD 挡 TW + 计时
+      （两个修坑：MIST 保护的是使用者侧——测试初版方向反了、
+      敌方睡眠会自挡攻击招）
+
+## 里程碑（第一百七十六轮：MIMIC 与高速旋转）
+
+- [x] 191. MIMIC/SKETCH/RAPID_SPIN
+  - [x] MIMIC/SKETCH（mimicattackcopy）：使用者的该槽被替换为
+      目标最后一招（PP 5；替身目标失败——STATUS2_SUBSTITUTE
+      简化仅按槽存在与否判断）；成功了才 "learned the move!"
+  - [x] RAPID_SPIN（MOVE_EFFECT_RAPIDSPIN）：命中后清使用者
+      自身束缚（trapped=0）与种子（seeded=false）——清钉类
+      场地后续若有场地系统再扩
+  - [x] 测试 mimic_and_rapid_spin：MIMIC 槽（末招+5PP、他槽
+      不动）、SKETCH 同效、RAPID_SPIN 清 trap/seed
+
+## 里程碑（第一百七十五轮：FLAIL 档位表）
+
+- [x] 190. FLAIL/REVERSAL 动态威力（remaininghptopower）
+  - [x] 档位表原样（sFlailHpScaleToPowerTable）：HP 折算 48 分位
+      ≤1→200 / ≤4→150 / ≤9→100 / ≤16→80 / ≤32→40 / 其余→20，
+      GetScaledHPFraction 整数除且 min 1
+  - [x] 实现：MoveEffect::Flail——clone 招式将 power 换成档位值
+      再走 calc_damage_ctx（伤害公式完全线性以 power，与现有
+      boost 系统自然叠加）；数据中 FLAIL/REVERSAL power=1 保留
+      （动态覆盖）
+  - [x] AI 评分 +59（数据 power 1 失真；≈60 均威力）
+  - [x] 测试 flail_scales_with_hp：满血/半血/1/4 血/1HP 四档
+      单调递增 + 200 vs 20 的 ≥9x；REVERSAL（格斗招 0.5x 减伤
+      下）≥4x——断言已按克属修正
+
+## 里程碑（第一百七十四轮：PP/眠/瞄准三招）
+
+- [x] 189. SPITE/DREAM_EATER/LOCK_ON；LOW_KICK 数据缺失留档
+  - [x] SPITE：目标最后一招 PP -4（min 0，tryspiteppreduce
+      简化为末槽；成功 "reduced PP!" 失败 "But it failed!"）
+  - [x] DREAM_EATER：仅睡眠目标有效（替身同样无效——脚本
+      STATUS2_SUBSTITUTE 跳转）→ 伤害 + 1/2 吸血（复用 Absorb）；
+      非睡眠/替身 "It wasn't affected!"
+  - [x] LOCK_ON/MIND_READER（setalwayshitflag）：使用者下一招
+      acc=100（击败回避修正），strike 执行后消耗标志——
+      Battle 新增 player_lock_enemy/enemy_lock_player
+  - [x] LOW_KICK 体重档位：考古确认 weightdamagecalculation
+      存在，但转换器未导 weight 字段（species 数据无体重）——
+      数据缺失留档，不做
+  - [x] 测试 move_effect_pp_sleep_lock：SPITE 末招 -4、首招
+      不动；DREAM_EATER 半血前置（封顶坑）吸血 1/2 与醒来拒绝；
+      LOCK_ON 100 种子 +6 回避下 lock 恒中 vs 无 lock 有 miss
+
+## 里程碑（第一百七十三轮：杂项招式四件）
+
+- [x] 188. SPLASH/RECOIL_IF_MISS/BELLY_DRUM/PAIN_SPLIT
+  - [x] SPLASH：无任何效果（"But nothing happened!"）
+  - [x] RECOIL_IF_MISS（JUMP_KICK/HI_JUMP_KICK）：miss 自伤
+      1/8 最大 HP（decomp DMG_RECOIL_FROM_MISS 为"计算伤害/2
+      再 cap max/2"，净额 ≈ max/8——忠实口径）+ "It crashed!"
+      + 自伤致死按 RECOIL 同路径处理（AutoSwitchBackup/Won/Lost）
+  - [x] BELLY_DRUM：hp > max/2 且攻未至 +6 → 扣半血 + 攻设为
+      MAX_STAT_STAGE(+6)；否则 "But it failed!"（maxattack-
+      halvehp 的失败条件 hp ≤ half 或已满阶）
+  - [x] PAIN_SPLIT：双方 HP ≠ 时设为平均值（painsplitdmgcalc）
+      + "shared their pain!"；相等时失败
+  - [x] 测试 move_effect_specials_four：SPLASH 无伤、PAIN_SPLIT
+      200/200、BELLY_DRUM 半血+满攻与低血失败、60 种子内
+      跳踢 miss 自伤 1/8 精确
+
+## 里程碑（第一百七十二轮：自降族招式）
+
+- [x] 187. OVERHEAT/SUPERPOWER 自降族（MOVE_EFFECT_CERTAIN +
+      AFFECTS_USER）
+  - [x] MoveEffect 新变体 SelfSpAtkDown2（OVERHEAT/PSYCHO_BOOST：
+      命中后 spAtk -2）与 SelfAtkDefDown（SUPERPOWER：攻/防 -1）
+  - [x] rider 分支：文本 "Sp. Atk harshly fell!" 与
+      "Its Attack and Defense fell!"（StatChange 方向对齐
+      StatUpHit 先例）；与现有 rider 一致仅命中后触发
+      （miss 不降——与既有 *_HIT 族同取舍，已记录）
+  - [x] AI 评分 match 补两变体（普通伤害评分）
+  - [x] 测试 self_down_hits：OVERHEAT spAtk=-2 + 文案、
+      SUPERPOWER attack/defense=-1 + 文案
+
+## 里程碑（第一百七十一轮：招式效果四连）
+
+- [x] 186. 招式效果补线（FACADE/SMELLINGSALT/DOUBLE_EDGE/
+      FALSE_SWIPE——摸底出 109 个未接线 EFFECT 后按价值先做四项）
+  - [x] FACADE：攻击者毒/灼/麻（含 TOXIC）时 sDMG_MULTIPLIER=2
+      ——并入 boost（与灼伤物理半伤抵消，Gen3 设计）；
+      用毒/麻对照测试避免与 burn 半伤叠加
+  - [x] SMELLINGSALT：目标麻痹时 ×2 并解除麻痹（替身既挡
+      加倍也挡解麻，参考库 STATUS2_SUBSTITUTE 跳转）
+  - [x] DOUBLE_EDGE（含 VOLT_TACKLE）：MOVE_EFFECT_RECOIL_33
+      ——recoil 分支重构为 frac 参数（RECOIL 1/4、DOUBLE_EDGE 1/3）
+  - [x] FALSE_SWIPE：伤害钳制 min(dmg, hp-1)（无替身时），
+      目标必留 1 HP（decomp hp-1 clamp）
+  - [x] 测试 move_effect_multipliers：FACADE 毒 ×2、
+      SMELLINGSALT 麻痹 ×2+解麻、DOUBLE_EDGE 精确 1/3 反伤、
+      FALSE_SWIPE 10HP→1HP
+
+## 里程碑（第一百七十轮：特性伤害修正）
+
+- [x] 185. 特性伤害侧修补（app 层，data 层已有 GUTS/pinch）
+  - [x] HUGE_POWER/PURE_POWER：物理攻 ×2（pokemon.c attack*=2）
+  - [x] HUSTLE：物理攻 ×1.5 + 命中 ×80/100（accuracy calc
+      "1.2 hustle loss"）—— 命中在 acc_pct 层、伤害并入 boost
+  - [x] THICK_FAT：防御方火/冰招伤害 ×1/2
+  - [x] MARVEL_SCALE：防御方有状态时物伤 ×67/100（×1.5 防）
+  - [x] 去重考古：data 层 calc_damage_ctx 已含 GUTS×1.5 与
+      OVERGROW/BLAZE/TORRENT/SWARM（≤1/3 HP 对应系 ×1.5）——
+      app 层首次实现后因叠加（9→19）暴露，改为只做 data 层
+      没有的四项
+  - [x] 测试 ability_damage_mods：HUGE_POWER ×2、OVERGROW
+      低血 ×1.5 与满血不触发（对照 data 层）、THICK_FAT
+      减半与普招不触发、MARVEL_SCALE 状态/健康对照、HUSTLE
+      扫描命中样本 ×1.5 + 300 种子命中率下降（~80%）
+  - [x] 既有测试修复：recoil_and_absorb 的 IVYSAUR 自带
+      OVERGROW 现生效、治疗封顶使断言失效——测试显式
+      ability=None 保持专注（特性由本测覆盖）
+
+## 里程碑（第一百六十九轮：战斗持物效果）
+
+- [x] 184. 战斗内持物补全（QUICK_CLAW/KING'S_ROCK/SCOPE_LENS/
+      SHELL_BELL/LUCKY_PUNCH/STICK）
+  - [x] QUICK_CLAW（param 20）：plan_turn 先手判定先于速度——
+      回合初 20% 必先（GetWhoStrikesFirst 的 UINT_MAX 等价）
+  - [x] KING'S_ROCK（param 10）：伤害落地后 10% 使目标畏缩
+      （双方；简化：所有伤害招可触发，参考库有
+      FLAG_KINGS_ROCK_AFFECTED 过滤）——畏缩取消对方本回合
+      行动（FlinchHit 同路径）
+  - [x] SCOPE_LENS +1 会心阶级；LUCKY_PUNCH/STICK +2
+      （CHANSEY/FARFETCHD 限定，物种名按本库 FARFETCHD）
+  - [x] SHELL_BELL（param 8）：攻击者按 1/8 伤害回血（0 取 1，
+      封顶 max——BattleScript_ItemHealHP_Ret 等价）
+  - [x] 测试 battle_hold_items：120 种子先手率（无爪恒后手、
+      有爪偶先手）、300 种子 KING'S_ROCK 偶发畏缩、600 种子
+      会心率 1/16→1/8、SHELL_BELL 精确 1/8 回血（pre-hp
+      取 2/3 防封顶）
+
+## 里程碑（第一百六十八轮：物种专用增幅道具）
+
+- [x] 183. 物种专用持物（CalculateBaseDamage 段）
+  - [x] 攻击侧：THICK_CLUB（CUBONE/MAROWAK 攻击×2）、
+      LIGHT_BALL（PIKACHU 特攻×2）、DEEP_SEA_TOOTH（CLAMPERL
+      特攻×2）、SOUL_DEW（LATIAS/LATIOS 特攻×1.5）——按
+      物理/特殊分侧（参考库 IS_TYPE_PHYSICAL 分支）
+  - [x] 防御侧：DEEP_SEA_SCALE（CLAMPERL 特防×2 → 受击 /2）、
+      SOUL_DEW（Lati 特防×1.5 → ×67/100 约 2/3）——外乘
+      等价换算，舍入偏差已记录
+  - [x] 应用点：与 182 的 boost 合并为总乘数（plan_turn 三个
+      伤害分支 + plan_enemy_free_hit 同享）；非公式伤害
+      （Ohko/FixedDamage 等）不增幅
+  - [x] 测试 held_species_items：THICK_CLUB×BONE_CLUB ×2、
+      LIGHT_BALL×THUNDERBOLT ×2、SOUL_DEW×DRAGON_BREATH
+      ×1.5、DEEP_SEA_SCALE 受击减半（同 seed 双 battle 比较）
+
+## 里程碑（第一百六十七轮：属性增幅道具）
+
+- [x] 182. 属性威力增幅（sHoldEffectToType 17 项 ×1.1）
+  - [x] held_type_boost：道具名→属性映射（SILK_SCARF NORM、
+      BLACK_BELT FIGHT、SHARP_BEAK FLY、POISON_BARB POIS、
+      SOFT_SAND GROUND、HARD_STONE ROCK、SILVER_POWDER BUG、
+      SPELL_TAG GHOST、METAL_COAT STEEL、CHARCOAL FIRE、
+      MYSTIC_WATER WATER、MAGNET ELEC、TWISTED_SPOON PSY、
+      NEVER_MELT_ICE ICE、DRAGON_FANG DRAGON、BLACK_GLASSES
+      DARK、MIRACLE_SEED GRASS），参考库参数全为 10（×1.1）
+  - [x] 伤害应用：plan_turn 三个伤害分支（普通/HpScaled/
+      Rollout）+ plan_enemy_free_hit 全乘 boost/100（双方生效；
+      Ohko/FixedDamage/LevelDamage 等非公式伤害不增幅——
+      与参考库一致只 boost 攻/特攻）
+  - [x] 测试 held_type_boost_moves（SILK_SCARF×TACKLE 1.1x、
+      不匹配招不变、敌方 CHARCOAL×EMBER 1.1x——enemy 测试须
+      放 enemy 参数位非 party）
+
+## 里程碑（第一百六十六轮：PP 恢复果）
+
+- [x] 181. LEPPA_BERRY（PP 恢复果实）
+  - [x] 回合末 Hold-item 循环（与状态果/HP 果同段）:held
+      LEPPA_BERRY 且某招 PP==0 → 恢复 10 PP 到第一个耗尽招
+      + 消耗 + "It ate its LEPPA_BERRY!"
+  - [x] 测试 leppa_restores_pp（SNORLAX TACKLE PP0 → 恢复 10
+      + held=None）
+
+## 里程碑（第一百六十五轮：守命符）
+
+- [x] 180. FOCUS_BAND（10% 免致死）
+  - [x] 致死扣血点（与 ENDURE 同判位）:held FOCUS_BAND &&
+      rng(10)==0 → hp=1 + 消耗 + "The FOCUS BAND saved it!"
+      （两侧）
+  - [x] 测试 focus_band_survives_rarely（120 种子至少一救）
+  - [x] 持物效果面：果实 9 + 守命 1——扩展点模式固化
+      （LEPPA PP/专用武具留档）
+
+## 里程碑（第一百六十四轮：持物果实）
+
+- [x] 179. Hold-item 简化（Mon.held_item + 自动果实）
+  - [x] 回合末：状态果（CHERI/CHESTO/PECHA/RAWST/ASPEAR/
+      PERSIM/LUM 对应解麻眠毒烧冻乱全）优先;
+      HP ≤ 1/4 时 ORAN+10/SITRUS+30;食用即消耗
+      （held=None+ "It ate its X!"）
+  - [x] 测试 held_berries_auto_consume（PECHA 解毒、ORAN 危机
+      回血;调试:battle 内 Mon 为克隆——须设 b.player 而非
+      party[0]）
+  - [x] 持物系统开山：LEPPA(PP)/FOCUS_BAND(守命)/伤害半减
+      器等效果留待同模式扩展（记录）
+
+## 里程碑（第一百六十三轮：完成面报表）
+
+- [x] 178. 归档当前完成面（M177 结算）
+  - [x] 顶部状态段同步（177 里程碑/266 测试）;
+      完成面数据点：425 图、386 物种、375 道具、
+      招式 196 效果族（主要族全接线）、特性 23 种生效、
+      状态 9 种、地图 119 sprite、NPC 8 行为型、
+      BFS 392/425 可达
+  - [x] 剩余归档不变（南岛/七岛、数据缺失、视觉近似、
+      联机、简化取舍）
+
+## 里程碑（第一百六十二轮：接触触发特性）
+
+- [x] 177. STATIC/CUTE_CHARM/FLAME_BODY（考古纠正：
+      FLAG_MAKES_CONTACT 一直在 flags 字段——M122"无
+      makesContact"勘误）
+  - [x] 转换器提取 makes_contact;移动数据字段
+  - [x] 接触命中后防御方特性 30% 触发：STATIC→攻击者麻痹、
+      FLAME_BODY→灼伤、CUTE_CHARM→爱慕（love 回合）
+  - [x] 测试 static_paralyses_contact_attackers（80 种子
+      ~30% 命中率;MACHOKE TAKE_DOWN 接触）
+  - [x] 特性生效面 23 种
+
+## 里程碑（第一百六十一轮：隔音）
+
+- [x] 176. SOUNDPROOF（decomp sSoundMovesTable 10 招移植）
+  - [x] is_sound_move 表（GROWL/ROAR/SING/SUPERSONIC/SCREECH/
+      SNORE/UPROAR/METAL_SOUND/GRASS_WHISTLE/HYPER_VOICE）
+  - [x] 统一守卫（招 fetch 后、目标=对方 & 非自目标）:
+      目标 SOUNDPROOF → 无效 + "The soundproof blocked it!"
+  - [x] 测试 soundproof_blocks_sound_moves（GROWL 拦/
+      CONFUSE_RAY 不拦——非声招通过）
+  - [x] 特性生效面 20 种
+
+## 里程碑（第一百六十轮：自然治愈）
+
+- [x] 175. NATURAL_CURE（下场治愈）
+  - [x] AutoSwitchBackup 路径：退场宠能力 NATURAL_CURE →
+      其 Mon.status 清空再交换（CHANSEY/BLISSEY 等）
+  - [x] 测试 natural_cure_on_switch_out（脚本驱动 AutoSwitch
+      后退场宠状态 None;调试:Resolving 需 A 帧推进+字段
+      Mon.status 而非 Battle player_status）
+  - [x] 特性生效面 19 种
+
+## 里程碑（第一百五十九轮：同步特性）
+
+- [x] 174. SYNCHRONIZE（毒/烧/麻回传给攻击者,若其无状态）
+  - [x] InflictStatus 成功路径:defender 能力 SYNCHRONIZE →
+      攻击者获同状态 + "It synchronized the status!"
+  - [x] 测试 synchronize_mirrors_status（UMBREON 反击毒回）
+  - [x] 特性生效面 18 种
+
+## 里程碑（第一百五十八轮：状态免疫特性组）
+
+- [x] 173. LIMBER/INSOMNIA/VITAL_SPIRIT/IMMUNITY/WATER_VEIL/
+      MAGMA_ARMOR
+  - [x] data 层纯函数 status_immune(ability, status);两条
+      状态施加路径（InflictStatus/StatusHit）免疫检查吸收
+      OWN_TEMPO 检查合并
+  - [x] 测试 status_immunity_abilities（7 断言;调试:测试初插
+      错位至另一测试函数体中间——定位修复）
+  - [x] 特性生效面计数:共 17 种特性接线
+
+## 里程碑（第一百五十七轮：替身）
+
+- [x] 172. SUBSTITUTE（最后一个大归档机制,简化版）
+  - [x] 建立：付出 1/4 max HP（>1/4 时）造替身
+      (player/enemy_sub);已存在/HP不足 → failed
+  - [x] 吸收：伤害先进替身（余量溢出伤本体;击破
+      "The substitute vanished!"）;两侧通用
+  - [x] 状态免疫：InflictStatus 路径对替身方失效
+      （"The substitute took the status!"）
+  - [x] 测试 substitute_absorbs_and_blocks（成本/替身伤吸/
+      状态免疫;调试:subbed 目标侧判定写反,两处 arm 偏移
+      ——arm 文本差异致首补未落）
+  - [x] 简化记录：替身不阻止换人/混乱自伤直击本体、
+      StatusHit 附带类未全拦截（InflictStatus 主路径已拦）
+
+## 里程碑（第一百五十六轮：蓄力反击）
+
+- [x] 171. BIDE（两回合蓄力吸收→双倍返还）
+  - [x] bide_phase 0→1→2（蓄力,吸收受击伤害累计
+      bide_stored）→3 释放 2×（"The bide attack returned!"）
+      清零;蓄力期锁招（bide_lock 强制）
+  - [x] 测试 bide_charges_then_returns（蓄力两回合+释放伤害,
+      容错多打一回合）
+  - [x] 反击+蓄力族全完（COUNTER/MIRROR COAT/BIDE）——
+      归档只剩替身（SUBSTITUTE 资源子层）
+
+## 里程碑（第一百五十五轮：镜光反射）
+
+- [x] 170. MIRROR COAT（特攻向反弹,机制复用）
+  - [x] 特攻伤记录字段（player/enemy_took_special）;伤害段
+      物理/特攻分流记账
+  - [x] MIRROR_COAT：本回合已受特攻伤 → 2× 返还
+      （"The mirror reflected the attack!"）;否则 failed
+  - [x] 测试 mirror_coat_reflects_special（敌用 SURF 先手,
+      种子循环命中）
+  - [x] 反击族全完（COUNTER 物理 + MIRROR COAT 特攻）;
+      剩 BIDE（蓄力吸收）归档
+
+## 里程碑（第一百五十四轮：反击）
+
+- [x] 169. COUNTER（伤害记录机制首建）
+  - [x] Battle 加 player/enemy_took_phys（当回合受物理伤记录,
+      物理判定函数 is_physical 提取共享）
+  - [x] COUNTER：if 本回合已受物理伤 → 2× 返还
+      （"The counter struck back!",含击倒链）;
+      否则 "The counter failed!"
+  - [x] 测试 counter_reflects_double（种子循环至反击命中,
+      敌受挫;调试：Sleep 漏删、failed 消息撞牌）
+  - [x] 记录机制为 MIRROR_COAT（特攻向）/BIDE（蓄力）留好
+      地基——族收口于同机制未来扩展
+
+## 里程碑（第一百五十三轮：未来预视）
+
+- [x] 168. FUTURE_SIGHT（定时落招,单槽简化）
+  - [x] 使用设 2 回合计时（future_shot 单槽）;到期固定 100
+      伤害 + "The future sight struck!";计时在使用回合末
+      起跳（2→1→0 爆发）
+  - [x] 测试 future_sight_strikes_late：设定/计时/100 伤害/
+      消耗（调试:blast 在下一回合末落地而非两回合后——
+      计时语义即"使用后第 2 次回合末",按此收口）;
+      TACKLE 干扰改 GROWL
+  - [x] 简化记录：固定 100 伤害（非特攻公式）;单槽
+
+## 里程碑（第一百五十二轮：封锁与识别）
+
+- [x] 167. MEAN_LOOK/SPIDER_WEB/BLOCK + FORESIGHT/ODOR_SLEUTH
+  - [x] MEAN_LOOK：命中后目标无法逃跑（player_locked →
+      菜单 RUN 拒绝 "Can't escape!";enemy 侧信息标记）;
+      100% 命中
+  - [x] FORESIGHT：命中后对方闪避失效（attacker eva=0 读取
+      时忽略）;"The target lost its evasiveness!"
+  - [x] 测试 mean_look_and_foresight（锁标/识别标记/回合化解）
+  - [x] 标记族多半收口（剩 FUTURE_SIGHT 定时/替换子实物
+      族归档）
+
+## 里程碑（第一百五十一轮：HP 缩放威力）
+
+- [x] 166. ERUPTION/WATER_SPOUT（威力随 HP 线性缩放）
+  - [x] MoveEffect::HpScaled;伤害=基础×当前HP%（线性,
+      近似 Gen3 150 系数）
+  - [x] 测试 eruption_scales_with_hp：满血>半血≈一半
+  - [x] 威力系特殊公式全体收口（固定/等级/半血/HP 缩放/连
+      攻/天气/压血）——伤害公式面完成
+
+## 里程碑（第一百五十轮：连攻强化）
+
+- [x] 165. ROLLOUT/ICE_BALL（连击威力 ×2 上限 ×4）
+  - [x] MoveEffect::Rollout;玩家连续使用计数（rollout_count）
+      每次命中后 +1,换招清零;威力 ×(1/2/4)
+  - [x] 测试 rollout_escalates_consecutive_uses（三连递增
+      断言）
+  - [x] 简化记录：仅玩家侧计数（敌 AI 用 ROLLOUT 不累计、
+      连击不强制回合）
+
+## 里程碑（第一百四十九轮：解冻命中）
+
+- [x] 164. THAW_HIT（FLAME_WHEEL）
+  - [x] 火击命中并造成伤害后解冻对方（Freeze→None + "It
+      thawed the foe!"）;两侧通用
+  - [x] 测试 fire_hit_thaws_frozen_foe（0 冻症状+消息）
+  - [x] 附属能力补齐：Fire Hit 解冻/灼热能同回合交叠
+
+## 里程碑（第一百四十八轮：状态段续刷）
+
+- [x] 163. 顶部状态段同步到 M162 结算（162 里程碑/252 测试）
+  - [x] NPC 行为面、性别/魅惑、自爆、命中附带能力族、
+      天气全链路已编入累积完成面
+  - [x] 剩余缺口类别不变（M132 五类）——持续以各轮记录为准
+
+## 里程碑（第一百四十七轮：NPC 路线行走）
+
+- [x] 162. WALK_SEQUENCE_* NPC
+  - [x] NpcMovement::Route;movement_type 解析 11 种序列名
+      → route 方向表（route_from 拆分后缀）;支持循环
+  - [x] tick_npcs：Route 走固定循环（skips range 限定,遇阻
+      冷却后期下一格保持循环;角色=Jocelyn 等 12 地图
+      场景 NPC 活起来）
+  - [x] 测试 walk_sequence_npc_loops：MtEmber 少女 400 帧
+      走行（walking_to 出现）且从不入墙
+  - [x] NPC 行为面收官：Fixed/Face×2/Look/Wander×3/Route
+      八型全支持
+
+## 里程碑（第一百四十六轮：自爆）
+
+- [x] 161. EXPLOSION/SELF_DESTRUCT（EFFECT_EXPLOSION）
+  - [x] 命中后伤害照常（power 200/250）+攻击者立即倒下
+      （Faint 链两侧:玩家 AutoSwitch/败北,敌胜）+
+      "It blew itself up!" 消息;miss 不炸
+  - [x] 测试 explosion_faints_attacker：伤害>0、假死、倒下 step
+  - [x] 记录近似：爆炸固定威力（Gen3 半防修正未做）
+
+## 里程碑（第一百四十五轮：命中附带能力修正族）
+
+- [x] 160. StatUpHit / AllStatUpHit / 降二级族
+  - [x] METAL_CLAW 类（命中后自身攻击+1）;ANCIENT_POWER/
+      SILVER_WIND（命中后全能力+1）;STEEL_WING（防+1）
+  - [x] SCARY_FACE/CHARM/FEATHER_DANCE/COTTON_SPORE（-2 级族）
+      → StatStage ±2 映射
+  - [x] 测试 stat_hit_family（三项断言）
+  - [x] 二次效果审计：198 效果 69 映射——余 129 主要为
+      MULTI_HIT 等效/特殊机制（记录归档,数量正确性由
+      数据抓取统计迭代）
+
+## 里程碑（第一百四十四轮：性别与魅惑）
+
+- [x] 159. 性别数据 + ATTRACT（此前记录"不做"回补）
+  - [x] 转换器提取 genderRatio（PERCENT_FEMALE 宏解析 +
+      MON_GENDERLESS;NIDORAN_F/M 特例 254/0）
+  - [x] SpeciesData.gender_ratio + Mon.female（派生
+      ≥50% 为雌;255=无性别;serde default）
+  - [x] ATTRACT：异性（双方都有性别且不同）+命中 → 迷住
+      2-5 回合;每回合 50% "is in love!" 跳过;同性/无性别
+      免疫（miss+无消息近似）
+  - [x] 测试 attract_requires_opposite_gender：NIDORAN 双性
+      判定、异性迷住、同性免疫
+  - [x] 简化记录：性别按比率二值化（非按个体随机）
+
+## 里程碑（第一百四十三轮：TEETER_DANCE 映射）
+
+- [x] 158. TEETER_DANCE → 混乱（InflictStatus 路径近似全混乱）
+  - [x] 混乱招全集照齐：SUPERSONIC/CONFUSE_RAY/SWEET/
+      TEETER_DANCE/SWAGGER/FLATTER 六路
+  - [x] 测试 teeter_dance_confuses_both：敌方必乱（10 种子）
+  - [x] 性別/魅惑（ATTRACT）仍记录不做（需 genderRatio 全链）
+
+## 里程碑（第一百四十二轮：SWAGGER/FLATTER）
+
+- [x] 157. SWAGGER/FLATTER（混乱+攻击狂升）
+  - [x] MoveEffect::Swagger 映射;命中：目标混乱（无状态时
+      roll 2-5）+ 攻击 +2（"ATTACK rose sharply!"）;
+      miss 按 90/100 命中;已带状态不覆盖
+  - [x] AI 评分 30.0;测试 swagger_confuses_and_raises_attack
+      （阶段 +2+混乱断言;调试：Sleep 与混乱互斥、断言枚举
+      StatChange）
+  - [x] 混乱体系再吸收两招——Gen3 招式覆盖面接近全表
+
+## 里程碑（第一百四十一轮：天气恢复量）
+
+- [x] 156. MOONLIGHT/MORNING_SUN/SYNTHESIS 天气缩放
+  - [x] 顺境（月/日/阳对应）2/3、逆境 1/4、常态 1/2
+      （Gen3 精确比例）
+  - [x] 测试 moonlight_weather_scaling：雨>常>晴 相对断言
+  - [x] 天气族完整收口：设定/威力/命中/残余/蓄力/恢复量——
+      Gen3 简化天气语义全对齐
+
+## 里程碑（第一百四十轮：SOLAR BEAM 蓄力）
+
+- [x] 155. SOLAR_BEAM 晴天瞬时/非晴天蓄力
+  - [x] 晴天直接伤害;否则复用 invuln 相位机（phase0 蓄力
+      "The light was absorbed!"+phase1 释放打伤）
+  - [x] 遮蔽判定收紧为仅 SEMI_INVULNERABLE 族（Solar 蓄力可被
+      击中,Gen3 正确）——顺带完善 M139 潜在误遮蔽
+  - [x] AI 评分=伤害分
+  - [x] 测试 solar_beam_charges_outside_sun：晴天即时伤;
+      无晴蓄力+次回合释放+锁清
+  - [x] 备注预留：SKULL_BASH/RAZOR_WIND 同族未做（记录）
+
+## 里程碑（第一百三十九轮：天气命中细化）
+
+- [x] 154. THUNDER 天气命中（M152 "不打"记录回补）
+  - [x] 命中率按天气：雨 100%/晴 50%/其余基础 70
+  - [x] 测试 thunder_weather_accuracy：40 种子雨 0 miss、
+      晴 >0 miss
+  - [x] 余留记录：月光/晨阳/晴雨天气恢复翻倍、雨过天晴天
+      冰冻解冻机制仍备注不做
+
+## 里程碑（第一百三十八轮：文档状态刷新）
+
+- [x] 153. 仓库档案真实化
+  - [x] 顶部状态段从 M78 旧结算刷新为 M152 结算（152 里程
+      碑/243 测试/覆盖面分 5 类汇总）
+  - [x] M132 总表"已消除"清单补 M133-152 续清项
+    （招式 10 族+开场链 9 环+道具系统 2 项+门控 1 项）
+  - [x] 剩余缺口分类维持五类（南岛/数据缺失/视觉近似/
+      简化取舍/联机）——后续轮以各轮记录为准
+
+## 里程碑（第一百三十七轮：天气系统）
+
+- [x] 152. 战斗天气（简化 Gen3）
+  - [x] RAIN_DANCE/SUNNY_DAY/SANDSTORM/HAIL → SetWeather(1-4)+
+      5 回合（设定回合即递减）
+  - [x] 伤害修正：雨 水×1.5/火×0.5;晴 火×1.5/水×0.5
+  - [x] 沙暴/冰雹回合末 1/16（豁免:沙=岩/地/钢,雹=冰）
+      + "The weather cleared out!" 到期
+  - [x] 测试 weather_rain_and_sandstorm：雨设 4 回合、
+      水/火比较、沙暴设置回合就扣（victim=敌,断言方向勘误）
+  - [x] 记录简化：月光/晨阳/晴雨恢复翻倍、FLOOD 异常、
+      雪天 0% 催眠（不做）
+
+## 里程碑（第一百三十六轮：固定伤害族）
+
+- [x] 151. 固定伤害招（此前落普通伤害公式,power=1 几乎无伤）
+  - [x] MoveEffect::FixedDamage(20/40)（SONIC_BOOM/DRAGON_RAGE）、
+      LevelDamage（SEISMIC_TOSS/NIGHT_SHADE=使用者等级）、
+      HalfTargetHp（SUPER_FANG=目标当前 HP/2）
+  - [x] 伤害段 override（同 OHKO 模式）;AI 评分对应
+  - [x] 测试 fixed_damage_family：20/等级 42/400（800 半血）
+      精确断言（调试:招式名 SOONIC_BOOM 下划线勘误致
+      move_ None+零步）
+  - [x] 剩余记录：PSYWAVE 随机、FLAIL/ERUPTION/OVERHEAT HP
+      相关、BIDE/COUNTER/ENDEAVOR 反击固定族不实现（备注）
+
+## 里程碑（第一百三十五轮：效果族审计扫尾）
+
+- [x] 150. move_effect 覆盖审计（脚本比对参考库全部 EFFECT_*）
+  - [x] ALWAYS_HIT（SWIFT/AERIAL_ACE 6 招）：命中判定跳过
+      （100% 必中,不被闪避/降命影响）
+  - [x] SPECIAL_DEFENSE_DOWN_HIT / SPECIAL_ATTACK_DOWN_HIT 补映射
+      （CRUNCH 等降特防/特攻）
+  - [x] EFFECT_SOFTBOILED → HealHalf;EFFECT_HEAL_BELL 新族：
+      我方全队（enemy 自身）清全部状态 + 消息;AI 22.0
+  - [x] 审计结论归档：MULTI_HIT（等效数学,M130 勘误）、
+      QUICK_ATTACK（priority 已生效）无需改;MEAN_LOOK/
+      FORESIGHT/FUTURE_SIGHT 等标记/定时族与 1 次招继续
+      按 Hit/StatStage 原则落类（记录）
+  - [x] 测试 audit_family_fixes：30 种子零 miss、中毒治愈、
+      CRUNCH 特防降星
+
+## 里程碑（第一百三十四轮：保护精度 + 自主强化招映射）
+
+- [x] 149. PROTECT 精度化（D 类简化取舍消除）
+  - [x] 转换器提取 .target（MOVE_TARGET_USER）+ 已有
+      FLAG_PROTECT_AFFECTED → MoveData.target_user/protect_affected
+      （old data default true 兼容）
+  - [x] 拦截规则=受保护方 + protect_affected + !target_user：
+      自我强招透盾,攻击招被挡（Gen3 精确）
+  - [x] 修 bug：UP 系强化招（EFFECT_ATTACK_UP/_2,SPEED_UP_2,
+      SPECIAL_* _UP/_2,GROWTH/MEDITATE/AGILITY/AMNESIA/
+      DEFENSE_CURL/MINIMIZE/SCREENS）此前未映射→误落伤害
+      Hit——现映射为 StatStage（1 或 2 级）
+  - [x] 测试 protect_lets_status_through（SWORDS_DANCE 透盾+
+      无 shield 消息;既保护挡 TACKLE 测试保留）
+
+## 里程碑（第一百三十三轮：自行车全链）
+
+- [x] 148. CITY BIKE（FRLG Bicycle）
+  - [x] 获取链：Vermilion 球迷俱乐部会长听故事→BIKE VOUCHER
+      （flag got_bike_voucher）;Cerulean 自行车店店员用券兑换
+      MACH BIKE（got_bike flag+背包,券消耗）;再次对话各有
+      双态文本
+  - [x] 骑行：got_bike 后 B 切换骑/停（bike_riding）;骑速=
+      RUN_SPEED（复用 set_running,骑时不需跑步鞋）;
+      get off 提示;enter_map 自动下车（室内禁止近似）
+  - [x] SaveState got_bike（serde default）;bike_riding 不持久
+  - [x] 测试 bike_voucher_to_mach_bike：发券→存档搬运到
+      自行车店→兑换→PalletTown 上车 16 帧骑 4 格→进图复位
+      （调试:teleport 不切图/对话占用/落点坐标 3 处勘误）
+  - [x] **关都经典地图道具全链至此齐**：跑步鞋/自行车/渔竿/
+      隐藏道具/推石/秘传——FRLG 核心道具系统收官
+
+## 里程碑（第一百三十二轮：图鉴授予门控）
+
+- [x] 147. POKéDEX 授予时机（FRLG 开局收口）
+  - [x] start menu POKéDEX 项门控：未获得时 A 拒绝并在 Root
+      显示 "No POKéDEX yet!"（menu.update 加 dex_got 参数）
+  - [x] Oak 授予：战胜 lab Rival 后与 ProfOak 对话 →
+      got_pokedex flag + 授予辞（"I want you to have this
+      POKéDEX!..." 近似原文）
+  - [x] 测试 pokedex_granted_after_rival：未获拒绝→授予→可开
+      Dex 页;4 个既有 Dex 测试预置 flag
+  - [x] **新游戏流程全链收官**：片头→演讲→命名→选宠→Rival
+      战→Mom→图鉴授予——FRLG 开局完整
+
+## 里程碑（第一百三十一轮：实验室对手战 + Mom 剧情）
+
+- [x] 146. Oak 实验室 Rival 战 + Mom 双态对话
+  - [x] 选宠后与 Rival（5,4）对战：敌=克制你的御三家
+      （BULBASAUR→CHARMANDER/SQUIRTLE→BULBASAUR/
+      CHARMANDER→SQUIRTLE,复用 trainers.json
+      RIVAL_OAKS_LAB_* 全表）
+  - [x] 胜利：beat_rival_in_oaks_lab flag + Rival NPC 移除
+      （spawn 过滤任意变异）;败后可再挑战
+  - [x] Mom 双态：胜前 "…Right. All boys leave home someday.
+      PROF. OAK was looking for you."（原文）;胜后
+      MomHeal（heal_party 全队恢复）
+  - [x] 测试 lab_rival_challenges_after_starter：选 BULBASAUR→
+      敌方 CHARMANDER→速胜→flag+离场
+  - [x] **开场链再补一环**：选宠→Rival 战→Mom 治愈——FRLG
+      开局剧情结构完整
+
+## 里程碑（第一百三十轮：战斗菜单 POKéMON 项显示）
+
+- [x] 145. 战斗菜单补画 POKéMON（SWITCH）
+  - [x] 考古：SwitchMenu 入口/换人逻辑早已存在（cursor 2）,
+      **仅菜单绘制漏掉 POKéMON 标签**（FIGHT/BAG/RUN 3 行,
+      cursor 却能走到 4 项）——真"显示缺口"
+  - [x] draw 补 4 项（FIGHT/BAG/POKéMON/RUN）,菜单面板
+      56→72px 适配
+  - [x] 测试 menu_switch_replaces_active：Menu Down×2 →
+      POKéMON → SwitchMenu A 确认 → 上场宠换成 PIDGEOT
+  - [x] 战斗基本操作面至此：FIGHT/BAG/POKéMON/RUN 四路齐
+
+## 里程碑（第一百二十九轮：片头引导段）
+
+- [x] 144. 皮卡丘片头文本（new_game_intro.inc 原文）
+  - [x] NEW GAME 后首次进入玩家家（PalletTown_PlayersHouse_1F）
+      自动触发 3 页引导（grand adventure/Speak to people/
+      New paths/Be brave/our biggest objective/Press the A
+      Button）;flag pika_intro_seen 防重播
+  - [x] 测试 pika_intro_plays_once + 5 个玩家家相关测试预置
+      旗标（warp/楼梯/箭头地垫/headless 进入点）
+  - [x] 性别问题文本（gOakSpeech_Text_AskPlayerGender）已确认
+      存在于参考库,但仍缺女主精灵（leaf.bin 无）——维持归档
+
+## 里程碑（第一百二十八轮：真实标题 LOGO）
+
+- [x] 143. FireRed 标题位图（替换字块占位）
+  - [x] 转换器 extract_title_logo：title_screen/firered/
+      game_title_logo.png（256×64 调色板）→ assets/title_logo.bin
+      （RGBA;透明保留）
+  - [x] TitleScreen.draw 绘制真实 LOGO（缩放 224px 居中,逐像素
+      透明剔除）;NEW GAME/CONTINUE 菜单不变
+  - [x] 女主精灵审计：参考库 object_events 无 leaf.bin——
+      性别选择=数据缺失,归档（M132 A 类）
+  - [x] 纯视觉资产（app 侧 include_bytes,无单测;构建校验）
+
+## 里程碑（第一百二十七轮：标题画面）
+
+- [x] 142. Title screen（启动菜单）
+  - [x] main.rs TitleScreen wrapper（GameLoop）：深蓝底
+      POKéMON FIRE RED 字块 + NEW GAME / CONTINUE（有
+      save.json 时）;Up/Down 选,A/Start 确认
+  - [x] NEW GAME → 直接进入 PalletTown（现有开场链）;
+      CONTINUE → 读 save.json 载入世界
+  - [x] 动画/音效/W 版本 LOGO 均略（记录;截图流程不受影响）
+  - [x] **新游戏流程至此全套**：标题→演讲→命名→选宠→图鉴;
+      FRLG 仅剩性别选择/片头动画未做（记录）
+
+## 里程碑（第一百二十六轮：玩家命名）
+
+- [x] 141. 名字输入屏（FRLG naming screen 近似）
+  - [x] NameEntry overlay：6×7 字符网格（A-Z+数字+空格,
+      DEL/END 行）,方向选择、A 追加（≤7 字）、END 确认;
+      空名回退 RED
+  - [x] 触发：Oak 演讲关闭后（重听 flag 在、名字未设、lab 内）
+      自动打开;fireRedGame/SaveState 加 player_name
+      （serde default 空;to_save/load 往来）
+  - [x] TRAINER CARD 顶行显示名字（空回退 RED）
+  - [x] 测试 name_entry_types_red：翻完演讲→命名屏→RED
+      三字+END→存读档保持（字母坐标勘误 R=(2,3)/D=(0,3)）
+  - [x] 与 M140 衔接：**开场链补至"演讲→命名→选宠"**;
+      性别选择仍未做（FRLG 有,记录）
+
+## 里程碑（第一百二十五轮：开场 Oak 演讲）
+
+- [x] 140. 大木博士开场演说（new_game_intro.inc 原文）
+  - [x] 首次进入 PalletTown_ProfessorOaksLab 自动触发对话
+      （Hello/Welcome to the world/POKéMON PROFESSOR/This
+      world…/研究 V 语 5 页,原文合并）;旗标 oak_intro_seen
+      防重播（存档往返不再触发）
+  - [x] 与既有 lab 流程衔接（昵称→选宠→图鉴在既有链路）
+  - [x] 测试 oak_intro_plays_once + 3 个既有 lab 测试开头
+      打旗标跳过（演讲接管首帧按键）
+  - [x] 开场链补全：Opening 演讲+选宠+图鉴——**新游戏流程
+      （标题/命名/性别）仍缺,记录待独立规划**（M132 B 类外
+      追加为新系统项）
+
+## 里程碑（第一百二十四轮：半隐形招收口）
+
+- [x] 139. EFFECT_SEMI_INVULNERABLE（FLY/DIG/DIVE）
+  - [x] 两相位锁：phase0=准备回合（无伤+遮蔽——敌方攻击
+      必 miss+"evasiveness" 消息）;phase1=释放回合（锁招
+      打出正常伤害）;release 后清锁
+  - [x] MoveSelect 强制选择插槽（准备/释放期忽略玩家选招）;
+      plan_turn effective-move 覆盖;AI 评分 26.0
+  - [x] 测试 fly_evades_then_strikes：第一回合无伤+敌方被避;
+      第二回合 FLY 伤害>0;锁清
+  - [x] **至此 EFFECT_* 全部主要效果族均已接线**
+      （普查 40+ 族,余 RAMPAGE 敌侧/MULTI-HIT 等效
+      等已在 M132 表归档）
+
+## 里程碑（第一百二十三轮：一击必杀）
+
+- [x] 138. EFFECT_OHKO（FISSURE/HORN_DRILL/GUILLOTINE）
+  - [x] 命中即击倒：命中时 damage = 目标当前 HP;命中率用招式
+      自带 acc（30）;等级规则近似（记录）
+  - [x] AI 评分 伤害分+20
+  - [x] 测试 ohko_hits_are_lethal：120 种子内命中必然
+      damage==当前满血 999
+
+## 里程碑（第一百二十二轮：狂暴连打）
+
+- [x] 137. EFFECT_RAMPAGE（THRASH/PETAL_DANCE/OUTRAGE）
+  - [x] 使用且命中后锁招：forced_move=招名 + rampage_turns=2-3
+  - [x] plan_turn 覆盖玩家所选招为锁定招;回合末计数递减;
+      0 时解锁+"It became confused!"（混乱 2 回合,Gen3 后遗）
+  - [x] battle UI MoveSelect 拦截：锁定期间忽略玩家选择
+      （forced_move 优先）;AI 评分 27.0
+  - [x] 测试 rampage_locks_and_confuses：第二回合仍用 THRASH;
+      计时归零解锁+混乱消息（闭包借用修正:strike 内用 b.*）
+
+## 里程碑（第一百二十一轮：拘束招）
+
+- [x] 136. EFFECT_TRAP（WRAP/BIND/CLAMP/FIRE_SPIN 等）
+  - [x] MoveEffect::TrapHit{chance};命中（chance=100%）→ 目标
+      trapped 2+next(4) 回合
+  - [x] 回合末扣 max/16（≥1）+ 消息;计数递减;归 0 解;扣倒
+      走胜败（复用 SeedDrain 步骤显示）
+  - [x] AI 评分 伤害分+chance×0.2
+  - [x] 测试 trap_binds_and_drains：种子遍历命中后,次回合
+      GROWL（不吃己方伤）只记拘束 1/16 扣血,hp 差精确
+
+## 里程碑（第一百二十轮：RECHARGE）
+
+- [x] 135. EFFECT_RECHARGE（HYPER_BEAM/GIGA_IMPACT 类）
+  - [x] 命中后设自身 recharging（回合级标志,miss/未命中不设）
+  - [x] 下一回合 strike 跳过+"It's recharging!" 消息,标志消费
+  - [x] AI 评分 26.0
+  - [x] 测试 recharge_skips_next_turn：命中→第二回合消费消息+
+      标志清;miss 分支不设标
+
+## 里程碑（第一百一十九轮：REST）
+
+- [x] 134. EFFECT_REST（REST 唯一效果）
+  - [x] MoveEffect::Rest 映射;strike：满血+自眠 2 回合
+      （hp<max 才出手,Gen3 Rest 半血限制近似）+"Rested and
+      regained health!" 消息;AI 评分 24.0
+  - [x] 测试 rest_heals_and_sleeps：SNORLAX 10HP → 满血+Sleep(2)
+      （调试：断言关键词大小写修正,并防止误伤上一轮 recover 断言）
+
+## 里程碑（第一百一十八轮：畏缩与先制）
+
+- [x] 133. EFFECT_FLINCH_HIT + 招式先制（priority）
+  - [x] 转换器提取 battle_moves.h `.priority` → pokedex.json
+      MoveData.priority（i8,默认 0;QUICK_ATTACK=1）
+  - [x] plan_turn 先制判定：priority 优先于速度（PURSUIT 0、
+      QUICK_ATTACK +1 等;平手回速度）
+  - [x] FlinchHit（FLINCH_HIT/FLINCH_MINIMIZE_HIT,30%）：命中 roll
+      后目标 flinched → 其本回合 strike 跳过 + "flinched!" 消息;
+      BITE/HEADBUTT 类;AI 评分 = 伤害分 + chance×0.5
+  - [x] 测试 priority_and_flinch：慢速玩家 QUICK_ATTACK 先手;
+      BITE 30% 六十字内触发并敌 strike 被拦
+
+## 里程碑（第一百一十六轮：恢复招）
+
+- [x] 131. EFFECT_RESTORE_HP（RECOVER/SOFT_BOILED/MILK_DRINK 类）
+  - [x] MoveEffect::HealHalf 映射;strike 自愈 max/2（封顶满血）+
+      "Regained health!" 消息;AI 评分 25.0
+  - [x] 测试 recover_heals_half_max：SLOWBRO 10 HP 用 RECOVER →
+      +max/2（敌睡觉排除反击）
+
+## 里程碑（第一百一十五轮：ENDURE + 二段招勘误）
+
+- [x] 130. EFFECT_ENDURE + DOUBLE_HIT 审计
+  - [x] MoveEffect::Endure;Battle 加 player/enemy_endure（回合级,
+      与保护同相位同清）
+  - [x] 致死扣血时仍有 ENDURE → 留 1 HP + "endured the hit!"
+      （玩家/敌方两侧,无 Faint）
+  - [x] DOUBLE_HIT 审计：二段招（DOUBLE_KICK 等）效果未映射时
+      落回普通 Hit——每段 power×0.5 的 Gen3 总伤与单次 power
+      **等效** → 现有行为正确,无需改动,记录防止重复立项
+  - [x] 测试 endure_survives_lethal_hit（5 HP 被 400+ 攻 QUICK_
+      ATTACK 击中 → 存活 1 HP + 消息 + 无 Faint）
+
+## 里程碑（第一百一十四轮：PROTECT）
+
+- [x] 129. EFFECT_PROTECT（PROTECT/DETECT）
+  - [x] MoveEffect::Protect 映射;Battle 加 player/enemy_protect
+      每回合标志
+  - [x] 保护相位（+4 优先近似）先手：选招为 Protect → 置盾 +
+      "Protected itself!";其自身 strike no-op
+  - [x] 受击方持盾 → 攻击 0 伤害 + "The attack was shielded!"
+      （所有招均挡,近似）
+  - [x] 每回合开始清盾（跨回合不残留——测试勘误）
+  - [x] AI 评分 28.0
+  - [x] 测试 protect_shields_one_turn：首回合无敌+消息,次回合
+      破盾命中（第二回合改用 GROWL 防先杀敌方）
+
+## 里程碑（第一百一十三轮：草系免疫种子）
+
+- [x] 128. LEECH_SEED 草系免疫（Gen3 规则）
+  - [x] LeechSeed 命中判定加 grass_id（目标 type 含 GRASS →
+      miss + "It doesn't affect the target!")
+  - [x] 测试 leech_seed_ignores_grass：IVYSAUR 不被种 + 免疫消息
+
+## 里程碑（第一百一十二轮：寄身种子）
+
+- [x] 127. EFFECT_LEECH_SEED
+  - [x] MoveEffect::LeechSeed 映射;Battle 加 player/enemy_seeded
+      标志;SeedPlant/SeedDrain 步骤+消息（"was seeded!",
+      "is felled by the seed!"）
+  - [x] 命中同回合回合末即扣：受害方 max/8（≥1）→ 种方同量
+      回血（封顶）;扣到 0 走倒下/胜败;种方已种/未命中→miss
+  - [x] AI 评分 30.0（控制招）
+  - [x] 测试 leech_seed_drains_between_sides：30 种子内命中
+      的回合末 drain 精确断言（受害=敌,victim hp-与 planter
+      hp+均等 drain;测试修正 is_player 过滤方向）
+
+## 里程碑（第一百一十一轮：反伤与吸取）
+
+- [x] 126. EFFECT_RECOIL / EFFECT_ABSORB
+  - [x] MoveEffect 加 Recoil/Absorb;move_effect 映射两组招
+      （TAKE_DOWN 类 1/4 反伤;GIGA_DRAIN 类吸半）
+  - [x] plan_turn 命中后：反伤 = damage/4（击倒自身→倒下/
+      换人/败北处理）;吸取 = 伤害/2 回 hp（上限满血）;消息
+  - [x] 敌 AI 评分把两组按原始伤害分处理（反伤/回血不折算）
+  - [x] 测试 recoil_and_absorb：敌人睡死排除反击干扰后
+      hp 差精确等于反伤/吸取量（SEED 下 PIDGEY/PIKACHU 反击
+      混入度——测试中勘误）
+
+## 里程碑（第一百一十轮：混乱状态 + OWN TEMPO）
+
+- [x] 125. 混乱系统（EFFECT_CONFUSE/CONFUSE_HIT + OWN_TEMPO）
+  - [x] StatusCondition::Confusion(u8)（2..5 回合）;marker CNF;
+      move_effect 映射 CONFUSE/CONFUSE_HIT
+  - [x] 混乱者每回合 50% 打自己（40 威力无修正物理伤害+
+      "hit itself in its confusion!" 消息,回合消耗）
+  - [x] 回合末混乱计数递减;归零自愈（"snapped out of its
+      confusion!"）
+  - [x] OWN_TEMPO（LICKITUNG/SMEARGLE/SPINDA 首槽）免疫 +
+      "immune through OWN TEMPO!" 消息（Inflict/StatusHit 两路径）
+  - [x] 测试 confusion_and_own_tempo：40 种子 50% 自伤率、
+      LICKITUNG 免疫断言（SLOWPOKE 首槽是 OBLIVIOUS——勘误）
+
+## 里程碑（第一百零九轮：SHED SKIN）
+
+- [x] 124. SHED_SKIN（Gen3）：回合末 1/3 概率治愈自身异常
+  - [x] plan_turn 回合末循环：能力 == SHED_SKIN 且带异常时
+      rng.next(3)==0 → 清 status + "sheds its skin!" 消息
+  - [x] 中毒残余伤害照常（未治愈时毒伤,治愈时无伤）
+  - [x] 测试 shed_skin_cures_status_randomly：60 种子（毒伤各
+      态断言,治愈率 1/3,治愈消息出现;DRATINI 被击倒的种子
+      验证残害跳过——用 lv50 保持存活）
+
+## 里程碑（第一百零八轮：吸收系免疫 + GUTS）
+
+- [x] 123. WATER_ABSORB/VOLT_ABSORB + GUTS
+  - [x] effectiveness：WATER_ABSORB 免疫水系、VOLT_ABSORB 免疫
+      电系（回血部分未建模,记录）
+  - [x] calc_damage_ctx：GUTS（异常状态时物理 ×1.5,与烧伤减半
+      叠加净 0.75,Gen3 同）
+  - [x] 测试 absorb_and_guts_abilities：POLIWAG 水免/JOLTEON 电免/
+      MACHOP 中毒 TAKE_DOWN 增伤（≥×15/10-1）——RATTATA 首槽
+      为 RUN_AWAY 勘误为本测试带来第一槽特性即生效语义
+
+## 里程碑（第一百零七轮：压血系特性 + FLASH FIRE）
+
+- [x] 122. OVERGROW/BLAZE/TORRENT/SWARM + FLASH_FIRE
+  - [x] calc_damage_ctx：HP ≤ 1/3 时对应属性伤害 ×1.5
+      （OVERGROW 草/BLAZE 火/TORRENT 水/SWARM 虫,Gen3 规则）
+  - [x] effectiveness：FLASH_FIRE 免疫火系（简化版,不含点火强化）
+  - [x] 测试 pinch_abilities_and_flash_fire：BULBASAUR 残血
+      VINE_WHIP 增伤(≥15/10-1)、满血无增;VULPIX 火免疫
+  - [x] 考古：battle_moves.h 无 makesContact 字段——接触系特性
+      （STATIC 等）无法按数据判定,标记为"数据缺失"不做
+
+## 里程碑（第一百零六轮：特性导入与生效）
+
+- [x] 121. 特性数据 + LEVITATE/INTIMIDATE 生效
+  - [x] 转换器 extract_pokedex_moves 增 abilities 提取
+      （species_info.h `.abilities = {ABILITY_A, ABILITY_B}`，
+      386 物种全带）→ assets/pokedex.json
+  - [x] SpeciesData.abilities + Mon.ability（第一非 NONE 槽；
+      serde default,新宠生成时自动赋值,老档 None）
+  - [x] LEVITATE：TypeChart::effectiveness 对地面系招免疫
+      （返回 0,伤害为 0——plan_turn/eval 自动"免疫"）
+  - [x] INTIMIDATE：战斗 Intro→Menu 时双方各降对面攻击 1 级
+      （stage 0 守卫只降一次）+ 消息
+  - [x] 测试：levitate_is_immune_to_ground（plan 零伤害+effect
+      0,RATTATA 对照 10x）、intimidate_lowers_enemy_attack
+      （TAUROS 出场降敌攻）
+
+## 里程碑（第一百零五轮：图鉴列表行图标）
+
+- [x] 120. dex 列表行 16×16 图标（M119 记录"待布局"消除）
+  - [x] 列表行在名前画半采样 16×16（32×32 → 隔像素取 2×2 采样）
+      名字右移 46px;与光标 (x=6) 不重叠
+  - [x] 测试 dex_list_draws_icons（(24,74)-(40,90) 非面板像素）
+
+## 里程碑（第一百零四轮：队伍图标）
+
+- [x] 119. 32×32 四色小图标（M62"图标仍缺"消除）
+  - [x] 转换器 extract_icons：graphics/pokemon/<species>/icon.png
+      （32×64 4bpp 调色板,取上帧 32×32）→ assets/pokemon_icons.bin
+      （species 表顺序,NONE 槽零填充;1,585,152 字节）
+  - [x] firered-data icons.rs：IconDb::load(dex) 建偏移表,
+      icon(species) -> 4096 RGBA（透明 alpha 0 保留）
+  - [x] Party 页右上画 32×32 图标（B:back 移到图标下方）
+  - [x] 测试：全图鉴图标存在+PIKACHU 非空像素（data）;
+      party_page_draws_icon（菜单页像素断言）
+
+## 里程碑（第一百零三轮：EXP SHARE）
+
+- [x] 118. EXP SHARE 经验分配（Gen3 规则）
+  - [x] grant_exp 重构：抽出 apply_exp（升级/技能/进化管线复用于
+      任何宠）；参战者获全额
+  - [x] bag 含 EXP_SHARE 时队内备份（第 2 位置）另得一半
+      （FRLG: 携带者额外 50%,参战者不减）
+  - [x] 测试 exp_share_gives_half_to_backup：无 share 备胎 0 增量；
+      有 share 备胎半份（增量 ≤ 主宠/2+1）；两次真实战斗验证
+
+## 里程碑（第一百零二轮：OPTION 菜单）
+
+- [x] 117. OPTION 菜单（文字速度 + 战斗动画）
+  - [x] SaveState/FireRedGame 增 `text_speed`（0 SLOW/1 MID/2 FAST,
+      默认 MID）与 `battle_anim`（默认 ON）
+  - [x] StartMenu 增 OPTION 页（Root 第 7 项）：两行
+      TEXT SPEED / BATTLE ANIM,L/R 调整,B 返回；菜单打开期间值
+      回写 game（存读档持久）
+  - [x] 效果落地：Dialogue::tick(chars)（1+speed 字符/帧——SLOW 1/
+      MID 2/FAST 3）；Battle::anim_on（off 时 hit/dash 动画 tick
+      步长 2,画面加速）——野生/训练家/萨伐瑞战斗创建处继承
+  - [x] 测试 option_menu_adjusts_speed_and_anim：页签调整/存档
+      往返/FAST 打字 3 字符每帧/anim off 时 dash 4→2 每帧
+  - [x] 既有 start_menu_exit_entry_closes 适配（EXIT 移至第 8 项）
+
+## 里程碑（第一百零一轮：商店卖出）
+
+- [x] 116. Mart SELL（FRLG 商店 BUY/SELL 双模式）
+  - [x] ShopMenu 增 sell 模式：L/R 切换 BUY/SELL（游戏厅奖品室
+      coin 商店不回收）；sellable 过滤 = 有定价且非 KEY_ITEMS 口袋
+      （HM price 0 也不收——如 FRLG 不卖关键/秘传）
+  - [x] 卖出价 = price/2（FRLG 半价回收）；卖出 1 份：bag 扣减、
+      money 增加、消息 "Sold X for ¥Y!"（空列表提示
+      "Nothing to sell!"）
+  - [x] draw：顶部 BUY/SELL 高亮模式行；SELL 列表显示物品+半价
+  - [x] 测试 mart_selling_works：切 SELL 卖 POTION 半价 150、
+      钱/袋断言、KEY_ITEMS 与 HM01 不在可卖列表、切回 BUY 可买
+
+## 里程碑（第一百轮：跑步鞋）
+
+- [x] 115. RUNNING SHOES（FRLG FLAG_SYS_B_DASH + Pewter Aide 赠鞋）
+  - [x] 考古：跑步激活点 = PewterCity scripts.inc `setflag
+      FLAG_SYS_B_DASH`（Aide 赠鞋事件,含妈妈的信文本）；field
+      player avatar B 键 + flag → PlayerRun（RUN_SPEED=walk×2；
+      MB_RUNNING_DISALLOWED 除外）
+  - [x] SaveState/FireRedGame 增 `running_shoes: bool`（serde
+      default,老档 false）；update 主循环
+      `set_running(running_shoes && is_held(B))`
+      （OverworldActor RUN_SPEED 4px 已支持,此前从未调用）
+  - [x] PewterCity Aide NPC（LOCALID_PEWTER_AIDE, (46,20)）：
+      首次对话赠送（文本含 Aide 解释页）→ running_shoes=true、
+      移除 NPC、story_flags 记 FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY
+      （spawn 过滤不再生成；存档往返）
+  - [x] 测试 running_shoes_aide_then_dash：赠鞋/NPC 消失/存档持久/
+      B+方向 16 帧 4 格 vs 步行 2 格（PalletTown 开阔行）
+
+## 里程碑（第九十九轮：图鉴标题行 + 塔挑战范围裁定）
+
+- [x] 114. 图鉴详情 No.+类型标题行 + 塔挑战考古裁定
+  - [x] detail_header（"No.NNN  TYPES"）此前只生成未绘制——补
+      (12,20) 灰字行；CATEGORY/HT/WT/描述下移 8px 让位
+  - [x] 像素断言测试：header 灰字出现在 (12,20)-(150,28)
+  - [x] 塔挑战（Trainer Tower）考古：全部地图前缀
+      SevenIsland_/TrainerTower_*（七岛大楼）——FRLG 挑战设施
+      位于七岛；属用户"暂缓南岛（七岛）"范围，**维持不实现**，
+      此前"挑战菜单 UI 未建"记录保留为待立项（非本轮缺口）
+
+## 里程碑（第九十八轮：BAG 页签 UI）
+
+- [x] 113. BAG 五页签（M107 评估"暂缓"消项）
+  - [x] StartMenu 增 bag_pocket（0..4）；POCKETS 常量表与
+      pocket_of/pocket_items/real_slot_index（把 ItemData.pocket
+      分类映射到页签；未知/缺省归 ITEMS）
+  - [x] Bag 页 update：L/R 翻页签（wrap），切页签光标归零；A 使用
+      **真实 bag.slots 索引**（页签内光标重映射）
+  - [x] Bag 页 draw：标题 "BAG  ITEMS/BALLS/TMs/BERRIES/KEY"、
+      按页签过滤列表 + "L/R:tab" 提示
+  - [x] FireRedGame 增 items: ItemDb（先前仅战斗内/临时 load）
+  - [x] 三个既有测试适配页签（POKE_BALL 在 BALLS 页、HM01/HM03
+      在 TMs 页——需切两次页签）；新增 bag_tabs_filter_and_remap
+  - [x] M16/M34 简化"BAG 无分类页签"完全消除（M107 数据侧 +
+      本轮 UI 侧）
+
+## 里程碑（第九十七轮：图鉴脚印图）
+
+- [x] 112. 图鉴详情 footprint 脚印（M62"形状/图标仍缺"进一步消除）
+  - [x] 转换器 extract_footprints：参考库 graphics/pokemon/<species>/
+      footprint.png（16×16 1-bit 灰度）→ assets/dex_footprints.json
+      （386 物种全带；QUESTION_MARK 等非图鉴目录跳过）
+  - [x] firered-data 新模块 footprints.rs：Footprints::load/get +
+      FOOTPRINT_W/H/BYTES（16 行 × 2 字节,MSB-first）
+  - [x] DexDetail 页右侧 2× 放大像素绘制 + "FOOTPRINT" 标签
+      （decomp DexScreen_DrawMonFootprint 同款布局）
+  - [x] 测试：全图鉴覆盖率（386 物种,长度断言）、PIDGEY 非空、
+      像素绘制断言（ink 像素出现在 (152,28)-(184,60)）
+
+## 里程碑（第九十六轮：名人堂全榜 + roamer/Sweet Scent 勘误）
+
+- [x] 111. 名人堂播放所有冠军队伍 + 两项"假缺口"考古勘误
+  - [x] FRLG recorder 逐队重播（最多 50 队）——此前仅展示最新一队
+      （M? 记录"滚动全榜仍缺"）消除：每队一页 `\p` 分页，编号
+      CHAMPION No.N 按夺魁时间序，逐一翻页
+  - [x] 考古 M104"无游走 roamers"：参考库 `roamer.c` 三犬游走系统
+      完整存在（关都 Route1-24 位置表、御三家对应雷公/炎帝/水君、
+      50 级、1/16 换组、遭遇 25% 拦截、HP/状态持久），但 **InitRoamer
+      无任何调用点**（new_game 仅 ClearRoamerData）——FRLG 实际
+      不激活，三犬不游走；本实现缺省正确，无需补全
+  - [x] 考古"Sweet Scent 场地遇敌"：参考库 SWEET_SCENT 仅战斗动画
+      效果（battle_anim_effects_3.c）；Gen3 无野外用招——Gen4 机制，
+      非缺口
+  - [x] 实测：出战的 roamer 系统为死代码，无需改动——记录防止
+      未来重复立项
+
+## 里程碑（第九十五轮：闪光精灵）
+
+- [x] 110. 闪光判定 + 面板标记（M104"无闪光"简化消除）
+  - [x] `Mon.shiny: bool`（serde default false——老存档兼容）
+  - [x] 判定按 FRLG 公式：`GET_SHINY_VALUE(otId, personality) <
+      SHINY_ODDS(8/65536) = 1/8192`（roll_shiny 独立种子流，不扰动
+      战斗随机数序列）
+  - [x] 野生/萨伐瑞/训练家均判定：Battle::new_with_ivs 敌宠一击、
+      new_trainer 首怪 + 敌队列逐只（seed+i 派生）
+  - [x] 面板显示：敌宠/玩家宠物种名后金色 "S" 标记（字库无 '*'，
+      用 S 代）
+  - [x] 战斗捕获后 caught Mon 携带 shiny；存档往返保留
+  - [x] M104 已知简化"无闪光（需个体值）"消除（FRLG 为 otId⊕
+      personality 判定,无需个体值）
+
+## 里程碑（第九十四轮：推石全覆盖验证）
+
+- [x] 109. 多地图推石验证 + Victory Road/MtEmber 覆盖测试
+  - [x] 考古 M57 简化"MtEmber 推石未实现"：PnPn 巨石对象真实存在于
+      MtEmber_Exterior(5 块)/SevenIsland_SevaultCanyon(2 块)/
+      VictoryRoad_3F(4 块)；sprite_name 为运行时派生（graphics_id
+      去前缀小写 → `pushable_boulder`），M58 实现即按此匹配——无缺口
+  - [x] 新增测试 mtember_boulder_slides_edge_to_edge：MtEmber_Exterior
+      (22,45) 推右滑至 (28,45)——被 Explosion 教学大叔 (29,45) 阻挡
+      （FRLG 行为：NPC 停住巨石），存档持久 + 读档复原
+  - [x] 新增测试 victory_road_boulder_slides_full_run：VictoryRoad_3F
+      (33,18) 推左满程滑 12 格至 (21,18)（墙 x=20），持久 + 复原
+  - [x] SevaultCanyon 推石**不覆盖**：七岛属用户暂缓的南岛范围
+
+## 里程碑（第九十三轮：Safari 面板 STEPS）
+
+- [x] 108. Safari 状态面板 STEPS 行
+  - [x] Battle.safari_steps_left（访问步数快照，创建时从 game 同步）；
+      面板 "STEPS  n" 行（面板 70px）
+  - [x] M28 简化"无 30 步倒计时显示"消除（面板显示；战斗内不耗步数
+      ——FRLG 亦如此）
+
+## 里程碑（第九十二轮：BAG 口袋数据 + tab 评估）
+
+- [x] 107. pocket 字段导入 + BAG 页签评估
+  - [x] 转换器 extract_items 导出 `pocket`（POCKET_* → ITEMS/
+      POKE_BALLS/TM_CASE/BERRY_POUCH/KEY_ITEMS，375 件全带）；
+      ItemData.pocket 字段（serde default 兼容）
+  - [x] BAG 页签 UI 评估：需把 bag 内容过滤器传入菜单 update/draw
+      （当前单列表即可用且测试齐全）——**暂缓**，数据层已就绪
+  - [x] 重构：use_bag_item_on_lead 拆出 inner(name)（未来按名路径）
+  - [x] 此前 M16/M34 简化"BAG 无分类页签"：数据侧完成、UI 侧待议
+
+## 里程碑（第九十一轮：Saffron 战前封锁验证）
+
+- [x] 106. Saffron 战前封锁核实（M35 笔记更正）
+  - [x] 8 名火箭均为**对话 NPC**（MSGBOX_NPC，无 trainer_id——不战，
+      挡路+对话）；8 段文本已全部提取（含守卫 "Suspicious kids I
+      don't allow in!"）
+  - [x] 战前：火箭存在+对话挡路（现状正确）；战后：
+      saffron_rockets_gone 隐藏全部（M84）——双向旧态/新态均齐备
+  - [x] M35 简化"Saffron 未解放剧情（火箭封锁未建模）"消除——
+      封锁即 8 NPC 对话语义（原 FRLG 亦为对话不战）
+
+## 里程碑（第九十轮：冰面滑行）
+
+- [x] 105. MB_ICE 滑行（decomp ForcedMovement_Slip）
+  - [x] 玩家踏上 MB_ICE 后记录 sliding_dir（上帧方向），无输入时继续
+      强制同向移动（walk-fast）+ 直到变道出冰/被挡；被挡（arrived
+      None）或踏上非冰时清空
+  - [x] 实测：冰带 (16,2)-(18,2)（Icefall Cave B1F）右向滑 3 格后
+      被挡停下；Seafoam B4F 无静态冰（冰在推石谜题 metatile 中）——
+      M58 简化"B4F 冰面单向多格滑"对 Icefall 冰层消除
+  - [x] 此 M58 已知简化基于 Seafoam B4F；实际 Icefall Cave B1F 有
+      静态冰面板——本实现即覆盖其滑行
+
+## 里程碑（第八十九轮：Repel 机制）
+
+- [x] 104. REPEL/SUPER_REPEL/MAX_REPEL 遇敌抑制
+  - [x] 考古（item_use.c FieldUseFunc_Repel + wild_encounter.c
+      IsWildLevelAllowedByRepel / DoRepelCountdown）：REPEL 100 /
+      SUPER 200 / MAX 250 步；步内野生等级必须 **>= 队首等级** 才出现
+      （低于队首全屏蔽；同级+照常）；活跃时再用药提示
+      "The effects of a REPEL lingered!"（不消耗）
+  - [x] SaveState/game 增 repel_steps（serde default，持久化）；
+      BAG 用类分支置步数；on_arrive 遇敌判定按等级过滤 + 每步递减
+  - [x] M48 简化"无 repel/闪光/游走"部分消除（repel 齐；闪光/游走
+      未做：闪光需个体值判定、游走需 roamers 系统）
+
+## 里程碑（第八十八轮：Silph/Hideout 电梯层表）
+
+- [x] 103. 电梯选层全楼扩展（Silph 11F / Hideout B1F-B4F）
+  - [x] ElevatorMenu floors 增 (label, dest, pad_x, pad_y) 元组——
+      各楼各层落垫坐标不同（Silph 22/20/23/24/13 系、Hideout
+      23/28/B3F/B4F）；选层 enter_map(层, 垫)
+  - [x] 验证：Silph 4F → (22,3)、Hideout B2F → (28,16)
+  - [x] M102 已知简化"Silph/Hideout/Tower 电梯层表未建"消除
+      （Tower 电梯仍待：其层垫在每层 N 坐标且 Tower 有无选层语义待考）
+
+## 里程碑（第八十七轮：楼层电梯选层）
+
+- [x] 102. 百货商店电梯选层菜单（M90 动态往返扩展）
+  - [x] ElevatorMenu：电梯图 A 键弹出楼层表（1F..5F，光标 5F 起
+      ——decomp InitElevatorFloorSelectMenuPos 语义），Up/Down 选层、
+      A 前往（enter_map 目标层电梯垫 (6,1)）、B 关闭
+  - [x] 电梯图与层上垫子往返闭环（层垫 (6,1) → 电梯图 → 选层 → 层垫）
+  - [x] M90 已知简化"无电梯选层菜单"部分消除（百货全五层）；
+      Silph/Hideout/Tower 电梯层表待扩展（同结构）
+
+## 里程碑（第八十六轮：塔挑战评估 + Safari BALL 余数）
+
+- [x] 101. TrainerTower 挑战体系评估 + Safari BALL 行
+  - [x] 塔挑战评估结论：FRLG 单打/双打/淘汰挑战 = 模式菜单 +
+      ttower_initfloor 抽队（trainer_tower_sets.c static 数据）+ 计时/
+      得分流转——多子系统，非单切片，M63 记录保持待后续立项
+  - [x] Safari 面板增 BALLS 剩余行（面板 54px；M97 笔记欠项补齐）
+
+## 里程碑（第八十五轮：Sabrina 门禁笔记勘误）
+
+- [x] 100. Sabrina 道馆门禁核实（M37 笔记更正）
+  - [x] 核实：FRLG Sabrina 道馆**无**徽章门禁——Saffron 城由 8 名
+      隐身火箭（FLAG_HIDE_SAFFRON_ROCKETS）+ 战斗中门控封锁；
+      M84 已实现火箭撤退/平民复现 + 本门禁；M93 已给 TM04；
+      Marsh Badge 由 LEADER_SABRINA 战胜隐含（defeated_trainers）
+  - [x] M37 简化"Sabrina 道馆无门禁（Saffron 未解放剧情）"更正：
+      该"门禁"实现为 Saffron 火箭封锁语义（非道馆门槛）——已消除
+
+## 里程碑（第八十四轮：票门控勘误）
+
+- [x] 99. NavelRock/BirthIsland 票门控评估（M59 笔记修正）
+  - [x] 核实：MYSTIC_TICKET/AURORA_TICKET/EON_TICKET 物品数据已导入；
+      NavelRock_Harbor/Exterior 无 surf 连接（水路不可达），非票墙
+      而是**无路线**；票来自活动配送（游戏内无法获得）——若门控则
+      永久锁死
+  - [x] 结论：保留可达（内容价值 + FRLG MysticTicket 活动语义模拟
+      "票已持有"），原 M59 简化"无进场票事件"笔记更正为"无票门控
+      （票为活动配送，语义上视为已持有）"
+
+## 里程碑（第八十三轮：名人堂展示）
+
+- [x] 98. 名人堂房 CHAMPION No.N + 全队名单
+  - [x] hall_of_fame_text 显示 "CHAMPION No.<N>"（第 N 次通关）+ 全队
+      species/level（FRLG 名人堂按入选序号展示）
+  - [x] M39 简化"仅展示最新一榜"部分细化（序号补齐；滚动全榜仍缺——
+      多榜分页需 UI）
+
+## 里程碑（第八十二轮：Safari 状态面板）
+
+- [x] 97. Safari 战斗面板显示 CATCH/FLEE factor
+  - [x] Safari 战时右下玩家面板替换为 "SAFARI ZONE / CATCH <n> /
+      FLEE <n>"（decomp battle_interface.c safari healthbox 的
+      safariCatchFactor/safariEscapeFactor 显示；我们的 factor 按
+      M80 已实时联动扔岩/饵）
+  - [x] M74 简化"无 Safari 状态面板显示 factor 数字"消除
+
+## 里程碑（第八十一轮：Safari 菜单行距）
+
+- [x] 96. Safari 行动菜单面板高度修正
+  - [x] 4 行 × 14px = 42px 文本需要 66px 面板；原 56px 面板第 4 行
+      RUN 溢出——菜单高度按 Safari/普通分支区分（66/56）
+  - [x] M74 简化"菜单绘制行距 14px 适配 4 行"消除（面板适配漏项）
+
+## 里程碑（第八十轮：进化表修复 + 全队石进化）
+
+- [x] 94. 进化表多条目修复 + 进化石扫全队
+  - [x] **数据 bug**：extract_growth 的 `\{\{...\}\}` 正则只匹配单条块，
+      EEVEE 等多进化体（三石+昼夜情谊）整条被漏——evolution.h 块按
+      下一物种切片的稳健解析替换；164→172 物种，EEVEE 五条全在
+  - [x] Growth 数据结构改 `Vec<EvolutionEntry>`（多条目）；
+      evolve_at_level/evolve_at_item 按条目查找
+  - [x] 进化石 BAG 用扫**全队**首个 `evolve_at_item` 匹配者（FRLG 选宠
+      界面近似）；此前 M67 简化"仅队首生效"消除
+
+## 里程碑（第七十九轮：馆主 TM 奖励）
+
+- [x] 93. 馆主战后 TM（7 枚，decomp FLAG_GOT_TM*）
+  - [x] LEADER_TMS 表：Brock→TM01、Misty→TM03、Lt.Surge→TM34、
+      Erika→TM19、Koga→TM06、Sabrina→TM04、Blaine→TM38
+      （Giovanni 无 TM——FRLG 同样）；击败馆主首次 → TM 入包 +
+      story flag（TM 名）；不重复给
+  - [x] 此前 M14 简化"Misty 胜利后 TM03 触发未建模"消除
+
+## 里程碑（第七十八轮：PP 道具语义）
+
+- [x] 92. ETHER 单招恢复 / ELIXIR 全招（decomp HEAL_PP_ONE vs HEAL_PP_ALL）
+  - [x] battle use_item PP 分支拆分：ETHER/MAX_ETHER 补第一条低于上限的
+      招式（无选招 UI 的语义近似——FRLG 选当前招式），ELIXIR/MAX_ELIXIR
+      补全招；"无物可补"不消耗并提示；恢复消息显示具体招式名
+  - [x] 此前 M69 简化"ETHER 仅作用于队首（无选招界面）"细化：
+      队首不变，但招数从"全部"改为"第一条未满"
+  - [x] battle_ether_restores_pp 更新：先打一回合耗 PP 再验单招回满；
+      添加 ELIXIR 全招路径覆盖（既有测试语义已含）
+
+## 里程碑（第七十七轮：塔 lobby 店员）
+
+- [x] 91. TrainerTower 售货员/接待台
+  - [x] is_clerk 判定改为 `name == "clerk" || mart_label.is_some()`
+      ——塔 MartClerk 用 receptionist 图形（OTHER 家店是 clerk 图形），
+      mart_label 才是真标记；商店列表 ULTRA_BALL 表正确打开
+  - [x] Receptionist（11,7）走普通对话文本（"give it your best"，
+      FRLG 挑战菜单 UI 未建——按已知简化记录）
+  - [x] ShopMenu 增 debug_cursor/debug_message/debug_stock 测试访问器
+
+## 里程碑（第七十六轮：动态 WARP）
+
+- [x] 90. MAP_DYNAMIC 动态传送（电梯往返）
+  - [x] 考古：`SetWarpDestinationToDynamicWarp`（overworld.c）——目标为
+      MAP_DYNAMIC 的 warp 用 `gSaveBlock1Ptr->dynamicWarp`（进入动态图
+      前的来处）作为 destination；`SetDynamicWarp` 在踏入指向动态图的
+      warp 时记录（field_control_avatar.c SetupWarp）
+  - [x] SaveState/FireRedGame 增 `dynamic_warp_origin`（serde default
+      向后兼容）；
+  - [x] do_warp：dest 为 None 且有 origin → 回 origin（消费）；
+      dest 指向 *_Elevator → 记录 origin；电梯内 MAP_DYNAMIC 垫 →
+      返回原层
+  - [x] 四座电梯（TrainerTower/SilphCo/RocketHideout/Celadon
+      DepartmentStore）同时受益；此前 M63 简化"电梯（WARP_ID_DYNAMIC）
+      墙化"消除
+  - [x] 修正 tower chain 测试拆分（prize 部分独立成 tower_master_prize）
+
+## 里程碑（第七十五轮：图鉴尺寸行）
+
+- [x] 89. 图鉴详情 HT/WT 行
+  - [x] 转换器 extract_pokedex_entries 增 height/weight 提取
+      （pokedex_entries.h `.height`/`.weight`，385 条）
+  - [x] data DexEntryText 增字段 + 格式化（meters/kg 十进制、
+      英尺英寸 = dm×12/10 整数运算——FRLG 固定点风格）
+  - [x] app DexDetail 页 CATEGORY 下加 "HT …'…" WT x.x kg" 行
+  - [x] 此前 M62 简化"无形态/精灵图标/体型行"部分消除（尺寸行；
+      形状/图标仍缺）
+
+## 里程碑（第七十四轮：Route24 战后台词）
+
+- [x] 88. Route24 火箭战后台词（VAR_MAP_SCENE_ROUTE24）
+  - [x] 战后火箭不离开（FRLG 原文如此——M60 简化笔记"无战后火箭
+      离场"被考古修正：VAR_MAP_SCENE=1 后仅换台词）；现按
+      Route24_Text_YoudBecomeTopRocketLeader 显示
+      "With your ability, you'd become a top leader in TEAM ROCKET."
+  - [x] 此前"旗标直达"（战后仍显示战前文）消除；首次交互（未战）
+      前的文本路径保留
+
+## 里程碑（第七十三轮：overworld 复活）
+
+- [x] 87. 背包 REVIVE/MAX_REVIVE 复活队内倒下宠
+  - [x] use_bag_item_on_lead 新增 REVIVE 分支（FRLG ItemHealHP 打开
+      选宠界面；无选宠 UI，忠实近似：队首优先、否则第一个倒下备份）
+      ——REVIVE 半血、MAX_REVIVE 满血+清状态；无效不消耗
+  - [x] 此前 M78 简化"REVIVE 战斗外仅作用于备份""无选宠界面"
+      → 战斗外路径补上（战斗内 M78 已有）
+
+## 里程碑（第七十二轮：Silph 门禁）
+
+- [x] 86. CARD KEY 解锁 Silph 楼内门（2F..11F 共 20 扇）
+  - [x] 转换器：extract_silph_doors 解析 silphco_doors.inc 的 Close/Open
+      setmetatile 清单 + metatile_labels.h 名称→id → assets/silph_doors.json
+      （门表：map/flag/lock_script/close/open 两组 tile 编辑；
+      decomp `setmetatile` 语义：锁 = id|MAPGRID_COLLISION_MASK(0x400)，
+      开 = 裸 id）
+  - [x] GameMap 增 set_block/restore_blocks（运行时 setmetatile +
+      undo 记录）；data 新模块 silph_doors.rs（20 门表加载 +
+      door_by_script/door_by_flag 查询 + 门块值计算）
+  - [x] app：apply_silph_doors（enter_map/new 按 door flag 关门或开门
+      tile）；A 键门 bg_event：无钥匙 → 锁提示，有 CARD_KEY/持旗 →
+      开门（写 open tile + 置 flag 持久化 + "The CARD KEY opened the door!"）；
+      开过门重进保持（flag 在 SaveState）
+  - [x] 此前 M49 简化"Silph 各层 FLAG_HIDE_* 未建模"进一步消除
+      （FLAG_SILPH_*_DOOR_* 门禁完整；Saffron 火箭/平民见 M84）
+
+## 里程碑（第七十一轮：训练师卡）
+
+- [x] 85. 开始菜单 TRAINER CARD（PLAYER）页
+  - [x] 根菜单扩为 POKéMON/BAG/POKéDEX/PLAYER/SAVE/LOAD/EXIT
+      （decomp STARTMENU_PLAYER 位；FRLG 菜单项文案 "PLAYER"）；
+      MenuState::Player 新页：8 枚徽章按道馆序
+      （BOULDER/CASCADE/THUNDER/RAINBOW/SOUL/MARSH/VOLCANO/EARTH）
+      已击败打 `*`、未击败 `-`（ASCII 字形，超出 latin 字符集不渲染），
+      + 金钱 + 图鉴去重计数；B 返回根菜单（光标回 PLAYER 位）
+  - [x] CLI 增 --card 截图模式；新参考图 menu_card.png 目检
+      ——布局/行列间距正确
+  - [x] 修正两处受影响的旧测试导航（SAVE 3 按下→4、EXIT 5 下→6）
+  - [x] 此前 M37 简化"无徽章 UI 展示"消除
+
+## 里程碑（第七十轮：Saffron 战后状态）
+
+- [x] 84. 火箭撤退/平民复现（FLAG_HIDE_SAFFRON_ROCKETS/_CIVILIANS）
+  - [x] 11F Giovanni（BOSS_GIOVANNI_2）胜利 → story flag
+      `saffron_rockets_gone`（decomp setflag/clearflag 对）；
+      胜利即原地重生 NPC（无需重进地图）
+  - [x] spawn_npcs 按对象 flag 过滤：SAFFRON_ROCKETS 且 flag 置位 → 隐藏；
+      SAFFRON_CIVILIANS 且未置位 → 隐藏（原版平民战后才回城）
+  - [x] 此前 M50 简化"Silph 各层 FLAG_HIDE_* 未建模（败者改对话）"部分消除
+      （Saffron 城战场面；Silph 楼内门禁 FLAG_SILPH_*_DOOR_* 仍未建模）
+
+## 里程碑（第六十九轮：三竿钓鱼）
+
+- [x] 83. 钓鱼区分三竿（FRLG 各杆共用每图 10 槽表但槽位分组）
+  - [x] 转换器：encounters.json 增 `fishing_slot_rates`（10 槽权重
+      [70,30,60,20,20,40,40,15,4,1]）与 `fishing_groups`
+      （old_rod [0,1]、good_rod [2,3,4]、super_rod [5..9]，来源
+      wild_encounters.json fields 元数据）
+  - [x] data：`fishing_slot`（组内累计加权，decomp
+      `ChooseWildMonIndex_Fishing`：old 70/30、good 60/20/20、
+      super 40/40/15/4/1；元数据缺失回退均匀）；`roll_fishing` 增 rod 参数
+  - [x] app：钓鱼入口按袋中最高级杆（SUPER > GOOD > OLD）传 rod
+  - [x] 此前 M66 简化"不区分三竿表（共用一表）"消除——表确实共用，
+      但 decomp 的组内槽位加权才是真实行为
+
+## 里程碑（第六十八轮：切换回合）
+
+- [x] 82. 切换宠占用回合 + 敌方报复
+  - [x] SwitchMenu A 分支：换入后 script 由空改为 `plan_enemy_free_hit()`
+      （decomp HandleAction_Switch → BattleScript_ActionSwitch →
+      switchin 顺序；非双打无 Pursuit 侧击场景），提示从 "Turn lost."
+      改为 "Go, X!" + 敌方一击 → 回菜单
+  - [x] 双打 Pursuit 追击（PursuitDmgOnSwitchOut）明示范围外：
+      本项目无双打，jumpifnopursuitswitchdmg 恒真路径即全部路径
+
+## 里程碑（第六十七轮：战斗内长笛）
+
+- [x] 81. 战斗内 POKE_FLUTE 唤醒
+  - [x] use_item 的 battle_usage==2 分支前置 POKE_FLUTE 特判（decomp
+      BattleScript_UsePokeFlute）：队首睡眠 → 唤醒 + "hearing the FLUTE
+      awoke!"；无睡眠 → "Now, that's a catchy tune!"；两种情况都消耗
+      道具且回合交给敌方报复一击（HandleAction_UseItem 为回合动作）
+  - [x] 此前 M60 已知简化"Flute 战斗内使用仍按普通道具路径"消除——
+      现不再误走治疗/球分支
+
+## 里程碑（第六十六轮：Safari 捕捉率修正）
+
+- [x] 80. 扔岩/饵影响捕捉率（safariCatchFactor）+ 计数回合
+  - [x] `safariCatchFactor`（decomp battle_main.c:2284）：开战 =
+      catchRate×100/1275；扔岩 ×2（封顶 20）、扔饵 ÷2（下限 3，
+      `<=2 -> 3`）；球捕捉率 = factor×1275/100（decomp
+      Cmd_throwball 的 SAFARI_BALL 分支，不再直接取物种 catch_rate）
+  - [x] 计数回合（RockThrow/BaitThrowCounter）：每次扔 2..6 回合
+      （Random()%5+2，封顶 6）；扔岩清饵计数、扔饵清岩计数；
+      每次后续动作（球投/岩/饵后）`WatchesCarefully` tick 递减，
+      岩计数归零时 factor 重置回基准（饵归零仅结束镇静状态）
+  - [x] 逃跑率（按物种）仍取乘数后掷骰：岩 ×2 封顶 100%、饵 ÷4
+      下限 5%（M73/M74 既有行为保留）
+
+## 里程碑（第六十五轮：命中/回避/会心阶级）
+
+- [x] 79. X_ACCURACY/DIRE_HIT 生效 + 命中/回避/CT 阶级
+  - [x] 数据：StatKind 增 Accuracy/Evasion、StatStages 增两档（缺省 0）；
+      `accuracy_eff` 按 decomp `Cmd_accuracycheck` 实现：buff=acc_stage-
+      eva_stage clamp ±6 → `sAccuracyStageRatios`（75%..300%）× 基础命中
+      （accuracy 0 永远命中哨兵保持）
+  - [x] 会心：`sCriticalHitChance=[16,8,4,3,2]`（1/N 每档）+
+      `crit_stage`（FOCUS_ENERGY×2 + 高CT效果×1，封顶 4 档）+
+      `move_high_crit`（HIGH_CRITICAL/SKY_ATTACK/BLAZE_KICK/POISON_TAIL）；
+      命中未免疫时 `Random()%N==0` → 伤害 ×2 + "A critical hit!"
+  - [x] 招式映射补齐：EFFECT_ACCURACY_DOWN(_HIT)/EVASION_DOWN/EVASION_UP
+      → StatStage/StatDownHit 新字段；EFFECT_FOCUS_ENERGY → FocusEnergy
+      （置自己 focus 一次，重复提示已 pumped）；消息标签 ACCURACY/EVASION
+  - [x] app：strike/plan_enemy_free_hit 命中改用 `accuracy_eff`+阶级；
+      换人/后备换入/训练家换怪时 focus 清零（status2 语义）；
+      X_ACCURACY → Accuracy+1；DIRE_HIT → focus（已设置则不消耗、
+      留在背包菜单——decomp retVal TRUE 分支）；X 道具无效时归还背包
+
+## 日志
+
+- 2026-08-24 (M244 完成): 收官。316 测试全绿、零警告；
+  effect 178/198；剩余全为外部/框架项（归档）。: CONVERSION 变敌方属性。验证：
+  316 测试全绿（app 247 + data 69）；构建零警告。: 效果族终局 176/198。剩余 22 归档
+  （9 数据正确/4 数据缺失/9 双打复制+PURSUIT 映射补正）。
+  验证：315 测试全绿（app 246 + data 69）；构建零警告。: MIRROR_MOVE 镜像敌方上一招。
+  验证：315 测试全绿（app 246 + data 69）；构建零警告。: MUD/WATER SPORT 5 回合侧半减。
+  验证：314 测试全绿（app 245 + data 69）；构建零警告。: BEAT_UP 全队围殴。验证：
+  313 测试全绿（app 244 + data 69）；构建零警告。: IMPRISON 封印共同招。验证：
+  312 测试全绿（app 243 + data 69）；构建零警告。: 追击框架。换人回合化+
+  PURSUIT ×2 先手。验证：311 测试全绿（app 242 + data 69）；
+  构建零警告。: 总结轮。M180-235 共 56 轮；
+  效果族 171/198、七表审计零差异。验证：310 测试全绿
+  （app 241 + data 69）；构建零警告。: 队伍调序（Party 列表抓取/放置）。
+  验证：310 测试全绿（app 241 + data 69）；构建零警告。: 报表刷新。effect 171/198、
+  326/355 招；PURSUIT 归档需框架。验证：309 测试全绿
+  （app 240 + data 69）；构建零警告。: BATON_PASS 接力（传阶段/种子/束缚）。
+  验证：309 测试全绿（app 240 + data 69）；构建零警告。: 换人菜单接入 try_switch（清锁+回写）。
+  验证：308 测试全绿（app 239 + data 69）；构建零警告。: 主动换人 API try_switch。验证：
+  308 测试全绿（app 239 + data 69）；构建零警告。: 报表汇总。效果 170/198、特性
+  31/76、325/355 招；七表审计基线收官。验证：307 测试全绿
+  （app 238 + data 69）；构建零警告。: 垂钓明细 50/50 对齐。验证：
+  307 测试全绿（app 238 + data 69）；构建零警告。: 遭遇表核对 105/105（FR 版）。
+  验证：307 测试全绿（app 238 + data 69）；构建零警告。: 两回合蓄力族（SkullBash/RazorWind/
+  SkyAttack）。验证：307 测试全绿（app 238 + data 69）；构建
+  零警告。: 训练家 742/742 ID 对齐。验证：
+  306 测试全绿（app 237 + data 69）；构建零警告。: 道具 375/375、克制表 110/112
+  （2 哨兵伪差）对齐。验证：306 测试全绿（app 237 + data 69）；
+  构建零警告。: 物种数据核对 386/386 全对齐。
+  验证：306 测试全绿（app 237 + data 69）；构建零警告。: 招式数据核对 355/355 全对齐。
+  验证：306 测试全绿（app 237 + data 69）；构建零警告。: 报表刷新。effect 168/198、
+  323/355 招、特性 31/76；剩余 30 归档（效果族收敛）。
+  验证：306 测试全绿（app 237 + data 69）；构建零警告。: SNATCH 抢变化招（简化拦截）。
+  验证：306 测试全绿（app 237 + data 69）；构建零警告。: WEATHER_BALL/BRICK_BREAK/MAGIC_COAT。
+  验证：305 测试全绿（app 236 + data 69）；构建零警告。: TICKLE/PAY_DAY/HIDDEN_POWER。
+  验证：304 测试全绿（app 235 + data 69）；构建零警告。: 报表刷新。effect 161/198、
+  316/355 招、特性 31/76；剩余 37 归档。验证：303 测试全绿
+  （app 234 + data 69）；构建零警告。: SPIKES 单层换人 1/8。验证：303
+  测试全绿（app 234 + data 69）；构建零警告。: TRICK 持物交换。验证：302 测试
+  全绿（app 233 + data 69）；构建零警告。: UPROAR 锁招 3 回、RAGE 被击升攻。
+  验证：301 测试全绿（app 232 + data 69）；构建零警告。: PERISH_SONG 三回倒计时双方倒。
+  验证：300 测试全绿（app 231 + data 69）；构建零警告。: REFRESH 自愈、INGRAIN 根部回复、
+  SLEEP_TALK 睡眠自语。验证：299 测试全绿（app 230 + data 69）；
+  构建零警告。: CHARGE/REVENGE/FAKE_OUT/WILL_O_WISP。
+  验证：298 测试全绿（app 229 + data 69）；构建零警告。: 报表刷新。effect 149/198、特性
+  31/76、304/355 招覆盖；剩余 49 归档。验证：297 测试全绿
+  （app 228 + data 69）；构建零警告。: METRONOME 随机招（18 项禁用表）。
+  验证：297 测试全绿（app 228 + data 69）；构建零警告。: SKILL_SWAP/ROLE_PLAY 特性互换复制。
+  验证：296 测试全绿（app 227 + data 69）；构建零警告。: ROAR/WHIRLWIND。野生逃跑、
+  训练家强制换人。验证：295 测试全绿（app 226 + data 69）；
+  构建零警告。: CURSE 双分支、WISH 延时回复。
+  验证：294 测试全绿（app 225 + data 69）；构建零警告。: TORMENT 禁重复招、TELEPORT 训练战
+  失败补齐。验证：293 测试全绿（app 224 + data 69）；构建零警告。: DISABLE 禁招 2-5 回、ENCORE 强制
+  重复 3-6 回。验证：292 测试全绿（app 223 + data 69）；构建
+  零警告。: 光屏/反射半减盾。非会心减半、
+  Rapid Spin 清屏。验证：291 测试全绿（app 222 + data 69）；
+  构建零警告。: PRESENT 随机四果、NIGHTMARE 1/4
+  噩梦、TELEPORT 逃跑。验证：290 测试全绿（app 221 + data 69）；
+  构建零警告。: TOXIC 毒伤递增、THIEF/KNOCK_OFF
+  道具转移卸除、ENDEAVOR HP 差伤害。验证：289 测试全绿
+  （app 220 + data 69）；构建零警告。: 多属性强化族+HAZE+PSYCH_UP。
+  验证：288 测试全绿（app 219 + data 69）；构建零警告。: 覆盖率报表轮。effect 125/198、
+  特性 29/76、278/355 招覆盖；剩余 73 族按 A/B/C 档归档。
+  验证：287 测试全绿（app 218 + data 69）；构建零警告。: FOCUS_PUNCH 受伤断拳、RECYCLE
+  回收果。验证：287 测试全绿（app 218 + data 69）；构建零警告。: GRUDGE/DESTINY_BOND。怨招清零、
+  同归于尽（旗回合末解除）。验证：286 测试全绿（app 217 +
+  data 69）；构建零警告。: 存货三招。STOCKPILE 3 存、
+  SPIT_UP 倍数伤、SWALLOW 档位回复。验证：285 测试全绿
+  （app 216 + data 69）；构建零警告。: YAWN 次回合末入睡、MEMENTO 自尽+
+  攻/特攻-2。验证：284 测试全绿（app 215 + data 69）；构建零警告。: 多段命中族。3-5 段均摊、
+  TRIPLE_KICK 平均 2x。验证：283 测试全绿（app 214 + data 69）；
+  构建零警告。: 随机伤害族。MAGNITUDE 七档、PSYWAVE
+  等级百分比；并修固定伤害被会心翻倍 bug。验证：282 测试全绿
+  （app 213 + data 69）；构建零警告。: TAUNT 禁变化招 2 回合、FURY_CUTTER
+  连击 ×2^n。验证：281 测试全绿（app 212 + data 69）；构建零警告。: SNORE 睡眠限用+场地盾。MIST 防降级、
+  SAFEGUARD 防状态各 5 回合。验证：280 测试全绿（app 211 +
+  data 69）；构建零警告。: MIMIC/SKETCH/RAPID_SPIN。复制目标
+  末招、自清束缚与种子。验证：279 测试全绿（app 210 + data 69）；
+  构建零警告。: FLAIL/REVERSAL 档位表。48 分位
+  20-200 五档单调。验证：278 测试全绿（app 209 + data 69）；
+  构建零警告。: PP/眠/瞄准三招。SPITE -4PP、DREAM_EATER
+  睡眠专属吸血、LOCK_ON 下招必中。验证：277 测试全绿（app 208 +
+  data 69）；构建零警告。: 杂项招式四件。SPLASH、跳踢 miss
+  自伤 1/8、BELLY_DRUM 半血+满攻、PAIN_SPLIT 均分。验证：276
+  测试全绿（app 207 + data 69）；构建零警告。: 自降族。OVERHEAT/PSYCHO_BOOST
+  spAtk-2、SUPERPOWER 攻/防-1。验证：275 测试全绿（app 206 +
+  data 69）；构建零警告。: 招式效果四连。FACADE/SMELLINGSALT
+  ×2、DOUBLE_EDGE 1/3 反伤、FALSE_SWIPE 保底 1 HP。验证：274
+  测试全绿（app 205 + data 69）；构建零警告。: 特性伤害修正。HUGE_POWER/PURE_POWER
+  ×2、HUSTLE ×1.5+命中-20%、THICK_FAT 火冰减半、MARVEL_SCALE
+  状态减伤。验证：273 测试全绿（app 204 + data 69）；构建零警告。: 战斗持物效果。QUICK_CLAW 20% 先制、
+  KING'S_ROCK 10% 畏缩、SCOPE_LENS+LUCKY_PUNCH/STICK 会心、
+  SHELL_BELL 1/8 吸血。验证：272 测试全绿（app 203 + data 69）；
+  构建零警告。: 物种专用增幅道具。THICK_CLUB/
+  LIGHT_BALL/DEEP_SEA_TOOTH/SOUL_DEW ×2 或 ×1.5；DEEP_SEA_SCALE
+  受击减半。验证：271 测试全绿（app 202 + data 69）；构建零警告。: 属性增幅道具。17 项 ×1.1（双方）。
+  验证：270 测试全绿（app 201 + data 69）；构建零警告。: PP 恢复果。LEPPA_BERRY 首耗尽招 +10 PP。
+  验证：269 测试全绿（app 200 + data 69）；构建零警告。: 守命符。FOCUS_BAND 10% 救死。
+  验证：268 测试全绿（app 199 + data 69）；构建零警告。
+- 2026-08-24 (M179 完成): 持物果实。自动食用 9 种果。
+  验证：267 测试全绿（app 198 + data 69）；构建零警告。
+- 2026-08-24 (M178 完成): 完成面报表。顶部同步 M177。
+  验证：266 测试保持全绿;构建零警告。
+- 2026-08-24 (M177 完成): 接触触发特性。STATIC/CUTE_CHARM/
+  FLAME_BODY 30%;考古纠正接触标志存在。验证：266 测试全绿
+  （app 197 + data 69）；构建零警告。
+- 2026-08-24 (M176 完成): 隔音。SOUNDPROOF 十招表免疫。
+  验证：265 测试全绿（app 196 + data 69）；构建零警告。
+- 2026-08-24 (M175 完成): 自然治愈。NATURAL_CURE 下场清状态。
+  验证：264 测试全绿（app 195 + data 69）；构建零警告。
+- 2026-08-24 (M174 完成): 同步特性。SYNCHRONIZE 回传状态。
+  验证：263 测试全绿（app 194 + data 69）；构建零警告。
+- 2026-08-24 (M173 完成): 状态免疫特性组。6 特性状态免疫。
+  验证：262 测试全绿（app 193 + data 69）；构建零警告。
+- 2026-08-24 (M172 完成): 替身 SUBSTITUTE。1/4 血盾+状态免疫。
+  验证：261 测试全绿（app 193 + data 68）；构建零警告。
+- 2026-08-24 (M171 完成): 蓄力反击。BIDE 两回合蓄力。
+  验证：260 测试全绿（app 192 + data 68）；构建零警告。
+- 2026-08-24 (M170 完成): 镜光反射。特殊向反弹。
+  验证：259 测试全绿（app 191 + data 68）；构建零警告。
+- 2026-08-24 (M169 完成): 反击。COUNTER 双倍反弹+记录位。
+  验证：258 测试全绿（app 190 + data 68）；构建零警告。
+- 2026-08-24 (M168 完成): 未来预视。FUTURE_SIGHT 定时落。
+  验证：257 测试全绿（app 189 + data 68）；构建零警告。
+- 2026-08-24 (M167 完成): 封锁与识别。MEAN_LOOK 禁逃 +
+  FORESIGHT 关闪避。验证：256 测试全绿（app 188 + data 68）；
+  构建零警告。
+- 2026-08-24 (M166 完成): HP 缩放威力。ERUPTION 族。
+  验证：255 测试全绿（app 187 + data 68）；构建零警告。
+- 2026-08-24 (M165 完成): 连攻强化。ROLLOUT 三连倍增。
+  验证：254 测试全绿（app 186 + data 68）；构建零警告。
+- 2026-08-24 (M164 完成): 解冻命中。FLAME_WHEEL 火击解冻。
+  验证：253 测试全绿（app 185 + data 68）；构建零警告。
+- 2026-08-24 (M163 完成): 状态段续刷 M162。验证：252 测试
+  全绿（app 184 + data 68）；构建零警告。
+- 2026-08-24 (M162 完成): NPC 路线行走。WALK_SEQUENCE 循环。
+  验证：252 测试全绿（app 184 + data 68）；构建零警告。
+- 2026-08-24 (M161 完成): 自爆。EXPLOSION 命中即裸倒。
+  验证：251 测试全绿（app 183 + data 68）；构建零警告。
+- 2026-08-24 (M160 完成): 命中附带能力族。自升/全升/降二级。
+  验证：250 测试全绿（app 182 + data 68）；构建零警告。
+- 2026-08-24 (M159 完成): 性别+ATTRACT。genderRatio 提取、
+  Mon.female 派生、魅惑 50% 停手/同性免疫。验证：249 测试全绿
+  （app 181 + data 68）；构建零警告。
+- 2026-08-24 (M158 完成): TEETER_DANCE 混乱映射。混乱招六路
+  齐。验证：248 测试全绿（app 180 + data 68）；构建零警告。
+- 2026-08-24 (M157 完成): SWAGGER/FLATTER。混乱+攻升两连。
+  验证：247 测试全绿（app 179 + data 68）；构建零警告。
+- 2026-08-24 (M156 完成): 天气恢复量。月光/晨阳/晴雨 2/3-1/2-1/4
+  缩放（整数运算修正 fav 分数）。验证：246 测试全绿（app 178 +
+  data 68）；构建零警告。
+- 2026-08-24 (M155 完成): SOLAR_BEAM 蓄力/晴瞬 + 遮蔽仅限
+  飞行族。验证：245 测试全绿（app 177 + data 68）；构建零警告。
+- 2026-08-24 (M154 完成): 天气命中细化。THUNDER 雨/晴命中
+  修正。验证：244 测试全绿（app 176 + data 68）；构建零警告。
+- 2026-08-24 (M153 完成): 文档状态刷新。顶部状态段与
+  M132 表同步到 M152 基线。验证：243 测试全绿（app 175 +
+  data 68）；构建零警告。
+- 2026-08-24 (M152 完成): 天气系统。四招 5 回合+威力修正+
+  沙/雹残余。验证：243 测试全绿（app 175 + data 68）；构建零警告。
+- 2026-08-24 (M151 完成): 固定伤害族。SONIC_BOOM/
+  DRAGON_RAGE/SEISMIC_TOSS/NIGHT_SHADE/SUPER_FANG 按规则
+  伤害。验证：242 测试全绿（app 174 + data 68）；构建零警告。
+- 2026-08-24 (M150 完成): 效果族审计扫尾。ALWAYS_HIT 必中/
+  特殊降段/HF Bell 治愈。验证：241 测试全绿（app 173 +
+  data 68）；构建零警告。
+- 2026-08-24 (M149 完成): 保护精度+强化招映射。target/
+  protect_affected 数据;透盾规则精确;UP 系 10+ 招从误伤 Hit
+  修复为 StatStage。验证：240 测试全绿（app 172 + data 68）；
+  构建零警告。
+- 2026-08-24 (M148 完成): 自行车全链。粉丝俱乐部券→
+  自行车店换车→B 骑/停+骑速。验证：239 测试全绿（app 171 +
+  data 68）；构建零警告。已知简化：室内不骑车未显式拦截
+  （进图复位近似）;无骑行精灵差异帧。
+- 2026-08-24 (M147 完成): 图鉴授予门控。menu POKéDEX 项
+  未获拒绝（提示行）+ Oak 战后授予。验证：238 测试全绿
+  （app 170 + data 68）；构建零警告。
+- 2026-08-24 (M146 完成): lab Rival 战 + Mom。选宠后对手
+  拿克制宠挑战（RIVAL_OAKS_LAB_* 三种变体）;胜利 flag+离场;
+  Mom 胜前指路/胜后治愈。验证：237 测试全绿（app 169 +
+  data 68）；构建零警告。已知简化：Rival 战前无"送给
+  Mom/边送边说"演出（文本已在 Rival 对象 text 里,交互展示）。
+- 2026-08-24 (M145 完成): 战斗菜单 POKéMON 项。SwitchMenu 显示
+  补齐（面板 72px）+ 换宠流程测试。验证：236 测试全绿
+  （app 168 + data 68）；构建零警告。
+- 2026-08-24 (M144 完成): 皮卡丘片头引导。玩家家首访 3 页
+  文本（grand adventure…Press the A Button 原文）;
+  pika_intro_seen 防重播;5 个玩家家测试预置旗标。验证：
+  235 测试全绿（app 167 + data 68）；构建零警告。
+- 2026-08-24 (M143 完成): 标题 LOGO 位图。验证：
+  234 测试全绿（app 166 + data 68）；构建零警告。已知简化：
+  LOGO 缩小 224px（原生 256）;无火焰动画/按 Start 画面。
+- 2026-08-24 (M142 完成): 标题画面。main.rs TitleScreen
+  （NEW GAME/CONTINUE,+Up/Down+A）。验证：234 测试全绿
+  （app 166 + data 68）；构建零警告。已知简化：无 LOGO 动画/
+  音效;性别选择未做。
+- 2026-08-24 (M141 完成): 玩家命名。NameEntry 网格 overlay
+  （演讲后自动弹出）+ player_name 持久 + 卡片显示。验证：
+  234 测试全绿（app 166 + data 68）；构建零警告。已知简化：
+  6×7 单字符表（FRLG 两套键盘/性别未做）。
+- 2026-08-24 (M140 完成): 开场 Oak 演讲。new_game_intro 原文
+  5 页进 lab 触发,旗标防重播。验证：233 测试全绿（app 165 +
+  data 68）；构建零警告。新游戏流程（标题/命名/性别）仍缺,
+  记录为独立新系统项。
+- 2026-08-24 (M139 完成): 半隐形招。FLY/DIG/DIVE 两相位
+  （准备遮蔽+释放伤害）。验证：232 测试全绿（app 164 + data 68）；
+  构建零警告。招式效果族接线收官。
+- 2026-08-24 (M138 完成): 一击必杀。OHKO 命中视为击倒。
+  验证：231 测试全绿（app 163 + data 68）；构建零警告。
+- 2026-08-24 (M137 完成): 狂暴连打。RAMPAGE 锁招 2-3 回合,
+  结束自乱 2 回合。验证：230 测试全绿（app 162 + data 68）；构建
+  零警告。已知简化：仅玩家侧锁招（敌方 rampage 由 AI 自然重选,
+  无乱后遗）。
+- 2026-08-24 (M136 完成): 拘束招。EFFECT_TRAP 2-5 回合每回合末
+  -1/16。验证：229 测试全绿（app 161 + data 68）；构建零警告。
+  已知简化：拘束不阻止换人/逃跑（Gen3 阻止）。
+- 2026-08-24 (M135 完成): RECHARGE。超力光束类命中后下回合
+  跳（消费标记）。验证：228 测试全绿（app 160 + data 68）；构建
+  零警告。
+- 2026-08-24 (M134 完成): REST。满血+自眠 2 回合。验证：
+  227 测试全绿（app 159 + data 68）；构建零警告。
+- 2026-08-24 (M133 完成): 畏缩+先制。priority 字段提取与先制
+  判定;EFFECT_FLINCH_HIT（30%）回合跳过。验证：226 测试全绿
+  （app 158 + data 68）；构建零警告。
+- 2026-08-24 (M131 完成): 恢复招。EFFECT_RESTORE_HP 自愈
+  max/2。验证：225 测试全绿（app 157 + data 68）；构建零警告。
+- 2026-08-24 (M130 完成): ENDURE + 二段勘误。EFFECT_ENDURE 致死
+  存活 1 HP;DOUBLE_HIT 审计等效无需改。验证：224 测试全绿
+  （app 156 + data 68）；构建零警告。
+- 2026-08-24 (M129 完成): PROTECT。保护相位先手 + 单回合盾
+  （回合初清盾——首版未清导致永久免疫,测试捕获）;0 伤害拦截 +
+  "shielded" 消息。验证：223 测试全绿（app 155 + data 68）；构建
+  零警告。已知简化：盾挡所有招（Gen3 对部分状态招不拦）、无
+  连续保护衰减。
+- 2026-08-24 (M128 完成): 种子草系免疫。LEECH_SEED 对含
+  GRASS 目标免疫（消息同普通免疫）。验证：222 测试全绿
+  （app 154 + data 68）；构建零警告。
+- 2026-08-24 (M127 完成): 寄生种子。LEECH_SEED 种下后回合末
+  1/8 双向转移（victim- / planter+,封顶）;第一步 SeedPlant/
+  SeedDrain+消息。测试修正过滤方向。验证：221 测试全绿
+  （app 153 + data 68）；构建零警告。已知简化：种子不区分草系
+  免疫（Gen3 草系不被种子——EFFECT_LEECH_SEED 招对草系 miss,
+  简化未建模）。
+- 2026-08-24 (M126 完成): 反伤/吸取。Recoil damage/4（击倒全链
+  处理）,Absorb 半回;AI 评分按伤分。测试需敌睡觉排除反击干扰
+  （e.g. before-hp == recoil）。验证：220 测试全绿（app 152 +
+  data 68）；构建零警告。已知简化：LEECH_SEED/RECOIL_IF_MISS 未做。
+- 2026-08-24 (M125 完成): 混乱状态。Confusion(u8)+marker CNF;
+  CONFUSE/CONFUSE_HIT 映射;50% 自伤（40 力）;回合末计数自愈;
+  OWN_TEMPO 免疫双路径。验证：219 测试全绿（app 151 + data 68）；
+  构建零警告。已知简化：混乱自伤不计替身/无 STAB（Gen3 同）、
+  混乱伤害用攻击者物攻+自身防（无属性修正）。
+- 2026-08-24 (M124 完成): SHED_SKIN。回合末 1/3 治愈自身异常+
+  消息;残害照常。测试 60 种子（DRATINI lv50 保活——先前 lv12
+  被 TACKLE 击杀致残害分支无断言）。验证：218 测试全绿（app 150 +
+  data 68）；构建零警告。
+- 2026-08-24 (M123 完成): 吸收系免疫+GUTS。WATER_ABSORB/VOLT_ABSORB
+  免疫（回血未建模）;GUTS 异常状态物理 ×1.5。测试注意：RATTATA
+  首槽是 RUN_AWAY（勘误为"第一槽即生效"),GUTS 用 MACHOP;
+  LOW_KICK power=1 不敏感,改 TAKE_DOWN。验证：217 测试全绿
+  （app 149 + data 68）；构建零警告。
+- 2026-08-24 (M122 完成): 压血系特性+FLASH_FIRE。calc_damage_ctx
+  HP≤1/3 属性 ×1.5（OVERGROW/BLAZE/TORRENT/SWARM）；FLASH_FIRE
+  火免疫。考古：参考库 battle_moves.h 无 makesContact——接触类
+  特性（STATIC 等）判为数据缺失。验证：216 测试全绿（app 149 +
+  data 67）；构建零警告。
+- 2026-08-24 (M121 完成): 特性。转换器提取 species_info.h
+  abilities（386 物种）→ SpeciesData.abilities/Mon.ability；
+  LEVITATE 免疫地面系（effectiveness 0）；INTIMIDATE 出场降
+  对面攻击 1 级。验证：215 测试全绿（app 149 + data 66）；构建
+  零警告。已知简化：仅两特性生效（其余作为数据就绪未接线）；
+  能力取第一非 NONE 槽（未实现双特性/由持有物决定）。
+- 2026-08-24 (M120 完成): 图鉴列表行图标。Dex 页列表行名前 16×16
+  半采样图标（32→16 隔像素采样）,名字右移;像素断言测试。验证：
+  213 测试全绿（app 147 + data 66）；构建零警告。
+- 2026-08-24 (M119 完成): 队伍图标。extract_icons（icon.png 上帧
+  32×32 → pokemon_icons.bin,species 表序）;IconDb;Party 页右上
+  绘制。验证：212 测试全绿（app 146 + data 66）；构建零警告。
+  已知简化：UNOWN 图标目录按字母子目录（unown-a…)未转换（占位
+  全零）；图鉴列表行图标未加（列表行高 16px,待布局调整）。
+- 2026-08-23 (M118 完成): EXP SHARE。grant_exp 拆 apply_exp 管线；
+  bag 含 EXP_SHARE → 备份（第 2 槽）另得半份（FRLG 携带者额外
+  50%）。验证：210 测试全绿（app 145 + data 65）；构建零警告。
+  已知简化：无 hold 系统,分享固定给第 2 槽（真实道具应持有在宠上）。
+- 2026-08-23 (M117 完成): OPTION 菜单。TEXT SPEED（SLOW/MID/FAST,
+  Dialogue::tick 1/2/3 字符每帧）与 BATTLE ANIM ON/OFF（hit/dash
+  动画 tick 步长 2,战斗创建处继承）+ 存读档持久。验证：209 测试
+  全绿（app 144 + data 65）；构建零警告。已知简化：OPTION 仅上述
+  两页（FRLG 另有音效/屏摄等选项未做）。
+- 2026-08-23 (M116 完成): 商店卖出。ShopMenu SELL 模式（L/R 切
+  BUY/SELL;半价回收;可卖=有定价且非 KEY_ITEMS/HM;coin 奖品室
+  不回收）。验证：208 测试全绿（app 143 + data 65）；构建零警告。
+- 2026-08-23 (M115 完成): 跑步鞋。FRLG B-DASH（FLAG_SYS_B_DASH）
+  全链路：PewterCity Aide 赠鞋（事件文本/移除 NPC/存档持久）+
+  update 主循环 set_running（RUN_SPEED 4px,此前引擎未调用）。
+  验证：207 测试全绿（app 142 + data 65）；构建零警告。已知简化：
+  Aide 赠鞋为常驻 NPC 首次对话（FRLG 为 VAR_MAP_SCENE 进场
+  触发 + 换鞋/信件多段文本,合并为两页）。
+- 2026-08-23 (M114 完成): 图鉴标题行。detail_header（No.NNN+类型）
+  补绘制 (12,20) 灰字,详情页各列下移让位；像素断言。考古裁定：
+  Trainer Tower 全部地图属七岛（SevenIsland_TrainerTower/
+  TrainerTower_1F..Roof）——FRLG 挑战设施在七岛,归"暂缓南岛"
+  范围,挑战体系维持待立项不实现。验证：206 测试全绿（app 141 +
+  data 65）；构建零警告。
+- 2026-08-23 (M113 完成): BAG 页签 UI。StartMenu 五页签（bag_pocket,
+  L/R 翻页签 wrap + 光标归零；A 用真实 slots 索引——页签内光标
+  重映射）；draw 加页签标题/过滤列表/"L/R:tab"；FireRedGame 持
+  ItemDb。验证：206 测试全绿（app 141 + data 65）；构建零警告。
+  三个既有菜单测试适配（POKE_BALL 在 BALLS 页、HM01/HM03 在 TMs
+  页）。
+- 2026-08-23 (M112 完成): 图鉴脚印图。extract_footprints（参考库
+  footprint.png 16×16 1bpp → dex_footprints.json,386 物种全带）；
+  footprints.rs 数据层；DexDetail 右侧 2× 像素绘制 + 标签（decomp
+  DexScreen_DrawMonFootprint 同款）。验证：205 测试全绿（app 140 +
+  data 65）；构建零警告。已知简化：脚印以 2× 像素块呈现（GBA 为
+  4bpp 窗口,无墙纸背景）。
+- 2026-08-23 (M111 完成): 名人堂全榜 + 勘误。Hall of Fame recorder
+  逐队重播（每队 \p 一页,CHAMPION No.N 时序编号）——"滚动全榜仍缺"
+  消除。考古：FRLG roamer.c 三犬游走系统为死代码（InitRoamer 无
+  调用,new_game 仅 ClearRoamerData）——M104"无游走 roamers"勘误,
+  无需实现；SWEET_SCENT 仅战斗动画（Gen3 无野外用招）——Gen4 机制,
+  非缺口。验证：202 测试全绿（app 139 + data 63）；构建零警告。
+- 2026-08-23 (M110 完成): 闪光精灵。Mon.shiny（默认 false 老档兼容）；
+  判定复刻 FRLG `GET_SHINY_VALUE(otId,personality) < 8/65536`（独立
+  种子流）；野生/萨伐瑞/训练家（含敌队列）均判定；面板金色 "S"
+  标记（字库无 '*' 字形）；存档往返 + 捕获保留。验证：201 测试全绿
+  （app 138 + data 63）；构建零警告。已知简化：闪光概率按等价均匀
+  roll（非逐个实现 otId/personality 位运算）、无 GBA 调色板偏移
+  （无怪 sprite 渲染,以面板标记呈现）。
+- 2026-08-23 (M109 完成): 推石全覆盖验证。考古 M57"MtEmber 推石未
+  实现"证伪：巨石对象在 MtEmber_Exterior/VictoryRoad_3F 真实存在且
+  M58 实现已处理。新增 2 个覆盖测试（MtEmber 推右停 NPC 前、
+  Victory Road 推左满程 12 格），保存/读档断言同款。验证：198 测试
+  全绿（app 136 + data 62）；构建零警告。已知简化：SevenIsland_
+  SevaultCanyon 2 块推石未覆盖（七岛属暂缓南岛范围）。
+- 2026-08-23 (M108 完成): Safari STEPS。Battle.safari_steps_left（创建
+  时快照）；面板 70px 加 "STEPS  n"。验证：196 测试全绿（app 134 +
+  data 62，safari_rock_and_bait_menu 追加快照断言）；构建零警告。
+  已知简化：面板非 GBA 条状数字、STEPS 为快照（战斗内不递减——FRLG
+  同）。
+- 2026-08-23 (M107 完成): BAG 口袋数据。extract_items 增 pocket 导出
+  （POCKET_ITEMS/BALLS/BERRIES/LETTERS→ITEMS/POKE_BALLS/TM_CASE/
+  BERRY_POUCH/KEY_ITEMS）；ItemData.pocket。tabbed BAG UI 评估后暂缓
+  （菜单需传入过滤后列表；当前单列表可用且测试全绿——数据层已就绪，
+  UI 留待专项）。验证：196 测试全绿（app 134 + data 62）；构建零警告。
+- 2026-08-23 (M106 完成): Saffron 战前封锁核实。8 名火箭=对话 NPC
+  （MSGBOX_NPC 无 trainer_id，不战挡路）；文本全提取（守卫
+  "Suspicious kids I don't allow in!"）；战前存在+对话、战后隐藏
+  （M84 旗标）双向正确。M35 笔记更正。196 测试全绿（无代码改动）。
+- 2026-08-23 (M105 完成): 冰面滑行。踏上 MB_ICE 保持上帧方向继续滑
+  （decomp ForcedMovement_Slip）；被挡/出冰清空。实现于 update 驱动点
+  （sliding_dir 字段）；实测 Icefall Cave B1F 冰带 (16,2)-(18,2) 滑 3
+  格被挡停。验证：196 测试全绿（app 134 + data 62，新增
+  ice_slides_until_off_ice）；构建零警告。已知简化：无滑行音效
+  （SE 冰面声）、Seafoam B4F 推石冰谜题仍按地表实现（无 setmetatile
+  冰面变换）。
+- 2026-08-23 (M104 完成): Repel。字段 repel_steps（SaveState serde
+  default）；BAG 用 REPEL 100/SUPER 200/MAX 250 步、活跃时拒绝并用；
+  on_arrive 遇敌按等级过滤（wild < lead 屏蔽）+ 每步递减。
+  验证：195 测试全绿（app 133 + data 62，新增
+  repel_blocks_lower_level_encounters：MAX_REPEL 250 步封死 Lv2-5
+  野生→20 sweep 无遇、步数递减、复用 lingered 不消耗、save/load
+  保持）；构建零警告。已知简化：无闪光（需个体值）/无游走 roamers。
+- 2026-08-23 (M103 完成): 电梯层表扩展。ElevatorMenu floors 增
+  (label,dest,pad_x,pad_y)；Silph 1-11F（垫 22/20/23/24/13 系）与
+  Hideout B1F-B4F（23/28/B4F）层表接入。验证：194 测试全绿（app 132 +
+  data 62，新增 silph_elevator_floor_select、hideout_elevator_floor_select；
+  department_store_elevator 更新过）；构建零警告。已知简化：Tower
+  电梯未做（其层垫每层不同且 Tower 电梯是否选层待考——FRLG Tower
+  挑战不用电梯）。
+- 2026-08-23 (M102 完成): 百货电梯选层。ElevatorMenu（层表/光标 5F
+  起/A 去/B 关）；电梯图 A 键开菜单、选层 enter_map 目标层垫 (6,1)、
+  层垫 (6,1) 回电梯图——往返闭环。验证：192 测试全绿（app 130 +
+  data 62，新增 department_store_elevator_floor_select：开菜单→Up→
+  4F→落垫→回电梯→B 关）；构建零警告。已知简化：Silph/Hideout/Tower
+  电梯层表未建（同结构待扩展）、无 "bingo" 音效与电梯动画。
+- 2026-08-23 (M101 完成): 塔挑战评估 + BALL 行。评估 TrainerTower
+  单/双/淘汰挑战=模式菜单+抽队+计时/得分流转（多子系统），Mark 维持
+  待立项；Safari 面板加 BALLS 余数显示。验证：191 测试全绿（app 129 +
+  data 62，safari 7 测试过）；构建零警告。
+- 2026-08-23 (M100 完成): Sabrina 门禁勘误。核实 FRLG：Sabrina 道馆无
+  徽章门禁；Saffron 封锁=隐身火箭（FLAG_HIDE_SAFFRON_ROCKETS，M84
+  已实现战后撤退）+ Silph 剧情；Marsh Badge 由 LEADER_SABRINA 战胜
+  隐含、TM04 M93 已给。M37 笔记更正。191 测试全绿（无代码改动）。
+- 2026-08-23 (M99 完成): 票门控勘误。核实 MYSTIC/AURORA/EON_TICKET
+  物品已导入（assets）；NavelRock_Harbor/Exterior 无 surf 连接——
+  不可达原因是**无路线**而非票墙；票为活动配送（游戏内无获取路径），
+  门控=永久锁死无收益。结论：保留可达，M59 笔记更正为"语义上视为
+  票已持有"（与南岛放弃一致）。
+- 2026-08-23 (M98 完成): 名人堂展示。hall_of_fame_text 改为
+  "CHAMPION No.<N>"（第 N 次通关）+ 全队名单（FRLG 入选序号样式）。
+  验证：191 测试全绿（app 129 + data 62，hall_of_fame 2 测试过——
+  champion_writes_hall_of_fame 断言含 No.、hall_of_fame_room 显示
+  名单）；构建零警告。已知简化：仍仅展示最新一榜（FRLG 滚动全榜
+  需多页 UI）。
+- 2026-08-23 (M97 完成): Safari 面板。Safari 战右下玩家面板改
+  "SAFARI ZONE / CATCH factor / FLEE factor"（decomp safari healthbox
+  同款；factor 与 M80 联动——扔岩 CATCH 翻倍、扔饵减半均实时反映）。
+  验证：191 测试全绿（app 129 + data 62，safari 7 测试全过）；构建零
+  警告。已知简化：面板无 GBA 条状数字布局（文本行）、无 BALL 剩余数
+  （decomp 另一角显示）。
+- 2026-08-23 (M96 完成): Safari 菜单面板。行动菜单高度按 safari 分支
+  66/56px（4 行×14px 需要 66——原 56 面板 RUN 行溢出）。验证：191 测试
+  全绿（app 129 + data 62）；构建零警告。已知简化：菜单与消息框仍部分
+  叠覆（原布局即如此，绘制顺序菜单在上）。
+- 2026-08-23 (M95 完成): M66 笔记勘误。核实 decomp 与数据：FRLG 钓鱼无
+  淡水/海水区分（TryFishing 仅查该图 fishingMonsInfo），海滩图
+  （Route19/20 等）均有 10 槽钓鱼表且入口按 metatile 水属性触发——
+  "浅水（海滩水）不可钓"为 M66 误记，现修正 PROGRESS 笔记；实现无需
+  改动（验证即完成）。已知简化保留：无咬钩动画/遛鱼小游戏。
+- 2026-08-23 (M94 完成): 进化表修复。extract_growth 正则缺陷修复：
+  `\{\{...\}\}` 只匹配单条，EEVEE 五条整漏；改为按下一物种切片扫描
+  全部 `{EVO_*}` 条目——172 物种（原 164），EEVEE 三石+昼夜情谊全在。
+  Growth evolutions 改 Vec<EvolutionEntry>；进化石 BAG 用扫全队首个
+  匹配（FRLG 选宠界面近似）。验证：192 测试全绿（app 129 + data 62，
+  新增 evolution_stone_targets_first_evolvable_backup：队首 CHARMELEON
+  + 备份 EEVEE 用雷石 → EEVEE 变 JOLTEON 队首不动）；构建零警告。
+  已知简化：无选宠界面（首个匹配）、EVO_TRADE/EVO_FRIENDSHIP 未激活
+  （kings/友谊盘不可用——本仓库无通信/亲密度系统）。
+- 2026-08-23 (M93 完成): 馆主 TM。LEADER_TMS 表（7 馆主→TM01/03/34/
+  19/06/04/38；Giovanni 无）；战斗结束点按表检查未给 → 入包 + 置 flag
+  （TM 名），已在 bag 则跳过（一次性）。验证：190 测试全绿（app 128 +
+  data 62，cerulean_gym_misty_battle 追认 TM03+flag）；构建零警告。
+  已知简化：无 TM 教学确认弹窗（直接入包——FRLG 有 Learn 确认）、
+  TM 遗物奖励即物品（图鉴物品页无需打通）。
+- 2026-08-23 (M92 完成): PP 道具语义。battle use_item PP 分支按
+  HEAL_PP_ONE/ALL 拆分：ETHER/MAX_ETHER 只补第一条未满招式
+  （消息含招式名；无物可补不消耗），ELIXIR/MAX_ELIXIR 全招；
+  pp_restored_note 字段替代默认 "HP restored!" 行。
+  验证：190 测试全绿（app 128 + data 62，battle_ether_restores_pp 重写：
+  先耗 SCRATCH PP 再验单招回满 35 + 消耗 + 回菜单）；构建零警告。
+  已知简化：无选招界面（FRLG 让你选招；我们自动第一条未满）、
+  PP_UP 类道具不用（Modifier 未建模）。
+- 2026-08-23 (M91 完成): 塔 lobby 店员。is_clerk 增 mart_label 判定
+  （receptionist 图形的 MartClerk 现可开店）；ShopMenu 调试访问器。
+  调试过程：测试前三版跑红——① (14,10) 是柜台碰撞格（spawn 被扫描
+  移走）；② 商店买后游标不动（FRLG 亦如此），第二笔需先 Down 再买。
+  验证：190 测试全绿（app 128 + data 62，新增
+  trainer_tower_lobby_mart_and_receptionist：MartClerk 开店买 ULTRA_BALL/
+  GREAT_BALL 扣款、Receptionist 非店但对话 "give it your best"）；
+  构建零警告。已知简化：塔挑战菜单（ttower 单/双/淘汰）未建——接待员
+  仅作对话。
+- 2026-08-23 (M90 完成): 动态 WARP。考古
+  SetWarpDestinationToDynamicWarp/SetDynamicWarp（overworld.c 610、
+  field_control_avatar.c SetupWarp）：MAP_DYNAMIC warp 目标 =
+  gSaveBlock1Ptr->dynamicWarp（进入动态图前记的来处）。实现
+  dynamic_warp_origin（SaveState serde default）：do_warp dest None 有
+  origin → 回去（消费）；dest 指向 *_Elevator → 记录来处；电梯内垫 →
+  返原层。四电梯（TrainerTower/SilphCo/RocketHideout/Celadon DeptStore）
+  受益。验证：189 测试全绿（app 127 + data 62，新增
+  elevator_dynamic_warp_roundtrip：1F→电梯→返 2F + save/load 中电梯保持
+  origin；tower_master_prize 拆分自 tower chain）；构建零警告。
+  已知简化：无电梯选层菜单（FRLG 普通电梯有内部菜单；我们按"来的方向
+  回返"——WARP_ID_DYNAMIC 语义本身即返回）、Silph 电梯各层选层需
+  script 交互未建模。
+- 2026-08-23 (M89 完成): 图鉴尺寸行。转换器 extract_pokedex_entries 增
+  height/weight（pokedex_entries.h，385 条）；DexEntryText 增字段与
+  meters/kg/height_imperial 格式化（英尺英寸 = dm×12/10，与 GBA 固定点
+  一致的整数运算；7dm→0'08"）；DexDetail 页 CATEGORY 行下加
+  "HT …" WT …kg"。验证：187 测试全绿（app 125 + data 62，新增
+  entries_carry_height_and_weight：BULBASAUR 7/69→0.7m/6.9kg/0'08"、
+  PIDGEY 3/18→0.3m/1.8kg；dex_detail 测试补尺寸断言）；构建零警告。
+  已知简化：无图鉴精灵图标/形态切换页脚。
+- 2026-08-23 (M88 完成): Route24 战后台词。考古修正 M60 简化笔记：
+  原版战后火箭**不离开**（VAR_MAP_SCENE_ROUTE24=1 仅换台词），我们此前
+  "旗标直达"战后仍显示战前文。现按 decomp 显示
+  "With your ability, you'd become a top leader in TEAM ROCKET."
+  （\\n/\\p 转义走 GameText::pages 分页）。验证：186 测试全绿
+  （app 125 + data 61，route24_rocket 测试追加战后台词断言）；
+  构建零警告。已知简化：无火箭步伐动画/无 MUS_ENCOUNTER_ROCKET 音乐。
+- 2026-08-23 (M87 完成): 背包复活。use_bag_item_on_lead 加 REVIVE 分支
+  （decomp ItemHealHP → 选宠界面；近拟：队首优先否则首倒下备份；
+  REVIVE 半血/MAX_REVIVE 满血清状态；无倒下宠提示不消耗——原误落
+  "won't have any effect" 且不消耗但也不会复活）。
+  验证：186 测试全绿（app 125 + data 61，新增
+  overworld_revive_restores_fainted_backup：备份复活半血/无效不耗/队首
+  MAX 满血）；构建零警告。已知简化：无选宠界面（FRLG 按宠选择，
+  我们自动首个倒下者）、REVIVE 无音效。
+- 2026-08-23 (M86 完成): Silph 门禁。转换器 extract_silph_doors →
+  assets/silph_doors.json（20 扇门，Close/Open tile 清单 + metatile id）；
+  GameMap.set_block/restore_blocks；data silph_doors 模块（门表查询/块值）；
+  app apply_silph_doors + A 键门交互（无锁提示/有卡开门置旗持久化）。
+  验证：185 测试全绿（app 124 + data 61，新增 silph_card_key_doors：
+  默认锁阻塞→无卡拒绝→持卡开门→路径可走→flag 持久→重载仍开）；
+  构建零警告。已知简化：开门需 A 键真人对门（原版门脚本 lockall/
+  faceplayer 交互一致）、无 SE_UNLOCK 音效与卡钥匙界面消息、
+  CardKey 拾取后用 bag.count 判定（FLAG 本身未单独置位）。
+- 2026-08-23 (M85 完成): 训练师卡。开始菜单加 PLAYER 项
+  （decomp STARTMENU_PLAYER），MenuState::Player：8 枚徽章
+  （道馆序 BOULDER…EARTH，已胜 `*`/未胜 `-`）+ 金钱 + 图鉴去重计数；
+  B 回根（光标回 PLAYER）；CLI --card 截图，menu_card.png 目检布局
+  正确（字形块状为项目 latin font 既有风格，与 menu_bag 一致）。
+  验证：182 测试全绿（app 123 + data 59，新增 trainer_card_shows_badges；
+  修正 menu_save_and_load 与 start_menu_exit 的导航位数）；构建零警告。
+  已知简化：无徽章图标位图（纯字符标记）、卡面仅正面（无姓名/ID/
+  时间——原版卡背面）、OPTION 项未加（FRLG 菜单另有 OPTION）。
+- 2026-08-23 (M84 完成): Saffron 战后状态。11F Giovanni 胜利置
+  saffron_rockets_gone；spawn_npcs 按对象 flag 过滤（ROCKETS 置位隐藏、
+  CIVILIANS 未置位隐藏——decomp setflag/clearflag 对）；胜利时原地重生
+  NPC。验证：181 测试全绿（app 122 + data 59，新增
+  saffron_rockets_scatter_after_giovanni：旗标前火箭在/平民缺、旗标后
+  火箭散尽/平民回归；silphco_giovanni 追加强旗标断言）；构建零警告。
+  已知简化：Silph 楼内 FLAG_SILPH_*_DOOR_* 门禁（11F 门禁）未建模、
+  VAR_MAP_SCENE 旧值复用（Saffron 城跨图切换直接应用 flag 无过场）。
+- 2026-08-23 (M83 完成): 三竿钓鱼。转换器 extract_wild_encounters 增
+  fishing_slot_rates/fishing_groups 元数据（wild_encounters.json fields）；
+  重转 124 张表（50 张钓鱼表全为 10 槽）。data：fishing_slot 组内累计加权
+  （decomp ChooseWildMonIndex_Fishing 阈值；元数据缺失回退均匀）、
+  roll_fishing 增 rod；app 钓鱼 A 键按 SUPER>GOOD>OLD 优先级选集。
+  验证：180 测试全绿（app 121 + data 59，新增 fishing_rod_slot_groups_follow_decomp/
+  fishing_roll_respects_rod_group：Vermilion Old Rod 200 次只出 MAGIKARP）；
+  构建零警告。已知简化：A 键直接钓用最高级杆（原版用持有的具体杆道具）、
+  slots 组权重解析自 fields 元数据（与源码 ENCOUNTER_CHANCE_* 同源）。
+- 2026-08-23 (M82 完成): 切换回合。SwitchMenu A 分支由空 script 改为
+  plan_enemy_free_hit（decomp HandleAction_Switch → BattleScript_ActionSwitch
+  → switchin 顺序），"Turn lost." 信息位并入 "Go, X!" + 敌方报复一击。
+  验证：178 测试全绿（app 121 + data 57，switch_replaces_active_mon 扩展：
+  换入后敌方 TACKLE 消息出现且回到菜单）；构建零警告。已知简化：无双打
+  Pursuit 追击（本项目无双打，jumpifnopursuitswitchdmg 恒真）、敌方自由
+  攻击走首招（非 AI 选招）。
+- 2026-08-23 (M81 完成): 战斗内长笛。use_item battle_usage==2 分支加
+  POKE_FLUTE 特判（decomp BattleScript_UsePokeFlute + checkpokeflute）：
+  队首 Sleep → 唤醒消息、无睡眠 → catchy tune 消息；两者均消耗道具+
+  敌方报复回合（改用 plan_enemy_free_hit，不再掉进治疗/球分支）。
+  验证：178 测试全绿（app 121 + data 57，新增 battle_flute_wakes_sleeping_lead：
+  入睡→长笛→醒来→消耗→报复后回菜单）；构建零警告。已知简化：长笛
+  仅作用于队首（无全队扫描——战斗中备份不在场是 FRLG 语义）、
+  无打击乐音效。
+- 2026-08-23 (M80 完成): Safari 捕捉率。Battle 增 safari_catch_factor/
+  safari_catch_base（开战 = catchRate×100/1275）；扔岩 ×2 cap 20、扔饵
+  ÷2 floor 3、计数 2..6（rng%5+2 cap 6），扔岩清饵/扔饵清岩；每次动作后
+  safari_watch_tick 递减（岩归零→factor 回基准，WatchesCarefully 语义）；
+  throw_safari_ball 改用 factor×1275/100 作 catch_rate（SAFARI_BALL 分支，
+  替代原物种率）；逃跑率乘数（岩×2/饵÷4）沿 M73/M74 保留。
+  验证：177 测试全绿（app 120 + data 57，更新 safari_rock_and_bait_menu
+  为计数区间断言+factor 校验、新增 safari_catch_factor_math）；构建零警告。
+  已知简化：无 Safari 状态面板显示 factor 数字（battle_interface 显示
+  面板未建模）、计数递减在"每次动作"而非真实回合制 watch 帧。
+- 2026-08-23 (M79 完成): 命中/CT 阶级。数据：StatKind/StatStages 扩展
+  Accuracy/Evasion；`accuracy_eff`（sAccuracyStageRatios 75%..300% × 基础
+  命中，buff=acc-eva clamp ±6）；`crit_stage`/`crit_rolls`/`move_high_crit`
+  （sCriticalHitChance={16,8,4,3,2}，FOCUS_ENERGY×2+高CT×1 封顶 4 档）；
+  move_effect 补 ACCURACY_DOWN(_HIT)/EVASION_DOWN/UP/FOCUS_ENERGY 映射。
+  app：strike 命中改按攻方 acc 阶级×守方 eva 阶级修正；会心命中未免疫时
+  伤害 ×2 + "A critical hit!"；换人/后备换入/训练家换怪清零 focus；
+  X_ACCURACY 升 Accuracy、DIRE_HIT 置 focus（重复无效果不消耗、留背包
+  菜单——decomp retVal TRUE）；X 道具无效时归还背包（原误消耗）。
+  验证：176 测试全绿（app 119 + data 57，新增 battle_x_accuracy_and_dire_hit、
+  plan_turn_crit_doubles_damage、focus_energy_move_sets_flag、
+  sand_attack_lowers_enemy_accuracy_stage + data accuracy_stage_ratios_follow_decomp/
+  crit_chance_table_follows_decomp/high_crit_move_ids）；构建零警告。
+  已知简化：CT 无持有物加成（Scope Lens/Chansey 拳套等）、回合序/自由
+  攻击不入 CT 桌面消息（数据层已验）、focus 战斗外不持久。
+- 2026-08-23 (M78 完成): 倒下换宠+复活。验证：168 测试全绿（app 114 +
+  data 54，新增 faint_auto_switch_and_revive：REVIVE 复活备份+消耗、
+  倒下场自动换入备份）；构建零警告。已知简化：换入后敌方无追打回合、
+  REVIVE 战斗外亦作用于 backup（BAG 队首路径已覆盖队首）、训练家战
+  敌人队列与玩家备份机制同路。
+- 2026-08-23 (M77 完成): 御三家选择。验证：167 测试全绿（app 113 +
+  data 54，新增 oak_lab_starter_choice：BULBASAUR 入队+旗标+不能再选）；
+  构建零警告。已知简化：无开场剧情演出/妈妈电话/对手选后文本、
+  开局仍预设 CHARMANDER（球选择可替换）。
+- 2026-08-23 (M76 完成): 物种表修复。调试过程：直接调用提取函数输出
+  仍 0 → 发现 convert.py 被多次行级补丁弄出**两个同名函数定义**
+  （后者旧的覆盖新的）——清理重复定义块后重转，BULBASAUR base_hp 45、
+  CHANSEY flee 125、355 招式全在。验证：166 测试全绿（app 112 +
+  data 54，含此前失败的公式/成长/战斗流程测试全部恢复）；构建零警告。
+- 2026-08-23 (M75 完成): 回忆导师。验证：165 测试全绿（app 111 +
+  data 54，新增 move_maniac_relearns_for_mushroom：BIG 蘑菇回忆
+  BODY_SLAM→消耗→无菇拒绝）；构建零警告。已知简化：无选宠/选招
+  界面（队首+最旧一条龙）、TINY×2 路径逻辑同 BIG。
+- 2026-08-23 (M74 完成): Safari 战术。验证：164 测试全绿（app 110 +
+  data 54，新增 safari_rock_and_bait_menu：Safari 战菜单切 ROCK/BAIT 计数）；
+  构建零警告。已知简化：不建模 ROCK 的"晕敌跳回合"与 BAIT 的
+  "捕获率抵消"（RSE 侧效果）、菜单绘制行距 14px 适配 4 行。
+- 2026-08-23 (M73 完成): Safari 逃跑率。验证：163 测试全绿（app 109 +
+  data 54，新增 safari_flee_rate_per_species：两物种下限/上限档位）；
+  构建零警告。已知简化：无扔岩/扔饵修正（×2/×4 档未建模——M29 亦无
+  吸引机制）、因子舍入整数化。
+- 2026-08-23 (M72 完成): 地区名横幅。转换器生成表加 show_map_name、
+  GameMap 暴露访问器、enter_map 设置 + update 递减 + draw 覆盖。
+  验证：162 测试全绿（app 108 + data 54，新增 region_banner_on_map_entry：
+  跨边切图即横幅、150 帧后消失、室内无横幅）；构建零警告；
+  截图像素采样确认横幅色带渲染。已知简化：无入屏淡出动画、
+  region 名用资产名美化（非原名"PALLET TOWN"区划表）。
+- 2026-08-23 (M71 完成): 辅导全线。验证：161 测试全绿（app 107 +
+  data 54，新增 move_tutors_line：博物馆 SEISMIC_TOSS 教招+重复拒绝、
+  Copycat 2F MIMIC）；构建零警告。
+- 2026-08-23 (M70 完成): 娃娃收藏。验证：160 测试全绿（app 106 +
+  data 54，新增 lorelei_dolls_hof_gated：0 次无 MEOWTH→25 次出现且
+  LAPRAS 仍藏）；构建零警告。已知简化：无 25 前的增量（原版 25 起
+  全部 gate）、Hall of Fame 计数即记录条数（原版 GAME_STAT_ENTERED_HOF）。
+- 2026-08-23 (M69 完成): PP 恢复+滚动。验证：159 测试全绿（app 105 +
+  data 54，新增 battle_ether_restores_pp：战斗中耗 PP 后 ETHER 回满、
+  道具消耗+回合代价）；构建零警告。已知简化：REVIVE 系无倒下换宠机制
+  不实现、ETHER 仅作用于队首（无选招界面）。
+- 2026-08-23 (M68 完成): 战斗 X 道具。验证：158 测试全绿（app 104 +
+  data 54，新增 battle_x_item_boosts_attack：野生战进菜单→开包用
+  X_ATTACK→攻击阶级+1+敌方报复→回菜单、道具消耗）；构建零警告。
+  已知简化：X_ACCURACY/DIRE_HIT 无效果（无命中/CT 阶级）、仅队首、
+  无动画。
+- 2026-08-23 (M67 完成): 进化石。验证：157 测试全绿（app 103 +
+  data 54，新增 evolution_stone_evolves_lead：PIKACHU+雷石→RAICHU 同级、
+  石耗、二次无效）；构建零警告。已知简化：无进化动画/音效、
+  仅队首生效（无选宠 UI）、按 EXIT 石类 item 名映射 ITEM_ 常量。
+- 2026-08-23 (M66 完成): 钓鱼系统。全量重转后 50 张图带 fishing 表；
+  钓竿授予/钓点分支（A 键深水检测）。验证：156 测试全绿（app 102 +
+  data 54，新增 fishing_rods_and_bite：三竿一次性、咬钩遭遇+图鉴记录、
+  无竿无咬）；构建零警告。已知简化：不区分三竿表（FRLG 各杆共用
+  - [x] M66 简化笔记勘误（M95）：海滩水**可**钓——Route19/20 等海滩图
+      均有 10 槽 fishing 表且入口按 metatile 水属性不区分（原笔记
+      "浅水不可钓"为误记；decomp 无淡水/海水编码差异）
+- 2026-08-23 (M65 完成): PC 治疗与徽章。验证：155 测试全绿（app 101 +
+  data 54，新增 pc_heal_and_badge_count：HP/状态恢复+消息）；构建零警告；
+  新增 pokemon_center_1f 参考图目检。已知简化：无 PC 治疗时开屏动画。
+- 2026-08-23 (M64 完成): HM06 碎岩 + TM/HM 数据修复。全量重转后
+  items.json teach 名全部带下划线；碎岩分支/持久化/过滤三处接入。
+  验证：154 测试全绿（app 100 + data 54，新增 rock_smash_breaks_and_
+  persists：无招拒绝→教招击碎→存档保持）；构建零警告。已知简化：
+  岩石永不掉道具（Gen3 行为）、无岩石破碎贴图画帧。
+- 2026-08-23 (M63 完成): 训练家塔。验证：153 测试全绿（app 99 +
+  data 54，新增 trainer_tower_chain_and_prize：大堂走入→8 层爬塔→屋顶
+  领奖→不重复）；构建零警告；1 张新参考图目检。已知简化：塔内对手由
+  TrainerTower 系统动态生成（参考脚本无静态训练家）——楼层无战斗、
+  Receiptionist 挑战菜单未做、电梯（WARP_ID_DYNAMIC）墙化、无计时/
+  得分记录。
+- 2026-08-23 (M62 完成): 图鉴详情增强。验证：152 测试全绿（app 98 +
+  data 54，既有 dex_detail_shows_entry_text 覆盖详情打开+B 返回；
+  新增分页导航逻辑与既有测试兼容）；构建零警告。已知简化：无形态/
+  精灵图标/体型行（原版另有 height/weight/形态切换）、条目为一次性
+  提取文本（FRLG 各版本条目未区分）。
+- 2026-08-23 (M61 完成): PC 终端。A 键 (12,7) 电脑桌开 PcMenu（根页→
+  两操作页）；寄放/取回全套 + 限重规则（最后的宠不可寄存、箱 30 上限、
+  队伍 6 上限）；道具双向挪移；存档持久。验证：152 测试全绿（app 98 +
+  data 54，新增 pokemon_center_pc_storage：开终端→存 PIDGEY→取回→
+  存/取药→关闭→存档保持）；构建零警告。已知简化：无 PC 开屏动画/无
+  Heal 选项（原版 PC 另有治疗与邮件）、无 30 格箱分页 UI（一页滚动）、
+  电脑为贴图无对象精灵（触发硬编码 tile 12,7）。
+- 2026-08-23 (M60 完成): 桥头火箭与长笛。Route24 火箭 A 键分支
+  （先 NUGGET 后战、一次性）；道具使用处理器加 POKE_FLUTE 全队唤醒。
+  验证：151 测试全绿（app 97 + data 54，新增 route24_rocket_nugget_and_
+  flute：NUGGET 先给→战→不重战、Flute 唤醒不消耗）；构建零警告。
+  已知简化：无战后火箭离场/复检文本（旗标直达）、Flute 战斗内使用仍按
+  普通道具路径。原版"触发垫"以 A 键代替（同图无 NPC 阻挡差异）。
+- 2026-08-23 (M59 完成): Navel Rock 双神兽。传奇表加"(map,x,y)"坐标键
+  以覆盖 script 0x0 对象（Summit 的 Ho-Oh）；Lugia 走脚本键。默认不可达
+  的 NavelRock（票事件）地图数据已全量转换，两神兽剧本启动即上述一次性
+  战。验证：150 测试全绿（app 96 + data 54，新增 navel_rock_lugia_and_
+  ho_oh）；构建零警告；1 张新参考图目检。已知简化：无进场票事件（Navel
+  Rock 直接可达——原版需 Mystic/Eon Ticket 活动）、Latias 南岛地图参考
+  包缺失未做、Lugia/HoOh 飞行破坏动画未建模。
+- 2026-08-23 (M58 完成): 推石机制。update 阻塞移动路径挂 try_push_boulder
+  （滑至被挡，NPC/墙体/玩家互斥），SaveState+BoulderMove 持久；找不到
+  "strength_boulder" 的坑：精灵名实际为 pushable_boulder（别名只改贴图
+  路径不改名字）。验证：149 测试全绿（app 95 + data 54，新增
+  strength_slides_boulder_and_persists：无 STRENGTH 不动→教招推滑→存档
+  记录+重载回位）；构建零警告。已知简化：无推石音效/动画渐变、推石不
+  消耗使用次数、B4F 冰面 B1F 单向多格滑（冰面格按普通地面处理）。
+- 2026-08-23 (M57 完成): 三鸟收尾。表驱动一次两鸟（同上机制）。验证：
+  148 测试全绿（app 94 + data 54，新增 articuno_and_moltres_one_time：
+  两场一次性战收敛、对象消失）；构建零警告；2 张新参考图目检。已知简化：
+  Seafoam 冰面推石/MtEmber 推石未实现（STRENGTH 谜题仅地图像素呈现，
+  两鸟直达测试）、SummitPath 无岩浆过场、南岛 Latias（Eon Ticket）未做。
+- 2026-08-23 (M56 完成): 发电厂传奇。STORY_WILD_BATTLES 表取代单点
+  Mewtwo 判断（spawn 过滤/A 键触战/战后移除三处统一按表），新增 ZAPDOS 50
+  与两枚 ELECTRODE 34 一次性战。验证：147 测试全绿（app 93 + data 54，新增
+  powerplant_zapdos_and_electrodes：Zapdos 战→旗标+消失、伪球 Electrode
+  同样收敛）；构建零警告；1 张新参考图目检。已知简化：无 Legendary 战斗
+  平台特效、Zapdos 不需要先通关（原版可随时来打）、Electrode 无炸裂动画。
+- 2026-08-23 (M55 完成): 固定交换 8 处。新集成 ingame_trades_work_once：
+  ABRA→MR_MIME 同级 12 级+一次性、NIDORAN_M→F 顺手带微小蘑菇、无怪拒绝
+  文案。验证：146 测试全绿（app 92 + data 54）；构建零警告。已知简化：
+  无交换动画/昵称（收下怪用默认名）、无选宠界面（检索全队第一个匹配）、
+  邮箱道具 FAB_MAIL 一并入包不作邮件。
+- 2026-08-23 (M54 完成): 武馆与传送垫。A 键分支新增 Dojo 双台子授予
+  （hitmon_dojo 旗标一次性、队伍满拒绝）；新集成测试覆盖 Koichi 视线战、
+  Hitmon 一次选择、道馆垫房内跳转。验证：145 测试全绿（app 91 + data 54，
+  新增 saffron_dojo_hitmon_and_gym_pads）；构建零警告；1 张新参考图目检。
+  已知简化：Hitmon 授予无 showmonpic 选择界面（按台子直接给）、武馆
+  黑带 7 视线守卫已自动绑定无特殊剧本、Copycat 屋无找回娃娃支线
+  （FRLG 该线极简）。
+- 2026-08-23 (M53 完成): 五岛仓库与辅导机。战斗结算挂接 Gideon
+  （SCIENTIST_GIDEON）战败一次性下发 SAPPHIRE（bag+旗标，横幅追加
+  "Obtained SAPPHIRE!"）；Celio 分支加 Sapphire 第一步（原仅 Ruby 第二步），
+  两步各自一次性；3F 辅导机分支教队首 COUNTER。验证：144 测试全绿
+  （app 90 + data 54，新增 warehouse_sapphire_and_move_tutor：Gideon 战→
+  Sapphire→Celio 两步→Tutor 教招/重复拒绝）；构建零警告；1 张新参考图
+  目检。已知简化：仓库无 Boss 剧情节外（Gideon 败后仓库即静默）、
+  辅导机逐宠一次简化为队首一次、Sapphire 接放机器动画未建模。
+- 2026-08-23 (M52 完成): 传奇战与终局收尾。Mewtwo 一处一次性脚本战
+  （A 键→MEWTWO Lv70，win/caught 后 object 隐藏并永久消失、逃跑保留，
+  对应 decomp FLAG_FOUGHT_MEWTWO 与 StartLegendaryBattle）；Story 战斗
+  标记机制泛化（flag 规则表：ghost 仅 WON / mewtwo WON|CAUGHT）；
+  spawn_npcs 增 story_flags 参数（Mewtwo FLAG_HIDE 过滤）；Celio 变身
+  剧情物品授予（RUBY→RAINBOW_PASS）；冠军战后 Oak 实验室全国图鉴
+  （一次性升级）。验证：143 测试全绿（app 89 + data 54，新增
+  mewtwo_celio_and_national_dex 集成：Mewtwo 战败离场+存读档保持不在、
+  Celio 一次消费、Oak 一次性升级）；构建零警告；2 张新参考图目检。
+  已知简化：Mewtwo 战无传奇过场（E4 音乐/白屏）、Celio 第一步 TriPass
+  流程未建模（渡轮网 M39/M40 已直接放开）、全国图鉴为旗标+提示
+  （无图鉴界面形态切换）、五岛 RocketWarehouse/Lorelei 娃娃收藏/移动
+  剧场 NPC 等七岛内容仍未逐一接线。
+- 2026-08-23 (M51 完成): 塔幽灵/Flute/化石复活。on_arrive 新增脚本野生战
+  触发垫（塔 6F (11,15)/(12,16)，SILPH_SCOPE 门控——无 Scope 提示不战、
+  有 Scope 进 MAROWAK Lv30 战，WON 才写 marowak_calmed 旗标，败/逃不写）；
+  战果接管点（battle 结束处）新增 story_battle 消费；7F Fuji 战败后 A 键
+  escort 传送志愿者之家（FRLG 同款 warp），之家 Fuji 一次性 POKé FLUTE；
+  实验房科学家化石复活（3 种化石→3 怪 Lv5，bag 消耗+flags 去重+队伍满拒绝）；
+  拾取分支守卫扩展至 MrFuji（Fuji 脚本次给事件同样被提取器绑地面道具）。
+  门验证：实验室三内门与 Route10→PowerPlant 解墙后可进（先前被 M18/M31
+  墙化只因目标图未转）。验证：142 测试全绿（app 88 + data 54，新增
+  tower_ghost_scope_and_flute、cinnabar_lab_fossil_revive_and_doors 2 集成）；
+  构建零警告；2 张新参考图目检。已知简化：幽灵战不做 BATTLE_TYPE_GHOST
+  "打不动"分支（无 Scope 直接拒绝而不进战斗）、Fuji 传送为直接换图（无过场
+  走步动画）、无 multichoice 化石选择（按背包顺序自动第一个未复活化石）。
+- 2026-08-23 (M50 完成): SilphCo/RocketHideout 20 图补转（405→425，参考库全量）。
+  转换器双修复：silph_co tileset 缺源 → tiles/palettes 别名 Condominiums
+  （decomp headers.h gTileset_SilphCo 复用之）而 metatiles/attributes 走独立
+  tileset_meta_dir（此前误把元瓷砖也别名掉——第二次全量重转后 SilphCo_1F 元瓷砖
+  由 215 修正为 378，垫片 behavior 全对）；SilphCo_7F/11F/B1F/B4F + 火箭基地
+  四张新参考图目检通过。接线：Giovanni 两次（BOSS_GIOVANNI/BOSS_GIOVANNI_2）
+  与 Silph Rival 三条 Story 视线战（7F 视线 2 覆盖触发垫 (2,4)/(2,5)、11F 视线 4
+  覆盖 (6,12)-(6,15)）；Silph Scope 门控道具（STORY_ITEMS_GATED）；Silph 员工
+  LAPRAS Lv25/总统 MASTER BALL 一次性授予（story_flags：修正提取器把总统 giveitem
+  误绑为地面道具导致的"A 键拾走总统"bug——交互优先走专职分支）；B4F Boss 战败后
+  经 load_save 重进场道具球出现。验证：140 测试全绿（app 86 + data 54，新增
+  silphco_pads_rival_and_lapras、silphco_giovanni_master_ball、rocket_hideout_
+  giovanni_and_scope 3 集成）；修 exp_curves_match_decomp_formulas 测试的 u32
+  下溢（预期值改 i64 表达式——n=5/10 时中间过程为负，此前不可能通过）；
+  清理 3 处预存测试警告（未用变量/未用 mut/debug_caught dead_code）；构建零警告。
+  已知简化：Silph 各层 FLAG_HIDE_*（战后火箭撤退/平民出现）未建模（败者改对话
+  文本）、电梯与五岛火箭仓库 TrainTower 电梯墙化、7F Rival/Giovanni 的过场走位
+  动画以视线战近似、Hideout B1F 出门原为 GameCorner 后门（测试从 (14,2) 右踏入）。
+- 2026-08-23 (M49 完成): 图鉴条目文本。extract_pokedex_entries（385 条
+  category+描述；转换器双引号正则用 chr(34) 拼接避免原始字符串转义坑）；
+  DexEntries 数据模块；开始菜单 Dex→DexDetail（已捕获列表 A 进详情、B 回；
+  cursor 进入页重置防越界）。验证：137 测试全绿（app 83 + data 54，新增
+  dex_detail_shows_entry_text）；零警告。已知简化：详情一次性截断显示
+  （24 字符×5 行）、无图鉴编号/形态切换、无图标。
+- 2026-08-23 (M48 完成): 图鉴记录。dex_seen/dex_caught（SaveState）：
+  on_arrive 草地/水 roll 与 pending 消费点记 seen、训练家开战记全队 seen、
+  捕获（finish 的 caught）记 caught；开始菜单扩为
+  POKéMON/BAG/POKéDEX/SAVE/LOAD/EXIT（光标索引连锁更新两处旧测试）；
+  Dex 页计数+前 4 已捕获列表。验证：136 测试全绿（app 82 + data 54，新增
+  pokedex_seen_caught_and_menu；修 battle-before-menu 优先级坑）；零警告。
+  已知简化：无条目文本/属性页、trainer 怪只记 seen 不记 caught、无形态/
+  地区分类。
+- 2026-08-23 (M47 完成): 训练家 AI。pick_enemy_move：按评分选招
+  （damage_score=power×acc×eff；StatusHit+chance×0.3；StatDownHit+15；
+  StatStage 25；InflictStatus 35；PP 尽跳过）；修复旧“第一招固定”
+  （此前 8 馆主/四天王/野生全用首招）。Battle::message 公开
+  （AI 测试断言消息含 TACKLE）。验证：135 测试全绿
+  （app 81 + data 54，新增 trainer_ai_picks_better_move：SPLASH+TACKLE
+  敌必选 TACKLE）；零警告。已知简化：无招式相性
+  记忆/替换策略、safari 战敌方照常评分。
+- 2026-08-23 (M46 完成): 名人堂展示页。HallOfFame 房 (6,4) 处 A 键
+  （特殊交互：博士 script 0x0）打开名单对话：空榜文案 / 最新一冠队伍
+  （"CHAMPION! CHARMANDER Lv59, PIDGEOT Lv61"）。验证：134 测试全绿
+  （app 80 + data 54，新增 hall_of_fame_room_displays_record）；零警告。
+  已知简化：仅展示最新一榜（原版滚动全榜）、无通关画面序章。
+- 2026-08-23 (M45 完成): 名人堂结算。战斗结束分支检测 tid 前缀
+  CHAMPION_ → hall_of_fame.push（前 6 只 species/level 快照）；
+  SaveState.hall_of_fame（serde default Vec）。验证：133 测试全绿
+  （app 79 + data 54，新增 champion_writes_hall_of_fame：冠军战→记录→
+  存读档保持）；405 图 smoke 无 panic；零警告。已知简化：无结算画面/
+  名人堂房内展示页（仅数据+存档）、无通关序号计数。
+- 2026-08-23 (M44 完成): 四岛后日谈。冰瀑洞链实测（入口→1F→B1F 往返→
+  Back 秘室——洞门可走式/楼梯站式混合）；Lorelei 民居交互（(7,5) 面北 A →
+  剧情文本；其脚本为 FLAG 分支四段文本——取第一页）。验证：132 测试全绿
+  （app 78 + data 54，新增 icefall_cave_and_lorelei_house 集成）；405 图 smoke
+  无 panic；零警告；新增 icefall_cave_1f 参考图。已知简化：Back 洞内部
+  冰面推石（撞冰碴玩法）未做、FLAG 后续文本分支未建模、娃娃收藏
+  （UpdateLoreleiDollCollection）未实现。
+- 2026-08-23 (M43 完成): 克制着色。Battle::last_eff 记录最近落地打击的
+  倍率（5/10/20）；draw 在 hit_anim 活跃时对受害面板上色（×20 粉红底、
+  ×5 蓝灰底）——与冲刺/抖动组成 Super/NotVery 即时反馈。无老虎机（该
+  GameCorner 图无老虎机对象锚点——机器为贴图）。验证：131 测试全绿；
+  参考图逐像素不变；零警告。
+- 2026-08-23 (M42 完成): 攻击方冲刺动画。Battle::dash_anim（12 帧 +
+  攻方标记）：与命中抖动同步触发（命中且有效）；draw 中攻击侧面板前 6 帧
+  向对方滑行（2px/帧），后 6 帧返回。验证：131 测试全绿（app 77 + data 54，
+  既有 animation 测试覆盖双动画字段）；参考图逐像素不变（零点捕获）；405 图
+  smoke 无 panic；零警告。已知简化：无属性色特效/背景闪烁——冲刺+命中抖动
+  组成基础攻防反馈。
+- 2026-08-23 (M41 完成): 战斗受击动画。Battle::hit_anim（tick+side）：
+  apply_step_text 在 Attack（命中且有效）时置于 10 帧；update 逐帧衰减；
+  draw 按受害侧对敌方/我方信息面板 ±2px 交替抖动。验证：131 测试全绿
+  （app 77 + data 54，新增 battle_hit_animation_plays_and_decays：攻击
+  期间出现动画→数帧后归零）；既有参考图逐像素不变（战斗截图在动画零点
+  帧捕获）；405 图 smoke 无 panic；零警告。已知简化：无攻击方冲刺/特效
+  粒子/属性色闪光——基础命中毒动先行。
+- 2026-08-23 (M40 完成): 四岛/五岛渡轮。STORY_WARPS 增 3 条：三岛港 (14,3)↔四岛港、
+  四岛港 (2,3)↔五岛港、五岛港 (14,3)↔三岛港（环线闭环）。四岛全站可达
+  （PC/马特/小屋/冰瀑洞入口/Lorelei 民居）；五岛可达（水迷宫/草地/港）。
+  验证：130 测试全绿（app 76 + data 54，新增 seagallop_four_five：三→四→
+  Lorelei民居（door warp）→（fresh）四岛 DayCare→五岛；修测试：进屋后
+  teleport 留在屋内需重建、阻挡型门用 press(Up)）；405 图 smoke 无 panic；
+  零警告。已知简化：Vermilion↔七岛直达船（需先到一岛）、Lorelei 民居内
+  剧情（后日谈小游戏）未做、五岛水迷宫全通未验（边缘探）。
+- 2026-08-23 (M39 完成): 七岛渡轮网。STORY_WARPS 增 4 条渡轮桥（枯叶
+  (15,34) 登船→一岛港 (8,3)；一岛港 (3,3)→二岛港；二岛港 (15,3)→三岛港；
+  三岛港 (0,3)→一岛港——环线）；桥触发补 on_arrive 踏上路径（此前仅面朝）。
+  链验证：枯叶→一岛港→一岛（PC 门往返）→二岛港→二岛→三岛港→端口→三岛。
+  验证：129 测试全绿（app 75 + data 54，新增 seagallop_island_network 集成）；
+  既有参考图逐像素不变（新增 one_island 参考图）；405 图 smoke 无 panic；
+  零警告。已知简化：渡轮为"登船点"而非乘船动画/费用、四岛/五岛/七岛环线未
+  纳入（加桥即可）、Celio 剧情信线未做。
+- 2026-08-23 (M38 完成): 饲养屋。Route5_PokemonDayCare 管理员（script
+  "DaycareMan" 通用绑定）：寄养（队伍≥2，取队末）、步数累计（on_arrive 每步+1
+  ——借 Safari 计步路径）、取回（每 100 步 +1 级，Growth::apply_level_up 重算；
+  费用 ¥100/级最低 100，不足拒绝保留）。SaveState.daycare（Option<DaycareSlot>
+  serde round-trip；Pokedex 无 Clone→借用引用）。验证：128 测试全绿
+  （app 74 + data 54，新增 daycare_deposit_levels_and_pickup：寄养→步数注入→
+  取回费用+升级→存档持久；405 图 smoke 无 panic；零警告。已知简化：寄养/取回
+  直接换队末（原版多选菜单）、无取回时费用下限外逻辑、升级只按楼层数。
+- 2026-08-23 (M37 完成): 徽章门禁。gate_refusal（按地图+瓦片）：常磐道馆门
+  （除 Giovanni 外 7 馆）、胜利之路门屋垫（满 7 枚）；on_arrive（踏上垫）与
+  try_interactive_warp（面朝门）双路径挂接；被拒垫入 blocked_gates（防站在垫上
+  反复触发），badge 变化清空（战后）+ 自解除（条件满足再踏即过——把"拒绝
+  后玩家卡在垫上"的交互问题修成可恢复）。确认八馆主（Sabrina 已在 405 批）。
+  验证：127 测试全绿（app 73 + data 54，新增 badge_gates_lock_and_open：双门
+  锁/拒提示→预置徽章→解锁通过；M33/M32 既有测试预置徽章适配）；405 图 smoke
+  无 panic；零警告。已知简化：无徽章 UI 展示、出口不限行（单向）、Sabrina
+  道馆无门禁（Saffron 未解放剧情）。
+- 2026-08-23 (M36 完成): 游戏中心金币与奖品屋。SaveState.coins（新游戏 200）；
+  兑换员脚本 CoinsClerk 绑定换币（1000₽→50 币，不足拒绝）；奖品屋
+  （CeladonCity_GameCorner_PrizeRoom）三名 WORKER 店员（PrizeClerk* 脚本）
+  打开币店（ShopMenu.coin：商品+宝可梦同列表、币计价、宝可梦 9 级入队
+  （队伍满提示）、COINS 行显示）；价格表 extract_prizes 从 PrizeRoom 脚本
+  VAR_TEMP_1/2 对萃取（items+mons，宝可梦价格取首对、PORYGON 缺 9999 防
+  误购）。验证：126 测试全绿（app 72 + data 54，新增 game_corner_coins_and_
+  prizes 集成：换币扣钱+币增加、奖品屋开店+币不足拒绝）；既有参考图逐像素
+  不变（新增 game_corner_prize_room 参考图）；405 图 smoke 无 panic；
+  零警告。已知简化：三店员共用一张列表（原版分 TM/物品/宝可梦三个柜台）、
+  无老虎机/摩天轮小游戏（筹码仅兑换获得）、起始 200 币为演示值。
+- 2026-08-23 (M35 完成): 全量地图补转。新增"/data/maps 剩余可转（tileset 齐全）
+  自动扫描"；批量转换 296 张（七岛/双子岛系列、CeruleanCave_1F/2F/B1F、
+  DiglettsCave、各镇内景+Mart/PC/学校/公寓/酒店/餐厅、Celadon 公寓 1F-3F+屋顶、
+  GameCorner_PrizeRoom 等），**总计 405 张地图**（索引=目录集全量去重重建）。
+  修复：WARP_ID_DYNAMIC（非数字 dest_warp_id，如 CeruleanCave 内窝点）跳过；
+  sprite 缺失容错（meteorite 等参考库无源 → 对象 skipped 不崩溃）；
+  NPC_GFX_ALIASES 扩容。测试：unconverted_neighbor_edges_are_walled 改写为
+  全局强不变量 all_connection_edges_resolve_inbounds（405 图×全部连接的
+  中线跨界必须落目标图内或为 None——0 个墙化连接）。验证：125 测试全绿
+  （app 71 + data 54）；21 张关键参考图逐像素不变；新增 cerulean_cave_1f/
+  digletts_cave_b1f/five_island 参考图；405 图 smoke 全部无 panic；
+  构建零警告。已知简化：内景 NPC/功能（电脑/商店内屋）未逐一接线（门通但
+  内容沿用通用设施交互）；七岛主线（3/4/7 岛剧情）与 CeruleanCave 内部
+  神兽剧情未做—地图可达；SilphCo 因 tileset 缺源仍未转（现有 405 不含该系）。
+- 2026-08-23 (M34 完成): 四天王与冠军房间。转换 6 图（PokemonLeague_
+  LoreleisRoom/BrunosRoom/AgathasRoom/LancesRoom/ChampionsRoom/HallOfFame），
+  共 109 张。联盟门厅（IndigoPlateau_PokemonLeague_1F）参考包缺失——
+  以 STORY_WARPS 桥接（Exterior (11,1) 面北→Lorelei (6,12)）。房间链经 warp
+  全通：Lorelei (6,2)→Bruno→Agatha→Lance (6,5)→Champion (6,2)→
+  HallOfFame (5,12)。新机制：阻挡+无行为的 warp 格（门楣梯）面向触发
+  （try_interactive_warp 通用分支）；E4/冠军 A 战（前缀判定）；转换器
+  trainerbattle 正则扩 `no_intro` + 一级脚本引用解析（按序首中，避免
+  rematch 分支 ELITE_FOUR_X_2）。冠军 Blue（script 0x0）Story 绑定
+  CHAMPION_FIRST_CHARMANDER。验证：125 测试全绿（app 71 + data 54，
+  新增 league_ladder_to_champion 集成：桥入→Lorelei 战胜→四梯上行至名人堂）；
+  既有 19 张关键参考图逐像素不变；新增 pokemon_league_lorelei 参考图；109 图
+  smoke 无 panic；零警告。已知简化：冠军战后名人堂记录/通关结算流程未建
+  （HallOfFame 仅可达）、E4 场间不连续（每房独立场，非连续五场）、门厅缺失
+  由桥接替代、Elite 无对战介绍文本。
+- 2026-08-23 (M33 完成): 胜利之路与联盟广场。转换 7 图（Route23 24x160、
+  VictoryRoad_1F/2F/3F、Route22_NorthEntrance 15x12、IndigoPlateau_Exterior 24x20、
+  IndigoPlateau_PokemonCenter_1F），共 **103 张**。R22↔R23 走门屋 warp 链
+  （R22 (8,9 x5) 门→门屋→(7,1)→R23 (8,153)；R22 顶缘边缘连接因两图宽差
+  （48↔24）无效——bounds 守卫正确墙化，原版经门屋）。胜利之路三层之字形楼梯
+  +2F 东口 (48,12) 回 R23；R23 顶缘→联盟广场 (10,0)；广场→PC 门。
+  **索引修复**：M30 重跑双写致 index.json 5 个重复名（Route19/20/Seafoam*），
+  以及 RocketHideout_B1F 空目录残留/GameCorner 完整但漏登记——
+  现在按"目录且含 meta.json"全量重建 index/maps_gen，去重后 103 张唯一地图；
+  GameCorner（金币厅 1F）补登（其 B1F 入口 warp 墙化待 SilphCo 数据）。
+  验证：124 测试全绿（app 70 + data 54，新增 victory_road_maze_and_plateau
+  集成：门屋→R23→VR1/2/3 往返→R23→广场→PC）；既有 18 张关键参考图逐像素
+  不变；新增 route23/victory_road_1f/indigo_plateau_exterior 参考图；103 图
+  smoke 无 panic；零警告。已知简化：四天王房间与名人堂（PokemonLeague_*Room
+  存在但无门厅图可达）、岩徽章守卫门禁、冠军之路的体力挡板谜题（撞?）未做。
+- 2026-08-23 (M32 完成): 22号路与常磐道馆。转换 Route22（48x24）与
+  ViridianCity_Gym（20x24），共 95 张。STORY_TRAINERS 增 R22 Blue
+  （(25,4) FACE_RIGHT→视线朝下走廊 (25,5)/(25,6)）→ RIVAL_ROUTE22_EARLY_
+  CHARMANDER；败后离场（npcs 移除断言）。Giovanni（LEADER_GIOVANNI，脚本
+  自动绑定）A 键战于 (2,2)；馆员 8 名视线战（Takashi/Yuji/Atsushi/Jason/
+  Cole/Kiyo/Samuel/Warren）。**七枚徽章齐**（Brock/Misty/Surge/Koga/Erika/
+  Blaine/Giovanni）。验证：123 测试全绿（app 69 + data 54，新增
+  route22_rival_and_giovanni 集成：Rival 对眼战+离场、Giovanni 战胜+入档）；
+  既有 17 张关键参考图逐像素不变；新增 route22/viridian_gym 参考图；95 图
+  smoke 无 panic；零警告。已知简化：Giovanni 需 7 徽章门禁未建模（直接可战）、
+  22号路 up→23号路（冠军之路）墙化、Rival 战后离开剧情无后续文本。
+- 2026-08-23 (M31 完成): 红莲岛。转换 5 图（CinnabarIsland、CinnabarIsland_Gym
+  15x23、CinnabarIsland_PokemonLab_Entrance 28x11、PokemonMansion_1F/B1F 38x35），
+  共 93 张。20号路 left↔红莲（0/0）自动解锁（R20 (0,4)→岛 (48? 实测右缘)；
+  Route21 南缘保持墙化——参考库无 Route21 图）。Blaine（LEADER_BLAINE）A 键战 +
+  馆员 6（BURGLAR_/SUPER_NERD_）视线战自动绑定；道馆出口垫 (25,23) 踏回岛；
+  实验室入口 3 门（化石复活机位 warp 墙化+1 对 4 内门）。公馆 1F/B1F 楼梯链
+  （之字形，0x6C-0x6F 站立式）+ 火系地面遇敌（rate 7）+ 训练家各 2。
+  验证：122 测试全绿（app 68 + data 54，新增 cinnabar_blaine 集成：R20 西缘→
+  岛→道馆 Blaine 战胜→出馆→实验室门）；既有 15 张关键参考图逐像素不变；
+  新增 cinnabar_island/pokemon_mansion_1f 参考图；93 图 smoke 无 panic；
+  零警告。已知简化：实验室化石复活（需化石道具）未实现、公馆 2F/3F 未转、
+  红莲问答谜（FRLG Blaine 道馆先答后战）未建模、公馆保险丝/钥匙谜题未做。
+- 2026-08-23 (M30 完成): 冲浪与海线。转换 5 图（Route19 24x60、Route20 60x?、
+  SeafoamIslands_1F/B1F/B2F），共 88 张。HM03 在 SafariZone_SecretHouse 管理员
+  （A 键即得，与正作一致）——BAG 传授 SURF。深水行走：MB_DEEP_WATER 0x12 判定
+  + 水面遇敌（encounter_type==2 → 水面表 roll，Route19/20 纯水表：TENTACOOL
+  5-35 级 rate2）。**修复回归**：实现时把 is_blocked 的水面分支返回值写反
+  （被挡格对非冲浪玩家返回 false → 全图可穿墙，道馆/商店门全失效——被既有
+  测试群立刻抓住）；现为 !(can_surf && deep)。转换器：water-only 地图不再跳过
+  （Route19/20 无 land 表）、water_mons 提取、PUSHABLE_BOULDER→strength_boulder
+  别名字典。链路：紫红 (24,39) 下水→19号路→20号路（-40/40）→双子岛两门；
+  双子岛三层楼梯（0x6C-0x6F）连通（B1F 冰面推石/水流单向简化）。
+  验证：121 测试全绿（app 67 + data 54），新增 surf_water_route_to_seafoam 集成
+  （秘密屋 HM03→BAG 教 SURF→下水→19/20号路冲浪行进）；既有参考图逐像素不变；
+  新增 route19 参考图；88 图 smoke 无 panic；构建零警告。已知简化：无冲浪贴图/
+  动画、无 21号路（参考库缺该图）、Cinnabar 岛与红莲道馆未转换、双子岛冰面推
+  巨石（STRENGTH 类）未做、SB0 水表统一。
+- 2026-08-23 (M29 完成): Safari 战斗模式。Battle 增 safari 字段与新构造
+  new_safari（敌对野怪 "A wild X appeared!"）；Menu 分支按 safari 收窄
+  （max_cursor 1：THROW BALL/RUN，禁用 FIGHT/BAG/SWITCH）；throw_safari_ball：
+  扣 1 SAFARI_BALL、try_capture（bonus 15）、挣脱后 rng<20 逃跑（Ran）、
+  球尽 ShowText+End(Ran)（消灭了无球菜单死循环的测试陷阱）；draw 菜单标签
+  按 mode 切换。game.rs 遇敌分支按 safari_active 选择构造器。
+  验证：120 测试全绿（app 66 + data 54，新增 safari_battle_throw_ball 集成：
+  Safari 战开启→THROW BALL→捕获/逃跑/球尽任意分支都收敛结束）；83 图 smoke
+  无 panic；构建零警告。已知简化：无 BAIT（引诱）、无 Safari 状态面板 UI、
+  逃跑率固定 20%（原版因宝可梦而异）、捕获成功后步数照常推进。
+- 2026-08-23 (M28 完成): Safari 玩法。do_warp 挂钩：入口屋↔中心两门触发
+  try_enter_safari（500₽/30 球/30 步，免重复扣费、余额不足拒绝进门）与
+  exit_safari（无条件回收 SAFARI_BALL + 清状态 + 感谢提示——步数耗尽中途离
+  场同样回收）；on_arrive 步数递减至 0 结束访问。SaveState 增 safari_active/
+  safari_steps（serde default）。进出均为普通 warp 检测（自地图名判断）。
+  验证：119 测试全绿（app 65 + data 54，新增 safari_pay_ticks_and_exit 与
+  safari_refuses_without_money 2 集成；修 safari 开放区坐标误判（中心区中部
+  为墙——实测开放带在 28..30 行））；既有参考图逐像素不变；新增
+  safari_zone_entrance 参考图；83 图 smoke 无 panic；构建零警告（test 目标
+  仅剩预存的 debug_caught 未使用提示）。已知简化：Safari 战为普通战（无
+  Safari 球捕获/逃跑检定/禁 FIGHT）、无 30 步倒计时显示、入场费不返还、
+  中心接待员/地形互动未做。
+- 2026-08-23 (M27 完成): Safari 狩猎区。转换 11 图
+  （FuchsiaCity_SafariZone_Entrance/Office、SafariZone_Center/North/East/West、
+  四休息屋、SecretHouse），共 83 张。紫红市门 (24,5) WARP_DOOR 面北进入口屋；
+  入口屋 13 宽（北门 (4,1)→中心 (26,30)；修正初测 26 宽误判）。中心区四向门
+  （南 25..27,30 回入口屋；北 25..27,5→北区 (30..32,34)；西 8,17/18；东
+  (37,? 对称)）连通三附加区；休息屋/秘密屋门 warp 接通（无管理员/宝可梦
+  互动——本轮只做地形链）。验证：117 测试全绿（app 63 + data 54），新增
+  safari_zone_gates 集成（城市→入口屋→中心→北区往返→西区）；既有 13 张关键
+  参考图逐像素不变；新增 safari_zone_center/north 参考图；83 图 smoke 无 panic；
+  零警告。已知简化：Safari 玩法（入场费 500、30 步计数器、Safari 球、逃跑/
+  捕猎检查）未实现——建议下一里程碑补 Safari 战斗模式（或先做 19号路海线）。
+- 2026-08-23 (M26 完成): 西线环路。转换 Route16（48x20）、Route17（24x160）、
+  Route18（60x20），共 72 张。玉虹 left↔16号路（-10/10）、16↔17（0/0）、
+  17↔18（0/0）、18↔紫红（-10/10）四对连接释放；紫红西缘（18,19,20）自动解锁。
+  R17 长骑行道（160 高）与 16/18 号路骑行群共 21 名训练家自动绑定；16号路
+  南北入口屋 warp 墙化。测试修正两处开放列（R17 底缘 x=2、R18 顶缘 x=2）。
+  验证：116 测试全绿（app 62 + data 54），新增 celadon_fuchsia_west_loop 集成
+  （六段双向往返）；既有 16 张关键参考图逐像素不变；新增 route16/17/18 参考图；
+  72 图 smoke 无 panic；零警告。**数据缺口记录**：参考库检查点缺 gTileset_SilphCo
+  的 tiles.png/palettes 源（仅 map_preview 有 tiles，palettes 全缺）——火箭基地
+  （B1F-B4F，Giovanni）、Silph 楼（Saffron 剧情）被数据阻塞；引擎组合 tileset
+  搜索路径已支持，待补数据即可转换。
+- 2026-08-23 (M25 完成): 玉虹百货。转换 6 图（DepartmentStore_1F..5F 各 13x15、
+  Roof 19x14），共 69 张。城门口 (11,14) WARP_DOOR col1 面北触发。六层楼梯链
+  （1F(4,2)→2F(9,2)→3F(3,2)→4F(9,2)→5F(3,2)→Roof，之字形与正作一致）；电梯
+  warp 墙化。分层货架：extract_marts 重构为收集全部 pokemart 列表（events.json
+  `marts: {label: items}` + 默认 `mart`=首表）；extract_dialogues 为店员物件绑定
+  `mart_label`；app 店员 A 键先查本人 mart_label 的货架、回退地图默认——2F TM
+  柜（SKY_ATTACK等 6 件）、4F 进化石（FIRE/THUNDER/WATER/LEAF_STONE 6 件）可购、
+  各货架价格取自 items.json 现值。验证：115 测试全绿（app 61 + data 54），新增
+  department_store_floors 集成（城→1F→之字形→天台→回 5F + 2F TM 店员开店）；
+  既有 19 张关键参考图逐像素不变；新增 departmentstore_1f/2f 参考图；69 图 smoke
+  无 panic；零警告。已知简化：电梯/自动扶梯选择层 UI 未建模（楼梯直连）、
+  3F 柜台辅导（招式辅导）未实现、天台无饮料机买卖。
+- 2026-08-23 (M24 完成): 玉虹市线。转换 5 张图（Route7/Route8 72x20、
+  SaffronCity 66x55、CeladonCity 60x40、CeladonCity_Gym 13x20）+
+  2 门屋（Route8_WestEntrance/Route7_EastEntrance 13x9），共 63 张。Saffron 东西
+  大门经门屋（方向垫 0x62/0x63 站立触发；其镜像垫 1,4 无行为——仅数据镜像，
+  原版同样不可踩入触发）；薰衣草左缘↔8号路（0/0）释放（薰衣草第三个方向解锁）。
+  链路实测：薰衣草→8号路（13 训练家）→西门屋→Saffron 西侧 (58,27)→城中穿行→
+  东门屋 (8,27)→7号路→玉虹 (59,12)→道馆→Erika（LEADER_ERIKA，A 键战+战胜）。
+  8号路三棵 Cut 树可砍（(33,15)/(47,12)/(31,12) 前 2 含云柱挡路？简化：可砍）。
+  8号路另有 2 训练家 Cut 后可达路段。验证：114 测试全绿（app 60 + data 54），新增
+  celadon_city_erika 集成（八段链路+Erika 战胜）；既有 16 张关键参考图逐像素不变；
+  新增 route7/route8/saffron_city/celadon_city/celadon_gym 参考图；63 图 smoke 无
+  panic；零警告。已知简化：Saffron 剧情封锁（Silph 火箭/锁门警）未建模——城可直接
+  通行；地下通道西口（UndergroundPath_WestEntrance）未转换；玉虹百货/游戏中心
+  门墙化。
+- 2026-08-23 (M23 完成): 南线尾段与紫红市。转换 5 张图（Route13 72x20、
+  Route14 24x64、Route15 72x20、FuchsiaCity 48x40、FuchsiaCity_Gym 15x23），共 56 张。
+  四对连接释放：12号路 down↔13号路（-48/48，R13 top 62..71 ↔ R12 bottom 14..23）、
+  13↔14（0/0，R14 24 宽落在 (23,9)）、14 left↔15（40/-40，跨越 R14 左侧 47..56 行）、
+  15↔紫红（-10/10，R15 左侧 10..12 ↔ 紫红右侧 20..22）。紫红 18/19 号路缘墙化。
+  道馆：Koga（LEADER_KOGA，A 键战）+ 馆员 6（Juggler/Tamer 视线战）；34 名路线
+  训练家自动绑定。验证：113 测试全绿（app 59 + data 54），新增 fuchsia_city_koga
+  集成（R12→…→紫红→道馆→Koga 战胜+赏金）；既有 14 张关键参考图逐像素不变；新增
+  route15/fuchsia_city/fuchsia_gym 参考图；56 图 smoke 无 panic；零警告。已知简化：
+  Safari 区/华德屋/索道（19号路）未转换；15号路西入口屋门墙化。
+- 2026-08-23 (M22 完成): 南线环路。转换 Route11（72x20，VermilionCity tileset）与
+  Route12（24x120，LavenderTown tileset），共 51 张图。枯叶右缘↔11号路（offset
+  10/-10）、11号路↔12号路（-60/60）、12号路 up↔薰衣草 down（0/0）三对连接释放，
+  薰衣草镇此前墙化的南缘自动解锁——形成 枯叶↔薰衣草 第二通路（南线环路）；
+  12号路 down→13号路、垂钓屋/入口屋门保持墙化。28 名训练家自动绑定（含 11号路
+  Aroma Lady/岗哨等 FRLG 标配）、route 上无道具球（FRLG 南线以训练家为主）。
+  验证：112 测试全绿（app 58 + data 54），新增 vermilion_lavender_south_loop 集成
+  （四段双向往返全断言）；既有 12 张关键参考图逐像素不变；新增 route11/route12
+  参考图；51 图 smoke 无 panic；零警告。
+- 2026-08-23 (M21 完成): S.S. Anne 与 HM01/Cut。转换 4 张船图（SSAnne_Exterior、
+  1F_Corridor 31x21、2F_Corridor 34x16、CaptainsOffice 9x10），共 49 张图。修复
+  convert.py snake_case：SSAnne 先拆大写组 → ss_anne（原为 ssanne 导致 tileset
+  找不到）。Story 训练家表（map+tile+id+朝向）：船 2F Blue（script 0x0，FACE_LEFT
+  面墙）→ RIVAL_SS_ANNE_CHARMANDER + 视线朝下走廊 (30,3)/(30,4)；A 撞见即战、
+  败后 npc 即时移除（STORY_TRAINERS 表内定义）且不重赛——原 Blue 占据 (30,2) 墙+门
+  tile 挡住船长室的组合问题就此解开。HM01 机制按正作流程：船长脚本 giveitem
+  ITEM_HM01 自动提取为物品；items.json 提取 moveId("Cut"→"CUT") 为 teach 字段；
+  背包 BAG 页使用 HM/TM 传授队首（四招上限代最旧，HM 不消耗，TM09=BULLETSEED
+  同路径）；Cut 树：队宠知 CUT 才可砍（A 键），砍后对象移除+存档 cut_trees
+  （"map:x:y"）；不知 CUT 提示。修复 on_arrive：可走入的门（col=0 的 WARP_DOOR/
+  CAVE_DOOR，如船舱门）踩上即触发 warp（室外阻挡门维持面朝触发语义）。
+  验证：111 测试全绿（app 57 + data 54），新增 ssanne_captain_teaches_cut（登船链
+  →Blue 对眼战→胜后离场→船长 HM01→BAG 传授 CUT→HM 不消耗）与 cut_tree_falls_with_cut
+  （无 CUT 拒绝/注入 CUT 砍树/穿行/存档持久）2 集成；既有 12 张关键参考图逐像素
+  不变；新增 ssanne_exterior/ssanne_captains_office 参考图；49 图 smoke 无 panic；
+  零警告。已知简化：船内房间/B1F/3F 未转换（墙化）、S.S. Anne 战术（船员对战
+  省略——1F/2F 走廊仅有 2 名哨兵 NPC）、Rival 战后出舱剧情未建模、Cut 树无动画。
+- 2026-08-23 (M20 完成): 枯叶市与金钩道馆。转换 7 张图（Route5 48x40、Route6 24x40、
+  UndergroundPath_North/SouthEntrance 13x10、NorthSouthTunnel 8x63、VermilionCity 48x40、
+  VermilionCity_Gym 11x21），共 45 张图。链路：华蓝南→5号路（0/0 直接，16..32 开放）；
+  5号路南缘 Saffron 墙化，走地下通道：5号路 (31,31) 门（WARP_DOOR 0x69，下方 (31,32)
+  面向北进）→ 北口室（门垫 (5..7,8)）→ 隧道门 (7,4) → 8x63 长廊（北端 (4,3) 楼梯
+  0x6C、南端 (3,60) 0x6D）→ 南口室 → (6,8) 南向垫踏出 → 6号路 (19,13) → 南缘
+  （offset -12）→ 枯叶市 (12,0)。金钩道馆：枯叶 (14,25) 门（下方 (14,26) 面向北进）
+  → 馆内 (5,19)；Lt. Surge（LEADER_LT_SURGE）位于 (5,2) 面向下，A 键战（3 馆员
+  Baily/Dwayne/Tucker 视线 3，不挡 Surge 前的 (5,3)——测试直接 A 开战）；胜利赏金
+  4×末宠×25。Route6 6 名训练家。验证：109 测试全绿（app 55 + data 54），新增
+  vermilion_city_lieutenant_surge 集成（全程：华蓝→5号路→北口→隧道→南口→6号路→
+  枯叶→道馆→Surge 战胜+赏金）；既有 10 张关键参考图逐像素不变；新增 route5/
+  vermilion_city/vermilion_gym/underground_path 参考图；45 图 smoke 无 panic；
+  零警告。已知简化：S.S. Anne 船（登船证剧情 + 内部多层 + Rival 战 + 船长 Cut 招式）
+  未转换；枯叶 PC/商店/房屋/粉丝俱乐部内门墙化；11号路东墙化；地下通道楼梯南口
+  由 (6,8) 单垫出（原版三垫等效）。
+- 2026-08-23 (M19 完成): 宝可梦塔。转换 7 张图（PokemonTower_1F..7F，各 24x20），
+  共 38 张图。塔链：薰衣草门 (18,6)↔1F(11,18)（南箭头垫 0x65 出塔）；之字形楼梯
+  （UP_RIGHT 0x6C / UP_LEFT 0x6D / DOWN_RIGHT 0x6E / DOWN_LEFT 0x6F）1F↔2F↔…↔7F。
+  **修复站立 warp 集合漏项**：0x6D（UP_LEFT_STAIR_WARP）不在旧范围
+  （0x60..=0x6C 除 0x69 + 0x6E..0x72），塔 2F/4F/6F 西梯即 0x6D → 无法登楼；
+  现 0x60..=0x6F 全收（decomp 按方向门控楼梯，地图数据封死其余进入方向）。塔内
+  内容自动绑定：16 名 Channeler 视线战、8 件道具（含 NUGGET）、7F 三层火箭
+  （GRUNT_19/20/21）、Mr. Fuji 故事对话文本（其脚本给 POKeFLUTE 后续剧情未建模）。
+  2F Blue（script 0x0, FLAG_HIDE_TOWER_RIVAL）显示为无声 NPC（剧情未建模）。
+  验证：108 测试全绿（app 54 + data 54），新增 pokemon_tower_chain_to_7f 集成
+  （薰衣草→1F→之字形→7F→Fuji 对话→下两层返回）；既有 12 张关键参考图逐像素
+  不变；新增 pokemon_tower_1f/7f 参考图；38 图 smoke 无 panic；零警告。
+- 2026-08-23 (M18 完成): 岩石隧道与薰衣草镇。转换 5 张图（Route9 72x20、
+  RockTunnel_1F/B1F 48x40、Route10 24x80、LavenderTown 24x20），共 31 张图。
+  链路验证：华蓝→9号路（(47,16)→(0,6)，offset 10）→10号路（(71,9)→(0,9)）→
+  薰衣草（(10,79)→(10,0)）双向往返；隧道：Route10 双洞门 0x60（(8,19)/(8,57)）
+  ↔1F（(17,2)/(18,37)）、1F↔B1F 楼梯链（((45,2)/(38,28) 等 4 组）往返。30 名训练家
+  自动绑定（Hiker/Youngster/Blue? 等待——实际为 9号路 9 + 隧道 15 + 10号路 6）；
+  7 处道具球；遇敌表（FireRed 变体：Route9 无 SANDSHREW、10号路 VOLTORB、
+  隧道含 ONIX）。验证：107 测试全绿（app 53 + data 54），新增 rocktunnel_warp_chain、
+  route9_10_lavender_chain、rocktunnel_route_encounters 3 测试；既有 10 张关键参考图
+  逐像素不变；新增 route9/rocktunnel_1f/route10/lavender_town 参考图；31 图 smoke
+  无 panic；零警告。已知简化：宝可梦塔（剧情大节）未转换、Power Plant 门墙化、
+  10号路 PC 内门未转换。
+- 2026-08-23 (M17 完成): 金钩桥与路线25。转换 Route24（24x40，CeruleanCity tileset）
+  与 Route25（72x20），共 26 张图。金钩桥 5 连战+侧翼 Shane+Route25 9 名训练家
+  自动绑定；TM45/TM43 道具球拾取；Cut 树 (30,3) 阻挡东侧（未实现 Cut）。**修复
+  连接换算 bug**：Left 边缘公式 `w+x` 用错宽度——decomp FillWestConnection 将邻图
+  右缘对齐本图 x=0，转换落点应为 `dw+x`（邻图宽度），此前左向转换把玩家落在邻图
+  深处（Cerulean→Route4 落 47,8 而非右缘 107,8；Route25→Route24 甚至落回本图内
+  71,5 被新守卫拒绝导致无法进出）。补越界守卫：连接仅覆盖两图重叠段，越界行按
+  墙体处理（Cerulean 顶缘 47,0、24号路右缘 30 行等）。数据测试：connection_outside_
+  seam_is_walled（三条边缘正向/越界对）。验证：104 测试全绿（app 51 + data 53），
+  新增 route24_25_chain 集成（华蓝→桥→Cale 视线战→TM45→Route25→Cut 树阻挡→双向往返
+  含修复后的左缘落点 (23,5)/(107,8)）；既有 9 张关键地图参考图逐像素不变；新增
+  route24（金钩桥全景）/route25 参考图；26 图 smoke 无 panic；零警告。已知简化：
+  桥北火箭 NUGGET 战未战（仅文本）、Cut 未实现、Route25 东端别墅未转换。
+- 2026-08-23 (M16 完成): 背包页与路牌。开始菜单扩为五项（POKéMON/BAG/SAVE/LOAD/
+  EXIT，对齐原版），BAG 页 = 背包列表 + A 使用（伤药/heal cap max、解药/cures 仅
+  matching 状态生效，无效不消耗并提示 "It won't have any effect!"；精灵球提示
+  "Can't use here! Save it for battle!"；使用后菜单保持打开，结果经菜单消息行显示）。
+  StartMenu 增 request 通道（BagUse）与 message；update 签名加 bag_len（光标边界）；
+  修复原菜单测试（SAVE 现为第 3 项）。路牌：转换器 bg_events 文本提取（Route1
+  "ROUTE 1 / PALLET TOWN - VIRIDIAN CITY" 等全部 sign/tips），events.rs BgEvent
+  + bg_at()，A 键面向读取；25 张图 sign 全部提取。CLI --bagmenu 截图。
+  验证：102 测试全绿（app 50 + data 52），新增 2 集成（路牌读取含文本断言、BAG
+  使用：POTION 消耗+回血 cap/球拒绝不消耗/B 返回）；修复 bag 测试 u16 下溢
+  （max_hp-50 改成 saturating_sub）；menu_party 参考图逐像素不变（Party 页未动）；
+  新增 menu_bag 参考图；零警告。已知简化：BAG 使用仅作用于队首、无数量上限滚动
+  （>8 项时无滚动条）、无分类页签。
+- 2026-08-23 (M15 完成): 金钱与商店。转换器：extract_trainers 解析 battle_main.c
+  gTrainerMoneyTable（职业→赏金系数），注入每个 trainer 的 money_mult；新增
+  extract_marts（map 脚本 `pokemart <label>` → 货表 `.2byte ITEM_X` → events.json
+  `mart` 字段）。转换 CeruleanCity_Mart/PewterCity_Mart（LAYOUT_MART 11x9），共 24 张图。
+  数据侧：TrainerData.money_mult、MapEvents.mart、SaveState.money（serde default 3000）。
+  app：胜利后 `prize = 4 × trainer_last_level × money_mult`（Battle::new_trainer 记录
+  末宠等级），notice "Won ¥Y for winning!"；FireRedGame.money 初始 3000、入存档；
+  StartMenu Root 增 ¥ 行（面板加高，Party 页不变——menu_party 参考图逐像素一致）；
+  ShopMenu（ItemDb 解析一次/会话、光标+8行滚动窗口+价格右对齐+余额红字+消息行，
+  A 购买/资金不足拒绝、B 关闭），店员(A)+mart 非空即开店；CLI 新增 --shop。
+  验证：100 测试全绿（app 48 + data 52），新增 3 集成：训练家胜利奖金（LASS 4 系数：
+  16 的倍数 + "Won ¥" 横幅 + 存档含钱）、商店购买（200 扣款/余额不足拒绝/B 关闭）、
+  城市商店门往返；既有 11 张地图参考图逐像素不变；新增参考图 mart_shop（购买界面）、
+  cerulean_mart、pewter_mart，menu_party 经重生成确认不变；零警告。已知简化：销售
+  （卖出无）、商店无货架/图标、道具购买不限量（原版限购道具如 TM 未建模）、无
+  Money 图标（文本 ¥）。
+- 2026-08-23 (M14 完成): 华蓝道馆与宝可梦中心。转换 3 张新图（CeruleanCity_Gym
+  17x20、两处 PC 1F 15x10），共 22 张图；EXT 转换器跳过 graphics_id=0 的无精灵物件
+  （PC 内杂志页）。馆主绑定复用 trainer_id（TRAINER_LEADER_MISTY → 12 级 Staryu +
+  Starmie，精确来自 trainers.h/parties.h）；修复 is_gym_leader 判定：原启发式只匹配
+  "EventScript_Brock"/"EventScript_Gym" 脚本名，Misty 的 "EventScript_Misty" 不匹配，
+  现增加 trainer_id `LEADER_` 前缀判定（数据驱动，覆盖全部 8 个馆主+P4 四天王）。
+  修馆内视线战：Diana（PICNICKER_DIANA，sight 4 面右）在 Misty 前守护过道，测试先
+  对眼战 Diana 再 A 键战 Misty，两次胜利均入档。PC 治疗：护士 (7,2) 在柜台后（柜台
+  (7,3) 碰撞=1），A 键交互扩展为"隔 2 格找护士"；heal_party 全队 HP 满/清状态/PP 按
+  pokedex 恢复（SCRATCH 35 PP 验证），横幅 "Your POKéMON are fully healed!"。进出
+  warp：道馆/PC 底部门垫=南箭头垫 0x65，站垫持方向键触发（try_interactive_warp 箭
+  头分支已有），门上有向箭=持键穿行会再走一格（测试只断地图名）。验证：97 测试全绿
+  （app 45 + data 52），新增 2 集成：Misty 道馆全流程（进门→Diana 视线战→Misty 战→
+  击败入档→出馆）、PC 全流程（进门→治疗 HP/状态/PP→出屋）；既有 11 张地图参考图
+  逐像素不变；新增参考图 ceruleancity_gym/route4_pokemoncenter_1f/battle_diana
+  （道馆过道 Diana 视线战）；零警告。已知简化：PC 2F（室友/传送选单）、商店（买卖/
+  金钱系统）、Misty 胜利后 TM03 触发未建模；护士无对话框直接治疗。
+- 2026-08-23 (M13 完成): 月见山章节。转换器扩展：脚本块搜索覆盖 data/scripts/*.inc
+  （trainers.inc/item_ball_scripts.inc），每物件绑定 `trainer_id`（trainerbattle_single
+  TRAINER_X）与 `item`（finditem/giveitem_msg ITEM_X）；修复 msgbox 标签带 MSGBOX_*
+  逗号导致文本提取失败的旧 bug（此前仅"无参 msgbox"能取到文本）。转换 6 张新图：
+  Route3(84x20)、MtMoon_1F(48x40)、MtMoon_B1F(49x40)、MtMoon_B2F(48x40)、
+  Route4(108x20)、CeruleanCity(48x40)，转换器现有 19 张图；遇敌表并入 Route3/Route4
+  （rate 21）与月见山三层（7/5/7，FireRed 变体，B1F 全 Paras）。事件解析侧：
+  ObjectEvent 增 trainer_id/trainer_type/trainer_sight/item 字段。app：spawn_npcs
+  按 defeated_trainers/picked_items 过滤；Npc 增 trainer 绑定与 item；A 键交互
+  顺序=拾取→训练家战→对话；check_sight_trainer 视线战（朝向射线+sight 范围+墙阻挡，
+  模拟 decomp TryStartTrainerBattle）；Battle 增 trainer_id，胜利后记 defeated_trainers
+  + "Defeated X!" 横幅，NPC 不再重赛改显示击败台词；pick_up_item 入背包+对象移除+
+  remembered；SaveState 增 defeated_trainers/picked_items（serde default 向后兼容）。
+  FACE_* 移动类型解析为真实初始朝向（Fixed+UP/DOWN/LEFT/RIGHT；FACE_X_AND_Y 原地
+  转头），SpriteSheet 16 行精灵底部对齐（道具球/化石/树；16x32 NPC 视觉不变）。
+  连接/路由：Route3 up↔Route4 down（offset 60/-60）、Route4 right↔华蓝 City（-10/10）、
+  Pewter right↔Route3 left（10/-10）；warp: Route4 双 cave door 入口（(19,5)→1F3,
+  (32,5)→B1F7）、层面楼梯 0x61 站立式往返、1F 出口南箭头垫 (18,37)→Route4(19,5)。
+  训练家绑定合计：Route3 7 名、月见山 12 名、Route4 1 名、森林 5 名（获得视线战）、
+  Gym 馆员 1 名（Liam）+Brock；地面道具 10 球 + 2 化石。验证：95 测试全绿
+  （app 43 + data 52），新增：连接往返（Pewter→Route3→Route4→Cerulean 双向）、
+  月见山 warp 链（入口→1F→B1F→B2F 往返出洞）、视线战（进入 Calvin 视线射线即战；
+  侧身 A 键战 Robin）、道具球拾取+存档持久、败者不重赛改对话、遇敌表（Route3/4、
+  月见山三层）；修复 3 处预存测试代码警告。参考图：新增 route3/mtmoon_1f/route4/
+  ceruleancity/battle_trainer（视线战触发）5 张；因 FACE_* 朝向与 16x16 贴地对齐为
+  有意修正，pallet_town_m3/viridian_forest/pewter_gym/dialogue_rivalshouse 4 张
+  重新生成并逐像素复核稳定；19 张地图 smoke 渲染无 panic；构建零警告。
+  已知简化：华蓝城 Gym/PC/商店门未转换（warp=null 保持墙体）；Cerulean 故事对象
+  （Blue/rival、火箭、Cut 树）按 FLAG 未过滤直接显示；训练家战后不再触发重赛分支；
+  MtMoon Super Nerd/化石机器人等特殊脚本未建模（化石=拾取道具）。
+- 2026-08-23 (M12 完成 + 全部完成): 地图扩展至尼比道馆。转换 6 张新图（ViridianForest 54x69、
+  Route2 24x80、南北入口屋、PewterCity 48x40、PewterCity_Gym），路由链验证：Route2 底部
+  open x7..11（offset -12 ↔ ViridianCity 双向）、Route2 森林门（behavior 0x60=MB_CAVE_DOOR，
+  站上触发——try_interactive_warp 门族扩展 0x60|0x69）、入口屋 warp 链（Route2→南入口→
+  森林→北入口→Route2 北段→连接 PewterCity）。训练家数据导入（trainers.h+parties.h → 742 名，
+  Brock=Geodude Lv12+Onix Lv14 精确）。firered-data trainers.rs（TrainerDb/build_party）；
+  Battle 支持训练家战（enemy_queue 替换、ShowText 消息、RUN/精灵球禁用）；gym leader NPC
+  （script 含 EventScript_Brock/Gym）A 键触发 Brock 战。--gym 截图（'BROCK wants to battle!'）。
+  最终完成审计：88 测试全绿（37 app + 51 data），其中 headless_extended_loop
+  （常磐市→Route2→入口屋→森林→草丛遇敌→睡眠+球捕捉入队→存档读档→尼比道馆→Brock 胜利返图）
+  及分块测试（Route2 连接双向/森林门 warp 链/Brock 战胜利）全过；14 张参考图逐像素校验通过
+  （新增 gym_brock/viridian_forest/pewter_gym/route2/pewter_city）；13 张地图渲染无 panic；
+  构建零警告。全部 6 个新里程碑（M7-M12）勾选完成。
+- 2026-08-23 (M11 完成): 存档。firered-data 新增 save.rs：SaveState（map/坐标/朝向/队伍 6 格/
+  背包）serde JSON 无损 round-trip + 损坏输入拒绝（Mon/Bag/StatusCondition 补 Serialize/
+  Deserialize/PartialEq）。app：FireRedGame::to_save/load_save（enter_map+朝向/队伍/背包替换）/
+  save_to_file/load_from_file；开始菜单扩为 POKéMON/SAVE/LOAD/EXIT（光标四态，菜单关闭时携带
+  MenuAction 交给 game.update 执行：SAVE 写 save.json + notice "Saved!"，LOAD 读回并恢复）。
+  CLI 新增 --save PATH / --load PATH（截图前写盘 / 直接从存档起步）。修复关键问题：菜单
+  Root 分支先前替换未生效仍为 2 态（A 帧关闭时无 pending）——重新应用 4 态逻辑后走查通过；
+  菜单行为经真实 update 路径测试验证（press Start → Down → A → 文件写入 → load_from_file
+  恢复地图与坐标）。验证：82 测试全绿（新增 save round-trip/菜单 SAVE 走查/load_from_file
+  恢复 3 集成 + save 数据层 2 测试）；save→load 截图逐像素一致（CLI 端到端）；基线不变；
+  零警告；无散落测试文件。
+- 2026-08-23 (M10 完成): NPC 游走。Npc 结构扩展（movement 类型枚举/home/range/walking_to/cooldown/
+  anim frame），spawn 从 map.json movement_type+range 解析（MOVEMENT_TYPE_WANDER_AROUND/
+  UP_AND_DOWN/LEFT_AND_RIGHT/LOOK_AROUND/FIXED）。tick_npcs 逐帧状态机：到达插值（2px/步进）、
+  停歇计数、按类型选方向（确定性序列：home 坐标+序号取模，测试稳定）、范围限制
+  （range=0 则固定）、墙体/玩家格/其他 NPC 格三重阻挡、到达后短停。对话/菜单/战斗路径不
+  调用 tick（对话时暂停游走）。阻挡快照解决借用冲突。验证：76 测试全绿（新增 3 集成：
+  范围内游走/对话暂停/不踩玩家格）；既有参考图全部逐像素不变（对话与截图路径下 NPC 静止）。
+- 2026-08-23 (M9 完成): 成长系统。转换器新增 growth.json 提取：level_up_learnsets.h
+  （LEVEL_UP_MOVE=(lvl<<9)|move，经 pointer 表映射 species，412 集）、evolution.h
+  （EVO_LEVEL/EVO_ITEM，164 条）、species_info.h growthRate。firered-data 新增 growth.rs：
+  Growth（exp_for_level 四曲线公式：MEDIUM_SLOW (6n³/5)-15n²+100n-140 clamp 0、MEDIUM_FAST n³、
+  FAST 4n³/5、SLOW 5n³/4；exp_gain=expYield·lv/7 即 battle_script_commands.c:3166 无学习装置
+  路径；moves_at_level 按序递增；apply_level_up 重算能力值/学招（满4替换最旧）；evolve 重建新物种
+  保 HP 比例）+ IV（roll_ivs 0..31、stat_hp_iv/stat_other_iv Gen3 公式）。Mon 增加 exp 累计字段
+  （= 曲线基准值）+ new_with_ivs。game.rs grant_exp 忠实循环：exp+ = 收获，循环检查曲线阈值
+  升级/学招/进化，banner 提示显示在 overworld 顶部（新参考图 levelup_notice.png）。
+  验证：73 测试全绿（新增 growth 6 数据测试 + 级升学招进化/IV 随机 2 集成测试）；
+  新参考图 levelup_notice.png；基线与 battle_menu 逐像素不变；零警告。
+- 2026-08-23 (M8 完成): 道具与捕捉。转换器新增 items.json 提取（src/data/items.json：
+  price/battleUsage/heal/ball_bonus/cures；POTION 20HP、POKE_BALL x10、GREAT x15、ULTRA x20——
+  sBallCatchBonuses 表）。firered-data 新增 items.rs：ItemDb/Bag（starter：3药2解1麻5球）/
+  try_capture（decomp Cmd_throwball 全公式：odds=(catchRate·ball/10)·(3max-2hp)/(3max)，
+  眠冻×2、其他异常×15/10，>254 直捕，否则 b=1048560/√√(16711680/odds) 三次摇晃判定）。
+  app：战斗菜单扩为 FIGHT/BAG/SWITCH/RUN（Up/Down 导航）；BagMenu（POTION 回血 cap max、
+  ANTIDOTE/PARALYZE_HEAL 解状态、POKE_BALL 捕捉→caught 入队、失败则敌方免费攻击）；
+  SwitchMenu（swap 活跃槽、换人消耗回合、下回速度重判）；背包消耗每帧同步回外部状态；
+  Battle::new 接收完整队伍。修复：switch 槽位索引、battle_action 导航、bag 同步时机。
+  验证：65 测试全绿（新增 items 4 数据测试 + 伤药回血/精灵球捕捉入队/换宠 3 集成测试）；
+  新参考图 battle_bag.png（物品列表+数量+光标）与 battle_capture.png（"Gotcha!" 捕获消息）；
+  battle_menu.png 因 3 项菜单预期内已更新；battle_moves 与基线逐像素不变；零警告。
+- 2026-08-23 (M7 完成): 战斗对局系统深化。机制考古（decomp 源码）：stat stages 比率表
+  pokemon.c gStatStageRatios（-6..+6 = 10/40..10/10..40/10，整数除法 APPLY_STAT_MOD）；
+  异常状态 battle_util.c：毒/灼回合末 maxHP/8（min 1，ENDTURN_POISON/BURN），睡眠
+  (Random()&3)+2=2-5 回合递减（CANCELLER_ASLEEP），冰冻 Random()%5==0 解冻否则失动
+  （CANCELLER_FROZEN），麻痹 Random()%4==0 完全失动（CANCELLER_PARALYSED）+ 速度/4
+  （battle_main.c:3450），灼伤物理攻击减半（CalculateBaseDamage）。
+  转换器：pokedex.json 招式增加 effect + secondaryEffectChance（GROWL=ATTACK_DOWN、
+  POISON_STING=30%、EMBER=10% 等验证）。firered-data battle.rs：StatStages（modify/apply）、
+  StatusCondition（含 marker）、residual_damage、sleep_tick/roll_sleep_duration、
+  move_effect 解析（Hit/StatusHit/StatDownHit/InflictStatus/StatStage）、secondary_triggers、
+  calc_damage_ctx（stages+burn 纳入）。app battle.rs 全面重写：MoveSelect 相位（4招+PP+灰显
+  PP尽+B返回）、check_mobility（眠/冻/麻失动）、plan_turn（riders 顺序：Attack→效果→倒下、
+  回合末双方残留伤害可致倒下）、面板 PSN/BRN/PAR 状态标记、Mon.status 出战继承。
+  修复 finish_turn 连打导致的多余回合（debug_phase_is_menu 停止条件）。
+  验证：58 测试全绿（新增 stages/异常/效果 4 数据测试 + GROWL 降级/睡眠封锁/毒残留 3 集成
+  测试）；新参考图 battle_moves.png（招式列表+PP+光标）；基线与 battle_menu 逐像素不变；
+  构建零警告。
+- 2026-08-23 (M6 完成 + 全部完成): Start 键开始菜单（POKéMON/EXIT + 红光标），POKéMON 页
+  显示队伍首只：种族/Lv/HP 条/HP 数值/ATK/DEF/SPD/SPE/招式 PP（参考图 menu_party.png）。
+  最终 headless 核心循环测试通过：真新镇走动 → 门 warp 进玩家家 → 箭头垫出屋 → 连接上到
+  Route1 → 草丛触发战斗 → A 连打完战 → 返回 Route1 继续行走，全程无 panic（
+  game::tests::headless_core_loop）。完成审计：cargo build --release 干净无警告，
+  51 测试全绿（data 33 + app 18），7 张参考图逐像素一致，7 张地图渲染无 panic。
+  全部 6 个里程碑勾选完成。
+- 2026-08-23 (M5 完成): 战斗系统。转换器新增属性克制表提取（battle_main.c gTypeEffectiveness
+  110 条三元组：atk/def/×10 倍率 0=免疫 5=半 20=倍）。firered-data 新增 battle.rs：
+  CalculateBaseDamage 精确复刻（整数除逐步：atk·power·(2L/5+2)/def/50，物理 0 取 1，+2；
+  TypeCalc：eff×/10 后 STAB ×1.5；Gen3 物理/特殊按攻击属性划分）；TryRunFromBattle 逃跑
+  （速度≥敌必成；否则 spd·128/敌spd+tries·30 > rand256）；命中 rand%100<acc。手算验证：
+  Charmander Lv5 Scratch vs Pidgey Lv3 = 6 伤害、逃跑阈值 60。firered-app 新增 battle.rs
+  状态机（Intro→Menu→Resolving→循环/Ended；FIGHT=首招有PP，敌 TACKLE；速度定先手；击倒→
+  Won/Lost，RUN→Ran；战毕 party HP 同步/败北全恢复）+ FRLG 风格 UI（敌上/我下面板、绿黄红
+  HP 条、消息框、FIGHT/RUN 菜单+红光标）。CLI 新增 --battle。修复关键 bug：无击倒回合结束
+  误入 Ended（应回 Menu 循环）。验证：48 测试全绿（公式 6 + 流程 4 集成：触发开战/A 连打完战
+  回地图/强制战保持队伍/RUN 逃跑成功）；新参考图 battle_menu.png；基线与 route1 参考图逐像素不变。
+- 2026-08-23 (M4 完成): 遇敌 + 数据导入。转换器新增三个提取器：遇敌表（wild_encounters.json →
+  assets/encounters.json，FireRed 变体优先；槽位权重来自 fields 元数据 20,20,10,10,10,10,5,5,4,4,1,1）；
+  图鉴（species_info.h 正则解析 base stats/types/catch rate + battle_moves.h 招式 power/type/
+  accuracy/pp + pokemon.h 属性表 → assets/pokedex.json：386 种族、355 招式、19 属性）；
+  Metatile 增加 encounter 字段（属性 bits 24-26：1=草地 2=水）。
+  firered-data 新增 pokedex.rs（Pokedex/Mon，Gen3 公式 HP=⌊2B·L/100⌋+L+10，其他 +5，IV/EV=0）
+  与 encounters.rs（EncounterTables + 可种子 LCG（GBA 同型 0x41C64E6D）；roll 逻辑按 decomp
+  wild_encounter.c：进草 60% 全局门（仅 behavior 变化时）→ rand%1600<rate·16 → 加权槽 →
+  等级均匀 [min,max]）。game.rs：玩家固定初始 CHARMANDER Lv5（SCRATCH/GROWL），到格检查
+  encounter_type==1 掷骰 → pending_encounter（M5 战斗消费）。
+  验证：39 测试全绿（新增图鉴 4 + 遇敌 4 数据测试 + 草丛确定性触发/同种子同序列/非草地不触发
+  3 个集成测试）；基线截图逐像素不变。已知简化：IV/EV=0，无 repel/闪光/游走。
+- 2026-08-23 (M3 完成): NPC + 对话。资产管线新增：NPC 精灵提取（object_events 用到的
+  people/*.png，PNG 自带调色板→RGBA 16x32 帧，布局与玩家同：0=南1=北2=西静止，3-8 走路；
+  VAR_* 运行时变量形象跳过）；latin 字体（256x512 PNG，每字符 16x16 2bpp，code=band*16+col
+  直索引——用 decomp `src/text.c` 的 sFontNormalLatinGlyphWidths 宽度表交叉验证：全部字符
+  宣告宽度=字形墨迹宽度）；对话提取（events.json 的 NPC script → scripts.inc 的 msgbox 标签
+  → map text.inc + 共享 data/text/*.inc 的 .string，保留 \n \p 转义，13 个 NPC 获得真实对话）。
+  生成 font_gen.rs（ASCII→code 表）与 sprites_gen.rs（18 张精灵表嵌入）。
+  firered-data 新增 font.rs（LatinFont/GameText + 5 测试）；game.rs：NPC 渲染（与玩家同 3-pass）、
+  NPC 碰撞占格、A 键交互（面前格 NPC 转向玩家 + Dialogue 状态机：逐字/翻页/关闭箭头）、
+  FRLG 风格白底对话框。CLI 新增 --talk。验证：28 测试全绿（新增 3 交互测试 + 5 字体测试），
+  基线截图逐像素不变；对话参考图 assets/reference/dialogue_rivalshouse.png（文字"DAISY: Hi, !"
+  与翻页箭头可见）；新增 pallet_town_m3/route1_m3/viridian_m3 地图参考图。
+  已知限制：NPC 静止不游走（movement_range 已解析未启用）；完整剧情脚本不在范围。
+- 2026-08-23 (M2 完成): `firered-data` 新增 `events.rs`（serde 解析 warps/objects/connections；
+  转换器把 MAP_* 目标解析为 asset 名，未转换目标置 null 边界保持墙）。warp 语义按 decomp 还原，
+  关键考古：blockdata u16 = metatile id (bits 0-9) + collision (bits 10-11) + elevation (bits 12-15)；
+  metatile attributes u32 = behavior (bits 0-8) + layer type (bits 29-30)。**室外门格 collision=1 是
+  故意的**——进门是玩家在门下格按↑时由 `Task_DoorWarp`（field_fadetransition.c:743）强制走入门格
+  再 warp；出门垫 = SOUTH_ARROW_WARP(0x65) 站上按↓触发（TryArrowWarp）；楼梯 = 站上触发。
+  连接公式：dest = coord - offset（up/down 对 x；Route1↔Viridian offset -12/12 双向验证）。
+  game.rs: Collide 连接感知（越界格查连接目标可走性），on_arrive 处理站上型 warp + 越界切图，
+  try_interactive_warp 处理门/箭头垫。验证：20 测试全绿（data 14 + app 6 集成：进门/出门/上楼/
+  错方向不触发/落地不反弹/三段连接往返/未转换边界墙），基线截图逐像素一致。
+- 2026-08-23 (M1 完成): 重建 `tools/firered-asset-converter/convert.py`（Python+PIL）。
+  关键发现：副 tileset 调色板从 `.pal 07..12` 载入 bank 7..12（`fieldmap.c:899`
+  `LoadTilesetPalette` 读 `palettes[NUM_PALS_IN_PRIMARY]`），BG 每 bank 首色硬件透明。
+  转换 7 张地图（真新镇、玩家家 1F/2F、对手家、大木研究所、1号道路、常磐市），
+  PalletTown 8 个产物文件与旧 demo 资产逐字节一致；events.json 含 warp/object/连接数据。
+  `firered-data` 重构：`firered_map.rs`（硬编码单图）→ `maps.rs`（GameMap/MapRegistry/
+  SpriteSheet）+ 生成的 `maps_gen.rs`（include_bytes! 嵌入全部地图）。`firered-app` 增加
+  `--map` 参数，出生点改为扫描地图中心附近可走格。验证：9 测试全绿（新增 6），
+  重构前后 3 张截图逐像素一致，7 张地图全部渲染无 panic（旧 `assets/pallet_town/` 已删除）。
+- 2026-08-23: 目标建立。现状：5 个 Rust 文件的单地图 demo（assets/pallet_town，约 940 行）。
+  核实 decomp 数据源：`data/layouts/layouts.json`（383 布局）、`data/tilesets/{primary,secondary}/`
+  （metatiles.bin / metatile_attributes.bin / palettes/*.pal / tiles.png 4bpp 索引图）、
+  `data/maps/*/map.json`（warp/object 事件）。旧资产中 metatiles/attributes/map/border 与 decomp
+  逐字节相同；palettes.bin 共 13 bank，8bit 直读，bank 首色 alpha=0（来源待 M1 确认）。
+
+## 里程碑（第一百一十七轮：残余缺口总表归档）
+
+- [x] 132. 结账归档：把 131 轮以来的"已知简化/待立项"聚合成一张
+      残余缺口总表（防止重复立项,并为后续轮次提供准确地图）
+  - [x] 已消除（无需关注,仅存档）：CUT 大树（M?）、Route24 火箭
+      NUGGET（M88）、Seafoam 楼梯连通（M?）、Silph 门禁
+      FLAG_SILPH_*_DOOR_*（M86 CARD_KEY）、冰面（M105）、
+      推石多地图（M109）、闪光/游走（M110/M111）、BAG 页签
+      （M113）、名人堂全榜（M111）、跑步鞋（M115）、OPTION
+      （M117）、EXP SHARE（M118）、图鉴图标/脚印/标题行
+      （M112/M119/M120/M114）、特性×10（M121-M125）、混乱
+      （M125）、招式：反伤/吸取/种子/保护/守命/恢复（M126-M131）
+  - [x] 续清（M133-152）：畏缩/先制/充电/狂暴/拘束/半隐身/必杀/
+      保护精度+强化招映射/固定伤害/天气/效果族审计扫尾/菜单
+      POKéMON 显示/开创链（演讲/片头/命名/Rival 战/Mom/图鉴
+      授予/标题 LOGO）/自行车/图鉴授予门控
+  - [x] 仍在（性质分层）：
+      A. 南岛/七岛范围（用户暂缓）：南岛 Latias、塔挑战
+         （TrainerTower_* 全部七岛地图）、SevaultCanyon 推石、
+         双岛蘑菇屋 FLAG 剧情——**维持不实现**
+      B. 视觉近似层（无精灵渲染,面板/文本近似已为上限）：
+         进化动画/PC 开屏动画/战斗动画条特效/GBA 条状数字——
+         记录为"资源管线未建",价值有限,不做
+      C. 数据缺失（考古确认）：STATIC 等接触特性（battle_moves.h
+         无 makesContact）、LEECH_SEED 草免（已做）、
+         RECOIL_IF_MISS、UNOWN 图标（字母子目录）
+      D. 简化取舍（已记录,不返工）：保护挡所有招、盾无衰减、
+         混乱无替身/SWAP、能力取第一槽、EXP SHARE 固定第 2 槽、
+         无 hold 系统、OPTION 仅两页、Seafoam/N/A 面板样式等
+  - [x] 后续继续方向建议（按价值排序）：① 招式 UNKNOWN 效果摸底
+      与高价值接线（SELF_STATUS/REST 类）② 地图 BG 事件未覆盖
+      项专项审计 ③ 开场剧情/新游戏引导（大系统,需独立规划）

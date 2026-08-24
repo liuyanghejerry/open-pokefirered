@@ -1,0 +1,350 @@
+//! Map events parsed from converted decomp `events.json`: warps, NPC objects,
+//! and map connections.
+//!
+//! Warp semantics follow the decomp: a warp event occupies one metatile; the
+//! player entering that tile is teleported to `dest_warp_id`-th warp *of the
+//! destination map*, standing on that warp's tile. Connections are the seamless
+//! map edges (routes/cities): walking off the map edge transfers to the
+//! neighboring map at `coord - offset` (see [`resolve_connection`]).
+
+use serde::Deserialize;
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct WarpEvent {
+    pub x: i32,
+    pub y: i32,
+    #[serde(default)]
+    pub elevation: u8,
+    /// Asset map name; `None` when the destination wasn't converted (skip).
+    pub dest_map_name: Option<String>,
+    pub dest_warp_id: usize,
+}
+
+/// map.json `flag` is either a "FLAG_HIDE_*" string or `0` — map to
+/// `None` in the unlikely numeric case.
+fn de_flag<'de, D>(d: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let v = Option::<serde_json::Value>::deserialize(d)?;
+    Ok(v.and_then(|v| match v {
+        serde_json::Value::String(s) if s != "0" => Some(s),
+        _ => None,
+    }))
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct ObjectEvent {
+    #[serde(default)]
+    pub local_id: Option<String>,
+    pub graphics_id: String,
+    pub x: i32,
+    pub y: i32,
+    #[serde(default)]
+    pub elevation: u8,
+    #[serde(default)]
+    pub movement_type: String,
+    #[serde(default)]
+    pub movement_range_x: u8,
+    #[serde(default)]
+    pub movement_range_y: u8,
+    /// NPC script label (e.g. `..._EventScript_Brock`).
+    #[serde(default)]
+    pub script: String,
+    /// First `msgbox` text of the NPC's script (decomp dialogue, escapes
+    /// preserved: `\n` line break, `\p` page break).
+    #[serde(default)]
+    pub text: Option<String>,
+    /// Trainer bound to this object (`trainerbattle_single TRAINER_X` in its
+    /// script) — `Some` for map trainers and gym leaders.
+    #[serde(default)]
+    pub trainer_id: Option<String>,
+    /// TRAINER_TYPE_* verbatim from map.json (`TRAINER_TYPE_NORMAL` = sight
+    /// battle; `TRAINER_TYPE_NONE` = plain NPC).
+    #[serde(default)]
+    pub trainer_type: String,
+    /// Sight range for eye-contact battles (`trainer_sight_or_berry_tree_id`).
+    #[serde(default, rename = "trainer_sight_or_berry_tree_id")]
+    pub trainer_sight: String,
+    /// Ground item from `finditem ITEM_X` / `giveitem_msg ... ITEM_X` (item
+    /// balls, fossils).
+    #[serde(default)]
+    pub item: Option<String>,
+    /// `pokemart <label>` of this clerk's own script, if any.
+    #[serde(default)]
+    pub mart_label: Option<String>,
+    /// FLAG_HIDE_* mirror from map.json (string, or 0 when unset).
+    #[serde(default, deserialize_with = "de_flag")]
+    pub flag: Option<String>,
+}
+
+impl ObjectEvent {
+    /// Asset sprite name: `OBJ_EVENT_GFX_WOMAN_1` -> `woman_1`.
+    pub fn sprite_name(&self) -> String {
+        self.graphics_id
+            .trim_start_matches("OBJ_EVENT_GFX_")
+            .to_lowercase()
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectDir {
+    #[serde(rename = "up")]
+    Up,
+    #[serde(rename = "down")]
+    Down,
+    #[serde(rename = "left")]
+    Left,
+    #[serde(rename = "right")]
+    Right,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Connection {
+    pub direction: ConnectDir,
+    pub offset: i32,
+    /// Asset map name; `None` when the neighbor wasn't converted (edge walled).
+    pub map_name: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct BgEvent {
+    /// "sign" / "hidden item" / ...
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    pub x: i32,
+    pub y: i32,
+    #[serde(default)]
+    pub script: String,
+    /// First `msgbox` text of the sign's script.
+    #[serde(default)]
+    pub text: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct MapEvents {
+    #[serde(default)]
+    pub warps: Vec<WarpEvent>,
+    #[serde(default)]
+    pub objects: Vec<ObjectEvent>,
+    #[serde(default)]
+    pub coord_events: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub bg_events: Vec<BgEvent>,
+    #[serde(default)]
+    pub connections: Vec<Connection>,
+    /// Shop stock (`pokemart` label) in this map, item ids in order.
+    #[serde(default)]
+    pub mart: Vec<String>,
+    /// Every shop list in the map's scripts: label -> item ids.
+    #[serde(default)]
+    pub marts: std::collections::HashMap<String, Vec<String>>,
+}
+
+/// Connection edge as seen from one map (its side + the neighbor).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectionEdge {
+    pub dir: ConnectDir,
+    pub offset: i32,
+}
+
+impl MapEvents {
+    pub fn parse(json: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    /// The warp event whose tile is `(x, y)`, if any (elevation ignored — FireRed
+    /// interior door mats are elevation 3, door tiles outside are 0).
+    pub fn warp_at(&self, x: i32, y: i32) -> Option<&WarpEvent> {
+        self.warps.iter().find(|w| w.x == x && w.y == y)
+    }
+
+    /// The `id`-th warp's tile (where a warp into this map places the player).
+    pub fn warp_tile(&self, id: usize) -> Option<(i32, i32)> {
+        self.warps.get(id).map(|w| (w.x, w.y))
+    }
+
+    /// A bg event (sign / tips) at `(x, y)`, if any.
+    pub fn bg_at(&self, x: i32, y: i32) -> Option<&BgEvent> {
+        self.bg_events.iter().find(|b| b.x == x && b.y == y)
+    }
+
+    pub fn connection(&self, dir: ConnectDir) -> Option<&Connection> {
+        self.connections.iter().find(|c| c.direction == dir)
+    }
+}
+
+/// Resolve walking off `map` (sized `w`×`h`) at `(x, y)` into a destination
+/// `(map_name, dest_x, dest_y)` via a connection, if that edge has one.
+///
+/// The decomp places the neighbor so that its coordinate `0` lines up with this
+/// map's coordinate `offset` along the shared edge — equivalently
+/// `dest = coord - offset`. `dest_dims` resolves a neighbor's `(w, h)` (used to
+/// fold the across-edge coordinate back into the destination map). Unreachable
+/// (`None` map_name) neighbors return `None` (edge stays walled).
+pub fn resolve_connection(
+    ev: &MapEvents,
+    w: i32,
+    h: i32,
+    x: i32,
+    y: i32,
+    dest_dims: &dyn Fn(&str) -> Option<(i32, i32)>,
+) -> Option<(String, i32, i32)> {
+    let (dir, along) = if y < 0 {
+        (ConnectDir::Up, x)
+    } else if y >= h {
+        (ConnectDir::Down, x)
+    } else if x < 0 {
+        (ConnectDir::Left, y)
+    } else if x >= w {
+        (ConnectDir::Right, y)
+    } else {
+        return None; // inside the map — not a connection transition
+    };
+    let conn = ev.connection(dir)?;
+    let name = conn.map_name.as_ref()?;
+    let (dw, dh) = dest_dims(name)?;
+    let (nx, ny) = match dir {
+        // across-edge coordinate: up/left cross at -1, -2, ...; down/right at 0, 1, ...
+        // For left the neighbor's last column is adjacent to our x=0, so the
+        // transfer lands at dest_width + x (not our own width).
+        ConnectDir::Up => (along - conn.offset, dh + y),
+        ConnectDir::Down => (along - conn.offset, y - h),
+        ConnectDir::Left => (dw + x, along - conn.offset),
+        ConnectDir::Right => (x - w, along - conn.offset),
+    };
+    // The seam only spans the overlapping stretch of the two maps; outside it
+    // the edge stays walled (the original walls those tiles too).
+    if nx < 0 || ny < 0 || nx >= dw || ny >= dh {
+        return None;
+    }
+    Some((name.clone(), nx, ny))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::maps::GameMap;
+
+    fn events(name: &str) -> (GameMap, MapEvents) {
+        let m = GameMap::load(name).expect("map embedded");
+        let e = MapEvents::parse(m.events_json()).expect("events parse");
+        (m, e)
+    }
+
+    fn dims(name: &str) -> Option<(i32, i32)> {
+        GameMap::load(name).map(|m| (m.map_width() as i32, m.map_height() as i32))
+    }
+
+    fn resolve(e: &MapEvents, m: &GameMap, x: i32, y: i32) -> Option<(String, i32, i32)> {
+        resolve_connection(
+            e,
+            m.map_width() as i32,
+            m.map_height() as i32,
+            x,
+            y,
+            &dims,
+        )
+    }
+
+    #[test]
+    fn pallet_town_warps_parse() {
+        let (_, e) = events("PalletTown");
+        // Player's house, rival's house, Oak's lab + the two exit mats.
+        assert!(e.warps.len() >= 3);
+        let first = &e.warps[0];
+        assert_eq!((first.x, first.y), (6, 7));
+        assert_eq!(first.dest_map_name.as_deref(), Some("PalletTown_PlayersHouse_1F"));
+        assert_eq!(first.dest_warp_id, 1);
+    }
+
+    #[test]
+    fn warp_at_and_warp_tile() {
+        let (_, e) = events("PalletTown");
+        assert!(e.warp_at(6, 7).is_some());
+        assert!(e.warp_at(0, 0).is_none());
+        assert_eq!(e.warp_tile(1), e.warps.get(1).map(|w| (w.x, w.y)));
+    }
+
+    #[test]
+    fn all_warp_destinations_are_embedded() {
+        // Every warp dest that resolved to a converted map must exist in the
+        // asset table. `None` dests (maps outside the converted slice, e.g.
+        // ViridianCity's Pokémon Center) are skipped at runtime, not an error.
+        for name in GameMap::available() {
+            let (_, e) = events(name);
+            for w in &e.warps {
+                if let Some(dest) = w.dest_map_name.as_deref() {
+                    assert!(
+                        GameMap::load(dest).is_some(),
+                        "{name}: warp dest {dest} missing from asset table"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn route1_connection_roundtrip() {
+        // Route1 24x40: up->ViridianCity offset -12, down->PalletTown offset 0.
+        let (r1, er1) = events("Route1");
+
+        let (name, nx, ny) = resolve(&er1, &r1, 12, -1).expect("up edge");
+        assert_eq!((name.as_str(), nx, ny), ("ViridianCity", 24, 39));
+
+        let (name, nx, ny) = resolve(&er1, &r1, 5, r1.map_height() as i32).expect("down edge");
+        assert_eq!((name.as_str(), nx, ny), ("PalletTown", 5, 0));
+
+        // Inside the map: no connection.
+        assert!(resolve(&er1, &r1, 5, 5).is_none());
+
+        // Reverse: ViridianCity 48x40, down->Route1 offset 12.
+        let (vir, evir) = events("ViridianCity");
+        let vh = vir.map_height() as i32;
+        let (name, nx, ny) = resolve(&evir, &vir, 24, vh).expect("viridian down");
+        assert_eq!((name.as_str(), nx, ny), ("Route1", 12, 0));
+    }
+
+    #[test]
+    fn all_connection_edges_resolve_inbounds() {
+        // Strong invariant over the whole map set: for every map and every
+        // connection direction, a mid-edge crossing either resolves to a
+        // destination inside the target map or is walled (None) — never out
+        // of bounds.
+        for name in GameMap::available() {
+            let (m, e) = events(name);
+            let w = m.map_width() as i32;
+            let h = m.map_height() as i32;
+            for c in &e.connections {
+                // Sample the middle of the connected edge.
+                let (x, y) = match c.direction {
+                    ConnectDir::Up => (w / 2, -1),
+                    ConnectDir::Down => (w / 2, h),
+                    ConnectDir::Left => (-1, h / 2),
+                    ConnectDir::Right => (w, h / 2),
+                };
+                if let Some((dest, nx, ny)) = resolve_connection(&e, w, h, x, y, &dims) {
+                    let (dw, dh) = dims(&dest).expect("dest map exists");
+                    assert!(
+                        nx >= 0 && ny >= 0 && nx < dw && ny < dh,
+                        "{name}->{dest}: out-of-bounds ({nx},{ny}) in {dw}x{dh}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn connection_outside_seam_is_walled() {
+        // Route24 24x40 right->Route25 (72x20, offset 0): only the overlapping
+        // 20 rows are a real seam. Stepping off at y=30 would land outside
+        // Route25 — the edge must be walled instead.
+        let (r24, er24) = events("Route24");
+        assert!(resolve(&er24, &r24, 24, 30).is_none());
+        assert!(resolve(&er24, &r24, 24, 5).is_some());
+        // Cerulean up->Route24 offset 12: x=47 would land outside Route24.
+        let (cer, ecer) = events("CeruleanCity");
+        assert!(resolve(&ecer, &cer, 47, -1).is_none());
+        assert!(resolve(&ecer, &cer, 28, -1).is_some());
+    }
+}

@@ -1,0 +1,1413 @@
+#!/usr/bin/env python3
+"""Convert pokefirered decomp data into this repo's asset format.
+
+Reads (read-only) from the decomp checkout:
+  data/maps/<Name>/map.json          — layout id + events + connections
+  data/layouts/layouts.json          — layout table (dims, tilesets, file paths)
+  data/layouts/<Name>/{map,border}.bin
+  data/tilesets/{primary,secondary}/<ts>/  — metatiles.bin, metatile_attributes.bin,
+                                             palettes/*.pal (JASC-PAL), tiles.png (4bpp indexed)
+
+Writes, per map, into <out>/maps/<Name>/:
+  tiles.bin           combined indexed tiles: primary (padded to 640) + secondary, 64 B each
+  palettes.bin        13 banks x 16 colors x RGBA (primary pal 00-06, secondary 00-05);
+                      color 0 has alpha 0, others 255; 8-bit RGB passed through unquantized
+  metatiles_{primary,secondary}.bin   verbatim decomp metatile data (u16 x 8 per metatile)
+  attributes_{primary,secondary}.bin  verbatim decomp attributes (u32 LE per metatile)
+  map.bin / border.bin                verbatim decomp blockdata / border
+  meta.json           dims + counts + identifiers
+  events.json         warp/object/coord/bg events + connections (dest maps de-prefixed)
+
+Also writes <out>/maps/index.json and a generated Rust table
+<firered-data-src>/maps_gen.rs embedding every converted map via include_bytes!.
+
+Usage:
+  convert.py --ref /path/to/pokefirered --out firered/assets \
+      --gen-src firered/crates/firered-data/src MAP_NAME...
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+NUM_TILES_IN_PRIMARY = 640
+NUM_METATILES_IN_PRIMARY = 640
+NUM_PALETTES = 13
+NUM_PALS_IN_PRIMARY = 7
+TILE = 8
+
+
+def snake_case(name: str) -> str:
+    """gTileset_GenericBuilding1 -> generic_building_1 (matches decomp dir names)."""
+    s = re.sub(r"([A-Z])([A-Z][a-z])", r"\1_\2", name)  # SSAnne -> SS_Anne
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
+    s = re.sub(r"([A-Za-z])(\d)", r"\1_\2", s)
+    return s.lower()
+
+
+# Tileset symbols whose graphics come from another tileset. FRLG's
+# gTileset_SilphCo reuses the Condominiums tiles/palettes (see
+# src/data/tilesets/headers.h in the decomp: gTileset_SilphCo sets
+# .tiles = gTilesetTiles_Condominiums, .palettes = gTilesetPalettes_Condominiums;
+# only metatiles/attributes/animation are SilphCo-specific), and the decomp
+# repo ships no silph_co/tiles.png for that reason.
+TILESET_GFX_ALIASES = {
+    "gTileset_SilphCo": "gTileset_Condominiums",
+}
+
+
+def tileset_dir(ref: Path, kind: str, sym: str) -> Path:
+    """Directory holding the tileset GRAPHICS (tiles.png + palettes/)."""
+    name = snake_case(sym.removeprefix("gTileset_"))
+    # Regular tilesets: data/tilesets/<kind>/<name>. Combined tilesets (SilphCo
+    # and friends) live in data/tilesets/<name>/{primary,secondary}.
+    for d in (ref / "data" / "tilesets" / kind / name, ref / "data" / "tilesets" / name / kind):
+        if d.is_dir() and (d / "tiles.png").is_file():
+            return d
+    if sym in TILESET_GFX_ALIASES:
+        return tileset_dir(ref, kind, TILESET_GFX_ALIASES[sym])
+    raise FileNotFoundError(f"tileset dir not found for {sym}")
+
+
+def tileset_meta_dir(ref: Path, kind: str, sym: str) -> Path:
+    """Directory holding the tileset METATILES (metatiles.bin + attributes).
+
+    SilphCo-family tilesets share the Condominiums graphics but keep their own
+    metatiles/attributes, so this must not follow TILESET_GFX_ALIASES.
+    """
+    name = snake_case(sym.removeprefix("gTileset_"))
+    for d in (ref / "data" / "tilesets" / kind / name, ref / "data" / "tilesets" / name / kind):
+        if d.is_dir() and (d / "metatiles.bin").is_file():
+            return d
+    raise FileNotFoundError(f"tileset metatile dir not found for {sym}")
+
+
+def load_layouts(ref: Path) -> dict:
+    table = json.loads((ref / "data" / "layouts" / "layouts.json").read_text())
+    return {l["id"]: l for l in table["layouts"] if l.get("id")}
+
+
+def parse_jasc_pal(path: Path) -> list[tuple[int, int, int]]:
+    lines = path.read_text().splitlines()
+    if lines[0] != "JASC-PAL":
+        raise ValueError(f"unexpected palette header in {path}")
+    count = int(lines[2])
+    out = []
+    for i in range(count):
+        r, g, b = (int(v) for v in lines[3 + i].split())
+        out.append((r, g, b))
+    while len(out) < 16:
+        out.append((0, 0, 0))
+    return out[:16]
+
+
+def png_tiles(path: Path, num_tiles: int) -> bytes:
+    """Decode a 4bpp indexed tiles.png into num_tiles x 64 index bytes."""
+    img = Image.open(path)
+    if img.mode != "P":
+        raise ValueError(f"{path}: expected indexed PNG, got mode {img.mode}")
+    raw = img.tobytes()  # one byte per pixel, value = palette index 0..15
+    w = img.width
+    if w % TILE or img.height % TILE:
+        raise ValueError(f"{path}: dimensions not tile-aligned ({img.width}x{img.height})")
+    tiles_w = w // TILE
+    out = bytearray()
+    for k in range(num_tiles):
+        tx, ty = k % tiles_w, k // tiles_w
+        for row in range(TILE):
+            o = (ty * TILE + row) * w + tx * TILE
+            out += raw[o : o + TILE]
+    return bytes(out)
+
+
+def indexed_png_to_rgba(img: Image.Image) -> bytes:
+    """RGBA bytes of an indexed PNG using its own palette (transparent stays
+    transparent when the palette marks index 0 — object-event convention)."""
+    pal = img.getpalette() or []
+    px = img.tobytes()
+    out = bytearray()
+    for i in px:
+        if i == 0:
+            out += bytes((0, 0, 0, 0))
+        else:
+            o = i * 3
+            out += bytes((pal[o], pal[o + 1], pal[o + 2], 255))
+    return bytes(out)
+
+
+NPC_GFX_NAMES = {
+    # graphics_id constant -> people/<name>.png (snake of the suffix)
+}
+
+
+# graphics_id constant -> explicit asset path (the constant suffix doesn't
+# always match the png name).
+NPC_GFX_ALIASES = {
+    "OBJ_EVENT_GFX_PUSHABLE_BOULDER": "misc/strength_boulder.png",
+    "OBJ_EVENT_GFX_FOSSIL": "misc/fossil.png",
+    "OBJ_EVENT_GFX_ITEM_BALL": "misc/item_ball.png",
+    "OBJ_EVENT_GFX_CUT_TREE": "misc/cut_tree.png",
+    "OBJ_EVENT_GFX_STORAGE_ITEM_BALL": "misc/item_ball.png",
+    "OBJ_EVENT_GFX_ROCKET_BALL": "misc/item_ball.png",
+    "OBJ_EVENT_GFX_NOTE_BALL": "misc/item_ball.png",
+    "OBJ_EVENT_GFX_PUSHABLE_BOULDER": "misc/strength_boulder.png",
+}
+
+
+def npc_png_name(ref: Path, graphics_id: str) -> Path:
+    """OBJ_EVENT_GFX_WOMAN_1 -> graphics/object_events/pics/people/woman_1.png."""
+    if graphics_id in NPC_GFX_ALIASES:
+        return ref / "graphics" / "object_events" / "pics" / NPC_GFX_ALIASES[graphics_id]
+    name = graphics_id.removeprefix("OBJ_EVENT_GFX_").lower()
+    for sub in ("people", "misc", "pokemon"):
+        p = ref / "graphics" / "object_events" / "pics" / sub / f"{name}.png"
+        if p.is_file():
+            return p
+    raise FileNotFoundError(f"no sprite png for {graphics_id}")
+
+
+def convert_palettes(primary: Path, secondary: Path) -> bytes:
+    """13 banks: primary .pal 00..06 -> banks 0..6, secondary .pal 07..12 -> banks 7..12.
+
+    The secondary source offset is `palettes[NUM_PALS_IN_PRIMARY]` — see
+    LoadTilesetPalette in the decomp's src/fieldmap.c. Color 0 of every bank is
+    forced to transparent black (GBA BG color 0 is hardware-transparent).
+    """
+    out = bytearray()
+    for base, start, count in ((primary, 0, NUM_PALS_IN_PRIMARY),
+                               (secondary, NUM_PALS_IN_PRIMARY,
+                                NUM_PALETTES - NUM_PALS_IN_PRIMARY)):
+        for i in range(count):
+            for ci, (r, g, b) in enumerate(parse_jasc_pal(base / "palettes" / f"{start + i:02}.pal")):
+                if ci == 0:
+                    out += bytes((0, 0, 0, 0))
+                else:
+                    out += bytes((r, g, b, 255))
+    assert len(out) == NUM_PALETTES * 16 * 4
+    return bytes(out)
+
+
+def de_map_id(map_id: str) -> str:
+    """MAP_PALLET_TOWN_PLAYERS_HOUSE_1F -> PalletTown_PlayersHouse_1F is done via the
+    maps index; here we just strip the prefix and keep the constant for reference."""
+    return map_id
+
+
+def load_map_ids(ref: Path) -> dict:
+    """MAP_* constant -> maps directory name (== this repo's asset map name)."""
+    out = {}
+    for d in sorted((ref / "data" / "maps").iterdir()):
+        mj = d / "map.json"
+        if mj.is_file():
+            out[json.loads(mj.read_text())["id"]] = d.name
+    return out
+
+
+def convert_map(ref: Path, out_root: Path, map_name: str, layouts: dict, map_ids: dict) -> dict:
+    map_dir = ref / "data" / "maps" / map_name
+    map_json = json.loads((map_dir / "map.json").read_text())
+
+    layout_id = map_json["layout"]
+    if isinstance(layout_id, list):  # alternate layouts share the same events
+        layout_id = layout_id[0]
+    layout = layouts.get(layout_id)
+    if layout is None:
+        raise KeyError(f"layout {layout_id} not found for map {map_name}")
+
+    prim = tileset_dir(ref, "primary", layout["primary_tileset"])
+    sec = tileset_dir(ref, "secondary", layout["secondary_tileset"])
+    prim_m = tileset_meta_dir(ref, "primary", layout["primary_tileset"])
+    sec_m = tileset_meta_dir(ref, "secondary", layout["secondary_tileset"])
+
+    w, h = layout["width"], layout["height"]
+    dest = out_root / "maps" / map_name
+    dest.mkdir(parents=True, exist_ok=True)
+
+    # ── graphics ──
+    sec_tile_count = (Image.open(sec / "tiles.png").width // TILE) * (
+        Image.open(sec / "tiles.png").height // TILE
+    )
+    tiles = png_tiles(prim / "tiles.png", NUM_TILES_IN_PRIMARY) + png_tiles(
+        sec / "tiles.png", sec_tile_count
+    )
+    (dest / "tiles.bin").write_bytes(tiles)
+    (dest / "palettes.bin").write_bytes(convert_palettes(prim, sec))
+    shutil.copyfile(prim_m / "metatiles.bin", dest / "metatiles_primary.bin")
+    shutil.copyfile(sec_m / "metatiles.bin", dest / "metatiles_secondary.bin")
+    shutil.copyfile(prim_m / "metatile_attributes.bin", dest / "attributes_primary.bin")
+    shutil.copyfile(sec_m / "metatile_attributes.bin", dest / "attributes_secondary.bin")
+    shutil.copyfile(ref / layout["blockdata_filepath"], dest / "map.bin")
+    shutil.copyfile(ref / layout["border_filepath"], dest / "border.bin")
+
+    meta = {
+        "map_name": map_name,
+        "map_id": map_json["id"],
+        "layout_id": layout_id,
+        "map_width": w,
+        "map_height": h,
+        "border_width": layout["border_width"],
+        "border_height": layout["border_height"],
+        "num_tiles_in_primary": NUM_TILES_IN_PRIMARY,
+        "secondary_tile_count": sec_tile_count,
+        "primary_metatile_count": NUM_METATILES_IN_PRIMARY,
+        "secondary_metatile_count": len((sec_m / "metatiles.bin").read_bytes()) // 16,
+        "num_palettes": NUM_PALETTES,
+        "num_pals_in_primary": NUM_PALS_IN_PRIMARY,
+        "primary_tileset": layout["primary_tileset"],
+        "secondary_tileset": layout["secondary_tileset"],
+        "music": map_json.get("music"),
+        "weather": map_json.get("weather"),
+        "map_type": map_json.get("map_type"),
+        "allow_running": map_json.get("allow_running"),
+        "allow_cycling": map_json.get("allow_cycling"),
+        "show_map_name": map_json.get("show_map_name"),
+    }
+    (dest / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+
+    events = {
+        # dest_map_name: None when the destination map wasn't converted — the
+        # runtime skips those warps (out-of-scope maps stay unreachable).
+        "warps": [
+            {
+                "x": w["x"],
+                "y": w["y"],
+                "elevation": w.get("elevation", 0),
+                "dest_map_name": map_ids.get(w["dest_map"]),
+                "dest_warp_id": (
+                    int(w["dest_warp_id"])
+                    if str(w["dest_warp_id"]).isdigit()
+                    else 0
+                ),
+            }
+            for w in map_json.get("warp_events", [])
+        ],
+        "objects": map_json.get("object_events", []),
+        "coord_events": map_json.get("coord_events", []),
+        "bg_events": map_json.get("bg_events", []),
+        "connections": [
+            {
+                "direction": c["direction"],
+                "offset": c["offset"],
+                "map_name": map_ids.get(c["map"]),
+            }
+            for c in map_json.get("connections") or []
+        ],
+    }
+    (dest / "events.json").write_text(json.dumps(events, indent=1) + "\n")
+    return meta
+
+
+def extract_npc_sprites(ref: Path, out_root: Path, metas: list[dict], map_ids: dict) -> None:
+    """Every object-event sprite used by the converted maps -> assets/sprites/.
+    Frames are 16x32, laid out across the sheet like the player's (standard
+    anim table): 0=south 1=north 2=west idle, 3..8 walk."""
+    sprites_dir = out_root / "sprites"
+    sprites_dir.mkdir(parents=True, exist_ok=True)
+    gfx_ids = set()
+    for meta in metas:
+        ev = json.loads((out_root / "maps" / meta["map_name"] / "events.json").read_text())
+        for o in ev["objects"]:
+            gfx_ids.add(o["graphics_id"])
+    index = {}
+    for gid in sorted(gfx_ids):
+        if gid in ("0", "", "NONE"):
+            # No-sprite objects (e.g. journal tiles) — nothing to extract.
+            continue
+        name = gid.removeprefix("OBJ_EVENT_GFX_").lower()
+        if gid.startswith("OBJ_EVENT_GFX_VAR_"):
+            # Variable-resolved sprite (runtime Var lookup) — not extractable
+            # statically; the game hides these NPCs.
+            index[name] = {"skipped": True}
+            continue
+        try:
+            png = npc_png_name(ref, gid)
+            img = Image.open(png)
+        except FileNotFoundError:
+            # Reference checkout misses the odd sprite source (meteorite etc.) —
+            # hide that gfx instead of aborting the whole batch.
+            index[name] = {"skipped": True}
+            print(f"note: sprite source missing for {gid}")
+            continue
+        if img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        out = sprites_dir / f"{name}.bin"
+        out.write_bytes(indexed_png_to_rgba(img))
+        index[name] = {"width": img.width, "height": img.height}
+    (sprites_dir / "npc_index.json").write_text(json.dumps(index, indent=1) + "\n")
+
+
+def extract_font(ref: Path, out_root: Path) -> None:
+    """latin_normal font -> 2bpp glyphs + widths + charmap.
+
+    Glyph for char code N is at PNG row N//16, column N%16 (gbagfx
+    ConvertToLatinFont order — codes index cells directly; the width table
+    in src/text.c confirms it). Each glyph is 16x16; palette index 0 is the
+    background, 1..3 are ink shades. Output per glyph: 16 rows x 4 bytes,
+    2 bits per pixel (MSB-first pairs)."""
+    img = Image.open(ref / "graphics" / "fonts" / "latin_normal.png")
+    if img.mode != "P":
+        raise ValueError("latin_normal.png: expected indexed PNG")
+
+    fdir = out_root / "font"
+    fdir.mkdir(parents=True, exist_ok=True)
+    num_rows = img.height // 16
+    px = img.load()
+    out = bytearray()
+    for row in range(num_rows):
+        for col in range(16):
+            for gy in range(16):
+                for half in range(2):
+                    # 8 px x 2bpp = 2 bytes, MSB-first pixel pairs
+                    b0 = b1 = 0
+                    for gx in range(4):
+                        v = px[col * 16 + half * 8 + gx, row * 16 + gy] & 3
+                        b0 |= v << ((3 - gx) * 2)
+                    for gx in range(4, 8):
+                        v = px[col * 16 + half * 8 + gx, row * 16 + gy] & 3
+                        b1 |= v << ((7 - gx) * 2)
+                    out += bytes((b0, b1))
+    assert len(out) == num_rows * 16 * 64, len(out)
+    (fdir / "latin_normal.bin").write_bytes(out)
+
+    # Glyph widths from the game's own table (src/text.c
+    # sFontNormalLatinGlyphWidths — indexed by char code).
+    src = (ref / "src" / "text.c").read_text()
+    seg = src.split("sFontNormalLatinGlyphWidths[] =")[1].split("};")[0]
+    widths = bytes(int(x) for x in re.findall(r"\d+", seg))
+    (fdir / "latin_widths.bin").write_bytes(widths)
+
+    # charmap.txt: 'X' = HEX -> byte code
+    charmap = {}
+    for line in (ref / "charmap.txt").read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if "=" not in line:
+            continue
+        ch, code = (s.strip() for s in line.split("=", 1))
+        if len(ch) >= 3 and ch[0] == "'" and ch[-1] == "'":
+            ch = ch[1:-1]
+        elif ch.startswith('"') and ch.endswith('"'):
+            ch = ch[1:-1]
+        if len(ch) == 1:
+            try:
+                charmap[ch] = int(code, 16)
+            except ValueError:
+                pass
+    (fdir / "charmap.json").write_text(json.dumps(charmap, indent=1) + "\n")
+
+
+
+TEXT_CMDS = ("msgbox", "showtext")
+
+
+def extract_dialogues(ref: Path, out_root: Path, metas: list[dict]) -> None:
+    """Follow each NPC's script to its first msgbox text label, then pull the
+    strings from text.inc. Escape codes kept: \\n (newline), \\p (page break);
+    $ (end) dropped; {TOKEN} placeholders substituted plainly.
+
+    Also binds trainers and ground items to their objects, so the runtime can
+    start sight battles and item pickups:
+      - `trainerbattle_single TRAINER_X`    -> o["trainer_id"] = "X"
+      - `finditem ITEM_X` / `giveitem_msg L, ITEM_X` -> o["item"] = "X"
+    Scripts live in the map's scripts.inc or in the shared data/scripts/*.inc
+    (trainer / item-ball scripts live there, not per-map)."""
+    import re as _re
+
+    # Named capture-free patterns kept simple on purpose (asm macros).
+    TB_SINGLE = _re.compile(r"trainerbattle_(?:single|no_intro)\s+TRAINER_(\w+)")
+    FIND_ITEM = _re.compile(r"(?:finditem|giveitem\w*)\s+(?:[A-Za-z0-9_]+,?\s*)?ITEM_(\w+)")
+
+    for meta in metas:
+        map_name = meta["map_name"]
+        ev_path = out_root / "maps" / map_name / "events.json"
+        ev = json.loads(ev_path.read_text())
+        # script blobs: the map's scripts.inc first, then shared data/scripts/*.inc
+        script_blobs = []
+        scripts_inc = ref / "data" / "maps" / map_name / "scripts.inc"
+        if scripts_inc.is_file():
+            script_blobs.append(scripts_inc.read_text())
+        scripts_dir = ref / "data" / "scripts"
+        if scripts_dir.is_dir():
+            script_blobs += [p.read_text() for p in sorted(scripts_dir.glob("*.inc"))]
+        # texts live both in the map's text.inc and shared data/text/*.inc
+        text_blobs = []
+        text_inc = ref / "data" / "maps" / map_name / "text.inc"
+        if text_inc.is_file():
+            text_blobs.append(text_inc.read_text())
+        shared = ref / "data" / "text"
+        if shared.is_dir():
+            text_blobs += [p.read_text() for p in sorted(shared.glob("*.inc"))]
+
+        # label -> concatenated strings
+        texts: dict[str, str] = {}
+        cur = None
+        for text_inc in text_blobs:
+            for line in text_inc.splitlines():
+                lab = line.strip()
+                if lab.endswith("::"):
+                    cur = lab[:-2]
+                    texts[cur] = ""
+                elif line.strip().startswith(".string") and cur:
+                    s = line.strip().split('"')[1] if '"' in line else ""
+                    texts[cur] += s
+
+        def script_block(label: str) -> str:
+            for blob in script_blobs:
+                out, inside = [], False
+                for line in blob.splitlines():
+                    s = line.strip()
+                    if s.endswith("::"):
+                        inside = s[:-2] == label
+                        continue
+                    if inside:
+                        if not s or s == "end":
+                            break
+                        out.append(s)
+                if inside:
+                    # label found in this blob (loop ended inside it)
+                    return "\n".join(out)
+            return ""
+
+        for o in ev["objects"]:
+            script = o.get("script") or ""
+            if script in ("0", "", None):
+                continue
+            block = script_block(script)
+            tb = TB_SINGLE.search(block)
+            if not tb:
+                # One level of indirection: `call Something_EventScript_Battle`
+                # style scripts hold the trainerbattle token (elite four etc.).
+                seen_labels = set()
+                for sub_label in _re.findall(r"([A-Za-z0-9_]+_EventScript_[A-Za-z0-9_]+)", block):
+                    if sub_label in seen_labels:
+                        continue
+                    seen_labels.add(sub_label)
+                    sub = script_block(sub_label)
+                    if not sub:
+                        continue
+                    tb = TB_SINGLE.search(sub)
+                    if tb:
+                        break
+            if tb:
+                o["trainer_id"] = tb.group(1)
+                # Post-defeat talk shows the defeat line ("...'s knocked out!"
+                # style) — that's the trainer's second battle label. The 5-arg
+                # gym form has intro, defeat, script, music after the id.
+                m2 = _re.search(
+                    r"trainerbattle_single\s+TRAINER_\w+\s*,\s*(\w+)\s*,\s*(\w+)",
+                    block,
+                )
+                if m2 and m2.group(2) in texts:
+                    o["text"] = texts[m2.group(2)].replace("$", "")
+                    continue
+            item_m = FIND_ITEM.search(block)
+            if item_m:
+                o["item"] = item_m.group(1)
+            m_label = _re.search(r"pokemart (\w+)", block)
+            if m_label:
+                o["mart_label"] = m_label.group(1)
+            label = None
+            for cmd in TEXT_CMDS:
+                for ln in block.splitlines():
+                    parts = ln.split()
+                    if parts and parts[0] == cmd and len(parts) > 1:
+                        # `msgbox Label, MSGBOX_NPC` — strip the comma.
+                        label = parts[1].rstrip(",")
+                        break
+                if label:
+                    break
+            if label is None:
+                # fall back: any known text label mentioned in the block
+                for w in block.split():
+                    if w.rstrip(",") in texts:
+                        label = w.rstrip(",")
+                        break
+            if label and label in texts:
+                o["text"] = texts[label].replace("$", "")
+
+        # BG events (signs, tips): same extraction, same scripts/blobs.
+        for b in ev.get("bg_events") or []:
+            script = b.get("script") or ""
+            if script in ("0", "", None):
+                continue
+            block = script_block(script)
+            label = None
+            for cmd in TEXT_CMDS:
+                for ln in block.splitlines():
+                    parts = ln.split()
+                    if parts and parts[0] == cmd and len(parts) > 1:
+                        label = parts[1].rstrip(",")
+                        break
+                if label:
+                    break
+            if label is None:
+                for w in block.split():
+                    if w.rstrip(",") in texts:
+                        label = w.rstrip(",")
+                        break
+            if label and label in texts:
+                b["text"] = texts[label].replace("$", "")
+        ev_path.write_text(json.dumps(ev, indent=1) + "\n")
+
+
+def extract_footprints(ref: Path, out_root: Path) -> None:
+    """graphics/pokemon/<species>/footprint.png (16x16 1-bit grayscale),
+    one per species -> assets/dex_footprints.json
+    {SPECIES: [32 u8]}: 8 row-bytes packed MSB-first (bit 1 = ink)."""
+    from PIL import Image
+
+    dex_src = (out_root / "pokedex.json").read_text()
+    names = set()
+    for e in json.loads(dex_src)["species"]:
+        names.add(e["name"])
+    out = {}
+    skipped = []
+    for d in sorted((ref / "graphics" / "pokemon").iterdir()):
+        png = d / "footprint.png"
+        if not png.is_file():
+            continue
+        sp = d.name.upper().replace("-", "_")
+        if sp not in names:
+            skipped.append(sp)
+            continue
+        img = Image.open(png).convert("L")
+        if img.size != (16, 16):
+            skipped.append(sp)
+            continue
+        px = img.load()
+        rows = []
+        for y in range(16):
+            hi = 0
+            lo = 0
+            for x in range(16):
+                bit = 1 if px[x, y] < 128 else 0
+                if x < 8:
+                    hi = (hi << 1) | bit
+                else:
+                    lo = (lo << 1) | bit
+            rows += [hi, lo]
+        out[sp] = rows
+    (out_root / "dex_footprints.json").write_text(json.dumps(out) + "\n")
+    if skipped:
+        print(f"footprints: skipped {len(skipped)} unlisted: {', '.join(sorted(skipped)[:20])}")
+
+
+def extract_icons(ref: Path, out_root: Path) -> None:
+    """graphics/pokemon/<species>/icon.png (32x64 4bpp colormap; the top
+    32x32 frame is the menu icon) -> assets/pokemon_icons.bin in Pokedex
+    species-table order (NONE at 0 stays zeroed): 32*32*4 RGBA each."""
+    from PIL import Image
+
+    dex = json.loads((out_root / "pokedex.json").read_text())
+    buf = bytearray()
+    missing = []
+    for e in dex["species"]:
+        sp = e["name"]
+        if sp == "NONE":
+            buf += bytes(32 * 32 * 4)
+            continue
+        png = ref / "graphics" / "pokemon" / sp.lower() / "icon.png"
+        alt = ref / "graphics" / "pokemon" / sp.lower().replace("_", "-") / "icon.png"
+        p = png if png.is_file() else alt
+        if not p.is_file():
+            missing.append(sp)
+            buf += bytes(32 * 32 * 4)
+            continue
+        img = Image.open(p).convert("RGBA")
+        if img.size[0] != 32 or img.size[1] < 32:
+            missing.append(sp)
+            buf += bytes(32 * 32 * 4)
+            continue
+        buf += img.crop((0, 0, 32, 32)).tobytes()
+    (out_root / "pokemon_icons.bin").write_bytes(bytes(buf))
+    if missing:
+        print(f"icons: skipped {len(missing)}: {', '.join(sorted(missing)[:20])}")
+
+
+def extract_title_logo(ref: Path, out_root: Path) -> None:
+    """graphics/title_screen/firered/game_title_logo.png (256x64 colormap)
+    -> assets/title_logo.bin (RGBA)."""
+    from PIL import Image
+
+    img = Image.open(ref / "graphics" / "title_screen" / "firered" / "game_title_logo.png")
+    img = img.convert("RGBA")
+    if img.size != (256, 64):
+        img = img.resize((256, 64))
+    (out_root / "title_logo.bin").write_bytes(img.tobytes())
+
+
+def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
+    """pokedex_entries.h (species -> category/description pointer) + the
+    FR text blocks -> assets/pokedex_entries.json {SPECIES: {cat, desc}}."""
+    import re as _re
+
+    entries_src = (ref / "src" / "data" / "pokemon" / "pokedex_entries.h").read_text()
+    text_src = (ref / "src" / "data" / "pokemon" / "pokedex_text_fr.h").read_text()
+    texts = {}
+    Q = chr(34)
+    text_pat = (
+        "const u8 (g\\w+PokedexText)\\[\\]\\s*=\\s*_\\(\\s*"
+        + Q
+        + "((?:[^"
+        + Q
+        + "\\\\]|\\\\.)*)"
+        + Q
+    )
+    for m in _re.finditer(text_pat, text_src):
+        texts[m.group(1)] = m.group(2)
+        texts[m.group(1)] = m.group(2)
+    out = {}
+    for m in _re.finditer(
+        r"\[NATIONAL_DEX_(\w+)\]\s*=\s*\{(.*?)\},",
+        entries_src,
+        _re.S,
+    ):
+        body = m.group(2)
+        cat_pat = "\.categoryName\\s*=\\s*_\\(\\s*" + Q + "([^" + Q + "]+)"
+        cat = _re.search(cat_pat, body)
+        desc = _re.search(r"\.description\s*=\s*(g\w+PokedexText)", body)
+        if desc and desc.group(1) in texts:
+            # Height/weight (pokedex_entries.h: decimeters / tenths of kg).
+            h = _re.search(r"\.height\s*=\s*(\d+)", body)
+            w = _re.search(r"\.weight\s*=\s*(\d+)", body)
+            out[m.group(1)] = {
+                "category": cat.group(1) if cat else "",
+                "desc": texts[desc.group(1)],
+                "height": int(h.group(1)) if h else 0,
+                "weight": int(w.group(1)) if w else 0,
+            }
+    (out_root / "pokedex_entries.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def extract_prizes(ref: Path, out_root: Path, metas: list[dict]) -> None:
+    """Game Corner prize list: the PrizeRoom script's `setvar VAR_TEMP_1,
+    ITEM_X` / `setvar VAR_TEMP_2, <coins>` pairs, plus the monster prizes
+    (SPECIES_X with 2500/6500 coin tiers). -> assets/prizes.json."""
+    import re as _re
+
+    out = {}
+    for meta in metas:
+        map_name = meta["map_name"]
+        scripts_inc = ref / "data" / "maps" / map_name / "scripts.inc"
+        if not scripts_inc.is_file():
+            continue
+        blob = scripts_inc.read_text()
+        items = {}
+        mons = {}
+        for m in _re.finditer(
+            r"([A-Za-z0-9_]+)::{1}\s*\n\s*setvar VAR_TEMP_1,\s*(ITEM_\w+)\s*\n\s*setvar VAR_TEMP_2,\s*(\d+)",
+            blob,
+        ):
+            items[m.group(2).removeprefix("ITEM_")] = int(m.group(3))
+        # monster prizes: `<label>::\n setvar VAR_TEMP_1, SPECIES_X`
+        # immediately followed by the coin tier (which one of the two runs
+        # depends on the game revision — take the first pair per species).
+        for m in _re.finditer(
+            r"setvar VAR_TEMP_1,\s*SPECIES_(\w+)\s*\n\s*setvar VAR_TEMP_2,\s*(\d+)",
+            blob,
+        ):
+            mons.setdefault(m.group(1), int(m.group(2)))
+        if items or mons:
+            out[map_name] = {"items": items, "mons": mons}
+    if out:
+        (out_root / "prizes.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def extract_marts(ref: Path, out_root: Path, metas: list[dict]) -> None:
+    """Shop stock per map: `pokemart <label>` in the map's script, then the
+    `.2byte ITEM_X` list under `<label>::` — written into events.json as
+    `mart: [...]` (ITEM_NONE ends the list)."""
+    import re as _re
+
+    for meta in metas:
+        map_name = meta["map_name"]
+        ev_path = out_root / "maps" / map_name / "events.json"
+        ev = json.loads(ev_path.read_text())
+        scripts_inc = ref / "data" / "maps" / map_name / "scripts.inc"
+        if not scripts_inc.is_file():
+            continue
+        blob = scripts_inc.read_text()
+        marts = {}
+        for m in _re.finditer(r"pokemart (\w+)", blob):
+            seg = blob.split(f"{m.group(1)}::")
+            if len(seg) < 2:
+                continue
+            items = []
+            for line in seg[1].splitlines():
+                im = _re.search(r"\.2byte\s+ITEM_(\w+)", line.strip())
+                if not im:
+                    if items:
+                        break
+                    continue
+                if im.group(1) == "NONE":
+                    break
+                items.append(im.group(1))
+            if items:
+                marts[m.group(1)] = items
+        if marts:
+            # The first list is the map's default shop (clerk A-press fallback).
+            ev.setdefault("mart", list(marts.values())[0])
+            ev["marts"] = marts
+            ev_path.write_text(json.dumps(ev, indent=1) + "\n")
+
+
+def write_font_gen(gen_dir: Path, out_root: Path) -> None:
+    """font_gen.rs — embedded 2bpp glyphs, widths, and the ASCII->code table."""
+    fdir = out_root / "font"
+    rel = os.path.relpath(fdir, gen_dir).replace(os.sep, "/")
+    cm = json.loads((fdir / "charmap.json").read_text())
+    rows = []
+    for code in range(0x20, 0x7F):
+        ch = chr(code)
+        esc = {"\\": "\\\\", "'": "\\'"}.get(ch, ch)
+        val = f"Some({cm[ch]})" if ch in cm else "None"
+        rows.append(f"    b'{esc}' => {val},")
+    src = "\n".join([
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        f"pub const GLYPHS: &[u8] = include_bytes!(\"{rel}/latin_normal.bin\");",
+        f"pub const WIDTHS: &[u8] = include_bytes!(\"{rel}/latin_widths.bin\");",
+        "",
+        "/// ASCII byte -> font char code (charmap.txt). None = unmapped.",
+        "pub fn ascii_to_code(b: u8) -> Option<u16> {",
+        "    match b {",
+        *rows,
+        "        _ => None,",
+        "    }",
+        "}",
+        "",
+    ])
+    (gen_dir / "font_gen.rs").write_text(src)
+
+
+def write_sprites_gen(gen_dir: Path, out_root: Path) -> None:
+    """sprites_gen.rs — NPC sprite sheets embedded (RGBA, frame-major 16x32)."""
+    sdir = out_root / "sprites"
+    rel = os.path.relpath(sdir, gen_dir).replace(os.sep, "/")
+    index = json.loads((sdir / "npc_index.json").read_text())
+    entries = []
+    for name, meta in sorted(index.items()):
+        if meta.get("skipped"):
+            continue
+        entries += [
+            "    NpcSprite {",
+            f"        name: \"{name}\",",
+            f"        width: {meta['width']},",
+            f"        height: {meta['height']},",
+            f"        pixels: include_bytes!(\"{rel}/{name}.bin\"),",
+            "    },",
+        ]
+    src = "\n".join([
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "pub struct NpcSprite {",
+        "    pub name: &'static str,",
+        "    pub width: usize,",
+        "    pub height: usize,",
+        "    pub pixels: &'static [u8],",
+        "}",
+        "",
+        "pub static NPC_SPRITES: &[NpcSprite] = &[",
+        *entries,
+        "];",
+        "",
+    ])
+    (gen_dir / "sprites_gen.rs").write_text(src)
+
+
+SPECIES_INFO_RE = None  # set below
+MOVE_RE = None
+
+
+def extract_wild_encounters(ref: Path, out_root: Path, metas: list[dict], map_ids: dict) -> None:
+    """src/data/wild_encounters.json -> assets/encounters.json keyed by asset
+    map name. Land slots keep the game's weights (fields metadata: 20,20,10,
+    10,10,10,5,5,4,4,1,1 of 100). FireRed variant preferred over LeafGreen.
+    Fishing: each map's table is 10 slots; the fields metadata also carries
+    the per-rod slot groups + slot weights (decomp ChooseWildMonIndex_Fishing:
+    old 0-1, good 2-4, super 5-9 with their weights)."""
+    src = json.loads((ref / "src" / "data" / "wild_encounters.json").read_text())
+    weights = None
+    fishing_rates = None
+    fishing_groups = None
+    for g in src["wild_encounter_groups"]:
+        for f in g.get("fields", []):
+            if f["type"] == "land_mons":
+                weights = f["encounter_rates"]
+            if f["type"] == "fishing_mons":
+                fishing_rates = f["encounter_rates"]
+                fishing_groups = f.get("groups")
+    out = {
+        "land_slot_weights": weights,
+        "fishing_slot_rates": fishing_rates,
+        "fishing_groups": fishing_groups,
+        "maps": {},
+    }
+    want = {m["map_id"] for m in metas}
+    for g in src["wild_encounter_groups"]:
+        for e in g["encounters"]:
+            if e["map"] not in want:
+                continue
+            name = map_ids[e["map"]]
+            lm = e.get("land_mons")
+            wm = e.get("water_mons")
+            if not lm and not wm:
+                continue
+            # FireRed table wins (LeafGreen differs only on some maps).
+            existing = out["maps"].get(name)
+            if existing and "LeafGreen" in e["base_label"]:
+                continue
+            entry = {
+                "rate": lm["encounter_rate"] if lm else 0,
+                "mons": [
+                    {
+                        "species": m["species"].removeprefix("SPECIES_"),
+                        "min_level": m["min_level"],
+                        "max_level": m["max_level"],
+                    }
+                    for m in (lm["mons"] if lm else [])
+                ],
+            }
+            wm = e.get("water_mons")
+            if wm:
+                entry["water"] = {
+                    "rate": wm["encounter_rate"],
+                    "mons": [
+                        {
+                            "species": m["species"].removeprefix("SPECIES_"),
+                            "min_level": m["min_level"],
+                            "max_level": m["max_level"],
+                        }
+                        for m in wm["mons"]
+                    ],
+                }
+            fm = e.get("fishing_mons")
+            if fm:
+                entry["fishing"] = {
+                    "rate": fm["encounter_rate"],
+                    "mons": [
+                        {
+                            "species": m["species"].removeprefix("SPECIES_"),
+                            "min_level": m["min_level"],
+                            "max_level": m["max_level"],
+                        }
+                        for m in fm["mons"]
+                    ],
+                }
+            out["maps"][name] = entry
+    (out_root / "encounters.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def extract_silph_doors(ref: Path, out_root: Path) -> None:
+    """data/scripts/silphco_doors.inc -> assets/silph_doors.json.
+
+    Each locked door is a `SilphCo_<F>_EventScript_Door[N]` bg event; the
+    paired Close/Open scripts list `setmetatile x, y, METATILE_*, imp` calls.
+    The decomp writes `metatile_id | MAPGRID_COLLISION_MASK` when `imp` is 1
+    (locked) and the bare id when 0 (unlocked), and `FLAG_HIDE_SILPH_CO_5F_
+    CARD_KEY` gates every door open. Emit per door: (map, x, y) tile edits for
+    both states plus the flag id."""
+    import re as _re
+
+    blob = (ref / "data" / "scripts" / "silphco_doors.inc").read_text()
+    # METATILE_* name -> id from include/constants/metatile_labels.h.
+    labels = {}
+    for line in (ref / "include" / "constants" / "metatile_labels.h").read_text().splitlines():
+        m = _re.search(r"define\s+(METATILE_\w+)\s+0x([0-9A-Fa-f]+)", line)
+        if m:
+            labels[m.group(1)] = int(m.group(2), 16)
+
+    def parse_tiles(label: str):
+        # label:: ... setmetatile x, y, METATILE_X, imp ...
+        seg = blob.split(f"{label}::")
+        if len(seg) < 2:
+            return None
+        tiles = []
+        for line in seg[1].splitlines():
+            m = _re.search(r"setmetatile\s+(\d+),\s*(\d+),\s*(\w+),\s*(\d+)", line)
+            if not m:
+                if tiles:
+                    break
+                continue
+            x, y, mt, imp = m.groups()
+            tiles.append(
+                {
+                    "x": int(x),
+                    "y": int(y),
+                    "meta": mt,
+                    "id": labels.get(mt),
+                    "imp": int(imp),
+                }
+            )
+        return tiles or None
+
+    doors = []
+    # floor -> (door index -> (close label, open label))
+    for floor in range(2, 12):
+        count = 3 if floor in (5, 7, 9) else 2
+        if floor > 9:
+            count = 4 if floor == 9 else (1 if floor in (6, 8, 10, 11) else count)
+        # normalize: 2F..5F have Door1..N; 6F/8F/10F/11F single `Door`.
+        if floor in (6, 8, 10, 11):
+            names = [""]
+        else:
+            names = [str(i + 1) for i in range(count if floor != 9 else 4)]
+        for n in names:
+            door_script = f"SilphCo_{floor}F_EventScript_Door{n}"
+            close = parse_tiles(f"EventScript_Close{floor}FDoor{n}")
+            open_ = parse_tiles(f"EventScript_Open{floor}FDoor{n}")
+            if not close or not open_:
+                continue
+            flag = f"FLAG_SILPH_{floor}F_DOOR_{n}" if n else f"FLAG_SILPH_{floor}F_DOOR"
+            doors.append(
+                {
+                    "map": f"SilphCo_{floor}F",
+                    "flag": flag,
+                    "lock_script": door_script,
+                    "close": close,
+                    "open": open_,
+                }
+            )
+    (out_root / "silph_doors.json").write_text(json.dumps(doors, indent=1) + "\n")
+
+
+def extract_type_chart(ref: Path, out_root: Path) -> None:
+    """gTypeEffectiveness triples from src/battle_main.c -> assets/typechart.json.
+    Multiplier values: 0 immune, 5 not very (x0.5), 20 super (x2) — /10 applied."""
+    import re as _re
+
+    src = (ref / "src" / "battle_main.c").read_text()
+    seg = src.split("gTypeEffectiveness[336] =")[1].split("};")[0]
+    mul_names = {
+        "TYPE_MUL_NO_EFFECT": 0,
+        "TYPE_MUL_NOT_EFFECTIVE": 5,
+        "TYPE_MUL_NORMAL": 10,
+        "TYPE_MUL_SUPER_EFFECTIVE": 20,
+    }
+    triples = []
+    vals = _re.findall(r"TYPE_\w+|\d+", seg)
+    for i in range(0, len(vals) - 2, 3):
+        a, d, m = vals[i], vals[i + 1], vals[i + 2]
+        if a in ("TYPE_FORESIGHT", "TYPE_ENDTABLE"):
+            continue
+        if m in mul_names:
+            mul = mul_names[m]
+        else:
+            try:
+                mul = int(m)
+            except ValueError:
+                continue
+        triples.append([a, d, mul])
+    (out_root / "typechart.json").write_text(json.dumps(triples, indent=1) + "\n")
+
+
+def extract_pokedex_moves(ref: Path, out_root: Path) -> dict:
+    """Parse species base stats/types (species_info.h) and battle moves
+    (battle_moves.h) into assets/pokedex.json. Only fields the battle sim
+    needs: stats, types; move power/type/accuracy/pp."""
+    import re as _re
+
+    species_src = (ref / "src" / "data" / "pokemon" / "species_info.h").read_text()
+    species = []
+
+    # Each species block: `[SPECIES_\w+] = {` ... an indented `},` closer.
+    # The NONE dummy is an inline `{0},`, whose embedded digits MUST NOT be
+    # parsed as stats (a blanket regex also swallows the next block — that
+    # used to drop BULBASAUR entirely).
+    for m in _re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*\{", species_src):
+        name = m.group(1)
+        if species_src[m.end() : m.end() + 2] == "0}":
+            body = ""
+        else:
+            endb = species_src.find("\n    },", m.end())
+            body = species_src[m.end() : endb] if endb != -1 else ""
+
+        def num(field: str) -> int:
+            mm = _re.search(rf"\.{field}\s*=\s*(\d+)", body)
+            return int(mm.group(1)) if mm else 0
+
+        types_m = _re.search(r"\.types\s*=\s*\{([^}]*)\}", body)
+        types = _re.findall(r"TYPE_\w+", types_m.group(1)) if types_m else []
+        abilities_m = _re.search(r"\.abilities\s*=\s*\{([^}]*)\}", body)
+        gender_m = _re.search(r"\.genderRatio\s*=\s*(\w+)(?:\(([\d.]+)\))?", body)
+        if gender_m and gender_m.group(1) == "PERCENT_FEMALE" and gender_m.group(2) is not None:
+            gender_ratio = min(254, int(int(float(gender_m.group(2)) * 255 / 100)))
+        elif gender_m and gender_m.group(1) == "MON_GENDERLESS":
+            gender_ratio = 255
+        else:
+            gender_ratio = 255
+        abilities = (
+            _re.findall(r"ABILITY_\w+", abilities_m.group(1)) if abilities_m else []
+        )
+        species_name = name.removeprefix("SPECIES_")
+        if gender_ratio == 255 and species_name.endswith("_F"):
+            gender_ratio = 254  # NIDORAN_F class: always female
+        if gender_ratio == 255 and species_name.endswith("_M"):
+            gender_ratio = 0  # NIDORAN_M class: always male
+        species.append(
+            {
+                "name": species_name,
+                "base_hp": num("baseHP"),
+                "base_atk": num("baseAttack"),
+                "base_def": num("baseDefense"),
+                "base_speed": num("baseSpeed"),
+                "base_spatk": num("baseSpAttack"),
+                "base_spdef": num("baseSpDefense"),
+                "types": types,
+                "catch_rate": num("catchRate"),
+                "exp_yield": num("expYield"),
+                "flee_rate": num("safariZoneFleeRate"),
+                "abilities": [a.removeprefix("ABILITY_") for a in abilities],
+                "gender_ratio": gender_ratio,
+            }
+        )
+
+    moves_src = (ref / "src" / "data" / "battle_moves.h").read_text()
+    type_names = {}
+    poke_h = (ref / "include" / "constants" / "pokemon.h").read_text()
+    for tm in _re.finditer(r"#define (TYPE_\w+)\s+(\d+)", poke_h):
+        type_names[tm.group(1)] = int(tm.group(2))
+
+    moves = []
+    for m in _re.finditer(r"\[(MOVE_\w+)\]\s*=\s*\{(.*?)\n    \},", moves_src, _re.S):
+        name, body = m.group(1), m.group(2)
+        power = _re.search(r"\.power\s*=\s*(\d+)", body)
+        acc = _re.search(r"\.accuracy\s*=\s*(\d+)", body)
+        pp = _re.search(r"\.pp\s*=\s*(\d+)", body)
+        mtype = _re.search(r"\.type\s*=\s*(TYPE_\w+)", body)
+        prio = _re.search(r"\.priority\s*=\s*(-?\d+)", body)
+        flags_m = _re.search(r"\.flags\s*=\s*([A-Z0-9_ ||]+)", body)
+        flags = flags_m.group(1) if flags_m else ""
+        target_m = _re.search(r"\.target\s*=\s*(MOVE_TARGET_\w+)", body)
+        target = target_m.group(1) if target_m else "MOVE_TARGET_SELECTED"
+        effect = _re.search(r"\.effect\s*=\s*(\w+)", body)
+        chance = _re.search(r"\.secondaryEffectChance\s*=\s*(\d+)", body)
+        moves.append(
+            {
+                "name": name.removeprefix("MOVE_"),
+                "power": int(power.group(1)) if power else 0,
+                "move_type": mtype.group(1) if mtype else "TYPE_MYSTERY",
+                "type_id": type_names.get(mtype.group(1), 0) if mtype else 0,
+                "accuracy": int(acc.group(1)) if acc else 0,
+                "pp": int(pp.group(1)) if pp else 0,
+                "effect": effect.group(1) if effect else "EFFECT_HIT",
+                "secondary_effect_chance": int(chance.group(1)) if chance else 0,
+                "priority": int(prio.group(1)) if prio else 0,
+                "protect_affected": "FLAG_PROTECT_AFFECTED" in flags,
+                "makes_contact": "FLAG_MAKES_CONTACT" in flags,
+                "target_user": target == "MOVE_TARGET_USER",
+            }
+        )
+
+    out = {"types": type_names, "species": species, "moves": moves}
+    (out_root / "pokedex.json").write_text(json.dumps(out, indent=1) + "\n")
+    return out
+
+
+# Move names by their underscore-stripped form ("ROCKSMASH" -> "ROCK_SMASH").
+MOVES_BY_STRIPPED: dict[str, str] = {}
+
+
+def extract_items(ref: Path, out_root: Path) -> None:
+    """src/data/items.json -> assets/items.json (subset the game needs):
+    name/price/battleUsage for POTION..ball types. Healing amounts come from
+    the decomp's ItemBattleEffects (POTION = 20 HP); ball multipliers from
+    sBallCatchBonuses (x10: POKE 10, GREAT 15, ULTRA 20)."""
+    if not MOVES_BY_STRIPPED:
+        battle_src = (ref / "src" / "data" / "battle_moves.h").read_text()
+        for mv in re.findall(r"MOVE_(\w+)", battle_src):
+            MOVES_BY_STRIPPED.setdefault(mv.replace("_", ""), mv)
+    src = json.loads((ref / "src" / "data" / "items.json").read_text())
+    heal_amount = {
+        "ITEM_POTION": 20,
+        "ITEM_SUPER_POTION": 50,
+        "ITEM_HYPER_POTION": 200,
+        "ITEM_FULL_RESTORE": 999,
+    }
+    ball_bonus = {
+        "ITEM_POKE_BALL": 10,
+        "ITEM_GREAT_BALL": 15,
+        "ITEM_ULTRA_BALL": 20,
+        "ITEM_SAFARI_BALL": 15,
+    }
+    status_cure = {
+        "ITEM_ANTIDOTE": "POISON",
+        "ITEM_PARALYZE_HEAL": "PARALYSIS",
+        "ITEM_AWAKENING": "SLEEP",
+        "ITEM_BURN_HEAL": "BURN",
+        "ITEM_ICE_HEAL": "FREEZE",
+    }
+    out = []
+    for it in src["items"]:
+        iid = it["itemId"]
+        entry = {
+            "name": iid.removeprefix("ITEM_"),
+            "price": it.get("price", 0),
+            "battle_usage": it.get("battleUsage", 0),
+        }
+        # Bag pocket (FRLG tabs): POCKET_ITEMS / POCKET_BALLS /
+        # POCKET_BERRIES / POCKET_LETTERS / POCKET_KEY_ITEMS / POCKET_TM_HM.
+        if it.get("pocket"):
+            entry["pocket"] = it["pocket"].removeprefix("POCKET_")
+        if iid in heal_amount:
+            entry["heal"] = heal_amount[iid]
+        if iid in ball_bonus:
+            entry["ball_bonus"] = ball_bonus[iid]
+        if iid in status_cure:
+            entry["cures"] = status_cure[iid]
+        if it.get("moveId"):
+            # HM/TM teach a move when used from the bag ("Cut" -> "CUT").
+            # The items table spells some moves without underscores
+            # ("ROCKSMASH" for MOVE_ROCK_SMASH): normalize against the real
+            # move names from battle_moves.h.
+            raw = it["moveId"].replace(" ", "_").upper()
+            move_by_stripped = MOVES_BY_STRIPPED
+            entry["teach"] = (
+                move_by_stripped.get(raw.replace("_", ""), raw)
+            )
+        out.append(entry)
+    (out_root / "items.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def extract_growth(ref: Path, out_root: Path) -> None:
+    """Learnsets (level_up_learnsets.h, LEVEL_UP_MOVE = (lvl<<9)|move),
+    evolutions (evolution.h, EVO_LEVEL/EVO_ITEM), and growth rates
+    (species_info.h GROWTH_*). -> assets/growth.json."""
+    import re as _re
+
+    species_src = (ref / "src" / "data" / "pokemon" / "species_info.h").read_text()
+    growth_rate = {}
+    for m in _re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*\{(.*?)\n    \},", species_src, _re.S):
+        gr = _re.search(r"\.growthRate\s*=\s*(GROWTH_\w+)", m.group(2))
+        growth_rate[m.group(1).removeprefix("SPECIES_")] = gr.group(1) if gr else "GROWTH_MEDIUM_FAST"
+
+    learn_src = (ref / "src" / "data" / "pokemon" / "level_up_learnsets.h").read_text()
+    moves = {}
+    for m in _re.finditer(r"s(\w+)LevelUpLearnset\[\]\s*=\s*\{(.*?)\};", learn_src, _re.S):
+        entries = []
+        for lvl, mv in _re.findall(r"LEVEL_UP_MOVE\((\d+),\s*(MOVE_\w+)\)", m.group(2)):
+            entries.append([int(lvl), mv.removeprefix("MOVE_")])
+        moves[m.group(1).lower()] = entries
+
+    # species name key: sCharmander -> CHARMANDER (snake upper)
+    by_species = {}
+    for m in _re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*s\w+LevelUpLearnset", learn_src):
+        pass
+    ptr_src = (ref / "src" / "data" / "pokemon" / "level_up_learnset_pointers.h").read_text()
+    # pointers: [SPECIES_X] = sXLevelUpLearnset
+    for sp, ptr in _re.findall(r"\[(SPECIES_\w+)\]\s*=\s*(s\w+LevelUpLearnset)", ptr_src):
+        tbl = ptr[1:].replace("LevelUpLearnset", "")
+        by_species[sp.removeprefix("SPECIES_")] = moves.get(tbl.lower(), [])
+
+    evo_src = (ref / "src" / "data" / "pokemon" / "evolution.h").read_text()
+    evolutions = {}
+    # Species blocks vary in shape: `[...] = {{EVO_X...}},` (single) or a
+    # multi-line `[...] = {{...},\n {...}},\n` list. Find each species'
+    # assignment and scan its closing `}},` (the next block is `[SPECIES_`).
+    for m in _re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*", evo_src):
+        sp = m.group(1).removeprefix("SPECIES_")
+        # Take the slice up to (but excluding) the next species assignment.
+        nxt = evo_src.find("[SPECIES_", m.end())
+        slice_ = evo_src[m.end(): nxt if nxt != -1 else len(evo_src)]
+        for im in _re.finditer(
+            r"\{\s*(EVO_\w+)\s*,\s*(\w+|\d+)\s*,\s*(SPECIES_\w+)\s*\}", slice_
+        ):
+            evolutions.setdefault(sp, []).append(
+                {
+                    "kind": im.group(1),
+                    "param": im.group(2),
+                    "to": im.group(3).removeprefix("SPECIES_"),
+                }
+            )
+
+    out = {
+        "learnsets": by_species,
+        "evolutions": evolutions,
+        "growth_rate": growth_rate,
+    }
+    (out_root / "growth.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def extract_trainers(ref: Path, out_root: Path) -> None:
+    """A small trainer roster for the gym slice: parse trainers.h entries that
+    reference sParty_* tables, then those party tables (lvl/species/moves).
+    -> assets/trainers.json. Also folds in the prize multiplier per class
+    (gTrainerMoneyTable in src/battle_main.c: prize = 4 * lastLevel * mult)."""
+    import re as _re
+
+    trainers_src = (ref / "src" / "data" / "trainers.h").read_text()
+    parties_src = (ref / "src" / "data" / "trainer_parties.h").read_text()
+
+    # Prize multipliers by class id (battle_main.c gTrainerMoneyTable).
+    money = {}
+    battle_main = (ref / "src" / "battle_main.c").read_text()
+    seg = battle_main.split("gTrainerMoneyTable[] =")[1].split("};")[0]
+    for tm in _re.finditer(r"\{(TRAINER_CLASS_\w+),\s*(\d+)\}", seg):
+        money[tm.group(1)] = int(tm.group(2))
+
+    # party tables: [name][] = { .lvl, .species, .moves, .iv }
+    parties = {}
+    for m in _re.finditer(r"static const struct TrainerMon\w+ (s\w+)\[\]\s*=\s*\{(.*?)\};", parties_src, _re.S):
+        table = []
+        for pm in _re.finditer(r"\{(.*?)\}", m.group(2), _re.S):
+            body = pm.group(1)
+            lvl = _re.search(r"\.lvl\s*=\s*(\d+)", body)
+            sp = _re.search(r"\.species\s*=\s*SPECIES_(\w+)", body)
+            moves = _re.findall(r"MOVE_(\w+)", body)
+            iv = _re.search(r"\.iv\s*=\s*(\d+)", body)
+            if sp:
+                table.append({
+                    "level": int(lvl.group(1)) if lvl else 5,
+                    "species": sp.group(1),
+                    "moves": [mv for mv in moves if mv != "NONE"],
+                    "iv": int(iv.group(1)) if iv else 0,
+                })
+        if table:
+            parties[m.group(1)] = table
+
+    roster = []
+    for m in _re.finditer(r"\[(TRAINER_\w+)\]\s*=\s*\{(.*?)\n    \},", trainers_src, _re.S):
+        tid, body = m.group(1), m.group(2)
+        party_ref = _re.search(r"\.party\s*=\s*\w+\((s\w+)\)", body)
+        if not party_ref:
+            continue
+        name_m = _re.search(r"\.trainerName\s*=\s*_\(\s*\"\s*([^\"]+)\s*\"\s*\)", body)
+        class_m = _re.search(r"\.trainerClass\s*=\s*(TRAINER_CLASS_\w+)", body)
+        roster.append({
+            "id": tid.removeprefix("TRAINER_"),
+            "name": name_m.group(1) if name_m else tid,
+            "class": class_m.group(1) if class_m else "",
+            "money_mult": money.get(class_m.group(1), 0) if class_m else 0,
+            "party": parties.get(party_ref.group(1), []),
+        })
+    (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
+
+
+def write_index(out_root: Path, metas: list[dict]) -> None:
+
+    index = {
+        "maps": [
+            {
+                "name": m["map_name"],
+                "map_id": m["map_id"],
+                "layout_id": m["layout_id"],
+                "width": m["map_width"],
+                "height": m["map_height"],
+                "music": m["music"],
+                "map_type": m["map_type"],
+                "show_map_name": m["show_map_name"],
+            }
+            for m in metas
+        ]
+    }
+    (out_root / "maps" / "index.json").write_text(json.dumps(index, indent=1) + "\n")
+
+
+def write_gen_src(gen_src: Path, out_root: Path, metas: list[dict]) -> None:
+    """Generated Rust table embedding all converted maps (keep the crate I/O-free)."""
+    # include_bytes! paths are resolved relative to the generated file's directory.
+    prefix = os.path.relpath(out_root, gen_src.parent)
+    lines = [
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "pub struct MapFiles {",
+        "    pub name: &'static str,",
+        "    pub width: usize,",
+        "    pub height: usize,",
+        "    pub tiles: &'static [u8],",
+        "    pub palettes: &'static [u8],",
+        "    pub metatiles_primary: &'static [u8],",
+        "    pub metatiles_secondary: &'static [u8],",
+        "    pub attributes_primary: &'static [u8],",
+        "    pub attributes_secondary: &'static [u8],",
+        "    pub map: &'static [u8],",
+        "    pub border: &'static [u8],",
+        "    pub events: &'static str,",
+        "    pub show_map_name: bool,",
+        "}",
+        "",
+        "pub static MAP_ASSETS: &[MapFiles] = &[",
+    ]
+    for m in metas:
+        rel = f"{prefix}/maps/{m['map_name']}"
+        lines += [
+            "    MapFiles {",
+            f"        name: \"{m['map_name']}\",",
+            f"        width: {m['map_width']},",
+            f"        height: {m['map_height']},",
+            f"        tiles: include_bytes!(\"{rel}/tiles.bin\"),",
+            f"        palettes: include_bytes!(\"{rel}/palettes.bin\"),",
+            f"        metatiles_primary: include_bytes!(\"{rel}/metatiles_primary.bin\"),",
+            f"        metatiles_secondary: include_bytes!(\"{rel}/metatiles_secondary.bin\"),",
+            f"        attributes_primary: include_bytes!(\"{rel}/attributes_primary.bin\"),",
+            f"        attributes_secondary: include_bytes!(\"{rel}/attributes_secondary.bin\"),",
+            f"        map: include_bytes!(\"{rel}/map.bin\"),",
+            f"        border: include_bytes!(\"{rel}/border.bin\"),",
+            f"        events: include_str!(\"{rel}/events.json\"),",
+            f"        show_map_name: {str(m['show_map_name']).lower()},",
+            "    },",
+        ]
+    lines += ["];", ""]
+    gen_src.write_text("\n".join(lines))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
+    ap.add_argument("--out", required=True, type=Path, help="assets output root")
+    ap.add_argument("--gen-src", type=Path, help="generated Rust table (maps_gen.rs)")
+    ap.add_argument("maps", nargs="+", help="map directory names under data/maps/")
+    args = ap.parse_args()
+
+    layouts = load_layouts(args.ref)
+    map_ids = load_map_ids(args.ref)
+    # Warps/connections into maps outside the converted set are unusable at
+    # runtime — emit null for those so the engine skips them.
+    converted = set(args.maps)
+    metas = []
+    for m in args.maps:
+        meta = convert_map(args.ref, args.out, m, layouts, map_ids)
+        ev_path = args.out / "maps" / m / "events.json"
+        ev = json.loads(ev_path.read_text())
+        for w in ev["warps"]:
+            if w["dest_map_name"] is not None and w["dest_map_name"] not in converted:
+                w["dest_map_name"] = None
+        for c in ev["connections"]:
+            if c["map_name"] is not None and c["map_name"] not in converted:
+                c["map_name"] = None
+        ev_path.write_text(json.dumps(ev, indent=1) + "\n")
+        metas.append(meta)
+    write_index(args.out, metas)
+    extract_dialogues(args.ref, args.out, metas)
+    extract_marts(args.ref, args.out, metas)
+    extract_silph_doors(args.ref, args.out)
+    extract_prizes(args.ref, args.out, metas)
+    extract_pokedex_entries(args.ref, args.out)
+    extract_title_logo(args.ref, args.out)
+    extract_icons(args.ref, args.out)
+    extract_footprints(args.ref, args.out)
+    extract_wild_encounters(args.ref, args.out, metas, map_ids)
+    extract_pokedex_moves(args.ref, args.out)
+    extract_type_chart(args.ref, args.out)
+    extract_items(args.ref, args.out)
+    extract_growth(args.ref, args.out)
+    extract_trainers(args.ref, args.out)
+    extract_npc_sprites(args.ref, args.out, metas, map_ids)
+    extract_font(args.ref, args.out)
+    if args.gen_src:
+        write_gen_src(args.gen_src, args.out, metas)
+        write_font_gen(args.gen_src.parent, args.out)
+        write_sprites_gen(args.gen_src.parent, args.out)
+    print(f"converted {len(metas)} maps -> {args.out / 'maps'}")
+    for m in metas:
+        print(f"  {m['map_name']}: {m['map_width']}x{m['map_height']} "
+              f"({m['primary_tileset']} / {m['secondary_tileset']})")
+
+
+if __name__ == "__main__":
+    main()
