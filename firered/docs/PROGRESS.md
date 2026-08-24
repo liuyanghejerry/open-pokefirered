@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M252 月见山化石守护者）**：252 个里程碑（M1 资产管线 → M252
-Miguel 对话战），323 测试全绿（app 254 + data 69），构建零警告。**累积完成面**：
+**当前状态（M253 华蓝对手伏击战）**：253 个里程碑（M1 资产管线 → M253
+华蓝 Rival 战），324 测试全绿（app 255 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,20 @@ Miguel 对话战），323 测试全绿（app 254 + data 69），构建零警告�
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百五十三轮：华蓝市对手伏击战）
+
+- [x] 253. 华蓝市对手伏击战 + FAME CHECKER（FRLG EventScript_Rival）
+  - [x] **触发垫**（RivalTrigger Left/Mid/Right，(22..24,6)）：北上道馆
+      广场北侧被对手拦下——RivalIntro 全文（"Yo! {PLAYER}! You're
+      still struggling along back here?..."，带双方名字）；对话关闭即
+      接 RIVAL_CERULEAN_* 战（按玩家御三家选克制变体：
+      Pidgeotto17/Abra16/Rattata15/御三家18）
+  - [x] **战后结算**：RivalPostBattle 摘要 + "I feel sorry for you...
+      present as a favor" → FAME CHECKER 入包（giveitem 语义）；
+      cerulean_rival_done 旗标一次性，触发垫不再重复
+  - [x] 测试：cerulean_rival_ambush_and_fame_checker（伏击→开战→
+      胜利→FAME CHECKER 入包→二次静默全链）；255+69=324 全绿
 
 ## 里程碑（第二百五十二轮：月见山化石守护者）
 
