@@ -5224,13 +5224,20 @@ pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba
         };
         for gy in 0..GH {
             for gx in 0..GW {
-                if LatinFont::shade(code, gx, gy) == 0 {
-                    continue;
-                }
+                let shade = LatinFont::shade(code, gx, gy);
+                // Latin glyphs are 2bpp: 1 is the text body, 2 the drop
+                // shadow. 0 and 3 are background — 3 is the white cell fill
+                // of the source art, which the game's own half-row lookup
+                // (sFontHalfRowOffsets) maps to bg.
+                let c = match shade {
+                    1 => ink,
+                    2 => Rgba::rgb(0x58, 0x58, 0x58),
+                    _ => continue,
+                };
                 let px = pen_x + gx as i32;
                 let py = y + gy as i32;
                 if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                    fb.set_pixel(px as u32, py as u32, ink);
+                    fb.set_pixel(px as u32, py as u32, c);
                 }
             }
         }

@@ -102,6 +102,11 @@ struct Cli {
     /// With --screenshot: open the start menu party-status page.
     #[arg(long)]
     menu: bool,
+
+    /// With --screenshot: render the title screen (NEW GAME/CONTINUE) instead
+    /// of the map.
+    #[arg(long)]
+    title: bool,
 }
 
 fn main() {
@@ -125,6 +130,24 @@ fn main() {
                     std::process::exit(1);
                 }
             }
+        }
+        if cli.title {
+            // Headless title-screen render: the same frame the windowed TUI
+            // shows at startup, before NEW GAME/CONTINUE is confirmed.
+            let game = match FireRedGame::new(&cli.map) {
+                Ok(g) => g,
+                Err(e) => {
+                    eprintln!("Unknown map '{}': {}.", cli.map, e);
+                    std::process::exit(1);
+                }
+            };
+            let mut ts = TitleScreen::new(game);
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+                Rgba::BLACK,
+            );
+            ts.draw(&mut fb);
+            return finish_screenshot(&path, &fb);
         }
         screenshot(
             &path,
@@ -247,6 +270,12 @@ impl GameLoop for TitleScreen {
                 let i = (y * W + src_x) * 4;
                 let px = &LOGO[i..i + 4];
                 if px[3] != 0 {
+                    // Keyed background is RGB(0,255,41); the 256->224
+                    // downscale above is nearest-neighbor, so background
+                    // pixels keep that exact color.
+                    if px[0] == 0 && px[1] == 255 && px[2] == 41 {
+                        continue;
+                    }
                     fb.set_pixel((ox + x as i32) as u32, (oy + y as i32) as u32, Rgba::new(px[0], px[1], px[2], 255));
                 }
             }

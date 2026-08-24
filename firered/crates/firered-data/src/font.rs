@@ -12,8 +12,10 @@ pub const GLYPH_H: usize = 16;
 /// 2bpp: 16 px per row = 4 bytes.
 const BYTES_PER_ROW: usize = 4;
 
-/// The font's ink shades (palette index 1..3 of latin_normal.png):
-/// dark gray ink, mid gray, white highlight.
+/// The font's ink shades (palette of latin_normal.png): index 1 is the
+/// glyph body (dark gray), 2 the drop shadow (light gray). Index 3 is the
+/// white cell background — the game's renderer maps it to bg like index 0,
+/// so it must never be painted.
 pub const INK_SHADES: [u8; 4] = [0, 0x58, 0xD8, 0xF8];
 
 pub struct LatinFont;

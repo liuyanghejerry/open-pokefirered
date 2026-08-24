@@ -2707,7 +2707,9 @@ impl FireRedGame {
                 for gy in 0..firered_data::font::GLYPH_H {
                     for gx in 0..firered_data::font::GLYPH_W {
                         let shade = LatinFont::shade(code, gx, gy);
-                        if shade == 0 {
+                        // 1 = dark body, 2 = light drop shadow; 0 and 3 are
+                        // background (see battle::draw_text).
+                        if shade != 1 && shade != 2 {
                             continue;
                         }
                         let g = firered_data::font::INK_SHADES[shade as usize];
