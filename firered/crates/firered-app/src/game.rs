@@ -2796,6 +2796,21 @@ impl FireRedGame {
             return;
         }
 
+        // Saffron Silph Co. front door (FRLG: the DoorGuardGrunt NPC blocks
+        // the doorstep at (33,30) until Mr. Fuji is rescued — the tower
+        // ghost calmed (marowak_calmed) — after which he dozes off). The
+        // door tile itself is a facing-trigger, so the block fires on the
+        // approach tile below it while the player is headed north.
+        if self.map.name() == "SaffronCity"
+            && matches!((x, y), (33, 31))
+            && !self.story_flags.iter().any(|f| f == "marowak_calmed")
+        {
+            self.dialogue = Some(Dialogue::new(
+                "I'm a security guard.\\pSuspicious kids I don't allow in!",
+            ));
+            return;
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -6481,6 +6496,25 @@ mod tests {
                 .is_some_and(|b| b.trainer_id.as_deref() == Some("RIVAL_POKEMON_TOWER_CHARMANDER")),
             "tower rival battle starts"
         );
+    }
+
+    /// Silph Co. front door: the guard grunt blocks the doorstep until Mr.
+    /// Fuji is rescued (marowak_calmed); afterwards he snoozes and the door
+    /// opens.
+    #[test]
+    fn silph_door_guard() {
+        // Guard blocks: standing on the approach tile north-bound plays his
+        // refusal (the door itself is a facing-trigger tile).
+        let mut g = game_on("SaffronCity", 33, 32);
+        step(&mut g, GbButton::Up, STEP); // onto (33,31)
+        let d = g.dialogue.as_ref().expect("guard blocks");
+        assert!(d.text().contains("Suspicious kids"), "{}", d.text());
+        // After the tower ghost is calmed: the approach stays quiet and the
+        // facing-door warp can fire.
+        let mut g2 = game_on("SaffronCity", 33, 32);
+        g2.story_flags.push("marowak_calmed".into());
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.dialogue.is_none(), "approach quiet after Fuji's rescue");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
@@ -10269,6 +10303,21 @@ His machine began to hum!".into(),
                             "You shouldn't spend all your money\\non drinks.\\pTry this instead.\\p{} received the TEA!\\pNothing beats thirst like some hot\\nTEA.\\pIt really is the best.",
                             self.player_name,
                         )));
+                    }
+                    return;
+                }
+                // Saffron Silph Co. door guard (FRLG EventScript_DoorGuardGrunt):
+                // until Mr. Fuji is rescued (marowak_calmed proxy), the grunt
+                // blocks the tower door talk-wise; afterwards he snoozes.
+                if self.npcs[i].script == "SaffronCity_EventScript_DoorGuardGrunt" {
+                    if self.story_flags.iter().any(|f| f == "marowak_calmed") {
+                        self.dialogue = Some(Dialogue::new(
+                            "...\\nSnore...\\pHah! He's taking a snooze!",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "I'm a security guard.\\pSuspicious kids I don't allow in!",
+                        ));
                     }
                     return;
                 }

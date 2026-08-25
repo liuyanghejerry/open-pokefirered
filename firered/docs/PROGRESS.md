@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M261 宝可梦塔对手战）**：261 个里程碑（M1 资产管线 → M261
-塔 Rival 战），331 测试全绿（app 262 + data 69），构建零警告。**累积完成面**：
+**当前状态（M262 Silph 大门门卫）**：262 个里程碑（M1 资产管线 → M262
+Silph 门卫），332 测试全绿（app 263 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,17 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十二轮：Silph 大门门卫）
+
+- [x] 262. Saffron Silph Co. 大门火箭门卫（FRLG DoorGuardGrunt）
+  - [x] **门阶拦截**（(33,31) 接近格，门 (33,30) 为面向触发）：
+      marowak_calmed（Fuji 救出代理旗标）前——"I'm a security
+      guard. Suspicious kids I don't allow in!"；救出后接近格静默、
+      门可进
+  - [x] **A 键分支**：门卫 NPC 战前 ImASecurityGuard / 救后
+      "...Snore...Hah! He's taking a snooze!"（与参考双分支一致）
+  - [x] 测试：silph_door_guard（拦截→救出后放行）；263+69=332 全绿
 
 ## 里程碑（第二百六十一轮：宝可梦塔对手战）
 
