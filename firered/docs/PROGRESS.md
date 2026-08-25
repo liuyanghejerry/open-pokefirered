@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M258 Saffron 门禁 TEA 链）**：258 个里程碑（M1 资产管线 → M258
-TEA 门禁），329 测试全绿（app 260 + data 69），构建零警告。**累积完成面**：
+**当前状态（M260 门屋与自行车道门禁）**：260 个里程碑（M1 资产管线 → M260
+门禁收尾），330 测试全绿（app 261 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,25 @@ TEA 门禁），329 测试全绿（app 260 + data 69），构建零警告。**�
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十轮：门屋与自行车道门禁）
+
+- [x] 260. Route5/6 门屋卫兵 + Route16/18 自行车道门（FRLG coord 触发）
+  - [x] **全图 coord 触发审计（M259 计划项）**：清点参考库全部触发垫
+      vs 本库已消费集——203 个未接；分档：七岛/联机/记录房/塔谜题/
+      训练家塔挑战垫属既有归档范围（联机框架/七岛暂缓），主大陆
+      实质缺口为 Route5/6 卫兵与 Route16/18 自行车道门（本轮接入）
+  - [x] **Route5_SouthEntrance / Route6_NorthEntrance 卫兵**（(3..5,5)）：
+      与 Route7/8 同一 TEA 链（共享 guards_given_tea 旗标）——无茶
+      "road's closed" 推回，递交茶全门开
+  - [x] **自行车道门**（Route16_NorthEntrance_1F / Route18_EastEntrance_1F，
+      x=6 纵列 y=10..14）：无自行车（FLAG_GOT_BICYCLE）→
+      "Excuse me! Wait up, please!...No pedestrians are allowed on
+      CYCLING ROAD!" + 推回门线；有自行车放行（每次进入都拦，同
+      参考 DisableNeedBikeTrigger 语义反转——参考是有车即永久关
+      掉触发垫，这里按 got_bike 每次判）
+  - [x] 测试：cycling_road_needs_bike（无车拦/有车过双断言）；
+      261+69=330 全绿
 
 ## 里程碑（第二百五十八轮：Saffron 门禁 TEA 链）
 

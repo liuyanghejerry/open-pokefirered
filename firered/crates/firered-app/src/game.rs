@@ -2753,6 +2753,46 @@ impl FireRedGame {
             return;
         }
 
+        // Route 5/6 Saffron gate guards (FRLG same TEA chain as Route 7/8):
+        // the trigger tiles sit at the north side of the gate house.
+        if matches!(self.map.name(), "Route5_SouthEntrance" | "Route6_NorthEntrance")
+            && y == 5
+            && (3..=5).contains(&x)
+            && !self.story_flags.iter().any(|f| f == "guards_given_tea")
+        {
+            if self.bag.count("TEA") > 0 {
+                self.bag.take("TEA");
+                self.story_flags.push("guards_given_tea".into());
+                self.dialogue = Some(Dialogue::new(
+                    "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
+                ));
+            } else {
+                self.dialogue = Some(Dialogue::new(
+                    "I'm on guard duty.\\nGee, I'm thirsty, though!\\pOh, wait there, the road's closed.",
+                ));
+                self.actor.place(x, 6, Direction::Up);
+                self.center_camera();
+            }
+            return;
+        }
+
+        // Cycling Road gates (FRLG NeedBikeTrigger, Route16/18 entrances):
+        // no bicycle, no entry — the attendant stops you at the counter
+        // (trigger column x=6 spanning the counter approach rows 10..14).
+        if matches!(self.map.name(), "Route16_NorthEntrance_1F" | "Route18_EastEntrance_1F")
+            && x == 6
+            && (10..=14).contains(&y)
+            && !self.got_bike
+        {
+            self.dialogue = Some(Dialogue::new(
+                "Excuse me!\\nWait up, please!\\pNo pedestrians are allowed on\\nCYCLING ROAD!",
+            ));
+            // Step back below the counter line.
+            self.actor.place(x, 15, Direction::Up);
+            self.center_camera();
+            return;
+        }
+
         // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
         // league gate posts etc.).
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
@@ -6403,6 +6443,22 @@ mod tests {
         // Walking through is quiet now.
         step(&mut g3, GbButton::Up, STEP);
         assert!(g3.dialogue.is_none(), "gate open");
+    }
+
+    /// Cycling Road gates: without the bicycle the attendant turns the
+    /// player away; with it the counter approach stays quiet.
+    #[test]
+    fn cycling_road_needs_bike() {
+        let mut g = game_on("Route16_NorthEntrance_1F", 6, 15);
+        step(&mut g, GbButton::Up, STEP); // onto (6,14)
+        let d = g.dialogue.as_ref().expect("attendant stops you");
+        assert!(d.text().contains("No pedestrians"), "{}", d.text());
+        assert_eq!(g.actor.tile(), (6, 15), "pushed back to the door");
+        // With the bike (FLAG_GOT_BICYCLE): pass through.
+        let mut g2 = game_on("Route16_NorthEntrance_1F", 6, 15);
+        g2.got_bike = true;
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.dialogue.is_none(), "bikes pass");
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
