@@ -2167,6 +2167,9 @@ impl FireRedGame {
         ("SilphCo_11F", 6, 11, "BOSS_GIOVANNI_2", Direction::Down, 4),
         // Silph Co 7F rival (scriptless, trigger tiles (2,4)/(2,5) north of him).
         ("SilphCo_7F", 2, 6, "RIVAL_SILPH_CHARMANDER", Direction::Up, 2),
+        // Pokémon Tower 2F rival (scriptless, trigger tiles (16,6)/(17,5)
+        // around his spot at (16,5); FRLG RivalTriggerDown/Right).
+        ("PokemonTower_2F", 16, 5, "RIVAL_POKEMON_TOWER_CHARMANDER", Direction::Down, 2),
     ];
 
     /// Item balls that stay hidden until their story battle is won
@@ -6459,6 +6462,25 @@ mod tests {
         g2.got_bike = true;
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "bikes pass");
+    }
+
+    /// Pokémon Tower 2F rival: walking into his sight (the trigger tiles by
+    /// the stairs) starts the tower battle.
+    #[test]
+    fn tower_rival_battles() {
+        let mut g = game_on("PokemonTower_2F", 16, 8);
+        step(&mut g, GbButton::Up, STEP); // (16,7)
+        step(&mut g, GbButton::Up, STEP); // (16,6) — trigger tile / sight line
+        let started = g.battle.is_some()
+            || g.pending_encounter.is_some();
+        if !started {
+            step(&mut g, GbButton::Up, STEP); // one more tile into his sight
+        }
+        assert!(
+            g.battle.as_ref()
+                .is_some_and(|b| b.trainer_id.as_deref() == Some("RIVAL_POKEMON_TOWER_CHARMANDER")),
+            "tower rival battle starts"
+        );
     }
 
     /// Prof. Oak rates the dex after the National upgrade (FRLG
