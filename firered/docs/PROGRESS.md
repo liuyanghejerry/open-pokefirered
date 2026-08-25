@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M260 门屋与自行车道门禁）**：260 个里程碑（M1 资产管线 → M260
-门禁收尾），330 测试全绿（app 261 + data 69），构建零警告。**累积完成面**：
+**当前状态（M261 宝可梦塔对手战）**：261 个里程碑（M1 资产管线 → M261
+塔 Rival 战），331 测试全绿（app 262 + data 69），构建零警告。**累积完成面**：
 - 地图/资产：425 图全转换 + 数据三次修复（SilphCo tileset 别名、TM/HM teach
   名规范化、物种表 BULBASAUR 漏项含编号对齐）;全图 BFS 可达性审计（392 可达，
   33 张为事件门/联机房）。
@@ -823,6 +823,20 @@
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十一轮：宝可梦塔对手战）
+
+- [x] 261. 宝可梦塔 2F 对手战接入（FRLG RivalTriggerDown/Right）
+  - [x] Blue (16,5)（scriptless，参考触发垫 (16,6)/(17,5)）入
+      STORY_TRAINERS：面向下视线 2——踏上楼梯口触发垫即开
+      RIVAL_POKEMON_TOWER_* 战（Pidgeotto25/Growlithe-Exeggcute23/
+      Gyarados22/Kadabra20/Wartortle-Charmeleon25 档）；战败离场
+      （defeated 过滤复用）；M19 的"无声 NPC"归档项关闭
+  - [x] **对手线触发垫全数核对**：SSAnne/Route22/Silph7F/11F/
+      Tower 五处已接（视线等效或本表）；Route24 Rocket M60 已接
+  - [x] 已知简化（既有约定，留档）：STORY_TRAINERS 固定 _CHARMANDER
+      变体，不按玩家御三家替换（rival_starter_* 旗标仅记录）
+  - [x] 测试：tower_rival_battles（触发垫→开战断言）；262+69=331 全绿
 
 ## 里程碑（第二百六十轮：门屋与自行车道门禁）
 
