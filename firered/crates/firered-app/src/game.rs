@@ -1541,6 +1541,9 @@ impl FireRedGame {
 
         let mut v = json!({
             "map": self.map.name(),
+            // MAP_* enum id (rom_maps.rs) — the cross-engine key: the mGBA
+            // adapter's st.map is this same MAP_* name.
+            "mid": firered_data::rom_maps::map_id_of(self.map.name()),
             "x": tx,
             "y": ty,
             "px": r1(self.actor.px()),
@@ -1552,6 +1555,8 @@ impl FireRedGame {
             "coins": self.coins,
             "party": self.party.iter().map(|m| json!({
                 "sp": m.species, "lv": m.level, "hp": m.hp, "max": m.max_hp,
+                // National dex number — matches the ROM's decrypted species id.
+                "id": self.pokedex.national_no(&m.species),
             })).collect::<Vec<_>>(),
             "bag": self.bag.slots.iter()
                 .map(|(n, c)| format!("{n}x{c}"))

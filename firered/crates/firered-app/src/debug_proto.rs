@@ -226,17 +226,34 @@ pub struct DiffReport {
 /// Compare two traces record by record, **state only**: each record's `st`
 /// object must match (the `ev` command text and `fb` render hash are ignored
 /// — they differ across engines/renderers even when behavior is identical,
-/// and `fb` can be included via `with_fb` for same-engine A/B runs). On the
-/// first mismatching record, collect the differing field paths recursively.
-pub fn diff_traces(a: &[Value], b: &[Value], with_fb: bool) -> DiffReport {
+/// and `fb` can be included via `with_fb` for same-engine A/B runs). When
+/// `fields` is non-empty only those `st` keys are compared — the
+/// cross-engine mode (e.g. `mid,x,y,money,party` against an mGBA trace,
+/// which cannot report our UI/mode/RNG internals). On the first mismatching
+/// record, collect the differing field paths recursively.
+pub fn diff_traces(a: &[Value], b: &[Value], with_fb: bool, fields: &[String]) -> DiffReport {
     if a.is_empty() && b.is_empty() {
         return DiffReport { equal: true, first_record: None, frame: None, paths: Vec::new(), length_mismatch: false };
     }
+    let pick = |st: &Value| -> Value {
+        if fields.is_empty() {
+            return st.clone();
+        }
+        let mut out = serde_json::Map::new();
+        if let Some(m) = st.as_object() {
+            for f in fields {
+                if let Some(v) = m.get(f) {
+                    out.insert(f.clone(), v.clone());
+                }
+            }
+        }
+        Value::Object(out)
+    };
     let n = a.len().min(b.len());
     for i in 0..n {
         let mut paths = Vec::new();
         match (a[i].get("st"), b[i].get("st")) {
-            (Some(sa), Some(sb)) => value_diff(&mut paths, "st".into(), sa, sb),
+            (Some(sa), Some(sb)) => value_diff(&mut paths, "st".into(), &pick(sa), &pick(sb)),
             (None, None) => {}
             (Some(_), None) => paths.push("st <missing in b>".into()),
             (None, Some(_)) => paths.push("st <missing in a>".into()),
@@ -366,7 +383,7 @@ tap B
         let mut b = run_script(&mut fresh(), base).unwrap();
         // Flip one nested field and confirm the differ pinpoints it.
         b[0]["st"]["money"] = json!(999);
-        let r = diff_traces(&a, &b, false);
+        let r = diff_traces(&a, &b, false, &[]);
         assert!(!r.equal);
         assert_eq!(r.first_record, Some(0));
         assert!(r.paths.contains(&"st.money".to_string()), "paths: {:?}", r.paths);
@@ -375,7 +392,7 @@ tap B
     #[test]
     fn diff_equal_traces() {
         let recs = run_script(&mut fresh(), "tap A\n").unwrap();
-        let r = diff_traces(&recs, &recs, false);
+        let r = diff_traces(&recs, &recs, false, &[]);
         assert!(r.equal);
     }
 
@@ -383,7 +400,7 @@ tap B
     fn diff_length_mismatch() {
         let a = run_script(&mut fresh(), "tap A\n").unwrap();
         let b = run_script(&mut fresh(), "tap A\ntap B\n").unwrap();
-        let r = diff_traces(&a, &b, false);
+        let r = diff_traces(&a, &b, false, &[]);
         assert!(!r.equal && r.length_mismatch);
         assert_eq!(r.paths, vec!["<record count>".to_string()]);
     }
@@ -398,8 +415,23 @@ tap B
             r["ev"] = json!("different command text");
             r["fb"] = json!("deadbeefdeadbeef");
         }
-        assert!(diff_traces(&a, &b, false).equal);
-        assert!(!diff_traces(&a, &b, true).equal);
+        assert!(diff_traces(&a, &b, false, &[]).equal);
+        assert!(!diff_traces(&a, &b, true, &[]).equal);
+    }
+
+    #[test]
+    fn diff_fields_subset_ignores_rest() {
+        // Cross-engine mode: a divergence outside the chosen field subset
+        // must not be reported.
+        let a = run_script(&mut fresh(), "wait 2\nstate\n").unwrap();
+        let mut b = a.clone();
+        b[0]["st"]["mode"] = json!("rom-cannot-know");
+        b[0]["st"]["rng"] = json!(1);
+        let fields: Vec<String> = ["x", "y", "map"].iter().map(|s| s.to_string()).collect();
+        assert!(diff_traces(&a, &b, false, &fields).equal);
+        // but a change inside the subset is still caught
+        b[0]["st"]["x"] = json!(99);
+        assert!(!diff_traces(&a, &b, false, &fields).equal);
     }
 
     #[test]
