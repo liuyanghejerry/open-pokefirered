@@ -3,12 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M266 移动节奏对齐）**：266 个里程碑，344 测试全绿
-（app 273 + data 71），release 构建零警告。对比基建双端齐备：本引擎
-`--script/--trace/--diff`（M264）+ mGBA 侧 `tools/mgba/trace.lua`
-与 `--diff-fields`（M265，待真机验证）。M266 起逐项细节对齐：走路/
-跑步/NPC 移动节奏已按反编译速度表修正（vendored dotzuki-engine，
-16 帧/格），后续对话打字机、菜单时序、遇敌节奏等继续。
+**当前状态（M267 打字机节奏对齐）**：267 个里程碑，345 测试全绿
+（app 274 + data 71），release 构建零警告。对比基建双端齐备（M264
+`--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐已
+完成：移动节奏（M266，16 帧/格）+ 对话/过场打字机（M267，8/4/1 帧/字，
+顺带修复协议按键边沿时序）；后续菜单时序、遇敌节奏、门过场渐变等。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -832,6 +831,26 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十七轮：打字机节奏对齐真机）
+
+- [x] 267. 对话/过场打字机速度对齐 + 协议按键边沿修复
+  - [x] **对照源**（`src/new_menu_helpers.c` sTextSpeedFrameDelays）：
+      SLOW 8 帧/字、MID 4 帧/字（默认档）、FAST 1 帧/字——此前实现是
+      每帧出 1-3 字（恰为真机反向倍率）
+  - [x] **Dialogue 帧累计器**：`tick(frames_per_char)`（0/1/2 → 8/4/1），
+      翻页重置累计；IntroScene 过场打字同按 MID=4 帧/字（真机过场随
+      玩家 OPTION，默认 MID），A/B 跳页保留
+  - [x] **协议按键边沿修复**（用打字机测试暴露）：执行器旧时序在
+      begin_frame 之前 press，上升沿被 previous 覆盖——`tap/press`
+      从不开对话/菜单。改为 `begin_frame → press/release → update`
+      每帧顺序；`press/release` 各步进 1 帧注册边沿（文档已更新）
+  - [x] **协议级回归**：`typewriter_cadence_matches_decomp`
+      （SignLady 对话逐帧 trace：开箱帧 shown=0，此后每 4 帧 +1 字）
+  - [x] 已知近似留档：战斗文本仍整屏直出（无逐字），StartMenu 子页
+      文本同;后续里程碑再对齐
+  - [x] 测试：option_menu 断言改帧/字语义；345 全绿（app 274 +
+      data 71）、release 零警告
 
 ## 里程碑（第二百六十六轮：移动节奏对齐真机）
 

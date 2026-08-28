@@ -133,12 +133,21 @@ pub fn run_script(game: &mut FireRedGame, script: &str) -> Result<Vec<Value>, St
     let mut frame: u64 = 0;
     let mut recs = Vec::new();
 
-    // One update+draw tick with the current held buttons.
+    // One update+draw frame. The caller drives `input` edges FIRST
+    // (begin_frame, then press/release) so `is_just_pressed` sees the
+    // rising edge — same order as the windowed loop and the test `press`
+    // helper.
     let tick = |game: &mut FireRedGame, input: &mut InputState, fb: &mut FrameBuffer, frame: &mut u64| {
-        input.begin_frame();
         game.update(input);
         game.draw(fb);
         *frame += 1;
+    };
+    let frame_with = |game: &mut FireRedGame, input: &mut InputState, fb: &mut FrameBuffer, frame: &mut u64, edge: Option<(GbButton, bool)>| {
+        input.begin_frame();
+        if let Some((b, down)) = edge {
+            if down { input.press(b) } else { input.release(b) };
+        }
+        tick(game, input, fb, frame);
     };
     let emit = |recs: &mut Vec<Value>, frame: u64, ev: &str, game: &FireRedGame, fb: &FrameBuffer, with_state: bool| {
         let mut v = json!({ "i": recs.len(), "f": frame, "ev": ev });
@@ -156,30 +165,30 @@ pub fn run_script(game: &mut FireRedGame, script: &str) -> Result<Vec<Value>, St
         let ev = raw.trim();
         match cmd {
             Cmd::Tap(b) => {
-                input.press(b);
-                tick(game, &mut input, &mut fb, &mut frame);
-                input.release(b);
-                tick(game, &mut input, &mut fb, &mut frame);
+                frame_with(game, &mut input, &mut fb, &mut frame, Some((b, true)));
+                frame_with(game, &mut input, &mut fb, &mut frame, Some((b, false)));
                 emit(&mut recs, frame, ev, game, &fb, true);
             }
-            Cmd::Press(b) => input.press(b),
-            Cmd::Release(b) => input.release(b),
+            // press/release step one frame so the edge registers (the
+            // button stays held afterwards until `release`).
+            Cmd::Press(b) => frame_with(game, &mut input, &mut fb, &mut frame, Some((b, true))),
+            Cmd::Release(b) => frame_with(game, &mut input, &mut fb, &mut frame, Some((b, false))),
             Cmd::Hold(b, n) => {
-                input.press(b);
-                for _ in 0..n {
-                    tick(game, &mut input, &mut fb, &mut frame);
+                for i in 0..n {
+                    let edge = (i == 0).then_some((b, true));
+                    frame_with(game, &mut input, &mut fb, &mut frame, edge);
                     emit(&mut recs, frame, ev, game, &fb, true);
                 }
-                input.release(b);
+                frame_with(game, &mut input, &mut fb, &mut frame, Some((b, false)));
             }
             Cmd::Wait(n) => {
                 for _ in 0..n {
-                    tick(game, &mut input, &mut fb, &mut frame);
+                    frame_with(game, &mut input, &mut fb, &mut frame, None);
                 }
             }
             Cmd::Step(n) => {
                 for _ in 0..n {
-                    tick(game, &mut input, &mut fb, &mut frame);
+                    frame_with(game, &mut input, &mut fb, &mut frame, None);
                     emit(&mut recs, frame, ev, game, &fb, true);
                 }
             }
@@ -432,6 +441,32 @@ tap B
         // but a change inside the subset is still caught
         b[0]["st"]["x"] = json!(99);
         assert!(!diff_traces(&a, &b, false, &fields).equal);
+    }
+
+    #[test]
+    fn typewriter_cadence_matches_decomp() {
+        // sTextSpeedFrameDelays[MID] = 4 frames per character (default
+        // option). Talk to the PalletTown SignLady (home 3,10) from (4,10)
+        // and trace `shown`: +1 exactly every 4 frames.
+        let script = "teleport 4,10\ntap LEFT\ntap A\nstep 40\n";
+        let recs = run_script(&mut fresh(), script).unwrap();
+        let states: Vec<(u64, Value)> = recs
+            .iter()
+            .filter(|r| r["st"].get("dlg").is_some())
+            .map(|r| (r["f"].as_u64().unwrap(), r["st"]["dlg"]["shown"].clone()))
+            .collect();
+        assert!(states.len() >= 30, "dialogue records: {}", states.len());
+        // The A-press frame opens the box (shown 0); each following frame
+        // ticks the accumulator — a new char lands exactly every 4 frames.
+        let (f0, s0) = states[0].clone();
+        assert_eq!(s0.as_u64().unwrap(), 0, "open frame shows nothing yet");
+        for k in 1..6u64 {
+            let at = states
+                .iter()
+                .find(|(f, _)| *f == f0 + k * 4)
+                .unwrap_or_else(|| panic!("no record at frame {}", f0 + k * 4));
+            assert_eq!(at.1.as_u64().unwrap(), k, "frame {}", f0 + k * 4);
+        }
     }
 
     #[test]
