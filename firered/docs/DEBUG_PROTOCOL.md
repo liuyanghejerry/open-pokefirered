@@ -66,6 +66,36 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
   （如 `st.party[0].hp`、`st.px`、`st.flags[2] <missing in b>`），封顶 20 条。
 - 记录数不同报 `<record count>`；一致退出码 0，分歧退出码 1（可接 CI）。
 
+## 跨引擎 1:1 对比（M265，mGBA 侧适配器）
+
+`tools/mgba/trace.lua` 在 mGBA（≥0.10）里运行**同一份脚本**，从真 ROM 的
+SaveBlock1 产出同形 JSONL（字段偏移全部对照反编译源码核实：
+`include/global.h` SaveBlock1 / `include/pokemon.h` Pokemon /
+`src/pokemon.c` DecryptBoxMon+GetSubstruct；地图数字 id 生成自参考库
+`data/maps/map_groups.json` 的组序）。
+
+```bash
+# ROM 侧（mGBA → Tools → Scripting → 加载 trace.lua，改 CONFIG 后重载）
+#   产出 rom_trace.jsonl；gSaveBlock1Ptr 优先从 pokefirered.sym 填
+#   CONFIG.save1_ptr，否则探测候选并做合法性自检（失败会报错）
+
+# 比对：只比双方都能报告的公共字段
+firered-app --diff ours.jsonl rom.jsonl --diff-fields mid,x,y,money,coins,party
+```
+
+ROM 侧能报：`mid`（MAP_* 名，与我方 `st.mid` 同键）、`x/y/px/py`（存档
+像素坐标）、`party`（解密后的物种 id+名/等级/HP）、`money/coins`、
+`flags/vars`（FNV 摘要，仅 ROM 间可比）、`dex`（两段位图计数）。
+不能报：`mode/dir/moving/rng` 等引擎内部态——跨引擎比对请用
+`--diff-fields` 选公共子集。
+
+生成表：`python3 tools/mgba/gen_rom_tables.py /path/to/pokefirered`
+（425 图 + 387 物种；地图表同时喂 Rust `rom_maps.rs` 与 Lua 侧）。
+
+**注意**：trace.lua 在本开发机无法验证（无 mGBA/ROM 环境，连 Lua
+解释器都没有）——首次在真实 mGBA 里运行时属未测代码，出错请回报。
+`teleport/seed/newgame` 为引擎专属命令，ROM 侧会显式报错。
+
 ## 注意
 
 - 相机 `smooth_factor = 0`（瞬移锁定），帧级确定性成立；任何引入

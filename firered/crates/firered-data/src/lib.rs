@@ -19,6 +19,7 @@ pub mod pokedex_entries;
 pub mod footprints;
 pub mod icons;
 pub mod prizes;
+pub mod rom_maps;
 pub mod save;
 pub mod silph_doors;
 pub mod trainers;

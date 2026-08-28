@@ -134,6 +134,11 @@ struct Cli {
     /// regression mode — cross-engine traces should leave this off).
     #[arg(long)]
     diff_fb: bool,
+
+    /// With --diff: comma-separated st fields to restrict the comparison to
+    /// (cross-engine mode, e.g. mid,x,y,money,party against an mGBA trace).
+    #[arg(long)]
+    diff_fields: Option<String>,
 }
 
 fn main() {
@@ -154,7 +159,12 @@ fn main() {
                 .map(|l| serde_json::from_str(l).expect("trace line is JSON"))
                 .collect()
         };
-        let report = debug_proto::diff_traces(&read(&paths[0]), &read(&paths[1]), cli.diff_fb);
+                let fields: Vec<String> = cli
+            .diff_fields
+            .as_deref()
+            .map(|f| f.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect())
+            .unwrap_or_default();
+        let report = debug_proto::diff_traces(&read(&paths[0]), &read(&paths[1]), cli.diff_fb, &fields);
         if report.equal {
             println!("traces identical ({} records)", read(&paths[0]).len());
             std::process::exit(0);

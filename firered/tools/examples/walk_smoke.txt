@@ -1,0 +1,8 @@
+# shared script: runs on both `firered-app --script` and mGBA trace.lua
+note walk + menu smoke
+hold down 32
+state
+tap START
+state
+tap B
+state

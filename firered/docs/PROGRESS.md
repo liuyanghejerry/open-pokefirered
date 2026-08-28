@@ -3,10 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M264 debug 协议 v1）**：264 个里程碑（M1 资产管线 → M263
-主线收官 → M264 对比基建），340 测试全绿（app 271 + data 69），release
-构建零警告。M264 起进入细节体验对齐轮：脚本回放/JSONL 轨迹/首差异
-比对基建就绪（`docs/DEBUG_PROTOCOL.md`），后续逐项 1:1 对齐由它驱动。
+**当前状态（M265 ROM 侧适配器）**：265 个里程碑，343 测试全绿
+（app 272 + data 71），release 构建零警告。对比基建双端齐备：本引擎
+`--script/--trace/--diff`（M264）+ mGBA 侧 `tools/mgba/trace.lua`
+同协议适配器与 `--diff-fields` 公共字段子集（M265，待真机验证）。
+后续逐项 1:1 对齐由它驱动。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -830,6 +831,32 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十五轮：mGBA 侧 1:1 对比适配器）
+
+- [x] 265. ROM 侧同协议适配器 + 跨引擎字段子集比对
+  （使用说明见 `docs/DEBUG_PROTOCOL.md` 跨引擎章节）
+  - [x] **共享身位表**（`tools/mgba/gen_rom_tables.py` 从参考库
+      `data/maps/map_groups.json` 组序 + `map.json` id 生成）：425 图
+      （资产名↔MAP_*↔数字 id (group<<8)|num）双输出——Rust
+      `firered-data::rom_maps`（`st.mid` 字段）+ Lua `map_table.lua`；
+      另出 `species_table.lua`（387 物种，编号=SPECIES_* 全国号）
+  - [x] **`tools/mgba/trace.lua`**：mGBA（≥0.10）脚本适配器，同 13
+      命令子集（teleport/seed/newgame 为引擎专属、显式报错），逐帧
+      `emu:runFrame()` 输出同形 JSONL；SaveBlock1 偏移全部对照反编译
+      源码核实（pos/location@0x0、party@0x38 步长 0x64、money@0x290、
+      flags@0xEE0、vars@0x1000、seen1/seen2@0x5F8/0x3A18）；物种走
+      DecryptBoxMon（secure^otId^personality）+ GetSubstruct 24 行表；
+      gSaveBlock1Ptr 优先 .sym 精确值、否则候选探测+EWRAM 范围/
+      partyCount≤6/组号/坐标合法性自检
+  - [x] **`--diff-fields a,b,c`**：跨引擎只比公共 `st` 子集
+      （mid,x,y,money,coins,party）——ROM 无法报告 mode/dir/rng 等
+      引擎内部态，子集外差异不再误报
+  - [x] 已知边界：**本机无 mGBA/ROM/Lua，trace.lua 属未测代码**，
+      首次真机运行需验证（文档已标注）；脚本是共享示例
+      `tools/examples/walk_smoke.txt`
+  - [x] 测试：rom_maps 表完整性 2 测（425 全覆盖+有序+PalletTown
+      0x0300）+ diff 子集 1 测；343 全绿（app 272 + data 71）
 
 ## 里程碑（第二百六十四轮：debug 协议 v1 与 1:1 对比基建）
 
