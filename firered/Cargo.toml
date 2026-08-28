@@ -15,3 +15,9 @@ dotzuki-renderer = "0.1.1"
 dotzuki-app = "0.1.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Vendored dotzuki-engine: the registry 0.1.1 hard-codes walk/run speeds 2x
+# the real hardware (M266: decomp MOVE_SPEED_NORMAL = 16 frames per 16px
+# metatile, MOVE_SPEED_FAST_1 = 8). Only src/overworld/actor.rs differs.
+[patch.crates-io]
+dotzuki-engine = { path = "third_party/dotzuki-engine" }

@@ -435,6 +435,26 @@ tap B
     }
 
     #[test]
+    fn walk_cadence_matches_decomp() {
+        // MOVE_SPEED_NORMAL: 16 frames per 16px metatile (M266). The tile
+        // changes every 16 frames starting at 17 (first full step).
+        let recs = run_script(&mut fresh(), "hold down 50\n").unwrap();
+        let ys: Vec<(u64, i64)> = recs
+            .iter()
+            .map(|r| (r["f"].as_u64().unwrap(), r["st"]["y"].as_i64().unwrap()))
+            .collect();
+        let mut crossings = vec![];
+        for w in ys.windows(2) {
+            if w[0].1 != w[1].1 {
+                crossings.push(w[1].0); // frame the tile changed
+            }
+        }
+        assert_eq!(crossings, vec![17, 33, 49]);
+        assert_eq!(crossings[1] - crossings[0], 16);
+        assert_eq!(crossings[2] - crossings[1], 16);
+    }
+
+    #[test]
     fn fb_hash_detects_pixel_change() {
         let mut fb = FrameBuffer::new(
             RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
