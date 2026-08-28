@@ -470,6 +470,36 @@ tap B
     }
 
     #[test]
+    fn door_warp_cutscene_stages() {
+        // Task_DoorWarp + Task_Teleport2Warp (M268): door opens 16f,
+        // player walks up 16f, door closes 16f, fade-out 16f (map switch at
+        // its end), fade-in 16f. Entering the Pallet Town house door from
+        // (6,8) must follow that staircase exactly.
+        let script = "teleport 6,8\ntap UP\nstep 84\n";
+        let recs = run_script(&mut fresh(), script).unwrap();
+        let st = |f: u64| -> serde_json::Value {
+            recs.iter()
+                .find(|r| r["f"].as_u64() == Some(f))
+                .unwrap_or_else(|| panic!("no record at f={f}"))["st"]
+                .clone()
+        };
+        // The trigger frame creates the anim; advances start the NEXT
+        // frame, so stage boundaries land at f17/33/49/65/81.
+        assert_eq!(st(17)["warp"]["stage"].as_u64().unwrap(), 1, "walk-up at f17");
+        assert_eq!(st(17)["map"], "PalletTown");
+        assert_eq!(st(33)["warp"]["stage"].as_u64().unwrap(), 2, "door-close at f33");
+        assert_eq!(st(49)["warp"]["stage"].as_u64().unwrap(), 3, "fade-out at f49");
+        assert_eq!(st(49)["map"], "PalletTown", "map holds through fade-out");
+        // The fade-out's 16th frame switches the map.
+        assert_eq!(st(65)["mid"], "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F");
+        assert_eq!(st(65)["warp"]["stage"].as_u64().unwrap(), 4, "fade-in at f65");
+        assert_eq!(st(65)["x"].as_i64().unwrap(), 4, "landed on the exit mat");
+        // Fade-in finishes at f=81; the overworld owns input again.
+        assert_eq!(st(83)["mode"], "overworld");
+        assert!(st(83).get("warp").is_none(), "cutscene closed");
+    }
+
+    #[test]
     fn walk_cadence_matches_decomp() {
         // MOVE_SPEED_NORMAL: 16 frames per 16px metatile (M266). The tile
         // changes every 16 frames starting at 17 (first full step).
