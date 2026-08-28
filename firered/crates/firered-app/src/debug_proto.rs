@@ -1,0 +1,416 @@
+//! Debug protocol v1 (M264) — deterministic scripted replay with JSONL
+//! state traces, plus a first-divergence trace differ.
+//!
+//! The same line-based script drives a fresh game twice; the emitted trace
+//! (`{"i":rec,"f":frame,"ev":cmd,"st":{…},"fb":hash}` per record) must be
+//! byte-identical between the runs. That gives three tools in one:
+//!
+//! * **replay determinism** — diff two traces of *this* build to prove a
+//!   scenario is reproducible (no wall-clock / RNG drift);
+//! * **A/B regression** — diff traces across commits to find the exact
+//!   frame and field where behavior changed;
+//! * **1:1 comparison** — an emulator-side adapter (mGBA Lua, M265) can
+//!   emit the same `st` shape from the reference ROM, and `--diff` then
+//!   locates the first behavioral divergence between this engine and the
+//!   original game.
+
+use crate::game::FireRedGame;
+use dotzuki_engine::render::{FrameBuffer, Rgba};
+use dotzuki_engine::render_config::RenderConfig;
+use dotzuki_renderer::input::{GbButton, InputState};
+use dotzuki_renderer::window::GameLoop;
+use firered_data::{EncounterRng, GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
+use serde_json::{json, Value};
+
+/// One parsed script line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cmd {
+    /// Press for one frame, release for one frame, record the result.
+    Tap(GbButton),
+    /// Hold from the next stepped frame on.
+    Press(GbButton),
+    /// Stop holding.
+    Release(GbButton),
+    /// Hold BTN while stepping N frames, one record per frame.
+    Hold(GbButton, u32),
+    /// Step N frames silently (held buttons stay held), no records.
+    Wait(u32),
+    /// Step N frames, one record per frame.
+    Step(u32),
+    /// Record the current state without stepping.
+    State,
+    /// Save the current framebuffer as a PNG.
+    Shot(String),
+    /// Place the player on a metatile.
+    Teleport(i32, i32),
+    /// Reseed the encounter LCG.
+    Seed(u32),
+    /// Start the new-game intro cut-scene.
+    NewGame,
+    /// Replace the game with a save file.
+    Load(String),
+    /// Section marker: record with the note text, no state.
+    Note(String),
+}
+
+fn button(name: &str) -> Result<GbButton, String> {
+    Ok(match name.to_ascii_uppercase().as_str() {
+        "A" => GbButton::A,
+        "B" => GbButton::B,
+        "START" => GbButton::Start,
+        "SELECT" => GbButton::Select,
+        "UP" => GbButton::Up,
+        "DOWN" => GbButton::Down,
+        "LEFT" => GbButton::Left,
+        "RIGHT" => GbButton::Right,
+        other => return Err(format!("unknown button '{other}'")),
+    })
+}
+
+/// Parse one script line. `Ok(None)` = blank / comment.
+pub fn parse_line(line: &str) -> Result<Option<Cmd>, String> {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return Ok(None);
+    }
+    let (head, rest) = match line.split_once(char::is_whitespace) {
+        Some((h, r)) => (h, r.trim()),
+        None => (line, ""),
+    };
+    let cmd = match head.to_ascii_lowercase().as_str() {
+        "tap" => Cmd::Tap(button(rest)?),
+        "press" => Cmd::Press(button(rest)?),
+        "release" => Cmd::Release(button(rest)?),
+        "hold" => {
+            let (b, n) = rest
+                .split_once(char::is_whitespace)
+                .ok_or_else(|| "hold needs: hold BTN N".to_string())?;
+            Cmd::Hold(button(b)?, n.trim().parse().map_err(|_| "hold N not a number")?)
+        }
+        "wait" => Cmd::Wait(rest.parse().map_err(|_| "wait N not a number")?),
+        "step" => Cmd::Step(rest.parse().map_err(|_| "step N not a number")?),
+        "state" => Cmd::State,
+        "shot" => Cmd::Shot(rest.to_string()),
+        "teleport" => {
+            let (x, y) = rest
+                .split_once(',')
+                .ok_or_else(|| "teleport needs: teleport X,Y".to_string())?;
+            Cmd::Teleport(
+                x.trim().parse().map_err(|_| "teleport X not a number")?,
+                y.trim().parse().map_err(|_| "teleport Y not a number")?,
+            )
+        }
+        "seed" => Cmd::Seed(rest.parse().map_err(|_| "seed N not a number")?),
+        "newgame" => Cmd::NewGame,
+        "load" => Cmd::Load(rest.to_string()),
+        "note" => Cmd::Note(rest.to_string()),
+        other => return Err(format!("unknown command '{other}'")),
+    };
+    Ok(Some(cmd))
+}
+
+/// FNV-1a 64 over the framebuffer's RGBA bytes — cheap visual fingerprint
+/// (any rendered-pixel divergence flips it).
+pub fn fb_hash(fb: &FrameBuffer) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in &fb.data {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// Execute a script against `game`, returning one JSON record per emitted
+/// line, in order. Steps the game exactly like the windowed loop
+/// (update + draw per frame) so frame numbers match live play.
+pub fn run_script(game: &mut FireRedGame, script: &str) -> Result<Vec<Value>, String> {
+    let mut fb = FrameBuffer::new(
+        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+        Rgba::BLACK,
+    );
+    game.draw(&mut fb); // first frame matches what a player sees at t=0
+    let mut input = InputState::new();
+    let mut frame: u64 = 0;
+    let mut recs = Vec::new();
+
+    // One update+draw tick with the current held buttons.
+    let tick = |game: &mut FireRedGame, input: &mut InputState, fb: &mut FrameBuffer, frame: &mut u64| {
+        input.begin_frame();
+        game.update(input);
+        game.draw(fb);
+        *frame += 1;
+    };
+    let emit = |recs: &mut Vec<Value>, frame: u64, ev: &str, game: &FireRedGame, fb: &FrameBuffer, with_state: bool| {
+        let mut v = json!({ "i": recs.len(), "f": frame, "ev": ev });
+        if with_state {
+            v["st"] = game.debug_state();
+            v["fb"] = Value::String(fb_hash(fb));
+        }
+        recs.push(v);
+    };
+
+    for (lineno, raw) in script.lines().enumerate() {
+        let cmd = parse_line(raw)
+            .map_err(|e| format!("line {}: {e}", lineno + 1))?
+            .unwrap_or_else(|| Cmd::Note(String::new()));
+        let ev = raw.trim();
+        match cmd {
+            Cmd::Tap(b) => {
+                input.press(b);
+                tick(game, &mut input, &mut fb, &mut frame);
+                input.release(b);
+                tick(game, &mut input, &mut fb, &mut frame);
+                emit(&mut recs, frame, ev, game, &fb, true);
+            }
+            Cmd::Press(b) => input.press(b),
+            Cmd::Release(b) => input.release(b),
+            Cmd::Hold(b, n) => {
+                input.press(b);
+                for _ in 0..n {
+                    tick(game, &mut input, &mut fb, &mut frame);
+                    emit(&mut recs, frame, ev, game, &fb, true);
+                }
+                input.release(b);
+            }
+            Cmd::Wait(n) => {
+                for _ in 0..n {
+                    tick(game, &mut input, &mut fb, &mut frame);
+                }
+            }
+            Cmd::Step(n) => {
+                for _ in 0..n {
+                    tick(game, &mut input, &mut fb, &mut frame);
+                    emit(&mut recs, frame, ev, game, &fb, true);
+                }
+            }
+            Cmd::State => emit(&mut recs, frame, ev, game, &fb, true),
+            Cmd::Shot(path) => {
+                if let Err(e) = fb.save_png(std::path::Path::new(&path)) {
+                    return Err(format!("shot {path}: {e}"));
+                }
+            }
+            Cmd::Teleport(x, y) => game.teleport(x, y),
+            Cmd::Seed(n) => game.rng = EncounterRng::new(n),
+            Cmd::NewGame => game.start_intro(),
+            Cmd::Load(path) => {
+                *game = FireRedGame::load_from_file(std::path::Path::new(&path))
+                    .map_err(|e| format!("load {path}: {e}"))?;
+                game.draw(&mut fb);
+            }
+            Cmd::Note(text) => {
+                if !text.is_empty() {
+                    emit(&mut recs, frame, ev, game, &fb, false);
+                }
+            }
+        }
+    }
+    Ok(recs)
+}
+
+/// Result of comparing two traces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiffReport {
+    pub equal: bool,
+    /// 0-based record index of the first divergence (None if equal-length
+    /// and identical).
+    pub first_record: Option<usize>,
+    /// Frame number at the divergence, when known.
+    pub frame: Option<u64>,
+    /// Differing field paths at the first divergence (JSON-pointer-ish,
+    /// e.g. `st.party[0].hp`), capped at 20.
+    pub paths: Vec<String>,
+    /// True when the traces have different record counts.
+    pub length_mismatch: bool,
+}
+
+/// Compare two traces record by record, **state only**: each record's `st`
+/// object must match (the `ev` command text and `fb` render hash are ignored
+/// — they differ across engines/renderers even when behavior is identical,
+/// and `fb` can be included via `with_fb` for same-engine A/B runs). On the
+/// first mismatching record, collect the differing field paths recursively.
+pub fn diff_traces(a: &[Value], b: &[Value], with_fb: bool) -> DiffReport {
+    if a.is_empty() && b.is_empty() {
+        return DiffReport { equal: true, first_record: None, frame: None, paths: Vec::new(), length_mismatch: false };
+    }
+    let n = a.len().min(b.len());
+    for i in 0..n {
+        let mut paths = Vec::new();
+        match (a[i].get("st"), b[i].get("st")) {
+            (Some(sa), Some(sb)) => value_diff(&mut paths, "st".into(), sa, sb),
+            (None, None) => {}
+            (Some(_), None) => paths.push("st <missing in b>".into()),
+            (None, Some(_)) => paths.push("st <missing in a>".into()),
+        }
+        if with_fb {
+            let (fa, fbh) = (a[i].get("fb"), b[i].get("fb"));
+            if fa != fbh {
+                paths.push("fb".into());
+            }
+        }
+        if !paths.is_empty() {
+            let frame = a[i].get("f").and_then(Value::as_u64);
+            return DiffReport {
+                equal: false,
+                first_record: Some(i),
+                frame,
+                paths: paths.into_iter().take(20).collect(),
+                length_mismatch: a.len() != b.len(),
+            };
+        }
+    }
+    if a.len() != b.len() {
+        let i = n;
+        let frame = a.get(i).or_else(|| b.get(i)).and_then(|v| v.get("f")).and_then(Value::as_u64);
+        return DiffReport {
+            equal: false,
+            first_record: Some(i),
+            frame,
+            paths: vec!["<record count>".into()],
+            length_mismatch: true,
+        };
+    }
+    DiffReport { equal: true, first_record: None, frame: None, paths: Vec::new(), length_mismatch: false }
+}
+
+/// Recursively collect paths where two JSON values differ.
+fn value_diff(out: &mut Vec<String>, prefix: String, a: &Value, b: &Value) {
+    if a == b {
+        return;
+    }
+    match (a, b) {
+        (Value::Object(ma), Value::Object(mb)) => {
+            for (k, va) in ma {
+                let path = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
+                match mb.get(k) {
+                    Some(vb) => value_diff(out, path, va, vb),
+                    None => out.push(format!("{path} <missing in b>")),
+                }
+            }
+            for k in mb.keys() {
+                if !ma.contains_key(k) {
+                    out.push(format!("{k} <missing in a>"));
+                }
+            }
+        }
+        (Value::Array(aa), Value::Array(ab)) => {
+            for (i, (va, vb)) in aa.iter().zip(ab.iter()).enumerate() {
+                value_diff(out, format!("{prefix}[{i}]"), va, vb);
+            }
+            if aa.len() != ab.len() {
+                out.push(format!("{prefix}.len {} != {}", aa.len(), ab.len()));
+            }
+        }
+        _ => out.push(prefix),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fresh() -> FireRedGame {
+        // Pallet Town fresh start, player at the default spawn (deterministic).
+        FireRedGame::new("PalletTown").expect("map loads")
+    }
+
+    #[test]
+    fn parse_roundtrip() {
+        assert_eq!(parse_line(""), Ok(None));
+        assert_eq!(parse_line("  # comment"), Ok(None));
+        assert_eq!(parse_line("tap a"), Ok(Some(Cmd::Tap(GbButton::A))));
+        assert_eq!(parse_line("press START"), Ok(Some(Cmd::Press(GbButton::Start))));
+        assert_eq!(parse_line("hold up 16"), Ok(Some(Cmd::Hold(GbButton::Up, 16))));
+        assert_eq!(parse_line("wait 4"), Ok(Some(Cmd::Wait(4))));
+        assert_eq!(parse_line("teleport 12,1"), Ok(Some(Cmd::Teleport(12, 1))));
+        assert!(parse_line("tap Q").is_err());
+        assert!(parse_line("frobnicate 1").is_err());
+        assert!(parse_line("hold up").is_err());
+    }
+
+    #[test]
+    fn replay_is_deterministic() {
+        // Same script, two fresh games -> byte-identical records.
+        let script = "\
+# walk down two tiles, open the menu, close it
+hold down 32
+tap START
+state
+tap B
+";
+        let a = run_script(&mut fresh(), script).unwrap();
+        let b = run_script(&mut fresh(), script).unwrap();
+        assert!(!a.is_empty());
+        // Serialize to strings so equality is byte-level, not Value-level.
+        let sa: Vec<String> = a.iter().map(|v| v.to_string()).collect();
+        let sb: Vec<String> = b.iter().map(|v| v.to_string()).collect();
+        assert_eq!(sa, sb, "same script must replay identically");
+    }
+
+    #[test]
+    fn movement_advances_traced_position() {
+        // Walking down must move the traced tile y within 32 frames.
+        let script = "hold down 32\n";
+        let recs = run_script(&mut fresh(), script).unwrap();
+        let last = recs.last().unwrap();
+        let first = recs.first().unwrap();
+        let y0 = first["st"]["y"].as_i64().unwrap();
+        let y1 = last["st"]["y"].as_i64().unwrap();
+        assert!(y1 > y0, "walked {y0} -> {y1}");
+        assert_eq!(last["st"]["map"], "PalletTown");
+    }
+
+    #[test]
+    fn diff_finds_first_divergence_field() {
+        let base = "wait 2\nstate\n";
+        let a = run_script(&mut fresh(), base).unwrap();
+        let mut b = run_script(&mut fresh(), base).unwrap();
+        // Flip one nested field and confirm the differ pinpoints it.
+        b[0]["st"]["money"] = json!(999);
+        let r = diff_traces(&a, &b, false);
+        assert!(!r.equal);
+        assert_eq!(r.first_record, Some(0));
+        assert!(r.paths.contains(&"st.money".to_string()), "paths: {:?}", r.paths);
+    }
+
+    #[test]
+    fn diff_equal_traces() {
+        let recs = run_script(&mut fresh(), "tap A\n").unwrap();
+        let r = diff_traces(&recs, &recs, false);
+        assert!(r.equal);
+    }
+
+    #[test]
+    fn diff_length_mismatch() {
+        let a = run_script(&mut fresh(), "tap A\n").unwrap();
+        let b = run_script(&mut fresh(), "tap A\ntap B\n").unwrap();
+        let r = diff_traces(&a, &b, false);
+        assert!(!r.equal && r.length_mismatch);
+        assert_eq!(r.paths, vec!["<record count>".to_string()]);
+    }
+
+    #[test]
+    fn diff_ignores_ev_and_fb_by_default() {
+        // Two runs of the same script: rewrite the command text and the
+        // render hash on one side — state equality must still hold.
+        let mut a = run_script(&mut fresh(), "tap A\n").unwrap();
+        let mut b = run_script(&mut fresh(), "tap A\n").unwrap();
+        for r in a.iter_mut() {
+            r["ev"] = json!("different command text");
+            r["fb"] = json!("deadbeefdeadbeef");
+        }
+        assert!(diff_traces(&a, &b, false).equal);
+        assert!(!diff_traces(&a, &b, true).equal);
+    }
+
+    #[test]
+    fn fb_hash_detects_pixel_change() {
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        let h0 = fb_hash(&fb);
+        fb.set_pixel(5, 5, Rgba::WHITE);
+        let h1 = fb_hash(&fb);
+        assert_ne!(h0, h1);
+    }
+}

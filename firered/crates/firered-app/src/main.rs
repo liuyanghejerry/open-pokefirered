@@ -1,4 +1,5 @@
 mod battle;
+mod debug_proto;
 mod game;
 
 use std::path::PathBuf;
@@ -112,12 +113,103 @@ struct Cli {
     /// Pikachu pages + Oak speech) instead of the overworld.
     #[arg(long)]
     intro: bool,
+
+    /// Run a debug-protocol script (line commands: tap/press/release/hold/
+    /// wait/step/state/shot/teleport/seed/newgame/load/note) headlessly and
+    /// print the JSONL trace. Use "-" to read the script from stdin.
+    #[arg(long)]
+    script: Option<String>,
+
+    /// With --script: write the JSONL trace here instead of stdout.
+    #[arg(long)]
+    trace: Option<PathBuf>,
+
+    /// Compare two JSONL traces by game state and print the first
+    /// divergence (record index, frame, differing field paths). Exits 1 if
+    /// they differ — the 1:1 comparison entry point.
+    #[arg(long, num_args = 2, value_names = ["A", "B"])]
+    diff: Option<Vec<PathBuf>>,
+
+    /// With --diff: also compare the per-record framebuffer hash (render
+    /// regression mode — cross-engine traces should leave this off).
+    #[arg(long)]
+    diff_fb: bool,
 }
 
 fn main() {
     env_logger::init();
 
     let cli = Cli::parse();
+
+    if let Some(paths) = &cli.diff {
+        // Trace differ: pure file comparison, no game boot needed.
+        let read = |p: &PathBuf| -> Vec<serde_json::Value> {
+            let raw = std::fs::read_to_string(p)
+                .unwrap_or_else(|e| {
+                    eprintln!("cannot read {}: {e}", p.display());
+                    std::process::exit(2);
+                });
+            raw.lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| serde_json::from_str(l).expect("trace line is JSON"))
+                .collect()
+        };
+        let report = debug_proto::diff_traces(&read(&paths[0]), &read(&paths[1]), cli.diff_fb);
+        if report.equal {
+            println!("traces identical ({} records)", read(&paths[0]).len());
+            std::process::exit(0);
+        }
+        println!(
+            "DIVERGE record {} (frame {:?}){}",
+            report.first_record.unwrap_or(0),
+            report.frame,
+            if report.length_mismatch { " [length mismatch]" } else { "" }
+        );
+        for p in &report.paths {
+            println!("  ~ {p}");
+        }
+        std::process::exit(1);
+    }
+
+    if let Some(script_path) = &cli.script {
+        // Headless scripted replay -> JSONL state trace (M264 debug protocol).
+        let script = if script_path == "-" {
+            use std::io::Read;
+            let mut s = String::new();
+            std::io::stdin().read_to_string(&mut s).expect("stdin readable");
+            s
+        } else {
+            std::fs::read_to_string(script_path)
+                .unwrap_or_else(|e| {
+                    eprintln!("cannot read script {script_path}: {e}");
+                    std::process::exit(2);
+                })
+        };
+        let mut game = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
+            eprintln!("Unknown map '{}': {e}.", cli.map);
+            std::process::exit(1);
+        });
+        let recs = debug_proto::run_script(&mut game, &script).unwrap_or_else(|e| {
+            eprintln!("script error: {e}");
+            std::process::exit(2);
+        });
+        let mut out = String::new();
+        for r in &recs {
+            out.push_str(&r.to_string());
+            out.push('\n');
+        }
+        match &cli.trace {
+            Some(path) => {
+                std::fs::write(path, out).unwrap_or_else(|e| {
+                    eprintln!("cannot write {}: {e}", path.display());
+                    std::process::exit(2);
+                });
+                eprintln!("{} records -> {}", recs.len(), path.display());
+            }
+            None => print!("{out}"),
+        }
+        return;
+    }
 
     if let Some(path) = cli.screenshot {
         if let Some(sp) = &cli.load {

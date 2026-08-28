@@ -1499,6 +1499,92 @@ impl FireRedGame {
         self.camera.update(0.0);
     }
 
+    /// Deterministic whole-game snapshot for the debug protocol (M264):
+    /// every field that matters for a 1:1 replay comparison. The same
+    /// script run twice must produce byte-identical `debug_state` values;
+    /// field names are kept short and stable so traces diff cleanly.
+    pub(crate) fn debug_state(&self) -> serde_json::Value {
+        use serde_json::json;
+        let dir = |d: Direction| {
+            match d {
+                Direction::Down => "down",
+                Direction::Up => "up",
+                Direction::Left => "left",
+                Direction::Right => "right",
+            }
+        };
+        let (tx, ty) = self.actor.tile();
+        let r1 = |v: f32| ((v * 10.0).round() / 10.0) as f64;
+        let mut flags = self.story_flags.clone();
+        flags.sort();
+
+        // UI priority mirrors update(): the screen that owns input this frame.
+        let mode = if self.intro.is_some() {
+            "intro"
+        } else if self.battle.is_some() {
+            "battle"
+        } else if self.name_entry.is_some() {
+            "name"
+        } else if self.pc_menu.is_some() {
+            "pc"
+        } else if self.elevator_menu.is_some() {
+            "elevator"
+        } else if self.shop.is_some() {
+            "shop"
+        } else if self.menu.is_some() {
+            "menu"
+        } else if self.dialogue.is_some() {
+            "dialog"
+        } else {
+            "overworld"
+        };
+
+        let mut v = json!({
+            "map": self.map.name(),
+            "x": tx,
+            "y": ty,
+            "px": r1(self.actor.px()),
+            "py": r1(self.actor.py()),
+            "dir": dir(self.actor.facing()),
+            "moving": self.actor.is_moving(),
+            "mode": mode,
+            "money": self.money,
+            "coins": self.coins,
+            "party": self.party.iter().map(|m| json!({
+                "sp": m.species, "lv": m.level, "hp": m.hp, "max": m.max_hp,
+            })).collect::<Vec<_>>(),
+            "bag": self.bag.slots.iter()
+                .map(|(n, c)| format!("{n}x{c}"))
+                .collect::<Vec<_>>(),
+            "flags": flags,
+            "trainers": self.defeated_trainers.len(),
+            "picked": self.picked_items.len(),
+            "dex": [self.dex_seen.len(), self.dex_caught.len()],
+            "rng": self.rng.state(),
+            "npcs": self.npcs.iter().map(|n| json!({
+                "x": r1(n.px), "y": r1(n.py), "d": dir(n.facing),
+            })).collect::<Vec<_>>(),
+        });
+        if let Some(d) = &self.dialogue {
+            v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
+        }
+        if let Some(b) = &self.battle {
+            v["battle"] = json!({
+                "foe": b.enemy.species, "foe_lv": b.enemy.level,
+                "foe_hp": b.enemy.hp, "foe_max": b.enemy.max_hp,
+                "hp": b.player.hp, "max": b.player.max_hp,
+                "trainer": b.trainer_name,
+            });
+        }
+        if let Some(i) = &self.intro {
+            v["intro"] = json!({
+                "page": i.page, "shown": i.revealed,
+                "naming": i.name_entry.is_some(),
+            });
+        }
+        v
+    }
+
     /// Snapshot the playable state for persistence.
     pub fn to_save(&self) -> SaveState {
         SaveState {

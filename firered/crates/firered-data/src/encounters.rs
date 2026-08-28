@@ -72,6 +72,12 @@ impl EncounterRng {
             .wrapping_add(0x6073);
         (self.state >> 16) % bound
     }
+
+    /// Raw LCG state (debug traces: two runs diverge here first if any
+    /// hidden RNG consumption differs).
+    pub fn state(&self) -> u32 {
+        self.state
+    }
 }
 
 /// All imported encounter tables, keyed by asset map name.
