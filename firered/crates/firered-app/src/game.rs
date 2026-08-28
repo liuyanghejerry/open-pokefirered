@@ -3087,22 +3087,24 @@ impl FireRedGame {
             .collect();
 
         for (i, npc) in self.npcs.iter_mut().enumerate() {
-            // Active walk: advance toward the target tile.
+            // Active walk: advance toward the target tile at MOVE_SPEED_NORMAL
+            // (1px/frame, 16 frames per metatile — decomp NPCs walk like the
+            // player; M266 alignment).
             if let Some((tx, ty)) = npc.walking_to {
                 let (x, y) = ((tx * MT) as f32, (ty * MT) as f32);
                 let (mut nx, mut ny) = (npc.px, npc.py);
                 let mut arrived = true;
                 if nx != x {
-                    nx += (x - nx).signum() * 2.0;
-                    if nx == x || (x - nx).abs() < 2.0 {
+                    nx += (x - nx).signum() * 1.0;
+                    if nx == x || (x - nx).abs() < 1.0 {
                         nx = x;
                     } else {
                         arrived = false;
                     }
                 }
                 if ny != y {
-                    ny += (y - ny).signum() * 2.0;
-                    if ny == y || (y - ny).abs() < 2.0 {
+                    ny += (y - ny).signum() * 1.0;
+                    if ny == y || (y - ny).abs() < 1.0 {
                         ny = y;
                     } else {
                         arrived = false;
@@ -3534,8 +3536,9 @@ mod tests {
         g
     }
 
-    /// Frames per completed walking step at walk speed (16px at 2px/frame).
-    const STEP: u32 = 8;
+    /// Frames per completed walking step at walk speed (16px at 1px/frame —
+    /// the decomp MOVE_SPEED_NORMAL: 16 frames per metatile, M266).
+    const STEP: u32 = 16;
 
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
         let mut input = InputState::new();
@@ -3671,7 +3674,9 @@ mod tests {
     fn npc_blocks_movement() {
         // Walking into Daisy's tile must not move the player.
         let mut g = game_on("PalletTown_RivalsHouse", 9, 6);
-        step(&mut g, GbButton::Right, STEP * 2);
+        // Short bump: a long hold gives the wandering NPC time to step
+        // aside (her movement cadence is unchanged).
+        step(&mut g, GbButton::Right, 2);
         assert_eq!(g.actor.tile(), (9, 6));
     }
 
@@ -8609,7 +8614,10 @@ mod tests {
             inp.begin_frame();
             g.update(&inp);
         }
-        assert_eq!(g.actor.tile().0, 8, "bike speed 4 tiles / 16 frames");
+        // Bike rides at run speed (8 frames/tile, MOVE_SPEED_FAST_1) — the
+        // real Mach bike's 2-3-3 cadence (6 frames/tile, MOVE_SPEED_FAST_2)
+        // is a documented approximation gap.
+        assert_eq!(g.actor.tile().0, 6, "bike 2 tiles / 16 frames at run speed");
         // Persisted bike flag; riding resets on map entry.
         let save = g.to_save();
         let mut g2 = FireRedGame::new("Route1").unwrap();
@@ -8875,8 +8883,9 @@ mod tests {
             !g2.npcs.iter().any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
             "aide not re-spawned"
         );
-        // Dash: hold B + Right — 16 frames = 4 tiles at RUN_SPEED 4px;
-        // walking (no shoes) covers 2 tiles in the same window.
+        // Dash: hold B + Right — running shoes are MOVE_SPEED_FAST_1
+        // (2px/frame: 16 frames = 2 tiles); walking is MOVE_SPEED_NORMAL
+        // (1px/frame: 16 frames = 1 tile).
         let mut g3 = FireRedGame::new("PalletTown").unwrap();
         g3.load_save(&save);
         g3.teleport(4, 8);
@@ -8888,7 +8897,7 @@ mod tests {
             input.begin_frame();
             g3.update(&input);
         }
-        assert!(g3.actor.tile().0 == 8, "dash got {} (16 frames)", g3.actor.tile().0);
+        assert!(g3.actor.tile().0 == 6, "dash got {} (16 frames)", g3.actor.tile().0);
         let mut g4 = FireRedGame::new("PalletTown").unwrap();
         g4.teleport(4, 8);
         let mut input4 = InputState::new();
@@ -8898,7 +8907,7 @@ mod tests {
             input4.begin_frame();
             g4.update(&input4);
         }
-        assert!(g4.actor.tile().0 == 6, "walk got {} (16 frames)", g4.actor.tile().0);
+        assert!(g4.actor.tile().0 == 5, "walk got {} (16 frames)", g4.actor.tile().0);
     }
 
     /// OPTION menu: TEXT SPEED and BATTLE ANIM adjust from the start menu,

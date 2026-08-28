@@ -3,11 +3,12 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M265 ROM 侧适配器）**：265 个里程碑，343 测试全绿
-（app 272 + data 71），release 构建零警告。对比基建双端齐备：本引擎
+**当前状态（M266 移动节奏对齐）**：266 个里程碑，344 测试全绿
+（app 273 + data 71），release 构建零警告。对比基建双端齐备：本引擎
 `--script/--trace/--diff`（M264）+ mGBA 侧 `tools/mgba/trace.lua`
-同协议适配器与 `--diff-fields` 公共字段子集（M265，待真机验证）。
-后续逐项 1:1 对齐由它驱动。
+与 `--diff-fields`（M265，待真机验证）。M266 起逐项细节对齐：走路/
+跑步/NPC 移动节奏已按反编译速度表修正（vendored dotzuki-engine，
+16 帧/格），后续对话打字机、菜单时序、遇敌节奏等继续。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -831,6 +832,27 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十六轮：移动节奏对齐真机）
+
+- [x] 266. 走路/跑步/NPC 移动节奏对齐（M266 第 1 项，由轨迹机制驱动）
+  - [x] **对照源**（`src/event_object_movement.c` 速度表逐条核实）：
+      MOVE_SPEED_NORMAL=16×Step1（步行 16 帧/格、1px/帧）、
+      MOVE_SPEED_FAST_1=8×Step2（跑步/冲浪/冰滑 8 帧/格、2px/帧）、
+      MOVE_SPEED_FAST_2=Step2,3,3,2,3,3（水流/自行车 6 帧/格）、
+      FASTER=4×Step4、FASTEST=2×Step8
+  - [x] **引擎速度修正**：vendored dotzuki-engine（`third_party/` +
+      `[patch.crates-io]`，registry 0.1.1 写死 2/4px 恰为真机 2 倍）——
+      WALK 2→1px、RUN 4→2px；步态动画周期（4 帧/相位）随速度自然对齐
+      真机 4 相位/格
+  - [x] **NPC 游走同步**：tick_npcs 步长 2→1px/帧（真机 NPC 与玩家同
+      MOVE_SPEED_NORMAL）
+  - [x] **协议级回归**：`walk_cadence_matches_decomp`（hold 50 帧 →
+      越格帧恰为 17/33/49，16 帧一格）；实测 trace 从 8 帧/格 → 16
+  - [x] 已知近似留档：Mach 自行车按跑步速（8 帧/格）近似，真机为
+      2-3-3 位移型 6 帧/格（单一常量不可表达，测试注释已标）
+  - [x] 测试：3 个旧节奏标定用例更新（单车/跑步鞋/撞 NPC）；
+      344 全绿（app 273 + data 71）
 
 ## 里程碑（第二百六十五轮：mGBA 侧 1:1 对比适配器）
 
