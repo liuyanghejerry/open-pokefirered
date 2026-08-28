@@ -29,7 +29,7 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
 | 命令 | 语义 |
 |---|---|
 | `tap BTN` | 按下 1 帧、释放 1 帧，出 1 条记录（终态） |
-| `press BTN` / `release BTN` | 开始/停止持续按住（不步进、不出记录） |
+| `press BTN` / `release BTN` | 开始/停止持续按住（各步进 1 帧以注册按键边沿，不出记录） |
 | `hold BTN N` | 按住走 N 帧，每帧 1 条记录 |
 | `wait N` | 当前按住状态步进 N 帧，不出记录 |
 | `step N` | 步进 N 帧，每帧 1 条记录 |
@@ -98,6 +98,9 @@ ROM 侧能报：`mid`（MAP_* 名，与我方 `st.mid` 同键）、`x/y/px/py`�
 
 ## 注意
 
+- **按键边沿**：执行器每帧顺序为 `begin_frame → press/release → update`，
+  与窗口循环一致——`tap/press` 的 `is_just_pressed` 上升沿真实可见
+  （曾有一版在 begin_frame 前 press，边沿被吞、对话/菜单打不开）。
 - 相机 `smooth_factor = 0`（瞬移锁定），帧级确定性成立；任何引入
   实时时（墙钟）的改动都会破坏 `replay_is_deterministic` 测试。
 - `wait` 不出记录：纯时序推进；要逐帧证据用 `step`/`hold`。

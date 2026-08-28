@@ -405,6 +405,8 @@ pub(crate) struct IntroScene {
     page: usize,
     /// Characters revealed by the typewriter on the current page.
     revealed: usize,
+    /// Frames since the last revealed character (text-speed accumulator).
+    type_acc: u32,
     /// Open naming screen (player name first, rival second), if any.
     name_entry: Option<NameEntry>,
 }
@@ -436,7 +438,7 @@ const INTRO_PAGES: [&str; 13] = [
 
 impl IntroScene {
     fn new() -> Self {
-        Self { page: 0, revealed: 0, name_entry: None }
+        Self { page: 0, revealed: 0, type_acc: 0, name_entry: None }
     }
 
     /// Page text with the decomp's `\f` splits broken into separate pages:
@@ -484,12 +486,14 @@ impl IntroScene {
                     *rival_name = final_name;
                     self.page = n + 2;
                     self.revealed = 0;
+                    self.type_acc = 0;
                 } else {
                     // Player confirmed: the grandson pages lead the rival
                     // naming screen (page n+1's advance opens it).
                     *player_name = final_name;
                     self.page = n + 1;
                     self.revealed = 0;
+                    self.type_acc = 0;
                 }
                 return None;
             }
@@ -501,7 +505,13 @@ impl IntroScene {
         };
         let plen = Self::page_len(&text);
         if self.revealed < plen {
-            self.revealed += 1;
+            // TEXT_SPEED_MID cadence (4 frames/char, decomp default option);
+            // A/B skip to the full page like the original.
+            self.type_acc += 1;
+            if self.type_acc >= 4 {
+                self.type_acc = 0;
+                self.revealed += 1;
+            }
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                 self.revealed = plen; // A skips to the full page
             }
@@ -509,6 +519,7 @@ impl IntroScene {
         }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
             self.revealed = 0;
+            self.type_acc = 0;
             self.page += 1;
             // Naming screens hook in: after "What is it?" (last scripted
             // page) the player names; after the grandson re-ask page the
@@ -1106,13 +1117,15 @@ struct Dialogue {
     revealed: usize,
     /// Page length in chars (newline excluded).
     page_len: usize,
+    /// Frames since the last revealed character (text-speed accumulator).
+    frame_acc: u32,
 }
 
 impl Dialogue {
     fn new(text: &str) -> Self {
         let pages = GameText::new(text).pages();
         let page_len = pages.first().map(|p| p.iter().map(|l| l.len()).sum()).unwrap_or(0);
-        Self { pages, page: 0, revealed: 0, page_len }
+        Self { pages, page: 0, revealed: 0, page_len, frame_acc: 0 }
     }
 
     /// Dialogue with {PLAYER}/{RIVAL} placeholder substitution (decomp
@@ -1136,11 +1149,17 @@ impl Dialogue {
         self.revealed >= self.page_len
     }
 
-    /// Advance the typewriter one frame (`chars` per tick: OPTION text
-    /// speed 0/1/2 -> 1/2/3 chars; 1 = default). Returns false when done.
-    fn tick(&mut self, chars: usize) -> bool {
+    /// Advance the typewriter one frame. `frames_per_char` is the decomp's
+    /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
+    /// M267 alignment; the game ticked 1-3 *chars per frame* before).
+    fn tick(&mut self, frames_per_char: usize) -> bool {
         if !self.finished_page() {
-            self.revealed += chars;
+            self.frame_acc += 1;
+            let per = frames_per_char.max(1) as u32;
+            if self.frame_acc >= per {
+                self.frame_acc = 0;
+                self.revealed += 1;
+            }
             true
         } else {
             false
@@ -1157,6 +1176,7 @@ impl Dialogue {
             self.page += 1;
             self.revealed = 0;
             self.page_len = self.pages[self.page].iter().map(|l| l.len()).sum();
+            self.frame_acc = 0;
             true
         } else {
             false
@@ -8939,12 +8959,18 @@ mod tests {
         g2.load_save(&save);
         assert_eq!(g2.text_speed, 2);
         assert!(!g2.battle_anim);
-        // Typewriter effect: at FAST the dialogue reveals 3 chars/tick.
+        // Typewriter effect: at FAST (sTextSpeedFrameDelays[FAST] = 1) the
+        // dialogue reveals one character per frame.
         g2.dialogue = Some(Dialogue::new("ABCD"));
         let mut input = InputState::new();
         input.begin_frame();
         g2.update(&input);
-        assert_eq!(g2.dialogue.as_ref().unwrap().revealed, 3, "fast typing");
+        assert_eq!(g2.dialogue.as_ref().unwrap().revealed, 1, "fast typing");
+        for _ in 0..3 {
+            input.begin_frame();
+            g2.update(&input);
+        }
+        assert_eq!(g2.dialogue.as_ref().unwrap().revealed, 4, "page complete");
         // Battle effect: a battle spawned with anim off decrements ticks by 2.
         g2.battle_anim = false;
         g2.pending_encounter = Some(("PIDGEY".to_string(), 5));
@@ -9957,7 +9983,9 @@ impl GameLoop for FireRedGame {
                     }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
-                d.tick(1 + self.text_speed as usize); // OPTION text speed
+                // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1
+                // frames per character (M267).
+                d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
             }
             return;
         }
