@@ -3,11 +3,12 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M267 打字机节奏对齐）**：267 个里程碑，345 测试全绿
-（app 274 + data 71），release 构建零警告。对比基建双端齐备（M264
-`--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐已
-完成：移动节奏（M266，16 帧/格）+ 对话/过场打字机（M267，8/4/1 帧/字，
-顺带修复协议按键边沿时序）；后续菜单时序、遇敌节奏、门过场渐变等。
+**当前状态（M268 门 warp 过场）**：268 个里程碑，346 测试全绿
+（app 275 + data 71），release 构建零警告。对比基建双端齐备（M264
+`--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
+已完成：移动节奏（M266，16 帧/格）、对话/过场打字机（M267，8/4/1
+帧/字 + 协议按键边沿修复）、门 warp 过场（M268，5×16 帧全链 + 真实
+淡出淡入渲染）；后续开始菜单逐帧绘制、遇敌节奏等。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -831,6 +832,31 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十八轮：门 warp 过场对齐真机）
+
+- [x] 268. 门 warp 过场（Task_DoorWarp + Task_Teleport2Warp 全链节奏）
+  - [x] **对照源**（`src/field_fadetransition.c` Task_DoorWarp、
+      `src/field_door.c` sDoorAnimFrames_OpenSmall/CloseSmall、
+      `src/field_weather.c` FadeScreen→BeginNormalPaletteFade delay=0
+      每帧 1 级共 16 级）：开门 16 帧 → 玩家上走进门 16 帧 → 关门
+      16 帧（玩家隐身）→ 淡出 16 帧 → 换图 → 淡入 16 帧，全程
+      LockPlayerFieldControls 输入锁死——此前为瞬切
+  - [x] **实现**：`WarpAnim` 状态机（5 阶段×16 帧）；vendored engine
+      加 `actor.nudge()`（像素级走进门动画）；`fade_level` 全屏调暗
+      （fb.data 逐像素，淡出/淡入实测亮度 47→66 生效）；玩家在关门/
+      黑屏阶段隐藏；`resolve_warp_dest` 抽取（含电梯动态 warp 与
+      Safari 门禁记账，拒入时门不开——与真机一致）
+  - [x] **范围**：MB_WARP_DOOR/MB_CAVE_DOOR 门类走动画；楼梯/箭头/
+      楣梯 warp 保持瞬切（真机仪式不同，留档后续）；门开合瓦片动画
+      缺美术资源，仅保留节奏（留档）
+  - [x] **协议级回归**：`door_warp_cutscene_stages`（阶段边界帧
+      17/33/49/65/81 精确断言：换图恰在淡出第 16 帧、落点出口垫、
+      结束后 mode 回 overworld）；快照新增 `warp{stage,frame}` +
+      mode="warp"
+  - [x] **测试助手**：press/step 尾接 `pump_warp`（无动画时严格
+      零帧——曾多跑一帧导致冰面滑动越界断言失败，已修）
+  - [x] 测试：346 全绿（app 275 + data 71）
 
 ## 里程碑（第二百六十七轮：打字机节奏对齐真机）
 

@@ -1353,6 +1353,10 @@ pub struct FireRedGame {
     pub notice: Option<String>,
     /// Region-name banner (text, frames left) shown on map entry.
     map_banner: Option<(String, u32)>,
+    /// Door-warp cutscene in progress (see [`WarpAnim`]).
+    warp_anim: Option<WarpAnim>,
+    /// Screen fade level 0..=1 toward black (warp cutscene fades).
+    fade_level: f32,
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
@@ -1480,6 +1484,8 @@ impl FireRedGame {
             name_entry: None,
             notice: None,
             map_banner: None,
+            warp_anim: None,
+            fade_level: 0.0,
             pending_encounter: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
@@ -1539,7 +1545,9 @@ impl FireRedGame {
         flags.sort();
 
         // UI priority mirrors update(): the screen that owns input this frame.
-        let mode = if self.intro.is_some() {
+        let mode = if self.warp_anim.is_some() {
+            "warp"
+        } else if self.intro.is_some() {
             "intro"
         } else if self.battle.is_some() {
             "battle"
@@ -1590,6 +1598,9 @@ impl FireRedGame {
                 "x": r1(n.px), "y": r1(n.py), "d": dir(n.facing),
             })).collect::<Vec<_>>(),
         });
+        if let Some(w) = &self.warp_anim {
+            v["warp"] = json!({ "stage": w.stage, "frame": w.frame });
+        }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
         }
@@ -2606,17 +2617,11 @@ impl FireRedGame {
         self.camera.update(0.0);
     }
 
-    /// Execute a warp event: teleport to its destination map's warp tile.
-    fn do_warp(&mut self, warp: &WarpEvent) {
-        let Some(dest) = warp.dest_map_name.clone() else {
-            // MAP_DYNAMIC warp (elevators): the target is the recorded
-            // origin; entering this map from a directional step set it.
-            if let Some((m, x, y)) = self.dynamic_warp_origin.clone() {
-                self.dynamic_warp_origin = None;
-                self.enter_map(&m, x, y);
-            }
-            return; // warp into an unconverted map — do nothing
-        };
+    /// Resolve a warp event to its destination tile, running the
+    /// bookkeeping that gates entry (dynamic-warp origin, Safari Zone
+    /// gates). None = entry refused (the caller must not warp).
+    fn resolve_warp_dest(&mut self, warp: &WarpEvent) -> Option<(String, i32, i32)> {
+        let dest = warp.dest_map_name.clone()?;
         // Entering a MAP_DYNAMIC-warp map (elevator) records where the
         // player came from (decomp SetDynamicWarp).
         if dest.ends_with("_Elevator") {
@@ -2632,7 +2637,7 @@ impl FireRedGame {
         if dest == "SafariZone_Center" && self.map.name() == "FuchsiaCity_SafariZone_Entrance"
         {
             if !self.try_enter_safari() {
-                return;
+                return None;
             }
         } else if dest == "FuchsiaCity_SafariZone_Entrance" && self.map.name().starts_with("SafariZone")
         {
@@ -2640,11 +2645,71 @@ impl FireRedGame {
         }
         let dest_map = self.registry.get(&dest);
         let dest_events = MapEvents::parse(dest_map.events_json()).ok();
-        let Some((tx, ty)) = dest_events.and_then(|ev| ev.warp_tile(warp.dest_warp_id)) else {
-            return;
-        };
-        let _ = dest_map; // NLL keeps this borrow alive only until here
-        self.enter_map(&dest, tx, ty);
+        let (tx, ty) = dest_events.and_then(|ev| ev.warp_tile(warp.dest_warp_id))?;
+        Some((dest, tx, ty))
+    }
+
+    /// One frame of the door-warp cutscene (hardware LockPlayerFieldControls:
+    /// input is dead until the fade-in finishes).
+    fn advance_warp(&mut self, w: &mut WarpAnim) {
+        const STAGE_LEN: u32 = 16;
+        w.frame += 1;
+        match w.stage {
+            0 => {
+                if w.frame >= STAGE_LEN {
+                    w.stage = 1;
+                    w.frame = 0;
+                    self.actor.set_facing(Direction::Up);
+                }
+            }
+            1 => {
+                self.actor.nudge(0.0, -1.0); // MOVE_SPEED_NORMAL walk-in
+                if w.frame >= STAGE_LEN {
+                    self.actor.place(w.door.0, w.door.1, Direction::Up);
+                    w.stage = 2;
+                    w.frame = 0;
+                }
+            }
+            2 => {
+                if w.frame >= STAGE_LEN {
+                    w.stage = 3;
+                    w.frame = 0;
+                    self.fade_level = 0.0;
+                }
+            }
+            3 => {
+                self.fade_level = w.frame as f32 / STAGE_LEN as f32;
+                if w.frame >= STAGE_LEN {
+                    let (m, x, y) = w.dest.clone();
+                    self.enter_map(&m, x, y);
+                    w.stage = 4;
+                    w.frame = 0;
+                }
+            }
+            _ => {
+                self.fade_level = 1.0 - (w.frame as f32 / STAGE_LEN as f32);
+                if w.frame >= STAGE_LEN {
+                    self.fade_level = 0.0;
+                    w.stage = 5; // done — the caller drops the anim
+                }
+            }
+        }
+    }
+
+    /// Execute a warp event: teleport to its destination map's warp tile.
+    fn do_warp(&mut self, warp: &WarpEvent) {
+        if warp.dest_map_name.is_none() {
+            // MAP_DYNAMIC warp (elevators): the target is the recorded
+            // origin; entering this map from a directional step set it.
+            if let Some((m, x, y)) = self.dynamic_warp_origin.clone() {
+                self.dynamic_warp_origin = None;
+                self.enter_map(&m, x, y);
+            }
+            return; // warp into an unconverted map — do nothing
+        }
+        if let Some((dest, tx, ty)) = self.resolve_warp_dest(warp) {
+            self.enter_map(&dest, tx, ty);
+        }
     }
 
     /// Handle a completed step onto `(x, y)`: map-edge connections and
@@ -3060,7 +3125,12 @@ impl FireRedGame {
                 MB_WARP_DOOR | MB_CAVE_DOOR
             ) {
                 if let Some(warp) = self.events.warp_at(fx, fy).cloned() {
-                    self.do_warp(&warp);
+                    // Doors play the enter cutscene (Task_DoorWarp): door
+                    // opens, player walks in, door closes, fade out/in.
+                    if let Some(dest) = self.resolve_warp_dest(&warp) {
+                        self.warp_anim =
+                            Some(WarpAnim { stage: 0, frame: 0, door: (fx, fy), dest });
+                    }
                     return;
                 }
             }
@@ -3560,6 +3630,24 @@ mod tests {
     /// the decomp MOVE_SPEED_NORMAL: 16 frames per metatile, M266).
     const STEP: u32 = 16;
 
+    /// Run the door-warp cutscene to completion (80 frames; M268). A no-op
+    /// — not even one frame — when no cutscene is running, so timing
+    /// assertions on other mechanics stay exact.
+    fn pump_warp(g: &mut FireRedGame) {
+        if g.warp_anim.is_none() {
+            return;
+        }
+        let mut input = InputState::new();
+        for _ in 0..200 {
+            input.begin_frame();
+            g.update(&input);
+            if g.warp_anim.is_none() {
+                break;
+            }
+        }
+        assert!(g.fade_level == 0.0, "fade cleared");
+    }
+
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
         let mut input = InputState::new();
         input.press(dir);
@@ -3567,6 +3655,7 @@ mod tests {
             input.begin_frame();
             g.update(&input);
         }
+        pump_warp(g); // complete a door cutscene started mid-hold (M268)
     }
 
     #[test]
@@ -3577,6 +3666,7 @@ mod tests {
         let mut g = game_on("PalletTown", 6, 8);
         g.story_flags.push("pika_intro_seen".into()); // skip the pika intro
         step(&mut g, GbButton::Up, 1);
+        pump_warp(&mut g); // door cutscene (M268: 80 frames)
         assert_eq!(g.map.name(), "PalletTown_PlayersHouse_1F");
         assert_eq!(g.actor.tile(), (4, 8)); // dest warp 1 = indoor exit mat
 
@@ -3616,6 +3706,7 @@ mod tests {
         let mut g = game_on("PalletTown", 6, 8);
         g.story_flags.push("pika_intro_seen".into()); // skip the pika intro
         step(&mut g, GbButton::Up, 1);
+        pump_warp(&mut g); // door cutscene
         assert_eq!(g.map.name(), "PalletTown_PlayersHouse_1F");
         let mut input = InputState::new();
         for _ in 0..30 {
@@ -3660,6 +3751,7 @@ mod tests {
         input.begin_frame();
         input.press(b);
         g.update(&input);
+        pump_warp(g); // a door press runs its cutscene to arrival (M268)
     }
 
     #[test]
@@ -9599,6 +9691,15 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // Door-warp cutscene owns the frame (input locked, M268).
+        if let Some(mut w) = self.warp_anim.take() {
+            self.advance_warp(&mut w);
+            if w.stage != 5 {
+                self.warp_anim = Some(w);
+            }
+            return;
+        }
+
         // Region banner fades out over ~2.5 seconds.
         if let Some((_, t)) = &mut self.map_banner {
             *t = t.saturating_sub(1);
@@ -11046,7 +11147,10 @@ His machine began to hum!".into(),
         // Pass 2: NPCs and the player (drawn back-to-front by y so sprites
         // overlap correctly).
         self.draw_npcs(fb, cam_x, cam_y);
-        self.draw_player(fb, cam_x, cam_y);
+        let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
+        if !player_hidden {
+            self.draw_player(fb, cam_x, cam_y);
+        }
         // Pass 3: top layers that occlude the player (tree canopies, roofs).
         if self.overlay_top {
             for my in my0..=my1 {
@@ -11097,6 +11201,35 @@ His machine began to hum!".into(),
         if self.show_debug {
             self.draw_debug(fb, cam_x, cam_y, mx0, my0, mx1, my1);
         }
+
+        // Warp-cutscene fade (hardware fades the whole palette): darken
+        // every RGB channel toward black by `fade_level`.
+        if self.fade_level > 0.0 {
+            let f = ((1.0 - self.fade_level.clamp(0.0, 1.0)) * 256.0) as u32;
+            for px in fb.data.chunks_exact_mut(4) {
+                px[0] = ((px[0] as u32 * f) / 256) as u8;
+                px[1] = ((px[1] as u32 * f) / 256) as u8;
+                px[2] = ((px[2] as u32 * f) / 256) as u8;
+            }
+        }
+    }
+}
+
+
+/// Door-warp cutscene (decomp Task_DoorWarp + Task_Teleport2Warp, M268):
+/// door opens 16f -> player walks up 16f -> door closes 16f (player
+/// hidden) -> fade to black 16f -> map switch -> fade in 16f. Stair/arrow
+/// warps keep the instant path (their hardware rituals differ).
+struct WarpAnim {
+    stage: u8, // 0 door-open, 1 walk-up, 2 door-close, 3 fade-out, 4 fade-in
+    frame: u32,
+    door: (i32, i32),
+    dest: (String, i32, i32),
+}
+
+impl WarpAnim {
+    fn player_hidden(&self) -> bool {
+        matches!(self.stage, 2 | 3) // behind the closed door / black screen
     }
 }
 

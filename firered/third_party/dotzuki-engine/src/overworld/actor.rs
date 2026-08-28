@@ -147,6 +147,15 @@ impl OverworldActor {
         self.idle = IDLE_GRACE;
     }
 
+    /// Shift the sprite by `(dx, dy)` world pixels without changing the
+    /// target tile or walk state — used by scripted cutscene moves (e.g.
+    /// the door-warp walk-in, where the tile itself is never entered by
+    /// normal stepping).
+    pub fn nudge(&mut self, dx: f32, dy: f32) {
+        self.px += dx;
+        self.py += dy;
+    }
+
     /// Advance one frame. When idle and `held` is set, the actor turns to face it and
     /// — if the next tile isn't [`OverworldCollision::is_blocked_at`] at the
     /// actor's [`elevation`](Self::elevation) — begins a step.
