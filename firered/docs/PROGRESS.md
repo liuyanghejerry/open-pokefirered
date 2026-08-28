@@ -3,9 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M263 主线对齐收官）**：263 个里程碑（M1 资产管线 → M263
-收官审计），332 测试全绿（app 263 + data 69），release 构建零警告。
-本轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
+**当前状态（M264 debug 协议 v1）**：264 个里程碑（M1 资产管线 → M263
+主线收官 → M264 对比基建），340 测试全绿（app 271 + data 69），release
+构建零警告。M264 起进入细节体验对齐轮：脚本回放/JSONL 轨迹/首差异
+比对基建就绪（`docs/DEBUG_PROTOCOL.md`），后续逐项 1:1 对齐由它驱动。
+上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
 Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机边界/
@@ -828,6 +830,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百六十四轮：debug 协议 v1 与 1:1 对比基建）
+
+- [x] 264. debug 协议 v1：脚本回放 + JSONL 轨迹 + 首差异比对
+  （详见 `docs/DEBUG_PROTOCOL.md`）
+  - [x] **脚本驱动**（`--script PATH`，`-` 为 stdin）：tap/press/
+      release/hold/wait/step/state/shot/teleport/seed/newgame/load/note
+      十三条命令，逐帧 update+draw 与窗口循环一致，帧号对齐实机
+  - [x] **状态快照**（`FireRedGame::debug_state`）：map/xy/px/py/dir/
+      moving/mode（intro|battle|name|pc|elevator|shop|menu|dialog|
+      overworld）/money/coins/party/bag/flags(排序)/trainers/picked/
+      dex/rng(LCG 裸状态)/npcs + dlg/battle/intro 子对象 + fb
+      （帧缓冲 FNV-1a 64 指纹）；相机 smooth_factor=0 保证逐帧确定
+  - [x] **轨迹比对**（`--diff A B`，默认只比 `st`——ev 命令文本与
+      fb 渲染指纹跨引擎必然不同；`--diff-fb` 供同引擎渲染回归）：
+      首差异记录号 + 帧号 + 字段路径（`st.party[0].hp` 级），
+      差异退出码 1 可接 CI
+  - [x] **为 1:1 对比预留**：mGBA Lua 适配器（M265）按同一 `st` 形状
+      从真 ROM EWRAM 读同名字段，`--diff` 即定位本引擎与原版行为的
+      首个分歧帧；EncounterRng::state()/Bag slots 已公开
+  - [x] 验证：同一脚本两次运行轨迹字节级一致（`replay_is_deterministic`）；
+      32/33 帧走路差异精确定位 `st.moving/st.py/st.y`；340+0 全绿
+      （app 271 + data 69，新增 8 测试）、release 构建零警告
 
 ## 里程碑（第二百六十三轮：主线对齐收官审计）
 
