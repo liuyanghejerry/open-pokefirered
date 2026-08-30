@@ -5321,9 +5321,40 @@ pub struct StartMenu {
     pub battle_anim: bool,
     /// OPTION page row cursor (0 = TEXT SPEED, 1 = BATTLE ANIM).
     opt_cursor: usize,
+    /// Frames since the root list opened (decomp DoDrawStartMenu draws
+    /// progressively: nothing f0-1, window f2, items 2/frame from f4,
+    /// cursor at f8; input is dead until the draw finishes).
+    age: u32,
 }
 
 impl StartMenu {
+    /// Root list entries (FRLG start menu order).
+    const ROOT_ITEMS: [&str; 8] = [
+        "POKéMON",
+        "BAG",
+        "POKéDEX",
+        // FRLG names this entry "PLAYER" (trainer card).
+        "PLAYER",
+        "SAVE",
+        "LOAD",
+        "OPTION",
+        "EXIT",
+    ];
+    /// Frames the root draw takes: states 0-3 (4) + items 2/frame (4 for
+    /// 8 items) + cursor (1) — DoDrawStartMenu via task50_startmenu.
+    pub const ROOT_DRAW_FRAMES: u32 = 4 + (8 + 1) as u32 / 2 + 1;
+
+    /// True while the progressive root draw still owns the frame (input
+    /// dead), mirroring the hardware task switch to the input handler.
+    pub fn root_locked(&self) -> bool {
+        matches!(self.state, MenuState::Root) && self.age <= Self::ROOT_DRAW_FRAMES
+    }
+
+    /// Frames since the root list opened (debug traces).
+    pub fn root_age(&self) -> u32 {
+        self.age
+    }
+
     /// Bag pocket tabs in decomp POCKET_* order.
     pub const POCKETS: [&'static str; 5] =
         ["ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH", "KEY_ITEMS"];
@@ -5387,6 +5418,7 @@ impl StartMenu {
             text_speed,
             battle_anim,
             opt_cursor: 0,
+            age: 0,
         }
     }
 
@@ -5406,6 +5438,16 @@ impl StartMenu {
         dex_got: bool,
         party_len: usize,
     ) -> bool {
+        // Progressive open (DoDrawStartMenu, one state per frame): the
+        // hardware task only takes input after the list finishes drawing.
+        if matches!(self.state, MenuState::Root) {
+            self.age = self.age.saturating_add(1);
+            if self.age <= Self::ROOT_DRAW_FRAMES {
+                return true; // menu stays open; input locked
+            }
+        } else {
+            self.age = 0; // returning to Root restarts the draw ritual
+        }
         match self.state {
             MenuState::Root => {
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
@@ -5630,29 +5672,27 @@ impl StartMenu {
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         match self.state {
             MenuState::Root => {
+                // Progressive draw (DoDrawStartMenu): blank -> window ->
+                // items 2 per frame -> cursor + money. `age` advances in
+                // update(); a freshly created menu shows nothing on the
+                // first frames, exactly like the hardware task.
                 let (x, y, w, h) = (SCREEN_W - 84, 4, 80, 124);
-                draw_panel(fb, x, y, w, h, panel, border);
-                for (i, label) in [
-                    "POKéMON",
-                    "BAG",
-                    "POKéDEX",
-                    // FRLG names this entry "PLAYER" (trainer card).
-                    "PLAYER",
-                    "SAVE",
-                    "LOAD",
-                    "OPTION",
-                    "EXIT",
-                ]
-                .iter()
-                .enumerate()
-                {
-                    draw_text(fb, x + 16, y + 6 + i as i32 * 14, label, ink);
+                if self.age >= 3 {
+                    draw_panel(fb, x, y, w, h, panel, border);
                 }
-                let cy = y + 6 + self.cursor as i32 * 14;
-                draw_cursor(fb, x + 5, cy);
-                draw_text(fb, x + 16, y + 108, &format!("¥{}", money), ink);
-                if !self.message.is_empty() {
-                    draw_text(fb, x + 16, y + 118, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
+                if self.age >= 4 {
+                    let shown = ((self.age - 4) as usize * 2).min(Self::ROOT_ITEMS.len());
+                    for (i, label) in Self::ROOT_ITEMS.iter().take(shown).enumerate() {
+                        draw_text(fb, x + 16, y + 6 + i as i32 * 14, label, ink);
+                    }
+                }
+                if self.age >= Self::ROOT_DRAW_FRAMES {
+                    let cy = y + 6 + self.cursor as i32 * 14;
+                    draw_cursor(fb, x + 5, cy);
+                    draw_text(fb, x + 16, y + 108, &format!("¥{}", money), ink);
+                    if !self.message.is_empty() {
+                        draw_text(fb, x + 16, y + 118, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
+                    }
                 }
             }
             MenuState::Player => {

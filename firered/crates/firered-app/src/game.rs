@@ -1601,6 +1601,9 @@ impl FireRedGame {
         if let Some(w) = &self.warp_anim {
             v["warp"] = json!({ "stage": w.stage, "frame": w.frame });
         }
+        if let Some(m) = &self.menu {
+            v["menu"] = json!({ "age": m.root_age(), "locked": m.root_locked() });
+        }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
         }
@@ -3648,6 +3651,21 @@ mod tests {
         assert!(g.fade_level == 0.0, "fade cleared");
     }
 
+    /// Idle out the start-menu progressive draw (M269) if one just opened.
+    fn pump_menu(g: &mut FireRedGame) {
+        if !g.menu.as_ref().is_some_and(|m| m.root_locked()) {
+            return;
+        }
+        let mut input = InputState::new();
+        for _ in 0..12 {
+            input.begin_frame();
+            g.update(&input);
+            if !g.menu.as_ref().is_some_and(|m| m.root_locked()) {
+                break;
+            }
+        }
+    }
+
     fn step(g: &mut FireRedGame, dir: GbButton, frames: u32) {
         let mut input = InputState::new();
         input.press(dir);
@@ -3656,6 +3674,7 @@ mod tests {
             g.update(&input);
         }
         pump_warp(g); // complete a door cutscene started mid-hold (M268)
+        pump_menu(g);
     }
 
     #[test]
@@ -3752,6 +3771,7 @@ mod tests {
         input.press(b);
         g.update(&input);
         pump_warp(g); // a door press runs its cutscene to arrival (M268)
+        pump_menu(g); // a menu open waits out the progressive draw (M269)
     }
 
     #[test]
@@ -3976,11 +3996,14 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 4, &["GUST"]));
         // Open the start menu (Start) -> Party page (POKéMON row 0 -> A).
+        // The root list draws progressively (DoDrawStartMenu): idle out the
+        // draw lock before the confirming A press.
         let mut input = InputState::new();
         input.begin_frame();
         input.press(GbButton::Start);
         g.update(&input);
         input.release(GbButton::Start);
+        pump_menu(&mut g);
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
