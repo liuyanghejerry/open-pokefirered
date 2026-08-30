@@ -56,7 +56,7 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
   `flags`(排序 story_flags) `trainers` `picked` `dex[seen,caught]`
   `rng`(LCG 裸状态) `npcs[{x,y,d}]`；
   条件子对象：`dlg{page,pages,shown}`、`battle{foe,foe_lv,foe_hp,foe_max,hp,max,trainer}`、
-  `intro{page,shown,naming}`、`warp{stage,frame}`（门过场中 mode="warp"）、
+  `intro{page,shown,naming}`、`warp{kind,stage,frame}`（door/fade/stairs 三类过场，mode="warp"）、
 `menu{age,locked}`（开始菜单渐进绘制期 locked=true）、
 `enc{frame}`（遇敌灰闪期 mode="encounter"）。
 
