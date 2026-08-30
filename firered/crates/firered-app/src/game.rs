@@ -1610,7 +1610,12 @@ impl FireRedGame {
             })).collect::<Vec<_>>(),
         });
         if let Some(w) = &self.warp_anim {
-            v["warp"] = json!({ "stage": w.stage, "frame": w.frame });
+            let kind = match w.kind {
+                WarpKind::Door => "door",
+                WarpKind::Fade => "fade",
+                WarpKind::Stairs { .. } => "stairs",
+            };
+            v["warp"] = json!({ "kind": kind, "stage": w.stage, "frame": w.frame });
         }
         if let Some(m) = &self.menu {
             v["menu"] = json!({ "age": m.root_age(), "locked": m.root_locked() });
@@ -2689,14 +2694,22 @@ impl FireRedGame {
         self.battle = Some(b);
     }
 
-    /// One frame of the door-warp cutscene (hardware LockPlayerFieldControls:
+    /// One frame of the warp cutscene (hardware LockPlayerFieldControls:
     /// input is dead until the fade-in finishes).
     fn advance_warp(&mut self, w: &mut WarpAnim) {
         const STAGE_LEN: u32 = 16;
         w.frame += 1;
+        match w.kind {
+            WarpKind::Door => self.advance_warp_door(w, STAGE_LEN),
+            WarpKind::Fade => self.advance_warp_fade(w, STAGE_LEN),
+            WarpKind::Stairs { dx, dy } => self.advance_warp_stairs(w, STAGE_LEN, dx, dy),
+        }
+    }
+
+    fn advance_warp_door(&mut self, w: &mut WarpAnim, stage_len: u32) {
         match w.stage {
             0 => {
-                if w.frame >= STAGE_LEN {
+                if w.frame >= stage_len {
                     w.stage = 1;
                     w.frame = 0;
                     self.actor.set_facing(Direction::Up);
@@ -2704,22 +2717,22 @@ impl FireRedGame {
             }
             1 => {
                 self.actor.nudge(0.0, -1.0); // MOVE_SPEED_NORMAL walk-in
-                if w.frame >= STAGE_LEN {
+                if w.frame >= stage_len {
                     self.actor.place(w.door.0, w.door.1, Direction::Up);
                     w.stage = 2;
                     w.frame = 0;
                 }
             }
             2 => {
-                if w.frame >= STAGE_LEN {
+                if w.frame >= stage_len {
                     w.stage = 3;
                     w.frame = 0;
                     self.fade_level = 0.0;
                 }
             }
             3 => {
-                self.fade_level = w.frame as f32 / STAGE_LEN as f32;
-                if w.frame >= STAGE_LEN {
+                self.fade_level = w.frame as f32 / stage_len as f32;
+                if w.frame >= stage_len {
                     let (m, x, y) = w.dest.clone();
                     self.enter_map(&m, x, y);
                     w.stage = 4;
@@ -2727,10 +2740,90 @@ impl FireRedGame {
                 }
             }
             _ => {
-                self.fade_level = 1.0 - (w.frame as f32 / STAGE_LEN as f32);
-                if w.frame >= STAGE_LEN {
+                self.fade_level = 1.0 - (w.frame as f32 / stage_len as f32);
+                if w.frame >= stage_len {
                     self.fade_level = 0.0;
                     w.stage = 5; // done — the caller drops the anim
+                }
+            }
+        }
+    }
+
+    /// Begin the plain fade ritual for a warp event (DoWarp path). Keeps
+    /// the instant fallback (dynamic origin / refused entry).
+    fn start_fade_warp(&mut self, warp: &WarpEvent) {
+        if warp.dest_map_name.is_none() {
+            self.do_warp(warp);
+            return;
+        }
+        if let Some(dest) = self.resolve_warp_dest(warp) {
+            self.warp_anim = Some(WarpAnim {
+                kind: WarpKind::Fade,
+                stage: 0,
+                frame: 0,
+                door: self.actor.tile(),
+                dest,
+            });
+        }
+    }
+
+    /// DoWarp / Task_Teleport2Warp: ladders, arrow mats, warp pads and
+    /// walk-in doors — fade out, switch, fade in. No slide, player stays
+    /// visible (the fade covers the switch).
+    fn advance_warp_fade(&mut self, w: &mut WarpAnim, stage_len: u32) {
+        match w.stage {
+            0 => {
+                self.fade_level = w.frame as f32 / stage_len as f32;
+                if w.frame >= stage_len {
+                    let (m, x, y) = w.dest.clone();
+                    self.enter_map(&m, x, y);
+                    w.stage = 1;
+                    w.frame = 0;
+                }
+            }
+            _ => {
+                self.fade_level = 1.0 - (w.frame as f32 / stage_len as f32);
+                if w.frame >= stage_len {
+                    self.fade_level = 0.0;
+                    w.stage = 5; // done
+                }
+            }
+        }
+    }
+
+    /// Task_StairWarp (walking, delay 0): 1f lock, 12f diagonal slide,
+    /// fade-out 16f while the slide continues, map switch, fade-in 16f.
+    fn advance_warp_stairs(&mut self, w: &mut WarpAnim, stage_len: u32, dx: f32, dy: f32) {
+        match w.stage {
+            0 => {
+                if w.frame >= 1 {
+                    w.stage = 1;
+                    w.frame = 0;
+                }
+            }
+            1 => {
+                self.actor.nudge(dx, dy);
+                if w.frame >= 12 {
+                    w.stage = 2;
+                    w.frame = 0;
+                    self.fade_level = 0.0;
+                }
+            }
+            2 => {
+                self.actor.nudge(dx, dy); // the slide continues through the fade
+                self.fade_level = w.frame as f32 / stage_len as f32;
+                if w.frame >= stage_len {
+                    let (m, x, y) = w.dest.clone();
+                    self.enter_map(&m, x, y);
+                    w.stage = 3;
+                    w.frame = 0;
+                }
+            }
+            _ => {
+                self.fade_level = 1.0 - (w.frame as f32 / stage_len as f32);
+                if w.frame >= stage_len {
+                    self.fade_level = 0.0;
+                    w.stage = 5; // done
                 }
             }
         }
@@ -3056,7 +3149,26 @@ impl FireRedGame {
                     return;
                 }
                 self.blocked_gates.retain(|(m, bx, by)| !(m == self.map.name() && *bx == x && *by == y));
-                self.do_warp(&warp);
+                // Standing warps play their hardware ritual (M271):
+                // directional stairs slide diagonally (Task_StairWarp);
+                // ladders/arrows/pads/walk-in doors fade (DoWarp).
+                if warp.dest_map_name.is_none() {
+                    self.do_warp(&warp); // dynamic (elevator) origin: instant
+                    return;
+                }
+                if let Some(dest) = self.resolve_warp_dest(&warp) {
+                    let kind = match stair_slide(beh) {
+                        Some((dx, dy)) => WarpKind::Stairs { dx, dy },
+                        None => WarpKind::Fade,
+                    };
+                    self.warp_anim = Some(WarpAnim {
+                        kind,
+                        stage: 0,
+                        frame: 0,
+                        door: (x, y),
+                        dest,
+                    });
+                }
                 return;
             }
         }
@@ -3168,8 +3280,13 @@ impl FireRedGame {
                     // Doors play the enter cutscene (Task_DoorWarp): door
                     // opens, player walks in, door closes, fade out/in.
                     if let Some(dest) = self.resolve_warp_dest(&warp) {
-                        self.warp_anim =
-                            Some(WarpAnim { stage: 0, frame: 0, door: (fx, fy), dest });
+                        self.warp_anim = Some(WarpAnim {
+                            kind: WarpKind::Door,
+                            stage: 0,
+                            frame: 0,
+                            door: (fx, fy),
+                            dest,
+                        });
                     }
                     return;
                 }
@@ -3179,7 +3296,9 @@ impl FireRedGame {
         if let Some(arrow_dir) = arrow_warp_direction(self.map.behavior_at(tx, ty)) {
             if arrow_dir == dir {
                 if let Some(warp) = self.events.warp_at(tx, ty).cloned() {
-                    self.do_warp(&warp);
+                    // Arrow mats are DoWarp on hardware (TryArrowWarp): the
+                    // plain fade-out/switch/fade-in ritual.
+                    self.start_fade_warp(&warp);
                 }
             }
         }
@@ -3199,7 +3318,7 @@ impl FireRedGame {
         {
             let warp = self.events.warp_at(fx, fy).cloned();
             if let Some(w) = warp {
-                self.do_warp(&w);
+                self.start_fade_warp(&w);
             }
         }
     }
@@ -3761,6 +3880,41 @@ mod tests {
         assert_eq!(g.actor.tile(), (10, 8));
         step(&mut g, GbButton::Up, STEP * 6); // (10,8) -> (10,2), warp mid-way
         assert_eq!(g.map.name(), "PalletTown_PlayersHouse_2F");
+    }
+
+    /// Task_StairWarp timeline (M271): 1f lock -> 12f slide -> 16f
+    /// fade-out (still sliding) -> map switch -> 16f fade-in.
+    #[test]
+    fn stair_warp_cutscene_timeline() {
+        let mut g = game_on("PalletTown", 6, 8);
+        g.warp_anim = Some(WarpAnim {
+            kind: WarpKind::Stairs { dx: 16.0 / 32.0, dy: -10.0 / 32.0 },
+            stage: 0,
+            frame: 0,
+            door: (6, 7),
+            dest: ("PalletTown_PlayersHouse_1F".into(), 4, 8),
+        });
+        let mut input = InputState::new();
+        let mut stage_log: Vec<(u32, u8)> = Vec::new();
+        for _ in 0..50 {
+            input.begin_frame();
+            g.update(&input);
+            if let Some(w) = &g.warp_anim {
+                stage_log.push((w.frame, w.stage));
+            } else {
+                break;
+            }
+        }
+        assert!(g.warp_anim.is_none(), "cutscene finishes");
+        assert_eq!(g.map.name(), "PalletTown_PlayersHouse_1F");
+        assert_eq!(g.fade_level, 0.0);
+        // Stage durations after the creation frame (which is the 1-frame
+        // lock itself — the trigger frame returns before advancing):
+        // slide 12, fade-out 16 (still sliding), fade-in 16.
+        let dur = |st: u8| -> u32 { stage_log.iter().filter(|(_, s)| *s == st).count() as u32 };
+        assert_eq!(dur(1), 12, "slide");
+        assert_eq!(dur(2), 16, "fade-out (sliding)");
+        assert_eq!(dur(3), 16, "fade-in");
     }
 
     #[test]
@@ -11337,12 +11491,26 @@ His machine began to hum!".into(),
 }
 
 
-/// Door-warp cutscene (decomp Task_DoorWarp + Task_Teleport2Warp, M268):
-/// door opens 16f -> player walks up 16f -> door closes 16f (player
-/// hidden) -> fade to black 16f -> map switch -> fade in 16f. Stair/arrow
-/// warps keep the instant path (their hardware rituals differ).
+/// Warp cutscene kinds (decomp field_fadetransition.c, M268/M271):
+/// - Door (Task_DoorWarp): door opens 16f -> player walks up 16f -> door
+///   closes 16f (player hidden) -> fade to black 16f -> map switch ->
+///   fade in 16f.
+/// - Fade (DoWarp/Task_Teleport2Warp): ladders, arrow mats, warp pads and
+///   walk-in doors — plain fade out 16f, map switch, fade in 16f.
+/// - Stairs (Task_StairWarp): 1f lock, 12f diagonal slide, fade-out 16f
+///   while still sliding, map switch, fade in 16f.
+#[derive(Clone)]
+enum WarpKind {
+    Door,
+    Fade,
+    /// Directional stairs: per-frame sprite delta (decomp speed/32:
+    /// e.g. up-right = (16,-10)/32 px).
+    Stairs { dx: f32, dy: f32 },
+}
+
 struct WarpAnim {
-    stage: u8, // 0 door-open, 1 walk-up, 2 door-close, 3 fade-out, 4 fade-in
+    kind: WarpKind,
+    stage: u8,
     frame: u32,
     door: (i32, i32),
     dest: (String, i32, i32),
@@ -11350,7 +11518,19 @@ struct WarpAnim {
 
 impl WarpAnim {
     fn player_hidden(&self) -> bool {
-        matches!(self.stage, 2 | 3) // behind the closed door / black screen
+        matches!(self.kind, WarpKind::Door) && matches!(self.stage, 2 | 3)
+    }
+}
+
+/// Per-frame slide deltas for directional stair behaviors (decomp
+/// GetStairsMovementDirection speeds divided by 32).
+fn stair_slide(behavior: u16) -> Option<(f32, f32)> {
+    match behavior {
+        0x6C => Some((16.0 / 32.0, -10.0 / 32.0)), // up-right
+        0x6D => Some((-17.0 / 32.0, -10.0 / 32.0)), // up-left
+        0x6E => Some((17.0 / 32.0, 3.0 / 32.0)),  // down-right
+        0x6F => Some((-17.0 / 32.0, 3.0 / 32.0)), // down-left
+        _ => None,
     }
 }
 

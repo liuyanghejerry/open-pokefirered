@@ -3,12 +3,13 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M270 遇敌灰闪转场）**：270 个里程碑，348 测试全绿
-（app 277 + data 71），release 构建零警告。对比基建双端齐备（M264
+**当前状态（M271 standing warp 仪式）**：271 个里程碑，350 测试全绿
+（app 279 + data 71），release 构建零警告。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
 已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
-开始菜单渐进绘制（M269）、遇敌灰闪转场（M270，32 帧灰闪+黑屏，
-swirl 转场体留档）；后续楼梯 warp 仪式、菜单关闭动画等。
+开始菜单渐进绘制（M269）、遇敌灰闪转场（M270）、梯子/箭头/方向
+楼梯 warp 仪式（M271，Fade/Stairs 三类分流）；后续菜单关闭动画、
+对话盒开合时序等。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -832,6 +833,27 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十一轮：梯子/箭头/方向楼梯 warp 仪式）
+
+- [x] 271. standing warp 三类仪式（WarpKind 分流）
+  - [x] **对照源**（`field_control_avatar.c` TryArrowWarp/
+      `field_fadetransition.c`）：方向楼梯 0x6C-0x6F → Task_StairWarp
+      （锁 1 帧 → 对角滑行 12 帧（速度=GetStairsMovementDirection/32，
+      如右上 (16,-10)/32 px/帧）→ 淡出 16 帧且滑行继续 → 换图 →
+      淡入 16 帧）；梯子/箭头垫/warp 垫 → DoWarp（纯淡出 16 + 换图 +
+      淡入 16）；电梯动态 warp 保持瞬切
+  - [x] **实现**：WarpAnim 加 kind（Door/Fade/Stairs{dx,dy}）三状态机；
+      on_arrive standing warp 按 behavior 分流（stair_slide 查表）；
+      南箭头垫与楣梯（面向触发分支）也改走 Fade（真机同 DoWarp 路径）；
+      快照 warp 加 kind 字段
+  - [x] **留档近似**：走入式门（可走门瓦）走 Fade——真机为完整
+      Task_DoorWarp（开门+走入），但玩家已踏上门格，门开相位与
+      步行重叠，只保留淡出淡入
+  - [x] **回归**：`arrow_mat_fade_warp_timing`（协议级：f2 起 fade、
+      f17 换图进 PALLET TOWN、f35 overworld）；`stair_warp_
+      cutscene_timeline`（单元级：滑 12/淡出 16/淡入 16 时长精确）
+  - [x] 测试：350 全绿（app 279 + data 71）
 
 ## 里程碑（第二百七十轮：遇敌灰闪转场）
 

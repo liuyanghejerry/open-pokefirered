@@ -538,6 +538,28 @@ tap B
     }
 
     #[test]
+    fn arrow_mat_fade_warp_timing() {
+        // DoWarp (TryArrowWarp): plain fade-out 16f, map switch on its
+        // 16th frame, fade-in 16f (M271). Standing on the PlayersHouse_1F
+        // exit mat holding Down fires the south arrow warp.
+        let script = "teleport 4,8\nhold DOWN 36\n";
+        let recs = run_script(&mut fresh_on("PalletTown_PlayersHouse_1F"), script).unwrap();
+        let st = |f: u64| -> Value {
+            recs.iter().find(|r| r["f"].as_u64() == Some(f)).expect("record").clone()
+        };
+        let r2 = st(2);
+        assert_eq!(r2["st"]["warp"]["kind"], "fade", "fade cutscene at f2");
+        assert_eq!(r2["st"]["map"], "PalletTown_PlayersHouse_1F", "holds through fade-out");
+        // 16 advances later (f17) the map switched and fade-in began.
+        let r17 = st(17);
+        assert_eq!(r17["st"]["mid"], "MAP_PALLET_TOWN");
+        assert_eq!(r17["st"]["warp"]["stage"].as_u64().unwrap(), 1, "fade-in stage");
+        // Done by f34; overworld again.
+        assert_eq!(st(35)["st"]["mode"], "overworld");
+        assert!(st(35)["st"].get("warp").is_none());
+    }
+
+    #[test]
     fn start_menu_progressive_draw_lock() {
         // DoDrawStartMenu draws the start menu over 9 frames (window at
         // f3, two items per frame from f4, cursor at f9) and input stays
