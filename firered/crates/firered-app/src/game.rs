@@ -1368,6 +1368,8 @@ pub struct FireRedGame {
     fade_level: f32,
     /// Fade target color channels (0,0,0) black / (g,g,g) battle intro.
     fade_color: (f32, f32, f32),
+    /// Trainer sight ritual in progress (see [`SightAnim`]).
+    sight_anim: Option<SightAnim>,
     /// Wild-battle intro blink (battle_transition.c Task_Intro: gray blink
     /// x2 then FadeScreenBlack), holding the pending (species, level) and
     /// frame counter while Some.
@@ -1503,6 +1505,7 @@ impl FireRedGame {
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             encounter_intro: None,
+            sight_anim: None,
             pending_encounter: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
@@ -1562,7 +1565,9 @@ impl FireRedGame {
         flags.sort();
 
         // UI priority mirrors update(): the screen that owns input this frame.
-        let mode = if self.encounter_intro.is_some() {
+        let mode = if self.sight_anim.is_some() {
+            "sight"
+        } else if self.encounter_intro.is_some() {
             "encounter"
         } else if self.warp_anim.is_some() {
             "warp"
@@ -1630,6 +1635,9 @@ impl FireRedGame {
         }
         if let Some((_, f)) = &self.map_banner {
             v["banner"] = json!({ "frame": f });
+        }
+        if let Some(sa) = &self.sight_anim {
+            v["sight"] = json!({ "phase": sa.phase, "frame": sa.frame, "left": sa.remaining });
         }
         if let Some((_, f)) = &self.encounter_intro {
             v["enc"] = json!({ "frame": f });
@@ -2191,12 +2199,12 @@ impl FireRedGame {
     /// Eye-contact battle check (decomp `TryStartTrainerBattle` spirit): a
     /// sight trainer that faces the player — no wall between — challenges the
     /// player. Returns the trainer id if a battle should start.
-    fn check_sight_trainer(&self) -> Option<String> {
+    fn check_sight_trainer(&self) -> Option<(usize, String, u32)> {
         if self.party.is_empty() {
             return None; // no POKéMON: trainers don't challenge yet
         }
         let (px, py) = self.actor.tile();
-        for npc in &self.npcs {
+        for (i, npc) in self.npcs.iter().enumerate() {
             let Some(tid) = npc.trainer_id.clone() else { continue };
             if npc.trainer_type != "TRAINER_TYPE_NORMAL" || npc.sight == 0 {
                 continue;
@@ -2213,20 +2221,19 @@ impl FireRedGame {
             };
             // Player must be on the ray within sight range.
             let spotted = (1..=npc.sight as i32)
-                .any(|k| (nx + dx * k, ny + dy * k) == (px, py));
-            if !spotted {
-                continue;
-            }
+                .find(|k| (nx + dx * k, ny + dy * k) == (px, py));
+            let Some(k) = spotted else { continue };
             // No wall between the trainer and the player.
             let mut clear = true;
-            for k in 1..npc.sight as i32 {
-                if self.map.is_blocked(nx + dx * k, ny + dy * k) {
+            for kk in 1..k {
+                if self.map.is_blocked(nx + dx * kk, ny + dy * kk) {
                     clear = false;
                     break;
                 }
             }
             if clear {
-                return Some(tid);
+                // The trainer walks to the tile adjacent to the player.
+                return Some((i, tid, (k - 1) as u32));
             }
         }
         None
@@ -2758,6 +2765,65 @@ impl FireRedGame {
                 }
             }
         }
+    }
+
+    /// One frame of the trainer sight ritual. Returns true when the
+    /// battle has started (the caller drops the anim).
+    fn advance_sight(&mut self, sa: &mut SightAnim) -> bool {
+        sa.frame += 1;
+        match sa.phase {
+            0 => {
+                if sa.frame >= SIGHT_EXCL_FRAMES {
+                    sa.phase = 1;
+                    sa.frame = 0;
+                }
+            }
+            1 => {
+                // The trainer walks tile-by-tile at MOVE_SPEED_NORMAL; the
+                // shared NPC ticker drives the interpolation.
+                self.tick_npcs();
+                let arrived = self
+                    .npcs
+                    .get(sa.npc)
+                    .map(|n| n.walking_to.is_none())
+                    .unwrap_or(true);
+                if arrived {
+                    if sa.remaining > 0 {
+                        sa.remaining -= 1;
+                        if let Some(n) = self.npcs.get_mut(sa.npc) {
+                            let (nx, ny) = n.tile();
+                            let (dx, dy) = match n.facing {
+                                Direction::Down => (0, 1),
+                                Direction::Up => (0, -1),
+                                Direction::Left => (-1, 0),
+                                Direction::Right => (1, 0),
+                            };
+                            n.walking_to = Some((nx + dx, ny + dy));
+                        }
+                    } else {
+                        sa.phase = 2;
+                        sa.frame = 0;
+                    }
+                }
+            }
+            _ => {
+                // Face the player and start the battle.
+                let (px, py) = self.actor.tile();
+                if let Some(n) = self.npcs.get_mut(sa.npc) {
+                    let (nx, ny) = n.tile();
+                    n.facing = match (px - nx, py - ny) {
+                        (1, 0) => Direction::Right,
+                        (-1, 0) => Direction::Left,
+                        (_, d) if d > 0 => Direction::Down,
+                        _ => Direction::Up,
+                    };
+                }
+                let tid = sa.tid.clone();
+                self.start_trainer_battle(&tid);
+                return true;
+            }
+        }
+        false
     }
 
     /// Begin the plain fade ritual for a warp event (DoWarp path). Keeps
@@ -3836,6 +3902,22 @@ mod tests {
         }
     }
 
+    /// Idle out the trainer sight ritual (M273: exclam 32 + 16/tile walk)
+    /// until the battle starts. Zero frames when no ritual is running.
+    fn pump_sight(g: &mut FireRedGame) {
+        if g.sight_anim.is_none() {
+            return;
+        }
+        let mut input = InputState::new();
+        for _ in 0..120 {
+            input.begin_frame();
+            g.update(&input);
+            if g.sight_anim.is_none() {
+                break;
+            }
+        }
+    }
+
     /// Idle out the start-menu progressive draw (M269) if one just opened.
     fn pump_menu(g: &mut FireRedGame) {
         if !g.menu.as_ref().is_some_and(|m| m.root_locked()) {
@@ -3861,6 +3943,7 @@ mod tests {
         pump_warp(g); // complete a door cutscene started mid-hold (M268)
         pump_menu(g);
         pump_encounter(g);
+        pump_sight(g);
     }
 
     #[test]
@@ -3994,6 +4077,7 @@ mod tests {
         pump_warp(g); // a door press runs its cutscene to arrival (M268)
         pump_menu(g); // a menu open waits out the progressive draw (M269)
         pump_encounter(g); // an encounter press waits out the blink (M270)
+        pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
 
     #[test]
@@ -4792,6 +4876,7 @@ mod tests {
         // The trainer watches his ray even from afar: player at ray edge (24,10).
         let mut g2 = game_on("Route3", 24, 10);
         g2.update(&InputState::new());
+        pump_sight(&mut g2); // the ritual runs before the battle exists
         assert!(g2.battle.is_some(), "standing on the ray edge must be seen");
     }
 
@@ -4881,6 +4966,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let seen = g.battle.as_ref().unwrap_or_else(|| panic!("aisle sight battle"));
         assert_eq!(seen.trainer_id.as_deref(), Some("PICNICKER_DIANA"));
         // Overwhelm Diana.
@@ -5355,6 +5441,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         g.battle.as_ref().expect("rival sight battle on the ship");
         assert_eq!(
             g.battle.as_ref().unwrap().trainer_id.as_deref(),
@@ -5909,6 +5996,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let b = g.battle.as_ref().expect("rival sight battle on Route22");
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_ROUTE22_EARLY_CHARMANDER"));
         if let Some(b) = g.battle.as_mut() {
@@ -5986,6 +6074,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let b = g.battle.as_ref().expect("Silph rival sight battle on 7F");
         assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_SILPH_CHARMANDER"));
         if let Some(b) = g.battle.as_mut() {
@@ -6035,6 +6124,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let b = g.battle.as_ref().expect("SilphCo 11F Giovanni sight battle");
         assert_eq!(b.trainer_id.as_deref(), Some("BOSS_GIOVANNI_2"));
         if let Some(b) = g.battle.as_mut() {
@@ -6181,6 +6271,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let b = g.battle.as_ref().expect("hideout Giovanni sight battle");
         assert_eq!(b.trainer_id.as_deref(), Some("BOSS_GIOVANNI"));
         if let Some(b) = g.battle.as_mut() {
@@ -8329,6 +8420,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_sight(&mut g);
         let b = g.battle.as_ref().expect("Koichi sight battle");
         assert_eq!(b.trainer_id.as_deref(), Some("BLACK_BELT_KOICHI"));
         if let Some(b) = g.battle.as_mut() {
@@ -9975,6 +10067,16 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // Trainer sight ritual owns the frame (M273): "!" -> approach ->
+        // face -> battle. Player input is locked throughout.
+        if let Some(mut sa) = self.sight_anim.take() {
+            let done = self.advance_sight(&mut sa);
+            if !done {
+                self.sight_anim = Some(sa);
+            }
+            return;
+        }
+
         // Region banner fades out over ~2.5 seconds.
         if let Some((_, f)) = &mut self.map_banner {
             *f += 1;
@@ -11348,9 +11450,10 @@ His machine began to hum!".into(),
             }
         }
 
-        // Eye contact: a map trainer spots the player.
-        if let Some(tid) = self.check_sight_trainer() {
-            self.start_trainer_battle(&tid);
+        // Eye contact: a map trainer spots the player — the sight ritual
+        // runs first (trainer_see.c: exclamation, walk up, face, battle).
+        if let Some((npc, tid, remaining)) = self.check_sight_trainer() {
+            self.sight_anim = Some(SightAnim { npc, tid, phase: 0, frame: 0, remaining });
             return;
         }
 
@@ -11488,6 +11591,18 @@ His machine began to hum!".into(),
             }
         }
 
+        // Trainer sight: the exclamation hangs over the trainer while the
+        // ritual runs (trainer_see.c FLDEFF_EXCLAMATION_MARK_ICON).
+        if let Some(sa) = &self.sight_anim {
+            if let Some(n) = self.npcs.get(sa.npc) {
+                let sx = (n.px as i32 - cam_x).max(0);
+                let sy = (n.py as i32 - cam_y).max(0) - 14;
+                if sy >= 0 {
+                    crate::battle::draw_text(fb, sx + 4, sy, "!", Rgba::rgb(0xF8, 0xF8, 0xF8));
+                }
+            }
+        }
+
         // Dialogue box on top of everything.
         if let Some(d) = &self.dialogue {
             self.draw_dialogue(fb, d);
@@ -11546,6 +11661,22 @@ impl WarpAnim {
         matches!(self.kind, WarpKind::Door) && matches!(self.stage, 2 | 3)
     }
 }
+
+/// Trainer sight ritual (trainer_see.c sTrainerSeeFuncList, M273): the
+/// "!" pops over the trainer, then the trainer walks up to the player and
+/// faces them, then the battle starts.
+struct SightAnim {
+    npc: usize,
+    tid: String,
+    phase: u8,  // 0 exclam, 1 approach, 2 face
+    frame: u32,
+    remaining: u32, // tiles left to walk
+}
+
+/// Exclamation display frames: the icon physics (sData3 = -5 with unit
+/// gravity) bounces for exactly 11 frames; the remaining hold is the
+/// sprite-anim dwell (graphics-dependent — approximated, documented).
+const SIGHT_EXCL_FRAMES: u32 = 32;
 
 /// Per-frame slide deltas for directional stair behaviors (decomp
 /// GetStairsMovementDirection speeds divided by 32).

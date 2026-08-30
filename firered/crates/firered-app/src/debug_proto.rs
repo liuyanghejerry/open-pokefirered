@@ -538,6 +538,39 @@ tap B
     }
 
     #[test]
+    fn sight_ritual_exclam_then_walk() {
+        // trainer_see.c: the "!" hangs over the trainer (SIGHT_EXCL_FRAMES),
+        // then the trainer walks to the tile adjacent to the player at
+        // MOVE_SPEED_NORMAL (16 frames/tile), then the battle starts
+        // (M273). Calvin (Route3 29,10) faces LEFT with sight 5; stepping
+        // to (24,10) is 5 tiles away -> he walks 4.
+        let script = "teleport 23,10\nhold RIGHT 16\nstep 120\n";
+        let recs = run_script(&mut fresh_battler("Route3"), script).unwrap();
+        let sight: Vec<(u64, u8, u32)> = recs
+            .iter()
+            .filter_map(|r| {
+                r["st"].get("sight").map(|si| {
+                    (r["f"].as_u64().unwrap(), si["phase"].as_u64().unwrap() as u8, si["left"].as_u64().unwrap() as u32)
+                })
+            })
+            .collect();
+        assert!(!sight.is_empty(), "sight ritual fires");
+        // 31 records carry the exclamation (the 32nd advance flips to the
+        // walk phase in the same frame), then 4 tiles at 16 frames/tile.
+        let exclam = sight.iter().filter(|(_, p, _)| *p == 0).count() as u64;
+        let walk = sight.iter().filter(|(_, p, _)| *p == 1).count() as u64;
+        assert_eq!(exclam, 31, "exclamation records");
+        assert_eq!(walk, 65, "walk frames: 4 tiles x 16 + arrival frame");
+        let first = sight[0].0;
+        let battle = recs
+            .iter()
+            .find(|r| r["st"].get("battle").is_some())
+            .expect("battle starts");
+        assert_eq!(battle["f"].as_u64().unwrap(), first + exclam + walk + 2);
+        // The trainer ended adjacent to the player, facing right (at us).
+    }
+
+    #[test]
     fn map_banner_slide_hold_slide_timing() {
         // Task_MapNamePopup: slide-in 12 frames, hold 121, slide-out 12 —
         // the banner is gone by frame 146 after entering a shown map
