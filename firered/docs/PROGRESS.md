@@ -3,13 +3,14 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M272 banner 滑动时序）**：272 个里程碑，351 测试全绿
-（app 280 + data 71），release 构建零警告。对比基建双端齐备（M264
+**当前状态（M273 视线仪式）**：273 个里程碑，352 测试全绿
+（app 281 + data 71），release 构建零警告。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
 已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
 开始菜单渐进绘制（M269）、遇敌灰闪转场（M270）、梯子/箭头/方向
 楼梯 warp 仪式（M271，Fade/Stairs 三类分流）、地图名 banner 滑动
-（M272，12/121/12）；菜单/对话框关闭经查证为瞬时、无需对齐。
+（M272，12/121/12）、训练家视线仪式（M273，惊叹+走近+转身）；
+菜单/对话框关闭经查证为瞬时、无需对齐。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -833,6 +834,28 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十三轮：训练家视线仪式）
+
+- [x] 273. 视线触发三段仪式（trainer_see.c sTrainerSeeFuncList）
+  - [x] **对照源**：StartExclMark→WaitExclMark（"!"图标：
+      SpriteCB_TrainerIcons 物理 sData3=-5 重力弹跳恰 11 帧，
+      图形驻留时长动画表依赖、近似为共 32 帧留档）→
+      TrainerApproach（训练家按 MOVE_SPEED_NORMAL 16 帧/格走到
+      玩家相邻格）→ FACE_PLAYER 转身 → 训练家战开始；期间
+      玩家输入锁死
+  - [x] **实现**：`SightAnim{phase,frame,remaining}`——惊叹 32 帧
+      （头顶绘制"!"）→ 逐格走近（复用 NPC 行走插值）→ 转身朝向
+      玩家 → `start_trainer_battle`；check_sight_trainer 返回
+      （npc 序号,tid,步行格数 k-1）
+  - [x] **留档近似**："!"图形驻留为近似（弹跳 11 帧精确）；FRLG
+      屏外上方视线（面向下 range>2 的相机卷动 12-14 号函数）未做
+  - [x] **协议级回归**：`sight_ritual_exclam_then_walk`
+      （Route3 Calvin 视线：31 条惊叹记录 + 65 帧走近 = 4 格×16
+      + 到格帧，战斗帧 = first+98）；快照 mode="sight" +
+      `sight{phase,frame,left}`
+  - [x] **测试**：8 个视线用例补 `pump_sight`（press/step 链同
+      接入）；352 全绿（app 281 + data 71）
 
 ## 里程碑（第二百七十二轮：地图名 banner 滑动时序）
 
