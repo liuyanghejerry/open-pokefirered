@@ -1,0 +1,10 @@
+note golden: walk + menu + dialogue smoke
+hold down 32
+tap START
+state
+tap B
+teleport 4,10
+tap LEFT
+tap A
+step 40
+state

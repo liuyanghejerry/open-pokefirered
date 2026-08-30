@@ -1,0 +1,5 @@
+note golden: sight ritual (Calvin)
+teleport 23,10
+hold RIGHT 16
+step 120
+state

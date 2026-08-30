@@ -3,8 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M273 视线仪式）**：273 个里程碑，352 测试全绿
-（app 281 + data 71），release 构建零警告。对比基建双端齐备（M264
+**当前状态（M274 金轨迹回归）**：274 个里程碑，353 测试全绿
+（app 282 + data 71），release 构建零警告；行为基线
+（assets/golden）随库提交，任何行为漂移在测试层自动定位。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
 已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
 开始菜单渐进绘制（M269）、遇敌灰闪转场（M270）、梯子/箭头/方向
@@ -834,6 +835,21 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十四轮：金轨迹回归基建）
+
+- [x] 274. 提交式行为基线（golden traces）
+  - [x] **资产**：`assets/golden/smoke.jsonl`（79 记录：走+菜单+
+      对话链）与 `sight.jsonl`（138 记录：视线仪式全程含战斗）+
+      对应脚本 `tools/examples/golden_*.txt`
+  - [x] **测试**：`golden_traces_hold` 重放脚本与基线按状态 diff
+      （排除 fb 渲染指纹——像素重构不翻红、行为改动必翻红并给出
+      首分歧记录/帧/字段）
+  - [x] **CLI**：`--script --party`（CHARMANDER Lv5 标准带宠开局，
+      与测试 fresh_battler 同配置）供视线/战斗类基线生成
+  - [x] **文档**：DEBUG_PROTOCOL.md 新增"金轨迹回归"节（再生成
+      命令 + 新增场景三步法）
+  - [x] 测试：353 全绿（app 282 + data 71）
 
 ## 里程碑（第二百七十三轮：训练家视线仪式）
 
