@@ -1355,8 +1355,15 @@ pub struct FireRedGame {
     map_banner: Option<(String, u32)>,
     /// Door-warp cutscene in progress (see [`WarpAnim`]).
     warp_anim: Option<WarpAnim>,
-    /// Screen fade level 0..=1 toward black (warp cutscene fades).
+    /// Screen fade level 0..=1 (warp cutscene: toward black; encounter
+    /// intro: toward gray then black).
     fade_level: f32,
+    /// Fade target color channels (0,0,0) black / (g,g,g) battle intro.
+    fade_color: (f32, f32, f32),
+    /// Wild-battle intro blink (battle_transition.c Task_Intro: gray blink
+    /// x2 then FadeScreenBlack), holding the pending (species, level) and
+    /// frame counter while Some.
+    encounter_intro: Option<((String, u8), u32)>,
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
@@ -1486,6 +1493,8 @@ impl FireRedGame {
             map_banner: None,
             warp_anim: None,
             fade_level: 0.0,
+            fade_color: (0.0, 0.0, 0.0),
+            encounter_intro: None,
             pending_encounter: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
@@ -1545,7 +1554,9 @@ impl FireRedGame {
         flags.sort();
 
         // UI priority mirrors update(): the screen that owns input this frame.
-        let mode = if self.warp_anim.is_some() {
+        let mode = if self.encounter_intro.is_some() {
+            "encounter"
+        } else if self.warp_anim.is_some() {
             "warp"
         } else if self.intro.is_some() {
             "intro"
@@ -1603,6 +1614,9 @@ impl FireRedGame {
         }
         if let Some(m) = &self.menu {
             v["menu"] = json!({ "age": m.root_age(), "locked": m.root_locked() });
+        }
+        if let Some((_, f)) = &self.encounter_intro {
+            v["enc"] = json!({ "frame": f });
         }
         if let Some(d) = &self.dialogue {
             v["dlg"] = json!({ "page": d.page, "pages": d.pages.len(), "shown": d.revealed });
@@ -2652,6 +2666,29 @@ impl FireRedGame {
         Some((dest, tx, ty))
     }
 
+    /// Build the wild (or safari) battle screen from a fired encounter.
+    /// Called by the intro-blink completion frame (M270).
+    fn start_wild_battle(&mut self, species: &str, level: u8) {
+        self.fade_level = 0.0;
+        self.dex_see(species);
+        let seed = self.rng.next(0xFFFF_FFFF);
+        let ivs = firered_data::roll_ivs([
+            self.rng.next(32), self.rng.next(32), self.rng.next(32),
+            self.rng.next(32), self.rng.next(32), self.rng.next(32),
+        ]);
+        let mut b = if self.safari_active {
+            let mut s =
+                Battle::new_safari(&self.pokedex, self.party.clone(), species, level, seed, ivs);
+            s.safari_steps_left = self.safari_steps;
+            s
+        } else {
+            Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
+        };
+        b.bag = self.bag.clone();
+        b.anim_on = self.battle_anim;
+        self.battle = Some(b);
+    }
+
     /// One frame of the door-warp cutscene (hardware LockPlayerFieldControls:
     /// input is dead until the fade-in finishes).
     fn advance_warp(&mut self, w: &mut WarpAnim) {
@@ -3651,6 +3688,24 @@ mod tests {
         assert!(g.fade_level == 0.0, "fade cleared");
     }
 
+    /// Idle out the wild-battle intro blink (M270, 33 frames) until the
+    /// battle screen exists. Zero frames when no intro is running.
+    fn pump_encounter(g: &mut FireRedGame) {
+        if g.encounter_intro.is_none() && g.pending_encounter.is_none() {
+            return;
+        }
+        let mut input = InputState::new();
+        for _ in 0..45 {
+            input.begin_frame();
+            g.update(&input);
+            if g.encounter_intro.is_none()
+                && (g.battle.is_some() || g.pending_encounter.is_none())
+            {
+                break;
+            }
+        }
+    }
+
     /// Idle out the start-menu progressive draw (M269) if one just opened.
     fn pump_menu(g: &mut FireRedGame) {
         if !g.menu.as_ref().is_some_and(|m| m.root_locked()) {
@@ -3675,6 +3730,7 @@ mod tests {
         }
         pump_warp(g); // complete a door cutscene started mid-hold (M268)
         pump_menu(g);
+        pump_encounter(g);
     }
 
     #[test]
@@ -3772,6 +3828,7 @@ mod tests {
         g.update(&input);
         pump_warp(g); // a door press runs its cutscene to arrival (M268)
         pump_menu(g); // a menu open waits out the progressive draw (M269)
+        pump_encounter(g); // an encounter press waits out the blink (M270)
     }
 
     #[test]
@@ -4204,6 +4261,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         // Take two hits (FIGHT with SCRATCH; the enemy strikes back each time).
         choose_move(&mut g, 0);
         finish_turn(&mut g);
@@ -4232,6 +4290,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
             b.enemy.hp = 2;
@@ -4275,6 +4334,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         // Beat it fast: set its HP to 1 and strike.
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1;
@@ -4308,6 +4368,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1;
         }
@@ -4325,6 +4386,7 @@ mod tests {
         g.pending_encounter = Some(("RATTATA".to_string(), 5));
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1;
         }
@@ -5523,6 +5585,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         assert!(g.battle.is_some(), "safari encounter starts a battle");
         {
             let b = g.battle.as_ref().unwrap();
@@ -6148,6 +6211,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         // Deterministic route: start the battle, then use REVIVE through the
         // battle bag (like the X-item test).
         let mut g2 = game_on("Route1", 10, 6);
@@ -6157,6 +6221,7 @@ mod tests {
         g2.pending_encounter = Some(("PIDGEY".to_string(), 2));
         input.begin_frame();
         g2.update(&input);
+        pump_encounter(&mut g);
         let mut in_menu = false;
         for _ in 0..30 {
             press(&mut g2, GbButton::A);
@@ -6187,6 +6252,7 @@ mod tests {
         g3.pending_encounter = Some(("RATICATE".to_string(), 99));
         input.begin_frame();
         g3.update(&input);
+        pump_encounter(&mut g);
         let mut in_menu3 = false;
         for _ in 0..30 {
             press(&mut g3, GbButton::A);
@@ -6817,6 +6883,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input); // safari battle starts (Intro)
+        pump_encounter(&mut g);
         // The status panel's STEPS row is a snapshot of the visit count.
         assert_eq!(
             g.battle.as_ref().map(|b| b.safari_steps_left),
@@ -6997,6 +7064,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         let mut in_menu = false;
         for _ in 0..30 {
             press(&mut g, GbButton::A);
@@ -7061,6 +7129,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input); // battle starts (Intro phase)
+        pump_encounter(&mut g);
         // Advance the wild-intro text to the action menu.
         let mut in_menu = false;
         for _ in 0..30 {
@@ -7112,6 +7181,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input); // battle starts (Intro phase)
+        pump_encounter(&mut g);
         let mut in_menu = false;
         for _ in 0..30 {
             press(&mut g, GbButton::A);
@@ -7210,6 +7280,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input); // battle starts (Intro phase)
+        pump_encounter(&mut g);
         let mut in_menu = false;
         for _ in 0..30 {
             press(&mut g, GbButton::A);
@@ -7345,13 +7416,21 @@ mod tests {
         let mut bit = false;
         for _ in 0..60 {
             press(&mut g3, GbButton::A);
-            if g3.pending_encounter.is_some() {
+            // The bite moves straight into the intro blink (M270).
+            if g3.pending_encounter.is_some() || g3.encounter_intro.is_some() || g3.battle.is_some()
+            {
                 bit = true;
                 break;
             }
         }
         assert!(bit, "a bite happens eventually");
-        let (species, _) = g3.pending_encounter.clone().unwrap();
+        let species: String = g3
+            .pending_encounter
+            .clone()
+            .map(|(sp, _)| sp)
+            .or_else(|| g3.encounter_intro.as_ref().map(|((sp, _), _)| sp.clone()))
+            .or_else(|| g3.battle.as_ref().map(|b| b.enemy.species.clone()))
+            .unwrap();
         assert!(g3.dex_seen.iter().any(|s| s == &species), "seen recorded");
         // No rod, no fishing: tapping the water does nothing.
         let mut g4 = game_on("VermilionCity", 1, 1);
@@ -8475,6 +8554,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1;
         }
@@ -8816,6 +8896,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         // Give the enemy two moves: near-zero-power first, strong second.
         if let Some(b) = g.battle.as_mut() {
             b.enemy.moves = vec![("SPLASH".to_string(), 20), ("TACKLE".to_string(), 35)];
@@ -8850,6 +8931,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         assert!(g.dex_seen.contains(&"PIDGEY".to_string()), "wild seen");
         // Capture (safari ball inject + catch flow): mark caught.
         g.dex_catch("RATTATA");
@@ -9091,6 +9173,7 @@ mod tests {
         g2.pending_encounter = Some(("PIDGEY".to_string(), 5));
         input.begin_frame();
         g2.update(&input);
+        pump_encounter(&mut g2);
         assert!(
             g2.battle.as_ref().map(|b| !b.anim_on).unwrap_or(false),
             "battle inherits anim setting"
@@ -9520,6 +9603,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]));
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         assert_eq!(g.battle.as_ref().map(|b| b.debug_party_count()), Some(2));
         battle_action(&mut g, 2); // SWITCH
         // Party list: slot 0 (active), slot 1; Down to 1, A.
@@ -9564,7 +9648,8 @@ mod tests {
         g.pending_encounter = Some(("PIDGEY".to_string(), 3));
         let mut input = InputState::new();
         input.begin_frame();
-        g.update(&input); // create battle
+        g.update(&input); // start the intro blink
+        pump_encounter(&mut g); // battle exists from here
 
         // Baseline: one TACKLE exchange with slot 0 (SCRATCH).
         choose_move(&mut g, 0);
@@ -9597,6 +9682,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
 
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
@@ -9626,6 +9712,7 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Poison);
         }
@@ -9731,25 +9818,31 @@ impl GameLoop for FireRedGame {
             }
         }
 
-        // A pending encounter starts the battle before anything else this frame.
-        if let Some((species, level)) = self.pending_encounter.take() {
-            self.dex_see(&species);
-            let seed = self.rng.next(0xFFFF_FFFF);
-            let ivs = firered_data::roll_ivs([
-                self.rng.next(32), self.rng.next(32), self.rng.next(32),
-                self.rng.next(32), self.rng.next(32), self.rng.next(32),
-            ]);
-            let mut b = if self.safari_active {
-                let mut s =
-                    Battle::new_safari(&self.pokedex, self.party.clone(), &species, level, seed, ivs);
-                s.safari_steps_left = self.safari_steps;
-                s
+        // Wild-battle intro blink (battle_transition.c Task_Intro,
+        // CreateIntroTask(0,0,2,2,2)): two gray blinks — blend +2/frame to
+        // 16 then -2/frame back, 8 frames each way, 32 frames total — then
+        // FadeScreenBlack (full black) and the battle builds. The per-map
+        // swirl/shuffle body is an approximation gap (scanline effects).
+        if self.encounter_intro.is_none() {
+            if let Some(pair) = self.pending_encounter.take() {
+                self.encounter_intro = Some((pair, 0));
+            }
+        }
+        if let Some((pair, f)) = &mut self.encounter_intro {
+            *f += 1;
+            // Triangle wave over 16 frames toward gray, two cycles; frame 33
+            // is FadeScreenBlack and the battle builds this same frame.
+            let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit
+            let phase = *f % 16; // 1..=8 rising, 9..=16 falling
+            let tri = if phase <= 8 { phase as f32 / 8.0 } else { (16.0 - phase as f32) / 8.0 };
+            if *f >= 33 {
+                let pair = pair.clone();
+                self.encounter_intro = None;
+                self.start_wild_battle(&pair.0, pair.1);
             } else {
-                Battle::new_with_ivs(&self.pokedex, self.party.clone(), &species, level, seed, ivs)
-            };
-            b.bag = self.bag.clone();
-            b.anim_on = self.battle_anim;
-            self.battle = Some(b);
+                self.fade_level = tri;
+                self.fade_color = (gray, gray, gray);
+            }
             return;
         }
 
@@ -11225,14 +11318,19 @@ His machine began to hum!".into(),
             self.draw_debug(fb, cam_x, cam_y, mx0, my0, mx1, my1);
         }
 
-        // Warp-cutscene fade (hardware fades the whole palette): darken
-        // every RGB channel toward black by `fade_level`.
+        // Palette fade (hardware BlendPalettes: warps fade to black, the
+        // battle intro blinks to gray): lerp every RGB channel toward
+        // `fade_color` by `fade_level`.
         if self.fade_level > 0.0 {
-            let f = ((1.0 - self.fade_level.clamp(0.0, 1.0)) * 256.0) as u32;
+            let l = self.fade_level.clamp(0.0, 1.0);
+            let (fr, fg, fbv) = self.fade_color;
+            let (tr, tg, tb) = ((fr * 255.0) as u32, (fg * 255.0) as u32, (fbv * 255.0) as u32);
+            let keep = ((1.0 - l) * 256.0) as u32;
+            let toward = (l * 256.0) as u32;
             for px in fb.data.chunks_exact_mut(4) {
-                px[0] = ((px[0] as u32 * f) / 256) as u8;
-                px[1] = ((px[1] as u32 * f) / 256) as u8;
-                px[2] = ((px[2] as u32 * f) / 256) as u8;
+                px[0] = ((px[0] as u32 * keep + tr * toward) / 256) as u8;
+                px[1] = ((px[1] as u32 * keep + tg * toward) / 256) as u8;
+                px[2] = ((px[2] as u32 * keep + tb * toward) / 256) as u8;
             }
         }
     }

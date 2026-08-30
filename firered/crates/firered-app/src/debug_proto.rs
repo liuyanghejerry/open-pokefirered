@@ -339,6 +339,20 @@ mod tests {
         FireRedGame::new("PalletTown").expect("map loads")
     }
 
+    fn fresh_on(map: &str) -> FireRedGame {
+        FireRedGame::new(map).expect("map loads")
+    }
+
+    /// Fresh start with a lead mon (game_on's setup, protocol-side): the
+    /// empty-party guard blocks wild encounters otherwise.
+    fn fresh_battler(map: &str) -> FireRedGame {
+        let mut g = FireRedGame::new(map).expect("map loads");
+        let dex = firered_data::Pokedex::load();
+        g.party
+            .push(firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH", "GROWL"]));
+        g
+    }
+
     #[test]
     fn parse_roundtrip() {
         assert_eq!(parse_line(""), Ok(None));
@@ -497,6 +511,30 @@ tap B
         // Fade-in finishes at f=81; the overworld owns input again.
         assert_eq!(st(83)["mode"], "overworld");
         assert!(st(83).get("warp").is_none(), "cutscene closed");
+    }
+
+    #[test]
+    fn encounter_intro_blink_length() {
+        // Task_Intro (CreateIntroTask(0,0,2,2,2)): two gray blinks over 32
+        // frames, FadeScreenBlack on 33, battle from 34 (M270).
+        let script = "seed 42\nteleport 10,6\nhold right 220\n";
+        let recs = run_script(&mut fresh_battler("Route1"), script).unwrap();
+        let first = recs
+            .iter()
+            .position(|r| r["st"].get("enc").is_some())
+            .expect("an encounter fires");
+        let f0 = recs[first]["f"].as_u64().unwrap();
+        let blink: Vec<u64> = recs[first..]
+            .iter()
+            .take_while(|r| r["st"].get("enc").is_some())
+            .map(|r| r["f"].as_u64().unwrap())
+            .collect();
+        // Frames 1..=32 carry the blink; frame 33 fades to black and
+        // builds the battle in the same update.
+        assert_eq!(blink.len() as u64, 32, "32 blink records");
+        assert_eq!(*blink.last().unwrap(), f0 + 31);
+        let after = &recs[first + 32];
+        assert!(after["st"].get("battle").is_some(), "battle built at f={}", after["f"]);
     }
 
     #[test]
