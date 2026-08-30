@@ -500,6 +500,30 @@ tap B
     }
 
     #[test]
+    fn start_menu_progressive_draw_lock() {
+        // DoDrawStartMenu draws the start menu over 9 frames (window at
+        // f3, two items per frame from f4, cursor at f9) and input stays
+        // dead until the draw task hands over (M269).
+        let recs = run_script(&mut fresh(), "tap START\nstep 12\n").unwrap();
+        let st = |f: u64| -> Value {
+            recs.iter().find(|r| r["f"].as_u64() == Some(f)).expect("record").clone()
+        };
+        // tap START's own record lands at f=2 (press + release frames).
+        let r2 = st(2);
+        assert_eq!(r2["st"]["mode"], "menu", "menu owns the screen");
+        assert_eq!(r2["st"]["menu"]["locked"], true, "draw lock at f2");
+        // Items keep appearing: the framebuffer hash changes while the
+        // list draws (f5 -> f8 all differ).
+        let hashes: Vec<String> = (5..=8)
+            .map(|f| st(f)["fb"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(hashes.iter().collect::<std::collections::HashSet<_>>().len(), 4);
+        // By f12 the draw finished and input is live.
+        let r12 = st(12);
+        assert_eq!(r12["st"]["menu"]["locked"], false, "unlocked by f12");
+    }
+
+    #[test]
     fn walk_cadence_matches_decomp() {
         // MOVE_SPEED_NORMAL: 16 frames per 16px metatile (M266). The tile
         // changes every 16 frames starting at 17 (first full step).
