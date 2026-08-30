@@ -12,7 +12,7 @@
 [package]
 edition = "2021"
 name = "dotzuki-engine"
-version = "0.1.1"
+version = "0.5.5"
 build = false
 autolib = false
 autobins = false
@@ -44,6 +44,9 @@ default-features = false
 [dependencies.serde]
 version = "1"
 features = ["derive"]
+
+[dependencies.serde_json]
+version = "1"
 
 [dependencies.thiserror]
 version = "2"

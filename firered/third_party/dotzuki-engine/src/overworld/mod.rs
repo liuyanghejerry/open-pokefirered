@@ -13,6 +13,9 @@
 //!   overworld: ledge jumps, warps, map-edge connections, tileset-aware collision,
 //!   OAM sprites, NPC movement scripts, wild encounters. Used by pokered (the
 //!   flagship), which drives it directly (`pokered-core::overworld` just re-exports).
+//!   [`presentation`] complements this tier with pure frame-counted animation
+//!   state machines (teleport spins, elevator shake, water/flower tile
+//!   animation, fishing rod, boulder dust, ship departure).
 //!
 //! Both tiers share [`types::Direction`]. They are intentionally **separate**: the
 //! rich tier is a strict superset of behaviour, so collapsing the flagship onto the
@@ -27,15 +30,16 @@ pub mod map_transitions;
 pub mod npc_interaction;
 pub mod npc_movement;
 pub mod player_movement;
+pub mod presentation;
 pub mod sprites;
 pub mod types;
 
 pub use collision::{
     check_movement_collision, check_sprite_collision, check_warp_at_position,
     direction_to_pad_input, direction_to_sprite_facing, get_block_at, get_target_coords,
-    is_facing_map_edge, CollisionProvider, CollisionResult, SpritePosition,
-    PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_UP,
-    SPRITE_FACING_DOWN, SPRITE_FACING_LEFT, SPRITE_FACING_RIGHT, SPRITE_FACING_UP,
+    is_facing_map_edge, CollisionProvider, CollisionResult, SpritePosition, PAD_DOWN, PAD_LEFT,
+    PAD_RIGHT, PAD_UP, SPRITE_FACING_DOWN, SPRITE_FACING_LEFT, SPRITE_FACING_RIGHT,
+    SPRITE_FACING_UP,
 };
 pub use encounter::{EncounterEngine, EncounterMode, EncounterProvider, EncounterStep};
 pub use npc_interaction::{
@@ -53,5 +57,6 @@ pub use player_movement::{
 };
 pub use types::{
     Direction, MapConnection, MapConnections, MapData, MovementState, NpcDefinition,
-    NpcMovementType, OverworldInput, OverworldState, PlayerState, Sign, TransportMode, WarpPoint,
+    NpcMovementType, NpcWanderAxis, OverworldInput, OverworldState, PlayerState, Sign,
+    TransportMode, WarpPoint,
 };
