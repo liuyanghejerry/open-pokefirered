@@ -3,12 +3,12 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M269 开始菜单渐进绘制）**：269 个里程碑，347 测试全绿
-（app 276 + data 71），release 构建零警告。对比基建双端齐备（M264
+**当前状态（M270 遇敌灰闪转场）**：270 个里程碑，348 测试全绿
+（app 277 + data 71），release 构建零警告。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
-已完成：移动节奏（M266，16 帧/格）、对话/过场打字机（M267，8/4/1
-帧/字）、门 warp 过场（M268，5×16 帧 + 真实淡出淡入）、开始菜单
-渐进绘制与输入锁（M269，9 帧）；后续遇敌节奏、楼梯 warp 仪式等。
+已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
+开始菜单渐进绘制（M269）、遇敌灰闪转场（M270，32 帧灰闪+黑屏，
+swirl 转场体留档）；后续楼梯 warp 仪式、菜单关闭动画等。
 上一轮 M245-M263 共 19 个里程碑：开场过场链/空开局/Oak 拦截/选宠确认/
 对手战收尾/包裹图鉴链/TOWN_MAP/常磐三触发/尼比助手/月见山 Miguel/
 华蓝双线/枯根票检/红莲门锁/海报暗门/TEA 门链/自行车道门/塔对手战/
@@ -832,6 +832,28 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十轮：遇敌灰闪转场）
+
+- [x] 270. 野生遇敌转场前奏（battle_transition.c Task_Intro）
+  - [x] **对照源**（`src/battle_transition.c` Task_Intro /
+      CreateIntroTask(0,0,2,2,2) / TransitionIntro_FadeToGray）：灰闪
+      2 次——向 RGB(11,11,11) 混合 +2/帧至 16（8 帧）再 -2/帧回 0
+      （8 帧），共 32 帧；随后 FadeScreenBlack（全黑）当帧建战斗；
+      Task_BattleStart 期间输入锁死
+  - [x] **实现**：`encounter_intro`（携带 pending 的 (species,level)，
+      避免清帧后 pending 重启灰闪的循环坑）；调色渐变从"向黑压暗"
+      扩展为向任意颜色插值（灰闪用灰、warp 沿用黑）；战斗构建抽成
+      `start_wild_battle`
+  - [x] **留档近似**：真机随后还有按地图战斗场景的 swirl/shuffle
+      转场体（扫描线正弦效果，无法以现有渲染忠实复现）——本实现
+      32 帧前奏精确、转场体缺省，总时长短于真机约 60-100 帧
+  - [x] **协议级回归**：`encounter_intro_blink_length`（草丛定种子
+      走位触发，32 条 enc 记录、末条 f0+31、下一帧 battle 就位）；
+      快照 mode="encounter" + `enc{frame}`
+  - [x] **测试**：25 个直接建战斗的用例补 `pump_encounter`
+      （press/step 助手链同接入；空转零帧）；348 全绿
+      （app 277 + data 71）
 
 ## 里程碑（第二百六十九轮：开始菜单逐帧绘制）
 
