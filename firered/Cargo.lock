@@ -532,28 +532,33 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-app"
-version = "0.1.1"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "509604753d6300c3975266248c1e1b17fe7b77263764b3928d64421dc874bbd9"
+checksum = "cef394bcf81c5fdbfc890612a14b6e6642f83049e95265d6e9d01a36f87f097d"
 dependencies = [
+ "dotzuki-engine",
  "dotzuki-renderer",
+ "log",
  "notify",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "dotzuki-engine"
-version = "0.1.1"
+version = "0.5.5"
 dependencies = [
  "image",
  "serde",
+ "serde_json",
  "thiserror 2.0.20",
 ]
 
 [[package]]
 name = "dotzuki-renderer"
-version = "0.1.1"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "104966be10c3266b568931e8c4f333a4ddd0692f42fcc5aed9cde167e929750c"
+checksum = "eee1027dd90a1f26132ec21d9a5a5adaa3cc2c6301bbd31c3279d1e6cb5a1dc8"
 dependencies = [
  "dotzuki-engine",
  "error-iter",

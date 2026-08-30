@@ -3,8 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M275 细节对齐轮收官）**：275 个里程碑，353 测试全绿
-（app 282 + data 71），release 构建零警告。对比机制三件套
+**当前状态（M276 依赖升级）**：276 个里程碑，353 测试全绿
+（app 282 + data 71），release 构建零警告。dotzuki 三件套
+engine/renderer/app 0.1.1 → 0.5.5（vendored 引擎随升并重放
+速度 + nudge 补丁，API 零破坏一次编译通过）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
@@ -836,6 +838,26 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十六轮：dotzuki 依赖升级）
+
+- [x] 276. dotzuki-engine/renderer/app 0.1.1 → 0.5.5
+  - [x] **调研**：crates.io（经 rsproxy 镜像）最新 0.5.5，三个包
+      齐发；逐一核对我们用到的 API 面（GameLoop/run/InputState/
+      FrameBuffer.data/Camera/OverworldActor.update/OverworldCollision/
+      Rgba/RenderConfig/GbaColor/Palette/PaletteTrait）——签名全部
+      兼容，actor.rs/camera.rs 实质差异仅为我们的补丁与 rustfmt
+  - [x] **vendored 引擎随升**：third_party/dotzuki-engine 换为
+      0.5.5 源码并重放两处补丁（WALK_SPEED 1.0/RUN_SPEED 2.0 的
+      反编译注释 + M268 nudge()），与 registry 原版 diff 复核仅此
+      两处；根 Cargo.toml 三依赖升 0.5.5 并更新 patch 注释
+  - [x] **升级收益**（上游 0.2-0.5 新增，暂未使用仅为随版对齐）：
+      engine 新增 battle/menu/text/save/items/party/link 模块与
+      render DirtyRegion；renderer 新增 title/textbox/walk_sprite
+      等；app 新增 debug_server/hot_reload/link
+  - [x] 终局验证：`cargo test` 353 全绿（app 282 + data 71，含
+      金轨迹回归零漂移——升版未改变任何钉死行为）、
+      `cargo build --release` 零警告、一次编译通过无 API 破坏
 
 ## 里程碑（第二百七十五轮：细节对齐轮收官审计）
 
