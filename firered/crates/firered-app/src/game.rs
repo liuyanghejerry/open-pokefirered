@@ -38,6 +38,12 @@ const MB_DEEP_WATER: u16 = 0x12;
 const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
 
+/// Map-name banner lifetime (map_name_popup.c Task_MapNamePopup): slide-in
+/// 12 frames + hold 121 (timer > 120) + slide-out 12.
+const BANNER_SLIDE_IN: u32 = 12;
+const BANNER_HOLD: u32 = 121;
+const BANNER_FRAMES: u32 = BANNER_SLIDE_IN + BANNER_HOLD + BANNER_SLIDE_IN;
+
 /// Warps that trigger by *standing on* the tile (the decomp's
 /// `IsWarpMetatileBehavior` set minus door/arrow, plus stair warps): stairs,
 /// ladders, escalators, warp pads. Directional stair warps (0x6C-0x6F, e.g.
@@ -1351,7 +1357,9 @@ pub struct FireRedGame {
     /// Last growth notice ("Learned EMBER!" / "Evolved into ..."), shown as a
     /// banner on the overworld after a battle.
     pub notice: Option<String>,
-    /// Region-name banner (text, frames left) shown on map entry.
+    /// Region-name banner (text, frames since entry) on map entry. The
+    /// hardware Task_MapNamePopup slides in 12 frames (2px/frame, 24px),
+    /// holds 121, slides out 12 (map_name_popup.c).
     map_banner: Option<(String, u32)>,
     /// Door-warp cutscene in progress (see [`WarpAnim`]).
     warp_anim: Option<WarpAnim>,
@@ -1619,6 +1627,9 @@ impl FireRedGame {
         }
         if let Some(m) = &self.menu {
             v["menu"] = json!({ "age": m.root_age(), "locked": m.root_locked() });
+        }
+        if let Some((_, f)) = &self.map_banner {
+            v["banner"] = json!({ "frame": f });
         }
         if let Some((_, f)) = &self.encounter_intro {
             v["enc"] = json!({ "frame": f });
@@ -2597,7 +2608,7 @@ impl FireRedGame {
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
         self.map_banner = if self.map.show_map_name() {
-            Some((banner_text(self.map.name()), 150))
+            Some((banner_text(self.map.name()), 0))
         } else {
             None
         };
@@ -9965,9 +9976,9 @@ impl GameLoop for FireRedGame {
         }
 
         // Region banner fades out over ~2.5 seconds.
-        if let Some((_, t)) = &mut self.map_banner {
-            *t = t.saturating_sub(1);
-            if *t == 0 {
+        if let Some((_, f)) = &mut self.map_banner {
+            *f += 1;
+            if *f >= BANNER_FRAMES {
                 self.map_banner = None;
             }
         }
@@ -11452,15 +11463,29 @@ His machine began to hum!".into(),
             );
         }
 
-        // Region-name banner (FRLG): transient band on map entry.
-        if let Some((text, _)) = &self.map_banner {
+        // Region-name banner (FRLG Task_MapNamePopup): slides down 24px
+        // over 12 frames, holds 121, slides back out over 12.
+        if let Some((text, f)) = &self.map_banner {
+            let top = if *f < BANNER_SLIDE_IN {
+                2.0 * (*f as f32 + 1.0) - 24.0 // -22 ..= 0
+            } else if *f < BANNER_SLIDE_IN + BANNER_HOLD {
+                0.0
+            } else {
+                -2.0 * (*f - BANNER_SLIDE_IN - BANNER_HOLD) as f32 // 0 ..= -24
+            };
+            let y0 = top.round() as i32;
             let panel = Rgba::rgb(0x38, 0x50, 0x78);
-            for y in 0..14 {
-                for x in 0..SCREEN_W {
-                    fb.set_pixel(x as u32, y as u32, panel);
+            for dy in 0..14i32 {
+                let y = y0 + dy;
+                if (0..SCREEN_H).contains(&y) {
+                    for x in 0..SCREEN_W {
+                        fb.set_pixel(x as u32, y as u32, panel);
+                    }
                 }
             }
-            crate::battle::draw_text(fb, 6, 1, text, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            if y0 >= 0 {
+                crate::battle::draw_text(fb, 6, y0 + 1, text, Rgba::rgb(0xF8, 0xF8, 0xF8));
+            }
         }
 
         // Dialogue box on top of everything.

@@ -538,6 +538,25 @@ tap B
     }
 
     #[test]
+    fn map_banner_slide_hold_slide_timing() {
+        // Task_MapNamePopup: slide-in 12 frames, hold 121, slide-out 12 —
+        // the banner is gone by frame 146 after entering a shown map
+        // (M272). Crossing into Route 1 from Pallet Town's top edge.
+        let script = "teleport 12,0\nhold UP 200\n";
+        let recs = run_script(&mut fresh(), script).unwrap();
+        let banner_frames: Vec<(u64, Value)> = recs
+            .iter()
+            .filter(|r| r["st"].get("banner").is_some() && r["st"]["mid"] == "MAP_ROUTE1")
+            .map(|r| (r["f"].as_u64().unwrap(), r["st"]["banner"]["frame"].clone()))
+            .collect();
+        assert!(!banner_frames.is_empty(), "banner shows on Route1 entry");
+        let last = banner_frames.last().cloned().unwrap();
+        assert_eq!(last.1.as_u64().unwrap(), 144, "last banner frame 144");
+        // Frames 0..=144 present, then gone (145 total post-entry frames).
+        assert_eq!(banner_frames.len(), 145);
+    }
+
+    #[test]
     fn arrow_mat_fade_warp_timing() {
         // DoWarp (TryArrowWarp): plain fade-out 16f, map switch on its
         // 16th frame, fade-in 16f (M271). Standing on the PlayersHouse_1F
