@@ -124,6 +124,11 @@ struct Cli {
     #[arg(long)]
     trace: Option<PathBuf>,
 
+    /// With --script: start with a CHARMANDER Lv5 lead (the standard
+    /// test setup — battles/sight can fire; a fresh save has no party).
+    #[arg(long)]
+    party: bool,
+
     /// Compare two JSONL traces by game state and print the first
     /// divergence (record index, frame, differing field paths). Exits 1 if
     /// they differ — the 1:1 comparison entry point.
@@ -199,6 +204,15 @@ fn main() {
             eprintln!("Unknown map '{}': {e}.", cli.map);
             std::process::exit(1);
         });
+        if cli.party {
+            let dex = firered_data::Pokedex::load();
+            game.party.push(firered_data::Mon::new(
+                &dex,
+                "CHARMANDER",
+                5,
+                &["SCRATCH", "GROWL"],
+            ));
+        }
         let recs = debug_proto::run_script(&mut game, &script).unwrap_or_else(|e| {
             eprintln!("script error: {e}");
             std::process::exit(2);

@@ -98,6 +98,24 @@ ROM 侧能报：`mid`（MAP_* 名，与我方 `st.mid` 同键）、`x/y/px/py`�
 解释器都没有）——首次在真实 mGBA 里运行时属未测代码，出错请回报。
 `teleport/seed/newgame` 为引擎专属命令，ROM 侧会显式报错。
 
+## 金轨迹回归（M274）
+
+`assets/golden/*.jsonl` 是提交进库的**行为基线**：代表性脚本
+（`tools/examples/golden_*.txt`）的完整轨迹，测试
+`golden_traces_hold` 每次跑测试都重放脚本并**按状态**（不含 fb
+渲染指纹）与基线 diff——任何行为改动（哪怕一帧）都会翻红并指出
+首个分歧记录与字段；渲染重构不受影响。
+
+改动游戏行为后**有意**更新基线：
+
+```bash
+firered-app --script tools/examples/golden_smoke.txt --map PalletTown --trace assets/golden/smoke.jsonl
+firered-app --script tools/examples/golden_sight.txt  --map Route3 --party --trace assets/golden/sight.jsonl
+```
+
+新增场景基线照此三步：写脚本 → 生成轨迹 → 在
+`golden_traces_hold` 的 `cases` 表加一行。
+
 ## 注意
 
 - **按键边沿**：执行器每帧顺序为 `begin_frame → press/release → update`，

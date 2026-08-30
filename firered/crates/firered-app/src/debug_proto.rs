@@ -635,6 +635,44 @@ tap B
         assert_eq!(r12["st"]["menu"]["locked"], false, "unlocked by f12");
     }
 
+    /// Golden-trace regression (M274): the committed baselines under
+    /// assets/golden/ lock whole-scenario behavior (state only — the fb
+    /// render hash is excluded so pixel refactors don't trip the guard).
+    /// Regenerate with:
+    ///   firered-app --script tools/examples/golden_smoke.txt --map PalletTown --trace assets/golden/smoke.jsonl
+    ///   firered-app --script tools/examples/golden_sight.txt --map Route3 --party --trace assets/golden/sight.jsonl
+    #[test]
+    fn golden_traces_hold() {
+        let parse = |raw: &str| -> Vec<Value> {
+            raw.lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| serde_json::from_str(l).expect("golden line parses"))
+                .collect()
+        };
+        let cases: [(&str, &str, Box<dyn FnMut() -> FireRedGame>); 2] = [
+            (
+                include_str!("../../../tools/examples/golden_smoke.txt"),
+                include_str!("../../../assets/golden/smoke.jsonl"),
+                Box::new(fresh),
+            ),
+            (
+                include_str!("../../../tools/examples/golden_sight.txt"),
+                include_str!("../../../assets/golden/sight.jsonl"),
+                Box::new(|| fresh_battler("Route3")),
+            ),
+        ];
+        for (script, baseline, mut setup) in cases {
+            let recs = run_script(&mut setup(), script).unwrap();
+            let golden = parse(baseline);
+            let report = diff_traces(&recs, &golden, false, &[]);
+            assert!(
+                report.equal,
+                "golden trace diverged: {:?} at frame {:?} — {:?}",
+                report.first_record, report.frame, report.paths
+            );
+        }
+    }
+
     #[test]
     fn walk_cadence_matches_decomp() {
         // MOVE_SPEED_NORMAL: 16 frames per 16px metatile (M266). The tile
