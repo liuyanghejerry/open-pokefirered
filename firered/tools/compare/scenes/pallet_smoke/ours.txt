@@ -1,0 +1,10 @@
+# 场景: pallet_smoke — 真新镇出生帧 + 开始菜单帧（截图对比机制验证示例）
+# 我方运行（cwd = firered/，先 mkdir -p tools/compare/out/pallet_smoke）:
+#   ./target/release/firered-app --script tools/compare/scenes/pallet_smoke/ours.txt --map PalletTown
+# 对比（ROM 侧 rom_*.png 就位后）:
+#   python3 tools/compare/visual_diff.py --scene pallet_smoke
+note pallet spawn
+shot tools/compare/out/pallet_smoke/ours_000.png
+tap START
+wait 12
+shot tools/compare/out/pallet_smoke/ours_001.png

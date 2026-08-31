@@ -1,0 +1,18 @@
+# pallet_smoke ROM 侧骨架 —— 待真机校准（mGBA >= 0.10，本机尚未安装）。
+#
+# 流程: mGBA 载入 ROM -> Tools > Scripting > 加载 tools/mgba/trace.lua
+# （CONFIG.script 指向本文件，CONFIG.out 指向 rom_trace.jsonl）后重载。
+#
+# 注意:
+# - shot 路径按 mGBA 进程 CWD 解析，与脚本目录无关 —— 校准时把下行路径
+#   全部改为绝对路径。
+# - teleport/seed/newgame 为引擎专属，ROM 侧会报错；场景起点用
+#   load(即时存档) 锚定，帧数首跑时逐段核对（tap 后菜单有渐进绘制）。
+# - 需先制作新游戏过场结束、站在真新镇家中的即时存档（load 行指向它）。
+
+# load /ABS/PATH/pallet_spawn.ss0
+# note pallet spawn
+# shot /ABS/PATH/tools/compare/out/pallet_smoke/rom_000.png
+# tap START
+# wait 12
+# shot /ABS/PATH/tools/compare/out/pallet_smoke/rom_001.png

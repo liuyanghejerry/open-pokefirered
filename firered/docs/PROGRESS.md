@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M279 机制留档项清账）**：279 个里程碑，357 测试全绿
+**当前状态（M280 截图对比基建）**：280 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -837,6 +837,25 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十轮：截图对比基建）
+
+- [x] 280. 像素级截图对比闭环（机制就绪，未开始对比）
+  - [x] **ROM 隔离**：仓库根 `/assets/`（ROM 16MB 落位）+
+      `tools/compare/out/`（截图产物）+ `.DS_Store` 入 gitignore
+      （check-ignore 三路径验证命中；版权衍生物不入库）
+  - [x] **visual_diff.py**（tools/compare/）：单对 / `--scene` / `--all`
+      三模式，ours_NNN/rom_NNN 后缀配对；逐像素通道容差 + 16×16 最差块
+      统计 + 并排图/热力图工件（仅超容差生成）；退出码 0/1/2 可接 CI
+  - [x] **场景约定**：`tools/compare/scenes/<名>/{ours,rom}.txt`；示例
+      pallet_smoke 我方真跑出图（240×160×2 帧：出生帧 + 菜单帧）；
+      rom.txt 为待校准骨架（ROM 侧 shot 路径须绝对——mGBA 按进程 CWD
+      解析，且 teleport/seed/newgame 不可用，起点用 load 即时存档锚定）
+  - [x] **自测**：同图 pass（exit 0）/ 异图 FAIL（74.167% match、max Δ223、
+      最差块 @(160,16) 256px、工件 sbs 482×160 + heat 非零 25.8% 与
+      mismatch 占比分毫不差）/ 缺对 exit 2；357 测试全绿（Rust 零改动）
+  - [x] 文档：DEBUG_PROTOCOL.md 新增"像素级截图对比"节（噪声预期 +
+      差异三分类：bug 修 / 留档近似显形 / 噪声掩码）
 
 ## 里程碑（第二百七十九轮：机制类留档项清账）
 

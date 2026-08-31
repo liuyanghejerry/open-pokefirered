@@ -116,6 +116,39 @@ firered-app --script tools/examples/golden_sight.txt  --map Route3 --party --tra
 新增场景基线照此三步：写脚本 → 生成轨迹 → 在
 `golden_traces_hold` 的 `cases` 表加一行。
 
+## 像素级截图对比（M280 基建就绪，对比未启动）
+
+金轨迹比的是**行为**，本节比的是**画面**。闭环三件：
+
+- **ROM 资产隔离**：ROM 放仓库根 `/assets/`（已 gitignore）；
+  ROM 侧截图产物同样不入库（`tools/compare/out/` 已 ignore）。
+- **我方**：`--script` 内 `shot PATH` 存 240×160 PNG（无头渲染，帧确定）。
+- **ROM 侧**：同一脚本经 trace.lua，`shot` → `emu:screenshot()`（mGBA ≥0.10；
+  路径按 mGBA **进程 CWD** 解析，与脚本目录无关，建议绝对路径）。
+  `teleport/seed/newgame` ROM 侧不可用——场景起点用 `load`（即时存档）锚定。
+
+**场景约定**：`tools/compare/scenes/<名>/{ours.txt,rom.txt}`（序曲可不同，
+输入主体保持一致）；产物 `tools/compare/out/<名>/{ours_NNN,rom_NNN}.png`。
+示例 `pallet_smoke`：我方已验证出图，rom.txt 为待校准骨架。
+
+```bash
+# 我方出图（cwd = firered/，先 mkdir -p tools/compare/out/<名>）
+./target/release/firered-app --script tools/compare/scenes/<名>/ours.txt --map <图>
+
+# diff：单对 / 单场景 / 全部
+python3 tools/compare/visual_diff.py ours.png rom.png [--tol N]
+python3 tools/compare/visual_diff.py --scene <名> | --all
+```
+
+逐像素通道容差 + 16×16 最差块统计 + 并排图/热力图工件（超容差才生成）；
+全过退出 0，超容差 1，缺对/IO 错误 2（可接 CI）。
+
+**噪声预期**（选帧与容差的依据）：RNG 粒子（天气/战斗动画）、淡入滑入等
+过渡帧、文本速度档位（双端须一致）。差异三分类：bug（修）/ 已记档近似
+（PROGRESS 留档项显形）/ 噪声（掩码或换帧）。
+
+**注意**：mGBA 本体尚未安装，trace.lua 真机首跑仍属未测代码（见上节）。
+
 ## 注意
 
 - **按键边沿**：执行器每帧顺序为 `begin_frame → press/release → update`，
