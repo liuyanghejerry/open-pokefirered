@@ -1,0 +1,27 @@
+# boot_title ROM 校准脚本 v1 —— bridge 模式下由 mgba_client 逐条驱动
+# 产物: tools/compare/out/probe/ 下 12 张探针帧 + 标题稳定后锚点 2 张
+# （探针用于确定标题画面淡入完成帧；blind 校准，后处理用 PIL/visual_diff）
+wait 100
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p150.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p200.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p250.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p300.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p350.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p400.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p450.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p500.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p550.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p600.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p650.png
+wait 50
+shot /Users/liuyanghe02/develop/open-pokefirered/firered/tools/compare/out/probe/rom_p700.png
