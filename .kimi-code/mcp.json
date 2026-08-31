@@ -3,6 +3,11 @@
     "codegraph": {
       "command": "codegraph",
       "args": ["serve", "--mcp"]
+    },
+    "ghidra": {
+      "command": "uv",
+      "args": ["run", "--directory", "/Users/liuyanghe02/develop/tools/ghidra-mcp", "bridge-mcp-ghidra"],
+      "enabled": false
     }
   }
 }
