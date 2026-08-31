@@ -37,6 +37,14 @@ const MB_WARP_DOOR: u16 = 0x69;
 const MB_DEEP_WATER: u16 = 0x12;
 const MB_CAVE_DOOR: u16 = 0x60;
 const MB_ICE: u16 = 0x23;
+/// Floor button a Strength boulder presses (Victory Road switches).
+const MB_STRENGTH_BUTTON: u16 = 0x20;
+/// Northward water current (Seafoam B4F): sweeps the surfer one tile north
+/// per step while the current runs (ForcedMovement_Current).
+const MB_NORTHWARD_CURRENT: u16 = 0x52;
+/// Hole in a cave floor: a pushed boulder drops through to the floor below
+/// (HandleBoulderFallThroughHole) and is removed from this floor.
+const MB_FALL_WARP: u16 = 0x66;
 
 /// Map-name banner lifetime (map_name_popup.c Task_MapNamePopup): slide-in
 /// 12 frames + hold 121 (timer > 120) + slide-out 12.
@@ -1322,6 +1330,13 @@ pub struct FireRedGame {
     /// Last direction while sliding on MB_ICE (kept as forced input until
     /// the player leaves the ice; decomp ForcedMovement_Slip).
     sliding_dir: Option<Direction>,
+    /// Northward water current (Seafoam B4F, ForcedMovement_Current): while
+    /// set, every completed step sweeps the surfer one tile north — it takes
+    /// precedence over held input until the ride ends on land/calm water.
+    current_push: Option<Direction>,
+    /// Pokémon Tower 5F purified zone (VAR_TEMP_1): the 3x3 zone heals the
+    /// party once per crossing; the exit ring re-arms it.
+    purified_zone_armed: bool,
     /// Dynamic warp origin (decomp gSaveBlock1Ptr->dynamicWarp): set when
     /// entering a MAP_DYNAMIC warp map (elevators); the elevator's return
     /// warp goes back here. Persisted so save/load mid-elevator works.
@@ -1418,14 +1433,9 @@ impl FireRedGame {
             .find(map_name)
             .ok_or_else(|| format!("not in asset table"))?
             .clone();
-        // Silph doors lock/unlock on entry (no flags at fresh-game time).
-        apply_silph_doors(&mut map, &[]);
-        // Game Corner stairwell hides under floor until the poster switch.
-        if map.name() == "CeladonCity_GameCorner" {
-            map.set_block(15, 2, 0x0292); // Floor_ShadeFull (OnLoad setmetatile)
-            map.set_block(16, 2, 0x0292);
-            map.set_block(17, 2, 0x0292);
-        }
+        // OnLoad tile edits at fresh-game state (no story flags yet):
+        // Silph doors locked, poster stairwell hidden, VR barriers closed.
+        apply_map_onload(&mut map, &[]);
         let events = MapEvents::parse(map.events_json()).map_err(|e| e.to_string())?;
         let player = SpriteSheet::player();
 
@@ -1487,6 +1497,8 @@ impl FireRedGame {
             text_speed: 1,
             battle_anim: true,
             sliding_dir: None,
+            current_push: None,
+            purified_zone_armed: true,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
             smashed_rocks: Vec::new(),
@@ -2135,9 +2147,14 @@ impl FireRedGame {
         self.battle = Some(b);
     }
 
-    /// Strength boulders (PUSHABLE_BOULDER): sliding a boulder in the held
-    /// direction is FRLG's Gen3 rule — it runs until it hits an obstacle; a
-    /// party mon knowing STRENGTH must accompany the player.
+    /// Strength boulders (PUSHABLE_BOULDER): FRLG moves the boulder exactly
+    /// one tile per push (StartStrengthAnim applies a single walk step to
+    /// both sprites) when the tile beyond is free — or an MB_FALL_WARP hole,
+    /// into which the boulder drops: it leaves this floor (its own HIDE flag
+    /// marker) and reveals the flagged boulder on the floor below (the
+    /// trainer_type reveal flag, HandleBoulderFallThroughHole +
+    /// GetBoulderRevealFlagByLocalIdAndMap). A party mon knowing STRENGTH
+    /// must accompany the player.
     fn try_push_boulder(&mut self, dir: Direction) {
         let (px, py) = self.actor.tile();
         let (dx, dy) = match dir {
@@ -2161,27 +2178,20 @@ impl FireRedGame {
         {
             return; // the boulder simply won't budge (FRLG shows nothing)
         }
+        let (nx, ny) = (fx + dx, fy + dy);
         let w = self.map.map_width() as i32;
         let h = self.map.map_height() as i32;
-        let mut k = 1;
-        loop {
-            let (nx, ny) = (fx + dx * k, fy + dy * k);
-            let blocked = nx < 0
-                || ny < 0
-                || nx >= w
-                || ny >= h
-                || self.map.is_blocked(nx, ny)
-                || self.npcs.iter().any(|n| n.tile() == (nx, ny))
-                || (nx, ny) == (px, py);
-            if blocked {
-                break;
-            }
-            k += 1;
+        if nx < 0 || ny < 0 || nx >= w || ny >= h {
+            return;
         }
-        if k == 1 {
-            return; // wedged against a wall — no push
+        let beh = self.map.behavior_at(nx, ny);
+        let passable = beh == MB_FALL_WARP
+            || (!self.map.is_blocked(nx, ny)
+                && !self.npcs.iter().any(|n| n.tile() == (nx, ny))
+                && (nx, ny) != (px, py));
+        if !passable {
+            return;
         }
-        let (nx, ny) = (fx + dx * (k - 1), fy + dy * (k - 1));
         self.npcs[i].px = (nx * MT) as f32;
         self.npcs[i].py = (ny * MT) as f32;
         self.npcs[i].home = (nx, ny);
@@ -2194,6 +2204,97 @@ impl FireRedGame {
             nx,
             ny,
         });
+        if beh == MB_FALL_WARP {
+            // The boulder drops through the hole: gone from this floor, and
+            // its flagged twin appears on the floor below. Identify the
+            // source object by walking the push chain back to its spawn.
+            let spawn = self.boulder_spawn_of(fx, fy);
+            let obj = self
+                .events
+                .objects
+                .iter()
+                .find(|o| o.sprite_name() == "pushable_boulder" && (o.x, o.y) == spawn);
+            if let Some(o) = obj {
+                if let Some(flag) = &o.flag {
+                    let hidden = format!("hidden:{flag}");
+                    if !self.story_flags.iter().any(|f| f == &hidden) {
+                        self.story_flags.push(hidden);
+                    }
+                }
+                if let Some(reveal) = o.trainer_type.strip_prefix("FLAG_") {
+                    let reveal = format!("FLAG_{reveal}");
+                    self.story_flags.retain(|f| f != &format!("hidden:{reveal}"));
+                }
+            }
+            self.npcs.remove(i);
+            self.boulder_moves
+                .retain(|b| !(b.map == self.map.name() && b.nx == nx && b.ny == ny));
+            self.refresh_seafoam_currents();
+            return;
+        }
+        // Victory Road floor switch (HandleBoulderActivateVictoryRoadSwitch):
+        // the boulder landing on MB_STRENGTH_BUTTON presses it, swapping the
+        // rock barrier for the open Floor_Ledge passage (per-floor script).
+        if beh == MB_STRENGTH_BUTTON {
+            if let Some(s) = Self::VR_SWITCHES
+                .iter()
+                .find(|s| s.0 == self.map.name() && s.1 == nx && s.2 == ny)
+            {
+                if !self.story_flags.iter().any(|f| f == s.3) {
+                    self.story_flags.push(s.3.to_string());
+                    for &(bx, by, _, open) in s.4 {
+                        self.map.set_block(bx, by, open);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The spawn tile of the boulder currently at `(x, y)`: walks the
+    /// persisted push chain (`boulder_moves`) back to its first recorded
+    /// source. Boulders never pushed return `(x, y)` itself.
+    fn boulder_spawn_of(&self, x: i32, y: i32) -> (i32, i32) {
+        let mut cur = (x, y);
+        loop {
+            match self.boulder_moves.iter().find(|b| {
+                b.map == self.map.name() && b.nx == cur.0 && b.ny == cur.1
+            }) {
+                Some(b) => cur = (b.x, b.y),
+                None => return cur,
+            }
+        }
+    }
+
+    /// Seafoam current-stop evaluation (CheckStoppedCurrent): a floor's
+    /// current stops for good once both of its drain boulders are present
+    /// (both reveal markers visible).
+    fn refresh_seafoam_currents(&mut self) {
+        let shown = |flags: &[&str], story: &[String]| {
+            flags
+                .iter()
+                .all(|f| !story.iter().any(|s| s == &format!("hidden:{f}")))
+        };
+        let story = self.story_flags.clone();
+        if shown(
+            &[
+                "FLAG_HIDE_SEAFOAM_B3F_BOULDER_1",
+                "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2",
+            ],
+            &story,
+        ) && !story.iter().any(|f| f == "seafoam_b3f_current_stopped")
+        {
+            self.story_flags.push("seafoam_b3f_current_stopped".into());
+        }
+        if shown(
+            &[
+                "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+                "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+            ],
+            &story,
+        ) && !story.iter().any(|f| f == "seafoam_b4f_current_stopped")
+        {
+            self.story_flags.push("seafoam_b4f_current_stopped".into());
+        }
     }
 
     /// Eye-contact battle check (decomp `TryStartTrainerBattle` spirit): a
@@ -2338,6 +2439,336 @@ impl FireRedGame {
     /// (FLAG_HIDE_* in the decomp): (map, x, y, required defeated trainer).
     const STORY_ITEMS_GATED: &[(&str, i32, i32, &str)] = &[
         ("RocketHideout_B4F", 20, 5, "BOSS_GIOVANNI"),
+    ];
+
+    /// Victory Road floor switches (FRLG): a boulder landing on the
+    /// MB_STRENGTH_BUTTON tile (HandleBoulderActivateVictoryRoadSwitch runs the
+    /// coord-event script) swaps the RockBarrier metatiles for the open
+    /// Floor_Ledge passage — a one-way drop-through shortcut (top lip is
+    /// MB_IMPASSABLE_NORTH in the reference; our passage is two-way).
+    /// (map, switch x/y, story flag, barrier tiles (x, y, closed, opened)).
+    const VR_SWITCHES: &[(&str, i32, i32, &str, &[(i32, i32, u16, u16)])] = &[
+        ("VictoryRoad_1F", 20, 16, "vr_switch_1f", &[
+            (12, 14, 0x4707, 0x42D1),
+            (12, 15, 0x4717, 0x42E1),
+        ]),
+        ("VictoryRoad_2F", 2, 19, "vr_switch_2f_east", &[
+            (13, 10, 0x4707, 0x42D1),
+            (13, 11, 0x4717, 0x42E1),
+        ]),
+        ("VictoryRoad_2F", 14, 19, "vr_switch_2f_west", &[
+            (33, 16, 0x4707, 0x42D1),
+            (33, 17, 0x4717, 0x42E1),
+        ]),
+        ("VictoryRoad_3F", 7, 7, "vr_switch_3f", &[
+            (12, 12, 0x4707, 0x42D1),
+            (12, 13, 0x4717, 0x42E1),
+        ]),
+    ];
+
+    /// Route20 OnTransition (ResetSeafoamBouldersForB3F/B4F): crossing the sea
+    /// route resets the boulder-drop chain while each current still runs —
+    /// every lower-floor flagged boulder hides again, the top-floor pair (and
+    /// B3F's four Strength boulders) return to their spawn tiles.
+    const SEAFOAM_RESET_SHOW: &[&str] = &[
+        "FLAG_HIDE_SEAFOAM_1F_BOULDER_1",
+        "FLAG_HIDE_SEAFOAM_1F_BOULDER_2",
+    ];
+    const SEAFOAM_RESET_HIDE_B3F: &[&str] = &[
+        "FLAG_HIDE_SEAFOAM_B1F_BOULDER_1",
+        "FLAG_HIDE_SEAFOAM_B1F_BOULDER_2",
+        "FLAG_HIDE_SEAFOAM_B2F_BOULDER_1",
+        "FLAG_HIDE_SEAFOAM_B2F_BOULDER_2",
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_1",
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2",
+    ];
+    const SEAFOAM_RESET_HIDE_B4F: &[&str] = &[
+        "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+        "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+    ];
+    /// B3F's own four Strength boulders (BOULDER_3..6) come back on reset.
+    const SEAFOAM_RESET_SHOW_B3F_STRENGTH: &[&str] = &[
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_3",
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_4",
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_5",
+        "FLAG_HIDE_SEAFOAM_B3F_BOULDER_6",
+    ];
+
+    /// Seafoam B3F/B4F current-stopped layout overrides (LAYOUT_*_
+    /// CURRENT_STOPPED blockdata): the channel's animated current tiles
+    /// become calm water once both drain boulders plug the floor above's
+    /// holes. (x, y, stopped-layout block).
+    const SEAFOAM_B3F_CALM: &[(i32, i32, u16)] = &[
+        (15, 5, 0x0720),
+        (16, 5, 0x0721),
+        (17, 5, 0x0721),
+        (18, 5, 0x0726),
+        (19, 5, 0x070D),
+        (20, 5, 0x0725),
+        (21, 5, 0x0717),
+        (22, 5, 0x0717),
+        (23, 5, 0x0717),
+        (24, 5, 0x0722),
+        (15, 6, 0x0723),
+        (16, 6, 0x070D),
+        (17, 6, 0x070D),
+        (18, 6, 0x070D),
+        (19, 6, 0x070D),
+        (20, 6, 0x070F),
+        (21, 6, 0x070F),
+        (22, 6, 0x070F),
+        (23, 6, 0x070D),
+        (24, 6, 0x0724),
+        (23, 7, 0x070D),
+        (24, 7, 0x0724),
+        (23, 8, 0x1328),
+        (24, 8, 0x1329),
+        (23, 9, 0x112A),
+        (24, 9, 0x112C),
+        (23, 10, 0x112A),
+        (24, 10, 0x112C),
+        (9, 11, 0x4357),
+        (14, 11, 0x4358),
+        (19, 11, 0x1120),
+        (20, 11, 0x1123),
+        (21, 11, 0x1123),
+        (22, 11, 0x1123),
+        (23, 11, 0x1131),
+        (24, 11, 0x112C),
+        (19, 12, 0x112A),
+        (20, 12, 0x112B),
+        (21, 12, 0x112B),
+        (22, 12, 0x112B),
+        (23, 12, 0x112B),
+        (24, 12, 0x1130),
+        (25, 12, 0x1123),
+        (26, 12, 0x1123),
+        (27, 12, 0x1123),
+        (28, 12, 0x1121),
+        (19, 13, 0x112A),
+        (20, 13, 0x133A),
+        (21, 13, 0x133A),
+        (22, 13, 0x133A),
+        (23, 13, 0x133A),
+        (24, 13, 0x133A),
+        (25, 13, 0x133A),
+        (26, 13, 0x133A),
+        (27, 13, 0x133A),
+        (28, 13, 0x112C),
+        (24, 14, 0x06FF),
+        (25, 14, 0x133A),
+        (26, 14, 0x133A),
+        (27, 14, 0x06FE),
+        (24, 15, 0x0733),
+        (25, 15, 0x332C),
+        (26, 15, 0x332C),
+        (27, 15, 0x0732),
+        (24, 16, 0x0733),
+        (25, 16, 0x332D),
+        (26, 16, 0x332D),
+        (27, 16, 0x0732),
+        (24, 17, 0x0735),
+        (25, 17, 0x332D),
+        (26, 17, 0x0727),
+        (27, 17, 0x0734),
+        (24, 18, 0x0737),
+        (25, 18, 0x0727),
+        (26, 18, 0x072D),
+        (27, 18, 0x0736),
+        (24, 19, 0x0733),
+        (25, 19, 0x072E),
+        (26, 19, 0x072F),
+        (27, 19, 0x071F),
+        (24, 20, 0x0733),
+        (25, 20, 0x0730),
+        (26, 20, 0x0731),
+        (27, 20, 0x0732),
+        (24, 21, 0x0733),
+        (25, 21, 0x072E),
+        (26, 21, 0x072F),
+        (27, 21, 0x071F),
+        (24, 22, 0x0733),
+        (25, 22, 0x0730),
+        (26, 22, 0x0731),
+        (27, 22, 0x0732),
+    ];
+    const SEAFOAM_B4F_CALM: &[(i32, i32, u16)] = &[
+        (3, 1, 0x1120),
+        (4, 1, 0x1123),
+        (5, 1, 0x1121),
+        (16, 1, 0x1120),
+        (17, 1, 0x1123),
+        (18, 1, 0x1123),
+        (19, 1, 0x1121),
+        (3, 2, 0x112A),
+        (4, 2, 0x112B),
+        (5, 2, 0x112C),
+        (16, 2, 0x112A),
+        (17, 2, 0x112B),
+        (18, 2, 0x112B),
+        (19, 2, 0x112C),
+        (3, 3, 0x112A),
+        (4, 3, 0x112B),
+        (5, 3, 0x112C),
+        (16, 3, 0x112A),
+        (17, 3, 0x112B),
+        (18, 3, 0x112B),
+        (19, 3, 0x112C),
+        (2, 4, 0x069A),
+        (3, 4, 0x112A),
+        (4, 4, 0x112B),
+        (5, 4, 0x112C),
+        (16, 4, 0x112A),
+        (17, 4, 0x112B),
+        (18, 4, 0x112B),
+        (19, 4, 0x112C),
+        (3, 5, 0x112A),
+        (4, 5, 0x112B),
+        (5, 5, 0x1130),
+        (6, 5, 0x1123),
+        (7, 5, 0x1123),
+        (8, 5, 0x1123),
+        (9, 5, 0x1123),
+        (10, 5, 0x1123),
+        (11, 5, 0x1123),
+        (12, 5, 0x1123),
+        (13, 5, 0x1123),
+        (14, 5, 0x1123),
+        (15, 5, 0x1123),
+        (16, 5, 0x1131),
+        (17, 5, 0x112B),
+        (18, 5, 0x112B),
+        (19, 5, 0x112C),
+        (3, 6, 0x112A),
+        (4, 6, 0x112B),
+        (5, 6, 0x112B),
+        (6, 6, 0x112B),
+        (7, 6, 0x112B),
+        (8, 6, 0x112B),
+        (9, 6, 0x112B),
+        (10, 6, 0x112B),
+        (11, 6, 0x112B),
+        (12, 6, 0x112B),
+        (13, 6, 0x112B),
+        (14, 6, 0x112B),
+        (15, 6, 0x112B),
+        (16, 6, 0x112B),
+        (17, 6, 0x112B),
+        (18, 6, 0x112B),
+        (19, 6, 0x112C),
+        (3, 7, 0x112A),
+        (4, 7, 0x112B),
+        (5, 7, 0x112B),
+        (6, 7, 0x112B),
+        (7, 7, 0x112B),
+        (8, 7, 0x112B),
+        (9, 7, 0x112B),
+        (10, 7, 0x06FE),
+        (1, 8, 0x069A),
+        (3, 8, 0x112A),
+        (4, 8, 0x112B),
+        (5, 8, 0x112B),
+        (6, 8, 0x112B),
+        (7, 8, 0x112B),
+        (8, 8, 0x112B),
+        (9, 8, 0x112C),
+        (3, 9, 0x112A),
+        (4, 9, 0x112B),
+        (5, 9, 0x112B),
+        (6, 9, 0x112B),
+        (7, 9, 0x112B),
+        (8, 9, 0x112B),
+        (9, 9, 0x112C),
+        (3, 10, 0x112A),
+        (4, 10, 0x112B),
+        (5, 10, 0x112B),
+        (6, 10, 0x112B),
+        (7, 10, 0x112B),
+        (8, 10, 0x112B),
+        (9, 10, 0x112C),
+        (3, 11, 0x112A),
+        (4, 11, 0x112B),
+        (5, 11, 0x112B),
+        (6, 11, 0x112B),
+        (7, 11, 0x112B),
+        (8, 11, 0x112B),
+        (9, 11, 0x112C),
+        (3, 12, 0x112A),
+        (4, 12, 0x112B),
+        (5, 12, 0x112B),
+        (6, 12, 0x112B),
+        (7, 12, 0x112B),
+        (8, 12, 0x112B),
+        (9, 12, 0x112C),
+        (3, 13, 0x112A),
+        (4, 13, 0x112B),
+        (5, 13, 0x112B),
+        (6, 13, 0x112B),
+        (7, 13, 0x112B),
+        (8, 13, 0x112B),
+        (9, 13, 0x1130),
+        (10, 13, 0x1123),
+        (11, 13, 0x1123),
+        (12, 13, 0x1123),
+        (13, 13, 0x1123),
+        (14, 13, 0x1123),
+        (15, 13, 0x1123),
+        (16, 13, 0x1121),
+        (3, 14, 0x112A),
+        (4, 14, 0x112B),
+        (5, 14, 0x112B),
+        (6, 14, 0x112B),
+        (7, 14, 0x112B),
+        (8, 14, 0x112B),
+        (9, 14, 0x112B),
+        (10, 14, 0x112B),
+        (11, 14, 0x112B),
+        (12, 14, 0x112B),
+        (13, 14, 0x112B),
+        (14, 14, 0x112B),
+        (15, 14, 0x112B),
+        (16, 14, 0x112C),
+        (3, 15, 0x112A),
+        (4, 15, 0x112B),
+        (5, 15, 0x112B),
+        (6, 15, 0x112B),
+        (7, 15, 0x112B),
+        (8, 15, 0x112B),
+        (9, 15, 0x112B),
+        (10, 15, 0x112B),
+        (11, 15, 0x112B),
+        (12, 15, 0x112B),
+        (13, 15, 0x112B),
+        (14, 15, 0x112B),
+        (15, 15, 0x112B),
+        (16, 15, 0x112C),
+        (3, 16, 0x112A),
+        (4, 16, 0x112B),
+        (5, 16, 0x112B),
+        (6, 16, 0x112B),
+        (7, 16, 0x112B),
+        (8, 16, 0x112B),
+        (9, 16, 0x112B),
+        (10, 16, 0x112B),
+        (11, 16, 0x112B),
+        (12, 16, 0x112B),
+        (13, 16, 0x112B),
+        (14, 16, 0x112B),
+        (15, 16, 0x112B),
+        (16, 16, 0x112C),
+        (7, 17, 0x06FF),
+        (8, 17, 0x112B),
+        (9, 17, 0x112B),
+        (10, 17, 0x06FE),
+        (8, 18, 0x132A),
+        (9, 18, 0x132B),
+        (8, 19, 0x0713),
+        (9, 19, 0x0714),
+        (35, 19, 0x0356),
+        (8, 20, 0x0713),
+        (9, 20, 0x0714),
+        (8, 21, 0x0713),
+        (9, 21, 0x0714),
     ];
 
     /// One-time story flag names written after key events (persisted).
@@ -2488,6 +2919,15 @@ impl FireRedGame {
                     continue;
                 }
             }
+            // Seafoam hole-drop boulders: hidden behind their HIDE-flag
+            // marker (set by the Route20 reset, cleared when the floor above
+            // drops one in) until the chain reaches them.
+            if o.sprite_name() == "pushable_boulder" && o.flag.is_some() {
+                let hidden = format!("hidden:{}", o.flag.as_ref().unwrap());
+                if story_flags.iter().any(|f| f == &hidden) {
+                    continue;
+                }
+            }
             // Lorelei's doll collection shows dolls per Hall-of-Fame clear
             // count (FRLG UpdateLoreleiDollCollection: 25..200).
             if let Some(flag) = &o.flag {
@@ -2592,26 +3032,57 @@ impl FireRedGame {
     pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
         self.bike_riding = false;
         let mut map = self.registry.get(map_name).clone();
-        apply_silph_doors(&mut map, &self.story_flags);
-        // Game Corner stairwell (FRLG OnLoad setmetatile): hidden under
-        // floor tiles until the poster switch is pushed.
-        if map_name == "CeladonCity_GameCorner" {
-            if !self.story_flags.iter().any(|f| f == "opened_rocket_hideout") {
-                map.set_block(15, 2, 0x0292); // Floor_ShadeFull
-                map.set_block(16, 2, 0x0292);
-                map.set_block(17, 2, 0x0292);
-            } else {
-                for &(bx, by, block) in &[
-                    (15i32, 2i32, 0x029Du16),
-                    (16, 2, 0x129E),
-                    (17, 2, 0x129F),
-                    (16, 3, 0x12A6),
-                    (17, 3, 0x12A7),
-                ] {
-                    map.set_block(bx, by, block);
+        // Seafoam current-stop first (CheckStoppedCurrent): a just-completed
+        // drain pair swaps this load's layout to calm water.
+        self.refresh_seafoam_currents();
+        apply_map_onload(&mut map, &self.story_flags);
+        // Route20 OnTransition (ResetSeafoamBouldersForB3F/B4F): crossing
+        // the sea route resets the boulder-drop chain while a current still
+        // runs — lower-floor pairs hide again, upper ones respawn on their
+        // spawn tiles (positions are per-visit in the decomp, so their
+        // persisted pushes are dropped too).
+        if map_name == "Route20" {
+            let b3f_stopped = self
+                .story_flags
+                .iter()
+                .any(|s| s == "seafoam_b3f_current_stopped");
+            if !b3f_stopped {
+                for f in Self::SEAFOAM_RESET_SHOW {
+                    self.story_flags.retain(|s| s != &format!("hidden:{f}"));
                 }
+                for f in Self::SEAFOAM_RESET_HIDE_B3F {
+                    let hidden = format!("hidden:{f}");
+                    if !self.story_flags.iter().any(|s| s == &hidden) {
+                        self.story_flags.push(hidden);
+                    }
+                }
+                self.boulder_moves.retain(|b| {
+                    !(b.map.starts_with("SeafoamIslands_1F")
+                        || b.map.starts_with("SeafoamIslands_B1F")
+                        || b.map.starts_with("SeafoamIslands_B2F")
+                        || b.map.starts_with("SeafoamIslands_B3F"))
+                });
+            }
+            let b4f_stopped = self
+                .story_flags
+                .iter()
+                .any(|s| s == "seafoam_b4f_current_stopped");
+            if !b4f_stopped {
+                for f in Self::SEAFOAM_RESET_SHOW_B3F_STRENGTH {
+                    self.story_flags.retain(|s| s != &format!("hidden:{f}"));
+                }
+                for f in Self::SEAFOAM_RESET_HIDE_B4F {
+                    let hidden = format!("hidden:{f}");
+                    if !self.story_flags.iter().any(|s| s == &hidden) {
+                        self.story_flags.push(hidden);
+                    }
+                }
+                self.boulder_moves
+                    .retain(|b| !b.map.starts_with("SeafoamIslands_B3F"));
             }
         }
+        self.current_push = None;
+        self.purified_zone_armed = true;
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
         self.map_banner = if self.map.show_map_name() {
@@ -2943,6 +3414,27 @@ impl FireRedGame {
                 self.enter_map(&name, nx, ny);
             }
             return;
+        }
+
+        // Pokémon Tower 5F purified zone (FRLG coord triggers, VAR_TEMP_1):
+        // stepping into the 3x3 zone heals the party once; the exit ring
+        // re-arms it, so every crossing heals again (fade-to-white flash
+        // is audio/visual-only and approximated away).
+        if self.map.name() == "PokemonTower_5F" {
+            let in_zone = (10..=12).contains(&x) && (8..=10).contains(&y);
+            let in_ring = (9..=13).contains(&x) && (8..=11).contains(&y);
+            if in_zone && self.purified_zone_armed {
+                self.purified_zone_armed = false;
+                self.heal_party();
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Entered the purified and protected\\nzone.\\p{P}'s POKéMON were fully\\nhealed.",
+                    P = self.player_name,
+                )));
+                return;
+            }
+            if in_ring && !self.purified_zone_armed {
+                self.purified_zone_armed = true;
+            }
         }
 
         // Pokemon Tower 6F ghost Marowak (FRLG): the SILPH SCOPE unveils it —
@@ -3302,6 +3794,22 @@ impl FireRedGame {
                 self.notice = Some("Out of Safari steps!".into());
             }
         }
+
+        // Seafoam B4F northward current (ForcedMovement_Current): while the
+        // current runs, every tile of it sweeps the surfer one more tile
+        // north; land or calm water ends the ride.
+        self.current_push =
+            if self.map.name() == "SeafoamIslands_B4F"
+                && !self
+                    .story_flags
+                    .iter()
+                    .any(|f| f == "seafoam_b4f_current_stopped")
+                && self.map.behavior_at(x, y) == MB_NORTHWARD_CURRENT
+            {
+                Some(Direction::Up)
+            } else {
+                None
+            };
     }
 
     /// Direction-key warps checked every frame while stationary (the decomp's
@@ -8101,55 +8609,77 @@ mod tests {
         assert!(g.sliding_dir.is_none(), "sliding cleared after the block");
     }
 
-    /// Strength boulders (FRLG Gen3 rule: slide until blocked; silent
-    /// refusal without a STRENGTH user) and position persistence.
+    /// Strength pushes move a boulder exactly one tile (FRLG
+    /// StartStrengthAnim applies a single walk step; the old multi-tile
+    /// slide was the Gen 1 rule), and pushing it onto an MB_FALL_WARP hole
+    /// drops it through: gone from this floor, its flagged twin revealed on
+    /// the floor below (HandleBoulderFallThroughHole reveal flag). Silent
+    /// refusal without a STRENGTH user.
     #[test]
-    fn strength_slides_boulder_and_persists() {
+    fn strength_pushes_one_tile_and_drops_through_holes() {
+        let mut g = game_on("SeafoamIslands_B3F", 6, 16);
+        // Establish the running-current state (the Route20 reset state):
+        // both B4F drains hidden, no stop yet.
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.push(format!("hidden:{f}"));
+        }
+        g.story_flags
+            .retain(|s| s != "seafoam_b4f_current_stopped");
+        g.enter_map("SeafoamIslands_B3F", 6, 16);
         // Without STRENGTH: nothing moves (silent, FRLG-like).
-        let mut g = game_on("SeafoamIslands_B4F", 9, 19);
-        step(&mut g, GbButton::Up, 3);
+        step(&mut g, GbButton::Down, 3);
         assert!(
             g.npcs
                 .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (9, 18)),
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 17)),
             "boulder unmoved without STRENGTH"
         );
-        // A STRENGTH user slides it up until an obstacle stops it.
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
-        step(&mut g, GbButton::Up, 3);
-        let (bx, by) = g
-            .npcs
-            .iter()
-            .find(|n| {
-                n.sprite_name == "pushable_boulder" && n.tile().0 == 9 && n.tile().1 <= 17
-            })
-            .map(|n| n.tile())
-            .expect("boulder slid up");
-        assert!(bx == 9 && by < 18, "slid to ({}, {})", bx, by);
-        // Persisted: the save carries the move and reloading restores it.
-        let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        step(&mut g, GbButton::Down, STEP);
+        // The one-tile push landed on the hole at (6,18): the boulder fell
+        // through and left this floor; the player stepped in behind.
         assert!(
-            restored.boulder_moves.iter().any(|b| {
-                b.map == "SeafoamIslands_B4F" && b.x == 9 && b.y == 18 && b.nx == bx && b.ny == by
-            }),
-            "boulder move recorded"
-        );
-        let mut g3 = FireRedGame::new("SeafoamIslands_B4F").unwrap();
-        g3.load_save(&restored);
-        assert!(
-            g3.npcs
+            !g.npcs
                 .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (bx, by)),
-            "boulder position restored on reload"
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 18)),
+            "boulder fell through the hole"
         );
+        assert_eq!(g.actor.tile(), (6, 17));
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"),
+            "source boulder hidden on this floor"
+        );
+        assert!(
+            !g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+            "B4F drain boulder revealed"
+        );
+        // B4F now shows the fallen boulder at its drain tile (8,18).
+        g.enter_map("SeafoamIslands_B4F", 8, 19);
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (8, 18)),
+            "B4F boulder revealed at the drain"
+        );
+        // One drain plugged is not enough: the current still runs.
+        assert!(!g
+            .story_flags
+            .iter()
+            .any(|f| f == "seafoam_b4f_current_stopped"));
     }
 
-    /// Mt. Ember Exterior boulder (22,45): pushing right slides it along the
-    /// plateau row and stops in front of the Explosion-tutor hiker at (29,45);
-    /// the move persists. Covers a second map where FRLG places
-    /// PUSHABLE_BOULDER objects.
+    /// Mt. Ember Exterior boulder (22,45): one push moves it exactly one
+    /// tile right and the move persists across save/load — a second map
+    /// where FRLG places PUSHABLE_BOULDER objects.
     #[test]
-    fn mtember_boulder_slides_edge_to_edge() {
+    fn mtember_boulder_pushes_one_tile() {
         // Without STRENGTH the boulder refuses to budge (silent, FRLG-like).
         let mut g = game_on("MtEmber_Exterior", 21, 45);
         step(&mut g, GbButton::Right, 3);
@@ -8159,22 +8689,19 @@ mod tests {
                 .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
             "boulder unmoved without STRENGTH"
         );
-        // With a STRENGTH user it slides right until npc/wall blocks it —
-        // the hiker at (29,45) stops it one tile early at (28,45).
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
-        step(&mut g, GbButton::Right, STEP * 2);
-        let (bx, by) = g
-            .npcs
-            .iter()
-            .find(|n| n.sprite_name == "pushable_boulder" && n.tile().1 == 45 && n.tile().0 > 22)
-            .map(|n| n.tile())
-            .expect("boulder slid right");
-        assert!(bx == 28 && by == 45, "slid to ({}, {})", bx, by);
+        step(&mut g, GbButton::Right, STEP);
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
+            "boulder moved exactly one tile"
+        );
         // Persisted: the save records the move and reload restores it.
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
         assert!(
             restored.boulder_moves.iter().any(|b| {
-                b.map == "MtEmber_Exterior" && b.x == 22 && b.y == 45 && b.nx == 28 && b.ny == 45
+                b.map == "MtEmber_Exterior" && b.x == 22 && b.y == 45 && b.nx == 23 && b.ny == 45
             }),
             "boulder move recorded"
         );
@@ -8183,16 +8710,15 @@ mod tests {
         assert!(
             g3.npcs
                 .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (28, 45)),
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
             "boulder position restored on reload"
         );
     }
 
-    /// Victory Road 3F boulder (33,18): pushing left slides it a full plateau
-    /// (12 tiles) until the wall at x=20 — a second main-story map with
-    /// PUSHABLE_BOULDER objects.
+    /// Victory Road 3F boulder (33,18): one push moves it one tile left,
+    /// persisted — the main-story Strength map.
     #[test]
-    fn victory_road_boulder_slides_full_run() {
+    fn victory_road_boulder_pushes_one_tile() {
         let mut g = game_on("VictoryRoad_3F", 34, 18);
         step(&mut g, GbButton::Left, 3);
         assert!(
@@ -8202,29 +8728,186 @@ mod tests {
             "boulder unmoved without STRENGTH"
         );
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
-        step(&mut g, GbButton::Left, STEP * 2);
-        let (bx, by) = g
-            .npcs
-            .iter()
-            .find(|n| n.sprite_name == "pushable_boulder" && n.tile().0 < 33 && n.tile().1 == 18)
-            .map(|n| n.tile())
-            .expect("boulder slid left");
-        assert!(bx == 21 && by == 18, "slid to ({}, {})", bx, by);
+        step(&mut g, GbButton::Left, STEP);
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (32, 18)),
+            "boulder moved exactly one tile"
+        );
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
         assert!(
             restored.boulder_moves.iter().any(|b| {
-                b.map == "VictoryRoad_3F" && b.x == 33 && b.y == 18 && b.nx == 21 && b.ny == 18
+                b.map == "VictoryRoad_3F" && b.x == 33 && b.y == 18 && b.nx == 32 && b.ny == 18
             }),
             "boulder move recorded"
         );
-        let mut g3 = FireRedGame::new("VictoryRoad_3F").unwrap();
-        g3.load_save(&restored);
+    }
+
+    /// Victory Road floor switch: a boulder pressed onto the MB_STRENGTH_
+    /// BUTTON tile opens the rock barrier (RockBarrier -> Floor_Ledge swap),
+    /// persisted across map reloads (FRLG coord-event switch scripts).
+    #[test]
+    fn victory_road_floor_switch_opens_barrier() {
+        let mut g = game_on("VictoryRoad_1F", 18, 16);
+        // Barrier closed on load: the passage tiles block.
+        assert!(g.map.is_blocked(12, 14) && g.map.is_blocked(12, 15));
+        // Pre-place a boulder beside the switch at (20,16).
+        g.boulder_moves.push(firered_data::BoulderMove {
+            map: "VictoryRoad_1F".into(),
+            x: 16,
+            y: 3,
+            nx: 19,
+            ny: 16,
+        });
+        g.enter_map("VictoryRoad_1F", 18, 16);
+        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        step(&mut g, GbButton::Right, STEP);
         assert!(
-            g3.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (21, 18)),
-            "boulder position restored on reload"
+            g.story_flags.iter().any(|f| f == "vr_switch_1f"),
+            "switch pressed"
         );
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (20, 16)),
+            "boulder rests on the button"
+        );
+        assert!(!g.map.is_blocked(12, 14) && !g.map.is_blocked(12, 15));
+        // The opened passage persists across a save/load.
+        let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut g2 = FireRedGame::new("VictoryRoad_1F").unwrap();
+        g2.load_save(&restored);
+        assert!(!g2.map.is_blocked(12, 14) && !g2.map.is_blocked(12, 15));
+    }
+
+    /// Seafoam B4F northward current (ForcedMovement_Current): while it
+    /// runs, every current tile sweeps the surfer one tile north until the
+    /// ride ends on calm water; once both drain boulders are in, the channel
+    /// swaps to the calm layout and the sweep is gone.
+    #[test]
+    fn seafoam_b4f_current_sweeps_then_calm() {
+        let mut g = game_on("SeafoamIslands_B4F", 26, 21);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        // Hide both drain boulders (the Route20 reset state) so the current
+        // runs; reload to apply.
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.push(format!("hidden:{f}"));
+        }
+        g.story_flags
+            .retain(|s| s != "seafoam_b4f_current_stopped");
+        g.enter_map("SeafoamIslands_B4F", 26, 21);
+        assert_eq!(g.map.behavior_at(26, 21), MB_NORTHWARD_CURRENT);
+        // One step onto the current: the ride takes over, north one tile at
+        // a time, and ends where the channel water stops being current.
+        step(&mut g, GbButton::Up, STEP);
+        let mut input = InputState::new();
+        for _ in 0..STEP * 4 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (26, 18), "swept north off the current");
+        // Both drains plugged: the current stops for good and the west-pool
+        // channel swaps to the calm-water layout (no sweep after reload).
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.retain(|s| s != &format!("hidden:{f}"));
+        }
+        g.enter_map("SeafoamIslands_B4F", 3, 16);
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "seafoam_b4f_current_stopped"),
+            "current stopped with both drains plugged"
+        );
+        assert_ne!(
+            g.map.behavior_at(3, 16),
+            MB_NORTHWARD_CURRENT,
+            "channel swapped to calm water"
+        );
+        let mut input = InputState::new();
+        for _ in 0..STEP * 2 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (3, 16), "no sweep once calm");
+    }
+
+    /// Route20 crossing resets the boulder-drop chain while the current
+    /// still runs (Route20_EventScript_ResetSeafoamBoulders*): a revealed
+    /// drain boulder hides again — but never once its current has stopped.
+    #[test]
+    fn route20_resets_seafoam_boulder_chain() {
+        let mut g = game_on("SeafoamIslands_B3F", 6, 16);
+        // Establish the running-current state first.
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.push(format!("hidden:{f}"));
+        }
+        g.story_flags
+            .retain(|s| s != "seafoam_b4f_current_stopped");
+        g.enter_map("SeafoamIslands_B3F", 6, 16);
+        g.party[0].moves.push(("STRENGTH".to_string(), 15));
+        step(&mut g, GbButton::Down, STEP); // boulder into the hole
+        assert!(
+            !g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1")
+        );
+        g.enter_map("Route20", 10, 10);
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+            "reset re-hides the drain boulder"
+        );
+        // Stopped current: the reset leaves the chain alone.
+        for f in [
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
+            "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
+        ] {
+            g.story_flags.retain(|s| s != &format!("hidden:{f}"));
+        }
+        g.story_flags.push("seafoam_b4f_current_stopped".into());
+        g.enter_map("Route20", 10, 10);
+        assert!(
+            !g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+            "no reset after the current stopped"
+        );
+    }
+
+    /// Pokémon Tower 5F purified zone: stepping into the 3x3 heals the
+    /// party once; leaving across the exit ring re-arms it (VAR_TEMP_1), so
+    /// every crossing heals again.
+    #[test]
+    fn tower_5f_purified_zone_heals() {
+        // Row 9: the Channeler stands at (12,8) blocking that tile.
+        let mut g = game_on("PokemonTower_5F", 13, 9);
+        g.party[0].hp = 1;
+        step(&mut g, GbButton::Left, STEP); // into the zone at (12,9)
+        assert_eq!(g.actor.tile(), (12, 9));
+        assert!(g.dialogue.is_some(), "purified-zone message");
+        while g.dialogue.is_some() {
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "party healed");
+        // Cross the exit ring and come back: heals again.
+        step(&mut g, GbButton::Right, STEP); // (13,9) ring — re-arms
+        g.party[0].hp = 1;
+        step(&mut g, GbButton::Left, STEP); // back into the zone
+        while g.dialogue.is_some() {
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "re-armed after leaving");
     }
 
     /// Seafoam B4F Articuno and Mt. Ember Moltres: one-time Lv50 scripted
@@ -11411,15 +12094,22 @@ His machine began to hum!".into(),
         // Drive the player through the generic overworld actor. A completed step
         // reports its arrival tile — check standing warps / map edges there.
         let held = Self::held_direction(input);
-        // Ice sliding (decomp ForcedMovement_Slip): standing on MB_ICE keeps
-        // the last direction as forced input until the next tile isn't ice.
-        let dir = if held.is_none() {
-            self.sliding_dir
-        } else {
-            held
+        // Northward current (ForcedMovement_Current) overrides held input;
+        // ice sliding (ForcedMovement_Slip) only fills idle frames.
+        let dir = match self.current_push {
+            Some(d) => Some(d),
+            None => {
+                if held.is_none() {
+                    self.sliding_dir
+                } else {
+                    held
+                }
+            }
         };
-        if let Some(d) = dir {
-            self.sliding_dir = Some(d);
+        if self.current_push.is_none() {
+            if let Some(d) = dir {
+                self.sliding_dir = Some(d);
+            }
         }
         let arrived = self.actor.update(
             dir,
@@ -11439,14 +12129,19 @@ His machine began to hum!".into(),
             self.on_arrive(x, y);
         } else {
             // No movement this frame: blocked (wall/boulder/edge). Stop
-            // sliding — ForcedMovement_Slip only continues over walkable ice.
+            // sliding — ForcedMovement_Slip only continues over walkable ice —
+            // and end any current ride (dumped on land).
             self.sliding_dir = None;
+            self.current_push = None;
             // Doors (facing up at a warp door) and arrow mats fire on held
             // direction while stationary, not on step completion.
             self.try_interactive_warp(dir);
-            // Strength: a held direction sliding an adjacent boulder away.
+            // Strength: a held direction pushes an adjacent boulder one tile
+            // (once per stationary press — not again while stepping in).
             if let Some(dir) = dir {
-                self.try_push_boulder(dir);
+                if !self.actor.is_moving() {
+                    self.try_push_boulder(dir);
+                }
             }
         }
 
@@ -11701,6 +12396,62 @@ fn apply_silph_doors(map: &mut firered_data::GameMap, story_flags: &[String]) {
         let locked = !story_flags.iter().any(|f| f == &door.flag);
         for t in if locked { &door.close } else { &door.open } {
             map.set_block(t.x, t.y, door.block(t, locked));
+        }
+    }
+}
+
+/// Map-load tile edits (the decomp's MAP_SCRIPT_ON_LOAD setmetatile family),
+/// applied identically on fresh construction and every `enter_map`: the
+/// Game Corner stairwell, Victory Road rock barriers, and the Seafoam
+/// current-stopped calm-water layouts.
+fn apply_map_onload(map: &mut firered_data::GameMap, story_flags: &[String]) {
+    apply_silph_doors(map, story_flags);
+    // Game Corner stairwell: hidden under floor tiles until the poster
+    // switch is pushed.
+    if map.name() == "CeladonCity_GameCorner" {
+        if !story_flags.iter().any(|f| f == "opened_rocket_hideout") {
+            map.set_block(15, 2, 0x0292); // Floor_ShadeFull
+            map.set_block(16, 2, 0x0292);
+            map.set_block(17, 2, 0x0292);
+        } else {
+            for &(bx, by, block) in &[
+                (15i32, 2i32, 0x029Du16),
+                (16, 2, 0x129E),
+                (17, 2, 0x129F),
+                (16, 3, 0x12A6),
+                (17, 3, 0x12A7),
+            ] {
+                map.set_block(bx, by, block);
+            }
+        }
+    }
+    // Victory Road rock barriers: the one-way Floor_Ledge passage stays
+    // walled until its floor switch has been pressed.
+    let name = map.name();
+    for s in FireRedGame::VR_SWITCHES.iter().filter(|s| s.0 == name) {
+        if !story_flags.iter().any(|f| f == s.3) {
+            for &(bx, by, closed, _) in s.4 {
+                map.set_block(bx, by, closed);
+            }
+        }
+    }
+    // Seafoam currents stopped: the channel swaps to the calm-water layout.
+    if map.name() == "SeafoamIslands_B3F"
+        && story_flags
+            .iter()
+            .any(|f| f == "seafoam_b3f_current_stopped")
+    {
+        for &(bx, by, block) in FireRedGame::SEAFOAM_B3F_CALM {
+            map.set_block(bx, by, block);
+        }
+    }
+    if map.name() == "SeafoamIslands_B4F"
+        && story_flags
+            .iter()
+            .any(|f| f == "seafoam_b4f_current_stopped")
+    {
+        for &(bx, by, block) in FireRedGame::SEAFOAM_B4F_CALM {
+            map.set_block(bx, by, block);
         }
     }
 }

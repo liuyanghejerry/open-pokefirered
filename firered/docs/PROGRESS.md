@@ -3,10 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M276 依赖升级）**：276 个里程碑，353 测试全绿
-（app 282 + data 71），release 构建零警告。dotzuki 三件套
-engine/renderer/app 0.1.1 → 0.5.5（vendored 引擎随升并重放
-速度 + nudge 补丁，API 零破坏一次编译通过）。对比机制三件套
+**当前状态（M279 机制留档项清账）**：279 个里程碑，357 测试全绿
+（app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
+0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
 `--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
@@ -838,6 +837,45 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百七十九轮：机制类留档项清账）
+
+- [x] 277. 宝可梦塔 5F 净化区治疗垫（FRLG coord 触发 + VAR_TEMP_1）
+  - [x] 踏入 3×3 区（10..12, 8..10）：全队治疗 + 双页消息
+      （白闪 fade 视觉层未建，留档近似）；踏出外环重新武装，每次
+      穿越都治疗（VAR_TEMP_1 0→1→0 语义，进图重置）
+- [x] 278. 胜利之路压板门 + 推石语义修正
+  - [x] **单格推修正**：FRLG StartStrengthAnim 对巨石和玩家各施一次
+      walk（单格/推）；原实现的"滑到障碍"是 Gen1 规则，已修正并
+      重写三处旧测试（B3F 落洞/MtEmber/VR3F 单格）
+  - [x] **压板**（HandleBoulderActivateVictoryRoadSwitch）：巨石落上
+      MB_STRENGTH_BUTTON（0x20）坐标事件位 → RockBarrier（0x4707/
+      0x4717，col1）换 Floor_Ledge（0x42D1/0x42E1）单向捷径 + 旗标
+      持久（vr_switch_1f/2f_east/2f_west/3f 四处，脚本坐标逐一核对）；
+      单向性（顶唇 MB_IMPASSABLE_NORTH）不建模为双向通行，留档
+  - [x] **OnLoad 统一**：抽 apply_map_onload（西尔法门/海报暗门/压板
+      障碍/洋流静水）供 new() 与 enter_map 共用（原 new() 只覆盖两处）
+- [x] 279. 双子岛水流全链（Seafoam B3F/B4F）
+  - [x] **巨石坠落链**：推入 MB_FALL_WARP（0x66）洞 → 本层巨石消失
+      （hidden:自有 HIDE 旗标）+ trainer_type 揭示旗标清除 → 下层
+      巨石现身（GetBoulderRevealFlagByLocalIdAndMap 语义；推链回溯
+      boulder_spawn_of 定位身份）
+  - [x] **Route20 重置**（ResetSeafoamBoulders*）：未停止的洋流在过
+      Route20 时重置全链（下层成对隐藏、1F 对与 B3F 四块怪力巨石
+      重置回出生位、清 Seafoam 推石记录）；已停止则永不重置
+  - [x] **洋流冲刷**（ForcedMovement_Current）：B4F 北向流（0x52）
+      逐格强制北漂至非流格终止，覆盖玩家输入；两块排水巨石就位 →
+      CheckStoppedCurrent 停流 → 整套 CHANNEL_STOPPED 布局差异逐格
+      落地（B3F 92 格 + B4F 176 格，由参考库布局 diff 生成）
+  - [x] **考据留档**：旗标默认值之谜（EventScript_ResetAllMapFlags
+      不含 Seafoam 巨石；Route20 过渡才是重置源）——巨石显隐跟随
+      ROM 默认（未过 Route20 前全可见），重载入 Route20 才建谜题
+  - [x] **已知近似留档**：玩家掉洞坠落（B2F/B3F 洞对玩家的 warp +
+      冲流载送脚本）未建模；B4F 南部入口三列（26..28,19..21）在
+      停止布局中参考库仍为流格（不换图），我们停流后一并停止冲刷
+- [x] 终局验证：357 测试全绿（app 286 + data 71，净 +4：三处滑行
+      测试重写 + 新增压板/落洞揭示/洋流/重置/净化区七项）、release
+      构建零警告、金轨迹零漂移
 
 ## 里程碑（第二百七十六轮：dotzuki 依赖升级）
 
