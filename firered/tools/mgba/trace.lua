@@ -253,8 +253,8 @@ local function main()
   local lineno = 0
   for line in f:lines() do
     lineno = lineno + 1
-    line = line:match("^%s*(.-)%s*$")
-    if line ~= "" and not line:find("^#") then run_command(lineno, line) end
+    local trimmed = line:match("^%s*(.-)%s*$")
+    if trimmed ~= "" and not trimmed:find("^#") then run_command(lineno, trimmed) end
   end
   f:close()
   out:close()

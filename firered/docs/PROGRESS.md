@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M280 截图对比基建）**：280 个里程碑，357 测试全绿
+**当前状态（M281 双通道缺口定位开跑）**：281 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -42,8 +42,10 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   战斗动画）、跑步鞋/自行车/三竿渔具/推石/碎岩/隐藏道具、PC/图鉴（图标/
   脚印/列表）/训练师卡、存档全景持久。
 **剩余缺口（详见 M132/M200/M211/M218/M222/M230 总表与各轮"已知简化"）**：
-① 南岛/七岛范围（用户暂缓）;② 参考数据缺失（女主 leaf.bin、makesContact、
-  SouthernIsland、物种体重、RETURN/FRUSTRATION 的友谊度字段）;③ 视觉近似层
+① 南岛/七岛范围（用户暂缓）;② 参考数据缺失（女主 leaf.bin、
+  SouthernIsland、物种体重、RETURN/FRUSTRATION 的友谊度字段——
+  M281 起对照 src/data/battle_moves.h 逐字段核实:makes_contact 实际
+  已闭环且 355 招零分歧）;③ 视觉近似层
   （动画/条状数字——面板风格上限）;④ 27 个 effect 未接线族（其中 12 为
   纯伤害/数据驱动已正确；真缺口剩 BATON_PASS/BEAT_UP/FOLLOW_ME/
   HELPING_HAND/IMPRISON/MIRROR_MOVE/NATURE_POWER/PURSUIT/ASSIST/
@@ -837,6 +839,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十一轮：双通道缺口定位——ROM 真值 diff + mGBA socket 桥）
+
+- [x] 281. Ghidra/mGBA 双轨启动 + 数据级缺口第一笔账
+  - [x] **Ghidra 12.1.3 全量分析**（brew 版，16MB ROM，后台长跑，日志
+      /tmp/ghidra_analysis/analysis.log）；工具链 gradle 9.5.1/maven
+      3.9.16/uv；参考库 sym_*.txt 系 .include 列表，无字面地址——
+      RAM 符号靠运行时探测，ROM 函数名靠参考源码交叉比对
+  - [x] **招式真值抽取**：tools/compare/extract_rom_moves.py 解析参考库
+      src/data/battle_moves.h（355 招全字段 + 6 flag 位展开）→
+      rom_truth/moves.json；diff_moves.py 对我方 pokedex.json：
+      **355/355 全部可比字段零分歧**（含 makes_contact/protect/target_user）
+      ——旧账"makesContact 参考数据缺失"正式闭环
+  - [x] **字段级缺口定量**：我方仅存 6 flag 位中的 2 个，缺 4 位——
+      magic_coat 41 招 / snatch 44 招 / mirror_move 269 招 /
+      kings_rock 131 招为 true（待加字段 + 接线，M282 候选）
+  - [x] **mGBA socket 桥**（无 CLI 脚本能力，Qt 版）：tools/mgba/bridge.lua
+      按 mGBA 官方 socketserver.lua 模式（bind→listen→received 事件），
+      trace.lua 同命令集 + dump/save/status/ver/quit，JSON 一问一答；
+      tools/compare/mgba_client.py 驱动端；语法经 luac 5.4 预检
+  - [x] **trace.lua Lua 5.4 修复**：for 循环变量重赋值是 5.4 硬错误
+      （luac 预检捕获），改名 trimmed 绕开——真机首跑前排掉一颗雷
+  - [x] 我方标题画面基准图 ours_000.png（--screenshot --title）
 
 ## 里程碑（第二百八十轮：截图对比基建）
 
