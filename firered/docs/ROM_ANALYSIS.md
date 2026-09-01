@@ -1,5 +1,7 @@
 # ROM 拆解笔记（方向 A：缺口定位）
 
+> 环境搭建与工作流速查（Ghidra/mGBA/工具链/坑清单）：`docs/GHIDRA_WORKFLOW.md`
+
 对照 ROM（BPRE，FireRed US）与参考反编译库 `/Users/liuyanghe02/develop/pokefirered`
 （只读）做缺口定位。每个条目给出：ROM 地址/源码行、验证方式、我方现状。
 工具：`tools/compare/{extract_rom_moves,diff_moves,locate_rom_tables}.py`，
