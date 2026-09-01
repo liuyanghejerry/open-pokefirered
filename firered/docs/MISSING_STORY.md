@@ -116,6 +116,12 @@ Celio 对白分页、渡轮 NPC 状态机。
   （scene≥4 自行车帮走了 / GAME_CORNER≥2 Lostelle 找到了 / 初始
   "我要报警"）；Port ON_TRANSITION 还 **setflag SEVII_DETOUR_FINISHED
   + clearflag FLAG_SYS_PC_STORAGE_DISABLED**。
+- **状态机**（378 行主链读毕）：四幕由 `VAR_MAP_SCENE_THREE_ISLAND`
+  推进——0 初始对峙 →（对话触发 `BikerArgumentScene`，Paxton 挺身
+  对线）→ 3=Paxton 争吵幕 → **战斗触发器组**
+  （`BattleBikersTriggerLeft/MidLeft/...` 踩点行 → BattleBikersScene
+  连战 BIKER3..6）→ 全灭 removeobject×4 → `scene=4`（自行车帮离岛，
+  反抗团改 LOOK_AROUND，港口女换词）。
 - **新发现｜PC 储存箱禁用**：初访七岛期间 `FLAG_SYS_PC_STORAGE_
   DISABLED` 是置位状态（原版防止渡假期存取箱），Port 过渡时解除——
   我方引擎需同款门控。
@@ -189,8 +195,12 @@ Celio 对白分页、渡轮 NPC 状态机。
   - 笼子（未解=宝可梦被关/解后=逃逸）、电脑（告示文本）。
 - **训练家 id**：TEAM_ROCKET_GRUNT_42/47/48、TEAM_ROCKET_ADMIN、
   TEAM_ROCKET_ADMIN_2、SCIENTIST_GIDEON（→ src/data/trainers.h 抄队）。
-- **门禁待核**：仓库大门的密码/旗标门在 map.json bg_events（下轮补）；
-  火箭兵在门口的口令桥段与 §4.3 科学家旗的先后关系待串。
+- **门禁全链闭环**：仓库门在 **FiveIsland_Meadow**（非仓库图）——
+  door 脚本三分支：UNLOCKED 已开 / LEARNED_YES_NAH_CHANSEY →
+  `setflag FLAG_UNLOCKED_ROCKET_WAREHOUSE` + metatile 开门 +
+  `DrawWholeMapView` / 否则"口令不对"。ON_LOAD 持久重铺开门态。
+  完整链：§4.3 冰瀑（科学家旗）→ §4.5 DottedHole 小偷（口令旗
+  0x2D8）→ Meadow 开门（0x2D6）→ §4.4 仓库内。
 ### §4.5 六岛：DottedHole（蓝宝石争夺）——主流程出土
 
 - **链路**：Ruin Valley 盲文门（对门用居合斩 → `FLAG_USED_CUT_ON_
@@ -321,13 +331,24 @@ Celio 对白分页、渡轮 NPC 状态机。
 - **引擎需求**：三角谜题状态机（对象瞬移序列+步数计数）、对象图
   运行时替换、破坏岩石场效、传说战结局机（同上）。
 
-### §5.3 Old Sea Map / 南岛（**定案：FRLG 死码**）
+### §5.3 Old Sea Map / 南岛 / 游走传说（定案）
 
-- **已定案**：`mystery_gift.c:33` 原文注释 `FLAG_RECEIVED_OLD_SEA_MAP,
-  // Not used until Emerald`——FRLG 内无消费端（无地图目录、无脚本
-  读点）。结论：**不实现**，文档留档即可。
-- Lati@s 游走战：触发链（HOF 后）、遭遇旗标、游走刷新算法待挖
-  （battle 主循环 / roamers 相关源码）。
+- **Old Sea Map：FRLG 死码**（mystery_gift.c:33 "Not used until
+  Emerald"）——不实现。
+- **三圣兽游走（✅系统出土，src/roamer.c）**：
+  - 物种按**初始宝可梦**决定：default Raikou / 选 Bulbasaur→Entei /
+    选 Charmander→Suicune（`GetRoamerSpecies`）；**Lv50**；
+  - `CreateInitialRoamerMon`：写入 `gSaveBlock1Ptr->roamer`
+    （species/level/ivs/personality/hp/华丽度五维）；
+  - 位置系统：**限定 Kanto 路网（map group 3）**，`sRoamerLocations`
+    邻接表（每 set 最多 7 图，含防软锁注释：set 间首图须不同、
+    移动时跳过近期到访图）；源注释明言单游走者（无并发二兽）。
+  - 触发时机（InitRoamer 调用点=通关/National Dex 后）待最后一核。
+- **Lati@s 存疑**：roamer.c 与 wild_encounter.c 均无 LATIOS/LATIAS
+  引用。两假设：a) 版本特判在未扫文件（#ifdef LEAFGREEN）；b) FRLG
+  原版即无野外 Lati（联机换得）。验证路径：Ghidra 搜
+  `SPECIES_LATIOS(197)/LATIAS(198)` 的战斗生成点。**我方实现建议**：
+  三圣兽游走按 roamer.c 规格；Lati 按存疑挂起，不阻塞。
 
 ## 6. 联机边界（引擎外）
 
@@ -361,7 +382,8 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §4.4 Rocket Warehouse | 全本出土（Gideon/Admin×2/清场旗/重入箭头/名士卡钩子） |
 | §4.5 DottedHole | 主流程出土（盲文门/四层方向洞/小偷夺蓝宝石/口令旗破译） |
 | §4.6 Tanoby 遗迹 | 全出土（7 开关谜题/暗室/Unown 分布待抄遭遇表） |
-| §4.1 三岛自行车帮 | 主流程出土（4 幕状态机细节待细挖） |
+| §4.1 三岛自行车帮 | **四幕状态机出土**（战斗触发器组/离岛收尾） |
 | §4.2 Lostelle 救援链 | **全链出土**（含两岛商店四级、PC 储存箱禁用发现、粉末罐勘误） |
 | §4.7–4.14 其余支线 | 批量核实完成（§4.12 Trainer Hill 证伪删除；§4.9/4.7 细节待挖；giveegg 等新指令入册） |
+| §5.3 游走传说 | 三圣兽系统出土（roamer.c 全规格）；Lati@s 存疑留验证路径 |
 | §6 联机 | 仅清单 |
