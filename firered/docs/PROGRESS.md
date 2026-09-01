@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M283 战斗指令层全命名）**：283 个里程碑，357 测试全绿
+**当前状态（M284 缺失剧情挖掘成文）**：284 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -839,6 +839,26 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十四轮：缺失剧情挖掘成文——七岛/南岛/票务事件）
+
+- [x] 284. 方向 A 调研收官：docs/MISSING_STORY.md（§1–§9，389→470 行）
+  - [x] **覆盖审计**：163 张相关地图清单；Celio 主线链全段核实
+      （SS.TICKET→DETOUR→三岛自行车帮/Lostelle→Ruby→Icefall→
+      Warehouse→DottedHole→Sapphire→联机收尾）；六大岛支线 + 票务
+      传说（Navel Rock 19 图/Birth Island 三角谜题）+ 三圣兽游走
+      （roamer.c 全规格：starter 决定物种/Lv50/Kanto 路网邻接表）
+  - [x] **定案/证伪**：Old Sea Map=FRLG 死码（mystery_gift.c:33）；
+      Trainer Hill=Emerald 专属 0 图删除；Lati@s 双文件零引用存疑
+      （留 Ghidra 验证路径，不阻塞）；仓库口令旗 0x2D8 语义破译
+      （YES NAH CHANSEY，§4.3→4.5→4.4 门禁链闭环）
+  - [x] **机制级新发现**：Deoxys Attack 形态运行时覆写（我方缺——
+      旧表审计不可见）；PC 储存箱禁用门控；giveegg/braillemessage/
+      setmetatile+DrawWholeMapView/famechecker/体型记录等新指令
+  - [x] **§9 实施映射**：引擎新需求 5 类汇总 + 分期建议
+      （期1 数据行为小刀→期5 大系统，Trainer Tower 实现待用户定夺）
+  - [x] 提交链：e84cd97 骨架 → 1b0fc46 §5.1/5.2 → b59c2a1 §4.3/4.4
+      → 02b225e §4.7–4.14 → 47b53ef 收尾三线 → 本轮收官
 
 ## 里程碑（第二百八十三轮：战斗指令层全命名 + RETURN 公式字节级验证）
 
