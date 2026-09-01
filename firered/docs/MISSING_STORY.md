@@ -117,13 +117,75 @@ Celio 对白分页、渡轮 NPC 状态机。
 
 ## 5. 票务传说事件（MysticTicket / AuroraTicket / Old Sea Map）
 
-- [ ] §5.1 Navel Rock：19 图迷宫 + Summit 双传说（Lugia Lv70/
-      Ho-Oh Lv70 二选一路径）+ Sacred Ash；触发=出示 MYSTIC_TICKET
-      （Vermilion 渡轮水手，0x2F0→SYS+0x4A）
-- [ ] §5.2 Birth Island：Exterior 三角形解谜（30 步推三角）→ Deoxys Lv30
-      （形态随版本：FRLG=Attack? 待核）；触发=AURORA_TICKET 0x2F1
-- [ ] §5.3 Old Sea Map / 南岛：FRLG 是否存在消费逻辑——Ghidra 查
-      0x2A9 与 0x2A9 相关读点；Lati@s 游走战旗标链（HOF 后）待挖
+**发放机制**：Tickets 不在地图脚本发放——经**无线 Mystery Gift** 神秘礼物
+卡片发放（`src/mystery_gift.c:31` 表：AURORA/MYSTIC/OLD_SEA_MAP 三张）；
+`src/post_battle_event_funcs.c:55` 另有战后补发逻辑（checkitem→AddBagItem
++setflag）。
+
+**登船端**（`VermilionCity/scripts.inc:57-139`，全部可直译）：
+- 渡轮目的地菜单由 `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F` 门控
+  （≥1=TriPass 目的地、≥5=RainbowPass 目的地）——注意场景变量挂在
+  **一岛宝可梦中心图**上。
+- Mystic：`FLAG_ENABLE_SHIP_NAVEL_ROCK`（SYS+0x4A）**且**背包有
+  ITEM_MYSTIC_TICKET → 首次出示 setflag `FLAG_SHOWN_MYSTIC_TICKET`
+  + 专用文本 → 菜单 MULTICHOICE_SEVII_NAVEL（七岛/Navel/取消）。
+- Aurora：同构（SYS+0x4B / ITEM_AURORA_TICKET / 0x2F1 /
+  MULTICHOICE_SEVII_BIRTH）。
+- 双票齐全 → 三选菜单（七岛/Navel/Birth）。
+
+### §5.1 Navel Rock（19 图迷宫 + 双传说）
+
+- **结构**：Harbor→Exterior 一条路；SummitPath_2F..5F 上山 →
+  **Summit = Ho-Oh（Lv70）**；BasePath_B1F..B11F 下潜 →
+  **NavelRock_Base = Lugia（Lv70）**（OBJ_EVENT_GFX_LUGIA 唯一实例）；
+  Fork 为岔口。NavelRock_B1F 无对象。
+- **Summit 脚本**（`NavelRock_Summit/scripts.inc`，全出土）：
+  - ON_TRANSITION：`FLAG_FOUGHT_HO_OH` 已置 → 隐藏；未飞走 → 显示
+    （对象 map.json 常态旗 = `FLAG_HIDE_HO_OH`）。
+  - 交互：lockall → 翅膀音效×3（LoopWingFlapSound, delay 35）+ 镜头
+    摇镜（SpawnCameraObject/applymovement）→ `playmoncry HO_OH` →
+    `seteventmon SPECIES_HO_OH, 70` → `setflag FLAG_SYS_SPECIAL_WILD_
+    BATTLE` + `special StartLegendaryBattle`。
+  - 结局分流（GetBattleOutcome）：WON → `FLAG_HO_OH_FLEW_AWAY` +
+    MonFlewAway 通用收尾；RAN/TELEPORTED → 同 FLEW_AWAY；
+    **CAUGHT → 不设 FOUGHT，ON_RESUME 里 removeobject**（本次消失、
+    不置旗）。
+  - 隐藏道具：Summit Sacred Ash（FLAG_HIDDEN_ITEMS_START+160）。
+- **Lugia 侧**（NavelRock_Base）同构（待逐行抄录时补差异——预计仅
+  物种/动作差异）。
+- **引擎需求**：静态传说对象（hide 旗+转场守卫+战后移除）、
+  seteventmon 定级传说战、战斗结局四种回调、镜头/音效小过场。
+
+### §5.2 Birth Island（三角谜题 → Deoxys Lv50?）
+
+- **脚本**（`BirthIsland_Exterior/scripts.inc`，主流程全出土）：
+  - ON_TRANSITION：`setworldmapflag FLAG_WORLD_MAP_BIRTH_ISLAND_
+    EXTERIOR`；`VAR_OBJ_GFX_ID_0 = OBJ_EVENT_GFX_DEOXYS_N`（对象图
+    运行时切换！）；交互步数清零（VAR_DEOXYS_INTERACTION_STEP_
+    COUNTER / VAR_DEOXYS_INTERACTION_NUM）；FOUGHT_DEOXYS → 双隐藏
+    （DEOXYS + METEORITE 陨石对象）；FLEW_AWAY → 保持隐藏。
+  - **三角谜题**：交互 → `special DoDeoxysTriangleInteraction`
+    （`src/field_specials.c:2360`，Task:2365）→ VAR_RESULT 四分流：
+    0/1/3=未解（三种反馈），**2=解开** → addobject DEOXYS →
+    `FLDEFF_DESTROY_DEOXYS_ROCK`（以岩石对象+图号为参）→
+    `playbgm MUS_ENCOUNTER_DEOXYS` → Deoxys 走近 → 咩声 → 传说战
+    （同 §5.1 结局机）。
+  - ON_RETURN_TO_FIELD：`special SetDeoxysTrianglePalette`（调色板
+    特调，:2451）。
+  - 谜题本体（三角按固定序列在岛上瞬移、追着交互 30 次）实现在
+    field_specials.c:2365-2451，实现期再逐行抄。
+- **Deoxys 等级**：脚本内 seteventmon 处待抄（后续补）；形态=FRLG
+  Attack（见 §7 覆写——**必须同修**）。
+- **引擎需求**：三角谜题状态机（对象瞬移序列+步数计数）、对象图
+  运行时替换、破坏岩石场效、传说战结局机（同上）。
+
+### §5.3 Old Sea Map / 南岛（待挖）
+
+- 发放旗 `FLAG_RECEIVED_OLD_SEA_MAP` 0x2A9 在 mystery_gift 表中存在，
+  但 FRLG 无对应地图目录——消费端是否存在待 Ghidra 查旗标读点；
+  若死码则在文档定稿时标"不实现（原版即未启用）"。
+- Lati@s 游走战：触发链（HOF 后）、遭遇旗标、游走刷新算法待挖
+  （battle 主循环 / roamers 相关源码）。
 
 ## 6. 联机边界（引擎外）
 
@@ -149,6 +211,9 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | 章节 | 状态 |
 |---|---|
 | §1–3 清单/旗标/主线链 | 初稿（本轮） |
+| §5.1 Navel Rock | 主流程出土（Lugia 侧逐行待抄） |
+| §5.2 Birth Island | 主流程出土（谜题 90 行实现期抄） |
+| §5.3 Old Sea Map | 待挖 |
 | §7 机制级新发现 | Deoxys 覆写 / Lati@s 游走 / RETURN 交叉验证（本轮） |
 | §4.1–4.14 支线 | 待挖 |
 | §5.1–5.3 票务事件 | 待挖 |
