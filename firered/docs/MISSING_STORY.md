@@ -222,14 +222,40 @@ Celio 对白分页、渡轮 NPC 状态机。
   形态分布——遭遇表实现期抄）；心形鳞片隐藏道具 ×4（+64..67）。
 - **引擎需求**：多开关闩锁谜题（复用压板/推石持久思路）、暗室
   调色效果、遗迹 Unown 遭遇表。
-- [ ] §4.7 LostCave 14 室（怪力后轮 + Susie?）
-- [ ] §4.8 Resolution Pillar（TM42）、Water Path 民家（Togepi Egg/Nest Ball）
-- [ ] §4.9 Cape Brink 终极招教学 + Move Tutor（主大陆推进后）
-- [ ] §4.10 Joyful Game Corner（月石）+ Oaks Aide（Vermilion Everstone）
-- [ ] §4.11 Trainer Tower（七岛，竞速挑战系统——引擎需求大）
-- [ ] §4.12 Trainer Hill（Kanto? 实为 Emerald 专属——待证伪/删除）
-- [ ] §4.13 Ember Spa（治疗垫——M277 已做同类）
-- [ ] §4.14 DunsparceTunnel 三岛（Nugget）
+### §4.7–4.14 其余支线（批量核实）
+
+- **§4.7 LostCave**（14 室）：室结构+传送谜题；底/出口奖励点
+  **待细挖**（Room14/ResortGorgeous 未见 setflag/giveitem，报酬
+  疑在别处或纯战斗）；Resort Gorgeous 富家女 Selphy 战斗线待挖。
+- **§4.8a Memorial Pillar（五岛）**：擦碑老人——初见评队伍 →
+  再次来访 `giveitem ITEM_TM42`（Facade）；满包分支 0x2D7
+  （`ReturnedForTM42` 可重取）。✓出土
+- **§4.8b Water Path 民家（六岛）**：House1 = 给看**大体型
+  Heracross**（体型记录系统，同类还有 Kanto Magikarp 纪录 0x29C）
+  → Nest Ball（0x2D9）；House2 待细挖。✓出土
+- **§4.8c Togepi Egg**：**五岛 Water Labyrinth 徒步客**（勘误：非
+  六岛水路民宅）——`getpartysize` 满员分支 + **`giveegg SPECIES_
+  TOGEPI`**（新指令：蛋入队）→ 0x2DA/0x2DB。✓出土
+- **§4.9 Cape Brink 终极招**：地点在**两岛**（TwoIsland_CapeBrink
+  + House）；教学 FRENZY_PLANT/BLAST_BURN/HYDRO_CANNON
+  （0x2DE–0x2E0，仅御三家最终形态+亲密度条件——教学特调待细挖，
+  房屋脚本无明文常量，走 special）。
+- **§4.10 零散**：Joyful Game Corner 月石=scene4 小游戏奖励线
+  （attendant→minigame，0x2FB）；Oak 助手 Everstone（0x2FA，
+  Vermilion 具体发放点待定位）；Ember Spa（一岛 Kindle Road）=
+  **HM06 Rock Smash 发放点**（0x2EF）+ 温泉治疗 + Bruno 客串文本 ✓。
+- **§4.11 Trainer Tower（七岛）**：12 张图（Lobby+1F..5F+Harbor 等）
+  ——竞速挑战系统（计时+随机对战塔），**引擎需求大**（独立子系统），
+  挖掘放最后。隐藏道具：大珍珠/珍珠/NAANAB 果（+185..187）。
+- **§4.12 Trainer Hill**：**FRLG 无此地图（0 图）——Emerald 专属，
+  从清单删除**（证伪）。
+- **§4.13 Ember Spa 治疗垫**：并入 §4.10（温泉=NPC 治疗点）。
+- **§4.14 Dunsparce Tunnel（三岛）**：探矿人 → `giveitem ITEM_NUGGET`
+  （0x2E2）+ Dunsparce 野怪层。✓出土
+
+**新引擎指令发现**：`giveegg`（蛋入队+满员分支）、体型记录系统
+（两处消费）、`braillemessage`、`setmetatile`+`DrawWholeMapView`、
+`famechecker`——均已在对应章节标注。
 
 ## 5. 票务传说事件（MysticTicket / AuroraTicket / Old Sea Map）
 
@@ -337,4 +363,5 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §4.6 Tanoby 遗迹 | 全出土（7 开关谜题/暗室/Unown 分布待抄遭遇表） |
 | §4.1 三岛自行车帮 | 主流程出土（4 幕状态机细节待细挖） |
 | §4.2 Lostelle 救援链 | **全链出土**（含两岛商店四级、PC 储存箱禁用发现、粉末罐勘误） |
+| §4.7–4.14 其余支线 | 批量核实完成（§4.12 Trainer Hill 证伪删除；§4.9/4.7 细节待挖；giveegg 等新指令入册） |
 | §6 联机 | 仅清单 |
