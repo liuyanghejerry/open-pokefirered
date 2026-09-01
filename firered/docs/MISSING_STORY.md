@@ -191,8 +191,37 @@ Celio 对白分页、渡轮 NPC 状态机。
   TEAM_ROCKET_ADMIN_2、SCIENTIST_GIDEON（→ src/data/trainers.h 抄队）。
 - **门禁待核**：仓库大门的密码/旗标门在 map.json bg_events（下轮补）；
   火箭兵在门口的口令桥段与 §4.3 科学家旗的先后关系待串。
-- [ ] §4.5 六岛：DottedHole + PatternBush + AlteringCave（联动 e-Reader?）
-- [ ] §4.6 七岛：Tanoby 遗迹七室（Unown 按室分布）+ SevaultCanyon TanobyKey
+### §4.5 六岛：DottedHole（蓝宝石争夺）——主流程出土
+
+- **链路**：Ruin Valley 盲文门（对门用居合斩 → `FLAG_USED_CUT_ON_
+  RUIN_VALLEY_BRAILLE` 0x2E3，门开）→ DottedHole B1F..B4F 四层
+  同构洞窟：每层一个盲文提示（上/下/右/左——`braillemessage` 指令，
+  `Braille_Text_*`）+ 对应方向传送洞 → 最底层 **SapphireRoom**。
+- **SapphireRoom 场景**（240 行全译）：
+  拾取蓝宝石（KEY_ITEM fanfare）→ **小偷从天而降**（SE_FALL +
+  `special ShakeScreen` 3/0/12/3 参数震屏）→ 按玩家朝向四分支走位
+  （源码自称 redundant——同一动作×4 朝向）→ 抢走 Sapphire
+  （removeobject）→ 供词"卖给火箭队，口令是…" → 退场 →
+  **`setflag FLAG_LEARNED_YES_NAH_CHANSEY`（0x2D8）**——语义破译：
+  这就是**五岛仓库门密码"YES NAH CHANSEY"的知情旗**，串起 §4.4 门禁。
+- **引擎需求**：盲文对象（braillemessage 只读文本）、方向传送洞、
+  震屏特调（ShakeScreen 参数化）、对象从天而降入场、按朝向分支
+  走位（我方已有 sight 仪式同类）。
+
+### §4.6 七岛：Tanoby 遗迹（TanobyKey + 七室 Unown）
+
+- **TanobyKey**（SevaultCanyon，130 行全译）：7 开关谜题——每开关
+  独立闩锁（VAR_TEMP_1..7 = 100）+ 计数器 `NUM_SWITCHES_PRESSED`
+  （VAR_TEMP_8）；每次按下 SE_TRUCK_MOVE + ShakeScreen(1,1,8,3)；
+  集齐 7 → 双重渐强震屏 + LAVARIDGE 落洞音 →
+  **`setflag FLAG_SYS_UNLOCKED_TANOBY_RUINS`**。
+  重入时 `setobjectxyperm` 把 7 块巨石摆到"钥匙孔"解位。
+- **七室**（Monean/Liptoo/Weepth/Dilford/Scufib/Rixy/Viapois）：
+  每室脚本仅 ON_TRANSITION → `setworldmapflag` + `EventScript_
+  TryDarkenRuins`（暗室效果）；解锁后 Unown 按室出没（每室一种
+  形态分布——遭遇表实现期抄）；心形鳞片隐藏道具 ×4（+64..67）。
+- **引擎需求**：多开关闩锁谜题（复用压板/推石持久思路）、暗室
+  调色效果、遗迹 Unown 遭遇表。
 - [ ] §4.7 LostCave 14 室（怪力后轮 + Susie?）
 - [ ] §4.8 Resolution Pillar（TM42）、Water Path 民家（Togepi Egg/Nest Ball）
 - [ ] §4.9 Cape Brink 终极招教学 + Move Tutor（主大陆推进后）
@@ -304,6 +333,8 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §7 机制级新发现 | Deoxys 覆写 / Lati@s 游走 / RETURN 交叉验证 |
 | §4.3 Icefall Cave | 主流程出土（瀑布进入/碎冰机制/Lorelei 场景/科学家旗） |
 | §4.4 Rocket Warehouse | 全本出土（Gideon/Admin×2/清场旗/重入箭头/名士卡钩子） |
+| §4.5 DottedHole | 主流程出土（盲文门/四层方向洞/小偷夺蓝宝石/口令旗破译） |
+| §4.6 Tanoby 遗迹 | 全出土（7 开关谜题/暗室/Unown 分布待抄遭遇表） |
 | §4.1 三岛自行车帮 | 主流程出土（4 幕状态机细节待细挖） |
 | §4.2 Lostelle 救援链 | **全链出土**（含两岛商店四级、PC 储存箱禁用发现、粉末罐勘误） |
 | §6 联机 | 仅清单 |
