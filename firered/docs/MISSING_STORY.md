@@ -102,8 +102,50 @@ Celio 对白分页、渡轮 NPC 状态机。
 
 - [ ] §4.1 三岛：自行车帮（Bikers）+ Bond Bridge
 - [ ] §4.2 两岛：Lostelle 救援（Berry Forest 内 SmallPT? 王者证?）+ 商店扩建
-- [ ] §4.3 四岛：IcefallCave Lorelei + 火箭杂兵
-- [ ] §4.4 五岛：RocketWarehouse 双阶段（密码门/管理器 Athena?）
+### §4.3 四岛：Icefall Cave（Lorelei 被围）——主流程出土
+
+- **图**：Entrance / 1F / B1F / Back（Back 需 **HM07 瀑布** 上瀑进入）。
+- **新机制 A｜碎冰层**：1F 薄冰按步碎裂/踏破——`src/field_tasks.c:51`
+  `sIcefallCaveIceCoords[]` 坐标表 + `IcefallCaveIcePerStepCallback`
+  （STEP_CB_ICE 注册于 field_tasks）+ `SetIcefallCaveCrackedIceMetatiles`
+  进图重铺。我方无此 per-step 场效机制。
+- **场景**（`IcefallCave_Back/scripts.inc` 全出土）：三枚火箭对象
+  （map.json 常态旗 `FLAG_HIDE_ICEFALL_CAVE_ROCKETS`=0x08D）各自挂
+  同一场景脚本（对话即触发）：Lorelei 对峙对白 → 惊叹号+逼近走位 →
+  `trainerbattle_no_intro TRAINER_TEAM_ROCKET_GRUNT_45` → Lorelei
+  放 Lapras 威慑（cry） → 火箭供出"五岛仓库" → 三人退场
+  （removeobject）→ Lorelei 致谢。
+  - **连锁旗**：`setflag FLAG_HIDE_RUIN_VALLEY_SCIENTIST`（六岛
+    Ruin Valley 科学家退场——仓库密码链待核）、
+    `clearflag FLAG_HIDE_LORELEI_IN_HER_HOUSE`（Lorelei 回四岛家）、
+    `VAR_MAP_SCENE_ICEFALL_CAVE_BACK=1`（ON_TRANSITION 据此隐藏
+    Lorelei；此后她的对象脚本只剩致谢一句）。
+  - **待考**：0x08D 全库无 setflag——火箭战后重入的持久隐藏在原版
+    如何达成存疑（removeobject 非持久）。我方实现用持久旗即可。
+- Lorelei 前置对话（她家/一岛）与进入 Back 的瀑布使用点待细挖。
+
+### §4.4 五岛：Rocket Warehouse——主流程出土
+
+- **脚本**（173 行全读）：
+  - ON_LOAD：若 `TRAINER_TEAM_ROCKET_ADMIN` 已败 → `setmetatile`
+    (26,20)/(27,20) 换 Arrow_Up 图块（**重入捷径**）——需要 metatile
+    运行时覆写 + 持久化。
+  - **Gideon**（ Scientists）：`trainerbattle_single
+    TRAINER_SCIENTIST_GIDEON` → 败后 `setflag FLAG_RECOVERED_SAPPHIRE`
+    + `giveitem ITEM_SAPPHIRE`；若 `FLAG_SYS_CAN_LINK_WITH_RS` 已置
+    → 追加"红发少年"对话 + `famechecker FAMECHECKER_GIOVANNI, 5`
+    （**名士卡系统钩子**——我方无 FameChecker）。
+  - **Admin1**：战败后按玩家 X 坐标分支走位到开关 → SE_PIN →
+    SetArrowsForReEntry → `special DrawWholeMapView` 全图重绘 →
+    "以后可以从这边回来"。
+  - **Admin2**：战败 → removeobject×4（两 Grunt+双 Admin）→
+    `setflag FLAG_HIDE_FIVE_ISLAND_ROCKETS`（持久清场）→
+    scene=1 + `FLAG_DEFEATED_ROCKETS_IN_WAREHOUSE`。
+  - 笼子（未解=宝可梦被关/解后=逃逸）、电脑（告示文本）。
+- **训练家 id**：TEAM_ROCKET_GRUNT_42/47/48、TEAM_ROCKET_ADMIN、
+  TEAM_ROCKET_ADMIN_2、SCIENTIST_GIDEON（→ src/data/trainers.h 抄队）。
+- **门禁待核**：仓库大门的密码/旗标门在 map.json bg_events（下轮补）；
+  火箭兵在门口的口令桥段与 §4.3 科学家旗的先后关系待串。
 - [ ] §4.5 六岛：DottedHole + PatternBush + AlteringCave（联动 e-Reader?）
 - [ ] §4.6 七岛：Tanoby 遗迹七室（Unown 按室分布）+ SevaultCanyon TanobyKey
 - [ ] §4.7 LostCave 14 室（怪力后轮 + Susie?）
@@ -179,11 +221,11 @@ Celio 对白分页、渡轮 NPC 状态机。
 - **引擎需求**：三角谜题状态机（对象瞬移序列+步数计数）、对象图
   运行时替换、破坏岩石场效、传说战结局机（同上）。
 
-### §5.3 Old Sea Map / 南岛（待挖）
+### §5.3 Old Sea Map / 南岛（**定案：FRLG 死码**）
 
-- 发放旗 `FLAG_RECEIVED_OLD_SEA_MAP` 0x2A9 在 mystery_gift 表中存在，
-  但 FRLG 无对应地图目录——消费端是否存在待 Ghidra 查旗标读点；
-  若死码则在文档定稿时标"不实现（原版即未启用）"。
+- **已定案**：`mystery_gift.c:33` 原文注释 `FLAG_RECEIVED_OLD_SEA_MAP,
+  // Not used until Emerald`——FRLG 内无消费端（无地图目录、无脚本
+  读点）。结论：**不实现**，文档留档即可。
 - Lati@s 游走战：触发链（HOF 后）、遭遇旗标、游走刷新算法待挖
   （battle 主循环 / roamers 相关源码）。
 
@@ -213,8 +255,9 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §1–3 清单/旗标/主线链 | 初稿（本轮） |
 | §5.1 Navel Rock | 主流程出土（Lugia 侧逐行待抄） |
 | §5.2 Birth Island | 主流程出土（谜题 90 行实现期抄） |
-| §5.3 Old Sea Map | 待挖 |
-| §7 机制级新发现 | Deoxys 覆写 / Lati@s 游走 / RETURN 交叉验证（本轮） |
-| §4.1–4.14 支线 | 待挖 |
-| §5.1–5.3 票务事件 | 待挖 |
+| §5.3 Old Sea Map | **定案：FRLG 死码**（mystery_gift.c:33 "Not used until Emerald"）——不实现 |
+| §7 机制级新发现 | Deoxys 覆写 / Lati@s 游走 / RETURN 交叉验证 |
+| §4.3 Icefall Cave | 主流程出土（瀑布进入/碎冰机制/Lorelei 场景/科学家旗） |
+| §4.4 Rocket Warehouse | 全本出土（Gideon/Admin×2/清场旗/重入箭头/名士卡钩子） |
+| §4.1–4.2/4.5–4.14 支线 | 待挖 |
 | §6 联机 | 仅清单 |
