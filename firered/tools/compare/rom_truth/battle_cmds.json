@@ -1,0 +1,1242 @@
+[
+ {
+  "i": 0,
+  "name": "Cmd_attackcanceler",
+  "addr": "0x0801D760"
+ },
+ {
+  "i": 1,
+  "name": "Cmd_accuracycheck",
+  "addr": "0x0801DDC4"
+ },
+ {
+  "i": 2,
+  "name": "Cmd_attackstring",
+  "addr": "0x0801E1D8"
+ },
+ {
+  "i": 3,
+  "name": "Cmd_ppreduce",
+  "addr": "0x0801E22C"
+ },
+ {
+  "i": 4,
+  "name": "Cmd_critcalc",
+  "addr": "0x0801E408"
+ },
+ {
+  "i": 5,
+  "name": "Cmd_damagecalc",
+  "addr": "0x0801E59C"
+ },
+ {
+  "i": 6,
+  "name": "Cmd_typecalc",
+  "addr": "0x0801E848"
+ },
+ {
+  "i": 7,
+  "name": "Cmd_adjustnormaldamage",
+  "addr": "0x0801F104"
+ },
+ {
+  "i": 8,
+  "name": "Cmd_adjustnormaldamage2",
+  "addr": "0x0801F2B4"
+ },
+ {
+  "i": 9,
+  "name": "Cmd_attackanimation",
+  "addr": "0x0801F440"
+ },
+ {
+  "i": 10,
+  "name": "Cmd_waitanimation",
+  "addr": "0x0801F588"
+ },
+ {
+  "i": 11,
+  "name": "Cmd_healthbarupdate",
+  "addr": "0x0801F5A8"
+ },
+ {
+  "i": 12,
+  "name": "Cmd_datahpupdate",
+  "addr": "0x0801F684"
+ },
+ {
+  "i": 13,
+  "name": "Cmd_critmessage",
+  "addr": "0x0801FA7C"
+ },
+ {
+  "i": 14,
+  "name": "Cmd_effectivenesssound",
+  "addr": "0x0801FAD0"
+ },
+ {
+  "i": 15,
+  "name": "Cmd_resultmessage",
+  "addr": "0x0801FBA0"
+ },
+ {
+  "i": 16,
+  "name": "Cmd_printstring",
+  "addr": "0x0801FD50"
+ },
+ {
+  "i": 17,
+  "name": "Cmd_printselectionstring",
+  "addr": "0x0801FD90"
+ },
+ {
+  "i": 18,
+  "name": "Cmd_waitmessage",
+  "addr": "0x0801FDD4"
+ },
+ {
+  "i": 19,
+  "name": "Cmd_printfromtable",
+  "addr": "0x0801FE30"
+ },
+ {
+  "i": 20,
+  "name": "Cmd_printselectionstringfromtable",
+  "addr": "0x0801FE84"
+ },
+ {
+  "i": 21,
+  "name": "Cmd_seteffectwithchance",
+  "addr": "0x08021124"
+ },
+ {
+  "i": 22,
+  "name": "Cmd_seteffectprimary",
+  "addr": "0x08021210"
+ },
+ {
+  "i": 23,
+  "name": "Cmd_seteffectsecondary",
+  "addr": "0x08021220"
+ },
+ {
+  "i": 24,
+  "name": "Cmd_clearstatusfromeffect",
+  "addr": "0x08021230"
+ },
+ {
+  "i": 25,
+  "name": "Cmd_tryfaintmon",
+  "addr": "0x080212AC"
+ },
+ {
+  "i": 26,
+  "name": "Cmd_dofaintanimation",
+  "addr": "0x080215A0"
+ },
+ {
+  "i": 27,
+  "name": "Cmd_cleareffectsonfaint",
+  "addr": "0x080215DC"
+ },
+ {
+  "i": 28,
+  "name": "Cmd_jumpifstatus",
+  "addr": "0x08021640"
+ },
+ {
+  "i": 29,
+  "name": "Cmd_jumpifstatus2",
+  "addr": "0x080216B8"
+ },
+ {
+  "i": 30,
+  "name": "Cmd_jumpifability",
+  "addr": "0x08021730"
+ },
+ {
+  "i": 31,
+  "name": "Cmd_jumpifsideaffecting",
+  "addr": "0x08021818"
+ },
+ {
+  "i": 32,
+  "name": "Cmd_jumpifstat",
+  "addr": "0x08021890"
+ },
+ {
+  "i": 33,
+  "name": "Cmd_jumpifstatus3condition",
+  "addr": "0x08021988"
+ },
+ {
+  "i": 34,
+  "name": "Cmd_jumpiftype",
+  "addr": "0x08021A0C"
+ },
+ {
+  "i": 35,
+  "name": "Cmd_getexp",
+  "addr": "0x08021A68"
+ },
+ {
+  "i": 36,
+  "name": "Cmd_checkteamslost",
+  "addr": "0x080223F8"
+ },
+ {
+  "i": 37,
+  "name": "Cmd_movevaluescleanup",
+  "addr": "0x080225D8"
+ },
+ {
+  "i": 38,
+  "name": "Cmd_setmultihit",
+  "addr": "0x080225F0"
+ },
+ {
+  "i": 39,
+  "name": "Cmd_decrementmultihit",
+  "addr": "0x08022608"
+ },
+ {
+  "i": 40,
+  "name": "Cmd_goto",
+  "addr": "0x08022650"
+ },
+ {
+  "i": 41,
+  "name": "Cmd_jumpifbyte",
+  "addr": "0x08022670"
+ },
+ {
+  "i": 42,
+  "name": "Cmd_jumpifhalfword",
+  "addr": "0x08022710"
+ },
+ {
+  "i": 43,
+  "name": "Cmd_jumpifword",
+  "addr": "0x080227B8"
+ },
+ {
+  "i": 44,
+  "name": "Cmd_jumpifarrayequal",
+  "addr": "0x0802286C"
+ },
+ {
+  "i": 45,
+  "name": "Cmd_jumpifarraynotequal",
+  "addr": "0x080228F4"
+ },
+ {
+  "i": 46,
+  "name": "Cmd_setbyte",
+  "addr": "0x08022978"
+ },
+ {
+  "i": 47,
+  "name": "Cmd_addbyte",
+  "addr": "0x080229A0"
+ },
+ {
+  "i": 48,
+  "name": "Cmd_subbyte",
+  "addr": "0x080229CC"
+ },
+ {
+  "i": 49,
+  "name": "Cmd_copyarray",
+  "addr": "0x080229F8"
+ },
+ {
+  "i": 50,
+  "name": "Cmd_copyarraywithindex",
+  "addr": "0x08022A4C"
+ },
+ {
+  "i": 51,
+  "name": "Cmd_orbyte",
+  "addr": "0x08022AB8"
+ },
+ {
+  "i": 52,
+  "name": "Cmd_orhalfword",
+  "addr": "0x08022AE4"
+ },
+ {
+  "i": 53,
+  "name": "Cmd_orword",
+  "addr": "0x08022B1C"
+ },
+ {
+  "i": 54,
+  "name": "Cmd_bicbyte",
+  "addr": "0x08022B60"
+ },
+ {
+  "i": 55,
+  "name": "Cmd_bichalfword",
+  "addr": "0x08022B8C"
+ },
+ {
+  "i": 56,
+  "name": "Cmd_bicword",
+  "addr": "0x08022BC4"
+ },
+ {
+  "i": 57,
+  "name": "Cmd_pause",
+  "addr": "0x08022C08"
+ },
+ {
+  "i": 58,
+  "name": "Cmd_waitstate",
+  "addr": "0x08022C48"
+ },
+ {
+  "i": 59,
+  "name": "Cmd_healthbar_update",
+  "addr": "0x08022C68"
+ },
+ {
+  "i": 60,
+  "name": "Cmd_return",
+  "addr": "0x08022CC0"
+ },
+ {
+  "i": 61,
+  "name": "Cmd_end",
+  "addr": "0x08022CCC"
+ },
+ {
+  "i": 62,
+  "name": "Cmd_end2",
+  "addr": "0x08022CEC"
+ },
+ {
+  "i": 63,
+  "name": "Cmd_end3",
+  "addr": "0x08022D04"
+ },
+ {
+  "i": 64,
+  "name": "Cmd_jumpifaffectedbyprotect",
+  "addr": "0x0801DBA0"
+ },
+ {
+  "i": 65,
+  "name": "Cmd_call",
+  "addr": "0x08022D40"
+ },
+ {
+  "i": 66,
+  "name": "Cmd_jumpiftype2",
+  "addr": "0x08022D70"
+ },
+ {
+  "i": 67,
+  "name": "Cmd_jumpifabilitypresent",
+  "addr": "0x08022DCC"
+ },
+ {
+  "i": 68,
+  "name": "Cmd_endselectionscript",
+  "addr": "0x08022E18"
+ },
+ {
+  "i": 69,
+  "name": "Cmd_playanimation",
+  "addr": "0x08022E34"
+ },
+ {
+  "i": 70,
+  "name": "Cmd_playanimation_var",
+  "addr": "0x08022EF4"
+ },
+ {
+  "i": 71,
+  "name": "Cmd_setgraphicalstatchangevalues",
+  "addr": "0x08022FC0"
+ },
+ {
+  "i": 72,
+  "name": "Cmd_playstatchangeanimation",
+  "addr": "0x0802301C"
+ },
+ {
+  "i": 73,
+  "name": "Cmd_moveend",
+  "addr": "0x08023210"
+ },
+ {
+  "i": 74,
+  "name": "Cmd_typecalc2",
+  "addr": "0x08023C38"
+ },
+ {
+  "i": 75,
+  "name": "Cmd_returnatktoball",
+  "addr": "0x08023E88"
+ },
+ {
+  "i": 76,
+  "name": "Cmd_getswitchedmondata",
+  "addr": "0x08023ED8"
+ },
+ {
+  "i": 77,
+  "name": "Cmd_switchindataupdate",
+  "addr": "0x08023F48"
+ },
+ {
+  "i": 78,
+  "name": "Cmd_switchinanim",
+  "addr": "0x080240D4"
+ },
+ {
+  "i": 79,
+  "name": "Cmd_jumpifcantswitch",
+  "addr": "0x0802418C"
+ },
+ {
+  "i": 80,
+  "name": "Cmd_openpartyscreen",
+  "addr": "0x080243EC"
+ },
+ {
+  "i": 81,
+  "name": "Cmd_switchhandleorder",
+  "addr": "0x08024C48"
+ },
+ {
+  "i": 82,
+  "name": "Cmd_switchineffects",
+  "addr": "0x08024E38"
+ },
+ {
+  "i": 83,
+  "name": "Cmd_trainerslidein",
+  "addr": "0x080250DC"
+ },
+ {
+  "i": 84,
+  "name": "Cmd_playse",
+  "addr": "0x0802511C"
+ },
+ {
+  "i": 85,
+  "name": "Cmd_fanfare",
+  "addr": "0x08025158"
+ },
+ {
+  "i": 86,
+  "name": "Cmd_playfaintcry",
+  "addr": "0x08025194"
+ },
+ {
+  "i": 87,
+  "name": "Cmd_endlinkbattle",
+  "addr": "0x080251C4"
+ },
+ {
+  "i": 88,
+  "name": "Cmd_returntoball",
+  "addr": "0x080251FC"
+ },
+ {
+  "i": 89,
+  "name": "Cmd_handlelearnnewmove",
+  "addr": "0x08025230"
+ },
+ {
+  "i": 90,
+  "name": "Cmd_yesnoboxlearnmove",
+  "addr": "0x0802537C"
+ },
+ {
+  "i": 91,
+  "name": "Cmd_yesnoboxstoplearningmove",
+  "addr": "0x080256E0"
+ },
+ {
+  "i": 92,
+  "name": "Cmd_hitanimation",
+  "addr": "0x0802581C"
+ },
+ {
+  "i": 93,
+  "name": "Cmd_getmoneyreward",
+  "addr": "0x080258AC"
+ },
+ {
+  "i": 94,
+  "name": "Cmd_updatebattlermoves",
+  "addr": "0x08025A70"
+ },
+ {
+  "i": 95,
+  "name": "Cmd_swapattackerwithtarget",
+  "addr": "0x08025B24"
+ },
+ {
+  "i": 96,
+  "name": "Cmd_incrementgamestat",
+  "addr": "0x08025B74"
+ },
+ {
+  "i": 97,
+  "name": "Cmd_drawpartystatussummary",
+  "addr": "0x08025BA4"
+ },
+ {
+  "i": 98,
+  "name": "Cmd_hidepartystatussummary",
+  "addr": "0x08025C6C"
+ },
+ {
+  "i": 99,
+  "name": "Cmd_jumptocalledmove",
+  "addr": "0x08025C9C"
+ },
+ {
+  "i": 100,
+  "name": "Cmd_statusanimation",
+  "addr": "0x08025D00"
+ },
+ {
+  "i": 101,
+  "name": "Cmd_status2animation",
+  "addr": "0x08025D90"
+ },
+ {
+  "i": 102,
+  "name": "Cmd_chosenstatusanimation",
+  "addr": "0x08025E38"
+ },
+ {
+  "i": 103,
+  "name": "Cmd_yesnobox",
+  "addr": "0x08025ECC"
+ },
+ {
+  "i": 104,
+  "name": "Cmd_cancelallactions",
+  "addr": "0x08025FA8"
+ },
+ {
+  "i": 105,
+  "name": "Cmd_adjustsetdamage",
+  "addr": "0x08025FE0"
+ },
+ {
+  "i": 106,
+  "name": "Cmd_removeitem",
+  "addr": "0x0802615C"
+ },
+ {
+  "i": 107,
+  "name": "Cmd_atknameinbuff1",
+  "addr": "0x080261CC"
+ },
+ {
+  "i": 108,
+  "name": "Cmd_drawlvlupbox",
+  "addr": "0x08026208"
+ },
+ {
+  "i": 109,
+  "name": "Cmd_resetsentmonsvalue",
+  "addr": "0x080267D8"
+ },
+ {
+  "i": 110,
+  "name": "Cmd_setatktoplayer0",
+  "addr": "0x080267F0"
+ },
+ {
+  "i": 111,
+  "name": "Cmd_makevisible",
+  "addr": "0x08026810"
+ },
+ {
+  "i": 112,
+  "name": "Cmd_recordlastability",
+  "addr": "0x08026844"
+ },
+ {
+  "i": 113,
+  "name": "Cmd_buffermovetolearn",
+  "addr": "0x080268A0"
+ },
+ {
+  "i": 114,
+  "name": "Cmd_jumpifplayerran",
+  "addr": "0x080268B8"
+ },
+ {
+  "i": 115,
+  "name": "Cmd_hpthresholds",
+  "addr": "0x080268FC"
+ },
+ {
+  "i": 116,
+  "name": "Cmd_hpthresholds2",
+  "addr": "0x080269A8"
+ },
+ {
+  "i": 117,
+  "name": "Cmd_useitemonopponent",
+  "addr": "0x08026A58"
+ },
+ {
+  "i": 118,
+  "name": "Cmd_various",
+  "addr": "0x08026AB0"
+ },
+ {
+  "i": 119,
+  "name": "Cmd_setprotectlike",
+  "addr": "0x08026F68"
+ },
+ {
+  "i": 120,
+  "name": "Cmd_tryexplosion",
+  "addr": "0x080270A4"
+ },
+ {
+  "i": 121,
+  "name": "Cmd_setatkhptozero",
+  "addr": "0x080271C0"
+ },
+ {
+  "i": 122,
+  "name": "Cmd_jumpifnexttargetvalid",
+  "addr": "0x08027220"
+ },
+ {
+  "i": 123,
+  "name": "Cmd_tryhealhalfhealth",
+  "addr": "0x080272C4"
+ },
+ {
+  "i": 124,
+  "name": "Cmd_trymirrormove",
+  "addr": "0x08027340"
+ },
+ {
+  "i": 125,
+  "name": "Cmd_setrain",
+  "addr": "0x080274A8"
+ },
+ {
+  "i": 126,
+  "name": "Cmd_setreflect",
+  "addr": "0x080274FC"
+ },
+ {
+  "i": 127,
+  "name": "Cmd_setseeded",
+  "addr": "0x080275C8"
+ },
+ {
+  "i": 128,
+  "name": "Cmd_manipulatedamage",
+  "addr": "0x08027688"
+ },
+ {
+  "i": 129,
+  "name": "Cmd_trysetrest",
+  "addr": "0x08027708"
+ },
+ {
+  "i": 130,
+  "name": "Cmd_jumpifnotfirstturn",
+  "addr": "0x080277D8"
+ },
+ {
+  "i": 131,
+  "name": "Cmd_nop",
+  "addr": "0x08027820"
+ },
+ {
+  "i": 132,
+  "name": "Cmd_jumpifcantmakeasleep",
+  "addr": "0x080278CC"
+ },
+ {
+  "i": 133,
+  "name": "Cmd_stockpile",
+  "addr": "0x08027948"
+ },
+ {
+  "i": 134,
+  "name": "Cmd_stockpiletobasedamage",
+  "addr": "0x080279C4"
+ },
+ {
+  "i": 135,
+  "name": "Cmd_stockpiletohpheal",
+  "addr": "0x08027AE4"
+ },
+ {
+  "i": 136,
+  "name": "Cmd_negativedamage",
+  "addr": "0x08027BC8"
+ },
+ {
+  "i": 137,
+  "name": "Cmd_statbuffchange",
+  "addr": "0x08028080"
+ },
+ {
+  "i": 138,
+  "name": "Cmd_normalisebuffs",
+  "addr": "0x080280CC"
+ },
+ {
+  "i": 139,
+  "name": "Cmd_setbide",
+  "addr": "0x08028120"
+ },
+ {
+  "i": 140,
+  "name": "Cmd_confuseifrepeatingattackends",
+  "addr": "0x08028190"
+ },
+ {
+  "i": 141,
+  "name": "Cmd_setmultihitcounter",
+  "addr": "0x080281D0"
+ },
+ {
+  "i": 142,
+  "name": "Cmd_initmultihitstring",
+  "addr": "0x0802821C"
+ },
+ {
+  "i": 143,
+  "name": "Cmd_forcerandomswitch",
+  "addr": "0x0802830C"
+ },
+ {
+  "i": 144,
+  "name": "Cmd_tryconversiontypechange",
+  "addr": "0x08028604"
+ },
+ {
+  "i": 145,
+  "name": "Cmd_givepaydaymoney",
+  "addr": "0x080287A8"
+ },
+ {
+  "i": 146,
+  "name": "Cmd_setlightscreen",
+  "addr": "0x0802883C"
+ },
+ {
+  "i": 147,
+  "name": "Cmd_tryKO",
+  "addr": "0x08028908"
+ },
+ {
+  "i": 148,
+  "name": "Cmd_damagetohalftargethp",
+  "addr": "0x08028C5C"
+ },
+ {
+  "i": 149,
+  "name": "Cmd_setsandstorm",
+  "addr": "0x08028C98"
+ },
+ {
+  "i": 150,
+  "name": "Cmd_weatherdamage",
+  "addr": "0x08028CF0"
+ },
+ {
+  "i": 151,
+  "name": "Cmd_tryinfatuating",
+  "addr": "0x08028E90"
+ },
+ {
+  "i": 152,
+  "name": "Cmd_updatestatusicon",
+  "addr": "0x08029048"
+ },
+ {
+  "i": 153,
+  "name": "Cmd_setmist",
+  "addr": "0x080291D0"
+ },
+ {
+  "i": 154,
+  "name": "Cmd_setfocusenergy",
+  "addr": "0x08029278"
+ },
+ {
+  "i": 155,
+  "name": "Cmd_transformdataexecution",
+  "addr": "0x080292D4"
+ },
+ {
+  "i": 156,
+  "name": "Cmd_setsubstitute",
+  "addr": "0x08029474"
+ },
+ {
+  "i": 157,
+  "name": "Cmd_mimicattackcopy",
+  "addr": "0x08029578"
+ },
+ {
+  "i": 158,
+  "name": "Cmd_metronome",
+  "addr": "0x08029754"
+ },
+ {
+  "i": 159,
+  "name": "Cmd_dmgtolevel",
+  "addr": "0x080297FC"
+ },
+ {
+  "i": 160,
+  "name": "Cmd_psywavedamageeffect",
+  "addr": "0x0802982C"
+ },
+ {
+  "i": 161,
+  "name": "Cmd_counterdamagecalculator",
+  "addr": "0x08029880"
+ },
+ {
+  "i": 162,
+  "name": "Cmd_mirrorcoatdamagecalculator",
+  "addr": "0x08029978"
+ },
+ {
+  "i": 163,
+  "name": "Cmd_disablelastusedattack",
+  "addr": "0x08029A70"
+ },
+ {
+  "i": 164,
+  "name": "Cmd_trysetencore",
+  "addr": "0x08029BB4"
+ },
+ {
+  "i": 165,
+  "name": "Cmd_painsplitdmgcalc",
+  "addr": "0x08029CE8"
+ },
+ {
+  "i": 166,
+  "name": "Cmd_settypetorandomresistance",
+  "addr": "0x08029DAC"
+ },
+ {
+  "i": 167,
+  "name": "Cmd_setalwayshitflag",
+  "addr": "0x08029FAC"
+ },
+ {
+  "i": 168,
+  "name": "Cmd_copymovepermanently",
+  "addr": "0x0802A004"
+ },
+ {
+  "i": 169,
+  "name": "Cmd_trychoosesleeptalkmove",
+  "addr": "0x0802A290"
+ },
+ {
+  "i": 170,
+  "name": "Cmd_setdestinybond",
+  "addr": "0x0802A3C8"
+ },
+ {
+  "i": 171,
+  "name": "Cmd_trysetdestinybondtohappen",
+  "addr": "0x0802A458"
+ },
+ {
+  "i": 172,
+  "name": "Cmd_remaininghptopower",
+  "addr": "0x0802A470"
+ },
+ {
+  "i": 173,
+  "name": "Cmd_tryspiteppreduce",
+  "addr": "0x0802A4D8"
+ },
+ {
+  "i": 174,
+  "name": "Cmd_healpartystatus",
+  "addr": "0x0802A6B0"
+ },
+ {
+  "i": 175,
+  "name": "Cmd_cursetarget",
+  "addr": "0x0802A994"
+ },
+ {
+  "i": 176,
+  "name": "Cmd_trysetspikes",
+  "addr": "0x0802AA18"
+ },
+ {
+  "i": 177,
+  "name": "Cmd_setforesight",
+  "addr": "0x0802AAA4"
+ },
+ {
+  "i": 178,
+  "name": "Cmd_trysetperishsong",
+  "addr": "0x0802AAD4"
+ },
+ {
+  "i": 179,
+  "name": "Cmd_rolloutdamagecalculation",
+  "addr": "0x0802AB8C"
+ },
+ {
+  "i": 180,
+  "name": "Cmd_jumpifconfusedandstatmaxed",
+  "addr": "0x0802AD08"
+ },
+ {
+  "i": 181,
+  "name": "Cmd_furycuttercalc",
+  "addr": "0x0802AD70"
+ },
+ {
+  "i": 182,
+  "name": "Cmd_friendshiptodamagecalculation",
+  "addr": "0x0802AE24"
+ },
+ {
+  "i": 183,
+  "name": "Cmd_presentdamagecalculation",
+  "addr": "0x0802AEA8"
+ },
+ {
+  "i": 184,
+  "name": "Cmd_setsafeguard",
+  "addr": "0x0802AF74"
+ },
+ {
+  "i": 185,
+  "name": "Cmd_magnitudedamagecalculation",
+  "addr": "0x0802B01C"
+ },
+ {
+  "i": 186,
+  "name": "Cmd_jumpifnopursuitswitchdmg",
+  "addr": "0x0802B140"
+ },
+ {
+  "i": 187,
+  "name": "Cmd_setsunny",
+  "addr": "0x0802B2D4"
+ },
+ {
+  "i": 188,
+  "name": "Cmd_maxattackhalvehp",
+  "addr": "0x0802B32C"
+ },
+ {
+  "i": 189,
+  "name": "Cmd_copyfoestats",
+  "addr": "0x0802B3AC"
+ },
+ {
+  "i": 190,
+  "name": "Cmd_rapidspinfree",
+  "addr": "0x0802B3F4"
+ },
+ {
+  "i": 191,
+  "name": "Cmd_setdefensecurlbit",
+  "addr": "0x0802B540"
+ },
+ {
+  "i": 192,
+  "name": "Cmd_recoverbasedonsunlight",
+  "addr": "0x0802B570"
+ },
+ {
+  "i": 193,
+  "name": "Cmd_hiddenpowercalc",
+  "addr": "0x0802B678"
+ },
+ {
+  "i": 194,
+  "name": "Cmd_selectfirstvalidtarget",
+  "addr": "0x0802B774"
+ },
+ {
+  "i": 195,
+  "name": "Cmd_trysetfutureattack",
+  "addr": "0x0802B7E8"
+ },
+ {
+  "i": 196,
+  "name": "Cmd_trydobeatup",
+  "addr": "0x0802B910"
+ },
+ {
+  "i": 197,
+  "name": "Cmd_setsemiinvulnerablebit",
+  "addr": "0x0802BB20"
+ },
+ {
+  "i": 198,
+  "name": "Cmd_clearsemiinvulnerablebit",
+  "addr": "0x0802BBA4"
+ },
+ {
+  "i": 199,
+  "name": "Cmd_setminimize",
+  "addr": "0x0802BC34"
+ },
+ {
+  "i": 200,
+  "name": "Cmd_sethail",
+  "addr": "0x0802BC74"
+ },
+ {
+  "i": 201,
+  "name": "Cmd_trymemento",
+  "addr": "0x0802BCCC"
+ },
+ {
+  "i": 202,
+  "name": "Cmd_setforcedtarget",
+  "addr": "0x0802BD68"
+ },
+ {
+  "i": 203,
+  "name": "Cmd_setcharge",
+  "addr": "0x0802BDB4"
+ },
+ {
+  "i": 204,
+  "name": "Cmd_callterrainattack",
+  "addr": "0x0802BE18"
+ },
+ {
+  "i": 205,
+  "name": "Cmd_cureifburnedparalysedorpoisoned",
+  "addr": "0x0802BE8C"
+ },
+ {
+  "i": 206,
+  "name": "Cmd_settorment",
+  "addr": "0x0802BF10"
+ },
+ {
+  "i": 207,
+  "name": "Cmd_jumpifnodamage",
+  "addr": "0x0802BF68"
+ },
+ {
+  "i": 208,
+  "name": "Cmd_settaunt",
+  "addr": "0x0802BFC4"
+ },
+ {
+  "i": 209,
+  "name": "Cmd_trysethelpinghand",
+  "addr": "0x0802C038"
+ },
+ {
+  "i": 210,
+  "name": "Cmd_tryswapitems",
+  "addr": "0x0802C0E0"
+ },
+ {
+  "i": 211,
+  "name": "Cmd_trycopyability",
+  "addr": "0x0802C390"
+ },
+ {
+  "i": 212,
+  "name": "Cmd_trywish",
+  "addr": "0x0802C408"
+ },
+ {
+  "i": 213,
+  "name": "Cmd_trysetroots",
+  "addr": "0x0802C4DC"
+ },
+ {
+  "i": 214,
+  "name": "Cmd_doubledamagedealtifdamaged",
+  "addr": "0x0802C534"
+ },
+ {
+  "i": 215,
+  "name": "Cmd_setyawn",
+  "addr": "0x0802C594"
+ },
+ {
+  "i": 216,
+  "name": "Cmd_setdamagetohealthdifference",
+  "addr": "0x0802C604"
+ },
+ {
+  "i": 217,
+  "name": "Cmd_scaledamagebyhealthratio",
+  "addr": "0x0802C670"
+ },
+ {
+  "i": 218,
+  "name": "Cmd_tryswapabilities",
+  "addr": "0x0802C6D4"
+ },
+ {
+  "i": 219,
+  "name": "Cmd_tryimprison",
+  "addr": "0x0802C76C"
+ },
+ {
+  "i": 220,
+  "name": "Cmd_trysetgrudge",
+  "addr": "0x0802C874"
+ },
+ {
+  "i": 221,
+  "name": "Cmd_weightdamagecalculation",
+  "addr": "0x0802C8CC"
+ },
+ {
+  "i": 222,
+  "name": "Cmd_assistattackselect",
+  "addr": "0x0802C964"
+ },
+ {
+  "i": 223,
+  "name": "Cmd_trysetmagiccoat",
+  "addr": "0x0802CAE4"
+ },
+ {
+  "i": 224,
+  "name": "Cmd_trysetsnatch",
+  "addr": "0x0802CB68"
+ },
+ {
+  "i": 225,
+  "name": "Cmd_trygetintimidatetarget",
+  "addr": "0x0802CBE4"
+ },
+ {
+  "i": 226,
+  "name": "Cmd_switchoutabilities",
+  "addr": "0x0802CCC0"
+ },
+ {
+  "i": 227,
+  "name": "Cmd_jumpifhasnohp",
+  "addr": "0x0802CD3C"
+ },
+ {
+  "i": 228,
+  "name": "Cmd_getsecretpowereffect",
+  "addr": "0x0802CD90"
+ },
+ {
+  "i": 229,
+  "name": "Cmd_pickup",
+  "addr": "0x0802CE48"
+ },
+ {
+  "i": 230,
+  "name": "Cmd_docastformchangeanimation",
+  "addr": "0x0802CF30"
+ },
+ {
+  "i": 231,
+  "name": "Cmd_trycastformdatachange",
+  "addr": "0x0802CF98"
+ },
+ {
+  "i": 232,
+  "name": "Cmd_settypebasedhalvers",
+  "addr": "0x0802CFD8"
+ },
+ {
+  "i": 233,
+  "name": "Cmd_setweatherballtype",
+  "addr": "0x0802D090"
+ },
+ {
+  "i": 234,
+  "name": "Cmd_tryrecycleitem",
+  "addr": "0x0802D148"
+ },
+ {
+  "i": 235,
+  "name": "Cmd_settypetoterrain",
+  "addr": "0x0802D1F0"
+ },
+ {
+  "i": 236,
+  "name": "Cmd_pursuitdoubles",
+  "addr": "0x0802D2A0"
+ },
+ {
+  "i": 237,
+  "name": "Cmd_snatchsetbattlers",
+  "addr": "0x0802D364"
+ },
+ {
+  "i": 238,
+  "name": "Cmd_removelightscreenreflect",
+  "addr": "0x0802D3B8"
+ },
+ {
+  "i": 239,
+  "name": "Cmd_handleballthrow",
+  "addr": "0x0802D434"
+ },
+ {
+  "i": 240,
+  "name": "Cmd_givecaughtmon",
+  "addr": "0x0802D800"
+ },
+ {
+  "i": 241,
+  "name": "Cmd_trysetcaughtmondexflags",
+  "addr": "0x0802D95C"
+ },
+ {
+  "i": 242,
+  "name": "Cmd_displaydexinfo",
+  "addr": "0x0802D9D8"
+ },
+ {
+  "i": 243,
+  "name": "Cmd_trygivecaughtmonnick",
+  "addr": "0x0802DD38"
+ },
+ {
+  "i": 244,
+  "name": "Cmd_subattackerhpbydmg",
+  "addr": "0x0802DFBC"
+ },
+ {
+  "i": 245,
+  "name": "Cmd_removeattackerstatus1",
+  "addr": "0x0802DFEC"
+ },
+ {
+  "i": 246,
+  "name": "Cmd_finishaction",
+  "addr": "0x0802E014"
+ },
+ {
+  "i": 247,
+  "name": "Cmd_finishturn",
+  "addr": "0x0802E020"
+ }
+]
