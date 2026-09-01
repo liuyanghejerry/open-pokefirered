@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M282 ROM 锚点落定）**：282 个里程碑，357 测试全绿
+**当前状态（M283 战斗指令层全命名）**：283 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -839,6 +839,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十三轮：战斗指令层全命名 + RETURN 公式字节级验证）
+
+- [x] 283. Ghidra MCP 循环首战：从锚点到命名地图
+  - [x] **gBattleScriptingCommandsTable = 0x0825011C（248 项）**：
+      extract_battle_cmds.py 以"源码注释名 × 指针密度"双向校验提取，
+      全 248 指令命名地图 → rom_truth/battle_cmds.json
+      （Cmd_damagecalc=0x0801E59C@0x5 等）
+  - [x] **CalculateBaseDamage = 0x0803ECEC**：反编译特征吻合
+      （power@+1/chance@+6、能力等级表 0x0825DEAD、÷50+2）；
+      0x0803F174 为同体被切碎片段（1.6M 爆炸函数的产物，识别时注意）
+  - [x] **RETURN/FRUSTRATION 字节级验证**（thumb_disasm.py，
+      capstone@tools/.venv）：0x0802AE24 处 RETURN=friendship、
+      FRUSTRATION=0xFF-friendship，核心 `(x*4+x)<<1 = x*10` →
+      `bl 0x081E4018`(÷0x19=25) → gDynamicBasePower，**无钳制**——
+      与源码 battle_script_commands.c:8228 完全一致
+  - [x] **结构知识**：BattleMon stride 0x58、friendship@0x2B、
+      gBattlerAttacker@0x02023F50（反哺 bridge/trace 后续字段）
+  - [x] 方法记档：headless 分页被爆炸函数干扰→改指针表模式搜索；
+      Ghidra 对 ROM 区建函数不全→force/create_function + capstone 兜底
+  - [x] 剩余缺口招式族（BATON_PASS/BEAT_UP/MIRROR_MOVE 等）多为
+      various/moveend 子命令——沿 battle_cmds.json 相邻地址 + 参考
+      源码顺序定位（下轮）
 
 ## 里程碑（第二百八十二轮：ROM 锚点与缺口定位报告）
 

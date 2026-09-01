@@ -49,3 +49,29 @@ RAM 符号靠运行时探测，ROM 符号靠已知数据表模式搜索或 Ghidr
 - 分析完成后的下一步：`/get_xrefs_from?address=0x08250C04` 找消费
   gBattleMoves 的战斗函数群 → 按 effect 分支定位缺口招式族
   （BATON_PASS/BEAT_UP/MIRROR_MOVE 等）的 ROM 实现。
+
+## 战斗指令层（M283，已命名）
+
+| 符号 | 地址 | 验证 |
+|---|---|---|
+| `gBattleScriptingCommandsTable[]` | `0x0825011C`，248 项 | 长度恰配源码表 + 指针密度 + entry 命名 |
+| `Cmd_damagecalc`（cmd 0x5） | `0x0801E59C` | 表提取 |
+| `CalculateBaseDamage`（核心） | `0x0803ECEC` | 反编译：读 power@+1/chance@+6、能力等级表 0x0825DEAD、÷50、+2；`0x0803F174` 为被切碎的同体片段 |
+| `Cmd_friendshiptodamagecalculation`（cmd 0xB6） | `0x0802AE24` | **Thumb 逐指令验证公式**（下） |
+| `Cmd_presentdamagecalculation`（cmd 0xB7） | `0x0802AEA8` | 表提取 + 反汇编入口 |
+
+**RETURN/FRUSTRATION ROM 字节级公式**（thumb_disasm.py 逐指令核实）：
+
+- RETURN 分支：`friendship`；FRUSTRATION 分支：`0xFF - friendship`
+- 核心：`(x*4 + x) << 1` = **x*10**，`movs r1,#0x19`，`bl 0x081E4018`
+  （SWI 除法助手）→ `gDynamicBasePower = x*10/25`，**无下限钳制**
+  （f=0 → 动态威力 0；通用 min-damage=1 规则另行生效）
+- 结构知识（反哺后续工作）：`BattleMon` stride **0x58**，
+  `friendship` 偏移 **0x2B**；`gBattlerAttacker` @ `0x02023F50`
+
+工具链：`extract_battle_cmds.py`（源码注释名 × ROM 指针表 → 全 248
+指令命名地图 `rom_truth/battle_cmds.json`）、`thumb_disasm.py`
+（capstone，`tools/.venv`，不入库）。
+缺口招式族（BATON_PASS/BEAT_UP/MIRROR_MOVE 等）的下一步：这些多为
+`various`-类子命令或 move-end 分支，沿 battle_cmds.json 相邻地址 +
+参考源码顺序比对定位。
