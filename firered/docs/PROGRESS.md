@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M284 缺失剧情挖掘成文）**：284 个里程碑，357 测试全绿
+**当前状态（M285 Ghidra 工作流速查成文）**：285 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -839,6 +839,18 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十五轮：Ghidra 工作流速查成文）
+
+- [x] 285. docs/GHIDRA_WORKFLOW.md——未来会话零摸索上手逆向
+  - [x] 环境清单（brew Ghidra 12.1.3 libexec 布局/ghidra-mcp v7/
+      gba-loader 本地补丁/工具链/uv 超时）、启动连接两步、高频端点表
+  - [x] 七条实测坑：headless 静默丢结果（GUI 锁）、GBA 分析爆炸
+      （166 万垃圾函数，list 分页不可靠）、ROM 区函数缺失→
+      create_function→capstone 兜底、disassemble_bytes 误用 ARM、
+      PyGhidra 未启用、uv CDN stall、扩展双部署位
+  - [x] 工作流配方：真值→xref→反编译→重命名识别法、源码链接序
+      邻推法、capstone 直读法；锚点速引表
 
 ## 里程碑（第二百八十四轮：缺失剧情挖掘成文——七岛/南岛/票务事件）
 
