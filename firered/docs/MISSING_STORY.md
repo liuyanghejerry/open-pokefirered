@@ -100,8 +100,53 @@ Celio 对白分页、渡轮 NPC 状态机。
 
 ## 4. 支线章节目录（逐节挖掘队列）
 
-- [ ] §4.1 三岛：自行车帮（Bikers）+ Bond Bridge
-- [ ] §4.2 两岛：Lostelle 救援（Berry Forest 内 SmallPT? 王者证?）+ 商店扩建
+### §4.1 三岛：自行车帮占领 + 反抗团（主流程出土，状态机细节待细挖）
+
+- **对象体系**：BIKER1..n（占领者）vs ANTIBIKER1/2（本岛居民"反抗团"，
+  Kanto Rider Federation 口吻的港口女也是状态叙事位）。
+- **场景**（`ThreeIsland/scripts.inc`，386 行）：玩家/居民撞见 Biker
+  争吵 → `ThreeIsland_EventScript_BikerArgumentScene`（走位+左右
+  对话，`VAR_TEMP_1` 分支站位）→ 战斗驱离阶段（`VAR_MAP_SCENE_
+  THREE_ISLAND` 分 0..4 幕推进，4=自行车帮离岛）→ 抗 Bike 派居民
+  赠 **FULL_RESTORE**（`FLAG_GOT_FULL_RESTORE_FROM_THREE_ISLAND_
+  DEFENDER`，重复领取有独立分支）。
+- **状态残留**：`ThreeIsland_OnTransition`：RESCUED_LOSTELLE 已置 →
+  隐藏反抗团；scene=4 → 反抗团 movementtype 改 LOOK_AROUND。
+- **港口叙事位**（Port/scripts.inc）：女市民按两级状态分对白
+  （scene≥4 自行车帮走了 / GAME_CORNER≥2 Lostelle 找到了 / 初始
+  "我要报警"）；Port ON_TRANSITION 还 **setflag SEVII_DETOUR_FINISHED
+  + clearflag FLAG_SYS_PC_STORAGE_DISABLED**。
+- **新发现｜PC 储存箱禁用**：初访七岛期间 `FLAG_SYS_PC_STORAGE_
+  DISABLED` 是置位状态（原版防止渡假期存取箱），Port 过渡时解除——
+  我方引擎需同款门控。
+- 待细挖：scene 0→4 各幕的推进脚本（含 BondBridge 追战）、
+  Biker 对象旗位、与 Lostelle 链的先后咬合。
+
+### §4.2 两岛：Lostelle 救援链（全链出土）
+
+- **链路**：Celio 委托到达两岛（`TwoIsland_OnTransition` →
+  `FLAG_VISITED_TWO_ISLAND` 0x2A2）→ Joyful Game Corner 父亲求助
+  （ON_FRAME scene=0 触发 HelpFindLostelleScene）→ 三岛 Berry Forest
+  找 Lostelle → 回游戏中心团聚。
+- **BerryForest 核心脚本**（62 行全译）：
+  Lostelle 求助 → 惊叹/张望走位 → "它又来了" → HYPNO 啸声 →
+  **`setwildbattle SPECIES_HYPNO, 30` + `dowildbattle`**（普通野战，
+  可捕捉！）→ 致谢 → **IAPAPA_BERRY** 报酬（满包分支：改为提示
+  Berry Pouch 满——背包满不阻断剧情）→ 性别称谓
+  （`special BufferBigGuyOrBigGirlString`）→ 双 setflag（RESCUED +
+  HIDE_IN_FOREST）→ **直接 `warp MAP_TWO_ISLAND_JOYFUL_GAME_CORNER,
+  6,6` 自动送回家**。
+- **团聚**（JoyfulGameCorner）：scene=2 → ON_FRAME FoundLostelleScene
+  （父女对白）；月石事件后（0x2FB）→ ON_TRANSITION `setobjectxyperm`
+  重排父女站位 + scene=4。
+- **两岛商店**（`TwoIsland_EventScript_SetShopState`）：四级
+  （默认 → INTRODUCED → EXPANDED_1/2/3）按 RESCUED_LOSTELLE /
+  SYS_GAME_CLEAR / SYS_CAN_LINK_WITH_RS 分层解锁——商店进货表
+  随级变化（进货表在 mart 数据，实现期抄）。
+- **勘误**：`FLAG_GOT_POWDER_JAR` 0x2BB 的发放点在**华蓝市 5 号民宅**
+  （CeruleanCity_House5），不在 Berry Forest——旧记录订正。
+- **引擎需求**：Hypno 野战复用现有遇敌；跨图自动传送收尾；商店
+  多级货表；ON_FRAME 场景分派（我方已有 intro 链类似机制）。
 ### §4.3 四岛：Icefall Cave（Lorelei 被围）——主流程出土
 
 - **图**：Entrance / 1F / B1F / Back（Back 需 **HM07 瀑布** 上瀑进入）。
@@ -259,5 +304,6 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §7 机制级新发现 | Deoxys 覆写 / Lati@s 游走 / RETURN 交叉验证 |
 | §4.3 Icefall Cave | 主流程出土（瀑布进入/碎冰机制/Lorelei 场景/科学家旗） |
 | §4.4 Rocket Warehouse | 全本出土（Gideon/Admin×2/清场旗/重入箭头/名士卡钩子） |
-| §4.1–4.2/4.5–4.14 支线 | 待挖 |
+| §4.1 三岛自行车帮 | 主流程出土（4 幕状态机细节待细挖） |
+| §4.2 Lostelle 救援链 | **全链出土**（含两岛商店四级、PC 储存箱禁用发现、粉末罐勘误） |
 | §6 联机 | 仅清单 |
