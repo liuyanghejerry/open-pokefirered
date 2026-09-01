@@ -28,8 +28,9 @@ TanobyChambers 7 图、SevaultCanyon_TanobyKey、NavelRock 19 图
 PatternBush、AlteringCave、DunsparceTunnel、EmberSpa。
 
 **注意**：FRLG 没有独立 Southern Island / Faraway Island 地图目录
-（grep 全库仅文本提及）。Lati@s 为 HOF 后**游走战**；`FLAG_RECEIVED_
-OLD_SEA_MAP`(0x2A9) 在 FRLG 疑似死码——是否消费待 Ghidra 证实（§6.3）。
+（grep 全库仅文本提及）。HOF 后的游走传说实为**三圣兽**（roamer.c，
+见 §5.3）；Lati@s 未见任何遭遇/游走引用（存疑，§5.3）；
+`FLAG_RECEIVED_OLD_SEA_MAP`(0x2A9) 定案死码（§5.3）。
 
 ## 2. 剧情旗标簇（flags.h 实测编号）
 
@@ -53,7 +54,7 @@ OLD_SEA_MAP`(0x2A9) 在 FRLG 疑似死码——是否消费待 Ghidra 证实（�
 |---|---|---|
 | `FLAG_RECEIVED_AURORA_TICKET` | 0x2A7 | 极光票（→Birth Island Deoxys） |
 | `FLAG_RECEIVED_MYSTIC_TICKET` | 0x2A8 | 神秘票（→Navel Rock Lugia/Ho-Oh） |
-| `FLAG_RECEIVED_OLD_SEA_MAP` | 0x2A9 | 旧海图（远岛梦幻——FRLG 存疑，见 §1） |
+| `FLAG_RECEIVED_OLD_SEA_MAP` | 0x2A9 | 旧海图（**定案死码**，§5.3） |
 | `FLAG_SHOWN_MYSTIC/AURORA_TICKET` | 0x2F0/0x2F1 | 向水手出示（开航） |
 | `FLAG_ENABLE_SHIP_NAVEL_ROCK / _BIRTH_ISLAND` | SYS+0x4A/4B | 渡轮常驻航线 |
 | `FLAG_FOUGHT_LUGIA / HO_OH` | 0x2F2/0x2F3 | 战斗触发记录 |
@@ -63,23 +64,25 @@ OLD_SEA_MAP`(0x2A9) 在 FRLG 疑似死码——是否消费待 Ghidra 证实（�
 
 ### 支线旗标（部分）
 `FLAG_GOT_TEA`0x2A6（主大陆）之外：`FLAG_GOT_TOGEPI_EGG`0x2DA /
-`FLAG_NO_ROOM_FOR_TOGEPI_EGG`0x2DB（Water Path 民家）、
+`FLAG_NO_ROOM_FOR_TOGEPI_EGG`0x2DB（五岛 Water Labyrinth 徒步客，§4.8c）、
 `FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1`0x2D9、
 `FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE`0x2E3（DottedHole 前置）、
 `FLAG_GOT_NUGGET_FROM_DUNSPARCE_TUNNEL`0x2E2（三岛洞）、
-`FLAG_NO_ROOM_FOR_TM42_AT_MEMORIAL_PILLAR`0x2D7（Resolution Pillar）、
+`FLAG_NO_ROOM_FOR_TM42_AT_MEMORIAL_PILLAR`0x2D7（五岛 Memorial
+Pillar，§4.8a）、
 `FLAG_LEARNED_ALL_MOVES_AT_CAPE_BRINK`0x2E1 + 终极招
 `FLAG_TUTOR_FRENZY_PLANT/BLAST_BURN/HYDRO_CANNON`0x2DE–0x2E0、
 教学招 0x2C0–0x2CE（外面前辈）、`FLAG_GOT_POWDER_JAR`0x2BB
-（Berry Forest 粉末罐）、`FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_
+（华蓝市 5 号民宅，§4.2 勘误）、`FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_
 CORNER`0x2FB、`FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE`0x2FA +
 `FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION`0x2F9、
-`FLAG_LEARNED_YES_NAH_CHANSEY`0x2D8（五岛 Channel? 待核）、
+`FLAG_LEARNED_YES_NAH_CHANSEY`0x2D8（=仓库口令 YES NAH CHANSEY
+知情旗，§4.5 破译）、
 化石复活 `FLAG_REVIVED_DOME/HELIX/AMBER`0x2EC–0x2EE。
 隐藏道具簇：`FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TANOBY_RUINS_HEART_SCALE*`
 （+64..67）、TRAINER_TOWER 珍珠/树果（+185..187）等。
 
-## 3. 主线旗标链（初排，待 scripts.inc 逐图核实）
+## 3. 主线旗标链（§4/§5 各节已逐段核实）
 
 ```
 乘船到一岛（FLAG_GOT_SS_TICKET 0x234）
@@ -95,12 +98,12 @@ CORNER`0x2FB、`FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE`0x2FA +
    被 Gideon 抢走 → 五岛仓库二次战 → RECOVERED_SAPPHIRE 0x2DC
 → 双宝石交 Celio → Network Machine 完成 → 可与 Hoenn 通联（收尾）
 ```
-细节待挖：每步的地图脚本入口、门控变量（badge/count/vars）、
-Celio 对白分页、渡轮 NPC 状态机。
+细节待挖：MtEmber RubyPath 逐图、Celio 交付对白分页、渡轮 NPC
+状态机与 badge/count 门控（这些属实现期抄录级，链路本身已闭环）。
 
 ## 4. 支线章节目录（逐节挖掘队列）
 
-### §4.1 三岛：自行车帮占领 + 反抗团（主流程出土，状态机细节待细挖）
+### §4.1 三岛：自行车帮占领 + 反抗团（四幕状态机出土）
 
 - **对象体系**：BIKER1..n（占领者）vs ANTIBIKER1/2（本岛居民"反抗团"，
   Kanto Rider Federation 口吻的港口女也是状态叙事位）。
@@ -125,8 +128,8 @@ Celio 对白分页、渡轮 NPC 状态机。
 - **新发现｜PC 储存箱禁用**：初访七岛期间 `FLAG_SYS_PC_STORAGE_
   DISABLED` 是置位状态（原版防止渡假期存取箱），Port 过渡时解除——
   我方引擎需同款门控。
-- 待细挖：scene 0→4 各幕的推进脚本（含 BondBridge 追战）、
-  Biker 对象旗位、与 Lostelle 链的先后咬合。
+- 待细挖：BondBridge 追战细节、Biker 对象旗位、与 Lostelle 链的
+  先后咬合。
 
 ### §4.2 两岛：Lostelle 救援链（全链出土）
 
@@ -153,6 +156,7 @@ Celio 对白分页、渡轮 NPC 状态机。
   （CeruleanCity_House5），不在 Berry Forest——旧记录订正。
 - **引擎需求**：Hypno 野战复用现有遇敌；跨图自动传送收尾；商店
   多级货表；ON_FRAME 场景分派（我方已有 intro 链类似机制）。
+
 ### §4.3 四岛：Icefall Cave（Lorelei 被围）——主流程出土
 
 - **图**：Entrance / 1F / B1F / Back（Back 需 **HM07 瀑布** 上瀑进入）。
@@ -201,6 +205,7 @@ Celio 对白分页、渡轮 NPC 状态机。
   `DrawWholeMapView` / 否则"口令不对"。ON_LOAD 持久重铺开门态。
   完整链：§4.3 冰瀑（科学家旗）→ §4.5 DottedHole 小偷（口令旗
   0x2D8）→ Meadow 开门（0x2D6）→ §4.4 仓库内。
+
 ### §4.5 六岛：DottedHole（蓝宝石争夺）——主流程出土
 
 - **链路**：Ruin Valley 盲文门（对门用居合斩 → `FLAG_USED_CUT_ON_
@@ -232,6 +237,7 @@ Celio 对白分页、渡轮 NPC 状态机。
   形态分布——遭遇表实现期抄）；心形鳞片隐藏道具 ×4（+64..67）。
 - **引擎需求**：多开关闩锁谜题（复用压板/推石持久思路）、暗室
   调色效果、遗迹 Unown 遭遇表。
+
 ### §4.7–4.14 其余支线（批量核实）
 
 - **§4.7 LostCave**（14 室）：室结构+传送谜题；底/出口奖励点
@@ -363,9 +369,8 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
   species_info 表存 Normal 数值，计算时按版本覆写。我方表数据与 ROM
   表一致（旧审计无误），但**缺少该覆写**：我方 Deoxys 战斗种族值错误。
   Birth Island 事件（§5.2）实现时必须同修。
-- **Lati@s 游走机制**：FRLG 无南岛地图（§1），Lati@s 为 HOF 后
-  在 Kanto 随机游走的战斗（全库无 LATI 地图/NPC 特判，细节待
-  battle 主循环挖掘）。我方引擎完全无"游走宝可梦"概念——新机制。
+- **游走宝可梦机制**：我方引擎完全无此概念。FRLG 原版为三圣兽
+  （§5.3，roamer.c 全规格）；Lati@s 存疑不阻塞。
 - **EFFECT_RETURN = 121 = 0x79**：与 ROM `cmp r0,#0x79` 交叉吻合，
   M283 字节级验证闭环。
 
@@ -373,7 +378,7 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 
 | 章节 | 状态 |
 |---|---|
-| §1–3 清单/旗标/主线链 | 初稿（本轮） |
+| §1–3 清单/旗标/主线链 | 定稿（旗标簇全实测、链路经 §4/§5 逐段核实） |
 | §5.1 Navel Rock | 主流程出土（Lugia 侧逐行待抄） |
 | §5.2 Birth Island | 主流程出土（谜题 90 行实现期抄） |
 | §5.3 Old Sea Map | **定案：FRLG 死码**（mystery_gift.c:33 "Not used until Emerald"）——不实现 |
@@ -386,4 +391,32 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §4.2 Lostelle 救援链 | **全链出土**（含两岛商店四级、PC 储存箱禁用发现、粉末罐勘误） |
 | §4.7–4.14 其余支线 | 批量核实完成（§4.12 Trainer Hill 证伪删除；§4.9/4.7 细节待挖；giveegg 等新指令入册） |
 | §5.3 游走传说 | 三圣兽系统出土（roamer.c 全规格）；Lati@s 存疑留验证路径 |
+| §4.12 Trainer Hill | 证伪删除 |
 | §6 联机 | 仅清单 |
+| §9 实施映射 | 定稿 |
+
+## 9. 结论与实施映射（调研收官）
+
+**覆盖审计**：七岛主线（Celio 三段委托+双宝石）、六大岛支线、
+票务传说（Navel Rock/Birth Island）、游走传说（三圣兽）、零散支线
+（§4.7–4.14）全部有一手素材（脚本/旗标/源码行号）落账；联机边界
+（§6）明确不做规格；FRLG 死码（Old Sea Map/Trainer Hill）证伪留档。
+剩余"待细挖"项均为实现期抄录级细节（逐行走位/遭遇表/minigame 本体），
+不阻塞立项。
+
+**引擎级新需求汇总**（按章节）：
+1. 静态传说对象三件套 + seteventmon 定级传说战 + 四结局回调（§5.1/5.2）
+2. 三角谜题/7 开关闩锁/碎冰 per-step/暗室调色（§5.2/4.6/4.3）
+3. giveegg、braillemessage、setmetatile+DrawWholeMapView、震屏、
+   对象图运行时替换、跨图自动传送（§4.8c/4.5/4.4/4.2）
+4. 游走宝可梦系统（§5.3）、Deoxys 形态覆写（§7）
+5. PC 储存箱禁用门控、商店四级货表、体型记录、FameChecker（§4.1/4.2/4.8b/4.4）
+
+**建议实施分期**（工作量从小的数据/行为补丁到大子系统）：
+- 期1（数据+行为小刀）：4 flag 字段、RETURN/FRUSTRATION 接线、
+  物种体重、Deoxys 覆写（§7+ROM_ANALYSIS）
+- 期2（Celio 主线链）：一~七岛主线触发链 + 渡轮状态机 + 仓库链
+  （§3/§4.3/4.4/4.5）
+- 期3（支线包）：§4.1/4.2/4.6/4.7–4.14
+- 期4（票务传说）：Mystery Gift 发放简化（直接给票开关）+ §5.1/5.2
+- 期5（大系统）：游走宝可梦 + Trainer Tower（是否实现待用户定夺）
