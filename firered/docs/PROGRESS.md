@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M281 双通道缺口定位开跑）**：281 个里程碑，357 测试全绿
+**当前状态（M282 ROM 锚点落定）**：282 个里程碑，357 测试全绿
 （app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
@@ -839,6 +839,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十二轮：ROM 锚点与缺口定位报告）
+
+- [x] 282. 方向 A 收敛：可验证锚点 + 缺口账本成文（docs/ROM_ANALYSIS.md）
+  - [x] **gSaveBlock1Ptr = 0x0300500C 真机验证**（bridge 探测日志：
+      指向 EWRAM 02024588）→ trace.lua CONFIG.save1_ptr 落定，1:1
+      状态对比的全部前置就绪
+  - [x] **gBattleMoves[] = 0x08250C04（stride 12）**：locate_rom_tables.py
+      常量折叠（effect/type/target/flags 逐位）+ 模式搜索 + 355 条
+      全字节吻合；方法论入 docs（参考库 sym 无字面地址，数据表
+      靠模式搜索定位）
+  - [x] **缺口账本**：数据侧 4 flag 位（magic_coat 41 / snatch 44 /
+      mirror_move 269 / kings_rock 131）；行为侧 RETURN/FRUSTRATION
+      公式（battle_script_commands.c:8228，整数除法无钳制，我方未接）、
+      物种体重（pokedex_entries.h，hectograms，我方未实现）
+  - [x] **Ghidra 教训 + 重跑**：首次 headless 分析因 GUI 残留项目锁
+      checkpoint 失败静默丢结果（0 函数）——改 GUI 进程内
+      `POST /reanalyze`，analysis_status 轮询（进行中）
+  - [x] **bridge v2**：v1 在 socket 回调里 runFrame 死锁（真机确认），
+      重构为 frame 回调驱动的命令队列（tap/hold/wait/step 异步消化），
+      客户端协议不变；真机验证连接/探测/dump 正常
+  - [x] 工具：locate_rom_tables.py（stride 9..16 自适应）、
+      mgba_client.py（dump/status/done 打印）
 
 ## 里程碑（第二百八十一轮：双通道缺口定位——ROM 真值 diff + mGBA socket 桥）
 

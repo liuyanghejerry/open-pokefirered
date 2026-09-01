@@ -67,16 +67,23 @@ def main():
             resp = json.loads(read_line(sock))
             if resp.get("ok"):
                 rec = resp.get("rec")
-                extra = ("hex" in resp and f" hex[{len(resp['hex']) // 2}B]") or ""
                 if rec is not None:
                     st = rec.get("st")
                     brief = ""
                     if st:
                         brief = (f" map={st.get('map')} px={st.get('px')},"
-                                 f"{st.get('py')} mode-ish x={st.get('x')},{st.get('y')}")
+                                 f"{st.get('py')} x={st.get('x')},{st.get('y')}")
                     print(f"[f{rec.get('f')}] {line} ->{brief}")
+                elif "hex" in resp:
+                    h = resp["hex"]
+                    print(f"{line} -> {h} ({len(h) // 2}B)")
+                elif "frame" in resp:
+                    print(f"{line} -> frame={resp['frame']} rom={resp.get('rom')!r} "
+                          f"save1={resp.get('save1')}")
+                elif "frames" in resp:
+                    print(f"{line} -> done ({resp['frames']} frames)")
                 else:
-                    print(f"{line} -> ok{extra}")
+                    print(f"{line} -> ok")
             else:
                 print(f"{line} -> ERROR: {resp.get('err')}", file=sys.stderr)
                 rc = 1

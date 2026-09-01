@@ -30,9 +30,10 @@ local script_dir = (debug and debug.getinfo and debug.getinfo(1).source:match("@
 local CONFIG = {
   script = script_dir .. "/../examples/walk_smoke.txt", -- line commands
   out    = script_dir .. "/rom_trace.jsonl",               -- JSONL trace
-  -- gSaveBlock1Ptr (IWRAM). Prefer your .sym value here:
-  save1_ptr = nil,
-  candidates = { 0x0300500C, 0x03005D8C }, -- unverified fallbacks (FRLG/RSE)
+  -- gSaveBlock1Ptr (IWRAM). Verified at runtime via tools/mgba/bridge.lua:
+  --   gSaveBlock1Ptr @ 0300500C -> 02024588 (bridge probe log, M281)
+  save1_ptr = 0x0300500C,
+  candidates = { 0x0300500C, 0x03005D8C }, -- FRLG (verified) / RSE fallback
 }
 
 -- species substruct slot for type 0 (growth) by personality % 24

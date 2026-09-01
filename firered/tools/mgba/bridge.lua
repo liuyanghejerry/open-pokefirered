@@ -1,19 +1,22 @@
--- bridge.lua — mGBA socket bridge over the debug protocol (M281).
+-- bridge.lua — mGBA socket bridge over the debug protocol (M281, v2 async).
 --
 -- Same command set as trace.lua (tap/press/release/hold/wait/step/state/
--- shot/load/note) served over TCP so calibration iterations need no GUI
--- round-trips. Extras: dump ADDR LEN (hex), status, ver, quit.
+-- shot/load/note) served over TCP. v2: runFrame() from a scripting callback
+-- deadlocks the GUI — frame-advancing commands (tap/hold/wait/step) are
+-- executed via the "frame" callback instead, one queued job at a time.
+-- Extras: dump ADDR LEN (hex), save PATH, reset, status, ver, quit.
 --
 -- HOW TO RUN (mGBA >= 0.10, one manual step):
---   Tools -> Scripting... -> Load Script (this file)
+--   Tools -> Scripting... -> Load Script (this file; reload after edits)
 --   Console shows "bridge: listening on 127.0.0.1:8890".
 -- Driver: python3 tools/compare/mgba_client.py --script FILE [--exec CMD]
 --
--- Response protocol: one JSON line per command line.
---   {"ok":true,"rec":{...}}  command emitted a record (also appended to out)
---   {"ok":true}              silent command
---   {"ok":true,"hex":".."}   dump
---   {"ok":false,"err":".."}  failure (script keeps running)
+-- Protocol: one JSON response line per command line (sent when the command
+-- completes; frame-advancing commands take real-time seconds):
+--   {"ok":true,"rec":{...}}   emitted a record (also appended to out)
+--   {"ok":true,"frames":N}    frame-advancing command finished
+--   {"ok":true,"hex":".."}    dump
+--   {"ok":false,"err":".."}   failure (queue keeps running)
 
 local script_dir = (debug and debug.getinfo and debug.getinfo(1).source:match("@?(.*)/") or ".")
 
@@ -88,7 +91,7 @@ local function save1()
   error("no valid gSaveBlock1Ptr — fill CONFIG.save1_ptr from a .sym build")
 end
 
--- ---- party ------------------------------------------------------------------
+-- ---- party / snapshot --------------------------------------------------------
 
 local function party_snapshot(sb1)
   local t = {}
@@ -108,8 +111,6 @@ local function party_snapshot(sb1)
   end
   return t
 end
-
--- ---- state snapshot -----------------------------------------------------------
 
 local function snapshot()
   local sb1 = save1()
@@ -158,13 +159,7 @@ local function jenc(v)
   return tostring(v)
 end
 
--- ---- command execution --------------------------------------------------------
-
-local KEYS = {
-  A = C.GBA_KEY.A, B = C.GBA_KEY.B, START = C.GBA_KEY.START,
-  SELECT = C.GBA_KEY.SELECT, UP = C.GBA_KEY.UP, DOWN = C.GBA_KEY.DOWN,
-  LEFT = C.GBA_KEY.LEFT, RIGHT = C.GBA_KEY.RIGHT,
-}
+-- ---- records ------------------------------------------------------------------
 
 local out = assert(io.open(CONFIG.out, "a"))
 local rec_i = 0
@@ -178,12 +173,13 @@ local function emit(ev, st)
   return rec
 end
 
-local function run_frames(n, with_records, ev)
-  for _ = 1, n do
-    emu:runFrame()
-    if with_records then emit(ev, snapshot()) end
-  end
-end
+-- ---- instantaneous command execution ------------------------------------------
+
+local KEYS = {
+  A = C.GBA_KEY.A, B = C.GBA_KEY.B, START = C.GBA_KEY.START,
+  SELECT = C.GBA_KEY.SELECT, UP = C.GBA_KEY.UP, DOWN = C.GBA_KEY.DOWN,
+  LEFT = C.GBA_KEY.LEFT, RIGHT = C.GBA_KEY.RIGHT,
+}
 
 local function tohex(s)
   local t = {}
@@ -191,36 +187,12 @@ local function tohex(s)
   return table.concat(t)
 end
 
--- returns (response_table). raise via error() for {"ok":false}
+-- returns response table; raise via error() for {"ok":false}
 local function exec(line)
   local parts = {}
   for w in line:gmatch("%S+") do parts[#parts + 1] = w end
   local cmd, a, b = parts[1]:lower(), parts[2], parts[3]
-  if cmd == "tap" then
-    local k = KEYS[a:upper()] or error("unknown button " .. tostring(a))
-    emu:addKey(k); emu:runFrame()
-    emu:clearKey(k); emu:runFrame()
-    return { ok = true, rec = emit(line, snapshot()) }
-  elseif cmd == "press" then
-    emu:addKey(KEYS[a:upper()] or error("unknown button " .. tostring(a)))
-    return { ok = true }
-  elseif cmd == "release" then
-    emu:clearKey(KEYS[a:upper()] or error("unknown button " .. tostring(a)))
-    return { ok = true }
-  elseif cmd == "hold" then
-    local k = KEYS[a:upper()] or error("unknown button " .. tostring(a))
-    local n = tonumber(b) or error("hold needs N")
-    emu:addKey(k)
-    run_frames(n, true, line)
-    emu:clearKey(k)
-    return { ok = true }
-  elseif cmd == "wait" then
-    run_frames(tonumber(a) or error("wait needs N"), false)
-    return { ok = true }
-  elseif cmd == "step" then
-    run_frames(tonumber(a) or error("step needs N"), true, line)
-    return { ok = true }
-  elseif cmd == "state" then
+  if cmd == "state" then
     return { ok = true, rec = emit(line, snapshot()) }
   elseif cmd == "shot" then
     emu:screenshot(a)
@@ -232,6 +204,10 @@ local function exec(line)
   elseif cmd == "save" then
     emu:saveStateFile(a, 31)
     return { ok = true }
+  elseif cmd == "reset" then
+    save1_cache = nil
+    emu:reset()
+    return { ok = true, frames = 0 }
   elseif cmd == "note" then
     return { ok = true, rec = emit(line, nil) }
   elseif cmd == "dump" then
@@ -242,17 +218,24 @@ local function exec(line)
     return { ok = true, frame = emu:currentFrame(),
              save1 = save1_cache, rom = emu:getGameTitle() }
   elseif cmd == "ver" then
-    return { ok = true, ver = "bridge v1 (M281)" }
-  elseif cmd == "teleport" or cmd == "seed" or cmd == "newgame" then
-    error(cmd .. " is engine-only (no ROM equivalent)")
+    return { ok = true, ver = "bridge v2 (M281, async frames)" }
+  elseif cmd == "press" then
+    emu:addKey(KEYS[a:upper()] or error("unknown button " .. tostring(a)))
+    return { ok = true }
+  elseif cmd == "release" then
+    emu:clearKey(KEYS[a:upper()] or error("unknown button " .. tostring(a)))
+    return { ok = true }
   else
-    error("unknown command " .. tostring(cmd))
+    return nil -- not instantaneous; caller may queue it
   end
 end
 
--- ---- socket server (mGBA socketserver.lua pattern) -----------------------------
+-- ---- frame-advancing queue -----------------------------------------------------
 
-local server = nil
+-- job = { left=N, per_frame=bool, ev=line, key=nil|KEY, first=bool }
+local job = nil
+local pending = {} -- FIFO of raw lines
+
 local conn = nil -- { sock = .., buf = .. }
 
 local function conn_close(why)
@@ -271,16 +254,80 @@ local function conn_send(tbl)
   end
 end
 
+local function parse_error(line, msg)
+  return { ok = false, err = msg, ev = line }
+end
+
+-- execute one pending line instantly, or turn it into the active job.
+-- returns true if the line is fully handled (respond included).
 local function handle_line(line)
-  line = line:match("^%s*(.-)%s*$")
-  if line == "" or line:sub(1, 1) == "#" then return end
+  if line:lower() == "quit" then
+    conn_send({ ok = true, bye = true })
+    conn_close("quit")
+    return true
+  end
+  local parts = {}
+  for w in line:gmatch("%S+") do parts[#parts + 1] = w end
+  local cmd, a, b = parts[1] and parts[1]:lower() or "", parts[2], parts[3]
+  if cmd == "tap" then
+    local k = KEYS[a:upper()]
+    if not k then conn_send(parse_error(line, "unknown button " .. tostring(a))) return true end
+    job = { left = 1, n = 1, per_frame = true, ev = line, key = k, first = true }
+    emu:addKey(k)
+    return false -- handled by frame callbacks
+  elseif cmd == "hold" then
+    local k = KEYS[a:upper()]
+    local n = tonumber(b)
+    if not k or not n then conn_send(parse_error(line, "hold needs BTN N")) return true end
+    job = { left = n, n = n, per_frame = true, ev = line, key = k, first = true }
+    emu:addKey(k)
+    return false
+  elseif cmd == "wait" then
+    local n = tonumber(a)
+    if not n then conn_send(parse_error(line, "wait needs N")) return true end
+    job = { left = n, n = n, per_frame = false, ev = line }
+    return false
+  elseif cmd == "step" then
+    local n = tonumber(a)
+    if not n then conn_send(parse_error(line, "step needs N")) return true end
+    job = { left = n, n = n, per_frame = true, ev = line }
+    return false
+  end
+  -- instantaneous
   local ok, res = pcall(exec, line)
   if ok then
     conn_send(res)
   else
-    conn_send({ ok = false, err = tostring(res) })
+    conn_send({ ok = false, err = tostring(res), ev = line })
+  end
+  return true
+end
+
+local function try_process()
+  while conn and not job and #pending > 0 do
+    local line = table.remove(pending, 1)
+    handle_line(line)
   end
 end
+
+callbacks:add("frame", function()
+  if not job then return end
+  if job.first then
+    job.first = false -- key was set when the job became active; frame just ran with it
+  end
+  if job.per_frame then emit(job.ev, snapshot()) end
+  job.left = job.left - 1
+  if job.left <= 0 then
+    if job.key then emu:clearKey(job.key) end
+    conn_send({ ok = true, frames = job.n, ev = job.ev, done = true })
+    job = nil
+    try_process()
+  end
+end)
+
+-- ---- socket server (mGBA socketserver.lua pattern) -----------------------------
+
+local server = nil
 
 local function conn_received()
   if not conn then return end
@@ -293,8 +340,12 @@ local function conn_received()
         if not nl then break end
         local line = conn.buf:sub(1, nl - 1)
         conn.buf = conn.buf:sub(nl + 1)
-        handle_line(line)
+        line = line:match("^%s*(.-)%s*$")
+        if line ~= "" and line:sub(1, 1) ~= "#" then
+          table.insert(pending, line)
+        end
       end
+      try_process()
     else
       if err ~= socket.ERRORS.AGAIN then
         conn_close(err)
@@ -316,6 +367,7 @@ local function accept()
   sock:add("error", function() conn_close("error") end)
   console:log("bridge: client connected")
   sock:send("bridge ready\n")
+  try_process()
 end
 
 local port = CONFIG.port
