@@ -2096,6 +2096,36 @@ impl FireRedGame {
                 }
             }
         }
+        // Vitamins (ItemUse with ITEM5 EV effects): +10 effort to one stat,
+        // capped at 100 via items (EV_ITEM_RAISE_LIMIT); stats recompute
+        // immediately (CalculateMonStats).
+        {
+            const VITAMINS: [(&str, usize, &str); 6] = [
+                ("HP_UP", 0, "HP"),
+                ("PROTEIN", 1, "ATTACK"),
+                ("IRON", 2, "DEFENSE"),
+                ("CARBOS", 3, "SPEED"),
+                ("CALCIUM", 4, "SP. ATK"),
+                ("ZINC", 5, "SP. DEF"),
+            ];
+            if let Some((_, idx, label)) =
+                VITAMINS.iter().find(|(n, _, _)| *n == name)
+            {
+                if mon >= self.party.len() {
+                    return String::new();
+                }
+                if self.party[mon].evs[*idx] >= firered_data::growth::EV_ITEM_RAISE_LIMIT {
+                    return "It won't have any effect!".to_string();
+                }
+                if !self.bag.take(&name) {
+                    return String::new();
+                }
+                let target = &mut self.party[mon];
+                target.evs[*idx] = (target.evs[*idx] + 10).min(firered_data::growth::EV_ITEM_RAISE_LIMIT);
+                firered_data::Growth::load().recalc_stats(target, &self.pokedex);
+                return format!("{}'s {} grew!", target.species, label);
+            }
+        }
         // HM/TM: teach the move to the CHOSEN mon (HMs are never consumed).
         if let Some(mv) = item.teach.clone() {
             if mon >= self.party.len() {
@@ -2707,6 +2737,13 @@ impl FireRedGame {
                 if mon.traded {
                     value = value * 150 / 100;
                 }
+                // MonGainEVs runs at the exp message (case 2), before the
+                // level-up: this battle's EVs count toward its level-ups.
+                firered_data::growth::gain_evs(
+                    &mut mon.evs,
+                    &sp.ev_yield,
+                    mon.held_item.as_deref() == Some("MACHO_BRACE"),
+                );
                 let (note, shell) = Self::apply_exp(mon, value, &g, dex);
                 if let Some(n) = note {
                     notice = Some(n);
@@ -12121,6 +12158,95 @@ mod tests {
         let mut rng = firered_data::EncounterRng::new(3);
         assert!(!r.try_encounter("Route1", &mut rng));
         assert!(r.is_at(&r.location.clone()));
+    }
+
+    /// Vitamins add +10 effort to the chosen stat (items cap at 100) and
+    /// stats recompute immediately (ITEM5 EV effects).
+    #[test]
+    fn vitamins_raise_effort_and_stats() {
+        let mut g = game_on("Route1", 10, 6);
+        g.bag.add("PROTEIN", 1);
+        g.bag.add("HP_UP", 2);
+        let atk_before = g.party[0].attack;
+        // PROTEIN through the party target chooser (mon-targeted).
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "PROTEIN").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("ATTACK grew"), "{}", msg);
+        assert_eq!(g.party[0].evs[1], 10, "+10 effort");
+        assert!(
+            g.party[0].attack >= atk_before,
+            "recompute keeps the stat sane"
+        );
+        assert!(g.bag.count("PROTEIN") == 0, "consumed");
+        // HP_UP: +10 HP EV per use; a Lv5 lead gains +0 stat (ev/4 = 2 ->
+        // small bump) but the effort value accumulates; at 100 further
+        // vitamins refuse.
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "HP_UP").unwrap();
+        g.use_bag_item_on(idx, 0);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "HP_UP").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("HP grew"), "{}", msg);
+        assert_eq!(g.party[0].evs[0], 20);
+        assert_eq!(g.bag.count("HP_UP"), 0);
+        // Cap: stuff the EV to 100 and the next vitamin refuses.
+        g.party[0].evs[0] = 100;
+        g.bag.add("HP_UP", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "HP_UP").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("won't have any effect"), "{}", msg);
+        assert_eq!(g.party[0].evs[0], 100, "no change");
+        assert!(g.bag.count("HP_UP") == 1, "not consumed");
+    }
+
+    /// Winning a wild battle grants the defeated species' effortYield to
+    /// every exp receiver (MonGainEVs) — RATTATA yields 1 SPEED.
+    #[test]
+    fn wild_battles_grant_effort_values() {
+        let mut g = game_on("Route1", 10, 6);
+        let yield_ = g.pokedex.species("RATTATA").unwrap().ev_yield;
+        assert_eq!(yield_[3], 1, "rattata yields 1 speed");
+        assert_eq!(g.party[0].evs[3], 0);
+        g.pending_encounter = Some(("RATTATA".to_string(), 3));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert_eq!(g.party[0].evs[3], 1, "speed effort gained");
+        // The share holder earns it from the bench too.
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        g.party[1].held_item = Some("EXP_SHARE".into());
+        let bench_evs = g.party[1].evs;
+        g.pending_encounter = Some(("RATTATA".to_string(), 3));
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert_eq!(g.party[1].evs[3], bench_evs[3] + 1, "bench share holder gains EVs");
+        assert_eq!(g.party[0].evs[3], 2, "field mon gains again");
+    }
+
+    /// Shedinja's max HP pins to 1 (CalculateMonStats SPECIES_SHEDINJA).
+    #[test]
+    fn shedinja_has_one_max_hp() {
+        let g = game_on("Route1", 10, 6);
+        let shed = firered_data::Mon::new(&g.pokedex, "SHEDINJA", 50, &["SCRATCH"]);
+        assert_eq!(shed.max_hp, 1);
+        assert_eq!(shed.hp, 1);
     }
 
     #[test]

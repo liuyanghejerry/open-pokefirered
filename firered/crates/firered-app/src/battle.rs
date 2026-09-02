@@ -5662,6 +5662,10 @@ impl StartMenu {
             || d.teach.is_some()
             || name == "REVIVE"
             || name == "MAX_REVIVE"
+            || matches!(
+                name,
+                "HP_UP" | "PROTEIN" | "IRON" | "CARBOS" | "CALCIUM" | "ZINC"
+            )
             || name.ends_with("_STONE")
     }
 

@@ -119,6 +119,28 @@ impl Growth {
         ((exp_yield as u32 * level as u32) / 7).max(1)
     }
 
+    /// Recompute all stats from species base + the mon's level/IVs/EVs/
+    /// nature (CalculateMonStats core). SHEDINJA's max HP pins to 1.
+    pub fn recalc_stats(&self, mon: &mut Mon, dex: &Pokedex) {
+        let s = dex.species(&mon.species).unwrap(); // exists by construction
+        if s.base_hp > 0 {
+            let max_hp = if mon.species == "SHEDINJA" {
+                1
+            } else {
+                stat_hp_full(s.base_hp, mon.level, mon.ivs[0], mon.evs[0])
+            };
+            mon.max_hp = max_hp;
+            if mon.hp > mon.max_hp {
+                mon.hp = max_hp;
+            }
+            mon.attack = stat_other_full(s.base_atk, mon.level, mon.ivs[1], mon.evs[1], mon.nature, 0);
+            mon.defense = stat_other_full(s.base_def, mon.level, mon.ivs[2], mon.evs[2], mon.nature, 1);
+            mon.speed = stat_other_full(s.base_speed, mon.level, mon.ivs[3], mon.evs[3], mon.nature, 2);
+            mon.sp_atk = stat_other_full(s.base_spatk, mon.level, mon.ivs[4], mon.evs[4], mon.nature, 3);
+            mon.sp_def = stat_other_full(s.base_spdef, mon.level, mon.ivs[5], mon.evs[5], mon.nature, 4);
+        }
+    }
+
     /// Moves learned at `level` (level <= lv), in learnset order.
     pub fn moves_at_level(&self, species: &str, level: u8) -> Vec<&str> {
         self.learnsets
@@ -156,23 +178,8 @@ impl Growth {
         let mut learned = Vec::new();
         let old = mon.level;
         mon.level = new_level;
-        // Recompute stats with the mon's own IVs (all-zero == the old IV-0
-        // path; CalculateMonStats factors IVs into every recompute).
-        let s = dex.species(&mon.species).unwrap(); // exists by construction
-        if s.base_hp > 0 {
-            let max_hp = stat_hp_iv(s.base_hp, new_level, mon.ivs[0]);
-            mon.max_hp = max_hp;
-            let delta = max_hp as i32 - mon.hp as i32;
-            let _ = delta;
-            if mon.hp > mon.max_hp {
-                mon.hp = max_hp;
-            }
-            mon.attack = stat_other_iv(s.base_atk, new_level, mon.ivs[1]);
-            mon.defense = stat_other_iv(s.base_def, new_level, mon.ivs[2]);
-            mon.speed = stat_other_iv(s.base_speed, new_level, mon.ivs[3]);
-            mon.sp_atk = stat_other_iv(s.base_spatk, new_level, mon.ivs[4]);
-            mon.sp_def = stat_other_iv(s.base_spdef, new_level, mon.ivs[5]);
-        }
+        // Recompute stats at the new level from the mon's identity.
+        self.recalc_stats(mon, dex);
         // Learn any new moves between old+1..new_level.
         for lv in (old + 1)..=new_level {
             for mv in self.moves_at_level(&mon.species, lv) {
@@ -294,13 +301,33 @@ impl Growth {
         new_mon.known_moves = mon.known_moves.clone();
         new_mon.exp = mon.exp;
         new_mon.ivs = mon.ivs;
+        new_mon.evs = mon.evs;
+        new_mon.nature = mon.nature;
         new_mon.friendship = mon.friendship;
         new_mon.shiny = mon.shiny;
         new_mon.held_item = mon.held_item.clone();
         new_mon.traded = mon.traded;
         new_mon.personality = mon.personality;
         new_mon.beauty = mon.beauty;
+        // Stats recomputed for the new species from the carried identity
+        // (CalculateMonStats runs after a species swap in the decomp).
+        let s = dex.species(new_species).unwrap();
+        if s.base_hp > 0 {
+            new_mon.max_hp = if new_species == "SHEDINJA" {
+                1
+            } else {
+                stat_hp_full(s.base_hp, new_mon.level, new_mon.ivs[0], new_mon.evs[0])
+            };
+            new_mon.attack = stat_other_full(s.base_atk, new_mon.level, new_mon.ivs[1], new_mon.evs[1], new_mon.nature, 0);
+            new_mon.defense = stat_other_full(s.base_def, new_mon.level, new_mon.ivs[2], new_mon.evs[2], new_mon.nature, 1);
+            new_mon.speed = stat_other_full(s.base_speed, new_mon.level, new_mon.ivs[3], new_mon.evs[3], new_mon.nature, 2);
+            new_mon.sp_atk = stat_other_full(s.base_spatk, new_mon.level, new_mon.ivs[4], new_mon.evs[4], new_mon.nature, 3);
+            new_mon.sp_def = stat_other_full(s.base_spdef, new_mon.level, new_mon.ivs[5], new_mon.evs[5], new_mon.nature, 4);
+        }
         new_mon.hp = ((hp_ratio * new_mon.max_hp as f32) as u16).min(new_mon.max_hp);
+        if new_species == "SHEDINJA" && new_mon.hp == 0 {
+            new_mon.hp = 1;
+        }
         *mon = new_mon;
     }
 }
@@ -323,6 +350,103 @@ pub fn stat_hp_iv(base: u16, level: u8, iv: u8) -> u16 {
 pub fn stat_other_iv(base: u16, level: u8, iv: u8) -> u16 {
     ((2 * base as u32 + iv as u32) * level as u32 / 100 + 5) as u16
 }
+
+/// Nature table (pokemon.c sNatureStatTable): rows in decomp NATURE_*
+/// order — HARDY, LONELY, BRAVE, ADAMANT, NAUGHTY, BOLD, DOCILE, RELAXED,
+/// IMPISH, LAX, TIMID, HASTY, SERIOUS, JOLLY, NAIVE, MODEST, MILD, QUIET,
+/// BASHFUL, RASH, CALM, GENTLE, SASSY, CAREFUL, QUIRKY. Columns
+/// [Atk, Def, Spe, SpA, SpD] (HP is never nature-modified); +1 = ×110/100,
+/// -1 = ×90/100.
+pub const NATURE_TABLE: [[i8; 5]; 25] = [
+    [0, 0, 0, 0, 0],    // HARDY
+    [1, -1, 0, 0, 0],   // LONELY
+    [1, 0, -1, 0, 0],   // BRAVE
+    [1, 0, 0, -1, 0],   // ADAMANT
+    [1, 0, 0, 0, -1],   // NAUGHTY
+    [-1, 1, 0, 0, 0],   // BOLD
+    [0, 0, 0, 0, 0],    // DOCILE
+    [0, 1, -1, 0, 0],   // RELAXED
+    [0, 1, 0, -1, 0],   // IMPISH
+    [0, 1, 0, 0, -1],   // LAX
+    [-1, 0, 1, 0, 0],   // TIMID
+    [0, -1, 1, 0, 0],   // HASTY
+    [0, 0, 0, 0, 0],    // SERIOUS
+    [0, 0, 1, -1, 0],   // JOLLY
+    [0, 0, 1, 0, -1],   // NAIVE
+    [-1, 0, 0, 1, 0],   // MODEST
+    [0, -1, 0, 1, 0],   // MILD
+    [0, 0, -1, 1, 0],   // QUIET
+    [0, 0, 0, 0, 0],    // BASHFUL
+    [0, 0, 0, 1, -1],   // RASH
+    [-1, 0, 0, 0, 1],   // CALM
+    [0, -1, 0, 0, 1],   // GENTLE
+    [0, 0, -1, 0, 1],   // SASSY
+    [0, 0, 0, -1, 1],   // CAREFUL
+    [0, 0, 0, 0, 0],    // QUIRKY
+];
+
+/// Decomp NATURE_* display names, indexed like [`NATURE_TABLE`].
+pub const NATURE_NAMES: [&str; 25] = [
+    "HARDY", "LONELY", "BRAVE", "ADAMANT", "NAUGHTY", "BOLD", "DOCILE",
+    "RELAXED", "IMPISH", "LAX", "TIMID", "HASTY", "SERIOUS", "JOLLY",
+    "NAIVE", "MODEST", "MILD", "QUIET", "BASHFUL", "RASH", "CALM", "GENTLE",
+    "SASSY", "CAREFUL", "QUIRKY",
+];
+
+/// ModifyStatByNature: ×110/100 on +, ×90/100 on -, HP excluded.
+/// `stat_index` 0 = Atk … 4 = SpD.
+pub fn modify_by_nature(nature: u8, stat: u16, stat_index: usize) -> u16 {
+    let row = NATURE_TABLE[(nature as usize) % 25];
+    match row[stat_index % 5] {
+        1 => (stat as u32 * 110 / 100) as u16,
+        -1 => (stat as u32 * 90 / 100) as u16,
+        _ => stat,
+    }
+}
+
+/// The full Gen III non-HP stat (CalculateMonStats CALC_STAT): pre-nature
+/// `(2*base + IV + EV/4) * level / 100 + 5`, then the nature modifier.
+/// `stat_index` 0 = Atk … 4 = SpD.
+pub fn stat_other_full(base: u16, level: u8, iv: u8, ev: u8, nature: u8, stat_index: usize) -> u16 {
+    let n = ((2 * base as u32 + iv as u32 + ev as u32 / 4) * level as u32 / 100 + 5) as u16;
+    modify_by_nature(nature, n, stat_index)
+}
+
+/// The full Gen III HP stat: `(2*base + IV + EV/4) * level / 100 + level + 10`
+/// (never nature-modified).
+pub fn stat_hp_full(base: u16, level: u8, iv: u8, ev: u8) -> u16 {
+    ((2 * base as u32 + iv as u32 + ev as u32 / 4) * level as u32 / 100
+        + level as u32
+        + 10) as u16
+}
+
+/// MonGainEVs (pokemon.c:5512): the defeated species' full effortYield to
+/// each receiver. A held MACHO_BRACE doubles it (the Pokerus ×2 is not
+/// modelled — no pokerus system); caps 255 per stat / 510 total. Mutates
+/// `evs` in place.
+pub fn gain_evs(evs: &mut [u8; 6], yield_: &[u8; 6], macho_brace: bool) {
+    let mut total: u32 = evs.iter().map(|&e| e as u32).sum();
+    for i in 0..6 {
+        if total >= 510 {
+            break;
+        }
+        let mut inc = yield_[i] as u32;
+        if macho_brace {
+            inc *= 2;
+        }
+        if total + inc > 510 {
+            inc = 510 - total;
+        }
+        if evs[i] as u32 + inc > 255 {
+            inc = 255 - evs[i] as u32;
+        }
+        evs[i] += inc as u8;
+        total += inc;
+    }
+}
+
+/// Vitamin cap (EV_ITEM_RAISE_LIMIT): items may only push a stat to 100.
+pub const EV_ITEM_RAISE_LIMIT: u8 = 100;
 
 /// Rolling a wild mon's IVs (one draw per stat).
 pub fn roll_ivs(rolls: [u32; 6]) -> [u8; 6] {
@@ -565,6 +689,71 @@ mod tests {
         let mut k = make(&d, "HAUNTER", 40);
         k.held_item = Some("EVERSTONE".into());
         assert!(g.evolve_trade(&mut k, true).is_none());
+    }
+
+    #[test]
+    fn nature_table_matches_decomp() {
+        // Spot rows from sNatureStatTable: ADAMANT +Atk -SpA, TIMID
+        // +Spe -Atk, CALM -Atk +SpD, the five neutrals all zero.
+        assert_eq!(NATURE_TABLE[3], [1, 0, 0, -1, 0]);
+        assert_eq!(NATURE_TABLE[10], [-1, 0, 1, 0, 0]);
+        assert_eq!(NATURE_TABLE[20], [-1, 0, 0, 0, 1]);
+        for n in [0usize, 6, 12, 18, 24] {
+            assert!(NATURE_TABLE[n].iter().all(|&v| v == 0), "neutral {n}");
+        }
+        assert_eq!(NATURE_NAMES[0], "HARDY");
+        assert_eq!(NATURE_NAMES[24], "QUIRKY");
+        // ModifyStatByNature: x110/100, x90/100, HP untouched (100 -> 109/90).
+        assert_eq!(modify_by_nature(3, 100, 0), 110);
+        assert_eq!(modify_by_nature(3, 100, 3), 90);
+        assert_eq!(modify_by_nature(10, 100, 2), 110);
+        assert_eq!(modify_by_nature(10, 100, 0), 90);
+        assert_eq!(modify_by_nature(0, 100, 0), 100);
+    }
+
+    #[test]
+    fn full_stat_formula_matches_decomp() {
+        // CALC_STAT: n = (2*base + iv + ev/4)*level/100 + 5, then nature.
+        // HP: + level + 10, no nature. Spot: base 100, iv 31, ev 252, L50:
+        // n = (200+31+63)*50/100 + 5 = 294*50/100 + 5 = 147+5 = 152.
+        assert_eq!(stat_other_full(100, 50, 31, 252, 0, 0), 152);
+        assert_eq!(stat_other_full(100, 50, 31, 252, 3, 0), 152 * 110 / 100);
+        assert_eq!(stat_other_full(100, 50, 31, 252, 3, 3), 152 * 90 / 100);
+        // HP ignores nature: (200+31+63)*50/100 + 50 + 10 = 147+60 = 207.
+        assert_eq!(stat_hp_full(100, 50, 31, 252), 207);
+        // EV/4 truncates: 253/4 == 63.
+        assert_eq!(stat_other_full(100, 50, 31, 253, 0, 0), 152);
+        // Old iv-only helpers are the EV-0/HARDY special case.
+        assert_eq!(stat_hp_iv(40, 5, 0), stat_hp_full(40, 5, 0, 0));
+        assert_eq!(stat_other_iv(40, 5, 31), stat_other_full(40, 5, 31, 0, 0, 0));
+    }
+
+    #[test]
+    fn gain_evs_caps_like_mongainevas() {
+        let mut evs = [250, 0, 0, 0, 0, 0];
+        // RATTATA yields 1 Speed: HP capped at 255, speed +1.
+        gain_evs(&mut evs, &[0, 0, 0, 1, 0, 0], false);
+        assert_eq!(evs[0], 250, "non-matching stat untouched");
+        assert_eq!(evs[3], 1);
+        // Total cap: 510. At 509 total a 2-yield defeat truncates to +1.
+        let mut near_cap = [100, 100, 100, 100, 105, 4];
+        gain_evs(&mut near_cap, &[2, 0, 0, 0, 0, 0], false);
+        let total: u32 = near_cap.iter().map(|&e| e as u32).sum();
+        assert_eq!(total, 510, "total clamps to 510");
+        assert_eq!(near_cap[0], 101, "only +1 landed");
+        // At the cap nothing more is gained.
+        gain_evs(&mut near_cap, &[2, 0, 0, 0, 0, 0], false);
+        assert_eq!(near_cap[0], 101);
+        // Per-stat cap 255 with a big yield: 2 HP yield at 254 -> 255 only.
+        let mut near = [254, 0, 0, 0, 0, 0];
+        gain_evs(&mut near, &[2, 0, 0, 0, 0, 0], false);
+        assert_eq!(near[0], 255);
+        // MACHO_BRACE doubles.
+        let mut m = [0, 0, 0, 0, 0, 0];
+        gain_evs(&mut m, &[1, 0, 0, 0, 0, 0], true);
+        assert_eq!(m[0], 2);
+        // Vitamin cap: items stop at 100 (constant).
+        assert_eq!(EV_ITEM_RAISE_LIMIT, 100);
     }
 
     #[test]

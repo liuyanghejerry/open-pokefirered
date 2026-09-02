@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M296 三圣兽游走——P2 首个大系统落地）**：296 个里程碑，408
-测试全绿（app 317 + data 91），release 构建零警告。全面差距审计见
-docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M297 EV 努力值 + 性格系统落地）**：297 个里程碑，414 测试全绿
+（app 320 + data 94），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -841,6 +841,34 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十七轮：EV 努力值 + 性格系统）
+
+- [x] 297. GAP_ANALYSIS §6 P2 #15——EV 与性格双系统（个体数值层补全）
+  - [x] **effortYield 数据提取**：从 species_info.h evYield_* 六个 2 位字段
+      提取 386 只物种的 effort yield（Bulbasaur 1 SpA / Rattata 1 Spe /
+      Chansey 2 HP 抽查正确），pokedex.json 新增 ev_yield 列，
+      SpeciesData.ev_yield 入结构体
+  - [x] **MonGainEVs 复刻**（pokemon.c:5512）：每次经验发放对每个受验者
+      全额计入 defeated 种族的 yield（Cmd_getexp case 2 时序——本战 EV
+      即刻参与本战升级）；MACHO_BRACE 持物 ×2（Pokerus 无系统，豁免并
+      挂账）；255/单项、510/总量双上限
+  - [x] **公式补全**：stat_hp_full / stat_other_full——
+      (2B+IV+EV/4)×L/100+5(+L+10)，非 HP 项过 ModifyStatByNature
+      （×110/100、×90/100，HP 豁免）；recalc_stats 统一重算点
+      （升级/进化/维他命）；旧 stat_hp_iv/stat_other_iv 保持为 EV0/HARDY
+      特例（既有断言不动）
+  - [x] **性格系统**：sNatureStatTable 25×5 原表 + NATURE_NAMES；
+      Mon.nature = personality % 25（personality 仍为 IV 派生近似，随机
+      personality 字段挂账 P3）；IV0 构造默认 HARDY 中性，旧测试数值零扰动
+  - [x] **六维他命接线**：HP_UP/PROTEIN/IRON/CARBOS/CALCIUM/ZINC +10
+      EV，物品上限 100（EV_ITEM_RAISE_LIMIT）达标拒绝且不消耗，即时
+      recalc；目标选择器路由（M295 面板复用）
+  - [x] **顺手修正**：SHEDINJA max HP 恒 1（CalculateMonStats 特例，
+      构造/重算/进化三处）；evolve_to 携带 ivs 后未按 IV 重算属性的
+      M293 潜伏 bug 一并修复（recalc_stats 统一走）
+  - [x] 测试：320+94=414 全绿（+6：性格表/公式/上限/维他命/野外 EV/
+      空壳 HP）；clippy 零 error、release 零警告
 
 ## 里程碑（第二百九十六轮：三圣兽游走 roamer 全规格）
 
