@@ -2209,6 +2209,11 @@ impl FireRedGame {
     /// GetBoulderRevealFlagByLocalIdAndMap). A party mon knowing STRENGTH
     /// must accompany the player.
     fn try_push_boulder(&mut self, dir: Direction) {
+        // Tanoby Key stones are switches (FRLG SwitchPressed), not
+        // pushables — they must stay on their press positions.
+        if self.map.name() == "SevenIsland_SevaultCanyon_TanobyKey" {
+            return;
+        }
         let (px, py) = self.actor.tile();
         let (dx, dy) = match dir {
             Direction::Down => (0, 1),
@@ -3091,9 +3096,21 @@ impl FireRedGame {
             let pushed = boulders
                 .iter()
                 .find(|b| b.map == map_name && b.x == o.x && b.y == o.y);
+            // FRLG MoveProspectorToWall: before the National Dex the
+            // prospector stands by the west wall at (6,3). The dug-out
+            // layout swap (his post-Dex room at 23,2) is not reproduced,
+            // so he keeps this spot in both phases.
+            let (ox, oy) =
+                if o.script == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+                    && !story_flags.iter().any(|f| f == "national_dex_ready")
+                {
+                    (6, 3)
+                } else {
+                    (o.x, o.y)
+                };
             let (bpx, bpy, bhx, bhy) = match pushed {
                 Some(b) => ((b.nx * MT) as f32, (b.ny * MT) as f32, b.nx, b.ny),
-                None => ((o.x * MT) as f32, (o.y * MT) as f32, o.x, o.y),
+                None => ((ox * MT) as f32, (oy * MT) as f32, ox, oy),
             };
             npcs.push(Npc {
                 sprite_name: name,
@@ -9788,6 +9805,153 @@ mod tests {
         assert_eq!(g3.map.name(), "BirthIsland_Harbor", "aurora lane sails");
     }
 
+    /// Dunsparce Tunnel prospector (§4.14): flavor talk until the National
+    /// Dex, then a one-time NUGGET (FRLG FLAG_GOT_NUGGET_FROM_DUNSPARCE_
+    /// TUNNEL).
+    #[test]
+    fn dunsparce_prospector_nugget() {
+        let mut g = game_on("ThreeIsland_DunsparceTunnel", 5, 3);
+        // Pre-Dex he stands by the west wall (6,3), flavor talk only.
+        assert!(g.npcs.iter().any(|n| n.script
+            == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+            && n.tile() == (6, 3)));
+        press(&mut g, GbButton::Right); // face him
+        press(&mut g, GbButton::A);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .expect("flavor talk")
+            .text()
+            .contains("Prospecting"));
+        assert_eq!(g.bag.count("NUGGET"), 0);
+        g.dialogue = None;
+        // Post-Dex: struck gold, one NUGGET.
+        g.story_flags.push("national_dex_ready".into());
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("NUGGET"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "got_nugget_dunsparce"));
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("NUGGET"), 1, "no repeat");
+    }
+
+    /// Tanoby Key (§4.6): the seven stones are switches; pressing all
+    /// seven unlocks the ruins and teleports the stones to the solved ring.
+    #[test]
+    fn tanoby_key_seven_switches() {
+        let mut g = game_on("SevenIsland_SevaultCanyon_TanobyKey", 7, 7);
+        let presses: [((i32, i32), (i32, i32), GbButton); 7] = [
+            ((7, 7), (7, 6), GbButton::Up),
+            ((8, 7), (8, 6), GbButton::Up),
+            ((8, 8), (8, 9), GbButton::Down),
+            ((7, 10), (6, 10), GbButton::Left),
+            ((9, 10), (8, 10), GbButton::Left),
+            ((6, 8), (6, 9), GbButton::Down),
+            ((5, 6), (6, 6), GbButton::Right),
+        ];
+        for (i, (stand, _, btn)) in presses.iter().enumerate() {
+            g.teleport(stand.0, stand.1);
+            press(&mut g, *btn);
+            press(&mut g, GbButton::A);
+            if i < 6 {
+                assert!(
+                    !g.story_flags.iter().any(|f| f == "tanoby_unlocked"),
+                    "not solved after {i} presses"
+                );
+            }
+        }
+        assert!(g.story_flags.iter().any(|f| f == "tanoby_unlocked"));
+        // The stones teleport to the solved ring (persisted via boulder
+        // moves) — reload and check the first stone's solved spot (7,2).
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("SevenIsland_SevaultCanyon_TanobyKey").unwrap();
+        g2.load_save(&save);
+        assert!(
+            g2.npcs.iter().any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 2)),
+            "stone 1 rests at the solved ring"
+        );
+        assert!(
+            !g2.npcs.iter().any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 6)),
+            "original press spot empty"
+        );
+    }
+
+    /// Resort Gorgeous Selphy (§4.7 reward line): she requests a seen
+    /// species; showing it in the party earns a reward and re-rolls.
+    #[test]
+    fn selphy_request_chain() {
+        let mut g = game_on("FiveIsland_ResortGorgeous_House", 4, 5);
+        g.dex_seen.push("PIKACHU".into());
+        press(&mut g, GbButton::Up); // face Selphy (4,4)
+        press(&mut g, GbButton::A);
+        assert!(g
+            .story_flags
+            .iter()
+            .any(|f| f == "selphy_wants_PIKACHU"),
+            "requests a seen species");
+        assert!(g
+            .dialogue
+            .as_ref()
+            .expect("request")
+            .text()
+            .contains("PIKACHU"));
+        // Show her the mon: a reward lands and the request clears.
+        g.party
+            .push(firered_data::Mon::new(&g.pokedex, "PIKACHU", 20, &["THUNDERSHOCK"]));
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert!(
+            !g.story_flags.iter().any(|f| f.starts_with("selphy_wants_")),
+            "request fulfilled"
+        );
+        let rewarded = ["LUXURY_BALL", "STARDUST", "STAR_PIECE", "NUGGET", "RARE_CANDY"]
+            .iter()
+            .any(|r| g.bag.count(r) > 0);
+        assert!(rewarded, "a reward was granted");
+        // And she asks for something new.
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert!(
+            g.story_flags.iter().any(|f| f.starts_with("selphy_wants_")),
+            "new request"
+        );
+    }
+
+    /// Two Island shop tiers (§4.2): stock grows with the story —
+    /// initial GREAT_BALL/FRESH_WATER, Lostelle → ULTRA_BALL, champion →
+    /// MOOMOO_MILK, network complete → REPEAT_BALL/LAVA_COOKIE.
+    #[test]
+    fn two_island_shop_tiers() {
+        let mut g = game_on("TwoIsland", 28, 5);
+        press(&mut g, GbButton::Up); // face the clerk (28,4)
+        press(&mut g, GbButton::A);
+        let stock = g.shop.as_ref().expect("initial shop").stock.clone();
+        assert!(stock.contains(&"GREAT_BALL".to_string()));
+        assert!(!stock.contains(&"ULTRA_BALL".to_string()), "initial tier");
+        g.shop = None;
+        // Lostelle rescued: EXPANDED1 adds ULTRA_BALL.
+        g.story_flags.push("lostelle_rescued".into());
+        press(&mut g, GbButton::A);
+        let stock = g.shop.as_ref().expect("expanded1").stock.clone();
+        assert!(stock.contains(&"ULTRA_BALL".to_string()));
+        assert!(!stock.contains(&"MOOMOO_MILK".to_string()));
+        g.shop = None;
+        // Champion: EXPANDED2 adds MOOMOO_MILK.
+        g.story_flags.push("national_dex_ready".into());
+        press(&mut g, GbButton::A);
+        let stock = g.shop.as_ref().expect("expanded2").stock.clone();
+        assert!(stock.contains(&"MOOMOO_MILK".to_string()));
+        assert!(!stock.contains(&"LAVA_COOKIE".to_string()));
+        g.shop = None;
+        // Network complete: EXPANDED3 adds LAVA_COOKIE.
+        g.story_flags.push("sapphire_given".into());
+        press(&mut g, GbButton::A);
+        let stock = g.shop.as_ref().expect("expanded3").stock.clone();
+        assert!(stock.contains(&"LAVA_COOKIE".to_string()));
+    }
+
     /// Cinnabar Lab: revive HELIX/DOME fossil one time each, plus the newly
     /// opened lab doors (Entrance -> ExperimentRoom) and PowerPlant door.
     #[test]
@@ -12001,6 +12165,139 @@ impl GameLoop for FireRedGame {
                 // One Island Celio (FRLG order): the RUBY powers the machine
                 // and earns the RAINBOW PASS; afterwards the SAPPHIRE from
                 // the Rocket Warehouse completes it (link with Hoenn).
+                // Dunsparce Tunnel prospector (FRLG §4.14): flavor talk
+                // before the National Dex; afterwards he "struck gold" and
+                // hands over a NUGGET once (FLAG_GOT_NUGGET_FROM_DUNSPARCE_
+                // TUNNEL).
+                if self.npcs[i].script
+                    == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+                {
+                    let got = self
+                        .story_flags
+                        .iter()
+                        .any(|f| f == "got_nugget_dunsparce");
+                    if self.story_flags.iter().any(|f| f == "national_dex_ready") && !got {
+                        self.bag.add("NUGGET", 1);
+                        self.story_flags.push("got_nugget_dunsparce".into());
+                        self.dialogue = Some(Dialogue::new(
+                            "Prospecting here, I struck gold!\\nThis is for you!\\pReceived NUGGET!",
+                        ));
+                    } else if got {
+                        self.dialogue = Some(Dialogue::new(
+                            "That was a NUGGET.\\nIt'll fetch a pretty penny!",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "Prospecting for gold in this tunnel...\\nThere's something big in these walls.",
+                        ));
+                    }
+                    return;
+                }
+                // Tanoby Key (FRLG §4.6): the seven stones are switches —
+                // pressing all seven makes the ruins rumble open
+                // (FLAG_SYS_UNLOCKED_TANOBY_RUINS) and the stones teleport
+                // to the solved ring.
+                if self.map.name() == "SevenIsland_SevaultCanyon_TanobyKey"
+                    && self.npcs[i].sprite_name == "pushable_boulder"
+                {
+                    const TANOBY_SWITCHES: [(i32, i32); 7] =
+                        [(7, 6), (8, 6), (8, 9), (6, 10), (8, 10), (6, 9), (6, 6)];
+                    const TANOBY_SOLVED: [(i32, i32); 7] =
+                        [(7, 2), (4, 4), (10, 4), (5, 6), (9, 6), (5, 8), (9, 8)];
+                    let pos = self.npcs[i].tile();
+                    if let Some(k) =
+                        TANOBY_SWITCHES.iter().position(|p| *p == pos)
+                    {
+                        if self
+                            .story_flags
+                            .iter()
+                            .any(|f| *f == format!("tanoby_switch_{}", k))
+                        {
+                            self.notice = Some("The stone has already sunk in.".into());
+                        } else {
+                            self.story_flags.push(format!("tanoby_switch_{}", k));
+                            let pressed = self
+                                .story_flags
+                                .iter()
+                                .filter(|f| f.starts_with("tanoby_switch_"))
+                                .count();
+                            if pressed == 7 {
+                                self.story_flags.push("tanoby_unlocked".into());
+                                for (n, s) in TANOBY_SOLVED.iter().enumerate() {
+                                    let (ox, oy) = TANOBY_SWITCHES[n];
+                                    self.boulder_moves
+                                        .retain(|b| !(b.map == self.map.name() && b.x == ox && b.y == oy));
+                                    self.boulder_moves.push(firered_data::BoulderMove {
+                                        map: self.map.name().to_string(),
+                                        x: ox,
+                                        y: oy,
+                                        nx: s.0,
+                                        ny: s.1,
+                                    });
+                                }
+                                self.dialogue = Some(Dialogue::new(
+                                    "CLUNK! ...A mysterious rumble\\nechoes from far away!",
+                                ));
+                            } else {
+                                self.notice =
+                                    Some(format!("CLUNK! The stone sank in! ({pressed}/7)"));
+                            }
+                        }
+                    }
+                    return;
+                }
+                // Resort Gorgeous Selphy (FRLG): she requests a species
+                // from the player's seen dex; showing it in the party earns
+                // a reward — 70% LUXURY BALL, else one of the deluxe prizes
+                // (SampleResortGorgeousMonAndReward). The 250-step timeout
+                // is not modelled; requests re-roll after fulfilling.
+                if self.npcs[i].script
+                    == "FiveIsland_ResortGorgeous_House_EventScript_Selphy"
+                {
+                    let wanted = self.story_flags.iter().find_map(|f| {
+                        f.strip_prefix("selphy_wants_").map(|s| s.to_string())
+                    });
+                    match wanted {
+                        Some(species) if self.party.iter().any(|m| m.species == species) => {
+                            let reward = if self.rng.next(100) < 30 {
+                                ["STARDUST", "STAR_PIECE", "NUGGET", "RARE_CANDY"]
+                                    [self.rng.next(4) as usize]
+                            } else {
+                                "LUXURY_BALL"
+                            };
+                            self.bag.add(reward, 1);
+                            self.story_flags
+                                .retain(|f| !f.starts_with("selphy_wants_"));
+                            self.dialogue = Some(Dialogue::new(&format!(
+                                "SELPHY: The {} you showed me is simply\\ndivine! Sebastian, the thank-you!\\pReceived {}!",
+                                species, reward
+                            )));
+                        }
+                        Some(species) => {
+                            self.dialogue = Some(Dialogue::new(&format!(
+                                "SELPHY: I simply MUST see a {}!\\nBring one to me, please!",
+                                species
+                            )));
+                        }
+                        None => {
+                            if self.dex_seen.is_empty() {
+                                self.dialogue = Some(Dialogue::new(
+                                    "SELPHY: I'm so bored. If only I could\\nsee some POKéMON I've never seen...",
+                                ));
+                            } else {
+                                let pick =
+                                    self.dex_seen[self.rng.next(self.dex_seen.len() as u32) as usize]
+                                        .clone();
+                                self.story_flags.push(format!("selphy_wants_{}", pick));
+                                self.dialogue = Some(Dialogue::new(&format!(
+                                    "SELPHY: I have a wish.\\nI simply MUST see a {}!\\nBring one to me, please!",
+                                    pick
+                                )));
+                            }
+                        }
+                    }
+                    return;
+                }
                 if self.npcs[i].script == "OneIsland_PokemonCenter_1F_EventScript_Celio" {
                     // Post-champion: the completed Network Machine scans the
                     // distant event islands — Celio hands over both tickets
@@ -12813,6 +13110,27 @@ impl GameLoop for FireRedGame {
                     return;
                 }
                 // Mart clerk: open the shop (their own stock list first).
+                // Two Island shop (FRLG SetShopState four tiers): the stock
+                // grows with the story — Lostelle rescued → EXPANDED1,
+                // champion → EXPANDED2, network complete → EXPANDED3
+                // (all four stock tables are in the map's marts data).
+                if self.npcs[i].is_clerk && self.map.name() == "TwoIsland" {
+                    let label = if self.story_flags.iter().any(|f| f == "sapphire_given") {
+                        "TwoIsland_Items_ShopExpanded3"
+                    } else if self.story_flags.iter().any(|f| f == "national_dex_ready") {
+                        "TwoIsland_Items_ShopExpanded2"
+                    } else if self.story_flags.iter().any(|f| f == "lostelle_rescued") {
+                        "TwoIsland_Items_ShopExpanded1"
+                    } else {
+                        "TwoIsland_Items_ShopInitial"
+                    };
+                    if let Some(stock) = self.events.marts.get(label) {
+                        if !stock.is_empty() {
+                            self.shop = Some(ShopMenu::new(stock.clone()));
+                            return;
+                        }
+                    }
+                }
                 if self.npcs[i].is_clerk && !self.events.mart.is_empty() {
                     let stock = self.npcs[i]
                         .mart_label
