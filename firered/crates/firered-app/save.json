@@ -38,7 +38,15 @@
       "ability": "BLAZE",
       "female": false,
       "held_item": null,
-      "friendship": 70
+      "friendship": 70,
+      "ivs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
     }
   ],
   "bag": {
@@ -90,5 +98,11 @@
   "pc_mons": [],
   "pc_items": {
     "slots": []
-  }
+  },
+  "last_heal": [
+    "PalletTown_PlayersHouse_1F",
+    4,
+    6
+  ],
+  "total_steps": 1
 }

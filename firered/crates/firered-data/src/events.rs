@@ -128,6 +128,18 @@ pub struct BgEvent {
     /// First `msgbox` text of the sign's script.
     #[serde(default)]
     pub text: Option<String>,
+    /// Hidden-item bg events: decomp item id ("ITEM_SUPER_POTION"),
+    /// per-map flag ("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"), stack
+    /// count, and whether the player must be STANDING on the spot
+    /// instead of facing it. Empty on plain signs.
+    #[serde(default)]
+    pub item: Option<String>,
+    #[serde(default)]
+    pub flag: Option<String>,
+    #[serde(default)]
+    pub quantity: u32,
+    #[serde(default)]
+    pub underfoot: bool,
 }
 
 #[derive(Deserialize, Debug, Clone)]

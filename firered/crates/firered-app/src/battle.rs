@@ -184,6 +184,7 @@ pub enum BattlePhase {
     Resolving { t: u32 },
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum BattleOutcome {
     Won,
     Ran,
@@ -363,6 +364,10 @@ pub struct Battle {
     /// Enemy species already in the Pokédex's caught list (REPEAT_BALL
     /// ×3). Wired from the overworld at wild-battle creation.
     pub enemy_already_caught: bool,
+    /// Test-only enemy HP floor applied on queue refills
+    /// (debug_weaken_enemies). Never read outside #[cfg(test)] builds.
+    #[cfg_attr(not(test), allow(dead_code))]
+    weaken_to: Option<u16>,
     /// INGRAIN per side (1/16 max recover at turn end; escape limit is
     /// not modelled).
     player_ingrain: bool,
@@ -621,6 +626,7 @@ impl Battle {
             enemy_charged: false,
             battle_turn: 1,
             enemy_already_caught: false,
+            weaken_to: None,
             player_ingrain: false,
             enemy_ingrain: false,
             player_perish: 0,
@@ -792,6 +798,36 @@ impl Battle {
     #[cfg(test)]
     pub fn debug_party_count(&self) -> usize {
         self.party.len()
+    }
+
+    /// Test helper: drop every enemy (active + every queue refill) to `hp`
+    /// and guarantee the mash-A flow acts first with a deep HP pool — the
+    /// whiteout chain now punishes losses, so flow tests must really win.
+    #[cfg(test)]
+    pub fn debug_weaken_enemies(&mut self, hp: u16) {
+        self.enemy.hp = hp;
+        self.weaken_to = Some(hp);
+        // A lone TACKLE keeps the AI from stalling (a 1-HP mon behind a
+        // chaining PROTECT would otherwise deadlock the mash loop).
+        self.enemy.moves = vec![("TACKLE".into(), 35)];
+        for m in &mut self.enemy_queue {
+            m.hp = hp;
+            m.moves = vec![("TACKLE".into(), 35)];
+        }
+        self.player.level = self.player.level.max(60);
+        self.player.max_hp = self.player.max_hp.max(3000);
+        self.player.hp = self.player.max_hp;
+        self.player.attack = self.player.attack.max(300);
+        self.player.sp_atk = self.player.sp_atk.max(300);
+        self.player.speed = self.player.speed.max(400);
+        // Mash-A always picks slot 0: guarantee a damaging move (a level-up
+        // replacement can leave a status move first). ICE_BEAM has no
+        // immunity in Gen3 (Water Absorb would eat SURF — Lapras!).
+        if self.player.moves.is_empty() {
+            self.player.moves.push(("ICE_BEAM".into(), 15));
+        } else {
+            self.player.moves[0] = ("ICE_BEAM".into(), 15);
+        }
     }
 
     #[cfg(test)]
@@ -2000,6 +2036,10 @@ impl Battle {
                     // SPIKES: the fresh switch-in is pricked.
                     if b.player_spikes > 0 {
                         b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
+                    }
+                    #[cfg(test)]
+                    if let Some(hp) = b.weaken_to {
+                        b.enemy.hp = hp.max(1);
                     }
                     steps.push(Step::ShowText(format!(
                         "{} sent out {}!",
@@ -3920,6 +3960,10 @@ impl Battle {
                             b.enemy_status = StatusCondition::None;
                             b.enemy_focus = false;
                             b.enemy.hp = b.enemy.max_hp;
+                            #[cfg(test)]
+                            if let Some(hp) = b.weaken_to {
+                                b.enemy.hp = hp.max(1);
+                            }
                             // SPIKES: the fresh switch-in is pricked.
                             if b.player_spikes > 0 {
                                 b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
@@ -5095,7 +5139,8 @@ impl Battle {
                     }
                 }
                 BattleOutcome::Lost => {
-                    // Whiteout: restore the party (no Pokémon Center yet).
+                    // Whiteout: the overworld layer completes the chain
+                    // (money loss + warp to the last heal point).
                     if let Some(lead) = party.first_mut() {
                         lead.hp = lead.max_hp;
                         lead.status = None;

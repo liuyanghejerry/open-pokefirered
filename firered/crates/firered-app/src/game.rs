@@ -1312,6 +1312,10 @@ pub struct FireRedGame {
     pub coins: u32,
     /// Route 5 Day-Care slot.
     pub daycare: Option<firered_data::DaycareSlot>,
+    /// Last heal point (map, x, y) — the whiteout respawn target.
+    pub last_heal: Option<(String, i32, i32)>,
+    /// Lifetime step counter (renewable hidden-item sampling).
+    pub total_steps: u32,
     /// Hall of Fame records.
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
     /// Pokédex: seen / caught species ids.
@@ -1488,6 +1492,8 @@ impl FireRedGame {
             coins: 200,
             blocked_gates: Vec::new(),
             daycare: None,
+            last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
+            total_steps: 0,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
@@ -1696,6 +1702,8 @@ impl FireRedGame {
             safari_steps: self.safari_steps,
             coins: self.coins,
             daycare: self.daycare.clone(),
+            last_heal: self.last_heal.clone(),
+            total_steps: self.total_steps,
             hall_of_fame: self.hall_of_fame.clone(),
             dex_seen: self.dex_seen.clone(),
             dex_caught: self.dex_caught.clone(),
@@ -1725,6 +1733,8 @@ impl FireRedGame {
         self.safari_steps = s.safari_steps;
         self.coins = s.coins;
         self.daycare = s.daycare.clone();
+        self.last_heal = s.last_heal.clone();
+        self.total_steps = s.total_steps;
         self.hall_of_fame = s.hall_of_fame.clone();
         self.dex_seen = s.dex_seen.clone();
         self.dex_caught = s.dex_caught.clone();
@@ -1842,6 +1852,86 @@ impl FireRedGame {
 
     /// Use bag slot `index` on the lead mon (overworld BAG page). Returns the
     /// feedback message; the item is consumed only when it has an effect.
+    /// Re-roll the picked renewable hidden items (SampleRenewableItemFlags):
+    /// a flag comes back when ANY of its tier rolls passes (10/30/60%).
+    fn sample_renewable_items(&mut self) {
+        let flags: Vec<String> = self
+            .picked_items
+            .iter()
+            .filter(|f| {
+                firered_data::renewable_chances(f)
+                    .iter()
+                    .any(|&pct| self.rng.next(100) < pct as u32)
+            })
+            .cloned()
+            .collect();
+        for f in flags {
+            self.picked_items.retain(|s| *s != f);
+        }
+    }
+
+    /// The hidden-item bg spot at a tile, if not already collected.
+    fn uncollected_hidden_item_at(
+        &self,
+        x: i32,
+        y: i32,
+    ) -> Option<(String, String, u32)> {
+        let spot = self.events.bg_events.iter().find(|b| {
+            b.kind == "hidden_item" && (b.x, b.y) == (x, y)
+        })?;
+        let flag = spot.flag.clone()?;
+        if self.picked_items.iter().any(|s| *s == flag) {
+            return None;
+        }
+        Some((flag, spot.item.clone().unwrap_or_default(), spot.quantity.max(1)))
+    }
+
+    /// Badge count for the whiteout loss tier (the trainer-card order).
+    fn badge_count(&self) -> usize {
+        const BADGES: [&str; 8] = [
+            "BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA", "BLAINE",
+            "GIOVANNI",
+        ];
+        BADGES
+            .iter()
+            .filter(|tid| {
+                self.defeated_trainers
+                    .iter()
+                    .any(|d| d.ends_with(*tid) || d == *tid)
+            })
+            .count()
+    }
+
+    /// Whiteout money loss (overworld.c ComputeWhiteOutMoneyLoss):
+    /// highest party level × 4 × badge-tier multiplier, capped at the bag.
+    fn whiteout_money_loss(&self) -> u32 {
+        const MULT: [u32; 9] = [2, 4, 6, 9, 12, 16, 20, 25, 30];
+        let top = self.party.iter().map(|m| m.level as u32).max().unwrap_or(0);
+        let loss = top * 4 * MULT[self.badge_count().min(8)];
+        loss.min(self.money)
+    }
+
+    /// Whiteout (DoWhiteOut): lose money, heal the party, and warp back to
+    /// the last heal point (home or the last used Pokémon Center). Safari
+    /// state ends.
+    fn whiteout(&mut self) {
+        let loss = self.whiteout_money_loss();
+        self.money -= loss;
+        self.heal_party();
+        self.safari_active = false;
+        self.battle = None;
+        let (map, x, y) = self
+            .last_heal
+            .clone()
+            .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
+        self.enter_map(&map, x, y);
+        self.notice = Some(if loss > 0 {
+            format!("You whited out!\nDropped ¥{} while scurrying back...", loss)
+        } else {
+            "You whited out!".into()
+        });
+    }
+
     fn use_bag_item_on_lead(&mut self, index: usize) -> String {
         if self.party.is_empty() {
             return "You have no POKéMON!".into();
@@ -1859,6 +1949,39 @@ impl FireRedGame {
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
         };
+        // ITEMFINDER (never consumed): scans for uncollected hidden items
+        // within a 4-tile Chebyshev radius (decomp itemfinder.c box scan).
+        if name == "ITEMFINDER" {
+            let (px, py) = self.actor.tile();
+            let mut hit = None;
+            for b in &self.events.bg_events {
+                if b.kind != "hidden_item" {
+                    continue;
+                }
+                let Some(flag) = &b.flag else { continue };
+                if self.picked_items.iter().any(|s| s == flag) {
+                    continue;
+                }
+                let dist = (b.x - px).abs().max(b.y - py).max(1) as u32;
+                if dist <= 4 && hit.map(|(d, _, _)| dist < d).unwrap_or(true) {
+                    hit = Some((dist, b.x, b.y));
+                }
+            }
+            return match hit {
+                Some((_, x, y)) => {
+                    let (dx, dy) = (x - px, y - py);
+                    let dir = if dy.abs() >= dx.abs() {
+                        if dy > 0 { "below" } else { "above" }
+                    } else if dx > 0 {
+                        "to the right"
+                    } else {
+                        "to the left"
+                    };
+                    format!("The ITEMFINDER is responding!\nSomething lies {} ({}, {}).", dir, x, y)
+                }
+                None => "...The ITEMFINDER is silent.".into(),
+            };
+        }
         // POKé FLUTE: wakes every sleeping party mon (never consumed).
         if name == "POKE_FLUTE" {
             let mut woke = false;
@@ -3942,6 +4065,32 @@ impl FireRedGame {
             slot.steps = slot.steps.saturating_add(1);
         }
 
+        // Lifetime steps: the renewable hidden-item counter fires every
+        // 1500 steps (renewable_hidden_items.c), re-rolling the cleared
+        // flags per tier (10% / 30% / 60%).
+        self.total_steps = self.total_steps.saturating_add(1);
+        if self.total_steps % firered_data::hidden_items::RENEWABLE_SAMPLE_STEPS == 0 {
+            self.sample_renewable_items();
+        }
+
+        // Field poison (DoPoisonFieldEffect): each poisoned mon loses 1 HP
+        // per step; the last faint triggers the whiteout chain.
+        let mut poison_fainted = false;
+        for m in &mut self.party {
+            if m.hp > 0 && m.status == Some(firered_data::StatusCondition::Poison) {
+                m.hp -= 1;
+                poison_fainted |= m.hp == 0;
+            }
+        }
+        if poison_fainted {
+            if self.party.iter().all(|m| m.hp == 0) {
+                self.whiteout();
+            } else {
+                self.notice =
+                    Some("A POKéMON fainted from poison! Hurry to a POKéMON CENTER!".into());
+            }
+        }
+
         // Safari Zone: every completed step costs one of the 600
         // (safari_zone.c EnterSafariMode: gSafariZoneStepCounter = 600).
         if self.safari_active && self.safari_steps > 0 {
@@ -4749,6 +4898,23 @@ mod tests {
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
     }
 
+    /// Test helper: weaken and auto-win the active battle, if any
+    /// (room-entry sight battles in ladder/flow tests).
+    fn win_current_battle(g: &mut FireRedGame) {
+        if g.battle.is_some() {
+            if let Some(b) = g.battle.as_mut() {
+                b.debug_weaken_enemies(1);
+                b.player.level = 70;
+                b.player.max_hp = 300;
+                b.player.hp = 300;
+                b.player.attack = 300;
+                b.player.sp_atk = 300;
+                b.player.speed = 300;
+            }
+            run_battle_to_completion(g);
+        }
+    }
+
     #[test]
     fn npc_dialogue_opens_and_types() {
         // Rival's house: Daisy at (10,6). Stand left of her facing right, press A.
@@ -5388,6 +5554,7 @@ mod tests {
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
             b.enemy.hp = 2;
+            b.debug_weaken_enemies(1);
         }
         battle_action(&mut g, 1); // BAG
         let mut input = InputState::new();
@@ -5434,6 +5601,7 @@ mod tests {
             b.player.speed = 40;
             b.player.max_hp = 50;
             b.player.hp = 50;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -5472,6 +5640,7 @@ mod tests {
             b.player.speed = 40;
             b.player.max_hp = 50;
             b.player.hp = 50;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -5627,6 +5796,7 @@ mod tests {
             b.player.hp = 60;
             b.player.attack = 60;
             b.player.sp_atk = 60;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -5672,6 +5842,7 @@ mod tests {
             b.player.attack = 60;
             b.player.sp_atk = 60;
             b.player.speed = 60;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -5697,6 +5868,7 @@ mod tests {
             b.player.attack = 60;
             b.player.sp_atk = 60;
             b.player.speed = 60;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -5763,6 +5935,7 @@ mod tests {
             b.player.hp = 60;
             b.player.attack = 60;
             b.player.sp_atk = 60;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -6099,6 +6272,7 @@ mod tests {
             b.player.attack = 70;
             b.player.sp_atk = 70;
             b.player.speed = 70;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -6150,6 +6324,7 @@ mod tests {
             b.player.attack = 70;
             b.player.sp_atk = 70;
             b.player.speed = 70;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -6286,6 +6461,7 @@ mod tests {
             b.player.attack = 80;
             b.player.sp_atk = 80;
             b.player.speed = 80;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -6350,6 +6526,7 @@ mod tests {
             b.player.attack = 80;
             b.player.sp_atk = 80;
             b.player.speed = 80;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -6547,6 +6724,7 @@ mod tests {
         // The throw happens on confirm; finish the sequence.
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1; // weaken for the deterministic catch
+            b.debug_weaken_enemies(1);
         }
         loop {
             input.begin_frame();
@@ -6605,6 +6783,8 @@ mod tests {
             safari_steps: 0,
             coins: 200,
             daycare: None,
+            last_heal: None,
+            total_steps: 0,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
@@ -6661,6 +6841,7 @@ mod tests {
             b.player.attack = 100;
             b.player.sp_atk = 100;
             b.player.speed = 100;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -6700,6 +6881,7 @@ mod tests {
             b.player.hp = 50;
             b.player.attack = 50;
             b.player.sp_atk = 50;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -6731,6 +6913,7 @@ mod tests {
             b.player.attack = 120;
             b.player.sp_atk = 120;
             b.player.speed = 120;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -6779,6 +6962,7 @@ mod tests {
             b.player.attack = 120;
             b.player.sp_atk = 120;
             b.player.speed = 120;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -6829,6 +7013,7 @@ mod tests {
             b.player.attack = 130;
             b.player.sp_atk = 130;
             b.player.speed = 130;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -6976,6 +7161,7 @@ mod tests {
             b.player.attack = 130;
             b.player.sp_atk = 130;
             b.player.speed = 130;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -7099,6 +7285,7 @@ mod tests {
             b.player.sp_atk = 300;
             b.player.sp_def = 200;
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -7334,6 +7521,7 @@ mod tests {
             b.player.attack = 60;
             b.player.speed = 80;
             b.player.moves = vec![("TACKLE".to_string(), 35)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..2000 {
             press(&mut g, GbButton::A);
@@ -7529,6 +7717,7 @@ mod tests {
             b.player.attack = 90;
             b.player.speed = 90;
             b.player.moves = vec![("TACKLE".to_string(), 35)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             press(&mut g, GbButton::A);
@@ -7570,6 +7759,7 @@ mod tests {
             b.player.attack = 90;
             b.player.speed = 90;
             b.player.moves = vec![("TACKLE".to_string(), 35)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             press(&mut g, GbButton::A);
@@ -8147,6 +8337,7 @@ mod tests {
         if let Some(b) = g.battle.as_mut() {
             b.player.max_hp = 999;
             b.player.hp = 999;
+            b.debug_weaken_enemies(1);
         }
         // Use X_ACCURACY.
         press(&mut g, GbButton::Down); // BAG
@@ -8246,6 +8437,7 @@ mod tests {
             b.debug_set_player_status(firered_data::StatusCondition::Sleep(3));
             b.player.max_hp = 999;
             b.player.hp = 999;
+            b.debug_weaken_enemies(1);
         }
         press(&mut g, GbButton::Down); // BAG
         press(&mut g, GbButton::A);
@@ -8642,6 +8834,7 @@ mod tests {
             b.player.speed = 70;
             b.player.sp_atk = 70;
             b.player.sp_def = 70;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -8704,6 +8897,7 @@ mod tests {
             b.player.sp_atk = 300;
             b.player.sp_def = 200;
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -9120,6 +9314,7 @@ mod tests {
             b.player.sp_atk = 180;
             b.player.sp_def = 180;
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -9193,6 +9388,7 @@ mod tests {
             b.player.sp_atk = 180;
             b.player.sp_def = 180;
             b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -9302,6 +9498,7 @@ mod tests {
             b.player.speed = 100;
             b.player.sp_atk = 100;
             b.player.sp_def = 100;
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
             input.begin_frame();
@@ -9357,6 +9554,7 @@ mod tests {
             b.player.speed = 160;
             b.player.sp_atk = 160;
             b.player.sp_def = 160;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -9555,6 +9753,7 @@ mod tests {
             b.player.defense = 160;
             b.player.speed = 160;
             b.player.sp_atk = 200;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -9595,6 +9794,7 @@ mod tests {
             b.player.defense = 140;
             b.player.speed = 140;
             b.player.sp_atk = 180;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -9672,6 +9872,7 @@ mod tests {
                 b.player.defense = 140;
                 b.player.speed = 140;
                 b.player.sp_atk = 180;
+                b.debug_weaken_enemies(1);
             }
             let mut input = InputState::new();
             for _ in 0..3000 {
@@ -10121,6 +10322,7 @@ mod tests {
             b.player.attack = 200;
             b.player.sp_atk = 200;
             b.player.speed = 200;
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -10137,17 +10339,21 @@ mod tests {
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_BrunosRoom");
+        win_current_battle(&mut g);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_AgathasRoom");
+        win_current_battle(&mut g);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_LancesRoom");
+        win_current_battle(&mut g);
         // Lance room: east exit (23,13) -> Agatha?? no — Lances' (23,13) goes
         // back; Champions door is at (6,5)? its warp list says (6,5)->Champion.
         g.teleport(6, 6);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_ChampionsRoom");
+        win_current_battle(&mut g);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_HallOfFame");
@@ -10198,6 +10404,104 @@ mod tests {
         g2.teleport(7, 2); // step off the pad first — the gate is live again
         step(&mut g2, GbButton::Up, STEP);
         assert_eq!(g2.map.name(), "Route23", "victory road guard lets through");
+    }
+
+    /// Hidden items (bg_events "hidden_item"): A-press facing the spot
+    /// picks it up once; picked_items persists it across save/load.
+    #[test]
+    fn hidden_item_picked_once_and_persists() {
+        let mut g = game_on("Route10", 10, 17);
+        g.teleport(10, 18);
+        press(&mut g, GbButton::Down); // face the (10,19) spot
+        press(&mut g, GbButton::A);
+        assert!(g.bag.count("SUPER_POTION") == 1, "super potion found");
+        assert!(
+            g.picked_items
+                .iter()
+                .any(|s| s == "FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"),
+            "flag recorded"
+        );
+        // A second press finds nothing (the flag is spent).
+        press(&mut g, GbButton::A);
+        assert!(g.bag.count("SUPER_POTION") == 1, "no duplicate");
+        // Save/load keeps it collected.
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("Route10").unwrap();
+        g2.load_save(&save);
+        assert!(
+            g2.picked_items
+                .iter()
+                .any(|s| s == "FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION")
+        );
+    }
+
+    /// Renewable hidden items reappear: the 1500-step sampling re-rolls the
+    /// cleared flag per tier (Route20 STARDUST is uncommon 30%).
+    #[test]
+    fn renewable_hidden_item_respawns() {
+        let flag = "FLAG_HIDDEN_ITEM_ROUTE20_STARDUST";
+        let mut respawned = false;
+        let mut stayed_gone = false;
+        for seed in 0..200u32 {
+            let mut g = game_on("Route20", 23, 5);
+            g.picked_items.push(flag.into());
+            g.rng = firered_data::EncounterRng::new(seed);
+            g.sample_renewable_items();
+            if g.picked_items.iter().any(|s| s == flag) {
+                stayed_gone = true;
+            } else {
+                respawned = true;
+            }
+        }
+        assert!(respawned && stayed_gone, "30% roll: both outcomes occur");
+    }
+
+    /// The ITEMFINDER key item buzzes for uncollected hidden items in
+    /// range and stays silent otherwise (never consumed).
+    #[test]
+    fn itemfinder_responds_and_stays_silent() {
+        // Route10: the (10,19) SUPER_POTION is 1 tile below (10,18).
+        let mut g = game_on("Route10", 10, 18);
+        let msg = g.use_bag_item_on_lead_inner("ITEMFINDER");
+        assert!(msg.contains("responding"), "{msg}");
+        assert!(msg.contains("10, 19"), "{msg}");
+        // Far from any hidden item: silent.
+        let mut g2 = game_on("PalletTown", 8, 9);
+        let msg2 = g2.use_bag_item_on_lead_inner("ITEMFINDER");
+        assert!(msg2.contains("silent"), "{msg2}");
+    }
+
+    /// Field poison: 1 HP per step; the wipe whites out to the last heal
+    /// point with the badge-tier money loss (DoWhiteOut).
+    #[test]
+    fn field_poison_and_whiteout_chain() {
+        let mut g = game_on("Route4", 12, 6);
+        let start_money = g.money;
+        // Record a heal point via the nurse (Route4 center 1F, walk in).
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "Route4_PokemonCenter_1F");
+        g.party[0].hp = 1;
+        press(&mut g, GbButton::Up); // face the counter/nurse
+        assert!(g.last_heal.is_some(), "nurse heal records the respawn point");
+        let heal_point = g.last_heal.clone().unwrap();
+        // Poison the lone party mon at 2 HP and take two steps inside the
+        // center (right, then back left).
+        g.party[0].status = Some(firered_data::StatusCondition::Poison);
+        g.party[0].hp = 2;
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.party[0].hp, 1, "1 HP lost per step");
+        // The next step faints the mon — the whole party wipes: whiteout.
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.map.name(), heal_point.0, "warped to the heal point");
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "party healed");
+        assert!(g.money < start_money, "whiteout costs money");
+        let expect = start_money - start_money.min(g.party[0].level.max(2) as u32 * 4 * 2);
+        assert_eq!(g.money, expect.min(g.money), "badge-0 tier loss");
+        // Save/load keeps the heal point.
+        let save = g.to_save();
+        let mut g3 = FireRedGame::new("Route4").unwrap();
+        g3.load_save(&save);
+        assert_eq!(g3.last_heal, Some(heal_point));
     }
 
     /// Day-Care: deposit the last mon, steps become EXP on pickup
@@ -10314,6 +10618,7 @@ mod tests {
         pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.enemy.hp = 1;
+            b.debug_weaken_enemies(1);
         }
         choose_move(&mut g, 0);
         // Resolving begins: the attack step sets the enemy shake.
@@ -10342,6 +10647,7 @@ mod tests {
                 input.release(GbButton::A);
             }
             assert!(b.hit_anim.is_none(), "animation decays after a few frames");
+            b.debug_weaken_enemies(1);
         }
     }
 
@@ -10394,6 +10700,7 @@ mod tests {
             // (now functional), so an A-mash loop can burn SCRATCH's PP and
             // get stuck in the move list. Generous PP keeps the loop simple.
             b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
+            b.debug_weaken_enemies(1);
         }
         let mut input = InputState::new();
         for _ in 0..3000 {
@@ -10462,6 +10769,7 @@ mod tests {
             b.player.attack = 60;
             b.player.speed = 80;
             b.player.moves = vec![("TACKLE".to_string(), 35)];
+            b.debug_weaken_enemies(1);
         }
         for _ in 0..2000 {
             let mut input = InputState::new();
@@ -11443,6 +11751,7 @@ mod tests {
 
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.debug_weaken_enemies(1);
         }
         // Fight a few turns: the enemy must not damage us while asleep.
         for _ in 0..3 {
@@ -11472,6 +11781,7 @@ mod tests {
         pump_encounter(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.debug_set_enemy_status(firered_data::StatusCondition::Poison);
+            b.debug_weaken_enemies(1);
         }
         let max = g.battle.as_ref().map(|b| b.enemy.max_hp).unwrap();
         choose_move(&mut g, 0);
@@ -11627,6 +11937,17 @@ impl GameLoop for FireRedGame {
                 let enemy_species = b.enemy.species.clone();
                 let enemy_level = b.enemy.level;
                 b.finish(&mut self.party, &mut self.bag);
+                // A lost battle whites out: money loss + warp to the last
+                // heal point (DoWhiteOut). No exp / story progress.
+                if matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost)) {
+                    #[cfg(test)]
+                    eprintln!(
+                        "LOST BATTLE vs {} (trainer={:?}) on {}",
+                        b.enemy.species, b.trainer_id, self.map.name()
+                    );
+                    self.whiteout();
+                    return;
+                }
                 if let Some(caught) = b.caught.clone() {
                     self.dex_catch(&caught.species);
                 }
@@ -12641,6 +12962,9 @@ impl GameLoop for FireRedGame {
                 if self.npcs[i].script == "PalletTown_PlayersHouse_1F_EventScript_Mom" {
                     if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab") {
                         self.heal_party();
+                        // Home is the default heal location.
+                        self.last_heal =
+                            Some((self.map.name().to_string(), tx, ty));
                         self.dialogue = Some(Dialogue::new(&format!(
                             "MOM: {}!\\nYou should take a quick rest.\\pMOM: Oh, good! You and your\\nPOKéMON are looking great.\\lTake care now!",
                             self.player_name,
@@ -13243,6 +13567,9 @@ impl GameLoop for FireRedGame {
             {
                 self.npcs[i].facing = opposite(facing);
                 self.heal_party();
+                // The center you healed at becomes the whiteout respawn
+                // point (heal_location.c SetHealLocation on nurse heals).
+                self.last_heal = Some((self.map.name().to_string(), tx, ty));
                 return;
             }
             // Pokémon Center PC desk (right wall, tiles (12,7)): the storage
@@ -13277,6 +13604,32 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
+            }
+            // Hidden items (bg_events "hidden_item"): press A facing the
+            // spot — or standing on it for `underfoot` spots (decomp
+            // HiddenItem scripts give the item and set the flag; renewable
+            // spots may reappear after the 1500-step sampling).
+            let faced = self.uncollected_hidden_item_at(fx, fy);
+            let underfoot = if faced.is_none() {
+                self.uncollected_hidden_item_at(tx, ty)
+                    .filter(|_| {
+                        self.events
+                            .bg_at(tx, ty)
+                            .map(|b| b.underfoot)
+                            .unwrap_or(false)
+                    })
+            } else {
+                None
+            };
+            if let Some((flag, item, qty)) = faced.or(underfoot) {
+                let name = item
+                    .strip_prefix("ITEM_")
+                    .map(|n| n.to_string())
+                    .unwrap_or(item);
+                self.bag.add(&name, qty as u8);
+                self.picked_items.push(flag);
+                self.notice = Some(format!("{} found {}!", self.player_name, name));
+                return;
             }
             // Game Corner poster (FRLG EventScript_Poster): pushing the
             // switch behind it opens the stairwell into the Rocket Hideout

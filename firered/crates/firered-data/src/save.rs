@@ -92,6 +92,14 @@ pub struct SaveState {
     pub pc_mons: Vec<Mon>,
     #[serde(default = "default_empty_bag")]
     pub pc_items: Bag,
+    /// Last heal point (map, x, y) — recorded at the nurse / Mom heal; the
+    /// whiteout respawn target (sHealLocations semantics, heal_location.c).
+    #[serde(default)]
+    pub last_heal: Option<(String, i32, i32)>,
+    /// Lifetime step counter — drives the 1500-step renewable hidden-item
+    /// sampling (renewable_hidden_items.c).
+    #[serde(default)]
+    pub total_steps: u32,
 }
 
 fn default_empty_bag() -> Bag {
@@ -186,6 +194,8 @@ mod tests {
             pc_mons: Vec::new(),
             pc_items: Bag::default(),
             smashed_rocks: vec![],
+            last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
+            total_steps: 77,
         }
     }
 
