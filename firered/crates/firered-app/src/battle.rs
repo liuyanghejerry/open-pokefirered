@@ -460,6 +460,14 @@ pub struct Battle {
     switch_cursor: usize,
     /// Caught mon, handed to the caller on finish.
     pub caught: Option<Mon>,
+    /// origin[battle slot] = game party slot the mon came from (switches
+    /// permute the battle copy; identity-correct write-back at finish).
+    pub origin: Vec<usize>,
+    /// sent_in[battle slot]: the mon entered battle (exp participants).
+    pub sent_in: Vec<bool>,
+    /// Every fainted enemy as (species, level, sent-in game slots snapshot)
+    /// — Cmd_getexp runs per faint; the overworld replays the exp per foe.
+    pub fainted_enemies: Vec<(String, u8, Vec<usize>)>,
 }
 
 impl Battle {
@@ -535,7 +543,7 @@ impl Battle {
         enemy.shiny = Self::roll_shiny(seed);
         let player = party.get(0).cloned().unwrap_or_else(|| Mon::new(pokedex, "CHARMANDER", 5, &["SCRATCH"]));
         let player_status = player.status.unwrap_or(StatusCondition::None);
-        let b = Self {
+        let mut b = Self {
             party: party.into_iter().collect::<Vec<_>>(),
             enemy_queue: Vec::new(),
             is_trainer: false,
@@ -663,6 +671,9 @@ impl Battle {
             bide_lock: None,
             player_sub: 0,
             enemy_sub: 0,
+            origin: Vec::new(),
+            sent_in: Vec::new(),
+            fainted_enemies: Vec::new(),
             weather: 0,
             weather_turns: 0,
             forced_move: None,
@@ -680,6 +691,15 @@ impl Battle {
             outcome: None,
             rng: EncounterRng::new(seed),
         };
+        // Slot bookkeeping for the exp economy: origin tracks which game
+        // party slot each battle slot came from (switches permute the
+        // battle copy), sent_in marks the mons that entered battle
+        // (Cmd_getexp splits exp over them). The lead is out first.
+        b.origin = (0..b.party.len()).collect();
+        b.sent_in = vec![false; b.party.len()];
+        if !b.sent_in.is_empty() {
+            b.sent_in[0] = true;
+        }
         b
     }
 
@@ -1178,6 +1198,7 @@ impl Battle {
                     }
                     self.party[0].hp = 0;
                     self.party.swap(0, i);
+                    self.track_swap(i);
                     let new_mon = self.party[0].clone();
                     self.player = new_mon;
                     self.player_stages = StatStages::default();
@@ -1218,11 +1239,35 @@ impl Battle {
     /// stat stages / leech seed / bind of the outgoing mon for its
     /// successor (everything else is shed as in a normal switch).
     #[allow(dead_code)]
+    /// Mirror a `party.swap(0, idx)` into the slot bookkeeping: origin and
+    /// sent_in follow their mons through the permutation.
+    fn track_swap(&mut self, idx: usize) {
+        if idx < self.origin.len() {
+            self.origin.swap(0, idx);
+            self.sent_in.swap(0, idx);
+        }
+        if !self.sent_in.is_empty() {
+            self.sent_in[0] = true; // the incoming mon has now participated
+        }
+    }
+
+    /// Record a fainted enemy for the post-battle exp replay (Cmd_getexp
+    /// runs per faint): species, level, and which game slots had entered
+    /// battle by this point. Called at plan time before any queue refill
+    /// replaces `enemy`.
+    fn note_enemy_fainted(&mut self) {
+        let sent: Vec<usize> = (0..self.party.len())
+            .filter(|s| self.sent_in[*s])
+            .map(|s| self.origin[s])
+            .collect();
+        self.fainted_enemies
+            .push((self.enemy.species.clone(), self.enemy.level, sent));
+    }
+
     pub fn try_switch_with(&mut self, idx: usize, keep_buffs: bool) -> Result<(), String> {
         if idx == 0 || idx >= self.party.len() {
             return Err(format!("invalid slot {idx}"));
-        }
-        if self.party[idx].hp == 0 {
+        }        if self.party[idx].hp == 0 {
             return Err(format!("slot {idx} has no HP"));
         }
         // Write the outgoing mon's battle state back into the party slot.
@@ -1256,6 +1301,7 @@ impl Battle {
         self.player_endure = false;
         self.player_recharging = false;
         self.party.swap(0, idx);
+        self.track_swap(idx);
         self.player = self.party[0].clone();
         if !keep_buffs {
             self.player_stages = StatStages::default();
@@ -2597,6 +2643,7 @@ impl Battle {
                     }
                 } else {
                     b.enemy.hp = 0;
+                    b.note_enemy_fainted();
                     steps.push(Step::Faint { enemy_fainted: true });
                     steps.push(Step::End(BattleOutcome::Won));
                 }
@@ -3097,6 +3144,7 @@ impl Battle {
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
                             if b.enemy.hp == 0 {
+                                b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
@@ -3136,6 +3184,7 @@ impl Battle {
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
                             if b.enemy.hp == 0 {
+                                b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
@@ -3178,6 +3227,7 @@ impl Battle {
                             let dmg = (b.bide_stored * 2).min(u16::MAX as u32);
                             b.enemy.hp = b.enemy.hp.saturating_sub(dmg as u16);
                             if b.enemy.hp == 0 {
+                                b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
                                 steps.push(Step::End(BattleOutcome::Won));
                             }
@@ -3273,6 +3323,7 @@ impl Battle {
                                         steps.push(Step::End(BattleOutcome::Lost));
                                     }
                                 } else {
+                                    b.note_enemy_fainted();
                                     steps.push(Step::Faint { enemy_fainted: true });
                                     steps.push(Step::End(BattleOutcome::Won));
                                 }
@@ -3951,6 +4002,7 @@ impl Battle {
                         }
                     }
                     if b.enemy.hp == 0 {
+                        b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
                         if b.is_trainer && !b.enemy_queue.is_empty() {
                             let next = b.enemy_queue.remove(0);
@@ -4049,6 +4101,7 @@ impl Battle {
                         b.player_destiny = false;
                         b.enemy.hp = 0;
                         steps.push(Step::ShowText("The player's mon took its attacker with it!".into()));
+                        b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
                         steps.push(Step::End(BattleOutcome::Won));
                     }
@@ -4112,6 +4165,7 @@ impl Battle {
                         }
                     } else {
                         b.enemy.hp = 0;
+                        b.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
                         steps.push(Step::End(BattleOutcome::Won));
                     }
@@ -4147,6 +4201,7 @@ impl Battle {
                     } else {
                         b.enemy.hp = b.enemy.hp.saturating_sub(rec);
                         if b.enemy.hp == 0 {
+                            b.note_enemy_fainted();
                             steps.push(Step::Faint { enemy_fainted: true });
                             steps.push(Step::End(BattleOutcome::Won));
                         }
@@ -4514,6 +4569,7 @@ impl Battle {
                         }
                     } else {
                         self.enemy.hp = 0;
+                        self.note_enemy_fainted();
                         steps.push(Step::Faint { enemy_fainted: true });
                         if self.is_trainer && !self.enemy_queue.is_empty() {
                             let next = self.enemy_queue.remove(0);
@@ -5106,15 +5162,20 @@ impl Battle {
     pub fn finish(&mut self, party: &mut Vec<Mon>, bag: &mut firered_data::Bag) {
         // Sync bag counts (items consumed during the battle).
         *bag = self.bag.clone();
-        // The active slot follows the battle copy; then push every slot
-        // back (switches/revives happened inside the battle).
+        // The active slot follows the battle copy; then push every battle
+        // slot back to ITS OWN game slot (switches permute the battle copy —
+        // origin[battle slot] holds the game slot each mon came from).
         if let Some(first) = self.party.first_mut() {
             first.hp = self.player.hp;
             first.status = Some(self.player_status);
         }
-        for (dst, src) in party.iter_mut().zip(self.party.iter()) {
-            dst.hp = src.hp;
-            dst.status = src.status;
+        for (s, src) in self.party.iter().enumerate() {
+            if let Some(&g) = self.origin.get(s) {
+                if let Some(dst) = party.get_mut(g) {
+                    dst.hp = src.hp;
+                    dst.status = src.status;
+                }
+            }
         }
         // A faint costs 1 friendship (FRLG AdjustFriendship on faint);
         // caught mons and survivors keep theirs.
@@ -5132,7 +5193,8 @@ impl Battle {
         if let Some(o) = &self.outcome {
             match o {
                 BattleOutcome::Won | BattleOutcome::Ran => {
-                    if let Some(lead) = party.first_mut() {
+                    // The active mon's own game slot (origin[0] after swaps).
+                    if let Some(lead) = self.origin.first().and_then(|&g| party.get_mut(g)) {
                         lead.hp = self.player.hp;
                         // Burn persists after battle until healed (M8 items).
                         lead.status = Some(self.player_status);
@@ -5141,7 +5203,7 @@ impl Battle {
                 BattleOutcome::Lost => {
                     // Whiteout: the overworld layer completes the chain
                     // (money loss + warp to the last heal point).
-                    if let Some(lead) = party.first_mut() {
+                    if let Some(lead) = self.origin.first().and_then(|&g| party.get_mut(g)) {
                         lead.hp = lead.max_hp;
                         lead.status = None;
                     }
@@ -5446,6 +5508,10 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
 pub enum MenuState {
     Root,
     Party,
+    /// Per-mon action list over the party page (SWITCH / ITEM / CANCEL).
+    MonMenu,
+    /// Holdable-item chooser (ITEMS pocket) for the selected member.
+    PartyItem,
     Bag,
     Dex,
     DexDetail,
@@ -5463,6 +5529,12 @@ pub enum MenuAction {
     /// Use a bag slot on the lead mon (stays open — the menu reports the
     /// result via its message line).
     BagUse(usize),
+    /// Use a bag slot on the CHOSEN party member (the FRLG mon chooser).
+    BagUseOn(usize, usize),
+    /// Take the member's held item back into the bag.
+    PartyTakeItem(usize),
+    /// Give the bag item at `bag_slot` to the member (swapping any held one).
+    PartyGiveItem(usize, usize),
     /// Reorder the party: move slot `from` to position `to` (insert).
     PartyMove(usize, usize),
 }
@@ -5473,6 +5545,10 @@ pub struct StartMenu {
     /// Party list cursor + grab mode (Some = a member is held for a move).
     pub(crate) party_cursor: usize,
     pub(crate) party_grab: Option<usize>,
+    /// Sub-list cursor (MonMenu action list / PartyItem chooser).
+    pub(crate) sub_cursor: usize,
+    /// A bag slot awaiting a target mon (bag use → party chooser).
+    pub(crate) target_bag_slot: Option<usize>,
     /// Active bag pocket tab (0..4: ITEMS/POKE_BALLS/TM_CASE/
     /// BERRY_POUCH/KEY_ITEMS — decomp POCKET_* order).
     pub bag_pocket: usize,
@@ -5574,12 +5650,28 @@ impl StartMenu {
         in_list
     }
 
+    /// Items whose field use targets one party member (heals, status cures,
+    /// revives, evolution stones, TMs/HMs): the bag routes them through the
+    /// party chooser. Field items (flute, itemfinder, repels, rods) act at
+    /// once.
+    fn item_needs_target(items: &firered_data::ItemDb, name: &str) -> bool {
+        let Some(d) = items.get(name) else { return false };
+        d.heal.is_some()
+            || d.cures.is_some()
+            || d.teach.is_some()
+            || name == "REVIVE"
+            || name == "MAX_REVIVE"
+            || name.ends_with("_STONE")
+    }
+
     pub fn new(text_speed: u8, battle_anim: bool) -> Self {
         Self {
             state: MenuState::Root,
             cursor: 0,
             party_cursor: 0,
             party_grab: None,
+            sub_cursor: 0,
+            target_bag_slot: None,
             bag_pocket: 0,
             pending: None,
             request: None,
@@ -5610,6 +5702,7 @@ impl StartMenu {
         dex_entries: &firered_data::DexEntries,
         dex_got: bool,
         party_len: usize,
+        party_held: &[bool],
     ) -> bool {
         // Progressive open (DoDrawStartMenu, one state per frame): the
         // hardware task only takes input after the list finishes drawing.
@@ -5773,7 +5866,20 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::A) && self.cursor < list.len() {
                     let real =
                         Self::real_slot_index(bag, items, self.bag_pocket, self.cursor);
-                    self.request = Some(MenuAction::BagUse(real));
+                    // Mon-targeted items open the party chooser (FRLG
+                    // ItemUse opens a mon select); field items act at once.
+                    let needs_target = bag
+                        .slots
+                        .get(real)
+                        .map(|(n, _)| Self::item_needs_target(items, n))
+                        .unwrap_or(false);
+                    if needs_target {
+                        self.target_bag_slot = Some(real);
+                        self.party_cursor = 0;
+                        self.state = MenuState::Party;
+                    } else {
+                        self.request = Some(MenuAction::BagUse(real));
+                    }
                 }
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
@@ -5782,6 +5888,29 @@ impl StartMenu {
                 }
             }
             MenuState::Party => {
+                // A bag item is waiting for a target: A uses it on the
+                // cursor mon, B cancels back to the bag.
+                if let Some(slot) = self.target_bag_slot {
+                    if input.is_just_pressed(GbButton::B)
+                        || input.is_just_pressed(GbButton::Start)
+                    {
+                        self.target_bag_slot = None;
+                        self.state = MenuState::Bag;
+                        return true;
+                    }
+                    let last = party_len.saturating_sub(1);
+                    if input.is_just_pressed(GbButton::Up) && self.party_cursor > 0 {
+                        self.party_cursor -= 1;
+                    }
+                    if input.is_just_pressed(GbButton::Down) && self.party_cursor < last {
+                        self.party_cursor += 1;
+                    }
+                    if input.is_just_pressed(GbButton::A) {
+                        self.request = Some(MenuAction::BagUseOn(slot, self.party_cursor));
+                        self.target_bag_slot = None;
+                    }
+                    return true;
+                }
                 if input.is_just_pressed(GbButton::Start) {
                     self.state = MenuState::Root;
                     self.party_grab = None;
@@ -5803,10 +5932,9 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::A) {
                     match self.party_grab {
                         None => {
-                            // Grab the cursor slot.
-                            if last > 0 {
-                                self.party_grab = Some(self.party_cursor);
-                            }
+                            // Per-mon action menu (SWITCH / ITEM / CANCEL).
+                            self.sub_cursor = 0;
+                            self.state = MenuState::MonMenu;
                         }
                         Some(from) => {
                             let to = self.party_cursor;
@@ -5819,6 +5947,64 @@ impl StartMenu {
                             self.party_grab = None;
                         }
                     }
+                }
+            }
+            MenuState::MonMenu => {
+                if input.is_just_pressed(GbButton::B) {
+                    self.state = MenuState::Party;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
+                    self.sub_cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.sub_cursor < 2 {
+                    self.sub_cursor += 1;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    match self.sub_cursor {
+                        0 => {
+                            // SWITCH: resume the grab/reorder flow.
+                            if party_len > 1 {
+                                self.state = MenuState::Party;
+                                self.party_grab = Some(self.party_cursor);
+                            } else {
+                                self.message = "No other POKéMON!".into();
+                            }
+                        }
+                        1 => {
+                            // ITEM: take a held item or open the chooser.
+                            if party_held
+                                .get(self.party_cursor)
+                                .copied()
+                                .unwrap_or(false)
+                            {
+                                self.request =
+                                    Some(MenuAction::PartyTakeItem(self.party_cursor));
+                            } else {
+                                self.sub_cursor = 0;
+                                self.state = MenuState::PartyItem;
+                            }
+                        }
+                        _ => self.state = MenuState::Party,
+                    }
+                }
+            }
+            MenuState::PartyItem => {
+                let list = Self::pocket_items(bag, items, 0);
+                if input.is_just_pressed(GbButton::B) {
+                    self.state = MenuState::MonMenu;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
+                    self.sub_cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.sub_cursor + 1 < list.len() {
+                    self.sub_cursor += 1;
+                }
+                if input.is_just_pressed(GbButton::A) && self.sub_cursor < list.len() {
+                    let real =
+                        Self::real_slot_index(bag, items, 0, self.sub_cursor);
+                    self.request =
+                        Some(MenuAction::PartyGiveItem(self.party_cursor, real));
+                    self.state = MenuState::Party;
                 }
             }
         }
@@ -6100,26 +6286,73 @@ impl StartMenu {
                 }
                 draw_text(fb, 150, 48, "B:back", ink);
                 // Party list with a cursor; the grabbed member stays marked
-                // until it is dropped or moved.
+                // until it is dropped or moved, and a held item shows after
+                // the name (decomp party menu's held-item mark).
                 for (i, m) in party.iter().enumerate() {
                     let y = 96 + i as i32 * 14;
                     if self.party_cursor == i {
                         draw_cursor(fb, 4, y);
                     }
                     let mark = if self.party_grab == Some(i) { ">" } else { " " };
+                    let held = m
+                        .held_item
+                        .as_deref()
+                        .map(|h| format!(" ({})", h))
+                        .unwrap_or_default();
                     draw_text(
                         fb,
                         12,
                         y,
-                        &format!("{mark}Lv{} {}", m.level, m.species),
+                        &format!("{mark}Lv{} {}{}", m.level, m.species, held),
                         ink,
                     );
                 }
-                if self.party_grab.is_some() {
+                if self.target_bag_slot.is_some() {
+                    draw_text(fb, 12, 132, "Use on which POKéMON?", ink);
+                } else if self.party_grab.is_some() {
                     draw_text(fb, 12, 132, "A:place B:drop", ink);
                 } else {
-                    draw_text(fb, 12, 132, "A:grab", ink);
+                    draw_text(fb, 12, 132, "A:menu", ink);
                 }
+                if !self.message.is_empty() {
+                    draw_text(fb, 12, 144, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
+                }
+            }
+            MenuState::MonMenu => {
+                // Per-mon action window (FRLG party SUMMARY/SWITCH/ITEM list,
+                // reduced to the wired actions).
+                let (x, y, w, h) = (SCREEN_W - 100, 96, 96, 56);
+                draw_panel(fb, x, y, w, h, panel, border);
+                for (i, label) in ["SWITCH", "ITEM", "CANCEL"].iter().enumerate() {
+                    let cy = y + 6 + i as i32 * 14;
+                    if self.sub_cursor == i {
+                        draw_cursor(fb, x + 5, cy);
+                    }
+                    draw_text(fb, x + 16, cy, label, ink);
+                }
+                let who = party
+                    .get(self.party_cursor)
+                    .map(|m| m.species.clone())
+                    .unwrap_or_default();
+                draw_text(fb, 4, 84, &who, ink);
+            }
+            MenuState::PartyItem => {
+                // Holdable items (ITEMS pocket) for the selected member.
+                let (x, y, w, h) = (SCREEN_W - 132, 4, 128, 124);
+                draw_panel(fb, x, y, w, h, panel, border);
+                let list = Self::pocket_items(bag, items, 0);
+                if list.is_empty() {
+                    draw_text(fb, x + 16, y + 6, "No items!", ink);
+                }
+                for (i, (name, count)) in list.iter().enumerate() {
+                    let cy = y + 6 + i as i32 * 14;
+                    if self.sub_cursor == i {
+                        draw_cursor(fb, x + 5, cy);
+                    }
+                    draw_text(fb, x + 16, cy, name, ink);
+                    draw_text(fb, x + 92, cy, &format!("x{}", count), ink);
+                }
+                draw_text(fb, x + 16, y + 112, "Give to which POKéMON?", ink);
             }
         }
     }

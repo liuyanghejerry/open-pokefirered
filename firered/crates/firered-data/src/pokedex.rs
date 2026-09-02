@@ -205,6 +205,22 @@ pub struct Mon {
     /// without the field load as all-zero, matching their stored stats.
     #[serde(default)]
     pub ivs: [u8; 6],
+    /// Trained by another trainer (decomp IsTradedMon: OT id/name differ
+    /// from the player's): exp gains get the ×1.5 traded boost. Only the
+    /// in-game trade receives set this. Old saves load as false.
+    #[serde(default)]
+    pub traded: bool,
+    /// Personality word (decomp MON_DATA_PERSONALITY): drives the Wurmple
+    /// split (`(personality >> 16) % 10 <= 4` → Silcoon, else Cascoon).
+    /// Approximation: derived from the IVs at build time (deterministic,
+    /// spread across draws without touching the rng stream).
+    #[serde(default)]
+    pub personality: u32,
+    /// Contest BEAUTY 0..255 (decomp MON_DATA_BEAUTY). FRLG has no contests
+    /// so nothing raises it — Feebas needs 170 to become Milotic, kept for
+    /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
+    #[serde(default)]
+    pub beauty: u8,
 }
 
 impl Mon {
@@ -272,7 +288,22 @@ impl Mon {
             held_item: None,
             friendship: s.base_friendship,
             ivs,
+            traded: false,
+            personality: Self::personality_from(&ivs),
+            beauty: 0,
         }
+    }
+
+    /// Deterministic stand-in for the random personality word: mixed from
+    /// the mon's IVs so sibling builds land in different Wurmple buckets
+    /// without adding draws to the shared rng stream.
+    pub fn personality_from(ivs: &[u8; 6]) -> u32 {
+        (ivs[0] as u32)
+            ^ (ivs[1] as u32) << 5
+            ^ (ivs[2] as u32) << 10
+            ^ (ivs[3] as u32) << 15
+            ^ (ivs[4] as u32) << 20
+            ^ (ivs[5] as u32) << 25
     }
 
     pub fn is_fainted(&self) -> bool {

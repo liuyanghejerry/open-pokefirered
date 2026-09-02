@@ -767,8 +767,9 @@ fn screenshot(
     }
 
     if levelup {
-        game.grant_exp("PIDGEY".to_string(), 30);
-        game.grant_exp("PIDGEY".to_string(), 30);
+        let foes = vec![("PIDGEY".to_string(), 30u8, vec![0usize])];
+        game.grant_exp_from_foes(&foes, false);
+        game.grant_exp_from_foes(&foes, false);
     }
 
     if let Some(sp) = save_to {

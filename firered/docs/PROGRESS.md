@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M294 隐藏道具/白光链/毒步伤——差距审计第二批落地）**：294 个
-里程碑，387 测试全绿（app 309 + data 78），release 构建零警告。全面差距
-审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 三项已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M295 经验经济/进化补全/佩戴道具——差距审计第三批落地）**：295 个
+里程碑，400 测试全绿（app 314 + data 86），release 构建零警告。全面差距
+审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -841,6 +841,43 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十五轮：经验经济面/进化条件/佩戴道具 UI）
+
+- [x] 295. GAP_ANALYSIS §6 P1 #9/#11/#12 三项落地（P1 全部闭环）
+  - [x] **经验经济面（Cmd_getexp 全量复刻）**：grant_exp_from_foes 按原作
+      case 1/2 逐项对齐——base expYield×L/7 → 存活参与者平分（Battle 侧
+      origin/sent_in 逐换人追踪，track_swap 随 party 置换）→ 任一 EXP_SHARE
+      持有者存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→
+      LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）
+  - [x] **逐敌经验日志**：Battle 记录 fainted_enemies（物种/等级/当时参与
+      快照），10 处敌方濒死点统一 note_enemy_fainted；多宠训练师战此前只
+      结算最后一只的隐性丢失修复；捕获无经验（Gen3 球脚本无 GiveExp，
+      测试固化）；濒死/满级不参与
+  - [x] **进化条件补全**：evolve_normal_target 全模式——EVO_FRIENDSHIP ≥220、
+      Tyrogue 攻防三分支（GT/EQ/LT）、Wurmple 性格上 16 位 %10 分瓣
+      （personality 由 IVs 确定性混合，不加 rng 抽取）、Nincada→Ninjask+
+      Shedinja 空壳（CreateShedinja：队不满 6 复制成壳、清持物）、美丽度
+      ≥170（beauty 字段入 Mon）；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT
+      亲密度保持死路**——FRLG 无 RTC，原作 pokemon.c 注释级一致（Eevee 不可
+      进化 Espeon/Umbreon）；evolve_to 携带 exp/IVs/亲密度/持物/闪光/交换标
+      记等个体身份
+  - [x] **交换进化机制就绪**：evolve_trade（EVO_TRADE×4 Kanto 免门；
+      EVO_TRADE_ITEM×8 需全国图鉴+消耗持物，与 IsNationalPokedexEnabled 门
+      一致）；无 gameplay 触发点挂账（原作走线缆联机，8 条 NPC 交换均非
+      进化种）；NPC 交换接收宠标记 traded=true
+  - [x] **佩戴道具 UI**：队伍页 A 改开 MonMenu（SWITCH/ITEM/CANCEL）——
+      SWITCH 走原 grab 换序流；ITEM 对持物者直接取回、对空位开 ITEMS 口袋
+      选择器（PartyItem），给予时旧持物换回背包；队伍列表显示持物条目
+  - [x] **道具目标选择器**：背包使用治疗/解状态/复活/进化石/TM-HM 一律
+      路由队伍页选目标（FRLG ItemUse 语义）——POTION 可喂残血后备、石头
+      可精准进化指定只、REVIVE 点名复活（替换"第一只倒地"近似）；野外
+      道具（笛子/探宝器/驱虫剂）保持即用
+  - [x] **顺带修复两个暗 bug**：①战斗内换人后 finish() 按位回写 HP/状态
+      错位（origin 置换映射修正）②捕获后 b.caught 已被 finish 搬走导致
+      dex_catch 永不触发的死分支（改为 finish 前读种名）
+  - [x] 测试：314+86=400 全绿（+13：经验经济 2/图鉴捕获/空壳/佩戴 2/
+      进化数据层 7）；clippy 零 error、release 零警告
 
 ## 里程碑（第二百九十四轮：隐藏道具/Itemfinder/白光链/毒步伤）
 
