@@ -14,7 +14,7 @@
 **最重要的新发现（此前 docs 均未挂账）**：
 1. **4 个真实 bug**：IV 公式把 IV 项加倍；ERRATIC/FLUCTUATING 经验曲线退化为 n³；daycare.steps 从不累加（寄养宝可梦永不成长）；MASTER_BALL 无必捕路径且无 ball_bonus（当普通球用）。
 2. **183 条 bg 隐藏道具数据躺在 events.json 里零消费**——A 键交互完全不认识 `hidden_item` 事件；Itemfinder 与可再生隐藏道具（7 张图）同样为零。
-3. **经验经济面缺口**：训练师战 ×1.5（已读源码证实，`battle_script_commands.c` Cmd_getexp）、参与经验平分（viaSentIn）、交换宠 ×1.5、幸运蛋 ×1.5 全缺；EXP SHARE 语义错位（原作是持物加算）。
+3. ~~经验经济面缺口~~（M295 已补齐：训练师战 ×1.5、参与经验平分、交换宠 ×1.5、幸运蛋 ×1.5 全落地；EXP SHARE 修正为持物加算语义）。
 4. **白光无回城链**：战败原地满血复活 lead，无 heal_location 26 点表、无按徽章扣钱。
 5. **野外毒步伤为零**、**Safari 步数 30 vs 原作 600**（PROGRESS 记录的 30 就是错的）。
 
@@ -36,7 +36,7 @@
 | 9 | 双打对战 | ❌ 缺失 | 全仓无 BATTLE_TYPE_DOUBLE 概念（含 ASSIST/FOLLOW_ME/HELPING_HAND/EARTHQUAKE 双打面） |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
 | 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
-| 12 | 经验结算 | ⚠️ 简化 | **训练师战 ×1.5 缺**（原作 `gBattleMoveDamage*150/100`，已人工证实）；参与经验平分缺（只有 lead 得）；交换宠 ×1.5 缺；LUCKY_EGG 缺；EXP SHARE 误建为背包道具（原作持物加算 calculatedExp/2/持有数） |
+| 12 | 经验结算 | ✅（M295 全量） | grant_exp_from_foes 复刻 Cmd_getexp：base expYield×L/7 → 存活参与平分（sent_in 逐换人追踪）→ EXP SHARE 存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→ LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）；trainer 战逐敌 exp 日志（此前只结算最后一只）；捕获无经验（Gen3 球脚本无 GiveExp）；濒死/100 级不参与 |
 | 13 | 招式效果 | 186/198 | 仍无实现的 effect：TRANSFORM、NATURE_POWER、SECRET_POWER、CONVERSION_2、CAMOUFLAGE、EARTHQUAKE 打半无敌、GUST/SKY_UPPERCUT/TWISTER、POISON_FANG、TRI_ATTACK(20%麻痹)、TWINEEDLE、VITAL_THROW（后 9 项 docs 未单列） |
 
 ## 2. 野外 / 地图 / 道具获取域
@@ -72,14 +72,14 @@
 | 4 | **性格 natures** | ❌ 全缺 | Mon 无 nature 字段；25 性格 ±10% 与口味全无 |
 | 5 | **经验曲线** | 🐛 **bug（新发现）** | growth.rs:61 `_ => n³`：ERRATIC（6 种公式段）与 FLUCTUATING 退化 Medium-Fast，28 个物种升级需求错 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
-| 7 | 进化 | ⚠️（已记录未激活） | 数据 100% 就绪（growth.json 172 条），代码只接 EVO_LEVEL/EVO_ITEM：**亲密度/交换/交换+道具/Tyrogue 三分支/Wurmple/Nincada/Shedinja/美丽度全不触发**，20+ 条线死路 |
+| 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
 | 8 | 饲养院/孵蛋 | 🐛 大部分缺失 | **daycare.steps 从不累加（寄养永不升级，已亲证仅存取与测试赋值）**；无 2 槽、无产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（Gen3 事实：遗传 3 条 IV，daycare.c:791-811）、eggCycles 步数孵化（数据已提取未用） |
-| 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5、亲密度进化（连动第 7 项） |
+| 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；亲密度进化 ✅（M295）；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5 |
 | 10 | PC 储藏盒 | ⚠️ | 单一扁平 30 格箱；无 14 盒/盒名/壁纸/标记(mon_markings)/释放/summary |
-| 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；偏差：携带道具进背包而非挂宠 |
-| 12 | 交换进化 | ❌（连动第 7 项） | EVO_TRADE×4、EVO_TRADE_ITEM×8 不触发 |
+| 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |
+| 12 | 交换进化 | ⚠️（M295 机制就绪） | `Growth::evolve_trade` 全实现（EVO_TRADE×4 Kanto 免门；EVO_TRADE_ITEM×8 需全国图鉴+消耗持物，与原作 IsNationalPokedexEnabled 门一致），单元测试覆盖；**无 gameplay 触发点**——原作走线缆联机，NPC 交换 8 条均非进化种，挂账待联机系统 |
 | 13 | 邮件 | ❌（已记录） | 三件套全缺 |
-| 14 | **携带道具生命周期** | ⚠️ 严重 | 战斗引擎效果丰富，**但游戏内没有任何佩戴/取下 UI**（game.rs held_item 0 次出现）——正常游玩拿不到任何持物效果 |
+| 14 | **携带道具生命周期** | ✅（M295） | 队伍菜单 A→MonMenu（SWITCH/ITEM/CANCEL）：ITEM 给予（ITEMS 口袋选择器）/取回（持物交换回背包）；队伍列表显示持物；战斗持物效果自 M285 起接线，闭环 |
 | 15 | 图鉴 | ⚠️ | see/caught/详情/足迹/National Dex ✅；缺栖息地 Area 地图（pokedex_area_markers）、搜索排序 |
 | 16 | 闪光 | ⚠️（已记录） | seed 近似非 otId⊕personality；无 personality 字段不可稳定重算 |
 | 17 | pokerus / 捕获球标记 / 昵称 | ❌ | Mon 无 ball/nickname 字段；原作 summary 显示捕获球 |
@@ -106,7 +106,7 @@
 | 13 | 区域地图/飞行 | ❌ | 无 region_map 屏、无城镇到达记录、无 fly 选点（与野外域 HM02 同根） |
 | 14 | 游玩时长 | ❌ | play_time 帧计未建（FRLG 无 RTC，已双方核实——无时钟负担） |
 | 15 | 盲文/列表菜单 | ⚠️ | DottedHole 剧情化已做（已挂账 braillemessage 引擎）；通用 YES/NO 列表组件缺（专用状态机替代） |
-| 16 | Party 菜单 | ⚠️ | 换序/首只详情/道具 ✅；**缺逐只 summary（经验条/特性/性格）、缺道具目标选择器**（代码自注"first match"）、缺给宠戴道具入口（养成域 #14 同根） |
+| 16 | Party 菜单 | ⚠️ | 换序（A→MonMenu→SWITCH）/详情/道具 ✅；MonMenu（SWITCH/ITEM/CANCEL）+ 持物给予/取回 + 药剂/树果/石头/TM 目标选择器 ✅（M295）；**缺逐只 summary（经验条/特性/性格）** |
 
 ## 5. 联机 / 杂项域
 
@@ -128,6 +128,12 @@
 > **更新（M294）**：P1 #7/#8/#10 落地——bg 隐藏道具 183 条消费 + Itemfinder +
 > 可再生道具（61 旗标 1500 步采样）、Whiteout 回城链（heal_location 语义 +
 > 徽章扣钱）、野外毒步伤。
+> **更新（M295）**：P1 #9/#11/#12 落地——经验经济面全量（训练师 ×1.5/参与
+> 平分/EXP SHARE 持物加算/幸运蛋 ×1.5/交换宠 ×1.5，含逐敌 exp 日志与捕获
+> 无经验）、进化条件补全（亲密度 ≥220/交换/交换道具含全国图鉴门/Tyrogue
+> 三分支/Wurmple 性格分瓣/Nincada-Shedinja 空壳/Everstone 封锁；DAY/NIGHT
+> 亲密度按 FRLG 无 RTC 事实保持死路）、携带道具佩戴/取下 UI + 道具目标选
+> 择器；顺带修复战斗内换人后 finish() 按位回写错位与捕获不入图鉴两个暗 bug。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -140,10 +146,10 @@
 **P1 — 高性价比机制（数据已在手，只差接线）**
 7. bg 隐藏道具 183 条消费 + Itemfinder + 可再生道具（7 图表）
 8. Whiteout 回城链（heal_location 26 点表 + 按徽章扣钱）
-9. 训练师战 ×1.5 + 参与经验平分 + 交换宠/幸运蛋倍率 + EXP SHARE 持物语义
+9. ✅ 训练师战 ×1.5 + 参与经验平分 + 交换宠/幸运蛋倍率 + EXP SHARE 持物语义（M295）
 10. 野外毒步伤（状态已在，缺步数钩子）
-11. 携带道具佩戴/取下 UI + 道具目标选择器（解锁既有战斗持物效果）
-12. 进化条件补全（数据 100% 就绪：亲密度/交换/分支/美丽度，一条 PR 激活 20+ 物种线）
+11. ✅ 携带道具佩戴/取下 UI + 道具目标选择器（M295；战斗持物效果已先期接线）
+12. ✅ 进化条件补全（M295：亲密度/交换/交换道具/Everstone/Tyrogue/Wurmple/Shedinja/美丽度全部激活）
 
 **P2 — 大系统（需要立项）**
 13. 三圣兽游走 roamer（规格已出土）

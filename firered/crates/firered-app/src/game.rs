@@ -1932,7 +1932,14 @@ impl FireRedGame {
         });
     }
 
+    /// Use the bag item at `index` on party member `mon` (0 = lead). The
+    /// bag menu routes mon-targeted items here after the party chooser.
+    #[cfg(test)]
     fn use_bag_item_on_lead(&mut self, index: usize) -> String {
+        self.use_bag_item_on(index, 0)
+    }
+
+    fn use_bag_item_on(&mut self, index: usize, mon: usize) -> String {
         if self.party.is_empty() {
             return "You have no POKéMON!".into();
         }
@@ -1940,10 +1947,49 @@ impl FireRedGame {
             return String::new();
         };
         let name = name.clone();
-        self.use_bag_item_on_lead_inner(&name)
+        self.use_bag_item_on_mon(&name, mon)
     }
 
-    fn use_bag_item_on_lead_inner(&mut self, name: &str) -> String {
+    /// Take a member's held item back into the bag (party menu ITEM → take).
+    fn take_held_item(&mut self, mon: usize) -> String {
+        match self.party.get_mut(mon).and_then(|m| m.held_item.take()) {
+            Some(held) => {
+                self.bag.add(&held, 1);
+                format!("Took the {}!", held)
+            }
+            None => "Nothing to take!".into(),
+        }
+    }
+
+    /// Give a bag item to a member (swap out any held one back to the bag).
+    fn give_held_item(&mut self, mon: usize, slot: usize) -> String {
+        let Some((name, _)) = self.bag.slots.get(slot) else {
+            return String::new();
+        };
+        let name = name.clone();
+        if !self.bag.take(&name) {
+            return String::new();
+        }
+        let who = self
+            .party
+            .get(mon)
+            .map(|m| m.species.clone())
+            .unwrap_or_default();
+        let Some(target) = self.party.get_mut(mon) else {
+            self.bag.add(&name, 1);
+            return String::new();
+        };
+        let swap_note = match target.held_item.replace(name.clone()) {
+            Some(old) => {
+                self.bag.add(&old, 1);
+                format!(" (swapped for the {})", old)
+            }
+            None => String::new(),
+        };
+        format!("The {who} is now holding {name}!{swap_note}")
+    }
+
+    fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
         let db = firered_data::ItemDb::load();
         let Some(item) = db.get(&name).cloned() else {
@@ -1997,36 +2043,33 @@ impl FireRedGame {
                 "A soothing melody... (nobody was asleep.)".into()
             };
         }
-        // REVIVE / MAX_REVIVE: revive the first fainted party mon (lead
-        // first, then backups — FRLG ItemHealHP opens a mon chooser).
+        // REVIVE / MAX_REVIVE: revive the CHOSEN fainted party mon (the
+        // FRLG ItemHealHP mon chooser routes the target here).
         if name == "REVIVE" || name == "MAX_REVIVE" {
-            let target = self.party.iter().position(|m| m.hp == 0);
-            if let Some(i) = target {
-                if self.bag.take(&name) {
-                    self.party[i].hp = if name == "MAX_REVIVE" {
-                        self.party[i].max_hp
-                    } else {
-                        (self.party[i].max_hp / 2).max(1)
-                    };
-                    self.party[i].status = None;
-                    return format!("{} was revived!", self.party[i].species);
-                }
-                return String::new();
+            if mon >= self.party.len() || self.party[mon].hp > 0 {
+                return "It won't have any effect!".to_string();
             }
-            return "It won't have any effect!".to_string();
+            if self.bag.take(&name) {
+                self.party[mon].hp = if name == "MAX_REVIVE" {
+                    self.party[mon].max_hp
+                } else {
+                    (self.party[mon].max_hp / 2).max(1)
+                };
+                self.party[mon].status = None;
+                return format!("{} was revived!", self.party[mon].species);
+            }
+            return String::new();
         }
-        // Evolution stones: evolve the first party mon whose EVO_ITEM path
-        // matches (FRLG opens a mon chooser; no chooser UI — first match).
+        // Evolution stones: evolve the CHOSEN party mon when its EVO_ITEM
+        // path matches (the mon chooser picked the target).
         {
             let g = firered_data::Growth::load();
-            let mut target = None;
-            for (i, m) in self.party.iter().enumerate() {
-                if let Some(to) = g.evolve_at_item(&m.species, &format!("ITEM_{name}")) {
-                    target = Some((i, m.species.clone(), to));
-                    break;
-                }
-            }
-            if let Some((i, old_species, to)) = target {
+            let matches = self
+                .party
+                .get(mon)
+                .and_then(|m| g.evolve_at_item(&m.species, &format!("ITEM_{name}")))
+                .map(|to| (mon, self.party[mon].species.clone(), to));
+            if let Some((i, old_species, to)) = matches {
                 if self.bag.take(&name) {
                     g.evolve_to(&mut self.party[i], &self.pokedex, &to);
                     self.dex_catch(&to);
@@ -2034,9 +2077,12 @@ impl FireRedGame {
                 }
             }
         }
-        // HM/TM: teach the move to the lead mon (HMs are never consumed).
+        // HM/TM: teach the move to the CHOSEN mon (HMs are never consumed).
         if let Some(mv) = item.teach.clone() {
-            let lead = &mut self.party[0];
+            if mon >= self.party.len() {
+                return String::new();
+            }
+            let lead = &mut self.party[mon];
             if lead.moves.iter().any(|(n, _)| n == &mv) {
                 return format!("{} already knows {}!", lead.species, mv);
             }
@@ -2050,8 +2096,13 @@ impl FireRedGame {
             lead.moves.push((mv.clone(), pp));
             return format!("Learned {}!", mv);
         }
-        let healable = item.heal.map(|h| h > 0 && self.party[0].hp < self.party[0].max_hp).unwrap_or(false);
-        let curable = item.cures.as_deref().map(|c| match (c, &self.party[0].status) {
+        if mon >= self.party.len() {
+            return String::new();
+        }
+        let cur = self.party[mon].clone();
+        let healable =
+            item.heal.map(|h| h > 0 && cur.hp < cur.max_hp).unwrap_or(false);
+        let curable = item.cures.as_deref().map(|c| match (c, &cur.status) {
             ("POISON", Some(firered_data::StatusCondition::Poison)) => true,
             ("PARALYSIS", Some(firered_data::StatusCondition::Paralysis)) => true,
             ("SLEEP", Some(firered_data::StatusCondition::Sleep(_))) => true,
@@ -2062,12 +2113,14 @@ impl FireRedGame {
             if !self.bag.take(&name) {
                 return String::new();
             }
-            if healable {
-                let h = item.heal.unwrap();
-                self.party[0].hp = (self.party[0].hp + h).min(self.party[0].max_hp);
-            }
-            if curable {
-                self.party[0].status = None;
+            if let Some(t) = self.party.get_mut(mon) {
+                if healable {
+                    let h = item.heal.unwrap();
+                    t.hp = (t.hp + h).min(t.max_hp);
+                }
+                if curable {
+                    t.status = None;
+                }
             }
             format!("Used {}!", name)
         } else if let Some(steps) = match name.as_str() {
@@ -2533,18 +2586,17 @@ impl FireRedGame {
         None
     }
 
-    /// Grant exp from a fainted wild mon to the lead; level-ups recompute
-    /// stats, learn moves, and trigger evolution.
     /// Level-up / move / evolution pipeline for one mon with `gained` exp;
-    /// returns the last notice ("Learned X!" / "Evolved into X!").
+    /// returns (last notice, Nincada→Ninjask shell bonus due).
     fn apply_exp(
         mon: &mut firered_data::Mon,
         gained: u32,
         g: &firered_data::Growth,
         dex: &Pokedex,
-    ) -> Option<String> {
+    ) -> (Option<String>, bool) {
         mon.exp = mon.exp.saturating_add(gained);
         let mut notice = None;
+        let mut shell = false;
         while mon.level < 100 {
             let next_needed = g.exp_for_level(&mon.species, mon.level + 1);
             if mon.exp < next_needed {
@@ -2565,38 +2617,100 @@ impl FireRedGame {
             if let Some(mv) = learned.last() {
                 notice = Some(format!("Learned {}!", mv));
             }
-            if let Some(evolved) = g.evolve(mon, dex) {
+            if let Some(evolved) = g.evolve_normal_target(mon) {
+                // The shell bonus rides a NINCADA evolving into NINJASK
+                // (CreateShedinja: the evolved mon is copied as SHEDINJA).
+                shell = mon.species == "NINCADA" && evolved == "NINJASK";
+                g.evolve_to(mon, dex, &evolved);
                 notice = Some(format!("Evolved into {}!", evolved));
             }
         }
-        notice
+        (notice, shell)
     }
 
-    pub fn grant_exp(&mut self, species: String, level: u8) {
+    /// The full Cmd_getexp economy (battle_script_commands.c:3113), replayed
+    /// per fainted foe after the battle: base `expYield*level/7`, split over
+    /// the ALIVE sent-in participants; while any EXP_SHARE holder exists the
+    /// participant slice halves ((base/2)/participants) and every holder
+    /// additionally earns (base/2)/holders even sitting out; then a LUCKY_EGG
+    /// holder's take is ×1.5, a trainer battle ×1.5, a traded mon ×1.5 —
+    /// each step truncating (case 2). Fainted, level-100, non-participating
+    /// non-holders earn nothing. Catching skips exp entirely in Gen 3.
+    pub fn grant_exp_from_foes(
+        &mut self,
+        foes: &[(String, u8, Vec<usize>)],
+        is_trainer: bool,
+    ) {
         if self.party.is_empty() {
             return;
         }
         let g = firered_data::Growth::load();
         let dex = &self.pokedex;
-        let Some(sp) = dex.species(&species) else { return };
-        let gained = g.exp_gain(sp.exp_yield, level);
-        if let Some(note) = Self::apply_exp(&mut self.party[0], gained, &g, dex) {
-            self.notice = Some(note);
-        }
-        // EXP SHARE (Gen3): the battle mon earns the full amount; one
-        // backup holding the item earns half as well. (No hold-item system
-        // — the share is modelled as awarded to the second party slot.)
-        if self.bag.count("EXP_SHARE") > 0 && self.party.len() > 1 {
-            if let Some(note) = Self::apply_exp(
-                &mut self.party[1],
-                (gained / 2).max(1),
-                &g,
-                dex,
-            ) {
-                self.notice = Some(note);
+        let mut notice = None;
+        for (species, level, sent) in foes {
+            let Some(sp) = dex.species(species) else { continue };
+            let base = g.exp_gain(sp.exp_yield, *level);
+            // Case 1: count alive participants and share holders.
+            let alive: Vec<usize> =
+                (0..self.party.len()).filter(|&i| self.party[i].hp > 0).collect();
+            let via_sent_in = alive
+                .iter()
+                .filter(|i| sent.contains(i))
+                .count()
+                .max(1);
+            let share_holders = alive
+                .iter()
+                .copied()
+                .filter(|&i| self.party[i].held_item.as_deref() == Some("EXP_SHARE"))
+                .collect::<Vec<_>>();
+            let (part_exp, share_exp) = if !share_holders.is_empty() {
+                ((base / 2 / via_sent_in as u32).max(1), (base / 2 / share_holders.len() as u32).max(1))
+            } else {
+                ((base / via_sent_in as u32).max(1), 0)
+            };
+            // Case 2: per recipient — participant slice + share slice, then
+            // the three ×150/100 boosts in decomp order.
+            let mut shell_mon = None;
+            for (i, mon) in self.party.iter_mut().enumerate() {
+                let participant = sent.contains(&i);
+                let shares = mon.held_item.as_deref() == Some("EXP_SHARE");
+                if (!participant && !shares) || mon.hp == 0 || mon.level >= 100 {
+                    continue;
+                }
+                let mut value = if participant { part_exp } else { 0 }
+                    + if shares { share_exp } else { 0 };
+                if mon.held_item.as_deref() == Some("LUCKY_EGG") {
+                    value = value * 150 / 100;
+                }
+                if is_trainer {
+                    value = value * 150 / 100;
+                }
+                if mon.traded {
+                    value = value * 150 / 100;
+                }
+                let (note, shell) = Self::apply_exp(mon, value, &g, dex);
+                if let Some(n) = note {
+                    notice = Some(n);
+                }
+                if shell {
+                    shell_mon = Some(i);
+                }
+            }
+            // CreateShedinja: the party gains a shell clone of the evolved
+            // NINJASK when there's room.
+            if let Some(i) = shell_mon {
+                if self.party.len() < 6 {
+                    let mut shed = self.party[i].clone();
+                    g.evolve_to(&mut shed, dex, "SHEDINJA");
+                    shed.held_item = None;
+                    self.party.push(shed);
+                    notice = Some("An empty shell crumbled away! SHEDINJA joined the party!".into());
+                }
             }
         }
+        self.notice = notice;
     }
+
 
     /// Story-placement trainers that the map data leaves scriptless
     /// (script `0x0`): S.S. Anne rival Blue guards the captain's door and
@@ -5149,13 +5263,18 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
-        // Grab slot 2 (Down twice), then move it to slot 0 (Up twice, A).
+        // Cursor to slot 2 (Down twice); A opens the per-mon menu, A picks
+        // SWITCH and grabs it, then move it to slot 0 (Up twice, A).
         for _ in 0..2 {
             input.begin_frame();
             input.press(GbButton::Down);
             g.update(&input);
             input.release(GbButton::Down);
         }
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
@@ -5489,9 +5608,14 @@ mod tests {
         }
         assert!(g.party[0].exp > 0);
         assert_eq!(g.party[1].exp, backup_init, "no share: backup gets nothing");
-        // Now with an EXP_SHARE in the bag the next battle splits.
+        // Baseline wild gain: expYield*level/7 with a lone participant.
+        let yield5 = g.pokedex.species("RATTATA").unwrap().exp_yield as u32 * 5 / 7;
+        assert_eq!(g.party[0].exp, backup_init + yield5, "lone participant earns the base");
+        // Now with the backup HOLDING an EXP_SHARE the slice halves and the
+        // holder earns its additive share while sitting out (Cmd_getexp
+        // case 1: participant (base/2)/sentIn, holder (base/2)/holders).
         let lead0 = g.party[0].exp;
-        g.bag.add("EXP_SHARE", 1);
+        g.party[1].held_item = Some("EXP_SHARE".into());
         g.party[0].hp = g.party[0].max_hp;
         g.pending_encounter = Some(("RATTATA".to_string(), 5));
         input.begin_frame();
@@ -5506,12 +5630,157 @@ mod tests {
             run_battle_to_completion(&mut g);
         }
         let lead_gain = g.party[0].exp - lead0;
-        assert!(lead_gain > 0, "lead earns full exp");
+        assert_eq!(lead_gain, yield5 / 2, "participant slice halves under a share");
         let backup_gain = g.party[1].exp - backup_init;
-        assert!(
-            backup_gain > 0 && backup_gain <= lead_gain / 2 + 1,
-            "backup earns half (lead {lead_gain} backup {backup_gain})"
+        assert_eq!(backup_gain, yield5 / 2, "share holder earns its additive slice");
+        // A LUCKY_EGG on the lead boosts its take ×1.5 (case 2 order: the
+        // egg applies before the trainer/traded boosts; a wild battle has
+        // neither).
+        let lead1 = g.party[0].exp;
+        g.party[0].held_item = Some("LUCKY_EGG".into());
+        g.party[0].hp = g.party[0].max_hp;
+        g.pending_encounter = Some(("RATTATA".to_string(), 5));
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        let egg_gain = g.party[0].exp - lead1;
+        assert_eq!(egg_gain, yield5 / 2 * 150 / 100, "lucky egg ×1.5 on the halved slice");
+    }
+
+    /// Trainer battles pay ×1.5 and the pot splits over every mon that
+    /// entered battle; a traded mon's take gets a further ×1.5
+    /// (Cmd_getexp case 2, truncating at each boost).
+    #[test]
+    fn trainer_and_traded_exp_boosts() {        let mut g = game_on("Route1", 10, 6);
+        let foe_level = 5u8;
+        let yield5 = g.pokedex.species("RATTATA").unwrap().exp_yield as u32 * 5 / 7;
+        // Lone participant, trainer battle: base ×1.5.
+        let lead0 = g.party[0].exp;
+        g.grant_exp_from_foes(
+            &[("RATTATA".into(), foe_level, vec![0usize])],
+            true,
         );
+        assert_eq!(g.party[0].exp - lead0, yield5 * 150 / 100, "trainer ×1.5");
+        // Two participants split the pot before the boost.
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        let lead1 = g.party[0].exp;
+        let backup0 = g.party[1].exp;
+        g.grant_exp_from_foes(
+            &[("RATTATA".into(), foe_level, vec![0usize, 1usize])],
+            true,
+        );
+        let half = yield5 / 2 * 150 / 100;
+        assert_eq!(g.party[0].exp - lead1, half, "split then boost");
+        assert_eq!(g.party[1].exp - backup0, half, "both participants earn");
+        // A traded mon receives ×1.5 on top (truncating each step).
+        g.party[1].traded = true;
+        let backup1 = g.party[1].exp;
+        g.grant_exp_from_foes(
+            &[("RATTATA".into(), foe_level, vec![1usize])],
+            true,
+        );
+        let solo = yield5 * 150 / 100;
+        assert_eq!(
+            g.party[1].exp - backup1,
+            solo * 150 / 100,
+            "traded ×1.5 stacks after the trainer boost"
+        );
+        // Wild battles carry no trainer boost.
+        let backup2 = g.party[1].exp;
+        g.grant_exp_from_foes(
+            &[("RATTATA".into(), foe_level, vec![1usize])],
+            false,
+        );
+        assert_eq!(
+            g.party[1].exp - backup2,
+            yield5 * 150 / 100, // traded ×1.5 on the base only
+            "wild: no trainer multiplier"
+        );
+    }
+
+    /// Nincada evolving into Ninjask leaves an empty shell in a free party
+    /// slot (evolution_scene.c CreateShedinja: party count < PARTY_SIZE);
+    /// a full party gets no shell.
+    #[test]
+    fn shedinja_shell_joins_on_nincada_evolution() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let mut nincada =
+            firered_data::Mon::new(&g.pokedex, "NINCADA", 19, &["SCRATCH"]);
+        // One point below the level-20 evolution threshold.
+        nincada.exp = gr.exp_for_level("NINCADA", 20) - 1;
+        g.party[0] = nincada;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 3, vec![0usize])], false);
+        assert_eq!(g.party[0].species, "NINJASK", "nincada evolves at 20");
+        assert_eq!(g.party.len(), 2, "the shell joins");
+        assert_eq!(g.party[1].species, "SHEDINJA");
+        // The shell copies the evolved body then recomputes (Wonder Guard
+        // comes with the species; held item cleared by CreateShedinja).
+        assert_eq!(g.party[1].level, 20);
+        assert_eq!(g.party[1].held_item, None);
+        assert_eq!(g.notice.as_deref(), Some("An empty shell crumbled away! SHEDINJA joined the party!"));
+        // Full party: no shell.
+        let mut g2 = game_on("Route1", 10, 6);
+        let mut n2 = firered_data::Mon::new(&g2.pokedex, "NINCADA", 19, &["SCRATCH"]);
+        n2.exp = gr.exp_for_level("NINCADA", 20) - 1;
+        g2.party[0] = n2;
+        for sp in ["PIDGEY", "RATTATA", "SPEAROW", "ODDISH", "MANKEY"] {
+            g2.party.push(firered_data::Mon::new(&g2.pokedex, sp, 5, &["TACKLE"]));
+        }
+        g2.grant_exp_from_foes(&[("RATTATA".into(), 3, vec![0usize])], false);
+        assert_eq!(g2.party.len(), 6, "party stays full");
+        assert!(g2.party.iter().all(|m| m.species != "SHEDINJA"));
+    }
+
+    /// A mid-battle capture registers the Pokédex (the caught check reads
+    /// before finish() hands the mon to the party) and pays no exp.
+    #[test]
+    fn catching_registers_dex_and_skips_exp() {
+        let mut g = game_on("Route1", 10, 6);
+        let lead_exp = g.party[0].exp;
+        g.pending_encounter = Some(("RATTATA".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.enemy.hp = 2;
+        }
+        battle_action(&mut g, 1); // BAG
+        // POKE_BALL is the 4th slot: Down 3x, then A.
+        let mut input = InputState::new();
+        for _ in 0..3 {
+            input.begin_frame();
+            input.press(GbButton::Down);
+            g.update(&input);
+            input.release(GbButton::Down);
+        }
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert!(
+            g.party.iter().any(|m| m.species == "RATTATA"),
+            "caught mon joins the party"
+        );
+        assert!(
+            g.dex_caught.iter().any(|s| s == "RATTATA"),
+            "capture registers the dex"
+        );
+        assert_eq!(g.party[0].exp, lead_exp, "no exp from a catch");
     }
 
     /// The full extended core loop, headless, single run:
@@ -6354,6 +6623,7 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // target the lead in the party chooser
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "CUT"), "HM01 taught CUT");
         assert_eq!(g.bag.count("HM01"), 1, "HM is never consumed");
         if let Some(m) = &g.menu {
@@ -6757,6 +7027,7 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // target the lead in the party chooser
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "SURF"), "SURF learned");
         // Surf down to Route19 (water).
         let mut g = g;
@@ -8471,21 +8742,21 @@ mod tests {
         g.party[1].max_hp = 40;
         g.bag.add("REVIVE", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "REVIVE").unwrap();
-        let msg = g.use_bag_item_on_lead(idx);
+        let msg = g.use_bag_item_on(idx, 1); // chooser: aim at the fainted backup
         assert!(msg.contains("PIDGEY"), "{}", msg);
         assert_eq!(g.party[1].hp, 20, "half HP revived");
         assert!(g.bag.count("REVIVE") == 0, "revive consumed");
         // Nothing fainted: not consumed.
         g.bag.add("REVIVE", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "REVIVE").unwrap();
-        let msg = g.use_bag_item_on_lead(idx);
+        let msg = g.use_bag_item_on(idx, 0); // nobody fainted
         assert!(msg.contains("won't have any effect"), "{}", msg);
         assert!(g.bag.count("REVIVE") == 1, "revive kept");
         // MAX_REVIVE full-heals a fainted lead.
         g.party[0].hp = 0;
         g.bag.add("MAX_REVIVE", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "MAX_REVIVE").unwrap();
-        let msg = g.use_bag_item_on_lead(idx);
+        let msg = g.use_bag_item_on(idx, 0); // MAX_REVIVE on the fainted lead
         assert!(msg.contains("revived"), "{}", msg);
         assert_eq!(g.party[0].hp, g.party[0].max_hp);
         assert!(g.bag.count("MAX_REVIVE") == 0);
@@ -8523,11 +8794,18 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "EEVEE", 25, &["TACKLE"]));
         g.bag.add("THUNDER_STONE", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
-        let msg = g.use_bag_item_on_lead(idx);
-        assert!(msg.contains("EEVEE"), "{}", msg);
+        // Stones go through the mon chooser: aimed at the backup EEVEE.
+        let msg = g.use_bag_item_on(idx, 1);
+        assert!(msg.contains("evolved"), "{}", msg);
         assert_eq!(g.party[1].species, "JOLTEON", "backup evolved");
         assert_eq!(g.party[0].species, "CHARMELEON", "lead untouched");
         assert!(g.bag.count("THUNDER_STONE") == 0, "stone consumed");
+        // A stone aimed at a non-matching mon stays in the bag.
+        g.bag.add("THUNDER_STONE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("Nothing happens"), "{}", msg);
+        assert!(g.bag.count("THUNDER_STONE") == 1, "no target, no consume");
     }
 
     /// Fishing: the three one-time rod gifts and the rod roll facing open
@@ -10462,12 +10740,12 @@ mod tests {
     fn itemfinder_responds_and_stays_silent() {
         // Route10: the (10,19) SUPER_POTION is 1 tile below (10,18).
         let mut g = game_on("Route10", 10, 18);
-        let msg = g.use_bag_item_on_lead_inner("ITEMFINDER");
+        let msg = g.use_bag_item_on_mon("ITEMFINDER", 0);
         assert!(msg.contains("responding"), "{msg}");
         assert!(msg.contains("10, 19"), "{msg}");
         // Far from any hidden item: silent.
         let mut g2 = game_on("PalletTown", 8, 9);
-        let msg2 = g2.use_bag_item_on_lead_inner("ITEMFINDER");
+        let msg2 = g2.use_bag_item_on_mon("ITEMFINDER", 0);
         assert!(msg2.contains("silent"), "{msg2}");
     }
 
@@ -11476,7 +11754,13 @@ mod tests {
         press(&mut g, GbButton::A);
         let st = g.menu.as_ref().unwrap();
         assert_eq!(st.cursor, 0, "BAG page opens at the first slot");
-        // First slot is POTION (x3): use it (hp was set to max-12).
+        // First slot is POTION (x3): use it on the lead (hp was max-12).
+        // Mon-targeted items open the party chooser; A confirms the target.
+        press(&mut g, GbButton::A);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Party
+        ), "potion routes to the party target chooser");
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("POTION"), 2, "potion consumed");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "potion caps at max hp");
@@ -11484,6 +11768,12 @@ mod tests {
         if let Some(m) = &g.menu {
             assert!(m.message.contains("Used POTION"), "{}", m.message);
         }
+        // B leaves the party page (back to root); idle out the root draw
+        // lock, walk to the BAG row and re-open it.
+        press(&mut g, GbButton::B);
+        pump_menu(&mut g);
+        press(&mut g, GbButton::Down); // root cursor 0 -> 1 (BAG)
+        press(&mut g, GbButton::A);
         // POKE_BALL lives in the BALLS tab (cursor 0 now): switch and try.
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
@@ -11495,6 +11785,85 @@ mod tests {
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
         assert!(g.menu.is_none());
+    }
+
+    /// Party menu ITEM action: give a bag item to a member (it shows as
+    /// held on the party list), then take it back into the bag.
+    #[test]
+    fn party_menu_gives_and_takes_held_items() {
+        let mut g = game_on("Route1", 10, 6);
+        g.bag.add("MIRACLE_SEED", 1);
+        // Start -> POKéMON (A) -> MonMenu (A) -> ITEM (Down, A) -> chooser.
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        press(&mut g, GbButton::A); // POKéMON -> party page
+        press(&mut g, GbButton::A); // MonMenu (SWITCH/ITEM/CANCEL)
+        press(&mut g, GbButton::Down); // ITEM
+        press(&mut g, GbButton::A);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::PartyItem
+        ), "chooser opens for an unheld mon");
+        // Walk the chooser down to the MIRACLE_SEED entry.
+        let pos = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
+            .iter()
+            .position(|(n, _)| n == "MIRACLE_SEED")
+            .unwrap();
+        for _ in 0..pos {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A); // give it
+        assert_eq!(g.bag.count("MIRACLE_SEED"), 0, "bag item moved");
+        assert_eq!(
+            g.party[0].held_item.as_deref(),
+            Some("MIRACLE_SEED"),
+            "lead now holds the seed"
+        );
+        if let Some(m) = &g.menu {
+            assert!(m.message.contains("holding MIRACLE_SEED"), "{}", m.message);
+        }
+        // A on the held mon takes the item straight back.
+        press(&mut g, GbButton::A); // MonMenu
+        press(&mut g, GbButton::Down); // ITEM
+        press(&mut g, GbButton::A); // held -> take
+        assert_eq!(g.bag.count("MIRACLE_SEED"), 1, "item returned to the bag");
+        assert_eq!(g.party[0].held_item, None, "mon no longer holds it");
+        if let Some(m) = &g.menu {
+            assert!(m.message.contains("Took the MIRACLE_SEED"), "{}", m.message);
+        }
+    }
+
+    /// Mon-targeted bag items route through the party chooser: a POTION can
+    /// heal a wounded BACKUP, not just the lead.
+    #[test]
+    fn bag_target_chooser_heals_backup() {
+        let mut g = game_on("Route1", 12, 6);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 6, &["TACKLE"]));
+        g.party[1].max_hp = 40;
+        g.party[1].hp = 10;
+        let potions_before = g.bag.count("POTION") + 1;
+        g.bag.add("POTION", 1);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        press(&mut g, GbButton::Down); // BAG row
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // POTION -> party chooser
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Party
+        ), "target chooser");
+        press(&mut g, GbButton::Down); // aim at the backup
+        press(&mut g, GbButton::A); // confirm
+        assert_eq!(
+            g.bag.count("POTION"),
+            potions_before - 1,
+            "potion consumed"
+        );
+        assert_eq!(g.party[1].hp, 30, "backup healed 20");
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "lead untouched");
+        if let Some(m) = &g.menu {
+            assert!(m.message.contains("Used POTION"), "{}", m.message);
+        }
     }
 
     #[test]
@@ -11934,8 +12303,12 @@ impl GameLoop for FireRedGame {
                 let defeated = b.trainer_id.clone();
                 let trainer_name = b.trainer_name.clone();
                 let trainer_last_level = b.trainer_last_level;
-                let enemy_species = b.enemy.species.clone();
-                let enemy_level = b.enemy.level;
+                // finish() hands the caught mon to the party, so read its
+                // species first (wild catches skip exp entirely in Gen 3 —
+                // the ball scripts never run Cmd_getexp).
+                let caught_species = b.caught.as_ref().map(|c| c.species.clone());
+                let foes = b.fainted_enemies.clone();
+                let is_trainer = b.trainer_id.is_some();
                 b.finish(&mut self.party, &mut self.bag);
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress.
@@ -11948,10 +12321,11 @@ impl GameLoop for FireRedGame {
                     self.whiteout();
                     return;
                 }
-                if let Some(caught) = b.caught.clone() {
-                    self.dex_catch(&caught.species);
+                if let Some(sp) = &caught_species {
+                    self.dex_catch(sp);
+                } else {
+                    self.grant_exp_from_foes(&foes, is_trainer);
                 }
-                self.grant_exp(enemy_species, enemy_level);
                 // Scripted story battle (tower ghost, Mewtwo): mark done per
                 // its rule — the ghost needs a win, Mewtwo leaves on win OR
                 // capture (FRLG FLAG_FOUGHT_MEWTWO).
@@ -12206,6 +12580,8 @@ impl GameLoop for FireRedGame {
         // Start menu takes input while open (below battle priority).
         if self.battle.is_none() {
             if let Some(menu) = self.menu.as_mut() {
+                let party_held: Vec<bool> =
+                    self.party.iter().map(|m| m.held_item.is_some()).collect();
                 let keep = menu.update(
                     input,
                     &self.bag,
@@ -12215,6 +12591,7 @@ impl GameLoop for FireRedGame {
                     &self.dex_entries,
                     self.story_flags.iter().any(|f| f == "got_pokedex"),
                     self.party.len(),
+                    &party_held,
                 );
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.
@@ -12247,7 +12624,10 @@ impl GameLoop for FireRedGame {
                                     }
                                 }
                             }
-                            crate::battle::MenuAction::BagUse(_) => {}
+                            crate::battle::MenuAction::BagUse(_)
+                            | crate::battle::MenuAction::BagUseOn(_, _)
+                            | crate::battle::MenuAction::PartyTakeItem(_)
+                            | crate::battle::MenuAction::PartyGiveItem(_, _) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
                                     let m = self.party.remove(from);
@@ -12256,11 +12636,25 @@ impl GameLoop for FireRedGame {
                             }
                         }
                     }
-                } else if let Some(crate::battle::MenuAction::BagUse(i)) = request {
-                    // Bag stays open: apply on the lead mon, show the result
-                    // in the menu's message line.
-                    let msg = self.use_bag_item_on_lead(i);
-                    if let Some(m) = self.menu.as_mut() {
+                } else {
+                    // In-menu one-shot actions: the result lands on the
+                    // menu's message line while the page stays open.
+                    let msg = match request {
+                        Some(crate::battle::MenuAction::BagUse(i)) => {
+                            Some(self.use_bag_item_on(i, 0))
+                        }
+                        Some(crate::battle::MenuAction::BagUseOn(i, mon)) => {
+                            Some(self.use_bag_item_on(i, mon))
+                        }
+                        Some(crate::battle::MenuAction::PartyTakeItem(mon)) => {
+                            Some(self.take_held_item(mon))
+                        }
+                        Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
+                            Some(self.give_held_item(mon, slot))
+                        }
+                        _ => None,
+                    };
+                    if let (Some(msg), Some(m)) = (msg, self.menu.as_mut()) {
                         m.set_message(msg);
                     }
                 }
@@ -13293,12 +13687,16 @@ impl GameLoop for FireRedGame {
                         self.party.remove(idx);
                         let growth = firered_data::Growth::load();
                         let moves = growth.moves_at_level(receive, level);
-                        self.party.push(firered_data::Mon::new(
+                        let mut received = firered_data::Mon::new(
                             &self.pokedex,
                             receive,
                             level,
                             &moves,
-                        ));
+                        );
+                        // Another trainer's OT: IsTradedMon true — its exp
+                        // gains carry the ×1.5 traded boost.
+                        received.traded = true;
+                        self.party.push(received);
                         if held != "NONE" {
                             self.bag.add(held, 1);
                         }

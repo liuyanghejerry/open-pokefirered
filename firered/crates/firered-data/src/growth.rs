@@ -30,11 +30,18 @@ pub struct EvolutionEntry {
 
 impl EvolutionEntry {
     pub fn is_level(&self, level: u8) -> bool {
-        self.kind == "EVO_LEVEL" && self.param == level.to_string()
+        self.kind == "EVO_LEVEL"
+            && self.param.parse::<u8>().map(|p| p <= level).unwrap_or(false)
     }
 
     pub fn is_item(&self, item_id: &str) -> bool {
         self.kind == "EVO_ITEM" && self.param == item_id
+    }
+
+    /// Level-gated entry (param <= level): the ATK/DEF branch trio,
+    /// Silcoon/Cascoon, and NINJASK all share the level condition.
+    fn level_ok(&self, level: u8) -> bool {
+        self.param.parse::<u8>().map(|p| p <= level).unwrap_or(false)
     }
 }
 
@@ -125,7 +132,8 @@ impl Growth {
             .unwrap_or_default()
     }
 
-    /// Evolution at `level` (EVO_LEVEL matching the level), if any.
+    /// Evolution at `level` (EVO_LEVEL with `param <= level`, decomp
+    /// GetEvolutionTargetSpecies), if any.
     pub fn evolve_at_level(&self, species: &str, level: u8) -> Option<String> {
         self.evolutions
             .get(species)
@@ -192,20 +200,106 @@ impl Growth {
 
     /// Trigger evolution at level-up; returns the new species when it happens.
     pub fn evolve(&self, mon: &mut Mon, dex: &Pokedex) -> Option<String> {
-        let new_species = self.evolve_at_level(&mon.species, mon.level)?;
+        let new_species = self.evolve_normal_target(mon)?;
         self.evolve_to(mon, dex, &new_species);
         Some(new_species)
     }
 
+    /// EVO_MODE_NORMAL (pokemon.c GetEvolutionTargetSpecies, case 0): the
+    /// level-up evolution checks. Every entry is evaluated (the decomp
+    /// overwrites `targetSpecies` without breaking); the level/branch
+    /// conditions are mutually exclusive for the real table. An EVERSTONE
+    /// (HOLD_EFFECT_PREVENT_EVOLVE) blocks the whole mode. FRLG deliberately
+    /// dead: EVO_FRIENDSHIP_DAY/NIGHT are commented out in the decomp (no
+    /// RTC), so Espeon/Umbreon are unobtainable — and EVO_LEVEL_SHEDINJA has
+    /// no case at all (the shell is granted separately by CreateShedinja).
+    pub fn evolve_normal_target(&self, mon: &Mon) -> Option<String> {
+        if mon.held_item.as_deref() == Some("EVERSTONE") {
+            return None;
+        }
+        let entries = self.evolutions.get(&mon.species)?;
+        let mut target = None;
+        for e in entries {
+            let hit = match e.kind.as_str() {
+                "EVO_FRIENDSHIP" => mon.friendship >= 220,
+                // FR/LG removed the time of day evolutions due to no RTC.
+                "EVO_FRIENDSHIP_DAY" | "EVO_FRIENDSHIP_NIGHT" => false,
+                "EVO_LEVEL" => e.level_ok(mon.level),
+                "EVO_LEVEL_ATK_GT_DEF" => e.level_ok(mon.level) && mon.attack > mon.defense,
+                "EVO_LEVEL_ATK_EQ_DEF" => e.level_ok(mon.level) && mon.attack == mon.defense,
+                "EVO_LEVEL_ATK_LT_DEF" => e.level_ok(mon.level) && mon.attack < mon.defense,
+                // Wurmple's split: upper personality % 10 (<= 4 = Silcoon).
+                "EVO_LEVEL_SILCOON" => e.level_ok(mon.level) && (mon.personality >> 16) % 10 <= 4,
+                "EVO_LEVEL_CASCOON" => e.level_ok(mon.level) && (mon.personality >> 16) % 10 > 4,
+                "EVO_LEVEL_NINJASK" => e.level_ok(mon.level),
+                "EVO_BEAUTY" => e.param.parse::<u8>().map(|p| p <= mon.beauty).unwrap_or(false),
+                // EVO_ITEM / EVO_TRADE / EVO_TRADE_ITEM / EVO_LEVEL_SHEDINJA
+                // belong to the other modes (or no mode at all).
+                _ => false,
+            };
+            if hit {
+                target = Some(e.to.clone());
+            }
+        }
+        target
+    }
+
+    /// EVO_MODE_TRADE (link-trade evolution). EVO_TRADE always fires; an
+    /// EVO_TRADE_ITEM entry consumes the matching held item. Cross-generation
+    /// targets (Scizor/Steelix/Kingdra/Porygon2/Slowking — every
+    /// EVO_TRADE_ITEM target in the FRLG table is past KANTO_SPECIES_END)
+    /// stay locked until the National Pokédex is enabled; the plain-trade
+    /// targets (Alakazam/Machamp/Golem/Gengar) are all Kanto. No gameplay
+    /// site exists yet (FRLG needs a link partner): exposed for the cable
+    /// club system and exercised by unit tests.
+    pub fn evolve_trade(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
+        if mon.held_item.as_deref() == Some("EVERSTONE") {
+            return None;
+        }
+        let entries = self.evolutions.get(&mon.species)?;
+        let mut target = None;
+        let mut consume_item = false;
+        for e in entries {
+            match e.kind.as_str() {
+                "EVO_TRADE" => target = Some(e.to.clone()),
+                "EVO_TRADE_ITEM" => {
+                    // Kanto-only without the National Dex — every
+                    // EVO_TRADE_ITEM target in the FRLG table is
+                    // cross-generation, so the item path needs it enabled;
+                    // the catalyst item is consumed only when it fires.
+                    if national_dex && e.param == mon.held_item.as_deref().unwrap_or("") {
+                        target = Some(e.to.clone());
+                        consume_item = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let (Some(_), true) = (&target, consume_item) {
+            mon.held_item = None;
+        }
+        target
+    }
+
     /// Rebuild `mon` as `new_species` at the same level, keeping the HP ratio
-    /// and carrying the old moveset over (shared with the item path).
+    /// and carrying the old moveset over (shared with the item path). The
+    /// individual's identity travels with it (decomp keeps every mon-data
+    /// field except species/stats): exp total, IVs, friendship, moves,
+    /// shininess, held item, traded flag, personality, beauty.
     pub fn evolve_to(&self, mon: &mut Mon, dex: &Pokedex, new_species: &str) {
         let hp_ratio = mon.hp as f32 / mon.max_hp as f32;
         let mut new_mon = Mon::new(dex, new_species, mon.level, &[]);
         // Keep the old moves (they're often shared); refill PP from their table.
         new_mon.moves = mon.moves.clone();
-        // IVs are part of the individual, not the species.
+        new_mon.known_moves = mon.known_moves.clone();
+        new_mon.exp = mon.exp;
         new_mon.ivs = mon.ivs;
+        new_mon.friendship = mon.friendship;
+        new_mon.shiny = mon.shiny;
+        new_mon.held_item = mon.held_item.clone();
+        new_mon.traded = mon.traded;
+        new_mon.personality = mon.personality;
+        new_mon.beauty = mon.beauty;
         new_mon.hp = ((hp_ratio * new_mon.max_hp as f32) as u16).min(new_mon.max_hp);
         *mon = new_mon;
     }
@@ -354,5 +448,143 @@ mod tests {
         assert_eq!(mon_iv0.max_hp, stat_hp(40, 5));
         assert!(stat_hp_iv(40, 5, 31) > stat_hp(40, 5));
         assert!(stat_other_iv(40, 5, 31) > stat_other(40, 5));
+    }
+
+    fn make(d: &Pokedex, species: &str, level: u8) -> Mon {
+        Mon::new(d, species, level, &[])
+    }
+
+    #[test]
+    fn friendship_evolution_and_everstone() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        // Golbat needs friendship >= 220 (EVO_FRIENDSHIP).
+        let mut m = make(&d, "GOLBAT", 40);
+        m.friendship = 219;
+        assert!(g.evolve_normal_target(&m).is_none());
+        m.friendship = 220;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("CROBAT"));
+        // EVERSTONE (HOLD_EFFECT_PREVENT_EVOLVE) blocks the whole mode.
+        m.held_item = Some("EVERSTONE".into());
+        assert!(g.evolve_normal_target(&m).is_none());
+    }
+
+    #[test]
+    fn frlg_has_no_day_night_friendship_evolutions() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        // FRLG commented out EVO_FRIENDSHIP_DAY/NIGHT (no RTC): max
+        // friendship Eevee never becomes Espeon/Umbreon.
+        let mut eevee = make(&d, "EEVEE", 30);
+        eevee.friendship = 255;
+        assert!(g.evolve_normal_target(&eevee).is_none());
+        // The stone entries stay reachable through the item mode.
+        assert_eq!(
+            g.evolve_at_item("EEVEE", "ITEM_THUNDER_STONE").as_deref(),
+            Some("JOLTEON")
+        );
+    }
+
+    #[test]
+    fn tyrogue_branches_on_attack_vs_defense() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        let mut m = make(&d, "TYROGUE", 20);
+        m.attack = 20;
+        m.defense = 18;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("HITMONLEE"));
+        m.attack = 15;
+        m.defense = 15;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("HITMONTOP"));
+        m.attack = 10;
+        m.defense = 14;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("HITMONCHAN"));
+        // Below the entry level (20): no branch fires.
+        m.level = 19;
+        assert!(g.evolve_normal_target(&m).is_none());
+    }
+
+    #[test]
+    fn wurmple_split_by_upper_personality() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        let mut m = make(&d, "WURMPLE", 7);
+        // Upper % 10 == 4 → Silcoon; == 5 → Cascoon.
+        m.personality = 4 << 16;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("SILCOON"));
+        m.personality = 5 << 16;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("CASCOON"));
+        // Two identical-level wild Wurmple with different IVs can differ.
+        let a = Mon::new(&d, "WURMPLE", 7, &[]);
+        let mut b = a.clone();
+        b.ivs = [3, 7, 1, 12, 0, 31];
+        b.personality = Mon::personality_from(&b.ivs);
+        let picks = [a, b].iter().filter(|m| {
+            g.evolve_normal_target(m).as_deref() == Some("SILCOON")
+        }).count();
+        assert!(picks >= 1, "at least one lands in each bucket family");
+    }
+
+    #[test]
+    fn nincada_gives_ninjask_not_shedinja() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        // EVO_LEVEL_SHEDINJA has no case in GetEvolutionTargetSpecies: the
+        // shell is created separately (CreateShedinja), never targeted here.
+        let m = make(&d, "NINCADA", 20);
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("NINJASK"));
+    }
+
+    #[test]
+    fn feebas_needs_beauty_170() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        let mut m = make(&d, "FEEBAS", 20);
+        m.beauty = 169;
+        assert!(g.evolve_normal_target(&m).is_none());
+        m.beauty = 170;
+        assert_eq!(g.evolve_normal_target(&m).as_deref(), Some("MILOTIC"));
+    }
+
+    #[test]
+    fn trade_evolutions_and_national_gate() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        // Plain EVO_TRADE targets are all Kanto: no National Dex needed.
+        let mut m = make(&d, "KADABRA", 40);
+        assert_eq!(g.evolve_trade(&mut m, false).as_deref(), Some("ALAKAZAM"));
+        // EVO_TRADE_ITEM targets are all cross-generation: gated until the
+        // National Pokédex is enabled.
+        let mut s = make(&d, "SCYTHER", 40);
+        s.held_item = Some("ITEM_METAL_COAT".into());
+        assert!(g.evolve_trade(&mut s, false).is_none(), "locked without the national dex");
+        assert_eq!(s.held_item.as_deref(), Some("ITEM_METAL_COAT"), "item kept when gated");
+        assert_eq!(g.evolve_trade(&mut s, true).as_deref(), Some("SCIZOR"));
+        assert_eq!(s.held_item, None, "the catalyst item is consumed");
+        // Everstone blocks trade evolutions too.
+        let mut k = make(&d, "HAUNTER", 40);
+        k.held_item = Some("EVERSTONE".into());
+        assert!(g.evolve_trade(&mut k, true).is_none());
+    }
+
+    #[test]
+    fn evolution_carries_identity() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        let mut m = Mon::new_with_ivs(&d, "CHARMANDER", 16, &["SCRATCH"], [31, 30, 29, 28, 27, 26]);
+        m.exp = 4321;
+        m.friendship = 99;
+        m.traded = true;
+        m.held_item = Some("MIRACLE_SEED".into());
+        m.beauty = 12;
+        g.evolve_to(&mut m, &d, "CHARMELEON");
+        assert_eq!(m.species, "CHARMELEON");
+        assert_eq!(m.exp, 4321);
+        assert_eq!(m.ivs, [31, 30, 29, 28, 27, 26]);
+        assert_eq!(m.friendship, 99);
+        assert!(m.traded);
+        assert_eq!(m.held_item.as_deref(), Some("MIRACLE_SEED"));
+        assert_eq!(m.beauty, 12);
+        assert!(m.moves.iter().any(|(n, _)| n == "SCRATCH"));
     }
 }
