@@ -24,6 +24,11 @@ pub struct SpeciesData {
     /// nonzero value scales the bounce-escape chance in Safari battles.
     #[serde(default)]
     pub flee_rate: u8,
+    /// effortYield per faint (species_info.h evYield_* 2-bit fields):
+    /// [HP, Atk, Def, Spe, SpA, SpD] — every exp receiver earns the full
+    /// yield (pokemon.c MonGainEVs).
+    #[serde(default)]
+    pub ev_yield: [u8; 6],
     /// Two ability slots from species_info.h ("NONE" = empty).
     #[serde(default)]
     pub abilities: Vec<String>,
@@ -221,6 +226,16 @@ pub struct Mon {
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
     #[serde(default)]
     pub beauty: u8,
+    /// Effort values 0..255 per stat ([HP, Atk, Def, Spe, SpA, SpD]),
+    /// total capped at 510 (MAX_PER_STAT_EVS / MAX_TOTAL_EVS). Factored
+    /// into every stat recompute as EV/4. Old saves load as all-zero.
+    #[serde(default)]
+    pub evs: [u8; 6],
+    /// Nature index 0..24 (decomp MON_DATA_PERSONALITY % 25; table
+    /// sNatureStatTable). 0 = HARDY (neutral). Derived from the personality
+    /// at build time; old saves load as HARDY.
+    #[serde(default)]
+    pub nature: u8,
 }
 
 impl Mon {
@@ -258,17 +273,23 @@ impl Mon {
         let (iv_hp, iv_atk, iv_def, iv_spd, iv_spa, iv_spd2) = (
             ivs[0], ivs[1], ivs[2], ivs[3], ivs[4], ivs[5],
         );
-        let max_hp = crate::growth::stat_hp_iv(bs_hp, level, iv_hp);
+        let nature = (Self::personality_from(&ivs) % 25) as u8;
+        // Shedinja's max HP is hard-pinned to 1 (CalculateMonStats).
+        let max_hp = if s.name == "SHEDINJA" {
+            1
+        } else {
+            crate::growth::stat_hp_full(bs_hp, level, iv_hp, 0)
+        };
         Self {
             species: s.name.clone(),
             level,
             max_hp,
             hp: max_hp,
-            attack: crate::growth::stat_other_iv(bs_atk, level, iv_atk),
-            defense: crate::growth::stat_other_iv(bs_def, level, iv_def),
-            speed: crate::growth::stat_other_iv(bs_spe, level, iv_spd),
-            sp_atk: crate::growth::stat_other_iv(bs_spa, level, iv_spa),
-            sp_def: crate::growth::stat_other_iv(bs_spd, level, iv_spd2),
+            attack: crate::growth::stat_other_full(bs_atk, level, iv_atk, 0, nature, 0),
+            defense: crate::growth::stat_other_full(bs_def, level, iv_def, 0, nature, 1),
+            speed: crate::growth::stat_other_full(bs_spe, level, iv_spd, 0, nature, 2),
+            sp_atk: crate::growth::stat_other_full(bs_spa, level, iv_spa, 0, nature, 3),
+            sp_def: crate::growth::stat_other_full(bs_spd, level, iv_spd2, 0, nature, 4),
             type_ids: s.types.iter().filter_map(|t| dex.type_id(t)).collect(),
             moves: moves
                 .iter()
@@ -291,6 +312,8 @@ impl Mon {
             traded: false,
             personality: Self::personality_from(&ivs),
             beauty: 0,
+            evs: [0; 6],
+            nature,
         }
     }
 

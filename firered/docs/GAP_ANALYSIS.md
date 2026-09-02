@@ -68,8 +68,8 @@
 |---|------|------|------|
 | 1 | **IV 公式** | 🐛 **bug（新发现）** | growth.rs:190-196 `2*(base+iv)*L/100` 把 IV 项加倍；原作 `(2B+IV)*L/100`。IV31 与 IV0 差值为原作 2 倍 |
 | 2 | IV 持久化 | ❌ | IV 只在生成时用一次，不入存档、不可查；Hidden Power 固定 60 |
-| 3 | **EV 努力** | ❌ 全缺（新发现粒度） | 无 effortYield 数据列、无 510/255 上限、公式无 EV/4 项、维他命无效果、Macho Brace 无 |
-| 4 | **性格 natures** | ❌ 全缺 | Mon 无 nature 字段；25 性格 ±10% 与口味全无 |
+| 3 | **EV 努力** | ✅（M297） | pokedex.json 新增 ev_yield 6 列（species_info.h evYield_* 提取，386 只全量）；Mon.evs 持久化；MonGainEVs 复刻（每受验者全额、MACHO_BRACE ×2、255/510 上限、Pokerus 无系统豁免）；公式 EV/4 项进 recalc_stats；六维他命 +10（物品上限 100，EV_ITEM_RAISE_LIMIT）并即时重算 |
+| 4 | **性格 natures** | ✅ 机制（M297） | Mon.nature 字段 + sNatureStatTable 25×5 原表 + ModifyStatByNature（×110/90）进 recalc_stats（HP 豁免）；nature=personality%25（性格由 IV 派生 personality 确定性得出——随机 personality 字段挂账，同 P3）；口味/招式联动未做 |
 | 5 | **经验曲线** | 🐛 **bug（新发现）** | growth.rs:61 `_ => n³`：ERRATIC（6 种公式段）与 FLUCTUATING 退化 Medium-Fast，28 个物种升级需求错 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
@@ -136,6 +136,8 @@
 > 择器；顺带修复战斗内换人后 finish() 按位回写错位与捕获不入图鉴两个暗 bug。
 > **更新（M296）**：P2 #13 三圣兽游走全规格落地（roamer.rs 独立模块 + 存档
 > 字段 + Celio 场景触发 + 双模式移动 + 跨战 HP/状态携带 + 胜/捕解除）。
+> **更新（M297）**：P2 #15 EV + 性格落地——ev_yield 全量提取、MonGainEVs、
+> 六维他命、公式 EV/4 + 性格 ±10% 项、SHEDINJA max HP=1 随手补齐。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -156,7 +158,7 @@
 **P2 — 大系统（需要立项）**
 13. ✅ 三圣兽游走 roamer（M296 全规格落地）
 14. Fly + 区域地图屏（城镇记录+选点）；Flash 黑暗/Waterfall 攀爬/Dig 脱出/Sweet Scent/Softboiled/Teleport 野外技包
-15. EV + 性格系统（含 effortYield 数据提取，路径同 base_friendship 先例）
+15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
 16. 特性补面（31/76 → 高影响 15 个：SPEED_BOOST/WONDER_GUARD/逃跑封锁/接触系/INNER_FOCUS/PRESSURE…）+ LEFTOVERS 接线
 17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
 18. VS Seeker 再战 + Trainer Tower 挑战系统（需 easy_chat 先行或台词简化）+ Fame Checker 界面 + Teachy TV/Help（FRLG 身份四件套）
