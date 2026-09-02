@@ -424,6 +424,33 @@ impl MapRegistry {
     }
 }
 
+/// Dunsparce Tunnel dug-out layout diff (decomp
+/// `LAYOUT_THREE_ISLAND_DUNSPARCE_TUNNEL_DUG_OUT` vs the base layout,
+/// 152 changed blocks). FRLG swaps the layout in the map's OnTransition
+/// once the National Dex is enabled (`setmaplayoutindex`); the caller
+/// applies these `(x, y, block)` overrides via [`GameMap::set_block`].
+pub fn dunsparce_dugout_diff() -> &'static [(u16, u16, u16)] {
+    static DIFF: std::sync::OnceLock<Vec<(u16, u16, u16)>> = std::sync::OnceLock::new();
+    DIFF.get_or_init(|| {
+        let raw: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../assets/maps/ThreeIsland_DunsparceTunnel/dugout.json"
+        ))
+        .expect("dugout diff parses");
+        raw["tiles"]
+            .as_array()
+            .expect("dugout tiles")
+            .iter()
+            .map(|t| {
+                (
+                    t[0].as_u64().expect("x") as u16,
+                    t[1].as_u64().expect("y") as u16,
+                    t[2].as_u64().expect("block") as u16,
+                )
+            })
+            .collect()
+    })
+}
+
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]

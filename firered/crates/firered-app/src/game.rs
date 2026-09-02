@@ -3881,10 +3881,18 @@ impl FireRedGame {
             let entering = behavior_now != self.last_behavior;
             self.last_behavior = behavior_now;
             let map_name = self.map.name().to_string();
-            if let Some((species, level)) =
+            // Tanoby chambers stay silent until the ruins are unlocked
+            // (FRLG UnlockedTanobyOrAreNotInTanoby: the Unown tables exist
+            // but only roll with FLAG_SYS_UNLOCKED_TANOBY_RUINS).
+            let tanoby_locked = map_name.starts_with("SevenIsland_TanobyRuins_")
+                && map_name.ends_with("Chamber")
+                && !self.story_flags.iter().any(|f| f == "tanoby_unlocked");
+            if let Some((species, level)) = if tanoby_locked {
+                None
+            } else {
                 self.encounters
                     .roll(&map_name, entering, &mut self.rng)
-            {
+            } {
                 // Repel (decomp IsWildLevelAllowedByRepel): a repel blocks
                 // wild levels BELOW the lead's level; equal+ still appears.
                 let allowed = self.repel_steps == 0
@@ -9825,14 +9833,56 @@ mod tests {
             .contains("Prospecting"));
         assert_eq!(g.bag.count("NUGGET"), 0);
         g.dialogue = None;
-        // Post-Dex: struck gold, one NUGGET.
+        assert_eq!(g.bag.count("NUGGET"), 0);
+        // Post-Dex (fresh load applies the DUG_OUT layout): the prospector
+        // is back at his dig (23,2), reachable through the opened east
+        // corridor that now also exposes the Port shortcut warp (25,5).
         g.story_flags.push("national_dex_ready".into());
-        press(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("NUGGET"), 1);
-        assert!(g.story_flags.iter().any(|f| f == "got_nugget_dunsparce"));
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("NUGGET"), 1, "no repeat");
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("ThreeIsland_DunsparceTunnel").unwrap();
+        g2.load_save(&save);
+        assert!(
+            g2.npcs.iter().any(|n| n.script
+                == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+                && n.tile() == (23, 2)),
+            "prospector back at the dig"
+        );
+        assert!(!g2.map.is_blocked(25, 4), "dug-out corridor open");
+        g2.teleport(23, 1);
+        press(&mut g2, GbButton::Down); // face him (23,2)
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("NUGGET"), 1);
+        assert!(g2.story_flags.iter().any(|f| f == "got_nugget_dunsparce"));
+        g2.dialogue = None;
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("NUGGET"), 1, "no repeat");
+    }
+
+    /// Tanoby chambers (§4.6): the Unown tables stay silent until the key
+    /// puzzle unlocks the ruins (FRLG UnlockedTanobyOrAreNotInTanoby).
+    #[test]
+    fn tanoby_chambers_unlocked_encounters() {
+        let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber", 10, 3);
+        // Locked: crossing the chamber grass never rolls.
+        for i in 0..80 {
+            let btn = if i % 2 == 0 { GbButton::Right } else { GbButton::Left };
+            step(&mut g, btn, STEP);
+            pump_encounter(&mut g);
+            assert!(g.battle.is_none() && g.pending_encounter.is_none(), "locked");
+        }
+        // Unlocked: UNOWN Lv25 rolls in.
+        g.story_flags.push("tanoby_unlocked".into());
+        let mut rolled = None;
+        for i in 0..400 {
+            let btn = if i % 2 == 0 { GbButton::Right } else { GbButton::Left };
+            step(&mut g, btn, STEP);
+            pump_encounter(&mut g);
+            if let Some(b) = g.battle.as_ref() {
+                rolled = Some((b.enemy.species.clone(), b.enemy.level));
+                break;
+            }
+        }
+        assert_eq!(rolled, Some(("UNOWN".to_string(), 25)));
     }
 
     /// Tanoby Key (§4.6): the seven stones are switches; pressing all
@@ -13626,6 +13676,16 @@ fn apply_silph_doors(map: &mut firered_data::GameMap, story_flags: &[String]) {
 /// current-stopped calm-water layouts.
 fn apply_map_onload(map: &mut firered_data::GameMap, story_flags: &[String]) {
     apply_silph_doors(map, story_flags);
+    // Dunsparce Tunnel (FRLG OnTransition setmaplayoutindex): with the
+    // National Dex enabled the tunnel loads the DUG_OUT layout — the east
+    // room (prospector at 23,2 and the Port shortcut warp) opens up.
+    if map.name() == "ThreeIsland_DunsparceTunnel"
+        && story_flags.iter().any(|f| f == "national_dex_ready")
+    {
+        for (x, y, block) in firered_data::maps::dunsparce_dugout_diff() {
+            map.set_block(*x as i32, *y as i32, *block);
+        }
+    }
     // Game Corner stairwell: hidden under floor tiles until the poster
     // switch is pushed.
     if map.name() == "CeladonCity_GameCorner" {

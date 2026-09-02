@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M290 反编译挖掘回灌——Tanoby 钥匙/Selphy/探矿人/两岛商店）**：290 个里程碑，
-377 测试全绿（app 302 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
+**当前状态（M291 DugOut 布局切换/腔室 Unown 门控）**：291 个里程碑，
+378 测试全绿（app 303 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -840,6 +840,23 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十一轮：DugOut 双布局落地 + 腔室 Unown 门控）
+
+- [x] 291. M290 两处"记录未复刻"的反编译机制用 Rust 完整落地
+  - [x] **Dunsparce DugOut 双布局**：从参考库两份 layout blockdata 生成
+      差异资产 dugout.json（152 块，assets/maps/ThreeIsland_Dunsparce-
+      Tunnel/）；apply_map_onload 在 national_dex_ready 时整表
+      set_block（等价 setmaplayoutindex）。效果：东室打开——探矿人
+      回到挖掘点 (23,2)（spawn 覆盖按旗标双向生效）、Port 捷径 warp
+      (25,5) 露出。测试扩展：归位断言 + 走廊开放断言
+  - [x] **腔室 Unown 门控**：纠正 M290 误判——七腔室遭遇表
+      （UNOWN Lv25×12 槽）其实早已在 encounters.json（此前用错键名
+      核查），真正缺的是 FRLG UnlockedTanobyOrAreNotInTanoby 门控。
+      实现：tanoby_unlocked 前腔室遭遇恒不 roll；解锁后 UNOWN Lv25
+      出没（字母形态系按腔室 personality 生成，我方单 UNOWN 物种
+      不分形态，维持记录）。测试：锁定 80 步零遭遇 → 解锁后出 UNOWN
+  - [x] 测试：303+75=378 全绿；clippy/release 零警告；+1 测试、改 1
 
 ## 里程碑（第二百九十轮：反编译挖掘回灌——Tanoby 钥匙/Selphy/探矿人/两岛商店）
 
