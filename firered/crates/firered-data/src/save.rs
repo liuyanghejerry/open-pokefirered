@@ -100,6 +100,10 @@ pub struct SaveState {
     /// sampling (renewable_hidden_items.c).
     #[serde(default)]
     pub total_steps: u32,
+    /// The roaming legendary beast (gSaveBlock1Ptr->roamer), active only
+    /// after the post-game Network Machine scene.
+    #[serde(default)]
+    pub roamer: Option<crate::roamer::RoamerState>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -196,6 +200,16 @@ mod tests {
             smashed_rocks: vec![],
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 77,
+            roamer: Some(crate::roamer::RoamerState {
+                species: "RAIKOU".into(),
+                level: crate::roamer::ROAMER_LEVEL,
+                ivs: [3, 3, 3, 3, 3, 3],
+                hp: 100,
+                status: None,
+                active: true,
+                location: "Route10".into(),
+                history: ["Route1".into(), String::new(), String::new()],
+            }),
         }
     }
 

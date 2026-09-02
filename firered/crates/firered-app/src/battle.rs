@@ -266,7 +266,8 @@ pub struct Battle {
     player_stages: StatStages,
     enemy_stages: StatStages,
     player_status: StatusCondition,
-    enemy_status: StatusCondition,
+    /// Active enemy status (roamer battles sync it back post-fight).
+    pub enemy_status: StatusCondition,
     /// STATUS2_FOCUS_ENERGY equivalents (cleared on switch/battle start).
     player_focus: bool,
     enemy_focus: bool,

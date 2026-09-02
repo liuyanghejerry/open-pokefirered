@@ -48,7 +48,7 @@
 | 3 | HM 野外技 | ⚠️ 3/8 | ✅ CUT/SURF/STRENGTH/碎岩（4 个）；❌ **FLY（无区域地图选点）、FLASH（Rock Tunnel 无黑暗）、WATERFALL（无攀爬）、DIG/脱出绳、甜甜香气、Softboiled 野外回血、Teleport 回城**——"学会但没用"断链 |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
 | 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
-| 6 | **三圣兽游走 roamer** | ❌（已记录） | MISSING_STORY 期5 已出土全规格未实施 |
+| 6 | **三圣兽游走 roamer** | ✅（M296 全规格） | firered-data/roamer.rs：sRoamerLocations 25 邻接集原表、按 starter 定物种（Raikou/Entei/Suicune）、Lv50 随机 IV；RoamerMove（1/16 跳集 + 集内步进 + 前2图回避）与 RoamerMoveToOtherLocationSet（warp 必跳）双模式；入网触发=一号岛 Network Machine 装宝石场景（原作 scripts.inc 同点）；遭遇=当图 rate 通过后 25%（TryStartRoamerEncounter）；HP/状态跨战携带（UpdateRoamerHPStatus），胜/捕即 SetRoamerInactive |
 | 7 | **bg 隐藏道具** | ❌ **零消费（新发现）** | assets/maps 有 183 条 `"type":"hidden_item"`，game.rs 对该类型 0 处消费；A 键只认 NPC |
 | 8 | **Itemfinder 探宝器** | ❌ | 道具在包、无使用逻辑 |
 | 9 | **可再生隐藏道具** | ❌ | renewable_hidden_items.c：7 张图按 10%/30%/60% 重生树果；重制 picked_items 一经拾取永久消失 |
@@ -134,6 +134,8 @@
 > 三分支/Wurmple 性格分瓣/Nincada-Shedinja 空壳/Everstone 封锁；DAY/NIGHT
 > 亲密度按 FRLG 无 RTC 事实保持死路）、携带道具佩戴/取下 UI + 道具目标选
 > 择器；顺带修复战斗内换人后 finish() 按位回写错位与捕获不入图鉴两个暗 bug。
+> **更新（M296）**：P2 #13 三圣兽游走全规格落地（roamer.rs 独立模块 + 存档
+> 字段 + Celio 场景触发 + 双模式移动 + 跨战 HP/状态携带 + 胜/捕解除）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -152,7 +154,7 @@
 12. ✅ 进化条件补全（M295：亲密度/交换/交换道具/Everstone/Tyrogue/Wurmple/Shedinja/美丽度全部激活）
 
 **P2 — 大系统（需要立项）**
-13. 三圣兽游走 roamer（规格已出土）
+13. ✅ 三圣兽游走 roamer（M296 全规格落地）
 14. Fly + 区域地图屏（城镇记录+选点）；Flash 黑暗/Waterfall 攀爬/Dig 脱出/Sweet Scent/Softboiled/Teleport 野外技包
 15. EV + 性格系统（含 effortYield 数据提取，路径同 base_friendship 先例）
 16. 特性补面（31/76 → 高影响 15 个：SPEED_BOOST/WONDER_GUARD/逃跑封锁/接触系/INNER_FOCUS/PRESSURE…）+ LEFTOVERS 接线

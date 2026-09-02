@@ -1396,6 +1396,17 @@ pub struct FireRedGame {
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
+    /// The pending encounter is the roaming beast (bypasses the species
+    /// roll; battle end syncs HP/status back and relocates it).
+    pub pending_roamer: bool,
+    /// A roamer battle is in flight (its HP/status sync back at the end).
+    roamer_battle: bool,
+    /// Set when the next map load comes from a map-connection walk (the
+    /// roamer takes a normal move there, vs a set jump on warps).
+    roamer_via_connection: bool,
+    /// The roaming legendary beast (gSaveBlock1Ptr->roamer), Some once the
+    /// post-game Network Machine scene runs InitRoamer.
+    pub roamer: Option<firered_data::roamer::RoamerState>,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -1525,6 +1536,10 @@ impl FireRedGame {
             encounter_intro: None,
             sight_anim: None,
             pending_encounter: None,
+            pending_roamer: false,
+            roamer_battle: false,
+            roamer_via_connection: false,
+            roamer: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -1720,6 +1735,7 @@ impl FireRedGame {
             pc_mons: self.pc_mons.clone(),
             pc_items: self.pc_items.clone(),
             smashed_rocks: self.smashed_rocks.clone(),
+            roamer: self.roamer.clone(),
         }
     }
 
@@ -1752,7 +1768,10 @@ impl FireRedGame {
         self.pc_mons = s.pc_mons.clone();
         self.pc_items = s.pc_items.clone();
         self.smashed_rocks = s.smashed_rocks.clone();
+        self.roamer = s.roamer.clone();
         self.enter_map(&s.map, s.x, s.y);
+        // Overworld_ResetStateOnContinue semantics come free: enter_map's
+        // roamer hook shifts the history and jumps the location set.
         self.actor.set_facing(match s.facing {
             firered_data::FACING_UP => Direction::Up,
             firered_data::FACING_LEFT => Direction::Left,
@@ -3498,6 +3517,19 @@ impl FireRedGame {
             )));
             self.bag.add("OAKS_PARCEL", 1);
         }
+        // Roamer movement on every map load (UpdateLocationHistoryForRoamer
+        // + move): a map-connection walk takes a normal RoamerMove (1/16
+        // set jump), any other load (warps/doors/teleports) always jumps
+        // to another location set (RoamerMoveToOtherLocationSet).
+        if let Some(r) = &mut self.roamer {
+            r.update_history(map_name);
+            if self.roamer_via_connection {
+                r.roamer_move(&mut self.rng);
+            } else {
+                r.move_to_other_set(&mut self.rng);
+            }
+        }
+        self.roamer_via_connection = false;
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -3555,6 +3587,75 @@ impl FireRedGame {
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
+        self.battle = Some(b);
+    }
+
+    /// InitRoamer (roamer.c): spawn the roaming beast after the Network
+    /// Machine scene — the species follows the starter pick, level 50,
+    /// random IVs, starting on a random route in the Kanto network.
+    fn init_roamer(&mut self) {
+        let starter = self
+            .story_flags
+            .iter()
+            .find_map(|f| f.strip_prefix("starter_").map(|s| s.to_string()))
+            .unwrap_or_default();
+        let species = firered_data::roamer::roamer_species(&starter).to_string();
+        let ivs = firered_data::roll_ivs([
+            self.rng.next(32),
+            self.rng.next(32),
+            self.rng.next(32),
+            self.rng.next(32),
+            self.rng.next(32),
+            self.rng.next(32),
+        ]);
+        // CreateInitialRoamerMon stores the freshly built mon's max HP.
+        let mon = Self::build_roamer_mon(&self.pokedex, &species, ivs, None, None);
+        let hp = mon.max_hp;
+        self.roamer = Some(firered_data::roamer::RoamerState::new(
+            species, ivs, hp, &mut self.rng,
+        ));
+    }
+
+    /// CreateRoamerMonInstance: rebuild the roaming mon with its stored
+    /// IVs / HP / status (latest four level-up moves, like CreateMon).
+    fn build_roamer_mon(
+        dex: &firered_data::Pokedex,
+        species: &str,
+        ivs: [u8; 6],
+        hp: Option<u16>,
+        status: Option<firered_data::StatusCondition>,
+    ) -> firered_data::Mon {
+        let growth = firered_data::Growth::load();
+        let learned = growth.moves_at_level(species, firered_data::roamer::ROAMER_LEVEL);
+        let tail: Vec<&str> = learned.iter().rev().take(4).rev().copied().collect();
+        let mut mon = firered_data::Mon::new_with_ivs(dex, species, firered_data::roamer::ROAMER_LEVEL, &tail, ivs);
+        if let Some(hp) = hp {
+            mon.hp = hp.min(mon.max_hp);
+        }
+        mon.status = status;
+        mon
+    }
+
+    /// A roamer encounter fired: build the battle from the stored state.
+    fn start_roamer_battle(&mut self) {
+        let Some(r) = self.roamer.clone() else { return };
+        self.fade_level = 0.0;
+        self.dex_see(&r.species);
+        let seed = self.rng.next(0xFFFF_FFFF);
+        let mut b = Battle::new_with_ivs(
+            &self.pokedex,
+            self.party.clone(),
+            &r.species,
+            r.level,
+            seed,
+            r.ivs,
+        );
+        let mon = Self::build_roamer_mon(&self.pokedex, &r.species, r.ivs, Some(r.hp), r.status.clone());
+        b.enemy = mon;
+        b.enemy_status = b.enemy.status.clone().unwrap_or(firered_data::StatusCondition::None);
+        b.bag = self.bag.clone();
+        b.anim_on = self.battle_anim;
+        self.roamer_battle = true;
         self.battle = Some(b);
     }
 
@@ -3786,6 +3887,7 @@ impl FireRedGame {
                 can_surf: self.has_surf(),
             };
             if let Some((name, nx, ny)) = collide.transition(x, y) {
+                self.roamer_via_connection = true;
                 self.enter_map(&name, nx, ny);
             }
             return;
@@ -4149,6 +4251,13 @@ impl FireRedGame {
                     || self.party[0].level <= level;
                 if allowed {
                     self.dex_see(&species);
+                    // TryStartRoamerEncounter: a roll on the beast's map
+                    // turns into the roamer with 25% chance.
+                    self.pending_roamer = self
+                        .roamer
+                        .as_ref()
+                        .map(|r| r.try_encounter(&map_name, &mut self.rng))
+                        .unwrap_or(false);
                     self.pending_encounter = Some((species, level));
                 }
             }
@@ -4160,6 +4269,11 @@ impl FireRedGame {
                     || self.party[0].level <= level;
                 if allowed {
                     self.dex_see(&species);
+                    self.pending_roamer = self
+                        .roamer
+                        .as_ref()
+                        .map(|r| r.try_encounter(&map_name, &mut self.rng))
+                        .unwrap_or(false);
                     self.pending_encounter = Some((species, level));
                 }
             }
@@ -7069,6 +7183,7 @@ mod tests {
             pc_mons: vec![],
             pc_items: firered_data::Bag::default(),
             smashed_rocks: vec![],
+            roamer: None,
         });
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "Route19", "surf off the south dock");
@@ -11866,6 +11981,148 @@ mod tests {
         }
     }
 
+    /// The roaming beast: species follows the starter (roamer.c
+    /// GetRoamerSpecies), and its stored IVs / HP / status ride into battle
+    /// (CreateRoamerMonInstance).
+    #[test]
+    fn roamer_battle_uses_carried_state() {
+        let mut g = game_on("Route1", 10, 6);
+        g.story_flags.push("starter_CHARMANDER".into());
+        g.roamer = Some(firered_data::roamer::RoamerState {
+            species: firered_data::roamer::roamer_species("CHARMANDER").into(),
+            level: firered_data::roamer::ROAMER_LEVEL,
+            ivs: [7; 6],
+            hp: 5,
+            status: Some(firered_data::StatusCondition::Sleep(4)),
+            active: true,
+            location: "Route1".into(),
+            history: Default::default(),
+        });
+        g.pending_encounter = Some(("RATTATA".into(), 3));
+        g.pending_roamer = true;
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().expect("roamer battle starts");
+        assert_eq!(b.enemy.species, "SUICUNE", "charmander pick => suicune");
+        assert_eq!(b.enemy.level, 50);
+        assert_eq!(b.enemy.hp, 5, "carried HP rides in");
+        assert!(
+            matches!(b.enemy_status, firered_data::StatusCondition::Sleep(4)),
+            "carried status rides in"
+        );
+    }
+
+    /// Defeating or catching the beast deactivates it; a survive-scenario
+    /// leaves it active with carried HP. All three outcomes relocate it.
+    #[test]
+    fn roamer_outcomes_track_decomp() {
+        // Defeat: the win deactivates the roamer (SetRoamerInactive).
+        let mut g = game_on("Route1", 10, 6);
+        g.roamer = Some(firered_data::roamer::RoamerState {
+            species: "SUICUNE".into(),
+            level: firered_data::roamer::ROAMER_LEVEL,
+            ivs: [0; 6],
+            hp: 2,
+            status: None,
+            active: true,
+            location: "Route1".into(),
+            history: Default::default(),
+        });
+        g.pending_encounter = Some(("RATTATA".into(), 3));
+        g.pending_roamer = true;
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(2); // flow tests really win: player first, foe at 2
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        let r = g.roamer.as_ref().unwrap();
+        assert!(!r.active, "defeat deactivates the beast");
+        assert!(!g.dex_caught.iter().any(|s| s == "SUICUNE"));
+        assert!(!g.party.iter().any(|m| m.species == "SUICUNE"));
+
+        // Catch: the beast joins, registers, and deactivates.
+        let mut g = game_on("Route1", 10, 6);
+        g.roamer = Some(firered_data::roamer::RoamerState {
+            species: "SUICUNE".into(),
+            level: firered_data::roamer::ROAMER_LEVEL,
+            ivs: [0; 6],
+            hp: firered_data::pokedex::Mon::new(&g.pokedex, "SUICUNE", 50, &["BUBBLE"]).max_hp,
+            status: None,
+            active: true,
+            location: "Route1".into(),
+            history: Default::default(),
+        });
+        g.bag.add("MASTER_BALL", 1);
+        g.pending_encounter = Some(("RATTATA".into(), 3));
+        g.pending_roamer = true;
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        battle_action(&mut g, 1); // BAG
+        let idx = g
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "MASTER_BALL")
+            .unwrap();
+        // Walk the flat bag list onto MASTER_BALL and throw it.
+        let mut input = InputState::new();
+        for _ in 0..idx {
+            input.begin_frame();
+            input.press(GbButton::Down);
+            g.update(&input);
+            input.release(GbButton::Down);
+        }
+        input.begin_frame();
+        input.press(GbButton::A);
+        g.update(&input);
+        input.release(GbButton::A);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert!(
+            g.party.iter().any(|m| m.species == "SUICUNE"),
+            "caught beast joins the party"
+        );
+        assert!(g.dex_caught.iter().any(|s| s == "SUICUNE"));
+        assert!(!g.roamer.as_ref().unwrap().active, "catch deactivates");
+    }
+
+    /// Map loads move the beast: warps always jump location sets
+    /// (RoamerMoveToOtherLocationSet), history shifts every load.
+    #[test]
+    fn roamer_relocates_on_map_loads() {
+        let mut g = game_on("Route1", 10, 6);
+        g.story_flags.push("starter_SQUIRTLE".into());
+        g.init_roamer();
+        let r = g.roamer.as_ref().unwrap();
+        assert_eq!(r.species, "RAIKOU", "squirtle pick => raikou");
+        assert_eq!(r.level, 50);
+        assert!(r.active);
+        g.roamer.as_mut().unwrap().location = "Route10".into();
+        g.roamer.as_mut().unwrap().update_history("Route10");
+        // A warp load: the beast must leave the current set (Route10's).
+        g.enter_map("Route2", 6, 52);
+        let r = g.roamer.as_ref().unwrap();
+        assert_ne!(r.location, "Route10", "warp jump leaves the set");
+        assert_eq!(r.history[0], "Route2", "history holds the last load");
+        assert_eq!(r.history[1], "Route10");
+        // The encounter roll only bites on the beast's own map.
+        let mut rng = firered_data::EncounterRng::new(3);
+        assert!(!r.try_encounter("Route1", &mut rng));
+        assert!(r.is_at(&r.location.clone()));
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -12284,7 +12541,12 @@ impl GameLoop for FireRedGame {
             if *f >= 33 {
                 let pair = pair.clone();
                 self.encounter_intro = None;
-                self.start_wild_battle(&pair.0, pair.1);
+                if self.pending_roamer {
+                    self.pending_roamer = false;
+                    self.start_roamer_battle();
+                } else {
+                    self.start_wild_battle(&pair.0, pair.1);
+                }
             } else {
                 self.fade_level = tri;
                 self.fade_color = (gray, gray, gray);
@@ -12310,6 +12572,28 @@ impl GameLoop for FireRedGame {
                 let foes = b.fainted_enemies.clone();
                 let is_trainer = b.trainer_id.is_some();
                 b.finish(&mut self.party, &mut self.bag);
+                // UpdateRoamerHPStatus + SetRoamerInactive: a roamer battle
+                // syncs the beast's HP/status, relocates it, and deactivates
+                // it on a win or a catch. Runs before the whiteout return —
+                // even a lost fight leaves the beast wounded and moved.
+                if self.roamer_battle {
+                    self.roamer_battle = false;
+                    if let Some(r) = &mut self.roamer {
+                        r.hp = b.enemy.hp;
+                        r.status = match b.enemy_status.clone() {
+                            firered_data::StatusCondition::None => None,
+                            other => Some(other),
+                        };
+                        r.move_to_other_set(&mut self.rng);
+                        let defeated = matches!(
+                            b.outcome,
+                            Some(crate::battle::BattleOutcome::Won)
+                        );
+                        if defeated || caught_species.is_some() {
+                            r.active = false;
+                        }
+                    }
+                }
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress.
                 if matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost)) {
@@ -12326,6 +12610,7 @@ impl GameLoop for FireRedGame {
                 } else {
                     self.grant_exp_from_foes(&foes, is_trainer);
                 }
+
                 // Scripted story battle (tower ghost, Mewtwo): mark done per
                 // its rule — the ghost needs a win, Mewtwo leaves on win OR
                 // capture (FRLG FLAG_FOUGHT_MEWTWO).
@@ -13115,6 +13400,10 @@ impl GameLoop for FireRedGame {
                         self.bag.take("RUBY");
                         self.bag.add("RAINBOW_PASS", 1);
                         self.story_flags.push("rainbow_pass".into());
+                        // The same Network Machine scene runs InitRoamer in
+                        // the decomp (OneIsland scripts.inc): the beast
+                        // starts roaming once the machine is powered.
+                        self.init_roamer();
                         self.notice = Some(
                             "Powered the machine with the RUBY! Obtained RAINBOW PASS!\n\"Now I need the SAPPHIRE...\""
                                 .into(),
@@ -13809,6 +14098,9 @@ impl GameLoop for FireRedGame {
                         self.party
                             .push(firered_data::Mon::new(&self.pokedex, species, 5, moves));
                         self.story_flags.push("starter_chosen".into());
+                        // The starter pick drives the roaming beast's species
+                        // (roamer.c GetRoamerSpecies).
+                        self.story_flags.push(format!("starter_{}", species));
                         self.dex_catch(species);
                         let rival_species = if species == "BULBASAUR" {
                             "CHARMANDER"
