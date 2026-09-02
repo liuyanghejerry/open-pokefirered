@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M293 P0 缺陷修复——差距审计第一批落地）**：293 个里程碑，
-382 测试全绿（app 305 + data 77），release 构建零警告。全面差距审计见
-docs/GAP_ANALYSIS.md（M292）：P0 六项已闭环，P1/P2 路线成文待续。dotzuki 三件套 0.1.1 →
+**当前状态（M294 隐藏道具/白光链/毒步伤——差距审计第二批落地）**：294 个
+里程碑，387 测试全绿（app 309 + data 78），release 构建零警告。全面差距
+审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 三项已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -841,6 +841,33 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十四轮：隐藏道具/Itemfinder/白光链/毒步伤）
+
+- [x] 294. GAP_ANALYSIS §6 P1 #7/#8/#10 三项落地（数据在手只差接线）
+  - [x] **bg 隐藏道具消费**：BgEvent 扩展 item/flag/quantity/underfoot 字段；
+      A 键面向拾取（underfoot 点须站上）；183 条数据全部激活，一次性旗标
+      走 picked_items 持久化；测试 Route10 SUPER_POTION 拾取/去重/存档
+  - [x] **可再生道具**：新增 firered-data/hidden_items.rs——从
+      renewable_hidden_items.c 提取 61 个可再生旗标 × 层级概率（稀有 10%/
+      罕见 30%/常见 60%，可多层叠加）；每 1500 步采样（total_steps 进存档），
+      任一层 roll 通过即复活；种子扫描测试覆盖两种结果
+  - [x] **Itemfinder 探宝器**：背包使用路径（永不消耗）；4 格切比雪夫半径
+      扫当前图未拾取隐藏道具，报方位+坐标；无目标时静默
+  - [x] **Whiteout 回城链**：heal_location 语义改为"治疗点记录"——护士/
+      Mom 治疗时记录 (map,x,y) 入存档；战败/野倒 → 扣钱（最高等级 ×4 ×
+      徽章系数 [2,4,6,9,12,16,20,25,30]，封顶身上钱）+ 全队治愈 + 传送回
+      治疗点 + Safari 状态清空（overworld.c DoWhiteOut）；exp/剧情进度不记
+  - [x] **野外毒步伤**：DoPoisonFieldEffect 每步每只 -1 HP；单只倒提示
+      就医，全倒触发白光链
+  - [x] **测试修复（暴露的隐性债务）**：15 个流程测试过去"输了也算过"——
+      defeated_trainers 记录与胜负解耦，白光链使真实败北退场。新增
+      debug_weaken_enemies（敌方全队 1 HP + 剥招防 PROTECT 死锁 + 队列
+      回补 floor + 玩家先手/血池保证），15 测试全部改为真实获胜；
+      过程中证实两处忠实行为：Lapras WATER_ABSORB 吸收冲浪（41 轮断言
+      的特性生效）、PROTECT 连锁无衰减（已记录简化）
+  - [x] 测试：309+78=387 全绿（+4 新增：隐藏道具/可再生/探宝器/毒伤白光）；
+      clippy 零 error、release 零警告
 
 ## 里程碑（第二百九十三轮：P0 缺陷修复——差距审计第一批落地）
 

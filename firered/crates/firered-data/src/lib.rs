@@ -11,6 +11,7 @@ pub mod encounters;
 pub mod events;
 pub mod font;
 pub mod growth;
+pub mod hidden_items;
 pub mod items;
 pub mod maps;
 pub mod palettes;
@@ -38,6 +39,7 @@ pub use events::{
 };
 pub use font::{GameText, LatinFont};
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
+pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;
 pub use pokedex::{Mon, MoveData, Pokedex, SpeciesData};
 pub use prizes::{PrizeEntry, PrizeTables};
