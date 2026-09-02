@@ -868,6 +868,22 @@ pub fn calc_damage(
     )
 }
 
+#[cfg(test)]
+mod spread_tests {
+    use super::damage_spread;
+
+    #[test]
+    fn damage_spread_matches_decomp() {
+        // randPercent = 100 - rand%16 (ApplyRandomDmgMultiplier).
+        assert_eq!(damage_spread(100, 0), 100);
+        assert_eq!(damage_spread(100, 7), 93);
+        assert_eq!(damage_spread(100, 15), 85);
+        // Floored at 1; zero passes through.
+        assert_eq!(damage_spread(1, 15), 1);
+        assert_eq!(damage_spread(0, 0), 0);
+    }
+}
+
 /// Accuracy check: `rand % 100 < accuracy` (accuracy 0 means never-miss,
 /// and effective accuracy above 100 from stages always hits).
 pub fn move_hits(accuracy: u32, roll: u32) -> bool {
@@ -875,6 +891,20 @@ pub fn move_hits(accuracy: u32, roll: u32) -> bool {
         return true;
     }
     roll % 100 < accuracy
+}
+
+/// FRLG damage spread (ApplyRandomDmgMultiplier,
+/// battle_script_commands.c:1558): the final hit takes
+/// `100 - rand%16` percent (85..=100 in 1% steps), floored at 1.
+/// `roll_mod16` is the raw `rand % 16` draw (0..15). Zero damage passes
+/// through unchanged (the decomp guards on `gBattleMoveDamage != 0`).
+pub fn damage_spread(dmg: u32, roll_mod16: u8) -> u32 {
+    if dmg == 0 {
+        return 0;
+    }
+    let pct = 100u32 - (roll_mod16 % 16) as u32;
+    let v = dmg * pct / 100;
+    v.max(1)
 }
 
 /// Accuracy/evasion stage ratio table (`sAccuracyStageRatios` in

@@ -200,6 +200,11 @@ pub struct Mon {
     /// load as 70 — the FRLG modal base.
     #[serde(default = "default_mon_friendship")]
     pub friendship: u8,
+    /// Individual values 0..31 per stat ([HP, Atk, Def, Spe, SpA, SpD]).
+    /// Factored into every stat recompute (level-up/evolution). Old saves
+    /// without the field load as all-zero, matching their stored stats.
+    #[serde(default)]
+    pub ivs: [u8; 6],
 }
 
 impl Mon {
@@ -266,6 +271,7 @@ impl Mon {
             },
             held_item: None,
             friendship: s.base_friendship,
+            ivs,
         }
     }
 

@@ -1811,7 +1811,8 @@ impl FireRedGame {
         self.notice = Some("The captain taught your lead mon CUT!".into());
     }
 
-    /// Safari Zone entrance: pay 500 and get 30 SAFARI_BALL + 30 steps.
+    /// Safari Zone entrance: pay 500 and get 30 SAFARI_BALL + 600 steps
+    /// (safari_zone.c EnterSafariMode).
     /// Returns false when the player can't afford it (the warp is refused).
     fn try_enter_safari(&mut self) -> bool {
         if self.safari_active {
@@ -1824,8 +1825,8 @@ impl FireRedGame {
         self.money -= 500;
         self.bag.add("SAFARI_BALL", 30);
         self.safari_active = true;
-        self.safari_steps = 30;
-        self.notice = Some("Safari Zone! 30 steps, 30 SAFARI_BALLs!".into());
+        self.safari_steps = 600;
+        self.notice = Some("Safari Zone! 600 steps, 30 SAFARI_BALLs!".into());
         true
     }
 
@@ -2003,8 +2004,8 @@ impl FireRedGame {
         self.notice = Some("The CARD KEY opened the door!".into());
     }
 
-    /// Day-Care interactions: deposit the last party mon (100/level on
-    /// pickup), count steps, level him on pickup (FRLG-ish rules).
+    /// Day-Care interactions: deposit the last party mon, pick it up with
+    /// the stored steps converted to EXP (FRLG rules).
     fn daycare_interact(&mut self) {
         let dex = &self.pokedex;
         match self.daycare.take() {
@@ -2018,9 +2019,22 @@ impl FireRedGame {
                 self.daycare = Some(firered_data::DaycareSlot { mon, steps: 0 });
                 self.notice = Some("Deposited at the Day-Care! (¥100 per level)".into());
             }
-            Some(slot) => {
-                let levels = (slot.steps / 100) as u8;
-                let fee = (levels as u32).max(if slot.steps > 0 { 1 } else { 0 }) * 100;
+            Some(mut slot) => {
+                // daycare.c: stored steps ARE exp points — pickup adds them
+                // to the mon's exp (daycare.c:520), the new level is derived
+                // from that exp (GetLevelAfterDaycareSteps), and the fee is
+                // ¥100 per level gained.
+                let growth = firered_data::Growth::load();
+                let before = slot.mon.level;
+                slot.mon.exp = slot.mon.exp.saturating_add(slot.steps);
+                let mut target = before;
+                while target < 100
+                    && growth.exp_for_level(&slot.mon.species, target + 1) <= slot.mon.exp
+                {
+                    target += 1;
+                }
+                let levels = target - before;
+                let fee = levels as u32 * 100;
                 if self.money < fee {
                     self.notice = Some(format!("Fee is ¥{} — not enough!", fee));
                     self.daycare = Some(slot);
@@ -2029,9 +2043,7 @@ impl FireRedGame {
                 self.money -= fee;
                 let mut mon = slot.mon;
                 if levels > 0 {
-                    let target = (mon.level + levels).min(100);
-                    let growth = firered_data::Growth::load();
-                    let _ = growth.apply_level_up(&mut mon, dex, target);
+                    growth.apply_level_up(&mut mon, dex, target);
                 }
                 self.notice = Some(format!(
                     "Your {} grew {} levels! Fee ¥{}",
@@ -3305,6 +3317,7 @@ impl FireRedGame {
         };
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
+        b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
         self.battle = Some(b);
     }
 
@@ -3923,7 +3936,14 @@ impl FireRedGame {
             self.repel_steps -= 1;
         }
 
-        // Safari Zone: every completed step costs one of the 30.
+        // Day-Care: each completed step is one stored EXP point (daycare.c
+        // adds `steps` to the mon's exp on pickup).
+        if let Some(slot) = self.daycare.as_mut() {
+            slot.steps = slot.steps.saturating_add(1);
+        }
+
+        // Safari Zone: every completed step costs one of the 600
+        // (safari_zone.c EnterSafariMode: gSafariZoneStepCounter = 600).
         if self.safari_active && self.safari_steps > 0 {
             self.safari_steps -= 1;
             if self.safari_steps == 0 {
@@ -6454,7 +6474,7 @@ mod tests {
         assert_eq!(g.map.name(), "SafariZone_West");
     }
 
-    /// Safari Zone: pay 500 + 30 balls + 30 steps; steps tick down; the
+    /// Safari Zone: pay 500 + 30 balls + 600 steps; steps tick down; the
     /// house exit collects the balls.
     #[test]
     fn safari_pay_ticks_and_exit() {
@@ -6462,13 +6482,13 @@ mod tests {
         step(&mut g, GbButton::Up, STEP); // into the Center: paid
         assert_eq!(g.map.name(), "SafariZone_Center");
         assert!(g.safari_active);
-        assert_eq!(g.safari_steps, 30);
+        assert_eq!(g.safari_steps, 600);
         assert_eq!(g.money, 2500, "500 entrance fee");
         assert_eq!(g.bag.count("SAFARI_BALL"), 30);
         // Steps tick on completed tiles (open band near the south gate).
         g.teleport(24, 28);
         step(&mut g, GbButton::Right, STEP);
-        assert_eq!(g.safari_steps, 29);
+        assert_eq!(g.safari_steps, 599);
         // Exhaust the steps.
         g.safari_steps = 1;
         step(&mut g, GbButton::Right, STEP);
@@ -9522,9 +9542,10 @@ mod tests {
         let b = g.battle.as_ref().expect("deoxys battle");
         assert_eq!(b.enemy.species, "DEOXYS");
         assert_eq!(b.enemy.level, 50);
-        // ATTACK forme base 180 with this battle's seeded IV draw (the
-        // NORMAL forme tops out at 2*(150+31)*50/100+5 = 186).
-        assert_eq!(b.enemy.attack, 214);
+        // ATTACK forme base 180 with this battle's seeded IV draw (29):
+        // (2*180+29)*50/100+5 = 199. The NORMAL forme tops out at
+        // (2*150+31)*50/100+5 = 170.
+        assert_eq!(b.enemy.attack, 199);
         // Win it: the flag lands and the triangle is gone from the map.
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 60;
@@ -10179,7 +10200,8 @@ mod tests {
         assert_eq!(g2.map.name(), "Route23", "victory road guard lets through");
     }
 
-    /// Day-Care: deposit the last mon, gain levels per 100 steps, pay the fee.
+    /// Day-Care: deposit the last mon, steps become EXP on pickup
+    /// (daycare.c:520), fee ¥100 per level gained.
     #[test]
     fn daycare_deposit_levels_and_pickup() {
         let mut g = game_on("Route5_PokemonDayCare", 4, 5);
@@ -10191,17 +10213,22 @@ mod tests {
         assert!(g.daycare.is_some(), "mon deposited");
         assert_eq!(g.party.len(), 1, "last mon boarded");
         let species = g.daycare.as_ref().unwrap().mon.species.clone();
-        // 250 steps -> 2 levels.
-        let slot = g.daycare.as_mut().unwrap();
-        slot.steps = 250;
+        // Every completed step stores one potential EXP point.
+        step(&mut g, GbButton::Down, STEP);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.daycare.as_ref().unwrap().steps, 2);
+        // Force 250 stored steps: exp 135 + 250 = 385 → level 8 for a
+        // MEDIUM_SLOW Pidgey (lv8 needs 314, lv9 needs 419): 3 levels,
+        // ¥300 fee.
+        g.daycare.as_mut().unwrap().steps = 250;
         press(&mut g, GbButton::A);
         assert!(g.daycare.is_none(), "picked up");
         assert_eq!(g.party.len(), 2);
-        let fee_paid = g.money == 3000 - 200;
-        assert!(fee_paid, "200 fee for 2 levels");
+        assert_eq!(g.money, 3000 - 300, "300 fee for 3 levels");
         let mon = g.party.last().unwrap();
         assert_eq!(mon.species, species);
-        assert!(mon.level >= 7, "grew 2 levels from 5: {}", mon.level);
+        assert_eq!(mon.level, 8, "3 levels from 5");
+        assert_eq!(mon.exp, 385, "steps carried into exp");
         // Save/load keeps the day-care slot.
         let mut g2 = game_on("Route5_PokemonDayCare", 4, 5);
         g2.daycare = Some(firered_data::DaycareSlot {

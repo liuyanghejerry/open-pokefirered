@@ -3,8 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M291 DugOut 布局切换/腔室 Unown 门控）**：291 个里程碑，
-378 测试全绿（app 303 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
+**当前状态（M293 P0 缺陷修复——差距审计第一批落地）**：293 个里程碑，
+382 测试全绿（app 305 + data 77），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项已闭环，P1/P2 路线成文待续。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -840,6 +841,35 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十三轮：P0 缺陷修复——差距审计第一批落地）
+
+- [x] 293. GAP_ANALYSIS §6 P0 六项全部落地
+  - [x] **IV 公式去加倍**：growth.rs stat_hp_iv/stat_other_iv 按 pokemon.c
+      CalculateMonStats 改为 `2*base + iv`（原 `2*(base+iv)` 把 IV 项加倍）；
+      Mon 新增 `ivs` 字段（serde default 全 0 兼容旧档），new_with_ivs 写入、
+      apply_level_up/evolve_to 按 IV 重算——升级/进化不再丢失个体值
+  - [x] **ERRATIC/FLUCTUATING 曲线**：exp_for_growth 按 experience_tables.h
+      宏补全分段公式（此前退化 n³，28 物种升级需求错）；spot 值测试
+      （ERRATIC@100=600000、FLUCTUATING@100=1640000 等）+ 物种路由断言
+  - [x] **daycare steps=经验点**：读 daycare.c 纠正模型——steps 即 EXP
+      （取回 exp+=steps、按经验重推等级、¥100/级）；走路钩子每步 +1
+      （此前从不累加，寄养永不成长）
+  - [x] **MASTER_BALL 必捕 + 条件球**：MASTER_BALL 跳过捕捉 roll（反编译
+      强制 3 抖）；NET ×3 水/虫、NEST 40-级（下限 10）、REPEAT ×3 图鉴已捕
+      （Battle 新增 enemy_already_caught，开局时由 dex_caught 注入）、TIMER
+      回合+10 封顶 40（复用 battle_turn）；DIVE 恒 ×1（FRLG 无水下，注释留档）
+  - [x] **伤害 85-100% 随机**：data 新增 damage_spread（ApplyRandomDmg-
+      Multiplier：100-rand%16，下限 1，零伤透传），主命中管线在暴击/反射
+      之后应用；固定伤害类（含 BeatUp/Endeavor）与 AI 打分不应用（同反编译）
+  - [x] **Safari 600 步**：入场步数 30→600（safari_zone.c EnterSafariMode，
+      纠正旧记录 30 的错误值）；步尽逐出语义保留
+  - [x] **束缚 3-6 回合**（原 2-5；battle_script_commands.c:2490
+      `(Random()&3)+3`）；**果实 ≤1/2 HP 触发**（原 1/4；Gen3 半血触发——
+      RECYCLE 测试顺势在恢复后爬到半血以上防立刻重吃）
+  - [x] 测试：305+77=382 全绿（新增 conditional_ball_bonuses/master_ball/
+      damage_spread/曲线 spot；6 处精确伤害断言改 85-100% 区间式）；
+      clippy 零 error、release 零警告
 
 ## 里程碑（第二百九十二轮：全面差距审计——对照原作反编译五域清点）
 

@@ -57,22 +57,54 @@ impl Growth {
     /// Cumulative exp at `level` for a species' growth rate (Gen III formulas
     /// from experience_tables.h).
     pub fn exp_for_level(&self, species: &str, level: u8) -> u32 {
+        let rate = self
+            .growth_rate
+            .get(species)
+            .map(String::as_str)
+            .unwrap_or("GROWTH_MEDIUM_FAST");
+        Self::exp_for_growth(rate, level)
+    }
+
+    /// Cumulative exp for a growth rate (decomp constant like
+    /// "GROWTH_ERRATIC"). All curves follow src/data/pokemon/experience_tables.h
+    /// with C integer-division order (multiply first, then truncate).
+    pub fn exp_for_growth(growth: &str, level: u8) -> u32 {
         let n = level as u32;
-        match self.growth_rate.get(species).map(String::as_str) {
-            Some("GROWTH_FAST") => 4 * n * n * n / 5,
-            Some("GROWTH_MEDIUM_FAST") => n * n * n,
-            Some("GROWTH_MEDIUM_SLOW") => {
-                let cube = n * n * n;
+        let cube = n * n * n;
+        let v = match growth {
+            "GROWTH_FAST" => 4 * cube / 5,
+            "GROWTH_MEDIUM_SLOW" => {
                 // (6n^3)/5 - 15n^2 + 100n - 140; negative values clamp to 0
                 // (matches the u16 table starting from level 2).
                 let v = (6 * cube / 5) as i64 - 15 * (n * n) as i64
                     + 100 * n as i64 - 140;
-                v.max(0) as u32
+                return v.max(0) as u32;
             }
-            Some("GROWTH_SLOW") => 5 * n * n * n / 4,
-            _ => n * n * n,
-        }
-        .min(u32::MAX)
+            "GROWTH_SLOW" => 5 * cube / 4,
+            "GROWTH_ERRATIC" => {
+                if n <= 50 {
+                    (100 - n) * cube / 50
+                } else if n <= 68 {
+                    (150 - n) * cube / 100
+                } else if n <= 98 {
+                    ((1911 - 10 * n) / 3) * cube / 500
+                } else {
+                    (160 - n) * cube / 100
+                }
+            }
+            "GROWTH_FLUCTUATING" => {
+                if n <= 15 {
+                    ((n + 1) / 3 + 24) * cube / 50
+                } else if n <= 36 {
+                    (n + 14) * cube / 50
+                } else {
+                    (n / 2 + 32) * cube / 50
+                }
+            }
+            // GROWTH_MEDIUM_FAST (and anything unknown): n^3.
+            _ => cube,
+        };
+        v.min(u32::MAX)
     }
 
     /// Exp earned from fainting a wild mon: `expYield * level / 7`.
@@ -116,22 +148,22 @@ impl Growth {
         let mut learned = Vec::new();
         let old = mon.level;
         mon.level = new_level;
-        // Recompute stats (IV 0/EV 0 as in Mon::new).
+        // Recompute stats with the mon's own IVs (all-zero == the old IV-0
+        // path; CalculateMonStats factors IVs into every recompute).
         let s = dex.species(&mon.species).unwrap(); // exists by construction
         if s.base_hp > 0 {
-            // Reuse the same formulas as Mon::new.
-            let max_hp = stat_hp(s.base_hp, new_level);
+            let max_hp = stat_hp_iv(s.base_hp, new_level, mon.ivs[0]);
             mon.max_hp = max_hp;
             let delta = max_hp as i32 - mon.hp as i32;
             let _ = delta;
             if mon.hp > mon.max_hp {
                 mon.hp = max_hp;
             }
-            mon.attack = stat_other(s.base_atk, new_level);
-            mon.defense = stat_other(s.base_def, new_level);
-            mon.speed = stat_other(s.base_speed, new_level);
-            mon.sp_atk = stat_other(s.base_spatk, new_level);
-            mon.sp_def = stat_other(s.base_spdef, new_level);
+            mon.attack = stat_other_iv(s.base_atk, new_level, mon.ivs[1]);
+            mon.defense = stat_other_iv(s.base_def, new_level, mon.ivs[2]);
+            mon.speed = stat_other_iv(s.base_speed, new_level, mon.ivs[3]);
+            mon.sp_atk = stat_other_iv(s.base_spatk, new_level, mon.ivs[4]);
+            mon.sp_def = stat_other_iv(s.base_spdef, new_level, mon.ivs[5]);
         }
         // Learn any new moves between old+1..new_level.
         for lv in (old + 1)..=new_level {
@@ -172,6 +204,8 @@ impl Growth {
         let mut new_mon = Mon::new(dex, new_species, mon.level, &[]);
         // Keep the old moves (they're often shared); refill PP from their table.
         new_mon.moves = mon.moves.clone();
+        // IVs are part of the individual, not the species.
+        new_mon.ivs = mon.ivs;
         new_mon.hp = ((hp_ratio * new_mon.max_hp as f32) as u16).min(new_mon.max_hp);
         *mon = new_mon;
     }
@@ -185,14 +219,15 @@ pub fn stat_other(base: u16, level: u8) -> u16 {
     ((2 * base as u32) * level as u32 / 100 + 5) as u16
 }
 
-/// IV-bearing mon stats: Gen III formula with random IVs (0..31 each,
-/// EV 0). Extended from Mon::new's IV-0 path.
+/// IV-bearing mon stats: Gen III formula with explicit IVs (0..31 each,
+/// EV 0). `n = 2*base + iv` (pokemon.c CalculateMonStats — IV is single
+/// weighted inside the ×2 base term, not doubled).
 pub fn stat_hp_iv(base: u16, level: u8, iv: u8) -> u16 {
-    ((2 * (base as u32 + iv as u32)) * level as u32 / 100 + level as u32 + 10) as u16
+    ((2 * base as u32 + iv as u32) * level as u32 / 100 + level as u32 + 10) as u16
 }
 
 pub fn stat_other_iv(base: u16, level: u8, iv: u8) -> u16 {
-    ((2 * (base as u32 + iv as u32)) * level as u32 / 100 + 5) as u16
+    ((2 * base as u32 + iv as u32) * level as u32 / 100 + 5) as u16
 }
 
 /// Rolling a wild mon's IVs (one draw per stat).
@@ -244,6 +279,35 @@ mod tests {
         }
         // Rattata is MEDIUM_FAST: n^3.
         assert_eq!(g.exp_for_level("RATTATA", 10), 1000);
+    }
+
+    #[test]
+    fn erratic_fluctuating_curves_match_decomp() {
+        // Spot values evaluated with the C macro semantics from
+        // src/data/pokemon/experience_tables.h (multiply first, truncate).
+        // ERRATIC: ≤50 (100-n)n³/50; ≤68 (150-n)n³/100;
+        //          ≤98 ((1911-10n)/3)n³/500; else (160-n)n³/100.
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 50), 125_000);
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 51), 131_324);
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 69), 267_406);
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 98), 583_539);
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 99), 591_882);
+        assert_eq!(Growth::exp_for_growth("GROWTH_ERRATIC", 100), 600_000);
+        // FLUCTUATING: ≤15 ((n+1)/3+24)n³/50; ≤36 (n+14)n³/50;
+        //              else (n/2+32)n³/50.
+        assert_eq!(Growth::exp_for_growth("GROWTH_FLUCTUATING", 15), 1_957);
+        assert_eq!(Growth::exp_for_growth("GROWTH_FLUCTUATING", 16), 2_457);
+        assert_eq!(Growth::exp_for_growth("GROWTH_FLUCTUATING", 36), 46_656);
+        assert_eq!(Growth::exp_for_growth("GROWTH_FLUCTUATING", 50), 142_500);
+        assert_eq!(Growth::exp_for_growth("GROWTH_FLUCTUATING", 100), 1_640_000);
+        // Routed through the species table: Chansey is FAST (800k@100),
+        // and the erratic/fluctuating species exist in growth.json.
+        let g = Growth::load();
+        assert_eq!(g.exp_for_level("CHANSEY", 100), 800_000);
+        assert!(g
+            .growth_rate
+            .values()
+            .any(|r| r == "GROWTH_ERRATIC" || r == "GROWTH_FLUCTUATING"));
     }
 
     #[test]
