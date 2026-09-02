@@ -360,6 +360,9 @@ pub struct Battle {
     player_charged: bool,
     enemy_charged: bool,
     battle_turn: u32,
+    /// Enemy species already in the Pokédex's caught list (REPEAT_BALL
+    /// ×3). Wired from the overworld at wild-battle creation.
+    pub enemy_already_caught: bool,
     /// INGRAIN per side (1/16 max recover at turn end; escape limit is
     /// not modelled).
     player_ingrain: bool,
@@ -617,6 +620,7 @@ impl Battle {
             player_charged: false,
             enemy_charged: false,
             battle_turn: 1,
+            enemy_already_caught: false,
             player_ingrain: false,
             enemy_ingrain: false,
             player_perish: 0,
@@ -3538,6 +3542,25 @@ impl Battle {
                                 dmg = (dmg / 2).max(1);
                             }
                         }
+                        // FRLG damage spread (ApplyRandomDmgMultiplier):
+                        // 85..100% in 1% steps on every variable-damage hit.
+                        // Fixed-value hits (and BeatUp/Endeavor, which set
+                        // damage directly) bypass adjustnormaldamage.
+                        if e > 0
+                            && !matches!(
+                                move_effect(&mv),
+                                MoveEffect::FixedDamage(_)
+                                    | MoveEffect::LevelDamage
+                                    | MoveEffect::Psywave
+                                    | MoveEffect::HalfTargetHp
+                                    | MoveEffect::Ohko
+                                    | MoveEffect::Endeavor
+                                    | MoveEffect::BeatUp
+                            )
+                        {
+                            dmg = (firered_data::damage_spread(dmg as u32, b.rng.next(16) as u8)
+                                .min(u16::MAX as u32)) as u16;
+                        }
                         if crit {
                             riders.insert(0, Step::ShowText("A critical hit!".into()));
                         }
@@ -3628,7 +3651,9 @@ impl Battle {
                             MoveEffect::TrapHit { chance } if e > 0 && secondary_triggers(chance, b.rng.next(100)) => {
                                 let trapped = if attacker_is_player { &mut b.enemy_trapped } else { &mut b.player_trapped };
                                 if *trapped == 0 {
-                                    *trapped = 2 + b.rng.next(4) as u8;
+                                    // FRLG: (Random() & 3) + 3 → 3-6 turns
+                                    // (battle_script_commands.c:2490).
+                                    *trapped = 3 + b.rng.next(4) as u8;
                                     riders.push(Step::ShowText("The target was trapped!".into()));
                                 }
                             }
@@ -4246,7 +4271,7 @@ impl Battle {
             self.bide_phase += 1;
         }
         // Hold-item berries: auto-consumed at turn end (status cure first,
-        // then HP crisis at <= 1/4 max; FRLG hold rules simplified).
+        // then HP crisis at <= 1/2 max — Gen3 berries trigger at half).
         for is_player in [false, true] {
             let (item, status, hp, max_hp) = if is_player {
                 (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
@@ -4264,7 +4289,7 @@ impl Battle {
                 "LUM_BERRY" => !status.is_none(),
                 _ => false,
             };
-            let crisis = hp > 0 && hp as u32 * 4 <= max_hp as u32;
+            let crisis = hp > 0 && hp as u32 * 2 <= max_hp as u32;
             let heal = if crisis {
                 match item.as_str() {
                     "ORAN_BERRY" => 10,
@@ -4802,7 +4827,11 @@ impl Battle {
                     return;
                 }
                 // Ball throw: capture roll against the current enemy state.
-                let bonus = item.ball_bonus.unwrap_or(10);
+                // MASTER_BALL skips the roll entirely (the decomp forces
+                // 3 shakes after the fact — battle_script_commands.c:9607).
+                let bonus = item
+                    .ball_bonus
+                    .unwrap_or_else(|| self.conditional_ball_bonus(&item.name));
                 let asleep_or_frozen = matches!(
                     self.enemy_status,
                     StatusCondition::Sleep(_) | StatusCondition::Freeze
@@ -4811,14 +4840,16 @@ impl Battle {
                     self.enemy_status,
                     StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
                 );
-                let catch_rate = 45u8; // replaced below with species data
-                let _ = catch_rate;
                 let cr = self.enemy_catch_rate();
-                let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
-                let outcome = firered_data::try_capture(
-                    cr, bonus, self.enemy.max_hp, self.enemy.hp,
-                    asleep_or_frozen, other_status, rands,
-                );
+                let outcome = if item.name == "MASTER_BALL" {
+                    firered_data::CatchOutcome::Caught
+                } else {
+                    let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
+                    firered_data::try_capture(
+                        cr, bonus, self.enemy.max_hp, self.enemy.hp,
+                        asleep_or_frozen, other_status, rands,
+                    )
+                };
                 match outcome {
                     firered_data::CatchOutcome::Caught => {
                         let caught = self.enemy.clone();
@@ -4937,6 +4968,38 @@ impl Battle {
     fn enemy_catch_rate(&self) -> u8 {
         let dex = firered_data::Pokedex::load();
         dex.species(&self.enemy.species).map(|s| s.catch_rate).unwrap_or(45)
+    }
+
+    /// Capture multiplier ×10 for the balls whose bonus depends on the
+    /// battle context (Cmd_handleballthrow's ball switch; the basic four
+    /// keep their items.json ball_bonus: ULTRA 20/GREAT 15/POKE 10/SAFARI
+    /// 15, and LUXURY/PREMIER fall through to ×1).
+    fn conditional_ball_bonus(&self, ball: &str) -> u8 {
+        match ball {
+            "NET_BALL" => {
+                let dex = firered_data::Pokedex::load();
+                let hit = self.enemy.type_ids.iter().any(|&t| {
+                    matches!(dex.type_name(t), Some("TYPE_WATER") | Some("TYPE_BUG"))
+                });
+                if hit { 30 } else { 10 }
+            }
+            // DIVE_BALL is ×3.5 only on MAP_TYPE_UNDERWATER; FRLG has no
+            // underwater maps, so the boosted branch never fires (×1).
+            "NEST_BALL" => {
+                if self.enemy.level < 40 {
+                    (40 - self.enemy.level as u16).max(10) as u8
+                } else {
+                    10
+                }
+            }
+            "REPEAT_BALL" => {
+                if self.enemy_already_caught { 30 } else { 10 }
+            }
+            // TIMER: battleTurnCounter + 10, cap 40 (our battle_turn starts
+            // at 1 where the decomp counter starts 0, hence +9).
+            "TIMER_BALL" => (self.battle_turn as u8 + 9).min(40),
+            _ => 10,
+        }
     }
 
     fn plan_enemy_free_hit(&mut self) -> Vec<Step> {
@@ -6029,6 +6092,16 @@ mod tests {
         TypeChart::load()
     }
 
+    /// Damage falls within the FRLG 85-100% spread of the pre-spread
+    /// expectation, plus ±1 integer-ordering slop (the engine and the
+    /// test multiply in different orders).
+    fn assert_within_spread(got: u32, expected: u32, what: &str) {
+        assert!(
+            got + 1 >= expected * 85 / 100 && got <= expected + 1,
+            "{what}: got {got}, expected ~{expected} (85-100% spread)"
+        );
+    }
+
     fn test_battle(seed: u32) -> Battle {
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
@@ -6059,7 +6132,7 @@ mod tests {
             if crit {
                 let base = calc_damage_ctx(&d, &c, &b.player, &StatStages::default(),
                     StatusCondition::None, &b.enemy, &StatStages::default(), &sc).0;
-                assert_eq!(dmg, base * 2, "crit doubles damage at seed {seed}");
+                assert_within_spread(dmg as u32, base as u32 * 2, "crit doubles damage");
                 return;
             }
         }
@@ -6147,6 +6220,72 @@ mod tests {
         b.update(&d, &c, &a2);
         assert_eq!(b.debug_player_species(), "PIDGEOT", "backup switched in");
         assert_eq!(b.debug_party_count(), 2);
+    }
+
+    /// Conditional ball bonuses reproduce Cmd_handleballthrow's ball
+    /// switch (NET/NEST/REPEAT/TIMER; DIVE stays ×1 — no underwater maps).
+    #[test]
+    fn conditional_ball_bonuses_match_decomp() {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        // NET ×3 on Water/Bug only (PSYDUCK is WATER).
+        b.enemy = Mon::new(&d, "PSYDUCK", 10, &["TACKLE"]);
+        assert_eq!(b.conditional_ball_bonus("NET_BALL"), 30);
+        b.enemy = Mon::new(&d, "RATTATA", 10, &["TACKLE"]);
+        assert_eq!(b.conditional_ball_bonus("NET_BALL"), 10);
+        // NEST: 40-level below 40 (floor 10), ×1 from 40 up.
+        b.enemy = Mon::new(&d, "RATTATA", 5, &["TACKLE"]);
+        assert_eq!(b.conditional_ball_bonus("NEST_BALL"), 35);
+        b.enemy = Mon::new(&d, "RATTATA", 45, &["TACKLE"]);
+        assert_eq!(b.conditional_ball_bonus("NEST_BALL"), 10);
+        // REPEAT ×3 only when the species is already caught.
+        b.enemy_already_caught = true;
+        assert_eq!(b.conditional_ball_bonus("REPEAT_BALL"), 30);
+        b.enemy_already_caught = false;
+        assert_eq!(b.conditional_ball_bonus("REPEAT_BALL"), 10);
+        // TIMER: counter+10 cap 40 (battle_turn starts at 1).
+        b.battle_turn = 1;
+        assert_eq!(b.conditional_ball_bonus("TIMER_BALL"), 10);
+        b.battle_turn = 31;
+        assert_eq!(b.conditional_ball_bonus("TIMER_BALL"), 40);
+        for ball in ["LUXURY_BALL", "PREMIER_BALL", "DIVE_BALL"] {
+            assert_eq!(b.conditional_ball_bonus(ball), 10, "{ball}");
+        }
+    }
+
+    /// MASTER_BALL bypasses the capture roll (the decomp forces 3 shakes
+    /// after the fact — battle_script_commands.c:9607).
+    #[test]
+    fn master_ball_always_catches() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH"])];
+        // MEWTWO: catch rate 3, full HP — a normal roll would never land.
+        let mut b = Battle::new(&d, party, "MEWTWO", 70, 7);
+        b.bag = firered_data::Bag::starter();
+        b.bag.slots.clear();
+        b.bag.add("MASTER_BALL", 1);
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A); // intro -> menu
+        b.update(&d, &c, &input);
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::Down); // cursor to BAG
+        b.update(&d, &c, &a);
+        let mut a2 = InputState::new();
+        a2.begin_frame();
+        a2.press(GbButton::A); // open the bag
+        b.update(&d, &c, &a2);
+        let mut a3 = InputState::new();
+        a3.begin_frame();
+        a3.press(GbButton::A); // throw slot 0
+        b.update(&d, &c, &a3);
+        assert!(
+            b.debug_caught().map(|m| m.species == "MEWTWO").unwrap_or(false),
+            "master ball never fails"
+        );
     }
 
     /// INTIMIDATE (TAUROS) on entry: the wild foe's attack stage drops one.
@@ -6541,7 +6680,7 @@ mod tests {
         }
     }
 
-    /// TRAP (WRAP class): binds 2-5 turns, draining 1/16 max HP per turn;
+    /// TRAP (WRAP class): binds 3-6 turns, draining 1/16 max HP per turn;
     /// the counter decrements and the victim is freed at zero.
     #[test]
     fn trap_binds_and_drains() {
@@ -6848,12 +6987,12 @@ mod tests {
                 _ => None,
             }).unwrap_or(0)
         };
-        assert_eq!(run("MAROWAK", "BONE_CLUB", Some("THICK_CLUB")),
-                   run("MAROWAK", "BONE_CLUB", None) * 2, "thick club doubles attack");
-        assert_eq!(run("PIKACHU", "THUNDERBOLT", Some("LIGHT_BALL")),
-                   run("PIKACHU", "THUNDERBOLT", None) * 2, "light ball doubles spAtk");
-        assert_eq!(run("LATIOS", "DRAGON_BREATH", Some("SOUL_DEW")),
-                   run("LATIOS", "DRAGON_BREATH", None) * 3 / 2, "soul dew ×1.5");
+        assert_within_spread(run("MAROWAK", "BONE_CLUB", Some("THICK_CLUB")) as u32,
+                             run("MAROWAK", "BONE_CLUB", None) as u32 * 2, "thick club doubles attack");
+        assert_within_spread(run("PIKACHU", "THUNDERBOLT", Some("LIGHT_BALL")) as u32,
+                             run("PIKACHU", "THUNDERBOLT", None) as u32 * 2, "light ball doubles spAtk");
+        assert_within_spread(run("LATIOS", "DRAGON_BREATH", Some("SOUL_DEW")) as u32,
+                             run("LATIOS", "DRAGON_BREATH", None) as u32 * 3 / 2, "soul dew ×1.5");
         // Defense side: CLAMPERL + DEEP_SEA_SCALE halves the special hit.
         let dealt = |held: Option<&str>| -> u16 {
             let party = vec![Mon::new(&d, "LATIOS", 40, &["DRAGON_BREATH"])];
@@ -6868,7 +7007,8 @@ mod tests {
                 _ => None,
             }).unwrap_or(0)
         };
-        assert_eq!(dealt(Some("DEEP_SEA_SCALE")), dealt(None) / 2, "sea scale halves special hit");
+        assert_within_spread(dealt(Some("DEEP_SEA_SCALE")) as u32,
+                             dealt(None) as u32 / 2, "sea scale halves special hit");
     }
 
     /// Battle hold items: QUICK_CLAW (20% first), KING'S_ROCK (10% flinch
@@ -6990,24 +7130,24 @@ mod tests {
         // HUGE_POWER: physical ×2.
         let base = run_dmg(&d, &c, None, 10, None, StatusCondition::None, "TACKLE");
         let huge = run_dmg(&d, &c, Some("HUGE_POWER"), 10, None, StatusCondition::None, "TACKLE");
-        assert_eq!(huge, base * 2, "huge power doubles attack (got {base} -> {huge})");
+        assert_within_spread(huge as u32, base as u32 * 2, "huge power doubles attack");
         // OVERGROW: grass move at ≤1/3 HP ×1.5 (full HP stays unchanged).
         let low = run_dmg(&d, &c, Some("OVERGROW"), 3, None, StatusCondition::None, "VINE_WHIP");
         let low_none = run_dmg(&d, &c, None, 3, None, StatusCondition::None, "VINE_WHIP");
-        assert_eq!(low, low_none * 15 / 10, "overgrow boosts grass at low hp ({low_none} -> {low})");
+        assert_within_spread(low as u32, low_none as u32 * 15 / 10, "overgrow boosts grass at low hp");
         let full = run_dmg(&d, &c, Some("OVERGROW"), 10, None, StatusCondition::None, "VINE_WHIP");
-        assert_eq!(full, low_none, "no overgrow at full hp");
+        assert_within_spread(full as u32, low_none as u32, "no overgrow at full hp");
         // THICK_FAT: fire hit halved on the defender; normal hits unchanged.
         let fire_plain = run_dmg(&d, &c, None, 10, None, StatusCondition::None, "EMBER");
         let fire_fat = run_dmg(&d, &c, None, 10, Some("THICK_FAT"), StatusCondition::None, "EMBER");
-        assert_eq!(fire_fat, fire_plain / 2, "thick fat halves fire ({fire_plain} -> {fire_fat})");
+        assert_within_spread(fire_fat as u32, fire_plain as u32 / 2, "thick fat halves fire");
         let norm_fat = run_dmg(&d, &c, None, 10, Some("THICK_FAT"), StatusCondition::None, "TACKLE");
-        assert_eq!(norm_fat, base, "thick fat ignores normal");
+        assert_within_spread(norm_fat as u32, base as u32, "thick fat ignores normal");
         // MARVEL_SCALE: ×1.5 defense (≈2/3 hit) only while statused.
         let scale_poison = run_dmg(&d, &c, None, 10, Some("MARVEL_SCALE"), StatusCondition::Poison, "TACKLE");
-        assert_eq!(scale_poison, base * 67 / 100, "marvel scale softens statused ({base} -> {scale_poison})");
+        assert_within_spread(scale_poison as u32, base as u32 * 67 / 100, "marvel scale softens statused");
         let scale_clean = run_dmg(&d, &c, None, 10, Some("MARVEL_SCALE"), StatusCondition::None, "TACKLE");
-        assert_eq!(scale_clean, base, "no marvel scale while healthy");
+        assert_within_spread(scale_clean as u32, base as u32, "no marvel scale while healthy");
         // HUSTLE: physical ×1.5 — scan seeds until the 80% roll lands, and
         // compare against the same seed without the ability.
         let mut hustle_pair = None;
@@ -7040,7 +7180,7 @@ mod tests {
             }
         }
         let (hdmg, bdmg) = hustle_pair.expect("a hustle hit over 60 seeds");
-        assert_eq!(hdmg, bdmg * 15 / 10, "hustle boosts physical ({bdmg} -> {hdmg})");
+        assert_within_spread(hdmg as u32, bdmg as u32 * 15 / 10, "hustle boosts physical");
         // HUSTLE accuracy: the 100%-accuracy move misses noticeably more.
         let misses = |ability: Option<&str>| -> usize {
             let mut n = 0usize;
@@ -7723,6 +7863,9 @@ mod tests {
         b.player.held_item = Some("ORAN_BERRY".into());
         b.plan_turn(&d, &c, "TACKLE");
         assert!(b.player.held_item.is_none(), "berry eaten");
+        // Gen3 berries trigger at <=1/2 HP: climb above half so the
+        // recycled berry is not immediately re-eaten at turn end.
+        b.player.hp = b.player.max_hp * 3 / 4;
         let steps = b.plan_turn(&d, &c, "RECYCLE");
         assert_eq!(b.player.held_item.as_deref(), Some("ORAN_BERRY"), "recycled");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It recycled the item!")), "recycle text");
@@ -8751,24 +8894,19 @@ mod tests {
         b.enemy.moves = vec![("PURSUIT".into(), 5)];
         b.pending_switch = Some(1);
         let before = b.player.hp;
+        // The pre-spread pursuit base against the OUTGOING defender
+        // (plan_turn swaps the defender out mid-resolution, and each hit
+        // rolls its own 85-100% spread).
+        let mv = d.move_("PURSUIT").unwrap();
+        let pre = calc_damage_ctx(&d, &c, &b.enemy, &StatStages::default(), StatusCondition::None,
+                                  &b.player, &StatStages::default(), mv).0;
         let steps = b.plan_turn(&d, &c, "STRUGGLE");
         let dmg = steps.iter().find_map(|st| match st {
             Step::Attack { attacker_is_player, move_name, damage, .. } if !attacker_is_player && move_name == "PURSUIT" => Some(*damage),
             _ => None,
         }).unwrap_or(0);
         assert!(dmg > 0, "pursuit lands");
-        // Doubled: same seed, a normal pursuit hit is half of this.
-        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
-        let mut b2 = Battle::new(&d, party, "PIDGEY", 22, 5);
-        b2.enemy.hp = 500;
-        b2.enemy.max_hp = 500;
-        b2.enemy.moves = vec![("PURSUIT".into(), 5)];
-        let steps2 = b2.plan_turn(&d, &c, "TACKLE");
-        let base = steps2.iter().find_map(|st| match st {
-            Step::Attack { attacker_is_player, move_name, damage, .. } if !attacker_is_player && move_name == "PURSUIT" => Some(*damage),
-            _ => None,
-        }).unwrap_or(0);
-        assert_eq!(dmg as u32, base as u32 * 2, "pursuit doubles on a switch");
+        assert_within_spread(dmg as u32, pre as u32 * 2, "pursuit doubles on a switch");
         // The switch completes with the fresh mon out.
         assert_eq!(b.player.species, "PIDGEY", "fresh mon out");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.starts_with("Go, "))), "go message");
@@ -8843,20 +8981,49 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "MUD_SPORT");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "A MUD SPORT was raised!")), "mud set");
         assert_eq!(b.player_mud_sport, 4, "5 set, ticked to 4");
-        // 对照：无 sport 的同 seed 电招伤害
-        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
-        let mut b2 = Battle::new(&d, party, "PIKACHU", 30, 5);
-        b2.enemy.hp = 500;
-        b2.enemy.max_hp = 500;
-        b2.enemy.moves = vec![("THUNDERBOLT".into(), 15)];
-        b2.player.speed = 200;
-        let before2 = b2.player.hp;
-        b2.plan_turn(&d, &c, "TACKLE");
-        let d1 = before2 - b2.player.hp;
-        let before = b.player.hp;
-        b.plan_turn(&d, &c, "TACKLE");
-        let d0 = before - b.player.hp;
-        assert!(d0 <= d1 / 2 + 6 && d0 >= d1 / 2 - 6, "electric halved ({d1} -> {d0})");
+        // 对照：无 sport 的同 seed 电招伤害。扫描种子避开暴击（85-100%
+        // spread 抽签会移位暴击判定）。
+        let run_plain = |seed: u32| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+            let mut b2 = Battle::new(&d, party, "PIKACHU", 30, seed);
+            b2.enemy.hp = 500;
+            b2.enemy.max_hp = 500;
+            b2.enemy.moves = vec![("THUNDERBOLT".into(), 15)];
+            b2.player.speed = 200;
+            let before2 = b2.player.hp;
+            let steps = b2.plan_turn(&d, &c, "TACKLE");
+            if steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("critical"))) {
+                return 0;
+            }
+            before2 - b2.player.hp
+        };
+        let run_mud = |seed: u32| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["MUD_SPORT"])];
+            let mut b3 = Battle::new(&d, party, "PIKACHU", 30, seed);
+            b3.enemy.hp = 500;
+            b3.enemy.max_hp = 500;
+            b3.enemy.moves = vec![("THUNDERBOLT".into(), 15)];
+            b3.player.speed = 200;
+            b3.plan_turn(&d, &c, "MUD_SPORT");
+            let before3 = b3.player.hp;
+            let steps = b3.plan_turn(&d, &c, "TACKLE");
+            if steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("critical"))) {
+                return 0;
+            }
+            before3 - b3.player.hp
+        };
+        let mut checked = false;
+        for seed in 0..60u32 {
+            let (mud, plain) = (run_mud(seed), run_plain(seed));
+            if mud == 0 || plain == 0 {
+                continue;
+            }
+            assert!(mud <= plain / 2 + 2 && mud + 2 >= plain * 42 / 100,
+                "electric halved ({plain} -> {mud})");
+            checked = true;
+            break;
+        }
+        assert!(checked, "no crit-free comparison over 60 seeds");
     }
 
     /// MIRROR_MOVE: copies the foe's last recorded move (fails when the
@@ -8956,6 +9123,19 @@ mod tests {
             assert_eq!(b2.player.hp, before + 10, "+10 heal");
             assert!(b2.player.held_item.is_none(), "consumed");
         }
+        // Gen3 threshold: ≤1/2 HP triggers (a 1/4 rule would not).
+        let mut b3 = Battle::new(&d, vec![Mon::new(&d, "RATTATA", 10, &["TACKLE"])], "PIDGEY", 5, 6);
+        b3.enemy.hp = 500;
+        b3.enemy.max_hp = 500;
+        b3.enemy_status = StatusCondition::Sleep(3);
+        b3.player.hp = b3.player.max_hp * 45 / 100;
+        b3.player.held_item = Some("ORAN_BERRY".into());
+        let steps3 = b3.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps3.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("ORAN_BERRY"))),
+            "45% hp eats the berry (<=1/2 rule)"
+        );
+        assert!(b3.player.held_item.is_none(), "consumed at half");
     }
 
     /// Contact abilities: STATIC (PIKACHU) paralyses the attacker 30% of
@@ -9255,24 +9435,32 @@ mod tests {
     fn rollout_escalates_consecutive_uses() {
         let d = dex();
         let c = chart();
-        let party = vec![Mon::new(&d, "DONPHAN", 30, &["ROLLOUT"])];
-        let mut b = Battle::new(&d, party, "SNORLAX", 40, 4);
-        b.enemy.hp = 3000;
-        b.enemy.max_hp = 3000;
-        b.enemy_status = StatusCondition::Sleep(3);
-        let d1 = b.plan_turn(&d, &c, "ROLLOUT").iter().find_map(|s| match s {
-            Step::Attack { move_name, damage, .. } if move_name == "ROLLOUT" => Some(*damage),
-            _ => None,
-        }).unwrap();
-        let d2 = b.plan_turn(&d, &c, "ROLLOUT").iter().find_map(|s| match s {
-            Step::Attack { move_name, damage, .. } if move_name == "ROLLOUT" => Some(*damage),
-            _ => None,
-        }).unwrap();
-        let d3 = b.plan_turn(&d, &c, "ROLLOUT").iter().find_map(|s| match s {
-            Step::Attack { move_name, damage, .. } if move_name == "ROLLOUT" => Some(*damage),
-            _ => None,
-        }).unwrap();
-        assert!(d2 >= d1 * 2 - 1 && d3 >= d2 * 2 - 1, "escalates ({d1},{d2},{d3})");
+        // Scan seeds until one lands three consecutive hits (the 85-100%
+        // spread draw shifts the accuracy stream per seed).
+        for seed in 0..60u32 {
+            let party = vec![Mon::new(&d, "DONPHAN", 30, &["ROLLOUT"])];
+            let mut b = Battle::new(&d, party, "SNORLAX", 40, seed);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let hit = |b: &mut Battle| -> u16 {
+                b.plan_turn(&d, &c, "ROLLOUT").iter().find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "ROLLOUT" => Some(*damage),
+                    _ => None,
+                }).unwrap_or(0)
+            };
+            let (d1, d2, d3) = (hit(&mut b), hit(&mut b), hit(&mut b));
+            if d1 == 0 || d2 == 0 || d3 == 0 {
+                continue;
+            }
+            // Uses double each consecutive turn: hits are ×1, ×2, ×4 of
+            // the base. d1 itself carries one spread draw, so the ratios
+            // range from (×k ×0.85) to (×k ÷0.85).
+            assert!(d2 + 1 >= d1 * 17 / 10 && d2 <= d1 * 24 / 10 + 1, "escalates 1->2 ({d1},{d2},{d3})");
+            assert!(d3 + 1 >= d1 * 34 / 10 && d3 <= d1 * 47 / 10 + 1, "escalates 2->3 ({d1},{d2},{d3})");
+            return;
+        }
+        panic!("no three-hit rollout over 60 seeds");
     }
 
     /// THAW_HIT (FLAME_WHEEL): a fire hit thaws a frozen target.

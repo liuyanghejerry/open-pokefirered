@@ -122,6 +122,10 @@
 
 ## 6. 建议补齐路线（按性价比排序）
 
+> **更新（M293）**：P0 六项已全部落地（IV 公式/经验曲线/daycare 经验点/
+> MASTER_BALL+条件球/伤害随机/Safari 600 步+束缚 3-6+果实 1/2），见
+> PROGRESS 第二百九十三轮。
+
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
 2. ERRATIC/FLUCTUATING 曲线公式（experience_tables.h 已有表可对）
