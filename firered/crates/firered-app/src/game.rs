@@ -2104,6 +2104,59 @@ impl FireRedGame {
                 "The guard bars the way.\nCollect all eight badges!".into(),
             );
         }
+        // Mt. Ember Ruby cave (FRLG RubyPath): the two digging rockets bar
+        // the entrance until both are beaten (TEAM_ROCKET_GRUNT_43/44).
+        if map_name == "MtEmber_Exterior" && tx == 42 && ty == 39 {
+            let both = ["TEAM_ROCKET_GRUNT_43", "TEAM_ROCKET_GRUNT_44"]
+                .iter()
+                .all(|t| self.defeated_trainers.iter().any(|d| d == t));
+            if !both {
+                return Some(
+                    "Two rockets are digging away,\nblocking the cave entrance!".into(),
+                );
+            }
+        }
+        // Ruin Valley braille door (DottedHole): CUT carves it open
+        // (FRLG FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE).
+        if map_name == "SixIsland_RuinValley" && tx == 24 && ty == 24
+            && !self.story_flags.iter().any(|f| f == "ruin_braille_cut")
+        {
+            return Some("A braille-studded stone door.\nIt won't budge.".into());
+        }
+        // Rocket Warehouse door (FiveIsland_Meadow): opens for good once the
+        // DottedHole thief let the password slip
+        // (FRLG FLAG_UNLOCKED_ROCKET_WAREHOUSE; the learned-password flag
+        // doubles as the unlocked state).
+        if map_name == "FiveIsland_Meadow" && tx == 12 && ty == 21
+            && !self
+                .story_flags
+                .iter()
+                .any(|f| f == "learned_warehouse_password")
+        {
+            return Some(
+                "A voice behind the door:\n\"Password? Say it or scram!\"".into(),
+            );
+        }
+        None
+    }
+
+    /// Ticket-gated event routes (FRLG Mystery Gift simplified): the
+    /// Navel/Birth dock lanes only sail with the matching ticket aboard.
+    fn story_warp_refusal(&self, map_name: &str, tx: i32, ty: i32) -> Option<String> {
+        if map_name == "VermilionCity" && tx == 14 && ty == 34
+            && self.bag.count("MYSTIC_TICKET") == 0
+        {
+            return Some(
+                "The sailor shakes his head.\n\"The MYSTIC TICKET opens that boat!\"".into(),
+            );
+        }
+        if map_name == "VermilionCity" && tx == 13 && ty == 34
+            && self.bag.count("AURORA_TICKET") == 0
+        {
+            return Some(
+                "The sailor shakes his head.\n\"The AURORA TICKET opens that boat!\"".into(),
+            );
+        }
         None
     }
 
@@ -2358,6 +2411,17 @@ impl FireRedGame {
                 break;
             }
             let learned = g.apply_level_up(mon, dex, mon.level + 1);
+            // FRLG friendship growth, once per level gained: +5 below 100,
+            // +3 below 200, +2 above (AdjustFriendship FRIENDSHIP_EVENT_*).
+            mon.friendship = (mon.friendship
+                + if mon.friendship < 100 {
+                    5
+                } else if mon.friendship < 200 {
+                    3
+                } else {
+                    2
+                })
+            .min(255);
             if let Some(mv) = learned.last() {
                 notice = Some(format!("Learned {}!", mv));
             }
@@ -2411,6 +2475,13 @@ impl FireRedGame {
         ("ThreeIsland_Harbor", 14, 3, "FourIsland_Harbor", 8, 3),
         ("FourIsland_Harbor", 2, 3, "FiveIsland_Harbor", 8, 3),
         ("FiveIsland_Harbor", 14, 3, "ThreeIsland_Harbor", 8, 3),
+        // Event-island routes (FRLG ticket boats from Vermilion; the
+        // sailor menu is simplified to three dock lanes — see
+        // story_warp_refusal for the ticket gates).
+        ("VermilionCity", 14, 34, "NavelRock_Harbor", 8, 3),
+        ("VermilionCity", 13, 34, "BirthIsland_Harbor", 8, 3),
+        ("NavelRock_Harbor", 0, 3, "VermilionCity", 14, 34),
+        ("BirthIsland_Harbor", 0, 3, "VermilionCity", 13, 34),
     ];
 
     const STORY_TRAINERS: &[(&str, i32, i32, &str, Direction, u8)] = &[
@@ -2433,6 +2504,13 @@ impl FireRedGame {
         // Pokémon Tower 2F rival (scriptless, trigger tiles (16,6)/(17,5)
         // around his spot at (16,5); FRLG RivalTriggerDown/Right).
         ("PokemonTower_2F", 16, 5, "RIVAL_POKEMON_TOWER_CHARMANDER", Direction::Down, 2),
+        // Three Island bike gang (FRLG BikerArgumentScene): goons ×3 then
+        // Paxton, all talk-triggered (trainerbattle_no_intro); the whole
+        // gang leaves town once the four fall (see bikers_gone).
+        ("ThreeIsland", 8, 24, "BIKER_GOON", Direction::Down, 0),
+        ("ThreeIsland", 9, 24, "BIKER_GOON_2", Direction::Down, 0),
+        ("ThreeIsland", 9, 23, "BIKER_GOON_3", Direction::Left, 0),
+        ("ThreeIsland", 10, 24, "CUE_BALL_PAXTON", Direction::Down, 0),
     ];
 
     /// Item balls that stay hidden until their story battle is won
@@ -2875,6 +2953,34 @@ impl FireRedGame {
             }) {
                 continue;
             }
+            // DottedHole SapphireRoom scene state: the gem is gone once the
+            // thief stole it; the thief is told by the scene dialogue and
+            // never spawns; Birth Island's triangle shatters after Deoxys.
+            let gem_stolen = o.script
+                == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
+                && story_flags.iter().any(|f| f == "sapphire_stolen");
+            let scene_thief = o.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF");
+            let triangle_broken = o.script == "BirthIsland_Exterior_EventScript_Triangle"
+                && story_flags.iter().any(|f| f == "deoxys_fought");
+            if gem_stolen || scene_thief || triangle_broken {
+                continue;
+            }
+            // Lostelle (FRLG RESCUED_LOSTELLE): in Berry Forest before the
+            // rescue; home at the Joyful Game Corner afterwards.
+            let rescued = story_flags.iter().any(|f| f == "lostelle_rescued");
+            if (o.script == "ThreeIsland_BerryForest_EventScript_Lostelle" && rescued)
+                || (o.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"
+                    && !rescued)
+            {
+                continue;
+            }
+            // Three Island: the whole bike gang leaves town once beaten
+            // (FRLG VAR_MAP_SCENE_THREE_ISLAND = 4).
+            if story_flags.iter().any(|f| f == "bikers_gone")
+                && o.script.starts_with("ThreeIsland_EventScript_Biker")
+            {
+                continue;
+            }
             if let Some(tid) = &o.trainer_id {
                 if defeated.contains(tid) {
                     continue;
@@ -2888,7 +2994,9 @@ impl FireRedGame {
             {
                 continue;
             }
-            if o.item.is_some() && picked.contains(&o.script) {
+            // One-time pickups (item balls AND script-keyed gems like the
+            // RubyPath RUBY): a recorded picked script never respawns.
+            if picked.contains(&o.script) {
                 continue;
             }
             // Pewter running-shoes aide: gone once the shoes were given.
@@ -3695,6 +3803,10 @@ impl FireRedGame {
             .iter()
             .find(|e| e.0 == self.map.name() && e.1 == x && e.2 == y)
         {
+            if let Some(msg) = self.story_warp_refusal(self.map.name(), x, y) {
+                self.notice = Some(msg);
+                return;
+            }
             let d = dest.to_string();
             self.enter_map(&d, *dx, *dy);
             return;
@@ -3837,6 +3949,10 @@ impl FireRedGame {
                 .iter()
                 .find(|e| e.0 == self.map.name() && e.1 == fx && e.2 == fy)
             {
+                if let Some(msg) = self.story_warp_refusal(self.map.name(), fx, fy) {
+                    self.notice = Some(msg);
+                    return;
+                }
                 let d = dest.to_string();
                 self.enter_map(&d, *dx, *dy);
                 return;
@@ -5112,6 +5228,32 @@ mod tests {
         let mut evo = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 16, &["SCRATCH"]);
         let evolved = gr.evolve(&mut evo, &g.pokedex);
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
+    }
+
+    /// Friendship growth per level-up (FRLG AdjustFriendship): +5 below
+    /// 100, +3 below 200, +2 above. Catch/trade start at the species base.
+    #[test]
+    fn level_up_grows_friendship() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        let dex = &g.pokedex;
+        // One level at 95 -> +5.
+        g.party[0].friendship = 95;
+        let lv = g.party[0].level;
+        g.party[0].exp = gr.exp_for_level(&g.party[0].species, lv + 1) - 1;
+        FireRedGame::apply_exp(&mut g.party[0], 1, &gr, dex);
+        assert_eq!(g.party[0].level, lv + 1);
+        assert_eq!(g.party[0].friendship, 100);
+        // Two levels in the 100..199 band -> +3 each.
+        g.party[0].exp = gr.exp_for_level(&g.party[0].species, lv + 3) - 1;
+        FireRedGame::apply_exp(&mut g.party[0], 1, &gr, dex);
+        assert_eq!(g.party[0].level, lv + 3);
+        assert_eq!(g.party[0].friendship, 106);
+        // Above 200 -> +2.
+        g.party[0].friendship = 200;
+        g.party[0].exp = gr.exp_for_level(&g.party[0].species, lv + 4) - 1;
+        FireRedGame::apply_exp(&mut g.party[0], 1, &gr, dex);
+        assert_eq!(g.party[0].friendship, 202);
     }
 
     /// EXP SHARE (Gen3): the battling mon earns the full amount; the second
@@ -9184,19 +9326,27 @@ mod tests {
         assert!(g.battle.is_none(), "Gideon battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "got_sapphire"));
         assert!(g.bag.count("SAPPHIRE") == 1, "sapphire obtained");
-        // Celio: Sapphire first, then the Ruby -> Rainbow Pass.
+        // Celio (FRLG order): the RUBY comes first and earns the RAINBOW
+        // PASS; the SAPPHIRE only completes the machine afterwards.
         let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
         g2.bag.add("SAPPHIRE", 1);
         press(&mut g2, GbButton::Up); // face Celio (15,6)
         press(&mut g2, GbButton::A);
-        assert!(g2.story_flags.iter().any(|f| f == "sapphire_given"));
-        assert!(g2.bag.count("SAPPHIRE") == 0, "sapphire consumed");
-        assert!(!g2.story_flags.iter().any(|f| f == "rainbow_pass"));
+        assert!(
+            !g2.story_flags.iter().any(|f| f == "sapphire_given"),
+            "sapphire refused before the ruby"
+        );
+        assert!(g2.bag.count("SAPPHIRE") == 1, "sapphire kept");
+        g2.dialogue = None;
         g2.bag.add("RUBY", 1);
         press(&mut g2, GbButton::A);
         assert!(g2.story_flags.iter().any(|f| f == "rainbow_pass"));
         assert!(g2.bag.count("RUBY") == 0, "ruby consumed");
-        assert!(g2.bag.count("RAINBOW_PASS") == 1);
+        assert_eq!(g2.bag.count("RAINBOW_PASS"), 1, "rainbow pass earned");
+        // Now the sapphire completes the network machine.
+        press(&mut g2, GbButton::A);
+        assert!(g2.story_flags.iter().any(|f| f == "sapphire_given"));
+        assert!(g2.bag.count("SAPPHIRE") == 0, "sapphire consumed");
         press(&mut g2, GbButton::A);
         assert!(g2.bag.count("RAINBOW_PASS") == 1, "no third gem reward");
         // Dept Store 3F tutor machine: COUNTER once on the lead.
@@ -9210,6 +9360,432 @@ mod tests {
             1,
             "taught once"
         );
+    }
+
+    /// Sevii gem spine (FRLG §3 chain, MISSING_STORY.md): the Mt. Ember
+    /// Ruby cave opens only after both digging rockets fall; the RUBY at
+    /// the RubyPath's end is the one Celio's machine needs.
+    #[test]
+    fn ruby_path_gate_and_pickup() {
+        // Cave blocked while the two rockets are still standing.
+        let mut g = game_on("MtEmber_Exterior", 42, 40);
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.map.name(), "MtEmber_Exterior", "cave blocked");
+        assert!(g.notice.as_deref().unwrap_or("").contains("rockets"));
+        // Both grunts beaten -> the entrance opens.
+        g.defeated_trainers.push("TEAM_ROCKET_GRUNT_43".into());
+        g.defeated_trainers.push("TEAM_ROCKET_GRUNT_44".into());
+        g.teleport(42, 40);
+        g.blocked_gates.clear();
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.map.name(), "MtEmber_RubyPath_1F", "cave opens");
+        // The ruby waits at the end of the dig (RubyPath B5F).
+        let mut g2 = game_on("MtEmber_RubyPath_B5F", 7, 8);
+        assert!(
+            g2.npcs
+                .iter()
+                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
+            "ruby present"
+        );
+        press(&mut g2, GbButton::Up); // face the gem (7,7)
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("RUBY"), 1, "ruby picked up");
+        assert!(
+            !g2.npcs
+                .iter()
+                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
+            "gem removed"
+        );
+        // Persistence: the pickup survives a save round-trip.
+        let save = g2.to_save();
+        let mut g3 = FireRedGame::new("MtEmber_RubyPath_B5F").unwrap();
+        g3.load_save(&save);
+        assert_eq!(g3.bag.count("RUBY"), 1);
+        assert!(
+            !g3.npcs
+                .iter()
+                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby")
+        );
+    }
+
+    /// DottedHole sapphire: the Ruin Valley braille door needs CUT; the
+    /// SapphireRoom pickup plays the thief scene (password blurted); the
+    /// password opens the Five Island warehouse door.
+    #[test]
+    fn dotted_hole_sapphire_and_warehouse_door() {
+        // Braille door: blocked until CUT carves it.
+        let mut g = game_on("SixIsland_RuinValley", 24, 25);
+        g.npcs
+            .retain(|n| n.script != "SixIsland_RuinValley_EventScript_Scientist");
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.map.name(), "SixIsland_RuinValley", "door blocked");
+        assert!(g.notice.as_deref().unwrap_or("").contains("braille"));
+        // A-press on the sign without CUT: refuses with a hint.
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "hint without cut");
+        g.dialogue = None;
+        g.party[0].moves.push(("CUT".into(), 30));
+        press(&mut g, GbButton::A);
+        assert!(
+            g.story_flags.iter().any(|f| f == "ruin_braille_cut"),
+            "door cut"
+        );
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.map.name(), "SixIsland_DottedHole_1F", "hole entered");
+        // SapphireRoom: the pickup is interrupted by the thief.
+        let mut g2 = game_on("SixIsland_DottedHole_SapphireRoom", 7, 8);
+        assert!(!g2.npcs.iter().any(|n| n.tile() == (5, 9)),
+            "thief never spawns");
+        press(&mut g2, GbButton::Up); // face the sapphire (7,7)
+        press(&mut g2, GbButton::A);
+        assert!(g2.story_flags.iter().any(|f| f == "sapphire_stolen"));
+        assert!(
+            g2.story_flags
+                .iter()
+                .any(|f| f == "learned_warehouse_password"),
+            "password learned"
+        );
+        assert!(g2.bag.count("SAPPHIRE") == 0, "gem stolen before the bag");
+        assert!(
+            !g2.npcs
+                .iter()
+                .any(|n| n.script
+                    == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"),
+            "gem object removed"
+        );
+        // The warehouse door opens for good once the password is known.
+        let mut g3 = game_on("FiveIsland_Meadow", 12, 22);
+        press(&mut g3, GbButton::Up);
+        assert_eq!(g3.map.name(), "FiveIsland_Meadow", "door locked");
+        assert!(g3.notice.as_deref().unwrap_or("").contains("Password"));
+        g3.story_flags.push("learned_warehouse_password".into());
+        g3.teleport(12, 22);
+        g3.blocked_gates.clear();
+        press(&mut g3, GbButton::Up);
+        assert_eq!(g3.map.name(), "FiveIsland_RocketWarehouse", "door opens");
+    }
+
+    /// Birth Island: the triangle shifts away on each touch (FRLG
+    /// DoDeoxysTriangleInteraction simplified to a counter); the eighth
+    /// touch shatters it and DEOXYS descends for a Lv50 legendary battle
+    /// with the ATTACK forme stats.
+    #[test]
+    fn birth_island_deoxys_triangle() {
+        let mut g = game_on("BirthIsland_Exterior", 15, 13);
+        press(&mut g, GbButton::Up); // face the triangle (15,12)
+        g.dialogue = None;
+        // Touch the triangle until it shatters (the walk-up may bump-open
+        // the object's default line, so clear the dialogue before each try).
+        let mut touches = 0;
+        for _ in 0..40 {
+            if g.story_flags.iter().any(|f| f == "deoxys_summoned") {
+                break;
+            }
+            g.dialogue = None;
+            press(&mut g, GbButton::A);
+            touches = g
+                .story_flags
+                .iter()
+                .filter(|f| f.starts_with("birth_triangle_"))
+                .count();
+        }
+        assert_eq!(touches, 8, "eight touches shatter the triangle");
+        assert!(g.story_flags.iter().any(|f| f == "deoxys_summoned"));
+        g.dialogue = None;
+        // Next touch: the legendary battle (FRLG StartLegendaryBattle).
+        press(&mut g, GbButton::A);
+        let b = g.battle.as_ref().expect("deoxys battle");
+        assert_eq!(b.enemy.species, "DEOXYS");
+        assert_eq!(b.enemy.level, 50);
+        // ATTACK forme base 180 with this battle's seeded IV draw (the
+        // NORMAL forme tops out at 2*(150+31)*50/100+5 = 186).
+        assert_eq!(b.enemy.attack, 214);
+        // Win it: the flag lands and the triangle is gone from the map.
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 60;
+            b.player.max_hp = 200;
+            b.player.hp = 200;
+            b.player.attack = 200;
+            b.player.defense = 160;
+            b.player.speed = 160;
+            b.player.sp_atk = 200;
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "deoxys battle finishes");
+        assert!(g.story_flags.iter().any(|f| f == "deoxys_fought"));
+        assert!(
+            !g.npcs
+                .iter()
+                .any(|n| n.script == "BirthIsland_Exterior_EventScript_Triangle"),
+            "triangle removed"
+        );
+    }
+
+    /// Lostelle rescue chain (FRLG §4.2): the Berry Forest plea starts a
+    /// wild HYPNO battle; winning it rewards the IAPAPA BERRY and warps
+    /// straight home to the Joyful Game Corner, where Lostelle waits.
+    #[test]
+    fn lostelle_rescue_chain() {
+        let mut g = game_on("ThreeIsland_BerryForest", 4, 9);
+        press(&mut g, GbButton::Up); // face Lostelle (4,8)
+        press(&mut g, GbButton::A);
+        let b = g.battle.as_ref().expect("hypno battle");
+        assert_eq!(b.enemy.species, "HYPNO");
+        assert_eq!(b.enemy.level, 30);
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 50;
+            b.player.max_hp = 180;
+            b.player.hp = 180;
+            b.player.attack = 180;
+            b.player.defense = 140;
+            b.player.speed = 140;
+            b.player.sp_atk = 180;
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "hypno battle finishes");
+        assert!(g.story_flags.iter().any(|f| f == "lostelle_rescued"));
+        assert_eq!(g.bag.count("IAPAPA_BERRY"), 1, "berry reward");
+        // The scene warped straight home to the game corner (FRLG warp 6,6).
+        assert_eq!(g.map.name(), "TwoIsland_JoyfulGameCorner");
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"),
+            "Lostelle waits at home"
+        );
+        // Her father celebrates now.
+        g.teleport(5, 6);
+        press(&mut g, GbButton::Up); // face the father (5,5)
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some());
+        // Re-entering Berry Forest: Lostelle's forest spot is empty.
+        let mut g2 = game_on("ThreeIsland_BerryForest", 4, 9);
+        g2.story_flags.push("lostelle_rescued".into());
+        let save = g2.to_save();
+        let mut g3 = FireRedGame::new("ThreeIsland_BerryForest").unwrap();
+        g3.load_save(&save);
+        assert!(
+            !g3.npcs
+                .iter()
+                .any(|n| n.script == "ThreeIsland_BerryForest_EventScript_Lostelle"),
+            "forest spot empty after rescue"
+        );
+    }
+
+    /// Three Island bike gang (FRLG §4.1, simplified): the four fights
+    /// (goons ×3 + Paxton) send the whole gang packing; the AntiBiker
+    /// resident rewards a FULL_RESTORE afterwards.
+    #[test]
+    fn three_island_bikers_gang() {
+        let mut g = game_on("ThreeIsland", 8, 25);
+        // Fresh town: 7 biker objects around (six in town + Biker6 south).
+        let bikers = |g: &FireRedGame| {
+            g.npcs
+                .iter()
+                .filter(|n| n.script.starts_with("ThreeIsland_EventScript_Biker"))
+                .count()
+        };
+        assert_eq!(bikers(&g), 7, "gang present");
+        // The four FRLG fights in order; each is talk-triggered.
+        for (px, py, tid, btn) in [
+            (8, 25, "BIKER_GOON", GbButton::Up),
+            (9, 25, "BIKER_GOON_2", GbButton::Up),
+            (10, 23, "BIKER_GOON_3", GbButton::Left),
+            (10, 25, "CUE_BALL_PAXTON", GbButton::Up),
+        ] {
+            g.teleport(px, py);
+            press(&mut g, btn);
+            press(&mut g, GbButton::A);
+            assert_eq!(
+                g.battle.as_ref().expect("biker battle").trainer_id.as_deref(),
+                Some(tid)
+            );
+            if let Some(b) = g.battle.as_mut() {
+                b.player.level = 50;
+                b.player.max_hp = 180;
+                b.player.hp = 180;
+                b.player.attack = 180;
+                b.player.defense = 140;
+                b.player.speed = 140;
+                b.player.sp_atk = 180;
+            }
+            let mut input = InputState::new();
+            for _ in 0..3000 {
+                input.begin_frame();
+                input.press(GbButton::A);
+                g.update(&input);
+                input.release(GbButton::A);
+                if g.battle.is_none() {
+                    break;
+                }
+            }
+            assert!(g.battle.is_none(), "{tid} battle finishes");
+        }
+        assert!(
+            g.story_flags.iter().any(|f| f == "bikers_gone"),
+            "gang leaves after four fights"
+        );
+        // Reload: every biker object is gone from the town.
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("ThreeIsland").unwrap();
+        g2.load_save(&save);
+        assert_eq!(bikers(&g2), 0, "gang left town");
+        // The AntiBiker resident rewards a FULL_RESTORE, once.
+        g2.teleport(7, 25);
+        press(&mut g2, GbButton::Up); // face AntiBiker1 (7,24)
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("FULL_RESTORE"), 1);
+        g2.dialogue = None;
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("FULL_RESTORE"), 1, "rewarded once");
+    }
+
+    /// Sevii side quests (§4.8c/§4.8a): the egg gentleman's TOGEPI (full
+    /// party refuses), and the Memorial Pillar elder's two-visit TM42.
+    #[test]
+    fn togepi_egg_and_memorial_tm42() {
+        // Full party: no room for the egg (FRLG FLAG_NO_ROOM_FOR_TOGEPI_EGG).
+        let mut g = game_on("FiveIsland_WaterLabyrinth", 14, 12);
+        while g.party.len() < 6 {
+            g.party
+                .push(firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]));
+        }
+        press(&mut g, GbButton::Up); // face the gentleman (14,11)
+        press(&mut g, GbButton::A);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .expect("full-party refusal")
+            .text()
+            .contains("full"));
+        // Make room: the egg (hatched Lv5 TOGEPI) joins and is dex-caught.
+        g.party.truncate(1);
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert!(g.party.iter().any(|m| m.species == "TOGEPI"));
+        assert_eq!(g.party.iter().find(|m| m.species == "TOGEPI").unwrap().level, 5);
+        assert!(g.dex_caught.iter().any(|s| s == "TOGEPI"));
+        assert!(g.story_flags.iter().any(|f| f == "got_togepi_egg"));
+        // One per customer.
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert_eq!(g.party.iter().filter(|m| m.species == "TOGEPI").count(), 1);
+
+        // Memorial Pillar: first visit rates the party, the next grants TM42.
+        let mut g2 = game_on("FiveIsland_MemorialPillar", 8, 45);
+        press(&mut g2, GbButton::Up); // face the elder (8,44)
+        press(&mut g2, GbButton::A);
+        assert!(
+            g2.story_flags.iter().any(|f| f == "met_memorial_man"),
+            "first visit recorded"
+        );
+        assert_eq!(g2.bag.count("TM42"), 0, "no TM on the first visit");
+        g2.dialogue = None;
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("TM42"), 1, "TM42 on the second visit");
+        g2.dialogue = None;
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("TM42"), 1, "no repeat");
+    }
+
+    /// Cape Brink starter tutor (§4.9): fully grown Kanto starters with
+    /// enough friendship learn their family's ultimate move.
+    #[test]
+    fn cape_brink_starter_tutor() {
+        let mut g = game_on("TwoIsland_CapeBrink_House", 4, 5);
+        press(&mut g, GbButton::Up); // face the tutor (4,4)
+        press(&mut g, GbButton::A);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .expect("not fully grown")
+            .text()
+            .contains("child"));
+        // A grown starter without the bond: refused.
+        g.dialogue = None;
+        g.party[0] = firered_data::Mon::new(&g.pokedex, "CHARIZARD", 50, &["FLAMETHROWER"]);
+        g.party[0].friendship = 100;
+        press(&mut g, GbButton::A);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .expect("friendship gate")
+            .text()
+            .contains("trust"));
+        // Bonded: BLAST_BURN taught, once.
+        g.dialogue = None;
+        g.party[0].friendship = 200;
+        press(&mut g, GbButton::A);
+        assert!(g.party[0].moves.iter().any(|(n, _)| n == "BLAST_BURN"));
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.party[0]
+                .moves
+                .iter()
+                .filter(|(n, _)| n == "BLAST_BURN")
+                .count(),
+            1,
+            "taught once"
+        );
+    }
+
+    /// Ticket routes (期4): Celio hands out MYSTIC/AURORA TICKET once the
+    /// National Dex is live; the Vermilion dock lanes sail to Navel Rock /
+    /// Birth Island only with the matching ticket.
+    #[test]
+    fn ticket_routes_to_event_islands() {
+        // No ticket: the sailors refuse on both event lanes.
+        let mut g = game_on("VermilionCity", 14, 33);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "VermilionCity", "mystic lane locked");
+        assert!(g.notice.as_deref().unwrap_or("").contains("MYSTIC"));
+        g.teleport(13, 33);
+        step(&mut g, GbButton::Down, STEP);
+        assert!(g.notice.as_deref().unwrap_or("").contains("AURORA"));
+        // Celio grants both tickets once the National Dex is live.
+        let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        g2.story_flags.push("national_dex_ready".into());
+        press(&mut g2, GbButton::Up); // face Celio (15,6)
+        press(&mut g2, GbButton::A);
+        assert!(g2.story_flags.iter().any(|f| f == "sevii_tickets_given"));
+        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 1);
+        assert_eq!(g2.bag.count("AURORA_TICKET"), 1);
+        // Repeat visit: no second set.
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 1);
+        // Ticketed lanes sail; the dock lane at the west end sails home.
+        let mut g3 = game_on("VermilionCity", 14, 33);
+        g3.bag.add("MYSTIC_TICKET", 1);
+        g3.bag.add("AURORA_TICKET", 1);
+        g3.teleport(14, 33);
+        step(&mut g3, GbButton::Down, STEP);
+        assert_eq!(g3.map.name(), "NavelRock_Harbor", "mystic lane sails");
+        for _ in 0..8 {
+            step(&mut g3, GbButton::Left, STEP);
+        }
+        assert_eq!(g3.map.name(), "VermilionCity", "sailed home");
+        g3.teleport(13, 33);
+        step(&mut g3, GbButton::Down, STEP);
+        assert_eq!(g3.map.name(), "BirthIsland_Harbor", "aurora lane sails");
     }
 
     /// Cinnabar Lab: revive HELIX/DOME fossil one time each, plus the newly
@@ -10818,7 +11394,10 @@ impl GameLoop for FireRedGame {
                 // its rule — the ghost needs a win, Mewtwo leaves on win OR
                 // capture (FRLG FLAG_FOUGHT_MEWTWO).
                 if let Some(flag) = self.story_battle.take() {
-                    let done = if flag == "mewtwo_fought" {
+                    let done = if flag == "mewtwo_fought" || flag == "lostelle_rescued" {
+                        // Mewtwo leaves on win OR capture; the Berry Forest
+                        // HYPNO is a plain wild battle — catching it also
+                        // resolves Lostelle's rescue.
                         matches!(b.outcome, Some(crate::battle::BattleOutcome::Won))
                             || b.caught.is_some()
                     } else {
@@ -10842,12 +11421,50 @@ impl GameLoop for FireRedGame {
                         {
                             self.npcs.retain(|n| n.script != *s);
                         }
+                        // Birth Island: the triangle is gone once DEOXYS is
+                        // dealt with (win or capture both count — FRLG
+                        // MonFlewAway/caught removeobject).
+                        if flag == "deoxys_fought" {
+                            self.npcs.retain(
+                                |n| n.script != "BirthIsland_Exterior_EventScript_Triangle",
+                            );
+                        }
+                        // Berry Forest rescue resolved: the IAPAPA BERRY
+                        // thanks and the scene warps straight home to the
+                        // Joyful Game Corner (FRLG BerryForest warp 6,6).
+                        if flag == "lostelle_rescued" {
+                            self.bag.add("IAPAPA_BERRY", 1);
+                            self.enter_map("TwoIsland_JoyfulGameCorner", 6, 6);
+                            self.notice = Some(
+                                "The HYPNO fled! LOSTELLE was rescued!\nReceived IAPAPA BERRY!"
+                                    .into(),
+                            );
+                        }
                     }
                 }
                 if let Some(tid) = defeated {
                     if !self.defeated_trainers.contains(&tid) {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
+                    }
+                    // Three Island: the last of the bike gang's four fights
+                    // sends the whole gang packing
+                    // (FRLG VAR_MAP_SCENE_THREE_ISLAND = 4).
+                    const BIKER_TIDS: [&str; 4] = [
+                        "BIKER_GOON",
+                        "BIKER_GOON_2",
+                        "BIKER_GOON_3",
+                        "CUE_BALL_PAXTON",
+                    ];
+                    if BIKER_TIDS.contains(&tid.as_str())
+                        && BIKER_TIDS
+                            .iter()
+                            .all(|t| self.defeated_trainers.contains(&t.to_string()))
+                        && !self.story_flags.iter().any(|f| f == "bikers_gone")
+                    {
+                        self.story_flags.push("bikers_gone".into());
+                        self.notice =
+                            Some("The bike gang sped off Three Island!".into());
                     }
                     // Cerulean robbed-yard grunt defeat: he returns the
                     // stolen TM28 (FRLG RecoveredTM28FromGrunt).
@@ -11198,7 +11815,13 @@ impl GameLoop for FireRedGame {
                     if !(self.npcs[i].is_president
                         || self.npcs[i].is_lapras_guy
                         || self.npcs[i].script.contains("MrFuji")
-                        || self.npcs[i].script.contains("TeaWoman"))
+                        || self.npcs[i].script.contains("TeaWoman")
+                        // Berry Forest Lostelle: her IAPAPA BERRY is the
+                        // post-battle rescue reward, not a ground pick.
+                        || self
+                            .npcs[i]
+                            .script
+                            .contains("BerryForest_EventScript_Lostelle"))
                     {
                         self.pick_up_item(i, &item);
                         return;
@@ -11375,30 +11998,240 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
-                // One Island Celio: the RUBY turns the Network machine on and
-                // earns the RAINBOW PASS (FRLG two-step Ruby quest).
+                // One Island Celio (FRLG order): the RUBY powers the machine
+                // and earns the RAINBOW PASS; afterwards the SAPPHIRE from
+                // the Rocket Warehouse completes it (link with Hoenn).
                 if self.npcs[i].script == "OneIsland_PokemonCenter_1F_EventScript_Celio" {
-                    if self.story_flags.iter().any(|f| f == "rainbow_pass") {
-                        if let Some(text) = self.npcs[i].text.clone() {
-                            self.dialogue = Some(Dialogue::new(&text));
-                        }
-                    } else if self.bag.count("SAPPHIRE") >= 1
+                    // Post-champion: the completed Network Machine scans the
+                    // distant event islands — Celio hands over both tickets
+                    // (FRLG distributed MYSTIC/AURORA TICKET via Mystery
+                    // Gift; simplified to a one-time Celio gift).
+                    if self.story_flags.iter().any(|f| f == "national_dex_ready")
+                        && !self
+                            .story_flags
+                            .iter()
+                            .any(|f| f == "sevii_tickets_given")
+                    {
+                        self.bag.add("MYSTIC_TICKET", 1);
+                        self.bag.add("AURORA_TICKET", 1);
+                        self.story_flags.push("sevii_tickets_given".into());
+                        self.notice = Some(
+                            "The NETWORK MACHINE hums loudly!\nReceived MYSTIC TICKET and AURORA TICKET!"
+                                .into(),
+                        );
+                        return;
+                    }
+                    let ruby_given = self.story_flags.iter().any(|f| f == "rainbow_pass");
+                    if !ruby_given && self.bag.count("RUBY") >= 1 {
+                        self.bag.take("RUBY");
+                        self.bag.add("RAINBOW_PASS", 1);
+                        self.story_flags.push("rainbow_pass".into());
+                        self.notice = Some(
+                            "Powered the machine with the RUBY! Obtained RAINBOW PASS!\n\"Now I need the SAPPHIRE...\""
+                                .into(),
+                        );
+                    } else if ruby_given
+                        && self.bag.count("SAPPHIRE") >= 1
                         && !self.story_flags.iter().any(|f| f == "sapphire_given")
                     {
                         self.bag.take("SAPPHIRE");
                         self.story_flags.push("sapphire_given".into());
                         self.notice = Some(
-                            "Handed the SAPPHIRE to CELIO.
-His machine began to hum!".into(),
+                            "Handed the SAPPHIRE to CELIO.\nThe NETWORK MACHINE sprang to life!".into(),
                         );
-                    } else if self.bag.count("RUBY") >= 1 {
-                        self.bag.take("RUBY");
-                        self.bag.add("RAINBOW_PASS", 1);
-                        self.story_flags.push("rainbow_pass".into());
-                        self.notice =
-                            Some("Powered the machine with the RUBY! Obtained RAINBOW PASS!".into());
                     } else if let Some(text) = self.npcs[i].text.clone() {
                         self.dialogue = Some(Dialogue::new(&text));
+                    }
+                    return;
+                }
+                // Mt. Ember RubyPath: the ruby the rockets were digging for
+                // (FRLG FLAG_GOT_RUBY; picked_items persists the pickup).
+                if self.npcs[i].script == "MtEmber_RubyPath_B5F_EventScript_Ruby" {
+                    self.pick_up_item(i, "RUBY");
+                    return;
+                }
+                // DottedHole SapphireRoom: the pickup triggers the thief
+                // scene (FRLG SapphireRoom): a scientist drops in, steals
+                // the gem and blurts the warehouse password on his way out
+                // (FLAG_LEARNED_YES_NAH_CHANSEY -> the Five Island door).
+                if self.npcs[i].script
+                    == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"
+                {
+                    if self.story_flags.iter().any(|f| f == "sapphire_stolen") {
+                        self.dialogue = Some(Dialogue::new(
+                            "An empty pedestal.\\nOnly dusty footprints remain.",
+                        ));
+                    } else {
+                        self.story_flags.push("sapphire_stolen".into());
+                        self.story_flags.push("learned_warehouse_password".into());
+                        self.picked_items.push(self.npcs[i].script.clone());
+                        self.npcs.remove(i);
+                        self.dialogue = Some(Dialogue::new(
+                            "Took the SAPPHIRE!\\p...A trapdoor snapped open!\\pA SCIENTIST snatched the SAPPHIRE and fled!\\p\"The guys at the WAREHOUSE will pay me for this.\\nThe password's YES NAH CHANSEY. ...whoops!\"",
+                        ));
+                    }
+                    return;
+                }
+                // Berry Forest Lostelle (FRLG): her plea ends with a wild
+                // HYPNO battle (setwildbattle 30 — catchable; catching
+                // resolves the rescue just like winning it).
+                if self.npcs[i].script == "ThreeIsland_BerryForest_EventScript_Lostelle" {
+                    if !self.story_flags.iter().any(|f| f == "lostelle_rescued") {
+                        self.dex_see("HYPNO");
+                        self.pending_encounter = Some(("HYPNO".to_string(), 30));
+                        self.story_battle = Some("lostelle_rescued");
+                    }
+                    return;
+                }
+                // Joyful Game Corner: the father pleads before the rescue,
+                // celebrates afterwards; Lostelle waits at home once back.
+                if self.npcs[i].script
+                    == "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy"
+                {
+                    let rescued =
+                        self.story_flags.iter().any(|f| f == "lostelle_rescued");
+                    self.dialogue = Some(Dialogue::new(if rescued {
+                        "DADDY: My LOSTELLE! You found her!\\nThank you, thank you!\\pEveryone! Let's play at the\\nJOYFUL GAME CORNER together!"
+                    } else {
+                        "DADDY: My daughter LOSTELLE ran off to\\nBERRY FOREST on THREE ISLAND...\\pPlease, find her! I'm begging you!"
+                    }));
+                    return;
+                }
+                if self.npcs[i].script
+                    == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"
+                {
+                    self.dialogue = Some(Dialogue::new(
+                        "LOSTELLE: ...I'm hungry.\\nLet's go home, Daddy.",
+                    ));
+                    return;
+                }
+                // Three Island AntiBiker pair: the resident "resistance" —
+                // a FULL_RESTORE reward once the gang leaves
+                // (FLAG_GOT_FULL_RESTORE_FROM_THREE_ISLAND_DEFENDER).
+                if self.npcs[i].script == "ThreeIsland_EventScript_AntiBiker1" {
+                    let gone = self.story_flags.iter().any(|f| f == "bikers_gone");
+                    let got = self
+                        .story_flags
+                        .iter()
+                        .any(|f| f == "got_full_restore_three_island");
+                    if gone && !got {
+                        self.bag.add("FULL_RESTORE", 1);
+                        self.story_flags.push("got_full_restore_three_island".into());
+                        self.dialogue = Some(Dialogue::new(
+                            "You drove those BIKERS off!\\nThank you! Please, take this.\\pReceived FULL RESTORE!",
+                        ));
+                    } else if gone {
+                        self.dialogue = Some(Dialogue::new(
+                            "The town's been peaceful since\\nyou faced down those BIKERS.",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "Those BIKERS are terrorizing our\\ntown... Will no one stand up to them?",
+                        ));
+                    }
+                    return;
+                }
+                if self.npcs[i].script == "ThreeIsland_EventScript_AntiBiker2" {
+                    let gone = self.story_flags.iter().any(|f| f == "bikers_gone");
+                    self.dialogue = Some(Dialogue::new(if gone {
+                        "The BIKERS didn't even say sorry...\\nBut at least they're gone!"
+                    } else {
+                        "I want to complain to the BIKERS,\\nbut I don't have the guts..."
+                    }));
+                    return;
+                }
+                // Water Labyrinth egg gentleman (FRLG giveegg): the egg is
+                // modelled as its hatched Lv5 TOGEPI (gen 3 eggs hatch into
+                // level-5 mons); a full party refuses it
+                // (FLAG_NO_ROOM_FOR_TOGEPI_EGG semantics).
+                if self.npcs[i].script
+                    == "FiveIsland_WaterLabyrinth_EventScript_EggGentleman"
+                {
+                    if self.story_flags.iter().any(|f| f == "got_togepi_egg") {
+                        self.dialogue = Some(Dialogue::new(
+                            "How is my TOGEPI doing?\\nRaise it with love!",
+                        ));
+                    } else if self.party.len() >= 6 {
+                        self.dialogue = Some(Dialogue::new(
+                            "Oh, dear. Your party is full.\\nMake some room and come back!",
+                        ));
+                    } else {
+                        let growth = firered_data::Growth::load();
+                        let moves = growth.moves_at_level("TOGEPI", 5);
+                        self.party
+                            .push(firered_data::Mon::new(&self.pokedex, "TOGEPI", 5, &moves));
+                        self.dex_catch("TOGEPI");
+                        self.story_flags.push("got_togepi_egg".into());
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "I found this EGG, but I can't raise it.\\pYou take it! ...Oh! It hatched!\\p{P} received TOGEPI!",
+                            P = self.player_name,
+                        )));
+                    }
+                    return;
+                }
+                // Memorial Pillar elder (FRLG): the first visit he rates
+                // your party; the next visit he hands over TM42.
+                if self.npcs[i].script
+                    == "FiveIsland_MemorialPillar_EventScript_MemorialMan"
+                {
+                    if !self
+                        .story_flags
+                        .iter()
+                        .any(|f| f == "met_memorial_man")
+                    {
+                        self.story_flags.push("met_memorial_man".into());
+                        let strongest = self
+                            .party
+                            .iter()
+                            .max_by_key(|m| m.level)
+                            .map(|m| format!("{} L{}", m.species, m.level))
+                            .unwrap_or_else(|| "nothing".into());
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "I polish this memorial...\\pYour strongest partner is\\n{S}, hm? Raise it with care.",
+                            S = strongest
+                        )));
+                    } else if !self.story_flags.iter().any(|f| f == "got_tm42_memorial")
+                    {
+                        self.bag.add("TM42", 1);
+                        self.story_flags.push("got_tm42_memorial".into());
+                        self.dialogue = Some(Dialogue::new(
+                            "Your POKéMON shine with trust.\\nTake this in memoriam.\\pReceived TM42!",
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "I polish the memorial...\\nMay your journey honor it.",
+                        ));
+                    }
+                    return;
+                }
+                // Birth Island triangle (FRLG DoDeoxysTriangleInteraction,
+                // simplified to an interaction counter): it teleports away
+                // on each touch; after eight touches it shatters and DEOXYS
+                // descends for the legendary battle.
+                if self.npcs[i].script == "BirthIsland_Exterior_EventScript_Triangle" {
+                    if self.story_flags.iter().any(|f| f == "deoxys_summoned") {
+                        self.dex_see("DEOXYS");
+                        self.pending_encounter = Some(("DEOXYS".to_string(), 50));
+                        self.story_battle = Some("deoxys_fought");
+                    } else {
+                        let touches = self
+                            .story_flags
+                            .iter()
+                            .filter(|f| f.starts_with("birth_triangle_"))
+                            .count();
+                        self.story_flags.push(format!("birth_triangle_{}", touches + 1));
+                        if touches + 1 >= 8 {
+                            self.story_flags.push("deoxys_summoned".into());
+                            self.dialogue = Some(Dialogue::new(
+                                "The triangle shattered!\\pThe air trembles...\\nDEOXYS descended!",
+                            ));
+                        } else {
+                            self.notice = Some(format!(
+                                "The triangle shifted away! ({}/{})",
+                                touches + 1,
+                                8
+                            ));
+                        }
                     }
                     return;
                 }
@@ -11669,6 +12502,53 @@ His machine began to hum!".into(),
                         self.dex_catch(species);
                         self.notice = Some(format!("Obtained {}!", species));
                     }
+                    return;
+                }
+                // Cape Brink starter tutor (FRLG §4.9): teaches the lead's
+                // ultimate move — fully grown Kanto starters only, gated on
+                // friendship (modelled with our tracked friendship ≥ 150;
+                // FRLG checks it through a special).
+                if self.npcs[i].script
+                    == "TwoIsland_CapeBrink_House_EventScript_StarterTutor"
+                {
+                    if self.party.is_empty() {
+                        self.notice = Some("You have no POKéMON!".into());
+                        return;
+                    }
+                    let ultimate = match self.party[0].species.as_str() {
+                        "VENUSAUR" => Some("FRENZY_PLANT"),
+                        "CHARIZARD" => Some("BLAST_BURN"),
+                        "BLASTOISE" => Some("HYDRO_CANNON"),
+                        _ => None,
+                    };
+                    let Some(mv) = ultimate else {
+                        self.dialogue = Some(Dialogue::new(
+                            "Hmm... Your lead POKéMON is still\\na child. Come back when a fully\\ngrown starter leads your party!",
+                        ));
+                        return;
+                    };
+                    if self.party[0].friendship < 150 {
+                        self.dialogue = Some(Dialogue::new(
+                            "Your POKéMON doesn't trust you\\nenough yet. Bond with it, then\\ncome back!",
+                        ));
+                        return;
+                    }
+                    let lead = &mut self.party[0];
+                    if lead.moves.iter().any(|(n, _)| n == mv) {
+                        self.notice =
+                            Some(format!("The lead POKéMON already knows {}!", mv));
+                        return;
+                    }
+                    let pp = self.pokedex.move_(mv).map(|m| m.pp).unwrap_or(5);
+                    if lead.moves.len() >= 4 {
+                        let old_name = lead.moves.remove(0).0;
+                        if !lead.known_moves.iter().any(|k| k == &old_name) {
+                            lead.known_moves.push(old_name);
+                        }
+                    }
+                    lead.moves.push((mv.to_string(), pp));
+                    self.notice =
+                        Some(format!("The TUTOR taught your lead POKéMON {}!", mv));
                     return;
                 }
                 // Move tutors (Counter machine, museum Seismic Toss, etc.):
@@ -12054,6 +12934,28 @@ His machine began to hum!".into(),
                     } else {
                         self.dialogue = Some(Dialogue::new(
                             "It's locked. The CARD KEY would open it...",
+                        ));
+                    }
+                    return;
+                }
+                // Ruin Valley braille door (DottedHole entrance): a mon
+                // knowing CUT carves it open (FRLG
+                // FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE); the cut persists
+                // via the story flag and the warp joins the open state.
+                if sign.script == "SixIsland_RuinValley_EventScript_DottedHoleDoor" {
+                    if self.story_flags.iter().any(|f| f == "ruin_braille_cut") {
+                        self.dialogue =
+                            Some(Dialogue::new("The braille door lies cut open."));
+                    } else if self
+                        .party
+                        .iter()
+                        .any(|m| m.moves.iter().any(|(n, _)| n == "CUT"))
+                    {
+                        self.story_flags.push("ruin_braille_cut".into());
+                        self.notice = Some("CUT carved through the braille door!".into());
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "A stone door studded with braille dots.\\nIt won't budge. Something sharp might carve it...",
                         ));
                     }
                     return;

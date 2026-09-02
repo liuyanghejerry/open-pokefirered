@@ -1,0 +1,1932 @@
+{
+ "ABRA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 63
+ },
+ "ABSOL": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 376
+ },
+ "AERODACTYL": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 142
+ },
+ "AGGRON": {
+  "egg_cycles": 35,
+  "friendship": 35,
+  "rom_slot": 384
+ },
+ "AIPOM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 190
+ },
+ "ALAKAZAM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 65
+ },
+ "ALTARIA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 359
+ },
+ "AMPHAROS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 181
+ },
+ "ANORITH": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 390
+ },
+ "ARBOK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 24
+ },
+ "ARCANINE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 59
+ },
+ "ARIADOS": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 168
+ },
+ "ARMALDO": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 391
+ },
+ "ARON": {
+  "egg_cycles": 35,
+  "friendship": 35,
+  "rom_slot": 382
+ },
+ "ARTICUNO": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 144
+ },
+ "AZUMARILL": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 184
+ },
+ "AZURILL": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 350
+ },
+ "BAGON": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 395
+ },
+ "BALTOY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 318
+ },
+ "BANETTE": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 378
+ },
+ "BARBOACH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 323
+ },
+ "BAYLEEF": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 153
+ },
+ "BEAUTIFLY": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 292
+ },
+ "BEEDRILL": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 15
+ },
+ "BELDUM": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 398
+ },
+ "BELLOSSOM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 182
+ },
+ "BELLSPROUT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 69
+ },
+ "BLASTOISE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 9
+ },
+ "BLAZIKEN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 282
+ },
+ "BLISSEY": {
+  "egg_cycles": 40,
+  "friendship": 140,
+  "rom_slot": 242
+ },
+ "BRELOOM": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 307
+ },
+ "BULBASAUR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 1
+ },
+ "BUTTERFREE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 12
+ },
+ "CACNEA": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 344
+ },
+ "CACTURNE": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 345
+ },
+ "CAMERUPT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 340
+ },
+ "CARVANHA": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 330
+ },
+ "CASCOON": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 293
+ },
+ "CASTFORM": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 385
+ },
+ "CATERPIE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 10
+ },
+ "CELEBI": {
+  "egg_cycles": 120,
+  "friendship": 100,
+  "rom_slot": 251
+ },
+ "CHANSEY": {
+  "egg_cycles": 40,
+  "friendship": 140,
+  "rom_slot": 113
+ },
+ "CHARIZARD": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 6
+ },
+ "CHARMANDER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 4
+ },
+ "CHARMELEON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 5
+ },
+ "CHIKORITA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 152
+ },
+ "CHIMECHO": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 411
+ },
+ "CHINCHOU": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 170
+ },
+ "CLAMPERL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 373
+ },
+ "CLAYDOL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 319
+ },
+ "CLEFABLE": {
+  "egg_cycles": 10,
+  "friendship": 140,
+  "rom_slot": 36
+ },
+ "CLEFAIRY": {
+  "egg_cycles": 10,
+  "friendship": 140,
+  "rom_slot": 35
+ },
+ "CLEFFA": {
+  "egg_cycles": 10,
+  "friendship": 140,
+  "rom_slot": 173
+ },
+ "CLOYSTER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 91
+ },
+ "COMBUSKEN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 281
+ },
+ "CORPHISH": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 326
+ },
+ "CORSOLA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 222
+ },
+ "CRADILY": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 389
+ },
+ "CRAWDAUNT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 327
+ },
+ "CROBAT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 169
+ },
+ "CROCONAW": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 159
+ },
+ "CUBONE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 104
+ },
+ "CYNDAQUIL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 155
+ },
+ "DELCATTY": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 316
+ },
+ "DELIBIRD": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 225
+ },
+ "DEOXYS": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 410
+ },
+ "DEWGONG": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 87
+ },
+ "DIGLETT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 50
+ },
+ "DITTO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 132
+ },
+ "DODRIO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 85
+ },
+ "DODUO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 84
+ },
+ "DONPHAN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 232
+ },
+ "DRAGONAIR": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 148
+ },
+ "DRAGONITE": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 149
+ },
+ "DRATINI": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 147
+ },
+ "DROWZEE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 96
+ },
+ "DUGTRIO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 51
+ },
+ "DUNSPARCE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 206
+ },
+ "DUSCLOPS": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 362
+ },
+ "DUSKULL": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 361
+ },
+ "DUSTOX": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 294
+ },
+ "EEVEE": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 133
+ },
+ "EKANS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 23
+ },
+ "ELECTABUZZ": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 125
+ },
+ "ELECTRIKE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 337
+ },
+ "ELECTRODE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 101
+ },
+ "ELEKID": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 239
+ },
+ "ENTEI": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 244
+ },
+ "ESPEON": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 196
+ },
+ "EXEGGCUTE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 102
+ },
+ "EXEGGUTOR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 103
+ },
+ "EXPLOUD": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 372
+ },
+ "FARFETCHD": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 83
+ },
+ "FEAROW": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 22
+ },
+ "FEEBAS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 328
+ },
+ "FERALIGATR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 160
+ },
+ "FLAAFFY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 180
+ },
+ "FLAREON": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 136
+ },
+ "FLYGON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 334
+ },
+ "FORRETRESS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 205
+ },
+ "FURRET": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 162
+ },
+ "GARDEVOIR": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 394
+ },
+ "GASTLY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 92
+ },
+ "GENGAR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 94
+ },
+ "GEODUDE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 74
+ },
+ "GIRAFARIG": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 203
+ },
+ "GLALIE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 347
+ },
+ "GLIGAR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 207
+ },
+ "GLOOM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 44
+ },
+ "GOLBAT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 42
+ },
+ "GOLDEEN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 118
+ },
+ "GOLDUCK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 55
+ },
+ "GOLEM": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 76
+ },
+ "GOREBYSS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 375
+ },
+ "GRANBULL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 210
+ },
+ "GRAVELER": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 75
+ },
+ "GRIMER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 88
+ },
+ "GROUDON": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 405
+ },
+ "GROVYLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 278
+ },
+ "GROWLITHE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 58
+ },
+ "GRUMPIG": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 352
+ },
+ "GULPIN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 367
+ },
+ "GYARADOS": {
+  "egg_cycles": 5,
+  "friendship": 70,
+  "rom_slot": 130
+ },
+ "HARIYAMA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 336
+ },
+ "HAUNTER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 93
+ },
+ "HERACROSS": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 214
+ },
+ "HITMONCHAN": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 107
+ },
+ "HITMONLEE": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 106
+ },
+ "HITMONTOP": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 237
+ },
+ "HOOTHOOT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 163
+ },
+ "HOPPIP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 187
+ },
+ "HORSEA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 116
+ },
+ "HOUNDOOM": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 229
+ },
+ "HOUNDOUR": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 228
+ },
+ "HO_OH": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 250
+ },
+ "HUNTAIL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 374
+ },
+ "HYPNO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 97
+ },
+ "IGGLYBUFF": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 174
+ },
+ "ILLUMISE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 387
+ },
+ "IVYSAUR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 2
+ },
+ "JIGGLYPUFF": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 39
+ },
+ "JIRACHI": {
+  "egg_cycles": 120,
+  "friendship": 100,
+  "rom_slot": 409
+ },
+ "JOLTEON": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 135
+ },
+ "JUMPLUFF": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 189
+ },
+ "JYNX": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 124
+ },
+ "KABUTO": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 140
+ },
+ "KABUTOPS": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 141
+ },
+ "KADABRA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 64
+ },
+ "KAKUNA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 14
+ },
+ "KANGASKHAN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 115
+ },
+ "KECLEON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 317
+ },
+ "KINGDRA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 230
+ },
+ "KINGLER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 99
+ },
+ "KIRLIA": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 393
+ },
+ "KOFFING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 109
+ },
+ "KRABBY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 98
+ },
+ "KYOGRE": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 404
+ },
+ "LAIRON": {
+  "egg_cycles": 35,
+  "friendship": 35,
+  "rom_slot": 383
+ },
+ "LANTURN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 171
+ },
+ "LAPRAS": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 131
+ },
+ "LARVITAR": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 246
+ },
+ "LATIAS": {
+  "egg_cycles": 120,
+  "friendship": 90,
+  "rom_slot": 407
+ },
+ "LATIOS": {
+  "egg_cycles": 120,
+  "friendship": 90,
+  "rom_slot": 408
+ },
+ "LEDIAN": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 166
+ },
+ "LEDYBA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 165
+ },
+ "LICKITUNG": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 108
+ },
+ "LILEEP": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 388
+ },
+ "LINOONE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 289
+ },
+ "LOMBRE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 296
+ },
+ "LOTAD": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 295
+ },
+ "LOUDRED": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 371
+ },
+ "LUDICOLO": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 297
+ },
+ "LUGIA": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 249
+ },
+ "LUNATONE": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 348
+ },
+ "LUVDISC": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 325
+ },
+ "MACHAMP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 68
+ },
+ "MACHOKE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 67
+ },
+ "MACHOP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 66
+ },
+ "MAGBY": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 240
+ },
+ "MAGCARGO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 219
+ },
+ "MAGIKARP": {
+  "egg_cycles": 5,
+  "friendship": 70,
+  "rom_slot": 129
+ },
+ "MAGMAR": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 126
+ },
+ "MAGNEMITE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 81
+ },
+ "MAGNETON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 82
+ },
+ "MAKUHITA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 335
+ },
+ "MANECTRIC": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 338
+ },
+ "MANKEY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 56
+ },
+ "MANTINE": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 226
+ },
+ "MAREEP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 179
+ },
+ "MARILL": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 183
+ },
+ "MAROWAK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 105
+ },
+ "MARSHTOMP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 284
+ },
+ "MASQUERAIN": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 312
+ },
+ "MAWILE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 355
+ },
+ "MEDICHAM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 357
+ },
+ "MEDITITE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 356
+ },
+ "MEGANIUM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 154
+ },
+ "MEOWTH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 52
+ },
+ "METAGROSS": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 400
+ },
+ "METANG": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 399
+ },
+ "METAPOD": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 11
+ },
+ "MEW": {
+  "egg_cycles": 120,
+  "friendship": 100,
+  "rom_slot": 151
+ },
+ "MEWTWO": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 150
+ },
+ "MIGHTYENA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 287
+ },
+ "MILOTIC": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 329
+ },
+ "MILTANK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 241
+ },
+ "MINUN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 354
+ },
+ "MISDREAVUS": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 200
+ },
+ "MOLTRES": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 146
+ },
+ "MR_MIME": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 122
+ },
+ "MUDKIP": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 283
+ },
+ "MUK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 89
+ },
+ "MURKROW": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 198
+ },
+ "NATU": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 177
+ },
+ "NIDOKING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 34
+ },
+ "NIDOQUEEN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 31
+ },
+ "NIDORAN_F": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 29
+ },
+ "NIDORAN_M": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 32
+ },
+ "NIDORINA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 30
+ },
+ "NIDORINO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 33
+ },
+ "NINCADA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 301
+ },
+ "NINETALES": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 38
+ },
+ "NINJASK": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 302
+ },
+ "NOCTOWL": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 164
+ },
+ "NOSEPASS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 320
+ },
+ "NUMEL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 339
+ },
+ "NUZLEAF": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 299
+ },
+ "OCTILLERY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 224
+ },
+ "ODDISH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 43
+ },
+ "OMANYTE": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 138
+ },
+ "OMASTAR": {
+  "egg_cycles": 30,
+  "friendship": 70,
+  "rom_slot": 139
+ },
+ "ONIX": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 95
+ },
+ "PARAS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 46
+ },
+ "PARASECT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 47
+ },
+ "PELIPPER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 310
+ },
+ "PERSIAN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 53
+ },
+ "PHANPY": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 231
+ },
+ "PICHU": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 172
+ },
+ "PIDGEOT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 18
+ },
+ "PIDGEOTTO": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 17
+ },
+ "PIDGEY": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 16
+ },
+ "PIKACHU": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 25
+ },
+ "PILOSWINE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 221
+ },
+ "PINECO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 204
+ },
+ "PINSIR": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 127
+ },
+ "PLUSLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 353
+ },
+ "POLITOED": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 186
+ },
+ "POLIWAG": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 60
+ },
+ "POLIWHIRL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 61
+ },
+ "POLIWRATH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 62
+ },
+ "PONYTA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 77
+ },
+ "POOCHYENA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 286
+ },
+ "PORYGON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 137
+ },
+ "PORYGON2": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 233
+ },
+ "PRIMEAPE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 57
+ },
+ "PSYDUCK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 54
+ },
+ "PUPITAR": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 247
+ },
+ "QUAGSIRE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 195
+ },
+ "QUILAVA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 156
+ },
+ "QWILFISH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 211
+ },
+ "RAICHU": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 26
+ },
+ "RAIKOU": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 243
+ },
+ "RALTS": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 392
+ },
+ "RAPIDASH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 78
+ },
+ "RATICATE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 20
+ },
+ "RATTATA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 19
+ },
+ "RAYQUAZA": {
+  "egg_cycles": 120,
+  "friendship": 0,
+  "rom_slot": 406
+ },
+ "REGICE": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 402
+ },
+ "REGIROCK": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 401
+ },
+ "REGISTEEL": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 403
+ },
+ "RELICANTH": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 381
+ },
+ "REMORAID": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 223
+ },
+ "RHYDON": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 112
+ },
+ "RHYHORN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 111
+ },
+ "ROSELIA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 363
+ },
+ "SABLEYE": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 322
+ },
+ "SALAMENCE": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 397
+ },
+ "SANDSHREW": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 27
+ },
+ "SANDSLASH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 28
+ },
+ "SCEPTILE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 279
+ },
+ "SCIZOR": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 212
+ },
+ "SCYTHER": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 123
+ },
+ "SEADRA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 117
+ },
+ "SEAKING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 119
+ },
+ "SEALEO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 342
+ },
+ "SEEDOT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 298
+ },
+ "SEEL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 86
+ },
+ "SENTRET": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 161
+ },
+ "SEVIPER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 379
+ },
+ "SHARPEDO": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 331
+ },
+ "SHEDINJA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 303
+ },
+ "SHELGON": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 396
+ },
+ "SHELLDER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 90
+ },
+ "SHIFTRY": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 300
+ },
+ "SHROOMISH": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 306
+ },
+ "SHUCKLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 213
+ },
+ "SHUPPET": {
+  "egg_cycles": 25,
+  "friendship": 35,
+  "rom_slot": 377
+ },
+ "SILCOON": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 291
+ },
+ "SKARMORY": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 227
+ },
+ "SKIPLOOM": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 188
+ },
+ "SKITTY": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 315
+ },
+ "SLAKING": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 366
+ },
+ "SLAKOTH": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 364
+ },
+ "SLOWBRO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 80
+ },
+ "SLOWKING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 199
+ },
+ "SLOWPOKE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 79
+ },
+ "SLUGMA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 218
+ },
+ "SMEARGLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 235
+ },
+ "SMOOCHUM": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 238
+ },
+ "SNEASEL": {
+  "egg_cycles": 20,
+  "friendship": 35,
+  "rom_slot": 215
+ },
+ "SNORLAX": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 143
+ },
+ "SNORUNT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 346
+ },
+ "SNUBBULL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 209
+ },
+ "SOLROCK": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 349
+ },
+ "SPEAROW": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 21
+ },
+ "SPHEAL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 341
+ },
+ "SPINARAK": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 167
+ },
+ "SPINDA": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 308
+ },
+ "SPOINK": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 351
+ },
+ "SQUIRTLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 7
+ },
+ "STANTLER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 234
+ },
+ "STARMIE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 121
+ },
+ "STARYU": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 120
+ },
+ "STEELIX": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 208
+ },
+ "SUDOWOODO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 185
+ },
+ "SUICUNE": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 245
+ },
+ "SUNFLORA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 192
+ },
+ "SUNKERN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 191
+ },
+ "SURSKIT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 311
+ },
+ "SWABLU": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 358
+ },
+ "SWALOT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 368
+ },
+ "SWAMPERT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 285
+ },
+ "SWELLOW": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 305
+ },
+ "SWINUB": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 220
+ },
+ "TAILLOW": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 304
+ },
+ "TANGELA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 114
+ },
+ "TAUROS": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 128
+ },
+ "TEDDIURSA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 216
+ },
+ "TENTACOOL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 72
+ },
+ "TENTACRUEL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 73
+ },
+ "TOGEPI": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 175
+ },
+ "TOGETIC": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 176
+ },
+ "TORCHIC": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 280
+ },
+ "TORKOAL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 321
+ },
+ "TOTODILE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 158
+ },
+ "TRAPINCH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 332
+ },
+ "TREECKO": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 277
+ },
+ "TROPIUS": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 369
+ },
+ "TYPHLOSION": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 157
+ },
+ "TYRANITAR": {
+  "egg_cycles": 40,
+  "friendship": 35,
+  "rom_slot": 248
+ },
+ "TYROGUE": {
+  "egg_cycles": 25,
+  "friendship": 70,
+  "rom_slot": 236
+ },
+ "UMBREON": {
+  "egg_cycles": 35,
+  "friendship": 35,
+  "rom_slot": 197
+ },
+ "UNOWN": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 201
+ },
+ "URSARING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 217
+ },
+ "VAPOREON": {
+  "egg_cycles": 35,
+  "friendship": 70,
+  "rom_slot": 134
+ },
+ "VENOMOTH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 49
+ },
+ "VENONAT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 48
+ },
+ "VENUSAUR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 3
+ },
+ "VIBRAVA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 333
+ },
+ "VICTREEBEL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 71
+ },
+ "VIGOROTH": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 365
+ },
+ "VILEPLUME": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 45
+ },
+ "VOLBEAT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 386
+ },
+ "VOLTORB": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 100
+ },
+ "VULPIX": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 37
+ },
+ "WAILMER": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 313
+ },
+ "WAILORD": {
+  "egg_cycles": 40,
+  "friendship": 70,
+  "rom_slot": 314
+ },
+ "WALREIN": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 343
+ },
+ "WARTORTLE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 8
+ },
+ "WEEDLE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 13
+ },
+ "WEEPINBELL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 70
+ },
+ "WEEZING": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 110
+ },
+ "WHISCASH": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 324
+ },
+ "WHISMUR": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 370
+ },
+ "WIGGLYTUFF": {
+  "egg_cycles": 10,
+  "friendship": 70,
+  "rom_slot": 40
+ },
+ "WINGULL": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 309
+ },
+ "WOBBUFFET": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 202
+ },
+ "WOOPER": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 194
+ },
+ "WURMPLE": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 290
+ },
+ "WYNAUT": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 360
+ },
+ "XATU": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 178
+ },
+ "YANMA": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 193
+ },
+ "ZANGOOSE": {
+  "egg_cycles": 20,
+  "friendship": 70,
+  "rom_slot": 380
+ },
+ "ZAPDOS": {
+  "egg_cycles": 80,
+  "friendship": 35,
+  "rom_slot": 145
+ },
+ "ZIGZAGOON": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 288
+ },
+ "ZUBAT": {
+  "egg_cycles": 15,
+  "friendship": 70,
+  "rom_slot": 41
+ }
+}

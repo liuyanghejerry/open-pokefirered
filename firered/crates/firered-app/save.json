@@ -37,7 +37,8 @@
       "shiny": false,
       "ability": "BLAZE",
       "female": false,
-      "held_item": null
+      "held_item": null,
+      "friendship": 70
     }
   ],
   "bag": {

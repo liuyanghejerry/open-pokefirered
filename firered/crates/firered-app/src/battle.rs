@@ -1363,6 +1363,28 @@ impl Battle {
                 MoveEffect::LockOn => 20.0,
                 // FLAIL/REVERSAL: data power is 1; score it as ~60 power.
                 MoveEffect::Flail => damage_score(mv) + 59.0,
+                // LOW_KICK / RETURN / FRUSTRATION: score the real dynamic
+                // power against the actual target / actual friendship.
+                MoveEffect::LowKick => {
+                    let w = firered_data::pokedex_entries::DexEntries::load()
+                        .get(&self.player.species)
+                        .map(|e| e.weight)
+                        .unwrap_or(0);
+                    let mut mv2 = mv.clone();
+                    mv2.power = firered_data::battle::low_kick_power(w) as u8;
+                    damage_score(&mv2)
+                }
+                MoveEffect::FriendshipPower { frustration } => {
+                    let f = if frustration {
+                        255 - self.enemy.friendship
+                    } else {
+                        self.enemy.friendship
+                    };
+                    let mut mv2 = mv.clone();
+                    mv2.power =
+                        firered_data::battle::friendship_damage_power(f, false) as u8;
+                    damage_score(&mv2)
+                }
                 MoveEffect::Mimic => 24.0,
                 MoveEffect::RapidSpin => damage_score(mv) + 8.0,
                 MoveEffect::Mist => 18.0,
@@ -1715,8 +1737,9 @@ impl Battle {
                     return;
                 }
             }
-            // SNATCH: the foe's status move is stolen instead of landing.
-            if mv.power == 0 {
+            // SNATCH: the foe's snatchable move (ROM FLAG_SNATCH_AFFECTED)
+            // is stolen instead of landing.
+            if mv.snatch {
                 if attacker_is_player && b.enemy_snatch {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
                     steps.push(Step::ShowText("It was snatched away!".into()));
@@ -1728,9 +1751,10 @@ impl Battle {
                     return;
                 }
             }
-            // MAGIC_COAT: a foe's status move hits the coat and deflects
+            // MAGIC_COAT: a foe's coatable move (ROM
+            // FLAG_MAGIC_COAT_AFFECTED) hits the coat and deflects
             // (the bounce is not reproduced; the move simply fails).
-            if mv.power == 0 {
+            if mv.magic_coat {
                 let coated = if attacker_is_player { b.enemy_magic_coat } else { b.player_magic_coat };
                 if coated {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
@@ -2056,7 +2080,11 @@ impl Battle {
                 };
                 match copied {
                     Some(last) if last != mv_name => {
-                        if let Some(copy_mv) = pokedex.move_(&last).cloned() {
+                        // Only moves flagged FLAG_MIRROR_MOVE_AFFECTED
+                        // (269/355) can be copied.
+                        if let Some(copy_mv) =
+                            pokedex.move_(&last).filter(|m| m.mirror_move).cloned()
+                        {
                             mv = copy_mv; // fall through and play it out
                         } else {
                             steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
@@ -3270,6 +3298,36 @@ impl Battle {
                                                             def_mon, d_stages, &mv);
                                 let boosted = (base.0 as u32 * boost / 100) as u16;
                                 (boosted.saturating_mul(mult as u16).min(u16::MAX), base.1)
+                            }
+                            MoveEffect::FriendshipPower { frustration } => {
+                                // Ghidra-verified (Cmd_friendshiptodamagecalculation
+                                // 0x0802AE24): x = friendship / 255-friendship,
+                                // power = x*10/25 via the SWI divide helper —
+                                // integer division, no lower clamp (f=0 → 0).
+                                let f = if frustration {
+                                    255 - atk_mon.friendship
+                                } else {
+                                    atk_mon.friendship
+                                };
+                                let mut mv2 = mv.clone();
+                                mv2.power =
+                                    firered_data::battle::friendship_damage_power(f, false) as u8;
+                                calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
+                                                def_mon, d_stages, &mv2)
+                            }
+                            MoveEffect::LowKick => {
+                                // decomp Cmd_weightdamagecalculation +
+                                // sWeightToDamageTable: target weight picks
+                                // 20..100, heavier than 2000 hg → 120.
+                                let weight = firered_data::pokedex_entries::DexEntries::load()
+                                    .get(&def_mon.species)
+                                    .map(|e| e.weight)
+                                    .unwrap_or(0);
+                                let mut mv2 = mv.clone();
+                                mv2.power =
+                                    firered_data::battle::low_kick_power(weight) as u8;
+                                calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
+                                                def_mon, d_stages, &mv2)
                             }
                             MoveEffect::Flail => {
                                 // decomp remaininghptopower: HP fraction
@@ -4951,6 +5009,13 @@ impl Battle {
             dst.hp = src.hp;
             dst.status = src.status;
         }
+        // A faint costs 1 friendship (FRLG AdjustFriendship on faint);
+        // caught mons and survivors keep theirs.
+        for m in party.iter_mut() {
+            if m.hp == 0 {
+                m.friendship = m.friendship.saturating_sub(1);
+            }
+        }
         // A caught mon joins the party (max 6).
         if let Some(caught) = self.caught.take() {
             if party.len() < 6 {
@@ -6466,8 +6531,7 @@ mod tests {
                 "recharge message"
             );
             assert!(
-                steps2.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE" && *move_name == "TACKLE")) ||
-                true,
+                !steps2.iter().any(|s| matches!(s, Step::Attack { move_name, damage, missed, .. } if move_name == "TACKLE" && !*missed && *damage > 0)),
                 "tackle consumed by recharge"
             );
             assert!(!b.player_recharging, "flag consumed");
@@ -8460,8 +8524,9 @@ mod tests {
         assert_eq!(b.player_stages.attack, 0, "no drop");
     }
 
-    /// SNATCH: the armed side steals the foe's upcoming status move
-    /// (simplified: the move is blocked rather than reproduced).
+    /// SNATCH: the armed side steals the foe's upcoming snatchable move
+    /// (ROM FLAG_SNATCH_AFFECTED — REST yes, GROWL no; simplified: the
+    /// move is blocked rather than reproduced).
     #[test]
     fn snatch_steals_status() {
         let d = dex();
@@ -8471,14 +8536,107 @@ mod tests {
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
         b.player.speed = 200;
-        b.enemy.moves = vec![("GROWL".into(), 30)];
-        // Same turn: arm, then the foe's GROWL is snatched.
+        b.enemy.moves = vec![("REST".into(), 10)];
+        // Same turn: arm, then the foe's REST is snatched.
         let steps = b.plan_turn(&d, &c, "SNATCH");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It was snatched away!")), "snatched");
-        assert_eq!(b.player_stages.attack, 0, "no drop");
-        // The flag clears next turn; the foe's fresh GROWL lands.
+        // The flag clears next turn; an un-snatchable GROWL lands.
+        b.enemy.moves = vec![("GROWL".into(), 30)];
         b.plan_turn(&d, &c, "TACKLE");
-        assert_eq!(b.player_stages.attack, -1, "next turn lands normally");
+        assert_eq!(b.player_stages.attack, -1, "growl is not snatchable, lands");
+    }
+
+    /// RETURN/FRUSTRATION/LOW_KICK dynamic powers (Ghidra-verified):
+    /// x*10/25 on friendship with no lower clamp; the weight table for
+    /// Low Kick. Damage read out of the Attack step.
+    #[test]
+    fn friendship_and_weight_dynamic_power() {
+        let d = dex();
+        let c = chart();
+        let hit = |friendship: u8, mv_name: &str| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &[mv_name])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 9);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.player.friendship = friendship;
+            let steps = b.plan_turn(&d, &c, mv_name);
+            steps.iter().find_map(|st| match st {
+                Step::Attack { move_name, damage, .. } if move_name == mv_name => Some(*damage),
+                _ => None,
+            })
+            .unwrap_or(0)
+        };
+        // x*10/25: f=255 -> 102, f=70 -> 28 — ~3.6x, matching the ratio.
+        let ret_max = hit(255, "RETURN");
+        let ret_mid = hit(70, "RETURN");
+        assert!(ret_max > ret_mid * 3, "friendship scales RETURN ({ret_mid} -> {ret_max})");
+        // No lower clamp: f=0 -> power 0 -> the min-damage floor.
+        let ret_zero = hit(0, "RETURN");
+        assert!(ret_zero < 5, "RETURN at f=0 bottoms out ({ret_zero})");
+        // FRUSTRATION mirrors friendship.
+        assert!(hit(0, "FRUSTRATION") > ret_mid * 3, "low friendship boosts FRUSTRATION");
+
+        // LOW_KICK: only the target's weight changes (type_ids stay
+        // PIDGEY so effectiveness is constant) — 20 vs 120 power.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["LOW_KICK"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 9);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        let steps = b.plan_turn(&d, &c, "LOW_KICK");
+        let light = steps.iter().find_map(|st| match st {
+            Step::Attack { move_name, damage, .. } if move_name == "LOW_KICK" => Some(*damage),
+            _ => None,
+        }).unwrap_or(0);
+        b.enemy.hp = 500;
+        b.enemy.species = "SNORLAX".into(); // 4600 hg -> 120 power
+        let steps = b.plan_turn(&d, &c, "LOW_KICK");
+        let heavy = steps.iter().find_map(|st| match st {
+            Step::Attack { move_name, damage, .. } if move_name == "LOW_KICK" => Some(*damage),
+            _ => None,
+        }).unwrap_or(0);
+        assert!(heavy >= light * 5, "weight scales LOW_KICK ({light} -> {heavy})");
+    }
+
+    /// MIRROR_MOVE only copies moves flagged FLAG_MIRROR_MOVE_AFFECTED;
+    /// a copied PROTECT (unflagged) fails.
+    #[test]
+    fn mirror_move_rejects_unflagged_moves() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MIRROR_MOVE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("PROTECT".into(), 30)];
+        // Turn 1: the foe's PROTECT is recorded as its last move.
+        b.plan_turn(&d, &c, "TACKLE");
+        let steps = b.plan_turn(&d, &c, "MIRROR_MOVE");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")),
+                "unflagged move is not copyable");
+    }
+
+    /// A faint costs 1 friendship at battle end (FRLG AdjustFriendship);
+    /// healthy party slots keep theirs.
+    #[test]
+    fn finish_drops_friendship_on_faint() {
+        let d = dex();
+        let c = chart();
+        let mut lead = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        lead.friendship = 90;
+        let mut backup = Mon::new(&d, "PIDGEY", 4, &["TACKLE"]);
+        backup.friendship = 70;
+        let mut b = Battle::new(&d, vec![lead.clone(), backup.clone()], "PIDGEY", 3, 1);
+        b.player.hp = 0; // the lead fainted during the fight (finish syncs
+                         // the active copy back into party[0])
+        b.outcome = Some(BattleOutcome::Ran);
+        let mut party = vec![lead, backup];
+        let mut bag = firered_data::Bag::starter();
+        b.finish(&mut party, &mut bag);
+        assert_eq!(party[0].friendship, 89, "faint costs 1");
+        assert_eq!(party[1].friendship, 70, "healthy slot untouched");
     }
 
     /// SKULL_BASH family: first use charges (SkullBash also buffs Defense),
