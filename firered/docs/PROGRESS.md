@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M289 剧情追齐三期——Cape Brink 终极招/票务航线）**：289 个里程碑，
-373 测试全绿（app 298 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
+**当前状态（M290 反编译挖掘回灌——Tanoby 钥匙/Selphy/探矿人/两岛商店）**：290 个里程碑，
+377 测试全绿（app 302 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -840,6 +840,34 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十轮：反编译挖掘回灌——Tanoby 钥匙/Selphy/探矿人/两岛商店）
+
+- [x] 290. 对"终态余项"继续反编译挖掘（参考库脚本/源码直读），四项全部
+    出土并回灌实现
+  - [x] **Tanoby 钥匙**（§4.6）：实为独立地图 TanobyKey 上的 7 个开关石
+      （A 键按压 SwitchPressed，无需怪力；此前误判为"运行时巨石摆位"）。
+      实现：按位计数 tanoby_switch_0..6 → 集齐 7 → tanoby_unlocked +
+      巨石按解位环 (7,2)/(4,4)/(10,4)/(5,6)/(9,6)/(5,8)/(9,8) 归位
+      （boulder_moves 持久化，重入即解态）；该图推石禁用（开关不可推）。
+      腔室 Unown 遭遇表仍缺（资产侧无 chamber 遭遇数据，Unown 系统另议）
+  - [x] **Dunsparce 探矿人**（§4.14 阻塞解除）：非坐标错误——地图有
+      DugOut 双布局，ON_TRANSITION 按国民图鉴切换布局并把探矿人挪到
+      西墙 (6,3)（MoveProspectorToWall）。实现：两阶段——pre-Dex 在
+      (6,3) 闲话，post-Dex 一次性 NUGGET；DugOut 布局切换未复刻（记录）
+  - [x] **Selphy 点名链**（§4.7 报酬出土）：field_specials.c
+      SampleResortGorgeousMonAndReward——从玩家所见图鉴随机点名 →
+      队中携带 → 报酬 70% LUXURY_BALL / 30% {STARDUST,STAR_PIECE,
+      NUGGET,RARE_CANDY}；达成后重摇。250 步超时未建模（记录）；
+      LostCave Room14 Rare Candy 本就随道具球资产自动可拾
+  - [x] **两岛商店四级货表**（§4.2）：转换器早已提取四张表
+      （TwoIsland_Items_ShopInitial/Expanded1/2/3 进 events.marts），
+      Clerk 缺 mart_label 才未生效。实现：按剧情选表——初始/
+      lostelle_rescued→EXPANDED1/national_dex_ready→EXPANDED2/
+      sapphire_given→EXPANDED3（对照原版 SetShopState 语义）
+  - [x] 测试：302+75=377 全绿；clippy/release 零警告；新增 4 测试
+      （dunsparce_prospector_nugget / tanoby_key_seven_switches /
+      selphy_request_chain / two_island_shop_tiers）
 
 ## 里程碑（第二百八十九轮：剧情追齐三期——Cape Brink 终极招/票务航线贯通）
 
