@@ -30,10 +30,22 @@ pub struct SpeciesData {
     /// Gender byte: 255 = genderless, else female-per-255 ratio.
     #[serde(default = "default_genderless")]
     pub gender_ratio: u8,
+    /// Base friendship on catch (gBaseStats 0x12; ROM-verified per species,
+    /// see tools/compare/extract_base_stats.py). FRLG modal value 70.
+    #[serde(default = "default_base_friendship")]
+    pub base_friendship: u8,
 }
 
 fn default_genderless() -> u8 {
     255
+}
+
+fn default_base_friendship() -> u8 {
+    70
+}
+
+fn default_mon_friendship() -> u8 {
+    70
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -66,6 +78,19 @@ pub struct MoveData {
     /// Contact move (decomp FLAG_MAKES_CONTACT) — contact-ability triggers.
     #[serde(default)]
     pub makes_contact: bool,
+    /// Bounceable by MAGIC_COAT (ROM flags bit2; 41 moves).
+    #[serde(default)]
+    pub magic_coat: bool,
+    /// Stealable by SNATCH (ROM flags bit3; 44 moves).
+    #[serde(default)]
+    pub snatch: bool,
+    /// Copyable by MIRROR_MOVE (ROM flags bit4; 269 moves).
+    #[serde(default)]
+    pub mirror_move: bool,
+    /// King's Rock flinch chance on hit (ROM flags bit5; 131 moves; the
+    /// hold-item flinch itself is unwired — data-first).
+    #[serde(default)]
+    pub kings_rock: bool,
 }
 
 // Deserialize target with a private name to avoid clashing with the public one.
@@ -170,6 +195,11 @@ pub struct Mon {
     /// Held item (hold-items simplified: only auto-berries are wired).
     #[serde(default)]
     pub held_item: Option<String>,
+    /// Friendship 0..255 (BattleMon 0x2B). Starts at the species base;
+    /// +5/+3/+2 per level-up, -1 per faint. Old saves without the field
+    /// load as 70 — the FRLG modal base.
+    #[serde(default = "default_mon_friendship")]
+    pub friendship: u8,
 }
 
 impl Mon {
@@ -189,20 +219,35 @@ impl Mon {
         let s = dex
             .species(species)
             .unwrap_or_else(|| panic!("species {species} not in pokedex"));
+        // FRLG version forme (pokemon.c GetDeoxysStat, battle-only): the
+        // species table stores the NORMAL forme, but FRLG fights use the
+        // ATTACK forme base stats 50/180/20/150/180/20.
+        let (bs_hp, bs_atk, bs_def, bs_spe, bs_spa, bs_spd) = if s.name == "DEOXYS" {
+            (50, 180, 20, 150, 180, 20)
+        } else {
+            (
+                s.base_hp,
+                s.base_atk,
+                s.base_def,
+                s.base_speed,
+                s.base_spatk,
+                s.base_spdef,
+            )
+        };
         let (iv_hp, iv_atk, iv_def, iv_spd, iv_spa, iv_spd2) = (
             ivs[0], ivs[1], ivs[2], ivs[3], ivs[4], ivs[5],
         );
-        let max_hp = crate::growth::stat_hp_iv(s.base_hp, level, iv_hp);
+        let max_hp = crate::growth::stat_hp_iv(bs_hp, level, iv_hp);
         Self {
             species: s.name.clone(),
             level,
             max_hp,
             hp: max_hp,
-            attack: crate::growth::stat_other_iv(s.base_atk, level, iv_atk),
-            defense: crate::growth::stat_other_iv(s.base_def, level, iv_def),
-            speed: crate::growth::stat_other_iv(s.base_speed, level, iv_spd),
-            sp_atk: crate::growth::stat_other_iv(s.base_spatk, level, iv_spa),
-            sp_def: crate::growth::stat_other_iv(s.base_spdef, level, iv_spd2),
+            attack: crate::growth::stat_other_iv(bs_atk, level, iv_atk),
+            defense: crate::growth::stat_other_iv(bs_def, level, iv_def),
+            speed: crate::growth::stat_other_iv(bs_spe, level, iv_spd),
+            sp_atk: crate::growth::stat_other_iv(bs_spa, level, iv_spa),
+            sp_def: crate::growth::stat_other_iv(bs_spd, level, iv_spd2),
             type_ids: s.types.iter().filter_map(|t| dex.type_id(t)).collect(),
             moves: moves
                 .iter()
@@ -214,12 +259,13 @@ impl Mon {
             known_moves: moves.iter().map(|n| n.to_string()).collect(),
             shiny: false,
             ability: s.abilities.iter().find(|a| a.as_str() != "NONE").cloned(),
-            female: if s.gender_ratio >= 255 {
+            female: if s.gender_ratio == 255 {
                 None
             } else {
                 Some(s.gender_ratio >= 128)
             },
             held_item: None,
+            friendship: s.base_friendship,
         }
     }
 
@@ -256,6 +302,28 @@ mod tests {
         assert_eq!(t.type_id, 0);
         let gu = d.move_("GUST").expect("GUST");
         assert_eq!(gu.move_type, "TYPE_FLYING");
+    }
+
+    /// FRLG Deoxys version forme (GetDeoxysStat): battle-ready mons use
+    /// the ATTACK forme base stats 50/180/20/150/180/20, not the table's
+    /// NORMAL values.
+    #[test]
+    fn deoxys_uses_attack_forme_stats() {
+        let d = Pokedex::load();
+        let table = d.species("DEOXYS").unwrap();
+        assert_eq!(
+            (table.base_hp, table.base_atk, table.base_def, table.base_speed, table.base_spatk, table.base_spdef),
+            (50, 150, 50, 150, 150, 50),
+            "species table keeps the NORMAL forme"
+        );
+        // Lv50, IV 0: atk/spa = floor(2*180*50/100)+5 = 185 (the normal
+        // forme's 150 bases would give 155).
+        let m = Mon::new(&d, "DEOXYS", 50, &[]);
+        assert_eq!(m.attack, 185);
+        assert_eq!(m.sp_atk, 185);
+        assert_eq!(m.defense, 25);
+        assert_eq!(m.sp_def, 25);
+        assert_eq!(m.max_hp, 110); // floor(2*50*50/100)+50+10
     }
 
     #[test]

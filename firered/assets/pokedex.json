@@ -55,7 +55,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "IVYSAUR",
@@ -76,7 +77,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "VENUSAUR",
@@ -97,7 +99,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CHARMANDER",
@@ -118,7 +121,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CHARMELEON",
@@ -139,7 +143,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CHARIZARD",
@@ -160,7 +165,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "SQUIRTLE",
@@ -181,7 +187,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "WARTORTLE",
@@ -202,7 +209,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "BLASTOISE",
@@ -223,7 +231,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CATERPIE",
@@ -244,7 +253,8 @@
     "SHIELD_DUST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "METAPOD",
@@ -265,7 +275,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BUTTERFREE",
@@ -286,7 +297,8 @@
     "COMPOUND_EYES",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WEEDLE",
@@ -307,7 +319,8 @@
     "SHIELD_DUST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "KAKUNA",
@@ -328,7 +341,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BEEDRILL",
@@ -349,7 +363,8 @@
     "SWARM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PIDGEY",
@@ -370,7 +385,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PIDGEOTTO",
@@ -391,7 +407,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PIDGEOT",
@@ -412,7 +429,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RATTATA",
@@ -433,7 +451,8 @@
     "RUN_AWAY",
     "GUTS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RATICATE",
@@ -454,7 +473,8 @@
     "RUN_AWAY",
     "GUTS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SPEAROW",
@@ -475,7 +495,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FEAROW",
@@ -496,7 +517,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "EKANS",
@@ -517,7 +539,8 @@
     "INTIMIDATE",
     "SHED_SKIN"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ARBOK",
@@ -538,7 +561,8 @@
     "INTIMIDATE",
     "SHED_SKIN"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PIKACHU",
@@ -559,7 +583,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RAICHU",
@@ -580,7 +605,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SANDSHREW",
@@ -601,7 +627,8 @@
     "SAND_VEIL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SANDSLASH",
@@ -622,7 +649,8 @@
     "SAND_VEIL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NIDORAN_F",
@@ -643,7 +671,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 254
+   "gender_ratio": 254,
+   "base_friendship": 70
   },
   {
    "name": "NIDORINA",
@@ -664,7 +693,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "NIDOQUEEN",
@@ -685,7 +715,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "NIDORAN_M",
@@ -706,7 +737,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 0
+   "gender_ratio": 0,
+   "base_friendship": 70
   },
   {
    "name": "NIDORINO",
@@ -727,7 +759,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "NIDOKING",
@@ -748,7 +781,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "CLEFAIRY",
@@ -769,7 +803,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 140
   },
   {
    "name": "CLEFABLE",
@@ -790,7 +825,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 140
   },
   {
    "name": "VULPIX",
@@ -811,7 +847,8 @@
     "FLASH_FIRE",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "NINETALES",
@@ -832,7 +869,8 @@
     "FLASH_FIRE",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "JIGGLYPUFF",
@@ -853,7 +891,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "WIGGLYTUFF",
@@ -874,7 +913,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "ZUBAT",
@@ -895,7 +935,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GOLBAT",
@@ -916,7 +957,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ODDISH",
@@ -937,7 +979,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GLOOM",
@@ -958,7 +1001,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VILEPLUME",
@@ -979,7 +1023,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PARAS",
@@ -1000,7 +1045,8 @@
     "EFFECT_SPORE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PARASECT",
@@ -1021,7 +1067,8 @@
     "EFFECT_SPORE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VENONAT",
@@ -1042,7 +1089,8 @@
     "COMPOUND_EYES",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VENOMOTH",
@@ -1063,7 +1111,8 @@
     "SHIELD_DUST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DIGLETT",
@@ -1084,7 +1133,8 @@
     "SAND_VEIL",
     "ARENA_TRAP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DUGTRIO",
@@ -1105,7 +1155,8 @@
     "SAND_VEIL",
     "ARENA_TRAP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MEOWTH",
@@ -1126,7 +1177,8 @@
     "PICKUP",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PERSIAN",
@@ -1147,7 +1199,8 @@
     "LIMBER",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PSYDUCK",
@@ -1168,7 +1221,8 @@
     "DAMP",
     "CLOUD_NINE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GOLDUCK",
@@ -1189,7 +1243,8 @@
     "DAMP",
     "CLOUD_NINE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MANKEY",
@@ -1210,7 +1265,8 @@
     "VITAL_SPIRIT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PRIMEAPE",
@@ -1231,7 +1287,8 @@
     "VITAL_SPIRIT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GROWLITHE",
@@ -1252,7 +1309,8 @@
     "INTIMIDATE",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "ARCANINE",
@@ -1273,7 +1331,8 @@
     "INTIMIDATE",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "POLIWAG",
@@ -1294,7 +1353,8 @@
     "WATER_ABSORB",
     "DAMP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "POLIWHIRL",
@@ -1315,7 +1375,8 @@
     "WATER_ABSORB",
     "DAMP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "POLIWRATH",
@@ -1336,7 +1397,8 @@
     "WATER_ABSORB",
     "DAMP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ABRA",
@@ -1357,7 +1419,8 @@
     "SYNCHRONIZE",
     "INNER_FOCUS"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "KADABRA",
@@ -1378,7 +1441,8 @@
     "SYNCHRONIZE",
     "INNER_FOCUS"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "ALAKAZAM",
@@ -1399,7 +1463,8 @@
     "SYNCHRONIZE",
     "INNER_FOCUS"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MACHOP",
@@ -1420,7 +1485,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MACHOKE",
@@ -1441,7 +1507,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MACHAMP",
@@ -1462,7 +1529,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "BELLSPROUT",
@@ -1483,7 +1551,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WEEPINBELL",
@@ -1504,7 +1573,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VICTREEBEL",
@@ -1525,7 +1595,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TENTACOOL",
@@ -1546,7 +1617,8 @@
     "CLEAR_BODY",
     "LIQUID_OOZE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TENTACRUEL",
@@ -1567,7 +1639,8 @@
     "CLEAR_BODY",
     "LIQUID_OOZE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GEODUDE",
@@ -1588,7 +1661,8 @@
     "ROCK_HEAD",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GRAVELER",
@@ -1609,7 +1683,8 @@
     "ROCK_HEAD",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GOLEM",
@@ -1630,7 +1705,8 @@
     "ROCK_HEAD",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PONYTA",
@@ -1651,7 +1727,8 @@
     "RUN_AWAY",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RAPIDASH",
@@ -1672,7 +1749,8 @@
     "RUN_AWAY",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SLOWPOKE",
@@ -1693,7 +1771,8 @@
     "OBLIVIOUS",
     "OWN_TEMPO"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SLOWBRO",
@@ -1714,7 +1793,8 @@
     "OBLIVIOUS",
     "OWN_TEMPO"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAGNEMITE",
@@ -1735,7 +1815,8 @@
     "MAGNET_PULL",
     "STURDY"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "MAGNETON",
@@ -1756,7 +1837,8 @@
     "MAGNET_PULL",
     "STURDY"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "FARFETCHD",
@@ -1777,7 +1859,8 @@
     "KEEN_EYE",
     "INNER_FOCUS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DODUO",
@@ -1798,7 +1881,8 @@
     "RUN_AWAY",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DODRIO",
@@ -1819,7 +1903,8 @@
     "RUN_AWAY",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SEEL",
@@ -1840,7 +1925,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DEWGONG",
@@ -1861,7 +1947,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GRIMER",
@@ -1882,7 +1969,8 @@
     "STENCH",
     "STICKY_HOLD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MUK",
@@ -1903,7 +1991,8 @@
     "STENCH",
     "STICKY_HOLD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SHELLDER",
@@ -1924,7 +2013,8 @@
     "SHELL_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CLOYSTER",
@@ -1945,7 +2035,8 @@
     "SHELL_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GASTLY",
@@ -1966,7 +2057,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HAUNTER",
@@ -1987,7 +2079,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GENGAR",
@@ -2008,7 +2101,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ONIX",
@@ -2029,7 +2123,8 @@
     "ROCK_HEAD",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DROWZEE",
@@ -2050,7 +2145,8 @@
     "INSOMNIA",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HYPNO",
@@ -2071,7 +2167,8 @@
     "INSOMNIA",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "KRABBY",
@@ -2092,7 +2189,8 @@
     "HYPER_CUTTER",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "KINGLER",
@@ -2113,7 +2211,8 @@
     "HYPER_CUTTER",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VOLTORB",
@@ -2134,7 +2233,8 @@
     "SOUNDPROOF",
     "STATIC"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "ELECTRODE",
@@ -2155,7 +2255,8 @@
     "SOUNDPROOF",
     "STATIC"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "EXEGGCUTE",
@@ -2176,7 +2277,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "EXEGGUTOR",
@@ -2197,7 +2299,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CUBONE",
@@ -2218,7 +2321,8 @@
     "ROCK_HEAD",
     "LIGHTNING_ROD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAROWAK",
@@ -2239,7 +2343,8 @@
     "ROCK_HEAD",
     "LIGHTNING_ROD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HITMONLEE",
@@ -2260,7 +2365,8 @@
     "LIMBER",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "HITMONCHAN",
@@ -2281,7 +2387,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "LICKITUNG",
@@ -2302,7 +2409,8 @@
     "OWN_TEMPO",
     "OBLIVIOUS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "KOFFING",
@@ -2323,7 +2431,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WEEZING",
@@ -2344,7 +2453,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RHYHORN",
@@ -2365,7 +2475,8 @@
     "LIGHTNING_ROD",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RHYDON",
@@ -2386,7 +2497,8 @@
     "LIGHTNING_ROD",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CHANSEY",
@@ -2407,7 +2519,8 @@
     "NATURAL_CURE",
     "SERENE_GRACE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 140
   },
   {
    "name": "TANGELA",
@@ -2428,7 +2541,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "KANGASKHAN",
@@ -2449,7 +2563,8 @@
     "EARLY_BIRD",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "HORSEA",
@@ -2470,7 +2585,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SEADRA",
@@ -2491,7 +2607,8 @@
     "POISON_POINT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GOLDEEN",
@@ -2512,7 +2629,8 @@
     "SWIFT_SWIM",
     "WATER_VEIL"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SEAKING",
@@ -2533,7 +2651,8 @@
     "SWIFT_SWIM",
     "WATER_VEIL"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "STARYU",
@@ -2554,7 +2673,8 @@
     "ILLUMINATE",
     "NATURAL_CURE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "STARMIE",
@@ -2575,7 +2695,8 @@
     "ILLUMINATE",
     "NATURAL_CURE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "MR_MIME",
@@ -2596,7 +2717,8 @@
     "SOUNDPROOF",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SCYTHER",
@@ -2617,7 +2739,8 @@
     "SWARM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "JYNX",
@@ -2638,7 +2761,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "ELECTABUZZ",
@@ -2659,7 +2783,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MAGMAR",
@@ -2680,7 +2805,8 @@
     "FLAME_BODY",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "PINSIR",
@@ -2701,7 +2827,8 @@
     "HYPER_CUTTER",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TAUROS",
@@ -2722,7 +2849,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "MAGIKARP",
@@ -2743,7 +2871,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GYARADOS",
@@ -2764,7 +2893,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LAPRAS",
@@ -2785,7 +2915,8 @@
     "WATER_ABSORB",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DITTO",
@@ -2806,7 +2937,8 @@
     "LIMBER",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "EEVEE",
@@ -2827,7 +2959,8 @@
     "RUN_AWAY",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "VAPOREON",
@@ -2848,7 +2981,8 @@
     "WATER_ABSORB",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "JOLTEON",
@@ -2869,7 +3003,8 @@
     "VOLT_ABSORB",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "FLAREON",
@@ -2890,7 +3025,8 @@
     "FLASH_FIRE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "PORYGON",
@@ -2911,7 +3047,8 @@
     "TRACE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "OMANYTE",
@@ -2932,7 +3069,8 @@
     "SWIFT_SWIM",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "OMASTAR",
@@ -2953,7 +3091,8 @@
     "SWIFT_SWIM",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "KABUTO",
@@ -2974,7 +3113,8 @@
     "SWIFT_SWIM",
     "BATTLE_ARMOR"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "KABUTOPS",
@@ -2995,7 +3135,8 @@
     "SWIFT_SWIM",
     "BATTLE_ARMOR"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "AERODACTYL",
@@ -3016,7 +3157,8 @@
     "ROCK_HEAD",
     "PRESSURE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "SNORLAX",
@@ -3037,7 +3179,8 @@
     "IMMUNITY",
     "THICK_FAT"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "ARTICUNO",
@@ -3058,7 +3201,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "ZAPDOS",
@@ -3079,7 +3223,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "MOLTRES",
@@ -3100,7 +3245,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "DRATINI",
@@ -3121,7 +3267,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "DRAGONAIR",
@@ -3142,7 +3289,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "DRAGONITE",
@@ -3163,7 +3311,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "MEWTWO",
@@ -3184,7 +3333,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "MEW",
@@ -3205,7 +3355,8 @@
     "SYNCHRONIZE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 100
   },
   {
    "name": "CHIKORITA",
@@ -3226,7 +3377,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "BAYLEEF",
@@ -3247,7 +3399,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "MEGANIUM",
@@ -3268,7 +3421,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CYNDAQUIL",
@@ -3289,7 +3443,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "QUILAVA",
@@ -3310,7 +3465,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "TYPHLOSION",
@@ -3331,7 +3487,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "TOTODILE",
@@ -3352,7 +3509,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CROCONAW",
@@ -3373,7 +3531,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "FERALIGATR",
@@ -3394,7 +3553,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "SENTRET",
@@ -3415,7 +3575,8 @@
     "RUN_AWAY",
     "KEEN_EYE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FURRET",
@@ -3436,7 +3597,8 @@
     "RUN_AWAY",
     "KEEN_EYE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HOOTHOOT",
@@ -3457,7 +3619,8 @@
     "INSOMNIA",
     "KEEN_EYE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NOCTOWL",
@@ -3478,7 +3641,8 @@
     "INSOMNIA",
     "KEEN_EYE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LEDYBA",
@@ -3499,7 +3663,8 @@
     "SWARM",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LEDIAN",
@@ -3520,7 +3685,8 @@
     "SWARM",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SPINARAK",
@@ -3541,7 +3707,8 @@
     "SWARM",
     "INSOMNIA"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ARIADOS",
@@ -3562,7 +3729,8 @@
     "SWARM",
     "INSOMNIA"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CROBAT",
@@ -3583,7 +3751,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CHINCHOU",
@@ -3604,7 +3773,8 @@
     "VOLT_ABSORB",
     "ILLUMINATE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LANTURN",
@@ -3625,7 +3795,8 @@
     "VOLT_ABSORB",
     "ILLUMINATE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PICHU",
@@ -3646,7 +3817,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CLEFFA",
@@ -3667,7 +3839,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 140
   },
   {
    "name": "IGGLYBUFF",
@@ -3688,7 +3861,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "TOGEPI",
@@ -3709,7 +3883,8 @@
     "HUSTLE",
     "SERENE_GRACE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "TOGETIC",
@@ -3730,7 +3905,8 @@
     "HUSTLE",
     "SERENE_GRACE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "NATU",
@@ -3751,7 +3927,8 @@
     "SYNCHRONIZE",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "XATU",
@@ -3772,7 +3949,8 @@
     "SYNCHRONIZE",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAREEP",
@@ -3793,7 +3971,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FLAAFFY",
@@ -3814,7 +3993,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "AMPHAROS",
@@ -3835,7 +4015,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BELLOSSOM",
@@ -3856,7 +4037,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MARILL",
@@ -3877,7 +4059,8 @@
     "THICK_FAT",
     "HUGE_POWER"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "AZUMARILL",
@@ -3898,7 +4081,8 @@
     "THICK_FAT",
     "HUGE_POWER"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SUDOWOODO",
@@ -3919,7 +4103,8 @@
     "STURDY",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "POLITOED",
@@ -3940,7 +4125,8 @@
     "WATER_ABSORB",
     "DAMP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HOPPIP",
@@ -3961,7 +4147,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SKIPLOOM",
@@ -3982,7 +4169,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "JUMPLUFF",
@@ -4003,7 +4191,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "AIPOM",
@@ -4024,7 +4213,8 @@
     "RUN_AWAY",
     "PICKUP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SUNKERN",
@@ -4045,7 +4235,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SUNFLORA",
@@ -4066,7 +4257,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "YANMA",
@@ -4087,7 +4279,8 @@
     "SPEED_BOOST",
     "COMPOUND_EYES"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WOOPER",
@@ -4108,7 +4301,8 @@
     "DAMP",
     "WATER_ABSORB"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "QUAGSIRE",
@@ -4129,7 +4323,8 @@
     "DAMP",
     "WATER_ABSORB"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ESPEON",
@@ -4150,7 +4345,8 @@
     "SYNCHRONIZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "UMBREON",
@@ -4171,7 +4367,8 @@
     "SYNCHRONIZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 35
   },
   {
    "name": "MURKROW",
@@ -4192,7 +4389,8 @@
     "INSOMNIA",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SLOWKING",
@@ -4213,7 +4411,8 @@
     "OBLIVIOUS",
     "OWN_TEMPO"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MISDREAVUS",
@@ -4234,7 +4433,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "UNOWN",
@@ -4255,7 +4455,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "WOBBUFFET",
@@ -4276,7 +4477,8 @@
     "SHADOW_TAG",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GIRAFARIG",
@@ -4297,7 +4499,8 @@
     "INNER_FOCUS",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PINECO",
@@ -4318,7 +4521,8 @@
     "STURDY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FORRETRESS",
@@ -4339,7 +4543,8 @@
     "STURDY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DUNSPARCE",
@@ -4360,7 +4565,8 @@
     "SERENE_GRACE",
     "RUN_AWAY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GLIGAR",
@@ -4381,7 +4587,8 @@
     "HYPER_CUTTER",
     "SAND_VEIL"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "STEELIX",
@@ -4402,7 +4609,8 @@
     "ROCK_HEAD",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SNUBBULL",
@@ -4423,7 +4631,8 @@
     "INTIMIDATE",
     "RUN_AWAY"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "GRANBULL",
@@ -4444,7 +4653,8 @@
     "INTIMIDATE",
     "INTIMIDATE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "QWILFISH",
@@ -4465,7 +4675,8 @@
     "POISON_POINT",
     "SWIFT_SWIM"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SCIZOR",
@@ -4486,7 +4697,8 @@
     "SWARM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SHUCKLE",
@@ -4507,7 +4719,8 @@
     "STURDY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HERACROSS",
@@ -4528,7 +4741,8 @@
     "SWARM",
     "GUTS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SNEASEL",
@@ -4549,7 +4763,8 @@
     "INNER_FOCUS",
     "KEEN_EYE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "TEDDIURSA",
@@ -4570,7 +4785,8 @@
     "PICKUP",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "URSARING",
@@ -4591,7 +4807,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SLUGMA",
@@ -4612,7 +4829,8 @@
     "MAGMA_ARMOR",
     "FLAME_BODY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAGCARGO",
@@ -4633,7 +4851,8 @@
     "MAGMA_ARMOR",
     "FLAME_BODY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SWINUB",
@@ -4654,7 +4873,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PILOSWINE",
@@ -4675,7 +4895,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CORSOLA",
@@ -4696,7 +4917,8 @@
     "HUSTLE",
     "NATURAL_CURE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "REMORAID",
@@ -4717,7 +4939,8 @@
     "HUSTLE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "OCTILLERY",
@@ -4738,7 +4961,8 @@
     "SUCTION_CUPS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DELIBIRD",
@@ -4759,7 +4983,8 @@
     "VITAL_SPIRIT",
     "HUSTLE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MANTINE",
@@ -4780,7 +5005,8 @@
     "SWIFT_SWIM",
     "WATER_ABSORB"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SKARMORY",
@@ -4801,7 +5027,8 @@
     "KEEN_EYE",
     "STURDY"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HOUNDOUR",
@@ -4822,7 +5049,8 @@
     "EARLY_BIRD",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "HOUNDOOM",
@@ -4843,7 +5071,8 @@
     "EARLY_BIRD",
     "FLASH_FIRE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "KINGDRA",
@@ -4864,7 +5093,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PHANPY",
@@ -4885,7 +5115,8 @@
     "PICKUP",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DONPHAN",
@@ -4906,7 +5137,8 @@
     "STURDY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PORYGON2",
@@ -4927,7 +5159,8 @@
     "TRACE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "STANTLER",
@@ -4948,7 +5181,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SMEARGLE",
@@ -4969,7 +5203,8 @@
     "OWN_TEMPO",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TYROGUE",
@@ -4990,7 +5225,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "HITMONTOP",
@@ -5011,7 +5247,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "SMOOCHUM",
@@ -5032,7 +5269,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "ELEKID",
@@ -5053,7 +5291,8 @@
     "STATIC",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MAGBY",
@@ -5074,7 +5313,8 @@
     "FLAME_BODY",
     "NONE"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "MILTANK",
@@ -5095,7 +5335,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "BLISSEY",
@@ -5116,7 +5357,8 @@
     "NATURAL_CURE",
     "SERENE_GRACE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 140
   },
   {
    "name": "RAIKOU",
@@ -5137,7 +5379,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "ENTEI",
@@ -5158,7 +5401,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "SUICUNE",
@@ -5179,7 +5423,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "LARVITAR",
@@ -5200,7 +5445,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "PUPITAR",
@@ -5221,7 +5467,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "TYRANITAR",
@@ -5242,7 +5489,8 @@
     "SAND_STREAM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "LUGIA",
@@ -5263,7 +5511,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "HO_OH",
@@ -5284,7 +5533,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "CELEBI",
@@ -5305,7 +5555,8 @@
     "NATURAL_CURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 100
   },
   {
    "name": "TREECKO",
@@ -5326,7 +5577,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "GROVYLE",
@@ -5347,7 +5599,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "SCEPTILE",
@@ -5368,7 +5621,8 @@
     "OVERGROW",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "TORCHIC",
@@ -5389,7 +5643,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "COMBUSKEN",
@@ -5410,7 +5665,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "BLAZIKEN",
@@ -5431,7 +5687,8 @@
     "BLAZE",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "MUDKIP",
@@ -5452,7 +5709,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "MARSHTOMP",
@@ -5473,7 +5731,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "SWAMPERT",
@@ -5494,7 +5753,8 @@
     "TORRENT",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "POOCHYENA",
@@ -5515,7 +5775,8 @@
     "RUN_AWAY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MIGHTYENA",
@@ -5536,7 +5797,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ZIGZAGOON",
@@ -5557,7 +5819,8 @@
     "PICKUP",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LINOONE",
@@ -5578,7 +5841,8 @@
     "PICKUP",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WURMPLE",
@@ -5599,7 +5863,8 @@
     "SHIELD_DUST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SILCOON",
@@ -5620,7 +5885,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BEAUTIFLY",
@@ -5641,7 +5907,8 @@
     "SWARM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CASCOON",
@@ -5662,7 +5929,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DUSTOX",
@@ -5683,7 +5951,8 @@
     "SHIELD_DUST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LOTAD",
@@ -5704,7 +5973,8 @@
     "SWIFT_SWIM",
     "RAIN_DISH"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LOMBRE",
@@ -5725,7 +5995,8 @@
     "SWIFT_SWIM",
     "RAIN_DISH"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LUDICOLO",
@@ -5746,7 +6017,8 @@
     "SWIFT_SWIM",
     "RAIN_DISH"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SEEDOT",
@@ -5767,7 +6039,8 @@
     "CHLOROPHYLL",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NUZLEAF",
@@ -5788,7 +6061,8 @@
     "CHLOROPHYLL",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SHIFTRY",
@@ -5809,7 +6083,8 @@
     "CHLOROPHYLL",
     "EARLY_BIRD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NINCADA",
@@ -5830,7 +6105,8 @@
     "COMPOUND_EYES",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NINJASK",
@@ -5851,7 +6127,8 @@
     "SPEED_BOOST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SHEDINJA",
@@ -5872,7 +6149,8 @@
     "WONDER_GUARD",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "TAILLOW",
@@ -5893,7 +6171,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SWELLOW",
@@ -5914,7 +6193,8 @@
     "GUTS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SHROOMISH",
@@ -5935,7 +6215,8 @@
     "EFFECT_SPORE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BRELOOM",
@@ -5956,7 +6237,8 @@
     "EFFECT_SPORE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SPINDA",
@@ -5977,7 +6259,8 @@
     "OWN_TEMPO",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WINGULL",
@@ -5998,7 +6281,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PELIPPER",
@@ -6019,7 +6303,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SURSKIT",
@@ -6040,7 +6325,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MASQUERAIN",
@@ -6061,7 +6347,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WAILMER",
@@ -6082,7 +6369,8 @@
     "WATER_VEIL",
     "OBLIVIOUS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WAILORD",
@@ -6103,7 +6391,8 @@
     "WATER_VEIL",
     "OBLIVIOUS"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SKITTY",
@@ -6124,7 +6413,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "DELCATTY",
@@ -6145,7 +6435,8 @@
     "CUTE_CHARM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "KECLEON",
@@ -6166,7 +6457,8 @@
     "COLOR_CHANGE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "BALTOY",
@@ -6187,7 +6479,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "CLAYDOL",
@@ -6208,7 +6501,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "NOSEPASS",
@@ -6229,7 +6523,8 @@
     "STURDY",
     "MAGNET_PULL"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TORKOAL",
@@ -6250,7 +6545,8 @@
     "WHITE_SMOKE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SABLEYE",
@@ -6271,7 +6567,8 @@
     "KEEN_EYE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "BARBOACH",
@@ -6292,7 +6589,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WHISCASH",
@@ -6313,7 +6611,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LUVDISC",
@@ -6334,7 +6633,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "CORPHISH",
@@ -6355,7 +6655,8 @@
     "HYPER_CUTTER",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CRAWDAUNT",
@@ -6376,7 +6677,8 @@
     "HYPER_CUTTER",
     "SHELL_ARMOR"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FEEBAS",
@@ -6397,7 +6699,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MILOTIC",
@@ -6418,7 +6721,8 @@
     "MARVEL_SCALE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CARVANHA",
@@ -6439,7 +6743,8 @@
     "ROUGH_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SHARPEDO",
@@ -6460,7 +6765,8 @@
     "ROUGH_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "TRAPINCH",
@@ -6481,7 +6787,8 @@
     "HYPER_CUTTER",
     "ARENA_TRAP"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VIBRAVA",
@@ -6502,7 +6809,8 @@
     "LEVITATE",
     "LEVITATE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "FLYGON",
@@ -6523,7 +6831,8 @@
     "LEVITATE",
     "LEVITATE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAKUHITA",
@@ -6544,7 +6853,8 @@
     "THICK_FAT",
     "GUTS"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "HARIYAMA",
@@ -6565,7 +6875,8 @@
     "THICK_FAT",
     "GUTS"
    ],
-   "gender_ratio": 63
+   "gender_ratio": 63,
+   "base_friendship": 70
   },
   {
    "name": "ELECTRIKE",
@@ -6586,7 +6897,8 @@
     "STATIC",
     "LIGHTNING_ROD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MANECTRIC",
@@ -6607,7 +6919,8 @@
     "STATIC",
     "LIGHTNING_ROD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "NUMEL",
@@ -6628,7 +6941,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CAMERUPT",
@@ -6649,7 +6963,8 @@
     "MAGMA_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SPHEAL",
@@ -6670,7 +6985,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SEALEO",
@@ -6691,7 +7007,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WALREIN",
@@ -6712,7 +7029,8 @@
     "THICK_FAT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CACNEA",
@@ -6733,7 +7051,8 @@
     "SAND_VEIL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "CACTURNE",
@@ -6754,7 +7073,8 @@
     "SAND_VEIL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SNORUNT",
@@ -6775,7 +7095,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GLALIE",
@@ -6796,7 +7117,8 @@
     "INNER_FOCUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LUNATONE",
@@ -6817,7 +7139,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "SOLROCK",
@@ -6838,7 +7161,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "AZURILL",
@@ -6859,7 +7183,8 @@
     "THICK_FAT",
     "HUGE_POWER"
    ],
-   "gender_ratio": 191
+   "gender_ratio": 191,
+   "base_friendship": 70
   },
   {
    "name": "SPOINK",
@@ -6880,7 +7205,8 @@
     "THICK_FAT",
     "OWN_TEMPO"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GRUMPIG",
@@ -6901,7 +7227,8 @@
     "THICK_FAT",
     "OWN_TEMPO"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "PLUSLE",
@@ -6922,7 +7249,8 @@
     "PLUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MINUN",
@@ -6943,7 +7271,8 @@
     "MINUS",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MAWILE",
@@ -6964,7 +7293,8 @@
     "HYPER_CUTTER",
     "INTIMIDATE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MEDITITE",
@@ -6985,7 +7315,8 @@
     "PURE_POWER",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "MEDICHAM",
@@ -7006,7 +7337,8 @@
     "PURE_POWER",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SWABLU",
@@ -7027,7 +7359,8 @@
     "NATURAL_CURE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ALTARIA",
@@ -7048,7 +7381,8 @@
     "NATURAL_CURE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WYNAUT",
@@ -7069,7 +7403,8 @@
     "SHADOW_TAG",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "DUSKULL",
@@ -7090,7 +7425,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "DUSCLOPS",
@@ -7111,7 +7447,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "ROSELIA",
@@ -7132,7 +7469,8 @@
     "NATURAL_CURE",
     "POISON_POINT"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SLAKOTH",
@@ -7153,7 +7491,8 @@
     "TRUANT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VIGOROTH",
@@ -7174,7 +7513,8 @@
     "VITAL_SPIRIT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SLAKING",
@@ -7195,7 +7535,8 @@
     "TRUANT",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GULPIN",
@@ -7216,7 +7557,8 @@
     "LIQUID_OOZE",
     "STICKY_HOLD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "SWALOT",
@@ -7237,7 +7579,8 @@
     "LIQUID_OOZE",
     "STICKY_HOLD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "TROPIUS",
@@ -7258,7 +7601,8 @@
     "CHLOROPHYLL",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "WHISMUR",
@@ -7279,7 +7623,8 @@
     "SOUNDPROOF",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "LOUDRED",
@@ -7300,7 +7645,8 @@
     "SOUNDPROOF",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "EXPLOUD",
@@ -7321,7 +7667,8 @@
     "SOUNDPROOF",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "CLAMPERL",
@@ -7342,7 +7689,8 @@
     "SHELL_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "HUNTAIL",
@@ -7363,7 +7711,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "GOREBYSS",
@@ -7384,7 +7733,8 @@
     "SWIFT_SWIM",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ABSOL",
@@ -7405,7 +7755,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SHUPPET",
@@ -7426,7 +7777,8 @@
     "INSOMNIA",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "BANETTE",
@@ -7447,7 +7799,8 @@
     "INSOMNIA",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SEVIPER",
@@ -7468,7 +7821,8 @@
     "SHED_SKIN",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "ZANGOOSE",
@@ -7489,7 +7843,8 @@
     "IMMUNITY",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "RELICANTH",
@@ -7510,7 +7865,8 @@
     "SWIFT_SWIM",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "ARON",
@@ -7531,7 +7887,8 @@
     "STURDY",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "LAIRON",
@@ -7552,7 +7909,8 @@
     "STURDY",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "AGGRON",
@@ -7573,7 +7931,8 @@
     "STURDY",
     "ROCK_HEAD"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "CASTFORM",
@@ -7594,7 +7953,8 @@
     "FORECAST",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   },
   {
    "name": "VOLBEAT",
@@ -7615,7 +7975,8 @@
     "ILLUMINATE",
     "SWARM"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "ILLUMISE",
@@ -7636,7 +7997,8 @@
     "OBLIVIOUS",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 70
   },
   {
    "name": "LILEEP",
@@ -7657,7 +8019,8 @@
     "SUCTION_CUPS",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "CRADILY",
@@ -7678,7 +8041,8 @@
     "SUCTION_CUPS",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "ANORITH",
@@ -7699,7 +8063,8 @@
     "BATTLE_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "ARMALDO",
@@ -7720,7 +8085,8 @@
     "BATTLE_ARMOR",
     "NONE"
    ],
-   "gender_ratio": 31
+   "gender_ratio": 31,
+   "base_friendship": 70
   },
   {
    "name": "RALTS",
@@ -7741,7 +8107,8 @@
     "SYNCHRONIZE",
     "TRACE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "KIRLIA",
@@ -7762,7 +8129,8 @@
     "SYNCHRONIZE",
     "TRACE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "GARDEVOIR",
@@ -7783,7 +8151,8 @@
     "SYNCHRONIZE",
     "TRACE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "BAGON",
@@ -7804,7 +8173,8 @@
     "ROCK_HEAD",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SHELGON",
@@ -7825,7 +8195,8 @@
     "ROCK_HEAD",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "SALAMENCE",
@@ -7846,7 +8217,8 @@
     "INTIMIDATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 35
   },
   {
    "name": "BELDUM",
@@ -7867,7 +8239,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "METANG",
@@ -7888,7 +8261,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "METAGROSS",
@@ -7909,7 +8283,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "REGIROCK",
@@ -7930,7 +8305,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "REGICE",
@@ -7951,7 +8327,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "REGISTEEL",
@@ -7972,7 +8349,8 @@
     "CLEAR_BODY",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 35
   },
   {
    "name": "KYOGRE",
@@ -7993,7 +8371,8 @@
     "DRIZZLE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "GROUDON",
@@ -8014,7 +8393,8 @@
     "DROUGHT",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "RAYQUAZA",
@@ -8035,7 +8415,8 @@
     "AIR_LOCK",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "LATIAS",
@@ -8056,7 +8437,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 90
   },
   {
    "name": "LATIOS",
@@ -8077,7 +8459,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 90
   },
   {
    "name": "JIRACHI",
@@ -8098,7 +8481,8 @@
     "SERENE_GRACE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 100
   },
   {
    "name": "DEOXYS",
@@ -8119,7 +8503,8 @@
     "PRESSURE",
     "NONE"
    ],
-   "gender_ratio": 255
+   "gender_ratio": 255,
+   "base_friendship": 0
   },
   {
    "name": "CHIMECHO",
@@ -8140,7 +8525,8 @@
     "LEVITATE",
     "NONE"
    ],
-   "gender_ratio": 127
+   "gender_ratio": 127,
+   "base_friendship": 70
   }
  ],
  "moves": [
@@ -8156,7 +8542,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "POUND",
@@ -8170,7 +8560,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "KARATE_CHOP",
@@ -8184,7 +8578,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DOUBLE_SLAP",
@@ -8198,7 +8596,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "COMET_PUNCH",
@@ -8212,7 +8614,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MEGA_PUNCH",
@@ -8226,7 +8632,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "PAY_DAY",
@@ -8240,7 +8650,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FIRE_PUNCH",
@@ -8254,7 +8668,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ICE_PUNCH",
@@ -8268,7 +8686,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "THUNDER_PUNCH",
@@ -8282,7 +8704,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SCRATCH",
@@ -8296,7 +8722,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "VICE_GRIP",
@@ -8310,7 +8740,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "GUILLOTINE",
@@ -8324,7 +8758,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "RAZOR_WIND",
@@ -8338,7 +8776,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SWORDS_DANCE",
@@ -8352,7 +8794,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CUT",
@@ -8366,7 +8812,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "GUST",
@@ -8380,7 +8830,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "WING_ATTACK",
@@ -8394,7 +8848,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "WHIRLWIND",
@@ -8408,7 +8866,11 @@
    "priority": -6,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FLY",
@@ -8422,7 +8884,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BIND",
@@ -8436,7 +8902,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SLAM",
@@ -8450,7 +8920,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "VINE_WHIP",
@@ -8464,7 +8938,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "STOMP",
@@ -8478,7 +8956,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DOUBLE_KICK",
@@ -8492,7 +8974,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MEGA_KICK",
@@ -8506,7 +8992,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "JUMP_KICK",
@@ -8520,7 +9010,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ROLLING_KICK",
@@ -8534,7 +9028,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SAND_ATTACK",
@@ -8548,7 +9046,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HEADBUTT",
@@ -8562,7 +9064,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HORN_ATTACK",
@@ -8576,7 +9082,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FURY_ATTACK",
@@ -8590,7 +9100,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "HORN_DRILL",
@@ -8604,7 +9118,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "TACKLE",
@@ -8618,7 +9136,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BODY_SLAM",
@@ -8632,7 +9154,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WRAP",
@@ -8646,7 +9172,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TAKE_DOWN",
@@ -8660,7 +9190,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "THRASH",
@@ -8674,7 +9208,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DOUBLE_EDGE",
@@ -8688,7 +9226,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TAIL_WHIP",
@@ -8702,7 +9244,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "POISON_STING",
@@ -8716,7 +9262,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "TWINEEDLE",
@@ -8730,7 +9280,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PIN_MISSILE",
@@ -8744,7 +9298,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "LEER",
@@ -8758,7 +9316,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BITE",
@@ -8772,7 +9334,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "GROWL",
@@ -8786,7 +9352,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ROAR",
@@ -8800,7 +9370,11 @@
    "priority": -6,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SING",
@@ -8814,7 +9388,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SUPERSONIC",
@@ -8828,7 +9406,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SONIC_BOOM",
@@ -8842,7 +9424,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DISABLE",
@@ -8856,7 +9442,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ACID",
@@ -8870,7 +9460,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "EMBER",
@@ -8884,7 +9478,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FLAMETHROWER",
@@ -8898,7 +9496,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MIST",
@@ -8912,7 +9514,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "WATER_GUN",
@@ -8926,7 +9532,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "HYDRO_PUMP",
@@ -8940,7 +9550,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SURF",
@@ -8954,7 +9568,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ICE_BEAM",
@@ -8968,7 +9586,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BLIZZARD",
@@ -8982,7 +9604,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PSYBEAM",
@@ -8996,7 +9622,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BUBBLE_BEAM",
@@ -9010,7 +9640,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "AURORA_BEAM",
@@ -9024,7 +9658,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HYPER_BEAM",
@@ -9038,7 +9676,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "PECK",
@@ -9052,7 +9694,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DRILL_PECK",
@@ -9066,7 +9712,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SUBMISSION",
@@ -9080,7 +9730,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "LOW_KICK",
@@ -9094,7 +9748,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "COUNTER",
@@ -9108,7 +9766,11 @@
    "priority": -5,
    "protect_affected": false,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SEISMIC_TOSS",
@@ -9122,7 +9784,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "STRENGTH",
@@ -9136,7 +9802,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ABSORB",
@@ -9150,7 +9820,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MEGA_DRAIN",
@@ -9164,7 +9838,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "LEECH_SEED",
@@ -9178,7 +9856,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "GROWTH",
@@ -9192,7 +9874,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "RAZOR_LEAF",
@@ -9206,7 +9892,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SOLAR_BEAM",
@@ -9220,7 +9910,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "POISON_POWDER",
@@ -9234,7 +9928,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "STUN_SPORE",
@@ -9248,7 +9946,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SLEEP_POWDER",
@@ -9262,7 +9964,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PETAL_DANCE",
@@ -9276,7 +9982,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "STRING_SHOT",
@@ -9290,7 +10000,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DRAGON_RAGE",
@@ -9304,7 +10018,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FIRE_SPIN",
@@ -9318,7 +10036,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "THUNDER_SHOCK",
@@ -9332,7 +10054,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "THUNDERBOLT",
@@ -9346,7 +10072,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "THUNDER_WAVE",
@@ -9360,7 +10090,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "THUNDER",
@@ -9374,7 +10108,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ROCK_THROW",
@@ -9388,7 +10126,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "EARTHQUAKE",
@@ -9402,7 +10144,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FISSURE",
@@ -9416,7 +10162,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DIG",
@@ -9430,7 +10180,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TOXIC",
@@ -9444,7 +10198,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "CONFUSION",
@@ -9458,7 +10216,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PSYCHIC",
@@ -9472,7 +10234,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HYPNOSIS",
@@ -9486,7 +10252,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MEDITATE",
@@ -9500,7 +10270,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "AGILITY",
@@ -9514,7 +10288,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "QUICK_ATTACK",
@@ -9528,7 +10306,11 @@
    "priority": 1,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "RAGE",
@@ -9542,7 +10324,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TELEPORT",
@@ -9556,7 +10342,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "NIGHT_SHADE",
@@ -9570,7 +10360,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MIMIC",
@@ -9584,7 +10378,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SCREECH",
@@ -9598,7 +10396,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DOUBLE_TEAM",
@@ -9612,7 +10414,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "RECOVER",
@@ -9626,7 +10432,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HARDEN",
@@ -9640,7 +10450,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "MINIMIZE",
@@ -9654,7 +10468,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SMOKESCREEN",
@@ -9668,7 +10486,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "CONFUSE_RAY",
@@ -9682,7 +10504,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WITHDRAW",
@@ -9696,7 +10522,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "DEFENSE_CURL",
@@ -9710,7 +10540,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BARRIER",
@@ -9724,7 +10558,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "LIGHT_SCREEN",
@@ -9738,7 +10576,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HAZE",
@@ -9752,7 +10594,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "REFLECT",
@@ -9766,7 +10612,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "FOCUS_ENERGY",
@@ -9780,7 +10630,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BIDE",
@@ -9794,7 +10648,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": true
   },
   {
    "name": "METRONOME",
@@ -9808,7 +10666,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "MIRROR_MOVE",
@@ -9822,7 +10684,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SELF_DESTRUCT",
@@ -9836,7 +10702,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "EGG_BOMB",
@@ -9850,7 +10720,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "LICK",
@@ -9864,7 +10738,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SMOG",
@@ -9878,7 +10756,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SLUDGE",
@@ -9892,7 +10774,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BONE_CLUB",
@@ -9906,7 +10792,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FIRE_BLAST",
@@ -9920,7 +10810,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WATERFALL",
@@ -9934,7 +10828,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CLAMP",
@@ -9948,7 +10846,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SWIFT",
@@ -9962,7 +10864,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SKULL_BASH",
@@ -9976,7 +10882,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SPIKE_CANNON",
@@ -9990,7 +10900,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CONSTRICT",
@@ -10004,7 +10918,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "AMNESIA",
@@ -10018,7 +10936,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "KINESIS",
@@ -10032,7 +10954,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SOFT_BOILED",
@@ -10046,7 +10972,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HI_JUMP_KICK",
@@ -10060,7 +10990,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "GLARE",
@@ -10074,7 +11008,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DREAM_EATER",
@@ -10088,7 +11026,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "POISON_GAS",
@@ -10102,7 +11044,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BARRAGE",
@@ -10116,7 +11062,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "LEECH_LIFE",
@@ -10130,7 +11080,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "LOVELY_KISS",
@@ -10144,7 +11098,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SKY_ATTACK",
@@ -10158,7 +11116,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TRANSFORM",
@@ -10172,7 +11134,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BUBBLE",
@@ -10186,7 +11152,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DIZZY_PUNCH",
@@ -10200,7 +11170,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SPORE",
@@ -10214,7 +11188,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FLASH",
@@ -10228,7 +11206,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PSYWAVE",
@@ -10242,7 +11224,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SPLASH",
@@ -10256,7 +11242,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ACID_ARMOR",
@@ -10270,7 +11260,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CRABHAMMER",
@@ -10284,7 +11278,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "EXPLOSION",
@@ -10298,7 +11296,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FURY_SWIPES",
@@ -10312,7 +11314,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BONEMERANG",
@@ -10326,7 +11332,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "REST",
@@ -10340,7 +11350,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ROCK_SLIDE",
@@ -10354,7 +11368,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HYPER_FANG",
@@ -10368,7 +11386,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SHARPEN",
@@ -10382,7 +11404,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CONVERSION",
@@ -10396,7 +11422,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TRI_ATTACK",
@@ -10410,7 +11440,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SUPER_FANG",
@@ -10424,7 +11458,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SLASH",
@@ -10438,7 +11476,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SUBSTITUTE",
@@ -10452,7 +11494,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "STRUGGLE",
@@ -10466,7 +11512,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SKETCH",
@@ -10480,7 +11530,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TRIPLE_KICK",
@@ -10494,7 +11548,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "THIEF",
@@ -10508,7 +11566,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SPIDER_WEB",
@@ -10522,7 +11584,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MIND_READER",
@@ -10536,7 +11602,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "NIGHTMARE",
@@ -10550,7 +11620,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FLAME_WHEEL",
@@ -10564,7 +11638,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SNORE",
@@ -10578,7 +11656,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CURSE",
@@ -10592,7 +11674,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "FLAIL",
@@ -10606,7 +11692,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CONVERSION_2",
@@ -10620,7 +11710,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "AEROBLAST",
@@ -10634,7 +11728,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "COTTON_SPORE",
@@ -10648,7 +11746,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "REVERSAL",
@@ -10662,7 +11764,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SPITE",
@@ -10676,7 +11782,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "POWDER_SNOW",
@@ -10690,7 +11800,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PROTECT",
@@ -10704,7 +11818,11 @@
    "priority": 3,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "MACH_PUNCH",
@@ -10718,7 +11836,11 @@
    "priority": 1,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SCARY_FACE",
@@ -10732,7 +11854,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FAINT_ATTACK",
@@ -10746,7 +11872,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SWEET_KISS",
@@ -10760,7 +11890,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BELLY_DRUM",
@@ -10774,7 +11908,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SLUDGE_BOMB",
@@ -10788,7 +11926,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MUD_SLAP",
@@ -10802,7 +11944,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "OCTAZOOKA",
@@ -10816,7 +11962,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SPIKES",
@@ -10830,7 +11980,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ZAP_CANNON",
@@ -10844,7 +11998,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FORESIGHT",
@@ -10858,7 +12016,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DESTINY_BOND",
@@ -10872,7 +12034,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "PERISH_SONG",
@@ -10886,7 +12052,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ICY_WIND",
@@ -10900,7 +12070,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DETECT",
@@ -10914,7 +12088,11 @@
    "priority": 3,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BONE_RUSH",
@@ -10928,7 +12106,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "LOCK_ON",
@@ -10942,7 +12124,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "OUTRAGE",
@@ -10956,7 +12142,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SANDSTORM",
@@ -10970,7 +12160,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "GIGA_DRAIN",
@@ -10984,7 +12178,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ENDURE",
@@ -10998,7 +12196,11 @@
    "priority": 3,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CHARM",
@@ -11012,7 +12214,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ROLLOUT",
@@ -11026,7 +12232,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FALSE_SWIPE",
@@ -11040,7 +12250,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SWAGGER",
@@ -11054,7 +12268,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MILK_DRINK",
@@ -11068,7 +12286,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SPARK",
@@ -11082,7 +12304,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FURY_CUTTER",
@@ -11096,7 +12322,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "STEEL_WING",
@@ -11110,7 +12340,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MEAN_LOOK",
@@ -11124,7 +12358,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ATTRACT",
@@ -11138,7 +12376,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SLEEP_TALK",
@@ -11152,7 +12394,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HEAL_BELL",
@@ -11166,7 +12412,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "RETURN",
@@ -11180,7 +12430,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "PRESENT",
@@ -11194,7 +12448,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FRUSTRATION",
@@ -11208,7 +12466,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SAFEGUARD",
@@ -11222,7 +12484,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "PAIN_SPLIT",
@@ -11236,7 +12502,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SACRED_FIRE",
@@ -11250,7 +12520,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MAGNITUDE",
@@ -11264,7 +12538,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DYNAMIC_PUNCH",
@@ -11278,7 +12556,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MEGAHORN",
@@ -11292,7 +12574,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DRAGON_BREATH",
@@ -11306,7 +12592,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BATON_PASS",
@@ -11320,7 +12610,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ENCORE",
@@ -11334,7 +12628,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PURSUIT",
@@ -11348,7 +12646,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "RAPID_SPIN",
@@ -11362,7 +12664,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SWEET_SCENT",
@@ -11376,7 +12682,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "IRON_TAIL",
@@ -11390,7 +12700,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "METAL_CLAW",
@@ -11404,7 +12718,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "VITAL_THROW",
@@ -11418,7 +12736,11 @@
    "priority": -1,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MORNING_SUN",
@@ -11432,7 +12754,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SYNTHESIS",
@@ -11446,7 +12772,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "MOONLIGHT",
@@ -11460,7 +12790,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HIDDEN_POWER",
@@ -11474,7 +12808,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CROSS_CHOP",
@@ -11488,7 +12826,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "TWISTER",
@@ -11502,7 +12844,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "RAIN_DANCE",
@@ -11516,7 +12862,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SUNNY_DAY",
@@ -11530,7 +12880,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CRUNCH",
@@ -11544,7 +12898,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MIRROR_COAT",
@@ -11558,7 +12916,11 @@
    "priority": -5,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "PSYCH_UP",
@@ -11572,7 +12934,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "EXTREME_SPEED",
@@ -11586,7 +12952,11 @@
    "priority": 1,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ANCIENT_POWER",
@@ -11600,7 +12970,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SHADOW_BALL",
@@ -11614,7 +12988,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FUTURE_SIGHT",
@@ -11628,7 +13006,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ROCK_SMASH",
@@ -11642,7 +13024,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WHIRLPOOL",
@@ -11656,7 +13042,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BEAT_UP",
@@ -11670,7 +13060,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FAKE_OUT",
@@ -11684,7 +13078,11 @@
    "priority": 1,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "UPROAR",
@@ -11698,7 +13096,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "STOCKPILE",
@@ -11712,7 +13114,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SPIT_UP",
@@ -11726,7 +13132,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": true
   },
   {
    "name": "SWALLOW",
@@ -11740,7 +13150,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HEAT_WAVE",
@@ -11754,7 +13168,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HAIL",
@@ -11768,7 +13186,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TORMENT",
@@ -11782,7 +13204,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FLATTER",
@@ -11796,7 +13222,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WILL_O_WISP",
@@ -11810,7 +13240,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MEMENTO",
@@ -11824,7 +13258,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FACADE",
@@ -11838,7 +13276,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FOCUS_PUNCH",
@@ -11852,7 +13294,11 @@
    "priority": -3,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SMELLING_SALT",
@@ -11866,7 +13312,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FOLLOW_ME",
@@ -11880,7 +13330,11 @@
    "priority": 3,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "NATURE_POWER",
@@ -11894,7 +13348,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CHARGE",
@@ -11908,7 +13366,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TAUNT",
@@ -11922,7 +13384,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HELPING_HAND",
@@ -11936,7 +13402,11 @@
    "priority": 5,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TRICK",
@@ -11950,7 +13420,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ROLE_PLAY",
@@ -11964,7 +13438,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "WISH",
@@ -11978,7 +13456,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ASSIST",
@@ -11992,7 +13474,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "INGRAIN",
@@ -12006,7 +13492,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SUPERPOWER",
@@ -12020,7 +13510,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MAGIC_COAT",
@@ -12034,7 +13528,11 @@
    "priority": 4,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "RECYCLE",
@@ -12048,7 +13546,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "REVENGE",
@@ -12062,7 +13564,11 @@
    "priority": -4,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BRICK_BREAK",
@@ -12076,7 +13582,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "YAWN",
@@ -12090,7 +13600,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "KNOCK_OFF",
@@ -12104,7 +13618,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ENDEAVOR",
@@ -12118,7 +13636,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ERUPTION",
@@ -12132,7 +13654,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SKILL_SWAP",
@@ -12146,7 +13672,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "IMPRISON",
@@ -12160,7 +13690,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "REFRESH",
@@ -12174,7 +13708,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "GRUDGE",
@@ -12188,7 +13726,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SNATCH",
@@ -12202,7 +13744,11 @@
    "priority": 4,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "SECRET_POWER",
@@ -12216,7 +13762,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "DIVE",
@@ -12230,7 +13780,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ARM_THRUST",
@@ -12244,7 +13798,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "CAMOUFLAGE",
@@ -12258,7 +13816,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "TAIL_GLOW",
@@ -12272,7 +13834,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "LUSTER_PURGE",
@@ -12286,7 +13852,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MIST_BALL",
@@ -12300,7 +13870,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "FEATHER_DANCE",
@@ -12314,7 +13888,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "TEETER_DANCE",
@@ -12328,7 +13906,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BLAZE_KICK",
@@ -12342,7 +13924,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MUD_SPORT",
@@ -12356,7 +13942,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ICE_BALL",
@@ -12370,7 +13960,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "NEEDLE_ARM",
@@ -12384,7 +13978,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SLACK_OFF",
@@ -12398,7 +13996,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "HYPER_VOICE",
@@ -12412,7 +14014,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "POISON_FANG",
@@ -12426,7 +14032,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "CRUSH_CLAW",
@@ -12440,7 +14050,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "BLAST_BURN",
@@ -12454,7 +14068,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "HYDRO_CANNON",
@@ -12468,7 +14086,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "METEOR_MASH",
@@ -12482,7 +14104,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ASTONISH",
@@ -12496,7 +14122,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "WEATHER_BALL",
@@ -12510,7 +14140,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "AROMATHERAPY",
@@ -12524,7 +14158,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "FAKE_TEARS",
@@ -12538,7 +14176,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "AIR_CUTTER",
@@ -12552,7 +14194,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "OVERHEAT",
@@ -12566,7 +14212,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ODOR_SLEUTH",
@@ -12580,7 +14230,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "ROCK_TOMB",
@@ -12594,7 +14248,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SILVER_WIND",
@@ -12608,7 +14266,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "METAL_SOUND",
@@ -12622,7 +14284,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "GRASS_WHISTLE",
@@ -12636,7 +14302,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "TICKLE",
@@ -12650,7 +14320,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "COSMIC_POWER",
@@ -12664,7 +14338,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "WATER_SPOUT",
@@ -12678,7 +14356,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SIGNAL_BEAM",
@@ -12692,7 +14374,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SHADOW_PUNCH",
@@ -12706,7 +14392,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "EXTRASENSORY",
@@ -12720,7 +14410,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "SKY_UPPERCUT",
@@ -12734,7 +14428,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SAND_TOMB",
@@ -12748,7 +14446,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SHEER_COLD",
@@ -12762,7 +14464,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "MUDDY_WATER",
@@ -12776,7 +14482,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BULLET_SEED",
@@ -12790,7 +14500,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "AERIAL_ACE",
@@ -12804,7 +14518,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "ICICLE_SPEAR",
@@ -12818,7 +14536,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "IRON_DEFENSE",
@@ -12832,7 +14554,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BLOCK",
@@ -12846,7 +14572,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": true,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "HOWL",
@@ -12860,7 +14590,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "DRAGON_CLAW",
@@ -12874,7 +14608,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "FRENZY_PLANT",
@@ -12888,7 +14626,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "BULK_UP",
@@ -12902,7 +14644,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "BOUNCE",
@@ -12916,7 +14662,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MUD_SHOT",
@@ -12930,7 +14680,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "POISON_TAIL",
@@ -12944,7 +14698,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "COVET",
@@ -12958,7 +14716,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": false
   },
   {
    "name": "VOLT_TACKLE",
@@ -12972,7 +14734,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "MAGICAL_LEAF",
@@ -12986,7 +14752,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "WATER_SPORT",
@@ -13000,7 +14770,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "CALM_MIND",
@@ -13014,7 +14788,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "LEAF_BLADE",
@@ -13028,7 +14806,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": true,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DRAGON_DANCE",
@@ -13042,7 +14824,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": true
+   "target_user": true,
+   "magic_coat": false,
+   "snatch": true,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "ROCK_BLAST",
@@ -13056,7 +14842,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "SHOCK_WAVE",
@@ -13070,7 +14860,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "WATER_PULSE",
@@ -13084,7 +14878,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   },
   {
    "name": "DOOM_DESIRE",
@@ -13098,7 +14896,11 @@
    "priority": 0,
    "protect_affected": false,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": false,
+   "kings_rock": false
   },
   {
    "name": "PSYCHO_BOOST",
@@ -13112,7 +14914,11 @@
    "priority": 0,
    "protect_affected": true,
    "makes_contact": false,
-   "target_user": false
+   "target_user": false,
+   "magic_coat": false,
+   "snatch": false,
+   "mirror_move": true,
+   "kings_rock": true
   }
  ]
 }

@@ -432,6 +432,14 @@ pub enum MoveEffect {
     MirrorMove,
     /// CONVERSION: the user becomes the foe's type(s).
     Conversion,
+    /// RETURN/FRUSTRATION: power scales with the user's friendship —
+    /// x*10/25 where x is friendship (RETURN) or 255 - friendship
+    /// (FRUSTRATION); integer division, no lower clamp (Ghidra-verified
+    /// `Cmd_friendshiptodamagecalculation` @ 0x0802AE24).
+    FriendshipPower { frustration: bool },
+    /// LOW_KICK: power scales with the target's weight
+    /// (`sWeightToDamageTable`, hectograms).
+    LowKick,
 }
 
 /// Parse a move's effect id into a [`MoveEffect`]. Covers the early-game set;
@@ -591,6 +599,9 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         "EFFECT_WEATHER_BALL" => MoveEffect::WeatherBall,
         "EFFECT_SNATCH" => MoveEffect::Snatch,
         "EFFECT_CONVERSION" => MoveEffect::Conversion,
+        "EFFECT_RETURN" => MoveEffect::FriendshipPower { frustration: false },
+        "EFFECT_FRUSTRATION" => MoveEffect::FriendshipPower { frustration: true },
+        "EFFECT_LOW_KICK" => MoveEffect::LowKick,
         // PURSUIT's switch-doubling is resolved by the switch-turn model
         // (plan_turn); as a strike it is a plain Hit.
         "EFFECT_PURSUIT" => MoveEffect::Hit,
@@ -655,6 +666,33 @@ pub fn secondary_triggers(chance: u8, roll: u32) -> bool {
         return true;
     }
     roll % 100 < chance as u32
+}
+
+/// RETURN/FRUSTRATION dynamic base power. Ghidra-verified byte level
+/// (`Cmd_friendshiptodamagecalculation` 0x0802AE24, thumb_disasm): the
+/// branch picks `friendship` (RETURN) or `0xFF - friendship`
+/// (FRUSTRATION), then `(x*4 + x) << 1` = x*10 feeds the SWI divide
+/// helper with divisor 0x19 (25) — integer division, **no lower clamp**
+/// (friendship 0 yields power 0; the generic min-damage floor applies
+/// downstream in `calc_damage_ctx`).
+pub fn friendship_damage_power(friendship: u8, frustration: bool) -> u32 {
+    let x = if frustration { 255 - friendship } else { friendship };
+    x as u32 * 10 / 25
+}
+
+/// LOW_KICK dynamic base power by target weight (decomp
+/// `Cmd_weightdamagecalculation` + `sWeightToDamageTable`, hectograms:
+/// `<100 -> 20, <250 -> 40, <500 -> 60, <1000 -> 80, <2000 -> 100,
+/// else 120`).
+pub fn low_kick_power(weight_hg: u16) -> u16 {
+    const TABLE: [(u16, u16); 5] =
+        [(100, 20), (250, 40), (500, 60), (1000, 80), (2000, 100)];
+    for (min_weight, power) in TABLE {
+        if min_weight > weight_hg {
+            return power;
+        }
+    }
+    120
 }
 
 impl TypeChart {
@@ -1146,6 +1184,81 @@ mod tests {
         assert!(!secondary_triggers(30, 30));
         // Direct-effect moves (chance 0) always trigger.
         assert!(secondary_triggers(0, 9999));
+    }
+
+    /// Ghidra-verified RETURN/FRUSTRATION formula (x*10/25, integer
+    /// division, no lower clamp) and the LOW_KICK weight table.
+    #[test]
+    fn friendship_and_low_kick_power_formulas() {
+        // x*10/25: 255 -> 102, 70 -> 28, 0 -> 0 (no clamp).
+        assert_eq!(friendship_damage_power(255, false), 102);
+        assert_eq!(friendship_damage_power(70, false), 28);
+        assert_eq!(friendship_damage_power(0, false), 0);
+        // FRUSTRATION mirrors: 0 -> 102, 255 -> 0.
+        assert_eq!(friendship_damage_power(0, true), 102);
+        assert_eq!(friendship_damage_power(255, true), 0);
+        assert_eq!(friendship_damage_power(70, true), 74);
+        // sWeightToDamageTable (hectograms).
+        assert_eq!(low_kick_power(0), 20); // GASTLY 8 hg
+        assert_eq!(low_kick_power(99), 20);
+        assert_eq!(low_kick_power(100), 40); // 10.0 kg
+        assert_eq!(low_kick_power(250), 60);
+        assert_eq!(low_kick_power(999), 80);
+        assert_eq!(low_kick_power(1999), 100);
+        assert_eq!(low_kick_power(2000), 120); // SNORLAX 4600 hg
+    }
+
+    /// RETURN/FRUSTRATION/LOW_KICK resolve from data, and the ROM flag
+    /// bits land on the right moves (spot checks against the extracted
+    /// truth in rom_truth/{moves,base_stats}.json).
+    #[test]
+    fn dynamic_power_effects_and_rom_flags_parse() {
+        let d = Pokedex::load();
+        let ret = d.move_("RETURN").unwrap();
+        assert_eq!(
+            move_effect(ret),
+            MoveEffect::FriendshipPower { frustration: false }
+        );
+        let fr = d.move_("FRUSTRATION").unwrap();
+        assert_eq!(
+            move_effect(fr),
+            MoveEffect::FriendshipPower { frustration: true }
+        );
+        assert_eq!(move_effect(d.move_("LOW_KICK").unwrap()), MoveEffect::LowKick);
+        // Magic-coatable status moves vs. non-affected ones.
+        assert!(d.move_("GROWL").unwrap().magic_coat);
+        assert!(d.move_("THUNDER_WAVE").unwrap().magic_coat);
+        assert!(!d.move_("PROTECT").unwrap().magic_coat);
+        assert!(!d.move_("MAGIC_COAT").unwrap().magic_coat);
+        // Snatchable vs not.
+        assert!(d.move_("REST").unwrap().snatch);
+        assert!(!d.move_("GROWL").unwrap().snatch);
+        // Mirror-move copyable: damage moves yes, PROTECT no.
+        assert!(d.move_("TACKLE").unwrap().mirror_move);
+        assert!(!d.move_("PROTECT").unwrap().mirror_move);
+        // King's Rock flagged hit (data-first; consumer unwired).
+        assert!(d.move_("TACKLE").unwrap().kings_rock);
+    }
+
+    /// Species base friendship comes from gBaseStats 0x12
+    /// (rom_truth/base_stats.json, per-species ROM-verified).
+    #[test]
+    fn base_friendship_matches_rom() {
+        let d = Pokedex::load();
+        assert_eq!(d.species("BULBASAUR").unwrap().base_friendship, 70);
+        assert_eq!(d.species("CHANSEY").unwrap().base_friendship, 140);
+        assert_eq!(d.species("MEW").unwrap().base_friendship, 100);
+        assert_eq!(d.species("MEWTWO").unwrap().base_friendship, 0);
+        assert_eq!(d.species("ARTICUNO").unwrap().base_friendship, 35);
+        assert_eq!(d.species("LATIAS").unwrap().base_friendship, 90);
+        // A caught mon starts at its species base.
+        let m = Mon::new(&d, "CHANSEY", 10, &[]);
+        assert_eq!(m.friendship, 140);
+        // Old saves without the field load as the modal base 70.
+        let legacy: Mon =
+            serde_json::from_str(r#"{"species":"PIDGEY","level":3,"max_hp":15,"hp":15,"attack":7,"defense":6,"speed":9,"sp_atk":6,"sp_def":6,"type_ids":[2],"moves":[["TACKLE",35]],"status":null,"exp":0}"#)
+                .expect("legacy mon parses");
+        assert_eq!(legacy.friendship, 70);
     }
 
     #[test]

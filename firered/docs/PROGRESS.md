@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M285 Ghidra 工作流速查成文）**：285 个里程碑，357 测试全绿
-（app 286 + data 71），release 构建零警告。dotzuki 三件套 0.1.1 →
+**当前状态（M289 剧情追齐三期——Cape Brink 终极招/票务航线）**：289 个里程碑，
+373 测试全绿（app 298 + data 75），release 构建零警告。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -43,8 +43,9 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   脚印/列表）/训练师卡、存档全景持久。
 **剩余缺口（详见 M132/M200/M211/M218/M222/M230 总表与各轮"已知简化"）**：
 ① 南岛/七岛范围（用户暂缓）;② 参考数据缺失（女主 leaf.bin、
-  SouthernIsland、物种体重、RETURN/FRUSTRATION 的友谊度字段——
-  M281 起对照 src/data/battle_moves.h 逐字段核实:makes_contact 实际
+  SouthernIsland；物种体重/RETURN/FRUSTRATION 好感度已于 M286 经
+  ROM 直读闭环——gBaseStats 0x08254784 全表提取；M281 起对照
+  src/data/battle_moves.h 逐字段核实:makes_contact 实际
   已闭环且 355 招零分歧）;③ 视觉近似层
   （动画/条状数字——面板风格上限）;④ 27 个 effect 未接线族（其中 12 为
   纯伤害/数据驱动已正确；真缺口剩 BATON_PASS/BEAT_UP/FOLLOW_ME/
@@ -839,6 +840,124 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百八十九轮：剧情追齐三期——Cape Brink 终极招/票务航线贯通）
+
+- [x] 289. MISSING_STORY 期3 尾项 + 期4 收口
+  - [x] **Cape Brink 终极招**（§4.9）：StarterTutor 专属分支——御三家
+      最终形态（VENUSAUR/CHARIZARD/BLASTOISE → FRENZY_PLANT/
+      BLAST_BURN/HYDRO_CANNON）+ 好感度 ≥150 门控（复用 M286 好感度
+      系统；FRLG 走 special，具体阈值未出土，150 为建模估值，已注明）；
+      未成长/未羁绊各有引导文本；4 招上限挤占走 known_moves
+  - [x] **票务发放端**（期4）：Mystery Gift 简化为 Celio 一次性发放——
+      national_dex_ready 后对话得 MYSTIC_TICKET + AURORA_TICKET
+      （FRLG FLAG_RECEIVED_MYSTIC/AURORA_TICKET 语义）
+  - [x] **码头三车道航线**：Vermilion 码头 (15/14/13,34) = One岛/
+      Navel/Birth 三车道 STORY_WARPS（往+返，Harbor 西端 (0,3) 泊位
+      返航）；ticket 门禁 story_warp_refusal（无票水手拒载文案），
+      接入 on_arrive 与 try_interactive_warp 两个触发点
+  - [x] **Tanoby 遗迹（§4.6）定案缓办**：7 开关实为运行时巨石摆位
+      （setobjectxyperm 把推石摆到钥匙孔位），引擎无压板/摆位谜题
+      机制，资产侧亦无开关对象——随"机关谜题机制"另立项；遗迹腔室
+      Unown 遭遇表未被门控（现状直接可遇，记录为简化）
+  - [x] 测试：298+75=373 全绿；clippy/release 零警告；新增 2 测试
+      （cape_brink_starter_tutor / ticket_routes_to_event_islands）
+
+## 里程碑（第二百八十八轮：剧情追齐二期——Lostelle 链/三岛自行车帮/零散支线）
+
+- [x] 288. MISSING_STORY 期3 支线包第一批（§4.2/§4.1/§4.8c/§4.8a）
+  - [x] **Lostelle 救援链**（§4.2 全链）：Berry Forest 对话 → 野战
+      HYPNO Lv30（胜/捕均解——dowildbattle 语义）→ IAPAPA_BERRY 报酬
+      + 自动 warp 回 Joyful Game Corner (6,6) 团聚；Lostelle 双图站位
+      （森林获救前/游戏中心获救后，spawn 过滤 + 存档持久）；父亲求助/
+      庆祝双态文本。勘误顺手修：转换器把脚本 giveitem 解析成地面拾取
+      （A 键即拿走 NPC），Lostelle 进"剧情赠送者"跳过名单（浆果改由
+      战后分支发）
+  - [x] **三岛自行车帮**（§4.1 四幕简化）：STORY_TRAINERS 四连战
+      （BIKER_GOON×3 + CUE_BALL_PAXTON，talk 触发 sight 0）；四败
+      → bikers_gone 旗 → 全员离场（spawn 过滤含 Biker6）+ 反抗团
+      AntiBiker1 一次性 FULL_RESTORE（0x2D4 语义旗）+ 双人双态文本。
+      简化记录：原版走位戏/连战合并为逐个对话战
+  - [x] **Togepi 蛋**（§4.8c）：Water Labyrinth 绅士——满员拒
+      （FLAG_NO_ROOM_FOR_TOGEPI_EGG 语义）、空位则 giveegg 简化为
+      孵化态 Lv5 TOGEPI 入队 + dex_catch + 一次性旗
+  - [x] **Memorial Pillar TM42**（§4.8a）：初见评队伍（最强者摘要）→
+      再访 TM42 Facade（0x2D7 语义），一次性
+  - [x] **数据缺口记录**：DunsparceTunnel 探矿人 (23,2) 落在阻挡格
+      （该图可行走区仅 x2..6），NUGGET 支线暂无法触达——随资产核实
+      再补；两岛商店四级货表未做（Clerk 无 mart 数据）
+  - [x] 测试：296+75=371 全绿；clippy/release 零警告；新增 3 测试
+      （lostelle_rescue_chain / three_island_bikers_gang /
+      togepi_egg_and_memorial_tm42）
+
+## 里程碑（第二百八十七轮：剧情追齐一期——双宝石主线链 + Birth Island）
+
+- [x] 287. MISSING_STORY §9 期2 主线断链修复（Celio 委托链可玩闭环）
+  - [x] **RubyPath 链**（Mt. Ember）：入口 (42,39) 由两枚挖掘火箭
+      （GRUNT_43/44）把守——gate_refusal 双败门禁；洞内 RubyPath
+      B1F..B5F 走既有 warp/推石；尾室 RUBY 拾取（script 键控
+      pick_up_item，picked_items 持久化扩展为"凡记录 script 不再生
+      成"，item 球语义被覆盖）
+  - [x] **Celio 正序**（勘误旧实现的红/蓝颠倒）：RUBY → RAINBOW PASS
+      （+ 求蓝宝石台词）→ SAPPHIRE → NETWORK MACHINE 完成；旧测试
+      warehouse_sapphire 改为正序并补"未交红宝石前蓝宝石被拒"断言
+  - [x] **DottedHole 蓝宝石链**（六岛）：Ruin Valley 盲文门 = 门禁 +
+      CUT 交互开旗（FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE 语义）；门后
+      B1F..B4F 方向洞走资产 warp（错向洞回 1F 是数据自带）；SapphireRoom
+      拾取 → 小偷夺宝场景（对话化简化：FRLG 天降+震屏+四向走位归档）→
+      sapphire_stolen + learned_warehouse_password（=0x2D8/0x2D6 语义
+      合并旗）；小偷对象永不落地（local_id 过滤）；五岛仓库门 =
+      learned_warehouse_password 常开
+  - [x] **Birth Island Deoxys**（§5.2 简化实现）：三角碑交互计数 8 次
+      （FRLG 30+ 步追谜题的体量裁剪）→ deoxys_summoned → 传说战
+      DEOXYS Lv50（pending_encounter 路径）→ 胜/捕后 deoxys_fought +
+      三角碑清除；OBJ_EVENT_GFX_METEORITE 无专属精灵 → sprite_name
+      别名 pushable_boulder（全库唯一用户=Birth Island，零波及）
+  - [x] **Deoxys Attack 形态覆写**（§7 期1 遗留项闭环）：
+      pokemon.c GetDeoxysStat——种族表存 Normal 数值，战斗按
+      50/180/20/150/180/20 计算；Mon::new 构建时覆写 + data 测试
+      （Lv50 攻 185/特攻 185/防 25/HP 110 对拍）
+  - [x] 测试：293+75=368 全绿；clippy --all-targets 零 error；
+      新增 3 测试（ruby_path_gate_and_pickup / dotted_hole_sapphire_
+      and_warehouse_door / birth_island_deoxys_triangle）+ data 1
+      （deoxys_uses_attack_forme_stats）；改动 2（Celio 正序 ×2）
+
+## 里程碑（第二百八十六轮：Ghidra 缺口落地——好感度系统/招式 flag 位/体重系招式）
+
+- [x] 286. ROM_ANALYSIS 账本三大缺口的实现闭环（M281-M283 考古 → 代码）
+  - [x] **gBaseStats 直读**：`tools/compare/extract_base_stats.py` 定位
+      表基址 ROM 0x254784（VRAM 0x08254784，stride 0x1C）。槽位排布实测：
+      0=NONE 全零；1..251 = 全国序（Kanto+Johto）；252..276 = 25 个同一
+      填充槽；277..411 = 丰缘段（非全国序，签名唯一匹配，Chimecho 居表尾
+      411/Deoxys 410）。提取 386 物种 baseFriendship(0x12) +
+      eggCycles(0x11)，逐槽校验种族值/属性/捕获率/经验（纯属性第二槽
+      两段编码不一：Johto 段 0、丰缘段重复第一属性——匹配放宽）→
+      `rom_truth/base_stats.json`。分布 {70:326, 35:43, 0:7, 140:5,
+      100:3, 90:2}，抽点（Chansey 140/Mew 100/Mewtwo 0/三鸟 35/Latias 90）
+      全中
+  - [x] **好感度系统**：`SpeciesData.base_friendship` +
+      `Mon.friendship`（serde default 70 = modal 基值，旧档兼容）；
+      生命周期 = 捕捉/交换取基值（`Mon::new`）+ 升级 +5(<100)/+3(<200)/
+      +2(≥200)（apply_exp）+ 濒死 -1（Battle::finish）
+  - [x] **RETURN/FRUSTRATION**：`MoveEffect::FriendshipPower` 接线，
+      `friendship_damage_power` = x*10/25（Ghidra 0x0802AE24 公式：
+      整数除法、无下限钳制，f=0 → 威力 0 落到通用 min-damage 兜底）；
+      敌方 AI 按自身实际好感度评分。测试：f=255/70/0 三点 + FRUSTRATION 镜像
+  - [x] **LOW_KICK**：`MoveEffect::LowKick` + `low_kick_power`
+      （decomp sWeightToDamageTable：<100→20/<250→40/<500→60/<1000→80/
+      <2000→100/≥2000→120 hg），体重读 DexEntries；AI 按防守方实际
+      体重评分。测试：轻/重目标 ≥5x 差（仅改 species，type 恒定）
+  - [x] **招式 4 个 flag 位**（rom_truth/moves.json → pokedex.json；
+      41/44/269/131 与账本一致）：`MoveData.magic_coat/snatch/
+      mirror_move/kings_rock`。SNATCH/MAGIC_COAT 触发条件从
+      "power==0 的状态招"收紧为 flag 驱动（GROWL 不再可被抢、PROTECT
+      不再被反弹）；MIRROR_MOVE 复制校验 mirror_move 位（PROTECT 类
+      复制失败）；kings_rock 数据先行（持物畏缩系统未立项）
+  - [x] **顺带清账**：Mon.gender_ratio `>= 255` 恒等比较（新 clippy
+      deny 挡编译）；recharge 测试恒真断言改为"跳过回合不造成伤害"实质
+      断言；save.json 随 serde 新字段正向迁移
+  - [x] 测试：290+74=364 全绿；`cargo clippy --all-targets` 零 error；
+      新增测试 7 个（data 3 + app 4）
 
 ## 里程碑（第二百八十五轮：Ghidra 工作流速查成文）
 

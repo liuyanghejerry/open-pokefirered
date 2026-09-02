@@ -91,7 +91,10 @@ curl -s "http://127.0.0.1:8089/open_program?path=/1636%20-%20Pokemon%20Fire%20Re
 ## 6. 已验证锚点速引
 
 `gSaveBlock1Ptr`=0x0300500C（IWRAM→EWRAM 02024588，mGBA bridge 实测）、
-`gBattleMoves`=0x08250C04（stride 12）、命令表=0x0825011C（248 项已
+`gBattleMoves`=0x08250C04（stride 12）、
+`gBaseStats`=0x08254784（stride 0x1C，槽 1..251 全国序/252..276 填充/
+277..411 丰缘段非全国序——`extract_base_stats.py` 全表校验，
+friendship@0x12/eggCycles@0x11 已提取）、命令表=0x0825011C（248 项已
 命名，`rom_truth/battle_cmds.json`）、`CalculateBaseDamage`=0x0803ECEC、
 `Cmd_friendshiptodamagecalculation`=0x0802AE24、BattleMon stride=0x58
 （friendship@0x2B）、gBattlerAttacker=0x02023F50、能力等级表=0x0825DEAD、

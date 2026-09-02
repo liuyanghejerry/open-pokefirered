@@ -13,9 +13,16 @@ MCP 端点（GhidraMCP 127.0.0.1:8089，GUI 打开本项目后可用）。
 |---|---|---|
 | `gSaveBlock1Ptr` | `0x0300500C`（IWRAM，指向 EWRAM `0x02024588`） | mGBA bridge 运行时探测（结构合法性自检），M281 |
 | `gBattleMoves[]` | `0x08250C04`，**stride 12**（9 字段 + 3 pad，agbcc 对齐） | locate_rom_tables.py 全表 355 条逐字节吻合 |
+| `gBaseStats[]` | `0x08254784`，**stride 0x1C**（SpeciesInfo 28 字节） | extract_base_stats.py：槽 1..251 全国序逐字节校验 + 丰缘段 277..411 签名唯一匹配（252..276 为 25 个填充槽），386 物种全对 |
 
 注意：参考库 `sym_*.txt` 是 `.include` 列表而非符号表，**没有字面地址**——
 RAM 符号靠运行时探测，ROM 符号靠已知数据表模式搜索或 Ghidra 交叉引用。
+
+gBaseStats 槽位排布（M286 实测，对齐数据管线时注意）：
+`0`=NONE 全零；`1..251`=全国序（Kanto+Johto）；`252..276`=25 个同一
+填充槽（50/150/50/150/150/150, FIRE, catch 3）；`277..411`=丰缘段
+（**非全国序**——签名唯一匹配解决；Chimecho 居表尾 411，Deoxys 410）。
+纯属性物种第二属性槽编码不统一：Johto 段 `0`、丰缘段重复第一属性。
 
 ## 数据缺口（对照参考源码逐字段核实）
 
@@ -23,25 +30,31 @@ RAM 符号靠运行时探测，ROM 符号靠已知数据表模式搜索或 Ghidr
   （extract_rom_moves.py → diff_moves.py，exit 0）。旧账
   "makesContact 参考数据缺失"闭环（我方 `makes_contact` 与 ROM
   FLAG_MAKES_CONTACT 完全一致）。
-- **缺失的 4 个 flag 位**（ROM `flags` 字段 bit2..5，我方数据模型未存）：
-  - `magic_coat`（FLAG_MAGIC_COAT_AFFECTED）: 41 招
-  - `snatch`（FLAG_SNATCH_AFFECTED）: 44 招
-  - `mirror_move`（FLAG_MIRROR_MOVE_AFFECTED）: 269 招
-  - `kings_rock`（FLAG_KINGS_ROCK_AFFECTED）: 131 招
-  修复路径：pokedex.json + firered-data Move 结构加 4 bool（数据先行），
-  接线依赖 MIRROR_MOVE/MAGIC COAT/SNATCH effect 与王者之证道具（另行立项）。
+- **4 个 flag 位**（ROM `flags` 字段 bit2..5，M286 已落地）：
+  `magic_coat`(41)/`snatch`(44)/`mirror_move`(269)/`kings_rock`(131)
+  已进 `MoveData`（pokedex.json 由 rom_truth/moves.json 回填）。
+  消费方：SNATCH/MAGIC_COAT 触发改 flag 驱动、MIRROR_MOVE 复制校验
+  mirror_move 位；kings_rock 数据先行（持物畏缩未立项）。
+- **物种体重/基础好感度**（M286 已落地）：gBaseStats 0x08254784 全表
+  提取 → `rom_truth/base_stats.json` → pokedex.json
+  `base_friendship`。friendship 分布 {70:326, 35:43, 0:7, 140:5,
+  100:3, 90:2}；抽点 Chansey 140/Mew 100/Mewtwo 0/三鸟 35/Latias 90
+  全中。eggCycles 一并提取待孵蛋系统使用。
 
-## 行为缺口（源码已定位，待对齐实现）
+## 行为缺口（源码已定位，M286 全部接线）
 
-- **RETURN / FRUSTRATION**：`Cmd_friendshiptodamagecalculation`
-  （`src/battle_script_commands.c:8228`）：
+- **RETURN / FRUSTRATION**（已接线）：
+  `Cmd_friendshiptodamagecalculation`（`src/battle_script_commands.c:8228`）：
   `power = 10 * friendship / 25`（Return）、`10 * (255 - friendship) / 25`
-  （Frustration），**整数除法、无下限钳制**（friendship 0 → 动态威力 0）。
-  我方 battle.rs 完全未接这两个 effect（招式表里 power=1 占位）。
-- **物种体重**：参考库 `src/data/pokemon/pokedex_entries.h` `.weight`
-  （hectograms，struct 字段见 `include/pokedex.h:106` `u16 weight`）。
-  我方零处实现——图鉴体重显示与 Heavy Ball/低踢类判定都依赖它（Gen3
-  具体消费方待 Ghidra xref 确认）。
+  （Frustration），**整数除法、无下限钳制**（friendship 0 → 动态威力 0；
+  通用 min-damage=1 规则另行生效）。实现 = `MoveEffect::FriendshipPower`
+  + `friendship_damage_power`（firered-data/battle.rs）。配套好感度系统：
+  `Mon.friendship`（捕捉/交换=物种基值，升级 +5/+3/+2，濒死 -1）。
+- **物种体重**（已接线）：FRLG 消费方实测仅两处——图鉴体重显示
+  （M75 已做）与 LOW_KICK（M286 接线：sWeightToDamageTable，
+  `<100→20/<250→40/<500→60/<1000→80/<2000→100/≥2000→120` hg）。
+  旧账更正：**Heavy Ball 不在 FRLG 道具表**（Gen2 引入、Gen4 重返），
+  ROM_ANALYSIS 早先的推测作废。
 
 ## Ghidra 分析状态
 
@@ -74,6 +87,6 @@ RAM 符号靠运行时探测，ROM 符号靠已知数据表模式搜索或 Ghidr
 工具链：`extract_battle_cmds.py`（源码注释名 × ROM 指针表 → 全 248
 指令命名地图 `rom_truth/battle_cmds.json`）、`thumb_disasm.py`
 （capstone，`tools/.venv`，不入库）。
-缺口招式族（BATON_PASS/BEAT_UP/MIRROR_MOVE 等）的下一步：这些多为
-`various`-类子命令或 move-end 分支，沿 battle_cmds.json 相邻地址 +
-参考源码顺序比对定位。
+RETURN/FRUSTRATION 公式的消费端已于 M286 落地（见上"行为缺口"）；
+其余缺口招式族（BATON_PASS/BEAT_UP/MIRROR_MOVE 等）已在
+M180-M243 轮次以框架实现（对照 PROGRESS.md 头部累积完成面）。

@@ -81,9 +81,18 @@ pub struct ObjectEvent {
 impl ObjectEvent {
     /// Asset sprite name: `OBJ_EVENT_GFX_WOMAN_1` -> `woman_1`.
     pub fn sprite_name(&self) -> String {
-        self.graphics_id
+        let name = self
+            .graphics_id
             .trim_start_matches("OBJ_EVENT_GFX_")
-            .to_lowercase()
+            .to_lowercase();
+        // Birth Island's triangle puzzle (the sole OBJ_EVENT_GFX_METEORITE
+        // user; the decomp swaps this gfx id to DEOXYS at summon time).
+        // No dedicated sheet exists — stand in with the boulder sprite.
+        if name == "meteorite" {
+            "pushable_boulder".into()
+        } else {
+            name
+        }
     }
 }
 
