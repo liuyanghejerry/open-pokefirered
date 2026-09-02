@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M295 经验经济/进化补全/佩戴道具——差距审计第三批落地）**：295 个
-里程碑，400 测试全绿（app 314 + data 86），release 构建零警告。全面差距
-审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M296 三圣兽游走——P2 首个大系统落地）**：296 个里程碑，408
+测试全绿（app 317 + data 91），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -841,6 +841,32 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十六轮：三圣兽游走 roamer 全规格）
+
+- [x] 296. GAP_ANALYSIS §6 P2 #13——三圣兽游走（MISSING_STORY 期5 出土
+      规格全部激活，src/roamer.c 逐函数对照）
+  - [x] **数据层独立模块 firered-data/roamer.rs**：RoamerState（species/
+      level/ivs/hp/status/active/location/history[3]）可序列化入存档；
+      sRoamerLocations 25 邻接集原表（每图必有一集，防软锁布局保持原样）
+  - [x] **物种按初始宝可梦**（GetRoamerSpecies）：SQUIRTLE→RAIKOU（默认）、
+      BULBASAUR→ENTEI、CHARMANDER→SUICUNE；Lv50 + 随机 IV
+      （CreateInitialRoamerMon 语义，选宠场景补记 starter_SPECIES 旗标）
+  - [x] **双模式移动**：地图连接步行走 RoamerMove（1/16 跳集，否则集内
+      步进、跳过空位与前 2 次到访图）；warp/门/传送走
+      RoamerMoveToOtherLocationSet（必跳不同首图的集合）；每次读图均前移
+      3 槽位置历史（UpdateLocationHistoryForRoamer）
+  - [x] **入网触发**：一号岛 Network Machine 装 Ruby 场景运行 init_roamer
+      （原作 scripts.inc 同点 `special InitRoamer`）；继续游戏时按
+      Overworld_ResetStateOnContinue 语义随 enter_map 重定位
+  - [x] **遭遇**：当图遇敌 rate 通过后 25% 化为游走者（TryStartRoamerEncounter
+      的 Random()%4），陆地/水面两路均接；战斗体按存量 IV/HP/状态重建
+      （CreateRoamerMonInstance），4 招取升级表最新招
+  - [x] **战后同步**：UpdateRoamerHPStatus——HP/状态写回游走态 + 立即换集；
+      胜利或捕获即 SetRoamerInactive（捕获入队/图鉴，败北白光也同步）
+  - [x] 测试：317+91=408 全绿（+8：数据层 5 表格/移动/遭遇/历史持久化，
+      流程 3 携带状态开战/三种结局/读图重定位）；clippy 零 error、
+      release 零警告
 
 ## 里程碑（第二百九十五轮：经验经济面/进化条件/佩戴道具 UI）
 
