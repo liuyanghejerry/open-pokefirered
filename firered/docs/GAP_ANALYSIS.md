@@ -1,0 +1,157 @@
+# GAP_ANALYSIS — 对照原作反编译的全面差距审计
+
+> 审计基准：`/Users/liuyanghe02/develop/pokefirered`（pret/pokefirered，FireRed 英版反编译，src 289 个源文件）。
+> 被审对象：本仓库 `firered/`（Rust 重制版，M291 后）。
+> 审计方法：按战斗 / 野外 / 养成 / UI 元系统 / 联机与杂项五个域，逐一对照原作源文件与常量表；所有"缺陷/缺失"结论均经代码级证据复核（原作 file:line × 重制版 file:line），两个域代理结论冲突处（训练师经验倍率）由人工读源码裁决。
+> 日期：2026-09-02（对应 PROGRESS 第二百九十二轮，纯审计无代码改动）。
+
+## 0. 结论速览
+
+**数据层基本对齐（好消息）**：道具 375 vs 434 defines（口径一致，完全对齐）、招式 355 vs 356、物种 386(+NONE) vs 440 defines（28 个 Unown 字母别名不建模已挂账）、训练家 742 vs 742、地图 426 vs 426、warp 1294=1294、bg 事件 702=702、object 1648 vs 1639（差 9 个 clone 对象）。**数据转换已到位，缺口几乎全在行为层与个体数值层。**
+
+**体量估计**：原作机制文件中重制版已覆盖 59 个、部分覆盖 24 个、未覆盖 39 个；其余为表现层（80）/基础设施（35）/联机底层（14）/硬件外设（6）/残留（2），可豁免。
+
+**最重要的新发现（此前 docs 均未挂账）**：
+1. **4 个真实 bug**：IV 公式把 IV 项加倍；ERRATIC/FLUCTUATING 经验曲线退化为 n³；daycare.steps 从不累加（寄养宝可梦永不成长）；MASTER_BALL 无必捕路径且无 ball_bonus（当普通球用）。
+2. **183 条 bg 隐藏道具数据躺在 events.json 里零消费**——A 键交互完全不认识 `hidden_item` 事件；Itemfinder 与可再生隐藏道具（7 张图）同样为零。
+3. **经验经济面缺口**：训练师战 ×1.5（已读源码证实，`battle_script_commands.c` Cmd_getexp）、参与经验平分（viaSentIn）、交换宠 ×1.5、幸运蛋 ×1.5 全缺；EXP SHARE 语义错位（原作是持物加算）。
+4. **白光无回城链**：战败原地满血复活 lead，无 heal_location 26 点表、无按徽章扣钱。
+5. **野外毒步伤为零**、**Safari 步数 30 vs 原作 600**（PROGRESS 记录的 30 就是错的）。
+
+---
+
+## 1. 战斗域
+
+| # | 机制 | 状态 | 备注/证据 |
+|---|------|------|-----------|
+| 1 | 伤害链：相克/STAB/暴击/灼烧 | ✅ | data battle.rs:771-849；暴击阶段表与原作逐项一致 |
+| 1a | **伤害随机数 85-100%** | ❌ 缺失 | 全仓无抖动项，伤害确定性；原作 CalculateBaseDamage 末段随机。核心手感差异 |
+| 2 | 能力等级 ±6/命中回避表 | ✅ | data:21-24、883-910；仅速度平局判定与原作随机微偏 |
+| 3 | 状态异常/混乱/束缚/蓄力/替身等 | ✅ 基本全 | 两处小偏差：束缚回合 2-5（原作 FRLG 3-6，battle_script_commands.c:2490）；UPROAR 不防催眠 |
+| 4 | 天气（晴雨沙雹/5回合/WEATHER_BALL） | ✅ | 缺 FORECAST（飘浮球变形）、CLOUD_NINE/AIR_LOCK 无效化 |
+| 5 | 特性系统 | ⚠️ 31/76 生效（已记录） | 未覆盖的高影响特性：SPEED_BOOST、WONDER_GUARD、ARENA_TRAP/SHADOW_TAG/MAGNET_PULL 逃跑封锁、POISON_POINT/ROUGH_SKIN/EFFECT_SPORE 接触、INNER_FOCUS、PRESSURE、LIGHTNING_ROD 等 |
+| 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
+| 7 | 捕获 | ⚠️ 公式对/球表残 | **MASTER_BALL 无必捕分支且 items.json 无其 ball_bonus → unwrap_or(10) 当普通球**；NET/DIVE/NEST/REPEAT/TIMER 条件球无修正（原作 ×1.5-3）。POKE/GREAT/ULTRA/SAFARI 四球 bonus 正确 |
+| 8 | AI | ⚠️ 静态打分 | 原作分数制 per-trainer + 换人 AI（ShouldSwitch）+ 道具 AI（ShouldUseItem）+ 随机抖动；重制确定性、永不换人/不用道具 |
+| 9 | 双打对战 | ❌ 缺失 | 全仓无 BATTLE_TYPE_DOUBLE 概念（含 ASSIST/FOLLOW_ME/HELPING_HAND/EARTHQUAKE 双打面） |
+| 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
+| 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
+| 12 | 经验结算 | ⚠️ 简化 | **训练师战 ×1.5 缺**（原作 `gBattleMoveDamage*150/100`，已人工证实）；参与经验平分缺（只有 lead 得）；交换宠 ×1.5 缺；LUCKY_EGG 缺；EXP SHARE 误建为背包道具（原作持物加算 calculatedExp/2/持有数） |
+| 13 | 招式效果 | 186/198 | 仍无实现的 effect：TRANSFORM、NATURE_POWER、SECRET_POWER、CONVERSION_2、CAMOUFLAGE、EARTHQUAKE 打半无敌、GUST/SKY_UPPERCUT/TWISTER、POISON_FANG、TRI_ATTACK(20%麻痹)、TWINEEDLE、VITAL_THROW（后 9 项 docs 未单列） |
+
+## 2. 野外 / 地图 / 道具获取域
+
+| # | 机制 | 状态 | 备注 |
+|---|------|------|------|
+| 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
+| 2 | **elevation 层（台阶/跨层）** | ❌ 缺失 | 单层平面碰撞；原作地图有高层判定 |
+| 3 | HM 野外技 | ⚠️ 3/8 | ✅ CUT/SURF/STRENGTH/碎岩（4 个）；❌ **FLY（无区域地图选点）、FLASH（Rock Tunnel 无黑暗）、WATERFALL（无攀爬）、DIG/脱出绳、甜甜香气、Softboiled 野外回血、Teleport 回城**——"学会但没用"断链 |
+| 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
+| 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
+| 6 | **三圣兽游走 roamer** | ❌（已记录） | MISSING_STORY 期5 已出土全规格未实施 |
+| 7 | **bg 隐藏道具** | ❌ **零消费（新发现）** | assets/maps 有 183 条 `"type":"hidden_item"`，game.rs 对该类型 0 处消费；A 键只认 NPC |
+| 8 | **Itemfinder 探宝器** | ❌ | 道具在包、无使用逻辑 |
+| 9 | **可再生隐藏道具** | ❌ | renewable_hidden_items.c：7 张图按 10%/30%/60% 重生树果；重制 picked_items 一经拾取永久消失 |
+| 10 | 树果 | ⚠️ | FRLG 确无种植（fldeff_berrytree.c 注释"From R/S, removed"——不种植是**正确**决定）；缺可再生果堆补给源 |
+| 11 | **恢复点/Whiteout 链** | ❌（新发现） | battle.rs:5035 自注"no Pokémon Center yet"；无 heal_location 表（原作 26 点）、无回城、无按徽章扣钱（原作 overworld.c:250-264） |
+| 12 | **野外毒步伤** | ❌ | 原作 field_poison.c 每步 -1HP 可野倒；重制状态持久但无步伤 |
+| 13 | 商店/硬币/奖品 | ✅ | mart 数据驱动、买卖闭环 |
+| 14 | 训练家视线/NPC 走动 | ⚠️ | 视线+拦截已实现；缺原作转向扫描帧级细节与全量 MOVEMENT_TYPE |
+| 15 | Safari Zone | ⚠️ | **步数 30 vs 原作 600（safari_zone.c:32，已亲证）**；PROGRESS:298 记录的 30 即错误值；缺步尽逐出语义 |
+| 16 | 天气表现 | ❌ | meta.json 有 weather 字段零消费（雪/雾/雨区域） |
+| 17 | coord_events 通用调度 | ⚠️ | 228 个 trigger 未类型化，靠硬编码+STORY 表覆盖；通用调度器缺位 |
+| 18 | 地图对象数据抽查 | ✅ | 12 张代表图逐项一致；全库差异仅 9 个 clone 对象 |
+
+## 3. 宝可梦养成域
+
+| # | 机制 | 状态 | 备注 |
+|---|------|------|------|
+| 1 | **IV 公式** | 🐛 **bug（新发现）** | growth.rs:190-196 `2*(base+iv)*L/100` 把 IV 项加倍；原作 `(2B+IV)*L/100`。IV31 与 IV0 差值为原作 2 倍 |
+| 2 | IV 持久化 | ❌ | IV 只在生成时用一次，不入存档、不可查；Hidden Power 固定 60 |
+| 3 | **EV 努力** | ❌ 全缺（新发现粒度） | 无 effortYield 数据列、无 510/255 上限、公式无 EV/4 项、维他命无效果、Macho Brace 无 |
+| 4 | **性格 natures** | ❌ 全缺 | Mon 无 nature 字段；25 性格 ±10% 与口味全无 |
+| 5 | **经验曲线** | 🐛 **bug（新发现）** | growth.rs:61 `_ => n³`：ERRATIC（6 种公式段）与 FLUCTUATING 退化 Medium-Fast，28 个物种升级需求错 |
+| 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
+| 7 | 进化 | ⚠️（已记录未激活） | 数据 100% 就绪（growth.json 172 条），代码只接 EVO_LEVEL/EVO_ITEM：**亲密度/交换/交换+道具/Tyrogue 三分支/Wurmple/Nincada/Shedinja/美丽度全不触发**，20+ 条线死路 |
+| 8 | 饲养院/孵蛋 | 🐛 大部分缺失 | **daycare.steps 从不累加（寄养永不升级，已亲证仅存取与测试赋值）**；无 2 槽、无产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（Gen3 事实：遗传 3 条 IV，daycare.c:791-811）、eggCycles 步数孵化（数据已提取未用） |
+| 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5、亲密度进化（连动第 7 项） |
+| 10 | PC 储藏盒 | ⚠️ | 单一扁平 30 格箱；无 14 盒/盒名/壁纸/标记(mon_markings)/释放/summary |
+| 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；偏差：携带道具进背包而非挂宠 |
+| 12 | 交换进化 | ❌（连动第 7 项） | EVO_TRADE×4、EVO_TRADE_ITEM×8 不触发 |
+| 13 | 邮件 | ❌（已记录） | 三件套全缺 |
+| 14 | **携带道具生命周期** | ⚠️ 严重 | 战斗引擎效果丰富，**但游戏内没有任何佩戴/取下 UI**（game.rs held_item 0 次出现）——正常游玩拿不到任何持物效果 |
+| 15 | 图鉴 | ⚠️ | see/caught/详情/足迹/National Dex ✅；缺栖息地 Area 地图（pokedex_area_markers）、搜索排序 |
+| 16 | 闪光 | ⚠️（已记录） | seed 近似非 otId⊕personality；无 personality 字段不可稳定重算 |
+| 17 | pokerus / 捕获球标记 / 昵称 | ❌ | Mon 无 ball/nickname 字段；原作 summary 显示捕获球 |
+| 18 | 性别判定 | ⚠️ | 按种族比确定性判定（≥128 即♀），原作按 personality 逐体随机 |
+| 19 | 能力公式 | ⚠️ | HP/其他基础式与原作一致（IV 项见第 1 条 bug）；无 nature ±10%、无 EV/4 |
+| 20 | Deoxys 攻击形态 / Unown 字母 | ✅ / ❌（已记录） | — |
+
+## 4. UI / 元系统 / 小游戏域
+
+| # | 机制 | 状态 | 备注 |
+|---|------|------|------|
+| 1 | 开局流程 | ⚠️ | 演出/命名/御三家/对手变体 ✅；缺性别选择 |
+| 2 | Start 菜单 | ⚠️ | 8 项+渐进开启动画 ✅；缺按旗标条件显隐、Safari RETIRE 变体 |
+| 3 | **钥匙物品从背包使用** | ❌ | TOWN_MAP/FAME_CHECKER/钓竿/ESCAPE_ROPE/HM02 无"使用"路径 |
+| 4 | 背包 | ✅ | 5 口袋与 FRLG 一致；无容量上限、BERRY_POUCH 无消费途径 |
+| 5 | 存档 | ⚠️ | 语义覆盖广；缺游玩时长/性别/PID/完整 options 块；无确认对话仪式（单槽 save.json） |
+| 6 | 选项菜单 | ⚠️ 2/6 | 缺 **BATTLE STYLE（SHIFT/SET，现在强制 shift 且不可配）**、SOUND、BUTTON MODE、FRAME |
+| 7 | 训练家卡片 | ⚠️ | 徽章/金钱/图鉴 ✅；缺时长/PID/星星/介绍语 |
+| 8 | HoF / Credits / Diploma | ⚠️ | HoF 记录可重放 ✅；**通关滚动名单（credits）与全图鉴奖状（diploma）缺**——通关没有终点感 |
+| 9 | **FRLG 四件套** | ❌ | Fame Checker（已挂账，钩子齐）、**Teachy TV（未挂账）**、**R 键 Help 系统+Quest Log（未挂账）**、**VS Seeker 再战（未挂账，save.rs 明文"不再战"）**；另 trainer_fan_club 粉丝俱乐部（未挂账） |
+| 10 | 小游戏 | ❌ | 老虎机本体、pokemon_jump（查证 FRLG 确有）、berry_crush、dodrio_berry_picking 全缺；游戏角只有经济壳 |
+| 11 | 经济 | ✅ | 双货币+买卖+日托扣费 ✅；缺 berry_powder 第三货币（联机来源，可低优） |
+| 12 | 命名屏 | ⚠️ | 玩家/对手 ✅；宝可梦昵称/盒命名缺（无 nickname 字段） |
+| 13 | 区域地图/飞行 | ❌ | 无 region_map 屏、无城镇到达记录、无 fly 选点（与野外域 HM02 同根） |
+| 14 | 游玩时长 | ❌ | play_time 帧计未建（FRLG 无 RTC，已双方核实——无时钟负担） |
+| 15 | 盲文/列表菜单 | ⚠️ | DottedHole 剧情化已做（已挂账 braillemessage 引擎）；通用 YES/NO 列表组件缺（专用状态机替代） |
+| 16 | Party 菜单 | ⚠️ | 换序/首只详情/道具 ✅；**缺逐只 summary（经验条/特性/性格）、缺道具目标选择器**（代码自注"first match"）、缺给宠戴道具入口（养成域 #14 同根） |
+
+## 5. 联机 / 杂项域
+
+| # | 机制 | 状态 | 备注 |
+|---|------|------|------|
+| 1 | 无线适配器全家桶（union_room/mystery_gift 链接/cable_club/RFU 栈/battle_records） | 不适用-单机（已记录） | MISSING_STORY §6 边界归档 |
+| 2 | **battle_tower.c 定性** | 残留（新发现） | FRLG 中 sBattleTowerTrainers 为**空表**，是 Emerald 残留底座——**不需要实现** |
+| 3 | Trainer Tower | ⚠️（已记录待定夺） | 12 图/楼梯/塔主奖品已做；挑战状态机（8 层随机/计时/排行板/sets 数据 8997 行）缺——单机可玩，投入产出比最高的塔内容 |
+| 4 | e-Reader/multiboot/GB 打印机/Colosseum 联动 | 不适用 | isagbprn/image_processing 是 GB 打印机 SDK；mb_colosseum FRLG 无此文件 |
+| 5 | mystery_event_script 事件解释器 | ❌（新发现价值点） | 原作完整 e-Reader 事件脚本解释器——可改造为"官方配信事件本地重放器"，是 Mystery Gift 简化发放的自然升级路线 |
+| 6 | easy_chat | ❌（未挂账） | 塔台词/盒默认名/聊天消费方；做 Trainer Tower 前置 |
+| 7 | 文本量 | ⚠️ | 原作约 1.4 万条文本串，重制约数千条（主线关键文本人工重写） |
+
+## 6. 建议补齐路线（按性价比排序）
+
+**P0 — 真实 bug 修复（小改动、高确定性）**
+1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
+2. ERRATIC/FLUCTUATING 曲线公式（experience_tables.h 已有表可对）
+3. daycare.steps 步数累加（走路钩子一行 + 孵化步数顺势可做）
+4. MASTER_BALL 必捕分支 + NET/DIVE/NEST/REPEAT/TIMER 条件球修正表
+5. 伤害 85-100% 随机（一处全局）
+6. Safari 600 步 + 步尽逐出；束缚 3-6 回合；果实 ≤1/2 阈值
+
+**P1 — 高性价比机制（数据已在手，只差接线）**
+7. bg 隐藏道具 183 条消费 + Itemfinder + 可再生道具（7 图表）
+8. Whiteout 回城链（heal_location 26 点表 + 按徽章扣钱）
+9. 训练师战 ×1.5 + 参与经验平分 + 交换宠/幸运蛋倍率 + EXP SHARE 持物语义
+10. 野外毒步伤（状态已在，缺步数钩子）
+11. 携带道具佩戴/取下 UI + 道具目标选择器（解锁既有战斗持物效果）
+12. 进化条件补全（数据 100% 就绪：亲密度/交换/分支/美丽度，一条 PR 激活 20+ 物种线）
+
+**P2 — 大系统（需要立项）**
+13. 三圣兽游走 roamer（规格已出土）
+14. Fly + 区域地图屏（城镇记录+选点）；Flash 黑暗/Waterfall 攀爬/Dig 脱出/Sweet Scent/Softboiled/Teleport 野外技包
+15. EV + 性格系统（含 effortYield 数据提取，路径同 base_friendship 先例）
+16. 特性补面（31/76 → 高影响 15 个：SPEED_BOOST/WONDER_GUARD/逃跑封锁/接触系/INNER_FOCUS/PRESSURE…）+ LEFTOVERS 接线
+17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
+18. VS Seeker 再战 + Trainer Tower 挑战系统（需 easy_chat 先行或台词简化）+ Fame Checker 界面 + Teachy TV/Help（FRLG 身份四件套）
+19. Credits + Diploma 通关仪式；双打对战框架；Transform 等剩余 effect
+
+**P3 — 明确豁免（不适用/低优）**
+联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母系与 per-personality 闪光（已挂账，需 personality 字段先行）。
+
+## 7. 审计附注
+
+- 两域代理对"FRLG 训练师战是否有经验 ×1.5"结论冲突，经人工读 `battle_script_commands.c` Cmd_getexp（case 2 末段 `if (gBattleTypeFlags & BATTLE_TYPE_TRAINER) gBattleMoveDamage = (gBattleMoveDamage * 150) / 100;`）裁决：**有**，且同段证实参与经验平分（viaSentIn）、EXP SHARE 加算、LUCKY_EGG ×1.5、交换宠 ×1.5。
+- "FRLG 无种植/无 RTC/无索道/无 battle tower 内容/Gen3 遗传 3 条 IV"等易错点均经反编译源码直接核实，不再以印象为准。
+- 本文档为纯审计产物；后续每补齐一项，建议在对应域表格打勾并在 PROGRESS 记轮次。
