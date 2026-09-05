@@ -2096,6 +2096,17 @@ impl FireRedGame {
                 }
             }
         }
+        // TOWN MAP (never consumed): opens the region map; FLY: the same
+        // page with the fly cursor when the lead knows FLY (decomp
+        // ShowRegionMap + SelectFlyTarget on the start-menu map).
+        if name == "TOWN_MAP" {
+            if let Some(m) = self.menu.as_mut() {
+                m.fly_cursor = 0;
+                m.state = crate::battle::MenuState::TownMap;
+            }
+            return String::new();
+        }
+
         // Vitamins (ItemUse with ITEM5 EV effects): +10 effort to one stat,
         // capped at 100 via items (EV_ITEM_RAISE_LIMIT); stats recompute
         // immediately (CalculateMonStats).
@@ -12255,6 +12266,46 @@ mod tests {
         assert_eq!(shed.hp, 1);
     }
 
+    /// TOWN MAP: using the KEY_ITEM opens the region map with the player
+    /// marker; the fly list holds all 20 destinations; FLY warps to the
+    /// landing point (region_map.c sMapFlyDestinations coordinates).
+    #[test]
+    fn town_map_opens_and_fly_warps() {
+        let mut g = game_on("Route1", 10, 6);
+        g.bag.add("TOWN_MAP", 1);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        press(&mut g, GbButton::Down); // BAG row
+        press(&mut g, GbButton::A);
+        // The bag cursor sits on TOWN_MAP? Simpler: A on slot 0 of the
+        // KEY_ITEMS pocket via use_bag_item_on (the chooser-free key item).
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "TOWN_MAP").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        let _ = msg;
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::TownMap
+        ), "TOWN_MAP use opens the region map");
+        assert_eq!(g.bag.count("TOWN_MAP"), 1, "never consumed");
+        // Walk the fly cursor onto PEWTER CITY and confirm.
+        let idx = firered_data::region_map::fly_sections()
+            .position(|sec| sec.id == "PEWTER_CITY")
+            .unwrap();
+        for _ in 0..idx {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "fly closes the menu");
+        assert_eq!(g.map.name(), "PewterCity", "landed at the Pewter heal point");
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 26));
+        assert!(g.notice.as_deref().map(|n| n.contains("PEWTER")).unwrap_or(false), "{:?}", g.notice);
+        // The section marker tracks the new map.
+        assert_eq!(
+            firered_data::region_map::section_of_map(g.map.name()).map(|s| s.id),
+            Some("PEWTER_CITY")
+        );
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -13044,7 +13095,8 @@ impl GameLoop for FireRedGame {
                             crate::battle::MenuAction::BagUse(_)
                             | crate::battle::MenuAction::BagUseOn(_, _)
                             | crate::battle::MenuAction::PartyTakeItem(_)
-                            | crate::battle::MenuAction::PartyGiveItem(_, _) => {}
+                            | crate::battle::MenuAction::PartyGiveItem(_, _)
+                            | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
                                     let m = self.party.remove(from);
@@ -13068,6 +13120,37 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
+                        }
+                        Some(crate::battle::MenuAction::FlyTo(id)) => {
+                            // FLY: close the menu and warp to the section's
+                            // landing point (region_map.c sMapFlyDestinations
+                            // heal-location coordinates).
+                            let dest = firered_data::region_map::MAP_SECTIONS
+                                .iter()
+                                .find(|sec| sec.id == id)
+                                .and_then(|sec| sec.fly);
+                            if let Some((map, x, y)) = dest {
+                                self.menu = None;
+                                let mon = self
+                                    .party
+                                    .iter()
+                                    .position(|m| m.moves.iter().any(|(n, _)| n == "FLY"))
+                                    .map(|i| self.party[i].species.clone());
+                                let lead_species = mon.clone().unwrap_or_default();
+                                let _ = mon;
+                                self.enter_map(&map, x, y);
+                                self.notice = Some(format!(
+                                    "{} flew to {}!",
+                                    lead_species,
+                                    firered_data::region_map::MAP_SECTIONS
+                                        .iter()
+                                        .find(|sec| sec.id == id)
+                                        .map(|sec| sec.name)
+                                        .unwrap_or("?"),
+                                ));
+                                return;
+                            }
+                            Some(format!("Can't fly to {}!", id))
                         }
                         _ => None,
                     };
@@ -14660,6 +14743,7 @@ impl GameLoop for FireRedGame {
                 &self.icons,
                 &self.player_name,
                 &self.defeated_trainers,
+                firered_data::region_map::section_of_map(self.map.name()),
             );
             self.party = party;
             return;

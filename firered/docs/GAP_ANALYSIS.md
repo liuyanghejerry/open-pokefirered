@@ -45,7 +45,7 @@
 |---|------|------|------|
 | 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
 | 2 | **elevation 层（台阶/跨层）** | ❌ 缺失 | 单层平面碰撞；原作地图有高层判定 |
-| 3 | HM 野外技 | ⚠️ 3/8 | ✅ CUT/SURF/STRENGTH/碎岩（4 个）；❌ **FLY（无区域地图选点）、FLASH（Rock Tunnel 无黑暗）、WATERFALL（无攀爬）、DIG/脱出绳、甜甜香气、Softboiled 野外回血、Teleport 回城**——"学会但没用"断链 |
+| 3 | HM 野外技 | ⚠️ 5/8 | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299：TOWN_MAP 区域图 + 20 个 FLY 落点 = sMapFlyDestinations+heal_locations 坐标，A 键确认传送）；❌ **FLASH（Rock Tunnel 无黑暗）、WATERFALL（无攀爬）、DIG/脱出绳、甜甜香气、Softboiled、Teleport 回城** |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
 | 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
 | 6 | **三圣兽游走 roamer** | ✅（M296 全规格） | firered-data/roamer.rs：sRoamerLocations 25 邻接集原表、按 starter 定物种（Raikou/Entei/Suicune）、Lv50 随机 IV；RoamerMove（1/16 跳集 + 集内步进 + 前2图回避）与 RoamerMoveToOtherLocationSet（warp 必跳）双模式；入网触发=一号岛 Network Machine 装宝石场景（原作 scripts.inc 同点）；遭遇=当图 rate 通过后 25%（TryStartRoamerEncounter）；HP/状态跨战携带（UpdateRoamerHPStatus），胜/捕即 SetRoamerInactive |
@@ -138,6 +138,8 @@
 > 字段 + Celio 场景触发 + 双模式移动 + 跨战 HP/状态携带 + 胜/捕解除）。
 > **更新（M297）**：P2 #15 EV + 性格落地——ev_yield 全量提取、MonGainEVs、
 > 六维他命、公式 EV/4 + 性格 ±10% 项、SHEDINJA max HP=1 随手补齐。
+> **更新（M299）**：P2 #14 首半——region_map.rs（45 区格 + 20 FLY 落点）+
+> TOWN_MAP 使用开区域图（玩家所在区块标记）+ FLY 选点传送。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -157,7 +159,7 @@
 
 **P2 — 大系统（需要立项）**
 13. ✅ 三圣兽游走 roamer（M296 全规格落地）
-14. Fly + 区域地图屏（城镇记录+选点）；Flash 黑暗/Waterfall 攀爬/Dig 脱出/Sweet Scent/Softboiled/Teleport 野外技包
+14. ⚠️ Fly + 区域地图屏（M299：region_map.rs 数据 + TOWN_MAP 使用开图 + FLY 选点传送；城镇"visited"位与 Flash/Dig 等其余野外技挂账）
 15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
 17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）

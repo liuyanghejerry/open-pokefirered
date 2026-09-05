@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M298 特性补面 + LEFTOVERS——战斗引擎特性面 42/76）**：298 个
-里程碑，423 测试全绿（app 327 + data 96），release 构建零警告。全面差距审计
-见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性
-已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M299 区域地图 + FLY——野外机动开链）**：299 个里程碑，427 测试
+全绿（app 328 + data 99），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
+Fly区域图已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,26 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十九轮：区域地图 + FLY 选点）
+
+- [x] 299. GAP_ANALYSIS §6 P2 #14 首半——TOWN MAP 区域图 + FLY 传送
+  - [x] **数据层 firered-data/region_map.rs**：45 个 Kanto+Sevii 区格
+      （region_map_layout_kanto.h 坐标 x/y/w/h）+ 20 个 FLY 落点
+      （sMapFlyDestinations × heal_locations.json 城市恢复点坐标，含
+      Route4/Route10 道馆侧 Poké Center 与七岛）；MAP_SECTIONS/fly_sections
+      （排序=北上左先）/section_of_map（长 id 优先 + 下划线宽容匹配）
+  - [x] **TOWN MAP 屏**：StartMenu 新增 MenuState::TownMap——左侧 20×15
+      网格块绘全部区块 + 玩家当前区块高亮标记（section_of_map 反查当前
+      图），右侧 FLY 目的地列表（B 退出 / 上下移动 / A 确认）
+  - [x] **FLY 传送**：A 确认 → 菜单关闭 → enter_map 到落点坐标
+      （PewterCity 17,26 等原作恢复点），notice 报告 "X flew to Y!"
+      ——HM02 "学会但没用" 断链就此接通
+  - [x] **TOWN_MAP 钥匙道具使用**：use_bag_item_on 识别 TOWN_MAP →
+      打开 TownMap 页（永不消耗；KEY_ITEMS 口袋）
+  - [x] 测试：328+99=427 全绿（+4：数据层 3 表格/排序/反查 + 流程 1
+      TOWN_MAP 开图→选点→Pewter 落地→区块标记）；clippy 零 error、
+      release 零警告
 
 ## 里程碑（第二百九十八轮：高影响特性补面 + LEFTOVERS）
 
