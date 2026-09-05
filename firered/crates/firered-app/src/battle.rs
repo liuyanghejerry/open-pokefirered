@@ -191,7 +191,7 @@ pub enum BattleOutcome {
     Lost,
 }
 
-enum Step {
+pub enum Step {
     /// A mon is immobilized (sleep/freeze/paralysis) and loses its strike.
     Immobile { is_player: bool, reason: &'static str },
     /// A mon uses a move: damage / stat / status outcome.
@@ -242,6 +242,10 @@ pub struct Battle {
     /// CHECK_BAD_MOVE, bit1 CHECK_VIABILITY, bit2 TRY_TO_FAINT. Wild
     /// battles have none (the wild mon picks at random-ish scoring).
     pub ai_flags: u8,
+    /// The trainer's usable battle items (decomp .items, max 4) — the AI
+    /// drinks a potion below 1/4 HP and a FULL_HEAL on status
+    /// (battle_ai_switch_items.c ShouldUseItem).
+    pub trainer_items: Vec<String>,
     /// Safari Zone mode: no FIGHT/SWITCH — THROW BALL / RUN only.
     pub safari: bool,
     /// Safari Zone bounce-escape chance (%) — per species
@@ -562,6 +566,7 @@ impl Battle {
             trainer_id: None,
             trainer_last_level: 0,
             ai_flags: 0,
+            trainer_items: Vec::new(),
             safari: false,
             safari_flee_pct: 20,
             safari_steps_left: 0,
@@ -843,7 +848,9 @@ impl Battle {
         self.enemy.hp = hp;
         self.weaken_to = Some(hp);
         // A lone TACKLE keeps the AI from stalling (a 1-HP mon behind a
-        // chaining PROTECT would otherwise deadlock the mash loop).
+        // chaining PROTECT would otherwise deadlock the mash loop). Trainer
+        // items are dropped too — an AI potion would undo the weaken.
+        self.trainer_items.clear();
         self.enemy.moves = vec![("TACKLE".into(), 35)];
         for m in &mut self.enemy_queue {
             m.hp = hp;
@@ -1656,7 +1663,60 @@ impl Battle {
         }
     }
 
-    fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
+    /// ShouldUseItem (battle_ai_switch_items.c:562): the trainer drinks a
+    /// HEAL_HP item (potion family) when the active mon is below 1/4 HP,
+    /// and a FULL_HEAL when it has a status condition. Consumes the item
+    /// and consumes the enemy's turn.
+    fn try_enemy_item(&mut self) -> Option<Step> {
+        if !self.is_trainer || self.enemy.hp == 0 {
+            return None;
+        }
+        let quarter = (self.enemy.max_hp / 4).max(1);
+        let item = self.trainer_items.iter().position(|it| {
+            let name = it.as_str();
+            // AI_ITEM_HEAL_HP: potions; AI_ITEM_FULL_RESTORE doubles as one.
+            (matches!(
+                name,
+                "POTION" | "SUPER_POTION" | "HYPER_POTION" | "MAX_POTION" | "FULL_RESTORE"
+            ) && self.enemy.hp < quarter)
+                // AI_ITEM_CURE_CONDITION: FULL_HEAL cures any status.
+                || (name == "FULL_HEAL"
+                    && !matches!(self.enemy_status, StatusCondition::None))
+        })?;
+        let item = self.trainer_items.remove(item);
+        let mut step = String::new();
+        if matches!(
+            item.as_str(),
+            "POTION" | "SUPER_POTION" | "HYPER_POTION" | "MAX_POTION" | "FULL_RESTORE"
+        ) {
+            let heal = match item.as_str() {
+                "POTION" => 20,
+                "SUPER_POTION" => 50,
+                "HYPER_POTION" => 120,
+                // MAX_POTION / FULL_RESTORE: to full (Gen3 amounts).
+                _ => self.enemy.max_hp,
+            };
+            self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
+            if item == "FULL_RESTORE" {
+                self.enemy_status = StatusCondition::None;
+            }
+            step = format!("{} used its {}!", self.trainer_name, item);
+        } else if item == "FULL_HEAL" {
+            self.enemy_status = StatusCondition::None;
+            step = format!("{} used its FULL_HEAL!", self.trainer_name);
+        }
+        Some(Step::ShowText(step))
+    }
+
+    pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
+        // Item use consumes the enemy's whole turn (B_ACTION_USE_ITEM): the
+        // bottle message is prepended and the enemy's strike is suppressed
+        // this turn via the standard flinch flag.
+        let item_step = self.try_enemy_item();
+        if item_step.is_some() {
+            // B_ACTION_USE_ITEM: the foe skips its attack this turn.
+            self.enemy_flinched = true;
+        }
         let mut enemy_move = self.pick_enemy_move(pokedex, chart);
         // A pending SWITCH consumes the turn: the foe's PURSUIT (if chosen)
         // hits the outgoing mon ×2 first, otherwise the foe answers with a
@@ -1745,6 +1805,9 @@ impl Battle {
             self.eff_speed(true) >= self.eff_speed(false)
         };
         let mut steps: Vec<Step> = Vec::new();
+        if let Some(item_step) = item_step {
+            steps.push(item_step);
+        }
 
         // Protect phase — Gen3's +4 priority lets the shield fire first.
         // (Shields are per-turn: clear last turn's flags first.)

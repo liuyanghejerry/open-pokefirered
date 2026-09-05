@@ -32,6 +32,11 @@ pub struct TrainerData {
     /// add TRY_TO_FAINT | CHECK_VIABILITY.
     #[serde(default)]
     pub ai_flags: u8,
+    /// Items the trainer may use mid-battle (decomp .items, max 4):
+    /// potions heal the active mon below 1/4 HP, FULL_HEAL cures status
+    /// (battle_ai_switch_items.c ShouldUseItem).
+    #[serde(default)]
+    pub items: Vec<String>,
 }
 
 pub struct TrainerDb {

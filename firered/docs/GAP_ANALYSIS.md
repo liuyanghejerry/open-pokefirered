@@ -157,6 +157,9 @@
 > 单独挂账）。
 > **更新（M306）**：P2 #18 续——Fame Checker：fame_checker.json（16 人 ×
 > 6 页）+ fame_grants.json（57 个脚本点）+ 道具屏（ MenuState::Fame）。
+> **更新（M307）**：P2 #17 二期——AI 道具使用：60 名训练家 .items 入库
+> （FULL_RESTORE/HYPER_POTION/FULL_HEAL 家族），ShouldUseItem 复刻
+> （HP<1/4 喝药、状态吃 FULL_HEAL、占用敌方回合）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -179,9 +182,9 @@
 14. ⚠️ Fly + 区域地图屏（M299：region_map.rs 数据 + TOWN_MAP 使用开图 + FLY 选点传送；城镇"visited"位与 Flash/Dig 等其余野外技挂账）
 15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
-17. ⚠️ AI 升级首期 ✅（M302：aiFlags 数据全量提取（643 plain + 99 strong）+
-    引擎三旗实现——CHECK_BAD_MOVE 免疫/无效招剔除、TRY_TO_FAINT 斩杀优先、
-    CHECK_VIABILITY 攻防配比与残血追击；换人/道具决策挂账）
+17. ⚠️ AI 升级 ✅二期（M307：aiFlags 三旗 + ShouldUseItem——60 名带药训练
+    家 .items 提取、HP<1/4 喝药/FULL_HEAL 解状态/耗回合；ShouldSwitch
+    换人启发挂账）
 18. ⚠️ VS Seeker ✅（M301）+ Fame Checker ✅（M306：16 人 × 6 页 96 条 flavor 全量提取 + famechecker 脚本 57 处 grant 挂钩（NPC/路牌双入口）+ FAME_CHECKER 道具开屏；Trainer Tower 挑战/Teachy TV 挂账）
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
