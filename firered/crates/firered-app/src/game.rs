@@ -4261,6 +4261,10 @@ impl FireRedGame {
                 && !tutorial_done
             {
                 self.story_flags.push("old_man_tutorial_done".into());
+                // The tutorial reward (giveitem ITEM_TEACHY_TV after the
+                // StartOldManTutorialBattle scene): one-time, on the spot.
+                self.bag.add("TEACHY_TV", 1);
+                self.story_flags.push("got_teachy_tv".into());
                 self.dialogue = Some(Dialogue::new(
                     "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
                 ));
@@ -12956,6 +12960,32 @@ mod tests {
         assert_eq!(b.enemy_queue.len(), 1, "ODDISH returned to the bench");
     }
 
+    /// Teachy TV: the tutorial old man hands it over post-tutorial
+    /// (decomp giveitem ITEM_TEACHY_TV); the key item teaches battle basics.
+    #[test]
+    fn teachy_tv_granted_after_tutorial() {
+        let mut g = game_on("ViridianCity", 20, 7); // the tutorial lane tile
+        g.story_flags.push("got_pokedex".into());
+        step(&mut g, GbButton::Down, STEP); // the scene fires on the lane
+        for _ in 0..8 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.story_flags.iter().any(|f| f == "old_man_tutorial_done"));
+        assert!(g.bag.count("TEACHY_TV") == 1, "teachy tv granted once");
+        // Talking again: no duplicate.
+        press(&mut g, GbButton::A);
+        for _ in 0..8 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.bag.count("TEACHY_TV") == 1, "no second copy");
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -14777,9 +14807,18 @@ impl GameLoop for FireRedGame {
                 // weakening advice.
                 if self.npcs[i].script == "ViridianCity_EventScript_TutorialOldMan" {
                     if self.story_flags.iter().any(|f| f == "old_man_tutorial_done") {
-                        self.dialogue = Some(Dialogue::new(
-                            "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache...\\pIncidentally, are you filling your\\nPOKéDEX?\\pAt first, focus on weakening the\\nPOKéMON before trying to catch it.",
-                        ));
+                        if self.story_flags.iter().any(|f| f == "got_teachy_tv") {
+                            self.dialogue = Some(Dialogue::new(
+                                "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache...\\pIncidentally, are you filling your\\nPOKéDEX?\\pAt first, focus on weakening the\\nOKéMON before trying to catch it.",
+                            ));
+                        } else {
+                            self.bag.add("TEACHY_TV", 1);
+                            self.story_flags.push("got_teachy_tv".into());
+                            self.dialogue = Some(Dialogue::new(&format!(
+                                "That was educational!\\p{} received TEACHY TV!\\pWatching it should teach you\\na thing or two about battle!",
+                                self.player_name,
+                            )));
+                        }
                     } else {
                         self.dialogue = Some(Dialogue::new(
                             "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
