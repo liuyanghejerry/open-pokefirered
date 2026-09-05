@@ -238,6 +238,10 @@ pub struct Battle {
     /// Level of the trainer's last party mon at battle creation (the prize
     /// formula uses this: 4 * lastLevel * classMoneyMult).
     pub trainer_last_level: u8,
+    /// AI script flags of the current trainer (battle_ai.h mask): bit0
+    /// CHECK_BAD_MOVE, bit1 CHECK_VIABILITY, bit2 TRY_TO_FAINT. Wild
+    /// battles have none (the wild mon picks at random-ish scoring).
+    pub ai_flags: u8,
     /// Safari Zone mode: no FIGHT/SWITCH — THROW BALL / RUN only.
     pub safari: bool,
     /// Safari Zone bounce-escape chance (%) — per species
@@ -557,6 +561,7 @@ impl Battle {
             trainer_name: String::new(),
             trainer_id: None,
             trainer_last_level: 0,
+            ai_flags: 0,
             safari: false,
             safari_flee_pct: 20,
             safari_steps_left: 0,
@@ -1410,9 +1415,39 @@ impl Battle {
 
     /// Basic trainer AI: score each usable move as expected damage x accuracy
     /// plus a bonus for useful riders (status / stat stages), pick the best.
-    fn pick_enemy_move(&self, pokedex: &Pokedex, chart: &TypeChart) -> String {
+    pub fn pick_enemy_move(&self, pokedex: &Pokedex, chart: &TypeChart) -> String {
+        let check_bad_move = self.ai_flags & 1 != 0;
+        let check_viability = self.ai_flags & 2 != 0;
+        let try_to_faint = self.ai_flags & 4 != 0;
         let mut best = String::new();
         let mut best_score = -1.0;
+        // TRY_TO_FAINT (battle_ai_switch_items.c): with a damaging move that
+        // KOs the player mon, take it (score = damage score + 500 — an
+        // unbeatable bonus the status scores can't reach).
+        if try_to_faint {
+            let mut ko = None;
+            let mut ko_score = -1.0;
+            for (name, pp) in &self.enemy.moves {
+                if *pp == 0 {
+                    continue;
+                }
+                let Some(mv) = pokedex.move_(name) else { continue };
+                let (dmg, eff) = calc_damage_ctx(
+                    pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
+                    &self.player, &self.player_stages, mv,
+                );
+                if eff > 0 && dmg >= self.player.hp {
+                    let sc = 1.0 + mv.accuracy.max(1) as f64 / 100.0;
+                    if sc > ko_score {
+                        ko_score = sc;
+                        ko = Some(name.clone());
+                    }
+                }
+            }
+            if let Some(ko_move) = ko {
+                return ko_move;
+            }
+        }
         for (name, pp) in &self.enemy.moves {
             if *pp == 0 {
                 continue;
@@ -1430,7 +1465,7 @@ impl Battle {
                 let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
                 power * acc * eff_mul(eff)
             };
-            let score = match move_effect(mv) {
+            let mut score = match move_effect(mv) {
                 MoveEffect::Hit => damage_score(mv),
                 MoveEffect::StatusHit { chance, .. } => damage_score(mv) + (chance as f64) * 0.3,
                 MoveEffect::StatDownHit { .. } => damage_score(mv) + 15.0,
@@ -1566,6 +1601,45 @@ impl Battle {
                 MoveEffect::SpitUp => damage_score(mv) + 14.0,
                 MoveEffect::Swallow => 20.0,
             };
+            // CHECK_BAD_MOVE: a move with zero effect (immune target) or
+            // an already-maxed self-boost is discarded outright.
+            if check_bad_move {
+                let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
+                let meaningless = match move_effect(mv) {
+                    MoveEffect::StatStage { stat, stages: delta } => {
+                        let stage_now = match stat {
+                            StatKind::Attack => self.enemy_stages.attack,
+                            StatKind::Defense => self.enemy_stages.defense,
+                            StatKind::Speed => self.enemy_stages.speed,
+                            StatKind::SpAtk => self.enemy_stages.sp_atk,
+                            _ => self.enemy_stages.sp_def,
+                        };
+                        eff == 0 || (delta > 0 && stage_now >= 6)
+                    }
+                    MoveEffect::InflictStatus(s) => {
+                        eff == 0
+                            || firered_data::status_immune(self.player.ability.as_deref(), s)
+                            || !matches!(self.player_status, StatusCondition::None)
+                    }
+                    MoveEffect::Hit => eff == 0,
+                    _ => eff == 0 && mv.power > 0,
+                };
+                if meaningless {
+                    continue;
+                }
+            }
+            // CHECK_VIABILITY: prefer hitting the player's weaker defense
+            // and punish low-HP targets with high-power moves (the decomp
+            // viability compares damage with GetTotalDamage).
+            if check_viability {
+                let physical = is_physical(mv);
+                let def = if physical { self.player.defense } else { self.player.sp_def };
+                let atk = if physical { self.enemy.attack } else { self.enemy.sp_atk };
+                score = score * ((atk.max(1) as f64) / (atk.max(1) as f64 + def.max(1) as f64) * 2.0);
+                if self.player.hp as f64 * 2.0 <= self.player.max_hp as f64 {
+                    score += damage_score(mv) * 0.3; // finish-the-weak bias
+                }
+            }
             if score > best_score {
                 best_score = score;
                 best = name.clone();
