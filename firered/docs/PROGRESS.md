@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M305 SWEET_SCENT/SOFTBOILED/亲密度步数——野外技 8/8 收官）**：
-305 个里程碑，440 测试全绿（app 338 + data 102），release 构建零警告。全面
-差距审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/
-EV性格/特性/Fly区域图/Diploma/VS Seeker/AI首期/野外技包 已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M306 Fame Checker——FRLG 身份四件套第三件）**：306 个里程碑，
+442 测试全绿（app 339 + data 103），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
+Fly区域图/Diploma/VS Seeker/AI首期/野外技包/FameChecker 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,22 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零六轮：Fame Checker）
+
+- [x] 306. GAP_ANALYSIS §6 P2 #18 续——FAME CHECKER（fame_checker.c）
+  - [x] **数据全量提取**：16 位名人（OAK/DAISY/道馆主八人/四天王/BILL/
+      MR.FUJI/GIOVANNI）× 6 页 = 96 条 flavor 文本（data/text/
+      fame_checker.inc → assets/fame_checker.json，色彩/字体码剥离）；
+      57 个 famechecker 脚本调用点 → assets/fame_grants.json
+      （NPC 对话与路牌 bg_event 双入口）
+  - [x] **Grant 挂钩**：A 键 NPC 交互与路牌阅读均查 grants_for(script)，
+      fame_KEY_N 旗标入 story_flags（道馆战 Defeated* 脚本同样入表）
+  - [x] **FAME_CHECKER 道具屏**：MenuState::Fame——左侧 16 人列表
+      （见过显名、未见过 "?????"），右侧滚动展示已解锁页；B 返回；
+      道具永不消耗
+  - [x] 测试：339+103=442 全绿（+2：数据层 roster/文本 + 流程 gym sign
+      记录 → 开屏 → B 关闭）；clippy 零 error、release 零警告
 
 ## 里程碑（第三百零五轮：SWEET_SCENT / SOFTBOILED / 亲密度步数——野外技收官）
 

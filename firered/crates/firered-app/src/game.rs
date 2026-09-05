@@ -2289,6 +2289,16 @@ impl FireRedGame {
             ));
             return String::new();
         }
+        // FAME CHECKER (never consumed): opens the notable-trainer pages
+        // (fame_checker.c — the item use re-enters the checker screen).
+        if name == "FAME_CHECKER" {
+            if let Some(m) = self.menu.as_mut() {
+                m.fame_cursor = 0;
+                m.fame_page = 0;
+                m.state = crate::battle::MenuState::Fame;
+            }
+            return String::new();
+        }
         // TOWN MAP (never consumed): opens the region map; FLY: the same
         // page with the fly cursor when the lead knows FLY (decomp
         // ShowRegionMap + SelectFlyTarget on the start-menu map).
@@ -12834,6 +12844,50 @@ mod tests {
         assert!(g.party[0].friendship >= 151, "256-step tier fires");
     }
 
+    /// FAME CHECKER: the Pewter gym sign grants BROCK page 0
+    /// (famechecker FAMECHECKER_BROCK, 0 in the decomp scripts); the
+    /// FAME_CHECKER item opens the screen showing met people.
+    #[test]
+    fn fame_checker_records_and_opens() {
+        let mut g = game_on("PewterCity", 11, 17); // face the gym sign (11,16)
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        // Fully dismiss the sign dialogue (multi-line/\l text may paginate).
+        for _ in 0..6 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(
+            g.story_flags.iter().any(|f| f == "fame_BROCK_0"),
+            "gym sign records BROCK page 0"
+        );
+        // The screen shows the met person; the unmet ones are hidden.
+        g.bag.add("FAME_CHECKER", 1);
+        press(&mut g, GbButton::Start); // open the start menu (the item
+        pump_menu(&mut g);              // routes the state into it)
+        let idx = g
+            .bag
+            .slots
+            .iter()
+            .position(|(n, _)| n == "FAME_CHECKER")
+            .unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        let _ = msg;
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Fame
+        ), "FAME_CHECKER use opens the screen");
+        assert_eq!(g.bag.count("FAME_CHECKER"), 1, "never consumed");
+        // B closes.
+        press(&mut g, GbButton::B);
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::Root
+        ));
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -13838,6 +13892,16 @@ impl GameLoop for FireRedGame {
             if let Some(i) = self.npcs.iter().position(|n| n.tile() == (fx, fy)) {
                 // NPC turns to face the player.
                 self.npcs[i].facing = opposite(facing);
+                // FAME CHECKER grants (fame_checker FAMECHECKER_X, N in the
+                // decomp scripts): meeting/talking a notable records pages.
+                for (key, page) in
+                    firered_data::fame_checker::FameChecker::grants_for(&self.npcs[i].script)
+                {
+                    let flag = format!("fame_{}_{}", key, page);
+                    if !self.story_flags.iter().any(|f| *f == flag) {
+                        self.story_flags.push(flag);
+                    }
+                }
                 // Ground item (item ball / fossil): pick it up directly.
                 // Story givers also carry a scripted giveitem — their gift is
                 // granted by the dedicated branch below, not as a ground pick.
@@ -15211,6 +15275,16 @@ impl GameLoop for FireRedGame {
             }
             // Route signs / trainer tips (bg events): read the text.
             if let Some(sign) = self.events.bg_at(fx, fy) {
+                // FAME CHECKER grants on signs too (PewterCity gym sign →
+                // BROCK page 0, famechecker script calls in the decomp).
+                for (key, page) in
+                    firered_data::fame_checker::FameChecker::grants_for(&sign.script)
+                {
+                    let flag = format!("fame_{}_{}", key, page);
+                    if !self.story_flags.iter().any(|f| *f == flag) {
+                        self.story_flags.push(flag);
+                    }
+                }
                 if let Some(text) = sign.text.clone() {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
@@ -15339,6 +15413,7 @@ impl GameLoop for FireRedGame {
                 &self.player_name,
                 &self.defeated_trainers,
                 firered_data::region_map::section_of_map(self.map.name()),
+                &self.story_flags,
             );
             self.party = party;
             return;

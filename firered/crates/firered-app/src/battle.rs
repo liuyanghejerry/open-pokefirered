@@ -5777,6 +5777,8 @@ pub enum MenuState {
     Option,
     /// TOWN MAP (region_map layout): player marker + optional FLY cursor.
     TownMap,
+    /// FAME CHECKER (fame_checker.c): notable-trainer flavor pages.
+    Fame,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -5811,6 +5813,10 @@ pub struct StartMenu {
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
     pub fly_cursor: usize,
+    /// FAME CHECKER cursor: which person is highlighted.
+    pub fame_cursor: usize,
+    /// FAME CHECKER detail page (0-5) of the highlighted person.
+    pub fame_page: usize,
     /// Active bag pocket tab (0..4: ITEMS/POKE_BALLS/TM_CASE/
     /// BERRY_POUCH/KEY_ITEMS — decomp POCKET_* order).
     pub bag_pocket: usize,
@@ -5939,6 +5945,8 @@ impl StartMenu {
             sub_cursor: 0,
             target_bag_slot: None,
             fly_cursor: 0,
+            fame_cursor: 0,
+            fame_page: 0,
             bag_pocket: 0,
             pending: None,
             request: None,
@@ -6277,6 +6285,21 @@ impl StartMenu {
                     }
                 }
             }
+            MenuState::Fame => {
+                if input.is_just_pressed(GbButton::B)
+                    || input.is_just_pressed(GbButton::Start)
+                {
+                    self.state = MenuState::Root;
+                    self.fame_page = 0;
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.fame_cursor > 0 {
+                    self.fame_cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.fame_cursor + 1 < 16 {
+                    self.fame_cursor += 1;
+                }
+            }
             MenuState::PartyItem => {
                 let list = Self::pocket_items(bag, items, 0);
                 if input.is_just_pressed(GbButton::B) {
@@ -6315,6 +6338,7 @@ impl StartMenu {
         player_name: &str,
         defeated: &[String],
         current_section: Option<&firered_data::region_map::MapSection>,
+        fame_met_flags: &[String],
     ) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
@@ -6658,6 +6682,54 @@ impl StartMenu {
                     draw_text(fb, 172, 152, &format!("+{} more", list.len() - 14), Rgba::rgb(0x80, 0x80, 0x80));
                 }
                 draw_text(fb, 4, 150, "A:FLY B:back", ink);
+            }
+            MenuState::Fame => {
+                for py in 0..SCREEN_H {
+                    for px in 0..SCREEN_W {
+                        fb.set_pixel(px as u32, py as u32, panel);
+                    }
+                }
+                draw_text(fb, 8, 4, "FAME CHECKER", ink);
+                // Left: the 16 notables; met ones show their name, the rest
+                // show "?????" (fame_checker.c question-mark sprite).
+                let keys: Vec<&str> =
+                    firered_data::fame_checker::PEOPLE.iter().map(|p| p.0).collect();
+                let names: Vec<&str> =
+                    firered_data::fame_checker::PEOPLE.iter().map(|p| p.1).collect();
+                let fame_met: Vec<String> = fame_met_flags
+                    .iter()
+                    .filter_map(|f| f.strip_prefix("fame_").map(|s| s.to_string()))
+                    .collect();
+                for (i, name) in names.iter().enumerate() {
+                    let cy = 18 + i as i32 * 8;
+                    if self.fame_cursor == i {
+                        draw_cursor(fb, 4, cy);
+                    }
+                    let met = fame_met.iter().any(|f| f.starts_with(keys[i]));
+                    let label = if met { *name } else { "?????" };
+                    draw_text(fb, 14, cy, label, if met { ink } else { Rgba::rgb(0xA8, 0xA8, 0xA8) });
+                }
+                // Right: the unlocked pages of the highlighted person.
+                let key = keys[self.fame_cursor.min(15)];
+                let mut any = false;
+                let mut py = 18;
+                for n in 0..6 {
+                    let flag = format!("fame_{}_{}", key, n);
+                    if !fame_met_flags.iter().any(|f| *f == flag) {
+                        continue;
+                    }
+                    let _ = &fame_met;
+                    any = true;
+                    let fc = firered_data::fame_checker::FameChecker::load();
+                    for (li, line) in fc.page(key, n).lines().enumerate().take(9) {
+                        draw_text(fb, 84, py + li as i32 * 8, line, Rgba::rgb(0x80, 0x80, 0x80));
+                    }
+                    py += 8;
+                }
+                if !any {
+                    draw_text(fb, 84, 18, "Nothing recorded yet...", Rgba::rgb(0x80, 0x80, 0x80));
+                }
+                draw_text(fb, 84, 150, "B:back", ink);
             }
             MenuState::MonMenu => {
                 // Per-mon action window (FRLG party SUMMARY/SWITCH/ITEM list,
