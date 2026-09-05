@@ -155,6 +155,8 @@
 > **更新（M305）**：P2 #14 收官——SWEET_SCENT 当格强制遇敌、SOFTBOILED
 > 野外治疗、亲密度 128/256/512 步加成；野外技 8/8 闭环（FLASH 表现层
 > 单独挂账）。
+> **更新（M306）**：P2 #18 续——Fame Checker：fame_checker.json（16 人 ×
+> 6 页）+ fame_grants.json（57 个脚本点）+ 道具屏（ MenuState::Fame）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -180,7 +182,7 @@
 17. ⚠️ AI 升级首期 ✅（M302：aiFlags 数据全量提取（643 plain + 99 strong）+
     引擎三旗实现——CHECK_BAD_MOVE 免疫/无效招剔除、TRY_TO_FAINT 斩杀优先、
     CHECK_VIABILITY 攻防配比与残血追击；换人/道具决策挂账）
-18. ⚠️ VS Seeker ✅（M301：sRematches 221 链提取 + 100 步充电 + 面向/对话再战 + 阶段链 _2/_3/_4 推进 + 存档持久化）；Trainer Tower 挑战/Fame Checker 界面/Teachy TV 挂账
+18. ⚠️ VS Seeker ✅（M301）+ Fame Checker ✅（M306：16 人 × 6 页 96 条 flavor 全量提取 + famechecker 脚本 57 处 grant 挂钩（NPC/路牌双入口）+ FAME_CHECKER 道具开屏；Trainer Tower 挑战/Teachy TV 挂账）
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**
