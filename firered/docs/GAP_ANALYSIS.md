@@ -140,6 +140,8 @@
 > 六维他命、公式 EV/4 + 性格 ±10% 项、SHEDINJA max HP=1 随手补齐。
 > **更新（M299）**：P2 #14 首半——region_map.rs（45 区格 + 20 FLY 落点）+
 > TOWN_MAP 使用开区域图（玩家所在区块标记）+ FLY 选点传送。
+> **更新（M300）**：P2 #19 首半——DIPLOMA 通关仪式（Game Freak 设计师
+> NPC 分支：HasAllKantoMons 全关都图鉴（除梦幻）→ DIPLOMA 展示）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -164,7 +166,7 @@
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
 17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
 18. VS Seeker 再战 + Trainer Tower 挑战系统（需 easy_chat 先行或台词简化）+ Fame Checker 界面 + Teachy TV/Help（FRLG 身份四件套）
-19. Credits + Diploma 通关仪式；双打对战框架；Transform 等剩余 effect
+19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**
 联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母系与 per-personality 闪光（已挂账，需 personality 字段先行）。

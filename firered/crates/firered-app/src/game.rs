@@ -1407,6 +1407,9 @@ pub struct FireRedGame {
     /// The roaming legendary beast (gSaveBlock1Ptr->roamer), Some once the
     /// post-game Network Machine scene runs InitRoamer.
     pub roamer: Option<firered_data::roamer::RoamerState>,
+    /// The DIPLOMA was shown by the Game Freak designer (runtime flag; the
+    /// diploma screen is repeatable on talk in the decomp).
+    pub diploma_shown: bool,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -1540,6 +1543,7 @@ impl FireRedGame {
             roamer_battle: false,
             roamer_via_connection: false,
             roamer: None,
+            diploma_shown: false,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -1919,6 +1923,16 @@ impl FireRedGame {
                     .any(|d| d.ends_with(*tid) || d == *tid)
             })
             .count()
+    }
+
+    /// HasAllKantoMons (pokedex.c:110): every Kanto entry caught except
+    /// Mew (index 0 is the NONE dummy; 1..=150 covers the real Kanto dex).
+    fn has_all_kanto_mons(&self) -> bool {
+        (1..=150u16).all(|no| {
+            self.dex_caught
+                .iter()
+                .any(|s| self.pokedex.national_no(s) == Some(no))
+        })
     }
 
     /// Whiteout money loss (overworld.c ComputeWhiteOutMoneyLoss):
@@ -12306,6 +12320,63 @@ mod tests {
         );
     }
 
+    /// The Game Freak designer (Celadon Condominiums 3F): an incomplete
+    /// Kanto dex earns the pep talk; all 150 (Mew excluded, pokedex.c:110
+    /// HasAllKantoMons) earns the DIPLOMA with the trainer name and count.
+    #[test]
+    fn diploma_shows_on_complete_kanto_dex() {
+        let mut g = game_on("CeladonCity_Condominiums_3F", 3, 9);
+        press(&mut g, GbButton::Up); // face the designer (3,8)
+        press(&mut g, GbButton::A);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("game designer"))
+                .unwrap_or(false),
+            "incomplete dex: pep talk, got {:?}",
+            g.dialogue.map(|d| d.text())
+        );
+        press(&mut g, GbButton::A);
+        // Complete the Kanto dex: 150 entries (skip MEW, national 151).
+        let dex = firered_data::Pokedex::load();
+        let names: Vec<String> = dex
+            .species_names()
+            .into_iter()
+            .filter(|n| {
+                let no = dex.national_no(n);
+                no.is_some() && no.unwrap() >= 1 && no.unwrap() <= 150
+            })
+            .collect();
+        assert_eq!(names.len(), 150, "kanto dex minus mew");
+        for n in &names {
+            g.dex_caught.push(n.clone());
+        }
+        // Talk again: advance pages until the dialogue closes, then re-open.
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A);
+        // Page through the diploma text and remember whether any page
+        // carried it.
+        let mut saw_diploma = false;
+        for _ in 0..30 {
+            if let Some(d) = &g.dialogue {
+                if d.text().contains("DIPLOMA") {
+                    saw_diploma = true;
+                }
+            }
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(saw_diploma, "complete dex: diploma shown");
+        assert!(g.diploma_shown, "flag set");
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -14030,17 +14101,19 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
-                // Saffron Silph Co. door guard (FRLG EventScript_DoorGuardGrunt):
-                // until Mr. Fuji is rescued (marowak_calmed proxy), the grunt
-                // blocks the tower door talk-wise; afterwards he snoozes.
-                if self.npcs[i].script == "SaffronCity_EventScript_DoorGuardGrunt" {
-                    if self.story_flags.iter().any(|f| f == "marowak_calmed") {
-                        self.dialogue = Some(Dialogue::new(
-                            "...\\nSnore...\\pHah! He's taking a snooze!",
-                        ));
+                // Game Freak development room game designer (FRLG
+                // EventScript_Designer): with every Kanto dex entry caught
+                // (HasAllKantoMons — Mew excluded) he shows the DIPLOMA.
+                if self.npcs[i].script == "CeladonCity_Condominiums_3F_EventScript_Designer" {
+                    if self.has_all_kanto_mons() {
+                        self.diploma_shown = true;
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "Congratulations!\\nYou completed your POKéDEX!\\pAs a reward, the GAME FREAK\\nteam prepared your DIPLOMA!\\p  GAME FREAK\\n  OFFICIAL POKéDEX DIPLOMA\\n  TRAINER: {}\\p  This certifies that {}\\n  has completed the Kanto\\n  POKéDEX with {} entries.\\pKeep up the good work!",
+                            self.player_name, self.player_name, self.dex_caught.len(),
+                        )));
                     } else {
                         self.dialogue = Some(Dialogue::new(
-                            "I'm a security guard.\\pSuspicious kids I don't allow in!",
+                            "I'm the game designer!\\pFilling up your POKéDEX is tough,\\nbut don't quit!\\pWhen you finish, come tell me!",
                         ));
                     }
                     return;
