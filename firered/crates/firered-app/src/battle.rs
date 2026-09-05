@@ -5701,6 +5701,8 @@ pub enum MenuState {
     Player,
     /// OPTION page (text speed / battle animation).
     Option,
+    /// TOWN MAP (region_map layout): player marker + optional FLY cursor.
+    TownMap,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -5719,6 +5721,8 @@ pub enum MenuAction {
     PartyGiveItem(usize, usize),
     /// Reorder the party: move slot `from` to position `to` (insert).
     PartyMove(usize, usize),
+    /// FLY to the map section id (the A confirm on the TOWN MAP).
+    FlyTo(&'static str),
 }
 
 pub struct StartMenu {
@@ -5731,6 +5735,8 @@ pub struct StartMenu {
     pub(crate) sub_cursor: usize,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
+    /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
+    pub fly_cursor: usize,
     /// Active bag pocket tab (0..4: ITEMS/POKE_BALLS/TM_CASE/
     /// BERRY_POUCH/KEY_ITEMS — decomp POCKET_* order).
     pub bag_pocket: usize,
@@ -5858,6 +5864,7 @@ impl StartMenu {
             party_grab: None,
             sub_cursor: 0,
             target_bag_slot: None,
+            fly_cursor: 0,
             bag_pocket: 0,
             pending: None,
             request: None,
@@ -6174,6 +6181,28 @@ impl StartMenu {
                     }
                 }
             }
+            MenuState::TownMap => {
+                let fly_list: Vec<&'static str> =
+                    firered_data::region_map::fly_sections().map(|s| s.id).collect();
+                if input.is_just_pressed(GbButton::B)
+                    || input.is_just_pressed(GbButton::Start)
+                {
+                    self.state = MenuState::Root;
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.fly_cursor > 0 {
+                    self.fly_cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.fly_cursor + 1 < fly_list.len()
+                {
+                    self.fly_cursor += 1;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    if let Some(&id) = fly_list.get(self.fly_cursor) {
+                        self.request = Some(MenuAction::FlyTo(id));
+                    }
+                }
+            }
             MenuState::PartyItem => {
                 let list = Self::pocket_items(bag, items, 0);
                 if input.is_just_pressed(GbButton::B) {
@@ -6211,6 +6240,7 @@ impl StartMenu {
         icons: &firered_data::IconDb,
         player_name: &str,
         defeated: &[String],
+        current_section: Option<&firered_data::region_map::MapSection>,
     ) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
@@ -6503,6 +6533,57 @@ impl StartMenu {
                 if !self.message.is_empty() {
                     draw_text(fb, 12, 144, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
                 }
+            }
+            MenuState::TownMap => {
+                for py in 0..SCREEN_H {
+                    for px in 0..SCREEN_W {
+                        fb.set_pixel(px as u32, py as u32, panel);
+                    }
+                }
+                const GRID: i32 = 8; // px per cell
+                let ox = 16;
+                let oy = 16;
+                // Kanto silhouette blocks (every section paints its cell).
+                for sec in firered_data::region_map::MAP_SECTIONS {
+                    for dy in 0..sec.height {
+                        for dx in 0..sec.width {
+                            let px = ox + (sec.x + dx) * GRID;
+                            let py = oy + (sec.y + dy) * GRID;
+                            for yy in 0..GRID - 1 {
+                                for xx in 0..GRID - 1 {
+                                    fb.set_pixel((px + xx) as u32, (py + yy) as u32, border);
+                                }
+                            }
+                        }
+                    }
+                }
+                // Player marker: a bright block at the current section.
+                if let Some(cur) = current_section {
+                    let px = ox + cur.x * GRID;
+                    let py = oy + cur.y * GRID;
+                    for yy in 0..GRID - 1 {
+                        for xx in 0..GRID - 1 {
+                            fb.set_pixel((px + xx) as u32, (py + yy) as u32, ink);
+                        }
+                    }
+                }
+                // FLY list (right pane): the cursor selects a destination.
+                let list: Vec<&firered_data::region_map::MapSection> =
+                    firered_data::region_map::fly_sections().collect();
+                draw_text(fb, 168, 4, "FLY", ink);
+                for (i, sec) in list.iter().enumerate() {
+                    let cy = 16 + i as i32 * 10;
+                    if i < 14 {
+                        if self.fly_cursor == i {
+                            draw_cursor(fb, 162, cy);
+                        }
+                        draw_text(fb, 172, cy, sec.name, ink);
+                    }
+                }
+                if list.len() > 14 {
+                    draw_text(fb, 172, 152, &format!("+{} more", list.len() - 14), Rgba::rgb(0x80, 0x80, 0x80));
+                }
+                draw_text(fb, 4, 150, "A:FLY B:back", ink);
             }
             MenuState::MonMenu => {
                 // Per-mon action window (FRLG party SUMMARY/SWITCH/ITEM list,

@@ -1,0 +1,162 @@
+//! Kanto region map: the FLY destination network (region_map.c
+//! sMapFlyDestinations + heal_locations.json) and the section grid
+//! coordinates (region_map_layout_kanto.h) that draw the TOWN MAP.
+//!
+//! A section is FLY-viable when its destination row has a real map: the
+//! 11 cities/towns + the two route-side Poké Centers + the 7 Sevii
+//! islands. Routes appear on the map but FLY lands only on visited
+//! destinations (decomp: the fly flag comes from the town-map "visited"
+//! bits AND this table's non-NONE heal entry for cities).
+
+/// One TOWN MAP section: display name + grid cell (x, y, w, h from
+/// region_map_layout_kanto.h) + the optional FLY landing.
+pub struct MapSection {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    /// FLY landing: (map, tile x, tile y) — None when this section can't
+    /// be flown to (filler sections and the indoor ones).
+    pub fly: Option<(&'static str, i32, i32)>,
+}
+
+macro_rules! sec {
+    ($id:literal, $name:literal, $x:expr, $y:expr, $w:expr, $h:expr, $fly:expr) => {
+        MapSection { id: $id, name: $name, x: $x, y: $y, width: $w, height: $h, fly: $fly }
+    };
+}
+
+/// Kanto + Sevii sections with fly landings (heal_locations.json gives the
+/// coordinates; region_map_layout_kanto.h the grid cells).
+pub static MAP_SECTIONS: &[MapSection] = &[
+    sec!("PALLET_TOWN", "PALLET TOWN", 4, 11, 1, 1, Some(("PalletTown", 6, 8))),
+    sec!("VIRIDIAN_CITY", "VIRIDIAN CITY", 4, 8, 1, 1, Some(("ViridianCity", 26, 27))),
+    sec!("PEWTER_CITY", "PEWTER CITY", 4, 4, 1, 1, Some(("PewterCity", 17, 26))),
+    sec!("CERULEAN_CITY", "CERULEAN CITY", 14, 3, 1, 1, Some(("CeruleanCity", 22, 20))),
+    sec!("LAVENDER_TOWN", "LAVENDER TOWN", 18, 6, 1, 1, Some(("LavenderTown", 6, 6))),
+    sec!("VERMILION_CITY", "VERMILION CITY", 14, 9, 1, 1, Some(("VermilionCity", 15, 7))),
+    sec!("CELADON_CITY", "CELADON CITY", 11, 6, 1, 1, Some(("CeladonCity", 48, 12))),
+    sec!("FUCHSIA_CITY", "FUCHSIA CITY", 12, 12, 1, 1, Some(("FuchsiaCity", 25, 32))),
+    sec!("CINNABAR_ISLAND", "CINNABAR ISLAND", 4, 14, 1, 1, Some(("CinnabarIsland", 14, 12))),
+    sec!("INDIGO_PLATEAU", "INDIGO PLATEAU", 2, 3, 1, 1, Some(("PokemonLeague_Gate", 11, 7))),
+    sec!("SAFFRON_CITY", "SAFFRON CITY", 14, 6, 1, 1, Some(("SaffronCity", 24, 39))),
+    sec!("ROUTE_4_POKECENTER", "ROUTE 4", 8, 3, 1, 1, Some(("Route4", 12, 6))),
+    sec!("ROUTE_10_POKECENTER", "ROUTE 10", 18, 3, 1, 1, Some(("Route10", 13, 21))),
+    sec!("ONE_ISLAND", "ONE ISLAND", 1, 8, 1, 1, Some(("OneIsland", 14, 6))),
+    sec!("TWO_ISLAND", "TWO ISLAND", 9, 9, 1, 1, Some(("TwoIsland", 21, 8))),
+    sec!("THREE_ISLAND", "THREE ISLAND", 18, 12, 1, 1, Some(("ThreeIsland", 14, 28))),
+    sec!("FOUR_ISLAND", "FOUR ISLAND", 3, 4, 1, 1, Some(("FourIsland", 18, 21))),
+    sec!("FIVE_ISLAND", "FIVE ISLAND", 16, 11, 1, 1, Some(("FiveIsland", 18, 7))),
+    sec!("SIX_ISLAND", "SIX ISLAND", 17, 5, 1, 1, Some(("SixIsland", 11, 12))),
+    sec!("SEVEN_ISLAND", "SEVEN ISLAND", 5, 8, 1, 1, Some(("SevenIsland", 12, 4))),
+    sec!("ROUTE_1", "ROUTE 1", 4, 9, 1, 2, None),
+    sec!("ROUTE_2", "ROUTE 2", 4, 5, 1, 3, None),
+    sec!("ROUTE_3", "ROUTE 3", 5, 4, 4, 1, None),
+    sec!("ROUTE_4", "ROUTE 4", 8, 3, 6, 1, None),
+    sec!("ROUTE_5", "ROUTE 5", 14, 4, 1, 2, None),
+    sec!("ROUTE_6", "ROUTE 6", 14, 7, 1, 2, None),
+    sec!("ROUTE_7", "ROUTE 7", 12, 6, 2, 1, None),
+    sec!("ROUTE_8", "ROUTE 8", 15, 6, 3, 1, None),
+    sec!("ROUTE_9", "ROUTE 9", 15, 3, 3, 1, None),
+    sec!("ROUTE_10", "ROUTE 10", 18, 3, 1, 3, None),
+    sec!("ROUTE_11", "ROUTE 11", 15, 9, 3, 1, None),
+    sec!("ROUTE_12", "ROUTE 12", 18, 7, 1, 5, None),
+    sec!("ROUTE_13", "ROUTE 13", 16, 11, 2, 1, None),
+    sec!("ROUTE_14", "ROUTE 14", 15, 11, 1, 2, None),
+    sec!("ROUTE_15", "ROUTE 15", 13, 12, 2, 1, None),
+    sec!("ROUTE_16", "ROUTE 16", 7, 6, 4, 1, None),
+    sec!("ROUTE_17", "ROUTE 17", 7, 7, 1, 5, None),
+    sec!("ROUTE_18", "ROUTE 18", 7, 12, 5, 1, None),
+    sec!("ROUTE_19", "ROUTE 19", 12, 13, 1, 2, None),
+    sec!("ROUTE_20", "ROUTE 20", 5, 14, 7, 1, None),
+    sec!("ROUTE_21", "ROUTE 21", 4, 12, 1, 2, None),
+    sec!("ROUTE_22", "ROUTE 22", 2, 8, 2, 1, None),
+    sec!("ROUTE_23", "ROUTE 23", 2, 4, 1, 4, None),
+    sec!("ROUTE_24", "ROUTE 24", 14, 1, 1, 2, None),
+    sec!("ROUTE_25", "ROUTE 25", 15, 1, 2, 1, None),
+];
+
+/// TOWN MAP grid dimensions (region_map_layout_kanto.h: 20×15 cells plus
+/// a margin column/row on each side).
+pub const MAP_GRID_W: i32 = 20;
+pub const MAP_GRID_H: i32 = 15;
+
+/// The FLY-viable sections, in TOWN MAP cursor order (top-to-bottom,
+/// left-to-right — region_map.c sorts by the layout grid).
+pub fn fly_sections() -> impl Iterator<Item = &'static MapSection> {
+    let mut list: Vec<&'static MapSection> =
+        MAP_SECTIONS.iter().filter(|s| s.fly.is_some()).collect();
+    list.sort_by_key(|s| (s.y, s.x));
+    list.into_iter()
+}
+
+/// The section covering a map name (best-effort reverse lookup used to
+/// place the player marker on the TOWN MAP).
+pub fn section_of_map(map_name: &str) -> Option<&'static MapSection> {
+    // Match against both the raw upper-case name and one with underscores
+    // stripped ("VIRIDIAN_CITY" -> "VIRIDIANCITY" matches "ViridianCity").
+    let upper = map_name.to_ascii_uppercase();
+    let compact: String = upper.chars().filter(|c| *c != '_').collect();
+    MAP_SECTIONS
+        .iter()
+        .filter(|s| {
+            upper.starts_with(s.id) || compact.starts_with(&s.id.replace('_', ""))
+        })
+        .max_by_key(|s| s.id.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sections_match_layout_and_fly_table() {
+        // 45 Kanto + Sevii sections in the layout (route_21_north is
+        // ROUTE_21's north half).
+        assert_eq!(MAP_SECTIONS.len(), 45);
+        // Every fly landing names a real map with positive coordinates.
+        for s in MAP_SECTIONS {
+            if let Some((map, x, y)) = s.fly {
+                assert!(!map.is_empty(), "{} fly map empty", s.id);
+                assert!(x > 0 && y > 0, "{} fly coords", s.id);
+            }
+        }
+        // 20 fly-viable sections: 11 cities + 2 route centers + 7 islands.
+        assert_eq!(fly_sections().count(), 20);
+    }
+
+    #[test]
+    fn fly_order_sorts_top_down() {
+        let names: Vec<&str> = fly_sections().map(|s| s.id).collect();
+        let mut sorted = names.clone();
+        sorted.sort_by_key(|id| {
+            let s = MAP_SECTIONS.iter().find(|s| s.id == *id).unwrap();
+            (s.y, s.x)
+        });
+        assert_eq!(fly_sections().map(|s| s.id).collect::<Vec<_>>(), {
+            let mut v: Vec<&str> = MAP_SECTIONS
+                .iter()
+                .filter(|s| s.fly.is_some())
+                .map(|s| s.id)
+                .collect();
+            v.sort_by_key(|id| {
+                let s = MAP_SECTIONS.iter().find(|s| s.id == *id).unwrap();
+                (s.y, s.x)
+            });
+            v
+        });
+        assert_eq!(names[0], "INDIGO_PLATEAU", "northernmost lands first (y=3, x=2)");
+    }
+
+    #[test]
+    fn section_lookup_covers_common_maps() {
+        assert_eq!(section_of_map("PalletTown").unwrap().id, "PALLET_TOWN");
+        assert_eq!(section_of_map("ViridianCity").unwrap().id, "VIRIDIAN_CITY");
+        assert_eq!(section_of_map("Route1").unwrap().id, "ROUTE_1");
+        assert_eq!(section_of_map("Route21_North").unwrap().id, "ROUTE_21");
+        assert!(section_of_map("PalletTown_PlayersHouse_1F").is_some(),
+            "indoor maps fall back to their town");
+    }
+}
