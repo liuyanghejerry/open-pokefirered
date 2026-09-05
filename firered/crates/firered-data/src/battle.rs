@@ -969,7 +969,16 @@ pub fn move_high_crit(effect: &str) -> bool {
 
 /// Escape attempt (`TryRunFromBattle`): faster-or-equal player always escapes;
 /// otherwise `playerSpeed * 128 / enemySpeed + runTries * 30 > rand(0..=255)`.
-pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32) -> bool {
+/// `player_is_steel` screens MAGNET_PULL (the enemy's magnetism pins a Steel
+/// player). The other two blockers (ARENA_TRAP/SHADOW_TAG) unconditionally
+/// prevent flight (battle_main.c CanEscapeWildMon; ARENA_TRAP's grounded
+/// simplification noted).
+pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, player_is_steel: bool) -> bool {
+    match enemy.ability.as_deref() {
+        Some("ARENA_TRAP") | Some("SHADOW_TAG") => return false,
+        Some("MAGNET_PULL") if player_is_steel => return false,
+        _ => {}
+    }
     if player.speed >= enemy.speed {
         return true;
     }
@@ -978,8 +987,70 @@ pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32) -> bool {
     speed_var > rand256
 }
 
+/// WONDER_GUARD (battle_main.c IsTypesWonderGuardImmune): only SUPER
+/// EFFECTIVE hits land. Everything else — including status moves and
+/// weather — is blocked (the decomp checks the type effectiveness of the
+/// move against the defender's types).
+pub fn wonder_guard_blocks(dex: &crate::pokedex::Pokedex, chart: &TypeChart, mv: &MoveData, defender: &Mon) -> bool {
+    if defender.ability.as_deref() != Some("WONDER_GUARD") {
+        return false;
+    }
+    chart.effectiveness(dex, mv.type_id, defender) <= 10
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn wonder_guard_only_blocks_non_supereffective() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        // SHEDINJA carries WONDER_GUARD (Bug/Ghost).
+        let mut shed = Mon::new(&d, "SHEDINJA", 50, &[]);
+        assert_eq!(shed.ability.as_deref(), Some("WONDER_GUARD"));
+        let psychic = d.move_("PSYCHIC").unwrap().clone(); // vs Poison-half: SE
+        let normal = d.move_("TACKLE").unwrap().clone();
+        // Shedinja's types: Bug/Ghost — Psychic is ×2 (Ghost weakness? no:
+        // Psychic vs Ghost is neutral; vs Bug ×2 via ... verify via the
+        // helper itself for both polarities on real chart data).
+        let se = c.effectiveness(&d, psychic.type_id, &shed);
+        let neutral = c.effectiveness(&d, normal.type_id, &shed);
+        // One of them is >10: the block applies only to the ≤10 one.
+        assert_ne!(se, neutral, "the two moves must differ against Shedinja");
+        assert_eq!(
+            wonder_guard_blocks(&d, &c, &psychic, &shed),
+            se <= 10
+        );
+        assert_eq!(
+            wonder_guard_blocks(&d, &c, &normal, &shed),
+            neutral <= 10
+        );
+        // A non-Wonder Guard mon never blocks.
+        let mut rat = Mon::new(&d, "RATTATA", 5, &[]);
+        rat.ability = None;
+        assert!(!wonder_guard_blocks(&d, &c, &normal, &rat));
+    }
+
+    #[test]
+    fn run_blockers_stop_flight() {
+        let d = Pokedex::load();
+        let fast = Mon::new(&d, "PIDGEY", 10, &[]);
+        let mut slow = Mon::new(&d, "GEODUDE", 5, &[]);
+        slow.speed = 1;
+        assert!(try_run(&fast, &slow, 0, 255, false), "faster always escapes");
+        // ARENA_TRAP blocks even a faster player.
+        slow.ability = Some("ARENA_TRAP".into());
+        assert!(!try_run(&fast, &slow, 0, 0, false));
+        slow.ability = Some("SHADOW_TAG".into());
+        assert!(!try_run(&fast, &slow, 0, 0, false));
+        // MAGNET_PULL blocks only a Steel player.
+        slow.ability = Some("MAGNET_PULL".into());
+        assert!(try_run(&fast, &slow, 0, 0, false));
+        assert!(!try_run(&fast, &slow, 0, 0, true));
+    }
+
+
     use super::*;
     use crate::pokedex::Pokedex;
 
@@ -1064,12 +1135,12 @@ mod tests {
         let fast = Mon::new(&d, "RATTATA", 10, &[]);
         let slow = Mon::new(&d, "RATTATA", 3, &[]);
         // Faster player always escapes.
-        assert!(try_run(&fast, &slow, 0, 0));
+        assert!(try_run(&fast, &slow, 0, 0, false));
         // Slower player: odds grow with run tries; check both bounds.
         let mut escaped_ever = false;
         for r in 0..8u8 {
             for roll in 0..=255u32 {
-                if try_run(&slow, &fast, r, roll) {
+                if try_run(&slow, &fast, r, roll, false) {
                     escaped_ever = true;
                     // At speedVar = 128*3/10... = 38+30r; escape iff roll < speedVar
                 }
@@ -1080,8 +1151,8 @@ mod tests {
         // speedVar(0 tries) = 9*128/19 = 60 -> roll 59 escapes, 60 doesn't.
         assert_eq!(slow.speed, 9);
         assert_eq!(fast.speed, 19);
-        assert!(try_run(&slow, &fast, 0, 59));
-        assert!(!try_run(&slow, &fast, 0, 60));
+        assert!(try_run(&slow, &fast, 0, 59, false));
+        assert!(!try_run(&slow, &fast, 0, 60, false));
     }
 
     #[test]

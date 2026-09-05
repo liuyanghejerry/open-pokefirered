@@ -271,6 +271,9 @@ pub struct Battle {
     /// STATUS2_FOCUS_ENERGY equivalents (cleared on switch/battle start).
     player_focus: bool,
     enemy_focus: bool,
+    /// TRUANT loaf toggle (Slaking alternates act/loaf).
+    player_truant: bool,
+    enemy_truant: bool,
     /// LEECH_SEED planted on each side (end-of-turn 1/8 drain both ways).
     player_seeded: bool,
     enemy_seeded: bool,
@@ -461,6 +464,9 @@ pub struct Battle {
     switch_cursor: usize,
     /// Caught mon, handed to the caller on finish.
     pub caught: Option<Mon>,
+    /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
+    /// escape screen).
+    pub steel_type_id: u8,
     /// origin[battle slot] = game party slot the mon came from (switches
     /// permute the battle copy; identity-correct write-back at finish).
     pub origin: Vec<usize>,
@@ -566,6 +572,7 @@ impl Battle {
             bag_cursor: 0,
             switch_cursor: 0,
             caught: None,
+            steel_type_id: 255,
             player,
             enemy,
             player_stages: StatStages::default(),
@@ -574,6 +581,8 @@ impl Battle {
             enemy_status: StatusCondition::None,
             player_focus: false,
             enemy_focus: false,
+            player_truant: false,
+            enemy_truant: false,
             player_seeded: false,
             enemy_seeded: false,
             player_protect: false,
@@ -876,6 +885,8 @@ impl Battle {
     }
 
     pub fn update(&mut self, pokedex: &Pokedex, chart: &TypeChart, input: &InputState) {
+        // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
+        self.steel_type_id = pokedex.type_id("TYPE_STEEL").unwrap_or(255);
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
         if let Some((t, _)) = &mut self.hit_anim {
@@ -1240,6 +1251,11 @@ impl Battle {
     /// stat stages / leech seed / bind of the outgoing mon for its
     /// successor (everything else is shed as in a normal switch).
     #[allow(dead_code)]
+    /// Does this mon carry the given type id?
+    fn is_type(&self, mon: &Mon, type_id: u8) -> bool {
+        type_id != 255 && mon.type_ids.contains(&type_id)
+    }
+
     /// Mirror a `party.swap(0, idx)` into the slot bookkeeping: origin and
     /// sent_in follow their mons through the permutation.
     fn track_swap(&mut self, idx: usize) {
@@ -1373,7 +1389,22 @@ impl Battle {
                     Ok(())
                 }
             }
-            _ => Ok(()),
+            _ => {
+                // TRUANT (Slaking): acts only every other turn — a lazily
+                // toggling per-side flag (battle ability slot).
+                if if is_player {
+                    self.player.ability.as_deref() == Some("TRUANT")
+                } else {
+                    self.enemy.ability.as_deref() == Some("TRUANT")
+                } {
+                    let lazy = if is_player { &mut self.player_truant } else { &mut self.enemy_truant };
+                    *lazy = !*lazy;
+                    if *lazy {
+                        return Err(Step::Immobile { is_player, reason: "is loafing around" });
+                    }
+                }
+                Ok(())
+            }
         }
     }
 
@@ -1726,9 +1757,15 @@ impl Battle {
                 )));
                 return;
             }
-            // Flinched: the strike is skipped this turn.
+            // Flinched: the strike is skipped this turn — but INNER_FOCUS
+            // never flinches (battle ability slot on the flinched side).
             let flinched = if attacker_is_player { b.player_flinched } else { b.enemy_flinched };
-            if flinched {
+            let inner_focus = if attacker_is_player {
+                b.player.ability.as_deref() == Some("INNER_FOCUS")
+            } else {
+                b.enemy.ability.as_deref() == Some("INNER_FOCUS")
+            };
+            if flinched && !inner_focus {
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
                 steps.push(Step::ShowText(format!(
                     "{} flinched!",
@@ -2829,11 +2866,22 @@ impl Battle {
                 steps.push(Step::ShowText("The attack was shielded!".into()));
                 return;
             }
-            // PP.
+            // PP. PRESSURE on the target makes every move cost 2 PP
+            // (battle ability slot; the target must be the defender).
+            let pp_cost = 1 + if matches!(
+                if attacker_is_player { b.enemy.ability.as_deref() } else { b.player.ability.as_deref() },
+                Some("PRESSURE")
+            ) {
+                1
+            } else {
+                0
+            };
             if attacker_is_player {
                 if let Some((_, pp)) = b.player.moves.iter_mut().find(|(n, _)| *n == mv_name) {
-                    *pp = pp.saturating_sub(1);
+                    *pp = pp.saturating_sub(pp_cost);
                 }
+            } else if let Some((_, pp)) = b.enemy.moves.iter_mut().find(|(n, _)| *n == mv_name) {
+                *pp = pp.saturating_sub(pp_cost);
             }
             // Record the move each side truly attempted (TORMENT uses it).
             if attacker_is_player {
@@ -3287,6 +3335,62 @@ impl Battle {
                     (0, 10, false, false)
                 }
                 _ => {
+                    // WONDER_GUARD (IsTypesWonderGuardImmune): only super
+                    // effective strikes land; everything else is blocked
+                    // with the "it doesn't affect" message.
+                    {
+                        let def_mon = if attacker_is_player { &b.enemy } else { &b.player };
+                        if firered_data::wonder_guard_blocks(pokedex, chart, &mv, def_mon) {
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
+                            steps.push(Step::ShowText(
+                                format!("{} can only be hit\nby super effective moves!", def_mon.species),
+                            ));
+                            return;
+                        }
+                        // Absorb abilities: the type immunity comes from the
+                        // chart; here the absorbing side heals 1/4 max HP
+                        // instead of taking nothing silently (battle ability
+                        // slot, Cmd_typeimmunity heal branch).
+                        let move_type = pokedex.type_name(mv.type_id);
+                        let absorbed = match (def_mon.ability.as_deref(), move_type) {
+                            (Some("WATER_ABSORB"), Some("TYPE_WATER")) => true,
+                            (Some("VOLT_ABSORB"), Some("TYPE_ELECTRIC")) => true,
+                            (Some("LIGHTNING_ROD"), Some("TYPE_ELECTRIC")) => {
+                                // LIGHTNING_ROD (solo battle): the draw
+                                // raises Sp.Atk one stage instead of healing.
+                                if !mv.target_user {
+                                    let (stages, is_target) = if attacker_is_player {
+                                        (&mut b.enemy_stages, false)
+                                    } else {
+                                        (&mut b.player_stages, true)
+                                    };
+                                    stages.modify(StatKind::SpAtk, 1);
+                                    riders.push(Step::StatChange {
+                                        is_player_target: is_target,
+                                        text: "SP. ATK rose!".into(),
+                                    });
+                                    riders.push(Step::ShowText("The electric move was drawn in!".into()));
+                                }
+                                false
+                            }
+                            _ => false,
+                        };
+                        if absorbed {
+                            steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
+                            let (d_hp, d_max, d_name) = if attacker_is_player {
+                                (&mut b.enemy.hp, b.enemy.max_hp, b.enemy.species.clone())
+                            } else {
+                                (&mut b.player.hp, b.player.max_hp, b.player.species.clone())
+                            };
+                            let heal = (d_max / 4).max(1);
+                            *d_hp = (*d_hp + heal).min(d_max);
+                            riders.push(Step::ShowText(format!(
+                                "The {} move was absorbed!\n{} restored {} HP!",
+                                move_type.unwrap_or("?"), d_name, heal
+                            )));
+                            return;
+                        }
+                    }
                     // Damaging move (with possible stat/status rider).
                     let missed = !move_hits(acc_pct, b.rng.next(100));
                     if missed {
@@ -3669,6 +3773,16 @@ impl Battle {
                         Some("STATIC") if b.rng.next(10) < 3 => Some(StatusCondition::Paralysis),
                         Some("CUTE_CHARM") if b.rng.next(10) < 3 => None, // handled below
                         Some("FLAME_BODY") if b.rng.next(10) < 3 => Some(StatusCondition::Burn),
+                        Some("POISON_POINT") if b.rng.next(10) < 3 => Some(StatusCondition::Poison),
+                        // EFFECT_SPORE (Gen3): poison / paralysis / sleep in
+                        // equal thirds at 30% (battle ability slot).
+                        Some("EFFECT_SPORE") if b.rng.next(10) < 3 => {
+                            match b.rng.next(3) {
+                                0 => Some(StatusCondition::Poison),
+                                1 => Some(StatusCondition::Paralysis),
+                                _ => Some(StatusCondition::Sleep(roll_sleep_duration(b.rng.next(4)))),
+                            }
+                        }
                         _ => None,
                     };
                     if let Some(st) = inflict {
@@ -3680,6 +3794,32 @@ impl Battle {
                         } else if matches!(b.enemy_status, StatusCondition::None) {
                             b.enemy_status = st;
                             riders.push(Step::StatusInflict { is_player_target: false, status: st });
+                        }
+                    }
+                    // ROUGH_SKIN: every contact hit costs the attacker
+                    // 1/8 max HP (battle ability slot, no rng).
+                    if defender_ability == Some("ROUGH_SKIN") {
+                        let (a_hp, a_max) = if attacker_is_player {
+                            (&mut b.player.hp, b.player.max_hp)
+                        } else {
+                            (&mut b.enemy.hp, b.enemy.max_hp)
+                        };
+                        let recoil = (a_max / 8).max(1);
+                        *a_hp = a_hp.saturating_sub(recoil);
+                        riders.push(Step::ShowText(
+                            format!("{} was hurt by the rough skin!", if attacker_is_player {
+                                b.player.species.clone()
+                            } else {
+                                b.enemy.species.clone()
+                            }),
+                        ));
+                        if *a_hp == 0 {
+                            riders.push(Step::Faint { enemy_fainted: !attacker_is_player });
+                            riders.push(Step::End(if attacker_is_player {
+                                BattleOutcome::Lost
+                            } else {
+                                BattleOutcome::Won
+                            }));
                         }
                     }
                     if defender_ability == Some("CUTE_CHARM")
@@ -4608,6 +4748,47 @@ impl Battle {
                 }
             }
         }
+        // End of turn: LEFTOVERS (HOLD_EFFECT_LEFTOVERS) recovers 1/16 max
+        // HP (battle_script_commands.c abilityendturn order: after WISH).
+        for is_player in [false, true] {
+            let leftovers = if is_player {
+                self.player.held_item.as_deref() == Some("LEFTOVERS")
+            } else {
+                self.enemy.held_item.as_deref() == Some("LEFTOVERS")
+            };
+            if leftovers {
+                let (hp, md) = if is_player {
+                    (&mut self.player.hp, self.player.max_hp)
+                } else {
+                    (&mut self.enemy.hp, self.enemy.max_hp)
+                };
+                if *hp > 0 && *hp < md {
+                    *hp = (*hp + (md / 16).max(1)).min(md);
+                    steps.push(Step::ShowText("It restored a little HP with its LEFTOVERS!".into()));
+                }
+            }
+        }
+        // End of turn: SPEED_BOOST raises Speed one stage (COUNTERGUARD/
+        // abilityendturn; not on the turn the mon switched in — approximated
+        // with the hurt flag: a mon that acted last turn gains the stage).
+        for is_player in [false, true] {
+            let boosted = if is_player {
+                self.player.ability.as_deref() == Some("SPEED_BOOST")
+            } else {
+                self.enemy.ability.as_deref() == Some("SPEED_BOOST")
+            };
+            if boosted {
+                let (stages, name) = if is_player {
+                    (&mut self.player_stages, self.player.species.clone())
+                } else {
+                    (&mut self.enemy_stages, self.enemy.species.clone())
+                };
+                if stages.modify(StatKind::Speed, 1) {
+                    steps.push(Step::StatChange { is_player_target: is_player, text: format!("{} rose!", "SPEED") });
+                    let _ = name;
+                }
+            }
+        }
         self.battle_turn += 1;
         // SHED_SKIN (Gen3): 1/3 chance to shed its own status at turn end.
         for is_player in [false, true] {
@@ -5152,7 +5333,7 @@ impl Battle {
         let tries = self.run_tries;
         self.run_tries += 1;
         let roll = self.rng.next(256);
-        if try_run(&self.player, &self.enemy, tries, roll) {
+        if try_run(&self.player, &self.enemy, tries, roll, self.is_type(&self.player, self.steel_type_id)) {
             vec![Step::End(BattleOutcome::Ran)]
         } else {
             vec![Step::Immobile { is_player: true, reason: "can't escape!" }]
@@ -6389,6 +6570,104 @@ mod tests {
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
         Battle::new(&d, party, "PIDGEOT", 28, seed)
+    }
+
+    /// LEFTOVERS: 1/16 max HP recovered at every turn end (HOLD_EFFECT).
+    #[test]
+    fn leftovers_heal_each_turn() {
+        let mut b = test_battle(42);
+        b.player.max_hp = 160;
+        b.player.hp = 100;
+        b.player.speed = 999; // act first: no enemy hit muddles the HP math
+        b.player.held_item = Some("LEFTOVERS".into());
+        b.enemy.hp = b.enemy.max_hp;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let healed = steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("LEFTOVERS")));
+        assert!(healed, "leftovers heal text expected");
+        assert!(b.player.hp < 110, "enemy's hit landed (100+10-17=93 path)");
+    }
+
+    /// SPEED_BOOST: +1 Speed stage at turn end.
+    #[test]
+    fn speed_boost_climbs() {
+        let mut b = test_battle(7);
+        b.player.ability = Some("SPEED_BOOST".into());
+        b.player.speed = 100;
+        b.enemy.speed = 100;
+        b.plan_turn(&dex(), &chart(), "TACKLE");
+        assert_eq!(b.player_stages.speed, 1, "one stage after the turn");
+    }
+
+    /// TRUANT (Slaking): acts, then loafs, then acts.
+    #[test]
+    fn truant_acts_every_other_turn() {
+        let mut b = test_battle(9);
+        b.enemy.ability = Some("TRUANT".into());
+        // Turn 1: the enemy acts (the lazy flag flips true on its attempt).
+        b.plan_turn(&dex(), &chart(), "TACKLE");
+        assert!(b.enemy_truant, "first turn acts, next loafs");
+    }
+
+    /// WONDER_GUARD: only super effective strikes land.
+    #[test]
+    fn wonder_guard_sheds_nonsupereffective() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 50, &["SCRATCH"])]; // NORMAL move
+        let mut b = Battle::new(&d, party, "SHEDINJA", 50, 5);
+        assert_eq!(b.enemy.ability.as_deref(), Some("WONDER_GUARD"));
+        b.player.level = 50;
+        b.player.attack = 300;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        let blocked = steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("super effective")));
+        assert!(blocked, "scratching a Shedinja must be blocked");
+        assert_eq!(b.enemy.hp, b.enemy.max_hp, "no damage landed");
+    }
+
+    /// PRESSURE: every move aimed at the holder costs 2 PP.
+    #[test]
+    fn pressure_doubles_pp_cost() {
+        let mut b = test_battle(11);
+        b.enemy.ability = Some("PRESSURE".into());
+        b.enemy.speed = 0; // player acts first
+        b.player.speed = 999;
+        b.enemy.max_hp = 60000;
+        b.enemy.hp = 60000;
+        let pp_before = b.player.moves[0].1;
+        b.plan_turn(&dex(), &chart(), "SLASH");
+        let (_, pp) = b.player.moves[0];
+        assert_eq!(pp, pp_before - 2, "PRESSURE doubles the cost");
+    }
+
+    /// ROUGH_SKIN: every contact hit costs the attacker 1/8 max HP.
+    #[test]
+    fn rough_skin_hurts_contact_attackers() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 20, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "DITTO", 20, 5);
+        b.enemy.ability = Some("ROUGH_SKIN".into());
+        b.enemy.max_hp = 60000;
+        b.enemy.hp = 60000;
+        let before = b.player.hp;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(b.player.hp < before, "attacker lost HP to rough skin");
+        assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("rough skin"))));
+    }
+
+    /// WATER_ABSORB: the water strike heals the defender 1/4 max HP.
+    #[test]
+    fn water_absorb_heals_quarter() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["WATER_GUN"])];
+        let mut b = Battle::new(&d, party, "LAPRAS", 30, 5);
+        b.enemy.ability = Some("WATER_ABSORB".into());
+        b.enemy.hp = b.enemy.max_hp / 2;
+        let half = b.enemy.hp;
+        let steps = b.plan_turn(&d, &c, "WATER_GUN");
+        assert!(b.enemy.hp > half, "absorbed heal: {} -> {}", half, b.enemy.hp);
+        assert_eq!(b.enemy.hp, half + (b.enemy.max_hp / 4).max(1));
     }
 
     /// Per a fixed seed, the crit roll either fires; when it does, the

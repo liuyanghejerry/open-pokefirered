@@ -31,6 +31,7 @@ pub use save::{BoulderMove, DaycareSlot};
 pub use battle::{
     calc_damage, calc_damage_ctx, damage_spread, move_effect, move_hits, residual_damage,
     roll_sleep_duration, secondary_triggers, sleep_tick, try_run, status_immune,
+    wonder_guard_blocks,
     BlockReason, MoveEffect,
     StatKind, StatStages, StatusCondition, TypeChart,
 };
