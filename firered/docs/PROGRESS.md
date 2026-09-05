@@ -3,9 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M297 EV 努力值 + 性格系统落地）**：297 个里程碑，414 测试全绿
-（app 320 + data 94），release 构建零警告。全面差距审计见
-docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M298 特性补面 + LEFTOVERS——战斗引擎特性面 42/76）**：298 个
+里程碑，423 测试全绿（app 327 + data 96），release 构建零警告。全面差距审计
+见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性
+已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -841,6 +842,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第二百九十八轮：高影响特性补面 + LEFTOVERS）
+
+- [x] 298. GAP_ANALYSIS §6 P2 #16——特性系统 31/76 → 42/76
+  - [x] **WONDER_GUARD**：数据层 wonder_guard_blocks（非克属全挡，含状态
+      招），strike 处统一闸门；SHEDINJA 天生持有，测试固化
+  - [x] **SPEED_BOOST**：回合末 +1 速度等级（battle_util abilityendturn 位）
+  - [x] **TRUANT**：check_mobility 隔回合懒散（per-side 翻转标志，
+      "is loafing around"）
+  - [x] **INNER_FOCUS**：畏缩结算豁免（flinch 分支过闸）
+  - [x] **PRESSURE**：命中对方时 PP 消耗 ×2（PP 结算处对目标特性判定；
+      Ho-Oh/Lugia 70 级战 PP 经济随之变化，navel 测试修正）
+  - [x] **接触系三连**：ROUGH_SKIN（每击 1/8 反伤，可致死）、
+      POISON_POINT（30% 毒）、EFFECT_SPORE（30% 毒/麻/眠三选一）——
+      挂进既有 STATIC/CUTE_CHARM/FLAME_BODY 接触块
+  - [x] **吸收形态补全**：WATER/VOLT_ABSORB 从纯免疫升级为免疫 + 1/4
+      max HP 治疗；LIGHTNING_ROD 单体吸电 +1 特攻（无双打的 Gen3 语义）
+  - [x] **逃跑封锁**：try_run 五参数化——ARENA_TRAP/SHADOW_TAG 必挡、
+      MAGNET_PULL 钢属性筛（CanEscapeWildMon；ARENA_TRAP 贴地简化挂账）
+  - [x] **LEFTOVERS**：回合末 1/16 max HP 回复（WISH 之后、SHED_SKIN
+      之前的 decomp 结算序）
+  - [x] 测试：327+96=423 全绿（+9：数据层 2、战斗层 7）；clippy 零
+      error、release 零警告
 
 ## 里程碑（第二百九十七轮：EV 努力值 + 性格系统）
 

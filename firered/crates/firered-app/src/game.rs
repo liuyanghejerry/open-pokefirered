@@ -7707,7 +7707,8 @@ mod tests {
             b.player.speed = 200;
             b.player.sp_atk = 300;
             b.player.sp_def = 200;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
@@ -9326,7 +9327,8 @@ mod tests {
             b.player.speed = 200;
             b.player.sp_atk = 300;
             b.player.sp_def = 200;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
@@ -9360,7 +9362,8 @@ mod tests {
             b.player.speed = 200;
             b.player.sp_atk = 300;
             b.player.sp_def = 200;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
         }
         for _ in 0..3000 {
             input2.begin_frame();
@@ -9743,7 +9746,8 @@ mod tests {
             b.player.speed = 180;
             b.player.sp_atk = 180;
             b.player.sp_def = 180;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {
@@ -9779,7 +9783,8 @@ mod tests {
             b.player.speed = 180;
             b.player.sp_atk = 180;
             b.player.sp_def = 180;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
         }
         for _ in 0..3000 {
             input2.begin_frame();
@@ -9817,7 +9822,8 @@ mod tests {
             b.player.speed = 180;
             b.player.sp_atk = 180;
             b.player.sp_def = 180;
-            b.player.moves = vec![("HYDRO_PUMP".to_string(), 5)];
+            // 2 PP worth of headroom for PRESSURE (each enemy move costs 2).
+            b.player.moves = vec![("HYDRO_PUMP".to_string(), 15)];
             b.debug_weaken_enemies(1);
         }
         for _ in 0..3000 {

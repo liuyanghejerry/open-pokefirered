@@ -29,7 +29,7 @@
 | 2 | 能力等级 ±6/命中回避表 | ✅ | data:21-24、883-910；仅速度平局判定与原作随机微偏 |
 | 3 | 状态异常/混乱/束缚/蓄力/替身等 | ✅ 基本全 | 两处小偏差：束缚回合 2-5（原作 FRLG 3-6，battle_script_commands.c:2490）；UPROAR 不防催眠 |
 | 4 | 天气（晴雨沙雹/5回合/WEATHER_BALL） | ✅ | 缺 FORECAST（飘浮球变形）、CLOUD_NINE/AIR_LOCK 无效化 |
-| 5 | 特性系统 | ⚠️ 31/76 生效（已记录） | 未覆盖的高影响特性：SPEED_BOOST、WONDER_GUARD、ARENA_TRAP/SHADOW_TAG/MAGNET_PULL 逃跑封锁、POISON_POINT/ROUGH_SKIN/EFFECT_SPORE 接触、INNER_FOCUS、PRESSURE、LIGHTNING_ROD 等 |
+| 5 | 特性系统 | ✅（M298 补面 →42/76） | 本轮新增 11 个高影响特性：WONDER_GUARD（非克属全挡）、SPEED_BOOST（回合末+1速）、TRUANT（隔回合行动）、INNER_FOCUS（防畏缩）、PRESSURE（PP 消耗×2）、ROUGH_SKIN（接触 1/8 反伤）、POISON_POINT（接触 30% 毒）、EFFECT_SPORE（30% 三选一状态）、WATER/VOLT_ABSORB（1/4 治疗形态，接 M286 免疫）、LIGHTNING_ROD（单体吸电 +1 特攻）、ARENA_TRAP/SHADOW_TAG/MAGNET_PULL（逃跑三封锁，CanEscapeWildMon）+ LEFTOVERS 1/16 回合末回复 |
 | 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
 | 7 | 捕获 | ⚠️ 公式对/球表残 | **MASTER_BALL 无必捕分支且 items.json 无其 ball_bonus → unwrap_or(10) 当普通球**；NET/DIVE/NEST/REPEAT/TIMER 条件球无修正（原作 ×1.5-3）。POKE/GREAT/ULTRA/SAFARI 四球 bonus 正确 |
 | 8 | AI | ⚠️ 静态打分 | 原作分数制 per-trainer + 换人 AI（ShouldSwitch）+ 道具 AI（ShouldUseItem）+ 随机抖动；重制确定性、永不换人/不用道具 |
@@ -159,7 +159,7 @@
 13. ✅ 三圣兽游走 roamer（M296 全规格落地）
 14. Fly + 区域地图屏（城镇记录+选点）；Flash 黑暗/Waterfall 攀爬/Dig 脱出/Sweet Scent/Softboiled/Teleport 野外技包
 15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
-16. 特性补面（31/76 → 高影响 15 个：SPEED_BOOST/WONDER_GUARD/逃跑封锁/接触系/INNER_FOCUS/PRESSURE…）+ LEFTOVERS 接线
+16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
 17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
 18. VS Seeker 再战 + Trainer Tower 挑战系统（需 easy_chat 先行或台词简化）+ Fame Checker 界面 + Teachy TV/Help（FRLG 身份四件套）
 19. Credits + Diploma 通关仪式；双打对战框架；Transform 等剩余 effect
