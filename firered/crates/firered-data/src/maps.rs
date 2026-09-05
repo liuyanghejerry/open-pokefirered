@@ -183,6 +183,37 @@ impl GameMap {
         Some(Self::from_files(f))
     }
 
+    /// The MAP_TYPE_* constant of the map (maps/index.json, converter
+    /// output). "MAP_TYPE_INDOOR"/"MAP_TYPE_INDOOR_WATER" are interior.
+    pub fn map_type(name: &str) -> &'static str {
+        static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> =
+            std::sync::OnceLock::new();
+        let index = INDEX.get_or_init(|| {
+            #[derive(serde::Deserialize)]
+            struct IdxMap {
+                name: String,
+                #[serde(rename = "map_type")]
+                ty: String,
+            }
+            #[derive(serde::Deserialize)]
+            struct Idx {
+                maps: Vec<IdxMap>,
+            }
+            let idx: Idx =
+                serde_json::from_str(include_str!("../../../assets/maps/index.json"))
+                    .expect("maps index parses");
+            idx.maps
+                .into_iter()
+                .map(|m| {
+                    let n: &'static str = Box::leak(m.name.into_boxed_str());
+                    let t: &'static str = Box::leak(m.ty.into_boxed_str());
+                    (n, t)
+                })
+                .collect()
+        });
+        index.get(name).copied().unwrap_or("MAP_TYPE_NONE")
+    }
+
     /// Names of every embedded map, in asset-table order.
     pub fn available() -> Vec<&'static str> {
         MAP_ASSETS.iter().map(|f| f.name).collect()

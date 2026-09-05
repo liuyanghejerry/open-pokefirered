@@ -111,6 +111,11 @@ pub struct SaveState {
     /// Rematches won per base trainer id (rematch stage tracking).
     #[serde(default)]
     pub rematch_wins: Vec<(String, u32)>,
+    /// Escape warp (gSaveBlock1Ptr->escapeWarp): the outdoor tile recorded
+    /// when entering an indoor map — DIG / ESCAPE ROPE return here.
+    /// (map, x, y).
+    #[serde(default)]
+    pub escape_warp: Option<(String, i32, i32)>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -219,6 +224,7 @@ mod tests {
             }),
             vs_seeker_steps: 42,
             rematch_wins: vec![("YOUNGSTER_BEN".into(), 1)],
+            escape_warp: Some(("Route4".into(), 12, 7)),
         }
     }
 

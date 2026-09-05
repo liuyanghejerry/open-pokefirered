@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M303 WATERFALL 攀爬——野外技 6/8）**：303 个里程碑，435 测试
-全绿（app 333 + data 102），release 构建零警告。全面差距审计见
+**当前状态（M304 DIG/脱出绳/Teleport 回城——野外技 7/8）**：304 个里程碑，
+437 测试全绿（app 335 + data 102），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma/VS Seeker/AI首期/WATERFALL 已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma/VS Seeker/AI首期/WATERFALL/DIG系 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,26 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零四轮：DIG / 脱出绳 / Teleport 回城）
+
+- [x] 304. GAP_ANALYSIS §6 P2 #14 续——洞穴脱出三件套（7/8 野外技）
+  - [x] **escape_warp 记录**（UpdateEscapeWarp, overworld.c:642）：户外 →
+      非户外 warp 时记录离开点（(map,x,y) 入存档）；IsMapTypeOutdoors
+      精确语义（overworld.c:1228：ROUTE/TOWN/UNDERWATER/CITY/
+      OCEAN_ROUTE 才是户外——洞穴 UNDERGROUND 不算，与 MtMoon 一致）；
+      GameMap::map_type 经 maps/index.json OnceLock 反查
+  - [x] **ESCAPE_ROPE**（item_use.c:614 CanUseEscapeRopeOnCurrMap）：
+      有 escape_warp 时消耗并传送回入口（"Got away safely!"）；无
+      escape_warp 时拒绝
+  - [x] **DIG**（field move，party_menu.c FIELD_MOVE_DIG）：同一
+      escape_warp 传送、不消耗（队伍有 mon 会 DIG 的判定留给使用方）
+  - [x] **TELEPORT**（party_menu.c FIELD_MOVE_TELEPORT）：传送到
+      last_heal 治疗点（lastHealLocation 语义）；置于道具库查询前
+      （TELEPORT 非 item）
+  - [x] 测试：335+102=437 全绿（+2：Route4→MtMoon_1F 记录+绳回入口+
+      消耗 / TELEPORT 回 Viridian 治疗点）；clippy 零 error、release
+      零警告
 
 ## 里程碑（第三百零三轮：WATERFALL 攀爬）
 
