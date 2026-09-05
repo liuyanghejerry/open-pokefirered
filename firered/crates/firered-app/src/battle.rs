@@ -227,7 +227,7 @@ pub struct Battle {
     pub player: Mon,
     pub enemy: Mon,
     /// Remaining trainer mons after the current enemy (trainer battles).
-    enemy_queue: Vec<Mon>,
+    pub(crate) enemy_queue: Vec<Mon>,
     /// Whether this is a trainer battle (no capture, no run).
     is_trainer: bool,
     /// Original trainer id / name for the victory banner.
@@ -1708,13 +1708,68 @@ impl Battle {
         Some(Step::ShowText(step))
     }
 
+    /// ShouldSwitch (battle_ai_switch_items.c:302, simplified): in trainer
+    /// battles with CHECK_VIABILITY, if the active mon's best move is not
+    /// very effective (or ineffective) against the player while a benched
+    /// mon has a super-effective one, swap it with a queue mon — consuming
+    /// the turn ("X, switch out! Come back!" / "Go! Y!").
+    fn try_enemy_switch(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<Step> {
+        if !self.is_trainer
+            || self.ai_flags & 2 == 0
+            || self.enemy_queue.is_empty()
+            || self.enemy.hp == 0
+            || self.enemy_trapped > 0
+        {
+            return None;
+        }
+        let best_eff = self
+            .enemy
+            .moves
+            .iter()
+            .filter(|(_, pp)| *pp > 0)
+            .filter_map(|(n, _)| pokedex.move_(n))
+            .map(|mv| chart.effectiveness(pokedex, mv.type_id, &self.player))
+            .max()
+            .unwrap_or(10);
+        if best_eff > 5 {
+            return None; // current mon has a workable move
+        }
+        let mut best = None;
+        let mut best_eff2 = 10;
+        for (i, m) in self.enemy_queue.iter().enumerate() {
+            for (n, _) in &m.moves {
+                let Some(mv) = pokedex.move_(n) else { continue };
+                let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
+                if eff > best_eff2 {
+                    best_eff2 = eff;
+                    best = Some(i);
+                }
+            }
+        }
+        let i = best?;
+        if best_eff2 <= 10 {
+            return None;
+        }
+        let incoming = self.enemy_queue.remove(i);
+        let outgoing = std::mem::replace(&mut self.enemy, incoming);
+        self.enemy_queue.push(outgoing);
+        self.enemy_stages = StatStages::default();
+        self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
+        Some(Step::ShowText(format!(
+            "{}, switch out! Come back!\nGo, {}!",
+            self.trainer_name, self.enemy.species
+        )))
+    }
+
     pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
         // Item use consumes the enemy's whole turn (B_ACTION_USE_ITEM): the
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
+        let switch_step = self.try_enemy_switch(pokedex, chart);
         let item_step = self.try_enemy_item();
-        if item_step.is_some() {
-            // B_ACTION_USE_ITEM: the foe skips its attack this turn.
+        if item_step.is_some() || switch_step.is_some() {
+            // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe skips its attack
+            // this turn.
             self.enemy_flinched = true;
         }
         let mut enemy_move = self.pick_enemy_move(pokedex, chart);
@@ -1807,6 +1862,9 @@ impl Battle {
         let mut steps: Vec<Step> = Vec::new();
         if let Some(item_step) = item_step {
             steps.push(item_step);
+        }
+        if let Some(switch_step) = switch_step {
+            steps.push(switch_step);
         }
 
         // Protect phase — Gen3's +4 priority lets the shield fire first.

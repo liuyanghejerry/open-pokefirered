@@ -12928,6 +12928,34 @@ mod tests {
         assert!(b.trainer_items.is_empty());
     }
 
+    /// AI switch (ShouldSwitch simplified): a mon whose best move is
+    /// resisted swaps out for a bench mon with a super-effective one.
+    #[test]
+    fn ai_switches_on_bad_matchup() {
+        let d = Pokedex::load();
+        let c = firered_data::TypeChart::load();
+        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+        let mut b = crate::battle::Battle::new_trainer(
+            &d,
+            party,
+            vec![
+                // GRASS vs FIRE: resisted (5×10); the bench holds a SE counter.
+                Mon::new(&d, "ODDISH", 28, &["VINE_WHIP", "SLEEP_POWDER"]),
+                Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+            ],
+            "TESTER".into(),
+            5,
+        );
+        b.ai_flags = 0b111;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(
+            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("switch out"))),
+            "bad-matchup switch expected"
+        );
+        assert_eq!(b.enemy.species, "SQUIRTLE", "the SE counter came in");
+        assert_eq!(b.enemy_queue.len(), 1, "ODDISH returned to the bench");
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
