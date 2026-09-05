@@ -104,6 +104,13 @@ pub struct SaveState {
     /// after the post-game Network Machine scene.
     #[serde(default)]
     pub roamer: Option<crate::roamer::RoamerState>,
+    /// VS SEEKER charge steps 0..=100 (gSaveBlock1Ptr->
+    /// trainerRematchStepCounter low byte; grows while the item is held).
+    #[serde(default)]
+    pub vs_seeker_steps: u32,
+    /// Rematches won per base trainer id (rematch stage tracking).
+    #[serde(default)]
+    pub rematch_wins: Vec<(String, u32)>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -210,6 +217,8 @@ mod tests {
                 location: "Route10".into(),
                 history: ["Route1".into(), String::new(), String::new()],
             }),
+            vs_seeker_steps: 42,
+            rematch_wins: vec![("YOUNGSTER_BEN".into(), 1)],
         }
     }
 

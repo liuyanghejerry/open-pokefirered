@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M300 DIPLOMA 通关仪式）**：300 个里程碑，428 测试全绿
-（app 329 + data 99），release 构建零警告。全面差距审计见
+**当前状态（M301 VS SEEKER 再战系统）**：301 个里程碑，433 测试全绿
+（app 331 + data 102），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma 已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma/VS Seeker 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,29 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零一轮：VS SEEKER 再战系统）
+
+- [x] 301. GAP_ANALYSIS §6 P2 #18 首半——VS SEEKER 再战全链
+      （vs_seeker.c 1326 行逐机制对照）
+  - [x] **sRematches 提取**：221 组再战链（base → _2/_3/_4 阶段链 +
+      所在图）程序化提取（SKIP 槽丢弃、尾部裁剪、base 回填），全部 221×
+      链条 id 与 trainers.json 742 行零缺失——assets/rematches.json；
+      firered-data/rematches.rs（RematchTable：is_rematchable/next_stage/
+      map_of；链尾停在最强阶段=原作 GetNextAvailableRematchTrainer 语义）
+  - [x] **100 步充电**（UpdateVsSeekerStepCounter）：包内有 VS SEEKER 时
+      每步 +1，上限 100（trainerRematchStepCounter 低字节语义）；
+      vs_seeker_steps 入存档
+  - [x] **使用与标记**（CanUseVsSeeker + GetVsSeekerResponseInArea）：
+      未满额 → "Need N more steps!"；满额 → 同图同区域已击败的可再战
+      训练家标 READY（rematch_ready），使用即清零重新充电
+  - [x] **再战入口双开**：视线挑战（check_sight_trainer 对 READY 放行）
+      与对话挑战（A 键对 READY 直接开战）；再战阶段 = 链表第 wins+1 项
+      （GetRematchTrainerId）
+  - [x] **阶段推进**：再战胜利 rematch_wins[base]+1（存档持久化），
+      READY 标记清除（ClearRematchStateOfLastTalked 语义）
+  - [x] 测试：331+102=433 全绿（+5：数据层 3（表量/链走查/充电）+
+      流程 2（全链 CALVIN/BEN 进阶））；clippy 零 error、release 零警告
 
 ## 里程碑（第三百轮：DIPLOMA 通关仪式）
 

@@ -142,6 +142,8 @@
 > TOWN_MAP 使用开区域图（玩家所在区块标记）+ FLY 选点传送。
 > **更新（M300）**：P2 #19 首半——DIPLOMA 通关仪式（Game Freak 设计师
 > NPC 分支：HasAllKantoMons 全关都图鉴（除梦幻）→ DIPLOMA 展示）。
+> **更新（M301）**：P2 #18 首半——VS SEEKER 再战系统全链（rematches.json
+> 221 链、100 步充电、READY 标记、视线/对话双入口、阶段推进）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -165,7 +167,7 @@
 15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
 17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
-18. VS Seeker 再战 + Trainer Tower 挑战系统（需 easy_chat 先行或台词简化）+ Fame Checker 界面 + Teachy TV/Help（FRLG 身份四件套）
+18. ⚠️ VS Seeker ✅（M301：sRematches 221 链提取 + 100 步充电 + 面向/对话再战 + 阶段链 _2/_3/_4 推进 + 存档持久化）；Trainer Tower 挑战/Fame Checker 界面/Teachy TV 挂账
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**

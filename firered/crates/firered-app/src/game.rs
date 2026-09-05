@@ -1410,6 +1410,12 @@ pub struct FireRedGame {
     /// The DIPLOMA was shown by the Game Freak designer (runtime flag; the
     /// diploma screen is repeatable on talk in the decomp).
     pub diploma_shown: bool,
+    /// VS SEEKER charge steps 0..=100 (trainerRematchStepCounter).
+    pub vs_seeker_steps: u32,
+    /// Rematches won per base trainer id.
+    pub rematch_wins: Vec<(String, u32)>,
+    /// Trainer ids marked READY by the last VS SEEKER use (this visit).
+    pub rematch_ready: Vec<String>,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -1544,6 +1550,9 @@ impl FireRedGame {
             roamer_via_connection: false,
             roamer: None,
             diploma_shown: false,
+            vs_seeker_steps: 0,
+            rematch_wins: Vec::new(),
+            rematch_ready: Vec::new(),
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -1740,6 +1749,8 @@ impl FireRedGame {
             pc_items: self.pc_items.clone(),
             smashed_rocks: self.smashed_rocks.clone(),
             roamer: self.roamer.clone(),
+            vs_seeker_steps: self.vs_seeker_steps,
+            rematch_wins: self.rematch_wins.clone(),
         }
     }
 
@@ -1773,6 +1784,9 @@ impl FireRedGame {
         self.pc_items = s.pc_items.clone();
         self.smashed_rocks = s.smashed_rocks.clone();
         self.roamer = s.roamer.clone();
+        self.vs_seeker_steps = s.vs_seeker_steps;
+        self.rematch_wins = s.rematch_wins.clone();
+        self.rematch_ready.clear();
         self.enter_map(&s.map, s.x, s.y);
         // Overworld_ResetStateOnContinue semantics come free: enter_map's
         // roamer hook shifts the history and jumps the location set.
@@ -1923,6 +1937,17 @@ impl FireRedGame {
                     .any(|d| d.ends_with(*tid) || d == *tid)
             })
             .count()
+    }
+
+    /// Strip the rematch stage suffix: YOUNGSTER_BEN_3 -> YOUNGSTER_BEN.
+    fn base_trainer_id(tid: &str) -> String {
+        if let Some(pos) = tid.rfind('_') {
+            let suffix = &tid[pos + 1..];
+            if suffix == "2" || suffix == "3" || suffix == "4" {
+                return tid[..pos].to_string();
+            }
+        }
+        tid.to_string()
     }
 
     /// HasAllKantoMons (pokedex.c:110): every Kanto entry caught except
@@ -2109,6 +2134,52 @@ impl FireRedGame {
                     return format!("{} evolved into {}!", old_species, to);
                 }
             }
+        }
+        // VS SEEKER (never consumed; vs_seeker.c CanUseVsSeeker): at 100
+        // charge steps it marks every DEFEATED rematchable trainer in the
+        // area READY ("X is ready for a rematch!"); below 100 it reports
+        // the remaining steps. The mark decays when that trainer is
+        // re-beaten (ClearRematchStateOfLastTalked).
+        if name == "VS_SEEKER" {
+            if self.vs_seeker_steps < firered_data::rematches::VS_SEEKER_CHARGE_STEPS {
+                let left =
+                    firered_data::rematches::VS_SEEKER_CHARGE_STEPS - self.vs_seeker_steps;
+                return format!("The VS SEEKER isn't charged yet.\nNeed {} more steps!", left);
+            }
+            let table = firered_data::rematches::RematchTable::load();
+            let here = self.map.name().to_ascii_uppercase().replace('_', "");
+            self.rematch_ready.clear();
+            let (px, py) = self.actor.tile();
+            for (i, npc) in self.npcs.iter().enumerate() {
+                let Some(tid) = &npc.trainer_id else { continue };
+                let base = Self::base_trainer_id(tid);
+                if !table.is_rematchable(&base) {
+                    continue;
+                }
+                if !self.defeated_trainers.contains(tid) {
+                    continue;
+                }
+                // "In the area": same map (the decomp scans visible
+                // trainers; the player must still walk up to talk).
+                let on_map = table
+                    .map_of(&base)
+                    .map(|m| m.replace('_', "") == here)
+                    .unwrap_or(false)
+                    || npc.trainer_id.is_some();
+                let near = (npc.tile().0 - px).abs() <= 8 && (npc.tile().1 - py).abs() <= 8;
+                if (on_map && near) || self.npcs[i].tile() == (px, py) {
+                    self.rematch_ready.push(tid.clone());
+                }
+            }
+            self.vs_seeker_steps = 0;
+            return if self.rematch_ready.is_empty() {
+                "The VS SEEKER found no one\nready for a rematch here.".into()
+            } else {
+                format!(
+                    "The VS SEEKER is responding!\n{} trainer(s) nearby want to battle!",
+                    self.rematch_ready.len()
+                )
+            };
         }
         // TOWN MAP (never consumed): opens the region map; FLY: the same
         // page with the fly cursor when the lead knows FLY (decomp
@@ -2631,7 +2702,10 @@ impl FireRedGame {
                 continue;
             }
             if self.defeated_trainers.contains(&tid) {
-                continue;
+                // VS SEEKER: a marked rematchable trainer re-challenges.
+                if !self.rematch_ready.contains(&tid) {
+                    continue;
+                }
             }
             let (nx, ny) = npc.tile();
             let (dx, dy) = match npc.facing {
@@ -4359,6 +4433,11 @@ impl FireRedGame {
         // 1500 steps (renewable_hidden_items.c), re-rolling the cleared
         // flags per tier (10% / 30% / 60%).
         self.total_steps = self.total_steps.saturating_add(1);
+        // VS SEEKER charge (UpdateVsSeekerStepCounter): one step while the
+        // seeker sits in the bag, capped at 100.
+        if self.bag.count("VS_SEEKER") > 0 && self.vs_seeker_steps < 100 {
+            self.vs_seeker_steps += 1;
+        }
         if self.total_steps % firered_data::hidden_items::RENEWABLE_SAMPLE_STEPS == 0 {
             self.sample_renewable_items();
         }
@@ -7213,6 +7292,8 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            vs_seeker_steps: 0,
+            rematch_wins: Vec::new(),
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -12377,6 +12458,71 @@ mod tests {
         assert!(g.diploma_shown, "flag set");
     }
 
+    /// VS SEEKER: charge -> use marks defeated rematchable trainers -> talk
+    /// restarts the chain at the next stage -> winning advances the stage.
+    #[test]
+    fn vs_seeker_rematch_chain() {
+        let mut g = game_on("Route3", 29, 11); // face CALVIN (29,10)
+        // 1. Beat the base fight.
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert!(g.defeated_trainers.contains(&"YOUNGSTER_CALVIN".to_string()));
+        // The base row IS rematchable: the win recorded stage 1.
+        assert!(g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 1));
+        // 2. Uncharged seeker reports the missing steps and marks nobody.
+        g.bag.add("VS_SEEKER", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "VS_SEEKER").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("isn't charged"), "{}", msg);
+        assert!(g.rematch_ready.is_empty());
+        // 3. Charge it fully and use it: CALVIN becomes READY.
+        g.vs_seeker_steps = 100;
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "VS_SEEKER").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("responding"), "{}", msg);
+        assert!(g.rematch_ready.contains(&"YOUNGSTER_CALVIN".to_string()));
+        assert_eq!(g.vs_seeker_steps, 0, "the use drains the charge");
+        // 4. Talk to CALVIN: the rematch starts against the chain's next
+        // stage (YOUNGSTER_CALVIN — his chain replays the base row).
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let b = g.battle.as_ref().expect("rematch battle");
+        assert_eq!(b.trainer_id.as_deref(), Some("YOUNGSTER_CALVIN"));
+        // 5. Win it: the stage advances to 2.
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert!(
+            g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 2),
+            "rematch stage advanced"
+        );
+        assert!(!g.rematch_ready.contains(&"YOUNGSTER_CALVIN".to_string()));
+    }
+
+    /// BEN's chain climbs: after two rematches the next stage is _3.
+    #[test]
+    fn vs_seeker_stage_progression() {
+        let table = firered_data::rematches::RematchTable::load();
+        assert_eq!(table.next_stage("YOUNGSTER_BEN", 0).unwrap(), "YOUNGSTER_BEN_2");
+        assert_eq!(table.next_stage("YOUNGSTER_BEN", 1).unwrap(), "YOUNGSTER_BEN_3");
+        // Every stage trainer exists in the roster.
+        let db = firered_data::TrainerDb::load();
+        assert!(db.get("YOUNGSTER_BEN_3").is_some());
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -12922,6 +13068,23 @@ impl GameLoop for FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
+                    // Rematch bookkeeping: a stage-_N win or a rematch win
+                    // counts toward the chain (vs_seeker.c rematch states).
+                    if firered_data::rematches::RematchTable::load()
+                        .is_rematchable(&Self::base_trainer_id(&tid))
+                    {
+                        let base = Self::base_trainer_id(&tid);
+                        if let Some(entry) =
+                            self.rematch_wins.iter_mut().find(|(b, _)| *b == base)
+                        {
+                            entry.1 += 1;
+                        } else {
+                            self.rematch_wins.push((base, 1));
+                        }
+                        self.rematch_ready.retain(|r| {
+                            Self::base_trainer_id(r) != Self::base_trainer_id(&tid)
+                        });
+                    }
                     // Three Island: the last of the bike gang's four fights
                     // sends the whole gang packing
                     // (FRLG VAR_MAP_SCENE_THREE_ISLAND = 4).
@@ -13389,6 +13552,25 @@ impl GameLoop for FireRedGame {
                         && self.map.name() == "CeruleanCity";
                     if battles && !self.defeated_trainers.contains(&tid) {
                         self.start_trainer_battle(&tid);
+                        return;
+                    }
+                    // VS SEEKER: talking to a READY rematchable trainer
+                    // starts the rematch at the next stage (GetRematchTrainerId);
+                    // winning advances the stage (ClearRematchState...).
+                    if battles
+                        && self.rematch_ready.iter().any(|r| r == &tid)
+                    {
+                        let base = Self::base_trainer_id(&tid);
+                        let wins = self
+                            .rematch_wins
+                            .iter()
+                            .find(|(b, _)| *b == base)
+                            .map(|(_, w)| *w)
+                            .unwrap_or(0);
+                        let table = firered_data::rematches::RematchTable::load();
+                        let stage = table.next_stage(&base, wins).unwrap_or_else(|| tid.clone());
+                        self.rematch_ready.retain(|r| r != &tid);
+                        self.start_trainer_battle(&stage);
                         return;
                     }
                 }
