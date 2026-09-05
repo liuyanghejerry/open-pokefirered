@@ -1419,6 +1419,9 @@ pub struct FireRedGame {
     pub rematch_wins: Vec<(String, u32)>,
     /// Trainer ids marked READY by the last VS SEEKER use (this visit).
     pub rematch_ready: Vec<String>,
+    /// Escape warp (gSaveBlock1Ptr->escapeWarp): recorded on an outdoor ->
+    /// indoor warp, consumed by DIG / ESCAPE ROPE (Overworld_ResetStateAfterDigEscRope).
+    pub escape_warp: Option<(String, i32, i32)>,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -1556,6 +1559,7 @@ impl FireRedGame {
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
             rematch_ready: Vec::new(),
+            escape_warp: None,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -1754,6 +1758,7 @@ impl FireRedGame {
             roamer: self.roamer.clone(),
             vs_seeker_steps: self.vs_seeker_steps,
             rematch_wins: self.rematch_wins.clone(),
+            escape_warp: self.escape_warp.clone(),
         }
     }
 
@@ -1789,6 +1794,7 @@ impl FireRedGame {
         self.roamer = s.roamer.clone();
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
+        self.escape_warp = s.escape_warp.clone();
         self.rematch_ready.clear();
         self.enter_map(&s.map, s.x, s.y);
         // Overworld_ResetStateOnContinue semantics come free: enter_map's
@@ -1942,6 +1948,20 @@ impl FireRedGame {
             .count()
     }
 
+    /// IsMapTypeOutdoors (overworld.c:1228): ROUTE/TOWN/UNDERWATER/CITY/
+    /// OCEAN_ROUTE only — caves (UNDERGROUND) and buildings (INDOOR) are
+    /// not outdoor.
+    fn map_type_is_outdoor(map_type: &str) -> bool {
+        matches!(
+            map_type,
+            "MAP_TYPE_ROUTE"
+                | "MAP_TYPE_TOWN"
+                | "MAP_TYPE_UNDERWATER"
+                | "MAP_TYPE_CITY"
+                | "MAP_TYPE_OCEAN_ROUTE"
+        )
+    }
+
     /// Strip the rematch stage suffix: YOUNGSTER_BEN_3 -> YOUNGSTER_BEN.
     fn base_trainer_id(tid: &str) -> String {
         if let Some(pos) = tid.rfind('_') {
@@ -2052,6 +2072,16 @@ impl FireRedGame {
 
     fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
+        // TELEPORT (field move): return to the last heal point (party_menu.c
+        // FIELD_MOVE_TELEPORT -> lastHealLocation).
+        if name == "TELEPORT" && self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "TELEPORT")) {
+            let Some((map, x, y)) = self.last_heal.clone() else {
+                return "Can't use that here!".into();
+            };
+            self.enter_map(&map, x, y);
+            self.notice = Some("Teleported to the last POKéMON CENTER!".into());
+            return String::new();
+        }
         let db = firered_data::ItemDb::load();
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
@@ -2183,6 +2213,25 @@ impl FireRedGame {
                     self.rematch_ready.len()
                 )
             };
+        }
+        // DIG (field move) / ESCAPE ROPE (item_use.c:614): both warp to the
+        // escape warp — the outdoor tile recorded on the outdoor->indoor
+        // entry (SetWarpDestinationToEscapeWarp). Only valid indoors
+        // (mapHeader.allowEscaping, simplified to having an escape warp).
+        if name == "ESCAPE_ROPE" || name == "DIG" {
+            let Some((map, x, y)) = self.escape_warp.clone() else {
+                return "Can't use that here!".into();
+            };
+            if name == "ESCAPE_ROPE" && !self.bag.take(&name) {
+                return String::new();
+            }
+            self.enter_map(&map, x, y);
+            self.notice = Some(format!(
+                "{} used {}!\nGot away safely!",
+                self.party.first().map(|m| m.species.as_str()).unwrap_or("The mon"),
+                name
+            ));
+            return String::new();
         }
         // TOWN MAP (never consumed): opens the region map; FLY: the same
         // page with the fly cursor when the lead knows FLY (decomp
@@ -3710,6 +3759,16 @@ impl FireRedGame {
         let dest_map = self.registry.get(&dest);
         let dest_events = MapEvents::parse(dest_map.events_json()).ok();
         let (tx, ty) = dest_events.and_then(|ev| ev.warp_tile(warp.dest_warp_id))?;
+        // UpdateEscapeWarp (overworld.c:642): an OUTDOOR -> INDOOR warp
+        // records the outdoor position the player came from (DIG / ESCAPE
+        // ROPE / Teleport return here). Interior flags aren't modelled, so
+        // the indoor test is "the destination has no wild encounters".
+        let outdoor_now = Self::map_type_is_outdoor(GameMap::map_type(self.map.name()));
+        let outdoor_dest = Self::map_type_is_outdoor(GameMap::map_type(&dest));
+        if outdoor_now && !outdoor_dest {
+            self.escape_warp =
+                Some((self.map.name().to_string(), self.actor.tile().0, self.actor.tile().1));
+        }
         Some((dest, tx, ty))
     }
 
@@ -7305,6 +7364,7 @@ mod tests {
         g.load_save(&SaveState {
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
+            escape_warp: None,
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -12592,6 +12652,52 @@ mod tests {
         press(&mut g, GbButton::A);
         assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 13), "climbed to the ledge");
         assert!(g.notice.as_deref().map(|n| n.contains("Crashing")).unwrap_or(false));
+    }
+
+    /// ESCAPE ROPE / DIG: an outdoor->indoor warp records the escape warp
+    /// (UpdateEscapeWarp); the rope warps back there and is consumed.
+    #[test]
+    fn escape_rope_returns_to_the_entrance() {
+        // MountMoon_Square? Use a known indoor: MtMoon_1F entered from
+        // Route4 — walk the door warp to record the escape warp.
+        let mut g = game_on("Route4", 19, 6);
+        step(&mut g, GbButton::Up, STEP); // door warp (19,5) into MtMoon_1F
+        assert!(g.map.name().starts_with("MtMoon"), "{}", g.map.name());
+        assert!(g.escape_warp.is_some(), "outdoor->indoor records the escape warp");
+        // Use the rope: back on Route4 at the recorded tile.
+        g.bag.add("ESCAPE_ROPE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "ESCAPE_ROPE").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        let _ = msg;
+        assert_eq!(g.map.name(), "Route4", "rope warped to the outdoor tile");
+        assert!(g.bag.count("ESCAPE_ROPE") == 0, "rope consumed");
+        // On the map again, re-entering updates the escape warp to the new
+        // position — and outdoors an escape warp is already set, but using
+        // the rope inside only.
+        let mut g2 = game_on("PalletTown_PlayersHouse_1F", 4, 6);
+        g2.escape_warp = Some(("PalletTown".into(), 8, 9));
+        g2.bag.add("ESCAPE_ROPE", 1);
+        let idx = g2.bag.slots.iter().position(|(n, _)| n == "ESCAPE_ROPE").unwrap();
+        let msg2 = g2.use_bag_item_on(idx, 0);
+        assert_eq!(g2.map.name(), "PalletTown");
+        let _ = msg2;
+    }
+
+    /// TELEPORT (field move): warps to the last heal point.
+    #[test]
+    fn teleport_returns_to_heal_point() {
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves.push(("TELEPORT".to_string(), 20));
+        g.last_heal = Some(("ViridianCity".into(), 26, 27));
+        let idx = g.bag.slots.len();
+        g.bag.add("POKE_BALL", 1); // any item so the bag isn't empty
+        let _ = idx;
+        // TELEPORT as a *move* is used from the party menu in the decomp;
+        // here route through the bag-use path with the move name directly.
+        let msg = g.use_bag_item_on_mon("TELEPORT", 0);
+        let _ = msg;
+        assert_eq!(g.map.name(), "ViridianCity", "teleported to the heal point");
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (26, 27));
     }
 
     #[test]
