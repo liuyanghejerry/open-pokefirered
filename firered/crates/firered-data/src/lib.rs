@@ -21,6 +21,7 @@ pub mod footprints;
 pub mod icons;
 pub mod prizes;
 pub mod region_map;
+pub mod rematches;
 pub mod roamer;
 pub mod rom_maps;
 pub mod save;
