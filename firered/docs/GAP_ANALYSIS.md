@@ -45,7 +45,7 @@
 |---|------|------|------|
 | 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
 | 2 | **elevation 层（台阶/跨层）** | ❌ 缺失 | 单层平面碰撞；原作地图有高层判定 |
-| 3 | HM 野外技 | ⚠️ 5/8 | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299：TOWN_MAP 区域图 + 20 个 FLY 落点 = sMapFlyDestinations+heal_locations 坐标，A 键确认传送）；❌ **FLASH（Rock Tunnel 无黑暗）、WATERFALL（无攀爬）、DIG/脱出绳、甜甜香气、Softboiled、Teleport 回城** |
+| 3 | HM 野外技 | ⚠️ 6/8 | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299）/WATERFALL（M303：面向瀑布柱 A 键攀爬至柱顶，无招提示"wall of water"，Icefall Cave 真瀑布柱测试）；❌ **FLASH（Rock Tunnel 无黑暗）、DIG/脱出绳、甜甜香气、Softboiled、Teleport 回城** |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
 | 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
 | 6 | **三圣兽游走 roamer** | ✅（M296 全规格） | firered-data/roamer.rs：sRoamerLocations 25 邻接集原表、按 starter 定物种（Raikou/Entei/Suicune）、Lv50 随机 IV；RoamerMove（1/16 跳集 + 集内步进 + 前2图回避）与 RoamerMoveToOtherLocationSet（warp 必跳）双模式；入网触发=一号岛 Network Machine 装宝石场景（原作 scripts.inc 同点）；遭遇=当图 rate 通过后 25%（TryStartRoamerEncounter）；HP/状态跨战携带（UpdateRoamerHPStatus），胜/捕即 SetRoamerInactive |
@@ -147,6 +147,8 @@
 > **更新（M302）**：P2 #17 首期——AI 升级：ai_flags 全量入 trainers.json
 > （742 训练家 643/99 两种配置），引擎实现 CHECK_BAD_MOVE /
 > TRY_TO_FAINT / CHECK_VIABILITY 三旗行为。
+> **更新（M303）**：P2 #14 WATERFALL 接通——A 键面向瀑布柱攀爬
+> （MB_WATERFALL 0x13 行为位 + checkpartymove MOVE_WATERFALL 语义）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带

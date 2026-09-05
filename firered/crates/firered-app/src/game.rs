@@ -45,6 +45,9 @@ const MB_NORTHWARD_CURRENT: u16 = 0x52;
 /// Hole in a cave floor: a pushed boulder drops through to the floor below
 /// (HandleBoulderFallThroughHole) and is removed from this floor.
 const MB_FALL_WARP: u16 = 0x66;
+/// Waterfall wall (MetatileBehavior_IsWaterfall): facing one with a mon
+/// knowing WATERFALL climbs it (EventScript_Waterfall, FLDEFF_USE_WATERFALL).
+const MB_WATERFALL: u16 = 0x13;
 
 /// Map-name banner lifetime (map_name_popup.c Task_MapNamePopup): slide-in
 /// 12 frames + hold 121 (timer > 120) + slide-out 12.
@@ -2297,6 +2300,12 @@ impl FireRedGame {
     /// Any party mon knows SURF (deep water becomes walkable).
     fn has_surf(&self) -> bool {
         self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "SURF"))
+    }
+
+    fn has_waterfall(&self) -> bool {
+        self.party
+            .iter()
+            .any(|m| m.moves.iter().any(|(n, _)| n == "WATERFALL"))
     }
 
     /// POKéMON CENTER heal: full HP / status cure / PP restore for the whole
@@ -12559,6 +12568,32 @@ mod tests {
         assert_eq!(pick, "EARTHQUAKE", "no flags: raw scoring may pick it");
     }
 
+    /// WATERFALL (EventScript_Waterfall): facing a waterfall wall with a
+    /// mon knowing WATERFALL climbs to the top; without it, refusal.
+    #[test]
+    fn waterfall_climbs_with_move() {
+        // Icefall Cave Entrance: waterfall column x=17 spans y=14..20, ledges
+        // at 13 (top) and 21 (base).
+        let mut g = game_on("FourIsland_IcefallCave_Entrance", 17, 21);
+        g.actor.set_facing(crate::game::Direction::Up);
+        // Without the move: refusal, no movement.
+        press(&mut g, GbButton::A);
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 21), "no climb without the move");
+        assert!(
+            g.notice
+                .as_deref()
+                .map(|n| n.contains("crashing down"))
+                .unwrap_or(false),
+            "{:?}",
+            g.notice
+        );
+        // Teach WATERFALL to the lead and climb.
+        g.party[0].moves.push(("WATERFALL".to_string(), 15));
+        press(&mut g, GbButton::A);
+        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 13), "climbed to the ledge");
+        assert!(g.notice.as_deref().map(|n| n.contains("Crashing")).unwrap_or(false));
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -13529,6 +13564,35 @@ impl GameLoop for FireRedGame {
                 Direction::Left => (-1, 0),
                 Direction::Right => (1, 0),
             };
+            let (tx, ty) = self.actor.tile();
+            let (fx, fy) = (tx + dx, ty + dy);
+                // Waterfall wall (EventScript_Waterfall): facing the base of
+                // a waterfall with a mon knowing WATERFALL climbs tile by
+                // tile up the column; without it, the wall crashes down.
+                if self.actor.facing() == Direction::Up {
+                    let (tx, ty) = self.actor.tile();
+                    let (fx, fy) = (tx, ty - 1);
+                    if self.map.behavior_at(fx, fy) == MB_WATERFALL {
+                        if self.has_waterfall() {
+                            // Climb: walk up the waterfall column to the
+                            // first non-waterfall, walkable tile.
+                            let mut y = fy;
+                            while self.map.behavior_at(fx, y) == MB_WATERFALL {
+                                y -= 1;
+                            }
+                            if y >= 0 && !self.map.is_blocked(fx, y) {
+                                self.actor.place(fx, y, Direction::Up);
+                                self.on_arrive(fx, y);
+                                self.notice = Some("Crashing down the wall of water...".into());
+                                return;
+                            }
+                        } else {
+                            self.notice =
+                                Some("A wall of water is crashing down...".into());
+                            return;
+                        }
+                    }
+                }
             let (tx, ty) = self.actor.tile();
             let (fx, fy) = (tx + dx, ty + dy);
             if let Some(i) = self.npcs.iter().position(|n| n.tile() == (fx, fy)) {
