@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M299 区域地图 + FLY——野外机动开链）**：299 个里程碑，427 测试
-全绿（app 328 + data 99），release 构建零警告。全面差距审计见
+**当前状态（M300 DIPLOMA 通关仪式）**：300 个里程碑，428 测试全绿
+（app 329 + data 99），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,20 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百轮：DIPLOMA 通关仪式）
+
+- [x] 300. GAP_ANALYSIS §6 P2 #19 首半——DIPLOMA（diploma.c 语义）
+  - [x] **Game Freak 设计师分支**（CeladonCity_Condominiums_3F
+      EventScript_Designer）：未集齐 → 原作 pep talk；集齐 →
+      DIPLOMA 展示（special ShowDiploma 的文本面板形态）
+  - [x] **HasAllKantoMons 复刻**（pokedex.c:110）：national 1..=150 全部
+      "已捕获"（MEW = 151 排除，与原作注释一致）；dex_caught ×
+      national_no 判定
+  - [x] **DIPLOMA 内容**：GAME FREAK OFFICIAL POKéDEX DIPLOMA +
+      玩家名 + 150 entries 证明文本；diploma_shown 运行时标记
+  - [x] 测试：329+99=428 全绿（+1：未齐对话 → 补齐 150 只 → 再对话 →
+      DIPLOMA 文本 + 标记）；clippy 零 error、release 零警告
 
 ## 里程碑（第二百九十九轮：区域地图 + FLY 选点）
 
