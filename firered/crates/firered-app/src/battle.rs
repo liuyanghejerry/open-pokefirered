@@ -6054,6 +6054,7 @@ impl StartMenu {
                 name,
                 "HP_UP" | "PROTEIN" | "IRON" | "CARBOS" | "CALCIUM" | "ZINC"
             )
+            || name.ends_with("_MAIL")
             || name.ends_with("_STONE")
     }
 

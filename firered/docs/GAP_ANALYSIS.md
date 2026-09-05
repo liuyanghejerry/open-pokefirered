@@ -78,7 +78,7 @@
 | 10 | PC 储藏盒 | ⚠️ | 单一扁平 30 格箱；无 14 盒/盒名/壁纸/标记(mon_markings)/释放/summary |
 | 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |
 | 12 | 交换进化 | ⚠️（M295 机制就绪） | `Growth::evolve_trade` 全实现（EVO_TRADE×4 Kanto 免门；EVO_TRADE_ITEM×8 需全国图鉴+消耗持物，与原作 IsNationalPokedexEnabled 门一致），单元测试覆盖；**无 gameplay 触发点**——原作走线缆联机，NPC 交换 8 条均非进化种，挂账待联机系统 |
-| 13 | 邮件 | ❌（已记录） | 三件套全缺 |
+| 13 | 邮件 | ✅（M310 子集） | 12 种信纸道具可读（站笺文案）可挂（mon 目标选择器挂为持物，MON_DATA_MAIL 语义）；取回返还站笺；换持物时旧邮件丢弃（原作规则）；玩家撰写信文/邮递员投递系统挂账 |
 | 14 | **携带道具生命周期** | ✅（M295） | 队伍菜单 A→MonMenu（SWITCH/ITEM/CANCEL）：ITEM 给予（ITEMS 口袋选择器）/取回（持物交换回背包）；队伍列表显示持物；战斗持物效果自 M285 起接线，闭环 |
 | 15 | 图鉴 | ⚠️ | see/caught/详情/足迹/National Dex ✅；缺栖息地 Area 地图（pokedex_area_markers）、搜索排序 |
 | 16 | 闪光 | ⚠️（已记录） | seed 近似非 otId⊕personality；无 personality 字段不可稳定重算 |
@@ -164,6 +164,8 @@
 > 训练家：当前最佳招 ≤2×抵抗 且替补有克属 → 换队列counter）。
 > **更新（M309）**：P2 #18 Teachy TV——教程老人剧情奖励（剧情 lane + 对话
 > 双入口，一次性）。
+> **更新（M310）**：养成域 #13 邮件子集——12 种 MAIL 站笺读取 + 挂宠
+> （_MAIL 路由目标选择器；MON_DATA_MAIL 语义；取回/换持物规则）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
