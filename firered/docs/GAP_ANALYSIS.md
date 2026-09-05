@@ -162,6 +162,8 @@
 > （HP<1/4 喝药、状态吃 FULL_HEAL、占用敌方回合）。
 > **更新（M308）**：P2 #17 三期收官——ShouldSwitch 简化版（CHECK_VIABILITY
 > 训练家：当前最佳招 ≤2×抵抗 且替补有克属 → 换队列counter）。
+> **更新（M309）**：P2 #18 Teachy TV——教程老人剧情奖励（剧情 lane + 对话
+> 双入口，一次性）。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -187,7 +189,9 @@
 17. ✅ AI 升级 三期收官（M302 三旗 + M307 ShouldUseItem 嗑药 + M308
     ShouldSwitch 简化版——CHECK_VIABILITY 下当前招被抵抗且替补有克属招
     即换人；换人/道具决策完成）
-18. ⚠️ VS Seeker ✅（M301）+ Fame Checker ✅（M306：16 人 × 6 页 96 条 flavor 全量提取 + famechecker 脚本 57 处 grant 挂钩（NPC/路牌双入口）+ FAME_CHECKER 道具开屏；Trainer Tower 挑战/Teachy TV 挂账）
+18. ⚠️ VS Seeker ✅（M301）+ Fame Checker ✅（M306）+ Teachy TV ✅（M309：
+    教学老人剧情后一次性授予 got_teachy_tv/TEACHY_TV，lane 与 NPC 双入口）；
+    Trainer Tower 挑战挂账
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**

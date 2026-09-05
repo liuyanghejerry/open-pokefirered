@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M308 AI 换人——ShouldSwitch 简化版，AI 三期收官）**：308 个
-里程碑，444 测试全绿（app 341 + data 103），release 构建零警告。全面差距
-审计见 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
-特性/Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker 已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M309 Teachy TV 授予）**：309 个里程碑，445 测试全绿
+（app 342 + data 103），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
+Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,17 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零九轮：Teachy TV 授予）
+
+- [x] 309. GAP_ANALYSIS §6 P2 #18——TEACHY TV（battle_controller_pokedude.c
+      的教学道具闭环）
+  - [x] **剧情授予**：Viridian 教学老人场景结束（lane 触发与 NPC 对话
+      双入口）一次性授予 TEACHY_TV + got_teachy_tv 旗标——对应原作
+      giveitem ITEM_TEACHY_TV（StartOldManTutorialBattle 之后）；
+      重复对话不重复给
+  - [x] 测试：342+103=445 全绿（+1：剧情后授予/去重）；clippy 零 error、
+      release 零警告
 
 ## 里程碑（第三百零八轮：AI 换人——ShouldSwitch 简化版）
 
