@@ -2098,6 +2098,32 @@ impl FireRedGame {
             t.hp = (t.hp + heal).min(t.max_hp);
             return format!("{} regained health!", t.species);
         }
+        // MAIL items (ItemUseOutOfBattle_ReadMailText): reading shows the
+        // stationery; the mon-targeted flow attaches it to the chosen mon
+        // (decomp MON_DATA_MAIL) — taking it back returns the stationery.
+        let is_mail = name.ends_with("_MAIL");
+        if is_mail {
+            if mon >= self.party.len() {
+                // Plain read (no target chosen): show the stationery intro.
+                return format!(
+                    "It's a letter for a POKéMON to hold.\n{}: \"Dear ...,\"",
+                    name.replace('_', " ")
+                );
+            }
+            if !self.bag.take(&name) {
+                return String::new();
+            }
+            let target = &mut self.party[mon];
+            let swapped = target.held_item.replace(name.clone());
+            if let Some(old) = swapped {
+                if old.ends_with("_MAIL") {
+                    // The old mail is discarded on swap (decomp mail rules).
+                } else {
+                    self.bag.add(&old, 1);
+                }
+            }
+            return format!("{} now holds the {}!", target.species, name);
+        }
         // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
         // encounter roll on the current tile (land or water).
         if name == "SWEET_SCENT"
@@ -12984,6 +13010,32 @@ mod tests {
             press(&mut g, GbButton::A);
         }
         assert!(g.bag.count("TEACHY_TV") == 1, "no second copy");
+    }
+
+    /// MAIL: reading shows the stationery; targeted use attaches it to a
+    /// mon as its held item; taking it back returns the stationery.
+    #[test]
+    fn mail_reads_and_attaches() {
+        let mut g = game_on("Route1", 10, 6);
+        g.bag.add("ORANGE_MAIL", 1);
+        // Plain read (mon out of range → the no-target read path).
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "ORANGE_MAIL").unwrap();
+        let msg = g.use_bag_item_on(idx, 99);
+        assert!(msg.contains("letter"), "{msg}");
+        // Targeted attach: the mon holds the mail (decomp MON_DATA_MAIL).
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "ORANGE_MAIL").unwrap();
+        let msg = g.use_bag_item_on(idx, 0);
+        assert!(msg.contains("holds the ORANGE_MAIL"), "{msg}");
+        assert_eq!(
+            g.party[0].held_item.as_deref(),
+            Some("ORANGE_MAIL"),
+            "mail attached as held item"
+        );
+        // Taking it back via the party ITEM action returns the stationery.
+        let msg = g.take_held_item(0);
+        assert!(msg.contains("Took the ORANGE_MAIL"), "{msg}");
+        assert!(g.bag.count("ORANGE_MAIL") == 1, "mail returned to the bag");
+        assert_eq!(g.party[0].held_item, None);
     }
 
     #[test]
