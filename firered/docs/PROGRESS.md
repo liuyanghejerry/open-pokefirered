@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M302 训练家 AI 升级）**：302 个里程碑，434 测试全绿
-（app 332 + data 102），release 构建零警告。全面差距审计见
+**当前状态（M303 WATERFALL 攀爬——野外技 6/8）**：303 个里程碑，435 测试
+全绿（app 333 + data 102），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma/VS Seeker/AI首期 已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma/VS Seeker/AI首期/WATERFALL 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,20 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零三轮：WATERFALL 攀爬）
+
+- [x] 303. GAP_ANALYSIS §6 P2 #14——HM06 WATERFALL 接通（6/8 野外技）
+  - [x] **行为位识别**：MB_WATERFALL (0x13) 已在地图属性解析中就位；
+      扫描确认 4 张图有真实瀑布柱（Icefall Cave Entrance 35 格 /
+      Ember Spa / Seafoam B3F / Cape Brink——4 岛瀑布路线即原作教学位）
+  - [x] **A 键攀爬**（EventScript_Waterfall + FLDEFF_USE_WATERFALL）：
+      面向瀑布柱底部按 A——队伍有 mon 会 WATERFALL 时攀至柱顶第一格
+      可行走面并触发 on_arrive（遇敌/道具照常）；无招时
+      "A wall of water is crashing down..." 拒绝（checkpartymove
+      → EventScript_CantUseWaterfall 语义）；分支置于 NPC 交互之前
+  - [x] 测试：333+102=435 全绿（+1：Icefall Cave 真数据——无招拒爬、
+      学招后 (17,21)→(17,13) 攀顶）；clippy 零 error、release 零警告
 
 ## 里程碑（第三百零二轮：训练家 AI 升级）
 
