@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M301 VS SEEKER 再战系统）**：301 个里程碑，433 测试全绿
-（app 331 + data 102），release 构建零警告。全面差距审计见
+**当前状态（M302 训练家 AI 升级）**：302 个里程碑，434 测试全绿
+（app 332 + data 102），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma/VS Seeker 已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma/VS Seeker/AI首期 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,24 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零二轮：训练家 AI 升级）
+
+- [x] 302. GAP_ANALYSIS §6 P2 #17 首期——aiFlags 驱动的招式决策
+  - [x] **aiFlags 数据全量提取**：trainers.h 742 训练家的 .aiFlags 全部
+      入 trainers.json（两种配置：643 个 AI_SCRIPT_CHECK_BAD_MOVE、
+      99 个强训练家 +TRY_TO_FAINT+CHECK_VIABILITY）；TrainerData.ai_flags
+      位掩码
+  - [x] **CHECK_BAD_MOVE**（bit0）：免疫目标招（eff=0）、无效状态招
+      （目标已有状态/特性免疫）、满级自我强化一律弃选——原作
+      BattleAI_CheckBadMove 语义
+  - [x] **TRY_TO_FAINT**（bit2）：存在斩杀招时必选（damage >= player.hp，
+      按命中率择优）——battle_ai_switch_items.c 的 finisher 优先
+  - [x] **CHECK_VIABILITY**（bit1）：按攻防配比缩放物理/特殊招权重，
+      玩家残血（≤1/2）追加追击偏置——GetTotalDamage  viability 简化
+  - [x] 测试：332+102=434 全绿（+1：三旗行为逐项断言——斩杀优先/
+      免疫剔除/无旗时仍可中招）；既有 433 测试零回归；clippy 零 error、
+      release 零警告
 
 ## 里程碑（第三百零一轮：VS SEEKER 再战系统）
 

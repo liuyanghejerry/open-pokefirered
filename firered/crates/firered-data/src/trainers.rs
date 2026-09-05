@@ -26,6 +26,12 @@ pub struct TrainerData {
     #[serde(default)]
     pub money_mult: u8,
     pub party: Vec<TrainerMon>,
+    /// AI script flags (battle_ai.h): bit0 CHECK_BAD_MOVE, bit1
+    /// CHECK_VIABILITY, bit2 TRY_TO_FAINT. 643 rows use plain
+    /// CHECK_BAD_MOVE; 99 strong rows (gym leaders, Elite Four, bosses)
+    /// add TRY_TO_FAINT | CHECK_VIABILITY.
+    #[serde(default)]
+    pub ai_flags: u8,
 }
 
 pub struct TrainerDb {

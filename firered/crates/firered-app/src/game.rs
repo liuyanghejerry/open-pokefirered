@@ -2506,6 +2506,7 @@ impl FireRedGame {
         if mons.is_empty() {
             return; // not in the roster — stay a plain NPC
         }
+        let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
         for m in &mons {
             self.dex_see(&m.species);
         }
@@ -2528,6 +2529,7 @@ impl FireRedGame {
             self.rng.next(0xFFFF_FFFF),
         );
         b.trainer_id = Some(trainer_id.to_string());
+        b.ai_flags = ai_flags;
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         self.battle = Some(b);
@@ -12521,6 +12523,40 @@ mod tests {
         // Every stage trainer exists in the roster.
         let db = firered_data::TrainerDb::load();
         assert!(db.get("YOUNGSTER_BEN_3").is_some());
+    }
+
+    /// AI flags gate behavior: plain CHECK_BAD_MOVE refuses immune moves,
+    /// TRY_TO_FAINT grabs a KO, CHECK_VIABILITY biases to the weak player.
+    #[test]
+    fn ai_flags_drive_move_choice() {
+        let d = Pokedex::load();
+        let c = firered_data::TypeChart::load();
+        let mk = |seed: u32| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH", "TACKLE"])];
+            crate::battle::Battle::new(&d, party, "RATTATA", 28, seed)
+        };
+        // TRY_TO_FAINT: with a KO in hand the AI takes it over anything.
+        let mut b = mk(5);
+        b.ai_flags = 0b111; // all three
+        b.player.hp = 1; // any damaging move KOs
+        b.enemy.moves = vec![("TACKLE".into(), 35), ("SWORDS_DANCE".into(), 20)];
+        let pick = b.pick_enemy_move(&d, &c);
+        assert_eq!(pick, "TACKLE", "KO on the board beats the setup move");
+        // CHECK_BAD_MOVE: an immune move is never picked while an
+        // alternative exists.
+        let mut b = mk(6);
+        b.ai_flags = 1;
+        b.enemy.moves = vec![("EARTHQUAKE".into(), 10), ("BODY_SLAM".into(), 10)];
+        b.player = Mon::new(&d, "PIDGEY", 30, &["TACKLE"]); // FLYING: ground-immune
+        let pick = b.pick_enemy_move(&d, &c);
+        assert_eq!(pick, "BODY_SLAM", "immune move refused (got {pick})");
+        // Plain scoring without flags: immune EARTHQUAKE can be chosen.
+        let mut b = mk(7);
+        b.ai_flags = 0;
+        b.player = Mon::new(&d, "PIDGEY", 30, &["TACKLE"]);
+        b.enemy.moves = vec![("EARTHQUAKE".into(), 10), ("SPLASH".into(), 40)];
+        let pick = b.pick_enemy_move(&d, &c);
+        assert_eq!(pick, "EARTHQUAKE", "no flags: raw scoring may pick it");
     }
 
     #[test]

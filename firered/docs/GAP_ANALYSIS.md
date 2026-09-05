@@ -144,6 +144,9 @@
 > NPC 分支：HasAllKantoMons 全关都图鉴（除梦幻）→ DIPLOMA 展示）。
 > **更新（M301）**：P2 #18 首半——VS SEEKER 再战系统全链（rematches.json
 > 221 链、100 步充电、READY 标记、视线/对话双入口、阶段推进）。
+> **更新（M302）**：P2 #17 首期——AI 升级：ai_flags 全量入 trainers.json
+> （742 训练家 643/99 两种配置），引擎实现 CHECK_BAD_MOVE /
+> TRY_TO_FAINT / CHECK_VIABILITY 三旗行为。
 
 **P0 — 真实 bug 修复（小改动、高确定性）**
 1. IV 公式去加倍（growth.rs 两行）+ Mon 持久化 ivs 字段顺带
@@ -166,7 +169,9 @@
 14. ⚠️ Fly + 区域地图屏（M299：region_map.rs 数据 + TOWN_MAP 使用开图 + FLY 选点传送；城镇"visited"位与 Flash/Dig 等其余野外技挂账）
 15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
-17. AI 升级（换人/道具/随机抖动，对齐 ShouldSwitch/ShouldUseItem）
+17. ⚠️ AI 升级首期 ✅（M302：aiFlags 数据全量提取（643 plain + 99 strong）+
+    引擎三旗实现——CHECK_BAD_MOVE 免疫/无效招剔除、TRY_TO_FAINT 斩杀优先、
+    CHECK_VIABILITY 攻防配比与残血追击；换人/道具决策挂账）
 18. ⚠️ VS Seeker ✅（M301：sRematches 221 链提取 + 100 步充电 + 面向/对话再战 + 阶段链 _2/_3/_4 推进 + 存档持久化）；Trainer Tower 挑战/Fame Checker 界面/Teachy TV 挂账
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
