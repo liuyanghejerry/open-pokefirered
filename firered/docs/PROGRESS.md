@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M306 Fame Checker——FRLG 身份四件套第三件）**：306 个里程碑，
-442 测试全绿（app 339 + data 103），release 构建零警告。全面差距审计见
+**当前状态（M307 AI 道具使用——ShouldUseItem 复刻）**：307 个里程碑，
+443 测试全绿（app 340 + data 103），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma/VS Seeker/AI首期/野外技包/FameChecker 已闭环。dotzuki 三件套 0.1.1 →
+Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker 已闭环。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
@@ -842,6 +842,22 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       RED 命名 → grandson → BLUE 命名 → 收尾 → 断言卧室 (6,6) 出生 +
       双名存档持久）、name_entry_page_and_del（PAGE 翻页/DEL 退格）；
       246+69=315 全绿、构建零警告；--intro 截图模式目检过场屏渲染
+
+## 里程碑（第三百零七轮：AI 道具使用——ShouldUseItem）
+
+- [x] 307. GAP_ANALYSIS §6 P2 #17 二期——训练家 AI 嗑药
+  - [x] **.items 数据提取**：trainers.h 742 行扫描，60 名训练家携带
+      战斗道具入库（四天王/冠军 2×FULL_RESTORE、道馆主 HYPER_POTION
+      等）；TrainerData.items → Battle.trainer_items
+  - [x] **ShouldUseItem 复刻**（battle_ai_switch_items.c:562）：
+      AI_ITEM_HEAL_HP——活跃 mon HP < 1/4 时喝 POTION/SUPER/HYPER/
+      MAX/FULL_RESTORE（回复量 20/50/120/满/满+解状态）；
+      AI_ITEM_CURE_CONDITION——FULL_HEAL 解除任意状态；使用即从
+      道具列表移除且占用敌方整回合（B_ACTION_USE_ITEM，打击被抑制）
+  - [x] **debug_weaken_enemies 联动**：清空 trainer_items（AI 嗑药会
+      抵消削弱，league_ladder 流程测试因此需要）；两处回归即时修复
+  - [x] 测试：340+103=443 全绿（+1：喝药触发/扣除/回复量 + FULL_HEAL
+      解毒两段）；clippy 零 error、release 零警告
 
 ## 里程碑（第三百零六轮：Fame Checker）
 

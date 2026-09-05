@@ -2631,6 +2631,8 @@ impl FireRedGame {
             return; // not in the roster — stay a plain NPC
         }
         let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
+        let trainer_items: Vec<String> =
+            db.get(trainer_id).map(|t| t.items.clone()).unwrap_or_default();
         for m in &mons {
             self.dex_see(&m.species);
         }
@@ -2654,6 +2656,7 @@ impl FireRedGame {
         );
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;
+        b.trainer_items = trainer_items;
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         self.battle = Some(b);
@@ -12886,6 +12889,43 @@ mod tests {
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Root
         ));
+    }
+
+    /// AI item use (ShouldUseItem): a trainer drinks a potion when its
+    /// active mon falls below 1/4 HP, consuming its turn; FULL_HEAL cures.
+    #[test]
+    fn trainer_ai_uses_items() {
+        let d = Pokedex::load();
+        let c = firered_data::TypeChart::load();
+        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+        let mut b = crate::battle::Battle::new_trainer(
+            &d,
+            party,
+            vec![Mon::new(&d, "RATTATA", 28, &["TACKLE"])],
+            "TESTER".into(),
+            5,
+        );
+        b.trainer_items = vec!["HYPER_POTION".into(), "FULL_HEAL".into()];
+        // Below 1/4 HP: the potion fires and heals (120 for HYPER_POTION).
+        b.enemy.max_hp = 160;
+        b.enemy.hp = 30;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(
+            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("HYPER_POTION"))),
+            "potion message expected"
+        );
+        assert_eq!(b.trainer_items.len(), 1, "potion consumed");
+        assert!(b.enemy.hp > 120, "healed well past the 1/4 trigger ({} after scratch)", b.enemy.hp);
+        // FULL_HEAL: statused mon gets cured.
+        b.enemy.hp = 100;
+        b.enemy_status = firered_data::StatusCondition::Poison;
+        let steps = b.plan_turn(&d, &c, "SCRATCH");
+        assert!(
+            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("FULL_HEAL"))),
+            "full heal message expected"
+        );
+        assert!(matches!(b.enemy_status, firered_data::StatusCondition::None));
+        assert!(b.trainer_items.is_empty());
     }
 
     #[test]
