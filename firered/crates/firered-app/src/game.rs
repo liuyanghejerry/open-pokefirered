@@ -1422,6 +1422,8 @@ pub struct FireRedGame {
     /// Escape warp (gSaveBlock1Ptr->escapeWarp): recorded on an outdoor ->
     /// indoor warp, consumed by DIG / ESCAPE ROPE (Overworld_ResetStateAfterDigEscRope).
     pub escape_warp: Option<(String, i32, i32)>,
+    /// Step counter for the friendship walk bonus (mod 512).
+    friendship_walk_steps: u32,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -1560,6 +1562,7 @@ impl FireRedGame {
             rematch_wins: Vec::new(),
             rematch_ready: Vec::new(),
             escape_warp: None,
+            friendship_walk_steps: 0,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -2072,6 +2075,59 @@ impl FireRedGame {
 
     fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
+        // SOFTBOILED (field move, party_menu.c FIELD_MOVE_SOFT_BOILED):
+        // heals the chosen mon by half the user's max HP (simplified: the
+        // LEAD is always the user; nothing is consumed).
+        if name == "SOFTBOILED"
+            && self
+                .party
+                .iter()
+                .any(|m| m.moves.iter().any(|(n, _)| n == "SOFTBOILED"))
+        {
+            if mon >= self.party.len() {
+                return String::new();
+            }
+            let heal = (self.party[0].max_hp / 2).max(1);
+            let t = &mut self.party[mon];
+            if t.hp == 0 {
+                return "It won't have any effect!".to_string();
+            }
+            if t.hp == t.max_hp {
+                return format!("{} is already at full HP!", t.species);
+            }
+            t.hp = (t.hp + heal).min(t.max_hp);
+            return format!("{} regained health!", t.species);
+        }
+        // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
+        // encounter roll on the current tile (land or water).
+        if name == "SWEET_SCENT"
+            && self
+                .party
+                .iter()
+                .any(|m| m.moves.iter().any(|(n, _)| n == "SWEET_SCENT"))
+        {
+            let (px, py) = self.actor.tile();
+            let map_name = self.map.name().to_string();
+            let enc_type = self.map.encounter_type_at(px, py);
+            let rolled = if enc_type == 1 {
+                self.encounters.roll(&map_name, false, &mut self.rng)
+            } else if enc_type == 2 && self.has_surf() {
+                self.encounters.roll_water(&map_name, &mut self.rng)
+            } else {
+                None
+            };
+            if let Some((species, level)) = rolled {
+                self.dex_see(&species);
+                self.pending_roamer = self
+                    .roamer
+                    .as_ref()
+                    .map(|r| r.try_encounter(&map_name, &mut self.rng))
+                    .unwrap_or(false);
+                self.pending_encounter = Some((species, level));
+                return String::new();
+            }
+            return "Nothing appeared...".into();
+        }
         // TELEPORT (field move): return to the last heal point (party_menu.c
         // FIELD_MOVE_TELEPORT -> lastHealLocation).
         if name == "TELEPORT" && self.party.iter().any(|m| m.moves.iter().any(|(n, _)| n == "TELEPORT")) {
@@ -4507,6 +4563,24 @@ impl FireRedGame {
         // seeker sits in the bag, capped at 100.
         if self.bag.count("VS_SEEKER") > 0 && self.vs_seeker_steps < 100 {
             self.vs_seeker_steps += 1;
+        }
+        // Friendship walking bonus (AdjustFriendship FRIENDSHIP_EVENT_WALK_*):
+        // every 128 steps carried below 100 friendship, 256 below 200, 512
+        // above — party-wide +1 at each threshold crossing.
+        self.friendship_walk_steps =
+            (self.friendship_walk_steps + 1) % 512;
+        let step = self.friendship_walk_steps;
+        for m in &mut self.party {
+            let tier = if m.friendship < 100 {
+                step % 128 == 0
+            } else if m.friendship < 200 {
+                step % 256 == 0
+            } else {
+                step % 512 == 0
+            };
+            if tier {
+                m.friendship = m.friendship.saturating_add(1);
+            }
         }
         if self.total_steps % firered_data::hidden_items::RENEWABLE_SAMPLE_STEPS == 0 {
             self.sample_renewable_items();
@@ -12698,6 +12772,66 @@ mod tests {
         let _ = msg;
         assert_eq!(g.map.name(), "ViridianCity", "teleported to the heal point");
         assert_eq!((g.actor.tile().0, g.actor.tile().1), (26, 27));
+    }
+
+    /// SWEET_SCENT (field move): forces the encounter roll on the current
+    /// tile (SweetScentWildEncounter); on a non-encounter tile nothing.
+    #[test]
+    fn sweet_scent_forces_encounter() {
+        let mut g = game_on("Route1", 10, 6); // grass tile
+        g.party[0].moves.push(("SWEET_SCENT".to_string(), 20));
+        let msg = g.use_bag_item_on_mon("SWEET_SCENT", 0);
+        // Either an encounter was queued or the roll found nothing — both
+        // are valid outcomes; the point is no "Nothing happens!" response.
+        assert!(msg.is_empty() || msg.contains("Nothing appeared"), "{msg}");
+        if g.pending_encounter.is_some() {
+            let seen_species = g.pending_encounter.as_ref().unwrap().0.clone();
+            assert!(g.dex_seen.iter().any(|s| s == &seen_species));
+        }
+        // On a building floor: no encounter possible.
+        let mut g2 = game_on("PalletTown_PlayersHouse_1F", 4, 6);
+        g2.party[0].moves.push(("SWEET_SCENT".to_string(), 20));
+        let msg = g2.use_bag_item_on_mon("SWEET_SCENT", 0);
+        assert_eq!(msg, "Nothing appeared...");
+        assert!(g2.pending_encounter.is_none());
+    }
+
+    /// SOFTBOILED (field move): heals a mon half the LEAD's max HP.
+    #[test]
+    fn softboiled_heals_half_lead_max() {
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves.push(("SOFTBOILED".to_string(), 10));
+        g.party[0].max_hp = 100;
+        g.party[0].hp = 100;
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 6, &["TACKLE"]));
+        g.party[1].max_hp = 40;
+        g.party[1].hp = 10;
+        let msg = g.use_bag_item_on_mon("SOFTBOILED", 1);
+        assert!(msg.contains("regained health"), "{msg}");
+        assert_eq!(g.party[1].hp, 40, "heal +50 caps at the target's max 40");
+        // Full HP: no effect.
+        let msg = g.use_bag_item_on_mon("SOFTBOILED", 1);
+        assert!(msg.contains("already at full HP"), "{msg}");
+    }
+
+    /// Friendship walking bonus: +1 party-wide at the 128-step tier.
+    #[test]
+    fn friendship_grows_with_steps() {
+        let mut g = game_on("PalletTown", 8, 9); // town: no wild encounters
+        g.party[0].friendship = 50;
+        // Prime the step counter so the NEXT completed step crosses the
+        // 128 tier (counter increments to 128 => % 128 == 0).
+        g.friendship_walk_steps = 127;
+        step(&mut g, GbButton::Right, STEP);
+        assert!(g.party[0].friendship >= 51, "friendship +1 at the 128-step tier");
+        // Below-200 tier fires only at 256.
+        g.party[0].friendship = 150;
+        g.friendship_walk_steps = 127;
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.party[0].friendship, 150, "mid tier: 128-step crossing doesn't count");
+        g.friendship_walk_steps = 255;
+        step(&mut g, GbButton::Right, STEP);
+        assert!(g.party[0].friendship >= 151, "256-step tier fires");
     }
 
     #[test]
