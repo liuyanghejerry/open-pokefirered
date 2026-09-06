@@ -1,4 +1,5 @@
 mod battle;
+mod double_battle;
 mod debug_proto;
 mod game;
 

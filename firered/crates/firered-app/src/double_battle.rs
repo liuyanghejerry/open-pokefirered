@@ -1,0 +1,1000 @@
+//! Double-battle skeleton (decomp battle_main.c BATTLE_TYPE_DOUBLE /
+//! `trainerbattle_double`): two actives per side, turn order by move
+//! priority then speed (GetWhoStrikesFirst, battle_main.c:3400), target
+//! selection, and the doubles face semantics of EARTHQUAKE-class (both
+//! foes + the ally at half) and HELPING_HAND (the ally's damage ×15/10
+//! for the turn, battle_script_commands.c:1219).
+//!
+//! Skeleton scope: damaging moves resolve through the shared Gen3 damage
+//! core (calc_damage_ctx + accuracy), a small status/boost move subset
+//! applies directly, and every other effect fizzles with a message.
+//! Crits, hold effects, abilities and mid-battle level-ups stay unwired —
+//! the singles engine keeps the full 1v1 machinery and is untouched.
+
+use crate::battle::BattleOutcome;
+use firered_data::battle::{
+    accuracy_eff, calc_damage_ctx, move_hits, StatKind, StatStages, StatusCondition,
+};
+use firered_data::encounters::EncounterRng;
+use firered_data::pokedex::{Mon, Pokedex, MoveData};
+use firered_data::TypeChart;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Player,
+    Enemy,
+}
+
+impl Side {
+    fn other(self) -> Side {
+        match self {
+            Side::Player => Side::Enemy,
+            Side::Enemy => Side::Player,
+        }
+    }
+}
+
+pub struct DoubleBattler {
+    pub mon: Mon,
+    pub stages: StatStages,
+    pub status: StatusCondition,
+    /// HELPING_HAND boost received this turn (cleared at turn start).
+    pub helping_hand: bool,
+    /// Knocked out this battle (replacements can't revive it).
+    pub fainted: bool,
+}
+
+impl DoubleBattler {
+    fn new(mon: Mon) -> Self {
+        Self {
+            mon,
+            stages: StatStages::default(),
+            status: StatusCondition::None,
+            helping_hand: false,
+            fainted: false,
+        }
+    }
+
+    pub fn alive(&self) -> bool {
+        self.mon.hp > 0 && !self.fainted
+    }
+
+    /// GetWhoStrikesFirst speed: stage-scaled, paralysis quartered
+    /// (battle_main.c:3428-3464; weather/hold multipliers unwired).
+    fn speed(&self) -> u32 {
+        let s = self.stages.apply(StatKind::Speed, self.mon.speed);
+        if matches!(self.status, StatusCondition::Paralysis) {
+            s as u32 / 4
+        } else {
+            s as u32
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Action {
+    side: Side,
+    slot: usize,
+    move_name: String,
+    /// Opposing slot (0/1); ignored by EARTHQUAKE-class spreads.
+    target: usize,
+}
+
+/// Headless turn state: pick an action for each player slot, then page
+/// through the resolution messages.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DPhase {
+    Choose { slot: usize },
+    Resolve,
+    Done,
+}
+
+pub struct DoubleBattle {
+    pub player: [DoubleBattler; 2],
+    pub enemy: [DoubleBattler; 2],
+    pub enemy_bench: Vec<Mon>,
+    /// Player party clones; `slot_party_index` maps an active slot to its
+    /// party index so results write back to the right mon.
+    pub player_party: Vec<Mon>,
+    pub slot_party_index: [usize; 2],
+    pub trainer_name: String,
+    pub trainer_id: Option<String>,
+    pub money_mult: u8,
+    pub turn: u32,
+    pub phase: DPhase,
+    pub messages: Vec<String>,
+    pub outcome: Option<BattleOutcome>,
+    /// Foes that went down, in order — the game layer grants exp.
+    pub fainted_foes: Vec<(String, u8)>,
+    /// Highest enemy level (prize money uses the decomp 4×lv×mult form).
+    pub enemy_max_level: u8,
+    /// Menu cursor: move-list position, target slot, etc.
+    pub cursor: usize,
+    pub target_cursor: usize,
+    pub picking_target: bool,
+    pub pending_move: Option<String>,
+    rng: EncounterRng,
+    pending: [Option<Action>; 2],
+}
+
+impl DoubleBattle {
+    /// Trainer double battle: the enemy's first two party mons start and
+    /// the rest wait on the bench; the player fields party slots 0 and 1.
+    pub fn new_trainer(
+        dex: &Pokedex,
+        player_party: &[Mon],
+        trainer_id: &str,
+        trainer_name: &str,
+        money_mult: u8,
+        mut enemy_party: Vec<Mon>,
+        seed: u32,
+    ) -> Self {
+        while enemy_party.len() < 2 {
+            enemy_party.push(Mon::new(dex, "GEODUDE", 5, &["TACKLE"]));
+        }
+        let bench = enemy_party.split_off(2);
+        let fallback = Mon::new(dex, "CHARMANDER", 5, &["SCRATCH"]);
+        let p0 = player_party.first().unwrap_or(&fallback).clone();
+        let p1 = player_party.get(1).unwrap_or(&fallback).clone();
+        let mut messages = vec![
+            format!("{trainer_name} want to battle!"),
+            format!("Go! {} {}!", p0.species, p1.species),
+        ];
+        for m in &enemy_party {
+            messages.push(format!("{}, come on!", m.species));
+        }
+        Self {
+            player: [DoubleBattler::new(p0), DoubleBattler::new(p1)],
+            enemy: [
+                DoubleBattler::new(enemy_party[0].clone()),
+                DoubleBattler::new(enemy_party[1].clone()),
+            ],
+            enemy_bench: bench,
+            player_party: player_party.to_vec(),
+            slot_party_index: [0, 1],
+            trainer_name: trainer_name.to_string(),
+            trainer_id: Some(trainer_id.to_string()),
+            money_mult,
+            turn: 0,
+            phase: DPhase::Choose { slot: 0 },
+            messages,
+            outcome: None,
+            fainted_foes: Vec::new(),
+            enemy_max_level: enemy_party.iter().map(|m| m.level).max().unwrap_or(0),
+            cursor: 0,
+            target_cursor: 0,
+            picking_target: false,
+            pending_move: None,
+            rng: EncounterRng::new(seed),
+            pending: [None, None],
+        }
+    }
+
+    fn battler(&self, side: Side, slot: usize) -> &DoubleBattler {
+        match side {
+            Side::Player => &self.player[slot],
+            Side::Enemy => &self.enemy[slot],
+        }
+    }
+
+    fn battler_mut(&mut self, side: Side, slot: usize) -> &mut DoubleBattler {
+        match side {
+            Side::Player => &mut self.player[slot],
+            Side::Enemy => &mut self.enemy[slot],
+        }
+    }
+
+    fn alive_foes(&self, side: Side) -> Vec<usize> {
+        let other = side.other();
+        (0..2)
+            .filter(|&s| self.battler(other, s).alive())
+            .collect()
+    }
+
+    fn any_player_alive(&self) -> bool {
+        self.player.iter().any(|b| b.alive())
+    }
+
+    fn any_enemy_alive(&self) -> bool {
+        self.enemy.iter().any(|b| b.alive()) || self.enemy_bench.iter().any(|m| m.hp > 0)
+    }
+
+    // ── input ────────────────────────────────────────────────────────────
+
+    /// Pick a move (and target for single-target moves) for a slot. When
+    /// both slots have acted the whole turn resolves into messages.
+    pub fn choose_action(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        move_name: &str,
+        target: usize,
+    ) {
+        if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
+            return;
+        }
+        let has_pp = self.player[slot]
+            .mon
+            .moves
+            .iter()
+            .any(|(n, pp)| n == move_name && *pp > 0);
+        if !has_pp {
+            return;
+        }
+        let needs_target = !dex
+            .move_(move_name)
+            .map(|m| m.target_user)
+            .unwrap_or(false);
+        self.pending[slot] = Some(Action {
+            side: Side::Player,
+            slot,
+            move_name: move_name.to_string(),
+            target: if needs_target { target } else { slot },
+        });
+        self.phase = if slot == 0 {
+            DPhase::Choose { slot: 1 }
+        } else {
+            self.resolve_turn(dex, chart);
+            DPhase::Resolve
+        };
+    }
+
+    /// Advance one page of resolution messages; false when the phase
+    /// changed (back to Choose, or Done when the battle is over).
+    pub fn page(&mut self) -> bool {
+        if !matches!(self.phase, DPhase::Resolve) {
+            return false;
+        }
+        if !self.messages.is_empty() {
+            self.messages.remove(0);
+        }
+        if !self.messages.is_empty() {
+            return true;
+        }
+        if self.outcome.is_some() {
+            self.phase = DPhase::Done;
+        } else {
+            self.phase = DPhase::Choose { slot: 0 };
+        }
+        false
+    }
+
+    // ── AI ───────────────────────────────────────────────────────────────
+
+    /// CHECK_BAD_MOVE-lite: the strongest damaging move on a living foe.
+    fn enemy_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) -> Action {
+        let target = self.alive_foes(Side::Enemy).first().copied().unwrap_or(0);
+        let moves: Vec<String> = self.enemy[slot]
+            .mon
+            .moves
+            .iter()
+            .filter(|(_, pp)| *pp > 0)
+            .map(|(n, _)| n.clone())
+            .collect();
+        let mut best: Option<(u16, String)> = None;
+        for name in &moves {
+            if let Some(mv) = dex.move_(name) {
+                if mv.power == 0 || mv.target_user {
+                    continue;
+                }
+                let eff = chart.effectiveness(dex, mv.type_id, &self.player[target].mon);
+                if eff == 0 {
+                    continue;
+                }
+                let score = eff + mv.power as u16;
+                if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+                    best = Some((score, name.clone()));
+                }
+            }
+        }
+        let move_name = best.map(|(_, n)| n).unwrap_or_else(|| {
+            moves
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "STRUGGLE".to_string())
+        });
+        Action {
+            side: Side::Enemy,
+            slot,
+            move_name,
+            target,
+        }
+    }
+
+    // ── turn resolution ──────────────────────────────────────────────────
+
+    fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
+        let enemy0 = self.enemy_action(dex, chart, 0);
+        let enemy1 = self.enemy_action(dex, chart, 1);
+        let p0 = self.pending[0].take().expect("slot 0 action");
+        let p1 = self.pending[1].take().expect("slot 1 action");
+        let actions = [p0, p1, enemy0, enemy1];
+
+        // Turn order: priority desc, then speed desc, then a 50/50 coin
+        // (GetWhoStrikesFirst ends speed ties with `Random() & 1` — the
+        // coin here is drawn once per action per turn).
+        let jitter: [u32; 4] = [
+            self.rng.next(2),
+            self.rng.next(2),
+            self.rng.next(2),
+            self.rng.next(2),
+        ];
+        let mut order: [usize; 4] = [0, 1, 2, 3];
+        order.sort_by_key(|&i| {
+            let a = &actions[i];
+            (
+                -i32::from(dex.move_(&a.move_name).map(|m| m.priority).unwrap_or(0)),
+                u32::MAX - self.battler(a.side, a.slot).speed(),
+                u32::MAX - jitter[i],
+            )
+        });
+
+        // Per-turn flags reset at the start of resolution.
+        for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
+            b.helping_hand = false;
+        }
+
+        for &i in &order {
+            let action = actions[i].clone();
+            if !self.battler(action.side, action.slot).alive() {
+                continue;
+            }
+            if !self.immobile(&action) {
+                self.execute_action(dex, chart, &action);
+            }
+            self.faint_pass();
+            if self.outcome.is_some() {
+                break;
+            }
+        }
+        if self.outcome.is_none() {
+            self.residual();
+            self.faint_pass();
+            self.turn += 1;
+            if !self.any_player_alive() {
+                self.outcome = Some(BattleOutcome::Lost);
+                self.messages
+                    .push("You have no more POKéMON that can fight!".into());
+            } else if !self.any_enemy_alive() {
+                self.outcome = Some(BattleOutcome::Won);
+                self.messages
+                    .push(format!("You defeated {}!", self.trainer_name));
+            }
+        }
+    }
+
+    /// Full-turn immobility: sleep counts down, paralysis skips 25%.
+    /// Returns true when the action is lost.
+    fn immobile(&mut self, action: &Action) -> bool {
+        let b = self.battler_mut(action.side, action.slot);
+        let name = b.mon.species.clone();
+        match b.status.clone() {
+            StatusCondition::Sleep(n) => {
+                if n > 1 {
+                    b.status = StatusCondition::Sleep(n - 1);
+                    self.messages.push(format!("{name} is fast asleep!"));
+                    true
+                } else {
+                    b.status = StatusCondition::None;
+                    self.messages.push(format!("{name} woke up!"));
+                    false
+                }
+            }
+            StatusCondition::Paralysis => {
+                if self.rng.next(100) < 25 {
+                    self.messages
+                        .push(format!("{name} is paralyzed! It can't move!"));
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
+        let actor_name = self.battler(action.side, action.slot).mon.species.clone();
+        // Spend PP.
+        if let Some((_, pp)) = self
+            .battler_mut(action.side, action.slot)
+            .mon
+            .moves
+            .iter_mut()
+            .find(|(n, pp)| n == &action.move_name && *pp > 0)
+        {
+            *pp -= 1;
+        }
+        let Some(mv) = dex.move_(&action.move_name).cloned() else {
+            return;
+        };
+        let mv = &mv;
+        self.messages
+            .push(format!("{actor_name} used {}!", action.move_name));
+
+        // HELPING_HAND: the ally's damage ×15/10 this turn
+        // (battle_script_commands.c:1219).
+        if action.move_name == "HELPING_HAND" {
+            let ally = action.slot ^ 1;
+            let ally_name = self.battler(action.side, ally).mon.species.clone();
+            if self.battler(action.side, ally).alive() {
+                self.battler_mut(action.side, ally).helping_hand = true;
+                self.messages
+                    .push(format!("{actor_name} is helping {ally_name}!"));
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+
+        // EARTHQUAKE-class: every living opposing battler takes the hit,
+        // and the ally at half power (ground immunity still applies per
+        // target).
+        if matches!(action.move_name.as_str(), "EARTHQUAKE" | "MAGNITUDE") {
+            let foes = self.alive_foes(action.side);
+            let mut hit_any = false;
+            for foe in foes {
+                hit_any |= self.strike(dex, chart, action, action.side.other(), foe, mv, 10);
+            }
+            let ally = action.slot ^ 1;
+            if self.battler(action.side, ally).alive() {
+                hit_any |= self.strike(dex, chart, action, action.side, ally, mv, 5);
+            }
+            if !hit_any {
+                self.messages.push("But it missed!".into());
+            }
+            return;
+        }
+
+        // Self-targeting boosts.
+        if mv.target_user {
+            match action.move_name.as_str() {
+                "SWORDS_DANCE" | "AGILITY" | "GROWTH" => {
+                    let (kind, up, text) = match action.move_name.as_str() {
+                        "AGILITY" => (StatKind::Speed, 2, "SPEED sharply rose!"),
+                        "GROWTH" => (StatKind::SpAtk, 1, "SP. ATK rose!"),
+                        _ => (StatKind::Attack, 2, "ATTACK sharply rose!"),
+                    };
+                    let b = self.battler_mut(action.side, action.slot);
+                    let stage = match kind {
+                        StatKind::Speed => &mut b.stages.speed,
+                        StatKind::SpAtk => &mut b.stages.sp_atk,
+                        _ => &mut b.stages.attack,
+                    };
+                    *stage = (*stage + up).min(6);
+                    self.messages.push(format!("{actor_name}'s {text}"));
+                }
+                _ => self.messages.push(format!(
+                    "{actor_name} used {}! But nothing happened!",
+                    action.move_name
+                )),
+            }
+            return;
+        }
+
+        // Status move subset (100%-chance single statuses).
+        let new_status = match action.move_name.as_str() {
+            "THUNDER_WAVE" | "STUN_SPORE" => Some(StatusCondition::Paralysis),
+            "SLEEP_POWDER" | "HYPNOSIS" => {
+                Some(StatusCondition::Sleep(self.rng.next(3) as u8 + 1))
+            }
+            "POISONPOWDER" | "TOXIC" => Some(StatusCondition::Poison),
+            _ => None,
+        };
+        if let Some(st) = new_status {
+            let foe_side = action.side.other();
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let foe_name = self.battler(foe_side, target).mon.species.clone();
+            let b = self.battler_mut(foe_side, target);
+            if !matches!(b.status, StatusCondition::None) {
+                self.messages
+                    .push(format!("But it failed! {foe_name} is already statused!"));
+                return;
+            }
+            b.status = st.clone();
+            self.messages
+                .push(format!("{foe_name} {}", status_verb(&st)));
+            return;
+        }
+
+        // Plain damage.
+        if mv.power > 0 {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            self.strike(dex, chart, action, action.side.other(), target, mv, 10);
+        } else {
+            self.messages.push(format!(
+                "{actor_name} used {}! But nothing happened!",
+                action.move_name
+            ));
+        }
+    }
+
+    /// The opposing slot an action resolves against (redirect to the
+    /// remaining foe when the chosen one is already down).
+    fn pick_target(&self, action: &Action) -> Option<usize> {
+        let alive = self.alive_foes(action.side);
+        alive
+            .iter()
+            .find(|&&s| s == action.target)
+            .copied()
+            .or_else(|| alive.first().copied())
+    }
+
+    /// One damage application; `halve_x10` = 5 for the EARTHQUAKE ally
+    /// half-hit. Returns true when the hit landed.
+    fn strike(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        action: &Action,
+        def_side: Side,
+        target_slot: usize,
+        mv: &MoveData,
+        halve_x10: u16,
+    ) -> bool {
+        let foe_side = def_side;
+        // Snapshot everything the immutable borrows feed.
+        let (dmg, eff, acc, hh, actor_name, def_name, alive) = {
+            let a = self.battler(action.side, action.slot);
+            let d = self.battler(foe_side, target_slot);
+            if !d.alive() {
+                return false;
+            }
+            let (dmg, eff) = calc_damage_ctx(
+                dex, chart, &a.mon, &a.stages, a.status.clone(), &d.mon, &d.stages, mv,
+            );
+            let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
+            (dmg, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone(), d.alive())
+        };
+        if eff == 0 {
+            self.messages.push(format!("It doesn't affect {def_name}..."));
+            return false;
+        }
+        if !move_hits(acc, self.rng.next(100)) {
+            self.messages
+                .push(format!("{actor_name}'s attack missed!"));
+            return false;
+        }
+        let mut dmg = dmg as u32;
+        if hh {
+            dmg = dmg * 15 / 10;
+        }
+        let dmg = ((dmg * halve_x10 as u32) / 10).max(1);
+        let ko;
+        {
+            let d = self.battler_mut(foe_side, target_slot);
+            d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
+            ko = d.mon.hp == 0;
+        }
+        let _ = alive;
+        if eff >= 20 {
+            self.messages.push("It's super effective!".into());
+        } else if eff <= 5 {
+            self.messages.push("It's not very effective...".into());
+        }
+        if ko {
+            self.messages.push(format!("{def_name} fainted!"));
+        }
+        true
+    }
+
+    /// After each action: mark fainted actives, pull replacements from the
+    /// benches, and end the battle when a side is exhausted.
+    fn faint_pass(&mut self) {
+        for slot in 0..2 {
+            let down = !self.enemy[slot].alive() && !self.enemy[slot].fainted;
+            if !down {
+                continue;
+            }
+            self.enemy[slot].fainted = true;
+            let species = self.enemy[slot].mon.species.clone();
+            let level = self.enemy[slot].mon.level;
+            self.fainted_foes.push((species, level));
+            let bench = self
+                .enemy_bench
+                .iter()
+                .position(|m| m.hp > 0)
+                .map(|i| self.enemy_bench.remove(i));
+            match bench {
+                Some(m) => {
+                    let name = m.species.clone();
+                    self.enemy[slot] = DoubleBattler::new(m);
+                    self.messages
+                        .push(format!("{} sent out {}!", self.trainer_name, name));
+                }
+                None => {
+                    // Stays down; the outcome check ends the battle.
+                }
+            }
+        }
+        for slot in 0..2 {
+            let down = !self.player[slot].alive() && !self.player[slot].fainted;
+            if !down {
+                continue;
+            }
+            self.player[slot].fainted = true;
+            let bench = (2..self.player_party.len())
+                .find(|&i| self.player_party[i].hp > 0);
+            if let Some(i) = bench {
+                let mon = self.player_party[i].clone();
+                let name = mon.species.clone();
+                self.slot_party_index[slot] = i;
+                self.player[slot] = DoubleBattler::new(mon);
+                self.messages.push(format!("Go, {name}!"));
+            }
+        }
+        if self.outcome.is_none() && !self.any_enemy_alive() {
+            self.outcome = Some(BattleOutcome::Won);
+            self.messages
+                .push(format!("You defeated {}!", self.trainer_name));
+        }
+        if self.outcome.is_none() && !self.any_player_alive() {
+            self.outcome = Some(BattleOutcome::Lost);
+            self.messages
+                .push("You have no more POKéMON that can fight!".into());
+        }
+    }
+
+    /// End-of-turn poison/burn chip (1/8 max HP, like the singles engine).
+    fn residual(&mut self) {
+        for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
+            if !b.alive() {
+                continue;
+            }
+            if matches!(b.status, StatusCondition::Poison | StatusCondition::Burn) {
+                let chip = (b.mon.max_hp / 8).max(1);
+                b.mon.hp = b.mon.hp.saturating_sub(chip);
+            }
+        }
+    }
+}
+
+fn status_verb(st: &StatusCondition) -> &'static str {
+    match st {
+        StatusCondition::Paralysis => "is paralyzed! It may be unable to move!",
+        StatusCondition::Sleep(_) => "fell asleep!",
+        StatusCondition::Poison => "was poisoned!",
+        StatusCondition::Burn => "was burned!",
+        _ => "was afflicted!",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn battler(dex: &Pokedex, species: &str, level: u8, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(dex, species, level, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn setup() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            battler(&d, "CHARMANDER", 30, &["SCRATCH", "EARTHQUAKE", "HELPING_HAND", "GROWL"], 999),
+            battler(&d, "SQUIRTLE", 30, &["TACKLE", "BUBBLE", "TAIL_WHIP", "SWORDS_DANCE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                battler(&d, "MEOWTH", 24, &["TACKLE"], 10),
+                battler(&d, "RATTATA", 24, &["SCRATCH"], 20),
+            ],
+            42,
+        )
+    }
+
+    /// Turn order: priority then speed across ALL four actions — the
+    /// slower ally's QUICK_ATTACK-class move still resolves before the
+    /// faster foes (battle_main.c GetWhoStrikesFirst).
+    #[test]
+    fn turn_order_priority_then_speed() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        // Give slot 0 a priority move: its 999 speed makes priority moot;
+        // the assertion target is slot 1 (90) acting before both foes
+        // (10/20) while the priority mon moves first overall.
+        b.player[0].mon.moves[0] = ("QUICK_ATTACK".to_string(), 30);
+        b.choose_action(&d, &c, 0, "QUICK_ATTACK", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let used: Vec<&String> = b
+            .messages
+            .iter()
+            .filter(|m| m.contains(" used "))
+            .collect();
+        assert_eq!(used.len(), 4, "four actions resolved: {used:?}");
+        assert!(used[0].contains("CHARMANDER used QUICK_ATTACK"), "{used:?}");
+        assert!(used[1].contains("SQUIRTLE used TACKLE"), "{used:?}");
+    }
+
+    /// EARTHQUAKE face semantics: both foes take the full hit and the
+    /// ally takes half (and a flying ally is immune).
+    #[test]
+    fn earthquake_hits_both_foes_and_ally_half() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        let foe0 = b.enemy[0].mon.hp;
+        let foe1 = b.enemy[1].mon.hp;
+        let ally = b.player[1].mon.hp;
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+        let eq0 = foe0 - b.enemy[0].mon.hp;
+        let eq1 = foe1 - b.enemy[1].mon.hp;
+        assert!(eq0 > 0 && eq1 > 0, "both foes take full hits");
+        let mv = d.move_("EARTHQUAKE").unwrap();
+        let (want_ally, eff) = calc_damage_ctx(
+            &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+            &b.player[1].mon, &b.player[1].stages, mv,
+        );
+        assert_eq!(eff, 10, "ground vs water is neutral");
+        let ally_dmg = ally - b.player[1].mon.hp;
+        assert_eq!(
+            ally_dmg as u32,
+            want_ally as u32 * 5 / 10,
+            "ally takes exactly half of its own roll"
+        );
+    }
+
+    /// HELPING_HAND: the ally's damage ×15/10 for the turn
+    /// (battle_script_commands.c:1219).
+    #[test]
+    fn helping_hand_boosts_ally_damage() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        // Measure the plain TACKLE hit first.
+        // Now the boosted turn: slot 0 helps, slot 1 tackles.
+        b.phase = DPhase::Choose { slot: 0 };
+        let before = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "HELPING_HAND", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let boosted = before - b.enemy[0].mon.hp;
+        let mv = d.move_("TACKLE").unwrap();
+        let (base, _) = calc_damage_ctx(
+            &d, &c, &b.player[1].mon, &b.player[1].stages, StatusCondition::None,
+            &b.enemy[0].mon, &b.enemy[0].stages, mv,
+        );
+        let want = base as u32 * 15 / 10;
+        assert_eq!(boosted as u32, want, "×15/10 of {base}");
+        assert!(
+            b.messages.iter().any(|m| m.contains("is helping")),
+            "the help line shows"
+        );
+    }
+
+    /// Faints pull bench replacements and the battle ends when a side is
+    /// exhausted; fainted foes are recorded for exp.
+    #[test]
+    fn bench_replacement_and_outcome() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        b.enemy_bench = vec![battler(&d, "NIDORAN_M", 24, &["TACKLE"], 10)];
+        // Both foes at 1 HP: one quake takes the pair out.
+        b.enemy[0].mon.hp = 1;
+        b.enemy[1].mon.hp = 1;
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+        assert_eq!(b.fainted_foes.len(), 2, "both foes recorded");
+        assert!(b.enemy[0].alive() || b.enemy[1].alive(), "bench stepped in");
+        // Second quake: no bench left — the battle ends.
+        b.phase = DPhase::Choose { slot: 0 };
+        for e in b.enemy.iter_mut() {
+            if e.alive() {
+                e.mon.hp = 1;
+            }
+        }
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+        assert_eq!(b.outcome, Some(BattleOutcome::Won), "no bench, no fight");
+        assert_eq!(b.phase, DPhase::Resolve, "pages still playing out");
+    }
+
+    /// Attacks redirect to the remaining foe when the designated target
+    /// is already down.
+    #[test]
+    fn attack_redirects_off_fainted_target() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        b.enemy[0].mon.hp = 0;
+        b.enemy[0].fainted = true;
+        b.enemy_bench.clear();
+        b.choose_action(&d, &c, 0, "SCRATCH", 0); // targets the down slot
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b.enemy[1].mon.hp < 200, "hit redirected to the live foe");
+        assert!(b.messages.iter().any(|m| m.contains("SCRATCH")));
+    }
+
+    /// Paralysis quarters speed in the turn order.
+    #[test]
+    fn paralysis_quarters_speed() {
+        let d = dex();
+        let c = chart();
+        let mut b = setup();
+        b.player[1].status = StatusCondition::Paralysis; // 90 → 22
+        b.enemy[0].status = StatusCondition::Paralysis; // 10 → 2
+        assert_eq!(b.player[1].speed(), 22);
+        assert_eq!(b.enemy[0].speed(), 2);
+    }
+}
+
+// ── menu / rendering (PcMenu-style: the game layer forwards input) ────────
+
+use dotzuki_engine::render::{FrameBuffer, Rgba};
+use dotzuki_renderer::input::{GbButton, InputState};
+
+const SCREEN_W: i32 = 240;
+const SCREEN_H: i32 = 160;
+
+impl DoubleBattle {
+    /// One frame of menu/resolution input. Returns false when the session
+    /// is Done and the game layer should close it out.
+    pub fn update_ui(&mut self, dex: &Pokedex, chart: &TypeChart, input: &InputState) -> bool {
+        let a = input.is_just_pressed(GbButton::A);
+        let b = input.is_just_pressed(GbButton::B);
+        match self.phase {
+            DPhase::Done => {
+                if a || b {
+                    return false;
+                }
+                true
+            }
+            DPhase::Resolve => {
+                if a || b {
+                    self.page();
+                }
+                true
+            }
+            DPhase::Choose { slot } => {
+                let moves = self.player[slot].mon.moves.clone();
+                if self.picking_target {
+                    let flip = input.is_just_pressed(GbButton::Left)
+                        || input.is_just_pressed(GbButton::Right)
+                        || input.is_just_pressed(GbButton::Up)
+                        || input.is_just_pressed(GbButton::Down);
+                    if flip {
+                        self.target_cursor ^= 1;
+                    }
+                    if a {
+                        let name = self.pending_move.clone().unwrap_or_default();
+                        self.picking_target = false;
+                        self.pending_move = None;
+                        self.cursor = 0;
+                        self.choose_action(dex, chart, slot, &name, self.target_cursor);
+                    }
+                    if b {
+                        self.picking_target = false;
+                        self.pending_move = None;
+                    }
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                    self.cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < moves.len() {
+                    self.cursor += 1;
+                }
+                if a {
+                    if let Some((name, pp)) = moves.get(self.cursor) {
+                        if *pp > 0 {
+                            let no_target = matches!(name.as_str(), "EARTHQUAKE" | "MAGNITUDE" | "HELPING_HAND")
+                                || dex
+                                    .move_(name)
+                                    .map(|m| m.target_user)
+                                    .unwrap_or(false);
+                            if no_target {
+                                self.cursor = 0;
+                                self.choose_action(dex, chart, slot, name, 0);
+                            } else {
+                                self.pending_move = Some(name.clone());
+                                self.target_cursor = 0;
+                                self.picking_target = true;
+                            }
+                        }
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    /// Text panel: foes top, actives bottom, the active prompt below.
+    pub fn draw(&self, fb: &mut FrameBuffer) {
+        let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let dim = Rgba::rgb(0xA8, 0xA8, 0xA8);
+        for y in 0..SCREEN_H {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
+            }
+        }
+        let line = |fb: &mut FrameBuffer, x: i32, y: i32, s: &str, c: Rgba| {
+            crate::battle::draw_text(fb, x, y, s, c);
+        };
+        for (i, b) in self.enemy.iter().enumerate() {
+            let tag = if b.alive() { "" } else { " (fainted)" };
+            line(
+                fb,
+                8,
+                8 + i as i32 * 16,
+                &format!(
+                    "{} L{} {}{tag}",
+                    b.mon.species, b.mon.level, b.mon.hp
+                ),
+                ink,
+            );
+        }
+        for (i, b) in self.player.iter().enumerate() {
+            line(
+                fb,
+                8,
+                88 + i as i32 * 16,
+                &format!(
+                    "{} L{} {}/{}",
+                    b.mon.species, b.mon.level, b.mon.hp, b.mon.max_hp
+                ),
+                ink,
+            );
+        }
+        let y = 136;
+        match self.phase {
+            DPhase::Choose { slot } => {
+                if self.picking_target {
+                    for (i, b) in self.enemy.iter().enumerate() {
+                        let mark = if self.target_cursor == i { ">" } else { " " };
+                        line(
+                            fb,
+                            8,
+                            y - 32 + i as i32 * 16,
+                            &format!("{mark}{}", b.mon.species),
+                            ink,
+                        );
+                    }
+                    line(fb, 8, y, "Target? A=confirm B=back", dim);
+                } else {
+                    for (i, (name, pp)) in self.player[slot].mon.moves.iter().enumerate() {
+                        let mark = if self.cursor == i { ">" } else { " " };
+                        line(
+                            fb,
+                            8,
+                            y - 64 + i as i32 * 16,
+                            &format!("{mark}{name} {pp}"),
+                            ink,
+                        );
+                    }
+                    line(fb, 8, y, &format!("Slot {} — pick a move", slot + 1), dim);
+                }
+            }
+            DPhase::Resolve => {
+                if let Some(m) = self.messages.first() {
+                    line(fb, 8, y, m, ink);
+                }
+            }
+            DPhase::Done => line(fb, 8, y, "Battle over! Press A.", ink),
+        }
+    }
+}

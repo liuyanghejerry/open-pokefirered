@@ -14,6 +14,7 @@ use firered_data::{
     MapEvents, MapRegistry, Mon, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
     GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, METATILE, PLAYER_FRAME_H, PLAYER_FRAME_W,
 };
+use crate::double_battle::DoubleBattle;
 use dotzuki_engine::camera::{Camera, Vec2};
 use dotzuki_engine::overworld::actor::{OverworldActor, OverworldCollision};
 use dotzuki_engine::overworld::types::Direction;
@@ -1576,6 +1577,8 @@ pub struct FireRedGame {
     pub pc_menu: Option<PcMenu>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
+    /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
+    pub double_battle: Option<DoubleBattle>,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
     pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
@@ -1779,6 +1782,7 @@ impl FireRedGame {
             pc_items: firered_data::Bag::default(),
             pc_menu: None,
             credits: None,
+            double_battle: None,
             diploma: None,
             elevator_menu: None,
             player_name: String::new(),
@@ -1884,6 +1888,8 @@ impl FireRedGame {
             "menu"
         } else if self.dialogue.is_some() {
             "dialog"
+        } else if self.double_battle.is_some() {
+            "dbattle"
         } else if self.credits.is_some() {
             "credits"
         } else if self.diploma.is_some() {
@@ -3010,6 +3016,48 @@ impl FireRedGame {
     /// Start a trainer battle by roster id (sight contact or A-press). The
     /// display name uses "<CLASS> <NAME>" (gym leaders show their name only,
     /// e.g. "BROCK").
+    /// Close the doubles session: write the actives back, then the
+    /// victory/loss bookkeeping (defeat record, exp per fainted foe with
+    /// the two actives as participants, prize money or whiteout).
+    fn finish_double(&mut self, db: DoubleBattle) {
+        for slot in 0..2 {
+            let idx = db.slot_party_index[slot];
+            self.party[idx].hp = db.player[slot].mon.hp;
+            self.party[idx].status = if matches!(
+                db.player[slot].status,
+                firered_data::StatusCondition::None
+            ) {
+                None
+            } else {
+                Some(db.player[slot].status.clone())
+            };
+        }
+        let won = matches!(db.outcome, Some(crate::battle::BattleOutcome::Won));
+        if won {
+            if let Some(tid) = &db.trainer_id {
+                if !self.defeated_trainers.contains(tid) {
+                    self.defeated_trainers.push(tid.clone());
+                    self.blocked_gates.clear();
+                }
+            }
+            let participants = db.slot_party_index.to_vec();
+            for (sp, lv) in &db.fainted_foes {
+                self.grant_exp_from_foes(
+                    &[(sp.clone(), *lv, participants.clone())],
+                    true,
+                );
+            }
+            let prize = 4 * db.enemy_max_level as u32 * db.money_mult as u32;
+            self.money += prize;
+            self.notice = Some(format!(
+                "You defeated {}!\nGot ¥{prize} for winning!",
+                db.trainer_name
+            ));
+        } else {
+            self.whiteout();
+        }
+    }
+
     fn start_trainer_battle(&mut self, trainer_id: &str) {
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
         if self.party.is_empty() {
@@ -3019,6 +3067,31 @@ impl FireRedGame {
         let mons = db.build_party(&self.pokedex, trainer_id);
         if mons.is_empty() {
             return; // not in the roster — stay a plain NPC
+        }
+        // BATTLE_TYPE_DOUBLE (battle_main.c:1549 reads .doubleBattle):
+        // flagged trainers field two actives; the player answers with
+        // party slots 0 and 1 (needs two healthy mons to accept).
+        let is_double = db.get(trainer_id).map(|t| t.double_battle).unwrap_or(false);
+        if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
+            let display = db
+                .get(trainer_id)
+                .map(|t| t.name.clone())
+                .unwrap_or_else(|| trainer_id.to_string());
+            let money_mult = db.get(trainer_id).map(|t| t.money_mult).unwrap_or(0);
+            let seed = self.rng.next(0xFFFF_FFFF);
+            for m in &mons {
+                self.dex_see(&m.species);
+            }
+            self.double_battle = Some(DoubleBattle::new_trainer(
+                &self.pokedex,
+                &self.party,
+                trainer_id,
+                &display,
+                money_mult,
+                mons,
+                seed,
+            ));
+            return;
         }
         let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
         let trainer_items: Vec<String> =
@@ -11337,6 +11410,109 @@ mod tests {
         assert_eq!(rolled, Some(("UNOWN".to_string(), 25)));
     }
 
+    /// M319: the Route 12 young couple (trainerbattle_double) opens the
+    /// doubles skeleton — both actives out, the singles engine untouched.
+    #[test]
+    fn double_battle_starts_from_route12_couple() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        assert!(g.double_battle.is_none());
+        press(&mut g, GbButton::Up); // face Gia (19,64)
+        press(&mut g, GbButton::A);
+        let db = g.double_battle.as_ref().expect("doubles battle opens");
+        assert_eq!(db.trainer_id.as_deref(), Some("YOUNG_COUPLE_GIA_JES"));
+        assert_eq!(db.enemy[0].mon.species, "NIDORAN_M");
+        assert_eq!(db.enemy[1].mon.species, "NIDORAN_F");
+        assert!(matches!(db.phase, crate::double_battle::DPhase::Choose { slot: 0 }));
+    }
+
+    /// M319: a full doubles session — headless action picks through a win,
+    /// then the close writes back the record, exp and prize money.
+    #[test]
+    fn double_battle_win_flow() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        // A lead that outspeeds and outguns the level-24 foes (set up
+        // BEFORE the battle clones the party).
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 50, &["SCRATCH"]);
+        lead.speed = 200;
+        lead.max_hp = 300;
+        lead.hp = 300;
+        g.party[0] = lead;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.double_battle.is_some());
+        let money_before = g.money;
+        let exp_before = g.party[0].exp;
+        // Both foes at 1 HP: any two hits end it.
+        {
+            let db = g.double_battle.as_mut().unwrap();
+            for e in db.enemy.iter_mut() {
+                e.mon.hp = 1;
+            }
+        }
+        let c = firered_data::TypeChart::load();
+        {
+            let d = &g.pokedex;
+            let db = g.double_battle.as_mut().unwrap();
+            db.choose_action(d, &c, 0, "SCRATCH", 0);
+            db.choose_action(d, &c, 1, "TACKLE", 0);
+        }
+        let db = g.double_battle.as_ref().unwrap();
+        assert_eq!(db.fainted_foes.len(), 2, "both foes went down");
+        assert!(matches!(
+            db.outcome,
+            Some(crate::battle::BattleOutcome::Won)
+        ));
+        // Page the resolution and close on Done.
+        for _ in 0..40 {
+            if g.double_battle.is_none() {
+                break;
+            }
+            let done = g.double_battle.as_ref().unwrap().phase
+                == crate::double_battle::DPhase::Done;
+            if done {
+                let db = g.double_battle.take().unwrap();
+                g.finish_double(db);
+                break;
+            }
+            g.double_battle.as_mut().unwrap().page();
+        }
+        assert!(g.double_battle.is_none(), "session closed");
+        assert!(g.defeated_trainers.contains(&"YOUNG_COUPLE_GIA_JES".to_string()));
+        assert!(g.money > money_before, "prize money paid");
+        assert!(g.party[0].exp > exp_before, "exp granted to the active");
+    }
+
+    /// The doubles menu: cursor over the move list, target pick, and the
+    /// slot-1 hand-off all run through update_ui.
+    #[test]
+    fn double_battle_menu_navigation() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        // Slot 0: A on the first move opens the target picker.
+        press(&mut g, GbButton::A);
+        {
+            let db = g.double_battle.as_ref().unwrap();
+            assert!(db.picking_target, "single-target move asks for a target");
+            assert_eq!(db.target_cursor, 0);
+        }
+        // Right flips to the second foe; A confirms; slot 1 is now choosing.
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        let db = g.double_battle.as_ref().unwrap();
+        assert!(matches!(db.phase, crate::double_battle::DPhase::Choose { slot: 1 }));
+        // Slot 1: A picks the move (target picker), A confirms; the turn
+        // resolves into message paging.
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        let db = g.double_battle.as_ref().unwrap();
+        assert_eq!(db.phase, crate::double_battle::DPhase::Resolve);
+        assert!(!g.double_battle.as_ref().unwrap().messages.is_empty());
+    }
+
     /// M316: wild UNOWN rejection-rolls its personality word against the
     /// chamber's letter pool (GenerateUnownPersonalityByLetter,
     /// wild_encounter.c:243) — Monean yields A (11/12) or ? (1/12) only,
@@ -14208,6 +14384,18 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // Doubles take over input until the session closes.
+        if self.double_battle.is_some() {
+            let dex = &self.pokedex;
+            let chart = &self.chart;
+            let db = self.double_battle.as_mut().unwrap();
+            if !db.update_ui(dex, chart, input) {
+                let db = self.double_battle.take().unwrap();
+                self.finish_double(db);
+            }
+            return;
+        }
+
         // The credits roll takes over until it finishes (DoCredits).
         if let Some(c) = &mut self.credits {
             if !c.update(input) {
@@ -16302,6 +16490,11 @@ impl GameLoop for FireRedGame {
         // New-game cut-scene replaces the world screen.
         if let Some(intro) = &self.intro {
             intro.draw(fb, &self.player_name, &self.rival_name);
+            return;
+        }
+        // Doubles replace the overworld screen.
+        if let Some(d) = &self.double_battle {
+            d.draw(fb);
             return;
         }
         // Credits roll replaces the overworld screen.
