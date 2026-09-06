@@ -84,6 +84,12 @@ pub struct DoubleBattler {
     pub disabled: Option<(String, u8)>,
     /// The last move this battler executed (feeds Encore/Disable).
     pub last_move: Option<String>,
+    /// IMPRISON: this battler's moveset is barred to the foe side.
+    pub imprison: bool,
+    /// SNATCH armed this turn (steals a snatchable move, per-turn).
+    pub snatch: bool,
+    /// MAGIC_COAT armed this turn (bounces a coat-affected move).
+    pub magic_coat: bool,
 }
 
 impl DoubleBattler {
@@ -115,6 +121,9 @@ impl DoubleBattler {
             tormented: false,
             disabled: None,
             last_move: None,
+            imprison: false,
+            snatch: false,
+            magic_coat: false,
         }
     }
 
@@ -498,6 +507,11 @@ impl DoubleBattle {
         // Per-turn flags reset at the start of resolution.
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
             b.helping_hand = false;
+            // SNATCH/MAGIC_COAT armings are per-turn shields (mirror the
+            // single-battle Protect phase clear, battle.rs:1868); IMPRISON
+            // persists until switch-out.
+            b.snatch = false;
+            b.magic_coat = false;
             b.took_phys = 0;
             b.took_spec = 0;
         }
@@ -750,6 +764,45 @@ impl DoubleBattle {
             ));
             return;
         }
+        // IMPRISON: a move shared with any imprisoner on the foe side is
+        // barred (decomp GetImprisonedMovesCount over the foe battlers).
+        let sealed = (0..2).any(|s| {
+            let foe = self.battler(action.side.other(), s);
+            foe.imprison && foe.mon.moves.iter().any(|(n, _)| *n == action.move_name)
+        });
+        if sealed {
+            self.messages.push(format!(
+                "{actor_name} can't use the sealed {}!",
+                action.move_name
+            ));
+            return;
+        }
+        // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
+        // GROWL no) aimed at the armed foe side is stolen (simplified: the
+        // move is blocked rather than reproduced).
+        let snatcher = (0..2).find_map(|s| {
+            let foe = self.battler(action.side.other(), s);
+            (foe.snatch && dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false))
+                .then(|| foe.mon.species.clone())
+        });
+        if let Some(thief) = snatcher {
+            self.messages
+                .push(format!("{thief} SNATCHED {actor_name}'s move!"));
+            return;
+        }
+        // MAGIC_COAT: a coat-affected move aimed at the armed foe side
+        // bounces off (the deflection is simplified to a block).
+        let coated = (0..2).any(|s| {
+            let foe = self.battler(action.side.other(), s);
+            foe.magic_coat && dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false)
+        });
+        if coated {
+            self.messages.push(format!(
+                "{actor_name}'s {} was bounced back by MAGIC COAT!",
+                action.move_name
+            ));
+            return;
+        }
         // Record the move as this battler's last used move (gLastMoves).
         self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
         // Spend PP.
@@ -880,6 +933,18 @@ impl DoubleBattle {
                     a.charge = true;
                     self.messages
                         .push(format!("{actor_name} charged itself with power!"));
+                }
+                // IMPRISON: this battler's moveset is barred to the foe
+                // side (persists until switch-out).
+                "EFFECT_IMPRISON" => {
+                    let b = self.battler_mut(action.side, action.slot);
+                    if !b.imprison {
+                        b.imprison = true;
+                        self.messages
+                            .push(format!("{actor_name} sealed the opponent's move(s)!"));
+                    } else {
+                        self.messages.push("But it failed!".into());
+                    }
                 }
                 _ => match parse_stat_effect(&mv.effect) {
                     Some((kind, delta)) => {
@@ -1034,6 +1099,32 @@ impl DoubleBattle {
             return;
         }
 
+        // SNATCH: arm the steal for this turn.
+        if action.move_name == "SNATCH" {
+            let b = self.battler_mut(action.side, action.slot);
+            if !b.snatch {
+                b.snatch = true;
+                let name = b.mon.species.clone();
+                self.messages
+                    .push(format!("{name} shrouded itself in SNATCH!"));
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+        // MAGIC_COAT: arm the deflect for this turn.
+        if action.move_name == "MAGIC_COAT" {
+            let b = self.battler_mut(action.side, action.slot);
+            if !b.magic_coat {
+                b.magic_coat = true;
+                let name = b.mon.species.clone();
+                self.messages
+                    .push(format!("{name} shrouded itself in MAGIC_COAT!"));
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
         // ENCORE: forces the target to repeat its last move.
         if action.move_name == "ENCORE" {
             let Some(target) = self.pick_target(action) else {
@@ -2996,6 +3087,151 @@ mod tests343 {
         b.choose_action(&d, &c, 0, "TORMENT", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
         assert!(b.enemy[0].tormented, "torment set");
+    }
+}
+
+#[cfg(test)]
+mod tests344 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["IMPRISON", "SNATCH", "MAGIC_COAT"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            41,
+        )
+    }
+
+    /// IMPRISON: a move shared with the imprisoner's moveset is barred
+    /// (decomp GetImprisonedMovesCount), and leaves no last_move.
+    #[test]
+    fn imprison_bars_shared_move() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("IMPRISON".to_string(), 10), ("TACKLE".to_string(), 35)];
+        b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b.choose_action(&d, &c, 0, "IMPRISON", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // CHARMANDER (200) IMPRISONs first; the foes' TACKLEs share a move
+        // with the imprisoner and are sealed.
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("can't use the sealed TACKLE!")));
+        assert_eq!(
+            b.enemy[0].last_move, None,
+            "sealed move leaves no last_move"
+        );
+    }
+
+    /// IMPRISON only bars moves the imprisoner itself knows.
+    #[test]
+    fn imprison_only_bars_shared_moves() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("IMPRISON".to_string(), 10)];
+        b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b.choose_action(&d, &c, 0, "IMPRISON", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(
+            !b.messages
+                .iter()
+                .any(|m| m.contains("can't use the sealed")),
+            "no shared move → nothing sealed"
+        );
+        assert_eq!(
+            b.enemy[0].last_move.as_deref(),
+            Some("TACKLE"),
+            "unsealed TACKLE lands"
+        );
+    }
+
+    /// SNATCH: the armed side steals a snatchable move (REST yes) this
+    /// turn; the flag clears and the next turn lands normally.
+    #[test]
+    fn snatch_steals_foe_move() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("SNATCH".to_string(), 10)];
+        b.enemy[0].mon.moves = vec![("REST".to_string(), 10)];
+        b.enemy[0].mon.hp = 300;
+        b.enemy[0].mon.max_hp = 400;
+        b.choose_action(&d, &c, 0, "SNATCH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // CHARMANDER arms first; MEOWTH's REST is snatched mid-turn.
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("SNATCHED MEOWTH")));
+        assert!(
+            b.enemy[0].mon.hp < b.enemy[0].mon.max_hp,
+            "REST was snatched, no heal"
+        );
+        // Next turn the arming has cleared; GROWL (not snatchable) lands.
+        // The message log accumulates across turns — clear it to scope
+        // the following assertion to this turn.
+        b.messages.clear();
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        b.player[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(
+            !b.messages.iter().any(|m| m.contains("SNATCHED")),
+            "snatch arming cleared at turn start"
+        );
+    }
+
+    /// MAGIC_COAT: a coat-affected move (GROWL yes) bounces off the
+    /// armed side without applying its effect.
+    #[test]
+    fn magic_coat_bounces_status() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("MAGIC_COAT".to_string(), 15)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.choose_action(&d, &c, 0, "MAGIC_COAT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("bounced back by MAGIC COAT!")));
+        assert_eq!(
+            b.player[0].stages.attack, 0,
+            "GROWL bounced, no stage drop"
+        );
     }
 }
 
