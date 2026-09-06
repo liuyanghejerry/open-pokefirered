@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M328 双打混乱束缚+AI 深化）**：328 个里程碑，
-504 测试全绿（app 378 + data 126），release 构建零警告。全面差距审计见
+**当前状态（M329 双打复杂效果分派）**：329 个里程碑，
+507 测试全绿（app 381 + data 126），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -47,7 +47,10 @@ prize_item/build_floor_mons + TowerChallenge 状态机（时钟/claim_floor
 时钟提示，八层循环+接待员/塔主接线；M325 双打深化——LEFTOVERS/危机果实、
 LEVITATE 地面免疫、INTIMIDATE 上场降攻、KNOCKOUT 整队连战；M328
 混乱 2..5 回合 50% 自伤、WRAP 类束缚 1/16 残伤、MEAN_LOOK 禁换、
-AI 逐目标伤害评分+击杀奖励。dotzuki
+AI 逐目标伤害评分+击杀奖励；M329 双打复杂效果——strike 全面
+MoveEffect 驱动（ALWAYS_HIT 必中/ABSORB 吸血/DREAM_EATER 睡眠门/
+RECOIL/OHKO/RECHARGE/CHARGE 电招 ×2/TrapHit/StatusHit/StatDownHit/
+FlinchHit 副作用链）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
