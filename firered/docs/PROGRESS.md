@@ -60,7 +60,8 @@ Rampage 锁 2..3 回合后自乱、Counter/MirrorCoat 逐回合伤害记录 ×2
 ground_city/dirt/grass 64×256 三张地面底图提取（credits_grounds），
 职员页背景逐帧滚动合成；M341 场景精灵——13 个 PNG（mon ×2 帧/玩家/
 对手/pokeball/白圈）提取入 credits_scenes.bin，职员页白圈光环+mon
-居中合成、每 4 页轮换。dotzuki
+居中合成、每 4 页轮换；M342 剩余场景页接线——player×2/rival/pokeball
+页进轮换序列（共 8 组场景覆盖 32 页组）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
