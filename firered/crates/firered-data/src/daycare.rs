@@ -136,8 +136,12 @@ pub fn build_egg_moveset(
             give_move(egg, &name);
         }
     }
-    // (b) TM/HM pass unwired — no per-species TM compatibility data.
-    let _ = dex;
+    // (b) Father's TM/HM moves the baby can learn (CanMonLearnTMHM).
+    for (name, pp) in father.moves.clone() {
+        if pp > 0 && dex.can_learn_tmhm(&baby, &name) {
+            give_move(egg, &name);
+        }
+    }
     // (c) moves shared by both parents that are in the baby's learnset.
     let shared: Vec<String> = father
         .moves
@@ -407,6 +411,29 @@ mod tests {
         assert!(
             egg.moves.iter().any(|(n, _)| n == "QUICK_ATTACK"),
             "shared learnset move inherited: {:?}",
+            egg.moves
+        );
+    }
+
+    /// BuildEggMoveset pass (b): the father's TM moves the baby can
+    /// learn (CanMonLearnTMHM via the tmhm bitfield) pass down.
+    #[test]
+    fn father_tm_moves_pass_down() {
+        let d = dex();
+        let g = crate::growth::Growth::load();
+        assert!(d.can_learn_tmhm("BULBASAUR", "TOXIC"));
+        assert!(!d.can_learn_tmhm("RATTATA", "GIGA_DRAIN"), "compat bit off");
+        assert!(d.can_learn_tmhm("BULBASAUR", "CUT"), "HM01 cut");
+        assert!(!d.can_learn_tmhm("BULBASAUR", "FLY"), "HM02 fly off");
+        let mut rng = EncounterRng::new(21);
+        let mother = breeder("BULBASAUR", true, 1);
+        let mut father = breeder("VENUSAUR", false, 2);
+        // SLUDGE_BOMB = TM36, compatible with the BULBASAUR line.
+        father.moves = vec![("SLUDGE_BOMB".to_string(), 15), ("TACKLE".to_string(), 35)];
+        let egg = make_egg(&d, &g, &mother, &father, &mut rng).expect("egg");
+        assert!(
+            egg.moves.iter().any(|(n, _)| n == "SLUDGE_BOMB"),
+            "father's TM move inherited: {:?}",
             egg.moves
         );
     }
