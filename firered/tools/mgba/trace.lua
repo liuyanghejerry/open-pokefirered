@@ -154,6 +154,20 @@ local function snapshot()
     vars  = fnv1a(read_bytes(sb1 + 0x1000, 0x200)),
     dex   = { popcount(read_bytes(sb1 + 0x5F8, 0x34)),
               popcount(read_bytes(sb1 + 0x3A18, 0x34)) },
+    -- M317-sync keys (offsets: include/global.h SaveBlock1; constants/
+    -- flags.h FLAG_SYS_FLASH_ACTIVE = SYS_FLAGS+6 = 0x806; constants/
+    -- vars.h VAR_REPEL_STEP_COUNT = 0x4020; vs_seeker.c:670 the rematch
+    -- step counter's low byte caps at 100):
+    flash = (read8(sb1 + 0x0EE0 + (0x806 >> 3)) >> (0x806 & 7)) & 1,
+    repel = read16(sb1 + 0x1000 + (0x4020 - 0x4000) * 2),
+    vss   = read8(sb1 + 0x0638),
+    roamer = (function()
+        -- struct Roamer @ sb1+0x30D0: species u16 @8, hp u16 @0xA,
+        -- level u8 @0xC, active bool @0x13.
+        local rb = sb1 + 0x30D0
+        return { sp = read16(rb + 8), lv = read8(rb + 0xC),
+                 hp = read16(rb + 0xA), on = read8(rb + 0x13) ~= 0 }
+    end)(),
   }
 end
 
