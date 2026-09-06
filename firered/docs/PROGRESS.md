@@ -53,7 +53,8 @@ MoveEffect 驱动（ALWAYS_HIT 必中/ABSORB 吸血/DREAM_EATER 睡眠门/
 RECOIL/OHKO/RECHARGE/CHARGE 电招 ×2/TrapHit/StatusHit/StatDownHit/
 FlinchHit 副作用链）；M330 补完蓄力/锁招/反伤——ChargeUp 两段、
 Rampage 锁 2..3 回合后自乱、Counter/MirrorCoat 逐回合伤害记录 ×2
-反打、Swagger 攻升+混乱、Attract 异性别 50% 跳过。dotzuki
+反打、Swagger 攻升+混乱、Attract 异性别 50% 跳过；M333 双打 BIDE——
+两回合蓄力吸收所受伤害后 ×2 释放（逐槽位 bide_phase/bide_stored）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
