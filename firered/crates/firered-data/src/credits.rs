@@ -53,6 +53,28 @@ pub fn credits_image(name: &str) -> Option<&'static CreditsImage> {
     table.iter().find(|i| i.name == name)
 }
 
+/// Credits scene ground sheets (graphics/credits/ground_city|dirt|
+/// ground_grass.png): 64×256 vertical-scroll backdrops behind the staff
+/// pages (decomp credits scene grounds).
+pub struct CreditsGround {
+    pub name: &'static str,
+    pub w: u32,
+    pub h: u32,
+    pub pixels: &'static [u8],
+}
+
+/// The three ground sheets, in scene-cycle order.
+pub fn grounds() -> &'static Vec<CreditsGround> {
+    static TABLE: OnceLock<Vec<CreditsGround>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        vec![
+            CreditsGround { name: "ground_city", w: 64, h: 256, pixels: include_bytes!("../../../assets/credits_ground_city.bin") },
+            CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: include_bytes!("../../../assets/credits_ground_dirt.bin") },
+            CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: include_bytes!("../../../assets/credits_ground_grass.bin") },
+        ]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

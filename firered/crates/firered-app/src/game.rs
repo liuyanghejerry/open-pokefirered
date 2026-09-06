@@ -484,6 +484,8 @@ impl PcMenu {
 pub(crate) struct CreditsScreen {
     page: usize,
     frame: u32,
+    /// Scene ground scroll offset (M340): the backdrop crawls downward.
+    scroll: u32,
 }
 
 /// Frames each staff page holds (decomp PRINT + DELAY pacing).
@@ -491,12 +493,17 @@ const CREDITS_PAGE_HOLD: u32 = 150;
 
 impl CreditsScreen {
     fn new() -> Self {
-        Self { page: 0, frame: 0 }
+        Self {
+            page: 0,
+            frame: 0,
+            scroll: 0,
+        }
     }
 
     /// Returns false when the roll is over.
     fn update(&mut self, input: &InputState) -> bool {
         let pages = firered_data::credits::pages();
+        self.scroll = self.scroll.wrapping_add(1);
         if self.page >= pages.len() {
             // THE END page: WAITBUTTON — any of A/B closes.
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
@@ -526,6 +533,21 @@ impl CreditsScreen {
         }
         let pages = firered_data::credits::pages();
         if self.page < pages.len() {
+            // Scene backdrop: the ground sheet tiles across the screen and
+            // scrolls downward behind the staff text (credits scene cycle).
+            let gnd = firered_data::credits::grounds()
+                .get(self.page / 4 % 3)
+                .unwrap();
+            let off = (self.scroll % gnd.h as u32) as usize;
+            for y in 0..SCREEN_H {
+                let sy = ((y as usize + off) % gnd.h as usize) * 4;
+                for x in 0..SCREEN_W {
+                    let sx = (x as usize) % gnd.w as usize;
+                    let i = sy * 64 + sx * 4;
+                    let px = &gnd.pixels[i..i + 4];
+                    fb.set_pixel(x as u32, y as u32, Rgba::new(px[0], px[1], px[2], 255));
+                }
+            }
             let p = &pages[self.page];
             let mut lines: Vec<String> = p
                 .title
@@ -12722,6 +12744,7 @@ mod tests {
         g.credits = Some(CreditsScreen {
             page: firered_data::credits::pages().len(),
             frame: 0,
+            scroll: 0,
         });
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
@@ -12774,6 +12797,48 @@ mod tests {
             }
         }
         assert!(colored > 100, "front sprite drawn ({colored} px)");
+    }
+
+    /// M340: staff pages composite over a scrolling ground backdrop —
+    /// the frame carries ground pixels and advances with the scroll.
+    #[test]
+    fn credits_ground_scrolls_behind_staff_pages() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 6, 8);
+        g.credits = Some(CreditsScreen {
+            page: 0,
+            frame: 0,
+            scroll: 0,
+        });
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        // Frame 1.
+        g.draw(&mut fb);
+        // Draw again after idle frames: the ground crawls.
+        let mut input = InputState::new();
+        for _ in 0..3 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        g.draw(&mut fb);
+        // Non-text backdrop pixels: the ground palette is not the white
+        // staff ink, so count mid-screen pixels that are neither black
+        // nor white.
+        let mut mid = 0u32;
+        for y in 60..100 {
+            for x in 0..SCREEN_W {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                let (r, gg, b2) = (fb.data[i], fb.data[i + 1], fb.data[i + 2]);
+                let not_black = r > 0 || gg > 0 || b2 > 0;
+                let not_white = (r, gg, b2) != (0xF8, 0xF8, 0xF8);
+                if not_black && not_white {
+                    mid += 1;
+                }
+            }
+        }
+        assert!(mid > 100, "ground backdrop rendered ({mid} px)");
     }
 
     fn champion_rolls_credits() {

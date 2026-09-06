@@ -116,7 +116,7 @@
 |---|------|------|------|
 | 1 | 无线适配器全家桶（union_room/mystery_gift 链接/cable_club/RFU 栈/battle_records） | 不适用-单机（已记录） | MISSING_STORY §6 边界归档 |
 | 2 | **battle_tower.c 定性** | 残留（新发现） | FRLG 中 sBattleTowerTrainers 为**空表**，是 Emerald 残留底座——**不需要实现** |
-| 3 | Trainer Tower | ✅ 循环可玩（M324） | trainer_tower_sets.c 8997 行全量解析入 assets/trainer_tower.json（32 套=4 模式×8 层）；**地图接线完成**——enter_map 时 apply_tower_floor_npcs 按当层套装挑战类型标记对应训练家 NPC（Singles/Doubles/KnockoutTrainer 槽位），对谈即以玩家最高等级构建套装队伍开战（VAR_* 动态贴图以 youngster 占位生成）；胜利走 settle_tower_victory：claim_floor 领层奖品入包+时钟提示，八层通关判定；Lobby 接待员开启/重启 SINGLE 跑（时钟每帧走）；塔主报告层数/用时；**M326 DOUBLE 接入**——DOUBLE 层开局走 DoubleBattle（M319 引擎），finish_double 识别 TOWER_ 前缀转塔结算；**缺**：完赛排行板 |
+| 3 | Trainer Tower | ✅ 循环可玩（M324） | trainer_tower_sets.c 8997 行全量解析入 assets/trainer_tower.json（32 套=4 模式×8 层）；**地图接线完成**——enter_map 时 apply_tower_floor_npcs 按当层套装挑战类型标记对应训练家 NPC（Singles/Doubles/KnockoutTrainer 槽位），对谈即以玩家最高等级构建套装队伍开战（VAR_* 动态贴图以 youngster 占位生成）；胜利走 settle_tower_victory：claim_floor 领层奖品入包+时钟提示，八层通关判定；Lobby 接待员开启/重启 SINGLE 跑（时钟每帧走）；塔主报告层数/用时；**M326 DOUBLE 接入**——DOUBLE 层开局走 DoubleBattle（M319 引擎），finish_double 识别 TOWER_ 前缀转塔结算；**M327 完赛排行板**——bestTime 语义（更低更优）按模式记录+塔主 BEST 展示（trainer_tower.c:825，原作无时间档位奖品分级）；**M340 credits 场景合成启动**——ground_city/dirt/grass 64×256 三张地面滚动底图提取入 credits_grounds.bin，CreditsScreen 职员页背景滚动合成（scroll 逐帧推进+地面横向平铺+纵向取模滚动）；场景精灵（charizard/venusaur/blastoise/pikachu front PNG）提取挂下一批|
 | 4 | e-Reader/multiboot/GB 打印机/Colosseum 联动 | 不适用 | isagbprn/image_processing 是 GB 打印机 SDK；mb_colosseum FRLG 无此文件 |
 | 5 | mystery_event_script 事件解释器 | ❌（新发现价值点） | 原作完整 e-Reader 事件脚本解释器——可改造为"官方配信事件本地重放器"，是 Mystery Gift 简化发放的自然升级路线 |
 | 6 | easy_chat | ❌（未挂账） | 塔台词/盒默认名/聊天消费方；做 Trainer Tower 前置 |
