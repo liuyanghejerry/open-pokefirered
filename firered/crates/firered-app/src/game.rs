@@ -604,13 +604,7 @@ impl PcMenu {
                 // Half-sampled 16x16 mon icons (Unown picks its letter
                 // form, mirroring the party page).
                 let draw_icon = |fb: &mut FrameBuffer, m: &firered_data::Mon, gx: i32, gy: i32| {
-                    let icon = if m.species == "UNOWN" {
-                        firered_data::icons::IconDb::unown_icon(firered_data::unown::unown_letter(
-                            m.personality,
-                        ))
-                    } else {
-                        icons.icon(&m.species)
-                    };
+                    let icon = icons.icon_for(&m.species, m.personality);
                     if let Some(icon) = icon {
                         for y in 0..16i32 {
                             for x in 0..16i32 {

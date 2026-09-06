@@ -5645,6 +5645,42 @@ impl Battle {
             }
             _ => (0, 0),
         };
+        // Battle sprites (M348): the enemy front 64×64 sits top-right and
+        // the player's menu icon 32×32 bottom-left (FRLG placement; the
+        // player back sheet is unwired). UNOWN picks its letter form by
+        // personality (decomp GetUnownLetter).
+        let icons = firered_data::icons::IconDb::shared();
+        if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
+            for y in 0..64i32 {
+                for x in 0..64i32 {
+                    let i = ((y as usize) * 64 + x as usize) * 4;
+                    let px = &front[i..i + 4];
+                    if px[3] != 0 {
+                        fb.set_pixel(
+                            (168 + x + enemy_dash_x + enemy_shake_x) as u32,
+                            (12 + y) as u32,
+                            Rgba::new(px[0], px[1], px[2], 255),
+                        );
+                    }
+                }
+            }
+        }
+        if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality) {
+            for y in 0..32i32 {
+                for x in 0..32i32 {
+                    let i = ((y as usize) * 32 + x as usize) * 4;
+                    let px = &icon[i..i + 4];
+                    if px[3] != 0 {
+                        fb.set_pixel(
+                            (24 + x - player_dash_x) as u32,
+                            (86 + y) as u32,
+                            Rgba::new(px[0], px[1], px[2], 255),
+                        );
+                    }
+                }
+            }
+        }
+
         let eff_tint = |is_enemy_victim: bool| {
             if self.hit_anim.is_none() {
                 return panel;
@@ -6946,6 +6982,58 @@ impl StartMenu {
 
 #[cfg(test)]
 mod tests {
+
+    /// M348: the battle screen draws the enemy front 64×64 (top-right)
+    /// and the player's menu icon — UNOWN letter forms switch by
+    /// personality (decomp GetUnownLetter).
+    #[test]
+    fn battle_draws_form_aware_sprites() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "UNOWN", 20, 5);
+        b.enemy.personality = 0; // letter A
+        let fb = || {
+            FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            )
+        };
+        let bg = [0x28u8, 0x50, 0x88];
+        let mut fa = fb();
+        b.draw(&mut fa);
+        // Enemy front region (168..232, 12..76) carries sprite pixels.
+        let front_px = (12..76usize)
+            .flat_map(|y| (168..232usize).map(move |x| (y, x)))
+            .filter(|&(y, x)| {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                fa.data[i..i + 3] != bg
+            })
+            .count();
+        assert!(front_px > 200, "enemy front drawn ({front_px} px)");
+        // Player icon region (24..56, 86..118) carries pixels too.
+        let icon_px = (86..118usize)
+            .flat_map(|y| (24..56usize).map(move |x| (y, x)))
+            .filter(|&(y, x)| {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                fa.data[i..i + 3] != bg
+            })
+            .count();
+        assert!(icon_px > 100, "player icon drawn ({icon_px} px)");
+        // A different letter form alters the front region.
+        b.enemy.personality = 1; // letter B
+        let mut fb2 = fb();
+        b.draw(&mut fb2);
+        let diff = (12..76usize)
+            .flat_map(|y| (168..232usize).map(move |x| (y, x)))
+            .filter(|&(y, x)| {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                fa.data[i..i + 4] != fb2.data[i..i + 4]
+            })
+            .count();
+        assert!(diff > 50, "letter form alters the front ({diff} px)");
+    }
     use super::*;
 
     fn dex() -> Pokedex {

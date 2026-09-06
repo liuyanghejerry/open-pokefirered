@@ -53,6 +53,13 @@ impl IconDb {
         Self { offsets }
     }
 
+    /// Process-wide default instance (dex-keyed sheets), so render paths
+    /// without a handy IconDb (the battle screen) can draw mon art.
+    pub fn shared() -> &'static IconDb {
+        static SHARED: std::sync::OnceLock<IconDb> = std::sync::OnceLock::new();
+        SHARED.get_or_init(|| IconDb::load(&crate::Pokedex::load()))
+    }
+
     /// Raw RGBA pixels (4096 bytes) for `species` (None if unknown).
     pub fn icon(&self, species: &str) -> Option<&'static [u8]> {
         let off = *self.offsets.get(species)?;
@@ -83,12 +90,46 @@ impl IconDb {
         UNOWN_FRONTS_BIN.get(off..off + FRONT_BYTES)
     }
 
+    /// Form-aware battle front (M348): UNOWN picks the letter front by
+    /// personality (decomp GetUnownLetter); other species use the sheet.
+    pub fn front_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+        if species == "UNOWN" {
+            Self::unown_front(crate::unown::unown_letter(personality))
+        } else {
+            self.front(species)
+        }
+    }
+
+    /// Form-aware menu icon (M348) — the icon counterpart of front_for.
+    pub fn icon_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+        if species == "UNOWN" {
+            Self::unown_icon(crate::unown::unown_letter(personality))
+        } else {
+            self.icon(species)
+        }
+    }
+
 
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M348: form-aware getters — UNOWN dispatches to the letter front/
+    /// icon by personality; other species pass straight through.
+    #[test]
+    fn front_and_icon_form_dispatch() {
+        let icons = IconDb::load(&crate::Pokedex::load());
+        let a = icons.front_for("UNOWN", 0).expect("unown letter front");
+        let b = icons.front_for("UNOWN", 1).expect("unown letter front");
+        assert!(std::ptr::eq(a.as_ptr(), IconDb::unown_front(0).unwrap().as_ptr()));
+        assert!(std::ptr::eq(b.as_ptr(), IconDb::unown_front(1).unwrap().as_ptr()));
+        let ic = icons.icon_for("UNOWN", 1).expect("unown letter icon");
+        assert!(std::ptr::eq(ic.as_ptr(), IconDb::unown_icon(1).unwrap().as_ptr()));
+        let p = icons.icon_for("PIDGEY", 42).expect("pidgey icon");
+        assert!(std::ptr::eq(p.as_ptr(), icons.icon("PIDGEY").unwrap().as_ptr()));
+    }
 
     #[test]
     fn icons_cover_the_dex_with_pixels() {
