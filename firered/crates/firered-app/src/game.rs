@@ -1884,6 +1884,10 @@ impl FireRedGame {
             "menu"
         } else if self.dialogue.is_some() {
             "dialog"
+        } else if self.credits.is_some() {
+            "credits"
+        } else if self.diploma.is_some() {
+            "diploma"
         } else {
             "overworld"
         };
@@ -1915,10 +1919,54 @@ impl FireRedGame {
             "picked": self.picked_items.len(),
             "dex": [self.dex_seen.len(), self.dex_caught.len()],
             "rng": self.rng.state(),
+            // ── M317 sync: state introduced after M264 that traces must
+            // carry so cross-run diffs see the whole persistent board. ──
+            "tid": self.trainer_id,
+            "flash": self.flash_active,
+            "repel": self.repel_steps,
+            "steps": self.total_steps,
+            "shoes": self.running_shoes,
+            "bike": self.got_bike,
+            "tspeed": self.text_speed,
+            "anim": self.battle_anim,
+            "safari": [self.safari_active as u8, self.safari_steps],
+            "hof": self.hall_of_fame.len(),
+            "pc": [
+                self.pc_boxes.len(),
+                self.pc_box_cursor,
+                self.pc_boxes.get(self.pc_box_cursor).map(|b| b.mons.len()).unwrap_or(0),
+            ],
+            "boxed": self.pc_boxes.iter().map(|b| b.mons.len()).collect::<Vec<_>>(),
+            "vss": self.vs_seeker_steps,
+            "rematches": self.rematch_wins.len(),
             "npcs": self.npcs.iter().map(|n| json!({
                 "x": r1(n.px), "y": r1(n.py), "d": dir(n.facing),
             })).collect::<Vec<_>>(),
         });
+        // Roamer (roamer.c state): species id / map id / activity.
+        if let Some(r) = &self.roamer {
+            v["roamer"] = json!({
+                "sp": self.pokedex.national_no(&r.species),
+                "map": firered_data::rom_maps::map_id_of(&r.location),
+                "on": r.active,
+            });
+        }
+        // Escape warp (SetWarpDestinationToEscapeWarp): DIG / Escape Rope
+        // / Teleport target — (map id, x, y).
+        if let Some((m, x, y)) = &self.escape_warp {
+            v["escw"] = json!([firered_data::rom_maps::map_id_of(m), x, y]);
+        }
+        // Day-Care slot: the deposited mon's species id + stored exp steps.
+        if let Some(dc) = &self.daycare {
+            v["daycare"] = json!({
+                "sp": self.pokedex.national_no(&dc.mon.species),
+                "steps": dc.steps,
+            });
+        }
+        // Last heal point (map id) — Teleport / whiteout target.
+        if let Some((m, _, _)) = &self.last_heal {
+            v["lastheal"] = json!(firered_data::rom_maps::map_id_of(m));
+        }
         if let Some(w) = &self.warp_anim {
             let kind = match w.kind {
                 WarpKind::Door => "door",
