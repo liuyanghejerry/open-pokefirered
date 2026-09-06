@@ -7781,12 +7781,6 @@ mod tests {
         assert!(!swd.protect_affected, "swords dance passes protect");
         // Enemy picks SWORDS_DANCE (self-boost): it goes through.
         let steps = b.plan_turn(&d, &c, "PROTECT");
-        eprintln!("DBG steps={:?}", steps.iter().map(|s| match s {
-            Step::Attack { move_name, damage, .. } => format!("ATK {move_name} d{damage}"),
-            Step::ShowText(t) => format!("TXT {t}"),
-            Step::StatChange { is_player_target, text } => format!("STAT {text} (p{is_player_target})"),
-            _ => String::new(),
-        }).collect::<Vec<_>>());
         let boosted = steps
             .iter()
             .any(|s| matches!(s, Step::StatChange { text, .. } if text.contains("rose")));

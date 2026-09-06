@@ -778,29 +778,58 @@ impl DoubleBattle {
             return;
         }
         // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
-        // GROWL no) aimed at the armed foe side is stolen (simplified: the
-        // move is blocked rather than reproduced).
-        let snatcher = (0..2).find_map(|s| {
+        // GROWL no) is stolen: the armed battler executes it in the
+        // snatcher's place (decomp BattleScript_SnatchedMove). The arming
+        // clears on the steal, so the stolen execution can't re-snatch.
+        if let Some((snatcher_slot, thief)) = (0..2).find_map(|s| {
             let foe = self.battler(action.side.other(), s);
-            (foe.snatch && dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false))
-                .then(|| foe.mon.species.clone())
-        });
-        if let Some(thief) = snatcher {
+            let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
+            (foe.snatch && snatchable).then(|| {
+                let name = foe.mon.species.clone();
+                (s, name)
+            })
+        }) {
+            self.battler_mut(action.side.other(), snatcher_slot).snatch = false;
             self.messages
                 .push(format!("{thief} SNATCHED {actor_name}'s move!"));
+            let stolen = Action {
+                side: action.side.other(),
+                slot: snatcher_slot,
+                move_name: action.move_name.clone(),
+                target: action.slot,
+                is_switch: false,
+            };
+            // The snatcher's last-used move is its own (gLastMoves is
+            // per-mon; the stolen move doesn't count for it).
+            let prev = self.battler(action.side.other(), snatcher_slot).last_move.clone();
+            self.execute_action(dex, chart, &stolen);
+            self.battler_mut(action.side.other(), snatcher_slot).last_move = prev;
             return;
         }
-        // MAGIC_COAT: a coat-affected move aimed at the armed foe side
-        // bounces off (the deflection is simplified to a block).
-        let coated = (0..2).any(|s| {
+        // MAGIC_COAT: a coat-affected move bounces — the armed battler
+        // executes it back against the original user (decomp
+        // BattleScript_MagicCoatBounce). The arming clears on the bounce,
+        // so a bounced move can't bounce again.
+        if let Some((coater_slot, _)) = (0..2).find_map(|s| {
             let foe = self.battler(action.side.other(), s);
-            foe.magic_coat && dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false)
-        });
-        if coated {
+            let bouncable = dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false);
+            (foe.magic_coat && bouncable).then(|| (s, foe.mon.species.clone()))
+        }) {
+            self.battler_mut(action.side.other(), coater_slot).magic_coat = false;
             self.messages.push(format!(
                 "{actor_name}'s {} was bounced back by MAGIC COAT!",
                 action.move_name
             ));
+            let bounced = Action {
+                side: action.side.other(),
+                slot: coater_slot,
+                move_name: action.move_name.clone(),
+                target: action.slot,
+                is_switch: false,
+            };
+            let prev = self.battler(action.side.other(), coater_slot).last_move.clone();
+            self.execute_action(dex, chart, &bounced);
+            self.battler_mut(action.side.other(), coater_slot).last_move = prev;
             return;
         }
         // Record the move as this battler's last used move (gLastMoves).
@@ -945,6 +974,17 @@ impl DoubleBattle {
                     } else {
                         self.messages.push("But it failed!".into());
                     }
+                }
+                // EFFECT_REST: full heal + sleep two turns (Gen3 Rest;
+                // mirror single-battle battle.rs EFFECT_REST).
+                "EFFECT_REST" => {
+                    let b = self.battler_mut(action.side, action.slot);
+                    if b.mon.hp < b.mon.max_hp {
+                        b.mon.hp = b.mon.max_hp;
+                        b.status = StatusCondition::Sleep(2);
+                    }
+                    self.messages
+                        .push("Rested and regained health!".into());
                 }
                 _ => match parse_stat_effect(&mv.effect) {
                     Some((kind, delta)) => {
@@ -1232,7 +1272,6 @@ impl DoubleBattle {
         }
 
         // Stat-lowering families (EFFECT_<STAT>[_2]_DOWN).
-        println!("DBG parsed {:?}", parse_stat_effect(&mv.effect));
         if let Some((kind, delta)) = parse_stat_effect(&mv.effect) {
             if delta < 0 {
                 let targets: Vec<usize> =
@@ -1367,7 +1406,6 @@ impl DoubleBattle {
                     .battler(action.side, action.slot)
                     .rollout_count
                     .min(2);
-                println!("DBG strike rollout n={} mult={}", n, 1u32 << n);
                 1u32 << n
             }
             MoveEffect::FuryCutter => {
@@ -1375,7 +1413,6 @@ impl DoubleBattle {
                     .battler(action.side, action.slot)
                     .fury_count
                     .min(5) as u32;
-                println!("DBG fury n={} base={} adjusted={}", n, mv_use.power, mv_use.power as u32 * (1u32 << n));
                 mv_use.power = ((mv_use.power as u32 * (1u32 << n)).min(255)) as u8;
                 1
             }
@@ -1466,13 +1503,7 @@ impl DoubleBattle {
         if hh {
             dmg = dmg * 15 / 10;
         }
-        println!("DBG pre-mult dmg={} rollout_mult={} atk={} def={} astage={} dstage={}", dmg, rollout_mult,
-            self.battler(action.side, action.slot).mon.attack,
-            self.battler(foe_side, target_slot).mon.defense,
-            self.battler(action.side, action.slot).stages.attack,
-            self.battler(foe_side, target_slot).stages.defense);
         let dmg = dmg * rollout_mult;
-        println!("DBG base-doubled dmg={} rollout_mult={}", dmg, rollout_mult);
         let dmg = ((dmg * halve_x10 as u32) / 10).max(1);
         let ko;
         let class_phys = is_physical_type(mv);
@@ -1489,7 +1520,6 @@ impl DoubleBattle {
                 d.bide_stored = d.bide_stored.saturating_add(dmg as u32);
             }
             ko = d.mon.hp == 0;
-            println!("DBG strike apply [{}] dmg={} hp_after={} mult={}", mv.effect, dmg, d.mon.hp, rollout_mult);
         }
         if eff >= 20 {
             self.messages.push("It's super effective!".into());
@@ -2545,7 +2575,6 @@ mod tests327 {
         }
         b.choose_action(&d, &c, 0, "SCARY_FACE", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
-        println!("DBG speed={} msgs={:?}", b.enemy[0].stages.speed, b.messages);
         assert_eq!(b.enemy[0].stages.speed, -2, "speed -2 (EFFECT_SPEED_DOWN_2)");
         assert!(b.messages.iter().any(|m| m.contains("sharply fell")));
         // Caps at -6: repeated drops clamp and announce failure.
@@ -3176,8 +3205,9 @@ mod tests344 {
         );
     }
 
-    /// SNATCH: the armed side steals a snatchable move (REST yes) this
-    /// turn; the flag clears and the next turn lands normally.
+    /// SNATCH: the armed side steals a snatchable move (REST yes) and
+    /// gains its effect this turn; the flag clears and the next turn
+    /// lands normally.
     #[test]
     fn snatch_steals_foe_move() {
         let d = dex();
@@ -3185,18 +3215,28 @@ mod tests344 {
         let mut b = session();
         b.player[0].mon.moves = vec![("SNATCH".to_string(), 10)];
         b.enemy[0].mon.moves = vec![("REST".to_string(), 10)];
+        b.player[0].mon.hp = 250;
         b.enemy[0].mon.hp = 300;
         b.enemy[0].mon.max_hp = 400;
         b.choose_action(&d, &c, 0, "SNATCH", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 0);
-        // CHARMANDER arms first; MEOWTH's REST is snatched mid-turn.
+        // CHARMANDER arms first; MEOWTH's REST is snatched — the snatcher
+        // gains the effect (full heal + sleep 2) in its place.
         assert!(b
             .messages
             .iter()
             .any(|m| m.contains("SNATCHED MEOWTH")));
+        assert_eq!(
+            b.player[0].mon.hp, 400,
+            "snatcher gained the REST heal"
+        );
         assert!(
-            b.enemy[0].mon.hp < b.enemy[0].mon.max_hp,
-            "REST was snatched, no heal"
+            matches!(b.player[0].status, StatusCondition::Sleep(2)),
+            "snatcher fell asleep for 2 turns"
+        );
+        assert!(
+            b.enemy[0].mon.hp < 300,
+            "REST owner got nothing (still chipped)"
         );
         // Next turn the arming has cleared; GROWL (not snatchable) lands.
         // The message log accumulates across turns — clear it to scope
@@ -3211,10 +3251,14 @@ mod tests344 {
             !b.messages.iter().any(|m| m.contains("SNATCHED")),
             "snatch arming cleared at turn start"
         );
+        assert_eq!(
+            b.player[0].stages.attack, -1,
+            "GROWL lands after the arming cleared"
+        );
     }
 
-    /// MAGIC_COAT: a coat-affected move (GROWL yes) bounces off the
-    /// armed side without applying its effect.
+    /// MAGIC_COAT: a coat-affected move (GROWL yes) bounces onto its
+    /// original user and applies there.
     #[test]
     fn magic_coat_bounces_status() {
         let d = dex();
@@ -3229,8 +3273,12 @@ mod tests344 {
             .iter()
             .any(|m| m.contains("bounced back by MAGIC COAT!")));
         assert_eq!(
+            b.enemy[0].stages.attack, -1,
+            "the bounced GROWL struck its own user"
+        );
+        assert_eq!(
             b.player[0].stages.attack, 0,
-            "GROWL bounced, no stage drop"
+            "the coat holder is unaffected"
         );
     }
 }
@@ -3293,7 +3341,6 @@ mod tests331 {
             b.choose_action(&d, &c, 0, "ROLLOUT", 0);
             b.choose_action(&d, &c, 1, "TACKLE", 1);
             deltas.push(before - b.enemy[0].mon.hp);
-            println!("DBG turn: count={} delta={:?}", b.player[0].rollout_count, deltas.last());
         }
         assert!(deltas[0] > 0);
         // The doubling: d2 ≥ 2×d1 (d1 may include a lucky crit) and
