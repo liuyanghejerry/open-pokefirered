@@ -433,7 +433,7 @@ tap B
         // Two runs of the same script: rewrite the command text and the
         // render hash on one side — state equality must still hold.
         let mut a = run_script(&mut fresh(), "tap A\n").unwrap();
-        let mut b = run_script(&mut fresh(), "tap A\n").unwrap();
+        let b = run_script(&mut fresh(), "tap A\n").unwrap();
         for r in a.iter_mut() {
             r["ev"] = json!("different command text");
             r["fb"] = json!("deadbeefdeadbeef");

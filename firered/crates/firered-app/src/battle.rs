@@ -486,20 +486,15 @@ pub struct Battle {
 }
 
 impl Battle {
-    /// FRLG shiny roll: `GET_SHINY_VALUE(otId, personality) < SHINY_ODDS`
-    /// (SHINY_ODDS = 8 of 65536 → exactly 1/8192). The seed is mixed so each
-    /// battle's roll is independent of its battle-random stream.
-    fn roll_shiny(seed: u32) -> bool {
-        EncounterRng::new(seed.wrapping_mul(0x9E37_79B9)).next(0xFFFF) < 8
-    }
-
     #[allow(unused)]
     pub fn new(pokedex: &Pokedex, party: Vec<Mon>, species: &str, level: u8, seed: u32) -> Self {
         Self::new_with_ivs(pokedex, party, species, level, seed, [0; 6])
     }
 
     /// Trainer battle: the enemy is a full party run one at a time; RUN is
-    /// never allowed and balls are unusable.
+    /// never allowed and balls are unusable. Trainer mons are created with
+    /// OT_ID_RANDOM_NO_SHINY (battle_main.c:1577) — they are NEVER shiny,
+    /// unlike wild/roamer/gift mons whose shiny check is live.
     pub fn new_trainer(
         pokedex: &Pokedex,
         party: Vec<Mon>,
@@ -508,15 +503,12 @@ impl Battle {
         seed: u32,
     ) -> Self {
         let mut iter = trainer_mons.into_iter();
-        let mut first = iter.next().unwrap_or_else(|| Mon::new(pokedex, "GEODUDE", 5, &["TACKLE"]));
-        first.shiny = Self::roll_shiny(seed);
+        let first = iter.next().unwrap_or_else(|| Mon::new(pokedex, "GEODUDE", 5, &["TACKLE"]));
         let last_level = iter.clone().last().map(|m| m.level).unwrap_or(first.level);
         let mut b = Self::new_with_ivs(pokedex, party, &first.species, first.level, seed, [0; 6]);
         b.enemy = first;
+        b.enemy.shiny = false;
         b.enemy_queue = iter.collect();
-        for (i, m) in b.enemy_queue.iter_mut().enumerate() {
-            m.shiny = Self::roll_shiny(seed.wrapping_add(i as u32 + 1));
-        }
         b.is_trainer = true;
         b.trainer_name = trainer_name.clone();
         b.trainer_last_level = last_level;
@@ -554,8 +546,10 @@ impl Battle {
         seed: u32,
         ivs: [u8; 6],
     ) -> Self {
-        let mut enemy = Mon::new_with_ivs(pokedex, species, level, &["TACKLE"], ivs);
-        enemy.shiny = Self::roll_shiny(seed);
+        let enemy = Mon::new_with_ivs(pokedex, species, level, &["TACKLE"], ivs);
+        // The shiny check stays false here: wild callers install the real
+        // rolled personality + the trainer id and evaluate GET_SHINY_VALUE
+        // (start_wild_battle); trainer mons are never shiny.
         let player = party.get(0).cloned().unwrap_or_else(|| Mon::new(pokedex, "CHARMANDER", 5, &["SCRATCH"]));
         let player_status = player.status.unwrap_or(StatusCondition::None);
         let mut b = Self {
@@ -9804,7 +9798,6 @@ mod tests {
         b.enemy.max_hp = 500;
         b.enemy.moves = vec![("PURSUIT".into(), 5)];
         b.pending_switch = Some(1);
-        let before = b.player.hp;
         // The pre-spread pursuit base against the OUTGOING defender
         // (plan_turn swaps the defender out mid-resolution, and each hit
         // rolls its own 85-100% spread).
@@ -10665,15 +10658,47 @@ mod tests {
     }
 
     /// FRLG shiny odds: GET_SHINY_VALUE(otId, personality) < 8 of 65536
-    /// (exactly 1/8192); measured over the deterministic seed space.
+    /// (exactly 1/8192). Over one fixed upper half and all 65536 lower
+    /// halves the XOR fold visits every 16-bit value exactly once, so the
+    /// hit count is exactly SHINY_ODDS.
     #[test]
     fn shiny_odds_match_frlg() {
-        let hits = (0..65536u32).filter(|&s| Battle::roll_shiny(s)).count();
-        assert!((4..=16).contains(&hits), "shiny hits {hits} of 65536");
+        let ot_id = 0xA35B_1E4D_u32;
+        let hits = (0..65536u32)
+            .map(|lo| (ot_id & 0xFFFF_0000) | lo)
+            .filter(|&p| {
+                let v = ot_id ^ p;
+                ((v >> 16) ^ (v & 0xFFFF)) < 8
+            })
+            .count();
+        assert_eq!(hits, 8, "8 of 65536 personalities are shiny at 1/8192");
+        // Known pair: TID 0 + personality 0 folds to 0 — shiny.
+        let mut m = Mon::new(&dex(), "PIDGEY", 3, &["TACKLE"]);
+        m.ot_id = 0;
+        m.personality = 0;
+        assert_eq!(m.shiny_value(), 0);
     }
 
-    /// A battle raised with the shiny-favouring seed shows the gold `S` on
-    /// the enemy info panel (and the plain sibling does not).
+    /// Trainer mons are OT_ID_RANDOM_NO_SHINY (battle_main.c:1577) —
+    /// never shiny, whatever the seed or their IV-mixed personality.
+    #[test]
+    fn trainer_mons_are_never_shiny() {
+        let d = dex();
+        for seed in 0..200u32 {
+            let party = vec![Mon::new(&d, "CHARMANDER", 20, &["SCRATCH"])];
+            let foes = vec![
+                Mon::new(&d, "PIDGEY", 10, &["TACKLE"]),
+                Mon::new(&d, "RATTATA", 8, &["TACKLE"]),
+            ];
+            let b = Battle::new_trainer(&d, party, foes, "BUG CATCHER".into(), seed);
+            assert!(!b.enemy.shiny, "lead shiny at seed {seed}");
+            assert!(b.enemy_queue.iter().all(|m| !m.shiny), "queue shiny at seed {seed}");
+        }
+    }
+
+    /// An enemy whose (otId, personality) pair folds under SHINY_ODDS
+    /// shows the gold `S` on the info panel (and the plain sibling does
+    /// not).
     #[test]
     fn shiny_enemy_shows_star_on_panel() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -10681,8 +10706,14 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH"])];
         let mut shiny = Battle::new(&d, party.clone(), "PIDGEOT", 28, 7285);
         let mut plain = Battle::new(&d, party, "PIDGEOT", 28, 0);
-        assert!(shiny.enemy.shiny, "seed 7285 rolls shiny");
-        assert!(!plain.enemy.shiny, "seed 0 rolls plain");
+        shiny.enemy.ot_id = 0;
+        shiny.enemy.personality = 0;
+        shiny.enemy.shiny = shiny.enemy.shiny_value() < 8;
+        plain.enemy.ot_id = 0;
+        plain.enemy.personality = 0x0100_0000; // folds to 0x100 ≥ 8
+        plain.enemy.shiny = plain.enemy.shiny_value() < 8;
+        assert!(shiny.enemy.shiny, "otId 0 + personality 0 is shiny");
+        assert!(!plain.enemy.shiny, "fold 0x100 is plain");
         let mut fs =
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
         let mut fp =

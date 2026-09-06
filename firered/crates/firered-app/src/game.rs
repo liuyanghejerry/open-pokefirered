@@ -1027,7 +1027,9 @@ impl ShopMenu {
                 if game.coins >= price {
                     if game.party.len() < 6 {
                         game.coins -= price;
-                        let mon = firered_data::Mon::new(&game.pokedex, &species, 9, &["TACKLE"]);
+                        let mut mon =
+                            firered_data::Mon::new(&game.pokedex, &species, 9, &["TACKLE"]);
+                        game.roll_gift_personality(&mut mon);
                         game.party.push(mon);
                         self.message = format!("Got {}!", species);
                     } else {
@@ -1294,6 +1296,11 @@ pub struct FireRedGame {
     pokedex: Pokedex,
     /// Encounter RNG (seedable for deterministic tests).
     pub rng: EncounterRng,
+    /// Player trainer id (decomp playerTrainerId): the OT word paired
+    /// with a mon's personality in the shiny check (OT_ID_PLAYER_ID).
+    /// Rolled from a dedicated stream so the shared encounter stream
+    /// stays byte-identical.
+    pub trainer_id: u32,
     /// Behavior of the tile the player last stood on (for the grass-entering gate).
     last_behavior: u16,
     /// The player's party (fixed starter for this core loop).
@@ -1508,6 +1515,16 @@ impl FireRedGame {
             pokedex: Pokedex::load(),
             icons: firered_data::IconDb::load(&Pokedex::load()),
             rng: EncounterRng::new(0x1F2E3D4C),
+            // New game rolls the 4-byte trainer id (decomp
+            // playerTrainerId[i] = Random() % 256) — from its own stream
+            // so the encounter stream stays reproducible for tests.
+            trainer_id: {
+                let mut t = firered_data::EncounterRng::new(0x3D4C_1F2E);
+                t.next(256) as u32
+                    | (t.next(256) as u32) << 8
+                    | (t.next(256) as u32) << 16
+                    | (t.next(256) as u32) << 24
+            },
             last_behavior: 0,
             party: Vec::new(), // empty until Oak's starter (decomp ZeroPlayerPartyMons)
             bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
@@ -1722,6 +1739,7 @@ impl FireRedGame {
     pub fn to_save(&self) -> SaveState {
         SaveState {
             map: self.map.name().to_string(),
+            trainer_id: self.trainer_id,
             x: self.actor.tile().0,
             y: self.actor.tile().1,
             facing: match self.actor.facing() {
@@ -1798,6 +1816,7 @@ impl FireRedGame {
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
         self.escape_warp = s.escape_warp.clone();
+        self.trainer_id = s.trainer_id;
         self.rematch_ready.clear();
         self.enter_map(&s.map, s.x, s.y);
         // Overworld_ResetStateOnContinue semantics come free: enter_map's
@@ -2530,6 +2549,18 @@ impl FireRedGame {
         if !self.dex_seen.iter().any(|s| s == species) {
             self.dex_seen.push(species.to_string());
         }
+    }
+
+    /// CreateMon for a gift/purchased mon (pokemon.c:1759): roll the
+    /// personality word (full 32 bits — two 16-bit draws, like Random32),
+    /// re-derive nature/ability/gender from it, and set the player's
+    /// trainer id as the OT word (OT_ID_PLAYER_ID — the shiny check is
+    /// live). Unlike wild mons there is no nature targeting.
+    fn roll_gift_personality(&mut self, mon: &mut firered_data::Mon) {
+        let personality = (self.rng.next(0x1_0000) << 16) | self.rng.next(0x1_0000);
+        mon.apply_personality(personality, &self.pokedex);
+        mon.ot_id = self.trainer_id;
+        mon.shiny = mon.shiny_value() < 8;
     }
 
     /// Record a species as caught (captures and hatches).
@@ -3885,6 +3916,23 @@ impl FireRedGame {
         } else {
             Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
         };
+        // GenerateWildMon (wild_encounter.c:226): CreateMonWithNature
+        // draws the target nature (Random() % NUM_NATURES), then rolls
+        // the personality word until it matches (nature = personality %
+        // 25). The word is a full 32 bits — two 16-bit draws, like
+        // Random32 — because the Wurmple split reads the upper half.
+        // Wild mons are OT_ID_PLAYER_ID, so the shiny check
+        // (GET_SHINY_VALUE < SHINY_ODDS) is live against the trainer id.
+        let want_nature = self.rng.next(25);
+        let personality = loop {
+            let p = (self.rng.next(0x1_0000) << 16) | self.rng.next(0x1_0000);
+            if p % 25 == want_nature {
+                break p;
+            }
+        };
+        b.enemy.apply_personality(personality, &self.pokedex);
+        b.enemy.ot_id = self.trainer_id;
+        b.enemy.shiny = b.enemy.shiny_value() < 8;
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
@@ -3909,27 +3957,36 @@ impl FireRedGame {
             self.rng.next(32),
             self.rng.next(32),
         ]);
+        // CreateInitialRoamerMon rolls the personality word too
+        // (ROAMER->personality): the beast keeps it for its whole roam.
+        // Full 32 bits, two 16-bit draws like Random32.
+        let personality = (self.rng.next(0x1_0000) << 16) | self.rng.next(0x1_0000);
         // CreateInitialRoamerMon stores the freshly built mon's max HP.
-        let mon = Self::build_roamer_mon(&self.pokedex, &species, ivs, None, None);
+        let mon = Self::build_roamer_mon(&self.pokedex, &species, ivs, None, None, None);
         let hp = mon.max_hp;
         self.roamer = Some(firered_data::roamer::RoamerState::new(
-            species, ivs, hp, &mut self.rng,
+            species, ivs, hp, Some(personality), &mut self.rng,
         ));
     }
 
     /// CreateRoamerMonInstance: rebuild the roaming mon with its stored
-    /// IVs / HP / status (latest four level-up moves, like CreateMon).
+    /// personality / IVs / HP / status (latest four level-up moves, like
+    /// CreateMon).
     fn build_roamer_mon(
         dex: &firered_data::Pokedex,
         species: &str,
         ivs: [u8; 6],
         hp: Option<u16>,
         status: Option<firered_data::StatusCondition>,
+        personality: Option<u32>,
     ) -> firered_data::Mon {
         let growth = firered_data::Growth::load();
         let learned = growth.moves_at_level(species, firered_data::roamer::ROAMER_LEVEL);
         let tail: Vec<&str> = learned.iter().rev().take(4).rev().copied().collect();
         let mut mon = firered_data::Mon::new_with_ivs(dex, species, firered_data::roamer::ROAMER_LEVEL, &tail, ivs);
+        if let Some(p) = personality {
+            mon.apply_personality(p, dex);
+        }
         if let Some(hp) = hp {
             mon.hp = hp.min(mon.max_hp);
         }
@@ -3951,8 +4008,19 @@ impl FireRedGame {
             seed,
             r.ivs,
         );
-        let mon = Self::build_roamer_mon(&self.pokedex, &r.species, r.ivs, Some(r.hp), r.status.clone());
+        let mon = Self::build_roamer_mon(
+            &self.pokedex,
+            &r.species,
+            r.ivs,
+            Some(r.hp),
+            r.status.clone(),
+            r.personality,
+        );
         b.enemy = mon;
+        // OT_ID_PLAYER_ID (CreateInitialRoamerMon): the shiny check is
+        // live against the stored personality + trainer id.
+        b.enemy.ot_id = self.trainer_id;
+        b.enemy.shiny = b.enemy.shiny_value() < 8;
         b.enemy_status = b.enemy.status.clone().unwrap_or(firered_data::StatusCondition::None);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
@@ -7482,6 +7550,7 @@ mod tests {
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
             escape_warp: None,
+            trainer_id: 0,
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -8150,6 +8219,10 @@ mod tests {
         );
         assert!(g.party[0].moves.iter().any(|(n, _)| n == "TACKLE"));
         assert!(g.story_flags.iter().any(|f| f == "starter_chosen"));
+        // Gift mons roll a real personality word (M311): the nature is
+        // derived from it and the OT word is the trainer id.
+        assert_eq!(g.party[0].nature as u32, g.party[0].personality % 25);
+        assert_eq!(g.party[0].ot_id, g.trainer_id);
         // The rival takes the counter starter (FRLG: player Bulbasaur ->
         // rival Charmander).
         assert!(g.story_flags.iter().any(|f| f == "rival_starter_CHARMANDER"));
@@ -12330,6 +12403,7 @@ mod tests {
             level: firered_data::roamer::ROAMER_LEVEL,
             ivs: [7; 6],
             hp: 5,
+            personality: Some(0x1234_5678),
             status: Some(firered_data::StatusCondition::Sleep(4)),
             active: true,
             location: "Route1".into(),
@@ -12349,6 +12423,12 @@ mod tests {
             matches!(b.enemy_status, firered_data::StatusCondition::Sleep(4)),
             "carried status rides in"
         );
+        // The stored word rides in too: nature re-derived, OT is the
+        // player's id and the shiny check is live (M311).
+        assert_eq!(b.enemy.personality, 0x1234_5678);
+        assert_eq!(b.enemy.nature as u32, 0x1234_5678 % 25);
+        assert_eq!(b.enemy.ot_id, g.trainer_id);
+        assert_eq!(b.enemy.shiny, b.enemy.shiny_value() < 8);
     }
 
     /// Defeating or catching the beast deactivates it; a survive-scenario
@@ -12362,6 +12442,7 @@ mod tests {
             level: firered_data::roamer::ROAMER_LEVEL,
             ivs: [0; 6],
             hp: 2,
+            personality: None,
             status: None,
             active: true,
             location: "Route1".into(),
@@ -12393,6 +12474,7 @@ mod tests {
             level: firered_data::roamer::ROAMER_LEVEL,
             ivs: [0; 6],
             hp: firered_data::pokedex::Mon::new(&g.pokedex, "SUICUNE", 50, &["BUBBLE"]).max_hp,
+            personality: None,
             status: None,
             active: true,
             location: "Route1".into(),
@@ -13198,6 +13280,50 @@ mod tests {
         // Rolls are uniform 0..31 per stat.
         let r = firered_data::roll_ivs([0, 31, 62, 95, 96, 97]);
         assert_eq!(r, [0, 31, 30, 31, 0, 1]);
+    }
+
+    /// M311: wild mons roll a true 32-bit personality word — the nature
+    /// equals personality % 25 (CreateMonWithNature targeting), the word
+    /// spans the full 32 bits (the Wurmple split reads the upper half),
+    /// the OT word is the player's trainer id, and the shiny flag is the
+    /// live GET_SHINY_VALUE verdict.
+    #[test]
+    fn wild_mon_rolls_true_personality() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().expect("battle opened");
+        assert_eq!(
+            b.enemy.nature as u32,
+            b.enemy.personality % 25,
+            "nature targeted by the word"
+        );
+        assert!(b.enemy.personality > 0xFFFF, "full-width personality word");
+        assert_eq!(b.enemy.ot_id, g.trainer_id, "OT_ID_PLAYER_ID");
+        assert_eq!(
+            b.enemy.shiny,
+            b.enemy.shiny_value() < 8,
+            "shiny verdict from the word pair"
+        );
+
+        // A different seed stream rolls a different word.
+        let mut g2 = game_on("Route1", 10, 6);
+        g2.rng = firered_data::EncounterRng::new(0xBEEF);
+        g2.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g2.update(&input);
+        pump_encounter(&mut g2);
+        let b2 = g2.battle.as_ref().expect("second battle opened");
+        assert_ne!(
+            b2.enemy.personality,
+            b.enemy.personality,
+            "the word varies with the stream"
+        );
+        assert_eq!(b2.enemy.nature as u32, b2.enemy.personality % 25);
     }
 
     #[test]
@@ -14008,8 +14134,6 @@ impl GameLoop for FireRedGame {
                 Direction::Left => (-1, 0),
                 Direction::Right => (1, 0),
             };
-            let (tx, ty) = self.actor.tile();
-            let (fx, fy) = (tx + dx, ty + dy);
                 // Waterfall wall (EventScript_Waterfall): facing the base of
                 // a waterfall with a mon knowing WATERFALL climbs tile by
                 // tile up the column; without it, the wall crashes down.
@@ -14186,12 +14310,10 @@ impl GameLoop for FireRedGame {
                     } else {
                         let growth = firered_data::Growth::load();
                         let moves = growth.moves_at_level("LAPRAS", 25);
-                        self.party.push(firered_data::Mon::new(
-                            &self.pokedex,
-                            "LAPRAS",
-                            25,
-                            &moves,
-                        ));
+                        let mut lapras =
+                            firered_data::Mon::new(&self.pokedex, "LAPRAS", 25, &moves);
+                        self.roll_gift_personality(&mut lapras);
+                        self.party.push(lapras);
                         self.story_flags.push("lapras_given".into());
                         self.dex_catch("LAPRAS");
                         self.notice = Some("Obtained LAPRAS!".into());
@@ -14245,12 +14367,10 @@ impl GameLoop for FireRedGame {
                             self.bag.take(item);
                             let growth = firered_data::Growth::load();
                             let moves = growth.moves_at_level(species, 5);
-                            self.party.push(firered_data::Mon::new(
-                                &self.pokedex,
-                                species,
-                                5,
-                                &moves,
-                            ));
+                            let mut hatched =
+                                firered_data::Mon::new(&self.pokedex, species, 5, &moves);
+                            self.roll_gift_personality(&mut hatched);
+                            self.party.push(hatched);
                             self.story_flags.push(flag.to_string());
                             self.dex_catch(species);
                             self.notice = Some(format!("{} was revived!", species));
@@ -14906,12 +15026,10 @@ impl GameLoop for FireRedGame {
                     } else {
                         let growth = firered_data::Growth::load();
                         let moves = growth.moves_at_level(species, 25);
-                        self.party.push(firered_data::Mon::new(
-                            &self.pokedex,
-                            species,
-                            25,
-                            &moves,
-                        ));
+                        let mut hitmon =
+                            firered_data::Mon::new(&self.pokedex, species, 25, &moves);
+                        self.roll_gift_personality(&mut hitmon);
+                        self.party.push(hitmon);
                         self.story_flags.push("hitmon_dojo".into());
                         self.dex_catch(species);
                         self.notice = Some(format!("Obtained {}!", species));
@@ -15015,6 +15133,11 @@ impl GameLoop for FireRedGame {
                             level,
                             &moves,
                         );
+                        // CreateMon with a random personality (the decomp
+                        // trade builds are not personality-locked); the
+                        // partner's OT word isn't modelled, so the player's
+                        // id stands in for the shiny check.
+                        self.roll_gift_personality(&mut received);
                         // Another trainer's OT: IsTradedMon true — its exp
                         // gains carry the ×1.5 traded boost.
                         received.traded = true;
@@ -15128,8 +15251,9 @@ impl GameLoop for FireRedGame {
                         ));
                     } else {
                         self.party.clear();
-                        self.party
-                            .push(firered_data::Mon::new(&self.pokedex, species, 5, moves));
+                        let mut starter = firered_data::Mon::new(&self.pokedex, species, 5, moves);
+                        self.roll_gift_personality(&mut starter);
+                        self.party.push(starter);
                         self.story_flags.push("starter_chosen".into());
                         // The starter pick drives the roaming beast's species
                         // (roamer.c GetRoamerSpecies).
