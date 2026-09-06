@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M344 双打门禁类三件套）**：344 个里程碑，
+**当前状态（M345 双打夺取/弹回复现）**：345 个里程碑，
 532 测试全绿（app 403 + data 129），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
@@ -68,7 +68,10 @@ last_move 记录 + 三重门禁在 PP 扣减前拦截（FRLG 原文消息）+ �
 taunt/disable/encore 计时递减；M344 双打门禁类三件套——IMPRISON
 （imprisoner 已知招对敌侧全禁，until switch）、SNATCH（REST 类可夺招
 拦截）、MAGIC_COAT（GROWL/THUNDER_WAVE 类弹回），逐槽位武装、后两者
-每回合初清除（FRLG 原文消息）。dotzuki
+每回合初清除（FRLG 原文消息）；M345 夺取/弹回实际效果复现——
+SNATCH 由夺取者承受招式效果（REST 回满血+睡 2，双打补齐 EFFECT_REST）、
+MAGIC_COAT 弹回打原使用者，武装即清防乒乓 + 顺带清理全部 DBG 调试
+残留（11 处 println/eprintln）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；

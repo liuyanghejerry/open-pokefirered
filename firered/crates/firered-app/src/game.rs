@@ -9576,8 +9576,6 @@ mod tests {
             }
         }
         g.dex_seen.push("BULBASAUR".into());
-        eprintln!("DBG seen={:?}", g.dex_seen);
-        for s in &g.dex_seen { eprintln!("DBG {} no={:?}", s, g.pokedex.national_no(s)); }
         press(&mut g, GbButton::Up); // face Oak (6,3)
         press(&mut g, GbButton::A);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
