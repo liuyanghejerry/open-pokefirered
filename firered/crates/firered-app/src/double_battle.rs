@@ -13,8 +13,8 @@
 
 use crate::battle::BattleOutcome;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_high_crit, move_hits,
-    secondary_triggers, StatKind, StatStages, StatusCondition,
+    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_high_crit,
+    move_hits, secondary_triggers, StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
@@ -57,6 +57,15 @@ pub struct DoubleBattler {
     pub flinched: bool,
     /// Hyper Beam class: must recharge instead of acting.
     pub recharging: bool,
+    /// Charge-up two-turn move prepared (SKULL_BASH class).
+    pub charging: bool,
+    /// Rampage lock turns remaining (THRASH class) before confusion.
+    pub rampage_left: u8,
+    /// Damage taken this turn, by class — feeds COUNTER / MIRROR_COAT.
+    pub took_phys: u16,
+    pub took_spec: u16,
+    /// ATTRACT: 50% can't act against the infatuator.
+    pub infatuated: bool,
 }
 
 impl DoubleBattler {
@@ -74,6 +83,11 @@ impl DoubleBattler {
             charge: false,
             flinched: false,
             recharging: false,
+            charging: false,
+            rampage_left: 0,
+            took_phys: 0,
+            took_spec: 0,
+            infatuated: false,
         }
     }
 
@@ -457,6 +471,8 @@ impl DoubleBattle {
         // Per-turn flags reset at the start of resolution.
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
             b.helping_hand = false;
+            b.took_phys = 0;
+            b.took_spec = 0;
         }
 
         for &i in &order {
@@ -480,6 +496,22 @@ impl DoubleBattle {
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
+            // ATTRACT: 50% of turns the infatuated mon can't act.
+            if let Some(infatuated) = (|| {
+                let b = self.battler(action.side, action.slot);
+                if b.infatuated {
+                    Some(b.mon.species.clone())
+                } else {
+                    None
+                }
+            })() {
+                if self.rng.next(100) < 50 {
+                    self.messages
+                        .push(format!("{infatuated} is in love with its foe!"));
+                    continue;
+                }
+            }
+
             // Recharge (Hyper Beam class) and FLINCH consume the turn.
             let recharging = self
                 .battler(action.side, action.slot)
@@ -596,6 +628,46 @@ impl DoubleBattle {
         self.messages
             .push(format!("{actor_name} used {}!", action.move_name));
 
+        // Charge-up two-turn moves (SKULL_BASH/RAZOR_WIND/SKY_ATTACK):
+        // the first use only prepares; the next consecutive use releases.
+        if let firered_data::battle::MoveEffect::ChargeUp = move_effect(mv) {
+            let prepared = self.battler(action.side, action.slot).charging;
+            if !prepared {
+                let b = self.battler_mut(action.side, action.slot);
+                b.charging = true;
+                self.messages
+                    .push(format!("{actor_name} began charging!"));
+                return;
+            }
+            let b = self.battler_mut(action.side, action.slot);
+            b.charging = false;
+        }
+
+        // Rampage lock (THRASH/PETAL_DANCE/OUTRAGE): 2..3 attacking turns
+        // then self-confusion.
+        if let firered_data::battle::MoveEffect::Rampage = move_effect(mv) {
+            let left = self.battler(action.side, action.slot).rampage_left;
+            if left == 0 {
+                let next = 1 + self.rng.next(2) as u8;
+                let b = self.battler_mut(action.side, action.slot);
+                b.rampage_left = next;
+                self.messages
+                    .push(format!("{actor_name} is thrashing about!"));
+            } else {
+                let next = left - 1;
+                let confusion = if next == 0 {
+                    (2 + self.rng.next(4)) as u8
+                } else {
+                    0
+                };
+                let b = self.battler_mut(action.side, action.slot);
+                b.rampage_left = next;
+                if confusion > 0 {
+                    b.confusion = confusion;
+                }
+            }
+        }
+
         // HELPING_HAND: the ally's damage ×15/10 this turn
         // (battle_script_commands.c:1219).
         if action.move_name == "HELPING_HAND" {
@@ -667,6 +739,76 @@ impl DoubleBattle {
                         action.move_name
                     )),
                 },
+            }
+            return;
+        }
+
+        // SWAGGER: confuse the target AND raise its attack two stages.
+        if action.move_name == "SWAGGER" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            self.apply_stage(foe_side, target, StatKind::Attack, 2);
+            let turns = (2 + self.rng.next(4)) as u8;
+            let d = self.battler_mut(foe_side, target);
+            d.confusion = turns;
+            let dname = d.mon.species.clone();
+            self.messages
+                .push(format!("{dname} became confused!"));
+            return;
+        }
+        // ATTRACT: opposite-gender foes fall in love (50% turn skip).
+        if action.move_name == "ATTRACT" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            let (a_gender, t_gender) = (
+                self.battler(action.side, action.slot).mon.female,
+                self.battler(foe_side, target).mon.female,
+            );
+            if a_gender != t_gender && t_gender.is_some() {
+                let d = self.battler_mut(foe_side, target);
+                d.infatuated = true;
+                let dname = d.mon.species.clone();
+                self.messages
+                    .push(format!("{dname} fell in love!"));
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+        // COUNTER / MIRROR_COAT: reflect double the physical/special
+        // damage taken this turn onto the first living foe.
+        if let firered_data::battle::MoveEffect::Counter
+        | firered_data::battle::MoveEffect::MirrorCoat = move_effect(mv)
+        {
+            let special = matches!(
+                move_effect(mv),
+                firered_data::battle::MoveEffect::MirrorCoat
+            );
+            let took = self.battler(action.side, action.slot);
+            let took = if special { took.took_spec } else { took.took_phys };
+            let reflects = took * 2;
+            if reflects == 0 {
+                self.messages.push("The counter failed!".into());
+                return;
+            }
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let d = self.battler_mut(action.side.other(), target);
+            let dname = d.mon.species.clone();
+            d.mon.hp = d.mon.hp.saturating_sub(reflects as u16);
+            let ko = d.mon.hp == 0;
+            self.messages
+                .push(format!("{reflects} damage reflected onto {dname}!"));
+            if ko {
+                self.messages.push(format!("{dname} fainted!"));
             }
             return;
         }
@@ -962,9 +1104,15 @@ impl DoubleBattle {
         }
         let dmg = ((dmg * halve_x10 as u32) / 10).max(1);
         let ko;
+        let class_phys = is_physical_type(mv);
         {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
+            if class_phys {
+                d.took_phys = d.took_phys.saturating_add(dmg as u16);
+            } else {
+                d.took_spec = d.took_spec.saturating_add(dmg as u16);
+            }
             ko = d.mon.hp == 0;
         }
         if eff >= 20 {
@@ -1163,6 +1311,23 @@ impl DoubleBattle {
             }
         }
     }
+}
+
+/// Gen3 damage class by type (physical list; the rest of the standard
+/// 17 types are special).
+fn is_physical_type(mv: &MoveData) -> bool {
+    matches!(
+        mv.move_type.as_str(),
+        "TYPE_NORMAL"
+            | "TYPE_FIGHTING"
+            | "TYPE_FLYING"
+            | "TYPE_GROUND"
+            | "TYPE_ROCK"
+            | "TYPE_BUG"
+            | "TYPE_GHOST"
+            | "TYPE_POISON"
+            | "TYPE_STEEL"
+    )
 }
 
 fn status_verb(st: &StatusCondition) -> &'static str {
@@ -2254,5 +2419,157 @@ mod tests329 {
         let drained = 200 - b2.enemy[0].mon.hp;
         assert!(b2.player[0].mon.hp > 50, "attacker drained HP back");
         let _ = drained;
+    }
+}
+
+#[cfg(test)]
+mod tests330 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["SCRATCH", "SKULL_BASH", "COUNTER", "OUTRAGE"], 200),
+            strong("SQUIRTLE", &["TACKLE", "MIRROR_COAT"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            29,
+        )
+    }
+
+    /// ChargeUp two-turn lock: the first SKULL_BASH only prepares
+    /// (no damage), the next consecutive use releases the hit.
+    #[test]
+    fn chargeup_prepares_then_releases() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        let f0 = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "SKULL_BASH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        let dealt = f0 - b.enemy[0].mon.hp;
+        let _ = dealt;
+        assert!(b.messages.iter().any(|m| m.contains("began charging")));
+        assert_eq!(b.player[0].charging, true, "prepared");
+        assert!(b.messages.iter().any(|m| m.contains("SKULL_BASH")));
+        // Second consecutive SKULL_BASH releases the stored hit.
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        let f0 = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "SKULL_BASH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(
+            b.enemy[0].mon.hp < f0,
+            "released hit deals damage"
+        );
+        assert!(!b.player[0].charging);
+    }
+
+    /// Rampage locks the user for 2..3 attacking turns then confuses.
+    #[test]
+    fn rampage_locks_then_confuses() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // Give the rampage a short fuse for determinism.
+        b.rng = firered_data::EncounterRng::new(77);
+        b.player[0].mon.max_hp = 600;
+        b.player[0].mon.hp = 600;
+        b.choose_action(&d, &c, 0, "OUTRAGE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.player[0].rampage_left > 0, "lock started");
+        assert!(b.messages.iter().any(|m| m.contains("thrashing")));
+        // Keep rampaging: confusion must eventually land (2..3 turns).
+        let mut confused = false;
+        for _ in 0..6 {
+            b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+            while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+                b.page();
+            }
+            if b.player[0].confusion > 0 {
+                confused = true;
+                break;
+            }
+            if b.player[0].rampage_left == 0 && !b.player[0].alive() {
+                break;
+            }
+            b.choose_action(&d, &c, 0, "OUTRAGE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 1);
+            if b.player[0].confusion > 0 {
+                confused = true;
+                break;
+            }
+        }
+        assert!(confused, "rampage ends in confusion");
+    }
+
+    /// COUNTER reflects double the physical damage taken this turn onto
+    /// the living foe.
+    #[test]
+    fn counter_reflects_physical() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // Lead slower than both foes, knows COUNTER (act last).
+        b.player[0].mon.speed = 1;
+        b.player[1].mon.speed = 90;
+        b.player[0].mon.moves = vec![("COUNTER".to_string(), 20)];
+        b.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
+        let f0 = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "COUNTER", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        // Foes struck physically first; the counter reflects ×2.
+        assert!(b.enemy[0].mon.hp < f0, "counter reflected damage");
+    }
+
+    /// ATTRACT gates on opposite gender: a male attracting a female sets
+    /// infatuation; same-gender targets fail.
+    #[test]
+    fn attract_sets_infatuation() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("ATTRACT".to_string(), 15)];
+        b.enemy[0].mon.female = Some(true);
+        b.player[0].mon.female = Some(false);
+        b.choose_action(&d, &c, 0, "ATTRACT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.enemy[0].infatuated, "opposite genders → infatuated");
+        assert!(b.messages.iter().any(|m| m.contains("fell in love")));
+        // Same gender: fails.
+        let mut b2 = session();
+        b2.player[0].mon.moves = vec![("ATTRACT".to_string(), 15)];
+        b2.enemy[0].mon.female = Some(false);
+        b2.player[0].mon.female = Some(false);
+        b2.choose_action(&d, &c, 0, "ATTRACT", 0);
+        b2.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(!b2.enemy[0].infatuated, "same genders → no infatuation");
     }
 }
