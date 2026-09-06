@@ -261,6 +261,14 @@ pub struct Mon {
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
     #[serde(default)]
     pub beauty: u8,
+    /// The mon is a Day-Care egg (MON_DATA_IS_EGG): hatches after the
+    /// species' eggCycles counter ticks down. Old saves load as false.
+    #[serde(default)]
+    pub is_egg: bool,
+    /// Hatching counter for eggs — remaining tick cycles (initialized
+    /// from the species' eggCycles).
+    #[serde(default)]
+    pub egg_steps: u16,
     /// Effort values 0..255 per stat ([HP, Atk, Def, Spe, SpA, SpD]),
     /// total capped at 510 (MAX_PER_STAT_EVS / MAX_TOTAL_EVS). Factored
     /// into every stat recompute as EV/4. Old saves load as all-zero.
@@ -347,6 +355,8 @@ impl Mon {
             traded: false,
             personality: Self::personality_from(&ivs),
             ot_id: 0,
+            is_egg: false,
+            egg_steps: 0,
             beauty: 0,
             evs: [0; 6],
             nature,
