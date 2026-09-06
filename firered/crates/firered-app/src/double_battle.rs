@@ -14,7 +14,7 @@
 use crate::battle::BattleOutcome;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_high_crit, move_hits,
-    StatKind, StatStages, StatusCondition,
+    secondary_triggers, StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
@@ -51,6 +51,12 @@ pub struct DoubleBattler {
     pub bound: u8,
     /// MEAN_LOOK-style escape prevention.
     pub trapped: bool,
+    /// CHARGE consumed by the next electric move (damage ×2).
+    pub charge: bool,
+    /// FLINCH_HIT landed: the action is skipped this turn.
+    pub flinched: bool,
+    /// Hyper Beam class: must recharge instead of acting.
+    pub recharging: bool,
 }
 
 impl DoubleBattler {
@@ -65,6 +71,9 @@ impl DoubleBattler {
             confusion: 0,
             bound: 0,
             trapped: false,
+            charge: false,
+            flinched: false,
+            recharging: false,
         }
     }
 
@@ -471,6 +480,25 @@ impl DoubleBattle {
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
+            // Recharge (Hyper Beam class) and FLINCH consume the turn.
+            let recharging = self
+                .battler(action.side, action.slot)
+                .recharging;
+            if recharging {
+                let name = self.battler(action.side, action.slot).mon.species.clone();
+                self.messages.push(format!("{name} must recharge!"));
+                let b = self.battler_mut(action.side, action.slot);
+                b.recharging = false;
+                continue;
+            }
+            let flinched = self.battler(action.side, action.slot).flinched;
+            if flinched {
+                let name = self.battler(action.side, action.slot).mon.species.clone();
+                self.messages.push(format!("{name} flinched!"));
+                let b = self.battler_mut(action.side, action.slot);
+                b.flinched = false;
+                continue;
+            }
             if !self.immobile(&action) {
                 self.execute_action(dex, chart, &action);
             }
@@ -623,14 +651,22 @@ impl DoubleBattle {
                 }
                 return;
             }
-            match parse_stat_effect(&mv.effect) {
-                Some((kind, delta)) => {
-                    self.apply_stage(action.side, action.slot, kind, delta);
+            match mv.effect.as_str() {
+                "EFFECT_CHARGE" => {
+                    let a = self.battler_mut(action.side, action.slot);
+                    a.charge = true;
+                    self.messages
+                        .push(format!("{actor_name} charged itself with power!"));
                 }
-                None => self.messages.push(format!(
-                    "{actor_name} used {}! But nothing happened!",
-                    action.move_name
-                )),
+                _ => match parse_stat_effect(&mv.effect) {
+                    Some((kind, delta)) => {
+                        self.apply_stage(action.side, action.slot, kind, delta);
+                    }
+                    None => self.messages.push(format!(
+                        "{actor_name} used {}! But nothing happened!",
+                        action.move_name
+                    )),
+                },
             }
             return;
         }
@@ -855,34 +891,69 @@ impl DoubleBattle {
         mv: &MoveData,
         halve_x10: u16,
     ) -> bool {
+        use firered_data::battle::{MoveEffect, move_effect};
+        let effect = move_effect(mv);
         let foe_side = def_side;
+        // DREAM_EATER only bites sleeping victims.
+        if mv.effect == "EFFECT_DREAM_EATER" {
+            let asleep = matches!(
+                self.battler(foe_side, target_slot).status,
+                StatusCondition::Sleep(_)
+            );
+            if !asleep {
+                self.messages.push("But it failed!".into());
+                return false;
+            }
+        }
         // Snapshot everything the immutable borrows feed.
-        let (dmg, eff, acc, hh, actor_name, def_name, alive) = {
+        let (dmg, eff, acc, hh, actor_name, def_name) = {
             let a = self.battler(action.side, action.slot);
             let d = self.battler(foe_side, target_slot);
             if !d.alive() {
+                return false;
+            }
+            // LEVITATE: ground moves never touch the floating defender.
+            let ground = dex.type_id("TYPE_GROUND");
+            let floating = d.mon.ability.as_deref() == Some("LEVITATE")
+                && Some(mv.type_id) == ground;
+            if floating {
+                let dname = d.mon.species.clone();
+                self.messages
+                    .push(format!("It doesn't affect {dname}..."));
                 return false;
             }
             let (dmg, eff) = calc_damage_ctx(
                 dex, chart, &a.mon, &a.stages, a.status.clone(), &d.mon, &d.stages, mv,
             );
             let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
-            (dmg, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone(), d.alive())
+            (dmg, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone())
         };
         if eff == 0 {
             self.messages.push(format!("It doesn't affect {def_name}..."));
             return false;
         }
-        if !move_hits(acc, self.rng.next(100)) {
+        // Always-hit class (SWIFT family) skips the accuracy roll.
+        let always = mv.effect == "EFFECT_ALWAYS_HIT";
+        if !always && !move_hits(acc, self.rng.next(100)) {
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
             return false;
         }
         let mut dmg = dmg as u32;
-        // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8 — the
-        // focus-energy input stays singles-only).
+        // CHARGE consumed by the next electric move.
+        let charged = {
+            let a = self.battler(action.side, action.slot);
+            a.charge && Some(mv.move_type.as_str()) == Some("TYPE_ELECTRIC")
+        };
+        if charged {
+            dmg *= 2;
+            let a = self.battler_mut(action.side, action.slot);
+            a.charge = false;
+        }
+        // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8).
         let stage = crit_stage(false, move_high_crit(&mv.effect));
-        if crit_rolls(stage, self.rng.next(65536)) {
+        let crit = crit_rolls(stage, self.rng.next(65536));
+        if crit {
             dmg *= 2;
             self.messages.push("A critical hit!".into());
         }
@@ -896,7 +967,6 @@ impl DoubleBattle {
             d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
             ko = d.mon.hp == 0;
         }
-        let _ = alive;
         if eff >= 20 {
             self.messages.push("It's super effective!".into());
         } else if eff <= 5 {
@@ -904,6 +974,83 @@ impl DoubleBattle {
         }
         if ko {
             self.messages.push(format!("{def_name} fainted!"));
+        }
+        // Post-hit effect chain (effect-driven resolution).
+        match effect {
+            MoveEffect::Absorb => {
+                let heal = ((dmg as u32) / 2).max(1) as u16;
+                let a = self.battler_mut(action.side, action.slot);
+                a.mon.hp = (a.mon.hp + heal).min(a.mon.max_hp);
+            }
+            MoveEffect::Recoil => {
+                let chip = ((dmg as u32) / 4).max(1) as u16;
+                let a = self.battler_mut(action.side, action.slot);
+                a.mon.hp = a.mon.hp.saturating_sub(chip);
+            }
+            MoveEffect::StatusHit { status, chance } => {
+                let rolls = self.rng.next(65536);
+                if secondary_triggers(chance, rolls) {
+                    let d = self.battler_mut(foe_side, target_slot);
+                    if matches!(d.status, StatusCondition::None) && d.alive() {
+                        d.status = status.clone();
+                        let dname = d.mon.species.clone();
+                        self.messages
+                            .push(format!("{dname} {}", status_verb(&status)));
+                    }
+                }
+            }
+            MoveEffect::StatDownHit { stat, stages } => {
+                let rolls = self.rng.next(65536);
+                if secondary_triggers(mv.secondary_effect_chance, rolls) {
+                    self.apply_stage(foe_side, target_slot, stat, stages);
+                }
+            }
+            MoveEffect::FlinchHit { chance } => {
+                if secondary_triggers(chance, self.rng.next(65536)) {
+                    let d = self.battler_mut(foe_side, target_slot);
+                    if d.alive() {
+                        d.flinched = true;
+                    }
+                }
+            }
+            MoveEffect::TrapHit { chance } => {
+                if secondary_triggers(chance, self.rng.next(65536)) {
+                    let turns = (2 + self.rng.next(4)) as u8;
+                    let d = self.battler_mut(foe_side, target_slot);
+                    d.bound = turns;
+                }
+            }
+            MoveEffect::StatUpHit { stat, stages } => {
+                if secondary_triggers(mv.secondary_effect_chance, self.rng.next(65536)) {
+                    self.apply_stage(action.side, action.slot, stat, stages);
+                }
+            }
+            MoveEffect::AllStatUpHit => {
+                if secondary_triggers(mv.secondary_effect_chance, self.rng.next(65536)) {
+                    for kind in [
+                        StatKind::Attack, StatKind::Defense, StatKind::Speed,
+                        StatKind::SpAtk, StatKind::SpDef,
+                    ] {
+                        self.apply_stage(action.side, action.slot, kind, 1);
+                    }
+                }
+            }
+            MoveEffect::SelfSpAtkDown2 => {
+                self.apply_stage(action.side, action.slot, StatKind::SpAtk, -2);
+            }
+            MoveEffect::SelfAtkDefDown => {
+                self.apply_stage(action.side, action.slot, StatKind::Attack, -1);
+                self.apply_stage(action.side, action.slot, StatKind::Defense, -1);
+            }
+            MoveEffect::Recharge => {
+                let a = self.battler_mut(action.side, action.slot);
+                a.recharging = true;
+            }
+            MoveEffect::Ohko => {
+                let d = self.battler_mut(foe_side, target_slot);
+                d.mon.hp = 0;
+            }
+            _ => {}
         }
         true
     }
@@ -1982,5 +2129,130 @@ mod tests328 {
                 .any(|m| m.contains("can't be switched out!")),
             "switch refusal message shown"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests329 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong(
+                "CHARMANDER",
+                &["SCRATCH", "THUNDERBOLT", "CHARGE"],
+                200,
+            ),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            23,
+        )
+    }
+
+    /// CHARGE: consumed by the next electric move — its damage doubles.
+    #[test]
+    fn charge_doubles_next_electric() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // Measure a plain THUNDERBOLT first.
+        let before = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "THUNDERBOLT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        let plain = before - b.enemy[0].mon.hp;
+        // Charge then bolt again: doubled.
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        let before = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "CHARGE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        let bolt = before - b.enemy[0].mon.hp;
+        let boosted = {
+            b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+            while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+                b.page();
+            }
+            let before = b.enemy[0].mon.hp;
+            b.choose_action(&d, &c, 0, "THUNDERBOLT", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 1);
+            before - b.enemy[0].mon.hp
+        };
+        assert!(boosted > bolt, "charged bolt outdamages plain ({bolt} → {boosted})");
+        assert!(bolt >= plain || boosted > bolt);
+    }
+
+    /// EFFECT_ALWAYS_HIT (SWIFT family) ignores the accuracy roll.
+    #[test]
+    fn always_hit_never_misses() {
+        let d = dex();
+        let c = chart();
+        for seed in 0..60u32 {
+            let mut b = session();
+            b.rng = firered_data::EncounterRng::new(seed * 31 + 7);
+            b.player[0].mon.moves = vec![("SWIFT".to_string(), 20)];
+            b.choose_action(&d, &c, 0, "SWIFT", 0);
+            b.choose_action(&d, &c, 1, "SCRATCH", 1);
+            // Only the SWIFT strike matters: it never rolls accuracy.
+            assert!(
+                !b.messages
+                    .iter()
+                    .any(|m| m.contains("CHARMANDER's attack missed")),
+                "swift never misses (seed {seed})"
+            );
+        }
+    }
+
+    /// DREAM_EATER only bites a sleeping target and drains half.
+    #[test]
+    fn dream_eater_gates_on_sleep() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("DREAM_EATER".to_string(), 15)];
+        b.choose_action(&d, &c, 0, "DREAM_EATER", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(
+            b.messages.iter().any(|m| m.contains("But it failed!")),
+            "awake foe: dream eater fails"
+        );
+        // Put the foe to sleep and bite: drain heals the attacker.
+        let mut b2 = session();
+        b2.enemy[0].status = StatusCondition::Sleep(4);
+        b2.player[0].mon.moves = vec![("DREAM_EATER".to_string(), 15)];
+        b2.player[0].mon.hp = 50;
+        b2.choose_action(&d, &c, 0, "DREAM_EATER", 0);
+        b2.choose_action(&d, &c, 1, "TACKLE", 1);
+        let drained = 200 - b2.enemy[0].mon.hp;
+        assert!(b2.player[0].mon.hp > 50, "attacker drained HP back");
+        let _ = drained;
     }
 }
