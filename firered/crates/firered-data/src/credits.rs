@@ -22,6 +22,37 @@ pub fn pages() -> &'static Vec<CreditsPage> {
     PAGES.get_or_init(|| serde_json::from_str(CREDITS_JSON).expect("credits parse"))
 }
 
+/// A credits scene raster (the_end / copyright), RGBA, 112×8 or 88×56.
+pub struct CreditsImage {
+    pub name: &'static str,
+    pub w: u32,
+    pub h: u32,
+    pub pixels: &'static [u8],
+}
+
+/// graphics/credits/ art extracted M336-style: the_end.png (112×8) and
+/// copyright.png (88×56).
+pub fn credits_image(name: &str) -> Option<&'static CreditsImage> {
+    static TABLE: OnceLock<Vec<CreditsImage>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        vec![
+            CreditsImage {
+                name: "credits_the_end",
+                w: 112,
+                h: 8,
+                pixels: include_bytes!("../../../assets/credits_the_end.bin"),
+            },
+            CreditsImage {
+                name: "credits_copyright",
+                w: 88,
+                h: 56,
+                pixels: include_bytes!("../../../assets/credits_copyright.bin"),
+            },
+        ]
+    });
+    table.iter().find(|i| i.name == name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

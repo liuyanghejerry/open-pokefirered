@@ -8,6 +8,7 @@
 
 pub mod battle;
 pub mod credits;
+pub use credits::credits_image;
 pub mod daycare;
 pub mod encounters;
 pub mod events;

@@ -545,18 +545,36 @@ impl CreditsScreen {
                 crate::battle::draw_text(fb, x, y0 + i as i32 * LINE_H, line, ink);
             }
         } else {
-            // CreditsClosingText: THE END.
-            let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
-            let dim = Rgba::rgb(0xA8, 0xA8, 0xA8);
-            for (text, y, color) in [
-                ("THE END", 48, ink),
-                ("©1996-2004 GAME FREAK inc.", 96, dim),
-            ] {
-                let x = (SCREEN_W - Self::line_px(text)) / 2;
-                crate::battle::draw_text(fb, x, y, text, color);
+            // CreditsClosingText THE END page — the ROM's own art
+            // (graphics/credits/the_end.png + copyright.png), scaled ×2.
+            Self::draw_image_scaled(fb, "credits_the_end", 112, 8, 2);
+            Self::draw_image_scaled(fb, "credits_copyright", 88, 56, 1);
+        }
+    }
+    /// Blit a centered RGBA raster (M314 asset extraction) scaled ×scale.
+    fn draw_image_scaled(fb: &mut FrameBuffer, name: &str, w: u32, h: u32, scale: i32) {
+        let (w, h) = (w as i32 * scale, h as i32 * scale);
+        let x0 = (SCREEN_W - w) / 2;
+        let y0 = (SCREEN_H - h) / 2;
+        let Some(img) = firered_data::credits_image(name) else {
+            return;
+        };
+        let bin = img.pixels;
+        for yy in 0..h {
+            for xx in 0..w {
+                let i = (((yy / scale) as usize) * (w as usize / scale as usize)
+                    + (xx / scale) as usize)
+                    * 4;
+                let px = &bin[i..i + 4];
+                if px[3] != 0 {
+                    fb.set_pixel((x0 + xx) as u32, (y0 + yy) as u32, {
+                        Rgba::new(px[0], px[1], px[2], 255)
+                    });
+                }
             }
         }
     }
+
 
     /// Pixel width of a single line at the dialog font metrics.
     fn line_px(s: &str) -> i32 {
@@ -12695,6 +12713,32 @@ mod tests {
     /// hold or A, THE END waits for a button, and closing restores the
     /// overworld; the credits draw shows white text on black.
     #[test]
+    /// M337: the credits Done page renders the ROM's THE END art
+    /// (credits_the_end.bin) — non-black pixels on a black backdrop.
+    #[test]
+    fn credits_done_page_renders_the_end_art() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 6, 8);
+        g.credits = Some(CreditsScreen {
+            page: firered_data::credits::pages().len(),
+            frame: 0,
+        });
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let mut visible = 0u32;
+        for i in 0..(SCREEN_W * SCREEN_H) as usize {
+            if fb.data[i * 4..i * 4 + 3] != [0, 0, 0] {
+                visible += 1;
+            }
+        }
+        assert!(visible > 100, "THE END art renders ({visible} px)");
+        press(&mut g, GbButton::A);
+        assert!(g.credits.is_none(), "A closes the Done page");
+    }
+
     fn champion_rolls_credits() {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
