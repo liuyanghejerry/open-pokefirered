@@ -45,7 +45,7 @@
 |---|------|------|------|
 | 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
 | 2 | **elevation 层（台阶/跨层）** | ❌ 缺失 | 单层平面碰撞；原作地图有高层判定 |
-| 3 | HM 野外技 | ✅ 8/8（M305 收官） | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299）/WATERFALL（M303）/DIG+脱出绳+Teleport（M304）/**SWEET_SCENT**（M305：当格强制遇敌 roll，SweetScentWildEncounter）/**SOFTBOILED**（M305：目标回复 lead 半血）/亲密度步数加成（128/256/512 三档）|；仅 FLASH 表现层（黑暗遮罩）挂账 |
+| 3 | HM 野外技 | ✅ 8/8（M305 收官/M312 补完） | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299）/WATERFALL（M303）/DIG+脱出绳+Teleport（M304）/**SWEET_SCENT**（M305：当格强制遇敌 roll，SweetScentWildEncounter）/**SOFTBOILED**（M305：目标回复 lead 半血）/亲密度步数加成（128/256/512 三档）|；**FLASH（M312）**：requires_flash 暗图（仅 RockTunnel 两张）绘制半径 24px 光圈遮罩（sFlashLevelToRadius level 4），HM05 点亮 FLAG_SYS_FLASH_ACTIVE 全程持续、出洞/Teleport/Dig/白灭清除（overworld.c 语义） |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
 | 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
 | 6 | **三圣兽游走 roamer** | ✅（M296 全规格） | firered-data/roamer.rs：sRoamerLocations 25 邻接集原表、按 starter 定物种（Raikou/Entei/Suicune）、Lv50 随机 IV；RoamerMove（1/16 跳集 + 集内步进 + 前2图回避）与 RoamerMoveToOtherLocationSet（warp 必跳）双模式；入网触发=一号岛 Network Machine 装宝石场景（原作 scripts.inc 同点）；遭遇=当图 rate 通过后 25%（TryStartRoamerEncounter）；HP/状态跨战携带（UpdateRoamerHPStatus），胜/捕即 SetRoamerInactive |

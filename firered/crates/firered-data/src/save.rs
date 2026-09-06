@@ -77,6 +77,11 @@ pub struct SaveState {
     /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
     #[serde(default)]
     pub running_shoes: bool,
+    /// FLASH lit the current cave chain (decomp FLAG_SYS_FLASH_ACTIVE):
+    /// requires_flash maps render dark until set; cleared on arriving
+    /// outdoors / teleport / dig / whiteout (overworld.c clears).
+    #[serde(default)]
+    pub flash_active: bool,
     /// OPTION text speed: 0 SLOW / 1 MID / 2 FAST (chars per tick).
     #[serde(default = "default_text_speed")]
     pub text_speed: u8,
@@ -203,6 +208,7 @@ mod tests {
             story_flags: vec!["master_ball".into()],
             repel_steps: 0,
             running_shoes: false,
+            flash_active: true,
             text_speed: 1,
             battle_anim: true,
             dynamic_warp_origin: None,
