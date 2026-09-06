@@ -114,7 +114,7 @@
 |---|------|------|------|
 | 1 | 无线适配器全家桶（union_room/mystery_gift 链接/cable_club/RFU 栈/battle_records） | 不适用-单机（已记录） | MISSING_STORY §6 边界归档 |
 | 2 | **battle_tower.c 定性** | 残留（新发现） | FRLG 中 sBattleTowerTrainers 为**空表**，是 Emerald 残留底座——**不需要实现** |
-| 3 | Trainer Tower | ⚠️（已记录待定夺） | 12 图/楼梯/塔主奖品已做；挑战状态机（8 层随机/计时/排行板/sets 数据 8997 行）缺——单机可玩，投入产出比最高的塔内容 |
+| 3 | Trainer Tower | ⚠️ 数据层+状态机就绪（M323） | trainer_tower_sets.c 8997 行全量解析入 assets/trainer_tower.json（32 套=SINGLE/DOUBLE/KNOCKOUT/MIXED ×8 层，gTrainerTowerFloors 定序注册表；训练家/队伍含 IV/EV/持物/特性位/nickname/亲密度）；trainer_tower.rs 提供 floor_set/prize_item(15 种奖品→道具名)/build_floor_mons（IV+EV/4 进 Gen3 公式+特性位）与 TowerChallenge 状态机（mode/floor/60fps 时钟/claim_floor 奖品推进）；**缺地图接线**——塔内 NPC 动态放置与计时 UI 挂后续 |
 | 4 | e-Reader/multiboot/GB 打印机/Colosseum 联动 | 不适用 | isagbprn/image_processing 是 GB 打印机 SDK；mb_colosseum FRLG 无此文件 |
 | 5 | mystery_event_script 事件解释器 | ❌（新发现价值点） | 原作完整 e-Reader 事件脚本解释器——可改造为"官方配信事件本地重放器"，是 Mystery Gift 简化发放的自然升级路线 |
 | 6 | easy_chat | ❌（未挂账） | 塔台词/盒默认名/聊天消费方；做 Trainer Tower 前置 |
