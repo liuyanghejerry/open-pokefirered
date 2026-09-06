@@ -39,6 +39,11 @@ pub struct SpeciesData {
     /// see tools/compare/extract_base_stats.py). FRLG modal value 70.
     #[serde(default = "default_base_friendship")]
     pub base_friendship: u8,
+    /// TM/HM learnability bitfield (tmhm_learnsets.h sTMHMLearnsets):
+    /// 64-bit spread as [lo, hi]; bit 0..49 = TM01..TM50, 50..57 =
+    /// HM01..HM08. None on legacy data (treated as empty).
+    #[serde(default)]
+    pub tmhm: Option<[u32; 2]>,
     /// Breeding egg groups (species_info.h .eggGroups, e.g.
     /// BULBASAUR = [MONSTER, GRASS]; UNDISCOVERED = cannot breed).
     #[serde(default = "default_egg_groups")]
@@ -132,6 +137,9 @@ struct PokedexJson {
     types: std::collections::BTreeMap<String, u8>,
     species: Vec<SpeciesData>,
     moves: Vec<MoveData>,
+    /// Bit-index → move name for the TM/HM compatibility bits (58).
+    #[serde(default)]
+    tmhm_moves: Vec<String>,
 }
 
 fn default_true() -> bool {
@@ -143,12 +151,19 @@ pub struct Pokedex {
     species: Vec<SpeciesData>,
     moves: Vec<MoveData>,
     types: std::collections::BTreeMap<String, u8>,
+    /// Bit-index → move name for the TM/HM compatibility bits.
+    tmhm_moves: Vec<String>,
 }
 
 impl Pokedex {
     pub fn load() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
-        Self { species: raw.species, moves: raw.moves, types: raw.types }
+        Self {
+            species: raw.species,
+            moves: raw.moves,
+            types: raw.types,
+            tmhm_moves: raw.tmhm_moves,
+        }
     }
 
     pub fn species(&self, name: &str) -> Option<&SpeciesData> {
@@ -159,6 +174,24 @@ impl Pokedex {
     /// at 0, so BULBASAUR is 1 — matching the official numbering).
     pub fn national_no(&self, name: &str) -> Option<u16> {
         self.species.iter().position(|s| s.name == name).map(|i| i as u16)
+    }
+
+    /// CanMonLearnTMHM (pokemon.c:5722): the species' 64-bit learnset
+    /// bitfield checked against the machine for `move`.
+    pub fn can_learn_tmhm(&self, species: &str, mv: &str) -> bool {
+        let Some(bit) = self.tmhm_moves.iter().position(|m| m == mv) else {
+            return false;
+        };
+        match self.species(species).and_then(|s| s.tmhm) {
+            Some([lo, hi]) => {
+                if bit < 32 {
+                    lo >> bit & 1 == 1
+                } else {
+                    hi >> (bit - 32) & 1 == 1
+                }
+            }
+            None => false,
+        }
     }
 
     /// Every species name in table order (including the NONE dummy at 0).

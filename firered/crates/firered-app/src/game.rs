@@ -3156,6 +3156,17 @@ impl FireRedGame {
             };
         }
         let won = matches!(db.outcome, Some(crate::battle::BattleOutcome::Won));
+        // Tower DOUBLE floors route into the tower settlement.
+        if let Some(tid) = &db.trainer_id {
+            if tid.starts_with("TOWER_") {
+                if won {
+                    self.settle_tower_victory(tid);
+                } else {
+                    self.whiteout();
+                }
+                return;
+            }
+        }
         if won {
             if let Some(tid) = &db.trainer_id {
                 if !self.defeated_trainers.contains(tid) {
@@ -3241,6 +3252,21 @@ impl FireRedGame {
             self.dex_see(&m.species);
         }
         let seed = self.rng.next(0xFFFF_FFFF);
+        let marker = format!("TOWER_{}_{}_{}", tw.mode, tw.floor, trainer.name);
+        // DOUBLE floors fight in the doubles engine (M319): the set team
+        // splits into two actives + bench, the settle path is shared.
+        if set.challenge == "DOUBLE" && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
+            self.double_battle = Some(DoubleBattle::new_trainer(
+                &self.pokedex,
+                &self.party,
+                &marker,
+                &trainer.name,
+                0,
+                mons,
+                seed,
+            ));
+            return;
+        }
         let mut b = crate::battle::Battle::new_trainer(
             &self.pokedex,
             self.party.clone(),
@@ -3248,10 +3274,7 @@ impl FireRedGame {
             trainer.name.clone(),
             seed,
         );
-        b.trainer_id = Some(format!(
-            "TOWER_{}_{}_{}",
-            tw.mode, tw.floor, trainer.name
-        ));
+        b.trainer_id = Some(marker);
         self.battle = Some(b);
     }
 
@@ -11813,6 +11836,100 @@ mod tests {
             !g.party.iter().any(|mon| mon.is_egg),
             "no egg from a 0-score pair"
         );
+    }
+
+    /// M316: wild UNOWN rejection-rolls its personality word against the
+    /// chamber's letter pool (GenerateUnownPersonalityByLetter,
+    /// wild_encounter.c:243) — Monean yields A (11/12) or ? (1/12) only,
+    /// in a full-width word with the live shiny check.
+    #[test]
+    fn unown_wild_letter_matches_chamber_pool() {
+        let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber", 10, 3);
+        g.story_flags.push("tanoby_unlocked".into());
+        g.pending_encounter = Some(("UNOWN".to_string(), 25));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().expect("unown battle");
+        assert_eq!(b.enemy.species, "UNOWN");
+        let letter = firered_data::unown::unown_letter(b.enemy.personality);
+        assert!(
+            matches!(letter, 0 | 27),
+            "letter {} outside the Monean pool",
+            letter
+        );
+        assert!(b.enemy.personality > 0xFFFF, "full-width word");
+        assert_eq!(b.enemy.nature as u32, b.enemy.personality % 25);
+    }
+
+    /// M326: a Trainer Tower DOUBLE floor routes into the doubles engine
+    /// and victory settles the tower (prize + floor advance).
+    #[test]
+    fn tower_double_floor_uses_doubles_engine() {
+        let mut g = game_on("TrainerTower_1F", 14, 13);
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 50, &["SCRATCH"]);
+        lead.speed = 250;
+        lead.max_hp = 300;
+        lead.hp = 300;
+        g.party[0] = lead;
+        g.party
+            .push(firered_data::Mon::new(&g.pokedex, "RATTATA", 40, &["TACKLE"]));
+        // Open a DOUBLE run (floor 1 set is a DOUBLE challenge).
+        g.tower = Some(firered_data::trainer_tower::TowerChallenge::start(
+            firered_data::trainer_tower::CHALLENGE_DOUBLE,
+        ));
+        g.apply_tower_floor_npcs();
+        assert!(
+            g.npcs
+                .iter()
+                .any(|n| n.script == "TrainerTower_EventScript_DoublesTrainer1"
+                    && n.tower_opponent.is_some()),
+            "doubles slot marked"
+        );
+        g.start_tower_battle(0);
+        assert!(g.battle.is_none(), "no singles battle");
+        let db = g.double_battle.as_ref().expect("doubles battle opens");
+        assert!(db.trainer_id.as_deref().unwrap().starts_with("TOWER_"));
+        let set = firered_data::trainer_tower::floor_set(
+            firered_data::trainer_tower::CHALLENGE_DOUBLE,
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            db.enemy[0].mon.species, set.trainers[0].mons[0].species,
+            "floor set team leads"
+        );
+        assert_eq!(
+            db.enemy[1].mon.species, set.trainers[0].mons[1].species
+        );
+        // Win headlessly and settle.
+        {
+            let db = g.double_battle.as_mut().unwrap();
+            // Actives at 1 HP (die to the strikes); the bench emptied so
+            // no replacements can keep the floor alive.
+            for e in db.enemy.iter_mut() {
+                e.mon.hp = 1;
+            }
+            db.enemy_bench.clear();
+        }
+        {
+            let d = &g.pokedex;
+            let c = firered_data::TypeChart::load();
+            let db = g.double_battle.as_mut().unwrap();
+            db.choose_action(d, &c, 0, "SCRATCH", 0);
+            db.choose_action(d, &c, 1, "TACKLE", 1);
+        }
+        let db = g.double_battle.take().unwrap();
+        g.finish_double(db);
+        let tw = g.tower.as_ref().unwrap();
+        assert_eq!(tw.floor, 2, "tower floor advanced");
+        let prize = firered_data::trainer_tower::prize_item(
+            firered_data::trainer_tower::CHALLENGE_DOUBLE,
+            1,
+        )
+        .unwrap();
+        assert!(g.bag.count(prize) > 0, "floor prize in the bag");
     }
 
     /// M324: the Trainer Tower loop end-to-end — the receptionist opens

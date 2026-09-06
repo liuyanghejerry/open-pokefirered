@@ -287,36 +287,62 @@ impl DoubleBattle {
 
     // ── AI ───────────────────────────────────────────────────────────────
 
-    /// CHECK_BAD_MOVE-lite: the strongest damaging move on a living foe.
+    /// Scored move choice (CHECK_BAD_MOVE tier): damaging moves score
+    /// `power × effectiveness` with a STAB bonus; status moves score a
+    /// flat bonus when the target isn't already statused; a small jitter
+    /// breaks ties like the decomp's random adjustment.
     fn enemy_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) -> Action {
         let target = self.alive_foes(Side::Enemy).first().copied().unwrap_or(0);
-        let moves: Vec<String> = self.enemy[slot]
+        let moves: Vec<(String, u8)> = self.enemy[slot]
             .mon
             .moves
             .iter()
             .filter(|(_, pp)| *pp > 0)
-            .map(|(n, _)| n.clone())
+            .cloned()
             .collect();
-        let mut best: Option<(u16, String)> = None;
-        for name in &moves {
-            if let Some(mv) = dex.move_(name) {
-                if mv.power == 0 || mv.target_user {
-                    continue;
-                }
+        let jitter = self.rng.next(8);
+        let attacker = &self.enemy[slot].mon;
+        let mut best: Option<(i32, String)> = None;
+        for (name, _pp) in &moves {
+            let Some(mv) = dex.move_(name) else { continue };
+            let mut score = 0i32;
+            if mv.power > 0 {
                 let eff = chart.effectiveness(dex, mv.type_id, &self.player[target].mon);
                 if eff == 0 {
                     continue;
                 }
-                let score = eff + mv.power as u16;
-                if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
-                    best = Some((score, name.clone()));
+                score = mv.power as i32 * eff as i32 / 10;
+                // Same-type attack bonus ×3/2.
+                if attacker
+                    .type_ids
+                    .iter()
+                    .any(|&t| Some(t) == dex.type_id(&mv.move_type))
+                {
+                    score = score * 3 / 2;
                 }
+                // Target already statused: status chances are wasted.
+                if !matches!(self.player[target].status, StatusCondition::None)
+                    && mv.secondary_effect_chance > 0
+                {
+                    score /= 2;
+                }
+            } else if mv.target_user {
+                score = 20; // self-boost on a fresh board
+            } else {
+                // Status move only pays when the target is clean.
+                if matches!(self.player[target].status, StatusCondition::None) {
+                    score = 40;
+                }
+            }
+            score += jitter as i32;
+            if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+                best = Some((score, name.clone()));
             }
         }
         let move_name = best.map(|(_, n)| n).unwrap_or_else(|| {
             moves
                 .first()
-                .cloned()
+                .map(|(n, _)| n.clone())
                 .unwrap_or_else(|| "STRUGGLE".to_string())
         });
         Action {
