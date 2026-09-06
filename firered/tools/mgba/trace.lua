@@ -47,6 +47,7 @@ local SUB_T0 = {0,0,0,0,0,0,1,1,2,3,2,3,1,1,2,3,2,3,1,1,2,3,2,3}
 
 local map_table = dofile(script_dir .. "/map_table.lua")
 local species_table = dofile(script_dir .. "/species_table.lua")
+local save_layout = dofile(script_dir .. "/save_layout.lua")
 
 local function band32(v) return v & 0xFFFFFFFF end
 local function read32(a) return band32(emu:read32(a)) end
@@ -142,7 +143,7 @@ local function snapshot()
   local numeric = group * 256 + num
   local name = map_table.BY_NUMERIC[numeric] or ("MAP_%02X_%02X"):format(group, num)
   local px, py = read16(sb1), read16(sb1 + 2)
-  return {
+  local st = {
     map = name,           -- ROM side uses the MAP_* name (ours is st.mid)
     mid = name,
     x = px >> 4, y = py >> 4,
@@ -169,6 +170,12 @@ local function snapshot()
                  hp = read16(rb + 0xA), on = read8(rb + 0x13) ~= 0 }
     end)(),
   }
+  -- M351: keys unwired at M317, offsets via save_layout.lua. gSaveBlock2
+  -- sits immediately before SaveBlock1 in EWRAM (same ASLR offset).
+  for k, v in pairs(save_layout.extra_keys(read32, read16, read8, sb1, sb1 - save_layout.SB2_SIZE)) do
+    st[k] = v
+  end
+  return st
 end
 
 -- ---- JSON -------------------------------------------------------------------

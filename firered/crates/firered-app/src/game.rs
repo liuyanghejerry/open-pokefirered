@@ -10847,6 +10847,48 @@ mod tests {
         assert_eq!(e.update(&input), Some(()));
     }
 
+    /// M351: the mGBA save-layout table (save_layout.lua) carries the
+    /// decomp-verified offsets the ROM-side trace keys depend on — values
+    /// here are a second transcription from the decomp headers, plus
+    /// layout self-consistency equations.
+    #[test]
+    fn save_layout_table_matches_decomp() {
+        let src = include_str!("../../../tools/mgba/save_layout.lua");
+        let get = |src: &str, name: &str| -> i64 {
+            let mut from = 0;
+            while let Some(i) = src[from..].find(name) {
+                let abs = from + i;
+                let rest = src[abs + name.len()..].trim_start();
+                if rest.starts_with('=') {
+                    let digits = rest[1..].trim_start();
+                    let digits = digits.strip_prefix("0x").unwrap_or(digits);
+                    let hex: String =
+                        digits.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
+                    return i64::from_str_radix(&hex, 16).unwrap();
+                }
+                from = abs + name.len();
+            }
+            panic!("key {name} not found");
+        };
+        // Second-source values (decomp headers).
+        assert_eq!(get(src, "SB2_SIZE"), 0xF24, "SaveBlock2 size (global.h:359)");
+        assert_eq!(get(src, "SB1_SIZE"), 0x3D68, "SaveBlock1 size (global.h:822)");
+        assert_eq!(get(src, "TID"), 0x0A, "playerTrainerId (global.h:332)");
+        assert_eq!(get(src, "LAST_HEAL"), 0x1C, "lastHealLocation (global.h:765)");
+        assert_eq!(get(src, "DAYCARE"), 0x2F80, "daycare (global.h:802)");
+        assert_eq!(get(src, "BOX_NAMES"), 0x8344, "boxNames (storage.h:48)");
+        assert_eq!(get(src, "DAYCARE_MON_SIZE"), 0x8C, "DaycareMon stride");
+        // Self-consistency equations.
+        assert_eq!(get(src, "STORAGE_DELTA"), 0xF24 + 0x3D68);
+        assert_eq!(
+            get(src, "BOX_NAMES"),
+            get(src, "BOXES") + 14 * 30 * get(src, "BOX_MON_SIZE"),
+            "BoxPokemon stride × slots lands on boxNames"
+        );
+        // steps sits after mon(80) + mail(54) + pad(2).
+        assert_eq!(get(src, "DAYCARE_MON_STEPS"), 80 + 54 + 2);
+    }
+
     /// Route 24 mystery trainer: NUGGET first then the fight, and the
     /// POKé FLUTE wakes sleeping party mons (never consumed).
     #[test]

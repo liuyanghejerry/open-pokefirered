@@ -72,10 +72,17 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
   `repel`（VAR_REPEL_STEP_COUNT = 0x4020，vars 基 sb1+0x1000 ×2 字节）、
   `vss`（trainerRematchStepCounter sb1+0x638 低字节，cap 100）、
   `roamer{sp,lv,hp,on}`（struct Roamer sb1+0x30D0：species@8/hp@0xA/
-  level@0xC/active@0x13）。仍未接线：`tid`（SaveBlock2，需
-  gSaveBlock2Ptr 探针）、`pc/boxed`（PokemonStorage BoxPokemon 迭代）、
-  `daycare/lastheal`（字段结构对齐另批）；跨引擎比对仍用
-  `--diff-fields` 选公共子集。基线重生成：`cargo test -- --ignored
+  level@0xC/active@0x13）。
+  **M351 接线余下键**（tools/mgba/save_layout.lua 共享偏移表，trace 与
+  bridge 同步消费）：`tid`（gSaveBlock2 块 = gSaveBlock1 基址 −
+  0xF24（SaveBlock2 size，EWRAM 三块同 ASLR 偏移紧邻排布），playerTrainerId
+  @0x0A）；`pc/boxed`（PokemonStorage @ sb2+0x4C8C：currentBox@0/
+  BoxPokemon[14][30]@4（80 字节/只，boxNames@0x8344 对齐锚定），
+  BoxMon 空槽判 personality==0）；`daycare{sp,steps}`（sb1+0x2F80，
+  DaycareMon 0x8C/只：steps@0x88，species 走 DecryptBoxMon growth 槽）；
+  `lastheal`（sb1+0x1C WarpData mapNum，numeric map id=group*256+num）。
+  `cargo test save_layout_table_matches_decomp` 对表做二次转录校验 +
+  布局自洽等式。跨引擎比对仍可用 `--diff-fields` 选公共子集。基线重生成：`cargo test -- --ignored
   regenerate_golden_traces`（改 st 模式后跑一次并同批提交两个
   assets/golden/*.jsonl）。
 
