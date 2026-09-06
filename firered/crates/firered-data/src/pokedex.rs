@@ -39,6 +39,22 @@ pub struct SpeciesData {
     /// see tools/compare/extract_base_stats.py). FRLG modal value 70.
     #[serde(default = "default_base_friendship")]
     pub base_friendship: u8,
+    /// Breeding egg groups (species_info.h .eggGroups, e.g.
+    /// BULBASAUR = [MONSTER, GRASS]; UNDISCOVERED = cannot breed).
+    #[serde(default = "default_egg_groups")]
+    pub egg_groups: [String; 2],
+    /// eggCycles: steps-per-cycle for hatching (a freshly produced egg
+    /// starts at this count; the counter ticks down per player step).
+    #[serde(default = "default_egg_cycles")]
+    pub egg_cycles: u16,
+}
+
+fn default_egg_groups() -> [String; 2] {
+    ["UNDISCOVERED".to_string(), "UNDISCOVERED".to_string()]
+}
+
+fn default_egg_cycles() -> u16 {
+    120
 }
 
 fn default_genderless() -> u8 {
@@ -96,7 +112,18 @@ pub struct MoveData {
     /// hold-item flinch itself is unwired — data-first).
     #[serde(default)]
     pub kings_rock: bool,
+    /// Raw `.target` bitmask (battle.h MOVE_TARGET_*): 0 selected,
+    /// 1 depends, 2 user-or-selected, 4 random, 8 both foes,
+    /// 16 user, 32 foes-and-ally, 64 opponents-field.
+    #[serde(default)]
+    pub target: u8,
 }
+
+/// MOVE_TARGET_* bit flags (battle.h:59-66).
+pub const TARGET_SELECTED: u8 = 0;
+pub const TARGET_BOTH: u8 = 1 << 3;
+pub const TARGET_USER: u8 = 1 << 4;
+pub const TARGET_FOES_AND_ALLY: u8 = 1 << 5;
 
 // Deserialize target with a private name to avoid clashing with the public one.
 #[derive(Deserialize)]
@@ -444,6 +471,26 @@ mod tests {
         assert_eq!(n.female, Some(true), "all-female species switch case");
         // Max HP is nature-independent and stays pinned.
         assert_eq!(m.max_hp, Mon::new(&d, "MAGNETON", 30, &["THUNDERSHOCK"]).max_hp);
+    }
+
+    /// Breeding data (species_info.h .eggGroups/.eggCycles): the chain
+    /// start for the daycare egg system (M320).
+    #[test]
+    fn egg_breeding_data_matches_decomp() {
+        let d = Pokedex::load();
+        let bul = d.species("BULBASAUR").unwrap();
+        assert_eq!(bul.egg_groups, ["MONSTER".to_string(), "GRASS".to_string()]);
+        assert_eq!(bul.egg_cycles, 20);
+        let mew = d.species("MEW").unwrap();
+        assert_eq!(mew.egg_groups, ["UNDISCOVERED".to_string(), "UNDISCOVERED".to_string()]);
+        assert_eq!(mew.egg_cycles, 120);
+        let ditto = d.species("DITTO").unwrap();
+        assert_eq!(ditto.egg_groups, ["DITTO".to_string(), "DITTO".to_string()]);
+        // Every species carries both fields.
+        for s in &d.species {
+            assert_eq!(s.egg_groups.len(), 2);
+            assert!(s.egg_cycles > 0);
+        }
     }
 
     /// GET_SHINY_VALUE: XOR-fold the OT word against the personality word.

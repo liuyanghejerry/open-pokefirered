@@ -10058,7 +10058,7 @@ mod tests {
         assert_eq!(g.pc_boxes[3].wallpaper, 3, "wallpaper cycles boxId % 4");
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
-        // Open the PC and enter POKéMON STORAGE.
+        // Open the PC and enter POKéMON STORAGE (action list → FIGHT).
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
@@ -11492,7 +11492,9 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        // Slot 0: A on the first move opens the target picker.
+        // Slot 0: A picks FIGHT from the action list, then A on the first
+        // move opens the target picker.
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         {
             let db = g.double_battle.as_ref().unwrap();
@@ -11504,8 +11506,9 @@ mod tests {
         press(&mut g, GbButton::A);
         let db = g.double_battle.as_ref().unwrap();
         assert!(matches!(db.phase, crate::double_battle::DPhase::Choose { slot: 1 }));
-        // Slot 1: A picks the move (target picker), A confirms; the turn
+        // Slot 1: A=FIGHT, A=move (target picker), A=confirm; the turn
         // resolves into message paging.
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         let db = g.double_battle.as_ref().unwrap();
