@@ -245,6 +245,19 @@ impl PcMenu {
         }
     }
 
+    /// Pixel slot for a storage cursor (M346): party rows form a 2x3
+    /// block at the lower left (decomp storage layout), box slots a 6x5
+    /// grid on the right. Returns the top-left of the 16x16 icon cell.
+    fn slot_pos(cursor: usize, party_len: usize) -> (i32, i32) {
+        if cursor < party_len {
+            let i = cursor;
+            (10 + (i % 2) as i32 * 26, 78 + (i / 2) as i32 * 20)
+        } else {
+            let idx = (cursor - party_len).min(29);
+            (68 + (idx % 6) as i32 * 23, 32 + (idx / 6) as i32 * 22)
+        }
+    }
+
     /// Returns false when the player closes the terminal.
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
         match self.page {
@@ -383,6 +396,7 @@ impl PcMenu {
         pc_boxes: &[firered_data::save::PcBox],
         pc_box_cursor: usize,
         pc_items: &firered_data::Bag,
+        icons: &firered_data::IconDb,
     ) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
@@ -406,24 +420,35 @@ impl PcMenu {
             }
             1 => {
                 let b = &pc_boxes[pc_box_cursor];
-                // The box wallpaper strip (M336): the selected wallpaper's
-                // 64-wide sheet tiles across the header band.
+                // Wallpaper fills the whole storage panel (FRLG box
+                // screen); the M336 sheet tiles across it.
                 if let Some(wp) = firered_data::wallpapers::wallpaper(pc_box_cursor as u8 % 16) {
                     let pixels = firered_data::wallpapers::pixels(wp);
-                    let wallpaper_w = wp.w as i32;
-                    for yy in 0..40 {
-                        for xx in 0..SCREEN_W {
-                            let sx = (xx % wallpaper_w) as usize;
-                            let sy = (yy as usize) % wp.h as usize;
-                            let i = ((sy * wp.w as usize) + sx) * 4;
+                    for yy in 8..152 {
+                        for xx in 4..212 {
+                            let sx = (xx as usize) % wp.w as usize;
+                            let sy = ((yy - 8) as usize) % wp.h as usize;
+                            let i = (sy * wp.w as usize + sx) * 4;
                             fb.set_pixel(xx as u32, yy as u32, Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255));
                         }
+                    }
+                }
+                let band = Rgba::rgb(0x28, 0x28, 0x30);
+                // Header band carries the box name; footer band the message.
+                for yy in 8..24 {
+                    for xx in 4..212 {
+                        fb.set_pixel(xx as u32, yy as u32, band);
+                    }
+                }
+                for yy in 138..152 {
+                    for xx in 4..212 {
+                        fb.set_pixel(xx as u32, yy as u32, band);
                     }
                 }
                 crate::battle::draw_text(
                     fb,
                     16,
-                    16,
+                    12,
                     &format!(
                         "{} {}/{}  <{}>",
                         b.name,
@@ -433,22 +458,62 @@ impl PcMenu {
                     ),
                     Rgba::rgb(0xF8, 0xF8, 0xF8),
                 );
-                let start = self.cursor.saturating_sub(6);
-                let mut rows: Vec<String> = party
-                    .iter()
-                    .map(|m| format!("P {} L{}", m.species, m.level))
-                    .collect();
-                rows.extend(
-                    b.mons
-                        .iter()
-                        .map(|m| format!("B {} L{}", m.species, m.level)),
-                );
-                for (j, r) in rows.iter().enumerate().skip(start).take(7) {
-                    crate::battle::draw_text(fb, 20 + 8, 40 + (j - start) as i32 * 16, r, ink);
+                // Recessed 1px frames around all 30 storage slots (6x5)
+                // and the party slots (2x3).
+                let slot_frame = Rgba::rgb(0x40, 0x40, 0x48);
+                for idx in 0..firered_data::save::PC_BOX_CAPACITY {
+                    let (gx, gy) = Self::slot_pos(party.len() + idx, party.len());
+                    for p in 0..18 {
+                        fb.set_pixel((gx - 1 + p) as u32, (gy - 1) as u32, slot_frame);
+                        fb.set_pixel((gx - 1 + p) as u32, (gy + 16) as u32, slot_frame);
+                        fb.set_pixel((gx - 1) as u32, (gy - 1 + p) as u32, slot_frame);
+                        fb.set_pixel((gx + 16) as u32, (gy - 1 + p) as u32, slot_frame);
+                    }
                 }
-                let cy = 40 + (self.cursor - start) as i32 * 16;
-                crate::battle::draw_cursor(fb, 10, cy);
-                crate::battle::draw_text(fb, 16, 136, &self.message, ink);
+                // Half-sampled 16x16 mon icons (Unown picks its letter
+                // form, mirroring the party page).
+                let draw_icon = |fb: &mut FrameBuffer, m: &firered_data::Mon, gx: i32, gy: i32| {
+                    let icon = if m.species == "UNOWN" {
+                        firered_data::icons::IconDb::unown_icon(firered_data::unown::unown_letter(
+                            m.personality,
+                        ))
+                    } else {
+                        icons.icon(&m.species)
+                    };
+                    if let Some(icon) = icon {
+                        for y in 0..16i32 {
+                            for x in 0..16i32 {
+                                let i = ((y as usize) * 2 * 32 + (x as usize) * 2) * 4;
+                                let px = &icon[i..i + 4];
+                                if px[3] != 0 {
+                                    fb.set_pixel(
+                                        (gx + x) as u32,
+                                        (gy + y) as u32,
+                                        Rgba::new(px[0], px[1], px[2], 255),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                };
+                for (i, m) in party.iter().enumerate() {
+                    let (gx, gy) = Self::slot_pos(i, party.len());
+                    draw_icon(fb, m, gx, gy);
+                }
+                for (i, m) in b.mons.iter().enumerate() {
+                    let (gx, gy) = Self::slot_pos(party.len() + i, party.len());
+                    draw_icon(fb, m, gx, gy);
+                }
+                // Selection frame around the active slot.
+                let (cx, cy) = Self::slot_pos(self.cursor, party.len());
+                let sel = Rgba::rgb(0xF8, 0xD0, 0x20);
+                for p in 0..18 {
+                    fb.set_pixel((cx - 1 + p) as u32, (cy - 1) as u32, sel);
+                    fb.set_pixel((cx - 1 + p) as u32, (cy + 16) as u32, sel);
+                    fb.set_pixel((cx - 1) as u32, (cy - 1 + p) as u32, sel);
+                    fb.set_pixel((cx + 16) as u32, (cy - 1 + p) as u32, sel);
+                }
+                crate::battle::draw_text(fb, 16, 140, &self.message, Rgba::rgb(0xF8, 0xF8, 0xF8));
             }
             2 => {
                 crate::battle::draw_text(fb, 16, 16, "ITEM STORAGE", ink);
@@ -12028,6 +12093,74 @@ mod tests {
         let _ = &mut fbs;
     }
 
+    /// M346: storage slot positions — party rows form a 2x3 block at the
+    /// lower left, box slots a 6x5 grid on the right.
+    #[test]
+    fn pc_slot_positions() {
+        // Party block: 2 columns x 3 rows starting at (10, 78).
+        assert_eq!(PcMenu::slot_pos(0, 3), (10, 78));
+        assert_eq!(PcMenu::slot_pos(1, 3), (36, 78));
+        // With a full party, cursor 5 is still the party block's last row.
+        assert_eq!(PcMenu::slot_pos(5, 6), (36, 118));
+        // Box grid: 6 columns x 5 rows starting at (68, 32).
+        assert_eq!(PcMenu::slot_pos(3, 3), (68, 32));
+        assert_eq!(PcMenu::slot_pos(8, 3), (183, 32));
+        assert_eq!(PcMenu::slot_pos(32, 3), (183, 120));
+    }
+
+    /// M346: the storage page is a graphical box — wallpaper fills the
+    /// panel, box slots carry half-sampled mon icons, and the selection
+    /// frame sits on the mapped slot.
+    #[test]
+    fn pc_box_grid_renders() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let fb = || {
+            FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            )
+        };
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // storage page
+        // Deposit the first party member into box slot 0.
+        let m = g.party[0].clone();
+        g.pc_boxes[0].mons.insert(0, m);
+        // Frame A: with the box mon. Frame B: slot empty.
+        let mut fa = fb();
+        g.draw(&mut fa);
+        g.pc_boxes[0].mons.clear();
+        let mut fb2 = fb();
+        g.draw(&mut fb2);
+        // Slot 0 (68,32)..(84,48): the two frames differ inside it.
+        let mut diff = 0u32;
+        for y in 32..48usize {
+            for x in 68..84usize {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                if fa.data[i..i + 4] != fb2.data[i..i + 4] {
+                    diff += 1;
+                }
+            }
+        }
+        assert!(diff > 16, "box slot 0 draws an icon ({diff} px differ)");
+        // Wallpaper fills the panel: a mid-panel pixel is not the band
+        // colour and not black.
+        let i = (60 * SCREEN_W as usize + 100) * 4;
+        let px = [fa.data[i], fa.data[i + 1], fa.data[i + 2]];
+        assert!(
+            px != [0x28, 0x28, 0x30] && px != [0, 0, 0],
+            "wallpaper fills the panel ({px:?})"
+        );
+        // Selection frame (yellow) on the party slot 0 at (10, 78).
+        let si = ((78 - 1) * SCREEN_W as usize + (10 - 1)) * 4;
+        assert_eq!(
+            [fa.data[si], fa.data[si + 1], fa.data[si + 2]],
+            [0xF8, 0xD0, 0x20],
+            "selection frame on the mapped slot"
+        );
+    }
+
     /// M326: a Trainer Tower DOUBLE floor routes into the doubles engine
     /// and victory settles the tower (prize + floor advance).
     #[test]
@@ -17494,6 +17627,7 @@ impl GameLoop for FireRedGame {
                 &self.pc_boxes,
                 self.pc_box_cursor,
                 &self.pc_items,
+                &self.icons,
             );
             return;
         }
