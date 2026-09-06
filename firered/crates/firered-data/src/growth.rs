@@ -513,6 +513,20 @@ mod tests {
         assert_eq!(g.exp_for_level("RATTATA", 10), 1000);
     }
 
+    /// The stat formulas weight the IV term single-weighted —
+    /// `(2B + IV + EV/4) * L / 100 + 5` (pokemon.c CalculateMonStats).
+    /// GAP row 1's regression lock: the M292-audit form `2*(base+iv)` would
+    /// yield 13 here instead of 11.
+    #[test]
+    fn stat_formulas_weight_iv_once() {
+        // CHARMANDER atk base 52, level 5, IV 31: (104+31)*5/100 + 5 = 11.
+        assert_eq!(stat_other_full(52, 5, 31, 0, 0, 0), 11);
+        // EV/4 floors into the same sum: EV 100 → +25 → (104+31+25)=160*5/100+5 = 13.
+        assert_eq!(stat_other_full(52, 5, 31, 100, 0, 0), 13);
+        // HP: (2B + IV) * L / 100 + L + 10 → (78+31)*5/100 + 5 + 10 = 20.
+        assert_eq!(stat_hp_full(39, 5, 31, 0), 20);
+    }
+
     #[test]
     fn erratic_fluctuating_curves_match_decomp() {
         // Spot values evaluated with the C macro semantics from
