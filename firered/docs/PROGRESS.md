@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M318 GAP 记录核销 + 回归锁）**：318 个里程碑，
-465 测试全绿（app 352 + data 113），release 构建零警告。全面差距审计见
+**当前状态（M319 双打骨架可玩）**：319 个里程碑，
+474 测试全绿（app 361 + data 113），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -29,7 +29,10 @@ credits/diploma 模式位，金轨迹基线纯增量重生成），双打数据�
 trainers.json 全量提取 .doubleBattle 旗标（33 行，battle_main.c:1556）；M318 对照反编译逐条复核 GAP 🐛 行——
 IV 公式/六经验曲线/MASTER_BALL 必捕/饲养院步数累加在 M295+ 均已修对
 （审计文本过时），补 stat_formulas_weight_iv_once 判别锁并核销四行
-🐛 记录。dotzuki 三件套 0.1.1 →
+🐛 记录；M319 双打骨架——double_battle.rs 双方各两只/优先级速度回合
+序/目标选择重定向/EQ 全场面+盟友半伤/HELPING_HAND ×15/10/板凳换入/
+胜负经验奖金，Route12 GIA&JES 接入（trainerbattle_double）。dotzuki
+三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264

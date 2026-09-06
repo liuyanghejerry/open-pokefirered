@@ -33,7 +33,7 @@
 | 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
 | 7 | 捕获 | ✅（M318 复核） | MASTER_BALL 必捕分支在（battle.rs:5315，battle_script_commands.c:9607 语义；master_ball_always_catches 以 MEWTWO 满血钉住）；NET30/NEST/REPEAT30/TIMER 条件球在 conditional_ball_bonus 且有测试（DIVE 在 FRLG 无水下图，正确性退化为 ×1）；四基础球 bonus 正确。原 ⚠️ 为过时审计记录 |
 | 8 | AI | ⚠️（M309-310 对齐） | 三旗机制对齐（643 普通 CHECK_BAD_MOVE、99 强训家加 TRY_TO_FAINT/CHECK_VIABILITY）；嗑药（<1/4 血/FULL_HEAL 解状态，占回合）+ 被抵抗换人（CHECK_VIABILITY counter）；分数制抖动与完整 ShouldSwitch 换人策略仍简化 |
-| 9 | 双打对战 | 🚧 数据层就绪（M317） | `.doubleBattle` 旗标全量提取入 trainers.json（TrainerData.double_battle，33 行与 trainers.h 一一对照，读取点 battle_main.c:1556）；**引擎骨架缺**——双方各两只、同回合速度序、目标选择、EARTHQUAKE/HELPING_HAND 面语义（现 plan_turn 为 1v1 全量模拟，双打需逐槽位状态重构） |
+| 9 | 双打对战 | ⚠️ 骨架可玩（M319） | double_battle.rs：双方各两只、优先级→速度→掷币回合序（GetWhoStrikesFirst 语义）、目标选择+濒死重定向、EARTHQUAKE 类全场面（盟友半伤/飞行免疫）+ HELPING_HAND ×15/10、状态子集（TW/SLP/PSN 系）、毒/烧残伤、板凳换入、胜负/经验/奖金/战败记录全链；Route12 GIA&JES（trainerbattle_double 唯一原作触发点）已接 NPC；**骨架简化**——非伤害非状态招式占位 no-op、无会心/持物/特性/手动替换/双打 AI 深化；单打引擎 plan_turn 未动 |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
 | 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
 | 12 | 经验结算 | ✅（M295 全量） | grant_exp_from_foes 复刻 Cmd_getexp：base expYield×L/7 → 存活参与平分（sent_in 逐换人追踪）→ EXP SHARE 存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→ LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）；trainer 战逐敌 exp 日志（此前只结算最后一只）；捕获无经验（Gen3 球脚本无 GiveExp）；濒死/100 级不参与 |
