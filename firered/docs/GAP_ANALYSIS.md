@@ -85,7 +85,7 @@
 | 17 | pokerus / 捕获球标记 / 昵称 | ❌ | Mon 无 ball/nickname 字段；原作 summary 显示捕获球 |
 | 18 | 性别判定 | ✅（M311） | 野生/赠宠/漫游按 GetGenderFromSpeciesAndPersonality 逐体随机（genderRatio > personality&0xFF → ♀；0xFE 全♀/0xFF 无性别）；构建器路径保留 ≥128 确定性近似 |
 | 19 | 能力公式 | ⚠️ | HP/其他基础式 + nature ±10% + EV/4（M297）与原作一致；IV 项见第 1 条 bug |
-| 20 | Deoxys 攻击形态 / Unown 字母 | ✅ / ❌（已记录） | — |
+| 20 | Deoxys 攻击形态 / Unown 字母 | ✅（M316） | Deoxys ATTACK 形态 ✅；**Unown 字母系 ✅**——GET_UNOWN_LETTER 宏逐位复刻（28 形态 %28）、sUnownLetterSlots 7 房间×12 槽字母池全量、野生 UNOWN 按房 rejection 掷全 32 位词（GenerateUnownPersonalityByLetter）；字母→精灵图/图鉴形态位挂账表现层 |
 
 ## 4. UI / 元系统 / 小游戏域
 
@@ -197,7 +197,7 @@
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**
-联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母系（M311 personality 字段已就绪，剩字母-词映射 GenerateUnownPersonalityByLetter）。
+联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母→精灵图/图鉴形态位（机制 M316 已闭环，剩显示素材）。
 
 ## 7. 审计附注
 

@@ -4206,6 +4206,23 @@ impl FireRedGame {
         } else {
             Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
         };
+        // GenerateWildMon (wild_encounter.c:231): UNOWN skips the nature
+        // targeting — its word is rejection-rolled against the Tanoby
+        // chamber's letter pool (GenerateUnownPersonalityByLetter).
+        if species == "UNOWN" {
+            if let Some(chamber) = firered_data::unown::chamber_of_map(self.map.name()) {
+                let personality =
+                    firered_data::unown::roll_unown_personality(chamber, &mut self.rng);
+                b.enemy.apply_personality(personality, &self.pokedex);
+                b.enemy.ot_id = self.trainer_id;
+                b.enemy.shiny = b.enemy.shiny_value() < 8;
+                b.bag = self.bag.clone();
+                b.anim_on = self.battle_anim;
+                b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
+                self.battle = Some(b);
+                return;
+            }
+        }
         // GenerateWildMon (wild_encounter.c:226): CreateMonWithNature
         // draws the target nature (Random() % NUM_NATURES), then rolls
         // the personality word until it matches (nature = personality %
@@ -11270,6 +11287,31 @@ mod tests {
             }
         }
         assert_eq!(rolled, Some(("UNOWN".to_string(), 25)));
+    }
+
+    /// M316: wild UNOWN rejection-rolls its personality word against the
+    /// chamber's letter pool (GenerateUnownPersonalityByLetter,
+    /// wild_encounter.c:243) — Monean yields A (11/12) or ? (1/12) only,
+    /// in a full-width word with the live shiny check.
+    #[test]
+    fn unown_wild_letter_matches_chamber_pool() {
+        let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber", 10, 3);
+        g.story_flags.push("tanoby_unlocked".into());
+        g.pending_encounter = Some(("UNOWN".to_string(), 25));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        let b = g.battle.as_ref().expect("unown battle");
+        assert_eq!(b.enemy.species, "UNOWN");
+        let letter = firered_data::unown::unown_letter(b.enemy.personality);
+        assert!(
+            matches!(letter, 0 | 27),
+            "letter {} outside the Monean pool",
+            letter
+        );
+        assert!(b.enemy.personality > 0xFFFF, "full-width word");
+        assert_eq!(b.enemy.nature as u32, b.enemy.personality % 25);
     }
 
     /// Tanoby Key (§4.6): the seven stones are switches; pressing all
