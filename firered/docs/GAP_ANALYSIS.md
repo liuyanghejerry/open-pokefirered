@@ -31,7 +31,7 @@
 | 4 | 天气（晴雨沙雹/5回合/WEATHER_BALL） | ✅ | 缺 FORECAST（飘浮球变形）、CLOUD_NINE/AIR_LOCK 无效化 |
 | 5 | 特性系统 | ✅（M298 补面 →42/76） | 本轮新增 11 个高影响特性：WONDER_GUARD（非克属全挡）、SPEED_BOOST（回合末+1速）、TRUANT（隔回合行动）、INNER_FOCUS（防畏缩）、PRESSURE（PP 消耗×2）、ROUGH_SKIN（接触 1/8 反伤）、POISON_POINT（接触 30% 毒）、EFFECT_SPORE（30% 三选一状态）、WATER/VOLT_ABSORB（1/4 治疗形态，接 M286 免疫）、LIGHTNING_ROD（单体吸电 +1 特攻）、ARENA_TRAP/SHADOW_TAG/MAGNET_PULL（逃跑三封锁，CanEscapeWildMon）+ LEFTOVERS 1/16 回合末回复 |
 | 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
-| 7 | 捕获 | ⚠️ 公式对/球表残 | **MASTER_BALL 无必捕分支且 items.json 无其 ball_bonus → unwrap_or(10) 当普通球**；NET/DIVE/NEST/REPEAT/TIMER 条件球无修正（原作 ×1.5-3）。POKE/GREAT/ULTRA/SAFARI 四球 bonus 正确 |
+| 7 | 捕获 | ✅（M318 复核） | MASTER_BALL 必捕分支在（battle.rs:5315，battle_script_commands.c:9607 语义；master_ball_always_catches 以 MEWTWO 满血钉住）；NET30/NEST/REPEAT30/TIMER 条件球在 conditional_ball_bonus 且有测试（DIVE 在 FRLG 无水下图，正确性退化为 ×1）；四基础球 bonus 正确。原 ⚠️ 为过时审计记录 |
 | 8 | AI | ⚠️（M309-310 对齐） | 三旗机制对齐（643 普通 CHECK_BAD_MOVE、99 强训家加 TRY_TO_FAINT/CHECK_VIABILITY）；嗑药（<1/4 血/FULL_HEAL 解状态，占回合）+ 被抵抗换人（CHECK_VIABILITY counter）；分数制抖动与完整 ShouldSwitch 换人策略仍简化 |
 | 9 | 双打对战 | 🚧 数据层就绪（M317） | `.doubleBattle` 旗标全量提取入 trainers.json（TrainerData.double_battle，33 行与 trainers.h 一一对照，读取点 battle_main.c:1556）；**引擎骨架缺**——双方各两只、同回合速度序、目标选择、EARTHQUAKE/HELPING_HAND 面语义（现 plan_turn 为 1v1 全量模拟，双打需逐槽位状态重构） |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
@@ -66,14 +66,14 @@
 
 | # | 机制 | 状态 | 备注 |
 |---|------|------|------|
-| 1 | **IV 公式** | 🐛 **bug（新发现）** | growth.rs:190-196 `2*(base+iv)*L/100` 把 IV 项加倍；原作 `(2B+IV)*L/100`。IV31 与 IV0 差值为原作 2 倍 |
+| 1 | **IV 公式** | ✅（M318 复核） | M297 重写后即正确：`(2B + IV + EV/4) * L / 100 + 5`（stat_other_full/stat_hp_full，growth.rs:424-435）；M318 补 IV>0 精确判别测试 stat_formulas_weight_iv_once（IV31 LV5=11，审计的加倍式会给 13）。原 🐛 为 M292 审计对旧代码行的过时记录 |
 | 2 | IV 持久化 | ❌ | IV 只在生成时用一次，不入存档、不可查；Hidden Power 固定 60 |
 | 3 | **EV 努力** | ✅（M297） | pokedex.json 新增 ev_yield 6 列（species_info.h evYield_* 提取，386 只全量）；Mon.evs 持久化；MonGainEVs 复刻（每受验者全额、MACHO_BRACE ×2、255/510 上限、Pokerus 无系统豁免）；公式 EV/4 项进 recalc_stats；六维他命 +10（物品上限 100，EV_ITEM_RAISE_LIMIT）并即时重算 |
 | 4 | **性格 natures** | ✅ 机制（M297/M311） | Mon.nature 字段 + sNatureStatTable 25×5 原表 + ModifyStatByNature（×110/90）进 recalc_stats（HP 豁免）；M311 起野生/赠宠/漫游 Mon 的 personality 由 rng 掷真 32 位词（CreateMonWithNature 目标性格重摇），nature=personality%25 真随机；构建器路径保留 IV 派生确定性供测试；口味/招式联动未做 |
-| 5 | **经验曲线** | 🐛 **bug（新发现）** | growth.rs:61 `_ => n³`：ERRATIC（6 种公式段）与 FLUCTUATING 退化 Medium-Fast，28 个物种升级需求错 |
+| 5 | **经验曲线** | ✅（M318 复核） | M297 重写后六曲线全部落地（exp_for_growth growth.rs:78-115），与 experience_tables.h 宏逐段一致（含 ERRATIC 四段/FLUCTUATING ≤36 边界、整数除法顺序）；erratic_fluctuating_curves_match_decomp 测试钉住分段边界值。原 🐛 为过时审计记录 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
-| 8 | 饲养院/孵蛋 | 🐛 大部分缺失 | **daycare.steps 从不累加（寄养永不升级，已亲证仅存取与测试赋值）**；无 2 槽、无产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（Gen3 事实：遗传 3 条 IV，daycare.c:791-811）、eggCycles 步数孵化（数据已提取未用） |
+| 8 | 饲养院/孵蛋 | ⚠️ 单槽闭环/产蛋缺 | 步数累加已在（on_step 每步 +1，取回按 daycare.c:520 折算升级——原"从不累加"为过时审计）；仍缺：2 槽、产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（daycare.c:791-811）、eggCycles 步数孵化（ShouldEggHatch 每 255 步） |
 | 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；亲密度进化 ✅（M295）；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5 |
 | 10 | PC 储藏盒 | ✅（M313） | **14 盒 × 30**（PokemonStorage TOTAL_BOXES_COUNT/IN_BOX_COUNT）；默认盒名 BOX1..BOX14 + 壁纸 boxId%4（InitPokemonStorage）；Left/Right 切盒、满盒拒收（TryStorePartyMonInBox 空位语义）、SELECT 释放（图鉴 caught 记录保留）；旧档扁平 30 格自动迁入 BOX0；盒名改名/summary/壁纸图形挂账 |
 | 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |
@@ -194,7 +194,7 @@
 18. ⚠️ VS Seeker ✅（M301）+ Fame Checker ✅（M306）+ Teachy TV ✅（M309：
     教学老人剧情后一次性授予 got_teachy_tv/TEACHY_TV，lane 与 NPC 双入口）；
     Trainer Tower 挑战挂账
-19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
+19. ✅ Diploma 全屏证书（M315：KANTO 标题 + HasAllMons NATIONAL 升级）；✅ Credits 滚屏（M314，42 页职员表）；双打引擎骨架/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**
 联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母→精灵图/图鉴形态位（机制 M316 已闭环，剩显示素材）。
