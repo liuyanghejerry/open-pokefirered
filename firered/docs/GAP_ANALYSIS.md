@@ -87,7 +87,7 @@
 | 17 | pokerus / 捕获球标记 / 昵称 | ❌ | Mon 无 ball/nickname 字段；原作 summary 显示捕获球 |
 | 18 | 性别判定 | ✅（M311） | 野生/赠宠/漫游按 GetGenderFromSpeciesAndPersonality 逐体随机（genderRatio > personality&0xFF → ♀；0xFE 全♀/0xFF 无性别）；构建器路径保留 ≥128 确定性近似 |
 | 19 | 能力公式 | ⚠️ | HP/其他基础式 + nature ±10% + EV/4（M297）与原作一致；IV 项见第 1 条 bug |
-| 20 | Deoxys 攻击形态 / Unown 字母 | ✅（M316） | Deoxys ATTACK 形态 ✅；**Unown 字母系 ✅**——GET_UNOWN_LETTER 宏逐位复刻（28 形态 %28）、sUnownLetterSlots 7 房间×12 槽字母池全量、野生 UNOWN 按房 rejection 掷全 32 位词（GenerateUnownPersonalityByLetter）；字母→**显示映射已接线（M334）**——战斗面板物种名按个性词字母渲染 "UNOWN-A" 后缀（unown.rs display_suffix）；ROM 分形态精灵图未提取（需 converter 升级，表现层挂账） |
+| 20 | Deoxys 攻击形态 / Unown 字母 | ✅（M316） | Deoxys ATTACK 形态 ✅；**Unown 字母系 ✅**——GET_UNOWN_LETTER 宏逐位复刻（28 形态 %28）、sUnownLetterSlots 7 房间×12 槽字母池全量、野生 UNOWN 按房 rejection 掷全 32 位词（GenerateUnownPersonalityByLetter）；字母→**显示映射已接线（M334/M335）**——战斗面板物种名按个性词字母渲染 "UNOWN-A" 后缀（unown.rs display_suffix）；**28 形态图标提取完成**——graphics/pokemon/unown/<letter>/icon.png 顶帧全量入 assets/unown_icons.bin（icons.rs IconDb::unown_icon），party 菜单图标按个性词字母选形态；ROM 分形态战斗正面贴图未提取（front.png 64×64，需战斗精灵管线，表现层挂账） |
 
 ## 4. UI / 元系统 / 小游戏域
 
