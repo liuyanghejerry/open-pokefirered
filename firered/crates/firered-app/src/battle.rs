@@ -5669,7 +5669,13 @@ impl Battle {
             eff_tint(true),
             border,
         );
-        draw_text(fb, 8, 10, &self.enemy.species, ink);
+        let foe_label = firered_data::unown::display_suffix(
+            &self.enemy.species,
+            self.enemy.personality,
+        )
+        .map(|suffix| format!("{}{suffix}", self.enemy.species))
+        .unwrap_or_else(|| self.enemy.species.clone());
+        draw_text(fb, 8, 10, &foe_label, ink);
         if self.enemy.shiny {
             draw_text(
                 fb,
