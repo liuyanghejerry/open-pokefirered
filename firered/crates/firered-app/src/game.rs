@@ -227,6 +227,8 @@ pub(crate) struct PcMenu {
     message: String,
     /// START-toggled summary overlay (decomp INFO panel).
     summary: bool,
+    /// Active free-text naming keyboard (SELECT on the storage page).
+    renaming: Option<NameEntry>,
 }
 
 impl PcMenu {
@@ -236,6 +238,7 @@ impl PcMenu {
             cursor: 0,
             message: "Welcome to the POKéMON PC!".into(),
             summary: false,
+            renaming: None,
         }
     }
 
@@ -291,6 +294,21 @@ impl PcMenu {
             }
             1 => {
                 let party_len = game.party.len();
+                // The naming keyboard is modal while open (M349).
+                if self.renaming.is_some() {
+                    let confirmed =
+                        self.renaming.as_mut().unwrap().update(input).is_some();
+                    if confirmed {
+                        let typed =
+                            self.renaming.as_ref().unwrap().name().trim().to_string();
+                        if !typed.is_empty() {
+                            game.pc_boxes[game.pc_box_cursor].name = typed.clone();
+                            self.message = format!("The box was named {typed}!");
+                        }
+                        self.renaming = None;
+                    }
+                    return true;
+                }
                 // START toggles the summary panel (decomp INFO); RELEASE
                 // lives inside it — gone for good, the dex record stays.
                 if input.is_just_pressed(GbButton::Start) {
@@ -315,25 +333,12 @@ impl PcMenu {
                     }
                     return true;
                 }
-                // SELECT cycles the box name through the wallpaper names
-                // (FRLG gPCText_*; free-text entry stays a display挂账).
+                // SELECT opens the free-text naming keyboard (M349),
+                // pre-filled with the current box name.
                 if input.is_just_pressed(GbButton::Select) {
-                    let target = &mut game.pc_boxes[game.pc_box_cursor];
-                    let count = (0..=u8::MAX)
-                        .take_while(|&i| firered_data::wallpapers::wallpaper(i).is_some())
-                        .count() as u8;
-                    let start = (0..count)
-                        .find(|&i| {
-                            firered_data::wallpapers::wallpaper(i)
-                                .map(|w| w.name.to_uppercase() == target.name)
-                                .unwrap_or(false)
-                        })
-                        .map(|i| (i as u8 + 1) % count)
-                        .unwrap_or(0);
-                    if let Some(w) = firered_data::wallpapers::wallpaper(start) {
-                        target.name = w.name.to_uppercase();
-                        self.message = format!("Box renamed to {}!", target.name);
-                    }
+                    self.renaming = Some(NameEntry::new_box(
+                        &game.pc_boxes[game.pc_box_cursor].name,
+                    ));
                 }
                 // Grid navigation (M347): the party rows form a 2x3 block,
                 // box slots a 6x5 grid; Left/Right on the grid's outer
@@ -474,6 +479,10 @@ impl PcMenu {
         pc_items: &firered_data::Bag,
         icons: &firered_data::IconDb,
     ) {
+        if let Some(entry) = &self.renaming {
+            entry.draw(fb);
+            return;
+        }
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
@@ -1165,6 +1174,10 @@ pub(crate) struct NameEntry {
     page: usize,
     name: String,
     rival: bool,
+    /// Prompt line ("YOUR NAME?" etc.).
+    title: String,
+    /// Character cap (7 for player/rival names, 8 for box names).
+    max: usize,
 }
 
 /// Keyboard pages in decomp order (sKeyboardChars): rows are padded to the
@@ -1189,7 +1202,26 @@ const NAME_MAX: usize = 7;
 
 impl NameEntry {
     pub fn new(rival: bool) -> Self {
-        Self { row: 0, col: 0, page: 0, name: String::new(), rival }
+        let title = if rival { "RIVAL NAME?" } else { "YOUR NAME?" };
+        Self {
+            row: 0,
+            col: 0,
+            page: 0,
+            name: String::new(),
+            rival,
+            title: title.into(),
+            max: NAME_MAX,
+        }
+    }
+
+    /// Box-naming variant (M349): pre-filled with the current box name
+    /// and capped at 8 characters (decomp BOX_NAME_LENGTH).
+    pub(crate) fn new_box(initial: &str) -> Self {
+        let mut e = Self::new(false);
+        e.title = "BOX NAME?".into();
+        e.max = 8;
+        e.name = initial.chars().take(8).collect();
+        e
     }
 
     /// Whether this entry names the rival (vs the player).
@@ -1256,7 +1288,7 @@ impl NameEntry {
                 };
             }
             let ch = KB_PAGES[self.page][self.row].as_bytes()[self.col] as char;
-            if ch != ' ' && self.name.chars().count() < NAME_MAX {
+            if ch != ' ' && self.name.chars().count() < self.max {
                 self.name.push(ch);
             }
         }
@@ -1275,8 +1307,7 @@ impl NameEntry {
             }
         }
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
-        let title = if self.rival { "RIVAL NAME?" } else { "YOUR NAME?" };
-        crate::battle::draw_text(fb, 12, 8, title, ink);
+        crate::battle::draw_text(fb, 12, 8, &self.title, ink);
         let shown = if self.name.is_empty() { self.default_name() } else { &self.name };
         crate::battle::draw_text(fb, 12, 28, shown, ink);
         for (r, row) in KB_PAGES[self.page].iter().enumerate() {
@@ -10664,14 +10695,38 @@ mod tests {
             firered_data::save::PC_BOX_CAPACITY,
             "full-box deposit is refused"
         );
-        // SELECT cycles the box name through the FRLG wallpaper names.
+        // SELECT opens the free-text naming keyboard (M349); type
+        // "MEADOW" key by key and confirm with END.
         press(&mut g, GbButton::Select);
-        assert_eq!(
-            g.pc_boxes[2].name, "FOREST",
-            "unrecognised name → first wallpaper name"
+        assert!(
+            g.pc_menu.as_ref().unwrap().renaming.is_some(),
+            "naming keyboard opens"
         );
-        press(&mut g, GbButton::Select);
-        assert_eq!(g.pc_boxes[2].name, "CITY");
+        // Clear the pre-filled "BOX3" first (DEL is the action row).
+        for _ in 0..4 {
+            {
+                let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
+                e.row = 4;
+                e.col = 1;
+            }
+            press(&mut g, GbButton::A);
+        }
+        for (row, col) in [(2usize, 0usize), (0, 4), (0, 0), (0, 3), (2, 2), (3, 3)] {
+            {
+                let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
+                e.row = row;
+                e.col = col;
+            }
+            press(&mut g, GbButton::A);
+        }
+        {
+            let e = g.pc_menu.as_mut().unwrap().renaming.as_mut().unwrap();
+            e.row = 4;
+            e.col = 2; // END
+        }
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_boxes[2].name, "MEADOW", "free-text rename applied");
+        assert!(g.pc_menu.as_ref().unwrap().renaming.is_none(), "keyboard closes");
         // Release: START opens the summary, SELECT releases the boxed
         // mon for good (the dex record stays).
         g.pc_box_cursor = 0;
@@ -10750,6 +10805,46 @@ mod tests {
             })
             .count();
         assert!(non_panel < 144, "summary panel covers the wallpaper");
+    }
+
+    /// M349: the box-naming keyboard — pre-filled with the current name,
+    /// capped at 8 chars, DEL pops, and END/empty confirms nothing.
+    #[test]
+    fn box_name_entry_keyboard() {
+        let mut e = NameEntry::new_box("BOX3");
+        assert_eq!(e.name(), "BOX3", "pre-filled with the current name");
+        // Type L-O: L(1,2) L(1,2) O(1,5) on the upper page → BOX3LOLOL?
+        // H(1,1) E(0,4) L(1,5) L(1,5) O(2,2).
+        let mut type_key = |e: &mut NameEntry, row: usize, col: usize| {
+            let mut input = InputState::new();
+            input.begin_frame();
+            input.press(GbButton::A);
+            e.row = row;
+            e.col = col;
+            assert_eq!(e.update(&input), None);
+        };
+        type_key(&mut e, 1, 1);
+        type_key(&mut e, 0, 4);
+        type_key(&mut e, 1, 5);
+        type_key(&mut e, 1, 5);
+        // "BOX3" + "HELLO" would be 9 chars: the final O is refused by
+        // the 8-char cap (decomp BOX_NAME_LENGTH).
+        type_key(&mut e, 1, 5);
+        assert_eq!(e.name(), "BOX3HELL");
+        assert_eq!(e.name().chars().count(), 8);
+        // DEL pops; END confirms what is left.
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        e.row = 4;
+        e.col = 1;
+        assert_eq!(e.update(&input), None);
+        assert_eq!(e.name(), "BOX3HEL");
+        e.col = 2; // END
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        assert_eq!(e.update(&input), Some(()));
     }
 
     /// Route 24 mystery trainer: NUGGET first then the fight, and the
