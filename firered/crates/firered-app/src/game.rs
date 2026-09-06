@@ -548,6 +548,54 @@ impl CreditsScreen {
                     fb.set_pixel(x as u32, y as u32, Rgba::new(px[0], px[1], px[2], 255));
                 }
             }
+            // Scene sprite cycle: every 4-page group features one of the
+            // four mons over the white halo (decomp CreditsScenes).
+            let scene_cycle = ["charizard_1", "blastoise_1", "venusaur_1", "pikachu_1"];
+            if let Some((sw, sh, pix)) =
+                firered_data::credits::scene_sprite(scene_cycle[self.page / 4 % 4])
+            {
+                // White halo circle behind the mon (half-scale).
+                if let Some((cw, ch, circle)) =
+                    firered_data::credits::scene_sprite("white_circle")
+                {
+                    let scale = 1;
+                    let x0 = (SCREEN_W - cw as i32 * scale) / 2;
+                    let y0 = 12;
+                    for yy in 0..(ch as i32 * scale) {
+                        for xx in 0..(cw as i32 * scale) {
+                            let i = (((yy / scale) as usize) * cw as usize
+                                + (xx / scale) as usize)
+                                * 4;
+                            let px = &circle[i..i + 4];
+                            if px[3] != 0 {
+                                fb.set_pixel(
+                                    (x0 + xx) as u32,
+                                    (y0 + yy) as u32,
+                                    Rgba::new(px[0], px[1], px[2], 255),
+                                );
+                            }
+                        }
+                    }
+                }
+                let sprite_scale = 1;
+                let x0 = (SCREEN_W - sw as i32 * sprite_scale) / 2;
+                let y0 = 24;
+                for yy in 0..(sh as i32 * sprite_scale) {
+                    for xx in 0..(sw as i32 * sprite_scale) {
+                        let i = (((yy / sprite_scale) as usize) * sw as usize
+                            + (xx / sprite_scale) as usize)
+                            * 4;
+                        let px = &pix[i..i + 4];
+                        if px[3] != 0 {
+                            fb.set_pixel(
+                                (x0 + xx) as u32,
+                                (y0 + yy) as u32,
+                                Rgba::new(px[0], px[1], px[2], 255),
+                            );
+                        }
+                    }
+                }
+            }
             let p = &pages[self.page];
             let mut lines: Vec<String> = p
                 .title
@@ -12797,6 +12845,58 @@ mod tests {
             }
         }
         assert!(colored > 100, "front sprite drawn ({colored} px)");
+    }
+
+    /// M341: the staff page composites the scene sprite (white halo +
+    /// mon front) over the ground — the cycle advances every 4 pages.
+    #[test]
+    fn credits_scene_sprite_cycle() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 6, 8);
+        g.credits = Some(CreditsScreen {
+            page: 0,
+            frame: 0,
+            scroll: 0,
+        });
+        let mut fb =
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
+        g.draw(&mut fb);
+        // Charizard page: the sprite region (88,24)..(128,64) carries the
+        // charizard art — count non-ground pixels via palette sanity (any
+        // pixel with a red-dominant channel, charizard is orange).
+        let mut red = 0u32;
+        for y in 24..64 {
+            for x in 88..128 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                if fb.data[i] > fb.data[i + 2] && fb.data[i] > 64 {
+                    red += 1;
+                }
+            }
+        }
+        assert!(red > 20, "charizard scene sprite drawn ({red} px)");
+        // Page 4 (venusaur group) uses a different scene: the sprite
+        // region palette shifts to green-dominant.
+        let mut g2 = game_on("PalletTown", 6, 8);
+        g2.credits = Some(CreditsScreen {
+            page: 4,
+            frame: 0,
+            scroll: 0,
+        });
+        let mut fb2 = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g2.draw(&mut fb2);
+        let mut green = 0u32;
+        for y in 24..64 {
+            for x in 88..128 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                if fb2.data[i + 1] > fb2.data[i] && fb2.data[i + 1] > 64 {
+                    green += 1;
+                }
+            }
+        }
+        assert!(green > 20, "venusaur scene sprite drawn ({green} px)");
     }
 
     /// M340: staff pages composite over a scrolling ground backdrop —

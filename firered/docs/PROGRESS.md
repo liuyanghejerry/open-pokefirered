@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M339 全图鉴正面贴图提取）**：339 个里程碑，
-522 测试全绿（app 393 + data 129），release 构建零警告。全面差距审计见
+**当前状态（M341 credits 场景精灵合成）**：341 个里程碑，
+524 测试全绿（app 395 + data 129），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -58,7 +58,9 @@ Rampage 锁 2..3 回合后自乱、Counter/MirrorCoat 逐回合伤害记录 ×2
 28 字母形态 icon.png 顶帧入 unown_icons.bin，party 菜单按个性词字母
 选形态（IconDb::unown_icon）；M340 credits 场景合成启动——
 ground_city/dirt/grass 64×256 三张地面底图提取（credits_grounds），
-职员页背景逐帧滚动合成。dotzuki
+职员页背景逐帧滚动合成；M341 场景精灵——13 个 PNG（mon ×2 帧/玩家/
+对手/pokeball/白圈）提取入 credits_scenes.bin，职员页白圈光环+mon
+居中合成、每 4 页轮换。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
