@@ -6695,7 +6695,15 @@ impl StartMenu {
                 }
                 if let Some(m) = party.first() {
                     // 32x32 menu icon, top-right (decomp party icon).
-                    if let Some(icon) = icons.icon(&m.species) {
+                    // Unown picks the letter form icon (M335).
+                    let icon = if m.species == "UNOWN" {
+                        firered_data::icons::IconDb::unown_icon(
+                            firered_data::unown::unown_letter(m.personality),
+                        )
+                    } else {
+                        icons.icon(&m.species)
+                    };
+                    if let Some(icon) = icon {
                         for y in 0..firered_data::ICON_H {
                             for x in 0..firered_data::ICON_W {
                                 let i = (y * 32 + x) * 4;

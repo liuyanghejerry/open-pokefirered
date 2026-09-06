@@ -1,5 +1,9 @@
 //! Pokémon menu icons (32×32 RGBA), one per species in Pokedex table order
 //! (from the decomp's `graphics/pokemon/<species>/icon.png` top frame).
+//!
+//! Also carries the 28 Unown letter form icons (M335) from the decomp's
+//! `graphics/pokemon/unown/<letter>/icon.png`, addressed by the M316
+//! letter index (a=0 .. z=25, 26=`!`, 27=`?`).
 
 use crate::Pokedex;
 use std::collections::BTreeMap;
@@ -11,6 +15,11 @@ pub const ICON_W: usize = 32;
 pub const ICON_H: usize = 32;
 /// RGBA bytes per icon.
 pub const ICON_BYTES: usize = ICON_W * ICON_H * 4;
+
+/// Unown form icons: 28 letter variants (a..z, `!`, `?`) from the
+/// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
+/// index matches crate::unown::letter_glyph (a=0 .. z=25, 26=`!`, 27=`?`).
+const UNOWN_ICONS_BIN: &[u8] = include_bytes!("../../../assets/unown_icons.bin");
 
 pub struct IconDb {
     offsets: BTreeMap<String, usize>,
@@ -29,6 +38,12 @@ impl IconDb {
     pub fn icon(&self, species: &str) -> Option<&'static [u8]> {
         let off = *self.offsets.get(species)?;
         ICONS_BIN.get(off..off + ICON_BYTES)
+    }
+
+    /// RGBA pixels for the Unown letter form (a=0 .. ?=27).
+    pub fn unown_icon(letter: u8) -> Option<&'static [u8]> {
+        let off = letter as usize * ICON_BYTES;
+        UNOWN_ICONS_BIN.get(off..off + ICON_BYTES)
     }
 }
 
@@ -57,5 +72,17 @@ mod tests {
             pikachu.chunks(4).any(|p| p[3] != 0),
             "pikachu icon has visible pixels"
         );
+    }
+
+    /// The 28 Unown letter form icons all carry opaque pixels and are
+    /// addressable by the M316 letter index (a=0 .. ?=27).
+    #[test]
+    fn unown_icons_cover_all_letters() {
+        for letter in 0..28u8 {
+            let icon = IconDb::unown_icon(letter).expect("letter icon");
+            let opaque = icon.iter().skip(3).step_by(4).filter(|&&a| a != 0).count();
+            assert!(opaque > 32, "letter {letter} icon has {opaque} px");
+        }
+        assert!(IconDb::unown_icon(28).is_none(), "only 28 forms");
     }
 }
