@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M323 Trainer Tower 数据层+状态机）**：323 个里程碑，
-492 测试全绿（app 367 + data 125），release 构建零警告。全面差距审计见
+**当前状态（M324 Trainer Tower 地图接线）**：324 个里程碑，
+492 测试全绿（app 368 + data 125），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -42,7 +42,9 @@ GetEggSpecies 逆进化链（Pikachu→Pichu）+ Nidoran 性别掷币 + Incense
 闸（WYNAUT/AZURILL）；M323 Trainer Tower——trainer_tower_sets.c 全量
 解析（32 套=4 模式×8 层，训练家队伍含 IV/EV/持物/特性位），floor_set/
 prize_item/build_floor_mons + TowerChallenge 状态机（时钟/claim_floor
-奖品），地图接线挂后续。dotzuki 三件套 0.1.1 →
+奖品）；M324 塔地图接线——apply_tower_floor_npcs 按层标记训练家 NPC
+（挑战类型定槽位），对谈以玩家等级构建套装队伍开战，胜利领层奖品+
+时钟提示，八层循环+接待员/塔主接线。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
