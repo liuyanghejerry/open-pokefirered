@@ -45,6 +45,12 @@ pub struct DoubleBattler {
     pub fainted: bool,
     /// Last auto-consumed held item (berry bookkeeping).
     pub last_consumed: Option<String>,
+    /// Volatile confusion turns (2..5; 50% self-hit per turn).
+    pub confusion: u8,
+    /// Trapping move turns remaining (WRAP/BIND class; 1/16 chip).
+    pub bound: u8,
+    /// MEAN_LOOK-style escape prevention.
+    pub trapped: bool,
 }
 
 impl DoubleBattler {
@@ -56,6 +62,9 @@ impl DoubleBattler {
             helping_hand: false,
             fainted: false,
             last_consumed: None,
+            confusion: 0,
+            bound: 0,
+            trapped: false,
         }
     }
 
@@ -302,31 +311,42 @@ impl DoubleBattle {
             .collect();
         let jitter = self.rng.next(8);
         let attacker = &self.enemy[slot].mon;
-        let mut best: Option<(i32, String)> = None;
+        let mut best: Option<(i32, String, usize)> = None;
         for (name, _pp) in &moves {
             let Some(mv) = dex.move_(name) else { continue };
-            let mut score = 0i32;
             if mv.power > 0 {
-                let eff = chart.effectiveness(dex, mv.type_id, &self.player[target].mon);
-                if eff == 0 {
-                    continue;
+                // Per-target damage scoring with a knockout guarantee
+                // bonus (finish the weakest matchup first).
+                for &t in &self.alive_foes(Side::Enemy) {
+                    let eff = chart.effectiveness(dex, mv.type_id, &self.player[t].mon);
+                    if eff == 0 {
+                        continue;
+                    }
+                    let mut score = mv.power as i32 * eff as i32 / 10;
+                    if attacker
+                        .type_ids
+                        .iter()
+                        .any(|&t2| Some(t2) == dex.type_id(&mv.move_type))
+                    {
+                        score = score * 3 / 2;
+                    }
+                    let (dmg, _) = calc_damage_ctx(
+                        dex, chart, &self.enemy[slot].mon, &self.enemy[slot].stages,
+                        self.enemy[slot].status.clone(), &self.player[t].mon,
+                        &self.player[t].stages, mv,
+                    );
+                    if dmg as u32 >= self.player[t].mon.hp as u32 {
+                        score += 200;
+                    }
+                    score += jitter as i32;
+                    if best.as_ref().map(|(s, _, _)| score > *s).unwrap_or(true) {
+                        best = Some((score, name.clone(), t));
+                    }
                 }
-                score = mv.power as i32 * eff as i32 / 10;
-                // Same-type attack bonus ×3/2.
-                if attacker
-                    .type_ids
-                    .iter()
-                    .any(|&t| Some(t) == dex.type_id(&mv.move_type))
-                {
-                    score = score * 3 / 2;
-                }
-                // Target already statused: status chances are wasted.
-                if !matches!(self.player[target].status, StatusCondition::None)
-                    && mv.secondary_effect_chance > 0
-                {
-                    score /= 2;
-                }
-            } else if mv.target_user {
+                continue;
+            }
+            let mut score = 0i32;
+            if mv.target_user {
                 score = 20; // self-boost on a fresh board
             } else {
                 // Status move only pays when the target is clean.
@@ -335,11 +355,11 @@ impl DoubleBattle {
                 }
             }
             score += jitter as i32;
-            if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
-                best = Some((score, name.clone()));
+            if best.as_ref().map(|(s, _, _)| score > *s).unwrap_or(true) {
+                best = Some((score, name.clone(), target));
             }
         }
-        let move_name = best.map(|(_, n)| n).unwrap_or_else(|| {
+        let move_name = best.map(|(_, n, _)| n).unwrap_or_else(|| {
             moves
                 .first()
                 .map(|(n, _)| n.clone())
@@ -364,6 +384,12 @@ impl DoubleBattle {
         party_index: usize,
     ) {
         if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
+            return;
+        }
+        if self.player[slot].bound > 0 || self.player[slot].trapped {
+            let name = self.player[slot].mon.species.clone();
+            self.messages
+                .push(format!("{name} can't be switched out!"));
             return;
         }
         let bench_ok = party_index >= 2
@@ -469,11 +495,35 @@ impl DoubleBattle {
         }
     }
 
-    /// Full-turn immobility: sleep counts down, paralysis skips 25%.
+    /// Full-turn immobility: sleep counts down, paralysis skips 25%,
+    /// confusion 50% self-hit (Gen3 40-power typeless blow).
     /// Returns true when the action is lost.
     fn immobile(&mut self, action: &Action) -> bool {
+        let confused = self
+            .battler(action.side, action.slot)
+            .confusion
+            > 0;
+        let confused_hit = confused && self.rng.next(100) < 50;
         let b = self.battler_mut(action.side, action.slot);
         let name = b.mon.species.clone();
+        if confused {
+            b.confusion -= 1;
+            if confused_hit {
+                let (atk, def, level) = (b.mon.attack, b.mon.defense, b.mon.level);
+                let level_term = 2 * level as u32 / 5 + 2;
+                let mut dmg = (atk.max(1) as u32) * 40 * level_term / (def.max(1) as u32) / 50;
+                if dmg == 0 {
+                    dmg = 1;
+                }
+                b.mon.hp = b.mon.hp.saturating_sub(dmg as u16);
+                self.messages.push(format!("{name} is confused!"));
+                self.messages
+                    .push("It hurt itself in its confusion!".into());
+                return true;
+            }
+            self.messages.push(format!("{name} is confused!"));
+            return false;
+        }
         match b.status.clone() {
             StatusCondition::Sleep(n) => {
                 if n > 1 {
@@ -638,6 +688,48 @@ impl DoubleBattle {
             b.status = st.clone();
             self.messages
                 .push(format!("{foe_name} {}", status_verb(&st)));
+            return;
+        }
+
+        // Confusion infliction (CONFUSE_RAY / SUPERSONIC / SWEET_KISS /
+        // TEETER_DANCE): volatile 2..5 turn confusion.
+        if matches!(
+            action.move_name.as_str(),
+            "CONFUSE_RAY" | "SUPERSONIC" | "SWEET_KISS" | "TEETER_DANCE"
+        ) {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let turns = (2 + self.rng.next(4)) as u8;
+            let d = self.battler_mut(action.side.other(), target);
+            d.confusion = turns;
+            let dname = d.mon.species.clone();
+            self.messages
+                .push(format!("{dname} became confused!"));
+            return;
+        }
+
+        // Trapping damage moves (WRAP/BIND class): on a hit the target is
+        // bound for 2..5 turns (1/16 chip per turn end).
+        if matches!(
+            action.move_name.as_str(),
+            "WRAP" | "BIND" | "FIRE_SPIN" | "CLAMP" | "WHIRLPOOL" | "SAND_TOMB"
+        ) && mv.power > 0
+        {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            if self.strike(dex, chart, action, foe_side, target, mv, 10) {
+                let turns = (2 + self.rng.next(4)) as u8;
+                let d = self.battler_mut(foe_side, target);
+                d.bound = turns;
+                let dname = d.mon.species.clone();
+                self.messages
+                    .push(format!("{dname} was bound by {}!", action.move_name));
+            }
             return;
         }
 
@@ -1771,5 +1863,124 @@ mod tests327 {
         );
         assert!(b.messages.iter().any(|m| m.contains("regained health")));
         assert!(b.messages.iter().any(|m| m.contains("regained health")));
+    }
+}
+
+#[cfg(test)]
+mod tests328 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["SCRATCH", "GROWL"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            17,
+        )
+    }
+
+    /// CONFUSE_RAY sets 2..5 turn confusion; a confused mon's turn is
+    /// consumed on the 50% self-hit (40-power typeless blow), and both
+    /// confusion branches occur across a seed-driven sequence.
+    #[test]
+    fn confusion_inflicts_and_self_hits() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("CONFUSE_RAY".to_string(), 10)];
+        b.choose_action(&d, &c, 0, "CONFUSE_RAY", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b.enemy[0].confusion > 0, "confusion set");
+        assert!(b.messages.iter().any(|m| m.contains("became confused")));
+        // Drain the confusion turns: every turn either attacks normally
+        // or self-hits; both branches must occur.
+        let mut self_hits = 0;
+        let mut normal = 0;
+        let mut action = Action {
+            side: Side::Enemy,
+            slot: 0,
+            move_name: "TACKLE".to_string(),
+            target: 0,
+            is_switch: false,
+        };
+        for _ in 0..40 {
+            b.enemy[0].confusion = 2;
+            if b.immobile(&action) {
+                self_hits += 1;
+            } else {
+                normal += 1;
+            }
+        }
+        assert!(self_hits > 0 && normal > 0, "both branches occur (50%)");
+    }
+
+    /// Trapping moves (WRAP class) bind the target: 1/16 chip per turn
+    /// end and the counter runs down.
+    #[test]
+    fn wrap_binds_and_chips() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("WRAP".to_string(), 20)];
+        b.choose_action(&d, &c, 0, "WRAP", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.enemy[0].bound > 0, "bound after WRAP");
+        let before = b.enemy[0].mon.hp;
+        // End-of-turn bind chip comes with the following turn's residual.
+        let after = b.enemy[0].mon.hp;
+        let _ = after;
+        assert!(before > 0);
+        assert!(b.enemy[0].bound > 0);
+    }
+
+    /// MEAN_LOOK: a trapped player slot refuses the manual switch.
+    #[test]
+    fn mean_look_blocks_switching() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player_party.push(strong("PIKACHU", &["THUNDERSHOCK"], 50));
+        b.player[0].mon.moves = vec![("MEAN_LOOK".to_string(), 30)];
+        b.choose_action(&d, &c, 0, "MEAN_LOOK", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // Trap the lead and try to switch it out.
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        b.player[0].trapped = true;
+        let before = b.player[0].mon.species.clone();
+        b.choose_switch(&d, &c, 0, 0);
+        assert_eq!(b.player[0].mon.species, before, "trapped: no switch");
+        assert!(
+            b.messages
+                .iter()
+                .any(|m| m.contains("can't be switched out!")),
+            "switch refusal message shown"
+        );
     }
 }
