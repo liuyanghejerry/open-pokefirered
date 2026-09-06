@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M321 饲养院育种主链）**：321 个里程碑，
-484 测试全绿（app 367 + data 117），release 构建零警告。全面差距审计见
+**当前状态（M322 蛋招式遗传+婴儿形态）**：322 个里程碑，
+488 测试全绿（app 367 + data 121），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -36,8 +36,10 @@ IV 公式/六经验曲线/MASTER_BALL 必捕/饲养院步数累加在 M295+ 均�
 状态类型免疫（地面/草/钢毒）、FIGHT/SWITCH 手动替换占回合，育种数据
 层就绪（egg_groups/egg_cycles 387 种入表）；M321 饲养院育种主链——
 兼容度矩阵（Ditto 规则/蛋组重叠/OT 分档 0/20/50/70）、产蛋 256 步
-判定、3 条 IV 随机亲代继承、eggCycles×255 步孵化循环、四岛双槽交互。
-dotzuki 三件套 0.1.1 →
+判定、3 条 IV 随机亲代继承、eggCycles×255 步孵化循环、四岛双槽交互；
+M322 蛋招式遗传——egg_moves.h 166 种池 + BuildEggMoveset 三段式 +
+GetEggSpecies 逆进化链（Pikachu→Pichu）+ Nidoran 性别掷币 + Incense
+闸（WYNAUT/AZURILL）。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264

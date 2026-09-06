@@ -114,6 +114,27 @@ impl Growth {
         v.min(u32::MAX)
     }
 
+    /// GetEggSpecies (daycare.c:647): walk backwards up the evolution
+    /// chain at most five times — the egg is the baby-most form of the
+    /// line (Pikachu → Pichu; Raichu → Pichu).
+    pub fn baby_species(&self, species: &str) -> String {
+        let mut cur = species.to_string();
+        for _ in 0..5 {
+            let mut found: Option<String> = None;
+            for (j, entries) in &self.evolutions {
+                if entries.iter().any(|e| e.to == cur) {
+                    found = Some(j.clone());
+                    break;
+                }
+            }
+            match found {
+                Some(prev) => cur = prev,
+                None => break,
+            }
+        }
+        cur
+    }
+
     /// Exp earned from fainting a wild mon: `expYield * level / 7`.
     pub fn exp_gain(&self, exp_yield: u16, level: u8) -> u32 {
         ((exp_yield as u32 * level as u32) / 7).max(1)

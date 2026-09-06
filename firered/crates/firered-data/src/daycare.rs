@@ -89,6 +89,89 @@ fn mother_species<'a>(a: &'a Mon, b: &'a Mon) -> Option<&'a str> {
     }
 }
 
+/// gEggMoves (data/pokemon/egg_moves.h): 166 species carry egg-move
+/// pools.
+fn egg_moves() -> &'static std::collections::BTreeMap<String, Vec<String>> {
+    static TABLE: std::sync::OnceLock<std::collections::BTreeMap<String, Vec<String>>> =
+        std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/egg_moves.json"))
+            .expect("egg_moves parse")
+    })
+}
+
+/// GiveMoveToMon / DeleteFirstMoveAndGiveMoveToMon: append, dropping the
+/// oldest move when the four slots are full.
+fn give_move(egg: &mut Mon, mv: &str) {
+    if egg.moves.iter().any(|(n, _)| n == mv) {
+        return;
+    }
+    if egg.moves.len() >= 4 {
+        egg.moves.remove(0);
+    }
+    let pp = crate::pokedex::Pokedex::load()
+        .move_(mv)
+        .map(|m| m.pp)
+        .unwrap_or(10);
+    egg.moves.push((mv.to_string(), pp));
+}
+
+/// BuildEggMoveset (daycare.c:888): the egg opens with its level-5
+/// learnset, then (a) the father's moves that are in the baby's egg-move
+/// pool, (b) the father's TM/HM moves (unwired — TM compatibility isn't
+/// extracted), and (c) moves shared by both parents that also appear in
+/// the baby's level-up learnset.
+pub fn build_egg_moveset(
+    egg: &mut Mon,
+    mother: &Mon,
+    father: &Mon,
+    dex: &Pokedex,
+    growth: &Growth,
+) {
+    let baby = egg.species.clone();
+    let egg_pool = egg_moves().get(&baby).cloned().unwrap_or_default();
+    // (a) father's egg moves.
+    for (name, pp) in father.moves.clone() {
+        if pp > 0 && egg_pool.contains(&name) {
+            give_move(egg, &name);
+        }
+    }
+    // (b) TM/HM pass unwired — no per-species TM compatibility data.
+    let _ = dex;
+    // (c) moves shared by both parents that are in the baby's learnset.
+    let shared: Vec<String> = father
+        .moves
+        .iter()
+        .filter(|(n, _)| mother.moves.iter().any(|(m, _)| m == n))
+        .map(|(n, _)| n.clone())
+        .collect();
+    for name in shared {
+        let in_learnset = growth
+            .moves_at_level(&baby, 100)
+            .into_iter()
+            .any(|lv| lv == name);
+        if in_learnset {
+            give_move(egg, &name);
+        }
+    }
+}
+
+/// AlterEggSpeciesWithIncenseItem (daycare.c): WYNAUT needs a parent
+/// holding LAX_INCENSE (else WOBBUFFET) and AZURILL needs SEA_INCENSE
+/// (else MARILL).
+fn incense_fallback(species: &str, mother: &Mon, father: &Mon) -> String {
+    let held = |m: &Mon, item: &str| m.held_item.as_deref() == Some(item);
+    match species {
+        "WYNAUT" if !held(mother, "LAX_INCENSE") && !held(father, "LAX_INCENSE") => {
+            "WOBBUFFET".to_string()
+        }
+        "AZURILL" if !held(mother, "SEA_INCENSE") && !held(father, "SEA_INCENSE") => {
+            "MARILL".to_string()
+        }
+        other => other.to_string(),
+    }
+}
+
 /// Build the egg (GiveEggFromDaycare + InheritIVs): the mother's
 /// species at level 5, three IV slots inherited from a random parent
 /// (daycare.c:791-811), IS_EGG set, hatching counter loaded with the
@@ -100,7 +183,31 @@ pub fn make_egg(
     b: &Mon,
     rng: &mut EncounterRng,
 ) -> Option<Mon> {
-    let species = mother_species(a, b)?.to_string();
+    // DetermineEggSpeciesAndParentSlots: the mother's species becomes
+    // the baby-most form of the line (GetEggSpecies), with the Nidoran
+    // gender and Volbeat/Illumise coin flips; incense items gate the
+    // WYNAUT/AZURILL baby forms.
+    let mother_species = mother_species(a, b)?.to_string();
+    let species = growth.baby_species(&mother_species);
+    let species = match species.as_str() {
+        // EGG_GENDER_MALE coin flip on the offspring personality.
+        "NIDORAN_F" => {
+            if rng.next(2) == 0 {
+                "NIDORAN_M".to_string()
+            } else {
+                species
+            }
+        }
+        "ILLUMISE" => {
+            if rng.next(2) == 0 {
+                "VOLBEAT".to_string()
+            } else {
+                species
+            }
+        }
+        _ => species,
+    };
+    let species = incense_fallback(&species, a, b);
     let s = dex.species(&species)?;
     let mut ivs = [0u8; 6];
     // Three distinct stat slots, each copied from a random parent.
@@ -116,6 +223,7 @@ pub fn make_egg(
         learned.iter().rev().take(4).rev().copied().collect()
     };
     let mut egg = Mon::new_with_ivs(dex, &species, 5, &tail, ivs);
+    build_egg_moveset(&mut egg, a, b, dex, growth);
     egg.is_egg = true;
     egg.egg_steps = s.egg_cycles;
     Some(egg)
@@ -251,6 +359,78 @@ mod tests {
         let ditto = breeder("DITTO", false, 1);
         let egg2 = make_egg(&d, &g, &ditto, &father, &mut rng).expect("ditto egg");
         assert_eq!(egg2.species, "EKANS", "non-Ditto parent's species");
+    }
+
+    /// GetEggSpecies: the baby-most form of the mother's line.
+    #[test]
+    fn baby_species_walks_the_chain() {
+        let g = crate::growth::Growth::load();
+        assert_eq!(g.baby_species("RAICHU"), "PICHU");
+        assert_eq!(g.baby_species("PIKACHU"), "PICHU");
+        assert_eq!(g.baby_species("CHARMANDER"), "CHARMANDER");
+        assert_eq!(g.baby_species("BLASTOISE"), "SQUIRTLE");
+    }
+
+    /// BuildEggMoveset pass (a): the father's moves that sit in the
+    /// baby's egg-move pool are handed to the egg.
+    #[test]
+    fn father_egg_moves_pass_down() {
+        let d = dex();
+        let g = crate::growth::Growth::load();
+        let mut rng = EncounterRng::new(5);
+        let mother = breeder("PIKACHU", true, 1);
+        let mut father = breeder("RAICHU", false, 2);
+        // BIDE is in PICHU's egg-move pool (egg_moves.h).
+        father.moves = vec![("BIDE".to_string(), 10), ("TACKLE".to_string(), 35)];
+        let egg = make_egg(&d, &g, &mother, &father, &mut rng).expect("egg");
+        assert_eq!(egg.species, "PICHU", "baby form of the Pikachu line");
+        assert!(
+            egg.moves.iter().any(|(n, _)| n == "BIDE"),
+            "father's egg move inherited: {:?}",
+            egg.moves
+        );
+        assert!(egg.moves.len() <= 4);
+    }
+
+    /// BuildEggMoveset pass (c): a move shared by both parents that is
+    /// also in the baby's level-up learnset is handed down.
+    #[test]
+    fn shared_parent_move_passes_down() {
+        let d = dex();
+        let g = crate::growth::Growth::load();
+        let mut rng = EncounterRng::new(11);
+        let mut mother = breeder("RATTATA", true, 1);
+        mother.moves = vec![("QUICK_ATTACK".to_string(), 30)];
+        let mut father = breeder("RATTATA", false, 2);
+        father.moves = vec![("QUICK_ATTACK".to_string(), 30)];
+        let egg = make_egg(&d, &g, &mother, &father, &mut rng).expect("egg");
+        assert!(
+            egg.moves.iter().any(|(n, _)| n == "QUICK_ATTACK"),
+            "shared learnset move inherited: {:?}",
+            egg.moves
+        );
+    }
+
+    /// Incense-gated baby forms (AlterEggSpeciesWithIncenseItem):
+    /// without LAX_INCENSE a Wobbuffet pair yields WOBBUFFET; with it,
+    /// WYNAUT. The Nidoran line flips gender by coin.
+    #[test]
+    fn incense_gates_wynaut_and_azurill() {
+        let d = dex();
+        let g = crate::growth::Growth::load();
+        let mut rng = EncounterRng::new(3);
+        let mut wob_f = breeder("WOBBUFFET", true, 1);
+        let wob_m = breeder("WOBBUFFET", false, 2);
+        let egg = make_egg(&d, &g, &wob_f, &wob_m, &mut rng).expect("egg");
+        assert_eq!(egg.species, "WOBBUFFET", "no incense → base form");
+        wob_f.held_item = Some("LAX_INCENSE".to_string());
+        let egg2 = make_egg(&d, &g, &wob_f, &wob_m, &mut rng).expect("egg2");
+        assert_eq!(egg2.species, "WYNAUT", "LAX_INCENSE gates the baby");
+        // Nidoran gender coin: both outcomes are valid Nidoran.
+        let nido_f = breeder("NIDORAN_F", true, 1);
+        let nido_m = breeder("NIDORAN_M", false, 2);
+        let egg3 = make_egg(&d, &g, &nido_f, &nido_m, &mut rng).unwrap();
+        assert!(matches!(egg3.species.as_str(), "NIDORAN_F" | "NIDORAN_M"));
     }
 
     /// The hatch loop: each tick decrements the counter; the shell drops
