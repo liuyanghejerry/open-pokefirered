@@ -219,6 +219,14 @@ impl GameMap {
         MAP_ASSETS.iter().map(|f| f.name).collect()
     }
 
+    /// Maps whose header sets `requires_flash` (decomp map.json): the
+    /// "cave" bit that drives SetDefaultFlashLevel (overworld.c:956) —
+    /// these render dark until the FLASH field move sets
+    /// FLAG_SYS_FLASH_ACTIVE. Exactly Rock Tunnel in FRLG.
+    pub fn map_requires_flash(name: &str) -> bool {
+        matches!(name, "RockTunnel_1F" | "RockTunnel_B1F")
+    }
+
     pub fn from_files(f: &MapFiles) -> Self {
         Self {
             name: f.name,
@@ -502,6 +510,20 @@ mod tests {
         assert_eq!(reg.names().len(), MAP_ASSETS.len());
         for name in reg.names() {
             assert!(reg.get(name).map_width() > 0);
+        }
+    }
+
+    /// requires_flash (the "cave" bit for SetDefaultFlashLevel): exactly
+    /// the two Rock Tunnel maps in FRLG.
+    #[test]
+    fn requires_flash_matches_decomp_maps() {
+        assert!(GameMap::map_requires_flash("RockTunnel_1F"));
+        assert!(GameMap::map_requires_flash("RockTunnel_B1F"));
+        assert!(!GameMap::map_requires_flash("MtMoon_1F"));
+        assert!(!GameMap::map_requires_flash("VictoryRoad_1F"));
+        // Every embedded map name resolves without panic.
+        for name in GameMap::available() {
+            let _ = GameMap::map_requires_flash(name);
         }
     }
 

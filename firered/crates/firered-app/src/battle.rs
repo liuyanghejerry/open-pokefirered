@@ -7008,7 +7008,7 @@ mod tests {
         b.enemy.ability = Some("WATER_ABSORB".into());
         b.enemy.hp = b.enemy.max_hp / 2;
         let half = b.enemy.hp;
-        let steps = b.plan_turn(&d, &c, "WATER_GUN");
+        let _steps = b.plan_turn(&d, &c, "WATER_GUN");
         assert!(b.enemy.hp > half, "absorbed heal: {} -> {}", half, b.enemy.hp);
         assert_eq!(b.enemy.hp, half + (b.enemy.max_hp / 4).max(1));
     }
@@ -8837,7 +8837,6 @@ mod tests {
         let d = dex();
         let c = chart();
         // TOXIC: poisoned, and the residual escalates turn over turn.
-        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TOXIC", "TACKLE"])];
         let mut hit_seed = None;
         for seed in 0..20u32 {
             let party = vec![Mon::new(&d, "SNORLAX", 30, &["TOXIC", "TACKLE"])];
@@ -9477,9 +9476,9 @@ mod tests {
         b.is_trainer = true;
         b.trainer_name = "Youngster".into();
         b.enemy_queue.push(Mon::new(&d, "RATTATA", 10, &["TACKLE"]));
-        let steps = b.plan_turn(&d, &c, "SPIKES");
+        let _steps = b.plan_turn(&d, &c, "SPIKES");
         assert!(b.player_spikes > 0, "spikes laid");
-        let steps = b.plan_turn(&d, &c, "ROAR");
+        let _steps = b.plan_turn(&d, &c, "ROAR");
         assert_eq!(b.enemy.hp, b.enemy.max_hp - (b.enemy.max_hp / 8).max(1), "switch-in pricked");
         // Faint-order switch-in also gets pricked.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
@@ -9671,7 +9670,7 @@ mod tests {
     #[test]
     fn finish_drops_friendship_on_faint() {
         let d = dex();
-        let c = chart();
+        let _c = chart();
         let mut lead = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
         lead.friendship = 90;
         let mut backup = Mon::new(&d, "PIDGEY", 4, &["TACKLE"]);
@@ -9722,7 +9721,7 @@ mod tests {
     #[test]
     fn try_switch_api() {
         let d = dex();
-        let c = chart();
+        let _c = chart();
         let party = vec![
             Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
             Mon::new(&d, "PIDGEY", 20, &["GUST"]),
@@ -9760,7 +9759,7 @@ mod tests {
     #[test]
     fn baton_pass_keeps_buffs() {
         let d = dex();
-        let c = chart();
+        let _c = chart();
         let party = vec![
             Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
             Mon::new(&d, "PIDGEY", 20, &["GUST"]),

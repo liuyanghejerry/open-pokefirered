@@ -1337,6 +1337,9 @@ pub struct FireRedGame {
     pub repel_steps: u32,
     /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
     pub running_shoes: bool,
+    /// FLASH lit the cave chain (FLAG_SYS_FLASH_ACTIVE): requires_flash
+    /// maps render dark until this is set.
+    pub flash_active: bool,
     /// OPTION text speed (0 SLOW / 1 MID / 2 FAST).
     pub text_speed: u8,
     /// OPTION battle animation on/off.
@@ -1545,6 +1548,7 @@ impl FireRedGame {
             story_flags: Vec::new(),
             repel_steps: 0,
             running_shoes: false,
+            flash_active: false,
             text_speed: 1,
             battle_anim: true,
             sliding_dir: None,
@@ -1766,6 +1770,7 @@ impl FireRedGame {
             story_flags: self.story_flags.clone(),
             repel_steps: self.repel_steps,
             running_shoes: self.running_shoes,
+            flash_active: self.flash_active,
             text_speed: self.text_speed,
             battle_anim: self.battle_anim,
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
@@ -1801,6 +1806,7 @@ impl FireRedGame {
         self.story_flags = s.story_flags.clone();
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
+        self.flash_active = s.flash_active;
         self.text_speed = s.text_speed;
         self.battle_anim = s.battle_anim;
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
@@ -2023,6 +2029,7 @@ impl FireRedGame {
         self.heal_party();
         self.safari_active = false;
         self.battle = None;
+        self.flash_active = false; // Overworld_ResetStateAfterWhitingOut
         let (map, x, y) = self
             .last_heal
             .clone()
@@ -2179,8 +2186,28 @@ impl FireRedGame {
             let Some((map, x, y)) = self.last_heal.clone() else {
                 return "Can't use that here!".into();
             };
+            self.flash_active = false; // Overworld_ResetStateAfterTeleport
             self.enter_map(&map, x, y);
             self.notice = Some("Teleported to the last POKéMON CENTER!".into());
+            return String::new();
+        }
+        // FLASH (fldeff_flash.c SetUpFieldMove_Flash): only on a
+        // requires_flash map while FLAG_SYS_FLASH_ACTIVE is unset; the
+        // effect lights the cave for the whole visit chain (FldEff_UseFlash
+        // sets the flag, SetDefaultFlashLevel then renders bright).
+        if name == "FLASH"
+            && self
+                .party
+                .iter()
+                .any(|m| m.moves.iter().any(|(n, _)| n == "FLASH"))
+        {
+            if !firered_data::maps::GameMap::map_requires_flash(self.map.name()) {
+                return "Can't use that here!".into();
+            }
+            if self.flash_active {
+                return "It's already lit in here!".into();
+            }
+            self.flash_active = true;
             return String::new();
         }
         let db = firered_data::ItemDb::load();
@@ -2326,6 +2353,7 @@ impl FireRedGame {
             if name == "ESCAPE_ROPE" && !self.bag.take(&name) {
                 return String::new();
             }
+            self.flash_active = false; // Overworld_ResetStateAfterDigEscRope
             self.enter_map(&map, x, y);
             self.notice = Some(format!(
                 "{} used {}!\nGot away safely!",
@@ -2466,6 +2494,13 @@ impl FireRedGame {
         self.party
             .iter()
             .any(|m| m.moves.iter().any(|(n, _)| n == "WATERFALL"))
+    }
+
+    /// SetDefaultFlashLevel (overworld.c:956): a requires_flash map
+    /// renders dark (flash level 4, radius-24 light circle) unless
+    /// FLAG_SYS_FLASH_ACTIVE was set by the FLASH field move.
+    fn darkness_active(&self) -> bool {
+        !self.flash_active && firered_data::maps::GameMap::map_requires_flash(self.map.name())
     }
 
     /// POKéMON CENTER heal: full HP / status cure / PP restore for the whole
@@ -3852,6 +3887,11 @@ impl FireRedGame {
             }
         }
         self.roamer_via_connection = false;
+        // Map load (overworld.c:803): arriving OUTDOORS clears
+        // FLAG_SYS_FLASH_ACTIVE — the lit cave chain ends on exit.
+        if Self::map_type_is_outdoor(GameMap::map_type(map_name)) {
+            self.flash_active = false;
+        }
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -7551,6 +7591,7 @@ mod tests {
             rematch_wins: Vec::new(),
             escape_warp: None,
             trainer_id: 0,
+            flash_active: false,
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -12921,6 +12962,56 @@ mod tests {
         assert!(g2.pending_encounter.is_none());
     }
 
+    /// FLASH (fldeff_flash.c): Rock Tunnel renders dark until the field
+    /// move lights it; the flag is gated to requires_flash maps, refused
+    /// once lit, and dies on outdoor arrival (overworld.c:803).
+    #[test]
+    fn flash_lights_rock_tunnel() {
+        let mut g = game_on("RockTunnel_1F", 12, 33);
+        assert!(g.darkness_active(), "rock tunnel is dark without FLASH");
+        // Not usable on a non-requires_flash map (SetUpFieldMove_Flash
+        // bails on gMapHeader.cave != TRUE).
+        let mut g2 = game_on("MtMoon_1F", 10, 26);
+        g2.party[0].moves.push(("FLASH".to_string(), 20));
+        assert_eq!(g2.use_bag_item_on_mon("FLASH", 0), "Can't use that here!");
+        // On the dark map FLASH lights it; a second use is refused.
+        g.party[0].moves.push(("FLASH".to_string(), 20));
+        assert_eq!(g.use_bag_item_on_mon("FLASH", 0), "");
+        assert!(!g.darkness_active(), "FLASH lit the cave");
+        assert_eq!(
+            g.use_bag_item_on_mon("FLASH", 0),
+            "It's already lit in here!"
+        );
+        // Arriving outdoors clears the chain; cave re-entry is dark again.
+        g.enter_map("Route4", 6, 4);
+        assert!(!g.flash_active, "outdoor arrival clears the flag");
+        g.enter_map("RockTunnel_1F", 12, 33);
+        assert!(g.darkness_active(), "re-entry needs FLASH again");
+    }
+
+    /// The darkness mask: dark draws are black far from the player and
+    /// identical to a lit draw inside the radius-24 circle (flash level 4
+    /// of sFlashLevelToRadius).
+    #[test]
+    fn cave_darkness_draws_mask() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let fb = || FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
+        let mut g = game_on("RockTunnel_1F", 12, 33);
+        let mut dark = fb();
+        g.draw(&mut dark);
+        // Light it and redraw.
+        g.party[0].moves.push(("FLASH".to_string(), 20));
+        g.use_bag_item_on_mon("FLASH", 0);
+        let mut lit = fb();
+        g.draw(&mut lit);
+        assert_ne!(dark.data, lit.data, "dark mask changes the frame");
+        // Screen corner: pitch black in the dark frame (far outside the
+        // light circle), and the player-centered circle stays untouched.
+        let corner = |fb: &FrameBuffer| fb.data[..3].to_vec();
+        assert_eq!(corner(&dark), vec![0u8, 0, 0], "corner is black");
+        assert_ne!(corner(&lit), vec![0u8, 0, 0], "corner is lit without the mask");
+    }
+
     /// SOFTBOILED (field move): heals a mon half the LEAD's max HP.
     #[test]
     fn softboiled_heals_half_lead_max() {
@@ -15744,6 +15835,35 @@ impl GameLoop for FireRedGame {
             for my in my0..=my1 {
                 for mx in mx0..=mx1 {
                     self.draw_metatile(fb, mx, my, cam_x, cam_y, true);
+                }
+            }
+        }
+
+        // Cave darkness (SetDefaultFlashLevel + sFlashLevelToRadius): on a
+        // requires_flash map without FLASH the view shrinks to a radius-24
+        // circle around the player (flash level 4), with a short fade ring;
+        // FLASH or a lit chain renders level 0 — untouched pixels.
+        if self.darkness_active() {
+            let cx = self.actor.px().round() as i32 - cam_x + MT as i32 / 2;
+            let cy = self.actor.py().round() as i32 - cam_y;
+            const DARK_R2: i32 = 24 * 24;
+            const FADE_R2: i32 = 28 * 28;
+            for y in 0..SCREEN_H {
+                for x in 0..SCREEN_W {
+                    let dx = x - cx;
+                    let dy = y - cy;
+                    let d2 = dx * dx + dy * dy;
+                    if d2 <= DARK_R2 {
+                        continue;
+                    }
+                    let i = (y * SCREEN_W + x) as usize * 4;
+                    if d2 > FADE_R2 {
+                        fb.data[i..i + 4].copy_from_slice(&[0, 0, 0, 0xFF]);
+                    } else {
+                        for ch in 0..3 {
+                            fb.data[i + ch] = ((fb.data[i + ch] as u16) * 2 / 5) as u8;
+                        }
+                    }
                 }
             }
         }
