@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M314 Credits 通关滚屏）**：314 个里程碑，456 测试全绿
-（app 349 + data 107），release 构建零警告。全面差距审计见
+**当前状态（M315 Diploma 全图鉴奖状）**：315 个里程碑，457 测试全绿
+（app 350 + data 107），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -17,9 +17,11 @@ OT_ID_RANDOM_NO_SHINY 永不闪光），SaveState 新增 trainer_id（OT_ID_PLAY
 HM05 点亮 FLAG_SYS_FLASH_ACTIVE（flash_active 入存档）全程持续，
 出洞/Teleport/Dig/白灭按 overworld.c 清除；M313 PC 盒扩到 14 盒 × 30
 （PcBox：盒名 BOX1..BOX14/壁纸%4），Left/Right 切盒、满盒拒收、SELECT
-释放，旧档扁平箱迁入 BOX0；M314 通关滚屏——42 页 sCreditsTexts 职员表
-（credits.rs + assets/credits.json）夺冠即滚、hold/A 翻页、THE END
-WAITBUTTON 收束回主地图。dotzuki 三件套 0.1.1 →
+释放，旧档扁平箱迁入 BOX0；M314 通关滚屏——42 页 sCreditsTexts 职员
+表（credits.rs + assets/credits.json）夺冠即滚、hold/A 翻页、THE END
+WAITBUTTON 收束回主地图；M315 Diploma——Game Freak 开发室设计师处
+HasAllKantoMons 开全屏证书，HasAllMons（pokedex.c:123 排除表）升级
+NATIONAL 标题。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264

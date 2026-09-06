@@ -552,6 +552,69 @@ impl CreditsScreen {
     }
 }
 
+/// The Pokédex diploma (decomp diploma.c `ShowDiploma`): a full-screen
+/// certificate awarded by the Game Freak dev-room designer with the
+/// KANTO dex complete (HasAllKantoMons) — titled NATIONAL with
+/// HasAllMons. Text per DiplomaPrintText (strings.c:963-967): player
+/// line, the certificate body, GAME FREAK. A/B closes.
+pub(crate) struct DiplomaScreen {
+    national: bool,
+    player: String,
+}
+
+impl DiplomaScreen {
+    fn new(national: bool, player: String) -> Self {
+        Self { national, player }
+    }
+
+    /// Returns false when the player closes the certificate.
+    fn update(&mut self, input: &InputState) -> bool {
+        !(input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B))
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        // Parchment certificate on a dark backdrop (the diploma gfx is a
+        // display-layer approximation).
+        let ink = Rgba::rgb(0x38, 0x30, 0x20);
+        for y in 0..SCREEN_H {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::rgb(0x30, 0x40, 0x30));
+            }
+        }
+        let paper = Rgba::rgb(0xF8, 0xF0, 0xD8);
+        let border = Rgba::rgb(0x88, 0x78, 0x38);
+        crate::battle::draw_panel(fb, 16, 12, SCREEN_W - 32, SCREEN_H - 24, paper, border);
+        // "PLAYER: {name}" (gText_Diploma_Player), centered.
+        let player_line = format!("PLAYER: {}", self.player);
+        crate::battle::draw_text(
+            fb,
+            (SCREEN_W - CreditsScreen::line_px(&player_line)) / 2,
+            26,
+            &player_line,
+            ink,
+        );
+        // Certificate body (gText_Diploma_ThisDocument), centered lines.
+        let dex = if self.national { "NATIONAL" } else { "KANTO" };
+        let body = [
+            "This document is issued in",
+            "recognition of your magnificent",
+            "achievement - the completion of",
+            &format!("the {} POKéDEX.", dex),
+        ];
+        for (i, line) in body.iter().enumerate() {
+            crate::battle::draw_text(
+                fb,
+                (SCREEN_W - CreditsScreen::line_px(line)) / 2,
+                56 + i as i32 * 16,
+                line,
+                ink,
+            );
+        }
+        // GAME FREAK signature (gText_Diploma_GameFreak).
+        crate::battle::draw_text(fb, (SCREEN_W - CreditsScreen::line_px("GAME FREAK")) / 2, 124, "GAME FREAK", ink);
+    }
+}
+
 /// New-game cut-scene (decomp `oak_speech.c` scene chain): the controls
 /// guide, the Pikachu intro pages, Oak's speech, and both naming screens
 /// run on a dedicated screen (their own background art in the original).
@@ -1513,6 +1576,8 @@ pub struct FireRedGame {
     pub pc_menu: Option<PcMenu>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
+    /// Diploma certificate on screen (decomp ShowDiploma; transient).
+    pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
     /// Tower — the map's lift pad); None = closed.
     pub elevator_menu: Option<ElevatorMenu>,
@@ -1714,6 +1779,7 @@ impl FireRedGame {
             pc_items: firered_data::Bag::default(),
             pc_menu: None,
             credits: None,
+            diploma: None,
             elevator_menu: None,
             player_name: String::new(),
             rival_name: String::new(),
@@ -2178,6 +2244,21 @@ impl FireRedGame {
                 .iter()
                 .any(|s| self.pokedex.national_no(s) == Some(no))
         })
+    }
+
+    /// HasAllMons (pokedex.c:123): every species through the National
+    /// ranges caught, excluding the event mons — Mew (151), Lugia/Ho-Oh/
+    /// Celebi (249..251) and Jirachi/Deoxys (385..386). A complete
+    /// NATIONAL dex upgrades the diploma's title.
+    fn has_all_mons(&self) -> bool {
+        (1..=150u16)
+            .chain(152..=248u16)
+            .chain(252..=384u16)
+            .all(|no| {
+                self.dex_caught
+                    .iter()
+                    .any(|s| self.pokedex.national_no(s) == Some(no))
+            })
     }
 
     /// Whiteout money loss (overworld.c ComputeWhiteOutMoneyLoss):
@@ -13056,22 +13137,68 @@ mod tests {
             press(&mut g, GbButton::A);
         }
         press(&mut g, GbButton::A);
-        // Page through the diploma text and remember whether any page
-        // carried it.
-        let mut saw_diploma = false;
-        for _ in 0..30 {
-            if let Some(d) = &g.dialogue {
-                if d.text().contains("DIPLOMA") {
-                    saw_diploma = true;
-                }
+        // The complete dex opens the full-screen certificate (decomp
+        // special ShowDiploma).
+        assert!(g.diploma.is_some(), "complete dex: diploma screen opens");
+        assert!(
+            !g.diploma.as_ref().unwrap().national,
+            "KANTO title (150 caught)"
+        );
+        // Draw smoke: parchment text renders.
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let mut ink = 0u32;
+        for i in 0..(SCREEN_W * SCREEN_H) as usize {
+            if fb.data[i * 4..i * 4 + 3] == [0x38, 0x30, 0x20] {
+                ink += 1;
             }
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
         }
-        assert!(saw_diploma, "complete dex: diploma shown");
+        assert!(ink > 50, "diploma text rendered ({ink} px)");
+        // A closes the certificate.
+        press(&mut g, GbButton::A);
+        assert!(g.diploma.is_none());
         assert!(g.diploma_shown, "flag set");
+    }
+
+    /// The diploma upgrades to the NATIONAL title when the full National
+    /// dex (HasAllMons, pokedex.c:123 — Mew/Lugia/Ho-Oh/Celebi/Jirachi/
+    /// Deoxys excluded) is caught.
+    #[test]
+    fn diploma_national_variant() {
+        let mut g = game_on("CeladonCity_Condominiums_3F", 3, 9);
+        let dex = firered_data::Pokedex::load();
+        let names: Vec<String> = dex
+            .species_names()
+            .into_iter()
+            .filter(|n| {
+                matches!(
+                    dex.national_no(n),
+                    Some(no) if (1..=150).contains(&no)
+                        || (152..=248).contains(&no)
+                        || (252..=384).contains(&no)
+                )
+            })
+            .collect();
+        assert_eq!(
+            names.len(),
+            380,
+            "386 minus mew, lugia/ho-oh/celebi, jirachi/deoxys"
+        );
+        for n in &names {
+            g.dex_caught.push(n.clone());
+        }
+        assert!(g.has_all_kanto_mons());
+        assert!(g.has_all_mons(), "national complete");
+        // Exactly one species short keeps it KANTO.
+        let mut g2 = game_on("CeladonCity_Condominiums_3F", 3, 9);
+        for n in &names[..names.len() - 1] {
+            g2.dex_caught.push(n.clone());
+        }
+        assert!(!g2.has_all_mons());
     }
 
     /// VS SEEKER: charge -> use marks defeated rematchable trainers -> talk
@@ -13995,6 +14122,14 @@ impl GameLoop for FireRedGame {
         if let Some(c) = &mut self.credits {
             if !c.update(input) {
                 self.credits = None;
+            }
+            return;
+        }
+
+        // The diploma shows until the player closes it (CB2_Diploma).
+        if let Some(d) = &mut self.diploma {
+            if !d.update(input) {
+                self.diploma = None;
             }
             return;
         }
@@ -15370,10 +15505,13 @@ impl GameLoop for FireRedGame {
                 if self.npcs[i].script == "CeladonCity_Condominiums_3F_EventScript_Designer" {
                     if self.has_all_kanto_mons() {
                         self.diploma_shown = true;
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "Congratulations!\\nYou completed your POKéDEX!\\pAs a reward, the GAME FREAK\\nteam prepared your DIPLOMA!\\p  GAME FREAK\\n  OFFICIAL POKéDEX DIPLOMA\\n  TRAINER: {}\\p  This certifies that {}\\n  has completed the Kanto\\n  POKéDEX with {} entries.\\pKeep up the good work!",
-                            self.player_name, self.player_name, self.dex_caught.len(),
-                        )));
+                        // special ShowDiploma: the full-screen certificate
+                        // (KANTO title, upgraded to NATIONAL by
+                        // HasAllMons — pokedex.c:123 event-mons excluded).
+                        self.diploma = Some(DiplomaScreen::new(
+                            self.has_all_mons(),
+                            self.player_name.clone(),
+                        ));
                     } else {
                         self.dialogue = Some(Dialogue::new(
                             "I'm the game designer!\\pFilling up your POKéDEX is tough,\\nbut don't quit!\\pWhen you finish, come tell me!",
@@ -16079,6 +16217,11 @@ impl GameLoop for FireRedGame {
         // Credits roll replaces the overworld screen.
         if let Some(c) = &self.credits {
             c.draw(fb);
+            return;
+        }
+        // Diploma certificate replaces the overworld screen.
+        if let Some(d) = &self.diploma {
+            d.draw(fb);
             return;
         }
         // Battle replaces the overworld screen.

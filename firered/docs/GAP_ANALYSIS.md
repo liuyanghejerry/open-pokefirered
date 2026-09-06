@@ -98,7 +98,7 @@
 | 5 | 存档 | ⚠️ | 语义覆盖广；trainer_id 已补（M311，新游戏 4 字节随机、独立流播种）；缺游玩时长/性别/完整 options 块；无确认对话仪式（单槽 save.json） |
 | 6 | 选项菜单 | ⚠️ 2/6 | 缺 **BATTLE STYLE（SHIFT/SET，现在强制 shift 且不可配）**、SOUND、BUTTON MODE、FRAME |
 | 7 | 训练家卡片 | ⚠️ | 徽章/金钱/图鉴 ✅；缺时长/PID/星星/介绍语 |
-| 8 | HoF / Credits / Diploma | ✅/⚠️ | HoF 记录可重放 ✅；**Credits 通关滚屏 ✅（M314）**——42 页 sCreditsTexts 职员表全量入 assets/credits.json（含 "Tsunekaz Ishihara" 原作拼写），夺冠写记录即开滚、按 hold/A 翻页、THE END WAITBUTTON 收束回主地图（场景画/精灵背景挂账）；全图鉴奖状（diploma）仍缺 |
+| 8 | HoF / Credits / Diploma | ✅（M314/M315） | HoF 记录可重放 ✅；Credits 通关滚屏 ✅（M314）——42 页 sCreditsTexts 职员表全量入 assets/credits.json（含 "Tsunekaz Ishihara" 原作拼写），夺冠写记录即开滚、按 hold/A 翻页、THE END WAITBUTTON 收束回主地图（场景画/精灵背景挂账）；**Diploma 全图鉴奖状 ✅（M315）**——Game Freak 开发室设计师 HasAllKantoMons 达成开全屏证书（diploma.c ShowDiploma 语义），NATIONAL 标题由 HasAllMons（pokedex.c:123 事件宠排除表）升级 |
 | 9 | **FRLG 四件套** | ❌ | Fame Checker（已挂账，钩子齐）、**Teachy TV（未挂账）**、**R 键 Help 系统+Quest Log（未挂账）**、**VS Seeker 再战（未挂账，save.rs 明文"不再战"）**；另 trainer_fan_club 粉丝俱乐部（未挂账） |
 | 10 | 小游戏 | ❌ | 老虎机本体、pokemon_jump（查证 FRLG 确有）、berry_crush、dodrio_berry_picking 全缺；游戏角只有经济壳 |
 | 11 | 经济 | ✅ | 双货币+买卖+日托扣费 ✅；缺 berry_powder 第三货币（联机来源，可低优） |
