@@ -23,6 +23,10 @@ const UNOWN_ICONS_BIN: &[u8] = include_bytes!("../../../assets/unown_icons.bin")
 /// Unown battle front sprites (graphics/pokemon/unown/<letter>/front.png,
 /// 64×64 RGBA × 28 letters).
 const UNOWN_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/unown_fronts.bin");
+/// Battle front sprites: 386 species × 64×64 RGBA (top frame of
+/// graphics/pokemon/<species>/front.png), indexed by lowercase species.
+const BATTLE_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/battle_fronts.bin");
+const BATTLE_FRONTS_INDEX: &str = include_str!("../../../assets/battle_fronts.json");
 /// Front sprite side in pixels.
 pub const FRONT_W: usize = 64;
 pub const FRONT_H: usize = 64;
@@ -39,6 +43,13 @@ impl IconDb {
         for (i, name) in dex.species_names().iter().enumerate() {
             offsets.insert(name.clone(), i * ICON_BYTES);
         }
+        // Battle front offsets: the extractor keys sheets by lowercase
+        // species dir name.
+        let index: BTreeMap<String, usize> = serde_json::from_str(BATTLE_FRONTS_INDEX)
+            .expect("fronts index parse");
+        for (dir, off) in &index {
+            offsets.insert(format!("FRONT:{}", dir), *off);
+        }
         Self { offsets }
     }
 
@@ -54,11 +65,25 @@ impl IconDb {
         UNOWN_ICONS_BIN.get(off..off + ICON_BYTES)
     }
 
+    /// 64×64 battle front sprite RGBA pixels for a species (M339:
+    /// graphics/pokemon/<species>/front.png top frame). UNOWN letter
+    /// forms live in unown_front(); castform has no front sheet.
+    pub fn front(&self, species: &str) -> Option<&'static [u8]> {
+        if species == "UNOWN" {
+            return None;
+        }
+        let sp = species.to_lowercase();
+        let off = *self.offsets.get(&format!("FRONT:{}", sp))?;
+        BATTLE_FRONTS_BIN.get(off..off + FRONT_BYTES)
+    }
+
     /// 64×64 battle front sprite RGBA pixels for the Unown letter form.
     pub fn unown_front(letter: u8) -> Option<&'static [u8]> {
         let off = letter as usize * FRONT_BYTES;
         UNOWN_FRONTS_BIN.get(off..off + FRONT_BYTES)
     }
+
+
 }
 
 #[cfg(test)]

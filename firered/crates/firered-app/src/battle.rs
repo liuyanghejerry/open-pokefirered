@@ -6614,6 +6614,28 @@ impl StartMenu {
                     }
                 }
                 if let Some(sp) = &self.detail_species {
+                    // Full-dex battle front sprite (M339), half-scale
+                    // 32×32 at the top-right; Unown uses letter forms.
+                    let front_sprite = if sp.as_str() == "UNOWN" {
+                        firered_data::icons::IconDb::unown_front(0)
+                    } else {
+                        icons.front(sp)
+                    };
+                    if let Some(front) = &front_sprite {
+                        for y in 0..32 {
+                            for x in 0..32 {
+                                let i = ((y * 2) * 64 + x * 2) * 4;
+                                let px = &front[i..i + 4];
+                                if px[3] != 0 {
+                                    fb.set_pixel(
+                                        (196 + x as i32) as u32,
+                                        (6 + y as i32) as u32,
+                                        Rgba::new(px[0], px[1], px[2], 255),
+                                    );
+                                }
+                            }
+                        }
+                    }
                     // Unown letter forms render their own front sprite
                     // (M338: graphics/pokemon/unown/<letter>/front.png).
                     let front = (sp.as_str() == "UNOWN")

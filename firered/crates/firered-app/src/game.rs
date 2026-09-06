@@ -12739,6 +12739,43 @@ mod tests {
         assert!(g.credits.is_none(), "A closes the Done page");
     }
 
+    /// M339: the dex detail renders the species front sprite at the
+    /// top-right (half-scale 32×32) for the full dex — PIKACHU sample.
+    #[test]
+    fn dex_detail_renders_front_sprite() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 12, 6);
+        g.story_flags.push("got_pokedex".into());
+        g.dex_catch("PIKACHU");
+        g.battle = None;
+        press(&mut g, GbButton::Start);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down); // POKéDEX
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // detail
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::DexDetail
+        ));
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        // The front sprite occupies (196,6)..(228,70) — count colored px.
+        let mut colored = 0u32;
+        for y in 6..70 {
+            for x in 196..228 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                let px = &fb.data[i..i + 4];
+                if px != [0, 0, 0, 255] && px != [0xF8, 0xF8, 0xF8, 255] {
+                    colored += 1;
+                }
+            }
+        }
+        assert!(colored > 100, "front sprite drawn ({colored} px)");
+    }
+
     fn champion_rolls_credits() {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
