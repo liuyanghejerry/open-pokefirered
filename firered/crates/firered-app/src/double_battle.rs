@@ -13,7 +13,8 @@
 
 use crate::battle::BattleOutcome;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, move_hits, StatKind, StatStages, StatusCondition,
+    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_high_crit, move_hits,
+    StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
@@ -76,8 +77,9 @@ struct Action {
     side: Side,
     slot: usize,
     move_name: String,
-    /// Opposing slot (0/1); ignored by EARTHQUAKE-class spreads.
+    /// Opposing slot (0/1); a switch action carries the party index here.
     target: usize,
+    is_switch: bool,
 }
 
 /// Headless turn state: pick an action for each player slot, then page
@@ -113,6 +115,9 @@ pub struct DoubleBattle {
     pub target_cursor: usize,
     pub picking_target: bool,
     pub pending_move: Option<String>,
+    /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
+    pub action_list: bool,
+    pub bench_picking: bool,
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -165,6 +170,8 @@ impl DoubleBattle {
             target_cursor: 0,
             picking_target: false,
             pending_move: None,
+            action_list: true,
+            bench_picking: false,
             rng: EncounterRng::new(seed),
             pending: [None, None],
         }
@@ -231,7 +238,12 @@ impl DoubleBattle {
             slot,
             move_name: move_name.to_string(),
             target: if needs_target { target } else { slot },
+            is_switch: false,
         });
+        self.action_list = true;
+        self.cursor = 0;
+        self.picking_target = false;
+        self.pending_move = None;
         self.phase = if slot == 0 {
             DPhase::Choose { slot: 1 }
         } else {
@@ -299,7 +311,45 @@ impl DoubleBattle {
             slot,
             move_name,
             target,
+            is_switch: false,
         }
+    }
+
+    /// Manual replacement (PKMN menu): swapping in a bench member
+    /// consumes this slot's turn and happens at its turn-order position.
+    pub fn choose_switch(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        party_index: usize,
+    ) {
+        if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
+            return;
+        }
+        let bench_ok = party_index >= 2
+            && party_index < self.player_party.len()
+            && self.player_party[party_index].hp > 0
+            && self.slot_party_index.iter().all(|&i| i != party_index);
+        if !bench_ok {
+            return;
+        }
+        self.pending[slot] = Some(Action {
+            side: Side::Player,
+            slot,
+            move_name: String::new(),
+            target: party_index,
+            is_switch: true,
+        });
+        self.bench_picking = false;
+        self.action_list = true;
+        self.cursor = 0;
+        self.phase = if slot == 0 {
+            DPhase::Choose { slot: 1 }
+        } else {
+            self.resolve_turn(dex, chart);
+            DPhase::Resolve
+        };
     }
 
     // ── turn resolution ──────────────────────────────────────────────────
@@ -337,6 +387,21 @@ impl DoubleBattle {
 
         for &i in &order {
             let action = actions[i].clone();
+            if action.is_switch {
+                // HandleAction_Switch: the replacement happens at this
+                // slot's turn-order position.
+                if action.side == Side::Player && !self.player[action.slot].fainted {
+                    let old = self.player[action.slot].mon.species.clone();
+                    let idx = action.target;
+                    let mon = self.player_party[idx].clone();
+                    let name = mon.species.clone();
+                    self.player[action.slot] = DoubleBattler::new(mon);
+                    self.slot_party_index[action.slot] = idx;
+                    self.messages.push(format!("Come back, {old}!"));
+                    self.messages.push(format!("Go, {name}!"));
+                }
+                continue;
+            }
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
@@ -428,18 +493,23 @@ impl DoubleBattle {
             return;
         }
 
-        // EARTHQUAKE-class: every living opposing battler takes the hit,
-        // and the ally at half power (ground immunity still applies per
-        // target).
-        if matches!(action.move_name.as_str(), "EARTHQUAKE" | "MAGNITUDE") {
+        // Spread faces (MOVE_TARGET_* bits): BOTH sweeps both foes
+        // (SURF, BLIZZARD, ...); FOES_AND_ALLY (EARTHQUAKE-class) adds
+        // the ally at half power, per-target immunities intact.
+        let hits_both = mv.target & firered_data::pokedex::TARGET_BOTH != 0;
+        let hits_foes_and_ally =
+            mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
+        if hits_both || hits_foes_and_ally {
             let foes = self.alive_foes(action.side);
             let mut hit_any = false;
             for foe in foes {
                 hit_any |= self.strike(dex, chart, action, action.side.other(), foe, mv, 10);
             }
-            let ally = action.slot ^ 1;
-            if self.battler(action.side, ally).alive() {
-                hit_any |= self.strike(dex, chart, action, action.side, ally, mv, 5);
+            if hits_foes_and_ally {
+                let ally = action.slot ^ 1;
+                if self.battler(action.side, ally).alive() {
+                    hit_any |= self.strike(dex, chart, action, action.side, ally, mv, 5);
+                }
             }
             if !hit_any {
                 self.messages.push("But it missed!".into());
@@ -488,6 +558,34 @@ impl DoubleBattle {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
+            let def = self.battler(foe_side, target);
+            // Type immunities: the move's own type chart (THUNDER_WAVE's
+            // ELECTRIC vs GROUND) plus the powder and poison special
+            // rules (Grass shrugs off powder; Steel/Poison can't be
+            // poisoned — battle_util.c CanParalyzeType/CanPoisonType).
+            let type_immune = chart.effectiveness(dex, mv.type_id, &def.mon) == 0;
+            let powder = matches!(
+                action.move_name.as_str(),
+                "SLEEP_POWDER" | "STUN_SPORE" | "POISONPOWDER" | "SPORE"
+            );
+            let is_grass = def
+                .mon
+                .type_ids
+                .iter()
+                .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
+            let poison_block = mv.effect == "EFFECT_POISON"
+                && def.mon.type_ids.iter().any(|&t| {
+                    matches!(
+                        dex.type_name(t),
+                        Some("TYPE_STEEL") | Some("TYPE_POISON")
+                    )
+                });
+            let def_name = def.mon.species.clone();
+            if type_immune || (powder && is_grass) || poison_block {
+                self.messages
+                    .push(format!("It doesn't affect {def_name}..."));
+                return;
+            }
             let foe_name = self.battler(foe_side, target).mon.species.clone();
             let b = self.battler_mut(foe_side, target);
             if !matches!(b.status, StatusCondition::None) {
@@ -563,6 +661,13 @@ impl DoubleBattle {
             return false;
         }
         let mut dmg = dmg as u32;
+        // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8 — the
+        // focus-energy input stays singles-only).
+        let stage = crit_stage(false, move_high_crit(&mv.effect));
+        if crit_rolls(stage, self.rng.next(65536)) {
+            dmg *= 2;
+            self.messages.push("A critical hit!".into());
+        }
         if hh {
             dmg = dmg * 15 / 10;
         }
@@ -885,6 +990,7 @@ impl DoubleBattle {
                         self.picking_target = false;
                         self.pending_move = None;
                         self.cursor = 0;
+                        self.action_list = true;
                         self.choose_action(dex, chart, slot, &name, self.target_cursor);
                     }
                     if b {
@@ -893,22 +999,76 @@ impl DoubleBattle {
                     }
                     return true;
                 }
+                if self.bench_picking {
+                    let bench: Vec<usize> = (2..self.player_party.len())
+                        .filter(|&i| self.player_party[i].hp > 0)
+                        .collect();
+                    if input.is_just_pressed(GbButton::Up)
+                        && self.cursor > 0
+                        && !bench.is_empty()
+                    {
+                        self.cursor = (self.cursor - 1).min(bench.len() - 1);
+                    }
+                    if input.is_just_pressed(GbButton::Down)
+                        && self.cursor + 1 < bench.len()
+                    {
+                        self.cursor += 1;
+                    }
+                    if a {
+                        if let Some(&idx) = bench.get(self.cursor) {
+                            self.choose_switch(dex, chart, slot, idx);
+                        }
+                    }
+                    if b {
+                        self.bench_picking = false;
+                        self.cursor = 0;
+                    }
+                    return true;
+                }
+                if self.action_list {
+                    // FIGHT / SWITCH.
+                    if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                        self.cursor -= 1;
+                    }
+                    if input.is_just_pressed(GbButton::Down) && self.cursor == 0 {
+                        self.cursor = 1;
+                    }
+                    if a {
+                        if self.cursor == 0 {
+                            self.action_list = false;
+                            self.cursor = 0;
+                        } else {
+                            self.bench_picking = true;
+                            self.cursor = 0;
+                        }
+                    }
+                    return true;
+                }
+                // Move list.
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                 }
                 if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < moves.len() {
                     self.cursor += 1;
                 }
+                if b {
+                    self.action_list = true;
+                    self.cursor = 0;
+                    return true;
+                }
                 if a {
                     if let Some((name, pp)) = moves.get(self.cursor) {
                         if *pp > 0 {
-                            let no_target = matches!(name.as_str(), "EARTHQUAKE" | "MAGNITUDE" | "HELPING_HAND")
-                                || dex
-                                    .move_(name)
-                                    .map(|m| m.target_user)
-                                    .unwrap_or(false);
+                            let no_target = matches!(
+                                name.as_str(),
+                                "EARTHQUAKE" | "MAGNITUDE" | "HELPING_HAND"
+                            ) || dex
+                                .move_(name)
+                                .map(|m| m.target_user)
+                                .unwrap_or(false);
                             if no_target {
                                 self.cursor = 0;
+                                self.action_list = true;
                                 self.choose_action(dex, chart, slot, name, 0);
                             } else {
                                 self.pending_move = Some(name.clone());
@@ -975,6 +1135,28 @@ impl DoubleBattle {
                         );
                     }
                     line(fb, 8, y, "Target? A=confirm B=back", dim);
+                } else if self.bench_picking {
+                    let bench: Vec<usize> = (2..self.player_party.len())
+                        .filter(|&i| self.player_party[i].hp > 0)
+                        .collect();
+                    for (row, &idx) in bench.iter().enumerate() {
+                        let mark = if self.cursor == row { ">" } else { " " };
+                        let m = &self.player_party[idx];
+                        line(
+                            fb,
+                            8,
+                            y - 64 + row as i32 * 16,
+                            &format!("{mark}{} L{} {}/{}", m.species, m.level, m.hp, m.max_hp),
+                            ink,
+                        );
+                    }
+                    line(fb, 8, y, "Send which POKéMON?", dim);
+                } else if self.action_list {
+                    for (i, label) in ["FIGHT", "SWITCH"].iter().enumerate() {
+                        let mark = if self.cursor == i { ">" } else { " " };
+                        line(fb, 8, y - 16 + i as i32 * 16, &format!("{mark}{label}"), ink);
+                    }
+                    line(fb, 8, y, &format!("Slot {} — FIGHT or SWITCH?", slot + 1), dim);
                 } else {
                     for (i, (name, pp)) in self.player[slot].mon.moves.iter().enumerate() {
                         let mark = if self.cursor == i { ">" } else { " " };
@@ -996,5 +1178,167 @@ impl DoubleBattle {
             }
             DPhase::Done => line(fb, 8, y, "Battle over! Press A.", ink),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests320 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["SCRATCH", "SURF"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            7,
+        )
+    }
+
+    /// TARGET_BOTH (SURF): both foes take the hit, the ally stays clean —
+    /// unlike TARGET_FOES_AND_ALLY (EARTHQUAKE) which halves the ally.
+    #[test]
+    fn surf_sweeps_both_foes_without_ally() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        let f0 = b.enemy[0].mon.hp;
+        let f1 = b.enemy[1].mon.hp;
+        let ally = b.player[1].mon.hp;
+        b.choose_action(&d, &c, 0, "SURF", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b.enemy[0].mon.hp < f0 && b.enemy[1].mon.hp < f1, "both hit");
+        assert_eq!(b.player[1].mon.hp, ally, "ally untouched by TARGET_BOTH");
+    }
+
+    /// Status-move type immunity: THUNDER_WAVE can't paralyze a GROUND
+    /// foe (CanParalyzeType), and the powder rule keeps Grass immune.
+    #[test]
+    fn status_moves_honor_type_immunity() {
+        let d = dex();
+        let c = chart();
+        // GROUND foe: THUNDER_WAVE fizzles.
+        let mut b = session();
+        b.enemy[0].mon.type_ids = vec![d.type_id("TYPE_GROUND").unwrap()];
+        b.player[0].mon.moves = vec![("THUNDER_WAVE".to_string(), 15)];
+        b.choose_action(&d, &c, 0, "THUNDER_WAVE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let db = b;
+        assert!(db
+            .messages
+            .iter()
+            .any(|m| m.contains("It doesn't affect")));
+        // GRASS foe: powders fizzle too.
+        let mut b2 = session();
+        b2.enemy[0].mon.type_ids = vec![d.type_id("TYPE_GRASS").unwrap()];
+        b2.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b2.player[0].mon.moves = vec![("SLEEP_POWDER".to_string(), 15)];
+        b2.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b2.choose_action(&d, &c, 0, "SLEEP_POWDER", 0);
+        b2.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(
+            !matches!(b2.enemy[0].status, StatusCondition::Sleep(_)),
+            "grass shrugs off powder"
+        );
+    }
+
+    /// Manual replacement (PKMN): the bench member enters at the slot's
+    /// turn-order position, and finish writes the active state back to
+    /// the right party index.
+    #[test]
+    fn manual_switch_consumes_turn_and_writes_back() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // A damaged third mon waits on the bench (party index 2).
+        let mut reserve = strong("PIKACHU", &["THUNDERSHOCK"], 50);
+        reserve.hp = 80;
+        b.player_party.push(reserve);
+        b.player_party[0].hp = 1; // lead is nearly out; swap it away
+        b.choose_switch(&d, &c, 0, 2); // slot 0's turn consumed
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // Both enemies faster than nothing — the switch is slot 0's turn:
+        // PIKACHU is in, CHARMANDER preserved at 1 HP on the party.
+        assert_eq!(b.player[0].mon.species, "PIKACHU");
+        assert_eq!(b.slot_party_index[0], 2);
+        assert!(b.messages.iter().any(|m| m.contains("Come back, CHARMANDER")));
+        assert!(b.messages.iter().any(|m| m.contains("Go, PIKACHU!")));
+        assert_eq!(b.player_party[0].hp, 1, "the old lead kept its HP");
+    }
+
+    #[test]
+    fn critical_hits_double_damage() {
+        let d = dex();
+        let c = chart();
+        // SLASH's high-crit effect + searched seed → crit fires. Slot 1
+        // aims at the OTHER foe so the HP deltas stay attributable, and
+        // the crit must sit right after the SLASH message.
+        for seed in 0..200u32 {
+            let player = vec![
+                strong("CHARMANDER", &["SLASH"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ];
+            let mut b = DoubleBattle::new_trainer(
+                &d,
+                &player,
+                "YOUNG_COUPLE_GIA_JES",
+                "GIA & JES",
+                20,
+                vec![
+                    strong("MEOWTH", &["TACKLE"], 0),
+                    strong("RATTATA", &["TACKLE"], 0),
+                ],
+                seed,
+            );
+            let before = b.enemy[0].mon.hp;
+            b.choose_action(&d, &c, 0, "SLASH", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 1);
+            let msgs = b.messages.clone();
+            let slash_pos = msgs.iter().position(|m| m.contains("used SLASH"));
+            let crit_after = slash_pos
+                .and_then(|i| msgs.get(i + 1))
+                .map(|m| m == "A critical hit!")
+                .unwrap_or(false);
+            if crit_after {
+                let dealt = before - b.enemy[0].mon.hp;
+                let mv = d.move_("SLASH").unwrap();
+                let (base, _) = calc_damage_ctx(
+                    &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+                    &b.enemy[0].mon, &b.enemy[0].stages, mv,
+                );
+                assert_eq!(
+                    dealt as u32, base as u32 * 2,
+                    "crit doubles the roll at seed {seed}"
+                );
+                return;
+            }
+        }
+        panic!("no crit found in 200 seeds — crit roll broken?");
     }
 }

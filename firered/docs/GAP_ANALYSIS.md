@@ -33,7 +33,7 @@
 | 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
 | 7 | 捕获 | ✅（M318 复核） | MASTER_BALL 必捕分支在（battle.rs:5315，battle_script_commands.c:9607 语义；master_ball_always_catches 以 MEWTWO 满血钉住）；NET30/NEST/REPEAT30/TIMER 条件球在 conditional_ball_bonus 且有测试（DIVE 在 FRLG 无水下图，正确性退化为 ×1）；四基础球 bonus 正确。原 ⚠️ 为过时审计记录 |
 | 8 | AI | ⚠️（M309-310 对齐） | 三旗机制对齐（643 普通 CHECK_BAD_MOVE、99 强训家加 TRY_TO_FAINT/CHECK_VIABILITY）；嗑药（<1/4 血/FULL_HEAL 解状态，占回合）+ 被抵抗换人（CHECK_VIABILITY counter）；分数制抖动与完整 ShouldSwitch 换人策略仍简化 |
-| 9 | 双打对战 | ⚠️ 骨架可玩（M319） | double_battle.rs：双方各两只、优先级→速度→掷币回合序（GetWhoStrikesFirst 语义）、目标选择+濒死重定向、EARTHQUAKE 类全场面（盟友半伤/飞行免疫）+ HELPING_HAND ×15/10、状态子集（TW/SLP/PSN 系）、毒/烧残伤、板凳换入、胜负/经验/奖金/战败记录全链；Route12 GIA&JES（trainerbattle_double 唯一原作触发点）已接 NPC；**骨架简化**——非伤害非状态招式占位 no-op、无会心/持物/特性/手动替换/双打 AI 深化；单打引擎 plan_turn 未动 |
+| 9 | 双打对战 | ⚠️ 可玩+深化（M320） | double_battle.rs：双方各两只、优先级→速度→掷币回合序、目标选择+濒死重定向、**TARGET_* 数据驱动面**（battle_moves.h .target 位段全量入 pokedex.json：BOTH 22 招/F&ALLY 5 招/USER 67 招等）——SURF 扫双敌不伤友、EARTHQUAKE 类盟友半伤+逐目标免疫、HELPING_HAND ×15/10、**会心**（crit_stage/crit_rolls ×2 + 消息）、**状态类型免疫**（电击波 vs 地面/粉末 vs 草/毒系招式 vs 钢毒）、**手动替换**（FIGHT/SWITCH 动作表+替补列表，占槽位回合位次）、毒/烧残伤、板凳自动换入、胜负/经验/奖金全链；仍简化：非伤害非状态招式占位、无持物/特性/双打 AI 深化；单打引擎未动 |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
 | 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
 | 12 | 经验结算 | ✅（M295 全量） | grant_exp_from_foes 复刻 Cmd_getexp：base expYield×L/7 → 存活参与平分（sent_in 逐换人追踪）→ EXP SHARE 存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→ LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）；trainer 战逐敌 exp 日志（此前只结算最后一只）；捕获无经验（Gen3 球脚本无 GiveExp）；濒死/100 级不参与 |
@@ -73,7 +73,7 @@
 | 5 | **经验曲线** | ✅（M318 复核） | M297 重写后六曲线全部落地（exp_for_growth growth.rs:78-115），与 experience_tables.h 宏逐段一致（含 ERRATIC 四段/FLUCTUATING ≤36 边界、整数除法顺序）；erratic_fluctuating_curves_match_decomp 测试钉住分段边界值。原 🐛 为过时审计记录 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
-| 8 | 饲养院/孵蛋 | ⚠️ 单槽闭环/产蛋缺 | 步数累加已在（on_step 每步 +1，取回按 daycare.c:520 折算升级——原"从不累加"为过时审计）；仍缺：2 槽、产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（daycare.c:791-811）、eggCycles 步数孵化（ShouldEggHatch 每 255 步） |
+| 8 | 饲养院/孵蛋 | ⚠️ 单槽闭环/产蛋缺（数据就绪 M320） | 步数累加已在（on_step 每步 +1，取回按 daycare.c:520 折算升级）；**M320 育种数据层就绪**——egg_groups（15 组枚举）+ egg_cycles 全 387 种入 pokedex.json/SpeciesData；仍缺：2 槽、产蛋/蛋组兼容/Ditto 规则/蛋招式/3 条 IV 遗传（daycare.c:791-811）、eggCycles 孵化循环（ShouldEggHatch 每 255 步） |
 | 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；亲密度进化 ✅（M295）；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5 |
 | 10 | PC 储藏盒 | ✅（M313） | **14 盒 × 30**（PokemonStorage TOTAL_BOXES_COUNT/IN_BOX_COUNT）；默认盒名 BOX1..BOX14 + 壁纸 boxId%4（InitPokemonStorage）；Left/Right 切盒、满盒拒收（TryStorePartyMonInBox 空位语义）、SELECT 释放（图鉴 caught 记录保留）；旧档扁平 30 格自动迁入 BOX0；盒名改名/summary/壁纸图形挂账 |
 | 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |
