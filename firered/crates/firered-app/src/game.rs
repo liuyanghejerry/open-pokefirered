@@ -548,31 +548,46 @@ impl CreditsScreen {
                     fb.set_pixel(x as u32, y as u32, Rgba::new(px[0], px[1], px[2], 255));
                 }
             }
-            // Scene sprite cycle: every 4-page group features one of the
-            // four mons over the white halo (decomp CreditsScenes).
-            let scene_cycle = ["charizard_1", "blastoise_1", "venusaur_1", "pikachu_1"];
+            // Scene sprite cycle (decomp CreditsScenes): the four mon
+            // scenes over the white halo, then the two player walk-sheet
+            // scenes and the rival, then the pokeball — one scene per
+            // 4-page group.
+            let scene_cycle = [
+                "charizard_1",
+                "blastoise_1",
+                "venusaur_1",
+                "pikachu_1",
+                "player_male",
+                "player_female",
+                "rival",
+                "pokeball",
+            ];
+            let scene_name = scene_cycle[self.page / 4 % scene_cycle.len()];
+            let halo = self.page / 4 % scene_cycle.len() < 4;
             if let Some((sw, sh, pix)) =
-                firered_data::credits::scene_sprite(scene_cycle[self.page / 4 % 4])
+                firered_data::credits::scene_sprite(scene_name)
             {
-                // White halo circle behind the mon (half-scale).
-                if let Some((cw, ch, circle)) =
-                    firered_data::credits::scene_sprite("white_circle")
-                {
-                    let scale = 1;
-                    let x0 = (SCREEN_W - cw as i32 * scale) / 2;
-                    let y0 = 12;
-                    for yy in 0..(ch as i32 * scale) {
-                        for xx in 0..(cw as i32 * scale) {
-                            let i = (((yy / scale) as usize) * cw as usize
-                                + (xx / scale) as usize)
-                                * 4;
-                            let px = &circle[i..i + 4];
-                            if px[3] != 0 {
-                                fb.set_pixel(
-                                    (x0 + xx) as u32,
-                                    (y0 + yy) as u32,
-                                    Rgba::new(px[0], px[1], px[2], 255),
-                                );
+                // White halo circle behind the mon scenes (half-scale).
+                if halo {
+                    if let Some((cw, ch, circle)) =
+                        firered_data::credits::scene_sprite("white_circle")
+                    {
+                        let scale = 1;
+                        let x0 = (SCREEN_W - cw as i32 * scale) / 2;
+                        let y0 = 12;
+                        for yy in 0..(ch as i32 * scale) {
+                            for xx in 0..(cw as i32 * scale) {
+                                let i = (((yy / scale) as usize) * cw as usize
+                                    + (xx / scale) as usize)
+                                    * 4;
+                                let px = &circle[i..i + 4];
+                                if px[3] != 0 {
+                                    fb.set_pixel(
+                                        (x0 + xx) as u32,
+                                        (y0 + yy) as u32,
+                                        Rgba::new(px[0], px[1], px[2], 255),
+                                    );
+                                }
                             }
                         }
                     }
@@ -12897,6 +12912,51 @@ mod tests {
             }
         }
         assert!(green > 20, "venusaur scene sprite drawn ({green} px)");
+        // Walking-sheet scenes (player_male at page 16): the sheet frame
+        // renders at the sprite region.
+        let mut g3 = game_on("PalletTown", 6, 8);
+        g3.credits = Some(CreditsScreen {
+            page: 16,
+            frame: 0,
+            scroll: 0,
+        });
+        let mut fb3 = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g3.draw(&mut fb3);
+        let mut colored3 = 0u32;
+        for y in 24..88 {
+            for x in 88..152 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                if fb3.data[i..i + 3] != [0, 0, 0] {
+                    colored3 += 1;
+                }
+            }
+        }
+        assert!(colored3 > 100, "player walk scene drawn ({colored3} px)");
+        // The pokeball page (page 28 group) renders the pokeball art.
+        let mut g4 = game_on("PalletTown", 6, 8);
+        g4.credits = Some(CreditsScreen {
+            page: 28,
+            frame: 0,
+            scroll: 0,
+        });
+        let mut fb4 = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g4.draw(&mut fb4);
+        let mut red_ball = 0u32;
+        for y in 24..88 {
+            for x in 88..152 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                if fb4.data[i] > 100 && fb4.data[i + 1] < 100 {
+                    red_ball += 1;
+                }
+            }
+        }
+        assert!(red_ball > 100, "pokeball scene drawn ({red_ball} px)");
     }
 
     /// M340: staff pages composite over a scrolling ground backdrop —
