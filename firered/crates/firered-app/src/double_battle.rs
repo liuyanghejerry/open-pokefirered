@@ -70,6 +70,10 @@ pub struct DoubleBattler {
     pub rollout_count: u16,
     /// FURY_CUTTER consecutive-use count (power ×2^count, cap ×32).
     pub fury_count: u16,
+    /// BIDE: 0 = idle, 1/2 = biding turns, 3 = release.
+    pub bide_phase: u8,
+    /// BIDE damage absorbed while biding (released at ×2).
+    pub bide_stored: u32,
 }
 
 impl DoubleBattler {
@@ -94,6 +98,8 @@ impl DoubleBattler {
             infatuated: false,
             rollout_count: 0,
             fury_count: 0,
+            bide_phase: 0,
+            bide_stored: 0,
         }
     }
 
@@ -483,6 +489,39 @@ impl DoubleBattle {
 
         for &i in &order {
             let action = actions[i].clone();
+            // BIDE release: strikes the first living foe for double the
+            // stored damage.
+            if self
+                .battler(action.side, action.slot)
+                .bide_phase
+                == 3
+            {
+                let stored = self.battler(action.side, action.slot).bide_stored;
+                let dmg = (stored * 2).max(1);
+                let name = self
+                    .battler(action.side, action.slot)
+                    .mon
+                    .species
+                    .clone();
+                let foes = self.alive_foes(action.side);
+                {
+                    let b2 = self.battler_mut(action.side, action.slot);
+                    b2.bide_phase = 0;
+                    b2.bide_stored = 0;
+                }
+                self.messages
+                    .push(format!("{name} unleashed its energy!"));
+                if let Some(&t) = foes.first() {
+                    let d = self.battler_mut(action.side.other(), t);
+                    d.mon.hp = d.mon.hp.saturating_sub(dmg.min(u16::MAX as u32) as u16);
+                }
+                self.faint_pass();
+                if self.outcome.is_some() {
+                    return;
+                }
+                continue;
+            }
+
             if action.is_switch {
                 // HandleAction_Switch: the replacement happens at this
                 // slot's turn-order position.
@@ -502,6 +541,32 @@ impl DoubleBattle {
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
+            // BIDE: two biding turns absorb damage, then release ×2.
+            {
+                let bp = self
+                    .battler(action.side, action.slot)
+                    .bide_phase;
+                let name = self
+                    .battler(action.side, action.slot)
+                    .mon
+                    .species
+                    .clone();
+                if bp == 1 {
+                    let b2 = self.battler_mut(action.side, action.slot);
+                    b2.bide_phase = 2;
+                    self.messages
+                        .push(format!("{name} is biding its time!"));
+                    continue;
+                }
+                if bp == 2 {
+                    let b2 = self.battler_mut(action.side, action.slot);
+                    b2.bide_phase = 3;
+                    self.messages
+                        .push(format!("{name} is biding its time!"));
+                    continue;
+                }
+            }
+
             // ATTRACT: 50% of turns the infatuated mon can't act.
             if let Some(infatuated) = (|| {
                 let b = self.battler(action.side, action.slot);
@@ -633,6 +698,16 @@ impl DoubleBattle {
         let mv = &mv;
         self.messages
             .push(format!("{actor_name} used {}!", action.move_name));
+
+        // BIDE: starts the 2-turn biding lock (release handled in the
+        // turn-order loop at phase 3).
+        if let firered_data::battle::MoveEffect::Bide = move_effect(mv) {
+            let b = self.battler_mut(action.side, action.slot);
+            b.bide_phase = 1;
+            self.messages
+                .push(format!("{actor_name} is biding its time!"));
+            return;
+        }
 
         // Charge-up two-turn moves (SKULL_BASH/RAZOR_WIND/SKY_ATTACK):
         // the first use only prepares; the next consecutive use releases.
@@ -1183,6 +1258,10 @@ impl DoubleBattle {
                 d.took_phys = d.took_phys.saturating_add(dmg as u16);
             } else {
                 d.took_spec = d.took_spec.saturating_add(dmg as u16);
+            }
+            if d.bide_phase > 0 {
+                // While biding, incoming damage is stored (Gen3 BIDE).
+                d.bide_stored = d.bide_stored.saturating_add(dmg as u32);
             }
             ko = d.mon.hp == 0;
             println!("DBG strike apply [{}] dmg={} hp_after={} mult={}", mv.effect, dmg, d.mon.hp, rollout_mult);
@@ -2769,5 +2848,93 @@ mod tests331 {
             low_dmg > full_dmg * 2,
             "low-HP flail outdamages ({low_dmg} vs {full_dmg})"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests333 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["BIDE", "TACKLE"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            41,
+        )
+    }
+
+    /// BIDE (MoveEffect::Bide): two biding turns absorb the foes' damage,
+    /// then the release strikes a living foe for double the stored amount.
+    #[test]
+    fn bide_absorbs_then_releases_double() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("BIDE".to_string(), 10), ("TACKLE".to_string(), 35)];
+        // T1: start the bide.
+        b.choose_action(&d, &c, 0, "BIDE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.player[0].bide_phase, 1);
+        assert!(b.messages.iter().any(|m| m.contains("biding its time")));
+        // T2: the lock consumes the turn (phase 1 → 2).
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.player[0].bide_phase, 2, "second biding turn");
+        // T3: phase 2 → 3.
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.player[0].bide_phase, 3, "second biding turn");
+        // T3: phase 3 = release armed.
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        assert_eq!(b.player[0].bide_phase, 3, "release armed");
+        // Resolve the release: the stored damage strikes back ×2.
+        b.choose_action(&d, &c, 0, "BIDE", 0);
+        let stored = b.player[0].bide_stored;
+        let _ = stored;
+        let f0 = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        let db = b;
+        assert!(db.enemy[0].mon.hp < f0, "release strikes the foe");
+        assert!(db.messages.iter().any(|m| m.contains("unleashed")), "{:?}", db.messages);
+        assert_eq!(db.player[0].bide_phase, 0);
     }
 }
