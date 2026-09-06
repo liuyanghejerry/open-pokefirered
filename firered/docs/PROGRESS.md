@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M338 Unown 正面贴图接线）**：338 个里程碑，
-522 测试全绿（app 392 + data 129），release 构建零警告。全面差距审计见
+**当前状态（M339 全图鉴正面贴图提取）**：339 个里程碑，
+522 测试全绿（app 393 + data 129），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
