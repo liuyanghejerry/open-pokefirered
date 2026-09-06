@@ -7,6 +7,7 @@
 //! sprites, and UI elements.
 
 pub mod battle;
+pub mod credits;
 pub mod encounters;
 pub mod events;
 pub mod fame_checker;

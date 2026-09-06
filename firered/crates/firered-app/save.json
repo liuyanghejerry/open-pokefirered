@@ -46,7 +46,20 @@
         0,
         0,
         0
-      ]
+      ],
+      "traded": false,
+      "personality": 0,
+      "ot_id": 0,
+      "beauty": 0,
+      "evs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 0
     }
   ],
   "bag": {
@@ -74,6 +87,7 @@
   "money": 3000,
   "player_name": "RED",
   "rival_name": "BLUE",
+  "trainer_id": 3932295394,
   "got_bike": false,
   "cut_trees": [],
   "safari_active": false,
@@ -90,12 +104,85 @@
   ],
   "repel_steps": 0,
   "running_shoes": false,
+  "flash_active": false,
   "text_speed": 1,
   "battle_anim": true,
   "dynamic_warp_origin": null,
   "boulder_moves": [],
   "smashed_rocks": [],
   "pc_mons": [],
+  "pc_boxes": [
+    {
+      "name": "BOX1",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX2",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX3",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX4",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX5",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX6",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX7",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX8",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX9",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX10",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX11",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX12",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX13",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX14",
+      "wallpaper": 1,
+      "mons": []
+    }
+  ],
   "pc_items": {
     "slots": []
   },
@@ -104,5 +191,9 @@
     4,
     6
   ],
-  "total_steps": 1
+  "total_steps": 1,
+  "roamer": null,
+  "vs_seeker_steps": 0,
+  "rematch_wins": [],
+  "escape_warp": null
 }

@@ -458,6 +458,100 @@ impl PcMenu {
     }
 }
 
+/// End-credits roll (decomp credits.c `DoCredits`): after each Hall of
+/// Fame entry the 42 staff pages print centered on a dark screen —
+/// role title then names — one page per hold; A skips ahead; the final
+/// THE END page waits for a button (WAITBUTTON) and returns to the
+/// overworld. Scene art backdrops are a display-layer挂账.
+pub(crate) struct CreditsScreen {
+    page: usize,
+    frame: u32,
+}
+
+/// Frames each staff page holds (decomp PRINT + DELAY pacing).
+const CREDITS_PAGE_HOLD: u32 = 150;
+
+impl CreditsScreen {
+    fn new() -> Self {
+        Self { page: 0, frame: 0 }
+    }
+
+    /// Returns false when the roll is over.
+    fn update(&mut self, input: &InputState) -> bool {
+        let pages = firered_data::credits::pages();
+        if self.page >= pages.len() {
+            // THE END page: WAITBUTTON — any of A/B closes.
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                return false;
+            }
+            return true;
+        }
+        // A skips to the next page instantly.
+        if input.is_just_pressed(GbButton::A) {
+            self.page += 1;
+            self.frame = 0;
+            return true;
+        }
+        self.frame += 1;
+        if self.frame >= CREDITS_PAGE_HOLD {
+            self.frame = 0;
+            self.page += 1;
+        }
+        true
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        for y in 0..SCREEN_H {
+            for x in 0..SCREEN_W {
+                fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
+            }
+        }
+        let pages = firered_data::credits::pages();
+        if self.page < pages.len() {
+            let p = &pages[self.page];
+            let mut lines: Vec<String> = p
+                .title
+                .trim()
+                .lines()
+                .map(|s| s.to_string())
+                .chain(p.names.trim().lines().map(|s| s.to_string()))
+                .collect();
+            if lines.is_empty() {
+                lines.push(String::new());
+            }
+            const LINE_H: i32 = 20;
+            let y0 = (SCREEN_H - lines.len() as i32 * LINE_H) / 2;
+            let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            for (i, line) in lines.iter().enumerate() {
+                let x = (SCREEN_W - Self::line_px(line)) / 2;
+                crate::battle::draw_text(fb, x, y0 + i as i32 * LINE_H, line, ink);
+            }
+        } else {
+            // CreditsClosingText: THE END.
+            let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            let dim = Rgba::rgb(0xA8, 0xA8, 0xA8);
+            for (text, y, color) in [
+                ("THE END", 48, ink),
+                ("©1996-2004 GAME FREAK inc.", 96, dim),
+            ] {
+                let x = (SCREEN_W - Self::line_px(text)) / 2;
+                crate::battle::draw_text(fb, x, y, text, color);
+            }
+        }
+    }
+
+    /// Pixel width of a single line at the dialog font metrics.
+    fn line_px(s: &str) -> i32 {
+        use firered_data::font::LatinFont;
+        s.chars()
+            .map(|ch| match LatinFont::code(ch as u8) {
+                Some(code) => LatinFont::width(code) as i32 + 1,
+                None => 8,
+            })
+            .sum()
+    }
+}
+
 /// New-game cut-scene (decomp `oak_speech.c` scene chain): the controls
 /// guide, the Pikachu intro pages, Oak's speech, and both naming screens
 /// run on a dedicated screen (their own background art in the original).
@@ -1417,6 +1511,8 @@ pub struct FireRedGame {
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
+    /// End-credits roll in progress (decomp DoCredits; transient).
+    pub credits: Option<CreditsScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
     /// Tower — the map's lift pad); None = closed.
     pub elevator_menu: Option<ElevatorMenu>,
@@ -1617,6 +1713,7 @@ impl FireRedGame {
             pc_box_cursor: 0,
             pc_items: firered_data::Bag::default(),
             pc_menu: None,
+            credits: None,
             elevator_menu: None,
             player_name: String::new(),
             rival_name: String::new(),
@@ -11712,6 +11809,71 @@ mod tests {
         assert_eq!(g2.hall_of_fame.len(), 1);
     }
 
+    /// M314: winning the championship rolls the staff credits
+    /// (SetWarpsToRollCredits, hall_of_fame.c:699) — pages advance by
+    /// hold or A, THE END waits for a button, and closing restores the
+    /// overworld; the credits draw shows white text on black.
+    #[test]
+    fn champion_rolls_credits() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
+        // Champion Blue — battle and win (same ritual as the HoF test).
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 80;
+            b.player.max_hp = 300;
+            b.player.hp = 300;
+            b.player.attack = 300;
+            b.player.sp_atk = 300;
+            b.player.speed = 300;
+            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.credits.is_some(), "credits roll starts with the record");
+        // The roll draws: black backdrop with white staff text on page 0.
+        let mut fb =
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
+        g.draw(&mut fb);
+        let mut white = 0u32;
+        for i in 0..(SCREEN_W * SCREEN_H) as usize {
+            if fb.data[i * 4..i * 4 + 3] == [0xF8, 0xF8, 0xF8] {
+                white += 1;
+            }
+        }
+        assert!(white > 50, "staff text rendered ({white} px)");
+        // A-mash through all staff pages onto THE END, then one more
+        // press closes the roll.
+        for _ in 0..200 {
+            if g.credits.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.credits.is_none(), "THE END closes the roll");
+        assert_eq!(g.hall_of_fame.len(), 1, "record stays after the roll");
+        // Hold pacing: an idle roll advances pages by itself.
+        let mut g2 = game_on("PalletTown", 6, 8);
+        g2.credits = Some(CreditsScreen::new());
+        let mut idle = InputState::new();
+        for _ in 0..(CREDITS_PAGE_HOLD * 3) {
+            idle.begin_frame();
+            g2.update(&idle);
+        }
+        let page = g2.credits.as_ref().unwrap().page;
+        assert!(page >= 3, "hold advanced past page 3, got {}", page);
+    }
+
     /// Oak's-lab rival: after the starter is chosen he challenges with the
     /// counter starter; winning flags the event and removes him (also lets
     /// Mom start healing the party afterwards).
@@ -13829,6 +13991,14 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // The credits roll takes over until it finishes (DoCredits).
+        if let Some(c) = &mut self.credits {
+            if !c.update(input) {
+                self.credits = None;
+            }
+            return;
+        }
+
         // Battle takes over input until it ends.
         if let Some(b) = self.battle.as_mut() {
             b.update(&self.pokedex, &self.chart, input);
@@ -14039,6 +14209,9 @@ impl GameLoop for FireRedGame {
                         if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
                             self.story_flags.push("national_dex_ready".into());
                         }
+                        // SetWarpsToRollCredits (hall_of_fame.c:699): the
+                        // staff credits roll after the Hall of Fame entry.
+                        self.credits = Some(CreditsScreen::new());
                     }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
@@ -15901,6 +16074,11 @@ impl GameLoop for FireRedGame {
         // New-game cut-scene replaces the world screen.
         if let Some(intro) = &self.intro {
             intro.draw(fb, &self.player_name, &self.rival_name);
+            return;
+        }
+        // Credits roll replaces the overworld screen.
+        if let Some(c) = &self.credits {
+            c.draw(fb);
             return;
         }
         // Battle replaces the overworld screen.
