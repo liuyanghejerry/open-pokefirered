@@ -75,7 +75,7 @@
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
 | 8 | 饲养院/孵蛋 | 🐛 大部分缺失 | **daycare.steps 从不累加（寄养永不升级，已亲证仅存取与测试赋值）**；无 2 槽、无产蛋/蛋组/Ditto 规则/蛋招式/3 条 IV 遗传（Gen3 事实：遗传 3 条 IV，daycare.c:791-811）、eggCycles 步数孵化（数据已提取未用） |
 | 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；亲密度进化 ✅（M295）；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5 |
-| 10 | PC 储藏盒 | ⚠️ | 单一扁平 30 格箱；无 14 盒/盒名/壁纸/标记(mon_markings)/释放/summary |
+| 10 | PC 储藏盒 | ✅（M313） | **14 盒 × 30**（PokemonStorage TOTAL_BOXES_COUNT/IN_BOX_COUNT）；默认盒名 BOX1..BOX14 + 壁纸 boxId%4（InitPokemonStorage）；Left/Right 切盒、满盒拒收（TryStorePartyMonInBox 空位语义）、SELECT 释放（图鉴 caught 记录保留）；旧档扁平 30 格自动迁入 BOX0；盒名改名/summary/壁纸图形挂账 |
 | 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |
 | 12 | 交换进化 | ⚠️（M295 机制就绪） | `Growth::evolve_trade` 全实现（EVO_TRADE×4 Kanto 免门；EVO_TRADE_ITEM×8 需全国图鉴+消耗持物，与原作 IsNationalPokedexEnabled 门一致），单元测试覆盖；**无 gameplay 触发点**——原作走线缆联机，NPC 交换 8 条均非进化种，挂账待联机系统 |
 | 13 | 邮件 | ✅（M310 子集） | 12 种信纸道具可读（站笺文案）可挂（mon 目标选择器挂为持物，MON_DATA_MAIL 语义）；取回返还站笺；换持物时旧邮件丢弃（原作规则）；玩家撰写信文/邮递员投递系统挂账 |

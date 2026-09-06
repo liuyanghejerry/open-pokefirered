@@ -270,12 +270,22 @@ impl PcMenu {
                 }
             }
             1 => {
-                let rows = game.party.len() + game.pc_mons.len();
+                let rows = game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len();
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                 }
                 if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows {
                     self.cursor += 1;
+                }
+                // Left/Right switch the shown box (ChooseBoxMenu); the
+                // cursor restarts on the party rows.
+                if input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    let n = game.pc_boxes.len();
+                    let step = if input.is_just_pressed(GbButton::Right) { 1 } else { n - 1 };
+                    game.pc_box_cursor = (game.pc_box_cursor + step) % n;
+                    self.cursor = 0;
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.page = 0;
@@ -285,24 +295,47 @@ impl PcMenu {
                     if self.cursor < game.party.len() {
                         if game.party.len() <= 1 {
                             self.message = "You can't box your last POKéMON!".into();
-                        } else if game.pc_mons.len() >= 30 {
-                            self.message = "The box is full!".into();
+                        } else if game.pc_boxes[game.pc_box_cursor].mons.len()
+                            >= firered_data::save::PC_BOX_CAPACITY
+                        {
+                            self.message = format!(
+                                "{} is full!",
+                                game.pc_boxes[game.pc_box_cursor].name
+                            );
                         } else {
                             let mon = game.party.remove(self.cursor);
                             self.message = format!("Deposited {}!", mon.species);
-                            game.pc_mons.push(mon);
+                            game.pc_boxes[game.pc_box_cursor].mons.push(mon);
                         }
+                    } else if game.party.len() >= 6 {
+                        self.message = "Your party is full!".into();
                     } else {
-                        if game.party.len() >= 6 {
-                            self.message = "Your party is full!".into();
-                        } else {
-                            let mon =
-                                game.pc_mons.remove(self.cursor - game.party.len());
-                            self.message = format!("Withdrawn {}!", mon.species);
-                            game.party.push(mon);
-                        }
+                        let mon = game.pc_boxes[game.pc_box_cursor]
+                            .mons
+                            .remove(self.cursor - game.party.len());
+                        self.message = format!("Withdrawn {}!", mon.species);
+                        game.party.push(mon);
                     }
-                    self.clamp_cursor(game.party.len() + game.pc_mons.len());
+                    self.clamp_cursor(
+                        game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len(),
+                    );
+                }
+                // SELECT releases a boxed mon (decomp release flow): it is
+                // gone for good; the dex 'caught' record stays.
+                if input.is_just_pressed(GbButton::Select)
+                    && self.cursor >= game.party.len()
+                    && self.cursor
+                        < game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len()
+                {
+                    let idx = self.cursor - game.party.len();
+                    let species =
+                        game.pc_boxes[game.pc_box_cursor].mons[idx].species.clone();
+                    game.pc_boxes[game.pc_box_cursor].mons.remove(idx);
+                    self.message =
+                        format!("{species} was released!\nBye-bye, {species}!");
+                    self.clamp_cursor(
+                        game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len(),
+                    );
                 }
             }
             2 => {
@@ -343,7 +376,8 @@ impl PcMenu {
         fb: &mut FrameBuffer,
         party: &[firered_data::Mon],
         bag: &firered_data::Bag,
-        pc_mons: &[firered_data::Mon],
+        pc_boxes: &[firered_data::save::PcBox],
+        pc_box_cursor: usize,
         pc_items: &firered_data::Bag,
     ) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
@@ -367,14 +401,27 @@ impl PcMenu {
                 crate::battle::draw_cursor(fb, 10, 40 + self.cursor as i32 * 24);
             }
             1 => {
-                crate::battle::draw_text(fb, 16, 16, "POKéMON STORAGE", ink);
+                let b = &pc_boxes[pc_box_cursor];
+                crate::battle::draw_text(
+                    fb,
+                    16,
+                    16,
+                    &format!(
+                        "{} {}/{}  <{}>",
+                        b.name,
+                        b.mons.len(),
+                        firered_data::save::PC_BOX_CAPACITY,
+                        pc_box_cursor + 1
+                    ),
+                    ink,
+                );
                 let start = self.cursor.saturating_sub(6);
                 let mut rows: Vec<String> = party
                     .iter()
                     .map(|m| format!("P {} L{}", m.species, m.level))
                     .collect();
                 rows.extend(
-                    pc_mons
+                    b.mons
                         .iter()
                         .map(|m| format!("B {} L{}", m.species, m.level)),
                 );
@@ -1363,7 +1410,10 @@ pub struct FireRedGame {
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
     pub smashed_rocks: Vec<String>,
     /// Pokémon Center PC: boxed monsters and deposited items.
-    pub pc_mons: Vec<firered_data::Mon>,
+    /// The 14-box PC storage (decomp struct PokemonStorage); the cursor
+    /// is the box the terminal currently shows.
+    pub pc_boxes: Vec<firered_data::save::PcBox>,
+    pub pc_box_cursor: usize,
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
@@ -1557,7 +1607,14 @@ impl FireRedGame {
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
             smashed_rocks: Vec::new(),
-            pc_mons: Vec::new(),
+            pc_boxes: {
+                // InitPokemonStorage: 14 empty boxes, default names
+                // "BOX1".."BOX14", wallpaper cycling boxId % 4.
+                (0..firered_data::save::TOTAL_PC_BOXES)
+                    .map(firered_data::save::PcBox::new_default)
+                    .collect()
+            },
+            pc_box_cursor: 0,
             pc_items: firered_data::Bag::default(),
             pc_menu: None,
             elevator_menu: None,
@@ -1778,7 +1835,8 @@ impl FireRedGame {
             player_name: self.player_name.clone(),
             rival_name: self.rival_name.clone(),
             got_bike: self.got_bike,
-            pc_mons: self.pc_mons.clone(),
+            pc_mons: Vec::new(),
+            pc_boxes: self.pc_boxes.clone(),
             pc_items: self.pc_items.clone(),
             smashed_rocks: self.smashed_rocks.clone(),
             roamer: self.roamer.clone(),
@@ -1815,7 +1873,21 @@ impl FireRedGame {
         self.rival_name = s.rival_name.clone();
         self.got_bike = s.got_bike;
         self.bike_riding = false;
-        self.pc_mons = s.pc_mons.clone();
+        // Old saves keep mons in the flat legacy box: migrate into box 0
+        // (new saves carry pc_boxes directly).
+        self.pc_boxes = if s.pc_boxes.is_empty() && !s.pc_mons.is_empty() {
+            let mut box0 = firered_data::save::PcBox::new_default(0);
+            box0.mons = s.pc_mons.clone();
+            let mut boxes = vec![box0];
+            boxes.extend(
+                (1..firered_data::save::TOTAL_PC_BOXES)
+                    .map(firered_data::save::PcBox::new_default),
+            );
+            boxes
+        } else {
+            s.pc_boxes.clone()
+        };
+        self.pc_box_cursor = 0;
         self.pc_items = s.pc_items.clone();
         self.smashed_rocks = s.smashed_rocks.clone();
         self.roamer = s.roamer.clone();
@@ -7622,6 +7694,7 @@ mod tests {
             dynamic_warp_origin: None,
             boulder_moves: vec![],
             pc_mons: vec![],
+            pc_boxes: Vec::new(),
             pc_items: firered_data::Bag::default(),
             smashed_rocks: vec![],
             roamer: None,
@@ -9622,11 +9695,11 @@ mod tests {
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::Down); // cursor on the PIDGEY row
         press(&mut g, GbButton::A); // deposit
-        assert!(g.pc_mons.len() == 1);
+        assert!(g.pc_boxes[0].mons.len() == 1);
         assert!(g.party.iter().all(|m| m.species != "PIDGEY"), "PIDGEY boxed");
         // Withdraw from the box row (cursor sits on it now).
         press(&mut g, GbButton::A);
-        assert!(g.pc_mons.is_empty());
+        assert!(g.pc_boxes[0].mons.is_empty());
         assert!(g.party.iter().any(|m| m.species == "PIDGEY"), "PIDGEY back");
         // Root -> ITEM STORAGE: deposit a POTION, then take it back.
         press(&mut g, GbButton::B);
@@ -9646,12 +9719,82 @@ mod tests {
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
         assert!(g.pc_menu.is_none());
-        g.pc_mons.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]));
+        g.pc_boxes[0]
+            .mons
+            .push(firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]));
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
-        assert!(restored.pc_mons.iter().any(|m| m.species == "RATTATA"));
+        assert!(restored.pc_boxes[0].mons.iter().any(|m| m.species == "RATTATA"));
         let mut g2 = FireRedGame::new("Route4_PokemonCenter_1F").unwrap();
         g2.load_save(&restored);
-        assert!(g2.pc_mons.iter().any(|m| m.species == "RATTATA"));
+        assert!(g2.pc_boxes[0].mons.iter().any(|m| m.species == "RATTATA"));
+    }
+
+    /// M313: the 14-box storage system — Left/Right switches boxes, a full
+    /// box refuses deposits, SELECT releases a boxed mon for good, default
+    /// names/wallpapers match InitPokemonStorage, and legacy flat-box
+    /// saves migrate into box 0.
+    #[test]
+    fn pc_storage_multi_box_and_release() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        assert_eq!(g.pc_boxes.len(), firered_data::save::TOTAL_PC_BOXES);
+        assert_eq!(g.pc_boxes[0].name, "BOX1");
+        assert_eq!(g.pc_boxes[13].name, "BOX14");
+        assert_eq!(g.pc_boxes[3].wallpaper, 3, "wallpaper cycles boxId % 4");
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
+        // Open the PC and enter POKéMON STORAGE.
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        // Deposit PIDGEY (party row 1) into BOX1.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_boxes[0].mons.len(), 1);
+        // Right switches to BOX2; deposit RATTATA there, then take him
+        // back (cross-box deposit + withdraw).
+        press(&mut g, GbButton::Right);
+        assert_eq!(g.pc_box_cursor, 1);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_boxes[1].mons.len(), 1, "deposit targets the shown box");
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_boxes[1].mons.len(), 0, "withdraw from BOX2");
+        assert_eq!(g.party.len(), 2);
+        // A 30/30 box refuses deposits (TryStorePartyMonInBox: no free spot).
+        g.pc_boxes[2].mons = (0..firered_data::save::PC_BOX_CAPACITY)
+            .map(|_| firered_data::Mon::new(&g.pokedex, "MAGIKARP", 5, &["SPLASH"]))
+            .collect();
+        press(&mut g, GbButton::Right); // BOX3
+        assert_eq!(g.pc_box_cursor, 2);
+        press(&mut g, GbButton::Down); // RATTATA row
+        press(&mut g, GbButton::A);
+        assert_eq!(g.party.len(), 2, "full-box deposit is refused");
+        assert_eq!(g.pc_boxes[2].mons.len(), firered_data::save::PC_BOX_CAPACITY);
+        // Release: SELECT on a boxed mon removes it for good (dex record
+        // untouched); back out Left Left to BOX1 and release the PIDGEY.
+        press(&mut g, GbButton::Left);
+        press(&mut g, GbButton::Left);
+        assert_eq!(g.pc_box_cursor, 0);
+        let party_len = g.party.len();
+        g.pc_menu.as_mut().unwrap().cursor = party_len; // first boxed row
+        press(&mut g, GbButton::Select);
+        assert!(g.pc_boxes[0].mons.is_empty(), "released out of the box");
+        press(&mut g, GbButton::B); // back to root
+        press(&mut g, GbButton::B); // close
+        assert!(g.pc_menu.is_none());
+        // Legacy migration: a flat-box save loads into box 0 of a full
+        // 14-box system.
+        let mut s = g.to_save();
+        s.pc_boxes = Vec::new();
+        s.pc_mons = vec![firered_data::Mon::new(&g.pokedex, "SPEAROW", 7, &["PECK"])];
+        let mut g2 = FireRedGame::new("Route4_PokemonCenter_1F").unwrap();
+        g2.load_save(&s);
+        assert_eq!(g2.pc_boxes.len(), firered_data::save::TOTAL_PC_BOXES);
+        assert!(g2.pc_boxes[0]
+            .mons
+            .iter()
+            .any(|m| m.species == "SPEAROW"), "legacy mons land in box 0");
     }
 
     /// Route 24 mystery trainer: NUGGET first then the fight, and the
@@ -15799,7 +15942,14 @@ impl GameLoop for FireRedGame {
         }
         // Pokémon Center PC overlays the world.
         if let Some(pc) = &self.pc_menu {
-            pc.draw(fb, &self.party, &self.bag, &self.pc_mons, &self.pc_items);
+            pc.draw(
+                fb,
+                &self.party,
+                &self.bag,
+                &self.pc_boxes,
+                self.pc_box_cursor,
+                &self.pc_items,
+            );
             return;
         }
         // Elevator floor-select overlays the world.
