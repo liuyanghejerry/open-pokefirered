@@ -225,6 +225,8 @@ pub(crate) struct PcMenu {
     page: u8,
     cursor: usize,
     message: String,
+    /// START-toggled summary overlay (decomp INFO panel).
+    summary: bool,
 }
 
 impl PcMenu {
@@ -233,6 +235,7 @@ impl PcMenu {
             page: 0,
             cursor: 0,
             message: "Welcome to the POKéMON PC!".into(),
+            summary: false,
         }
     }
 
@@ -287,29 +290,106 @@ impl PcMenu {
                 }
             }
             1 => {
-                let rows = game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len();
-                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
-                    self.cursor -= 1;
+                let party_len = game.party.len();
+                // START toggles the summary panel (decomp INFO); RELEASE
+                // lives inside it — gone for good, the dex record stays.
+                if input.is_just_pressed(GbButton::Start) {
+                    self.summary = !self.summary;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows {
-                    self.cursor += 1;
+                if self.summary {
+                    if input.is_just_pressed(GbButton::B) {
+                        self.summary = false;
+                    }
+                    if input.is_just_pressed(GbButton::Select)
+                        && self.cursor >= party_len
+                        && self.cursor - party_len
+                            < game.pc_boxes[game.pc_box_cursor].mons.len()
+                    {
+                        let idx = self.cursor - party_len;
+                        let species =
+                            game.pc_boxes[game.pc_box_cursor].mons[idx].species.clone();
+                        game.pc_boxes[game.pc_box_cursor].mons.remove(idx);
+                        self.message =
+                            format!("{species} was released!\nBye-bye, {species}!");
+                        self.summary = false;
+                    }
+                    return true;
                 }
-                // Left/Right switch the shown box (ChooseBoxMenu); the
-                // cursor restarts on the party rows.
+                // SELECT cycles the box name through the wallpaper names
+                // (FRLG gPCText_*; free-text entry stays a display挂账).
+                if input.is_just_pressed(GbButton::Select) {
+                    let target = &mut game.pc_boxes[game.pc_box_cursor];
+                    let count = (0..=u8::MAX)
+                        .take_while(|&i| firered_data::wallpapers::wallpaper(i).is_some())
+                        .count() as u8;
+                    let start = (0..count)
+                        .find(|&i| {
+                            firered_data::wallpapers::wallpaper(i)
+                                .map(|w| w.name.to_uppercase() == target.name)
+                                .unwrap_or(false)
+                        })
+                        .map(|i| (i as u8 + 1) % count)
+                        .unwrap_or(0);
+                    if let Some(w) = firered_data::wallpapers::wallpaper(start) {
+                        target.name = w.name.to_uppercase();
+                        self.message = format!("Box renamed to {}!", target.name);
+                    }
+                }
+                // Grid navigation (M347): the party rows form a 2x3 block,
+                // box slots a 6x5 grid; Left/Right on the grid's outer
+                // edges switch boxes (decomp ChooseBoxMenu edge moves).
+                if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                {
+                    let down = input.is_just_pressed(GbButton::Down);
+                    if self.cursor < party_len {
+                        if down && self.cursor + 2 < party_len {
+                            self.cursor += 2;
+                        } else if !down && self.cursor >= 2 {
+                            self.cursor -= 2;
+                        }
+                    } else {
+                        let idx = self.cursor - party_len;
+                        if down && idx / 6 < 4 {
+                            self.cursor += 6;
+                        } else if !down && idx >= 6 {
+                            self.cursor -= 6;
+                        }
+                    }
+                }
                 if input.is_just_pressed(GbButton::Left)
                     || input.is_just_pressed(GbButton::Right)
                 {
-                    let n = game.pc_boxes.len();
-                    let step = if input.is_just_pressed(GbButton::Right) { 1 } else { n - 1 };
-                    game.pc_box_cursor = (game.pc_box_cursor + step) % n;
-                    self.cursor = 0;
+                    let right = input.is_just_pressed(GbButton::Right);
+                    if self.cursor < party_len {
+                        if right && self.cursor % 2 == 0 && self.cursor + 1 < party_len {
+                            self.cursor += 1;
+                        } else if !right && self.cursor % 2 == 1 {
+                            self.cursor -= 1;
+                        }
+                    } else {
+                        let col = (self.cursor - party_len) % 6;
+                        if right {
+                            if col < 5 {
+                                self.cursor += 1;
+                            } else {
+                                game.pc_box_cursor =
+                                    (game.pc_box_cursor + 1) % game.pc_boxes.len();
+                            }
+                        } else if col > 0 {
+                            self.cursor -= 1;
+                        } else {
+                            game.pc_box_cursor = (game.pc_box_cursor + game.pc_boxes.len() - 1)
+                                % game.pc_boxes.len();
+                        }
+                    }
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.page = 0;
                     self.cursor = 0;
                 }
                 if input.is_just_pressed(GbButton::A) {
-                    if self.cursor < game.party.len() {
+                    if self.cursor < party_len {
                         if game.party.len() <= 1 {
                             self.message = "You can't box your last POKéMON!".into();
                         } else if game.pc_boxes[game.pc_box_cursor].mons.len()
@@ -324,34 +404,30 @@ impl PcMenu {
                             self.message = format!("Deposited {}!", mon.species);
                             game.pc_boxes[game.pc_box_cursor].mons.push(mon);
                         }
-                    } else if game.party.len() >= 6 {
-                        self.message = "Your party is full!".into();
                     } else {
-                        let mon = game.pc_boxes[game.pc_box_cursor]
-                            .mons
-                            .remove(self.cursor - game.party.len());
-                        self.message = format!("Withdrawn {}!", mon.species);
-                        game.party.push(mon);
+                        let idx = self.cursor - party_len;
+                        if idx < game.pc_boxes[game.pc_box_cursor].mons.len() {
+                            if game.party.len() >= 6 {
+                                self.message = "Your party is full!".into();
+                            } else {
+                                let mon = game.pc_boxes[game.pc_box_cursor]
+                                    .mons
+                                    .remove(idx);
+                                self.message = format!("Withdrawn {}!", mon.species);
+                                game.party.push(mon);
+                            }
+                        } else if game.party.len() <= 1 {
+                            self.message = "You can't box your last POKéMON!".into();
+                        } else {
+                            // Empty slot: the box storage is compact, so
+                            // the mon takes the next free spot.
+                            let mon = game.party.remove(0);
+                            self.message = format!("Deposited {}!", mon.species);
+                            game.pc_boxes[game.pc_box_cursor].mons.push(mon);
+                        }
                     }
                     self.clamp_cursor(
-                        game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len(),
-                    );
-                }
-                // SELECT releases a boxed mon (decomp release flow): it is
-                // gone for good; the dex 'caught' record stays.
-                if input.is_just_pressed(GbButton::Select)
-                    && self.cursor >= game.party.len()
-                    && self.cursor
-                        < game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len()
-                {
-                    let idx = self.cursor - game.party.len();
-                    let species =
-                        game.pc_boxes[game.pc_box_cursor].mons[idx].species.clone();
-                    game.pc_boxes[game.pc_box_cursor].mons.remove(idx);
-                    self.message =
-                        format!("{species} was released!\nBye-bye, {species}!");
-                    self.clamp_cursor(
-                        game.party.len() + game.pc_boxes[game.pc_box_cursor].mons.len(),
+                        party_len + firered_data::save::PC_BOX_CAPACITY,
                     );
                 }
             }
@@ -420,6 +496,61 @@ impl PcMenu {
             }
             1 => {
                 let b = &pc_boxes[pc_box_cursor];
+                // START summary overlay (decomp INFO): the picked mon's
+                // vitals over a clean panel; SELECT here releases it.
+                if self.summary {
+                    crate::battle::draw_panel(fb, 4, 8, 208, 144, panel, border);
+                    let target = if self.cursor < party.len() {
+                        party.get(self.cursor)
+                    } else {
+                        b.mons.get(self.cursor - party.len())
+                    };
+                    if let Some(m) = target {
+                        crate::battle::draw_text(fb, 16, 16, &m.species, ink);
+                        crate::battle::draw_text(fb, 16, 30, &format!("Lv{}", m.level), ink);
+                        crate::battle::draw_hp_bar(fb, 60, 34, 90, m.hp, m.max_hp);
+                        crate::battle::draw_text(
+                            fb,
+                            16,
+                            46,
+                            &format!("HP {}/{}", m.hp, m.max_hp),
+                            ink,
+                        );
+                        crate::battle::draw_text(
+                            fb,
+                            16,
+                            62,
+                            &format!("ATK {} DEF {}", m.attack, m.defense),
+                            ink,
+                        );
+                        crate::battle::draw_text(
+                            fb,
+                            16,
+                            76,
+                            &format!("SPD {} SPE {}", m.speed, m.sp_def),
+                            ink,
+                        );
+                        for (i, (mv, pp)) in m.moves.iter().enumerate().take(4) {
+                            crate::battle::draw_text(
+                                fb,
+                                16,
+                                94 + i as i32 * 12,
+                                &format!("{} PP{}", mv, pp),
+                                ink,
+                            );
+                        }
+                    } else {
+                        crate::battle::draw_text(fb, 16, 16, "No POKéMON.", ink);
+                    }
+                    crate::battle::draw_text(
+                        fb,
+                        16,
+                        140,
+                        "B:back SELECT:release",
+                        Rgba::rgb(0x80, 0x80, 0x80),
+                    );
+                    return;
+                }
                 // Wallpaper fills the whole storage panel (FRLG box
                 // screen); the M336 sheet tiles across it.
                 if let Some(wp) = firered_data::wallpapers::wallpaper(pc_box_cursor as u8 % 16) {
@@ -10457,11 +10588,12 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
         // Root -> POKéMON STORAGE.
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::Down); // cursor on the PIDGEY row
+        g.pc_menu.as_mut().unwrap().cursor = 1; // cursor on the PIDGEY row
         press(&mut g, GbButton::A); // deposit
         assert!(g.pc_boxes[0].mons.len() == 1);
         assert!(g.party.iter().all(|m| m.species != "PIDGEY"), "PIDGEY boxed");
         // Withdraw from the box row (cursor sits on it now).
+        g.pc_menu.as_mut().unwrap().cursor = g.party.len();
         press(&mut g, GbButton::A);
         assert!(g.pc_boxes[0].mons.is_empty());
         assert!(g.party.iter().any(|m| m.species == "PIDGEY"), "PIDGEY back");
@@ -10510,38 +10642,47 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
-        // Deposit PIDGEY (party row 1) into BOX1.
-        press(&mut g, GbButton::Down);
+        let party_len = g.party.len();
+        // Deposit the party mon under the cursor into BOX1.
         press(&mut g, GbButton::A);
         assert_eq!(g.pc_boxes[0].mons.len(), 1);
-        // Right switches to BOX2; deposit RATTATA there, then take him
-        // back (cross-box deposit + withdraw).
+        // Grid edge switching: box slot 5 sits in the right-edge column —
+        // Right switches to BOX2 and keeps the slot.
+        g.pc_menu.as_mut().unwrap().cursor = g.party.len() + 5;
         press(&mut g, GbButton::Right);
         assert_eq!(g.pc_box_cursor, 1);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down);
+        // Empty slot → A deposits the first party member into BOX2.
         press(&mut g, GbButton::A);
         assert_eq!(g.pc_boxes[1].mons.len(), 1, "deposit targets the shown box");
+        // Slot 0 holds it — withdraw it back into the party.
+        g.pc_menu.as_mut().unwrap().cursor = g.party.len();
         press(&mut g, GbButton::A);
         assert_eq!(g.pc_boxes[1].mons.len(), 0, "withdraw from BOX2");
-        assert_eq!(g.party.len(), 2);
         // A 30/30 box refuses deposits (TryStorePartyMonInBox: no free spot).
         g.pc_boxes[2].mons = (0..firered_data::save::PC_BOX_CAPACITY)
             .map(|_| firered_data::Mon::new(&g.pokedex, "MAGIKARP", 5, &["SPLASH"]))
             .collect();
-        press(&mut g, GbButton::Right); // BOX3
-        assert_eq!(g.pc_box_cursor, 2);
-        press(&mut g, GbButton::Down); // RATTATA row
+        g.pc_box_cursor = 2;
+        g.pc_menu.as_mut().unwrap().cursor = g.party.len() - 1; // a party slot
         press(&mut g, GbButton::A);
-        assert_eq!(g.party.len(), 2, "full-box deposit is refused");
-        assert_eq!(g.pc_boxes[2].mons.len(), firered_data::save::PC_BOX_CAPACITY);
-        // Release: SELECT on a boxed mon removes it for good (dex record
-        // untouched); back out Left Left to BOX1 and release the PIDGEY.
-        press(&mut g, GbButton::Left);
-        press(&mut g, GbButton::Left);
-        assert_eq!(g.pc_box_cursor, 0);
-        let party_len = g.party.len();
-        g.pc_menu.as_mut().unwrap().cursor = party_len; // first boxed row
+        assert_eq!(
+            g.pc_boxes[2].mons.len(),
+            firered_data::save::PC_BOX_CAPACITY,
+            "full-box deposit is refused"
+        );
+        // SELECT cycles the box name through the FRLG wallpaper names.
+        press(&mut g, GbButton::Select);
+        assert_eq!(
+            g.pc_boxes[2].name, "FOREST",
+            "unrecognised name → first wallpaper name"
+        );
+        press(&mut g, GbButton::Select);
+        assert_eq!(g.pc_boxes[2].name, "CITY");
+        // Release: START opens the summary, SELECT releases the boxed
+        // mon for good (the dex record stays).
+        g.pc_box_cursor = 0;
+        g.pc_menu.as_mut().unwrap().cursor = g.party.len(); // first boxed row
+        press(&mut g, GbButton::Start);
         press(&mut g, GbButton::Select);
         assert!(g.pc_boxes[0].mons.is_empty(), "released out of the box");
         press(&mut g, GbButton::B); // back to root
@@ -10559,6 +10700,62 @@ mod tests {
             .mons
             .iter()
             .any(|m| m.species == "SPEAROW"), "legacy mons land in box 0");
+    }
+
+    /// M347: grid navigation — the party block moves in 2 columns x 3
+    /// rows, the box grid in 6 columns x 5 rows, and START draws the
+    /// summary panel for the selected slot.
+    #[test]
+    fn pc_box_grid_navigation_and_summary() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 4, &["TACKLE"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "SPEAROW", 6, &["PECK"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "CATERPIE", 3, &["TACKLE"]));
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        let party_len = g.party.len();
+        let cur = |g: &mut FireRedGame| g.pc_menu.as_ref().unwrap().cursor;
+        // Party block: Right moves a column, Down moves a row (+2).
+        press(&mut g, GbButton::Right);
+        assert_eq!(cur(&mut g), 1, "Right → party column 1");
+        press(&mut g, GbButton::Down);
+        assert_eq!(cur(&mut g), 3, "Down → party row 1 (+2)");
+        press(&mut g, GbButton::Left);
+        assert_eq!(cur(&mut g), 2, "Left → back to column 0");
+        press(&mut g, GbButton::Up);
+        assert_eq!(cur(&mut g), 0, "Up → back to row 0");
+        // Box grid: slot 7 (row 1, col 1) — Up moves a full row (-6).
+        g.pc_menu.as_mut().unwrap().cursor = party_len + 7;
+        press(&mut g, GbButton::Up);
+        assert_eq!(cur(&mut g), party_len + 1, "Up → box row 0 (-6)");
+        press(&mut g, GbButton::Down);
+        assert_eq!(cur(&mut g), party_len + 7, "Down → back to row 1 (+6)");
+        // Left edge (col 0): Left switches to the previous box.
+        g.pc_menu.as_mut().unwrap().cursor = party_len + 6;
+        press(&mut g, GbButton::Left);
+        assert_eq!(
+            g.pc_box_cursor,
+            g.pc_boxes.len() - 1,
+            "left edge wraps to the last box"
+        );
+        // START draws the summary for the selected slot.
+        press(&mut g, GbButton::Start);
+        assert!(g.pc_menu.as_ref().unwrap().summary);
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let non_panel = (8..152usize)
+            .filter(|&y| {
+                let i = (y * SCREEN_W as usize + 100) * 4;
+                fb.data[i..i + 3] != [0xF8, 0xF8, 0xF8]
+            })
+            .count();
+        assert!(non_panel < 144, "summary panel covers the wallpaper");
     }
 
     /// Route 24 mystery trainer: NUGGET first then the fight, and the
