@@ -51,6 +51,8 @@
       "personality": 0,
       "ot_id": 0,
       "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
       "evs": [
         0,
         0,
@@ -94,6 +96,7 @@
   "safari_steps": 0,
   "coins": 200,
   "daycare": null,
+  "daycare2": null,
   "hall_of_fame": [],
   "dex_seen": [],
   "dex_caught": [],
