@@ -87,6 +87,9 @@ pub struct SaveState {
     /// Route 5 Day-Care slot (deposited mon + accumulated steps).
     #[serde(default)]
     pub daycare: Option<DaycareSlot>,
+    /// Second Day-Care slot (Four Island breeding; DAYCARE_MON_COUNT 2).
+    #[serde(default)]
+    pub daycare2: Option<DaycareSlot>,
     /// Hall of Fame records: (species, level) snapshots per champion run.
     #[serde(default)]
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
@@ -236,6 +239,7 @@ mod tests {
             safari_steps: 0,
             coins: 200,
             daycare: None,
+            daycare2: None,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),

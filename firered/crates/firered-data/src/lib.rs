@@ -8,6 +8,7 @@
 
 pub mod battle;
 pub mod credits;
+pub mod daycare;
 pub mod encounters;
 pub mod events;
 pub mod fame_checker;

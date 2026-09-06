@@ -1527,6 +1527,10 @@ pub struct FireRedGame {
     pub coins: u32,
     /// Route 5 Day-Care slot.
     pub daycare: Option<firered_data::DaycareSlot>,
+    /// Second Day-Care slot (Four Island breeding, DAYCARE_MON_COUNT=2).
+    pub daycare2: Option<firered_data::DaycareSlot>,
+    /// Party-egg hatch cadence counter (daycare.c stepCounter, 255).
+    pub egg_step_counter: u8,
     /// Last heal point (map, x, y) — the whiteout respawn target.
     pub last_heal: Option<(String, i32, i32)>,
     /// Lifetime step counter (renewable hidden-item sampling).
@@ -1754,6 +1758,8 @@ impl FireRedGame {
             coins: 200,
             blocked_gates: Vec::new(),
             daycare: None,
+            daycare2: None,
+            egg_step_counter: 0,
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 0,
             hall_of_fame: Vec::new(),
@@ -2036,6 +2042,7 @@ impl FireRedGame {
             safari_steps: self.safari_steps,
             coins: self.coins,
             daycare: self.daycare.clone(),
+            daycare2: self.daycare2.clone(),
             last_heal: self.last_heal.clone(),
             total_steps: self.total_steps,
             hall_of_fame: self.hall_of_fame.clone(),
@@ -2073,6 +2080,7 @@ impl FireRedGame {
         self.safari_steps = s.safari_steps;
         self.coins = s.coins;
         self.daycare = s.daycare.clone();
+        self.daycare2 = s.daycare2.clone();
         self.last_heal = s.last_heal.clone();
         self.total_steps = s.total_steps;
         self.hall_of_fame = s.hall_of_fame.clone();
@@ -2834,52 +2842,161 @@ impl FireRedGame {
     }
 
     /// Day-Care interactions: deposit the last party mon, pick it up with
-    /// the stored steps converted to EXP (FRLG rules).
+    /// the stored steps converted to EXP (FRLG rules). The Four Island
+    /// day-care runs two slots (DAYCARE_MON_COUNT) — deposits fill the
+    /// first empty one, pickups take the first occupied.
     fn daycare_interact(&mut self) {
-        let dex = &self.pokedex;
-        match self.daycare.take() {
-            None => {
-                if self.party.len() <= 1 {
-                    self.notice = Some("Deposit needs at least two mons!".into());
-                    self.daycare = None;
-                    return;
+        let two_slot = self.map.name() == "FourIsland_PokemonDayCare";
+        // Deposit while a slot is empty and the party can spare a mon;
+        // otherwise pick up the first boarded mon.
+        let deposit_first = if !two_slot {
+            self.daycare.is_none()
+        } else {
+            self.daycare.is_none() || self.daycare2.is_none()
+        } && self.party.len() > 1;
+        let occupied = if deposit_first {
+            None
+        } else if self.daycare.is_some() {
+            Some(0)
+        } else if two_slot && self.daycare2.is_some() {
+            Some(1)
+        } else {
+            None
+        };
+        if let Some(0) = occupied {
+            let slot = self.daycare.take().unwrap();
+            match self.settle_pickup_with_fee(slot) {
+                Ok((mon, levels, fee)) => {
+                    self.notice = Some(format!(
+                        "Your {} grew {} levels! Fee ¥{}",
+                        mon.species, levels, fee
+                    ));
+                    self.party.push(mon);
                 }
-                let mon = self.party.pop().unwrap();
-                self.daycare = Some(firered_data::DaycareSlot { mon, steps: 0 });
-                self.notice = Some("Deposited at the Day-Care! (¥100 per level)".into());
-            }
-            Some(mut slot) => {
-                // daycare.c: stored steps ARE exp points — pickup adds them
-                // to the mon's exp (daycare.c:520), the new level is derived
-                // from that exp (GetLevelAfterDaycareSteps), and the fee is
-                // ¥100 per level gained.
-                let growth = firered_data::Growth::load();
-                let before = slot.mon.level;
-                slot.mon.exp = slot.mon.exp.saturating_add(slot.steps);
-                let mut target = before;
-                while target < 100
-                    && growth.exp_for_level(&slot.mon.species, target + 1) <= slot.mon.exp
-                {
-                    target += 1;
-                }
-                let levels = target - before;
-                let fee = levels as u32 * 100;
-                if self.money < fee {
-                    self.notice = Some(format!("Fee is ¥{} — not enough!", fee));
+                Err(slot) => {
                     self.daycare = Some(slot);
-                    return;
                 }
-                self.money -= fee;
-                let mut mon = slot.mon;
-                if levels > 0 {
-                    growth.apply_level_up(&mut mon, dex, target);
-                }
-                self.notice = Some(format!(
-                    "Your {} grew {} levels! Fee ¥{}",
-                    mon.species, levels, fee
-                ));
-                self.party.push(mon);
             }
+            return;
+        }
+        if let Some(1) = occupied {
+            let slot = self.daycare2.take().unwrap();
+            match self.settle_pickup_with_fee(slot) {
+                Ok((mon, levels, fee)) => {
+                    self.notice = Some(format!(
+                        "Your {} grew {} levels! Fee ¥{}",
+                        mon.species, levels, fee
+                    ));
+                    self.party.push(mon);
+                }
+                Err(slot) => {
+                    self.daycare2 = Some(slot);
+                }
+            }
+            return;
+        }
+        // Deposit into the first empty slot.
+        let room = if !two_slot {
+            self.daycare.is_none()
+        } else {
+            self.daycare.is_none() || self.daycare2.is_none()
+        };
+        if !room || self.party.len() <= 1 {
+            self.notice = Some("Deposit needs at least two mons!".into());
+            return;
+        }
+        let mon = self.party.pop().unwrap();
+        let slot = firered_data::DaycareSlot { mon, steps: 0 };
+        if self.daycare.is_none() {
+            self.daycare = Some(slot);
+        } else {
+            self.daycare2 = Some(slot);
+        }
+        self.notice = Some("Deposited at the Day-Care! (¥100 per level)".into());
+    }
+
+    /// Settle a pickup: steps → exp (daycare.c:520), level from that exp
+    /// (GetLevelAfterDaycareSteps), fee ¥100 per gained level. Err hands
+    /// the slot back untouched when the fee can't be paid.
+    fn settle_pickup_with_fee(
+        &mut self,
+        mut slot: firered_data::DaycareSlot,
+    ) -> Result<(firered_data::Mon, u32, u32), firered_data::DaycareSlot> {
+        let growth = firered_data::Growth::load();
+        let before = slot.mon.level;
+        slot.mon.exp = slot.mon.exp.saturating_add(slot.steps);
+        let mut target = before;
+        while target < 100
+            && growth.exp_for_level(&slot.mon.species, target + 1) <= slot.mon.exp
+        {
+            target += 1;
+        }
+        let levels = target - before;
+        let fee = levels as u32 * 100;
+        if fee > 0 && self.money < fee {
+            self.notice = Some(format!("Fee is ¥{} — not enough!", fee));
+            return Err(slot);
+        }
+        self.money -= fee;
+        let mut mon = slot.mon;
+        if levels > 0 {
+            growth.apply_level_up(&mut mon, &self.pokedex, target);
+        }
+        Ok((mon, levels as u32, fee))
+    }
+
+    /// Per-step Day-Care chain (daycare.c): boarded mons accumulate
+    /// steps; with both slots filled every 256th step rolls the
+    /// compatibility score for an egg (TryProduceOrHatchEgg); party eggs
+    /// tick a 255-step counter toward hatching (ShouldEggHatch).
+    fn daycare_step_tick(&mut self) {
+        if let Some(slot) = self.daycare.as_mut() {
+            slot.steps = slot.steps.saturating_add(1);
+        }
+        if let Some(slot) = self.daycare2.as_mut() {
+            slot.steps = slot.steps.saturating_add(1);
+        }
+        let ready = self
+            .daycare2
+            .as_ref()
+            .map(|s| s.steps & 0xFF == 0xFF)
+            .unwrap_or(false);
+        if ready && self.party.len() < 6 && self.daycare.is_some() {
+            let a = self.daycare.as_ref().unwrap().mon.clone();
+            let b = self.daycare2.as_ref().unwrap().mon.clone();
+            let score = firered_data::daycare::compatibility(&a, &b, &self.pokedex);
+            if score > 0 && score as u32 > self.rng.next(65536) * 100 / 65536 {
+                let growth = firered_data::Growth::load();
+                if let Some(egg) = firered_data::daycare::make_egg(
+                    &self.pokedex,
+                    &growth,
+                    &a,
+                    &b,
+                    &mut self.rng,
+                ) {
+                    // The skeleton hands the egg straight to the party
+                    // (the decomp holds it at the Day-Care for pickup).
+                    self.notice = Some("An EGG was found at the DAY-CARE!".into());
+                    self.party.push(egg);
+                }
+            }
+        }
+        if self.party.iter().any(|m| m.is_egg) {
+            self.egg_step_counter = self.egg_step_counter.wrapping_add(1);
+            if self.egg_step_counter == 255 {
+                self.egg_step_counter = 0;
+                let mut hatched: Vec<String> = Vec::new();
+                for m in &mut self.party {
+                    if firered_data::daycare::hatch_tick(m) {
+                        hatched.push(m.species.clone());
+                    }
+                }
+                if let Some(first) = hatched.first() {
+                    self.notice = Some(format!("{} hatched!", first));
+                }
+            }
+        } else {
+            self.egg_step_counter = 0;
         }
     }
 
@@ -4077,7 +4194,8 @@ impl FireRedGame {
             let is_president = o.script.contains("EventScript_President");
             let is_lapras_guy = o.script.contains("LaprasGuy");
             let is_coin_clerk = o.script.contains("CoinsClerk");
-            let is_daycare_man = o.script.contains("DaycareMan");
+            let is_daycare_man =
+                o.script.contains("DaycareMan") || o.script.contains("DaycareWoman");
             // Story-bound trainer overrides (scriptless rival fights).
             let (trainer_id, trainer_type, sight) = if let Some(t) = story {
                 (Some(t.3.to_string()), "TRAINER_TYPE_NORMAL".to_string(), t.5)
@@ -5088,11 +5206,9 @@ impl FireRedGame {
             self.repel_steps -= 1;
         }
 
-        // Day-Care: each completed step is one stored EXP point (daycare.c
-        // adds `steps` to the mon's exp on pickup).
-        if let Some(slot) = self.daycare.as_mut() {
-            slot.steps = slot.steps.saturating_add(1);
-        }
+        // Day-Care per-step chain (daycare.c ShouldEggHatch): steps, egg
+        // production, party-egg hatching.
+        self.daycare_step_tick();
 
         // Lifetime steps: the renewable hidden-item counter fires every
         // 1500 steps (renewable_hidden_items.c), re-rolling the cleared
@@ -7980,6 +8096,7 @@ mod tests {
             escape_warp: None,
             trainer_id: 0,
             flash_active: false,
+            daycare2: None,
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -11514,6 +11631,77 @@ mod tests {
         let db = g.double_battle.as_ref().unwrap();
         assert_eq!(db.phase, crate::double_battle::DPhase::Resolve);
         assert!(!g.double_battle.as_ref().unwrap().messages.is_empty());
+    }
+
+    /// M321: the breeding chain end-to-end — two mons board at the Four
+    /// Island day-care, steps roll compatibility for an egg (0/20/50/70
+    /// score vs rand%100), the egg lands in the party and hatches after
+    /// its eggCycles counter ticks through the 255-step cadence.
+    #[test]
+    fn daycare_breeding_chain_produces_and_hatches() {
+        let mut g = game_on("FourIsland_PokemonDayCare", 6, 6);
+        // Female + male RATTATA with different OT ids → MAX 70%.
+        let mut f = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        f.female = Some(true);
+        f.ot_id = 1;
+        let mut m = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        m.female = Some(false);
+        m.ot_id = 2;
+        g.party.push(f);
+        g.party.push(m);
+        // Deposit both (last mon pops first).
+        g.daycare_interact();
+        g.daycare_interact();
+        assert!(g.daycare.is_some() && g.daycare2.is_some(), "two boarded");
+        // Production: roll every 256 steps; at 70% it lands fast.
+        let mut eggs = 0;
+        for _ in 0..2000 {
+            g.daycare_step_tick();
+            eggs = g.party.iter().filter(|mon| mon.is_egg).count();
+            if eggs > 0 {
+                break;
+            }
+        }
+        assert_eq!(eggs, 1, "egg produced into the party");
+        assert_eq!(g.party.last().unwrap().species, "RATTATA");
+        // Hatch: set the counter to its last tick.
+        let last = g.party.last_mut().unwrap();
+        last.egg_steps = 1;
+        for _ in 0..255 {
+            g.daycare_step_tick();
+        }
+        assert!(!g.party.last().unwrap().is_egg, "hatched");
+        assert!(g.notice.as_deref().unwrap_or("").contains("hatched"));
+    }
+
+    /// Incompatible parents never produce: same-gender RATTATA (score 0)
+    /// stays egg-free however far the counters roll.
+    #[test]
+    fn daycare_rejects_incompatible_pair() {
+        let mut g = game_on("FourIsland_PokemonDayCare", 6, 6);
+        let mut f1 = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        f1.female = Some(true);
+        let mut f2 = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
+        f2.female = Some(true);
+        g.party.push(f1);
+        g.party.push(f2);
+        g.daycare_interact();
+        g.daycare_interact();
+        assert_eq!(
+            firered_data::daycare::compatibility(
+                &g.daycare.as_ref().unwrap().mon,
+                &g.daycare2.as_ref().unwrap().mon,
+                &g.pokedex
+            ),
+            firered_data::daycare::PARENTS_INCOMPATIBLE
+        );
+        for _ in 0..3000 {
+            g.daycare_step_tick();
+        }
+        assert!(
+            !g.party.iter().any(|mon| mon.is_egg),
+            "no egg from a 0-score pair"
+        );
     }
 
     /// M316: wild UNOWN rejection-rolls its personality word against the

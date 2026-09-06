@@ -73,7 +73,7 @@
 | 5 | **经验曲线** | ✅（M318 复核） | M297 重写后六曲线全部落地（exp_for_growth growth.rs:78-115），与 experience_tables.h 宏逐段一致（含 ERRATIC 四段/FLUCTUATING ≤36 边界、整数除法顺序）；erratic_fluctuating_curves_match_decomp 测试钉住分段边界值。原 🐛 为过时审计记录 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
-| 8 | 饲养院/孵蛋 | ⚠️ 单槽闭环/产蛋缺（数据就绪 M320） | 步数累加已在（on_step 每步 +1，取回按 daycare.c:520 折算升级）；**M320 育种数据层就绪**——egg_groups（15 组枚举）+ egg_cycles 全 387 种入 pokedex.json/SpeciesData；仍缺：2 槽、产蛋/蛋组兼容/Ditto 规则/蛋招式/3 条 IV 遗传（daycare.c:791-811）、eggCycles 孵化循环（ShouldEggHatch 每 255 步） |
+| 8 | 饲养院/孵蛋 | ⚠️ 主链闭环（M321） | **M321 育种主链落地**——daycare.rs：兼容度矩阵 0/20/50/70（GetDaycareCompatibilityScore：UNDISCOVERED/Ditto×Ditto 不可、Ditto 按亲代 OT 分 20/50、异性别+蛋组重叠后按物种×OT 定档）、产蛋判定（双槽满且 slot2 步数 &0xFF==0 时 score>rand%100）、make_egg（母方物种 Lv5 + 3 条 IV 随机槽位随机亲代继承 daycare.c:791-811 + is_egg/egg_steps=种族 eggCycles）、孵化循环（每 255 步 party 蛋 egg_steps-1，归零破壳）；Four Island 饲养院双槽交互（存/取/费用）+ Route5 保持单槽；仍缺：蛋招式遗传（BuildEggMoveset）、婴儿形态表、Ditto 之外的性别产蛋细节 |
 | 9 | 亲密度 | ⚠️ | 捕获/升级/濒死/Return/Frustration/终极招门槛 ✅；亲密度进化 ✅（M295）；缺**每 128 步全队 +1**、维他命/Soothe Bell/战败 -5 |
 | 10 | PC 储藏盒 | ✅（M313） | **14 盒 × 30**（PokemonStorage TOTAL_BOXES_COUNT/IN_BOX_COUNT）；默认盒名 BOX1..BOX14 + 壁纸 boxId%4（InitPokemonStorage）；Left/Right 切盒、满盒拒收（TryStorePartyMonInBox 空位语义）、SELECT 释放（图鉴 caught 记录保留）；旧档扁平 30 格自动迁入 BOX0；盒名改名/summary/壁纸图形挂账 |
 | 11 | 游戏内 NPC 交换 | ✅ | 8 条全实现；M295 起接收宠标记 traded=true（IsTradedMon 语义，经验 ×1.5） |

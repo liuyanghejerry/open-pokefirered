@@ -938,8 +938,6 @@ mod tests {
     /// Paralysis quarters speed in the turn order.
     #[test]
     fn paralysis_quarters_speed() {
-        let d = dex();
-        let c = chart();
         let mut b = setup();
         b.player[1].status = StatusCondition::Paralysis; // 90 → 22
         b.enemy[0].status = StatusCondition::Paralysis; // 10 → 2
