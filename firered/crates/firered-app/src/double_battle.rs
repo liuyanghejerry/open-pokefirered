@@ -43,6 +43,8 @@ pub struct DoubleBattler {
     pub helping_hand: bool,
     /// Knocked out this battle (replacements can't revive it).
     pub fainted: bool,
+    /// Last auto-consumed held item (berry bookkeeping).
+    pub last_consumed: Option<String>,
 }
 
 impl DoubleBattler {
@@ -53,6 +55,7 @@ impl DoubleBattler {
             status: StatusCondition::None,
             helping_hand: false,
             fainted: false,
+            last_consumed: None,
         }
     }
 
@@ -148,7 +151,7 @@ impl DoubleBattle {
         for m in &enemy_party {
             messages.push(format!("{}, come on!", m.species));
         }
-        Self {
+        let mut b = Self {
             player: [DoubleBattler::new(p0), DoubleBattler::new(p1)],
             enemy: [
                 DoubleBattler::new(enemy_party[0].clone()),
@@ -174,7 +177,17 @@ impl DoubleBattle {
             bench_picking: false,
             rng: EncounterRng::new(seed),
             pending: [None, None],
+        };
+        // Switch-in abilities at battle start (both actives per side).
+        for (side, slot) in [
+            (Side::Player, 0),
+            (Side::Player, 1),
+            (Side::Enemy, 0),
+            (Side::Enemy, 1),
+        ] {
+            b.entry_intimidate(side, slot);
         }
+        b
     }
 
     fn battler(&self, side: Side, slot: usize) -> &DoubleBattler {
@@ -399,6 +412,7 @@ impl DoubleBattle {
                     self.slot_party_index[action.slot] = idx;
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
+                    self.entry_intimidate(Side::Player, action.slot);
                 }
                 continue;
             }
@@ -713,6 +727,7 @@ impl DoubleBattle {
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
+                    self.entry_intimidate(Side::Enemy, slot);
                 }
                 None => {
                     // Stays down; the outcome check ends the battle.
@@ -733,6 +748,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
+                self.entry_intimidate(Side::Player, slot);
             }
         }
         if self.outcome.is_none() && !self.any_enemy_alive() {
@@ -747,7 +763,8 @@ impl DoubleBattle {
         }
     }
 
-    /// End-of-turn poison/burn chip (1/8 max HP, like the singles engine).
+    /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
+    /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
     fn residual(&mut self) {
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
             if !b.alive() {
@@ -756,6 +773,42 @@ impl DoubleBattle {
             if matches!(b.status, StatusCondition::Poison | StatusCondition::Burn) {
                 let chip = (b.mon.max_hp / 8).max(1);
                 b.mon.hp = b.mon.hp.saturating_sub(chip);
+            }
+            if b.mon.held_item.as_deref() == Some("LEFTOVERS") && b.mon.hp < b.mon.max_hp {
+                let heal = (b.mon.max_hp / 16).max(1);
+                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                self.messages
+                    .push(format!("{} restored a little HP with its LEFTOVERS!", b.mon.species));
+            }
+            let crisis = b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32;
+            let heal = match b.mon.held_item.as_deref() {
+                Some("ORAN_BERRY") if crisis => Some(10),
+                Some("SITRUS_BERRY") if crisis => Some(30),
+                _ => None,
+            };
+            if let Some(heal) = heal {
+                b.last_consumed = b.mon.held_item.take();
+                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                self.messages
+                    .push(format!("{} regained health with its berry!", b.mon.species));
+            }
+        }
+    }
+
+    /// INTIMIDATE on entry (battle start / bench-in): both opposing
+    /// battlers lose one ATTACK stage.
+    fn entry_intimidate(&mut self, side: Side, slot: usize) {
+        let holder = self.battler(side, slot);
+        if holder.mon.ability.as_deref() != Some("INTIMIDATE") {
+            return;
+        }
+        let name = holder.mon.species.clone();
+        let foe_side = side.other();
+        for s in 0..2 {
+            let d = self.battler_mut(foe_side, s);
+            if d.alive() && d.stages.attack == 0 {
+                d.stages.attack = -1;
+                self.messages.push(format!("{name} intimidates the foe!"));
             }
         }
     }
@@ -1338,5 +1391,150 @@ mod tests320 {
             }
         }
         panic!("no crit found in 200 seeds — crit roll broken?");
+    }
+}
+
+#[cfg(test)]
+mod tests325 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["SCRATCH", "EARTHQUAKE"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            9,
+        )
+    }
+
+    /// LEFTOVERS heals 1/16 at turn end; crisis berries (SITRUS 30 at
+    /// half HP) fire and are consumed.
+    #[test]
+    fn leftovers_and_berry_hold_effects() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // Leftovers on the lead, sitrus on the wounded ally.
+        b.player[0].mon.held_item = Some("LEFTOVERS".into());
+        b.player[1].mon.held_item = Some("SITRUS_BERRY".into());
+        b.player[1].mon.hp = b.player[1].mon.max_hp / 2;
+        let ally_hp = b.player[1].mon.hp;
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("LEFTOVERS")), "leftovers healed");
+        assert_eq!(b.player[1].mon.held_item, None, "sitrus consumed");
+        assert_eq!(b.player[1].last_consumed.as_deref(), Some("SITRUS_BERRY"));
+        assert!(b.player[1].mon.hp > ally_hp, "sitrus healed 30");
+        let _ = d;
+    }
+
+    /// LEVITATE: a floating foe ignores the EARTHQUAKE sweep while its
+    /// grounded partner takes the hit.
+    #[test]
+    fn levitate_blocks_earthquake() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.enemy[0].mon.ability = Some("LEVITATE".into());
+        let f0 = b.enemy[0].mon.hp;
+        let f1 = b.enemy[1].mon.hp;
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.enemy[0].mon.hp, f0, "levitate blocks ground");
+        assert!(b.enemy[1].mon.hp < f1, "grounded partner still hit");
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("It doesn't affect")));
+    }
+
+    /// INTIMIDATE at battle start: both foes lose one ATTACK stage.
+    #[test]
+    fn intimidate_cuts_both_foes_on_entry() {
+        let d = dex();
+        let mut tauros = strong("TAUROS", &["TACKLE"], 200);
+        tauros.ability = Some("INTIMIDATE".into());
+        let player = vec![
+            tauros,
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d, &player, "YOUNG_COUPLE_GIA_JES", "GIA & JES", 20,
+            vec![strong("MEOWTH", &["TACKLE"], 10), strong("RATTATA", &["TACKLE"], 20)],
+            3,
+        );
+        assert_eq!(b.enemy[0].stages.attack, -1);
+        assert_eq!(b.enemy[1].stages.attack, -1);
+        assert!(b.messages.iter().any(|m| m.contains("intimidates")));
+    }
+
+    /// KNOCKOUT floors: the trainer's whole team fights as one continuous
+    /// gauntlet (queue replays fainted mons without player relief).
+    #[test]
+    fn knockout_floor_uses_the_full_team() {
+        let d = dex();
+        let c = chart();
+        let set = firered_data::trainer_tower::floor_set(
+            firered_data::trainer_tower::CHALLENGE_KNOCKOUT,
+            1,
+        )
+        .unwrap();
+        assert_eq!(set.challenge, "KNOCKOUT");
+        let team = firered_data::trainer_tower::build_floor_mons(
+            &set.trainers[0],
+            40,
+            &d,
+        );
+        assert!(team.len() >= 2, "knockout teams run multiple mons");
+        let player = vec![
+            strong("CHARMANDER", &["EARTHQUAKE"], 200),
+            strong("SQUIRTLE", &["EARTHQUAKE"], 190),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d, &player, "TOWER_KNOCKOUT", "KNOCKOUT", 20, team.clone(), 5,
+        );
+        // Wipe both actives: the bench feeds the gauntlet.
+        for e in b.enemy.iter_mut() {
+            e.mon.hp = 1;
+        }
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "EARTHQUAKE", 1);
+        let seen = b.fainted_foes.len();
+        assert!(seen >= 2, "sweep cleared the actives");
+        // The gauntlet continues from the bench.
+        assert!(
+            b.enemy.iter().any(|e| e.alive()),
+            "knockout keeps coming"
+        );
     }
 }
