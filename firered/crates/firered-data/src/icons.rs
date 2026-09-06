@@ -33,6 +33,14 @@ pub const FRONT_H: usize = 64;
 /// RGBA bytes per front sprite.
 pub const FRONT_BYTES: usize = FRONT_W * FRONT_H * 4;
 
+/// Player-back battle sprites: 384 species × 64×64 RGBA (back.png; the
+/// egg/ghost specials have no back). Extracted by
+/// tools/firered-asset-converter/extract_backs.py (M350).
+const BACKS_BIN: &[u8] = include_bytes!("../../../assets/battle_backs.bin");
+const BACKS_INDEX: &str = include_str!("../../../assets/battle_backs.json");
+/// 64×64 RGBA × 28 letter forms.
+const UNOWN_BACKS_BIN: &[u8] = include_bytes!("../../../assets/unown_backs.bin");
+
 pub struct IconDb {
     offsets: BTreeMap<String, usize>,
 }
@@ -49,6 +57,11 @@ impl IconDb {
             .expect("fronts index parse");
         for (dir, off) in &index {
             offsets.insert(format!("FRONT:{}", dir), *off);
+        }
+        let backs: BTreeMap<String, usize> =
+            serde_json::from_str(BACKS_INDEX).expect("backs index parse");
+        for (dir, off) in &backs {
+            offsets.insert(format!("BACK:{}", dir), *off);
         }
         Self { offsets }
     }
@@ -90,6 +103,23 @@ impl IconDb {
         UNOWN_FRONTS_BIN.get(off..off + FRONT_BYTES)
     }
 
+    /// 64×64 player-back battle sprite RGBA pixels for a species (M350:
+    /// graphics/pokemon/<species>/back.png top frame).
+    pub fn back(&self, species: &str) -> Option<&'static [u8]> {
+        if species == "UNOWN" {
+            return None;
+        }
+        let sp = species.to_lowercase();
+        let off = *self.offsets.get(&format!("BACK:{}", sp))?;
+        BACKS_BIN.get(off..off + FRONT_BYTES)
+    }
+
+    /// 64×64 player-back sprite for the Unown letter form.
+    pub fn unown_back(letter: u8) -> Option<&'static [u8]> {
+        let off = letter as usize * FRONT_BYTES;
+        UNOWN_BACKS_BIN.get(off..off + FRONT_BYTES)
+    }
+
     /// Form-aware battle front (M348): UNOWN picks the letter front by
     /// personality (decomp GetUnownLetter); other species use the sheet.
     pub fn front_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
@@ -97,6 +127,16 @@ impl IconDb {
             Self::unown_front(crate::unown::unown_letter(personality))
         } else {
             self.front(species)
+        }
+    }
+
+    /// Form-aware player back (M350): UNOWN dispatches by personality
+    /// letter like front_for.
+    pub fn back_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+        if species == "UNOWN" {
+            Self::unown_back(crate::unown::unown_letter(personality))
+        } else {
+            self.back(species)
         }
     }
 
@@ -129,6 +169,20 @@ mod tests {
         assert!(std::ptr::eq(ic.as_ptr(), IconDb::unown_icon(1).unwrap().as_ptr()));
         let p = icons.icon_for("PIDGEY", 42).expect("pidgey icon");
         assert!(std::ptr::eq(p.as_ptr(), icons.icon("PIDGEY").unwrap().as_ptr()));
+    }
+
+    /// M350: player-back getters — species sheets, the Unown letter
+    /// dispatch, and the egg/ghost specials falling out.
+    #[test]
+    fn back_form_dispatch() {
+        let icons = IconDb::load(&crate::Pokedex::load());
+        assert!(icons.back("SNORLAX").is_some(), "snorlax back sheet");
+        assert!(icons.back("UNOWN").is_none(), "unown uses letter forms");
+        let a = icons.back_for("UNOWN", 0).expect("unown letter back");
+        let b = icons.back_for("UNOWN", 1).expect("unown letter back");
+        assert!(std::ptr::eq(a.as_ptr(), IconDb::unown_back(0).unwrap().as_ptr()));
+        assert!(!std::ptr::eq(a.as_ptr(), b.as_ptr()), "letter backs differ");
+        assert!(icons.back("EGG").is_none(), "egg has no back sheet");
     }
 
     #[test]
