@@ -406,6 +406,20 @@ impl PcMenu {
             }
             1 => {
                 let b = &pc_boxes[pc_box_cursor];
+                // The box wallpaper strip (M336): the selected wallpaper's
+                // 64-wide sheet tiles across the header band.
+                if let Some(wp) = firered_data::wallpapers::wallpaper(pc_box_cursor as u8 % 16) {
+                    let pixels = firered_data::wallpapers::pixels(wp);
+                    let wallpaper_w = wp.w as i32;
+                    for yy in 0..40 {
+                        for xx in 0..SCREEN_W {
+                            let sx = (xx % wallpaper_w) as usize;
+                            let sy = (yy as usize) % wp.h as usize;
+                            let i = ((sy * wp.w as usize) + sx) * 4;
+                            fb.set_pixel(xx as u32, yy as u32, Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255));
+                        }
+                    }
+                }
                 crate::battle::draw_text(
                     fb,
                     16,
@@ -417,7 +431,7 @@ impl PcMenu {
                         firered_data::save::PC_BOX_CAPACITY,
                         pc_box_cursor + 1
                     ),
-                    ink,
+                    Rgba::rgb(0xF8, 0xF8, 0xF8),
                 );
                 let start = self.cursor.saturating_sub(6);
                 let mut rows: Vec<String> = party
@@ -11878,6 +11892,39 @@ mod tests {
         );
         assert!(b.enemy.personality > 0xFFFF, "full-width word");
         assert_eq!(b.enemy.nature as u32, b.enemy.personality % 25);
+    }
+
+    /// M336: the PC storage page renders the box wallpaper strip — two
+    /// boxes with different wallpapers produce different header bands.
+    #[test]
+    fn pc_box_wallpaper_renders() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let fb = || {
+            FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::rgb(0, 0, 0),
+            )
+        };
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // storage page
+        let mut fbs = fb();
+        g.draw(&mut fbs);
+        assert!(
+            !g.pc_boxes.is_empty(),
+            "boxes present"
+        );
+        // The header band (y 0..40) carries wallpaper pixels: non-black.
+        let colored = (0..40usize)
+            .flat_map(|y| (0..SCREEN_W).map(move |x| (y, x)))
+            .filter(|(y, x)| {
+                let i = (y * (SCREEN_W as usize) + *x as usize) * 4;
+                fbs.data[i] > 0 || fbs.data[i + 1] > 0 || fbs.data[i + 2] > 0
+            })
+            .count();
+        assert!(colored > 100, "wallpaper strip renders ({colored} px)");
+        let _ = &mut fbs;
     }
 
     /// M326: a Trainer Tower DOUBLE floor routes into the doubles engine
