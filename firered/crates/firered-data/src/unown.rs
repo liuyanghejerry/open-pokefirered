@@ -48,6 +48,17 @@ pub static UNOWN_LETTER_SLOTS: [[u8; 12]; 7] = [
     [25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26],
 ];
 
+/// Display suffix for a Unown ("A".."Z", "!", "?") from its personality
+/// — the letter→sprite mapping for the dex/battle panels. None for any
+/// other species.
+pub fn display_suffix(species: &str, personality: u32) -> Option<String> {
+    if species == "UNOWN" {
+        Some(format!("-{}", letter_glyph(unown_letter(personality))))
+    } else {
+        None
+    }
+}
+
 /// The Tanoby chamber a map belongs to (0..7 = Monean..Viapois), per
 /// GenerateWildMon's mapNum arithmetic (wild_encounter.c:237).
 pub fn chamber_of_map(map: &str) -> Option<usize> {
@@ -109,6 +120,15 @@ mod tests {
         assert_eq!(letter_glyph(25), 'Z');
         assert_eq!(letter_glyph(26), '!');
         assert_eq!(letter_glyph(27), '?');
+    }
+
+    /// The display suffix maps letters A..Z/!/? and passes non-Unown
+    /// species through as None.
+    #[test]
+    fn display_suffix_maps_letters() {
+        assert_eq!(display_suffix("UNOWN", 0).as_deref(), Some("-A"));
+        assert_eq!(display_suffix("UNOWN", 0x0303_0303).as_deref(), Some("-D"));
+        assert_eq!(display_suffix("PIKACHU", 0), None);
     }
 
     #[test]
