@@ -1007,7 +1007,7 @@ mod tests {
         let d = Pokedex::load();
         let c = TypeChart::load();
         // SHEDINJA carries WONDER_GUARD (Bug/Ghost).
-        let mut shed = Mon::new(&d, "SHEDINJA", 50, &[]);
+        let shed = Mon::new(&d, "SHEDINJA", 50, &[]);
         assert_eq!(shed.ability.as_deref(), Some("WONDER_GUARD"));
         let psychic = d.move_("PSYCHIC").unwrap().clone(); // vs Poison-half: SE
         let normal = d.move_("TACKLE").unwrap().clone();
@@ -1050,8 +1050,6 @@ mod tests {
         assert!(!try_run(&fast, &slow, 0, 0, true));
     }
 
-
-    use super::*;
     use crate::pokedex::Pokedex;
 
     #[test]

@@ -215,12 +215,20 @@ pub struct Mon {
     /// in-game trade receives set this. Old saves load as false.
     #[serde(default)]
     pub traded: bool,
-    /// Personality word (decomp MON_DATA_PERSONALITY): drives the Wurmple
-    /// split (`(personality >> 16) % 10 <= 4` → Silcoon, else Cascoon).
-    /// Approximation: derived from the IVs at build time (deterministic,
-    /// spread across draws without touching the rng stream).
+    /// Personality word (decomp MON_DATA_PERSONALITY): drives the nature
+    /// (`personality % 25`), the Wurmple split (`(personality >> 16) % 10
+    /// <= 4` → Silcoon, else Cascoon), the ability slot and the shiny
+    /// check. Wild/roamer/gift mons roll a true 32-bit word from the rng
+    /// (`apply_personality`); constructor builds keep the deterministic
+    /// IV mix so scripted tests stay reproducible.
     #[serde(default)]
     pub personality: u32,
+    /// Original-trainer word (decomp MON_DATA_OT_ID): pairs with the
+    /// personality in the shiny check (GET_SHINY_VALUE < SHINY_ODDS).
+    /// 0 on constructor builds (shiny check inert there). Old saves load
+    /// as 0.
+    #[serde(default)]
+    pub ot_id: u32,
     /// Contest BEAUTY 0..255 (decomp MON_DATA_BEAUTY). FRLG has no contests
     /// so nothing raises it — Feebas needs 170 to become Milotic, kept for
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
@@ -311,6 +319,7 @@ impl Mon {
             ivs,
             traded: false,
             personality: Self::personality_from(&ivs),
+            ot_id: 0,
             beauty: 0,
             evs: [0; 6],
             nature,
@@ -327,6 +336,46 @@ impl Mon {
             ^ (ivs[3] as u32) << 15
             ^ (ivs[4] as u32) << 20
             ^ (ivs[5] as u32) << 25
+    }
+
+    /// SetMonData(MON_DATA_PERSONALITY) + CalculateMonStats: install a
+    /// rolled personality word and re-derive everything it feeds — the
+    /// nature (`personality % 25`, sNatureStatTable), the ability slot
+    /// (`personality & 1` when the species has a second ability,
+    /// pokemon.c:1855), the gender (GetGenderFromSpeciesAndPersonality:
+    /// `genderRatio > personality & 0xFF` → female; 0x00 all-male, 0xFE
+    /// all-female, 0xFF genderless) and the stats (nature-scaled).
+    pub fn apply_personality(&mut self, personality: u32, dex: &Pokedex) {
+        self.personality = personality;
+        self.nature = (personality % 25) as u8;
+        if let Some(s) = dex.species(&self.species) {
+            let usable: Vec<&str> = s
+                .abilities
+                .iter()
+                .map(|a| a.as_str())
+                .filter(|a| *a != "NONE")
+                .collect();
+            self.ability = match usable.as_slice() {
+                [] => None,
+                [only] => Some((*only).to_string()),
+                _ => Some(usable[(personality & 1) as usize].to_string()),
+            };
+            self.female = match s.gender_ratio {
+                255 => None,
+                254 => Some(true),
+                0 => Some(false),
+                r => Some((personality & 0xFF) < r as u32),
+            };
+        }
+        crate::growth::Growth::load().recalc_stats(self, dex);
+    }
+
+    /// GET_SHINY_VALUE(otId, personality): XOR-fold the OT word against
+    /// the personality word (`h ^ l` of `otId ^ personality`). Shiny when
+    /// `< SHINY_ODDS` (8) — exactly 1/8192.
+    pub fn shiny_value(&self) -> u32 {
+        let v = self.ot_id ^ self.personality;
+        (v >> 16) ^ (v & 0xFFFF)
     }
 
     pub fn is_fainted(&self) -> bool {
@@ -362,6 +411,52 @@ mod tests {
         assert_eq!(t.type_id, 0);
         let gu = d.move_("GUST").expect("GUST");
         assert_eq!(gu.move_type, "TYPE_FLYING");
+    }
+
+    /// apply_personality re-derives everything the word feeds (M311):
+    /// nature = personality % 25 (stats rescale accordingly), the ability
+    /// slot is `personality & 1` when the species has a second ability,
+    /// and gender follows GetGenderFromSpeciesAndPersonality.
+    #[test]
+    fn apply_personality_drives_nature_stats_ability_gender() {
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "MAGNETON", 30, &["THUNDERSHOCK"]);
+        let hardy_sp_atk = m.sp_atk;
+        // 0x0000_0003: % 25 = 3 (ADAMANT: -Sp. Atk), & 1 = 1 (STURDY).
+        m.apply_personality(3, &d);
+        assert_eq!(m.nature, 3);
+        assert!(m.sp_atk < hardy_sp_atk, "adamant drops special attack");
+        assert_eq!(m.ability.as_deref(), Some("STURDY"), "odd word picks slot 1");
+        // Even word keeps the first ability slot.
+        m.apply_personality(4, &d);
+        assert_eq!(m.ability.as_deref(), Some("MAGNET_PULL"));
+        // Gender: MAGNETON is genderless (ratio 255).
+        assert_eq!(m.female, None);
+        // CHARMANDER (ratio 31): female iff `personality & 0xFF` < 31.
+        let mut c = Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]);
+        c.apply_personality(0x0000_0010, &d); // low byte 16 < 31
+        assert_eq!(c.female, Some(true));
+        c.apply_personality(0x0000_011F, &d); // low byte 31
+        assert_eq!(c.female, Some(false));
+        // NIDORAN_F (ratio 254): always female.
+        let mut n = Mon::new(&d, "NIDORAN_F", 5, &["GROWL"]);
+        n.apply_personality(0x0000_00FF, &d);
+        assert_eq!(n.female, Some(true), "all-female species switch case");
+        // Max HP is nature-independent and stays pinned.
+        assert_eq!(m.max_hp, Mon::new(&d, "MAGNETON", 30, &["THUNDERSHOCK"]).max_hp);
+    }
+
+    /// GET_SHINY_VALUE: XOR-fold the OT word against the personality word.
+    #[test]
+    fn shiny_value_folds_ot_xor() {
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "PIDGEY", 3, &["TACKLE"]);
+        m.ot_id = 0x0001_0002;
+        m.personality = 0x0002_0001;
+        assert_eq!(m.shiny_value(), 0, "0x00030003 folds to 0");
+        m.personality = 0;
+        assert_eq!(m.shiny_value(), 3, "0x00010002 folds h=1 ^ l=2");
+        assert_eq!(Mon::personality_from(&[0; 6]), 0, "zero IVs mix to word 0");
     }
 
     /// FRLG Deoxys version forme (GetDeoxysStat): battle-ready mons use

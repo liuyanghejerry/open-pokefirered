@@ -74,6 +74,12 @@ pub struct RoamerState {
     pub ivs: [u8; 6],
     /// HP carries between battles (UpdateRoamerHPStatus).
     pub hp: u16,
+    /// The personality word rolled at CreateInitialRoamerMon (decomp
+    /// ROAMER->personality): nature/ability/gender/shiny stay fixed for
+    /// the beast's whole roam. None = legacy save, fall back to the
+    /// deterministic IV mix.
+    #[serde(default)]
+    pub personality: Option<u32>,
     /// Status carries between battles too (same sync).
     #[serde(default)]
     pub status: Option<StatusCondition>,
@@ -96,12 +102,21 @@ pub fn roamer_species(starter: &str) -> &'static str {
 
 impl RoamerState {
     /// InitRoamer: the fresh roamer starts on a random location set's map.
-    pub fn new(species: String, ivs: [u8; 6], hp: u16, rng: &mut EncounterRng) -> Self {
+    /// `personality` is the word rolled by the caller (CreateMon
+    /// USE_RANDOM_IVS draws it first, then stores it in ROAMER).
+    pub fn new(
+        species: String,
+        ivs: [u8; 6],
+        hp: u16,
+        personality: Option<u32>,
+        rng: &mut EncounterRng,
+    ) -> Self {
         Self {
             species,
             level: ROAMER_LEVEL,
             ivs,
             hp,
+            personality,
             status: None,
             active: true,
             location: ROAMER_LOCATIONS[rng.next(ROAMER_LOCATIONS.len() as u32) as usize][0]
@@ -183,6 +198,7 @@ mod tests {
             level: 50,
             ivs: [0; 6],
             hp: 100,
+            personality: None,
             status: None,
             active: true,
             location: map.into(),

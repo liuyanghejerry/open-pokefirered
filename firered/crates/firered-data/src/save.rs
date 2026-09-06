@@ -38,6 +38,11 @@ pub struct SaveState {
     /// Rival name (empty = unset; UI falls back to BLUE).
     #[serde(default)]
     pub rival_name: String,
+    /// Player trainer id (decomp gSaveBlock2Ptr->playerTrainerId, four
+    /// random bytes rolled at new game): pairs with a mon's personality
+    /// word in the shiny check (OT_ID_PLAYER_ID). Old saves load as 0.
+    #[serde(default)]
+    pub trainer_id: u32,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     #[serde(default)]
     pub got_bike: bool,
@@ -185,6 +190,7 @@ mod tests {
             money: 3000,
             player_name: "RED".into(),
             rival_name: "BLUE".into(),
+            trainer_id: 0x1234_5678,
             got_bike: false,
             cut_trees: vec!["Route25:30:3".into()],
             safari_active: false,
@@ -217,6 +223,7 @@ mod tests {
                 level: crate::roamer::ROAMER_LEVEL,
                 ivs: [3, 3, 3, 3, 3, 3],
                 hp: 100,
+                personality: Some(0xDEAD_BEEF),
                 status: None,
                 active: true,
                 location: "Route10".into(),

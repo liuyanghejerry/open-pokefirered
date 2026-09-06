@@ -120,24 +120,38 @@ impl Growth {
     }
 
     /// Recompute all stats from species base + the mon's level/IVs/EVs/
-    /// nature (CalculateMonStats core). SHEDINJA's max HP pins to 1.
+    /// nature (CalculateMonStats core). SHEDINJA's max HP pins to 1;
+    /// DEOXYS battle-ready mons use the FRLG ATTACK forme (GetDeoxysStat,
+    /// same rule as Mon::new_with_ivs).
     pub fn recalc_stats(&self, mon: &mut Mon, dex: &Pokedex) {
         let s = dex.species(&mon.species).unwrap(); // exists by construction
         if s.base_hp > 0 {
+            let (b_hp, b_atk, b_def, b_spe, b_spa, b_spd) = if mon.species == "DEOXYS" {
+                (50, 180, 20, 150, 180, 20)
+            } else {
+                (
+                    s.base_hp,
+                    s.base_atk,
+                    s.base_def,
+                    s.base_speed,
+                    s.base_spatk,
+                    s.base_spdef,
+                )
+            };
             let max_hp = if mon.species == "SHEDINJA" {
                 1
             } else {
-                stat_hp_full(s.base_hp, mon.level, mon.ivs[0], mon.evs[0])
+                stat_hp_full(b_hp, mon.level, mon.ivs[0], mon.evs[0])
             };
             mon.max_hp = max_hp;
             if mon.hp > mon.max_hp {
                 mon.hp = max_hp;
             }
-            mon.attack = stat_other_full(s.base_atk, mon.level, mon.ivs[1], mon.evs[1], mon.nature, 0);
-            mon.defense = stat_other_full(s.base_def, mon.level, mon.ivs[2], mon.evs[2], mon.nature, 1);
-            mon.speed = stat_other_full(s.base_speed, mon.level, mon.ivs[3], mon.evs[3], mon.nature, 2);
-            mon.sp_atk = stat_other_full(s.base_spatk, mon.level, mon.ivs[4], mon.evs[4], mon.nature, 3);
-            mon.sp_def = stat_other_full(s.base_spdef, mon.level, mon.ivs[5], mon.evs[5], mon.nature, 4);
+            mon.attack = stat_other_full(b_atk, mon.level, mon.ivs[1], mon.evs[1], mon.nature, 0);
+            mon.defense = stat_other_full(b_def, mon.level, mon.ivs[2], mon.evs[2], mon.nature, 1);
+            mon.speed = stat_other_full(b_spe, mon.level, mon.ivs[3], mon.evs[3], mon.nature, 2);
+            mon.sp_atk = stat_other_full(b_spa, mon.level, mon.ivs[4], mon.evs[4], mon.nature, 3);
+            mon.sp_def = stat_other_full(b_spd, mon.level, mon.ivs[5], mon.evs[5], mon.nature, 4);
         }
     }
 

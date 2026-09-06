@@ -69,7 +69,7 @@
 | 1 | **IV 公式** | 🐛 **bug（新发现）** | growth.rs:190-196 `2*(base+iv)*L/100` 把 IV 项加倍；原作 `(2B+IV)*L/100`。IV31 与 IV0 差值为原作 2 倍 |
 | 2 | IV 持久化 | ❌ | IV 只在生成时用一次，不入存档、不可查；Hidden Power 固定 60 |
 | 3 | **EV 努力** | ✅（M297） | pokedex.json 新增 ev_yield 6 列（species_info.h evYield_* 提取，386 只全量）；Mon.evs 持久化；MonGainEVs 复刻（每受验者全额、MACHO_BRACE ×2、255/510 上限、Pokerus 无系统豁免）；公式 EV/4 项进 recalc_stats；六维他命 +10（物品上限 100，EV_ITEM_RAISE_LIMIT）并即时重算 |
-| 4 | **性格 natures** | ✅ 机制（M297） | Mon.nature 字段 + sNatureStatTable 25×5 原表 + ModifyStatByNature（×110/90）进 recalc_stats（HP 豁免）；nature=personality%25（性格由 IV 派生 personality 确定性得出——随机 personality 字段挂账，同 P3）；口味/招式联动未做 |
+| 4 | **性格 natures** | ✅ 机制（M297/M311） | Mon.nature 字段 + sNatureStatTable 25×5 原表 + ModifyStatByNature（×110/90）进 recalc_stats（HP 豁免）；M311 起野生/赠宠/漫游 Mon 的 personality 由 rng 掷真 32 位词（CreateMonWithNature 目标性格重摇），nature=personality%25 真随机；构建器路径保留 IV 派生确定性供测试；口味/招式联动未做 |
 | 5 | **经验曲线** | 🐛 **bug（新发现）** | growth.rs:61 `_ => n³`：ERRATIC（6 种公式段）与 FLUCTUATING 退化 Medium-Fast，28 个物种升级需求错 |
 | 6 | 升级学招 | ⚠️ | 表全、学习对；**4 招满时静默顶掉第 1 招，无替换选择 UI**（升级与 TM 同病） |
 | 7 | 进化 | ✅（M295 补全） | evolve_normal_target 全模式激活：亲密度 ≥220、Tyrogue 攻防三分支、Wurmple 性格上 16 位 %10 分瓣、Nincada→Ninjask+Shedinja 空壳（ CreateShedinja 规则：队不满 6）、美丽度 ≥170；EVERSTONE 封锁 NORMAL/TRADE；**DAY/NIGHT 亲密度按 FRLG 无 RTC 事实为死路**（Eevee 不进化，原作 pokemon.c 注释级一致） |
@@ -81,10 +81,10 @@
 | 13 | 邮件 | ✅（M310 子集） | 12 种信纸道具可读（站笺文案）可挂（mon 目标选择器挂为持物，MON_DATA_MAIL 语义）；取回返还站笺；换持物时旧邮件丢弃（原作规则）；玩家撰写信文/邮递员投递系统挂账 |
 | 14 | **携带道具生命周期** | ✅（M295） | 队伍菜单 A→MonMenu（SWITCH/ITEM/CANCEL）：ITEM 给予（ITEMS 口袋选择器）/取回（持物交换回背包）；队伍列表显示持物；战斗持物效果自 M285 起接线，闭环 |
 | 15 | 图鉴 | ⚠️ | see/caught/详情/足迹/National Dex ✅；缺栖息地 Area 地图（pokedex_area_markers）、搜索排序 |
-| 16 | 闪光 | ⚠️（已记录） | seed 近似非 otId⊕personality；无 personality 字段不可稳定重算 |
+| 16 | 闪光 | ✅（M311） | Mon.ot_id + 真随机 personality 字段落地：野生/漫游/赠宠按 GET_SHINY_VALUE(otId, personality) < 8 实时判定（OT_ID_PLAYER_ID，1/8192）；训练家按 OT_ID_RANDOM_NO_SHINY 永不闪光（battle_main.c:1577 事实）；shiny 布尔持久化、面板星标已有 |
 | 17 | pokerus / 捕获球标记 / 昵称 | ❌ | Mon 无 ball/nickname 字段；原作 summary 显示捕获球 |
-| 18 | 性别判定 | ⚠️ | 按种族比确定性判定（≥128 即♀），原作按 personality 逐体随机 |
-| 19 | 能力公式 | ⚠️ | HP/其他基础式与原作一致（IV 项见第 1 条 bug）；无 nature ±10%、无 EV/4 |
+| 18 | 性别判定 | ✅（M311） | 野生/赠宠/漫游按 GetGenderFromSpeciesAndPersonality 逐体随机（genderRatio > personality&0xFF → ♀；0xFE 全♀/0xFF 无性别）；构建器路径保留 ≥128 确定性近似 |
+| 19 | 能力公式 | ⚠️ | HP/其他基础式 + nature ±10% + EV/4（M297）与原作一致；IV 项见第 1 条 bug |
 | 20 | Deoxys 攻击形态 / Unown 字母 | ✅ / ❌（已记录） | — |
 
 ## 4. UI / 元系统 / 小游戏域
@@ -95,7 +95,7 @@
 | 2 | Start 菜单 | ⚠️ | 8 项+渐进开启动画 ✅；缺按旗标条件显隐、Safari RETIRE 变体 |
 | 3 | **钥匙物品从背包使用** | ❌ | TOWN_MAP/FAME_CHECKER/钓竿/ESCAPE_ROPE/HM02 无"使用"路径 |
 | 4 | 背包 | ✅ | 5 口袋与 FRLG 一致；无容量上限、BERRY_POUCH 无消费途径 |
-| 5 | 存档 | ⚠️ | 语义覆盖广；缺游玩时长/性别/PID/完整 options 块；无确认对话仪式（单槽 save.json） |
+| 5 | 存档 | ⚠️ | 语义覆盖广；trainer_id 已补（M311，新游戏 4 字节随机、独立流播种）；缺游玩时长/性别/完整 options 块；无确认对话仪式（单槽 save.json） |
 | 6 | 选项菜单 | ⚠️ 2/6 | 缺 **BATTLE STYLE（SHIFT/SET，现在强制 shift 且不可配）**、SOUND、BUTTON MODE、FRAME |
 | 7 | 训练家卡片 | ⚠️ | 徽章/金钱/图鉴 ✅；缺时长/PID/星星/介绍语 |
 | 8 | HoF / Credits / Diploma | ⚠️ | HoF 记录可重放 ✅；**通关滚动名单（credits）与全图鉴奖状（diploma）缺**——通关没有终点感 |
@@ -186,7 +186,7 @@
 **P2 — 大系统（需要立项）**
 13. ✅ 三圣兽游走 roamer（M296 全规格落地）
 14. ⚠️ Fly + 区域地图屏（M299：region_map.rs 数据 + TOWN_MAP 使用开图 + FLY 选点传送；城镇"visited"位与 Flash/Dig 等其余野外技挂账）
-15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；性格随机 personality 化挂 P3）
+15. ✅ EV + 性格系统（M297：effortYield 提取 + MonGainEVs + 维他命 + 性格表公式；M311 真随机 personality 落地——野生/赠宠/漫游掷真词，nature/能力槽/性别/闪光全由词派生）
 16. ✅ 特性补面（M298：11 个高影响特性 + LEFTOVERS 接线）
 17. ✅ AI 升级 三期收官（M302 三旗 + M307 ShouldUseItem 嗑药 + M308
     ShouldSwitch 简化版——CHECK_VIABILITY 下当前招被抵抗且替补有克属招
@@ -197,7 +197,7 @@
 19. ⚠️ Diploma ✅（M300：Designer NPC + HasAllKantoMons 150 只判定 + DIPLOMA 文本屏）；Credits 滚屏/双打/Transform 挂账
 
 **P3 — 明确豁免（不适用/低优）**
-联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母系与 per-personality 闪光（已挂账，需 personality 字段先行）。
+联机硬件全家桶、e-Reader 外设、GB 打印机、battle_tower.c（Emerald 残留）、表现层（battle_anim_*/音频/graphics）、Mach Bike 加速手感、 天气表现（可先做机制位）、berry_powder（无单机来源）、Unown 字母系（M311 personality 字段已就绪，剩字母-词映射 GenerateUnownPersonalityByLetter）。
 
 ## 7. 审计附注
 

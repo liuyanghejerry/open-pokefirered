@@ -3,10 +3,16 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M310 邮件读取/挂宠）**：310 个里程碑，446 测试全绿
-（app 343 + data 103），release 构建零警告。全面差距审计见
-docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/特性/
-Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环。dotzuki 三件套 0.1.1 →
+**当前状态（M311 真随机 personality）**：311 个里程碑，450 测试全绿
+（app 345 + data 105），release 构建零警告。全面差距审计见
+docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
+Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
+M311 补上 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
+（CreateMon）/漫游兽（ROAMER->personality）掷真 32 位词，Mon.apply_personality
+按词重派 nature/能力槽（personality&1）/性别（GetGenderFromSpeciesAndPersonality），
+闪光改 GET_SHINY_VALUE(otId, personality) 实时判定（训练家按
+OT_ID_RANDOM_NO_SHINY 永不闪光），SaveState 新增 trainer_id（OT_ID_PLAYER_ID，
+独立流播种不扰动遭遇流）。dotzuki 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 mGBA 侧待真机验证。对比基建双端齐备（M264
