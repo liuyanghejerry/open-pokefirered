@@ -1588,6 +1588,8 @@ pub struct FireRedGame {
     pub double_battle: Option<DoubleBattle>,
     /// Trainer Tower run in progress (challenge/floor/clock).
     pub tower: Option<firered_data::trainer_tower::TowerChallenge>,
+    /// Best clear time (seconds) per challenge mode index.
+    pub tower_records: Vec<(usize, u32)>,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
     pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
@@ -1795,6 +1797,7 @@ impl FireRedGame {
             credits: None,
             double_battle: None,
             tower: None,
+            tower_records: Vec::new(),
             diploma: None,
             elevator_menu: None,
             player_name: String::new(),
@@ -2049,6 +2052,7 @@ impl FireRedGame {
             coins: self.coins,
             daycare: self.daycare.clone(),
             daycare2: self.daycare2.clone(),
+            tower_records: self.tower_records.clone(),
             last_heal: self.last_heal.clone(),
             total_steps: self.total_steps,
             hall_of_fame: self.hall_of_fame.clone(),
@@ -2087,6 +2091,7 @@ impl FireRedGame {
         self.coins = s.coins;
         self.daycare = s.daycare.clone();
         self.daycare2 = s.daycare2.clone();
+        self.tower_records = s.tower_records.clone();
         self.last_heal = s.last_heal.clone();
         self.total_steps = s.total_steps;
         self.hall_of_fame = s.hall_of_fame.clone();
@@ -3278,27 +3283,38 @@ impl FireRedGame {
         self.battle = Some(b);
     }
 
-    /// Victory/defeat settlement for a tower floor battle.
-    fn settle_tower_victory(&mut self, tid: &str) {
-        let Some(tw) = &mut self.tower else { return };
-        if !tw.finished() {
-            if let Some(prize) = tw.claim_floor() {
-                self.bag.add(prize, 1);
-                if tw.finished() {
-                    self.notice = Some(format!(
-                        "You cleared the TRAINER TOWER in {}s!\nReceived {prize}!",
-                        tw.seconds()
-                    ));
-                } else {
-                    self.notice = Some(format!(
-                        "Floor {} cleared! Received {prize}!\nTime {}s",
-                        tw.floor - 1,
-                        tw.seconds()
-                    ));
-                }
+    /// Victory/defeat settlement for a tower floor battle. Clearing
+    /// floor 8 also records the best clear time for the mode (M327).
+    fn settle_tower_victory(&mut self, _tid: &str) {
+        let Some(tw) = self.tower.as_mut() else { return };
+        if tw.finished() {
+            return;
+        }
+        let Some(prize) = tw.claim_floor() else { return; };
+        self.bag.add(prize, 1);
+        let finished = tw.finished();
+        let mode = tw.mode;
+        let floor_done = tw.floor - 1;
+        let secs = tw.seconds();
+        let mut extra = String::new();
+        if finished {
+            let prev = self
+                .tower_records
+                .iter()
+                .find(|(m, _)| *m == mode)
+                .map(|&(_, t)| t);
+            let is_record = prev.map(|best| secs < best).unwrap_or(true);
+            if is_record {
+                self.tower_records.retain(|(m, _)| *m != mode);
+                self.tower_records.push((mode, secs));
+                extra = format!("\nNew personal best: {secs}s!");
             }
         }
-        let _ = tid;
+        self.notice = Some(if finished {
+            format!("You cleared the TRAINER TOWER in {secs}s!\nReceived {prize}!{extra}")
+        } else {
+            format!("Floor {floor_done} cleared! Received {prize}!\nTime {secs}s")
+        });
     }
 
     fn start_trainer_battle(&mut self, trainer_id: &str) {
@@ -8231,6 +8247,7 @@ mod tests {
             trainer_id: 0,
             flash_active: false,
             daycare2: None,
+            tower_records: Vec::new(),
             map: "FuchsiaCity".into(),
             x: 24,
             y: 39,
@@ -16675,6 +16692,7 @@ impl GameLoop for FireRedGame {
                 }
                 // Tower owner: run status.
                 if self.npcs[i].script == "TrainerTower_EventScript_Owner" {
+                    let mode_names = ["SINGLE", "DOUBLE", "KNOCKOUT", "MIXED"];
                     let status = match &self.tower {
                         Some(tw) => format!(
                             "Floor {} of 8 — time {}s.\nBeat the floor trainer and\nthe prize is yours!",
@@ -16682,7 +16700,20 @@ impl GameLoop for FireRedGame {
                         ),
                         None => "The TRAINER TOWER awaits!\nSee the receptionist to enter.".to_string(),
                     };
-                    self.dialogue = Some(Dialogue::new(&status));
+                    let mut records: Vec<String> = Vec::new();
+                    for &(m, secs) in &self.tower_records {
+                        let name = mode_names
+                            .get(m)
+                            .copied()
+                            .unwrap_or("???");
+                        records.push(format!("{name}: {secs}s"));
+                    }
+                    let text = if records.is_empty() {
+                        status
+                    } else {
+                        format!("{status}\nBEST — {}", records.join(" / "))
+                    };
+                    self.dialogue = Some(Dialogue::new(&text));
                     return;
                 }
                 // Day-Care man: deposit / pick up the boarded mon.

@@ -198,5 +198,6 @@
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [],
-  "escape_warp": null
+  "escape_warp": null,
+  "tower_records": []
 }

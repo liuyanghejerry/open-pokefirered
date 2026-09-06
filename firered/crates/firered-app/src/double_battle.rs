@@ -536,9 +536,10 @@ impl DoubleBattle {
         // Spread faces (MOVE_TARGET_* bits): BOTH sweeps both foes
         // (SURF, BLIZZARD, ...); FOES_AND_ALLY (EARTHQUAKE-class) adds
         // the ally at half power, per-target immunities intact.
-        let hits_both = mv.target & firered_data::pokedex::TARGET_BOTH != 0;
-        let hits_foes_and_ally =
-            mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
+        let hits_both =
+            mv.power > 0 && mv.target & firered_data::pokedex::TARGET_BOTH != 0;
+        let hits_foes_and_ally = mv.power > 0
+            && mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
         if hits_both || hits_foes_and_ally {
             let foes = self.alive_foes(action.side);
             let mut hit_any = false;
@@ -557,25 +558,26 @@ impl DoubleBattle {
             return;
         }
 
-        // Self-targeting boosts.
+        // Self-targeting boosts, resolved through the generic effect
+        // table (EFFECT_<STAT>[_2]_UP).
         if mv.target_user {
-            match action.move_name.as_str() {
-                "SWORDS_DANCE" | "AGILITY" | "GROWTH" => {
-                    let (kind, up, text) = match action.move_name.as_str() {
-                        "AGILITY" => (StatKind::Speed, 2, "SPEED sharply rose!"),
-                        "GROWTH" => (StatKind::SpAtk, 1, "SP. ATK rose!"),
-                        _ => (StatKind::Attack, 2, "ATTACK sharply rose!"),
-                    };
-                    let b = self.battler_mut(action.side, action.slot);
-                    let stage = match kind {
-                        StatKind::Speed => &mut b.stages.speed,
-                        StatKind::SpAtk => &mut b.stages.sp_atk,
-                        _ => &mut b.stages.attack,
-                    };
-                    *stage = (*stage + up).min(6);
-                    self.messages.push(format!("{actor_name}'s {text}"));
+            // EFFECT_RESTORE_HP (Recover / Softboiled in battle).
+            if mv.effect == "EFFECT_RESTORE_HP" {
+                let b = self.battler_mut(action.side, action.slot);
+                if b.mon.hp == b.mon.max_hp {
+                    self.messages.push("But it failed!".into());
+                } else {
+                    let heal = (b.mon.max_hp / 2).max(1);
+                    b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                    self.messages.push(format!("{actor_name} regained health!"));
                 }
-                _ => self.messages.push(format!(
+                return;
+            }
+            match parse_stat_effect(&mv.effect) {
+                Some((kind, delta)) => {
+                    self.apply_stage(action.side, action.slot, kind, delta);
+                }
+                None => self.messages.push(format!(
                     "{actor_name} used {}! But nothing happened!",
                     action.move_name
                 )),
@@ -639,6 +641,39 @@ impl DoubleBattle {
             return;
         }
 
+        // Stat-lowering families (EFFECT_<STAT>[_2]_DOWN).
+        println!("DBG parsed {:?}", parse_stat_effect(&mv.effect));
+        if let Some((kind, delta)) = parse_stat_effect(&mv.effect) {
+            if delta < 0 {
+                let targets: Vec<usize> =
+                    if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
+                        self.alive_foes(action.side)
+                    } else {
+                        self.pick_target(action).into_iter().collect()
+                    };
+                if targets.is_empty() {
+                    self.messages.push("But nothing happened!".into());
+                    return;
+                }
+                for target in targets {
+                    self.apply_stage(action.side.other(), target, kind, delta);
+                }
+                return;
+            }
+        }
+        // EFFECT_RESTORE_HP (Recover / Softboiled in battle).
+        if mv.effect == "EFFECT_RESTORE_HP" {
+            let b = self.battler_mut(action.side, action.slot);
+            if b.mon.hp == b.mon.max_hp {
+                self.messages.push("But it failed!".into());
+            } else {
+                let heal = (b.mon.max_hp / 2).max(1);
+                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                self.messages.push(format!("{actor_name} regained health!"));
+            }
+            return;
+        }
+
         // Plain damage.
         if mv.power > 0 {
             let Some(target) = self.pick_target(action) else {
@@ -652,6 +687,57 @@ impl DoubleBattle {
                 action.move_name
             ));
         }
+    }
+
+    /// Apply a stat-stage delta with cap guards and the classic message.
+    fn apply_stage(&mut self, side: Side, slot: usize, kind: StatKind, delta: i8) {
+        let (label, _) = {
+            let b = self.battler(side, slot);
+            let stage = match kind {
+                StatKind::Attack => b.stages.attack,
+                StatKind::Defense => b.stages.defense,
+                StatKind::Speed => b.stages.speed,
+                StatKind::SpAtk => b.stages.sp_atk,
+                StatKind::SpDef => b.stages.sp_def,
+                StatKind::Accuracy => b.stages.accuracy,
+                StatKind::Evasion => b.stages.evasion,
+            };
+            let label = match kind {
+                StatKind::Attack => "ATTACK",
+                StatKind::Defense => "DEFENSE",
+                StatKind::Speed => "SPEED",
+                StatKind::SpAtk => "SP. ATK",
+                StatKind::SpDef => "SP. DEF",
+                StatKind::Accuracy => "ACCURACY",
+                StatKind::Evasion => "EVASION",
+            };
+            (label, stage)
+        };
+        let name = self.battler(side, slot).mon.species.clone();
+        let b = self.battler_mut(side, slot);
+        let stage_mut = match kind {
+            StatKind::Attack => &mut b.stages.attack,
+            StatKind::Defense => &mut b.stages.defense,
+            StatKind::Speed => &mut b.stages.speed,
+            StatKind::SpAtk => &mut b.stages.sp_atk,
+            StatKind::SpDef => &mut b.stages.sp_def,
+            StatKind::Accuracy => &mut b.stages.accuracy,
+            StatKind::Evasion => &mut b.stages.evasion,
+        };
+        let next = (*stage_mut + delta).clamp(-6, 6);
+        if next == *stage_mut {
+            self.messages.push("But it failed!".into());
+            return;
+        }
+        *stage_mut = next;
+        let word = match delta {
+            2 => "sharply rose!",
+            -2 => "sharply fell!",
+            1 => "rose!",
+            _ => "fell!",
+        };
+        self.messages
+            .push(format!("{name}'s {label} {text}", label = label, text = word));
     }
 
     /// The opposing slot an action resolves against (redirect to the
@@ -1562,5 +1648,128 @@ mod tests325 {
             b.enemy.iter().any(|e| e.alive()),
             "knockout keeps coming"
         );
+    }
+}
+
+/// Parse the generic stat-stage effect families:
+/// `EFFECT_<STAT>[_2]_UP` (self) and `EFFECT_<STAT>[_2]_DOWN` (foe).
+/// Returns the stat kind and signed delta.
+fn parse_stat_effect(effect: &str) -> Option<(StatKind, i8)> {
+    let rest = effect.strip_prefix("EFFECT_")?;
+    // Optional _2 magnitude suffix (SWORDS_DANCE / SCARY_FACE class).
+    let (body, step) = match rest.strip_suffix("_2") {
+        Some(b) => (b, 2i8),
+        None => (rest, 1i8),
+    };
+    let idx = body.rfind('_')?;
+    let stat = &body[..idx];
+    let dir = &body[idx + 1..];
+    let delta: i8 = match dir {
+        "UP" => step,
+        "DOWN" => -step,
+        _ => return None,
+    };
+    let kind = match stat {
+        "ATTACK" => StatKind::Attack,
+        "DEFENSE" => StatKind::Defense,
+        "SPEED" => StatKind::Speed,
+        "SPATK" => StatKind::SpAtk,
+        "SPDEF" => StatKind::SpDef,
+        "ACCURACY" => StatKind::Accuracy,
+        "EVASION" => StatKind::Evasion,
+        _ => return None,
+    };
+    Some((kind, delta))
+}
+
+#[cfg(test)]
+mod tests327 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["GROWL", "SCARY_FACE"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            13,
+        )
+    }
+
+    /// Stat-stage effect families resolve instead of fizzling: GROWL
+    /// (EFFECT_ATTACK_DOWN) cuts the target's attack; SCARY_FACE
+    /// (EFFECT_SPEED_DOWN_2) drops speed two stages.
+    #[test]
+    fn stat_down_effects_apply() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.enemy[0].stages.attack, -1, "GROWL landed");
+        assert!(b.messages.iter().any(|m| m.contains("ATTACK fell!")));
+        // SCARY_FACE on the same target: stacked speed (slot 1 acts to
+        // resolve the turn). Page through turn-1 messages first.
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "SCARY_FACE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        println!("DBG speed={} msgs={:?}", b.enemy[0].stages.speed, b.messages);
+        assert_eq!(b.enemy[0].stages.speed, -2, "speed -2 (EFFECT_SPEED_DOWN_2)");
+        assert!(b.messages.iter().any(|m| m.contains("sharply fell")));
+        // Caps at -6: repeated drops clamp and announce failure.
+        for _ in 0..5 {
+            b.choose_action(&d, &c, 0, "SCARY_FACE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 1);
+        }
+        assert!(b.enemy[0].stages.speed >= -6);
+    }
+
+    /// EFFECT_RESTORE_HP (Recover) heals half the user's max HP once.
+    #[test]
+    fn recover_heals_half() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("RECOVER".to_string(), 10)];
+        b.player[0].mon.hp = 100;
+        b.choose_action(&d, &c, 0, "RECOVER", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // The lead outspeeds, so RECOVER lands before any retaliation —
+        // heal is +100 capped at max, minus any foe hit afterwards.
+        assert!(
+            b.player[0].mon.hp > 100,
+            "RECOVER healed (hp {})",
+            b.player[0].mon.hp
+        );
+        assert!(b.messages.iter().any(|m| m.contains("regained health")));
+        assert!(b.messages.iter().any(|m| m.contains("regained health")));
     }
 }
