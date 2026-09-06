@@ -37,6 +37,12 @@ pub struct TrainerData {
     /// (battle_ai_switch_items.c ShouldUseItem).
     #[serde(default)]
     pub items: Vec<String>,
+    /// Double battle (decomp .doubleBattle, read at battle_main.c:1556):
+    /// both sides field two actives. 33 rows carry the flag — the FRLG
+    /// couples/twins plus RSE leftover rows (INTERVIEWER,
+    /// LEADER_TATE_LIZA) that sit unreferenced in the table.
+    #[serde(default)]
+    pub double_battle: bool,
 }
 
 pub struct TrainerDb {
@@ -99,5 +105,41 @@ mod tests {
         assert_eq!(party[0].level, 12);
         assert_eq!(party[1].species, "ONIX");
         assert!(party[1].moves.iter().any(|(n, _)| n == "ROCK_TOMB"));
+    }
+
+    /// .doubleBattle (battle_main.c:1556): exactly the 33 decomp rows —
+    /// the FRLG couples/twins and the RSE leftovers — carry the flag.
+    #[test]
+    fn double_battle_flags_match_decomp() {
+        let db = TrainerDb::load();
+        let flagged: Vec<&str> = db
+            .trainers
+            .iter()
+            .filter(|t| t.double_battle)
+            .map(|t| t.id.as_str())
+            .collect();
+        assert_eq!(flagged.len(), 33, "33 doubleBattle rows in trainers.h");
+        for expected in [
+            "TWINS_ELI_ANNE",
+            "SIS_AND_BRO_LIA_LUC",
+            "YOUNG_COUPLE_GIA_JES",
+            "COOL_COUPLE_LEX_NYA",
+            "CRUSH_KIN_RON_MYA",
+            "OLD_COUPLE",
+            "LEADER_TATE_LIZA",
+        ] {
+            assert!(flagged.contains(&expected), "{expected} must be double");
+        }
+        assert!(!db.get("LEADER_BROCK").unwrap().double_battle);
+        // Singles unchanged: every other row defaults false (serde too).
+        let raw: serde_json::Value =
+            serde_json::from_str(crate::trainers::TRAINERS_JSON).unwrap();
+        let no_flag = raw
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| t.get("double_battle").is_none())
+            .count();
+        assert_eq!(no_flag, 0, "every row carries an explicit flag");
     }
 }

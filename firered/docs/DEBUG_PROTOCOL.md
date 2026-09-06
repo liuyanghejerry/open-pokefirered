@@ -51,14 +51,29 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
   `ev` 触发命令原文、`fb` 帧缓冲 FNV-1a 64 指纹。
 - `st` 状态快照（`FireRedGame::debug_state`）：
   `map` `x` `y`（瓦片）`px` `py`（像素，0.1 精度）`dir` `moving`
-  `mode`（intro|battle|name|pc|elevator|shop|menu|dialog|overworld）
+  `mode`（intro|battle|name|pc|elevator|shop|menu|dialog|credits|diploma|overworld）
   `money` `coins` `party[{sp,lv,hp,max}]` `bag["POTIONx3",…]`
   `flags`(排序 story_flags) `trainers` `picked` `dex[seen,caught]`
   `rng`(LCG 裸状态) `npcs[{x,y,d}]`；
+  **M317 同步新增（M264 之后落地的持久态）**：
+  `tid`(玩家 trainer id) `flash`(FLAG_SYS_FLASH_ACTIVE) `repel` `steps`
+  (总步数) `shoes`(跑步鞋) `bike`(自行车) `tspeed`(文字速度) `anim`(战斗动画)
+  `safari[active,steps]` `hof`(名人堂记录数) `pc[盒数,当前盒,当前盒内数]`
+  `boxed[各盒计数]` `vss`(VS SEEKER 充电步数) `rematches`(再战推进数)；
   条件子对象：`dlg{page,pages,shown}`、`battle{foe,foe_lv,foe_hp,foe_max,hp,max,trainer}`、
   `intro{page,shown,naming}`、`warp{kind,stage,frame}`（door/fade/stairs 三类过场，mode="warp"）、
 `menu{age,locked}`（开始菜单渐进绘制期 locked=true）、
-`enc{frame}`（遇敌灰闪期 mode="encounter"）、`banner{frame}`（地图名 banner 显示期）、`sight{phase,frame,left}`（视线仪式期 mode="sight"）。
+`enc{frame}`（遇敌灰闪期 mode="encounter"）、`banner{frame}`（地图名 banner 显示期）、`sight{phase,frame,left}`（视线仪式期 mode="sight"）、
+`roamer{sp,map,on}`（三圣兽状态，M296）、`escw[map_id,x,y]`（逃脱点，M304）、
+`daycare{sp,steps}`（饲养院寄存，M295）、`lastheal`(最后治疗点 map_id)。
+
+  mGBA 适配器（trace.lua）暂未上报上述 M317 新键——ROM 侧均可知
+  （tid 在 SaveBlock2、flash 在旗标位图、pc 在 PokemonStorage、roamer/
+  vss/lastheal 在 SaveBlock1），扩表需逐一对照反编译头文件核实偏移，
+  与首次真机 bring-up 同批进行；跨引擎比对仍用 `--diff-fields` 选
+  公共子集，不受影响。基线重生成：`cargo test -- --ignored
+  regenerate_golden_traces`（改 st 模式后跑一次并同批提交两个
+  assets/golden/*.jsonl）。
 
 ## 比对语义
 

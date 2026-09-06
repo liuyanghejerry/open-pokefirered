@@ -673,6 +673,41 @@ tap B
         }
     }
 
+    /// One-off baseline regeneration: run with
+    /// `cargo test --ignored regenerate_golden_traces` after an intentional
+    /// st schema change (e.g. M317's snapshot sync), then commit the two
+    /// rewritten files together with the change.
+    #[test]
+    #[ignore]
+    fn regenerate_golden_traces() {
+        let cases: [(&str, &str, Box<dyn FnMut() -> FireRedGame>); 2] = [
+            (
+                include_str!("../../../tools/examples/golden_smoke.txt"),
+                "../../../assets/golden/smoke.jsonl",
+                Box::new(fresh),
+            ),
+            (
+                include_str!("../../../tools/examples/golden_sight.txt"),
+                "../../../assets/golden/sight.jsonl",
+                Box::new(|| fresh_battler("Route3")),
+            ),
+        ];
+        for (script, baseline, mut setup) in cases {
+            let recs = run_script(&mut setup(), script).unwrap();
+            let mut out = String::new();
+            for r in recs {
+                out.push_str(&serde_json::to_string(&r).unwrap());
+                out.push('\n');
+            }
+            std::fs::write(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/").to_string()
+                    + &baseline[3..],
+                out,
+            )
+            .expect("golden baseline write");
+        }
+    }
+
     #[test]
     fn walk_cadence_matches_decomp() {
         // MOVE_SPEED_NORMAL: 16 frames per 16px metatile (M266). The tile
@@ -703,5 +738,51 @@ tap B
         fb.set_pixel(5, 5, Rgba::WHITE);
         let h1 = fb_hash(&fb);
         assert_ne!(h0, h1);
+    }
+
+    /// M317: the snapshot carries the persistent state introduced since
+    /// M264 — traces must see the whole board for diffs to stay meaningful.
+    #[test]
+    fn debug_state_syncs_new_fields() {
+        let mut g = fresh_battler("PalletTown");
+        g.trainer_id = 0x1234_5678;
+        g.flash_active = true;
+        g.repel_steps = 42;
+        g.vs_seeker_steps = 7;
+        g.total_steps = 500;
+        g.rematch_wins.push(("YOUNGSTER_BEN".to_string(), 1));
+        g.story_flags.push("tanoby_unlocked".into());
+        g.roamer = Some(firered_data::roamer::RoamerState {
+            species: "RAIKOU".into(),
+            level: 50,
+            ivs: [0; 6],
+            hp: 100,
+            personality: None,
+            status: None,
+            active: true,
+            location: "Route10".into(),
+            history: Default::default(),
+        });
+        g.escape_warp = Some(("Route4".into(), 12, 7));
+        let st = g.debug_state();
+        assert_eq!(st["tid"], 0x1234_5678u32);
+        assert_eq!(st["flash"], true);
+        assert_eq!(st["repel"], 42);
+        assert_eq!(st["steps"], 500);
+        assert_eq!(st["vss"], 7);
+        assert_eq!(st["rematches"], 1);
+        // PC: 14 boxes, cursor on BOX1, all empty.
+        assert_eq!(st["pc"], serde_json::json!([14, 0, 0]));
+        assert_eq!(st["boxed"].as_array().unwrap().len(), 14);
+        // Roamer: species id + ROM map id + activity.
+        assert_eq!(st["roamer"]["sp"], 243, "RAIKOU is national 243");
+        assert_eq!(st["roamer"]["map"], "MAP_ROUTE10");
+        assert_eq!(st["roamer"]["on"], true);
+        assert_eq!(st["escw"], serde_json::json!(["MAP_ROUTE4", 12, 7]));
+        // Last heal point resolves to a ROM map id (default: Mom's house).
+        assert_eq!(
+            st["lastheal"],
+            "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F"
+        );
     }
 }

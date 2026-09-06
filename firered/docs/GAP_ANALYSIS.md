@@ -32,8 +32,8 @@
 | 5 | 特性系统 | ✅（M298 补面 →42/76） | 本轮新增 11 个高影响特性：WONDER_GUARD（非克属全挡）、SPEED_BOOST（回合末+1速）、TRUANT（隔回合行动）、INNER_FOCUS（防畏缩）、PRESSURE（PP 消耗×2）、ROUGH_SKIN（接触 1/8 反伤）、POISON_POINT（接触 30% 毒）、EFFECT_SPORE（30% 三选一状态）、WATER/VOLT_ABSORB（1/4 治疗形态，接 M286 免疫）、LIGHTNING_ROD（单体吸电 +1 特攻）、ARENA_TRAP/SHADOW_TAG/MAGNET_PULL（逃跑三封锁，CanEscapeWildMon）+ LEFTOVERS 1/16 回合末回复 |
 | 6 | 持有道具战斗效果 | ⚠️ 部分 | ❌ LEFTOVERS（剩饭）数据在、战斗内零接线；BRIGHT_POWDER/CHOICE_BAND/WHITE_HERB/SMOKE_BALL 全缺。⚠️ 果实触发阈值 ≤1/4 HP，原作 Gen3 是 ≤1/2（battle_util.c:2555 附近） |
 | 7 | 捕获 | ⚠️ 公式对/球表残 | **MASTER_BALL 无必捕分支且 items.json 无其 ball_bonus → unwrap_or(10) 当普通球**；NET/DIVE/NEST/REPEAT/TIMER 条件球无修正（原作 ×1.5-3）。POKE/GREAT/ULTRA/SAFARI 四球 bonus 正确 |
-| 8 | AI | ⚠️ 静态打分 | 原作分数制 per-trainer + 换人 AI（ShouldSwitch）+ 道具 AI（ShouldUseItem）+ 随机抖动；重制确定性、永不换人/不用道具 |
-| 9 | 双打对战 | ❌ 缺失 | 全仓无 BATTLE_TYPE_DOUBLE 概念（含 ASSIST/FOLLOW_ME/HELPING_HAND/EARTHQUAKE 双打面） |
+| 8 | AI | ⚠️（M309-310 对齐） | 三旗机制对齐（643 普通 CHECK_BAD_MOVE、99 强训家加 TRY_TO_FAINT/CHECK_VIABILITY）；嗑药（<1/4 血/FULL_HEAL 解状态，占回合）+ 被抵抗换人（CHECK_VIABILITY counter）；分数制抖动与完整 ShouldSwitch 换人策略仍简化 |
+| 9 | 双打对战 | 🚧 数据层就绪（M317） | `.doubleBattle` 旗标全量提取入 trainers.json（TrainerData.double_battle，33 行与 trainers.h 一一对照，读取点 battle_main.c:1556）；**引擎骨架缺**——双方各两只、同回合速度序、目标选择、EARTHQUAKE/HELPING_HAND 面语义（现 plan_turn 为 1v1 全量模拟，双打需逐槽位状态重构） |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
 | 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
 | 12 | 经验结算 | ✅（M295 全量） | grant_exp_from_foes 复刻 Cmd_getexp：base expYield×L/7 → 存活参与平分（sent_in 逐换人追踪）→ EXP SHARE 存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→ LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）；trainer 战逐敌 exp 日志（此前只结算最后一只）；捕获无经验（Gen3 球脚本无 GiveExp）；濒死/100 级不参与 |
