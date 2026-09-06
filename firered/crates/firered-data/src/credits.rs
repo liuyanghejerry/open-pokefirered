@@ -1,0 +1,48 @@
+//! The end-credits roll (src/credits.c `DoCredits`): the (role, staff)
+//! pages shown after each Hall of Fame entry. The table is
+//! `sCreditsTexts` with its strings resolved from strings.c (42 pages;
+//! the trailing terminator row is dropped). Scene backgrounds and the
+//! THE END art are a display-layer挂账 — this module carries the text.
+
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+
+const CREDITS_JSON: &str = include_str!("../../../assets/credits.json");
+
+/// One credits page: the role title and the staff names under it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreditsPage {
+    pub title: String,
+    pub names: String,
+}
+
+/// All credits pages in roll order.
+pub fn pages() -> &'static Vec<CreditsPage> {
+    static PAGES: OnceLock<Vec<CreditsPage>> = OnceLock::new();
+    PAGES.get_or_init(|| serde_json::from_str(CREDITS_JSON).expect("credits parse"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credits_table_matches_decomp() {
+        let pages = pages();
+        assert_eq!(pages.len(), 42, "42 staff pages in sCreditsTexts");
+        assert_eq!(pages[0].names.trim(), "Junichi Masuda", "Director first");
+        assert_eq!(pages[0].title.trim(), "Director");
+        // Executive Producer pages include Satoru Iwata and Tsunekazu
+        // Ishihara (decomp rows 29-30).
+        let all = pages
+            .iter()
+            .map(|p| format!("{} {}", p.title, p.names))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(all.contains("Satoru Iwata"));
+        // The decomp spells it "Tsunekaz" — kept byte-authentic.
+        assert!(all.contains("Tsunekaz Ishihara"));
+        assert!(all.contains("Ken Sugimori"), "art director credited");
+        assert!(all.contains("Satoshi Tajiri"));
+    }
+}
