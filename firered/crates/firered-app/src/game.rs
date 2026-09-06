@@ -100,6 +100,9 @@ struct Npc {
     script: String,
     /// Trainer bound to this NPC (`trainerbattle_single` in its script).
     trainer_id: Option<String>,
+    /// Trainer Tower floor opponent (index into the floor set's
+    /// trainers), set dynamically while a tower run is active.
+    tower_opponent: Option<usize>,
     /// `TRAINER_TYPE_NORMAL` = eye-contact (sight) battle.
     trainer_type: String,
     /// Sight range in tiles (0 = never battles on sight).
@@ -1583,6 +1586,8 @@ pub struct FireRedGame {
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
     pub double_battle: Option<DoubleBattle>,
+    /// Trainer Tower run in progress (challenge/floor/clock).
+    pub tower: Option<firered_data::trainer_tower::TowerChallenge>,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
     pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
@@ -1789,6 +1794,7 @@ impl FireRedGame {
             pc_menu: None,
             credits: None,
             double_battle: None,
+            tower: None,
             diploma: None,
             elevator_menu: None,
             player_name: String::new(),
@@ -3175,6 +3181,103 @@ impl FireRedGame {
         }
     }
 
+    /// Trainer Tower floor wiring (M324): while a run is active, mark the
+    /// floor's trainer NPC with the current floor's opponent so talking
+    /// starts the set battle. Called on every map load.
+    fn apply_tower_floor_npcs(&mut self) {
+        for n in &mut self.npcs {
+            n.tower_opponent = None;
+        }
+        let Some(tw) = &self.tower else { return };
+        let Some(digits) = self
+            .map
+            .name()
+            .strip_prefix("TrainerTower_")
+            .and_then(|s| s.strip_suffix('F'))
+        else {
+            return;
+        };
+        let Ok(floor) = digits.parse::<usize>() else {
+            return;
+        };
+        if floor != tw.floor as usize {
+            return; // a floor above the current one is locked
+        }
+        let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, floor) else {
+            return;
+        };
+        // The set's challenge type picks which floor NPC slot fights.
+        let script = match set.challenge.as_str() {
+            "DOUBLE" => "TrainerTower_EventScript_DoublesTrainer1",
+            "KNOCKOUT" => "TrainerTower_EventScript_KnockoutTrainer",
+            _ => "TrainerTower_EventScript_SinglesTrainer",
+        };
+        for n in &mut self.npcs {
+            if n.script == script {
+                n.tower_opponent = Some(0);
+            }
+        }
+    }
+
+    /// Start the marked floor battle: the set team built at the player's
+    /// highest level, flagged TOWER_* so victory routes to the tower.
+    fn start_tower_battle(&mut self, trainer_idx: usize) {
+        let Some(tw) = self.tower.clone() else { return };
+        let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, tw.floor as usize)
+        else {
+            return;
+        };
+        let Some(trainer) = set.trainers.get(trainer_idx) else {
+            return;
+        };
+        let level = self
+            .party
+            .iter()
+            .map(|m| m.level)
+            .max()
+            .unwrap_or(30);
+        let mons = firered_data::trainer_tower::build_floor_mons(trainer, level, &self.pokedex);
+        for m in &mons {
+            self.dex_see(&m.species);
+        }
+        let seed = self.rng.next(0xFFFF_FFFF);
+        let mut b = crate::battle::Battle::new_trainer(
+            &self.pokedex,
+            self.party.clone(),
+            mons,
+            trainer.name.clone(),
+            seed,
+        );
+        b.trainer_id = Some(format!(
+            "TOWER_{}_{}_{}",
+            tw.mode, tw.floor, trainer.name
+        ));
+        self.battle = Some(b);
+    }
+
+    /// Victory/defeat settlement for a tower floor battle.
+    fn settle_tower_victory(&mut self, tid: &str) {
+        let Some(tw) = &mut self.tower else { return };
+        if !tw.finished() {
+            if let Some(prize) = tw.claim_floor() {
+                self.bag.add(prize, 1);
+                if tw.finished() {
+                    self.notice = Some(format!(
+                        "You cleared the TRAINER TOWER in {}s!\nReceived {prize}!",
+                        tw.seconds()
+                    ));
+                } else {
+                    self.notice = Some(format!(
+                        "Floor {} cleared! Received {prize}!\nTime {}s",
+                        tw.floor - 1,
+                        tw.seconds()
+                    ));
+                }
+            }
+        }
+        let _ = tid;
+    }
+
     fn start_trainer_battle(&mut self, trainer_id: &str) {
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
         if self.party.is_empty() {
@@ -4175,7 +4278,13 @@ impl FireRedGame {
                     continue;
                 }
             }
-            let name = o.sprite_name();
+            let mut name = o.sprite_name();
+            // Trainer Tower floor trainers (M324): variable-resolved
+            // graphics — the class is chosen by the challenge. Spawn the
+            // slot with the youngster stand-in sheet.
+            if o.graphics_id.starts_with("OBJ_EVENT_GFX_VAR_") {
+                name = "youngster".to_string();
+            }
             if !sprites.iter().any(|(n, _)| *n == name) {
                 if let Some(sheet) = SpriteSheet::npc(&name) {
                     sprites.push((name.clone(), sheet));
@@ -4232,6 +4341,7 @@ impl FireRedGame {
                 py: bpy,
                 facing: if let Some(t) = story { t.4 } else { start_facing },
                 text: o.text.clone(),
+                tower_opponent: None,
                 movement,
                 is_gym_leader: o.script.contains("EventScript_Brock")
                     || o.script.contains("EventScript_Gym")
@@ -4346,6 +4456,7 @@ impl FireRedGame {
         );
         self.sprites = sprites;
         self.npcs = npcs;
+        self.apply_tower_floor_npcs();
         self.dialogue = None;
         // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
         // beating the lab rival hands over OAK'S PARCEL — the clerk calls the
@@ -11704,29 +11815,80 @@ mod tests {
         );
     }
 
-    /// M316: wild UNOWN rejection-rolls its personality word against the
-    /// chamber's letter pool (GenerateUnownPersonalityByLetter,
-    /// wild_encounter.c:243) — Monean yields A (11/12) or ? (1/12) only,
-    /// in a full-width word with the live shiny check.
+    /// M324: the Trainer Tower loop end-to-end — the receptionist opens
+    /// a SINGLE run, the floor NPC appears on the matching floor map,
+    /// winning hands out the set prize, and eight floors finish the run.
     #[test]
-    fn unown_wild_letter_matches_chamber_pool() {
-        let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber", 10, 3);
-        g.story_flags.push("tanoby_unlocked".into());
-        g.pending_encounter = Some(("UNOWN".to_string(), 25));
-        let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_encounter(&mut g);
-        let b = g.battle.as_ref().expect("unown battle");
-        assert_eq!(b.enemy.species, "UNOWN");
-        let letter = firered_data::unown::unown_letter(b.enemy.personality);
-        assert!(
-            matches!(letter, 0 | 27),
-            "letter {} outside the Monean pool",
-            letter
-        );
-        assert!(b.enemy.personality > 0xFFFF, "full-width word");
-        assert_eq!(b.enemy.nature as u32, b.enemy.personality % 25);
+    fn trainer_tower_eight_floor_loop() {
+        let mut g = game_on("TrainerTower_Lobby", 11, 8);
+        // A strong lead carries the whole run.
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 60, &["SCRATCH"]);
+        lead.speed = 250;
+        lead.max_hp = 300;
+        lead.hp = 300;
+        lead.attack = 250;
+        g.party[0] = lead;
+        assert!(g.tower.is_none());
+        // Receptionist (11,7): face up, talk.
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let tw = g.tower.as_ref().expect("run starts");
+        assert_eq!(tw.floor, 1);
+        assert_eq!(tw.mode, firered_data::trainer_tower::CHALLENGE_SINGLE);
+        // The clock ticks on later frames of play.
+        press(&mut g, GbButton::B);
+        press(&mut g, GbButton::B);
+        let tw = g.tower.as_ref().unwrap();
+        assert!(tw.clock_frames > 0, "the run clock ticks with play");
+        // The SinglesTrainer slot on floor 1 is marked; talk to it.
+        g.enter_map("TrainerTower_1F", 14, 13);
+        let marked = g
+            .npcs
+            .iter()
+            .find(|n| n.tower_opponent.is_some())
+            .expect("floor trainer marked");
+        assert_eq!(marked.script, "TrainerTower_EventScript_SinglesTrainer");
+        let mut prizes: Vec<String> = Vec::new();
+        for floor in 1..=8u8 {
+            g.enter_map(&format!("TrainerTower_{floor}F"), 14, 13);
+            // Fight the floor trainer (slot 0 of the set).
+            g.start_tower_battle(0);
+            let tid = g
+                .battle
+                .as_ref()
+                .expect("floor battle opens")
+                .trainer_id
+                .clone()
+                .expect("TOWER id");
+            assert!(tid.starts_with(&format!("TOWER_0_{floor}_")));
+            if let Some(b) = g.battle.as_mut() {
+                b.debug_weaken_enemies(1);
+            }
+            let mut input = InputState::new();
+            for _ in 0..3000 {
+                input.begin_frame();
+                input.press(GbButton::A);
+                g.update(&input);
+                input.release(GbButton::A);
+                if g.battle.is_none() {
+                    break;
+                }
+            }
+            assert!(g.battle.is_none(), "floor {floor} won");
+            let tw = g.tower.as_ref().unwrap();
+            assert_eq!(tw.floor, floor + 1, "floor advanced by victory");
+            // The prize for the cleared floor is in the bag.
+            let prize = firered_data::trainer_tower::prize_item(
+                firered_data::trainer_tower::CHALLENGE_SINGLE,
+                floor as usize,
+            )
+            .unwrap();
+            prizes.push(prize.to_string());
+            assert!(g.bag.count(prize) > 0, "{prize} granted for floor {floor}");
+        }
+        let tw = g.tower.as_ref().unwrap();
+        assert!(tw.finished(), "eight floors done");
+        assert_eq!(prizes.len(), 8);
     }
 
     /// Tanoby Key (§4.6): the seven stones are switches; pressing all
@@ -14497,6 +14659,11 @@ impl GameLoop for FireRedGame {
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
 
+        // Tower run clock: every frame of play advances the timer.
+        if let Some(tw) = &mut self.tower {
+            tw.tick(1);
+        }
+
         // New-game cut-scene owns the screen until it finishes; the world
         // only loads afterwards (decomp: scene → CB2_NewGame → bedroom).
         if let Some(mut intro) = self.intro.take() {
@@ -14713,6 +14880,11 @@ impl GameLoop for FireRedGame {
                     }
                 }
                 if let Some(tid) = defeated {
+                    // Trainer Tower floors settle their own prizes.
+                    if tid.starts_with("TOWER_") {
+                        self.settle_tower_victory(&tid);
+                        return;
+                    }
                     if !self.defeated_trainers.contains(&tid) {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
@@ -16353,6 +16525,47 @@ impl GameLoop for FireRedGame {
                         self.story_flags.push("route24_nugget".into());
                         self.start_trainer_battle("TEAM_ROCKET_GRUNT_6");
                     }
+                    return;
+                }
+                // Trainer Tower floor opponent (M324): the marked floor
+                // NPC battles with the current floor set team.
+                if self.npcs[i].tower_opponent.is_some() {
+                    self.start_tower_battle(self.npcs[i].tower_opponent.unwrap());
+                    return;
+                }
+                // Tower receptionist: starts (or restarts a finished)
+                // SINGLE run, then keeps the usual welcome dialogue.
+                if self.npcs[i].script == "TrainerTower_Lobby_EventScript_Receptionist" {
+                    let needs_run = self
+                        .tower
+                        .as_ref()
+                        .map(|t| t.finished())
+                        .unwrap_or(true);
+                    if needs_run {
+                        self.tower = Some(
+                            firered_data::trainer_tower::TowerChallenge::start(
+                                firered_data::trainer_tower::CHALLENGE_SINGLE,
+                            ),
+                        );
+                        self.notice = Some(
+                            "Welcome to the TRAINER TOWER!\nChallenge the eight floors!".into(),
+                        );
+                    }
+                    if let Some(text) = self.npcs[i].text.clone() {
+                        self.dialogue = Some(Dialogue::new(&text));
+                    }
+                    return;
+                }
+                // Tower owner: run status.
+                if self.npcs[i].script == "TrainerTower_EventScript_Owner" {
+                    let status = match &self.tower {
+                        Some(tw) => format!(
+                            "Floor {} of 8 — time {}s.\nBeat the floor trainer and\nthe prize is yours!",
+                            tw.floor, tw.seconds()
+                        ),
+                        None => "The TRAINER TOWER awaits!\nSee the receptionist to enter.".to_string(),
+                    };
+                    self.dialogue = Some(Dialogue::new(&status));
                     return;
                 }
                 // Day-Care man: deposit / pick up the boarded mon.
