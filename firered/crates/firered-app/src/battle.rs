@@ -6614,6 +6614,27 @@ impl StartMenu {
                     }
                 }
                 if let Some(sp) = &self.detail_species {
+                    // Unown letter forms render their own front sprite
+                    // (M338: graphics/pokemon/unown/<letter>/front.png).
+                    let front = (sp.as_str() == "UNOWN")
+                        .then(|| firered_data::icons::IconDb::unown_front(0))
+                        .flatten();
+                    if let Some(front) = &front {
+                        // 64×64 → half-scale 32×32 on the blank right.
+                        for y in 0..32 {
+                            for x in 0..32 {
+                                let i = ((y * 2) * 64 + x * 2) * 4;
+                                let px = &front[i..i + 4];
+                                if px[3] != 0 {
+                                    fb.set_pixel(
+                                        (150 + x as i32) as u32,
+                                        (20 + y as i32) as u32,
+                                        Rgba::new(px[0], px[1], px[2], 255),
+                                    );
+                                }
+                            }
+                        }
+                    }
                     draw_text(fb, 12, 8, sp, ink);
                     // National number + type line (decomp dex header row).
                     if !self.detail_header.is_empty() {
