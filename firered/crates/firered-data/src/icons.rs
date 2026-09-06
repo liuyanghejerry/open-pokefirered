@@ -20,6 +20,14 @@ pub const ICON_BYTES: usize = ICON_W * ICON_H * 4;
 /// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
 /// index matches crate::unown::letter_glyph (a=0 .. z=25, 26=`!`, 27=`?`).
 const UNOWN_ICONS_BIN: &[u8] = include_bytes!("../../../assets/unown_icons.bin");
+/// Unown battle front sprites (graphics/pokemon/unown/<letter>/front.png,
+/// 64×64 RGBA × 28 letters).
+const UNOWN_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/unown_fronts.bin");
+/// Front sprite side in pixels.
+pub const FRONT_W: usize = 64;
+pub const FRONT_H: usize = 64;
+/// RGBA bytes per front sprite.
+pub const FRONT_BYTES: usize = FRONT_W * FRONT_H * 4;
 
 pub struct IconDb {
     offsets: BTreeMap<String, usize>,
@@ -40,10 +48,16 @@ impl IconDb {
         ICONS_BIN.get(off..off + ICON_BYTES)
     }
 
-    /// RGBA pixels for the Unown letter form (a=0 .. ?=27).
+        /// RGBA pixels for the Unown letter form (a=0 .. ?=27).
     pub fn unown_icon(letter: u8) -> Option<&'static [u8]> {
         let off = letter as usize * ICON_BYTES;
         UNOWN_ICONS_BIN.get(off..off + ICON_BYTES)
+    }
+
+    /// 64×64 battle front sprite RGBA pixels for the Unown letter form.
+    pub fn unown_front(letter: u8) -> Option<&'static [u8]> {
+        let off = letter as usize * FRONT_BYTES;
+        UNOWN_FRONTS_BIN.get(off..off + FRONT_BYTES)
     }
 }
 
@@ -84,5 +98,13 @@ mod tests {
             assert!(opaque > 32, "letter {letter} icon has {opaque} px");
         }
         assert!(IconDb::unown_icon(28).is_none(), "only 28 forms");
+        // Front sprites: every letter form carries opaque pixels.
+        for letter in 0..28u8 {
+            let front = IconDb::unown_front(letter).expect("front sprite");
+            assert_eq!(front.len(), 64 * 64 * 4);
+            let opaque = front.iter().skip(3).step_by(4).filter(|&&a| a != 0).count();
+            assert!(opaque > 64, "letter {letter} front has {opaque} px");
+        }
+        assert!(IconDb::unown_front(28).is_none());
     }
 }

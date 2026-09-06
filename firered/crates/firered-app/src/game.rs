@@ -13167,6 +13167,44 @@ mod tests {
         assert!(gray > 0, "dex header row drawn (gray={})", gray);
     }
 
+    /// M338: the UNOWN dex detail renders the letter front sprite
+    /// (unown_front) on the blank right half.
+    #[test]
+    fn unown_dex_detail_renders_front() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route1", 12, 6);
+        g.story_flags.push("got_pokedex".into());
+        g.dex_catch("UNOWN");
+        g.battle = None;
+        press(&mut g, GbButton::Start);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down); // POKéDEX
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // detail
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::DexDetail
+        ));
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        // The front sprite region (150,20)..(182,52) carries colored pixels.
+        let mut colored = 0u32;
+        for y in 20..52 {
+            for x in 150..182 {
+                let i = (y * GBA_SCREEN_WIDTH + x) as usize * 4;
+                let px = &fb.data[i..i + 4];
+                if px != [0, 0, 0, 255] && px != [0xF8, 0xF8, 0xF8, 255] {
+                    colored += 1;
+                }
+            }
+        }
+        assert!(colored > 64, "front sprite drawn ({colored} px)");
+    }
+
+
     /// BAG pocket tabs filter the list and remap the cursor to real slot
     /// indices (decomp bag pocket cursor at gSaveBlock1Ptr->bagPocket).
     #[test]
