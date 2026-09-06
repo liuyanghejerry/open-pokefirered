@@ -47,7 +47,8 @@ prize_item/build_floor_mons + TowerChallenge 状态机（时钟/claim_floor
 时钟提示，八层循环+接待员/塔主接线；M325 双打深化——LEFTOVERS/危机果实、
 LEVITATE 地面免疫、INTIMIDATE 上场降攻、KNOCKOUT 整队连战；M328
 混乱 2..5 回合 50% 自伤、WRAP 类束缚 1/16 残伤、MEAN_LOOK 禁换、
-AI 逐目标伤害评分+击杀奖励；M329 双打复杂效果——strike 全面
+AI 逐目标伤害评分+击杀奖励；M331 双打连击计数族——ROLLOUT ×2^count
+连击翻倍（miss 重置）、FURY_CUTTER 威力翻倍、FLAIL HP 缩放表；M329 双打复杂效果——strike 全面
 MoveEffect 驱动（ALWAYS_HIT 必中/ABSORB 吸血/DREAM_EATER 睡眠门/
 RECOIL/OHKO/RECHARGE/CHARGE 电招 ×2/TrapHit/StatusHit/StatDownHit/
 FlinchHit 副作用链）；M330 补完蓄力/锁招/反伤——ChargeUp 两段、
