@@ -74,6 +74,16 @@ pub struct DoubleBattler {
     pub bide_phase: u8,
     /// BIDE damage absorbed while biding (released at ×2).
     pub bide_stored: u32,
+    /// ENCORE: forced (move, turns) — must repeat the locked move.
+    pub encored: Option<(String, u8)>,
+    /// TAUNT: status moves blocked for N turns.
+    pub taunted: u8,
+    /// TORMENT: the same move can't be used twice in a row.
+    pub tormented: bool,
+    /// DISABLE: the named move can't be used for N turns.
+    pub disabled: Option<(String, u8)>,
+    /// The last move this battler executed (feeds Encore/Disable).
+    pub last_move: Option<String>,
 }
 
 impl DoubleBattler {
@@ -100,6 +110,11 @@ impl DoubleBattler {
             fury_count: 0,
             bide_phase: 0,
             bide_stored: 0,
+            encored: None,
+            taunted: 0,
+            tormented: false,
+            disabled: None,
+            last_move: None,
         }
     }
 
@@ -488,7 +503,21 @@ impl DoubleBattle {
         }
 
         for &i in &order {
-            let action = actions[i].clone();
+            let mut action = actions[i].clone();
+            // ENCORE forces the locked move while the encore lasts.
+            if let Some((mv_name, _turns)) =
+                self.battler(action.side, action.slot).encored.clone()
+            {
+                let has_pp = self
+                    .battler(action.side, action.slot)
+                    .mon
+                    .moves
+                    .iter()
+                    .any(|(n, pp)| *n == mv_name && *pp > 0);
+                if has_pp {
+                    action.move_name = mv_name;
+                }
+            }
             // BIDE release: strikes the first living foe for double the
             // stored damage.
             if self
@@ -682,6 +711,47 @@ impl DoubleBattle {
 
     fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
         let actor_name = self.battler(action.side, action.slot).mon.species.clone();
+        // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
+        // DISABLE-locked move, status moves under TAUNT, and repeats under
+        // TORMENT fail before spending PP and leave gLastMoves untouched.
+        let (locked, taunted, tormented, prev_move) = {
+            let b = self.battler(action.side, action.slot);
+            (
+                b.disabled.clone(),
+                b.taunted,
+                b.tormented,
+                b.last_move.clone(),
+            )
+        };
+        if let Some((m, _)) = &locked {
+            if *m == action.move_name {
+                self.messages
+                    .push(format!("{actor_name}'s {} is disabled!", action.move_name));
+                return;
+            }
+        }
+        let status_move = dex
+            .move_(&action.move_name)
+            .map(|m| m.power == 0)
+            .unwrap_or(false);
+        if taunted > 0 && status_move {
+            self.messages.push(format!(
+                "{actor_name} can't use {} after the TAUNT!",
+                action.move_name
+            ));
+            return;
+        }
+        if tormented
+            && action.move_name != "STRUGGLE"
+            && prev_move.as_deref() == Some(action.move_name.as_str())
+        {
+            self.messages.push(format!(
+                "{actor_name} can't use the same move in a row due to the TORMENT!"
+            ));
+            return;
+        }
+        // Record the move as this battler's last used move (gLastMoves).
+        self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
         // Spend PP.
         if let Some((_, pp)) = self
             .battler_mut(action.side, action.slot)
@@ -961,6 +1031,70 @@ impl DoubleBattle {
             b.status = st.clone();
             self.messages
                 .push(format!("{foe_name} {}", status_verb(&st)));
+            return;
+        }
+
+        // ENCORE: forces the target to repeat its last move.
+        if action.move_name == "ENCORE" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let d = self.battler_mut(action.side.other(), target);
+            let dname = d.mon.species.clone();
+            match &d.last_move {
+                Some(mv) => {
+                    d.encored = Some((mv.clone(), 3));
+                    self.messages
+                        .push(format!("{dname} received an encore!"));
+                }
+                None => self.messages.push("But it failed!".into()),
+            }
+            return;
+        }
+        // TAUNT: the target can't use status moves for 2 turns.
+        if action.move_name == "TAUNT" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let d = self.battler_mut(action.side.other(), target);
+            let dname = d.mon.species.clone();
+            d.taunted = 2;
+            self.messages
+                .push(format!("{dname} was taunted!"));
+            return;
+        }
+        // TORMENT: the target can't repeat the same move.
+        if action.move_name == "TORMENT" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let d = self.battler_mut(action.side.other(), target);
+            let dname = d.mon.species.clone();
+            d.tormented = true;
+            self.messages
+                .push(format!("{dname} was subjected to torment!"));
+            return;
+        }
+        // DISABLE: the target's last used move can't be reused.
+        if action.move_name == "DISABLE" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let d = self.battler_mut(action.side.other(), target);
+            let dname = d.mon.species.clone();
+            let last = d.last_move.clone();
+            match last {
+                Some(mv) => {
+                    d.disabled = Some((mv.clone(), 3));
+                    self.messages
+                        .push(format!("{dname}'s {mv} was disabled!"));
+                }
+                None => self.messages.push("But it failed!".into()),
+            }
             return;
         }
 
@@ -1425,6 +1559,22 @@ impl DoubleBattle {
     /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
     fn residual(&mut self) {
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
+            // Volatile timers tick at the turn's end (decomp ENDTURN_TAUNT
+            // plus the disable/encore timers in gDisableStructs); torment
+            // lasts until switch-out and never ticks.
+            b.taunted = b.taunted.saturating_sub(1);
+            if let Some((_, t)) = &mut b.disabled {
+                *t = t.saturating_sub(1);
+                if *t == 0 {
+                    b.disabled = None;
+                }
+            }
+            if let Some((_, t)) = &mut b.encored {
+                *t = t.saturating_sub(1);
+                if *t == 0 {
+                    b.encored = None;
+                }
+            }
             if !b.alive() {
                 continue;
             }
@@ -2730,6 +2880,122 @@ mod tests330 {
         b2.choose_action(&d, &c, 0, "ATTRACT", 0);
         b2.choose_action(&d, &c, 1, "TACKLE", 1);
         assert!(!b2.enemy[0].infatuated, "same genders → no infatuation");
+    }
+}
+
+#[cfg(test)]
+mod tests343 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session() -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["ENCORE", "TAUNT", "TORMENT", "DISABLE"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            37,
+        )
+    }
+
+    /// ENCORE: the target is forced to repeat its last move.
+    #[test]
+    fn encore_forces_repeat() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        // The foe outspeeds: it acts first so its TACKLE is the last move
+        // when the ENCORE resolves.
+        b.player[0].mon.speed = 5;
+        b.player[0].mon.moves[0] = ("ENCORE".to_string(), 5);
+        // T1: foe uses TACKLE (recorded as its last move).
+        b.choose_action(&d, &c, 0, "ENCORE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        assert_eq!(
+            b.enemy[0].encored.as_ref().map(|(m, _)| m.as_str()),
+            Some("TACKLE"),
+            "encore locks the last move"
+        );
+    }
+
+    /// TAUNT blocks status moves for the taunted side.
+    #[test]
+    fn taunt_blocks_status_moves() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("TAUNT".to_string(), 10), ("SWORDS_DANCE".to_string(), 20)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.choose_action(&d, &c, 0, "TAUNT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        // The taunted foe's GROWL (its only move) fails on the same turn —
+        // asserted before the message drain.
+        assert!(b.messages.iter().any(|m| m.contains("after the TAUNT!")));
+        // 2 turns set on infliction (FRLG tauntTimer), 1 after the same
+        // turn's ENDTURN tick.
+        assert_eq!(b.enemy[0].taunted, 1, "taunt set");
+    }
+
+    /// DISABLE blocks the target's last used move.
+    #[test]
+    fn disable_blocks_last_move() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.speed = 5;
+        b.player[0].mon.moves = vec![("DISABLE".to_string(), 10)];
+        b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b.choose_action(&d, &c, 0, "DISABLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        assert_eq!(
+            b.enemy[0].disabled.as_ref().map(|(m, _)| m.as_str()),
+            Some("TACKLE"),
+            "disable locks the last move"
+        );
+    }
+
+    /// TORMENT: the same move can't be used twice in a row.
+    #[test]
+    fn torment_blocks_repeats() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("TORMENT".to_string(), 10)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.choose_action(&d, &c, 0, "TORMENT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.enemy[0].tormented, "torment set");
     }
 }
 
