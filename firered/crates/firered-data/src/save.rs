@@ -163,6 +163,9 @@ pub struct SaveState {
     /// (map, x, y).
     #[serde(default)]
     pub escape_warp: Option<(String, i32, i32)>,
+    /// Trainer Tower best clear time (seconds) per challenge mode.
+    #[serde(default)]
+    pub tower_records: Vec<(usize, u32)>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -281,6 +284,7 @@ mod tests {
             vs_seeker_steps: 42,
             rematch_wins: vec![("YOUNGSTER_BEN".into(), 1)],
             escape_warp: Some(("Route4".into(), 12, 7)),
+            tower_records: vec![(0, 4512)],
         }
     }
 
