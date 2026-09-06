@@ -30,6 +30,7 @@ pub mod rom_maps;
 pub mod save;
 pub mod silph_doors;
 pub mod trainers;
+pub mod wallpapers;
 pub mod trainer_tower;
 pub mod unown;
 
