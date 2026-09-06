@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M350 玩家背面战斗贴图）**：350 个里程碑，
-539 测试全绿（app 408 + data 131），release 构建零警告。全面差距审计见
+**当前状态（M351 mGBA 验证键接线）**：351 个里程碑，
+540 测试全绿（app 409 + data 131），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -82,12 +82,15 @@ personality 字母分形态（front_for/icon_for + IconDb::shared）；M349
 PC 盒自由文本改名——SELECT 打开 NameEntry 键盘（三页+PAGE/DEL/END，
 预填当前名/8 字符上限），复用玩家命名组件参数化；M350 玩家背面
 战斗贴图——384 种 back + unown 28 形态 back 提取，战斗画面玩家方
-左下 64×64 back（icon 降为 fallback）。dotzuki
+左下 64×64 back（icon 降为 fallback）；M351 mGBA 验证键接线——
+save_layout.lua 共享偏移表（tid/pc/boxed/daycare/lastheal，decomp
+头文件核实+双转录测试），trace/bridge snapshot 全键同形。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
-mGBA 侧待真机验证。对比基建双端齐备（M264
-`--script/--trace/--diff` + M265 mGBA 适配器待真机验证）。细节对齐
+对比基建双端齐备（M264 `--script/--trace/--diff` + M265 mGBA 适配器；
+M351 键接线全量——tid/pc/boxed/daycare/lastheal 经 save_layout.lua
+偏移表入 trace/bridge，decomp 双转录校验；真机连通验证待 mGBA 环境）。细节对齐
 已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
 开始菜单渐进绘制（M269）、遇敌灰闪转场（M270）、梯子/箭头/方向
 楼梯 warp 仪式（M271，Fade/Stairs 三类分流）、地图名 banner 滑动

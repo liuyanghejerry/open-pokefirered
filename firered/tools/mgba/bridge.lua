@@ -118,7 +118,7 @@ local function snapshot()
   local numeric = group * 256 + num
   local name = map_table.BY_NUMERIC[numeric] or ("MAP_%02X_%02X"):format(group, num)
   local px, py = read16(sb1), read16(sb1 + 2)
-  return {
+  local st = {
     map = name,
     mid = name,
     x = px >> 4, y = py >> 4,
@@ -130,7 +130,24 @@ local function snapshot()
     vars  = fnv1a(read_bytes(sb1 + 0x1000, 0x200)),
     dex   = { popcount(read_bytes(sb1 + 0x5F8, 0x34)),
               popcount(read_bytes(sb1 + 0x3A18, 0x34)) },
+    -- M317-sync keys (same offsets as trace.lua):
+    flash = (read8(sb1 + 0x0EE0 + (0x806 >> 3)) >> (0x806 & 7)) & 1,
+    repel = read16(sb1 + 0x1000 + (0x4020 - 0x4000) * 2),
+    vss   = read8(sb1 + 0x0638),
+    roamer = (function()
+        -- struct Roamer @ sb1+0x30D0: species u16 @8, hp u16 @0xA,
+        -- level u8 @0xC, active bool @0x13.
+        local rb = sb1 + 0x30D0
+        return { sp = read16(rb + 8), lv = read8(rb + 0xC),
+                 hp = read16(rb + 0xA), on = read8(rb + 0x13) ~= 0 }
+    end)(),
   }
+  -- M351: keys unwired at M317, offsets via save_layout.lua. gSaveBlock2
+  -- sits immediately before SaveBlock1 in EWRAM (same ASLR offset).
+  for k, v in pairs(save_layout.extra_keys(read32, read16, read8, sb1, sb1 - save_layout.SB2_SIZE)) do
+    st[k] = v
+  end
+  return st
 end
 
 -- ---- JSON -------------------------------------------------------------------
