@@ -5665,7 +5665,26 @@ impl Battle {
                 }
             }
         }
-        if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality) {
+        // Player back sprite 64×64 bottom-left (FRLG placement; the
+        // message box overlaps its lower edge like the original). The
+        // menu icon is the fallback when no back sheet exists (egg,
+        // ghost).
+        if let Some(back) = icons.back_for(&self.player.species, self.player.personality) {
+            for y in 0..64i32 {
+                for x in 0..64i32 {
+                    let i = ((y as usize) * 64 + x as usize) * 4;
+                    let px = &back[i..i + 4];
+                    if px[3] != 0 {
+                        fb.set_pixel(
+                            (32 + x - player_dash_x) as u32,
+                            (86 + y) as u32,
+                            Rgba::new(px[0], px[1], px[2], 255),
+                        );
+                    }
+                }
+            }
+        } else if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality)
+        {
             for y in 0..32i32 {
                 for x in 0..32i32 {
                     let i = ((y as usize) * 32 + x as usize) * 4;
@@ -7012,15 +7031,16 @@ mod tests {
             })
             .count();
         assert!(front_px > 200, "enemy front drawn ({front_px} px)");
-        // Player icon region (24..56, 86..118) carries pixels too.
-        let icon_px = (86..118usize)
-            .flat_map(|y| (24..56usize).map(move |x| (y, x)))
+        // Player back region (32..96, 86..118 — above the message box)
+        // carries pixels too.
+        let back_px = (86..118usize)
+            .flat_map(|y| (32..96usize).map(move |x| (y, x)))
             .filter(|&(y, x)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
                 fa.data[i..i + 3] != bg
             })
             .count();
-        assert!(icon_px > 100, "player icon drawn ({icon_px} px)");
+        assert!(back_px > 200, "player back drawn ({back_px} px)");
         // A different letter form alters the front region.
         b.enemy.personality = 1; // letter B
         let mut fb2 = fb();

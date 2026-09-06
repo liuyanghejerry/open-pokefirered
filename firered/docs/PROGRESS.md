@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M349 PC 盒自由文本改名）**：349 个里程碑，
-538 测试全绿（app 408 + data 130），release 构建零警告。全面差距审计见
+**当前状态（M350 玩家背面战斗贴图）**：350 个里程碑，
+539 测试全绿（app 408 + data 131），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -80,7 +80,9 @@ START summary 面板（SELECT 释放迁入面板）、A 键空格存入；M348
 战斗画面贴图接入——敌方 front 右上/玩家 icon 左下，UNOWN 按
 personality 字母分形态（front_for/icon_for + IconDb::shared）；M349
 PC 盒自由文本改名——SELECT 打开 NameEntry 键盘（三页+PAGE/DEL/END，
-预填当前名/8 字符上限），复用玩家命名组件参数化。dotzuki
+预填当前名/8 字符上限），复用玩家命名组件参数化；M350 玩家背面
+战斗贴图——384 种 back + unown 28 形态 back 提取，战斗画面玩家方
+左下 64×64 back（icon 降为 fallback）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
