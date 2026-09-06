@@ -12,6 +12,33 @@ pub const FACING_UP: u8 = 1;
 pub const FACING_LEFT: u8 = 2;
 pub const FACING_RIGHT: u8 = 3;
 
+/// Box count and capacity (pokemon_storage_system.h TOTAL_BOXES_COUNT /
+/// IN_BOX_COUNT: 5 rows × 6 columns).
+pub const TOTAL_PC_BOXES: usize = 14;
+pub const PC_BOX_CAPACITY: usize = 30;
+
+/// One storage box: the default names are "BOX1".."BOX14"
+/// (InitPokemonStorage: gText_Box + boxId + 1) and the wallpaper cycles
+/// `boxId % (MAX_DEFAULT_WALLPAPER + 1)` = `boxId % 4`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PcBox {
+    pub name: String,
+    #[serde(default)]
+    pub wallpaper: u8,
+    pub mons: Vec<Mon>,
+}
+
+impl PcBox {
+    /// Build the `box_id`-th default box.
+    pub fn new_default(box_id: usize) -> Self {
+        Self {
+            name: format!("BOX{}", box_id + 1),
+            wallpaper: (box_id % 4) as u8,
+            mons: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
     /// Asset map name (registry key).
@@ -97,9 +124,16 @@ pub struct SaveState {
     /// Rock-Smashed rocks ("map:x:y" keys, like cut_trees).
     #[serde(default)]
     pub smashed_rocks: Vec<String>,
-    /// Pokémon Center PC: boxed monsters and deposited items.
+    /// Pokémon Center PC: boxed monsters and deposited items. `pc_mons`
+    /// is the legacy flat box — kept as a migration input (old saves box
+    /// 0); new saves store everything in `pc_boxes`.
     #[serde(default)]
     pub pc_mons: Vec<Mon>,
+    /// The 14-box storage system (decomp struct PokemonStorage:
+    /// TOTAL_BOXES_COUNT 14 × IN_BOX_COUNT 30, per-box 8-char name and
+    /// wallpaper index).
+    #[serde(default)]
+    pub pc_boxes: Vec<PcBox>,
     #[serde(default = "default_empty_bag")]
     pub pc_items: Bag,
     /// Last heal point (map, x, y) — recorded at the nurse / Mom heal; the
@@ -220,6 +254,11 @@ mod tests {
                 ny: 12,
             }],
             pc_mons: Vec::new(),
+            pc_boxes: vec![PcBox {
+                name: "BOX1".into(),
+                wallpaper: 0,
+                mons: vec![Mon::new(&d, "RATTATA", 9, &["TACKLE"])],
+            }],
             pc_items: Bag::default(),
             smashed_rocks: vec![],
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
