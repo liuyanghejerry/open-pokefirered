@@ -67,11 +67,15 @@ firered-app --diff a.jsonl b.jsonl [--diff-fb]
 `roamer{sp,map,on}`（三圣兽状态，M296）、`escw[map_id,x,y]`（逃脱点，M304）、
 `daycare{sp,steps}`（饲养院寄存，M295）、`lastheal`(最后治疗点 map_id)。
 
-  mGBA 适配器（trace.lua）暂未上报上述 M317 新键——ROM 侧均可知
-  （tid 在 SaveBlock2、flash 在旗标位图、pc 在 PokemonStorage、roamer/
-  vss/lastheal 在 SaveBlock1），扩表需逐一对照反编译头文件核实偏移，
-  与首次真机 bring-up 同批进行；跨引擎比对仍用 `--diff-fields` 选
-  公共子集，不受影响。基线重生成：`cargo test -- --ignored
+  mGBA 适配器（trace.lua）已按偏移核实的 ROM 侧键同步 M317 扩表：
+  `flash`（FLAG_SYS_FLASH_ACTIVE = 0x806 位，flags 基 sb1+0xEE0）、
+  `repel`（VAR_REPEL_STEP_COUNT = 0x4020，vars 基 sb1+0x1000 ×2 字节）、
+  `vss`（trainerRematchStepCounter sb1+0x638 低字节，cap 100）、
+  `roamer{sp,lv,hp,on}`（struct Roamer sb1+0x30D0：species@8/hp@0xA/
+  level@0xC/active@0x13）。仍未接线：`tid`（SaveBlock2，需
+  gSaveBlock2Ptr 探针）、`pc/boxed`（PokemonStorage BoxPokemon 迭代）、
+  `daycare/lastheal`（字段结构对齐另批）；跨引擎比对仍用
+  `--diff-fields` 选公共子集。基线重生成：`cargo test -- --ignored
   regenerate_golden_traces`（改 st 模式后跑一次并同批提交两个
   assets/golden/*.jsonl）。
 
