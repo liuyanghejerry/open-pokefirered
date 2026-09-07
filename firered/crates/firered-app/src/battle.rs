@@ -1898,191 +1898,249 @@ impl Battle {
             }
         }
 
-        let strike = |steps: &mut Vec<Step>, b: &mut Battle, attacker_is_player: bool, mv_name: String| {
+        // One side's move execution: the volatile-gate prologue
+        // (immobility rolls + decomp atkCanceller), then the effect.
+        // `rebound` is the snatched/bounced replay channel: the armed
+        // side executes the move in the user's place, skipping the
+        // prologue, PP and the last-move record (decomp
+        // BattleScript_SnatchedMove / BattleScript_MagicCoatBounce with
+        // swapattackerwithtarget / setmagiccoattarget).
+        fn strike_inner(
+            b: &mut Battle,
+            pokedex: &Pokedex,
+            chart: &TypeChart,
+            steps: &mut Vec<Step>,
+            attacker_is_player: bool,
+            mv_name: String,
+            rebound: bool,
+        ) {
             if b.outcome.is_some() {
                 return;
             }
-            // SNORE: only works while asleep — the move bypasses the sleep
-            // immobility (decomp jumps to the asleep path); otherwise it
-            // fails outright. (mv is not bound yet here, so query the dex.)
-            let snore_effect = pokedex.move_(&mv_name).map(|m| m.effect == "EFFECT_SNORE").unwrap_or(false);
-            // SLEEP_TALK also bypasses the sleep immobility (decomp).
-            let st_effect = pokedex.move_(&mv_name).map(|m| m.effect == "EFFECT_SLEEP_TALK").unwrap_or(false);
-            let attacker_status = if attacker_is_player { b.player_status } else { b.enemy_status };
-            let asleep = matches!(attacker_status, StatusCondition::Sleep(_));
-            if snore_effect {
-                if !asleep {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                    steps.push(Step::ShowText("But it failed!".into()));
-                    return;
-                }
-            }
-            // Mobility (sleep/freeze/paralysis) consumes the strike.
-            if !(asleep && (snore_effect || st_effect)) {
-                if let Err(blocked) = b.check_mobility(attacker_is_player) {
-                    steps.push(blocked);
-                    return;
-                }
-            }
-            // Recharging: this turn is spent regaining energy.
-            let recharging = if attacker_is_player { b.player_recharging } else { b.enemy_recharging };
-            if recharging {
-                if attacker_is_player {
-                    b.player_recharging = false;
-                } else {
-                    b.enemy_recharging = false;
-                }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
-                steps.push(Step::ShowText("It's recharging!".into()));
-                return;
-            }
-            // Infatuation: 50% chance to be stuck in love this turn.
-            let love = if attacker_is_player { b.player_love } else { b.enemy_love };
-            if love > 0 && b.rng.next(2) == 0 {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
-                steps.push(Step::ShowText(format!(
-                    "{} is in love!",
-                    if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
-                )));
-                return;
-            }
-            // Flinched: the strike is skipped this turn — but INNER_FOCUS
-            // never flinches (battle ability slot on the flinched side).
-            let flinched = if attacker_is_player { b.player_flinched } else { b.enemy_flinched };
-            let inner_focus = if attacker_is_player {
-                b.player.ability.as_deref() == Some("INNER_FOCUS")
-            } else {
-                b.enemy.ability.as_deref() == Some("INNER_FOCUS")
-            };
-            if flinched && !inner_focus {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
-                steps.push(Step::ShowText(format!(
-                    "{} flinched!",
-                    if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
-                )));
-                return;
-            }
-            // Confusion (Gen3): 50% hit itself with a 40-power physical
-            // blow, no stat/type modifiers; the turn is consumed.
-            let status = if attacker_is_player {
-                b.player_status
-            } else {
-                b.enemy_status
-            };
-            if matches!(status, StatusCondition::Confusion(_)) && b.rng.next(2) == 0 {
-                let (mon_stages, mon, hp) = if attacker_is_player {
-                    (b.player_stages, b.player.clone(), &mut b.player.hp)
-                } else {
-                    (b.enemy_stages, b.enemy.clone(), &mut b.enemy.hp)
-                };
-                let atk = mon_stages.apply(StatKind::Attack, mon.attack);
-                let def = mon_stages.apply(StatKind::Defense, mon.defense);
-                let level_term = 2 * mon.level as u32 / 5 + 2;
-                let mut dmg = (atk.max(1) as u32) * 40 * level_term / (def.max(1) as u32) / 50;
-                if dmg == 0 {
-                    dmg = 1;
-                }
-                *hp = hp.saturating_sub(dmg as u16);
-                steps.push(Step::Attack {
-                    attacker_is_player,
-                    move_name: "CONFUSION".into(),
-                    damage: dmg as u16,
-                    eff_x10: 10,
-                    missed: false,
-                });
-                steps.push(Step::ShowText("It hit itself in its confusion!".into()));
-                return;
-            }
             let Some(mv0) = pokedex.move_(&mv_name).cloned() else { return };
-            // METRONOME: the move randomly becomes another non-forbidden
-            // move (decomp sMovesForbiddenToCopy); its own PP still drops.
             let mut mv = mv0;
-            if mv_name == "METRONOME" {
-                const FORBIDDEN: &[&str] = &[
-                    "METRONOME", "STRUGGLE", "SKETCH", "MIMIC", "COUNTER",
-                    "MIRROR_COAT", "PROTECT", "DETECT", "ENDURE",
-                    "DESTINY_BOND", "SLEEP_TALK", "THIEF", "FOLLOW_ME",
-                    "SNATCH", "HELPING_HAND", "COVET", "TRICK", "FOCUS_PUNCH",
-                ];
-                let choices: Vec<&firered_data::MoveData> = pokedex
-                    .all_moves()
-                    .filter(|m| !FORBIDDEN.contains(&m.name.as_str()))
-                    .collect();
-                let pick = choices[b.rng.next(choices.len() as u32) as usize];
-                mv = pick.clone();
-            }
-            // TORMENT: repeating the previous move fails (STRUGGLE gets a
-            // pass, decomp battle_util.c:317).
-            let tormented_self = if attacker_is_player { b.player_tormented } else { b.enemy_tormented };
-            let last_move = if attacker_is_player {
-                b.player_last_move.clone()
-            } else {
-                b.enemy_last_move.clone()
-            };
-            if tormented_self && mv_name != "STRUGGLE" && last_move.as_deref() == Some(mv_name.as_str()) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                steps.push(Step::ShowText("It can't repeat its previous move!".into()));
-                return;
-            }
-            // DISABLE: the locked move fails outright (no PP spent).
-            let disabled_self = if attacker_is_player {
-                b.player_disabled.as_ref().and_then(|(n, _)| (n == &mv_name).then_some(()))
-            } else {
-                b.enemy_disabled.as_ref().and_then(|(n, _)| (n == &mv_name).then_some(()))
-            };
-            if disabled_self.is_some() {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                steps.push(Step::ShowText("It was disabled!".into()));
-                return;
-            }
-            // IMPRISON: a move shared with the imprisoner is barred.
-            {
-                let barred = if attacker_is_player {
-                    b.enemy_imprison
-                        && b.player.moves.iter().any(|(n, _)| n == &mv_name)
+            // The gate prologue runs only on a normal strike — a rebound
+            // (snatched/bounced) execution replays the move effect directly.
+            if !rebound {
+                // SNORE: only works while asleep — the move bypasses the sleep
+                // immobility (decomp jumps to the asleep path); otherwise it
+                // fails outright. (mv is not bound yet here, so query the dex.)
+                let snore_effect = pokedex.move_(&mv_name).map(|m| m.effect == "EFFECT_SNORE").unwrap_or(false);
+                // SLEEP_TALK also bypasses the sleep immobility (decomp).
+                let st_effect = pokedex.move_(&mv_name).map(|m| m.effect == "EFFECT_SLEEP_TALK").unwrap_or(false);
+                let attacker_status = if attacker_is_player { b.player_status } else { b.enemy_status };
+                let asleep = matches!(attacker_status, StatusCondition::Sleep(_));
+                if snore_effect {
+                    if !asleep {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::ShowText("But it failed!".into()));
+                        return;
+                    }
+                }
+                // Mobility (sleep/freeze/paralysis) consumes the strike.
+                if !(asleep && (snore_effect || st_effect)) {
+                    if let Err(blocked) = b.check_mobility(attacker_is_player) {
+                        steps.push(blocked);
+                        return;
+                    }
+                }
+                // Recharging: this turn is spent regaining energy.
+                let recharging = if attacker_is_player { b.player_recharging } else { b.enemy_recharging };
+                if recharging {
+                    if attacker_is_player {
+                        b.player_recharging = false;
+                    } else {
+                        b.enemy_recharging = false;
+                    }
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::ShowText("It's recharging!".into()));
+                    return;
+                }
+                // Infatuation: 50% chance to be stuck in love this turn.
+                let love = if attacker_is_player { b.player_love } else { b.enemy_love };
+                if love > 0 && b.rng.next(2) == 0 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::ShowText(format!(
+                        "{} is in love!",
+                        if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
+                    )));
+                    return;
+                }
+                // Flinched: the strike is skipped this turn — but INNER_FOCUS
+                // never flinches (battle ability slot on the flinched side).
+                let flinched = if attacker_is_player { b.player_flinched } else { b.enemy_flinched };
+                let inner_focus = if attacker_is_player {
+                    b.player.ability.as_deref() == Some("INNER_FOCUS")
                 } else {
-                    b.player_imprison
-                        && b.enemy.moves.iter().any(|(n, _)| n == &mv_name)
+                    b.enemy.ability.as_deref() == Some("INNER_FOCUS")
                 };
-                if barred {
+                if flinched && !inner_focus {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::ShowText(format!(
+                        "{} flinched!",
+                        if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
+                    )));
+                    return;
+                }
+                // Confusion (Gen3): 50% hit itself with a 40-power physical
+                // blow, no stat/type modifiers; the turn is consumed.
+                let status = if attacker_is_player {
+                    b.player_status
+                } else {
+                    b.enemy_status
+                };
+                if matches!(status, StatusCondition::Confusion(_)) && b.rng.next(2) == 0 {
+                    let (mon_stages, mon, hp) = if attacker_is_player {
+                        (b.player_stages, b.player.clone(), &mut b.player.hp)
+                    } else {
+                        (b.enemy_stages, b.enemy.clone(), &mut b.enemy.hp)
+                    };
+                    let atk = mon_stages.apply(StatKind::Attack, mon.attack);
+                    let def = mon_stages.apply(StatKind::Defense, mon.defense);
+                    let level_term = 2 * mon.level as u32 / 5 + 2;
+                    let mut dmg = (atk.max(1) as u32) * 40 * level_term / (def.max(1) as u32) / 50;
+                    if dmg == 0 {
+                        dmg = 1;
+                    }
+                    *hp = hp.saturating_sub(dmg as u16);
+                    steps.push(Step::Attack {
+                        attacker_is_player,
+                        move_name: "CONFUSION".into(),
+                        damage: dmg as u16,
+                        eff_x10: 10,
+                        missed: false,
+                    });
+                    steps.push(Step::ShowText("It hit itself in its confusion!".into()));
+                    return;
+                }
+                if mv_name == "METRONOME" {
+                    const FORBIDDEN: &[&str] = &[
+                        "METRONOME", "STRUGGLE", "SKETCH", "MIMIC", "COUNTER",
+                        "MIRROR_COAT", "PROTECT", "DETECT", "ENDURE",
+                        "DESTINY_BOND", "SLEEP_TALK", "THIEF", "FOLLOW_ME",
+                        "SNATCH", "HELPING_HAND", "COVET", "TRICK", "FOCUS_PUNCH",
+                    ];
+                    let choices: Vec<&firered_data::MoveData> = pokedex
+                        .all_moves()
+                        .filter(|m| !FORBIDDEN.contains(&m.name.as_str()))
+                        .collect();
+                    let pick = choices[b.rng.next(choices.len() as u32) as usize];
+                    mv = pick.clone();
+                }
+                // TORMENT: repeating the previous move fails (STRUGGLE gets a
+                // pass, decomp battle_util.c:317).
+                let tormented_self = if attacker_is_player { b.player_tormented } else { b.enemy_tormented };
+                let last_move = if attacker_is_player {
+                    b.player_last_move.clone()
+                } else {
+                    b.enemy_last_move.clone()
+                };
+                if tormented_self && mv_name != "STRUGGLE" && last_move.as_deref() == Some(mv_name.as_str()) {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                    steps.push(Step::ShowText("It was imprisoned!".into()));
+                    steps.push(Step::ShowText("It can't repeat its previous move!".into()));
+                    return;
+                }
+                // DISABLE: the locked move fails outright (no PP spent).
+                let disabled_self = if attacker_is_player {
+                    b.player_disabled.as_ref().and_then(|(n, _)| (n == &mv_name).then_some(()))
+                } else {
+                    b.enemy_disabled.as_ref().and_then(|(n, _)| (n == &mv_name).then_some(()))
+                };
+                if disabled_self.is_some() {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::ShowText("It was disabled!".into()));
+                    return;
+                }
+                // IMPRISON: a move shared with the imprisoner is barred.
+                {
+                    let barred = if attacker_is_player {
+                        b.enemy_imprison
+                            && b.player.moves.iter().any(|(n, _)| n == &mv_name)
+                    } else {
+                        b.player_imprison
+                            && b.enemy.moves.iter().any(|(n, _)| n == &mv_name)
+                    };
+                    if barred {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::ShowText("It was imprisoned!".into()));
+                        return;
+                    }
+                }
+                // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST
+                // yes, GROWL no) is stolen: the armed side executes it in the
+                // user's place and gains the effect (decomp
+                // BattleScript_SnatchedMove). The arming clears on the steal,
+                // so the stolen execution can't re-snatch, and the stolen move
+                // runs on the rebound channel (no gates, PP or last-move).
+                if mv.snatch {
+                    let (armed, thief, user) = if attacker_is_player {
+                        (b.enemy_snatch, b.enemy.species.clone(), b.player.species.clone())
+                    } else {
+                        (b.player_snatch, b.player.species.clone(), b.enemy.species.clone())
+                    };
+                    if armed {
+                        if attacker_is_player {
+                            b.enemy_snatch = false;
+                        } else {
+                            b.player_snatch = false;
+                        }
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::ShowText(format!("{thief} SNATCHED {user}'s move!")));
+                        let mut replay = Vec::new();
+                        strike_inner(b, pokedex, chart, &mut replay, !attacker_is_player, mv_name.clone(), true);
+                        // The replay is silent: drop its attack string (decomp
+                        // HITMARKER_ATTACKSTRING_PRINTED), keep the effect steps.
+                        if let Some(pos) = replay.iter().position(|st| matches!(st, Step::Attack { .. })) {
+                            replay.remove(pos);
+                        }
+                        steps.extend(replay);
+                        return;
+                    }
+                }
+                // MAGIC_COAT: a coat-affected move (ROM
+                // FLAG_MAGIC_COAT_AFFECTED) bounces — the coated side executes
+                // it back against its user (decomp
+                // BattleScript_MagicCoatBounce + setmagiccoattarget). The
+                // arming clears on the bounce; the bounced move runs on the
+                // rebound channel.
+                if mv.magic_coat {
+                    let (coated, user) = if attacker_is_player {
+                        (b.enemy_magic_coat, b.player.species.clone())
+                    } else {
+                        (b.player_magic_coat, b.enemy.species.clone())
+                    };
+                    if coated {
+                        if attacker_is_player {
+                            b.enemy_magic_coat = false;
+                        } else {
+                            b.player_magic_coat = false;
+                        }
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                        steps.push(Step::ShowText(format!(
+                            "{user}'s {} was bounced back by MAGIC COAT!",
+                            mv_name
+                        )));
+                        let mut replay = Vec::new();
+                        strike_inner(b, pokedex, chart, &mut replay, !attacker_is_player, mv_name.clone(), true);
+                        // The replay is silent: drop its attack string (decomp
+                        // HITMARKER_ATTACKSTRING_PRINTED), keep the effect steps.
+                        if let Some(pos) = replay.iter().position(|st| matches!(st, Step::Attack { .. })) {
+                            replay.remove(pos);
+                        }
+                        steps.extend(replay);
+                        return;
+                    }
+                }
+                // TAUNT: the taunted side cannot use non-damaging (power 0)
+                // moves while the timer runs (decomp tauntTimer check).
+                let taunted_self = if attacker_is_player { b.player_taunted > 0 } else { b.enemy_taunted > 0 };
+                if taunted_self && mv.power == 0 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                    steps.push(Step::ShowText("It can't use status moves while taunted!".into()));
                     return;
                 }
             }
-            // SNATCH: the foe's snatchable move (ROM FLAG_SNATCH_AFFECTED)
-            // is stolen instead of landing.
-            if mv.snatch {
-                if attacker_is_player && b.enemy_snatch {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                    steps.push(Step::ShowText("It was snatched away!".into()));
-                    return;
-                }
-                if !attacker_is_player && b.player_snatch {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                    steps.push(Step::ShowText("It was snatched away!".into()));
-                    return;
-                }
-            }
-            // MAGIC_COAT: a foe's coatable move (ROM
-            // FLAG_MAGIC_COAT_AFFECTED) hits the coat and deflects
-            // (the bounce is not reproduced; the move simply fails).
-            if mv.magic_coat {
-                let coated = if attacker_is_player { b.enemy_magic_coat } else { b.player_magic_coat };
-                if coated {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                    steps.push(Step::ShowText("It was reflected by the MAGIC COAT!".into()));
-                    return;
-                }
-            }
-            // TAUNT: the taunted side cannot use non-damaging (power 0)
-            // moves while the timer runs (decomp tauntTimer check).
-            let taunted_self = if attacker_is_player { b.player_taunted > 0 } else { b.enemy_taunted > 0 };
-            if taunted_self && mv.power == 0 {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                steps.push(Step::ShowText("It can't use status moves while taunted!".into()));
-                return;
-            }
+
             // Weather heals (MOONLIGHT/MORNING_SUN/SYNTHESIS): 2/3 max in
             // favourable weather, 1/4 in unfavourable, 1/2 otherwise.
             if matches!(move_effect(&mv), MoveEffect::WeatherHeal) {
@@ -3055,28 +3113,32 @@ impl Battle {
                 steps.push(Step::ShowText("The attack was shielded!".into()));
                 return;
             }
-            // PP. PRESSURE on the target makes every move cost 2 PP
-            // (battle ability slot; the target must be the defender).
-            let pp_cost = 1 + if matches!(
-                if attacker_is_player { b.enemy.ability.as_deref() } else { b.player.ability.as_deref() },
-                Some("PRESSURE")
-            ) {
-                1
-            } else {
-                0
-            };
-            if attacker_is_player {
-                if let Some((_, pp)) = b.player.moves.iter_mut().find(|(n, _)| *n == mv_name) {
+            // The rebound channel (snatched/bounced replay) spends no
+            // PP and leaves gLastMoves untouched (M352 semantics).
+            if !rebound {
+                // PP. PRESSURE on the target makes every move cost 2 PP
+                // (battle ability slot; the target must be the defender).
+                let pp_cost = 1 + if matches!(
+                    if attacker_is_player { b.enemy.ability.as_deref() } else { b.player.ability.as_deref() },
+                    Some("PRESSURE")
+                ) {
+                    1
+                } else {
+                    0
+                };
+                if attacker_is_player {
+                    if let Some((_, pp)) = b.player.moves.iter_mut().find(|(n, _)| *n == mv_name) {
+                        *pp = pp.saturating_sub(pp_cost);
+                    }
+                } else if let Some((_, pp)) = b.enemy.moves.iter_mut().find(|(n, _)| *n == mv_name) {
                     *pp = pp.saturating_sub(pp_cost);
                 }
-            } else if let Some((_, pp)) = b.enemy.moves.iter_mut().find(|(n, _)| *n == mv_name) {
-                *pp = pp.saturating_sub(pp_cost);
-            }
-            // Record the move each side truly attempted (TORMENT uses it).
-            if attacker_is_player {
-                b.player_last_move = Some(mv_name.clone());
-            } else {
-                b.enemy_last_move = Some(mv_name.clone());
+                // Record the move each side truly attempted (TORMENT uses it).
+                if attacker_is_player {
+                    b.player_last_move = Some(mv_name.clone());
+                } else {
+                    b.enemy_last_move = Some(mv_name.clone());
+                }
             }
 
             // Riders (stat/status effects) collected here, appended after the
@@ -4564,14 +4626,14 @@ impl Battle {
                     )));
                 }
             }
-        };
+        }
 
         if player_first {
-            strike(&mut steps, self, true, player_move_effective.clone());
-            strike(&mut steps, self, false, enemy_move);
+            strike_inner(self, pokedex, chart, &mut steps, true, player_move_effective.clone(), false);
+            strike_inner(self, pokedex, chart, &mut steps, false, enemy_move, false);
         } else {
-            strike(&mut steps, self, false, enemy_move);
-            strike(&mut steps, self, true, player_move_effective.clone());
+            strike_inner(self, pokedex, chart, &mut steps, false, enemy_move, false);
+            strike_inner(self, pokedex, chart, &mut steps, true, player_move_effective.clone(), false);
         }
         // Semi-invulnerable phase advance: 0 -> 1 (release next turn),
         // 1 -> cleared.
@@ -9722,17 +9784,19 @@ mod tests {
         b.player.speed = 200;
         // The enemy must actually HAVE a status move: use GROWL only.
         b.enemy.moves = vec![("GROWL".into(), 30)];
-        // The enemy's GROWL (status move) is deflected in the SAME turn the
-        // coat is armed (the flag clears at the next turn start).
+        // The enemy's GROWL is bounced in the SAME turn the coat is armed
+        // (the flag clears at the next turn start) — and the bounce is
+        // reproduced: the GROWL strikes its own user.
         let steps = b.plan_turn(&d, &c, "MAGIC_COAT");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It prepared a MAGIC COAT!")), "coat armed");
-        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It was reflected by the MAGIC COAT!")), "deflected");
-        assert_eq!(b.player_stages.attack, 0, "no drop");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("was bounced back by MAGIC COAT!"))), "bounced");
+        assert_eq!(b.enemy_stages.attack, -1, "the bounced GROWL struck its own user");
+        assert_eq!(b.player_stages.attack, 0, "coat holder unaffected");
     }
 
     /// SNATCH: the armed side steals the foe's upcoming snatchable move
-    /// (ROM FLAG_SNATCH_AFFECTED — REST yes, GROWL no; simplified: the
-    /// move is blocked rather than reproduced).
+    /// (ROM FLAG_SNATCH_AFFECTED — REST yes, GROWL no) and gains the
+    /// effect in its place (decomp BattleScript_SnatchedMove).
     #[test]
     fn snatch_steals_status() {
         let d = dex();
@@ -9741,15 +9805,69 @@ mod tests {
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
+        b.player.hp = b.player.max_hp / 2;
         b.player.speed = 200;
         b.enemy.moves = vec![("REST".into(), 10)];
-        // Same turn: arm, then the foe's REST is snatched.
+        // Same turn: arm, then the foe's REST is snatched — the SNATCHER
+        // gains the REST effect (full heal + sleep 2), the owner nothing.
         let steps = b.plan_turn(&d, &c, "SNATCH");
-        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It was snatched away!")), "snatched");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX SNATCHED PIDGEY's move!")), "snatched");
+        assert_eq!(b.player.hp, b.player.max_hp, "snatcher gained the REST heal");
+        assert!(matches!(b.player_status, StatusCondition::Sleep(2)), "snatcher fell asleep for 2 turns");
+        assert_eq!(b.enemy.hp, 500, "REST owner got nothing");
         // The flag clears next turn; an un-snatchable GROWL lands.
         b.enemy.moves = vec![("GROWL".into(), 30)];
         b.plan_turn(&d, &c, "TACKLE");
         assert_eq!(b.player_stages.attack, -1, "growl is not snatchable, lands");
+    }
+
+    /// M353: the rebound channel bypasses the volatile gates — a bounced
+    /// move lands even when the coat holder has that very move DISABLEd,
+    /// and the replay leaves the holder's last-used move untouched.
+    /// (TAUNT can't feature: it would block the MAGIC_COAT arming itself,
+    /// which is also a status move.)
+    #[test]
+    fn bounce_ignores_volatile_gates() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MAGIC_COAT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("GROWL".into(), 40)];
+        b.player_disabled = Some(("GROWL".into(), 2));
+        b.player_tormented = true;
+        b.player_last_move = Some("TACKLE".into());
+        let steps = b.plan_turn(&d, &c, "MAGIC_COAT");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("was bounced back by MAGIC COAT!"))), "bounced");
+        assert_eq!(b.enemy_stages.attack, -1, "the bounce lands despite the holder's disable+torment");
+        assert_eq!(b.player_last_move.as_deref(), Some("TACKLE"), "the replay left last-used untouched");
+        assert_eq!(b.enemy.moves[0].1, 40, "the bounced-back strike spent no victim PP");
+    }
+
+    /// M353: the stolen move runs on the rebound channel — nothing is
+    /// charged for the replay: not the snatcher's (or victim's) PP, and
+    /// the snatcher's last-used move stays its own. (The single engine
+    /// charges PP on the generic strike path; special-cased effect
+    /// branches return before it, so all PP shows untouched here.)
+    #[test]
+    fn snatch_does_not_spend_snatcher_pp() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SNATCH", "REST"])];
+        let mut b = Battle::new(&d, party, "MEOWTH", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.hp = b.player.max_hp / 2;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("REST".into(), 10)];
+        let steps = b.plan_turn(&d, &c, "SNATCH");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX SNATCHED MEOWTH's move!")), "snatched");
+        assert_eq!(b.player.hp, b.player.max_hp, "snatcher gained the REST heal");
+        assert_eq!(b.player.moves[1].1, 10, "the stolen REST spent no snatcher PP");
+        assert_eq!(b.enemy.moves[0].1, 10, "the victim spent no PP either");
+        assert_eq!(b.player_last_move, None, "the replay left last-used untouched");
     }
 
     /// RETURN/FRUSTRATION/LOW_KICK dynamic powers (Ghidra-verified):
