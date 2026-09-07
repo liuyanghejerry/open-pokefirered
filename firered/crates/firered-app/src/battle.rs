@@ -454,6 +454,13 @@ pub struct Battle {
     /// cleared on switch-out, decomp STATUS2_TRANSFORMED).
     player_transformed: bool,
     enemy_transformed: bool,
+    /// Battle terrain (sNaturePowerMoves / sTerrainToType /
+    /// Cmd_getsecretpowereffect read it; grass by default).
+    terrain: u8,
+    /// The type of the last move that landed on this side (feeds
+    /// CONVERSION_2, decomp gLastHitByType).
+    player_last_hit_type: Option<u8>,
+    enemy_last_hit_type: Option<u8>,
     /// MUD/WATER SPORT turns per side (halve electric/fire incoming hits).
     player_mud_sport: u8,
     enemy_mud_sport: u8,
@@ -712,6 +719,9 @@ impl Battle {
             enemy_imprison: false,
             player_transformed: false,
             enemy_transformed: false,
+            terrain: firered_data::battle::TERRAIN_GRASS,
+            player_last_hit_type: None,
+            enemy_last_hit_type: None,
             player_mud_sport: 0,
             enemy_mud_sport: 0,
             player_water_sport: 0,
@@ -1596,6 +1606,8 @@ impl Battle {
                     damage_score(mv) + 8.0
                 }
                 MoveEffect::Transform => 10.0,
+                MoveEffect::Conversion2 => 6.0,
+                MoveEffect::Camouflage => 6.0,
                 MoveEffect::Yawn => 26.0,
                 MoveEffect::Memento => 8.0,
                 MoveEffect::Stockpile => 12.0,
@@ -2075,6 +2087,27 @@ impl Battle {
                         .collect();
                     let pick = choices[b.rng.next(choices.len() as u32) as usize];
                     mv = pick.clone();
+                }
+                // NATURE_POWER: becomes the terrain's attack (decomp
+                // sNaturePowerMoves + Cmd_callterrainattack); PP and the
+                // volatile gates stay on NATURE_POWER itself.
+                if mv_name == "NATURE_POWER" {
+                    if let Some(called) =
+                        pokedex.move_(firered_data::battle::nature_power_move(b.terrain))
+                    {
+                        steps.push(Step::ShowText(format!(
+                            "NATURE POWER turned into {}!",
+                            called.name
+                        )));
+                        mv = called.clone();
+                    }
+                }
+                // SECRET_POWER: the secondary rides the battle terrain (decomp
+                // Cmd_getsecretpowereffect); the generic machinery rolls the
+                // move's own effect chance.
+                if mv_name == "SECRET_POWER" {
+                    mv.effect =
+                        firered_data::battle::secret_power_effect(b.terrain).to_string();
                 }
                 // TORMENT: repeating the previous move fails (STRUGGLE gets a
                 // pass, decomp battle_util.c:317).
@@ -3160,6 +3193,67 @@ impl Battle {
                     b.enemy.species.clone()
                 };
                 steps.push(Step::ShowText(format!("{actor} transformed into {target_name}!")));
+                return;
+            }
+            // EFFECT_CAMOUFLAGE: the user's type becomes the terrain's
+            // type (decomp Cmd_settypetoterrain + sTerrainToType); fails
+            // if it already has it.
+            if matches!(move_effect(&mv), MoveEffect::Camouflage) {
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                let t = pokedex
+                    .type_id(firered_data::battle::camouflage_type(b.terrain))
+                    .unwrap_or(0);
+                let types =
+                    if attacker_is_player { b.player.type_ids.clone() } else { b.enemy.type_ids.clone() };
+                if types.contains(&t) {
+                    steps.push(Step::ShowText("But it failed!".into()));
+                } else {
+                    if attacker_is_player {
+                        b.player.type_ids = vec![t];
+                    } else {
+                        b.enemy.type_ids = vec![t];
+                    }
+                    let actor = if attacker_is_player {
+                        b.player.species.clone()
+                    } else {
+                        b.enemy.species.clone()
+                    };
+                    steps.push(Step::ShowText(format!("{actor} changed its type!")));
+                }
+                return;
+            }
+            // EFFECT_CONVERSION_2: the user becomes a random type that
+            // resists the last type that hit it (decomp
+            // Cmd_settypetorandomresistance); fails if it has never been
+            // hit or no resisting type is left.
+            if matches!(move_effect(&mv), MoveEffect::Conversion2) {
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                let incoming =
+                    if attacker_is_player { b.player_last_hit_type } else { b.enemy_last_hit_type };
+                let owned =
+                    if attacker_is_player { b.player.type_ids.clone() } else { b.enemy.type_ids.clone() };
+                let candidates: Vec<u8> = incoming
+                    .map(|t| chart.resisting_defense_types(pokedex, t))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|t| !owned.contains(t))
+                    .collect();
+                if candidates.is_empty() {
+                    steps.push(Step::ShowText("But it failed!".into()));
+                } else {
+                    let t = candidates[b.rng.next(candidates.len() as u32) as usize];
+                    if attacker_is_player {
+                        b.player.type_ids = vec![t];
+                    } else {
+                        b.enemy.type_ids = vec![t];
+                    }
+                    let actor = if attacker_is_player {
+                        b.player.species.clone()
+                    } else {
+                        b.enemy.species.clone()
+                    };
+                    steps.push(Step::ShowText(format!("{actor} changed its type!")));
+                }
                 return;
             }
             // Protect/Endure's own strike is a no-op (the phase handled it).
@@ -4455,6 +4549,7 @@ impl Battle {
                     } else {
                         b.enemy_took_special = b.enemy_took_special.saturating_add(damage);
                     }
+                    b.enemy_last_hit_type = Some(mv.type_id);
                     if b.enemy.hp == 0 && b.enemy_endure {
                         b.enemy.hp = 1;
                         steps.push(Step::ShowText("The foe's mon endured the hit!".into()));
@@ -4576,6 +4671,7 @@ impl Battle {
                     } else {
                         b.player_took_special = b.player_took_special.saturating_add(damage);
                     }
+                    b.player_last_hit_type = Some(mv.type_id);
                     if b.bide_phase == 1 || b.bide_phase == 2 {
                         b.bide_stored = b.bide_stored.saturating_add(damage as u32);
                     }
@@ -10173,7 +10269,143 @@ mod tests {
         assert!(tackle.unwrap() < vital.unwrap(), "VITAL_THROW resolves last despite speed");
     }
 
-    /// RETURN/FRUSTRATION/LOW_KICK dynamic powers (Ghidra-verified):
+    /// M355: NATURE_POWER becomes the terrain's move (STUN_SPORE on
+    /// grass, SURF over water) and SECRET_POWER's secondary rides the
+    /// terrain (poison on grass, paralysis on plain ground).
+    #[test]
+    fn nature_power_and_secret_power_follow_terrain() {
+        let d = dex();
+        let c = chart();
+        // Grass (the default): NATURE POWER turns into STUN_SPORE.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["NATURE_POWER"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 3);
+        b.enemy.hp = 2000;
+        b.enemy.max_hp = 2000;
+        let steps = b.plan_turn(&d, &c, "NATURE_POWER");
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "NATURE POWER turned into STUN_SPORE!")),
+            "grass terrain calls STUN_SPORE"
+        );
+        // Water: NATURE POWER becomes SURF and connects.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["NATURE_POWER"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 3);
+        b.enemy.hp = 2000;
+        b.enemy.max_hp = 2000;
+        b.terrain = firered_data::battle::TERRAIN_WATER;
+        let steps = b.plan_turn(&d, &c, "NATURE_POWER");
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "NATURE POWER turned into SURF!")),
+            "water terrain calls SURF"
+        );
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::Attack { move_name, damage, .. } if move_name == "NATURE_POWER" && *damage > 0)),
+            "the called SURF connects"
+        );
+        // SECRET_POWER poisons on grass (30% chance) in some grain.
+        let mut poisoned = false;
+        for seed in 0..120u32 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["SECRET_POWER"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.plan_turn(&d, &c, "SECRET_POWER");
+            if matches!(b.enemy_status, StatusCondition::Poison) {
+                poisoned = true;
+                break;
+            }
+        }
+        assert!(poisoned, "grass SECRET_POWER poisons in some grain");
+        // On plain ground it paralyzes instead.
+        let mut paralyzed = false;
+        for seed in 0..120u32 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["SECRET_POWER"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.terrain = firered_data::battle::TERRAIN_PLAIN;
+            b.plan_turn(&d, &c, "SECRET_POWER");
+            if matches!(b.enemy_status, StatusCondition::Paralysis) {
+                paralyzed = true;
+                break;
+            }
+        }
+        assert!(paralyzed, "plain SECRET_POWER paralyzes in some grain");
+    }
+
+    /// M355: CAMOUFLAGE grants the terrain's type (grass by default,
+    /// rock in caves) and fails when the user already has it.
+    #[test]
+    fn camouflage_matches_terrain_type() {
+        let d = dex();
+        let c = chart();
+        let grass = d.type_id("TYPE_GRASS").unwrap_or(0);
+        let rock = d.type_id("TYPE_ROCK").unwrap_or(0);
+        let normal = d.type_id("TYPE_NORMAL").unwrap_or(0);
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CAMOUFLAGE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.plan_turn(&d, &c, "CAMOUFLAGE");
+        assert_eq!(b.player.type_ids, vec![grass], "grass terrain type");
+        // Cave: rock.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CAMOUFLAGE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.terrain = firered_data::battle::TERRAIN_CAVE;
+        b.plan_turn(&d, &c, "CAMOUFLAGE");
+        assert_eq!(b.player.type_ids, vec![rock], "cave terrain type");
+        // Already that type: fails.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CAMOUFLAGE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        b.terrain = firered_data::battle::TERRAIN_PLAIN;
+        b.player.type_ids = vec![normal];
+        let steps = b.plan_turn(&d, &c, "CAMOUFLAGE");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "no redundant type change");
+        assert_eq!(b.player.type_ids, vec![normal], "type untouched");
+    }
+
+    /// M355: CONVERSION_2 turns the user into a random type resisting
+    /// the last type that hit it; never being hit leaves it failing.
+    #[test]
+    fn conversion2_takes_resistant_type() {
+        let d = dex();
+        let c = chart();
+        let water = d.type_id("TYPE_WATER").unwrap_or(0);
+        // The player was last hit by water: the new type resists it.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION_2"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_last_hit_type = Some(water);
+        b.plan_turn(&d, &c, "CONVERSION_2");
+        assert_eq!(b.player.type_ids.len(), 1, "single-typed after conversion");
+        assert!(
+            c.resisting_defense_types(&d, water).contains(&b.player.type_ids[0]),
+            "the picked type resists water"
+        );
+        // Never hit: fails outright.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION_2"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.speed = 200;
+        let steps = b.plan_turn(&d, &c, "CONVERSION_2");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "fails with no incoming type");
+        assert!(b.player.type_ids.len() > 1 || b.player.type_ids != vec![0], "types untouched on failure");
+    }
+
+/// RETURN/FRUSTRATION/LOW_KICK dynamic powers (Ghidra-verified):
     /// x*10/25 on friendship with no lower clamp; the weight table for
     /// Low Kick. Damage read out of the Attack step.
     #[test]

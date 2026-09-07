@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M354 招式效果批落地）**：354 个里程碑，
-551 测试全绿（app 420 + data 131），release 构建零警告。全面差距审计见
+**当前状态（M355 招式效果 198/198 闭环）**：355 个里程碑，
+555 测试全绿（app 424 + data 131），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -94,7 +94,10 @@ rebound 通道——弹回/夺取重执行跳过六门禁/PP/used/last_move，�
 种族/五维/属性/特性/阶段/招式 PP≤5）、GUST/TWISTER 打 FLY ×2、
 EARTHQUAKE/MAGNITUDE 打 DIG ×2、SKY_UPPERCUT 打 FLY、TRI_ATTACK
 20% 麻痹、TWINEEDLE 双击逐击 20% 毒、POISON_FANG 30% 毒、VITAL_THROW
-后攻。dotzuki
+后攻；M355 招式效果闭环 198/198——NATURE_POWER（sNaturePowerMoves
+地形表）、SECRET_POWER（Cmd_getsecretpowereffect 地形副效果）、
+CAMOUFLAGE（sTerrainToType）、CONVERSION_2（抗性随机重体，
+gLastHitByType 逐侧追踪），battle terrain 入单双打（默认草地）。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；

@@ -93,6 +93,9 @@ pub struct DoubleBattler {
     /// EFFECT_TRANSFORM is in effect (a repeat against this battler
     /// fails; cleared on switch-out, decomp STATUS2_TRANSFORMED).
     pub transformed: bool,
+    /// The type of the last move that landed on this battler (feeds
+    /// CONVERSION_2, decomp gLastHitByType).
+    pub last_hit_type: Option<u8>,
 }
 
 impl DoubleBattler {
@@ -128,6 +131,7 @@ impl DoubleBattler {
             snatch: false,
             magic_coat: false,
             transformed: false,
+            last_hit_type: None,
         }
     }
 
@@ -193,6 +197,9 @@ pub struct DoubleBattle {
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
     pub action_list: bool,
     pub bench_picking: bool,
+    /// Battle terrain (sNaturePowerMoves / sTerrainToType /
+    /// Cmd_getsecretpowereffect read it; grass by default).
+    pub terrain: u8,
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -247,6 +254,7 @@ impl DoubleBattle {
             pending_move: None,
             action_list: true,
             bench_picking: false,
+            terrain: firered_data::battle::TERRAIN_GRASS,
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -862,13 +870,38 @@ impl DoubleBattle {
                 *pp -= 1;
             }
         }
-        let Some(mv) = dex.move_(&action.move_name).cloned() else {
+        let mut mv_opt = dex.move_(&action.move_name).cloned();
+        if mv_opt.as_ref().map(|m| m.effect.as_str()) == Some("EFFECT_SECRET_POWER") {
+            // SECRET_POWER: the secondary rides the battle terrain (decomp
+            // Cmd_getsecretpowereffect); the generic chains roll the
+            // move's own effect chance.
+            mv_opt.as_mut().unwrap().effect =
+                firered_data::battle::secret_power_effect(self.terrain).to_string();
+        }
+        let Some(mv) = mv_opt else {
             return;
         };
         let mv = &mv;
         if !rebound {
             self.messages
                 .push(format!("{actor_name} used {}!", action.move_name));
+        }
+        // NATURE_POWER: the move becomes the terrain's attack (decomp
+        // sNaturePowerMoves + Cmd_callterrainattack) — the called move
+        // re-runs the pipeline (its attackstring prints again, matching
+        // the decomp's cleared HITMARKER_ATTACKSTRING_PRINTED).
+        if action.move_name == "NATURE_POWER" {
+            let called = firered_data::battle::nature_power_move(self.terrain);
+            self.messages
+                .push(format!("NATURE POWER turned into {called}!"));
+            let called_action = Action {
+                side: action.side,
+                slot: action.slot,
+                move_name: called.to_string(),
+                target: action.target,
+                is_switch: false,
+            };
+            return self.execute_action_inner(dex, chart, &called_action, rebound);
         }
         // BIDE: starts the 2-turn biding lock (release handled in the
         // turn-order loop at phase 3).
@@ -976,6 +1009,43 @@ impl DoubleBattle {
                 return;
             }
             match mv.effect.as_str() {
+                // EFFECT_CAMOUFLAGE: the user's type becomes the terrain's
+                // type (decomp Cmd_settypetoterrain + sTerrainToType).
+                "EFFECT_CAMOUFLAGE" => {
+                    let t = dex
+                        .type_id(firered_data::battle::camouflage_type(self.terrain))
+                        .unwrap_or(0);
+                    let b = self.battler_mut(action.side, action.slot);
+                    if b.mon.type_ids.contains(&t) {
+                        self.messages.push("But it failed!".into());
+                    } else {
+                        b.mon.type_ids = vec![t];
+                        self.messages
+                            .push(format!("{actor_name} changed its type!"));
+                    }
+                }
+                // EFFECT_CONVERSION_2: the user becomes a random type that
+                // resists the last type that hit it (decomp
+                // Cmd_settypetorandomresistance).
+                "EFFECT_CONVERSION_2" => {
+                    let incoming = self.battler(action.side, action.slot).last_hit_type;
+                    let owned = self.battler(action.side, action.slot).mon.type_ids.clone();
+                    let candidates: Vec<u8> = incoming
+                        .map(|t| chart.resisting_defense_types(dex, t))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|t| !owned.contains(t))
+                        .collect();
+                    if candidates.is_empty() {
+                        self.messages.push("But it failed!".into());
+                    } else {
+                        let t = candidates[self.rng.next(candidates.len() as u32) as usize];
+                        let b = self.battler_mut(action.side, action.slot);
+                        b.mon.type_ids = vec![t];
+                        self.messages
+                            .push(format!("{actor_name} changed its type!"));
+                    }
+                }
                 "EFFECT_CHARGE" => {
                     let a = self.battler_mut(action.side, action.slot);
                     a.charge = true;
@@ -1569,6 +1639,7 @@ impl DoubleBattle {
         {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
+            d.last_hit_type = Some(mv.type_id);
             if class_phys {
                 d.took_phys = d.took_phys.saturating_add(dmg as u16);
             } else {
@@ -3719,5 +3790,40 @@ mod tests354 {
             }
         }
         assert!(poisoned, "the per-strike poison triggers in some grain");
+    }
+
+    /// M355: NATURE_POWER calls the terrain's move (SURF over water,
+    /// sweeping both foes) and CAMOUFLAGE/CONVERSION_2 retype the user.
+    #[test]
+    fn terrain_effects_in_doubles() {
+        let d = dex();
+        let c = chart();
+        // Water terrain: NATURE POWER becomes SURF and hits both foes.
+        let mut b = session(41, &["NATURE_POWER"], "MEOWTH");
+        b.terrain = firered_data::battle::TERRAIN_WATER;
+        b.choose_action(&d, &c, 0, "NATURE_POWER", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("NATURE POWER turned into SURF!")), "{:?}", b.messages);
+        assert!(b.enemy[0].mon.hp < 400 || b.enemy[1].mon.hp < 400, "the called SURF connects");
+        // CAMOUFLAGE: the user takes the terrain's type.
+        let mut b = session(41, &["CAMOUFLAGE"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "CAMOUFLAGE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let grass = d.type_id("TYPE_GRASS").unwrap_or(0);
+        assert_eq!(b.player[0].mon.type_ids, vec![grass], "grass terrain type");
+        // CONVERSION_2: a water hit last — the user becomes a resistor.
+        let water = d.type_id("TYPE_WATER").unwrap_or(0);
+        let mut b = session(41, &["CONVERSION_2"], "MEOWTH");
+        b.player[0].last_hit_type = Some(water);
+        b.choose_action(&d, &c, 0, "CONVERSION_2", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player[0].mon.type_ids.len(), 1, "single-typed after conversion");
+        assert!(
+            chart().resisting_defense_types(&d, water).contains(&b.player[0].mon.type_ids[0]),
+            "the picked type resists water"
+        );
     }
 }
