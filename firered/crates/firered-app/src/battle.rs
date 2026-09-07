@@ -152,6 +152,43 @@ fn invuln_active_for(b: &Battle) -> bool {
     b.invuln_phase < 2 && b.invuln_lock.is_some()
 }
 
+/// Damage multiplier for a strike that connects with the semi-invulnerable
+/// target: GUST/TWISTER hit a FLYing player at ×2, EARTHQUAKE/MAGNITUDE a
+/// DIGging one at ×2, SKY_UPPERCUT connects with FLY at normal power
+/// (decomp HITMARKER_IGNORE_ON_AIR/UNDERGROUND + sDMG_MULTIPLIER).
+/// 0 = no interaction (the strike is evaded as usual).
+fn semi_invul_bonus(move_name: &str, locked: Option<&str>) -> u32 {
+    match (move_name, locked) {
+        ("GUST", Some("FLY"))
+        | ("TWISTER", Some("FLY"))
+        | ("EARTHQUAKE", Some("DIG"))
+        | ("MAGNITUDE", Some("DIG")) => 2,
+        ("SKY_UPPERCUT", Some("FLY")) => 1,
+        _ => 0,
+    }
+}
+
+/// EFFECT_TRANSFORM: copy the target's species, stats (except HP), types,
+/// ability, stat stages and moves (5 PP each) — decomp
+/// Cmd_transformdataexecution byte-copies the BattlePokemon up to the PP
+/// block; types/ability/stages follow the documented Gen3 behaviour.
+fn apply_transform(user: &mut Mon, user_stages: &mut StatStages, target: &Mon, target_stages: &StatStages) {
+    user.species = target.species.clone();
+    user.attack = target.attack;
+    user.defense = target.defense;
+    user.speed = target.speed;
+    user.sp_atk = target.sp_atk;
+    user.sp_def = target.sp_def;
+    user.type_ids = target.type_ids.clone();
+    user.ability = target.ability.clone();
+    user.moves = target
+        .moves
+        .iter()
+        .map(|(n, pp)| (n.clone(), (*pp).min(5)))
+        .collect();
+    *user_stages = target_stages.clone();
+}
+
 /// Display name for a stat stage (battle messages).
 fn stat_label(k: StatKind) -> &'static str {
     match k {
@@ -413,6 +450,10 @@ pub struct Battle {
     /// until the user switches out.
     player_imprison: bool,
     enemy_imprison: bool,
+    /// EFFECT_TRANSFORM is in effect for this side (a repeat fails;
+    /// cleared on switch-out, decomp STATUS2_TRANSFORMED).
+    player_transformed: bool,
+    enemy_transformed: bool,
     /// MUD/WATER SPORT turns per side (halve electric/fire incoming hits).
     player_mud_sport: u8,
     enemy_mud_sport: u8,
@@ -669,6 +710,8 @@ impl Battle {
             pending_switch: None,
             player_imprison: false,
             enemy_imprison: false,
+            player_transformed: false,
+            enemy_transformed: false,
             player_mud_sport: 0,
             enemy_mud_sport: 0,
             player_water_sport: 0,
@@ -1222,6 +1265,7 @@ impl Battle {
                     self.player_stages = StatStages::default();
                     self.player_status = self.player.status.unwrap_or(StatusCondition::None);
                     self.player_focus = false;
+                    self.player_transformed = false;
                     self.message = vec![format!("Go, {}!", self.player.species), String::new()];
                 }
             }
@@ -1326,6 +1370,7 @@ impl Battle {
         self.party.swap(0, idx);
         self.track_swap(idx);
         self.player = self.party[0].clone();
+        self.player_transformed = false;
         if !keep_buffs {
             self.player_stages = StatStages::default();
         }
@@ -1547,7 +1592,10 @@ impl Battle {
                 MoveEffect::FuryCutter => damage_score(mv) + 5.0,
                 MoveEffect::Magnitude => damage_score(mv) + 25.0,
                 MoveEffect::Psywave => damage_score(mv) + 20.0,
-                MoveEffect::MultiHit { .. } => damage_score(mv) + 8.0,
+                MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } => {
+                    damage_score(mv) + 8.0
+                }
+                MoveEffect::Transform => 10.0,
                 MoveEffect::Yawn => 26.0,
                 MoveEffect::Memento => 8.0,
                 MoveEffect::Stockpile => 12.0,
@@ -1747,6 +1795,7 @@ impl Battle {
         let incoming = self.enemy_queue.remove(i);
         let outgoing = std::mem::replace(&mut self.enemy, incoming);
         self.enemy_queue.push(outgoing);
+        self.enemy_transformed = false;
         self.enemy_stages = StatStages::default();
         self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
         Some(Step::ShowText(format!(
@@ -2360,6 +2409,7 @@ impl Battle {
                     let next = b.enemy_queue.remove(0);
                     let name = next.species.clone();
                     b.enemy = next;
+                    b.enemy_transformed = false;
                     b.enemy_stages = StatStages::default();
                     b.enemy_status = StatusCondition::None;
                     b.enemy_focus = false;
@@ -3075,6 +3125,43 @@ impl Battle {
                 steps.push(Step::ShowText("Rested and regained health!".into()));
                 return;
             }
+            // EFFECT_TRANSFORM: copy the target's species, stats (except
+            // HP), types, ability, stat stages and moves (5 PP each) —
+            // decomp Cmd_transformdataexecution. Fails if the target is
+            // already a transform copy or semi-invulnerable. DISABLE is
+            // cleared with the moveset (gDisableStructs).
+            if matches!(move_effect(&mv), MoveEffect::Transform) {
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                let target_transformed =
+                    if attacker_is_player { b.enemy_transformed } else { b.player_transformed };
+                let target_hidden =
+                    !attacker_is_player && invuln_active_for(b) && b.invuln_phase == 0;
+                let target_name = if attacker_is_player {
+                    b.enemy.species.clone()
+                } else {
+                    b.player.species.clone()
+                };
+                if target_transformed || target_hidden {
+                    steps.push(Step::ShowText("But it failed!".into()));
+                    return;
+                }
+                if attacker_is_player {
+                    apply_transform(&mut b.player, &mut b.player_stages, &b.enemy, &b.enemy_stages);
+                    b.player_transformed = true;
+                    b.player_disabled = None;
+                } else {
+                    apply_transform(&mut b.enemy, &mut b.enemy_stages, &b.player, &b.player_stages);
+                    b.enemy_transformed = true;
+                    b.enemy_disabled = None;
+                }
+                let actor = if attacker_is_player {
+                    b.player.species.clone()
+                } else {
+                    b.enemy.species.clone()
+                };
+                steps.push(Step::ShowText(format!("{actor} transformed into {target_name}!")));
+                return;
+            }
             // Protect/Endure's own strike is a no-op (the phase handled it).
             if matches!(move_effect(&mv), MoveEffect::Endure) {
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
@@ -3084,8 +3171,20 @@ impl Battle {
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
                 return;
             }
-            // Semi-invulnerable: an evasive player is unhittable.
-            if !attacker_is_player && invuln_active_for(b) && b.invuln_phase == 0 {
+            // Semi-invulnerable (FLY/DIG/DIVE): a charging player evades —
+            // except GUST/TWISTER/SKY_UPPERCUT strike a FLYing target and
+            // EARTHQUAKE/MAGNITUDE a DIGging one (decomp semi-invuln hit
+            // flags; Gust/Twister double the damage, Sky Uppercut hits at
+            // its own power).
+            let invuln_mult = if !attacker_is_player
+                && invuln_active_for(b)
+                && b.invuln_phase == 0
+            {
+                semi_invul_bonus(&mv_name, b.invuln_lock.as_deref())
+            } else {
+                0
+            };
+            if !attacker_is_player && invuln_mult == 0 && invuln_active_for(b) && b.invuln_phase == 0 {
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
                 steps.push(Step::ShowText("It missed because of evasiveness!".into()));
                 return;
@@ -3849,6 +3948,18 @@ impl Battle {
                                     / hits as u32).max(1) as u16;
                                 (per, base.1)
                             }
+                            MoveEffect::MultiHitStatus { min_hits, max_hits, .. } => {
+                                // TWINEEDLE rides the multi-hit path (two
+                                // 25-power strikes; the per-strike poison
+                                // rolls live in the rider chain).
+                                let hits = min_hits
+                                    + b.rng.next((max_hits - min_hits + 1) as u32) as u16;
+                                let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
+                                                            def_mon, d_stages, &mv);
+                                let per = ((base.0 as u32).max(1)
+                                    / hits as u32).max(1) as u16;
+                                (per, base.1)
+                            }
                             MoveEffect::SpitUp => {
                                 // decomp stockpiletobasedamage: base damage
                                 // × the stored charges; consumed on use.
@@ -3942,6 +4053,14 @@ impl Battle {
                                                         def_mon, d_stages, &mv);
                                 ((base.0 as u32 * boost / 100) as u16, base.1)
                             }
+                        };
+                        // Semi-invuln strike bonus (GUST/TWISTER/EARTHQUAKE/
+                        // MAGNITUDE ×2; SKY_UPPERCUT ×1): decomp
+                        // sDMG_MULTIPLIER feeds damagecalc before crits.
+                        let d = if invuln_mult > 1 {
+                            ((d as u32 * invuln_mult).min(u16::MAX as u32)) as u16
+                        } else {
+                            d
                         };
                         // Sport halvers: electric vs MUD SPORT, fire vs
                         // WATER SPORT (the defender's side owns it).
@@ -4101,7 +4220,21 @@ impl Battle {
                         }
                         // Rider effects.
                         match move_effect(&mv) {
-                            MoveEffect::StatusHit { status, chance } if e > 0 && secondary_triggers(chance, b.rng.next(100)) => {
+                            MoveEffect::StatusHit { status, chance }
+                            | MoveEffect::MultiHitStatus { status, chance, .. }
+                                if e > 0 && {
+                                    // MultiHitStatus (TWINEEDLE): decomp
+                                    // rolls the status after every strike
+                                    // (sMULTIHIT_EFFECT); one hit suffices
+                                    // once it lands.
+                                    let rolls =
+                                        if matches!(move_effect(&mv), MoveEffect::MultiHitStatus { .. }) {
+                                            2
+                                        } else {
+                                            1
+                                        };
+                                    (0..rolls).any(|_| secondary_triggers(chance, b.rng.next(100)))
+                                } => {
                                 let (target_status, is_player_target) =
                                     if attacker_is_player { (&mut b.enemy_status, false) } else { (&mut b.player_status, true) };
                                 let ability = if is_player_target {
@@ -4400,6 +4533,7 @@ impl Battle {
                             let next = b.enemy_queue.remove(0);
                             let name = next.species.clone();
                             b.enemy = next;
+                            b.enemy_transformed = false;
                             b.enemy_stages = StatStages::default();
                             b.enemy_status = StatusCondition::None;
                             b.enemy_focus = false;
@@ -4967,6 +5101,7 @@ impl Battle {
                             let next = self.enemy_queue.remove(0);
                             let name = next.species.clone();
                             self.enemy = next;
+                            self.enemy_transformed = false;
                             self.enemy_stages = StatStages::default();
                             self.enemy_status = StatusCondition::None;
                             self.enemy.hp = self.enemy.max_hp;
@@ -9868,6 +10003,174 @@ mod tests {
         assert_eq!(b.player.moves[1].1, 10, "the stolen REST spent no snatcher PP");
         assert_eq!(b.enemy.moves[0].1, 10, "the victim spent no PP either");
         assert_eq!(b.player_last_move, None, "the replay left last-used untouched");
+    }
+
+    /// M354: GUST and TWISTER strike a FLYing player, EARTHQUAKE a DIGging
+    /// one; moves without the interaction still miss (decomp
+    /// HITMARKER_IGNORE_ON_AIR/UNDERGROUND + sDMG_MULTIPLIER ×2).
+    #[test]
+    fn gust_family_strikes_semi_invulnerable() {
+        let d = dex();
+        let c = chart();
+        let hidden = |flyer_move: &str, enemy_move: &str| {
+            let party = vec![Mon::new(&d, "RATTATA", 30, &[flyer_move])];
+            let mut b = Battle::new(&d, party, "MEOWTH", 24, 3);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.invuln_lock = Some(flyer_move.to_string());
+            b.invuln_phase = 0;
+            b.enemy.moves = vec![(enemy_move.to_string(), 30)];
+            b.plan_turn(&d, &c, flyer_move)
+        };
+        let gust_on_fly = hidden("FLY", "GUST");
+        assert!(
+            gust_on_fly.iter().any(|st| matches!(st, Step::Attack { move_name, damage, .. } if move_name == "GUST" && *damage > 0)),
+            "GUST hits the FLYing player"
+        );
+        let tackle_on_fly = hidden("FLY", "TACKLE");
+        assert!(
+            tackle_on_fly.iter().any(|st| matches!(st, Step::Attack { move_name, missed, .. } if move_name == "TACKLE" && *missed)),
+            "TACKLE still evades a FLYing player"
+        );
+        let quake_on_dig = hidden("DIG", "EARTHQUAKE");
+        assert!(
+            quake_on_dig.iter().any(|st| matches!(st, Step::Attack { move_name, damage, .. } if move_name == "EARTHQUAKE" && *damage > 0)),
+            "EARTHQUAKE hits the DIGging player"
+        );
+        let gust_on_dig = hidden("DIG", "GUST");
+        assert!(
+            gust_on_dig.iter().any(|st| matches!(st, Step::Attack { move_name, missed, .. } if move_name == "GUST" && *missed)),
+            "GUST does not strike underground"
+        );
+        let upper_on_fly = hidden("FLY", "SKY_UPPERCUT");
+        assert!(
+            upper_on_fly.iter().any(|st| matches!(st, Step::Attack { move_name, damage, .. } if move_name == "SKY_UPPERCUT" && *damage > 0)),
+            "SKY_UPPERCUT connects with the FLYing player"
+        );
+    }
+
+    /// M354: TRANSFORM copies the target's species, stats (except HP),
+    /// types, ability, stat stages and moves (5 PP); a transformed target
+    /// can't be transformed again (decomp Cmd_transformdataexecution).
+    #[test]
+    fn transform_copies_the_target() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TRANSFORM"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.hp = b.player.max_hp / 2;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("GROWL".into(), 30), ("TACKLE".into(), 35)];
+        b.enemy.type_ids = vec![0, 1];
+        b.enemy_stages.attack = 2;
+        b.enemy_stages.defense = -1;
+        b.plan_turn(&d, &c, "TRANSFORM");
+        assert_eq!(b.player.species, "PIDGEY", "species copied");
+        assert_eq!(b.player.attack, b.enemy.attack, "stats copied");
+        assert_eq!(b.player.type_ids, vec![0, 1], "types copied");
+        assert_eq!(b.player_stages.attack, 2, "stat stages copied");
+        assert_eq!(b.player_stages.defense, -1);
+        assert_eq!(
+            b.player.moves.iter().map(|(_, pp)| *pp).collect::<Vec<_>>(),
+            vec![5, 5],
+            "copied moves cap at 5 PP"
+        );
+        assert_ne!(b.player.hp, 500, "HP wasn't copied from the target");
+        assert!(b.player_transformed, "flag set");
+        // A transformed target can't be transformed again.
+        b.enemy.moves = vec![("TRANSFORM".into(), 10)];
+        b.enemy.hp = 500;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "no double transform");
+        assert_eq!(b.enemy.species, "PIDGEY", "enemy stayed itself");
+    }
+
+    /// M354: TWINEEDLE is a two-strike hit whose poison rolls per strike
+    /// (decomp sMULTIHIT_EFFECT in the multihit loop).
+    #[test]
+    fn twineedle_hits_twice_and_poisons() {
+        let d = dex();
+        let c = chart();
+        let mut poisoned = false;
+        for seed in 0..60u32 {
+            let party = vec![Mon::new(&d, "BEEDRILL", 30, &["TWINEEDLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            let steps = b.plan_turn(&d, &c, "TWINEEDLE");
+            assert!(
+                steps.iter().any(|st| matches!(st, Step::Attack { move_name, damage, missed, .. } if move_name == "TWINEEDLE" && !*missed && *damage > 0)),
+                "twineedle connects"
+            );
+            if matches!(b.enemy_status, StatusCondition::Poison) {
+                poisoned = true;
+                break;
+            }
+        }
+        assert!(poisoned, "the poison secondary triggers in some grain");
+    }
+
+    /// M354: TRI_ATTACK (20% paralysis) and POISON_FANG (30% poison,
+    /// battle_moves.h effectChance) are plain hits with a status secondary.
+    #[test]
+    fn tri_attack_and_poison_fang_secondaries() {
+        let d = dex();
+        let c = chart();
+        let strike = |move_name: &str, seed: u32| {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &[move_name])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.plan_turn(&d, &c, move_name)
+        };
+        let mut paralyzes = false;
+        for seed in 0..120u32 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TRI_ATTACK"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.plan_turn(&d, &c, "TRI_ATTACK");
+            if matches!(b.enemy_status, StatusCondition::Paralysis) {
+                paralyzes = true;
+                break;
+            }
+        }
+        assert!(paralyzes, "TRI_ATTACK paralysis triggers in some grain");
+        let mut poisons = false;
+        for seed in 0..120u32 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["POISON_FANG"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.plan_turn(&d, &c, "POISON_FANG");
+            if matches!(b.enemy_status, StatusCondition::Poison) {
+                poisons = true;
+                break;
+            }
+        }
+        assert!(poisons, "POISON_FANG poison triggers in some grain");
+    }
+
+    /// M354: VITAL_THROW is a plain hit that simply acts last (priority
+    /// -1) — even a slower foe strikes first against it.
+    #[test]
+    fn vital_throw_acts_last() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["VITAL_THROW"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200; // faster, but priority decides
+        b.enemy.moves = vec![("TACKLE".into(), 30)];
+        let steps = b.plan_turn(&d, &c, "VITAL_THROW");
+        let tackle = steps.iter().position(|st| matches!(st, Step::Attack { move_name, .. } if move_name == "TACKLE"));
+        let vital = steps.iter().position(|st| matches!(st, Step::Attack { move_name, .. } if move_name == "VITAL_THROW"));
+        assert!(tackle.is_some() && vital.is_some(), "both strikes resolve");
+        assert!(tackle.unwrap() < vital.unwrap(), "VITAL_THROW resolves last despite speed");
     }
 
     /// RETURN/FRUSTRATION/LOW_KICK dynamic powers (Ghidra-verified):

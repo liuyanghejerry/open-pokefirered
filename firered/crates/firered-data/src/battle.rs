@@ -440,6 +440,19 @@ pub enum MoveEffect {
     /// LOW_KICK: power scales with the target's weight
     /// (`sWeightToDamageTable`, hectograms).
     LowKick,
+    /// TWINEEDLE: N strikes, each rolling the status chance (decomp
+    /// sMULTIHIT_EFFECT applies the move effect after every hit of the
+    /// multihit loop).
+    MultiHitStatus {
+        min_hits: u16,
+        max_hits: u16,
+        status: StatusCondition,
+        chance: u8,
+    },
+    /// TRANSFORM: copy the target's species, stats (except HP), types,
+    /// ability, stat stages and moves (5 PP each) — decomp
+    /// Cmd_transformdataexecution.
+    Transform,
 }
 
 /// Parse a move's effect id into a [`MoveEffect`]. Covers the early-game set;
@@ -649,6 +662,32 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         "EFFECT_MULTI_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 5, dmg_mult: 1 },
         "EFFECT_DOUBLE_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 2, dmg_mult: 1 },
         "EFFECT_TRIPLE_KICK" => MoveEffect::MultiHit { min_hits: 3, max_hits: 3, dmg_mult: 2 },
+        // TWINEEDLE: two strikes, each rolling the 20% poison (decomp
+        // BattleScript_EffectTwineedle sets sMULTIHIT_EFFECT = POISON).
+        "EFFECT_TWINEEDLE" => MoveEffect::MultiHitStatus {
+            min_hits: 2,
+            max_hits: 2,
+            status: StatusCondition::Poison,
+            chance,
+        },
+        // TRI_ATTACK / POISON_FANG: plain hits with a status secondary
+        // (20% paralysis / 30% poison — battle_moves.h effectChance).
+        "EFFECT_TRI_ATTACK" => MoveEffect::StatusHit {
+            status: StatusCondition::Paralysis,
+            chance,
+        },
+        "EFFECT_POISON_FANG" => MoveEffect::StatusHit {
+            status: StatusCondition::Poison,
+            chance,
+        },
+        // TWISTER: 20% flinch, and it strikes a FLYing target at ×2
+        // (BattleScript_EffectTwister; the engine keys the semi-invuln
+        // hit off the move name).
+        "EFFECT_TWISTER" => MoveEffect::FlinchHit { chance },
+        // VITAL_THROW: plain hit that simply acts last (priority -1 in
+        // battle_moves.h).
+        "EFFECT_VITAL_THROW" => MoveEffect::Hit,
+        "EFFECT_TRANSFORM" => MoveEffect::Transform,
         "EFFECT_SPEED_DOWN_HIT" => {
             MoveEffect::StatDownHit { stat: StatKind::Speed, stages: -1 }
         }

@@ -47,7 +47,7 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 | 10 | 逃跑/捕捉护栏 | ✅ | 逃跑公式一致；缺 RUN_AWAY/SMOKE_BALL/幽灵战免逃 |
 | 11 | Safari 战斗 | ✅ | catch/flee factor、岩/饵公式与原作一致（仅无随机计数 +2..6） |
 | 12 | 经验结算 | ✅（M295 全量） | grant_exp_from_foes 复刻 Cmd_getexp：base expYield×L/7 → 存活参与平分（sent_in 逐换人追踪）→ EXP SHARE 存在时参与份减半 + 持有者 (base/2)/n 加算（不上场也拿）→ LUCKY_EGG ×1.5 → 训练师 ×1.5 → 交换宠 ×1.5（逐级截断，原作顺序）；trainer 战逐敌 exp 日志（此前只结算最后一只）；捕获无经验（Gen3 球脚本无 GiveExp）；濒死/100 级不参与 |
-| 13 | 招式效果 | 186/198 | 仍无实现的 effect：TRANSFORM、NATURE_POWER、SECRET_POWER、CONVERSION_2、CAMOUFLAGE、EARTHQUAKE 打半无敌、GUST/SKY_UPPERCUT/TWISTER、POISON_FANG、TRI_ATTACK(20%麻痹)、TWINEEDLE、VITAL_THROW（后 9 项 docs 未单列） |
+| 13 | 招式效果 | 194/198（M354） | **M354 落地**——TRANSFORM（拷贝种族/五维/属性/特性/阶段/招式 PP≤5，目标已变身或半无敌失败，DISABLE 随招表清除，换人解除，单双打同步）、GUST/TWISTER 打 FLY ×2、EARTHQUAKE/MAGNITUDE 打 DIG ×2、SKY_UPPERCUT 打 FLY 原伤（semi_invul_bonus 名字表+规避点旁路，单打）、TRI_ATTACK 20% 麻痹、TWINEEDLE 双击逐击 20% 毒（sMULTIHIT_EFFECT 语义）、POISON_FANG 30% 毒（ROM effectChance）、VITAL_THROW 后攻（priority -1 数据驱动）；仍无实现的 effect：NATURE_POWER、SECRET_POWER、CONVERSION_2、CAMOUFLAGE |
 
 ## 2. 野外 / 地图 / 道具获取域
 
