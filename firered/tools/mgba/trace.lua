@@ -49,6 +49,12 @@ local map_table = dofile(script_dir .. "/map_table.lua")
 local species_table = dofile(script_dir .. "/species_table.lua")
 local save_layout = dofile(script_dir .. "/save_layout.lua")
 
+-- `console` only exists in the GUI Scripting view; headless runs
+-- (tools/mgba/headless.c) have no text buffer, so fall back to print.
+local function logf(msg)
+  if console then console:log(msg) else print(msg) end
+end
+
 local function band32(v) return v & 0xFFFFFFFF end
 local function read32(a) return band32(emu:read32(a)) end
 local function read16(a) return emu:read16(a) & 0xFFFF end
@@ -103,7 +109,7 @@ local function save1()
     local p = read32(cand)
     if block_looks_like_save1(p) then
       save1_cache = p
-      console:log(string.format("trace.lua: gSaveBlock1Ptr @ %08X -> %08X (via %08X)",
+      logf(string.format("trace.lua: gSaveBlock1Ptr @ %08X -> %08X (via %08X)",
         cand, p, cand))
       return p
     end
@@ -271,7 +277,17 @@ local function run_command(lineno, line)
 end
 
 local function main()
-  local f = assert(io.open(CONFIG.script, "r"))
+  -- Optional cwd sidecar: first non-empty line replaces CONFIG.script, so
+  -- ROM-side scenarios (e.g. a boot-settle wait) don't touch this file.
+  local script_path = CONFIG.script
+  local override = io.open("trace_script.txt", "r")
+  if override then
+    local line = override:read("*l") or ""
+    override:close()
+    line = line:match("^%s*(.-)%s*$")
+    if line ~= "" then script_path = line end
+  end
+  local f = assert(io.open(script_path, "r"))
   local lineno = 0
   for line in f:lines() do
     lineno = lineno + 1
@@ -280,7 +296,9 @@ local function main()
   end
   f:close()
   out:close()
-  console:log(string.format("trace.lua: %d records -> %s", rec_i, CONFIG.out))
+  -- `console` only exists in the GUI Scripting view; the headless harness
+  -- (headless.c) has no text buffer, so fall back to print.
+  logf(string.format("trace.lua: %d records -> %s (script %s)", rec_i, CONFIG.out, script_path))
 end
 
 main()

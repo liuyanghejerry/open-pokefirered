@@ -103,7 +103,10 @@ gLastHitByType 逐侧追踪），battle terrain 入单双打（默认草地）�
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
 对比基建双端齐备（M264 `--script/--trace/--diff` + M265 mGBA 适配器；
 M351 键接线全量——tid/pc/boxed/daycare/lastheal 经 save_layout.lua
-偏移表入 trace/bridge，decomp 双转录校验；真机连通验证待 mGBA 环境）。细节对齐
+偏移表入 trace/bridge，decomp 双转录校验；M355 轮真机连通验证闭环——
+headless 驱动 libmgba 内嵌 Lua 跑通 trace.lua（gSaveBlock1Ptr 运行期
+实测与 M281 预验证一致），walk_smoke 双端各 38 记录跨引擎 diff 全字段
+schema 对齐、boxed/pc/dex 三键同值，行为等价比对待真实存档）。细节对齐
 已完成：移动节奏（M266）、打字机（M267）、门 warp 过场（M268）、
 开始菜单渐进绘制（M269）、遇敌灰闪转场（M270）、梯子/箭头/方向
 楼梯 warp 仪式（M271，Fade/Stairs 三类分流）、地图名 banner 滑动

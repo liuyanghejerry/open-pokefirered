@@ -120,9 +120,38 @@ ROM 侧能报：`mid`（MAP_* 名，与我方 `st.mid` 同键）、`x/y/px/py`�
 生成表：`python3 tools/mgba/gen_rom_tables.py /path/to/pokefirered`
 （425 图 + 387 物种；地图表同时喂 Rust `rom_maps.rs` 与 Lua 侧）。
 
-**注意**：trace.lua 在本开发机无法验证（无 mGBA/ROM 环境，连 Lua
-解释器都没有）——首次在真实 mGBA 里运行时属未测代码，出错请回报。
-`teleport/seed/newgame` 为引擎专属命令，ROM 侧会显式报错。
+**注意**：`teleport/seed/newgame` 为引擎专属命令，ROM 侧会显式报错。
+
+### 真机连通验证（已闭环，M355 轮）
+
+mGBA 0.10 的脚本入口只有 GUI Scripting 视图（CLI 无 `--script`），GUI
+自动化又需辅助功能/录屏授权；改为用 Homebrew libmgba 的**内嵌脚本引擎**
+无头驱动——`tools/mgba/headless.c` 以 GUI 同款的 `struct mScriptContext`
+装 core + 加载 trace.lua 并 run（LoadFile 只编译，须再调 engine context 的
+run）。trace.lua 顺带修了两处可移植性：`console` 缺失时回退 `print`（无头
+环境无文本缓冲）、可选 `trace_script.txt` sidecar 换脚本路径。
+
+```bash
+brew install mgba   # lib/libmgba.dylib 内嵌 lua（USE_LUA）
+clang tools/mgba/headless.c -o /tmp/mgba-headless \
+  -I/opt/homebrew/include -L/opt/homebrew/lib -lmgba
+cp <rom>.gba /tmp/firered.gba
+cd tools/mgba && /tmp/mgba-headless /tmp/firered.gba trace.lua
+# trace_script.txt 指向 ../examples/walk_smoke_rom.txt（ROM 侧变体：
+# 先 wait 900 让 BIOS/标题启动落定，gSaveBlock1Ptr 才有效；记录数不变）
+
+firered-app --diff /tmp/ours_walk.jsonl tools/mgba/rom_trace.jsonl \
+  --diff-fields mid,x,y,px,py,money,coins,party,dex,tid,pc,boxed
+```
+
+实测（walk_smoke 双端各 38 记录）：运行期探测 `gSaveBlock1Ptr @ 0300500C
+-> 02024588`（与 M281 bridge 预验证一致）；diff 在 record 1 报
+coins/mid/money/party/px/py/tid/x/y 分歧——真机是**全新档**（assets 内
+.sav 为全 0xFF 空闪存）的默认态（x=y=0、tid=0、mid=COLOSSEUM_2P）对
+引擎 Pallet Town 演示开局，属预期状态差；同时 `boxed/pc/dex` 三键两侧
+全等（ROM 侧 14 盒初始化与引擎同构），证明 **schema 与管线全通**。
+待办：在 mGBA 里把 ROM 玩到存档点产出真实 .sav 后重跑，即可做同状态
+行为等价比对。
 
 ## 金轨迹回归（M274）
 
