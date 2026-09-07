@@ -453,6 +453,12 @@ pub enum MoveEffect {
     /// ability, stat stages and moves (5 PP each) — decomp
     /// Cmd_transformdataexecution.
     Transform,
+    /// CONVERSION_2: the user becomes a random type that resists the last
+    /// type that hit it — decomp Cmd_settypetorandomresistance.
+    Conversion2,
+    /// CAMOUFLAGE: the user's type becomes the terrain's type — decomp
+    /// Cmd_settypetoterrain + sTerrainToType.
+    Camouflage,
 }
 
 /// Parse a move's effect id into a [`MoveEffect`]. Covers the early-game set;
@@ -688,6 +694,8 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         // battle_moves.h).
         "EFFECT_VITAL_THROW" => MoveEffect::Hit,
         "EFFECT_TRANSFORM" => MoveEffect::Transform,
+        "EFFECT_CONVERSION_2" => MoveEffect::Conversion2,
+        "EFFECT_CAMOUFLAGE" => MoveEffect::Camouflage,
         "EFFECT_SPEED_DOWN_HIT" => {
             MoveEffect::StatDownHit { stat: StatKind::Speed, stages: -1 }
         }
@@ -695,6 +703,63 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
             MoveEffect::StatDownHit { stat: StatKind::Accuracy, stages: -1 }
         }
         _ => MoveEffect::Hit,
+    }
+}
+
+/// Battle terrain ids (include/constants/battle.h). The engines default
+/// to TERRAIN_GRASS (the ROM's value for ordinary outdoor grass maps).
+pub const TERRAIN_GRASS: u8 = 0;
+pub const TERRAIN_LONG_GRASS: u8 = 1;
+pub const TERRAIN_SAND: u8 = 2;
+pub const TERRAIN_UNDERWATER: u8 = 3;
+pub const TERRAIN_WATER: u8 = 4;
+pub const TERRAIN_POND: u8 = 5;
+pub const TERRAIN_MOUNTAIN: u8 = 6;
+pub const TERRAIN_CAVE: u8 = 7;
+pub const TERRAIN_BUILDING: u8 = 8;
+pub const TERRAIN_PLAIN: u8 = 9;
+
+/// sNaturePowerMoves (battle_script_commands.c:741): the move NATURE_POWER
+/// becomes on each terrain.
+pub fn nature_power_move(terrain: u8) -> &'static str {
+    match terrain {
+        TERRAIN_GRASS => "STUN_SPORE",
+        TERRAIN_LONG_GRASS => "RAZOR_LEAF",
+        TERRAIN_SAND => "EARTHQUAKE",
+        TERRAIN_UNDERWATER => "HYDRO_PUMP",
+        TERRAIN_WATER => "SURF",
+        TERRAIN_POND => "BUBBLE_BEAM",
+        TERRAIN_MOUNTAIN => "ROCK_SLIDE",
+        TERRAIN_CAVE => "SHADOW_BALL",
+        _ => "SWIFT", // BUILDING / PLAIN
+    }
+}
+
+/// sTerrainToType (battle_script_commands.c:793): the type CAMOUFLAGE
+/// grants on each terrain.
+pub fn camouflage_type(terrain: u8) -> &'static str {
+    match terrain {
+        TERRAIN_GRASS | TERRAIN_LONG_GRASS => "TYPE_GRASS",
+        TERRAIN_SAND => "TYPE_GROUND",
+        TERRAIN_UNDERWATER | TERRAIN_WATER | TERRAIN_POND => "TYPE_WATER",
+        TERRAIN_MOUNTAIN | TERRAIN_CAVE => "TYPE_ROCK",
+        _ => "TYPE_NORMAL", // BUILDING / PLAIN
+    }
+}
+
+/// Cmd_getsecretpowereffect: SECRET_POWER's terrain-dependent secondary as
+/// an effect-string rewrite (the move's own effectChance rides along).
+pub fn secret_power_effect(terrain: u8) -> &'static str {
+    match terrain {
+        TERRAIN_GRASS => "EFFECT_POISON_HIT",
+        TERRAIN_LONG_GRASS => "EFFECT_SLEEP_HIT",
+        TERRAIN_SAND => "EFFECT_ACCURACY_DOWN_HIT",
+        TERRAIN_UNDERWATER => "EFFECT_DEFENSE_DOWN_HIT",
+        TERRAIN_WATER => "EFFECT_ATTACK_DOWN_HIT",
+        TERRAIN_POND => "EFFECT_SPEED_DOWN_HIT",
+        TERRAIN_MOUNTAIN => "EFFECT_CONFUSE_HIT",
+        TERRAIN_CAVE => "EFFECT_FLINCH_HIT",
+        _ => "EFFECT_PARALYZE_HIT", // BUILDING / PLAIN
     }
 }
 
@@ -735,6 +800,23 @@ pub fn low_kick_power(weight_hg: u16) -> u16 {
 }
 
 impl TypeChart {
+    /// Defense types that resist (×1/2) or are immune (×0) to the
+    /// attacking type — CONVERSION_2's candidate pool (decomp
+    /// Cmd_settypetorandomresistance picks among
+    /// TYPE_EFFECT_MULTIPLIER <= TYPE_MUL_NOT_EFFECTIVE).
+    pub fn resisting_defense_types(&self, pokedex: &crate::pokedex::Pokedex, atk_type: u8) -> Vec<u8> {
+        let mut out = Vec::new();
+        for def in 0..64u8 {
+            if pokedex.type_name(def).is_none() {
+                continue;
+            }
+            if self.mul_vs(pokedex, atk_type, def).is_some_and(|m| m <= 5) {
+                out.push(def);
+            }
+        }
+        out
+    }
+
     pub fn load() -> Self {
         let raw: Vec<[serde_json::Value; 3]> =
             serde_json::from_str(TYPECHART_JSON).expect("typechart parses");
