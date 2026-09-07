@@ -1,0 +1,22 @@
+wait 1900
+hold START 8
+wait 90
+hold A 4
+wait 35
+hold A 4
+wait 35
+hold A 4
+wait 35
+hold A 4
+wait 35
+hold A 4
+wait 35
+hold A 4
+wait 35
+shot /tmp/L_menu.png
+hold A 4
+wait 300
+shot /tmp/L_loaded.png
+state
+wait 120
+state
