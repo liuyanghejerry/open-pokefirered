@@ -1,0 +1,11 @@
+# ROM-side variant of walk_smoke: the leading wait lets the BIOS/title
+# boot settle so gSaveBlock1Ptr is live before the first probe.
+# Emits the same record order as walk_smoke.txt (wait emits nothing).
+wait 900
+note walk + menu smoke
+hold down 32
+state
+tap START
+state
+tap B
+state
