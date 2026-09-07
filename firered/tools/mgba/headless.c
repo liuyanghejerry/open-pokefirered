@@ -72,6 +72,9 @@ int main(int argc, char** argv) {
 		fprintf(stderr, "failed to load %s\n", argv[1]);
 		return 1;
 	}
+	/* Attach the battery file (.sav) next to the ROM — without this the
+	 * in-game SAVE has nowhere to write. */
+	mCoreAutoloadSave(core);
 	unsigned w, h;
 	core->desiredVideoDimensions(core, &w, &h);
 	color_t* video = malloc(w * h * BYTES_PER_PIXEL);
