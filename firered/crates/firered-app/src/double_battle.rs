@@ -724,133 +724,148 @@ impl DoubleBattle {
     }
 
     fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
+        self.execute_action_inner(dex, chart, action, false)
+    }
+
+    /// `rebound` = the bounce/steal re-execution channel (M352): the move
+    /// was already cancelled once by SNATCH/MAGIC_COAT, so the re-run
+    /// skips the atkCanceller gates, spends no PP, pushes no "used"
+    /// line and touches no last_move (decomp
+    /// BattleScript_MagicCoatBounce / BattleScript_SnatchedMove go
+    /// straight to the move effect).
+    fn execute_action_inner(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        action: &Action,
+        rebound: bool,
+    ) {
         let actor_name = self.battler(action.side, action.slot).mon.species.clone();
-        // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
-        // DISABLE-locked move, status moves under TAUNT, and repeats under
-        // TORMENT fail before spending PP and leave gLastMoves untouched.
-        let (locked, taunted, tormented, prev_move) = {
-            let b = self.battler(action.side, action.slot);
-            (
-                b.disabled.clone(),
-                b.taunted,
-                b.tormented,
-                b.last_move.clone(),
-            )
-        };
-        if let Some((m, _)) = &locked {
-            if *m == action.move_name {
-                self.messages
-                    .push(format!("{actor_name}'s {} is disabled!", action.move_name));
+        if !rebound {
+            // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
+            // DISABLE-locked move, status moves under TAUNT, and repeats under
+            // TORMENT fail before spending PP and leave gLastMoves untouched.
+            let (locked, taunted, tormented, prev_move) = {
+                let b = self.battler(action.side, action.slot);
+                (
+                    b.disabled.clone(),
+                    b.taunted,
+                    b.tormented,
+                    b.last_move.clone(),
+                )
+            };
+            if let Some((m, _)) = &locked {
+                if *m == action.move_name {
+                    self.messages
+                        .push(format!("{actor_name}'s {} is disabled!", action.move_name));
+                    return;
+                }
+            }
+            let status_move = dex
+                .move_(&action.move_name)
+                .map(|m| m.power == 0)
+                .unwrap_or(false);
+            if taunted > 0 && status_move {
+                self.messages.push(format!(
+                    "{actor_name} can't use {} after the TAUNT!",
+                    action.move_name
+                ));
                 return;
             }
-        }
-        let status_move = dex
-            .move_(&action.move_name)
-            .map(|m| m.power == 0)
-            .unwrap_or(false);
-        if taunted > 0 && status_move {
-            self.messages.push(format!(
-                "{actor_name} can't use {} after the TAUNT!",
-                action.move_name
-            ));
-            return;
-        }
-        if tormented
-            && action.move_name != "STRUGGLE"
-            && prev_move.as_deref() == Some(action.move_name.as_str())
-        {
-            self.messages.push(format!(
-                "{actor_name} can't use the same move in a row due to the TORMENT!"
-            ));
-            return;
-        }
-        // IMPRISON: a move shared with any imprisoner on the foe side is
-        // barred (decomp GetImprisonedMovesCount over the foe battlers).
-        let sealed = (0..2).any(|s| {
-            let foe = self.battler(action.side.other(), s);
-            foe.imprison && foe.mon.moves.iter().any(|(n, _)| *n == action.move_name)
-        });
-        if sealed {
-            self.messages.push(format!(
-                "{actor_name} can't use the sealed {}!",
-                action.move_name
-            ));
-            return;
-        }
-        // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
-        // GROWL no) is stolen: the armed battler executes it in the
-        // snatcher's place (decomp BattleScript_SnatchedMove). The arming
-        // clears on the steal, so the stolen execution can't re-snatch.
-        if let Some((snatcher_slot, thief)) = (0..2).find_map(|s| {
-            let foe = self.battler(action.side.other(), s);
-            let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
-            (foe.snatch && snatchable).then(|| {
-                let name = foe.mon.species.clone();
-                (s, name)
-            })
-        }) {
-            self.battler_mut(action.side.other(), snatcher_slot).snatch = false;
-            self.messages
-                .push(format!("{thief} SNATCHED {actor_name}'s move!"));
-            let stolen = Action {
-                side: action.side.other(),
-                slot: snatcher_slot,
-                move_name: action.move_name.clone(),
-                target: action.slot,
-                is_switch: false,
-            };
-            // The snatcher's last-used move is its own (gLastMoves is
-            // per-mon; the stolen move doesn't count for it).
-            let prev = self.battler(action.side.other(), snatcher_slot).last_move.clone();
-            self.execute_action(dex, chart, &stolen);
-            self.battler_mut(action.side.other(), snatcher_slot).last_move = prev;
-            return;
-        }
-        // MAGIC_COAT: a coat-affected move bounces — the armed battler
-        // executes it back against the original user (decomp
-        // BattleScript_MagicCoatBounce). The arming clears on the bounce,
-        // so a bounced move can't bounce again.
-        if let Some((coater_slot, _)) = (0..2).find_map(|s| {
-            let foe = self.battler(action.side.other(), s);
-            let bouncable = dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false);
-            (foe.magic_coat && bouncable).then(|| (s, foe.mon.species.clone()))
-        }) {
-            self.battler_mut(action.side.other(), coater_slot).magic_coat = false;
-            self.messages.push(format!(
-                "{actor_name}'s {} was bounced back by MAGIC COAT!",
-                action.move_name
-            ));
-            let bounced = Action {
-                side: action.side.other(),
-                slot: coater_slot,
-                move_name: action.move_name.clone(),
-                target: action.slot,
-                is_switch: false,
-            };
-            let prev = self.battler(action.side.other(), coater_slot).last_move.clone();
-            self.execute_action(dex, chart, &bounced);
-            self.battler_mut(action.side.other(), coater_slot).last_move = prev;
-            return;
-        }
-        // Record the move as this battler's last used move (gLastMoves).
-        self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
-        // Spend PP.
-        if let Some((_, pp)) = self
-            .battler_mut(action.side, action.slot)
-            .mon
-            .moves
-            .iter_mut()
-            .find(|(n, pp)| n == &action.move_name && *pp > 0)
-        {
-            *pp -= 1;
+            if tormented
+                && action.move_name != "STRUGGLE"
+                && prev_move.as_deref() == Some(action.move_name.as_str())
+            {
+                self.messages.push(format!(
+                    "{actor_name} can't use the same move in a row due to the TORMENT!"
+                ));
+                return;
+            }
+            // IMPRISON: a move shared with any imprisoner on the foe side is
+            // barred (decomp GetImprisonedMovesCount over the foe battlers).
+            let sealed = (0..2).any(|s| {
+                let foe = self.battler(action.side.other(), s);
+                foe.imprison && foe.mon.moves.iter().any(|(n, _)| *n == action.move_name)
+            });
+            if sealed {
+                self.messages.push(format!(
+                    "{actor_name} can't use the sealed {}!",
+                    action.move_name
+                ));
+                return;
+            }
+            // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
+            // GROWL no) is stolen: the armed battler executes it in the
+            // snatcher's place (decomp BattleScript_SnatchedMove). The arming
+            // clears on the steal, so the stolen execution can't re-snatch.
+            if let Some((snatcher_slot, thief)) = (0..2).find_map(|s| {
+                let foe = self.battler(action.side.other(), s);
+                let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
+                (foe.snatch && snatchable).then(|| {
+                    let name = foe.mon.species.clone();
+                    (s, name)
+                })
+            }) {
+                self.battler_mut(action.side.other(), snatcher_slot).snatch = false;
+                self.messages
+                    .push(format!("{thief} SNATCHED {actor_name}'s move!"));
+                let stolen = Action {
+                    side: action.side.other(),
+                    slot: snatcher_slot,
+                    move_name: action.move_name.clone(),
+                    target: action.slot,
+                    is_switch: false,
+                };
+                // Rebound channel: straight to the move effect (no gates, no
+                // PP, no last_move — gLastMoves stays the snatcher's own).
+                self.execute_action_inner(dex, chart, &stolen, true);
+                return;
+            }
+            // MAGIC_COAT: a coat-affected move bounces — the armed battler
+            // executes it back against the original user (decomp
+            // BattleScript_MagicCoatBounce). The arming clears on the bounce,
+            // so a bounced move can't bounce again.
+            if let Some((coater_slot, _)) = (0..2).find_map(|s| {
+                let foe = self.battler(action.side.other(), s);
+                let bouncable = dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false);
+                (foe.magic_coat && bouncable).then(|| (s, foe.mon.species.clone()))
+            }) {
+                self.battler_mut(action.side.other(), coater_slot).magic_coat = false;
+                self.messages.push(format!(
+                    "{actor_name}'s {} was bounced back by MAGIC COAT!",
+                    action.move_name
+                ));
+                let bounced = Action {
+                    side: action.side.other(),
+                    slot: coater_slot,
+                    move_name: action.move_name.clone(),
+                    target: action.slot,
+                    is_switch: false,
+                };
+                self.execute_action_inner(dex, chart, &bounced, true);
+                return;
+            }
+            // Record the move as this battler's last used move (gLastMoves).
+            self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
+            // Spend PP.
+            if let Some((_, pp)) = self
+                .battler_mut(action.side, action.slot)
+                .mon
+                .moves
+                .iter_mut()
+                .find(|(n, pp)| n == &action.move_name && *pp > 0)
+            {
+                *pp -= 1;
+            }
         }
         let Some(mv) = dex.move_(&action.move_name).cloned() else {
             return;
         };
         let mv = &mv;
-        self.messages
-            .push(format!("{actor_name} used {}!", action.move_name));
-
+        if !rebound {
+            self.messages
+                .push(format!("{actor_name} used {}!", action.move_name));
+        }
         // BIDE: starts the 2-turn biding lock (release handled in the
         // turn-order loop at phase 3).
         if let firered_data::battle::MoveEffect::Bide = move_effect(mv) {
@@ -3280,6 +3295,67 @@ mod tests344 {
             b.player[0].stages.attack, 0,
             "the coat holder is unaffected"
         );
+    }
+
+    /// M352: the rebound channel bypasses the atkCanceller gates — a
+    /// bounced move lands even when the coat holder has that very move
+    /// DISABLEd and tormented off it. (TAUNT can't feature: it would
+    /// block the MAGIC_COAT arming itself, which is also a status move.)
+    #[test]
+    fn bounce_ignores_volatile_gates() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("MAGIC_COAT".to_string(), 15)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.player[0].disabled = Some(("GROWL".to_string(), 2));
+        b.player[0].tormented = true;
+        b.player[0].last_move = Some("GROWL".to_string());
+        b.choose_action(&d, &c, 0, "MAGIC_COAT", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("bounced back by MAGIC COAT!")));
+        assert_eq!(
+            b.enemy[0].stages.attack, -1,
+            "the bounce lands despite the holder's disable+torment"
+        );
+    }
+
+    /// M352: the stolen move runs on the rebound channel — the snatcher's
+    /// own PP for that move is untouched.
+    #[test]
+    fn snatch_does_not_spend_snatcher_pp() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("SNATCH".to_string(), 10), ("REST".to_string(), 10)];
+        b.enemy[0].mon.moves = vec![("REST".to_string(), 10)];
+        b.player[0].mon.hp = 250;
+        b.player[0].mon.max_hp = 400;
+        b.choose_action(&d, &c, 0, "SNATCH", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b.messages.iter().any(|m| m.contains("SNATCHED MEOWTH")));
+        assert_eq!(b.player[0].mon.hp, 400, "snatcher gained the REST heal");
+        let rest_pp = b
+            .player[0]
+            .mon
+            .moves
+            .iter()
+            .find(|(n, _)| n == "REST")
+            .unwrap()
+            .1;
+        assert_eq!(rest_pp, 10, "the stolen REST spends no snatcher PP");
+        let snatch_pp = b
+            .player[0]
+            .mon
+            .moves
+            .iter()
+            .find(|(n, _)| n == "SNATCH")
+            .unwrap()
+            .1;
+        assert_eq!(snatch_pp, 9, "arming SNATCH itself spent its PP");
     }
 }
 
