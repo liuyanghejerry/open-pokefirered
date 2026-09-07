@@ -146,12 +146,28 @@ firered-app --diff /tmp/ours_walk.jsonl tools/mgba/rom_trace.jsonl \
 
 实测（walk_smoke 双端各 38 记录）：运行期探测 `gSaveBlock1Ptr @ 0300500C
 -> 02024588`（与 M281 bridge 预验证一致）；diff 在 record 1 报
-coins/mid/money/party/px/py/tid/x/y 分歧——真机是**全新档**（assets 内
-.sav 为全 0xFF 空闪存）的默认态（x=y=0、tid=0、mid=COLOSSEUM_2P）对
+coins/mid/money/party/px/py/tid/x/y 分歧——真机是**全新档**的默认态对
 引擎 Pallet Town 演示开局，属预期状态差；同时 `boxed/pc/dex` 三键两侧
 全等（ROM 侧 14 盒初始化与引擎同构），证明 **schema 与管线全通**。
-待办：在 mGBA 里把 ROM 玩到存档点产出真实 .sav 后重跑，即可做同状态
-行为等价比对。
+
+### 自动游玩 + 真实存档（M355 轮闭环）
+
+用 headless 管线把 ROM 从全新档自动玩到真白镇并游戏内 SAVE：
+`tools/examples/intro_playthrough_rom.txt`（标题 START→控制说明页×4→
+Oak 演讲 A 连打→命名屏配方【A 连打填满 7 字符后 decomp
+naming_screen.c 的 textFull 机制自动把光标移到 OK，再按 A 确认——
+对手命名同配方自适应】→卧室→右上楼梯垫→下楼→左下门垫→真白镇）。
+存档流程 START→DOWN×4/UP×2 到 SAVE→YES。要点：
+
+- 命名屏按键间隔 ≥35 帧（否则被按键去抖吞掉）；对话页 22 帧即可。
+- headless 需 `mCoreAutoloadSave(core)`（headless.c 已含）否则 .sav
+  无处落盘；存档动画后再 `wait 600` 让 mGBA 周期性落盘触发。
+- 产出 `assets/*.sav`（131072 字节，44% 非空）——CONTINUE 载回验证：
+  玩家回到存档点真白镇家门前。
+- 载入态 gSaveBlock1Ptr 改由 **03005008** 槽验证（0300500C 载入后
+  失效），已入 trace.lua 候选表；载入态 state 输出 mid=MAP_PALLET_TOWN、
+  lastheal=768(真白镇) 等真实值。已知瑕疵：partyCount=0 时 party 字段
+  解出噪声条目（解密边界），diff 时避开 party 字段即可。
 
 ## 金轨迹回归（M274）
 

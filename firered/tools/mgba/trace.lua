@@ -33,7 +33,10 @@ local CONFIG = {
   -- gSaveBlock1Ptr (IWRAM). Verified at runtime via tools/mgba/bridge.lua:
   --   gSaveBlock1Ptr @ 0300500C -> 02024588 (bridge probe log, M281)
   save1_ptr = 0x0300500C,
-  candidates = { 0x0300500C, 0x03005D8C }, -- FRLG (verified) / RSE fallback
+  -- FRLG: 0300500C holds gSaveBlock1Ptr pre-load; 03005008 validates once
+  -- a save is LOADED (the intro zeroes/relocates it — both probed, first
+  -- valid wins). 03005D8C is the RSE fallback.
+  candidates = { 0x0300500C, 0x03005008, 0x03005D8C },
 }
 
 -- species substruct slot for type 0 (growth) by personality % 24
