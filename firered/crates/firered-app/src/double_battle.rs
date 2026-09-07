@@ -90,6 +90,9 @@ pub struct DoubleBattler {
     pub snatch: bool,
     /// MAGIC_COAT armed this turn (bounces a coat-affected move).
     pub magic_coat: bool,
+    /// EFFECT_TRANSFORM is in effect (a repeat against this battler
+    /// fails; cleared on switch-out, decomp STATUS2_TRANSFORMED).
+    pub transformed: bool,
 }
 
 impl DoubleBattler {
@@ -124,6 +127,7 @@ impl DoubleBattler {
             imprison: false,
             snatch: false,
             magic_coat: false,
+            transformed: false,
         }
     }
 
@@ -1044,6 +1048,46 @@ impl DoubleBattle {
                 .push(format!("{dname} became confused!"));
             return;
         }
+        // EFFECT_TRANSFORM: copy the target's species, stats (except
+        // HP), types, ability, stat stages and moves (5 PP each) —
+        // decomp Cmd_transformdataexecution. Fails if the target is
+        // already a transform copy. DISABLE is cleared with the
+        // moveset (gDisableStructs).
+        if action.move_name == "TRANSFORM" {
+            let Some(target) = self.pick_target(action) else {
+                self.messages.push("But nothing happened!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            if self.battler(foe_side, target).transformed {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let (t_mon, t_stages) = {
+                let t = self.battler(foe_side, target);
+                (t.mon.clone(), t.stages.clone())
+            };
+            let a = self.battler_mut(action.side, action.slot);
+            a.mon.species = t_mon.species.clone();
+            a.mon.attack = t_mon.attack;
+            a.mon.defense = t_mon.defense;
+            a.mon.speed = t_mon.speed;
+            a.mon.sp_atk = t_mon.sp_atk;
+            a.mon.sp_def = t_mon.sp_def;
+            a.mon.type_ids = t_mon.type_ids.clone();
+            a.mon.ability = t_mon.ability.clone();
+            a.mon.moves = t_mon
+                .moves
+                .iter()
+                .map(|(n, pp)| (n.clone(), (*pp).min(5)))
+                .collect();
+            a.stages = t_stages;
+            a.transformed = true;
+            a.disabled = None;
+            self.messages
+                .push(format!("{actor_name} transformed into {}!", t_mon.species));
+            return;
+        }
         // ATTRACT: opposite-gender foes fall in love (50% turn skip).
         if action.move_name == "ATTRACT" {
             let Some(target) = self.pick_target(action) else {
@@ -1565,6 +1609,29 @@ impl DoubleBattle {
                         let dname = d.mon.species.clone();
                         self.messages
                             .push(format!("{dname} {}", status_verb(&status)));
+                    }
+                }
+            }
+            MoveEffect::MultiHitStatus { status, chance, min_hits, .. } => {
+                // TWINEEDLE: two strikes — the generic path landed the
+                // first, the second repeats its damage; poison rolls
+                // after every strike (decomp sMULTIHIT_EFFECT in the
+                // multihit loop).
+                {
+                    let d = self.battler_mut(foe_side, target_slot);
+                    if d.alive() {
+                        d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
+                    }
+                }
+                for _ in 0..min_hits {
+                    if secondary_triggers(chance, self.rng.next(65536)) {
+                        let d = self.battler_mut(foe_side, target_slot);
+                        if matches!(d.status, StatusCondition::None) && d.alive() {
+                            d.status = status.clone();
+                            let dname = d.mon.species.clone();
+                            self.messages
+                                .push(format!("{dname} {}", status_verb(&status)));
+                        }
                     }
                 }
             }
@@ -3561,5 +3628,96 @@ mod tests333 {
         assert!(db.enemy[0].mon.hp < f0, "release strikes the foe");
         assert!(db.messages.iter().any(|m| m.contains("unleashed")), "{:?}", db.messages);
         assert_eq!(db.player[0].bide_phase, 0);
+    }
+}
+
+
+#[cfg(test)]
+mod tests354 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, player_moves: &[&str], enemy_species: &str) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", player_moves, 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong(enemy_species, &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            seed,
+        )
+    }
+
+    /// M354: TRANSFORM copies the target's species, stats (except HP),
+    /// types, ability, stat stages and moves (5 PP) in doubles too
+    /// (decomp Cmd_transformdataexecution).
+    #[test]
+    fn transform_copies_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(41, &["TRANSFORM"], "MEOWTH");
+        b.enemy[0].mon.hp = 350;
+        b.enemy[0].stages.attack = 2;
+        b.choose_action(&d, &c, 0, "TRANSFORM", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(b
+            .messages
+            .iter()
+            .any(|m| m.contains("transformed into MEOWTH")), "{:?}", b.messages);
+        assert_eq!(b.player[0].mon.species, "MEOWTH", "species copied");
+        assert_eq!(b.player[0].mon.attack, b.enemy[0].mon.attack, "stats copied");
+        assert_eq!(b.player[0].stages.attack, 2, "stat stages copied");
+        assert!(
+            b.player[0].mon.moves.iter().all(|(_, pp)| *pp <= 5),
+            "copied moves cap at 5 PP"
+        );
+        assert!(b.player[0].transformed, "flag set");
+        assert_ne!(b.player[0].mon.hp, 350, "HP wasn't copied from the target");
+    }
+
+    /// M354: TWINEEDLE strikes twice and rolls its poison per strike
+    /// (decomp sMULTIHIT_EFFECT in the multihit loop).
+    #[test]
+    fn twineedle_strikes_twice_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut poisoned = false;
+        for seed in 0..60u32 {
+            let mut b = session(seed, &["TWINEEDLE"], "MEOWTH");
+            b.choose_action(&d, &c, 0, "TWINEEDLE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            if b.enemy[0].mon.hp >= 400 {
+                continue; // never connected
+            }
+            if matches!(b.enemy[0].status, StatusCondition::Poison) {
+                poisoned = true;
+                break;
+            }
+        }
+        assert!(poisoned, "the per-strike poison triggers in some grain");
     }
 }

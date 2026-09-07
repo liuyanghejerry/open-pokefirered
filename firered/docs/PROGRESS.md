@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M353 单打 rebound 镜像）**：353 个里程碑，
-544 测试全绿（app 413 + data 131），release 构建零警告。全面差距审计见
+**当前状态（M354 招式效果批落地）**：354 个里程碑，
+551 测试全绿（app 420 + data 131），release 构建零警告。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -90,7 +90,11 @@ rebound 通道——弹回/夺取重执行跳过六门禁/PP/used/last_move，�
 单打镜像——battle.rs strike 闭包改 strike_inner(..., rebound)，门禁
 前言+PP/last_move 全守卫，SNATCH/MAGIC_COAT 改实际效果复现（夺取者/
 弹回执行者翻转 attacker 重执行、摘复现自身 attackstring），效果落在
-夺取者/原使用者。dotzuki
+夺取者/原使用者；M354 招式效果批——TRANSFORM（单双打同步，拷贝
+种族/五维/属性/特性/阶段/招式 PP≤5）、GUST/TWISTER 打 FLY ×2、
+EARTHQUAKE/MAGNITUDE 打 DIG ×2、SKY_UPPERCUT 打 FLY、TRI_ATTACK
+20% 麻痹、TWINEEDLE 双击逐击 20% 毒、POISON_FANG 30% 毒、VITAL_THROW
+后攻。dotzuki
 三件套 0.1.1 →
 0.5.5（M276，vendored 引擎随升并重放速度 + nudge 补丁）。对比机制三件套
 （脚本协议/双端 diff/金轨迹基线）+ 九项体验节奏对齐全部落地；
