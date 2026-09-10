@@ -1,0 +1,118 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "5fda11bae054e11c00ffcc5e670e23d23af3365d",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 8.935,
+  "results": [
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.339
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.283
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.538
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.518
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.341
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.963
+    },
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.302
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.294
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.539
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.516
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.338
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 2,
+      "status": "pass",
+      "wall_seconds": 0.981
+    },
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.299
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.286
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.537
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.502
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.335
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 3,
+      "status": "pass",
+      "wall_seconds": 0.975
+    }
+  ]
+}

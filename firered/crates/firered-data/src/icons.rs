@@ -157,18 +157,21 @@ mod tests {
     use super::*;
 
     /// M348: form-aware getters — UNOWN dispatches to the letter front/
-    /// icon by personality; other species pass straight through.
+    /// icon by personality; other species pass straight through. Content
+    /// equality, not pointer identity: `include_bytes!` statics may be
+    /// duplicated by the optimizer, so `as_ptr` differs across call sites
+    /// (that pointer assumption broke the suite on rustc 1.95).
     #[test]
     fn front_and_icon_form_dispatch() {
         let icons = IconDb::load(&crate::Pokedex::load());
         let a = icons.front_for("UNOWN", 0).expect("unown letter front");
         let b = icons.front_for("UNOWN", 1).expect("unown letter front");
-        assert!(std::ptr::eq(a.as_ptr(), IconDb::unown_front(0).unwrap().as_ptr()));
-        assert!(std::ptr::eq(b.as_ptr(), IconDb::unown_front(1).unwrap().as_ptr()));
+        assert_eq!(a, IconDb::unown_front(0).unwrap());
+        assert_eq!(b, IconDb::unown_front(1).unwrap());
         let ic = icons.icon_for("UNOWN", 1).expect("unown letter icon");
-        assert!(std::ptr::eq(ic.as_ptr(), IconDb::unown_icon(1).unwrap().as_ptr()));
+        assert_eq!(ic, IconDb::unown_icon(1).unwrap());
         let p = icons.icon_for("PIDGEY", 42).expect("pidgey icon");
-        assert!(std::ptr::eq(p.as_ptr(), icons.icon("PIDGEY").unwrap().as_ptr()));
+        assert_eq!(p, icons.icon("PIDGEY").unwrap());
     }
 
     /// M350: player-back getters — species sheets, the Unown letter
@@ -180,8 +183,8 @@ mod tests {
         assert!(icons.back("UNOWN").is_none(), "unown uses letter forms");
         let a = icons.back_for("UNOWN", 0).expect("unown letter back");
         let b = icons.back_for("UNOWN", 1).expect("unown letter back");
-        assert!(std::ptr::eq(a.as_ptr(), IconDb::unown_back(0).unwrap().as_ptr()));
-        assert!(!std::ptr::eq(a.as_ptr(), b.as_ptr()), "letter backs differ");
+        assert_eq!(a, IconDb::unown_back(0).unwrap());
+        assert_ne!(a, b, "letter backs differ");
         assert!(icons.back("EGG").is_none(), "egg has no back sheet");
     }
 

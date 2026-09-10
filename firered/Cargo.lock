@@ -666,6 +666,7 @@ dependencies = [
  "env_logger",
  "firered-data",
  "log",
+ "serde",
  "serde_json",
 ]
 

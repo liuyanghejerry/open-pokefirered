@@ -1,0 +1,31 @@
+{
+  "commit": "5fda11b",
+  "repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "note": "Expectations are derived from these pinned sources; hashes must match at run time.",
+  "files": [
+    {
+      "fixture": "Route1_scripts.inc",
+      "sha256": "67a68fcc6790c03ee4f2fb2ab639736992aa3aa4cb4baef6d8e2117793e777f4"
+    },
+    {
+      "fixture": "ViridianCity_scripts.inc",
+      "sha256": "2f23053443e399983324ed7461923bba1267ca3d3c8961ce33a6d10be140f72d"
+    },
+    {
+      "fixture": "Route2_scripts.inc",
+      "sha256": "bb401eab404aace062f15d8f3ae57bfd87696f4c6eb8929a0b3f404bbb10043c"
+    },
+    {
+      "fixture": "PalletTown_text.inc",
+      "sha256": "6fe28872b8f6ad72ad26dc64a6f6922258cf187f5efb40dfeddc9e2d1f2469b2"
+    },
+    {
+      "fixture": "ViridianCity_text.inc",
+      "sha256": "305bc3579d38f658950a35b9b1197143a73e60f01fe6d9a0103e16da7316163d"
+    },
+    {
+      "fixture": "ViridianCity_Mart_scripts.inc",
+      "sha256": "b8ffccc716ae3d79be432c37213e3284849c5d5dd160757a8a1a9f1c5bc61e8b"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "rust_frames": 0,
+  "tiers": {
+    "static_0": {
+      "box": [
+        0,
+        0,
+        240,
+        56
+      ],
+      "diff_px": 0
+    },
+    "static_1": {
+      "box": [
+        0,
+        114,
+        240,
+        160
+      ],
+      "diff_px": 0
+    },
+    "ember_dynamic": {
+      "box": [
+        0,
+        56,
+        240,
+        114
+      ],
+      "diff_px": 2827,
+      "note": "chaotic particle phase; reported, not gated"
+    }
+  },
+  "static_diff_px": 0,
+  "verdict": "pass"
+}

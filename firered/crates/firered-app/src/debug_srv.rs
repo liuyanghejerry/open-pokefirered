@@ -1,0 +1,403 @@
+//! TCP debug server (M356) — the live counterpart of the scripted replay
+//! protocol in [`crate::debug_proto`].
+//!
+//! Modeled on open-pokered's harness: a JSON-line TCP server drives the
+//! running game closed-loop, so an external Python driver can branch on
+//! observed state (BFS navigation, dialogue text capture, save/reload
+//! cycles) instead of replaying a fixed input script. The wire format and
+//! the generic command set come from `dotzuki_app::debug_server`
+//! (`CoreDebugCommand`); this module adds the game-side commands and the
+//! synchronous stepping primitives (`wait_until`, `skip_dialogue`) that
+//! collapse the driver's poll loops into single round trips.
+//!
+//! Headless mode is command-driven only: no frame advances without a
+//! driver command (`step_frames` / `wait_until` / `skip_dialogue`), so a
+//! scenario's RNG and animation timeline are fully determined by the
+//! command sequence — idle TCP time cannot drift the game state.
+
+use crate::game::FireRedGame;
+use dotzuki_app::debug_server::{CoreDebugCommand, DebugResponse, DebugServer};
+use dotzuki_engine::render::{FrameBuffer, Rgba};
+use dotzuki_engine::render_config::RenderConfig;
+use dotzuki_renderer::input::{GbButton, InputState};
+use dotzuki_renderer::window::GameLoop;
+use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
+use serde::Deserialize;
+use serde_json::json;
+
+/// FireRed-side debug commands — the game's extension of the generic JRPG
+/// set ([`CoreDebugCommand`]).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+pub enum GameDebugCommand {
+    /// Step frames until a named condition holds (checked after every
+    /// frame), or `max_frames` elapse. One round trip replaces the
+    /// driver's poll-every-N-frames loop; queued press inputs are
+    /// consumed one per stepped frame.
+    ///
+    /// Conditions: `control_ready`, `dialogue_open`, `dialogue_closed`,
+    /// `battle`, `not_battle`, `intro_done`, `shop_open`, `menu_open`,
+    /// `pc_open`, `warp_idle`, plus `screen=<mode>` (compared against the
+    /// debug-state `mode` label).
+    WaitUntil { condition: String, max_frames: u32 },
+    /// Advance the active dialogue box to completion with alternating
+    /// release/press A frames (edge-triggered, like a player tapping A
+    /// through every page). No-op when no dialogue is showing; queued
+    /// press inputs are dropped first.
+    SkipDialogue,
+    /// Render the current screen to a PNG without advancing the game.
+    CaptureFrame { path: String },
+    /// Per-tile walkability grid of the current map (BFS navigation
+    /// source; see `FireRedGame::debug_map_snapshot`).
+    GetMap,
+    /// Add a party member (last four level-up moves at `level` when
+    /// `moves` is omitted).
+    GivePokemon {
+        species: String,
+        level: u8,
+        #[serde(default)]
+        moves: Option<Vec<String>>,
+    },
+    /// Full-restore every party member (Poké Center semantics).
+    HealParty,
+    /// Start the new-game intro cut-scene (controls guide → Pikachu pages
+    /// → Oak speech → naming) from the fresh overworld.
+    #[serde(rename = "newgame")]
+    NewGame,
+    /// Overwrite the wallet (scenario setup only).
+    SetMoney { amount: u32 },
+}
+
+/// Commands accepted on the wire: the engine core set first, then the
+/// game extension (untagged so the format stays `{"cmd": ...}` either way).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum DebugCommand {
+    Core(CoreDebugCommand),
+    Game(GameDebugCommand),
+}
+
+impl FireRedGame {
+    /// Consume the debug input queue for one stepped frame. Buttons
+    /// alternate with release frames: press, release, press, release —
+    /// so each queued button presents its own rising edge (edge-triggered
+    /// menus and the name-entry keyboard don't read a doubled press as a
+    /// hold).
+    fn debug_frame_input(&mut self) -> InputState {
+        let mut input = InputState::new();
+        input.begin_frame();
+        if self.debug_pressing {
+            // release frame first; the queued button waits one frame
+            self.debug_pressing = false;
+            return input;
+        }
+        if let Some(b) = self.debug_inputs.first().copied() {
+            self.debug_inputs.remove(0);
+            input.press(b);
+            self.debug_pressing = true;
+        }
+        input
+    }
+
+    /// Advance exactly `n` frames, consuming queued press inputs; a
+    /// pending release frame is flushed at the end.
+    fn debug_step(&mut self, n: u32) {
+        for _ in 0..n {
+            let input = self.debug_frame_input();
+            self.update(&input);
+        }
+        while self.debug_pressing {
+            let input = self.debug_frame_input();
+            self.update(&input);
+        }
+    }
+
+    /// Whether `condition` is a known `wait_until` predicate (unknown
+    /// names are rejected up front so a typo can't silently burn the
+    /// whole frame budget).
+    fn debug_condition_known(condition: &str) -> bool {
+        matches!(
+            condition,
+            "control_ready"
+                | "dialogue_open"
+                | "dialogue_closed"
+                | "battle"
+                | "not_battle"
+                | "intro_done"
+                | "shop_open"
+                | "menu_open"
+                | "pc_open"
+                | "warp_idle"
+        ) || condition.starts_with("screen=")
+    }
+
+    fn debug_condition_met(&self, condition: &str) -> bool {
+        let state = self.debug_state();
+        let mode = state["mode"].as_str().unwrap_or("");
+        match condition {
+            "control_ready" | "warp_idle" => mode == "overworld",
+            "dialogue_open" => mode == "dialog",
+            "dialogue_closed" => mode != "dialog",
+            "battle" => mode == "battle" || mode == "dbattle",
+            "not_battle" => !matches!(mode, "battle" | "dbattle" | "encounter" | "sight"),
+            "intro_done" => !matches!(mode, "intro" | "name"),
+            "shop_open" => mode == "shop",
+            "menu_open" => mode == "menu",
+            "pc_open" => mode == "pc",
+            other => other.strip_prefix("screen=") == Some(mode),
+        }
+    }
+
+    /// Handle one parsed debug command against the live game.
+    pub fn handle_debug_command(&mut self, cmd: DebugCommand) -> DebugResponse {
+        match cmd {
+            DebugCommand::Core(CoreDebugCommand::GetState) => {
+                DebugResponse::ok_with_data(self.debug_server_state())
+            }
+            DebugCommand::Core(CoreDebugCommand::GetPosition) => {
+                DebugResponse::ok_with_data(self.debug_position())
+            }
+            DebugCommand::Core(CoreDebugCommand::GetBag) => DebugResponse::ok_with_data(json!(
+                self.bag
+                    .slots
+                    .iter()
+                    .map(|(n, c)| json!({ "item": n, "qty": c }))
+                    .collect::<Vec<_>>()
+            )),
+            DebugCommand::Core(CoreDebugCommand::GetFlags) => DebugResponse::ok_with_data(json!({
+                "flags": self.story_flags,
+                "picked": self.picked_items,
+                "defeated_trainers": self.defeated_trainers,
+            })),
+            DebugCommand::Core(CoreDebugCommand::GetNpcs) => {
+                DebugResponse::ok_with_data(self.debug_npc_snapshot())
+            }
+            DebugCommand::Game(GameDebugCommand::GetMap) => {
+                DebugResponse::ok_with_data(self.debug_map_snapshot())
+            }
+            DebugCommand::Core(CoreDebugCommand::Warp { map, x, y }) => {
+                match self.debug_warp_to(&map, x as i32, y as i32) {
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Err(e) => DebugResponse::err(e),
+                }
+            }
+            DebugCommand::Core(CoreDebugCommand::Press { button }) => {
+                match parse_button(&button) {
+                    Some(b) => {
+                        self.debug_inputs.push(b);
+                        DebugResponse::ok()
+                    }
+                    None => DebugResponse::err(format!("unknown button '{button}'")),
+                }
+            }
+            DebugCommand::Core(CoreDebugCommand::PressSequence { buttons }) => {
+                let mut parsed = Vec::with_capacity(buttons.len());
+                for b in &buttons {
+                    match parse_button(b) {
+                        Some(b) => parsed.push(b),
+                        None => return DebugResponse::err(format!("unknown button '{b}'")),
+                    }
+                }
+                self.debug_inputs.extend(parsed);
+                DebugResponse::ok()
+            }
+            DebugCommand::Core(CoreDebugCommand::StepFrames { count }) => {
+                self.debug_step(count);
+                DebugResponse::ok_with_data(json!({
+                    "stepped": count,
+                    "state": self.debug_server_state(),
+                }))
+            }
+            // Command-driven headless mode: there is no real-time loop,
+            // so RunFrames steps synchronously like StepFrames.
+            DebugCommand::Core(CoreDebugCommand::RunFrames { count }) => {
+                self.debug_step(count);
+                DebugResponse::ok()
+            }
+            DebugCommand::Core(CoreDebugCommand::Save) => match &self.debug_save_path {
+                Some(path) => match self.save_to_file(path) {
+                    Ok(()) => DebugResponse::ok_with_data(json!({ "saved": path })),
+                    Err(e) => DebugResponse::err(format!("save failed: {e}")),
+                },
+                None => DebugResponse::err("no --save path configured".to_string()),
+            },
+            DebugCommand::Core(CoreDebugCommand::SetFlag { name, value }) => {
+                if value {
+                    if !self.story_flags.iter().any(|f| f == &name) {
+                        self.story_flags.push(name);
+                    }
+                } else {
+                    self.story_flags.retain(|f| f != &name);
+                }
+                DebugResponse::ok()
+            }
+            DebugCommand::Core(CoreDebugCommand::GiveItem { item, qty }) => {
+                let qty = qty.clamp(0, u8::MAX as u32) as u8;
+                if qty == 0 {
+                    return DebugResponse::err("qty must be positive".to_string());
+                }
+                self.bag.add(&item, qty);
+                DebugResponse::ok_with_data(json!({ "bag": self.bag.slots }))
+            }
+            DebugCommand::Game(GameDebugCommand::WaitUntil { condition, max_frames }) => {
+                if !Self::debug_condition_known(&condition) {
+                    return DebugResponse::err(format!(
+                        "unknown condition '{condition}' (see wait_until docs in debug_srv.rs)"
+                    ));
+                }
+                let mut stepped: u32 = 0;
+                while stepped < max_frames && !self.debug_condition_met(&condition) {
+                    let input = self.debug_frame_input();
+                    self.update(&input);
+                    stepped += 1;
+                }
+                let reached = self.debug_condition_met(&condition);
+                DebugResponse::ok_with_data(json!({
+                    "condition": condition,
+                    "reached": reached,
+                    "stepped": stepped,
+                    "state": self.debug_server_state(),
+                }))
+            }
+            DebugCommand::Game(GameDebugCommand::SkipDialogue) => {
+                // Alternating release/press frames: the dialogue advance is
+                // edge-triggered (a_just_pressed), so consecutive press
+                // frames would read as a hold and never turn the page.
+                self.debug_inputs.clear();
+                self.debug_pressing = false;
+                let mut stepped: u32 = 0;
+                const MAX_SKIP_FRAMES: u32 = 1800;
+                let mut release = true;
+                while self.debug_dialogue_open() && stepped < MAX_SKIP_FRAMES {
+                    let mut input = InputState::new();
+                    input.begin_frame();
+                    if !release {
+                        input.press(GbButton::A);
+                    }
+                    self.update(&input);
+                    stepped += 1;
+                    release = !release;
+                }
+                DebugResponse::ok_with_data(json!({
+                    "stepped": stepped,
+                    "dialogue_closed": !self.debug_dialogue_open(),
+                    "state": self.debug_server_state(),
+                }))
+            }
+            DebugCommand::Game(GameDebugCommand::CaptureFrame { path }) => {
+                let mut fb = FrameBuffer::new(
+                    RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+                    Rgba::BLACK,
+                );
+                self.draw(&mut fb);
+                match fb.save_png(std::path::Path::new(&path)) {
+                    Ok(()) => DebugResponse::ok_with_data(json!({ "path": path })),
+                    Err(e) => DebugResponse::err(format!("capture failed: {e}")),
+                }
+            }
+            DebugCommand::Game(GameDebugCommand::GivePokemon { species, level, moves }) => {
+                match self.debug_give_pokemon(&species, level, moves) {
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Err(e) => DebugResponse::err(e),
+                }
+            }
+            DebugCommand::Game(GameDebugCommand::HealParty) => {
+                self.debug_heal_party();
+                DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::NewGame) => {
+                self.start_intro();
+                DebugResponse::ok_with_data(self.debug_state())
+            }
+            DebugCommand::Game(GameDebugCommand::SetMoney { amount }) => {
+                self.money = amount;
+                DebugResponse::ok()
+            }
+        }
+    }
+}
+
+fn parse_button(name: &str) -> Option<GbButton> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "a" => GbButton::A,
+        "b" => GbButton::B,
+        "start" => GbButton::Start,
+        "select" => GbButton::Select,
+        "up" => GbButton::Up,
+        "down" => GbButton::Down,
+        "left" => GbButton::Left,
+        "right" => GbButton::Right,
+        _ => return None,
+    })
+}
+
+/// Run the command-driven headless debug loop: poll commands, handle them
+/// synchronously, respond, sleep. No frame advances without a driver
+/// command — see the module docs.
+pub fn run_headless_debug(
+    mut game: FireRedGame,
+    port: u16,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (server, handle) = DebugServer::<DebugCommand>::new(port)?;
+    std::thread::spawn(move || server.run());
+    eprintln!("headless debug server listening on port {port}");
+    loop {
+        let commands = handle.poll_commands();
+        if commands.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            continue;
+        }
+        for cmd in commands {
+            let response = game.handle_debug_command(cmd);
+            handle.send_response(response);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Wire-compat guard: every game command parses through the untagged
+    /// wrapper exactly as the Python driver sends it.
+    #[test]
+    fn wire_json_parses_game_commands() {
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"set_money","amount":5}"#)
+            .expect("set_money (struct variant) parses");
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::SetMoney { amount: 5 })));
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"newgame"}"#)
+            .expect("newgame parses");
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::NewGame)));
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"heal_party"}"#)
+            .expect("heal_party parses");
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::HealParty)));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"wait_until","condition":"control_ready","max_frames":600}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::WaitUntil { max_frames: 600, .. })
+        ));
+        let cmd: DebugCommand =
+            serde_json::from_str(r#"{"cmd":"give_pokemon","species":"PIDGEY","level":5}"#)
+                .unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::GivePokemon { level: 5, .. })
+        ));
+        let cmd: DebugCommand =
+            serde_json::from_str(r#"{"cmd":"step_frames","count":40}"#).unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Core(CoreDebugCommand::StepFrames { count: 40 })
+        ));
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"warp","map":"PalletTown","x":3,"y":4}"#)
+            .unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Core(CoreDebugCommand::Warp { x: 3, y: 4, .. })
+        ));
+        assert!(serde_json::from_str::<DebugCommand>(r#"{"cmd":"fly_to_moon"}"#).is_err());
+    }
+}
