@@ -493,12 +493,26 @@ impl GameLoop for TitleScreen {
         }
         self.spawn_timer += 1;
         self.update_embers();
+        if !self.has_save {
+            // No save: START/A goes straight into the new game (the
+            // original never shows a menu without a CONTINUE entry).
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
+                self.game.start_intro();
+                self.started = true;
+            }
+            return;
+        }
         if !self.menu_open {
-            // Original flow: title art + blinking PRESS START. Press A/Start
-            // to open the NEW GAME / CONTINUE menu.
+            // Title art + steady PRESS START. START/A opens the full-screen
+            // CONTINUE/NEW GAME page (decomp Task_TitleScreen menu).
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
                 self.menu_open = true;
+                self.cursor = 0; // CONTINUE preselected
             }
+            return;
+        }
+        if input.is_just_pressed(GbButton::B) {
+            self.menu_open = false;
             return;
         }
         let entries = if self.has_save { 2 } else { 1 };
@@ -506,28 +520,28 @@ impl GameLoop for TitleScreen {
             self.cursor = (self.cursor + 1) % entries;
         }
         if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
-            if self.cursor == 0 || !self.has_save {
-                // NEW GAME: the controls-guide + Pikachu + Oak-speech
-                // cut-scene runs first; the bedroom loads when it ends.
-                self.game.start_intro();
-                self.started = true;
-                return;
-            }
-            // CONTINUE: carry the saved state into the overworld.
-            match std::fs::read_to_string("save.json") {
-                Ok(raw) => match firered_data::SaveState::from_json(&raw) {
-                    Ok(state) => {
-                        self.game.load_save(&state);
-                        self.started = true;
-                    }
+            if self.cursor == 0 {
+                // CONTINUE: carry the saved state into the overworld.
+                match std::fs::read_to_string("save.json") {
+                    Ok(raw) => match firered_data::SaveState::from_json(&raw) {
+                        Ok(state) => {
+                            self.game.load_save(&state);
+                            self.started = true;
+                            return;
+                        }
+                        Err(e) => {
+                            eprintln!("save.json invalid: {e}");
+                        }
+                    },
                     Err(e) => {
-                        eprintln!("save.json invalid: {e}");
+                        eprintln!("save.json unreadable: {e}");
                     }
-                },
-                Err(e) => {
-                    eprintln!("save.json unreadable: {e}");
                 }
             }
+            // NEW GAME (or a failed CONTINUE load): the intro runs first;
+            // the bedroom loads when it ends.
+            self.game.start_intro();
+            self.started = true;
         }
     }
 
@@ -586,22 +600,22 @@ impl GameLoop for TitleScreen {
         }
 
         if self.menu_open {
-            // NEW GAME / CONTINUE menu, centred over the field.
-            let cx = (GBA_SCREEN_WIDTH as usize / 2) as i32;
-            let mut y = 104i32;
-            let mut i = 0usize;
-            if self.cursor == 0 {
-                crate::battle::draw_cursor(fb, cx - 34, y);
-            }
-            crate::battle::draw_text(fb, cx - 20, y, "NEW GAME", Rgba::rgb(0xF8, 0xF8, 0xF8));
-            i += 1;
-            if self.has_save {
-                y += 20;
-                if self.cursor == i {
-                    crate::battle::draw_cursor(fb, cx - 34, y);
-                }
-                crate::battle::draw_text(fb, cx - 20, y, "CONTINUE", Rgba::rgb(0xF8, 0xF8, 0xF8));
-            }
+            // Full-screen menu page, captured from the original: the
+            // CONTINUE page carries the save summary panel, the NEW GAME
+            // page the gray button — selection is the page styling itself.
+            let page = if self.cursor == 0 {
+                include_bytes!("../../../assets/title_menu_continue.bin")
+            } else {
+                include_bytes!("../../../assets/title_menu_new.bin")
+            };
+            blit_rgba(
+                fb,
+                page,
+                GBA_SCREEN_WIDTH as usize,
+                GBA_SCREEN_HEIGHT as usize,
+                0,
+                0,
+            );
         }
     }
 }
