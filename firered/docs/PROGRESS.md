@@ -3,7 +3,7 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M359 片头对照修正：标题静态层 0px 对齐真机）**：359 个里程碑，
+**当前状态（M360 标题菜单页图形化 + 无存档直入新游戏）**：360 个里程碑，
 556 测试全绿（app 425 + data 131，debug-server feature 下 556+1），release
 构建零警告。M356 对照 open-pokered 测试手段落地回归能力：TCP debug server
 （dotzuki 同底座，无头纯命令驱动零空闲漂移；get_state 扩展对话全文/商店
@@ -5701,3 +5701,21 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       2827px(密度相当、相位不同)
   - [x] 回归电池:425+131 全绿、内容回归 6 场景全过、主线里程碑
       m01-m05 通关;证据 docs/regression-m359/
+
+## 里程碑（第三百六十轮：标题菜单页图形化 + 开场流程对齐真机）
+
+- [x] 360. 用户实测反馈两项修正——START 菜单与开场流程对齐真机
+  - [x] 真机菜单考古：CONTINUE 存在时 START 弹**整页图形菜单**
+      （CONTINUE 存档摘要面板 PLAYER/TIME/BADGES + NEW GAME 灰按钮，
+      选择态=页面样式本身，无闪烁箭头）；**无存档时 START 直接进新
+      游戏，不弹菜单**（旧实现总是弹文本菜单，两处皆不符）
+  - [x] 菜单页资源：驱动真机打一次游戏内 SAVE（开场配方→出屋→暂停
+      菜单 BAG↓×2→SAVE→YES，.sav 落盘 56670 字节非空），二次启动捕获
+      两张菜单页烤成 title_menu_continue.bin / title_menu_new.bin；
+      TitleScreen menu_open 整页 blit，Up/Down 切页，A=CONTINUE 读档/
+      NEW GAME 开新档，B 返回标题
+  - [x] 顺带勘误：assets .sav 实为全 0xFF 空文件（M353 "CONTINUE 载回
+      验证"存疑）——空存档本就直接新游戏，此前 probe 全部吻合
+  - [x] 修复过程中构建检查漏报（grep 只看 warning 漏了 error）已纠，
+      双配置构建零警告；556 测试全绿 + 内容回归 + 里程碑全过
+  - [x] save.json 入 .gitignore（用户态不入库）
