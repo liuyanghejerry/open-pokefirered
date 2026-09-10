@@ -1,6 +1,8 @@
 mod battle;
 mod double_battle;
 mod debug_proto;
+#[cfg(feature = "debug-server")]
+mod debug_srv;
 mod game;
 
 use std::path::PathBuf;
@@ -11,7 +13,7 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 use dotzuki_renderer::window::GameLoop;
-use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, LatinFont};
+use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
 use crate::game::FireRedGame;
 
@@ -89,8 +91,15 @@ struct Cli {
     load: Option<String>,
 
     /// With --screenshot --save PATH: write the save file before capturing.
+    /// With --debug-port --save PATH: where the debug `save` command writes.
     #[arg(long)]
     save: Option<String>,
+
+    /// Headless TCP debug server (requires the `debug-server` feature):
+    /// command-driven closed-loop mode for the Python regression harness —
+    /// no frame advances without a driver command. Implies headless.
+    #[arg(long)]
+    debug_port: Option<u16>,
 
     /// With --screenshot: show the Pewter Gym Brock battle menu.
     #[arg(long)]
@@ -187,6 +196,47 @@ fn main() {
         std::process::exit(1);
     }
 
+    #[cfg(feature = "debug-server")]
+    if let Some(port) = cli.debug_port {
+        // Headless command-driven debug mode (M356): build the game, wire
+        // the save target, and hand over to the TCP loop. `--load` boots
+        // from a save file (restart-persistence checks); `--party` seeds
+        // the standard CHARMANDER test lead like the --script mode.
+        let game = if let Some(sp) = &cli.load {
+            crate::game::FireRedGame::load_from_file(std::path::Path::new(sp)).unwrap_or_else(|e| {
+                eprintln!("failed to load {sp}: {e}");
+                std::process::exit(1);
+            })
+        } else {
+            let mut g = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
+                eprintln!("Unknown map '{e}'");
+                std::process::exit(1);
+            });
+            if cli.party {
+                let dex = firered_data::Pokedex::load();
+                g.party.push(firered_data::Mon::new(
+                    &dex,
+                    "CHARMANDER",
+                    5,
+                    &["SCRATCH", "GROWL"],
+                ));
+            }
+            g
+        };
+        let mut game = game;
+        game.debug_save_path = cli.save.as_ref().map(std::path::PathBuf::from);
+        if let Err(e) = debug_srv::run_headless_debug(game, port) {
+            eprintln!("debug server error: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(not(feature = "debug-server"))]
+    if cli.debug_port.is_some() {
+        eprintln!("--debug-port requires building with `--features debug-server`.");
+        std::process::exit(2);
+    }
+
     if let Some(script_path) = &cli.script {
         // Headless scripted replay -> JSONL state trace (M264 debug protocol).
         let script = if script_path == "-" {
@@ -256,6 +306,8 @@ fn main() {
         if cli.title {
             // Headless title-screen render: the same frame the windowed TUI
             // shows at startup, before NEW GAME/CONTINUE is confirmed.
+            // --frames advances the title first (ember particles + blink
+            // phase), so captures can be aligned with the ROM's timeline.
             let game = match FireRedGame::new(&cli.map) {
                 Ok(g) => g,
                 Err(e) => {
@@ -264,6 +316,10 @@ fn main() {
                 }
             };
             let mut ts = TitleScreen::new(game);
+            let input = InputState::new();
+            for _ in 0..cli.frames {
+                ts.update(&input);
+            }
             let mut fb = FrameBuffer::new(
                 RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
                 Rgba::BLACK,
@@ -327,12 +383,98 @@ struct TitleScreen {
     started: bool,
     menu_open: bool,
     frame: u32,
+    /// Title ember particles (Task_FlameSpawner port).
+    rng: u32,
+    spawn_timer: u32,
+    spawn_delay: u32,
+    spawn_offset: u32,
+    embers: Vec<TitleEmber>,
 }
+
+/// One drifting ember on the title screen — the decomp's
+/// SpriteCallback_TitleScreenFlame: fixed-point position (<<4), constant
+/// velocity, ~57-frame life (the flame anim runs 3+6*9 frames).
+#[derive(Clone, Copy)]
+struct TitleEmber {
+    sx: i32,
+    sy: i32,
+    vx: i32,
+    vy: i32,
+    age: u32,
+}
+
+/// Per-frame anim indices of sSpriteAnim_Flame (FIRERED): frame 0 for
+/// 3 frames, then frames 1..9 for 6 frames each.
+const EMBER_ANIM_START: [u32; 10] = [0, 3, 9, 15, 21, 27, 33, 39, 45, 51];
+const EMBER_LIFE: u32 = 57;
+/// sFlameXPositions (title_screen.c) — the 15 follower spawn columns.
+const FLAME_X_POSITIONS: [u32; 15] = [4, 16, 26, 32, 48, 200, 216, 224, 232, 60, 76, 92, 108, 128, 144];
 
 impl TitleScreen {
     fn new(game: FireRedGame) -> Self {
         let has_save = std::path::Path::new("save.json").is_file();
-        Self { game, cursor: 0, has_save, started: false, menu_open: false, frame: 0 }
+        Self {
+            game,
+            cursor: 0,
+            has_save,
+            started: false,
+            menu_open: false,
+            frame: 0,
+            rng: 30840,
+            spawn_timer: 0,
+            spawn_delay: 0,
+            spawn_offset: 0,
+            embers: Vec::new(),
+        }
+    }
+
+    /// TitleScreen_rand: ISO_RANDOMIZE1 LCG, high 16 bits.
+    fn title_rand(&mut self) -> u32 {
+        self.rng = self.rng.wrapping_mul(1103515245).wrapping_add(24691);
+        self.rng >> 16
+    }
+
+    /// Task_FlameSpawner case 1: one spawn burst every `spawn_delay`
+    /// frames (0 on the first call — the decomp's tDelay starts at 0),
+    /// a lead flame at a random column plus 15 followers on the
+    /// sFlameXPositions grid, ~50% of leads suppressed (blank flames).
+    fn spawn_ember_burst(&mut self) {
+        self.title_rand(); // advanced and discarded, as in the decomp
+        self.spawn_delay = 18;
+        let mut vx = (self.title_rand() % 4) as i32 - 2;
+        let mut vy = (self.title_rand() % 8) as i32 - 16;
+        let y = (self.title_rand() % 3 + 116) as i32;
+        let x = (self.title_rand() % 240) as i32;
+        if self.title_rand() % 16 >= 8 {
+            self.embers.push(TitleEmber { sx: x * 16, sy: y * 16, vx, vy, age: 0 });
+        }
+        for &dx in &FLAME_X_POSITIONS {
+            self.embers.push(TitleEmber {
+                sx: (self.spawn_offset as i32 + dx as i32) * 16,
+                sy: y * 16,
+                vx,
+                vy,
+                age: 0,
+            });
+            vx = (self.title_rand() % 4) as i32 - 2;
+            vy = (self.title_rand() % 8) as i32 - 16;
+        }
+        self.spawn_offset = (self.spawn_offset + 1) % 4;
+    }
+
+    /// SpriteCallback_TitleScreenFlame + anim aging.
+    fn update_embers(&mut self) {
+        for e in &mut self.embers {
+            e.age += 1;
+            e.sx -= e.vx;
+            e.sy += e.vy;
+        }
+        self.embers.retain(|e| {
+            e.age < EMBER_LIFE
+                && (e.sx >> 4) >= -8
+                && (e.sy >> 4) >= 16
+                && (e.sy >> 4) <= 200
+        });
     }
 }
 
@@ -345,6 +487,12 @@ impl GameLoop for TitleScreen {
             self.game.update(input);
             return;
         }
+        if self.spawn_timer >= self.spawn_delay {
+            self.spawn_timer = 0;
+            self.spawn_ember_burst();
+        }
+        self.spawn_timer += 1;
+        self.update_embers();
         if !self.menu_open {
             // Original flow: title art + blinking PRESS START. Press A/Start
             // to open the NEW GAME / CONTINUE menu.
@@ -388,8 +536,10 @@ impl GameLoop for TitleScreen {
             self.game.draw(fb);
             return;
         }
-        // Baked title background: teal sky + flower field + orange frame + the
-        // real Charizard box art (240x160 RGBA, opaque).
+        // Baked static title plate: the full original frame (wordmark,
+        // FIRERED VERSION banner, Charizard art, flower field, PRESS START,
+        // copyright bar) median-composited from 9 real ROM frames so no
+        // drifting ember is frozen into it (M359).
         const BG: &[u8] = include_bytes!("../../../assets/title_screen.bin");
         blit_rgba(
             fb,
@@ -400,18 +550,40 @@ impl GameLoop for TitleScreen {
             0,
         );
 
-        // Real FireRed title wordmark (source clip x=3..168, y=3..63) centred
-        // over the sky. Green key (0,255,41) and alpha 0 pixels are dropped.
-        const LOGO: &[u8] = include_bytes!("../../../assets/title_logo.bin");
-        blit_rgba_rect(fb, LOGO, 256, 3, 3, 166, 61, (GBA_SCREEN_WIDTH as usize - 166) / 2, 10);
-
-        // The green "FIRERED VERSION" banner (source clip x=180..250, y=1..38)
-        // sits just below the wordmark, centred and over the sky as in the
-        // original title.
-        blit_rgba_rect(fb, LOGO, 256, 180, 1, 71, 38, (GBA_SCREEN_WIDTH as usize - 71) / 2, 64);
-
-        // Animated flames along the bottom edge (FireRed title effect).
-        draw_flames(fb, self.frame);
+        // Drifting ember particles (the ROM's flame field), drawn over the
+        // plate exactly like the decomp's OBJ layer.
+        const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
+        const S: usize = 16;
+        for e in &self.embers {
+            let (gx, gy) = (e.sx >> 4, e.sy >> 4);
+            let mut fi = 0usize;
+            for (i, start) in EMBER_ANIM_START.iter().enumerate() {
+                if e.age >= *start {
+                    fi = i;
+                }
+            }
+            let base = fi * S * S * 4;
+            for py in 0..S {
+                for px in 0..S {
+                    let si = base + (py * S + px) * 4;
+                    if FL[si + 3] != 0 {
+                        let dx = gx + px as i32;
+                        let dy = gy + py as i32;
+                        if dx >= 0
+                            && dy >= 0
+                            && dx < GBA_SCREEN_WIDTH as i32
+                            && dy < GBA_SCREEN_HEIGHT as i32
+                        {
+                            fb.set_pixel(
+                                dx as u32,
+                                dy as u32,
+                                Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255),
+                            );
+                        }
+                    }
+                }
+            }
+        }
 
         if self.menu_open {
             // NEW GAME / CONTINUE menu, centred over the field.
@@ -430,15 +602,6 @@ impl GameLoop for TitleScreen {
                 }
                 crate::battle::draw_text(fb, cx - 20, y, "CONTINUE", Rgba::rgb(0xF8, 0xF8, 0xF8));
             }
-        } else {
-            // Blinking PRESS START, matching the original title.
-            if (self.frame / 16) % 2 == 0 {
-                let s = "PRESS START";
-                let w = text_width(s);
-                let x = ((GBA_SCREEN_WIDTH as i32 - w) / 2).max(0);
-                crate::battle::draw_text(fb, x, 126, s, Rgba::rgb(0xF8, 0xF8, 0xF8));
-            }
-            draw_copyright(fb, 148);
         }
     }
 }
@@ -458,98 +621,8 @@ fn blit_rgba(fb: &mut FrameBuffer, data: &[u8], w: usize, h: usize, ox: usize, o
 }
 
 /// Copy a w×h crop from an RGBA buffer (row stride `sw`) to (ox,oy), skipping
-/// alpha-0 pixels and the green title-logo key.
-fn blit_rgba_rect(
-    fb: &mut FrameBuffer,
-    data: &[u8],
-    sw: usize,
-    sx: usize,
-    sy: usize,
-    w: usize,
-    h: usize,
-    ox: usize,
-    oy: usize,
-) {
-    for y in 0..h {
-        for x in 0..w {
-            let i = ((sy + y) * sw + (sx + x)) * 4;
-            if data[i + 3] != 0 {
-                if data[i] == 0 && data[i + 1] == 255 && data[i + 2] == 41 {
-                    continue;
-                }
-                let px = ox + x;
-                let py = oy + y;
-                if px < GBA_SCREEN_WIDTH as usize && py < GBA_SCREEN_HEIGHT as usize {
-                    fb.set_pixel(px as u32, py as u32, Rgba::new(data[i], data[i + 1], data[i + 2], 255));
-                }
-            }
-        }
-    }
-}
-
 /// Animated FireRed title flames: a row of 16x16 sprites along the bottom edge,
-/// each cycling through the baked 10-frame strip (assets/title_flames.bin).
-fn draw_flames(fb: &mut FrameBuffer, frame: u32) {
-    const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
-    const S: usize = 16;
-    // Only the yellow->orange flame frames (0..=5); the later green ember frames
-    // read as the wrong colour, so they are skipped.
-    const NF: usize = 6;
-    const XS: [usize; 9] = [6, 32, 58, 84, 110, 136, 162, 188, 214];
-    let y = 138usize;
-    let base = ((frame / 6) as usize) % NF;
-    for (i, &x) in XS.iter().enumerate() {
-        let fi = (base + i) % NF;
-        for py in 0..S {
-            for px in 0..S {
-                let si = ((fi * S * S) + py * S + px) * 4;
-                if FL[si + 3] != 0 {
-                    let gx = x + px;
-                    let gy = y + py;
-                    if gx < GBA_SCREEN_WIDTH as usize && gy < GBA_SCREEN_HEIGHT as usize {
-                        fb.set_pixel(gx as u32, gy as u32, Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255));
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Width in pixels of a string in the game's Latin font (used to centre text).
-fn text_width(s: &str) -> i32 {
-    let mut w = 0i32;
-    for ch in s.chars() {
-        match LatinFont::code(ch as u8) {
-            Some(c) => w += LatinFont::width(c) as i32 + 1,
-            None => w += 8,
-        }
-    }
-    w
-}
-
 /// Bottom-centre "©2004 GAME FREAK inc." line (the © glyph is not in the
-/// Latin set, so it is drawn as a small ring).
-fn draw_copyright(fb: &mut FrameBuffer, y: i32) {
-    let txt = "2004 GAME FREAK inc.";
-    let total = text_width(txt) + 10;
-    let x = ((GBA_SCREEN_WIDTH as i32 - total) / 2).max(0);
-    let ccx = x + 4;
-    let ccy = y + 4;
-    for dy in -3i32..=3 {
-        for dx in -3i32..=3 {
-            let d = dx * dx + dy * dy;
-            if (8..=14).contains(&d) {
-                let px = ccx + dx;
-                let py = ccy + dy;
-                if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
-                    fb.set_pixel(px as u32, py as u32, Rgba::rgb(0xF8, 0xF8, 0xF8));
-                }
-            }
-        }
-    }
-    crate::battle::draw_text(fb, x + 10, y, txt, Rgba::rgb(0xF8, 0xF8, 0xF8));
-}
-
 /// Headless render harness for visual verification.
 fn screenshot(
     path: &PathBuf,

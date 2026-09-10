@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Visual oracle (M358) — pixel-level comparison against the real FireRed
+ROM, modeled on open-pokered's visual-oracle MVP.
+
+The ROM is used as a *rendering oracle only*: the mgba-headless driver
+(tools/mgba/headless.c + visual.lua) boots the ROM, advances fixed input
+scripts and saves PNG frames. There are no memory reads and no save-layout
+offsets — state alignment is by mGBA savestates, captured once during a
+one-time setup drive (the new-game intro), then replayed deterministically.
+
+Scenes (stable, NPC-free):
+  bedroom   post-introom bedroom, player one step below spawn (6,7)
+  house_1f  players house 1F, player mid-room below the stairs
+
+Comparison: both frames are quantized to GBA 5-bit color per channel and
+compared exactly; an offset search (±8 px) separates camera drift from
+real diffs; a bounding box localizes them. Calibration (all must pass for
+the report to be valid): ROM self-comparison = 0, Rust self-comparison = 0,
+an injected 8x8 patch is detected exactly.
+
+Run:
+  python3 scripts/visual_oracle.py --output /tmp/vo-run [--setup-only] [--scenes bedroom,house_1f]
+
+Exit 0 = experiment ran and calibration passed (NOT a parity verdict —
+per-scene diffs live in report.json).
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw
+
+from frlg import ROOT, Game, m01_boot, require
+
+REPO = ROOT.parent
+ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+MGBA_HEADLESS = Path("/tmp/mgba-headless")
+VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
+SCENES = ["bedroom", "house_1f"]
+SETTLE_FRAMES = 30
+# The delayed intro lines ("...played with the NES.") need this dance:
+# page them out with A, close any re-examined box with B, step down to
+# break the NES-facing, land the scene tile.
+ROM_SETUP_TAIL = [
+    "wait 300",
+    *[x for _ in range(30) for x in ("hold A 4", "wait 60")],
+    "hold B 4", "wait 40",
+    "hold B 4", "wait 40",
+    "hold DOWN 18", "wait 60",
+]
+
+
+def quantize5(img):
+    """GBA palettes are 5 bits per channel; quantize both sides so 8-bit
+    rounding differences in our renderer can't fabricate diffs."""
+    return img.point(lambda v: (v >> 3) << 3)
+
+
+def load(path):
+    img = Image.open(path).convert("RGB")
+    require(img.size == (240, 160), f"{path}: expected 240x160, got {img.size}")
+    return quantize5(img)
+
+
+def diff_stats(a, b, max_offset=8):
+    """Exact pixel diff after quantization + translation search. Returns
+    full-frame stats, the best (dx, dy) offset by residual, and the diff
+    bounding box at that offset."""
+    w, h = a.size
+    ab, bb = a.tobytes(), b.tobytes()
+
+    def count(ca, cb):
+        n = 0
+        for i in range(0, len(ca), 3):
+            if ca[i:i + 3] != cb[i:i + 3]:
+                n += 1
+        return n
+
+    total = w * h
+    best = (0, 0, count(ab, bb))
+    offsets = [(0, 0)]
+    for r in range(1, max_offset + 1):
+        offsets += [(r, 0), (-r, 0), (0, r), (0, -r)]
+    for dx, dy in offsets:
+        shifted = b.transform((w, h), Image.AFFINE, (1, 0, dx, 0, 1, dy),
+                              fillcolor=None)
+        n = count(ab, shifted.tobytes())
+        if n < best[2]:
+            best = (dx, dy, n)
+    bx, by, bd = best
+    # bbox at the best offset
+    mask = ImageChops.difference(a, b.transform(
+        (w, h), Image.AFFINE, (1, 0, bx, 0, 1, by), fillcolor=None))
+    bbox = mask.getbbox()
+    return {
+        "diff_pixels": bd,
+        "diff_pct": round(100.0 * bd / total, 4),
+        "best_offset": [bx, by],
+        "bbox": list(bbox) if bbox else None,
+    }
+
+
+def composite(rom_path, ours_path, out_path, stats):
+    rom = Image.open(rom_path).convert("RGB")
+    ours = Image.open(ours_path).convert("RGB")
+    heat = ImageChops.difference(load(rom_path), load(ours_path)).convert("L")
+    panel = Image.new("RGB", (240 * 3 + 20, 160), (24, 24, 24))
+    panel.paste(rom, (0, 0))
+    panel.paste(ours, (250, 0))
+    panel.paste(Image.merge("RGB", (heat, Image.new("L", heat.size, 0),
+                                     Image.new("L", heat.size, 0))), (500, 0))
+    d = ImageDraw.Draw(panel)
+    d.text((4, 2), "ROM", fill=(255, 255, 0))
+    d.text((254, 2), "OURS", fill=(255, 255, 0))
+    d.text((504, 2), f"DIFF {stats['diff_pct']}% off={stats['best_offset']}",
+           fill=(255, 255, 0))
+    panel = panel.resize((panel.width * 2, panel.height * 2), Image.NEAREST)
+    panel.save(out_path)
+
+
+# ── ROM side ────────────────────────────────────────────────────────────
+
+def run_rom_script(work, script_lines, tag, mgba_headless):
+    """One headless mGBA run over `script_lines`; returns its log text."""
+    script = work / f"{tag}.txt"
+    log = work / f"{tag}.log"
+    script.write_text("\n".join(script_lines) + "\n")
+    sidecar = ROOT / "tools" / "mgba" / "visual_script.txt"
+    sidecar.write_text(f"{script}\n{log}\n")
+    proc = subprocess.run(
+        [str(mgba_headless), str(work / "rom.gba"), "visual.lua"],
+        cwd=str(ROOT / "tools" / "mgba"), capture_output=True, text=True,
+        timeout=600)
+    require("script finished" in proc.stdout + proc.stderr,
+            f"rom run {tag} failed: {proc.stderr[-400:]}")
+    return log.read_text()
+
+
+def rom_setup_states(work, shots, mgba):
+    """One-time: drive the new-game intro on the (sav-less) ROM copy and
+    capture the scene savestates. Deterministic bounded replay — if this
+    ever desyncs it fails loudly instead of comparing wrong states."""
+    lines = ["wait 1900", "hold START 8", "wait 90", "hold A 4", "wait 60"]
+    for _ in range(146):
+        lines += ["hold A 4", "wait 40"]
+    lines += ROM_SETUP_TAIL
+    lines += [
+        f"shot {shots / 'setup_bedroom.png'}",
+        "save " + str(work / "states" / "bedroom.ss1"),
+        "wait 300",
+        f"shot {shots / 'setup_bedroom_stability.png'}",
+        # 1F: east to col 11, north to row 2, then a LONG LEFT onto the
+        # stair tile (UP_LEFT_STAIR_WARP carries the player while the
+        # direction is held; a short press enters the tile but never warps),
+        # then the walk-in cutscene settles below the stairs
+        "hold RIGHT 80", "wait 12",
+        "hold UP 80", "wait 12",
+        "hold LEFT 60", "wait 240",
+        "hold DOWN 50", "wait 60",
+        f"shot {shots / 'setup_house_1f.png'}",
+        "save " + str(work / "states" / "house_1f.ss1"),
+    ]
+    return run_rom_script(work, lines, "rom_setup", mgba)
+
+
+def rom_scene(work, shots, scene, mgba):
+    state = work / "states" / f"{scene}.ss1"
+    png = shots / f"rom_{scene}.png"
+    run_rom_script(work, [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "shot " + str(png),
+    ], f"rom_{scene}", mgba)
+    require(png.exists(), f"rom scene {scene}: no screenshot")
+    return png
+
+
+# ── Rust side ───────────────────────────────────────────────────────────
+
+def rust_scenes(work, shots, scenes):
+    """Construct the same logical states through the debug server with
+    real inputs (m01 intro drive), capturing frames at the settled tiles."""
+    pngs = {}
+    g = Game(save_path=work / "ours.json")
+    try:
+        if "bedroom" in scenes:
+            m01_boot(g)
+            require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 6),
+                    f"rust intro end {g.pos()}")
+            g.d.press("down")
+            g.step(18 + SETTLE_FRAMES)
+            require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 7),
+                    f"rust bedroom step {g.pos()}")
+            png = shots / "ours_bedroom.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["bedroom"] = png
+        if "house_1f" in scenes:
+            g.nav_to(10, 7)
+            g.nav_to(10, 3)
+            g.d.press("up")          # onto the stair warp (door-style bump)
+            g.step(180)
+            g.wait("control_ready", 600)
+            require(g.pos()[0] == "PalletTown_PlayersHouse_1F",
+                    f"rust 1F descent {g.pos()}")
+            g.nav_to(10, 5)
+            png = shots / "ours_house_1f.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["house_1f"] = png
+    finally:
+        g.close()
+    return pngs
+
+
+# ── calibration ─────────────────────────────────────────────────────────
+
+def calibrate(work, shots, rom_bedroom_png, ours_bedroom_png, mgba):
+    results = {}
+    # 1. ROM self: replay the same savestate scene — deterministic emu => 0
+    again = shots / "rom_bedroom_again.png"
+    run_rom_script(work, [
+        "load " + str(work / "states" / "bedroom.ss1"),
+        f"wait {SETTLE_FRAMES}",
+        "shot " + str(again),
+    ], "rom_self", mgba)
+    s = diff_stats(load(rom_bedroom_png), load(again))
+    results["rom_self_zero"] = {"diff_pixels": s["diff_pixels"], "ok": s["diff_pixels"] == 0}
+    # 2. Rust self: recapture via a second full intro drive
+    pngs = rust_scenes(work, shots, ["bedroom"])
+    s = diff_stats(load(ours_bedroom_png), load(pngs["bedroom"]))
+    results["ours_self_zero"] = {"diff_pixels": s["diff_pixels"], "ok": s["diff_pixels"] == 0}
+    # 3. Injection: an 8x8 gray patch must be detected exactly (64 px)
+    a = load(rom_bedroom_png)
+    patched = a.copy()
+    for y in range(70, 78):
+        for x in range(100, 108):
+            patched.putpixel((x, y), (248, 248, 248))
+    s = diff_stats(patched, load(rom_bedroom_png))
+    results["injection_detected"] = {"diff_pixels": s["diff_pixels"],
+                                     "ok": s["diff_pixels"] == 64,
+                                     "bbox": s["bbox"]}
+    return results
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--output", type=Path, help="new evidence dir (default /tmp)")
+    ap.add_argument("--scenes", default=",".join(SCENES))
+    ap.add_argument("--mgba", type=Path, default=MGBA_HEADLESS,
+                    help=f"path to mgba-headless binary (build: clang "
+                         f"tools/mgba/headless.c -o {MGBA_HEADLESS} "
+                         f"-I/opt/homebrew/include -L/opt/homebrew/lib -lmgba)")
+    ap.add_argument("--setup-only", action="store_true",
+                    help="only (re)build the ROM savestates, no comparison")
+    args = ap.parse_args()
+
+    mgba = args.mgba
+    require(mgba.exists(), f"missing {mgba} — build with clang "
+                           f"tools/mgba/headless.c -o {mgba} "
+                           f"-I$(brew --prefix)/include "
+                           f"-L$(brew --prefix)/lib -lmgba")
+    require(ROM_SRC.exists(), f"missing ROM {ROM_SRC}")
+
+    scenes = [s for s in args.scenes.split(",") if s]
+    for s in scenes:
+        require(s in SCENES, f"unknown scene {s}")
+
+    output = args.output or Path("/tmp/vo-run")
+    require(not output.exists() or not any(output.iterdir()),
+            "use an empty output directory (evidence is never overwritten)")
+    shots = output / "shots"
+    states = output / "states"
+    shots.mkdir(parents=True, exist_ok=True)
+    states.mkdir(parents=True, exist_ok=True)
+
+    # Isolated ROM copy: no battery file next to it, so the setup drive can
+    # never touch the real-progress .sav that ships in assets/.
+    rom_copy = output / "rom.gba"
+    shutil.copy(ROM_SRC, rom_copy)
+    work = output  # scripts+logs live here; cwd for the sidecar is tools/mgba
+
+    report = {"scenes": scenes, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+    started = time.monotonic()
+
+    if not (states / "bedroom.ss1").exists() or args.setup_only:
+        print("[setup] driving the ROM new-game intro (one-time, ~40s)...",
+              flush=True)
+        log = rom_setup_states(work, shots, mgba)
+        require((states / "house_1f.ss1").exists(), "setup missed a savestate")
+        st = diff_stats(load(shots / "setup_bedroom.png"),
+                        load(shots / "setup_bedroom_stability.png"))
+        report["setup"] = {"stability_diff_pixels": st["diff_pixels"],
+                           "log_tail": log.strip().splitlines()[-3:]}
+        print(f"[setup] done, stability diff {st['diff_pixels']}px", flush=True)
+        if args.setup_only:
+            report["wall_seconds"] = round(time.monotonic() - started, 1)
+            (output / "report.json").write_text(json.dumps(report, indent=2))
+            print(f"Report: {output / 'report.json'}")
+            return 0
+
+    rom_pngs = {s: rom_scene(work, shots, s, mgba) for s in scenes}
+    ours_pngs = rust_scenes(work, shots, scenes)
+
+    report["comparisons"] = {}
+    for s in scenes:
+        st = diff_stats(load(rom_pngs[s]), load(ours_pngs[s]))
+        composite(rom_pngs[s], ours_pngs[s], shots / f"cmp_{s}.png", st)
+        st["verdict"] = "pass" if st["diff_pct"] <= 0.5 and st["best_offset"] == [0, 0] else "needs_review"
+        report["comparisons"][s] = st
+        print(f"[compare] {s}: {st['diff_pct']}% "
+              f"({st['diff_pixels']}px) offset={st['best_offset']} "
+              f"bbox={st['bbox']} -> {st['verdict']}", flush=True)
+
+    print("[calibration] running...", flush=True)
+    report["calibration"] = calibrate(work, shots, rom_pngs["bedroom"],
+                                      ours_pngs["bedroom"], mgba)
+    report["calibration_ok"] = all(v.get("ok") for v in report["calibration"].values())
+    report["wall_seconds"] = round(time.monotonic() - started, 1)
+    (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"Report: {output / 'report.json'}")
+    return 0 if report["calibration_ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

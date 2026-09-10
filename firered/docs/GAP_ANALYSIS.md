@@ -211,6 +211,17 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 
 ## 7. 审计附注
 
+- M356 内容回归探针发现 Route1 职员赠药链缺失;**M357 已修复**——
+  game.rs 按 `Route1_EventScript_MartClerk` 语义落地:FLAG_GOT_POTION_ON_ROUTE_1
+  （remake 旗标 got_potion_on_route1）一次赠 POTION、首次对话播放推销词、
+  重复给 Text_ComeSeeUsIfYouNeedPokeBalls、旗标入存档;decomp 的
+  checkitemspace 满包分支在本重制版不可达（背包无容量,已记录偏差）,
+  Text_ObtainedTheX/PutPotionAway 折叠为 notice 横幅。探针毕业为正式
+  回归场景 `route1-clerk-sample-potion`;单元测试
+  route1_clerk_gifts_sample_potion_once 钉住全链。同轮核实:PalletTown
+  (10,8) 的 script 0x0 占位对象即 decomp LOCALID_PALLET_PROF_OAK
+  （同位、FACE_UP）,忠实还原非缺陷。
+
 - 两域代理对"FRLG 训练师战是否有经验 ×1.5"结论冲突，经人工读 `battle_script_commands.c` Cmd_getexp（case 2 末段 `if (gBattleTypeFlags & BATTLE_TYPE_TRAINER) gBattleMoveDamage = (gBattleMoveDamage * 150) / 100;`）裁决：**有**，且同段证实参与经验平分（viaSentIn）、EXP SHARE 加算、LUCKY_EGG ×1.5、交换宠 ×1.5。
 - "FRLG 无种植/无 RTC/无索道/无 battle tower 内容/Gen3 遗传 3 条 IV"等易错点均经反编译源码直接核实，不再以印象为准。
 - 本文档为纯审计产物；后续每补齐一项，建议在对应域表格打勾并在 PROGRESS 记轮次。

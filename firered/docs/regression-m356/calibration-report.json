@@ -1,0 +1,17 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "5fda11bae054e11c00ffcc5e670e23d23af3365d",
+  "calibration": true,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 0.295,
+  "results": [
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "fail",
+      "error": "AssertionError: expected 2 POTION, bag ['POTIONx1']",
+      "wall_seconds": 0.257
+    }
+  ]
+}

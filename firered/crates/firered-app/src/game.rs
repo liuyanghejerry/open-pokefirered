@@ -2029,6 +2029,19 @@ pub struct FireRedGame {
     /// When false, skip pass 3 (top layers over the player) — debug aid for
     /// verifying the walk-behind compositing.
     pub overlay_top: bool,
+    /// Debug-server input queue (press / press_sequence): one queued
+    /// button is consumed per stepped frame, alternating with an
+    /// all-released frame so every queued button reads as its own tap
+    /// (rising edge) — consecutive press frames would read as a hold.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) debug_inputs: Vec<GbButton>,
+    /// True while the previous debug-stepped frame pressed a queued
+    /// button: the next frame must release before the next button.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) debug_pressing: bool,
+    /// Where the debug server's `save` command writes (None = save errors).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) debug_save_path: Option<std::path::PathBuf>,
 }
 
 impl FireRedGame {
@@ -2177,6 +2190,9 @@ impl FireRedGame {
             show_debug: false,
             overlay_top: true,
             intro: None,
+            debug_inputs: Vec::new(),
+            debug_pressing: false,
+            debug_save_path: None,
         };
         game.center_camera();
         game.camera.update(0.0);
@@ -2364,6 +2380,221 @@ impl FireRedGame {
             });
         }
         v
+    }
+
+    // ── debug-server observation helpers (server-only; never in traces) ──
+
+    /// Debug position (server `get_position`): map name + rom map id +
+    /// tile + facing, avoiding cross-module access to private fields.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_position(&self) -> serde_json::Value {
+        use serde_json::json;
+        let (x, y) = self.actor.tile();
+        json!({
+            "map": self.map.name(),
+            "mid": firered_data::rom_maps::map_id_of(self.map.name()),
+            "x": x,
+            "y": y,
+            "facing": format!("{:?}", self.actor.facing()).to_lowercase(),
+        })
+    }
+
+    /// Whether a dialogue box is open (server skip_dialogue gate).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_dialogue_open(&self) -> bool {
+        self.dialogue.is_some()
+    }
+
+    /// The server's `get_state`: the cross-engine [`Self::debug_state`]
+    /// schema plus server-only extras (dialogue/shop text) that traces
+    /// deliberately omit.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_server_state(&self) -> serde_json::Value {
+        use serde_json::json;
+        let mut v = self.debug_state();
+        let obj = v.as_object_mut().expect("debug_state is an object");
+        if let Some(d) = &self.dialogue {
+            let full: Vec<String> = d
+                .pages
+                .iter()
+                .map(|p| p.iter().cloned().collect::<Vec<_>>().join(" "))
+                .collect();
+            obj.insert("dtext".into(), json!(full));
+            obj.insert("dpage".into(), json!(d.page));
+            obj.insert("dready".into(), json!(d.finished_page()));
+        }
+        if let Some(s) = &self.shop {
+            obj.insert(
+                "shop".into(),
+                json!({
+                    "stock": s.stock,
+                    "cursor": s.cursor,
+                    "message": s.message,
+                    "coin": s.coin,
+                    "sell": s.sell,
+                }),
+            );
+        }
+        if let Some(i) = &self.intro {
+            if let Some(ne) = &i.name_entry {
+                obj.insert("name".into(), json!({ "name": ne.name, "rival": ne.rival }));
+            }
+        }
+        if let Some(n) = &self.notice {
+            obj.insert("notice".into(), json!(n));
+        }
+        obj.insert("pname".into(), json!(self.player_name));
+        obj.insert("rname".into(), json!(self.rival_name));
+        v
+    }
+
+    /// Rich per-NPC observation for the debug server (script identity is
+    /// the object-event script label — the pickup/defeat key).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_npc_snapshot(&self) -> serde_json::Value {
+        use serde_json::json;
+        let dir = |d: Direction| match d {
+            Direction::Down => "down",
+            Direction::Up => "up",
+            Direction::Left => "left",
+            Direction::Right => "right",
+        };
+        json!(self
+            .npcs
+            .iter()
+            .map(|n| json!({
+                "script": n.script,
+                "sprite": n.sprite_name,
+                "x": n.tile().0,
+                "y": n.tile().1,
+                "facing": dir(n.facing),
+                "text": n.text,
+                "item": n.item,
+                "trainer": n.trainer_id,
+                "trainer_type": n.trainer_type,
+                "sight": n.sight,
+                "nurse": n.is_nurse,
+                "clerk": n.is_clerk,
+                "mart": n.mart_label,
+                "gym_leader": n.is_gym_leader,
+            }))
+            .collect::<Vec<_>>())
+    }
+
+    /// Walkability grid for out-of-process BFS navigation: one char per
+    /// tile. `#` solid, `.` walkable, `g` tall grass (encounter table 1),
+    /// `w` warp-behavior tile, `a` arrow warp, `l` ledge, `i` ice,
+    /// `~` deep water. NPC occupancy is NOT marked (they wander; the
+    /// driver re-checks at interaction time).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_map_snapshot(&self) -> serde_json::Value {
+        use serde_json::json;
+        let w = self.map.map_width() as i32;
+        let h = self.map.map_height() as i32;
+        let mut rows: Vec<String> = Vec::with_capacity(h as usize);
+        for y in 0..h {
+            let mut row = String::with_capacity(w as usize);
+            for x in 0..w {
+                let b = self.map.behavior_at(x, y);
+                let ch = if self.map.is_blocked(x, y) {
+                    '#'
+                } else if (0x30..=0x33).contains(&b) {
+                    'l'
+                } else if is_standing_warp(b) || b == MB_WARP_DOOR || b == MB_CAVE_DOOR {
+                    'w'
+                } else if matches!(b, 0x62..=0x65) {
+                    'a'
+                } else if b == MB_ICE {
+                    'i'
+                } else if b == MB_DEEP_WATER {
+                    '~'
+                } else if self.map.encounter_type_at(x, y) == 1 {
+                    'g'
+                } else {
+                    '.'
+                };
+                row.push(ch);
+            }
+            rows.push(row);
+        }
+        json!({
+            "map": self.map.name(),
+            "w": w,
+            "h": h,
+            "grid": rows,
+            "warps": self.events.warps.iter().map(|wp| json!({
+                "x": wp.x, "y": wp.y, "dest": wp.dest_map_name,
+            })).collect::<Vec<_>>(),
+        })
+    }
+
+    /// Debug warp: switch to `map` and place the player at `(x, y)` —
+    /// the server-side counterpart of `enter_map` with validation.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_warp_to(&mut self, map: &str, x: i32, y: i32) -> Result<(), String> {
+        let m = self
+            .registry
+            .find(map)
+            .ok_or_else(|| format!("unknown map '{map}'"))?;
+        if x < 0 || y < 0 || x >= m.map_width() as i32 || y >= m.map_height() as i32 {
+            return Err(format!("({x},{y}) out of bounds for {map} {}x{}", m.map_width(), m.map_height()));
+        }
+        // Drop transient screens first: a warp out of a dialogue/menu
+        // leaves them pointing at stale state.
+        self.dialogue = None;
+        self.menu = None;
+        self.shop = None;
+        self.warp_anim = None;
+        self.encounter_intro = None;
+        self.sight_anim = None;
+        self.fade_level = 0.0;
+        self.enter_map(map, x, y);
+        self.center_camera();
+        self.camera.update(0.0);
+        Ok(())
+    }
+
+    /// Debug give-mon: builds with the species' last four level-up moves
+    /// at `level` (LevelUpLearnset table order) when moves are omitted.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_give_pokemon(
+        &mut self,
+        species: &str,
+        level: u8,
+        moves: Option<Vec<String>>,
+    ) -> Result<(), String> {
+        if self.pokedex.national_no(species).is_none() {
+            return Err(format!("unknown species '{species}'"));
+        }
+        let owned: Vec<String> = match moves {
+            Some(m) => m,
+            None => {
+                let growth = firered_data::Growth::load();
+                let learned: Vec<String> = growth
+                    .moves_at_level(species, level)
+                    .into_iter()
+                    .map(String::from)
+                    .collect();
+                let start = learned.len().saturating_sub(4);
+                learned[start..].to_vec()
+            }
+        };
+        if owned.is_empty() {
+            return Err(format!("no moves derivable for {species} Lv{level}"));
+        }
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        let mon = Mon::new(&self.pokedex, species, level, &refs);
+        self.party.push(mon);
+        Ok(())
+    }
+
+    /// Debug party heal: full HP + status clear (Poké Center semantics).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_heal_party(&mut self) {
+        for m in &mut self.party {
+            m.hp = m.max_hp;
+            m.status = None;
+        }
     }
 
     /// Snapshot the playable state for persistence.
@@ -9273,6 +9504,51 @@ mod tests {
             g2.party.iter().all(|m| m.species == "CHARMANDER") || g2.party.is_empty(),
             "no second starter"
         );
+    }
+
+    /// Route 1 mart clerk (FRLG Route1_EventScript_MartClerk): the sample
+    /// POTION exactly once (FLAG_GOT_POTION_ON_ROUTE_1), the pitch on the
+    /// granting talk, Text_ComeSeeUsIfYouNeedPokeBalls on repeats.
+    #[test]
+    fn route1_clerk_gifts_sample_potion_once() {
+        let mut g = fresh_game("Route1", 6, 29);
+        press(&mut g, GbButton::Up); // face the clerk at (6,28)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("POTION"), 1, "sample POTION granted");
+        assert!(
+            g.story_flags.iter().any(|f| f == "got_potion_on_route1"),
+            "gift flag set"
+        );
+        assert_eq!(g.notice.as_deref(), Some("Obtained the POTION!"));
+        let pitch = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(pitch.contains("give you a sample"), "{pitch}");
+
+        // Page the pitch closed, then talk again: post-gift text, no dup.
+        for _ in 0..30 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("POTION"), 1, "sample must not duplicate");
+        let repeat = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(repeat.contains("POKé BALLS"), "{repeat}");
+
+        // The flag rides the save: a reloaded game still refuses a dup.
+        let state = g.to_save();
+        let mut g2 = FireRedGame::new("Route1").unwrap();
+        g2.teleport(6, 29);
+        g2.load_save(&state);
+        assert_eq!(g2.bag.count("POTION"), 1);
+        press(&mut g2, GbButton::Up);
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("POTION"), 1, "no dup after reload");
+        assert!(g2
+            .dialogue
+            .as_ref()
+            .map(|d| d.text().contains("POKé BALLS"))
+            .unwrap_or(false));
     }
 
     /// Oak's grass intercept: heading up Pallet Town's north exit with no
@@ -17393,6 +17669,30 @@ impl GameLoop for FireRedGame {
                         self.notice = Some("Obtained SUPER ROD!".into());
                     } else if let Some(text) = self.npcs[i].text.clone() {
                         self.dialogue = Some(Dialogue::new(&text));
+                    }
+                    return;
+                }
+                // Route 1 mart clerk (FRLG Route1_EventScript_MartClerk):
+                // the sample POTION, once per save under
+                // FLAG_GOT_POTION_ON_ROUTE_1 — first talk plays the pitch
+                // (ending "Here you go!") and hands the item over, repeats
+                // get Text_ComeSeeUsIfYouNeedPokeBalls. The decomp's
+                // checkitemspace bag-full branch is unreachable here: this
+                // remake's bag has no capacity (recorded GAP deviation).
+                // Text_ObtainedTheX + Text_PutPotionAway fold into the
+                // standard notice banner, same as ground-item pickups.
+                if self.npcs[i].script == "Route1_EventScript_MartClerk" {
+                    if self.story_flags.iter().any(|f| f == "got_potion_on_route1") {
+                        self.dialogue = Some(Dialogue::new(
+                            "Please come see us if you need\\nPOKé BALLS for catching POKéMON.",
+                        ));
+                    } else {
+                        self.bag.add("POTION", 1);
+                        self.story_flags.push("got_potion_on_route1".into());
+                        self.notice = Some("Obtained the POTION!".into());
+                        if let Some(text) = self.npcs[i].text.clone() {
+                            self.dialogue = Some(Dialogue::new(&text));
+                        }
                     }
                     return;
                 }

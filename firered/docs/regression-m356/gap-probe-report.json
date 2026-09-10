@@ -1,0 +1,17 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "5fda11bae054e11c00ffcc5e670e23d23af3365d",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 0.354,
+  "results": [
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "fail",
+      "error": "AssertionError: GAP: clerk sample POTION missing (bag [])",
+      "wall_seconds": 0.316
+    }
+  ]
+}

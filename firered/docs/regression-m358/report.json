@@ -1,0 +1,59 @@
+{
+  "scenes": [
+    "bedroom",
+    "house_1f"
+  ],
+  "started": "2026-09-10 02:52:28",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=11769 wait 60",
+      "f=11770 shot /tmp/vo-run2/shots/setup_house_1f.png",
+      "f=11770 save /tmp/vo-run2/states/house_1f.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "house_1f": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 8.2
+}

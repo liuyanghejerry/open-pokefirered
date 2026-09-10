@@ -3,8 +3,23 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M355 招式效果 198/198 闭环）**：355 个里程碑，
-555 测试全绿（app 424 + data 131），release 构建零警告。全面差距审计见
+**当前状态（M359 片头对照修正：标题静态层 0px 对齐真机）**：359 个里程碑，
+556 测试全绿（app 425 + data 131，debug-server feature 下 556+1），release
+构建零警告。M356 对照 open-pokered 测试手段落地回归能力：TCP debug server
+（dotzuki 同底座，无头纯命令驱动零空闲漂移；get_state 扩展对话全文/商店
+货单/NPC 脚本身份、get_map 逐格 walkability 网格、wait_until 同步条件步进、
+give_pokemon/heal_party/set_money/newgame/capture_frame；排队按键 press/
+release 交替呈独立上升沿）+ 闭环 Python 驱动（scripts/，BFS 避草/NPC 避让/
+拒走学习/段后重定位，battle_loop 真实 A 连打）+ 内容回归 5 场景（oracle
+挂 pret/pokefirered 固定源 SHA-256、真实输入交互、证据目录不可覆盖、
+--calibrate 校准失败语义）：3 轮 15/15 通过 5.5s——NPC 对话/告示牌逐词、
+道具球一次性+存档重启不复现、栈合并拾取、商店 300₽ 扣钱与 Not enough
+money! 拒绝；主线里程碑通关基线 m01-m05（开场演出→命名 RED/BLUE→大木
+拦截原文断言→CHARMANDER→桌台对手战→妈妈治疗→Route1 野战带穿越（白灭
+重试 ≤4）→常磐→包裹场景→交付得图鉴+五球）：3/3 通过每次 ~7.8s。M357 修复 Route1
+职员赠药缺口（探针毕业为正式场景）；修复 2 个 icons 测试 rustc 1.95 下 include_bytes! 指针断言
+脆弱（优化器复制常量，改字节相等）。文档 docs/TEST_REGRESSION.md，证据
+docs/regression-m356/。此前 M355：招式效果域 198/198 全量闭环。全面差距审计见
 docs/GAP_ANALYSIS.md（M292）：P0 六项 + P1 六项 + P2 三圣兽/EV性格/
 Fly区域图/Diploma/VS Seeker/AI/野外技包/FameChecker/TeachyTV/邮件 已闭环；
 M311 补 personality 真随机——野生（GenerateWildMon 目标性格重摇）/赠宠
@@ -5583,3 +5598,106 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   - [x] 后续继续方向建议（按价值排序）：① 招式 UNKNOWN 效果摸底
       与高价值接线（SELF_STATUS/REST 类）② 地图 BG 事件未覆盖
       项专项审计 ③ 开场剧情/新游戏引导（大系统,需独立规划）
+
+## 里程碑（第三百五十六轮：测试回归体系——debug server + 内容回归 + 通关基线）
+
+- [x] 356. 参考 open-pokered 测试手段,提升回归与问题发现能力
+  - [x] TCP debug server（`debug-server` feature,`debug_srv.rs`）:
+      dotzuki_app::debug_server 同底座;无头模式**纯命令驱动**（无命令不
+      推帧,空闲零漂移）;核心命令集 + 游戏扩展（wait_until 同步条件步进/
+      skip_dialogue 交替 A 沿/give_pokemon learnset 末4招/heal_party/
+      set_money/newgame/capture_frame/get_map 逐格网格）;get_state 叠加
+      server-only 键（对话全文 dtext/商店货单/玩家名）,跨引擎 trace schema
+      不动;排队按键 press/release 交替=独立上升沿;wire 格式单测钉住
+      （顺带修 serde rename: NewGame→new_game 陷阱）
+  - [x] Python 闭环驱动 `scripts/`（stdlib only）:DebugClient 重连容错;
+      Game 会话（进程管理/协议 jsonl 落盘）;BFS 导航（walkability 单一
+      真源=Rust 碰撞,避草慢车道、NPC 占位避让、拒走格子学习、放宽梯队、
+      段后重定位）;battle_loop 真实 A 连打;白灭按"经验保留"重试
+  - [x] 内容回归 5 场景 + 2 探针（oracle=pret/pokefirered 固定源
+      scripts.inc/text.inc/items.json,SHA-256 运行时校验;输出目录必须为
+      空;protocol.jsonl/observations/play.json/report.json 全证据）:
+      NPC 对话/告示牌逐词比对、道具球一次性+图重进+存档重启不复现、
+      ETHER 栈合并拾取、商店 POTION 300₽ 扣钱/Not enough money! 拒绝/B
+      退出;**3 轮 15/15 通过 5.5s**;--calibrate 错误预期必须失败(退出 1)
+  - [x] 主线里程碑通关基线 `playthrough_frlg.py` m01-m05:开场演出(操作
+      说明/皮卡丘/大木/RED·BLUE 命名 ↓×4→→A END 配方)→卧室→大木拦截
+      (原文断言)→实验室→CHARMANDER→桌台对手战(battle_loop)→妈妈治疗→
+      Route1 野战带穿越(白灭重试 ≤4,经验保留越打越强)→常磐到达→商店
+      包裹场景→返程交付→POKéDEX+五球逐项断言;**3/3 通过每次 ~7.8s**
+  - [x] 发现与修复:Route1 职员赠药 POTION 缺失(decomp
+      FLAG_GOT_POTION_ON_ROUTE_1 链未实现,探针 --probes 预期失败,证据
+      归档);icons.rs 两个 M348/M350 测试改字节相等(rustc 1.95 优化器
+      复制 include_bytes! 常量致 ptr::eq 断言失败——555 基线恢复全绿)
+  - [x] 文档:docs/TEST_REGRESSION.md(方法论/运行/边界),证据
+      docs/regression-m356/;GAP_ANALYSIS 增补审计附注
+
+## 里程碑（第三百五十七轮：Route1 职员赠药链修复——M356 探针首个产出）
+
+- [x] 357. 按 decomp 语义实现 Route1_EventScript_MartClerk 赠药链
+  - [x] game.rs NPC 交互特判（钓竿兄弟同款模式）:旗标
+      got_potion_on_route1（FLAG_GOT_POTION_ON_ROUTE_1）一次赠 POTION ×1;
+      首次对话播放推销词（…"I'll give you a sample. Here you go!"）+
+      notice "Obtained the POTION!"（Text_ObtainedTheX/PutPotionAway 折叠,
+      与地面道具 pick_up_item 语义一致）;重复对话给
+      Text_ComeSeeUsIfYouNeedPokeBalls 原文;旗标入存档,重启不复现
+  - [x] 记录偏差:decomp checkitemspace 满包分支不可达（本重制版背包无
+      容量上限,GAP 既有记录）;单位测试
+      route1_clerk_gifts_sample_potion_once 钉住赠一次/重复话术/存档重启
+      三段（425→426 app 测试）
+  - [x] 回归场景毕业:route1-clerk-sample-potion 从 --probes 预期失败转
+      正式套件——追位交互（WANDER_UP_AND_DOWN ±1 游走,按实时 NPC 位置
+      导航贴位+朝向）、推销词/notice 断言、重复无复得、存档重启不复得;
+      6 场景 × 3 轮 **18/18 通过 8.9s**
+  - [x] 驱动防呆:frlg.py ensure_binary()——crate 源码新于二进制时自动
+      cargo build（杜绝"跑旧二进制测新代码"的假象,本轮实测踩过一次）
+  - [x] 同轮核实非缺陷:PalletTown (10,8) script 0x0 占位对象=decomp
+      LOCALID_PALLET_PROF_OAK（同坐标 FACE_UP）,占位阻挡忠实还原
+  - [x] 文档:GAP_ANALYSIS 审计附注改"已修复";TEST_REGRESSION 场景表
+      更新;证据 docs/regression-m357/
+
+## 里程碑（第三百五十八轮：视觉 oracle——原版 ROM 像素级对照）
+
+- [x] 358. 参考 open-pokered visual-oracle MVP 建设视觉回归,替代高成本的
+      M351 真机 trace 对比(Lua 状态快照/SaveBlock 偏移/双转录校验全部弃用)
+  - [x] ROM 侧出帧器:tools/mgba/visual.lua——headless.c 同底座,命令子集
+      (tap/press/release/hold/wait/shot)+ savestate save/load,**零内存
+      读取**;状态对齐 = 一次性开场驱动后存 savestate,日常"载 state→定
+      帧截图",确定性 0 漂移
+  - [x] scripts/visual_oracle.py:双场景(bedroom/house_1f)全流程——ROM
+      隔离副本(绝不动 assets .sav)、setup 自动重建、Rust 侧 debug server
+      构造同逻辑状态、5-bit 量化精确比、±8px 平移搜索、diff bbox、
+      合成图(ROM|OURS|DIFF);校准三件套(ROM 自比 0/Rust 自比 0/注入
+      8×8 精确检出 64px),校准不过退出 1
+  - [x] 实测(两轮独立复跑):**bedroom 0.00%(0px)、house_1f 0.00%(0px),
+      偏移 [0,0],校准 3/3,全流程 8.2s**——渲染管线(图块/调色板/玩家
+      精灵/相机)在与真机可比场景内像素级一致
+  - [x] 配方考古(记录于 TEST_REGRESSION §5.1):标题自动循环窗口、开场
+      台词 A 奇偶重开陷阱(B 关+走步断朝向)、楼梯 UP_LEFT_STAIR_WARP 须
+      长按 LEFT 拖带才触发;.sav 无头挂载失效(START 直入新游戏,与 M353
+      行为不一致)挂账待归因,CONTINUE 场景暂缓
+  - [x] 文档:TEST_REGRESSION §5(视觉 oracle)+ 证据
+      docs/regression-m358/(report+双合成图)
+
+## 里程碑（第三百五十九轮：片头(标题画面)对照与修正——视觉 oracle 首个修正产出）
+
+- [x] 359. 标题画面接入视觉 oracle 并修正静态层差异
+  - [x] 真机测量:标题动画 = 全宽余烬粒子场(y57-135 持续漂移)+常显
+      PRESS START(59px 级微光,无闪烁);旧实现的 166px wordmark 裁剪/
+      居中横幅/16 帧自造闪烁/y148 版权行全部与真机不符
+  - [x] 静态层修正:9 帧(间隔 24 帧错开余烬)逐像素中位数烤成完整
+      静态板替换 title_screen.bin——wordmark 近全宽、FIRERED VERSION
+      横幅、Charizard、PRESS START、红底版权条全部像素级归位;删除
+      draw_flames 旧贴条/blit_rgba_rect/text_width/draw_copyright 死代码,
+      release 零警告
+  - [x] 动态层移植:Task_FlameSpawner 余烬粒子系统按反编译落地
+      (ISO_RANDOMIZE1 LCG seed 30840、18 帧一组 16 粒、首粒 50% 空焰、
+      15 个 sFlameXPositions 跟随粒、vx/vy 公式、固定点积分、
+      3+6×9=57 帧动画寿命、出场销毁);--screenshot --title --frames N
+      支持标题帧推进捕获
+  - [x] scripts/title_compare.py:双层级判定——静态层(上带 y<56、
+      下带 y≥110)门禁 0px;余烬带(56..114)混沌相位只报告不门禁
+      (pokered 原则)。实测:**静态 0px ×2 带,verdict pass**,余烬带
+      2827px(密度相当、相位不同)
+  - [x] 回归电池:425+131 全绿、内容回归 6 场景全过、主线里程碑
+      m01-m05 通关;证据 docs/regression-m359/
