@@ -5719,3 +5719,48 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   - [x] 修复过程中构建检查漏报（grep 只看 warning 漏了 error）已纠，
       双配置构建零警告；556 测试全绿 + 内容回归 + 里程碑全过
   - [x] save.json 入 .gitignore（用户态不入库）
+
+## 里程碑（第三百六十一轮：走路 sprite 节奏 + 进门动画对齐原作）
+
+- [x] 361. 用户实测反馈两项修正——走路动画节奏与进门 cutscene 对齐 decomp
+  - [x] 走路节奏重写（event_object_movement.c InitWalk* +
+      SetStepAnimHandleAlternation）：旧实现用引擎通用 walk_frame
+      （ANIM_PHASE=4 帧换腿、移动中永不见站姿帧）；原作是每 16 帧步
+      [步帧 ×8][站姿 ×8]（sAnim_Go* = FRAME(step,8), FRAME(still,8)），
+      跨步换腿（StepAnimTable animPos {1,3,0,2}），停止回站姿且再走重领
+      腿（face anim 重置相位）。player_frame 改按像素进度取帧（步前程
+      = 步帧），walk_parity 逐完成步翻转、idle grace 归零；奔跑/骑车
+      同一几何规则自动适配（8 帧步/4 帧 dwell）
+  - [x] 进门 cutscene 补齐门 tile 动画（field_door.c）：提取
+      sDoorGraphics 全 32 门 → assets/door_anims/（3 帧竖排索引 PNG +
+      每门 8 项副 tileset 调色板槽），convert.py 新 extract_door_anims +
+      write_door_gen（doors_gen.rs，camel→snake 含数字分词 Sevii123）
+  - [x] game.rs 渲染 door_anim_frame：stage0 开门（闭×4f→三开帧×4f）、
+      stage1 走入全开（MOVEMENT_ACTION_WALK_NORMAL_UP 步帧 [5×8][1×8]）、
+      stage2 关门（2,1,0,闭）+ 玩家隐藏、stage3/4 淡出换图淡入；动画期
+      间抑制门 tile 双 pass 静态绘制，overlay 画在地图上/精灵下；未注册
+      metatile（洞门等）按 GetDoorGraphics==NULL 跳过动画（与原作一致）；
+      stage 观测帧域 0..=15（advance 内 >=16 同帧切换）
+  - [x] 测试 +3：walk_anim_frlg_rhythm（33 帧步态序列 + 停步重领腿）、
+      door_warp_anim_sequence（Pallet 门 0x2A3 查表 + 开/走/关三段
+      overlay 序列 + 走入步帧）、door_anim_lookup_matches_decomp_table
+      （1x1/1x2 几何 + 未注册拒绝）；427+132 全绿
+  - [x] headless 截图验证：--hold up --frames 5/10/16/20/40/47 全过程
+      （闭→半开→全开→走入→关门→隐藏）逐帧核对;屋内落地正常
+
+## 里程碑（第三百六十二轮：NPC 行走动画）
+
+- [x] 362. NPC 行走渲染补齐——与玩家同一套 FRLG 节奏（用户实测反馈）
+  - [x] Npc.anim_frame（逐帧翻转、从未被渲染消费）替换为 walk_parity：
+      到达翻转（视线接近链跨格换腿）、自站立起步归零（游走/路线单格步
+      永远领腿 A，对应 face anim 重置相位）；SightAnim 创建时归零
+  - [x] draw_npcs 改走 npc_frame（复用 facing_frames + 玩家同款几何规则:
+      步前程步帧/后半站姿帧），删除冗余 npc_idle_frame
+  - [x] 测试 +2：sight_approach_walk_anim_alternates_legs（Calvin 视线链
+      [步×9][站×7]——赋目标在 tick 后，赋值当帧即画步帧，与原作
+      SeekSpriteAnim 一致）、npc_walk_from_standing_leads_with_leg_a
+      （单格步 [步×8][站×8] 与玩家时序完全一致）；429+132 全绿
+  - [x] 可视验证：headless 截图逐帧扫帧（PalletTown SignLady 完整步）
+      确认 [迈步姿态×8 滑动][并腿姿态×8 滑动]——附注：capture_frame 在
+      StepFrames 驱动下渲染滞后帧、ImageChops.getbbox 对含透明像素的
+      RGBA 差分不可靠，逐像素比对才可信

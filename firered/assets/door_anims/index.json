@@ -1,0 +1,580 @@
+{
+ "doors": [
+  {
+   "metatile_id": 61,
+   "label": "METATILE_General_Door",
+   "file": "general.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "metatile_id": 98,
+   "label": "METATILE_General_SlidingSingleDoor",
+   "file": "sliding_single.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 347,
+   "label": "METATILE_General_SlidingDoubleDoor",
+   "file": "sliding_double.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 675,
+   "label": "METATILE_PalletTown_Door",
+   "file": "pallet.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 684,
+   "label": "METATILE_PalletTown_OaksLabDoor",
+   "file": "oaks_lab.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ]
+  },
+  {
+   "metatile_id": 665,
+   "label": "METATILE_ViridianCity_Door",
+   "file": "viridian.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 718,
+   "label": "METATILE_PewterCity_Door",
+   "file": "pewter.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 644,
+   "label": "METATILE_SaffronCity_Door",
+   "file": "saffron.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 700,
+   "label": "METATILE_SaffronCity_SilphCoDoor",
+   "file": "silph_co.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 664,
+   "label": "METATILE_CeruleanCity_Door",
+   "file": "cerulean.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12
+   ]
+  },
+  {
+   "metatile_id": 674,
+   "label": "METATILE_LavenderTown_Door",
+   "file": "lavender.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "metatile_id": 670,
+   "label": "METATILE_VermilionCity_Door",
+   "file": "vermilion.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "metatile_id": 737,
+   "label": "METATILE_VermilionCity_SSAnneWarp",
+   "file": "pokemon_fan_club.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "metatile_id": 660,
+   "label": "METATILE_CeladonCity_DeptStoreDoor",
+   "file": "dept_store.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 703,
+   "label": "METATILE_FuchsiaCity_Door",
+   "file": "fuchsia.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 722,
+   "label": "METATILE_FuchsiaCity_SafariZoneDoor",
+   "file": "safari_zone.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+   ]
+  },
+  {
+   "metatile_id": 685,
+   "label": "METATILE_CinnabarIsland_LabDoor",
+   "file": "cinnabar_lab.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 663,
+   "label": "METATILE_SeviiIslands123_Door",
+   "file": "sevii_123.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "metatile_id": 667,
+   "label": "METATILE_SeviiIslands123_GameCornerDoor",
+   "file": "joyful_game_corner.bin",
+   "sliding": true,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 747,
+   "label": "METATILE_SeviiIslands123_PokeCenterDoor",
+   "file": "one_island_poke_center.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 666,
+   "label": "METATILE_SeviiIslands45_Door",
+   "file": "sevii_45.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "metatile_id": 697,
+   "label": "METATILE_SeviiIslands45_DayCareDoor",
+   "file": "four_island_day_care.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "metatile_id": 687,
+   "label": "METATILE_SeviiIslands45_RocketWarehouseDoor_Unlocked",
+   "file": "rocket_warehouse.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ]
+  },
+  {
+   "metatile_id": 780,
+   "label": "METATILE_SeviiIslands67_Door",
+   "file": "sevii_67.bin",
+   "sliding": false,
+   "double": false,
+   "frame_h": 16,
+   "palettes": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "metatile_id": 653,
+   "label": "METATILE_DepartmentStore_ElevatorDoor",
+   "file": "dept_store_elevator.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 734,
+   "label": "METATILE_PokemonCenter_CableClubDoor",
+   "file": "cable_club.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 683,
+   "label": "METATILE_SilphCo_HideoutElevatorDoor",
+   "file": "hideout_elevator.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    12,
+    12,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "metatile_id": 641,
+   "label": "METATILE_SSAnne_Door",
+   "file": "ss_anne.bin",
+   "sliding": false,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7
+   ]
+  },
+  {
+   "metatile_id": 738,
+   "label": "METATILE_SilphCo_ElevatorDoor",
+   "file": "silph_co_elevator.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    8,
+    8,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "metatile_id": 662,
+   "label": "METATILE_SeaCottage_Teleporter_Door",
+   "file": "teleporter.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "metatile_id": 707,
+   "label": "METATILE_TrainerTower_LobbyElevatorDoor",
+   "file": "trainer_tower_lobby_elevator.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    8,
+    8,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "metatile_id": 854,
+   "label": "METATILE_TrainerTower_RoofElevatorDoor",
+   "file": "trainer_tower_roof_elevator.bin",
+   "sliding": true,
+   "double": true,
+   "frame_h": 32,
+   "palettes": [
+    11,
+    11,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  }
+ ]
+}

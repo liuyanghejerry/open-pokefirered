@@ -68,8 +68,11 @@ pub use maps::{
 mod maps_gen;
 mod font_gen;
 mod sprites_gen;
+mod doors_gen;
 pub use maps_gen::MAP_ASSETS;
 pub use sprites_gen::NPC_SPRITES;
+pub use doors_gen::DoorAnim;
+pub use maps::door_anim;
 
 use dotzuki_engine::palette::PaletteTrait;
 
