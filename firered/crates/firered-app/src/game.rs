@@ -131,8 +131,9 @@ struct Npc {
     walking_to: Option<(i32, i32)>,
     /// Frames until the next randomization / step.
     cooldown: u32,
-    /// Walking animation toggles the two step frames.
-    anim_frame: bool,
+    /// Walk-rhythm leg parity (SetStepAnimHandleAlternation, same rule as the
+    /// player): toggles per completed step so chained walks alternate legs.
+    walk_parity: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1654,16 +1655,6 @@ impl ShopMenu {
     }
 }
 
-/// Idle sheet frame for a facing (standard anim table: 0=south 1=north 2=west;
-/// east mirrors west).
-fn npc_idle_frame(d: Direction) -> (usize, bool) {    match d {
-        Direction::Down => (0, false),
-        Direction::Up => (1, false),
-        Direction::Left => (2, false),
-        Direction::Right => (2, true),
-    }
-}
-
 fn opposite(d: Direction) -> Direction {
     match d {
         Direction::Down => Direction::Up,
@@ -1958,6 +1949,9 @@ pub struct FireRedGame {
     map_banner: Option<(String, u32)>,
     /// Door-warp cutscene in progress (see [`WarpAnim`]).
     warp_anim: Option<WarpAnim>,
+    /// Walk rhythm leg parity (SetStepAnimHandleAlternation): `false` leads
+    /// with walk_a, toggling per completed step; standing (idle grace) resets.
+    walk_parity: bool,
     /// Screen fade level 0..=1 (warp cutscene: toward black; encounter
     /// intro: toward gray then black).
     fade_level: f32,
@@ -2159,6 +2153,7 @@ impl FireRedGame {
             notice: None,
             map_banner: None,
             warp_anim: None,
+            walk_parity: false,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             encounter_intro: None,
@@ -4978,7 +4973,7 @@ impl FireRedGame {
                 route_idx: 0,
                 walking_to: None,
                 cooldown: (o.x * 7 + o.y * 13) as u32 % 24 + 4,
-                anim_frame: false,
+                walk_parity: false,
             });
         }
         (sprites, npcs)
@@ -6110,7 +6105,7 @@ impl FireRedGame {
     /// Dialogue pauses movement (callers skip this when text is open).
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
-        let mut moves: Vec<(usize, f32, f32, Direction, bool)> = Vec::new();
+        let mut moves: Vec<(usize, f32, f32, Direction)> = Vec::new();
         let occupied: Vec<(i32, i32)> = self
             .npcs
             .iter()
@@ -6141,16 +6136,16 @@ impl FireRedGame {
                         arrived = false;
                     }
                 }
-                npc.anim_frame = !npc.anim_frame;
                 if arrived {
                     npc.walking_to = None;
                     npc.cooldown = 24 + ((i * 11) as u32) % 48; // short pause on arrival
                     npc.px = x;
                     npc.py = y;
+                    npc.walk_parity = !npc.walk_parity; // chained walks alternate legs
                 } else {
                     npc.px = nx;
                     npc.py = ny;
-                    moves.push((i, nx, ny, npc.facing, npc.anim_frame));
+                    moves.push((i, nx, ny, npc.facing));
                     continue;
                 }
             }
@@ -6231,9 +6226,12 @@ impl FireRedGame {
             npc.set_facing(dir);
             npc.walking_to = Some((tx, ty));
             npc.cooldown = 0;
+            // A walk from standing always leads with the same leg (the
+            // decomp's face anim resets the anim command index).
+            npc.walk_parity = false;
         }
         // Apply all moves (borrow-free).
-        for (i, nx, ny, facing, _anim) in moves {
+        for (i, nx, ny, facing) in moves {
             let n = &mut self.npcs[i];
             n.px = nx;
             n.py = ny;
@@ -6263,17 +6261,45 @@ impl FireRedGame {
         }
     }
 
-    /// The player sprite frame to show this instant: `(frame, hflip)`. The actor's
-    /// generic walk index (0 = neutral, 1/2 = the two step frames) maps onto this
-    /// facing's FireRed tile set.
+    /// The player sprite frame to show this instant: `(frame, hflip)` on this
+    /// facing's FireRed tile set, using the decomp walk rhythm (see
+    /// [`FireRedGame::step_frame`]).
     fn player_frame(&self) -> (usize, bool) {
         let (idle, walk_a, walk_b, hflip) = facing_frames(self.actor.facing());
-        let frame = match self.actor.walk_frame() {
-            0 => idle,
-            1 => walk_a,
-            _ => walk_b,
-        };
-        (frame, hflip)
+        (self.step_frame(idle, walk_a, walk_b), hflip)
+    }
+
+    /// FRLG step sprite (event_object_movement.c InitWalk* +
+    /// SetStepAnimHandleAlternation): one 16-frame step (1px/frame; 8-frame
+    /// running) shows the step sprite for the first half and the still sprite
+    /// for the second half (`sAnim_Go*` = `FRAME(step, 8), FRAME(still, 8)`),
+    /// and the leg alternates per completed step (StepAnimTable animPos
+    /// {1,3,0,2}). Stopping always settles on the still sprite, and a fresh
+    /// walk from standing leads with the same leg every time (the face anim
+    /// resets the anim command index).
+    fn step_frame(&self, idle: usize, walk_a: usize, walk_b: usize) -> usize {
+        // Door-warp walk-in (Task_DoorWarp case 1): a scripted
+        // MOVEMENT_ACTION_WALK_NORMAL_UP — one full [step][still] step (the
+        // stage frame runs 0..=15; the nudge is applied in the same update).
+        if let Some(w) = &self.warp_anim {
+            if matches!(w.kind, WarpKind::Door) && w.stage == 1 {
+                return if w.frame < 8 { walk_a } else { idle };
+            }
+        }
+        if !self.actor.is_moving() {
+            return idle;
+        }
+        // Pixel distance to the step's target tile: 16 at step start, 0 on
+        // arrival — the first half (the leading 8 walk px, 4 running px)
+        // shows the step sprite.
+        let (tx, ty) = self.actor.tile();
+        let dist = ((tx * MT) as f32 - self.actor.px()).abs()
+            + ((ty * MT) as f32 - self.actor.py()).abs();
+        if dist >= MT as f32 / 2.0 {
+            if self.walk_parity { walk_b } else { walk_a }
+        } else {
+            idle
+        }
     }
 
     // ── rendering ───────────────────────────────────────────────────────────
@@ -6364,8 +6390,48 @@ impl FireRedGame {
         }
     }
 
-    fn draw_player(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
-        let (frame, hflip) = self.player_frame();
+    /// Draw one door-warp anim frame (field_door.c DrawCurrentDoorAnimFrame):
+    /// the sheet's frame `img` painted over the door tile — for 1x2 doors the
+    /// frame's top metatile covers `(dx, dy-1)` and the bottom covers
+    /// `(dx, dy)`. Palette indices resolve per 8×8 tile quarter against the
+    /// map's own tileset palettes; index 0 stays transparent.
+    fn draw_door_anim(
+        &self,
+        fb: &mut FrameBuffer,
+        cam_x: i32,
+        cam_y: i32,
+        dx: i32,
+        dy: i32,
+        img: usize,
+        sheet: &firered_data::DoorAnim,
+    ) {
+        let fh = sheet.frame_h;
+        let top = if sheet.double { dy * MT - MT } else { dy * MT };
+        for row in 0..fh {
+            let py = top + row as i32 - cam_y;
+            if py < 0 || py >= SCREEN_H {
+                continue;
+            }
+            for col in 0..16 {
+                let ci = sheet.pixels[(img * fh + row) * 16 + col];
+                if ci == 0 {
+                    continue;
+                }
+                let quarter = (row / 8) * 2 + (col / 8);
+                let c = self.map.palette(sheet.palettes[quarter])[ci as usize];
+                if c.a == 0 {
+                    continue;
+                }
+                let px = dx * MT + col as i32 - cam_x;
+                if px < 0 || px >= SCREEN_W {
+                    continue;
+                }
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+
+    fn draw_player(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {        let (frame, hflip) = self.player_frame();
         // 16×32 sprite: the lower 16px sits on the foot tile, the head extends
         // one tile up. Foot tile renders at (pos - cam); sprite top-left is 16px up.
         let screen_x = self.actor.px().round() as i32 - cam_x;
@@ -6431,9 +6497,26 @@ impl FireRedGame {
             else {
                 continue;
             };
-            // Idle facing frame (dialogue turns re-face the player).
-            let (frame, hflip) = npc_idle_frame(npc.facing);
+            let (frame, hflip) = self.npc_frame(npc);
             self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py, cam_x, cam_y);
+        }
+    }
+
+    /// An NPC's sprite frame: the decomp walk anims are the same tables for
+    /// every object event, so a walking NPC plays the player's rhythm (see
+    /// [`FireRedGame::step_frame`]) — step sprite for the first half of the
+    /// step, still sprite for the rest, legs alternating across chained steps
+    /// (the sight-ritual approach). Standing NPCs show the facing still frame.
+    fn npc_frame(&self, npc: &Npc) -> (usize, bool) {
+        let (idle, walk_a, walk_b, hflip) = facing_frames(npc.facing);
+        match npc.walking_to {
+            None => (idle, hflip),
+            Some((tx, ty)) => {
+                let dist = ((tx * MT) as f32 - npc.px).abs()
+                    + ((ty * MT) as f32 - npc.py).abs();
+                let step = if npc.walk_parity { walk_b } else { walk_a };
+                ((dist >= MT as f32 / 2.0).then_some(step).unwrap_or(idle), hflip)
+            }
         }
     }
 
@@ -6667,6 +6750,98 @@ mod tests {
         step(&mut g, GbButton::Down, 1);
         assert_eq!(g.map.name(), "PalletTown");
         assert_eq!(g.actor.tile(), (6, 7)); // Pallet warp 0 = door tile
+    }
+
+    /// FRLG walk rhythm (event_object_movement.c sAnim_Go* +
+    /// SetStepAnimHandleAlternation): one 16-frame step plays the step sprite
+    /// for the leading 8 frames and the still sprite for the rest, alternating
+    /// legs across steps; stopping settles on the still sprite and the next
+    /// walk leads with the same leg again (the face anim resets the phase).
+    #[test]
+    fn walk_anim_frlg_rhythm() {
+        // Clear runway: house 1F floor, walking east from (4,8).
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        let mut frames: Vec<usize> = Vec::new();
+        for _ in 0..33 {
+            input.begin_frame();
+            g.update(&input);
+            frames.push(g.player_frame().0);
+        }
+        // East columns: still 2, walk legs 7/8.
+        assert_eq!(&frames[0..8], &[7; 8], "step 1: leading leg");
+        assert_eq!(&frames[8..16], &[2; 8], "step 1: still second half");
+        assert_eq!(&frames[16..24], &[8; 8], "step 2: other leg");
+        assert_eq!(&frames[24..32], &[2; 8], "step 2: still second half");
+
+        // Stop on a leg-A boundary, idle out, walk again: leads with the same
+        // leg (parity reset while standing).
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 4, 8);
+        step(&mut g, GbButton::Right, 16); // one full step
+        let mut input = InputState::new();
+        for _ in 0..4 {
+            input.begin_frame(); // idle grace elapsed
+            g.update(&input);
+        }
+        assert_eq!(g.player_frame().0, 2, "standing still");
+        input.press(GbButton::Right);
+        let mut frames: Vec<usize> = Vec::new();
+        for _ in 0..8 {
+            input.begin_frame();
+            g.update(&input);
+            frames.push(g.player_frame().0);
+        }
+        assert_eq!(&frames[0..8], &[7; 8], "fresh walk leads with leg A again");
+    }
+
+    /// Task_DoorWarp visuals: the door tile animates open (4f closed + three
+    /// 4f open frames), stays fully open through the walk-in (which plays the
+    /// WALK_NORMAL_UP walk frames), closes behind the hidden player, then the
+    /// fade ritual. The Pallet door metatile must resolve to an anim sheet.
+    #[test]
+    fn door_warp_anim_sequence() {
+        let mut g = game_on("PalletTown", 6, 8);
+        // Door tile (6,7) is METATILE_PalletTown_Door — the sheet resolves.
+        let metatile = GameMap::block_metatile_id(g.map.block_at(6, 7));
+        assert_eq!(metatile, 0x2A3, "METATILE_PalletTown_Door");
+        assert!(firered_data::door_anim(metatile).is_some(), "sheet lookup");
+
+        // Hold Up: the stationary frame fires the cutscene (input stays dead
+        // through it), then stages run 0..4 exactly like Task_DoorWarp.
+        let mut input = InputState::new();
+        input.press(GbButton::Up);
+        let mut open_log: Vec<Option<usize>> = Vec::new();
+        let mut walkin_player: Vec<usize> = Vec::new();
+        let mut close_log: Vec<Option<usize>> = Vec::new();
+        for _ in 0..110 {
+            input.begin_frame();
+            g.update(&input);
+            let Some(w) = &g.warp_anim else { break };
+            assert!(matches!(w.kind, WarpKind::Door));
+            let img = door_anim_frame(Some(w)).map(|(_, _, i)| i);
+            match w.stage {
+                0 => open_log.push(img),
+                1 => walkin_player.push(g.player_frame().0),
+                2 => close_log.push(img),
+                _ => {}
+            }
+        }
+        assert_eq!(open_log.len(), 16, "door opens over 16 frames");
+        assert_eq!(
+            open_log,
+            [vec![None; 4], vec![Some(0); 4], vec![Some(1); 4], vec![Some(2); 4]].concat(),
+            "closed, then three increasingly-open frames"
+        );
+        // Walk-in: a full [step][still] WALK_NORMAL_UP (up: walk_a=5, still=1).
+        assert_eq!(walkin_player, [vec![5; 8], vec![1; 8]].concat());
+        assert_eq!(close_log.len(), 16, "door closes over 16 frames");
+        assert_eq!(
+            close_log,
+            [vec![Some(2); 4], vec![Some(1); 4], vec![Some(0); 4], vec![None; 4]].concat(),
+            "three closing frames, then the closed metatile"
+        );
+        assert_eq!(g.map.name(), "PalletTown_PlayersHouse_1F", "warp lands");
     }
 
     #[test]
@@ -7784,6 +7959,79 @@ mod tests {
         g2.update(&InputState::new());
         pump_sight(&mut g2); // the ritual runs before the battle exists
         assert!(g2.battle.is_some(), "standing on the ray edge must be seen");
+    }
+
+    /// The sight-approach walk plays the decomp walk anim (same tables for
+    /// every object event): [step ×8][still ×8] per tile, legs alternating
+    /// across the chained tiles.
+    #[test]
+    fn sight_approach_walk_anim_alternates_legs() {
+        let mut g = game_on("Route3", 23, 10);
+        let mut input = InputState::new();
+        input.press(GbButton::Right);
+        for _ in 0..STEP {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let sa = g.sight_anim.as_ref().expect("ritual starts");
+        let trainer = sa.npc;
+        assert_eq!(g.npcs[trainer].facing, Direction::Left, "walks along his ray");
+        // Idle through the exclamation phase, then sample the approach. The
+        // first phase-1 update only assigns the target (post-tick), so sample
+        // from the first frame the walk is live — on the GBA the step sprite
+        // is drawn on that assignment frame too (SeekSpriteAnim).
+        let mut frames: Vec<usize> = Vec::new();
+        for _ in 0..200 {
+            input.begin_frame();
+            g.update(&input);
+            let Some(sa) = &g.sight_anim else { break };
+            if sa.phase == 1 && g.npcs[trainer].walking_to.is_some() {
+                frames.push(g.npc_frame(&g.npcs[trainer]).0);
+            }
+            if frames.len() == 32 {
+                break;
+            }
+        }
+        // Left columns: still 2, legs 7/8. The assignment frame (dist 16)
+        // counts into the step half, so each tile reads [step ×9][still ×7].
+        assert_eq!(&frames[0..9], &[7; 9], "tile 1: leading leg");
+        assert_eq!(&frames[9..16], &[2; 7], "tile 1: still second half");
+        assert_eq!(&frames[16..25], &[8; 9], "tile 2: other leg (chained walk)");
+        assert_eq!(&frames[25..32], &[2; 7]);
+    }
+
+    /// A from-standing NPC walk (wander/route steps are single tiles) always
+    /// leads with leg A — the decomp face anim resets the anim phase.
+    #[test]
+    fn npc_walk_from_standing_leads_with_leg_a() {
+        let mut g = game_on("Route3", 23, 10);
+        let idx = g
+            .npcs
+            .iter()
+            .position(|n| {
+                n.walking_to.is_none()
+                    && !g.map.is_blocked(n.tile().0, n.tile().1 + 1)
+                    && (n.tile().0, n.tile().1 + 1) != (23, 10)
+            })
+            .expect("an NPC with a free tile below");
+        // Script a single step downward from standing.
+        let (x, y) = g.npcs[idx].tile();
+        let n = &mut g.npcs[idx];
+        n.facing = Direction::Down;
+        n.walking_to = Some((x, y + 1));
+        n.walk_parity = false;
+        let mut frames: Vec<usize> = Vec::new();
+        let mut input = InputState::new();
+        for _ in 0..16 {
+            input.begin_frame();
+            g.update(&input);
+            frames.push(g.npc_frame(&g.npcs[idx]).0);
+        }
+        // Down columns: still 0, leading leg 3 — same [step ×8][still ×8]
+        // rhythm as the player (the target was assigned before the first
+        // update, so the walk runs the player's exact timing).
+        assert_eq!(&frames[0..8], &[3; 8], "step frame first half");
+        assert_eq!(&frames[8..16], &[0; 8], "still second half, then arrival");
     }
 
     /// A-press on a trainer (Robin) also starts the battle. Approach from the
@@ -18158,8 +18406,15 @@ impl GameLoop for FireRedGame {
             if self.map.behavior_at(x, y) != MB_ICE {
                 self.sliding_dir = None;
             }
+            self.walk_parity = !self.walk_parity; // alternate legs next step
             self.on_arrive(x, y);
         } else {
+            // Standing still (idle grace elapsed) resets the walk rhythm to
+            // the leading leg — the decomp's face anim restarts the anim
+            // command index (SetStepAnimHandleAlternation sees 0 again).
+            if !self.actor.is_moving() && self.actor.walk_frame() == 0 {
+                self.walk_parity = false;
+            }
             // No movement this frame: blocked (wall/boulder/edge). Stop
             // sliding — ForcedMovement_Slip only continues over walkable ice —
             // and end any current ride (dumped on land).
@@ -18180,6 +18435,11 @@ impl GameLoop for FireRedGame {
         // Eye contact: a map trainer spots the player — the sight ritual
         // runs first (trainer_see.c: exclamation, walk up, face, battle).
         if let Some((npc, tid, remaining)) = self.check_sight_trainer() {
+            // The approach is a chain of steps from standing — it leads with
+            // leg A and alternates per tile.
+            if let Some(n) = self.npcs.get_mut(npc) {
+                n.walk_parity = false;
+            }
             self.sight_anim = Some(SightAnim { npc, tid, phase: 0, frame: 0, remaining });
             return;
         }
@@ -18268,6 +18528,24 @@ impl GameLoop for FireRedGame {
         let cam_x = self.camera.position.x.round() as i32;
         let cam_y = self.camera.position.y.round() as i32;
 
+        // Door-warp overlay: (tile, image, sheet) while an open-door frame is
+        // showing. Doors whose metatile has no anim sheet (cave doors, e.g.)
+        // keep their static tile — the decomp's door anim declines them too.
+        let door_anim = self.warp_anim.as_ref().and_then(|w| {
+            door_anim_frame(Some(w)).and_then(|(dx, dy, img)| {
+                let block = self.map.block_at(dx, dy);
+                let metatile = GameMap::block_metatile_id(block);
+                firered_data::door_anim(metatile).map(|sheet| (dx, dy, img, sheet))
+            })
+        });
+        // The overlay replaces both layers of the door tile (and the tile
+        // above for 1x2 doors): suppress them in the over-pass too.
+        let door_tiles: Vec<(i32, i32)> = match &door_anim {
+            Some((dx, dy, _, sheet)) if sheet.double => vec![(*dx, *dy - 1), (*dx, *dy)],
+            Some((dx, dy, _, _)) => vec![(*dx, *dy)],
+            None => Vec::new(),
+        };
+
         // Visible metatile range, padded by one for partial edges / tall sprites.
         let mx0 = cam_x.div_euclid(MT) - 1;
         let my0 = cam_y.div_euclid(MT) - 1;
@@ -18277,8 +18555,16 @@ impl GameLoop for FireRedGame {
         // Pass 1: everything behind the player.
         for my in my0..=my1 {
             for mx in mx0..=mx1 {
+                if door_tiles.contains(&(mx, my)) {
+                    continue;
+                }
                 self.draw_metatile(fb, mx, my, cam_x, cam_y, false);
             }
+        }
+        // Door open/close frames (field_door.c Task_AnimateDoor): the anim
+        // sheet paints over the door tile, under the sprites.
+        if let Some((dx, dy, img, sheet)) = &door_anim {
+            self.draw_door_anim(fb, cam_x, cam_y, *dx, *dy, *img, sheet);
         }
         // Pass 2: NPCs and the player (drawn back-to-front by y so sprites
         // overlap correctly).
@@ -18291,6 +18577,9 @@ impl GameLoop for FireRedGame {
         if self.overlay_top {
             for my in my0..=my1 {
                 for mx in mx0..=mx1 {
+                    if door_tiles.contains(&(mx, my)) {
+                        continue;
+                    }
                     self.draw_metatile(fb, mx, my, cam_x, cam_y, true);
                 }
             }
@@ -18443,6 +18732,30 @@ impl WarpAnim {
     }
 }
 
+/// The door-warp's open-door overlay this instant: `(door tile, image index)`
+/// where image 0..=2 are the anim sheet's increasingly-open frames (field_door.c
+/// sDoorAnimFrames_Open/CloseSmall, 4-frame dwell each). `None` shows the closed
+/// metatile (also the first open quarter and the last close quarter) and when no
+/// door warp is running.
+fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
+    let w = warp?;
+    if !matches!(w.kind, WarpKind::Door) {
+        return None;
+    }
+    // Stage frame runs 0..=15 (the >=16 check transitions within the same
+    // advance), four anim quarters per stage.
+    let quarter = w.frame as usize / 4;
+    match w.stage {
+        // Open: closed, img0, img1, img2.
+        0 if quarter > 0 => Some((w.door.0, w.door.1, quarter - 1)),
+        // Walk-in: the door stays fully open.
+        1 => Some((w.door.0, w.door.1, 2)),
+        // Close: img2, img1, img0, closed.
+        2 if quarter < 3 => Some((w.door.0, w.door.1, 2 - quarter)),
+        _ => None,
+    }
+}
+
 /// Trainer sight ritual (trainer_see.c sTrainerSeeFuncList, M273): the
 /// "!" pops over the trainer, then the trainer walks up to the player and
 /// faces them, then the battle starts.
@@ -18571,3 +18884,4 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+

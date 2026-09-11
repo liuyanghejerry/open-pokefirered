@@ -431,6 +431,16 @@ impl SpriteSheet {
     }
 }
 
+/// The door open/close anim sheet for a warp-door metatile id (field_door.c
+/// GetDoorGraphics), or None when the metatile has no door animation — the
+/// decomp's FieldAnimateDoorOpen then returns -1 and the warp skips the door
+/// visuals (Task_DoorWarp case 1 falls straight through to the walk-in).
+pub fn door_anim(metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
+    crate::doors_gen::DOOR_ANIMS
+        .iter()
+        .find(|d| d.metatile_id == metatile_id)
+}
+
 /// All embedded maps decoded up front — cheap (tens of KB each) and lets the
 /// world switch maps without a load hitch.
 pub struct MapRegistry {
@@ -576,5 +586,22 @@ mod tests {
             .filter(|i| sheet.pixel(0, i % PLAYER_FRAME_W, i / PLAYER_FRAME_W).a != 0)
             .count();
         assert!(opaque > 0);
+    }
+
+    /// Door anim sheets (field_door.c sDoorGraphics): the Pallet door (1x1)
+    /// and the Dept Store elevator (1x2) resolve with the decomp's geometry;
+    /// unregistered metatile ids decline like GetDoorGraphics returning NULL.
+    #[test]
+    fn door_anim_lookup_matches_decomp_table() {
+        let pallet = door_anim(0x2A3).expect("METATILE_PalletTown_Door sheet");
+        assert!(!pallet.double && !pallet.sliding);
+        assert_eq!(pallet.frame_h, 16);
+        assert_eq!(pallet.palettes, [8; 8]);
+        assert_eq!(pallet.pixels.len(), 16 * 16 * 3, "3 stacked 16x16 frames");
+        let elevator = door_anim(0x28D).expect("METATILE_DepartmentStore_ElevatorDoor sheet");
+        assert!(elevator.double && elevator.sliding);
+        assert_eq!(elevator.frame_h, 32);
+        assert_eq!(elevator.pixels.len(), 16 * 32 * 3, "3 stacked 16x32 frames");
+        assert!(door_anim(0x2A4).is_none(), "not a warp-door metatile");
     }
 }
