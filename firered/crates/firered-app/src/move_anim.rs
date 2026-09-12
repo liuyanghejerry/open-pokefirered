@@ -226,6 +226,8 @@ pub struct MoveAnim<'a> {
     target_is_player: bool,
     /// Most recent loadspritegfx tag (sprite colour keying).
     cur_tag: i32,
+    /// Duration calibration ratio (rom_net / plan, 1.0 when uncalibrated).
+    ratio: f32,
 
     pub frame: u32,
     pub sfx_log: Vec<SfxEvent>,
@@ -257,6 +259,7 @@ impl<'a> MoveAnim<'a> {
             attacker_is_player,
             target_is_player,
             cur_tag: 0,
+            ratio: db.calibration(move_name),
             frame: 0,
             sfx_log: Vec::new(),
             fx_log: Vec::new(),
@@ -427,7 +430,8 @@ impl<'a> MoveAnim<'a> {
             "createvisualtask" => self.cmd_createvisualtask(&cmd),
             "delay" => {
                 let n = cmd.arg(0);
-                self.wait = if n == 0 { -1 } else { n };
+                let scaled = (n as f32 * self.ratio).round().max(1.0) as i32;
+                self.wait = if n == 0 { -1 } else { scaled };
                 self.callback = Callback::WaitFrames;
                 self.pc += 1;
             }

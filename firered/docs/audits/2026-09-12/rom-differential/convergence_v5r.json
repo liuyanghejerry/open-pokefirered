@@ -1,0 +1,1684 @@
+{
+ "moves": [
+  {
+   "move": "RAZOR_WIND",
+   "frames": 29,
+   "rom_net": 116,
+   "delta": -87
+  },
+  {
+   "move": "BIND",
+   "frames": 101,
+   "rom_net": 108,
+   "delta": -7
+  },
+  {
+   "move": "WRAP",
+   "frames": 97,
+   "rom_net": 96,
+   "delta": 1
+  },
+  {
+   "move": "TAIL_WHIP",
+   "frames": 51,
+   "rom_net": 107,
+   "delta": -56
+  },
+  {
+   "move": "GROWTH",
+   "frames": 51,
+   "rom_net": 98,
+   "delta": -47
+  },
+  {
+   "move": "DIG",
+   "frames": 115,
+   "rom_net": 106,
+   "delta": 9
+  },
+  {
+   "move": "CONFUSION",
+   "frames": 127,
+   "rom_net": 117,
+   "delta": 10
+  },
+  {
+   "move": "PSYCHIC",
+   "frames": 127,
+   "rom_net": 116,
+   "delta": 11
+  },
+  {
+   "move": "HARDEN",
+   "frames": 30,
+   "rom_net": 105,
+   "delta": -75
+  },
+  {
+   "move": "MINIMIZE",
+   "frames": 71,
+   "rom_net": 115,
+   "delta": -44
+  },
+  {
+   "move": "WITHDRAW",
+   "frames": 26,
+   "rom_net": 98,
+   "delta": -72
+  },
+  {
+   "move": "HAZE",
+   "frames": 115,
+   "rom_net": 115,
+   "delta": 0
+  },
+  {
+   "move": "BIDE",
+   "frames": 64,
+   "rom_net": 117,
+   "delta": -53
+  },
+  {
+   "move": "SKULL_BASH",
+   "frames": 87,
+   "rom_net": 112,
+   "delta": -25
+  },
+  {
+   "move": "SKY_ATTACK",
+   "frames": 99,
+   "rom_net": 101,
+   "delta": -2
+  },
+  {
+   "move": "TRANSFORM",
+   "frames": 50,
+   "rom_net": 102,
+   "delta": -52
+  },
+  {
+   "move": "FLASH",
+   "frames": 26,
+   "rom_net": 100,
+   "delta": -74
+  },
+  {
+   "move": "ACID_ARMOR",
+   "frames": 31,
+   "rom_net": 116,
+   "delta": -85
+  },
+  {
+   "move": "SUBSTITUTE",
+   "frames": 26,
+   "rom_net": 118,
+   "delta": -92
+  },
+  {
+   "move": "NIGHTMARE",
+   "frames": 130,
+   "rom_net": 114,
+   "delta": 16
+  },
+  {
+   "move": "CURSE",
+   "frames": 152,
+   "rom_net": 103,
+   "delta": 49
+  },
+  {
+   "move": "SPITE",
+   "frames": 76,
+   "rom_net": 118,
+   "delta": -42
+  },
+  {
+   "move": "MAGNITUDE",
+   "frames": 107,
+   "rom_net": 70,
+   "delta": 37
+  },
+  {
+   "move": "FUTURE_SIGHT",
+   "frames": 104,
+   "rom_net": 95,
+   "delta": 9
+  },
+  {
+   "move": "FAKE_OUT",
+   "frames": 76,
+   "rom_net": 117,
+   "delta": -41
+  },
+  {
+   "move": "FOCUS_PUNCH",
+   "frames": 113,
+   "rom_net": 96,
+   "delta": 17
+  },
+  {
+   "move": "ROLE_PLAY",
+   "frames": 100,
+   "rom_net": 115,
+   "delta": -15
+  },
+  {
+   "move": "SNATCH",
+   "frames": 26,
+   "rom_net": 96,
+   "delta": -70
+  },
+  {
+   "move": "SECRET_POWER",
+   "frames": 114,
+   "rom_net": 113,
+   "delta": 1
+  },
+  {
+   "move": "EXTRASENSORY",
+   "frames": 151,
+   "rom_net": 115,
+   "delta": 36
+  },
+  {
+   "move": "MUDDY_WATER",
+   "frames": 26,
+   "rom_net": 115,
+   "delta": -89
+  },
+  {
+   "move": "IRON_DEFENSE",
+   "frames": 30,
+   "rom_net": 114,
+   "delta": -84
+  },
+  {
+   "move": "ERUPTION",
+   "frames": 286,
+   "rom_net": 89,
+   "delta": 197
+  },
+  {
+   "move": "MIST",
+   "frames": 298,
+   "rom_net": 108,
+   "delta": 190
+  },
+  {
+   "move": "POWDER_SNOW",
+   "frames": 181,
+   "rom_net": 115,
+   "delta": 66
+  },
+  {
+   "move": "COSMIC_POWER",
+   "frames": 158,
+   "rom_net": 104,
+   "delta": 54
+  },
+  {
+   "move": "ICE_BEAM",
+   "frames": 169,
+   "rom_net": 116,
+   "delta": 53
+  },
+  {
+   "move": "HYPER_BEAM",
+   "frames": 191,
+   "rom_net": 113,
+   "delta": 78
+  },
+  {
+   "move": "SMOG",
+   "frames": 166,
+   "rom_net": 113,
+   "delta": 53
+  },
+  {
+   "move": "AURORA_BEAM",
+   "frames": 196,
+   "rom_net": 116,
+   "delta": 80
+  },
+  {
+   "move": "SUPER_FANG",
+   "frames": 178,
+   "rom_net": 116,
+   "delta": 62
+  },
+  {
+   "move": "DOUBLE_EDGE",
+   "frames": 155,
+   "rom_net": 114,
+   "delta": 41
+  },
+  {
+   "move": "PSYBEAM",
+   "frames": 137,
+   "rom_net": 116,
+   "delta": 21
+  },
+  {
+   "move": "PSYWAVE",
+   "frames": 140,
+   "rom_net": 118,
+   "delta": 22
+  },
+  {
+   "move": "GRASS_WHISTLE",
+   "frames": 141,
+   "rom_net": 99,
+   "delta": 42
+  },
+  {
+   "move": "TICKLE",
+   "frames": 156,
+   "rom_net": 115,
+   "delta": 41
+  },
+  {
+   "move": "RAIN_DANCE",
+   "frames": 104,
+   "rom_net": 104,
+   "delta": 0
+  },
+  {
+   "move": "SPORE",
+   "frames": 174,
+   "rom_net": 118,
+   "delta": 56
+  },
+  {
+   "move": "EXPLOSION",
+   "frames": 115,
+   "rom_net": 105,
+   "delta": 10
+  },
+  {
+   "move": "COTTON_SPORE",
+   "frames": 175,
+   "rom_net": 91,
+   "delta": 84
+  },
+  {
+   "move": "SLUDGE_BOMB",
+   "frames": 112,
+   "rom_net": 90,
+   "delta": 22
+  },
+  {
+   "move": "SING",
+   "frames": 116,
+   "rom_net": 95,
+   "delta": 21
+  },
+  {
+   "move": "OVERHEAT",
+   "frames": 265,
+   "rom_net": 117,
+   "delta": 148
+  },
+  {
+   "move": "CALM_MIND",
+   "frames": 121,
+   "rom_net": 110,
+   "delta": 11
+  },
+  {
+   "move": "HIDDEN_POWER",
+   "frames": 118,
+   "rom_net": 117,
+   "delta": 1
+  },
+  {
+   "move": "HYPNOSIS",
+   "frames": 119,
+   "rom_net": 118,
+   "delta": 1
+  },
+  {
+   "move": "DREAM_EATER",
+   "frames": 207,
+   "rom_net": 116,
+   "delta": 91
+  },
+  {
+   "move": "TAIL_GLOW",
+   "frames": 125,
+   "rom_net": 115,
+   "delta": 10
+  },
+  {
+   "move": "CONFUSE_RAY",
+   "frames": 106,
+   "rom_net": 112,
+   "delta": -6
+  },
+  {
+   "move": "ICY_WIND",
+   "frames": 168,
+   "rom_net": 112,
+   "delta": 56
+  },
+  {
+   "move": "DETECT",
+   "frames": 114,
+   "rom_net": 118,
+   "delta": -4
+  },
+  {
+   "move": "TOXIC",
+   "frames": 133,
+   "rom_net": 118,
+   "delta": 15
+  },
+  {
+   "move": "SELF_DESTRUCT",
+   "frames": 105,
+   "rom_net": 108,
+   "delta": -3
+  },
+  {
+   "move": "SCARY_FACE",
+   "frames": 95,
+   "rom_net": 91,
+   "delta": 4
+  },
+  {
+   "move": "DOOM_DESIRE",
+   "frames": 102,
+   "rom_net": 105,
+   "delta": -3
+  },
+  {
+   "move": "REVENGE",
+   "frames": 104,
+   "rom_net": 113,
+   "delta": -9
+  },
+  {
+   "move": "FRUSTRATION",
+   "frames": 175,
+   "rom_net": 116,
+   "delta": 59
+  },
+  {
+   "move": "STOCKPILE",
+   "frames": 114,
+   "rom_net": 116,
+   "delta": -2
+  },
+  {
+   "move": "YAWN",
+   "frames": 103,
+   "rom_net": 117,
+   "delta": -14
+  },
+  {
+   "move": "BODY_SLAM",
+   "frames": 112,
+   "rom_net": 114,
+   "delta": -2
+  },
+  {
+   "move": "SLUDGE",
+   "frames": 109,
+   "rom_net": 113,
+   "delta": -4
+  },
+  {
+   "move": "HEADBUTT",
+   "frames": 87,
+   "rom_net": 116,
+   "delta": -29
+  },
+  {
+   "move": "FIRE_SPIN",
+   "frames": 97,
+   "rom_net": 99,
+   "delta": -2
+  },
+  {
+   "move": "FAINT_ATTACK",
+   "frames": 152,
+   "rom_net": 106,
+   "delta": 46
+  },
+  {
+   "move": "MOONLIGHT",
+   "frames": 160,
+   "rom_net": 116,
+   "delta": 44
+  },
+  {
+   "move": "WISH",
+   "frames": 131,
+   "rom_net": 117,
+   "delta": 14
+  },
+  {
+   "move": "THUNDER_SHOCK",
+   "frames": 138,
+   "rom_net": 116,
+   "delta": 22
+  },
+  {
+   "move": "RECOVER",
+   "frames": 132,
+   "rom_net": 113,
+   "delta": 19
+  },
+  {
+   "move": "DEFENSE_CURL",
+   "frames": 79,
+   "rom_net": 114,
+   "delta": -35
+  },
+  {
+   "move": "SHEER_COLD",
+   "frames": 79,
+   "rom_net": 115,
+   "delta": -36
+  },
+  {
+   "move": "VOLT_TACKLE",
+   "frames": 232,
+   "rom_net": 116,
+   "delta": 116
+  },
+  {
+   "move": "DRAGON_RAGE",
+   "frames": 178,
+   "rom_net": 94,
+   "delta": 84
+  },
+  {
+   "move": "THUNDERBOLT",
+   "frames": 184,
+   "rom_net": 112,
+   "delta": 72
+  },
+  {
+   "move": "SUBMISSION",
+   "frames": 103,
+   "rom_net": 104,
+   "delta": -1
+  },
+  {
+   "move": "STRENGTH",
+   "frames": 88,
+   "rom_net": 92,
+   "delta": -4
+  },
+  {
+   "move": "SLACK_OFF",
+   "frames": 93,
+   "rom_net": 95,
+   "delta": -2
+  },
+  {
+   "move": "SUNNY_DAY",
+   "frames": 94,
+   "rom_net": 99,
+   "delta": -5
+  },
+  {
+   "move": "SOLAR_BEAM",
+   "frames": 107,
+   "rom_net": 108,
+   "delta": -1
+  },
+  {
+   "move": "IRON_TAIL",
+   "frames": 85,
+   "rom_net": 111,
+   "delta": -26
+  },
+  {
+   "move": "ROCK_TOMB",
+   "frames": 118,
+   "rom_net": 117,
+   "delta": 1
+  },
+  {
+   "move": "HEAL_BELL",
+   "frames": 163,
+   "rom_net": 117,
+   "delta": 46
+  },
+  {
+   "move": "METAL_CLAW",
+   "frames": 96,
+   "rom_net": 108,
+   "delta": -12
+  },
+  {
+   "move": "VITAL_THROW",
+   "frames": 90,
+   "rom_net": 95,
+   "delta": -5
+  },
+  {
+   "move": "CHARGE",
+   "frames": 144,
+   "rom_net": 116,
+   "delta": 28
+  },
+  {
+   "move": "FRENZY_PLANT",
+   "frames": 132,
+   "rom_net": 117,
+   "delta": 15
+  },
+  {
+   "move": "DISABLE",
+   "frames": 77,
+   "rom_net": 101,
+   "delta": -24
+  },
+  {
+   "move": "ABSORB",
+   "frames": 165,
+   "rom_net": 117,
+   "delta": 48
+  },
+  {
+   "move": "MEGA_DRAIN",
+   "frames": 165,
+   "rom_net": 117,
+   "delta": 48
+  },
+  {
+   "move": "BELLY_DRUM",
+   "frames": 122,
+   "rom_net": 118,
+   "delta": 4
+  },
+  {
+   "move": "GIGA_DRAIN",
+   "frames": 165,
+   "rom_net": 117,
+   "delta": 48
+  },
+  {
+   "move": "FLATTER",
+   "frames": 124,
+   "rom_net": 117,
+   "delta": 7
+  },
+  {
+   "move": "HYPER_VOICE",
+   "frames": 80,
+   "rom_net": 117,
+   "delta": -37
+  },
+  {
+   "move": "ENCORE",
+   "frames": 119,
+   "rom_net": 116,
+   "delta": 3
+  },
+  {
+   "move": "SKETCH",
+   "frames": 68,
+   "rom_net": 116,
+   "delta": -48
+  },
+  {
+   "move": "SWAGGER",
+   "frames": 116,
+   "rom_net": 116,
+   "delta": 0
+  },
+  {
+   "move": "SAND_ATTACK",
+   "frames": 78,
+   "rom_net": 104,
+   "delta": -26
+  },
+  {
+   "move": "LEER",
+   "frames": 83,
+   "rom_net": 97,
+   "delta": -14
+  },
+  {
+   "move": "STRING_SHOT",
+   "frames": 169,
+   "rom_net": 98,
+   "delta": 71
+  },
+  {
+   "move": "FLAIL",
+   "frames": 54,
+   "rom_net": 115,
+   "delta": -61
+  },
+  {
+   "move": "MUD_SLAP",
+   "frames": 78,
+   "rom_net": 106,
+   "delta": -28
+  },
+  {
+   "move": "BULK_UP",
+   "frames": 54,
+   "rom_net": 107,
+   "delta": -53
+  },
+  {
+   "move": "BUBBLE_BEAM",
+   "frames": 131,
+   "rom_net": 111,
+   "delta": 20
+  },
+  {
+   "move": "METEOR_MASH",
+   "frames": 131,
+   "rom_net": 117,
+   "delta": 14
+  },
+  {
+   "move": "POISON_TAIL",
+   "frames": 110,
+   "rom_net": 114,
+   "delta": -4
+  },
+  {
+   "move": "DRILL_PECK",
+   "frames": 109,
+   "rom_net": 111,
+   "delta": -2
+  },
+  {
+   "move": "SEISMIC_TOSS",
+   "frames": 104,
+   "rom_net": 108,
+   "delta": -4
+  },
+  {
+   "move": "REVERSAL",
+   "frames": 122,
+   "rom_net": 117,
+   "delta": 5
+  },
+  {
+   "move": "SPIDER_WEB",
+   "frames": 151,
+   "rom_net": 116,
+   "delta": 35
+  },
+  {
+   "move": "ZAP_CANNON",
+   "frames": 101,
+   "rom_net": 101,
+   "delta": 0
+  },
+  {
+   "move": "RAPID_SPIN",
+   "frames": 94,
+   "rom_net": 98,
+   "delta": -4
+  },
+  {
+   "move": "REFRESH",
+   "frames": 102,
+   "rom_net": 117,
+   "delta": -15
+  },
+  {
+   "move": "SUPERSONIC",
+   "frames": 69,
+   "rom_net": 116,
+   "delta": -47
+  },
+  {
+   "move": "HI_JUMP_KICK",
+   "frames": 107,
+   "rom_net": 111,
+   "delta": -4
+  },
+  {
+   "move": "HORN_ATTACK",
+   "frames": 90,
+   "rom_net": 117,
+   "delta": -27
+  },
+  {
+   "move": "GLARE",
+   "frames": 91,
+   "rom_net": 114,
+   "delta": -23
+  },
+  {
+   "move": "SYNTHESIS",
+   "frames": 98,
+   "rom_net": 100,
+   "delta": -2
+  },
+  {
+   "move": "FACADE",
+   "frames": 54,
+   "rom_net": 117,
+   "delta": -63
+  },
+  {
+   "move": "STEEL_WING",
+   "frames": 114,
+   "rom_net": 115,
+   "delta": -1
+  },
+  {
+   "move": "PURSUIT",
+   "frames": 83,
+   "rom_net": 112,
+   "delta": -29
+  },
+  {
+   "move": "HAIL",
+   "frames": 101,
+   "rom_net": 118,
+   "delta": -17
+  },
+  {
+   "move": "METAL_SOUND",
+   "frames": 55,
+   "rom_net": 117,
+   "delta": -62
+  },
+  {
+   "move": "COUNTER",
+   "frames": 107,
+   "rom_net": 117,
+   "delta": -10
+  },
+  {
+   "move": "WATER_GUN",
+   "frames": 101,
+   "rom_net": 106,
+   "delta": -5
+  },
+  {
+   "move": "SHOCK_WAVE",
+   "frames": 140,
+   "rom_net": 108,
+   "delta": 32
+  },
+  {
+   "move": "MIST_BALL",
+   "frames": 114,
+   "rom_net": 114,
+   "delta": 0
+  },
+  {
+   "move": "LEECH_LIFE",
+   "frames": 196,
+   "rom_net": 114,
+   "delta": 82
+  },
+  {
+   "move": "CRABHAMMER",
+   "frames": 104,
+   "rom_net": 103,
+   "delta": 1
+  },
+  {
+   "move": "TORMENT",
+   "frames": 113,
+   "rom_net": 118,
+   "delta": -5
+  },
+  {
+   "move": "EGG_BOMB",
+   "frames": 89,
+   "rom_net": 95,
+   "delta": -6
+  },
+  {
+   "move": "BRICK_BREAK",
+   "frames": 120,
+   "rom_net": 118,
+   "delta": 2
+  },
+  {
+   "move": "SPIKE_CANNON",
+   "frames": 70,
+   "rom_net": 116,
+   "delta": -46
+  },
+  {
+   "move": "OCTAZOOKA",
+   "frames": 81,
+   "rom_net": 95,
+   "delta": -14
+  },
+  {
+   "move": "POISON_STING",
+   "frames": 114,
+   "rom_net": 114,
+   "delta": 0
+  },
+  {
+   "move": "THUNDER_WAVE",
+   "frames": 115,
+   "rom_net": 116,
+   "delta": -1
+  },
+  {
+   "move": "BARRIER",
+   "frames": 34,
+   "rom_net": 112,
+   "delta": -78
+  },
+  {
+   "move": "MAGIC_COAT",
+   "frames": 34,
+   "rom_net": 96,
+   "delta": -62
+  },
+  {
+   "move": "HYPER_FANG",
+   "frames": 101,
+   "rom_net": 100,
+   "delta": 1
+  },
+  {
+   "move": "STRUGGLE",
+   "frames": 77,
+   "rom_net": 114,
+   "delta": -37
+  },
+  {
+   "move": "SMOKESCREEN",
+   "frames": 65,
+   "rom_net": 115,
+   "delta": -50
+  },
+  {
+   "move": "DIVE",
+   "frames": 60,
+   "rom_net": 116,
+   "delta": -56
+  },
+  {
+   "move": "SCRATCH",
+   "frames": 29,
+   "rom_net": 110,
+   "delta": -81
+  },
+  {
+   "move": "PECK",
+   "frames": 29,
+   "rom_net": 116,
+   "delta": -87
+  },
+  {
+   "move": "SHARPEN",
+   "frames": 29,
+   "rom_net": 114,
+   "delta": -85
+  },
+  {
+   "move": "PROTECT",
+   "frames": 29,
+   "rom_net": 117,
+   "delta": -88
+  },
+  {
+   "move": "FURY_CUTTER",
+   "frames": 40,
+   "rom_net": 117,
+   "delta": -77
+  },
+  {
+   "move": "BATON_PASS",
+   "frames": 29,
+   "rom_net": 114,
+   "delta": -85
+  },
+  {
+   "move": "BLOCK",
+   "frames": 29,
+   "rom_net": 99,
+   "delta": -70
+  },
+  {
+   "move": "PAY_DAY",
+   "frames": 57,
+   "rom_net": 96,
+   "delta": -39
+  },
+  {
+   "move": "LOVELY_KISS",
+   "frames": 57,
+   "rom_net": 117,
+   "delta": -60
+  },
+  {
+   "move": "FLAMETHROWER",
+   "frames": 120,
+   "rom_net": 116,
+   "delta": 4
+  },
+  {
+   "move": "MUD_SHOT",
+   "frames": 120,
+   "rom_net": 117,
+   "delta": 3
+  },
+  {
+   "move": "WEATHER_BALL",
+   "frames": 118,
+   "rom_net": 114,
+   "delta": 4
+  },
+  {
+   "move": "RETURN",
+   "frames": 79,
+   "rom_net": 117,
+   "delta": -38
+  },
+  {
+   "move": "FAKE_TEARS",
+   "frames": 112,
+   "rom_net": 115,
+   "delta": -3
+  },
+  {
+   "move": "THUNDER_PUNCH",
+   "frames": 111,
+   "rom_net": 115,
+   "delta": -4
+  },
+  {
+   "move": "FIRE_PUNCH",
+   "frames": 77,
+   "rom_net": 117,
+   "delta": -40
+  },
+  {
+   "move": "RECYCLE",
+   "frames": 59,
+   "rom_net": 117,
+   "delta": -58
+  },
+  {
+   "move": "PAIN_SPLIT",
+   "frames": 115,
+   "rom_net": 118,
+   "delta": -3
+  },
+  {
+   "move": "SPLASH",
+   "frames": 105,
+   "rom_net": 118,
+   "delta": -13
+  },
+  {
+   "move": "ATTRACT",
+   "frames": 118,
+   "rom_net": 116,
+   "delta": 2
+  },
+  {
+   "move": "IMPRISON",
+   "frames": 112,
+   "rom_net": 114,
+   "delta": -2
+  },
+  {
+   "move": "GUST",
+   "frames": 45,
+   "rom_net": 110,
+   "delta": -65
+  },
+  {
+   "move": "SONIC_BOOM",
+   "frames": 68,
+   "rom_net": 115,
+   "delta": -47
+  },
+  {
+   "move": "KARATE_CHOP",
+   "frames": 43,
+   "rom_net": 110,
+   "delta": -67
+  },
+  {
+   "move": "FURY_ATTACK",
+   "frames": 43,
+   "rom_net": 109,
+   "delta": -66
+  },
+  {
+   "move": "THIEF",
+   "frames": 111,
+   "rom_net": 114,
+   "delta": -3
+  },
+  {
+   "move": "ROLLOUT",
+   "frames": 60,
+   "rom_net": 115,
+   "delta": -55
+  },
+  {
+   "move": "BEAT_UP",
+   "frames": 58,
+   "rom_net": 118,
+   "delta": -60
+  },
+  {
+   "move": "LUSTER_PURGE",
+   "frames": 173,
+   "rom_net": 91,
+   "delta": 82
+  },
+  {
+   "move": "WATER_PULSE",
+   "frames": 120,
+   "rom_net": 114,
+   "delta": 6
+  },
+  {
+   "move": "SHADOW_PUNCH",
+   "frames": 99,
+   "rom_net": 116,
+   "delta": -17
+  },
+  {
+   "move": "HYDRO_PUMP",
+   "frames": 108,
+   "rom_net": 115,
+   "delta": -7
+  },
+  {
+   "move": "CRUNCH",
+   "frames": 111,
+   "rom_net": 115,
+   "delta": -4
+  },
+  {
+   "move": "MEDITATE",
+   "frames": 101,
+   "rom_net": 111,
+   "delta": -10
+  },
+  {
+   "move": "SKILL_SWAP",
+   "frames": 117,
+   "rom_net": 115,
+   "delta": 2
+  },
+  {
+   "move": "MORNING_SUN",
+   "frames": 135,
+   "rom_net": 117,
+   "delta": 18
+  },
+  {
+   "move": "CAMOUFLAGE",
+   "frames": 110,
+   "rom_net": 114,
+   "delta": -4
+  },
+  {
+   "move": "ROCK_BLAST",
+   "frames": 68,
+   "rom_net": 111,
+   "delta": -43
+  },
+  {
+   "move": "SIGNAL_BEAM",
+   "frames": 111,
+   "rom_net": 116,
+   "delta": -5
+  },
+  {
+   "move": "TELEPORT",
+   "frames": 109,
+   "rom_net": 118,
+   "delta": -9
+  },
+  {
+   "move": "SHADOW_BALL",
+   "frames": 111,
+   "rom_net": 114,
+   "delta": -3
+  },
+  {
+   "move": "COMET_PUNCH",
+   "frames": 32,
+   "rom_net": 116,
+   "delta": -84
+  },
+  {
+   "move": "FLY",
+   "frames": 32,
+   "rom_net": 116,
+   "delta": -84
+  },
+  {
+   "move": "DOUBLE_KICK",
+   "frames": 32,
+   "rom_net": 108,
+   "delta": -76
+  },
+  {
+   "move": "HORN_DRILL",
+   "frames": 32,
+   "rom_net": 115,
+   "delta": -83
+  },
+  {
+   "move": "TRIPLE_KICK",
+   "frames": 32,
+   "rom_net": 118,
+   "delta": -86
+  },
+  {
+   "move": "AEROBLAST",
+   "frames": 32,
+   "rom_net": 117,
+   "delta": -85
+  },
+  {
+   "move": "MEGAHORN",
+   "frames": 32,
+   "rom_net": 117,
+   "delta": -85
+  },
+  {
+   "move": "BOUNCE",
+   "frames": 32,
+   "rom_net": 117,
+   "delta": -85
+  },
+  {
+   "move": "ROCK_SMASH",
+   "frames": 65,
+   "rom_net": 115,
+   "delta": -50
+  },
+  {
+   "move": "WHIRLPOOL",
+   "frames": 105,
+   "rom_net": 105,
+   "delta": 0
+  },
+  {
+   "move": "POISON_FANG",
+   "frames": 116,
+   "rom_net": 117,
+   "delta": -1
+  },
+  {
+   "move": "FIRE_BLAST",
+   "frames": 116,
+   "rom_net": 115,
+   "delta": 1
+  },
+  {
+   "move": "ROCK_SLIDE",
+   "frames": 112,
+   "rom_net": 106,
+   "delta": 6
+  },
+  {
+   "move": "TAUNT",
+   "frames": 104,
+   "rom_net": 100,
+   "delta": 4
+  },
+  {
+   "move": "ROLLING_KICK",
+   "frames": 69,
+   "rom_net": 115,
+   "delta": -46
+  },
+  {
+   "move": "HOWL",
+   "frames": 100,
+   "rom_net": 100,
+   "delta": 0
+  },
+  {
+   "move": "GROWL",
+   "frames": 95,
+   "rom_net": 97,
+   "delta": -2
+  },
+  {
+   "move": "FOCUS_ENERGY",
+   "frames": 103,
+   "rom_net": 97,
+   "delta": 6
+  },
+  {
+   "move": "TRI_ATTACK",
+   "frames": 176,
+   "rom_net": 115,
+   "delta": 61
+  },
+  {
+   "move": "ENDURE",
+   "frames": 119,
+   "rom_net": 118,
+   "delta": 1
+  },
+  {
+   "move": "SACRED_FIRE",
+   "frames": 143,
+   "rom_net": 113,
+   "delta": 30
+  },
+  {
+   "move": "AIR_CUTTER",
+   "frames": 73,
+   "rom_net": 114,
+   "delta": -41
+  },
+  {
+   "move": "LIGHT_SCREEN",
+   "frames": 93,
+   "rom_net": 93,
+   "delta": 0
+  },
+  {
+   "move": "MIRROR_COAT",
+   "frames": 115,
+   "rom_net": 116,
+   "delta": -1
+  },
+  {
+   "move": "JUMP_KICK",
+   "frames": 56,
+   "rom_net": 111,
+   "delta": -55
+  },
+  {
+   "move": "SWEET_SCENT",
+   "frames": 115,
+   "rom_net": 117,
+   "delta": -2
+  },
+  {
+   "move": "POUND",
+   "frames": 15,
+   "rom_net": 117,
+   "delta": -102
+  },
+  {
+   "move": "DOUBLE_SLAP",
+   "frames": 15,
+   "rom_net": 114,
+   "delta": -99
+  },
+  {
+   "move": "SLASH",
+   "frames": 53,
+   "rom_net": 116,
+   "delta": -63
+  },
+  {
+   "move": "SAND_TOMB",
+   "frames": 120,
+   "rom_net": 104,
+   "delta": 16
+  },
+  {
+   "move": "LOW_KICK",
+   "frames": 55,
+   "rom_net": 112,
+   "delta": -57
+  },
+  {
+   "move": "SILVER_WIND",
+   "frames": 33,
+   "rom_net": 114,
+   "delta": -81
+  },
+  {
+   "move": "AERIAL_ACE",
+   "frames": 46,
+   "rom_net": 111,
+   "delta": -65
+  },
+  {
+   "move": "ROAR",
+   "frames": 110,
+   "rom_net": 112,
+   "delta": -2
+  },
+  {
+   "move": "SAFEGUARD",
+   "frames": 70,
+   "rom_net": 118,
+   "delta": -48
+  },
+  {
+   "move": "ARM_THRUST",
+   "frames": 91,
+   "rom_net": 118,
+   "delta": -27
+  },
+  {
+   "move": "QUICK_ATTACK",
+   "frames": 29,
+   "rom_net": 117,
+   "delta": -88
+  },
+  {
+   "move": "AROMATHERAPY",
+   "frames": 139,
+   "rom_net": 87,
+   "delta": 52
+  },
+  {
+   "move": "HYDRO_CANNON",
+   "frames": 145,
+   "rom_net": 114,
+   "delta": 31
+  },
+  {
+   "move": "FLAME_WHEEL",
+   "frames": 112,
+   "rom_net": 117,
+   "delta": -5
+  },
+  {
+   "move": "CUT",
+   "frames": 40,
+   "rom_net": 109,
+   "delta": -69
+  },
+  {
+   "move": "RAGE",
+   "frames": 108,
+   "rom_net": 111,
+   "delta": -3
+  },
+  {
+   "move": "BUBBLE",
+   "frames": 131,
+   "rom_net": 112,
+   "delta": 19
+  },
+  {
+   "move": "ICE_PUNCH",
+   "frames": 129,
+   "rom_net": 114,
+   "delta": 15
+  },
+  {
+   "move": "DIZZY_PUNCH",
+   "frames": 107,
+   "rom_net": 116,
+   "delta": -9
+  },
+  {
+   "move": "SLAM",
+   "frames": 71,
+   "rom_net": 117,
+   "delta": -46
+  },
+  {
+   "move": "ANCIENT_POWER",
+   "frames": 109,
+   "rom_net": 113,
+   "delta": -4
+  },
+  {
+   "move": "LEECH_SEED",
+   "frames": 109,
+   "rom_net": 108,
+   "delta": 1
+  },
+  {
+   "move": "OUTRAGE",
+   "frames": 93,
+   "rom_net": 116,
+   "delta": -23
+  },
+  {
+   "move": "WATERFALL",
+   "frames": 127,
+   "rom_net": 117,
+   "delta": 10
+  },
+  {
+   "move": "PSYCHO_BOOST",
+   "frames": 376,
+   "rom_net": 39,
+   "delta": 337
+  },
+  {
+   "move": "SCREECH",
+   "frames": 95,
+   "rom_net": 115,
+   "delta": -20
+  },
+  {
+   "move": "SMELLING_SALT",
+   "frames": 114,
+   "rom_net": 116,
+   "delta": -2
+  },
+  {
+   "move": "ASSIST",
+   "frames": 61,
+   "rom_net": 116,
+   "delta": -55
+  },
+  {
+   "move": "TAKE_DOWN",
+   "frames": 111,
+   "rom_net": 112,
+   "delta": -1
+  },
+  {
+   "move": "POISON_GAS",
+   "frames": 185,
+   "rom_net": 108,
+   "delta": 77
+  },
+  {
+   "move": "LICK",
+   "frames": 82,
+   "rom_net": 108,
+   "delta": -26
+  },
+  {
+   "move": "BONE_CLUB",
+   "frames": 70,
+   "rom_net": 82,
+   "delta": -12
+  },
+  {
+   "move": "SPARK",
+   "frames": 122,
+   "rom_net": 115,
+   "delta": 7
+  },
+  {
+   "move": "DRAGON_CLAW",
+   "frames": 124,
+   "rom_net": 115,
+   "delta": 9
+  },
+  {
+   "move": "GUILLOTINE",
+   "frames": 117,
+   "rom_net": 115,
+   "delta": 2
+  },
+  {
+   "move": "TWISTER",
+   "frames": 114,
+   "rom_net": 115,
+   "delta": -1
+  },
+  {
+   "move": "AMNESIA",
+   "frames": 122,
+   "rom_net": 117,
+   "delta": 5
+  },
+  {
+   "move": "ODOR_SLEUTH",
+   "frames": 112,
+   "rom_net": 113,
+   "delta": -1
+  },
+  {
+   "move": "BARRAGE",
+   "frames": 116,
+   "rom_net": 117,
+   "delta": -1
+  },
+  {
+   "move": "EMBER",
+   "frames": 113,
+   "rom_net": 115,
+   "delta": -2
+  },
+  {
+   "move": "MEGA_PUNCH",
+   "frames": 116,
+   "rom_net": 113,
+   "delta": 3
+  },
+  {
+   "move": "MEGA_KICK",
+   "frames": 117,
+   "rom_net": 115,
+   "delta": 2
+  },
+  {
+   "move": "SWORDS_DANCE",
+   "frames": 102,
+   "rom_net": 114,
+   "delta": -12
+  },
+  {
+   "move": "BITE",
+   "frames": 57,
+   "rom_net": 111,
+   "delta": -54
+  },
+  {
+   "move": "VINE_WHIP",
+   "frames": 55,
+   "rom_net": 115,
+   "delta": -60
+  },
+  {
+   "move": "VICE_GRIP",
+   "frames": 45,
+   "rom_net": 72,
+   "delta": -27
+  },
+  {
+   "move": "NEEDLE_ARM",
+   "frames": 103,
+   "rom_net": 94,
+   "delta": 9
+  },
+  {
+   "move": "FURY_SWIPES",
+   "frames": 89,
+   "rom_net": 109,
+   "delta": -20
+  },
+  {
+   "move": "SPIKES",
+   "frames": 97,
+   "rom_net": 117,
+   "delta": -20
+  },
+  {
+   "move": "COVET",
+   "frames": 115,
+   "rom_net": 117,
+   "delta": -2
+  },
+  {
+   "move": "PRESENT",
+   "frames": 118,
+   "rom_net": 118,
+   "delta": 0
+  },
+  {
+   "move": "METRONOME",
+   "frames": 114,
+   "rom_net": 116,
+   "delta": -2
+  },
+  {
+   "move": "CLAMP",
+   "frames": 48,
+   "rom_net": 118,
+   "delta": -70
+  },
+  {
+   "move": "MIMIC",
+   "frames": 96,
+   "rom_net": 118,
+   "delta": -22
+  },
+  {
+   "move": "DRAGON_BREATH",
+   "frames": 112,
+   "rom_net": 116,
+   "delta": -4
+  },
+  {
+   "move": "CRUSH_CLAW",
+   "frames": 82,
+   "rom_net": 83,
+   "delta": -1
+  },
+  {
+   "move": "EARTHQUAKE",
+   "frames": 108,
+   "rom_net": 118,
+   "delta": -10
+  },
+  {
+   "move": "ASTONISH",
+   "frames": 106,
+   "rom_net": 118,
+   "delta": -12
+  },
+  {
+   "move": "TACKLE",
+   "frames": 35,
+   "rom_net": 112,
+   "delta": -77
+  },
+  {
+   "move": "DESTINY_BOND",
+   "frames": 124,
+   "rom_net": 116,
+   "delta": 8
+  },
+  {
+   "move": "NIGHT_SHADE",
+   "frames": 113,
+   "rom_net": 108,
+   "delta": 5
+  },
+  {
+   "move": "MILK_DRINK",
+   "frames": 120,
+   "rom_net": 118,
+   "delta": 2
+  },
+  {
+   "move": "WILL_O_WISP",
+   "frames": 114,
+   "rom_net": 115,
+   "delta": -1
+  }
+ ]
+}
