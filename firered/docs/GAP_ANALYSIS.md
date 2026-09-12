@@ -239,4 +239,5 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 
 ****M365 走图突破（walk_to_rival2.lua 最新）**：选球交互成功——wt02 出现 "I see! BULBASAUR is your choice" 确认对白（走位 UP 1+RIGHT 2 后 A 触发，claim 的是左侧妙蛙种子）。YES+昵称 NO 后 250 轮 tap 推进中画面维持 Lab（dark 839 恒定）——rival 剧情推进轮次仍不足或卡在 rival 战前的特定事件页，battle_anchor.ss1 已存当前状态。M365 像素步进差分补充**：RIGHT 68 帧 = x 像素 +32，140 个候选（含 020012B1-020016FB sprite 结构数组区——gSprites 就在此），下轮按 0x44 间隔找主角 sprite 条目读 x/y 像素即可 teleport/闭环出门。
 
-**M365 sprite 标定补记**：gSprites[0] 假设地址 0x020206E0 否证（0x44 结构 diff 与主角移动不符），gSprites 真实地址需 GHIDRA RE。
+**M365 sprite 标定补记**：gSprites[0] 假设地址 0x020206E0 否证（0x44 结构 diff 与主角移动不符），gSprites 真实地址需 GHIDRA RE。**M365 出门机制最终确认（exit_from_moved2.lua）**：移动恢复锚点（lab_moved.ss1，主角 (3,2)）已建立；走向 Lab 南门时触发 **Oak "Hey! Don't go away yet!" 追出对话**——这是 FRLG 剧本的强制剧情（Oak 拉住主角讲图鉴任务），推完它（80 轮 hold A 不够，需按对白页数逐页推）后出门才放行，出门后主角与 rival 同行到 1 号道路口触发 rival 战。**下一 session 精确步骤**：从 lab_moved.ss1 载入→走向南门触发 Oak 追出→逐 shot 推完其全部对白页（含图鉴任务说明+宝可梦数量登记）→出门→Pallet 北端→rival 拦截战→battle_anchor。
+
