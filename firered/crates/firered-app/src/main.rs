@@ -1,3 +1,5 @@
+mod ball_anim;
+mod bag_use;
 mod battle;
 mod double_battle;
 mod debug_proto;
@@ -85,6 +87,13 @@ struct Cli {
     /// With --screenshot + --battle: show the catch-confirmation message.
     #[arg(long)]
     ball: bool,
+
+    /// Capture the ball-throw frame sequence into DIR: a wild battle, one
+    /// POKE_BALL throw with a fixed seed, one PNG per frame plus
+    /// meta.json (choreography phases + SFX trigger frames) — the
+    /// item-animation-frames capture entry for the differential harness.
+    #[arg(long, value_name = "DIR")]
+    ball_flow: Option<PathBuf>,
 
     /// With --screenshot --load PATH: start from the given save file.
     #[arg(long)]
@@ -286,7 +295,13 @@ fn main() {
         return;
     }
 
-    if let Some(path) = cli.screenshot {
+    // --ball-flow implies the screenshot path (it needs the scripted
+    // battle setup, not the window loop).
+    let screenshot_path = cli
+        .screenshot
+        .clone()
+        .or_else(|| cli.ball_flow.as_ref().map(|_| PathBuf::from("/tmp/ball_flow_entry.png")));
+    if let Some(path) = screenshot_path {
         if let Some(sp) = &cli.load {
             match crate::game::FireRedGame::load_from_file(std::path::Path::new(sp)) {
                 Ok(mut game) => {
@@ -348,6 +363,7 @@ fn main() {
             cli.gym,
             cli.intro,
             cli.save.as_deref(),
+            cli.ball_flow.as_ref(),
         );
         return;
     }
@@ -660,6 +676,7 @@ fn screenshot(
     gym: bool,
     intro: bool,
     save_to: Option<&str>,
+    ball_flow: Option<&PathBuf>,
 ) {
     let mut game = FireRedGame::new(map_name).unwrap_or_else(|e| {
         eprintln!("Unknown map '{map_name}': {e}.\nAvailable: {:?}", firered_data::GameMap::available());
@@ -819,6 +836,93 @@ fn screenshot(
             input.release(GbButton::A);
         }
     }
+    if let Some(dir) = ball_flow {
+        // item-animation-frames capture: wild battle → one POKE_BALL throw
+        // (fixed seed) → one PNG per frame + meta.json. The differential
+        // harness compares this against the ROM-side reference sequence.
+        std::fs::create_dir_all(dir).expect("create ball-flow dir");
+        input.release(GbButton::Up);
+        input.release(GbButton::Down);
+        input.release(GbButton::Left);
+        input.release(GbButton::Right);
+        // Only a ball in the bag, so the first slot is the throw.
+        game.bag.slots = vec![("POKE_BALL".into(), 5)];
+        game.pending_encounter = Some(("RATTATA".to_string(), 2));
+        // The encounter blink runs 33 frames before the battle builds
+        // (battle_transition.c Task_Intro); pump past it.
+        let idle = InputState::new();
+        for _ in 0..40 {
+            game.update(&idle);
+        }
+        input.begin_frame();
+        input.press(GbButton::A);
+        game.update(&input); // intro -> menu
+        input.release(GbButton::A);
+        // BAG menu.
+        input.begin_frame();
+        input.press(GbButton::Down);
+        game.update(&input);
+        input.release(GbButton::Down);
+        input.begin_frame();
+        input.press(GbButton::A);
+        game.update(&input);
+        input.release(GbButton::A);
+        // Throw the first POKE_BALL.
+        input.begin_frame();
+        input.press(GbButton::A);
+        game.update(&input);
+        input.release(GbButton::A);
+        let meta = crate::battle::debug_ball_flow_meta(&game);
+        let mut frame_no = 0u32;
+        let mut frame_files = Vec::new();
+        let mut out = FrameBuffer::new(
+            RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        loop {
+            let has_anim = game
+                .battle
+                .as_ref()
+                .and_then(|b| b.ball_anim.as_ref())
+                .is_some();
+            if !has_anim {
+                break;
+            }
+            game.draw(&mut out);
+            let path = dir.join(format!("frame_{frame_no:04}.png"));
+            out.save_png(&path).expect("save frame");
+            frame_files.push(format!("frame_{frame_no:04}.png"));
+            frame_no += 1;
+            let done = game
+                .battle
+                .as_ref()
+                .and_then(|b| b.ball_anim.as_ref())
+                .map(|a| a.is_done())
+                .unwrap_or(true);
+            game.update(&idle);
+            if done {
+                break;
+            }
+        }
+        // One more frame with the result text showing.
+        game.draw(&mut out);
+        let path = dir.join(format!("frame_{frame_no:04}.png"));
+        out.save_png(&path).expect("save final frame");
+        frame_files.push(format!("frame_{frame_no:04}.png"));
+        let meta = serde_json::json!({
+            "frames": frame_files,
+            "choreo": meta.0,
+            "sfx": meta.1,
+        });
+        std::fs::write(
+            dir.join("meta.json"),
+            serde_json::to_string_pretty(&meta).expect("meta json"),
+        )
+        .expect("write meta");
+        println!("wrote {} frames to {}", frame_files.len(), dir.display());
+        return;
+    }
+
     if menu {
         input.begin_frame();
         input.press(GbButton::Start);

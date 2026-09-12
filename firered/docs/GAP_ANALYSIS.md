@@ -7,6 +7,16 @@
 
 ## 0. 结论速览
 
+> **更新（M363）**：移植 open-pokered PR #79 机制——道具使用分类穷举
+> （decomp Item.type/fieldUseFunc 数据驱动，375 行全表审计）、结构化
+> ItemApplyOutcome（失败永不消耗）、Rare Candy/PP Up/PP Max/Sacred Ash/
+> FULL_HEAL/饮料/浆果治疗补齐、TM/HM 兼容性（sTMHMLearnsets 位图）+
+> TM 消耗 + 遗忘选择流程、进化演出（B 取消/石头强制）、战斗内
+> 先判后耗/挣脱四选一原文/训练家挡球/GUARD_SPEC=Mist/POKE_DOLL 即逃、
+> 球投掷 choreo 动画（decomp 帧时序+SFX 事件帧戳）+ HP 条滚动 +
+> item_animation_differential.py 自校验差分（467/467 PASS）。
+> ROM 侧像素差分（mGBA 战斗 savestate 配方）预留 --reference 入口待补。
+
 **数据层基本对齐（好消息）**：道具 375 vs 434 defines（口径一致，完全对齐）、招式 355 vs 356、物种 386(+NONE) vs 440 defines（28 个 Unown 字母别名不建模已挂账）、训练家 742 vs 742、地图 426 vs 426、warp 1294=1294、bg 事件 702=702、object 1648 vs 1639（差 9 个 clone 对象）。**数据转换已到位，缺口几乎全在行为层与个体数值层。**
 
 **体量估计**：原作机制文件中重制版已覆盖 59 个、部分覆盖 24 个、未覆盖 39 个；其余为表现层（80）/基础设施（35）/联机底层（14）/硬件外设（6）/残留（2），可豁免。

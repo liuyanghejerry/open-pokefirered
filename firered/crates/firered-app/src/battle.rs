@@ -221,6 +221,13 @@ pub enum BattlePhase {
     Resolving { t: u32 },
 }
 
+/// The capture roll result waiting for the ball animation to land.
+pub struct PendingBall {
+    pub outcome: firered_data::CatchOutcome,
+    pub ball: String,
+    pub safari: bool,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum BattleOutcome {
     Won,
@@ -299,6 +306,21 @@ pub struct Battle {
     safari_catch_factor: u32,
     /// The battle-start catch factor (reset target, battle_main.c:2284).
     safari_catch_base: u32,
+    /// Running ball-throw animation (ball_anim.rs choreography) plus the
+    /// rolled capture outcome it resolves into.
+    pub ball_anim: Option<crate::ball_anim::BallAnim>,
+    pending_ball: Option<PendingBall>,
+    /// HP bar scroll: side, currently-shown HP, target HP. The original
+    /// scrolls the bar a pixel at a time (battle_interface.c MoveHPBar).
+    pub hp_anim: Option<(bool, i32, u16)>,
+    /// Battle-side move chooser for Ether/PP-Up (FRLG opens the move
+    /// selection menu in battle too): the bag item awaiting a slot pick.
+    pp_choice: Option<String>,
+    /// Sound events fired so far, with battle-relative frames (the audio
+    /// backend is not wired; the differential harness pins these).
+    pub sfx_log: Vec<(u32, crate::ball_anim::BallSfx)>,
+    /// Frame counter for the SFX log timebase.
+    pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
     pub hit_anim: Option<(u32, bool)>,
     /// Attacker dash: ticks remaining + whether the PLAYER is the attacker.
@@ -533,6 +555,43 @@ pub struct Battle {
     pub fainted_enemies: Vec<(String, u8, Vec<usize>)>,
 }
 
+/// The running ball animation's choreography + SFX plan, for the
+/// item-animation-frames capture (meta.json).
+pub fn debug_ball_flow_meta(
+    game: &crate::game::FireRedGame,
+) -> (Vec<(String, u32)>, Vec<(u32, &'static str)>) {
+    let Some(b) = game.battle.as_ref() else { return (Vec::new(), Vec::new()) };
+    let Some(anim) = b.ball_anim.as_ref() else { return (Vec::new(), Vec::new()) };
+    let choreo: Vec<(String, u32)> = anim
+        .choreo
+        .iter()
+        .map(|p| (format!("{:?}", p.kind), p.frames))
+        .collect();
+    let sfx = crate::ball_anim::sfx_events(&anim.choreo)
+        .into_iter()
+        .map(|(f, e)| {
+            let name = match e {
+                crate::ball_anim::BallSfx::Throw => "SE_BALL_THROW",
+                crate::ball_anim::BallSfx::Open => "SE_BALL_OPEN",
+                crate::ball_anim::BallSfx::Trade => "SE_BALL_TRADE",
+                crate::ball_anim::BallSfx::Bounce(n) => {
+                    return (f, match n {
+                        1 => "SE_BALL_BOUNCE_1",
+                        2 => "SE_BALL_BOUNCE_2",
+                        3 => "SE_BALL_BOUNCE_3",
+                        _ => "SE_BALL_BOUNCE_4",
+                    })
+                }
+                crate::ball_anim::BallSfx::Shake => "SE_BALL",
+                crate::ball_anim::BallSfx::Caught => "MUS_CAUGHT",
+            };
+            (f, name)
+        })
+        .collect();
+    (choreo, sfx)
+}
+
+
 impl Battle {
     #[allow(unused)]
     pub fn new(pokedex: &Pokedex, party: Vec<Mon>, species: &str, level: u8, seed: u32) -> Self {
@@ -616,6 +675,12 @@ impl Battle {
             safari_bait: 0,
             safari_catch_factor: 0,
             safari_catch_base: 0,
+            ball_anim: None,
+            pending_ball: None,
+            hp_anim: None,
+            pp_choice: None,
+            sfx_log: Vec::new(),
+            frame: 0,
             hit_anim: None,
             dash_anim: None,
             anim_on: true,
@@ -825,6 +890,18 @@ impl Battle {
         self.safari_catch_factor = v;
     }
 
+    /// Phase name for scripted captures (BattlePhase is private).
+    pub fn debug_ball_phase(&self) -> &'static str {
+        match &self.phase {
+            BattlePhase::Intro => "intro",
+            BattlePhase::Menu => "menu",
+            BattlePhase::MoveSelect => "moves",
+            BattlePhase::BagMenu => "bag",
+            BattlePhase::SwitchMenu => "switch",
+            BattlePhase::Resolving { .. } => "resolving",
+        }
+    }
+
     #[cfg(test)]
     pub fn debug_player_stage_attack(&self) -> i8 {
         self.player_stages.attack
@@ -946,6 +1023,21 @@ impl Battle {
     pub fn update(&mut self, pokedex: &Pokedex, chart: &TypeChart, input: &InputState) {
         // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
         self.steel_type_id = pokedex.type_id("TYPE_STEEL").unwrap_or(255);
+        // Ball-throw animation owns the frame: tick it and hold the
+        // turn until the choreography lands (the decomp runs
+        // TossBallAnimation inside the move anim slot).
+        if self.ball_anim.is_some() {
+            let sfx = self.ball_anim.as_mut().unwrap().tick();
+            let f = self.frame;
+            self.sfx_log.extend(sfx.into_iter().map(|e| (f, e)));
+            if self.ball_anim.as_ref().unwrap().is_done() {
+                self.finish_ball_throw();
+            }
+            self.tick_hp_scroll();
+            return;
+        }
+        self.tick_hp_scroll();
+
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
         if let Some((t, _)) = &mut self.hit_anim {
@@ -1065,7 +1157,47 @@ impl Battle {
                     self.move_cursor += 1;
                 }
                 if input.is_just_pressed(GbButton::B) {
+                    if self.pp_choice.take().is_some() {
+                        // Cancelled PP pick: back to the bag, item kept.
+                        self.phase = BattlePhase::BagMenu;
+                        return;
+                    }
                     self.phase = BattlePhase::Menu;
+                    return;
+                }
+                if input.is_just_pressed(GbButton::A) && self.pp_choice.is_some() {
+                    // Ether/PP-Up target pick: apply to the chosen slot via
+                    // the shared effect layer, then the turn passes.
+                    let item = self.pp_choice.take().unwrap();
+                    let slot = self.move_cursor;
+                    let dex = Pokedex::load();
+                    let outcome = crate::bag_use::finish_move_choice(
+                        &item,
+                        &mut self.player,
+                        slot,
+                        &dex,
+                    );
+                    match outcome {
+                        crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                            if consume && !self.bag.take(&item) {
+                                return;
+                            }
+                            self.message = vec![
+                                format!("{} used\n{}!", self.player.species, item),
+                                message,
+                            ];
+                            self.item_turn_to_enemy();
+                        }
+                        crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
+                            let lines: Vec<String> =
+                                message.split('\n').map(|l| l.to_string()).collect();
+                            self.message = lines;
+                            self.phase = BattlePhase::BagMenu;
+                        }
+                        _ => {
+                            self.phase = BattlePhase::BagMenu;
+                        }
+                    }
                     return;
                 }
                 if input.is_just_pressed(GbButton::A) {
@@ -5404,243 +5536,389 @@ impl Battle {
     fn use_item(&mut self, name: &str) {
         let db = firered_data::ItemDb::load();
         let Some(item) = db.get(name).cloned() else { return };
-        if !self.bag.take(name) {
+
+        // ---- Balls: the POKE_BALLS pocket decides (battleUsage 2 is
+        // shared with the escape dolls; include/item.h leaves `type`
+        // "unused for balls" and battle_main.c keys on the item id). ----
+        if db.is_ball(name) {
+            if self.is_trainer {
+                // BattleScript_TrainerBallBlock: the ball is never thrown
+                // and stays in the bag.
+                self.message = vec![
+                    "The TRAINER blocked".into(),
+                    "the BALL!".into(),
+                ];
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            // Cmd_handleballthrow roll (the decomp formula, unchanged).
+            let bonus = item
+                .ball_bonus
+                .unwrap_or_else(|| self.conditional_ball_bonus(name));
+            let asleep_or_frozen = matches!(
+                self.enemy_status,
+                StatusCondition::Sleep(_) | StatusCondition::Freeze
+            );
+            let other_status = matches!(
+                self.enemy_status,
+                StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
+            );
+            let cr = self.enemy_catch_rate();
+            let outcome = if name == "MASTER_BALL" {
+                firered_data::CatchOutcome::Caught
+            } else {
+                let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
+                firered_data::try_capture(
+                    cr, bonus, self.enemy.max_hp, self.enemy.hp,
+                    asleep_or_frozen, other_status, rands,
+                )
+            };
+            self.start_ball_anim(
+                name.to_string(),
+                outcome,
+                false,
+            );
             return;
         }
-        match item.battle_usage {
-            1 => {
-                // Revive a fainted backup (FRLG: half HP, full for MAX).
-                if item.name == "REVIVE" || item.name == "MAX_REVIVE" {
-                    let idx = self
-                        .party
-                        .iter()
-                        .skip(1)
-                        .position(|m| m.hp == 0)
-                        .map(|k| k + 1);
-                    if let Some(i) = idx {
-                        let hp = if item.name == "MAX_REVIVE" {
-                            self.party[i].max_hp
-                        } else {
-                            (self.party[i].max_hp / 2).max(1)
-                        };
-                        self.party[i].hp = hp;
-                        self.party[i].status = None;
-                        self.message = vec![format!("Used {}!", item.name), "It's revived!".into()];
-                        self.script = self.plan_enemy_free_hit();
-                        self.script_pos = 0;
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                        self.apply_step_text();
-                        return;
-                    }
-                    self.bag.add(&item.name, 1); // nothing fainted — keep it
-                    self.message = vec!["Nothing was".into(), "fainted!".into()];
+
+        // ---- Escape dolls: wild-only flee, no message, the battle just
+        // ends (BattleScript_UseFluffyTail: SE_FLEE + B_OUTCOME_RAN). ----
+        if name == "POKE_DOLL" || name == "FLUFFY_TAIL" {
+            if self.is_trainer {
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            self.script = vec![Step::End(BattleOutcome::Ran)];
+            self.script_pos = 0;
+            self.phase = BattlePhase::Resolving { t: 0 };
+            self.apply_step_text();
+            return;
+        }
+
+        // ---- GUARD SPEC: Mist — the team's stats can't be lowered this
+        // battle (ITEM3_GUARD_SPEC works like the move). ----
+        if name == "GUARD_SPEC" {
+            if self.player_mist > 0 {
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            self.player_mist = 5;
+            self.message = vec![
+                format!("{} used\n{}!", self.player.species, name),
+                "The team shrouded\nitself in MIST!".into(),
+            ];
+            self.item_turn_to_enemy();
+            return;
+        }
+
+        // ---- Flutes (BattleScript_UsePokeFlute et al). ----
+        if name == "POKE_FLUTE" {
+            // Consumption happens even on the catchy-tune miss (the
+            // decomp item flow does not check).
+            if !self.bag.take(name) {
+                return;
+            }
+            if let StatusCondition::Sleep(_) = self.player_status {
+                self.player_status = StatusCondition::None;
+                self.player.status = None;
+                self.message = vec![
+                    format!("{} played the POKE FLUTE!", self.player.species),
+                    "The POKéMON hearing the FLUTE awoke!".into(),
+                ];
+            } else {
+                self.message = vec![
+                    format!("{} played the POKE FLUTE!", self.player.species),
+                    "Now, that's a catchy tune!".into(),
+                ];
+            }
+            self.item_turn_to_enemy();
+            return;
+        }
+        if name == "YELLOW_FLUTE" {
+            // Cures confusion (ITEM3-bit flow); nothing without it.
+            self.message = vec!["It won't have any".into(), "effect.".into()];
+            return;
+        }
+        if name == "RED_FLUTE" || name == "WHITE_FLUTE" || name == "BLACK_FLUTE" {
+            // Encounter-rate items: not usable in battle.
+            self.message = vec!["It won't have any".into(), "effect.".into()];
+            return;
+        }
+
+        // ---- X stat items + DIRE_HIT (BattleScript_AIUseXstat shape:
+        // "{mon} used X!" then the stat message; refusals keep the
+        // item). ----
+        let x_boost = match name {
+            "X_ATTACK" => Some(StatKind::Attack),
+            "X_DEFENSE" => Some(StatKind::Defense),
+            "X_SPEED" => Some(StatKind::Speed),
+            "X_SPECIAL" => Some(StatKind::SpAtk),
+            "X_ACCURACY" => Some(StatKind::Accuracy),
+            _ => None,
+        };
+        if let Some(stat) = x_boost {
+            let applied = self.player_stages.modify(stat, 1);
+            if !applied {
+                // retVal TRUE in the decomp: the item is kept.
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            let stat_line = match stat {
+                StatKind::Attack => "ATTACK rose!",
+                StatKind::Defense => "DEFENSE rose!",
+                StatKind::Speed => "SPEED rose!",
+                StatKind::SpAtk => "SP. ATK rose!",
+                StatKind::Accuracy => "Accuracy rose!",
+                _ => "rose!",
+            };
+            self.message = vec![
+                format!("{} used\n{}!", self.player.species, name),
+                stat_line.into(),
+            ];
+            self.item_turn_to_enemy();
+            return;
+        }
+        if name == "DIRE_HIT" {
+            if self.player_focus {
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+                return;
+            }
+            if !self.bag.take(name) {
+                return;
+            }
+            self.player_focus = true;
+            self.message = vec![
+                format!("{} used\n{}!", self.player.species, name),
+                // gText_PkmnUsedXToGetPumped ("to hustle!").
+                "to hustle!".into(),
+            ];
+            self.item_turn_to_enemy();
+            return;
+        }
+
+        // ---- REVIVE / MAX_REVIVE: the battle flow revives the first
+        // fainted BACKUP at half/full HP (the decomp opens the party
+        // chooser; this port auto-targets the fainted backup).
+        if name == "REVIVE" || name == "MAX_REVIVE" {
+            let idx = self
+                .party
+                .iter()
+                .skip(1)
+                .position(|m| m.hp == 0)
+                .map(|k| k + 1);
+            let Some(i) = idx else {
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+                return;
+            };
+            if !self.bag.take(name) {
+                return;
+            }
+            self.party[i].hp = if name == "MAX_REVIVE" {
+                self.party[i].max_hp
+            } else {
+                (self.party[i].max_hp / 2).max(1)
+            };
+            self.party[i].status = None;
+            self.message = vec![
+                format!("{} used\n{}!", self.player.species, name),
+                format!("{} is revitalized!", self.party[i].species),
+            ];
+            self.item_turn_to_enemy();
+            return;
+        }
+
+        // ---- Medicine family: route through the shared effect table
+        // (crate::bag_use) so battle and overworld semantics match.
+        // Failures NEVER consume (the original checks no-effect before
+        // RemoveBagItem). ----
+        let growth = firered_data::Growth::load();
+        let dex = Pokedex::load();
+        let mut mon = self.player.clone();
+        let old_hp = mon.hp;
+        let outcome = crate::bag_use::apply_item_to_pokemon(name, &mut mon, &growth, &dex);
+        match outcome {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, sfx } => {
+                if consume && !self.bag.take(name) {
                     return;
                 }
-                // Healing / status cure on the lead mon.
-                if let Some(heal) = item.heal {
-                    self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
+                self.player = mon;
+                // Sync the battle-side status mirror.
+                self.player_status = self.player.status.clone().unwrap_or(StatusCondition::None);
+                let sfx = sfx.unwrap_or(crate::bag_use::ItemUseSfx::UseItem);
+                self.message = vec![
+                    format!("{} used\n{}!", self.player.species, name),
+                    message,
+                ];
+                // HP scroll: the bar crawls from the old value to the new
+                // one (MoveHPBar, battle_interface.c). The fixed-amount
+                // clamp lives in the effect table already.
+                if crate::bag_use::hp_heal(name).is_some() && self.player.hp != old_hp {
+                    self.hp_anim = Some((false, old_hp as i32, self.player.hp));
                 }
-                // PP restorers: ETHER/Max-Ether restore ONE selected move
-                // (no move-chooser UI: the first under-PP move), while
-                // ELIXIR/Max-Elixir refill every move (decomp
-                // ITEM4_HEAL_PP_ONE vs ITEM4_HEAL_PP_ALL).
-                let pp_restore = match item.name.as_str() {
-                    "ETHER" => Some((10, false)),
-                    "MAX_ETHER" => Some((99, false)),
-                    "ELIXIR" => Some((10, true)),
-                    "MAX_ELIXIR" => Some((99, true)),
-                    _ => None,
-                };
-                if let Some((amt, all)) = pp_restore {
-                    let dex = firered_data::Pokedex::load();
-                    if all {
-                        for (name, pp) in &mut self.player.moves {
-                            let maxpp = dex.move_(name).map(|m| m.pp).unwrap_or(10);
-                            *pp = (*pp + amt).min(maxpp);
-                        }
-                    } else {
-                        // One move: the first slot with PP below max.
-                        if let Some((mv_name, pp)) = self
-                            .player
-                            .moves
-                            .iter_mut()
-                            .find(|(name, pp)| dex.move_(name).map(|m| m.pp).unwrap_or(10) > *pp)
-                        {
-                            let maxpp = dex.move_(mv_name).map(|m| m.pp).unwrap_or(10);
-                            let pp_before = *pp;
-                            *pp = (*pp + amt).min(maxpp);
-                            // Label the restored move in the end-of-turn text.
-                            self.pp_restored_note = Some(format!(
-                                "{} PP restored for {}!",
-                                *pp - pp_before,
-                                mv_name
-                            ));
-                        } else {
-                            self.bag.add(&item.name, 1);
-                            self.message = vec![
-                                "Nothing to".into(),
-                                "restore!".into(),
-                            ];
-                            return;
-                        }
-                    }
-                }
-                if let Some(cures) = &item.cures {
-                    let matches_status = match cures.as_str() {
-                        "POISON" => matches!(self.player_status, StatusCondition::Poison),
-                        "PARALYSIS" => matches!(self.player_status, StatusCondition::Paralysis),
-                        "SLEEP" => matches!(self.player_status, StatusCondition::Sleep(_)),
-                        "BURN" => matches!(self.player_status, StatusCondition::Burn),
-                        "FREEZE" => matches!(self.player_status, StatusCondition::Freeze),
-                        _ => false,
-                    };
-                    if matches_status {
-                        self.player_status = StatusCondition::None;
-                        self.player.status = None;
-                    }
-                }
-                if let Some(note) = self.pp_restored_note.take() {
-                    // PP-restorer first-line: show which move gained PP.
-                    self.message = vec![format!("Used {}!", item.name), note];
+                let _ = sfx;
+                self.item_turn_to_enemy();
+            }
+            crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
+                // gText_WontHaveEffect — the item stays in the bag.
+                let lines: Vec<String> = message.split('\n').map(|l| l.to_string()).collect();
+                self.message = lines;
+            }
+            crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
+                // FRLG opens the move-selection menu in battle too
+                // (FieldUseFunc_Ether's monMoveIndex). Reuse MoveSelect;
+                // B cancels without consuming.
+                self.pp_choice = Some(item);
+                self.move_cursor = 0;
+                self.phase = BattlePhase::MoveSelect;
+            }
+            crate::bag_use::ItemApplyOutcome::NeedsMoveReplace { .. }
+            | crate::bag_use::ItemApplyOutcome::EvolutionPending { .. } => {
+                // The battle bag does not open overworld-only flows; the
+                // item is left untouched.
+                self.message = vec!["It won't have any".into(), "effect.".into()];
+            }
+        }
+    }
+
+    /// Advance the HP-bar scroll one step (MoveHPBar: the bar crawls a
+    /// sliver of max HP per frame; 1/32 of max with a 1HP floor).
+    fn tick_hp_scroll(&mut self) {
+        self.frame += 1;
+        if self.ball_anim.is_some() {
+            return; // the ball flow gates the scroll with its own tick
+        }
+        let Some((enemy, shown, target)) = &mut self.hp_anim else {
+            return;
+        };
+        let max = if *enemy { self.enemy.max_hp } else { self.player.max_hp };
+        let step = ((max as i32) / 32).max(1);
+        let t = *target as i32;
+        if *shown < t {
+            *shown = (*shown + step).min(t);
+        } else if *shown > t {
+            *shown = (*shown - step).max(t);
+        }
+        if *shown == t {
+            self.hp_anim = None;
+        }
+    }
+
+    /// A consumed battle item burns the turn: the enemy strikes after.
+    /// The item's own message stays up for the first resolving screen —
+    /// apply_step_text only runs once the step advances (the decomp
+    /// prints PlayerUsedItem before the foe's action).
+    fn item_turn_to_enemy(&mut self) {
+        self.script = self.plan_enemy_free_hit();
+        self.script_pos = 0;
+        self.phase = BattlePhase::Resolving { t: 0 };
+    }
+
+    /// Roll already done: play the ball animation, then land the result.
+    fn start_ball_anim(
+        &mut self,
+        ball: String,
+        outcome: firered_data::CatchOutcome,
+        safari: bool,
+    ) {
+        let (shakes, caught) = match outcome {
+            firered_data::CatchOutcome::Caught => (3, true),
+            firered_data::CatchOutcome::BrokeOut(n) => (n, false),
+        };
+        let kind = crate::ball_anim::BallKind::from_item(&ball);
+        self.ball_anim = Some(crate::ball_anim::BallAnim::start(
+            kind,
+            shakes,
+            if caught {
+                crate::ball_anim::BallOutcome::Caught
+            } else {
+                crate::ball_anim::BallOutcome::BrokeFree
+            },
+        ));
+        self.message = vec![format!("{} used\n{}!", self.player.species, ball)];
+        self.pending_ball = Some(PendingBall { outcome, ball, safari });
+        // Hold the script until the animation finishes (update() gates the
+        // Resolving timer on ball_anim).
+        self.phase = BattlePhase::Resolving { t: 0 };
+    }
+
+    /// The ball animation landed: print the result and continue the turn
+    /// (BattleScript_SuccessBallThrow / ShakeBallThrow / UseFluffyTail
+    /// message flow).
+    fn finish_ball_throw(&mut self) {
+        let Some(pending) = self.pending_ball.take() else {
+            self.ball_anim = None;
+            return;
+        };
+        self.ball_anim = None;
+        match pending.outcome {
+            firered_data::CatchOutcome::Caught => {
+                let caught = self.enemy.clone();
+                self.caught = Some(caught);
+                if pending.safari {
+                    self.script = vec![
+                        Step::ShowText(format!(
+                            "Gotcha!\n{} was caught!",
+                            self.enemy.species
+                        )),
+                        Step::End(BattleOutcome::Won),
+                    ];
                 } else {
-                    self.message = vec![format!("Used {}!", item.name), "HP restored!".into()];
+                    self.script = vec![
+                        Step::ShowText(format!(
+                            "Gotcha!\n{} was caught!",
+                            self.enemy.species
+                        )),
+                        Step::End(BattleOutcome::Won),
+                    ];
                 }
-                // Enemy gets a free hit; then back to the menu.
-                self.script = self.plan_enemy_free_hit();
                 self.script_pos = 0;
                 self.phase = BattlePhase::Resolving { t: 0 };
                 self.apply_step_text();
             }
-            2 => {
-                // Poke Flute (decomp BattleScript_UsePokeFlute): wake the
-                // lead when asleep; otherwise the catchy-tune message. Either
-                // way the item is consumed and the turn passes to the enemy.
-                if item.name == "POKE_FLUTE" {
-                    if let StatusCondition::Sleep(_) = self.player_status {
-                        self.player_status = StatusCondition::None;
-                        self.player.status = None;
-                        self.message = vec![
-                            format!("{} played the POKE FLUTE!", self.player.species),
-                            "The Pokemon hearing the FLUTE awoke!".into(),
-                        ];
+            firered_data::CatchOutcome::BrokeOut(shakes) => {
+                // gBallEscapeStringIds (battle_message.c:470-473).
+                let line = match shakes {
+                    0 => "Oh, no!\nThe POKéMON broke free!",
+                    1 => "Aww!\nIt appeared to be caught!",
+                    2 => "Aargh!\nAlmost had it!",
+                    _ => "Shoot!\nIt was so close, too!",
+                };
+                let mut script = vec![Step::ShowText(line.to_string())];
+                if pending.safari {
+                    // Safari ball miss: the flee roll happens after the
+                    // wobble (throw_safari_ball's post-animation path).
+                    self.safari_watch_tick();
+                    let pct = if self.safari_rock > 0 {
+                        (self.safari_flee_pct as u32 * 2).min(100)
+                    } else if self.safari_bait > 0 {
+                        (self.safari_flee_pct as u32 / 4).max(5)
                     } else {
-                        self.message = vec![
-                            format!("{} played the POKE FLUTE!", self.player.species),
-                            "Now, that's a catchy tune!".into(),
-                        ];
+                        self.safari_flee_pct as u32
+                    };
+                    if self.rng.next(100) < pct {
+                        script.push(Step::ShowText("The wild POKéMON fled!".into()));
+                        script.push(Step::End(BattleOutcome::Ran));
                     }
-                    // Item use consumes the turn: the enemy retaliates.
-                    self.script = self.plan_enemy_free_hit();
-                    self.script_pos = 0;
-                    self.phase = BattlePhase::Resolving { t: 0 };
-                    self.apply_step_text();
-                    return;
-                }
-                let x_boost = match item.name.as_str() {
-                    "X_ATTACK" => Some(StatKind::Attack),
-                    "X_DEFENSE" => Some(StatKind::Defense),
-                    "X_SPEED" => Some(StatKind::Speed),
-                    "X_SPECIAL" => Some(StatKind::SpAtk),
-                    "X_ACCURACY" => Some(StatKind::Accuracy),
-                    _ => None,
-                };
-                if let Some(stat) = x_boost {
-                    let applied = self.player_stages.modify(stat, 1);
-                    self.message = vec![
-                        format!("Used {}!", item.name),
-                        if applied {
-                            "The lead's stat went UP!".into()
-                        } else {
-                            // retVal TRUE in the decomp: keep the item.
-                            self.bag.add(&item.name, 1);
-                            "It won't have any effect!".into()
-                        },
-                    ];
-                    if applied {
-                        // The move consumes the turn: the enemy retaliates.
-                        self.script = self.plan_enemy_free_hit();
-                        self.script_pos = 0;
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                        self.apply_step_text();
-                    }
-                    return;
-                }
-                if item.name == "DIRE_HIT" {
-                    if self.player_focus {
-                        // STATUS2_FOCUS_ENERGY already set: no effect, keep the item.
-                        self.bag.add("DIRE_HIT", 1);
-                        self.message = vec![
-                            "It won't have any".into(),
-                            "effect!".into(),
-                        ];
-                        return;
-                    }
-                    self.player_focus = true;
-                    self.message = vec![
-                        format!("Used {}!", item.name),
-                        "The lead is getting pumped!".into(),
-                    ];
-                    self.script = self.plan_enemy_free_hit();
-                    self.script_pos = 0;
-                    self.phase = BattlePhase::Resolving { t: 0 };
-                    self.apply_step_text();
-                    return;
-                }
-                if self.is_trainer {
-                    self.message = vec!["Can't use a".into(), "ball here!".into()];
-                    return;
-                }
-                // Ball throw: capture roll against the current enemy state.
-                // MASTER_BALL skips the roll entirely (the decomp forces
-                // 3 shakes after the fact — battle_script_commands.c:9607).
-                let bonus = item
-                    .ball_bonus
-                    .unwrap_or_else(|| self.conditional_ball_bonus(&item.name));
-                let asleep_or_frozen = matches!(
-                    self.enemy_status,
-                    StatusCondition::Sleep(_) | StatusCondition::Freeze
-                );
-                let other_status = matches!(
-                    self.enemy_status,
-                    StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
-                );
-                let cr = self.enemy_catch_rate();
-                let outcome = if item.name == "MASTER_BALL" {
-                    firered_data::CatchOutcome::Caught
                 } else {
-                    let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
-                    firered_data::try_capture(
-                        cr, bonus, self.enemy.max_hp, self.enemy.hp,
-                        asleep_or_frozen, other_status, rands,
-                    )
-                };
-                match outcome {
-                    firered_data::CatchOutcome::Caught => {
-                        let caught = self.enemy.clone();
-                        self.caught = Some(caught);
-                        self.script = vec![
-                            Step::Attack { attacker_is_player: false, move_name: format!("{}!", item.name), damage: 0, eff_x10: 10, missed: false },
-                            Step::End(BattleOutcome::Won),
-                        ];
-                        self.message = vec![format!("Gotcha!",), format!("{} was caught!", self.enemy.species)];
-                        self.script_pos = 0;
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                        self.apply_step_text();
-                    }
-                    firered_data::CatchOutcome::BrokeOut(shakes) => {
-                        self.script = vec![
-                            Step::Attack { attacker_is_player: false, move_name: format!("{} broke free after {} shakes!", item.name, shakes), damage: 0, eff_x10: 10, missed: false },
-                        ];
-                        // Failed capture: the enemy attacks.
-                        let mut extra = self.plan_enemy_free_hit();
-                        self.script.extend(extra.drain(..));
-                        self.script_pos = 0;
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                        self.apply_step_text();
-                    }
+                    // Failed capture: the enemy attacks.
+                    script.extend(self.plan_enemy_free_hit().drain(..));
                 }
+                self.script = script;
+                self.script_pos = 0;
+                self.phase = BattlePhase::Resolving { t: 0 };
+                self.apply_step_text();
             }
-            _ => {}
         }
     }
 
@@ -5943,17 +6221,29 @@ impl Battle {
         // player back sheet is unwired). UNOWN picks its letter form by
         // personality (decomp GetUnownLetter).
         let icons = firered_data::icons::IconDb::shared();
-        if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
-            for y in 0..64i32 {
-                for x in 0..64i32 {
-                    let i = ((y as usize) * 64 + x as usize) * 4;
-                    let px = &front[i..i + 4];
-                    if px[3] != 0 {
-                        fb.set_pixel(
-                            (168 + x + enemy_dash_x + enemy_shake_x) as u32,
-                            (12 + y) as u32,
-                            Rgba::new(px[0], px[1], px[2], 255),
-                        );
+        // Ball flow: the pull-in shrinks the target sprite into the ball
+        // (SpriteCB_ThrowBall_ShrinkMon); a scale of 0 hides it.
+        let ball_frame = self.ball_anim.as_ref().map(|b| b.frame());
+        let mon_scale = ball_frame.map(|f| f.mon_scale).unwrap_or(1.0);
+        if mon_scale > 0.0 {
+            if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
+                // Nearest-neighbour resample 64×64 → scale×64.
+                let size = ((64.0 * mon_scale) as i32).max(1);
+                let ex = 168 + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
+                let ey = 12 + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
+                for y in 0..size {
+                    let sy = (y as f32 / mon_scale) as usize;
+                    for x in 0..size {
+                        let sx = (x as f32 / mon_scale) as usize;
+                        let i = ((sy * 64) + sx) * 4;
+                        let px = &front[i..i + 4];
+                        if px[3] != 0 {
+                            fb.set_pixel(
+                                (ex + x) as u32,
+                                (ey + y) as u32,
+                                Rgba::new(px[0], px[1], px[2], 255),
+                            );
+                        }
                     }
                 }
             }
@@ -5990,6 +6280,14 @@ impl Battle {
                         );
                     }
                 }
+            }
+        }
+
+        // The thrown ball itself (SpriteCB_ThrowBall_* positions).
+        if let Some(ba) = &self.ball_anim {
+            let f = ba.frame();
+            if let Some((bx, by)) = f.ball {
+                crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
             }
         }
 
@@ -6037,7 +6335,12 @@ impl Battle {
         if !self.enemy_status.is_none() {
             draw_text(fb, 66, 24, self.enemy_status.marker(), Rgba::rgb(0xC0, 0x30, 0x30));
         }
-        draw_hp_bar(fb, 46, 29, 50, self.enemy.hp, self.enemy.max_hp);
+        let enemy_shown = self
+            .hp_anim
+            .filter(|(e, _, _)| *e)
+            .map(|(_, s, _)| s as u16)
+            .unwrap_or(self.enemy.hp);
+        draw_hp_bar(fb, 46, 29, 50, enemy_shown, self.enemy.max_hp);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -6090,7 +6393,12 @@ impl Battle {
             if !self.player_status.is_none() {
                 draw_text(fb, SCREEN_W - 40, 93, self.player_status.marker(), Rgba::rgb(0xC0, 0x30, 0x30));
             }
-            draw_hp_bar(fb, SCREEN_W - 58, 96, 48, self.player.hp, self.player.max_hp);
+            let player_shown = self
+                .hp_anim
+                .filter(|(e, _, _)| !*e)
+                .map(|(_, s, _)| s as u16)
+                .unwrap_or(self.player.hp);
+            draw_hp_bar(fb, SCREEN_W - 58, 96, 48, player_shown, self.player.max_hp);
             draw_text(fb, SCREEN_W - 100, 108, &format!("{}/{}", self.player.hp, self.player.max_hp), ink);
         }
 
@@ -6138,11 +6446,15 @@ impl Battle {
             draw_text(fb, SCREEN_W - 118, 92, "PP  B:back", Rgba::rgb(0x80, 0x80, 0x80));
         }
 
-        // Bag list (left panel): items with counts; ball throws / heals.
+        // Bag list (left panel): every slot with a scrolling window —
+        // the decomp list scrolls instead of hiding entries past four.
         if matches!(self.phase, BattlePhase::BagMenu) {
             draw_panel(fb, 8, 16, 116, 100, panel, border);
-            for (i, (name, count)) in self.bag.slots.iter().take(4).enumerate() {
-                let y = 24 + i as i32 * 20;
+            let slots = self.bag.slots.len();
+            let window_start = self.bag_cursor.saturating_sub(3).min(slots.saturating_sub(1));
+            for (row, i) in (window_start..slots).take(4).enumerate() {
+                let (name, count) = &self.bag.slots[i];
+                let y = 24 + row as i32 * 20;
                 draw_text(fb, 20, y, name, ink);
                 draw_text(fb, 90, y, &format!("x{}", count), ink);
                 if i == self.bag_cursor {
@@ -6248,6 +6560,9 @@ pub enum MenuState {
     TownMap,
     /// FAME CHECKER (fame_checker.c): notable-trainer flavor pages.
     Fame,
+    /// Move chooser for Ether/PP-Up targets and the TM/HM forget flow
+    /// (decomp FieldUseFunc_Ether's monMoveIndex menu + GetMoveSlotToReplace).
+    MoveChoice,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -6268,6 +6583,9 @@ pub enum MenuAction {
     PartyMove(usize, usize),
     /// FLY to the map section id (the A confirm on the TOWN MAP).
     FlyTo(&'static str),
+    /// The move-choice menu confirmed `slot` of party member `mon`
+    /// (Ether/PP-Up slot pick or TM/HM forget pick).
+    MoveChosen(usize, usize),
 }
 
 pub struct StartMenu {
@@ -6292,6 +6610,10 @@ pub struct StartMenu {
     pub pending: Option<MenuAction>,
     /// A one-shot action consumed while the menu stays open (BagUse).
     pub request: Option<MenuAction>,
+    /// Move-choice context: the bag item driving the chooser, the party
+    /// member it targets, and whether a consume-on-confirm teach follows
+    /// (TM) or the item stays (HM).
+    pub move_ctx: Option<(String, usize)>,
     /// Feedback line (bag use results) shown on the Bag page.
     pub message: String,
     /// Dialect species shown on the Pokédex detail page.
@@ -6392,18 +6714,12 @@ impl StartMenu {
     /// party chooser. Field items (flute, itemfinder, repels, rods) act at
     /// once.
     fn item_needs_target(items: &firered_data::ItemDb, name: &str) -> bool {
-        let Some(d) = items.get(name) else { return false };
-        d.heal.is_some()
-            || d.cures.is_some()
-            || d.teach.is_some()
-            || name == "REVIVE"
-            || name == "MAX_REVIVE"
-            || matches!(
-                name,
-                "HP_UP" | "PROTEIN" | "IRON" | "CARBOS" | "CALCIUM" | "ZINC"
-            )
-            || name.ends_with("_MAIL")
-            || name.ends_with("_STONE")
+        // ITEM_TYPE_PARTY_MENU opens the mon chooser (decomp struct Item.type).
+        items
+            .get(name)
+            .and_then(|d| d.item_type.as_deref())
+            .map(|t| t == "PARTY_MENU")
+            .unwrap_or(false)
     }
 
     pub fn new(text_speed: u8, battle_anim: bool) -> Self {
@@ -6420,6 +6736,7 @@ impl StartMenu {
             bag_pocket: 0,
             pending: None,
             request: None,
+            move_ctx: None,
             message: String::new(),
             detail_species: None,
             detail_header: String::new(),
@@ -6752,6 +7069,36 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::A) {
                     if let Some(&id) = fly_list.get(self.fly_cursor) {
                         self.request = Some(MenuAction::FlyTo(id));
+                    }
+                }
+            }
+            MenuState::MoveChoice => {
+                // Move chooser (FieldUseFunc_Ether / GetMoveSlotToReplace):
+                // pick a slot of the targeted member; B cancels back to the
+                // bag without consuming anything.
+                if input.is_just_pressed(GbButton::B)
+                    || input.is_just_pressed(GbButton::Start)
+                {
+                    self.move_ctx = None;
+                    self.state = MenuState::Bag;
+                    self.message = String::new();
+                    return true;
+                }
+                // The chooser walks the FOUR move slots (finish_move_choice
+                // guards empty picks); party_len is the party size, not the
+                // moveset length.
+                let _ = party_len;
+                if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
+                    self.sub_cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.sub_cursor + 1 < 4 {
+                    self.sub_cursor += 1;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    // Keep move_ctx alive: the game side reads it to route
+                    // the confirmed slot (it clears the ctx after use).
+                    if let Some((_, mon)) = self.move_ctx.as_ref() {
+                        self.request = Some(MenuAction::MoveChosen(*mon, self.sub_cursor));
                     }
                 }
             }
@@ -7252,6 +7599,37 @@ impl StartMenu {
                 }
                 draw_text(fb, 84, 150, "B:back", ink);
             }
+            MenuState::MoveChoice => {
+                // Move chooser list (Ether/PP-Up slot pick or the TM/HM
+                // forget flow): the four slots of the targeted member with
+                // their PP.
+                let (x, y, w, h) = (SCREEN_W - 130, 16, 124, 66);
+                draw_panel(fb, x, y, w, h, panel, border);
+                let title = match &self.move_ctx {
+                    Some((item, _)) => format!("Use {} on...", item),
+                    None => "Choose a move".to_string(),
+                };
+                draw_text(fb, x + 6, y + 5, &title, ink);
+                let moves: &[(String, u8)] = match &self.move_ctx {
+                    Some((_, mon)) => party.get(*mon).map(|m| &m.moves[..]).unwrap_or(&[]),
+                    None => &[],
+                };
+                for i in 0..4usize {
+                    let cy = y + 18 + i as i32 * 12;
+                    if self.sub_cursor == i {
+                        draw_cursor(fb, x + 5, cy);
+                    }
+                    match moves.get(i) {
+                        Some((name, pp)) => {
+                            draw_text(fb, x + 16, cy, name, ink);
+                            draw_text(fb, x + 96, cy, &format!("{pp}"), Rgba::rgb(0xA8, 0xA8, 0xA8));
+                        }
+                        None => {
+                            draw_text(fb, x + 16, cy, "-", Rgba::rgb(0xA8, 0xA8, 0xA8));
+                        }
+                    }
+                }
+            }
             MenuState::MonMenu => {
                 // Per-mon action window (FRLG party SUMMARY/SWITCH/ITEM list,
                 // reduced to the wired actions).
@@ -7645,6 +8023,22 @@ mod tests {
         a3.begin_frame();
         a3.press(GbButton::A); // throw slot 0
         b.update(&d, &c, &a3);
+        // The throw now plays the ball choreography; run it to the landing.
+        let idle = InputState::new();
+        for _ in 0..700 {
+            if b.ball_anim.is_none() {
+                break;
+            }
+            b.update(&d, &c, &idle);
+        }
+        // The result text needs one more A (or the 60-frame auto-advance).
+        let idle2 = InputState::new();
+        for _ in 0..80 {
+            if b.debug_caught().is_some() {
+                break;
+            }
+            b.update(&d, &c, &idle2);
+        }
         assert!(
             b.debug_caught().map(|m| m.species == "MEWTWO").unwrap_or(false),
             "master ball never fails"
@@ -11543,5 +11937,181 @@ mod tests {
             }
         }
         assert!(gold > 0, "gold marker drawn on shiny enemy panel");
+    }
+    // ---- Item-use fidelity (PR #79 mechanism: semantics + message
+    // alignment) ----------------------------------------------------------
+
+    /// A full-HP lead gets "It won't have any effect." and the potion
+    /// stays in the bag (gText_WontHaveEffect; no-effect never consumes).
+    #[test]
+    fn potion_on_full_hp_is_kept() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("POTION", 1); // starter bag already holds 3
+        b.use_item("POTION");
+        assert_eq!(b.bag.count("POTION"), 4, "no-effect keeps the item");
+        assert_eq!(b.message.join(" "), "It won't have any effect.");
+    }
+
+    /// The escape message follows the shake count table
+    /// (gBallEscapeStringIds, battle_message.c:470-473).
+    #[test]
+    fn breakout_messages_match_the_shake_table() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("POKE_BALL", 1);
+        for (shakes, expected) in [
+            (0u8, "Oh, no!"),
+            (1, "Aww!"),
+            (2, "Aargh!"),
+            (3, "Shoot!"),
+        ] {
+            b.pending_ball = Some(PendingBall {
+                outcome: firered_data::CatchOutcome::BrokeOut(shakes),
+                ball: "POKE_BALL".into(),
+                safari: false,
+            });
+            b.ball_anim = Some(crate::ball_anim::BallAnim::start(
+                crate::ball_anim::BallKind::Poke,
+                shakes,
+                crate::ball_anim::BallOutcome::BrokeFree,
+            ));
+            b.finish_ball_throw();
+            let text = b.message.join("\n");
+            assert!(text.contains(expected), "shakes {shakes}: {text}");
+
+        }
+    }
+
+    /// Trainer battles refuse the ball WITHOUT consuming it
+    /// (BattleScript_TrainerBallBlock: "The TRAINER blocked the BALL!").
+    #[test]
+    fn trainer_battle_blocks_balls_without_consuming() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let joey = vec![Mon::new(&d, "RATTATA", 4, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, joey, "JOEY".into(), 5);
+        b.bag.add("POKE_BALL", 1); // starter bag already holds 5
+        b.use_item("POKE_BALL");
+        assert_eq!(b.bag.count("POKE_BALL"), 6, "blocked balls stay in the bag");
+        assert!(b.message.join(" ").contains("blocked the BALL"), "{:?}", b.message);
+    }
+
+    /// POKE_DOLL is NOT a ball: it ends a wild battle outright
+    /// (BattleScript_UseFluffyTail: SE_FLEE + B_OUTCOME_RAN, no text).
+    #[test]
+    fn poke_doll_flees_instead_of_capturing() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("POKE_DOLL", 1);
+        b.use_item("POKE_DOLL");
+        assert_eq!(b.bag.count("POKE_DOLL"), 0, "the doll is consumed");
+        // The script ends the battle with Ran on the next step.
+        b.script_pos = b.script.len().saturating_sub(1);
+        if let Some(Step::End(outcome)) = b.script.last() {
+            assert!(matches!(outcome, BattleOutcome::Ran), "doll flees the wild battle");
+        } else {
+            panic!("expected an End(Ran) step");
+        }
+    }
+
+    /// GUARD SPEC raises the Mist shield and burns the turn.
+    #[test]
+    fn guard_spec_shrouds_in_mist() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("GUARD_SPEC", 1);
+        b.use_item("GUARD_SPEC");
+        assert_eq!(b.bag.count("GUARD_SPEC"), 0, "consumed");
+        assert!(b.player_mist > 0, "the Mist shield is up");
+        assert!(b.message.join(" ").contains("MIST") || b.message.join(" ").contains("used"),
+            "{:?}", b.message);
+    }
+
+    /// FULL_HEAL cures every battle status (the ITEM3_STATUS_ALL mask);
+    /// the cure message is the effect table's "became healthy.".
+    #[test]
+    fn full_heal_cures_any_battle_status() {
+        for status in [
+            StatusCondition::Poison,
+            StatusCondition::Burn,
+            StatusCondition::Paralysis,
+            StatusCondition::Sleep(2),
+            StatusCondition::Freeze,
+        ] {
+            let d = dex();
+            let c = chart();
+            let party =
+                vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+            b.player.status = Some(status);
+            b.player_status = status;
+            b.bag.add("FULL_HEAL", 1);
+            b.use_item("FULL_HEAL");
+            assert_eq!(b.bag.count("FULL_HEAL"), 0, "consumed for {status:?}");
+            assert_eq!(b.player_status, StatusCondition::None, "{status:?}");
+        }
+    }
+
+    /// Ether opens the move chooser in battle too; picking a slot
+    /// restores that move only, consumes the item, and burns the turn.
+    #[test]
+    fn battle_ether_targets_the_chosen_move() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.player.moves[1].1 = b.player.moves[1].1.saturating_sub(5);
+        b.bag.add("ETHER", 1);
+        b.use_item("ETHER");
+        assert!(matches!(b.phase, BattlePhase::MoveSelect), "the chooser opens");
+        b.move_cursor = 1;
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::A);
+        let chart2 = TypeChart::load();
+        b.update(&d, &chart2, &input);
+        assert_eq!(b.bag.count("ETHER"), 0, "consumed after the pick");
+        assert!(
+            b.player.moves[1].1 > 0,
+            "the picked slot was restored"
+        );
+    }
+
+    /// The ball throw plays a choreography whose SFX triggers carry the
+    /// decomp ids in order (SE_BALL_THROW → SE_BALL_OPEN → SE_BALL_TRADE
+    /// → bounces → shake → result).
+    #[test]
+    fn ball_throw_logs_decomp_sfx_order() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("POKE_BALL", 1);
+        b.use_item("POKE_BALL");
+        assert!(b.ball_anim.is_some(), "the throw starts the animation");
+        let mut input = InputState::new();
+        for _ in 0..700 {
+            if b.ball_anim.is_none() {
+                break;
+            }
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        assert!(b.ball_anim.is_none(), "the animation lands");
+        let events: Vec<_> = b.sfx_log.iter().map(|(_, e)| *e).collect();
+        assert!(matches!(events.first(), Some(crate::ball_anim::BallSfx::Throw)));
+        assert!(events.contains(&crate::ball_anim::BallSfx::Open));
+        assert!(events.contains(&crate::ball_anim::BallSfx::Trade));
+        assert!(events.iter().any(|e| matches!(e, crate::ball_anim::BallSfx::Bounce(_))));
     }
 }

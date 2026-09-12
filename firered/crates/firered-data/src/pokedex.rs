@@ -307,6 +307,12 @@ pub struct Mon {
     /// into every stat recompute as EV/4. Old saves load as all-zero.
     #[serde(default)]
     pub evs: [u8; 6],
+    /// PP-Up count per move slot 0..3 (decomp MON_DATA_PP_BONUSES packs
+    /// these as 2-bit fields; PP_MAX fills a slot to 3). Max PP for a slot
+    /// is `base + base * 20 * ups / 100` (CalculatePPWithBonus,
+    /// src/pokemon.c:3898). Old saves load as all-zero.
+    #[serde(default)]
+    pub pp_ups: [u8; 4],
     /// Nature index 0..24 (decomp MON_DATA_PERSONALITY % 25; table
     /// sNatureStatTable). 0 = HARDY (neutral). Derived from the personality
     /// at build time; old saves load as HARDY.
@@ -372,6 +378,7 @@ impl Mon {
                 .map(|&n| (n.to_string(), dex.move_(n).map(|m| m.pp).unwrap_or(0)))
                 .collect(),
             status: None,
+            pp_ups: [0; 4],
             exp: crate::growth::Growth::load()
                 .exp_for_level(&s.name, level),
             known_moves: moves.iter().map(|n| n.to_string()).collect(),
