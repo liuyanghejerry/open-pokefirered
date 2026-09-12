@@ -241,3 +241,4 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 
 **M365 sprite 标定补记**：gSprites[0] 假设地址 0x020206E0 否证（0x44 结构 diff 与主角移动不符），gSprites 真实地址需 GHIDRA RE。**M365 出门机制最终确认（exit_from_moved2.lua）**：移动恢复锚点（lab_moved.ss1，主角 (3,2)）已建立；走向 Lab 南门时触发 **Oak "Hey! Don't go away yet!" 追出对话**——这是 FRLG 剧本的强制剧情（Oak 拉住主角讲图鉴任务），推完它（80 轮 hold A 不够，需按对白页数逐页推）后出门才放行，出门后主角与 rival 同行到 1 号道路口触发 rival 战。**下一 session 精确步骤**：从 lab_moved.ss1 载入→走向南门触发 Oak 追出→逐 shot 推完其全部对白页（含图鉴任务说明+宝可梦数量登记）→出门→Pallet 北端→rival 拦截战→battle_anchor。
 
+**M365 校准循环闭环（normalized_compare/audit_calibrated）**：一阶校准（0.78 中位比）已落地——move_anim.rs 常量 DEFAULT 32→25/MON_MOVE 12→9/BG_FADE 32→25/BLEND 16→13，Python 复算器同步，三层差分复测全 PASS，613 测全绿。**plan=1 真相**：MIRROR_MOVE/NATURE_POWER 的入口标签在 decomp battle_anim_scripts.s 中即为空命令流（两招复用运行时生成的动画，非脚本驱动）——plan=1 是正确行为非 bug。**剩余（下一轮相位级）**：24 招解释器过长/18 招过短的大 delta 招式需相位级对齐（ROM 对白打字机页数与音效等待未在解释器建模，top50_capture.json 稳定段数据已备）。
