@@ -236,3 +236,5 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 - 两域代理对"FRLG 训练师战是否有经验 ×1.5"结论冲突，经人工读 `battle_script_commands.c` Cmd_getexp（case 2 末段 `if (gBattleTypeFlags & BATTLE_TYPE_TRAINER) gBattleMoveDamage = (gBattleMoveDamage * 150) / 100;`）裁决：**有**，且同段证实参与经验平分（viaSentIn）、EXP SHARE 加算、LUCKY_EGG ×1.5、交换宠 ×1.5。
 - "FRLG 无种植/无 RTC/无索道/无 battle tower 内容/Gen3 遗传 3 条 IV"等易错点均经反编译源码直接核实，不再以印象为准。
 - 本文档为纯审计产物；后续每补齐一项，建议在对应域表格打勾并在 PROGRESS 记轮次。
+
+**M365 像素步进差分补充**：RIGHT 68 帧 = x 像素 +32，140 个候选（含 020012B1-020016FB sprite 结构数组区——gSprites 就在此），下轮按 0x44 间隔找主角 sprite 条目读 x/y 像素即可 teleport/闭环出门。
