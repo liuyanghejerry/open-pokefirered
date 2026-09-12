@@ -1,0 +1,20 @@
+local function frames(n) for _ = 1, n do emu:runFrame() end end
+local function hold(k, n) emu:addKey(k); frames(n); emu:clearKey(k) end
+local function shot(p) frames(1); emu:screenshot(p) end
+emu:loadStateFile("/tmp/refprobe/battle_anchor.ss1")
+frames(60)
+shot("/tmp/refprobe/lt00.png")
+hold(C.GBA_KEY.A, 60)
+frames(200)
+shot("/tmp/refprobe/lt01.png")
+hold(C.GBA_KEY.A, 60)
+frames(200)
+shot("/tmp/refprobe/lt02.png")
+hold(C.GBA_KEY.B, 60)
+frames(200)
+shot("/tmp/refprobe/lt03.png")
+-- try START+SELECT combo (soft reset would reboot; select opens menus?)
+hold(C.GBA_KEY.START, 6)
+frames(100)
+shot("/tmp/refprobe/lt04.png")
+print("done")
