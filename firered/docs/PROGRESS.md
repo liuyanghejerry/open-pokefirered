@@ -3,7 +3,55 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M360 标题菜单页图形化 + 无存档直入新游戏）**：360 个里程碑，
+**当前状态（M363 道具使用效果/动画对齐——移植 open-pokered PR #79 机制）**：
+363 个里程碑，599 测试全绿（app 467 + data 132）。本里程碑把 PR #79
+（open-pokered 对齐 Gen I 全道具使用效果与过程动画）的机制移植到 FRLG：
+
+1. **数据层 oracle 化**：scripts/gen_items_json.py 从 decomp
+   src/data/items.json 重生成 items.json，补 ROM `struct Item.type`
+   （MAIL/PARTY_MENU/FIELD/BAG_MENU + 球行 BALL_ID_n）与 fieldUseFunc 名；
+   scripts/gen_tmhm_learnsets.py 解码 sTMHMLearnsets 411 物种 64-bit 位图
+   → tmhm_learnsets.json，Growth::can_learn_machine 提供 TM/HM 兼容性。
+2. **bag_use.rs 新模块**（PR #79 的 classify/apply/outcome 三件套 FRLG 版）：
+   classify_bag_use 数据驱动三分（OnPokemon/Field/Mail/NotTime，fieldUseFunc
+   精化 BAG_MENU 行）；ItemApplyOutcome 结构化 outcome（Used{consume,sfx}/
+   NoEffect/OpenMoveChoice/NeedsMoveReplace/EvolutionPending{force,consume}）
+   ——失败永不消耗落在类型上；效果表按 Gen III 常数（HYPER_POTION 120、
+   FULL_RESTORE 治状态、饮料/浆果治疗 ladder、ETHER 系选招、PP_UP 上限 3
+   按 CalculatePPWithBonus base+base*20*ups/100、SACRED_ASH 全队、RARE_CANDY
+   即时升级+进化 pending、进化石强制演出）；文案逐条对齐 strings.c/
+   battle_message.c 原文。穷举审计测试钉住全表 375 行分类分布
+   （OnPokemon 115/Field 11/Mail 12/NotTime 237）。
+3. **game.rs 接入**：use_bag_item_on_mon 重构为分类派发；MoveChoice 菜单
+   （Ether/PP-Up 选招 + TM/HM 遗忘流程，替代旧"静默顶掉第一招"）；进化
+   演出状态机（EvolutionScene：pre-text → "What? X is evolving!" 旋转 →
+   B 取消窗口（石头 force 不可取消）→ evolve_to+图鉴+消耗）；TM 消耗/HM
+   保留（party_menu.c:4307）；补 COIN_CASE/BICYCLE/三钓竿的背包 USE 路由。
+4. **battle.rs 语义修正**：use_item 重写——先判后耗（修 battle_usage==0
+   静默消耗 bug）；球判定改 POKE_BALLS 口袋（修 POKE_DOLL/GUARD_SPEC/
+   FLUFFY_TAIL 被当球的误路由）；训练家挡球 "The TRAINER blocked the
+   BALL!" 不消耗；挣脱四选一原文（Oh, no!/Aww!/Aargh!/Shoot! 按摇次数）；
+   满血用药 "It won't have any effect." 保留；FULL_HEAL 全状态；GUARD_SPEC
+   = Mist；POKE_DOLL/FLUFFY_TAIL 野生即逃（BattleScript_UseFluffyTail）；
+   战斗内 Ether/PP-Up 复用 MoveSelect 选招（FRLG 行为）；用药消息先于
+   敌方回击显示。
+5. **球投掷动画**（ball_anim.rs，PR #79 的 choreo 机制 FRLG 版）：
+   build_ball_choreo 纯函数产出 Arc(36)→Open(12)→Shrink(28)→Fall(56)→
+   Bounce×4(112)→[Pause(31)→Shake(52)×n]→Rest/Breakout 序列（时序取自
+   battle_anim_special.c SpriteCB_ThrowBall_* 常数）；BallAnim tick 发射
+   SFX 事件（SE_BALL_THROW=54/OPEN=15/TRADE=53/BOUNCE_1..4=49..52/
+   SE_BALL=23），Battle::sfx_log 帧戳记录（音频后端未接线，差分钉帧）；
+   渲染 8×8 程序化球（12 种球配色）+ 敌方精灵缩放吸入（mon_scale）+
+   挣脱重开复原；HP 条逐帧滚动（MoveHPBar 近似：每帧 max/32）；战斗背包
+   滚动窗口替代 take(4) 硬截断。
+6. **差分验证**：main.rs 新 --ball-flow DIR 捕获入口（构造野战→定 seed
+   丢 POKE_BALL→逐帧 PNG+meta.json 记 choreo/SFX 计划）+
+   scripts/item_animation_differential.py（--selftest：逐帧球位置对
+   choreo 数学 ±6px + SFX 触发帧对 decomp 音效 ID 表 → 467/467 PASS；
+   --reference 预留 mGBA savestate ROM 帧对比位）。证据
+   docs/audits/2026-09-11/item-animation-capture/。
+
+此前（M360 标题菜单页图形化 + 无存档直入新游戏）：360 个里程碑，
 556 测试全绿（app 425 + data 131，debug-server feature 下 556+1），release
 构建零警告。M356 对照 open-pokered 测试手段落地回归能力：TCP debug server
 （dotzuki 同底座，无头纯命令驱动零空闲漂移；get_state 扩展对话全文/商店

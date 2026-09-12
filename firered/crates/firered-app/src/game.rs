@@ -79,6 +79,25 @@ fn arrow_warp_direction(behavior: u16) -> Option<Direction> {
 }
 
 /// An overworld NPC spawned from an object event. `home` keeps the spawn tile.
+/// The evolution cutscene state (decomp evolution_scene.c): a pre-text
+/// message (Rare Candy's "grew to LV"), the "What? X is evolving!" spin
+/// with a B-cancel window for level-ups, and the finalize/cancel paths.
+pub struct EvolutionScene {
+    /// Party index of the evolving mon.
+    pub idx: usize,
+    pub from: String,
+    pub to: String,
+    /// wForceEvolution: stone evolutions cannot be cancelled.
+    pub force: bool,
+    /// Bag item consumed when the cutscene confirms.
+    pub consume_item: Option<String>,
+    /// Optional message shown before "What? ... is evolving!".
+    pub pre_text: Option<String>,
+    /// 0 = pre-text, 1 = evolving spin (input window), 2 = cancel message.
+    pub phase: u8,
+    pub t: u32,
+}
+
 struct Npc {
     sprite_name: String,
     px: f32,
@@ -1928,6 +1947,10 @@ pub struct FireRedGame {
     pub player_name: String,
     /// Rival name (empty until the rival naming screen finishes).
     pub rival_name: String,
+    /// Item-triggered evolution cutscene in progress (decomp
+    /// evolution_scene.c): pending stone/Rare-Candy evolution with its
+    /// cancel window. Transient.
+    pub evolution_scene: Option<EvolutionScene>,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     pub got_bike: bool,
     /// Currently riding the bike (not persisted; resets to walking).
@@ -2138,6 +2161,7 @@ impl FireRedGame {
             },
             pc_box_cursor: 0,
             pc_items: firered_data::Bag::default(),
+            evolution_scene: None,
             pc_menu: None,
             credits: None,
             double_battle: None,
@@ -3101,6 +3125,46 @@ impl FireRedGame {
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
         };
+        // BICYCLE (FieldUseFunc_Bike): toggles riding from the bag — the
+        // original's USE action on the KEY_ITEMS page.
+        if name == "BICYCLE" && self.got_bike {
+            self.bike_riding = !self.bike_riding;
+            return if self.bike_riding {
+                format!("{} got on the BICYCLE!", self.player_name)
+            } else {
+                format!("{} got off the BICYCLE.", self.player_name)
+            };
+        }
+        // Fishing rods (FieldUseFunc_Rod): the rod use faces water and
+        // rolls the rod's tier table (fishy old/good/super split).
+        if name == "OLD_ROD" || name == "GOOD_ROD" || name == "SUPER_ROD" {
+            let dir = self.actor.facing();
+            let (tx, ty) = self.actor.tile();
+            let (fx, fy) = match dir {
+                Direction::Up => (tx, ty - 1),
+                Direction::Down => (tx, ty + 1),
+                Direction::Left => (tx - 1, ty),
+                Direction::Right => (tx + 1, ty),
+            };
+            if self.map.encounter_type_at(fx, fy) != 2 {
+                return "Not even a bite...".into();
+            }
+            let map_name = self.map.name().to_string();
+            return match self.encounters.roll_fishing(&map_name, &name, &mut self.rng) {
+                Some((species, level)) => {
+                    self.dex_see(&species);
+                    self.pending_roamer = self
+                        .roamer
+                        .as_ref()
+                        .map(|r| r.try_encounter(&map_name, &mut self.rng))
+                        .unwrap_or(false);
+                    self.pending_encounter = Some((species, level));
+                    self.notice = Some("Oh! A POKéMON bit the line!".into());
+                    String::new()
+                }
+                None => "Not even a bite...".into(),
+            };
+        }
         // ITEMFINDER (never consumed): scans for uncollected hidden items
         // within a 4-tile Chebyshev radius (decomp itemfinder.c box scan).
         if name == "ITEMFINDER" {
@@ -3122,12 +3186,15 @@ impl FireRedGame {
             return match hit {
                 Some((_, x, y)) => {
                     let (dx, dy) = (x - px, y - py);
-                    let dir = if dy.abs() >= dx.abs() {
-                        if dy > 0 { "below" } else { "above" }
-                    } else if dx > 0 {
-                        "to the right"
-                    } else {
-                        "to the left"
+                    let dir = match (dx.signum(), dy.signum()) {
+                        (0, -1) => "north",
+                        (1, -1) => "north-east",
+                        (1, 0) => "east",
+                        (1, 1) => "south-east",
+                        (0, 1) => "south",
+                        (-1, 1) => "south-west",
+                        (-1, 0) => "west",
+                        _ => "north-west",
                     };
                     format!("The ITEMFINDER is responding!\nSomething lies {} ({}, {}).", dir, x, y)
                 }
@@ -3148,40 +3215,6 @@ impl FireRedGame {
             } else {
                 "A soothing melody... (nobody was asleep.)".into()
             };
-        }
-        // REVIVE / MAX_REVIVE: revive the CHOSEN fainted party mon (the
-        // FRLG ItemHealHP mon chooser routes the target here).
-        if name == "REVIVE" || name == "MAX_REVIVE" {
-            if mon >= self.party.len() || self.party[mon].hp > 0 {
-                return "It won't have any effect!".to_string();
-            }
-            if self.bag.take(&name) {
-                self.party[mon].hp = if name == "MAX_REVIVE" {
-                    self.party[mon].max_hp
-                } else {
-                    (self.party[mon].max_hp / 2).max(1)
-                };
-                self.party[mon].status = None;
-                return format!("{} was revived!", self.party[mon].species);
-            }
-            return String::new();
-        }
-        // Evolution stones: evolve the CHOSEN party mon when its EVO_ITEM
-        // path matches (the mon chooser picked the target).
-        {
-            let g = firered_data::Growth::load();
-            let matches = self
-                .party
-                .get(mon)
-                .and_then(|m| g.evolve_at_item(&m.species, &format!("ITEM_{name}")))
-                .map(|to| (mon, self.party[mon].species.clone(), to));
-            if let Some((i, old_species, to)) = matches {
-                if self.bag.take(&name) {
-                    g.evolve_to(&mut self.party[i], &self.pokedex, &to);
-                    self.dex_catch(&to);
-                    return format!("{} evolved into {}!", old_species, to);
-                }
-            }
         }
         // VS SEEKER (never consumed; vs_seeker.c CanUseVsSeeker): at 100
         // charge steps it marks every DEFEATED rematchable trainer in the
@@ -3269,92 +3302,19 @@ impl FireRedGame {
             }
             return String::new();
         }
-
-        // Vitamins (ItemUse with ITEM5 EV effects): +10 effort to one stat,
-        // capped at 100 via items (EV_ITEM_RAISE_LIMIT); stats recompute
-        // immediately (CalculateMonStats).
-        {
-            const VITAMINS: [(&str, usize, &str); 6] = [
-                ("HP_UP", 0, "HP"),
-                ("PROTEIN", 1, "ATTACK"),
-                ("IRON", 2, "DEFENSE"),
-                ("CARBOS", 3, "SPEED"),
-                ("CALCIUM", 4, "SP. ATK"),
-                ("ZINC", 5, "SP. DEF"),
-            ];
-            if let Some((_, idx, label)) =
-                VITAMINS.iter().find(|(n, _, _)| *n == name)
-            {
-                if mon >= self.party.len() {
-                    return String::new();
-                }
-                if self.party[mon].evs[*idx] >= firered_data::growth::EV_ITEM_RAISE_LIMIT {
-                    return "It won't have any effect!".to_string();
-                }
-                if !self.bag.take(&name) {
-                    return String::new();
-                }
-                let target = &mut self.party[mon];
-                target.evs[*idx] = (target.evs[*idx] + 10).min(firered_data::growth::EV_ITEM_RAISE_LIMIT);
-                firered_data::Growth::load().recalc_stats(target, &self.pokedex);
-                return format!("{}'s {} grew!", target.species, label);
-            }
+        // COIN CASE (FieldUseFunc_CoinCase): shows the coin balance.
+        if name == "COIN_CASE" {
+            return format!("Your coins:\n{}", self.coins);
         }
-        // HM/TM: teach the move to the CHOSEN mon (HMs are never consumed).
-        if let Some(mv) = item.teach.clone() {
-            if mon >= self.party.len() {
-                return String::new();
-            }
-            let lead = &mut self.party[mon];
-            if lead.moves.iter().any(|(n, _)| n == &mv) {
-                return format!("{} already knows {}!", lead.species, mv);
-            }
-            let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
-            if lead.moves.len() >= 4 {
-                let old_name = lead.moves.remove(0).0;
-                if !lead.known_moves.iter().any(|k| k == &old_name) {
-                    lead.known_moves.push(old_name);
-                }
-            }
-            lead.moves.push((mv.clone(), pp));
-            return format!("Learned {}!", mv);
-        }
-        if mon >= self.party.len() {
-            return String::new();
-        }
-        let cur = self.party[mon].clone();
-        let healable =
-            item.heal.map(|h| h > 0 && cur.hp < cur.max_hp).unwrap_or(false);
-        let curable = item.cures.as_deref().map(|c| match (c, &cur.status) {
-            ("POISON", Some(firered_data::StatusCondition::Poison)) => true,
-            ("PARALYSIS", Some(firered_data::StatusCondition::Paralysis)) => true,
-            ("SLEEP", Some(firered_data::StatusCondition::Sleep(_))) => true,
-            ("BURN", Some(firered_data::StatusCondition::Burn)) => true,
-            _ => false,
-        }).unwrap_or(false);
-        if healable || curable {
-            if !self.bag.take(&name) {
-                return String::new();
-            }
-            if let Some(t) = self.party.get_mut(mon) {
-                if healable {
-                    let h = item.heal.unwrap();
-                    t.hp = (t.hp + h).min(t.max_hp);
-                }
-                if curable {
-                    t.status = None;
-                }
-            }
-            format!("Used {}!", name)
-        } else if let Some(steps) = match name.as_str() {
+        // Repel (decomp FieldUseFunc_Repel): an active repel refuses a new
+        // one ("The effects of a repel lingered!"); otherwise consume and
+        // set the step counter (REPEL 100 / SUPER 200 / MAX 250 steps).
+        if let Some(steps) = match name.as_str() {
             "REPEL" => Some(100),
             "SUPER_REPEL" => Some(200),
             "MAX_REPEL" => Some(250),
             _ => None,
         } {
-            // Repel (decomp FieldUseFunc_Repel): an active repel refuses a new
-            // one ("The effects of a repel lingered!"); otherwise consume and
-            // set the step counter.
             if self.repel_steps > 0 {
                 return "The effects of a REPEL\nlingered!".to_string();
             }
@@ -3362,15 +3322,200 @@ impl FireRedGame {
                 return String::new();
             }
             self.repel_steps = steps;
-            format!("Used {}!", name)
-        } else if item.battle_usage == 2 {
-            "Can't use here! Save it for battle!".to_string()
-        } else if item.heal.is_some() || item.cures.is_some() {
-            "It won't have any effect!".to_string()
-        } else {
-            format!("{}? Nothing happens!", name)
+            return format!("Used {}!", name);
+        }
+        // Everything else routes through the decomp classification
+        // (crate::bag_use): PARTY_MENU items apply to the chosen mon with
+        // structured outcomes, BAG_MENU rows refuse with Oak's line.
+        match crate::bag_use::classify_bag_use(&item) {
+            crate::bag_use::BagUseKind::OnPokemon => {
+                if mon >= self.party.len() {
+                    return String::new();
+                }
+                if name == "SACRED_ASH" {
+                    // FieldUseFunc_SacredAsh targets the WHOLE party.
+                    let outcome = crate::bag_use::apply_sacred_ash(&mut self.party);
+                    return self.handle_apply_outcome(&name, mon, outcome);
+                }
+                let growth = firered_data::Growth::load();
+                let mut target = self.party[mon].clone();
+                let outcome = crate::bag_use::apply_item_to_pokemon(
+                    &name,
+                    &mut target,
+                    &growth,
+                    &self.pokedex,
+                );
+                self.party[mon] = target;
+                self.handle_apply_outcome(&name, mon, outcome)
+            }
+            _ => crate::bag_use::NOT_THE_TIME_MESSAGE.to_string(),
         }
     }
+
+    /// Route an [`crate::bag_use::ItemApplyOutcome`] after a bag use:
+    /// consume on success only, open the move chooser for Ether/PP-Up/TM
+    /// forget flows, and start the evolution cutscene for pending
+    /// evolutions.
+    fn handle_apply_outcome(
+        &mut self,
+        name: &str,
+        mon: usize,
+        outcome: crate::bag_use::ItemApplyOutcome,
+    ) -> String {
+        match outcome {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                if consume && !self.bag.take(name) {
+                    return String::new();
+                }
+                message
+            }
+            crate::bag_use::ItemApplyOutcome::NoEffect { message } => message,
+            crate::bag_use::ItemApplyOutcome::OpenMoveChoice { item } => {
+                if let Some(m) = self.menu.as_mut() {
+                    m.sub_cursor = 0;
+                    m.move_ctx = Some((item, mon));
+                    m.state = crate::battle::MenuState::MoveChoice;
+                }
+                String::new()
+            }
+            crate::bag_use::ItemApplyOutcome::NeedsMoveReplace { item, move_name } => {
+                let who = self
+                    .party
+                    .get(mon)
+                    .map(|m| m.species.clone())
+                    .unwrap_or_default();
+                if let Some(m) = self.menu.as_mut() {
+                    m.sub_cursor = 0;
+                    m.move_ctx = Some((item, mon));
+                    m.state = crate::battle::MenuState::MoveChoice;
+                    m.set_message(format!(
+                        "{who} knows four moves.\nWhich one should be\nforgotten for {move_name}?"
+                    ));
+                }
+                String::new()
+            }
+            crate::bag_use::ItemApplyOutcome::EvolutionPending {
+                pre_text,
+                from,
+                to,
+                force,
+                consume,
+            } => {
+                self.evolution_scene = Some(EvolutionScene {
+                    idx: mon,
+                    from,
+                    to,
+                    force,
+                    consume_item: consume.then(|| name.to_string()),
+                    pre_text,
+                    phase: 0,
+                    t: 0,
+                });
+                String::new()
+            }
+        }
+    }
+    /// Advance the evolution cutscene one frame. Returns true while the
+    /// scene is still on screen (the caller must not run the world).
+    fn tick_evolution(&mut self, input: &InputState) -> bool {
+        let Some(mut ev) = self.evolution_scene.take() else {
+            return false;
+        };
+        ev.t += 1;
+        match ev.phase {
+            0 => {
+                // Pre-text (Rare Candy's "grew to LV. N!") shows, then the
+                // spin starts.
+                if ev.t > 150 {
+                    ev.phase = 1;
+                    ev.t = 0;
+                }
+                self.evolution_scene = Some(ev);
+                true
+            }
+            1 => {
+                // B cancels level-up evolutions inside the window
+                // (wForceEvolution = 0); stones are forced. The scene also
+                // auto-confirms after a while so scripted runs proceed.
+                let cancel_ok = !ev.force && ev.t > 60;
+                if cancel_ok && input.is_just_pressed(GbButton::B) {
+                    let who = ev.from.clone();
+                    self.notice = Some(format!("Huh?\n{} stopped evolving!", who));
+                    return false; // scene ends, item kept
+                }
+                if ev.force || ev.t > 420 || input.is_just_pressed(GbButton::A) && ev.t > 60 {
+                    let EvolutionScene { idx, from, to, consume_item, .. } = ev;
+                    let growth = firered_data::Growth::load();
+                    if let Some(mon) = self.party.get_mut(idx) {
+                        growth.evolve_to(mon, &self.pokedex, &to);
+                    }
+                    self.dex_catch(&to);
+                    if let Some(item) = consume_item {
+                        self.bag.take(&item);
+                    }
+                    self.notice = Some(format!("Congratulations! Your {} evolved into {}!", from, to));
+                    return false;
+                }
+                self.evolution_scene = Some(ev);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Render the evolution cutscene: white wash + the transforming mon.
+    fn draw_evolution(&self, fb: &mut FrameBuffer, ev: &EvolutionScene) {
+        let white = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        fb.clear(white);
+        // The silhouette flicker: the mon sprite alternates with a solid
+        // white block (evolution_scene.c white palette swaps).
+        let show_sprite = ev.phase == 0 || ev.t % 16 < 8;
+        let icons = firered_data::icons::IconDb::shared();
+        let cx = (SCREEN_W as i32 - 64) / 2;
+        let cy = 40;
+        if show_sprite {
+            if let Some(icon) = icons.front_for(&ev.from, 0) {
+                for y in 0..64i32 {
+                    for x in 0..64i32 {
+                        let i = ((y as usize) * 64 + x as usize) * 4;
+                        let px = &icon[i..i + 4];
+                        if px[3] != 0 {
+                            fb.set_pixel((cx + x) as u32, (cy + y) as u32, white);
+                        }
+                    }
+                }
+            }
+        } else if let Some(icon) = icons.front_for(&ev.to, 0) {
+            for y in 0..64i32 {
+                for x in 0..64i32 {
+                    let i = ((y as usize) * 64 + x as usize) * 4;
+                    let px = &icon[i..i + 4];
+                    if px[3] != 0 {
+                        fb.set_pixel((cx + x) as u32, (cy + y) as u32, white);
+                    }
+                }
+            }
+        }
+        // Message box.
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        crate::battle::draw_panel(fb, 0, SCREEN_H - 48, SCREEN_W, 48, panel, border);
+        let text = match ev.phase {
+            0 => ev
+                .pre_text
+                .clone()
+                .unwrap_or_else(|| format!("What?\n{} is evolving!", ev.from)),
+            _ => format!("What?\n{} is evolving!", ev.from),
+        };
+        for (li, line) in text.lines().enumerate() {
+            crate::battle::draw_text(fb, 8, SCREEN_H - 40 + li as i32 * 14, line, ink);
+        }
+        if ev.phase == 1 && !ev.force && ev.t > 60 {
+            crate::battle::draw_text(fb, SCREEN_W - 90, SCREEN_H - 12, "B:cancel", ink);
+        }
+    }
+
 
     /// Any party mon knows SURF (deep water becomes walkable).
     fn has_surf(&self) -> bool {
@@ -8645,10 +8790,18 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // target the lead in the party chooser
+        // Four slots are full: the forget-a-move chooser opens
+        // (GetMoveSlotToReplace); A confirms forgetting the highlighted slot.
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::MoveChoice
+        ), "a full moveset opens the forget chooser");
+        press(&mut g, GbButton::A);
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "CUT"), "HM01 taught CUT");
         assert_eq!(g.bag.count("HM01"), 1, "HM is never consumed");
         if let Some(m) = &g.menu {
-            assert!(m.message.contains("Learned"), "{}", m.message);
+            // gText_PkmnLearnedMove (the forget flow's combined message).
+            assert!(m.message.contains("learned CUT"), "{}", m.message);
         }
     }
 
@@ -9041,6 +9194,9 @@ mod tests {
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("HM03"), 1, "secret house gives HM03");
+        // SURF compatibility uses the decomp TMHM bitmaps now, so the lead
+        // must be a water learner (SQUIRTLE) for the bag teach to apply.
+        g.party[0] = firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 20, &["TACKLE"]);
         // Teach SURF from the bag (HM03 in the TMs tab: ITEMS->BALLS->TMs).
         press(&mut g, GbButton::Start);
         press(&mut g, GbButton::Down);
@@ -10835,31 +10991,45 @@ mod tests {
         g.bag.add("MAX_REVIVE", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "MAX_REVIVE").unwrap();
         let msg = g.use_bag_item_on(idx, 0); // MAX_REVIVE on the fainted lead
-        assert!(msg.contains("revived"), "{}", msg);
+        assert!(msg.contains("revitalized"), "{}", msg);
         assert_eq!(g.party[0].hp, g.party[0].max_hp);
         assert!(g.bag.count("MAX_REVIVE") == 0);
     }
 
-    /// Evolution stones: using THUNDER_STONE on a PIKACHU evolves it and
+    /// Drive the evolution cutscene until it finishes (forced scenes
+    /// auto-confirm; B-cancel scenes keep the mon).
+    fn finish_evolution(g: &mut FireRedGame) {
+        let input = InputState::new();
+        for _ in 0..600 {
+            if g.evolution_scene.is_none() {
+                return;
+            }
+            g.tick_evolution(&input);
+        }
+        panic!("evolution scene did not finish");
+    }
+
+    /// Evolution stones: using THUNDERSTONE on a PIKACHU evolves it and
     /// consumes the stone (EVO_ITEM path).
     #[test]
     fn evolution_stone_evolves_lead() {
         let mut g = game_on("Route1", 12, 6);
         g.party[0] = firered_data::Mon::new(&g.pokedex, "PIKACHU", 20, &["THUNDERSHOCK", "QUICK_ATTACK"]);
-        g.bag.add("THUNDER_STONE", 1);
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
-        let msg = g.use_bag_item_on_lead(idx);
-        assert!(msg.contains("evolved into RAICHU!"), "{}", msg);
+        g.bag.add("THUNDERSTONE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDERSTONE").unwrap();
+        let _ = g.use_bag_item_on_lead(idx);
+        finish_evolution(&mut g);
+        assert!(g.party[0].species == "RAICHU", "PIKACHU evolved into RAICHU!");
         assert!(g.party[0].species == "RAICHU");
         assert!(g.party[0].level == 20, "level preserved");
-        assert!(g.bag.count("THUNDER_STONE") == 0, "stone consumed");
+        assert!(g.bag.count("THUNDERSTONE") == 0, "stone consumed");
         assert!(g.dex_caught.iter().any(|s| s == "RAICHU"));
         // A second stone does nothing now (RAICHU has no EVO_ITEM).
-        g.bag.add("THUNDER_STONE", 1);
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
+        g.bag.add("THUNDERSTONE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDERSTONE").unwrap();
         let msg = g.use_bag_item_on_lead(idx);
         assert!(!msg.contains("evolved"), "{}", msg);
-        assert!(g.bag.count("THUNDER_STONE") == 1, "stone kept");
+        assert!(g.bag.count("THUNDERSTONE") == 1, "stone kept");
     }
 
     /// Evolution stones target the first party mon that can evolve — a
@@ -10870,20 +11040,20 @@ mod tests {
         let mut g = game_on("Route1", 12, 6);
         g.party[0] = firered_data::Mon::new(&g.pokedex, "CHARMELEON", 20, &["FLAMETHROWER"]);
         g.party.push(firered_data::Mon::new(&g.pokedex, "EEVEE", 25, &["TACKLE"]));
-        g.bag.add("THUNDER_STONE", 1);
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
+        g.bag.add("THUNDERSTONE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDERSTONE").unwrap();
         // Stones go through the mon chooser: aimed at the backup EEVEE.
-        let msg = g.use_bag_item_on(idx, 1);
-        assert!(msg.contains("evolved"), "{}", msg);
+        let _ = g.use_bag_item_on(idx, 1);
+        finish_evolution(&mut g);
         assert_eq!(g.party[1].species, "JOLTEON", "backup evolved");
         assert_eq!(g.party[0].species, "CHARMELEON", "lead untouched");
-        assert!(g.bag.count("THUNDER_STONE") == 0, "stone consumed");
+        assert!(g.bag.count("THUNDERSTONE") == 0, "stone consumed");
         // A stone aimed at a non-matching mon stays in the bag.
-        g.bag.add("THUNDER_STONE", 1);
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDER_STONE").unwrap();
+        g.bag.add("THUNDERSTONE", 1);
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "THUNDERSTONE").unwrap();
         let msg = g.use_bag_item_on(idx, 0);
-        assert!(msg.contains("Nothing happens"), "{}", msg);
-        assert!(g.bag.count("THUNDER_STONE") == 1, "no target, no consume");
+        assert!(msg.contains("effect"), "{}", msg);
+        assert!(g.bag.count("THUNDERSTONE") == 1, "no target, no consume");
     }
 
     /// Fishing: the three one-time rod gifts and the rod roll facing open
@@ -14487,7 +14657,7 @@ mod tests {
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("POKE_BALL"), 5);
         let msg = g.menu.as_ref().map(|m| m.message.clone()).unwrap_or_default();
-        assert!(msg.contains("battle"), "{msg}");
+        assert!(msg.contains("isn't the time"), "{msg}");
         // Left wraps backward to KEY_ITEMS.
         press(&mut g, GbButton::Left);
         press(&mut g, GbButton::Left);
@@ -14845,7 +15015,7 @@ mod tests {
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "potion caps at max hp");
         assert!(g.menu.is_some(), "menu stays open after use");
         if let Some(m) = &g.menu {
-            assert!(m.message.contains("Used POTION"), "{}", m.message);
+            assert!(m.message.contains("HP was restored"), "{}", m.message);
         }
         // B leaves the party page (back to root); idle out the root draw
         // lock, walk to the BAG row and re-open it.
@@ -14858,7 +15028,7 @@ mod tests {
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("POKE_BALL"), 5, "ball not consumed");
         if let Some(m) = &g.menu {
-            assert!(m.message.contains("battle"), "{}", m.message);
+            assert!(m.message.contains("isn't the time"), "{}", m.message);
         }
         // B goes back to root; B again closes.
         press(&mut g, GbButton::B);
@@ -14941,7 +15111,7 @@ mod tests {
         assert_eq!(g.party[1].hp, 30, "backup healed 20");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "lead untouched");
         if let Some(m) = &g.menu {
-            assert!(m.message.contains("Used POTION"), "{}", m.message);
+            assert!(m.message.contains("HP was restored"), "{}", m.message);
         }
     }
 
@@ -15107,7 +15277,7 @@ mod tests {
         // PROTEIN through the party target chooser (mon-targeted).
         let idx = g.bag.slots.iter().position(|(n, _)| n == "PROTEIN").unwrap();
         let msg = g.use_bag_item_on(idx, 0);
-        assert!(msg.contains("ATTACK grew"), "{}", msg);
+        assert!(msg.contains("base ATTACK"), "{}", msg);
         assert_eq!(g.party[0].evs[1], 10, "+10 effort");
         assert!(
             g.party[0].attack >= atk_before,
@@ -15121,7 +15291,7 @@ mod tests {
         g.use_bag_item_on(idx, 0);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "HP_UP").unwrap();
         let msg = g.use_bag_item_on(idx, 0);
-        assert!(msg.contains("HP grew"), "{}", msg);
+        assert!(msg.contains("base HP"), "{}", msg);
         assert_eq!(g.party[0].evs[0], 20);
         assert_eq!(g.bag.count("HP_UP"), 0);
         // Cap: stuff the EV to 100 and the next vitamin refuses.
@@ -16190,6 +16360,11 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // Evolution cutscene owns the frame (evolution_scene.c).
+        if self.evolution_scene.is_some() && self.tick_evolution(input) {
+            return;
+        }
+
         // Door-warp cutscene owns the frame (input locked, M268).
         if let Some(mut w) = self.warp_anim.take() {
             self.advance_warp(&mut w);
@@ -16662,6 +16837,7 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::BagUseOn(_, _)
                             | crate::battle::MenuAction::PartyTakeItem(_)
                             | crate::battle::MenuAction::PartyGiveItem(_, _)
+                            | crate::battle::MenuAction::MoveChosen(_, _)
                             | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
@@ -16686,6 +16862,30 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
+                        }
+                        Some(crate::battle::MenuAction::MoveChosen(mon, slot)) => {
+                            match self.menu.as_ref().and_then(|m| m.move_ctx.clone()) {
+                                Some((item, target)) => {
+                                    let mut m = self.party[target].clone();
+                                    let outcome = crate::bag_use::finish_move_choice(
+                                        &item,
+                                        &mut m,
+                                        slot,
+                                        &self.pokedex,
+                                    );
+                                    self.party[target] = m;
+                                    let msg =
+                                        self.handle_apply_outcome(&item, target, outcome);
+                                    // The chooser closes back into the bag page.
+                                    if let Some(menu) = self.menu.as_mut() {
+                                        menu.move_ctx = None;
+                                        menu.state = crate::battle::MenuState::Bag;
+                                    }
+                                    Some(msg)
+                                }
+                                // No chooser context: nothing to route.
+                                None => Some(String::new()),
+                            }
                         }
                         Some(crate::battle::MenuAction::FlyTo(id)) => {
                             // FLY: close the menu and warp to the section's
@@ -18449,6 +18649,11 @@ impl GameLoop for FireRedGame {
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
+        // Evolution cutscene replaces the world screen.
+        if let Some(ev) = &self.evolution_scene {
+            self.draw_evolution(fb, ev);
+            return;
+        }
         // New-game cut-scene replaces the world screen.
         if let Some(intro) = &self.intro {
             intro.draw(fb, &self.player_name, &self.rival_name);

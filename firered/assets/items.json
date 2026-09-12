@@ -1,20 +1,26 @@
 [
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MASTER_BALL",
   "price": 0,
   "battle_usage": 2,
+  "item_type": "BALL_ID_0",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "ULTRA_BALL",
   "price": 1200,
   "battle_usage": 2,
+  "item_type": "BALL_ID_1",
+  "field_use_func": null,
   "pocket": "POKE_BALLS",
   "ball_bonus": 20
  },
@@ -22,6 +28,8 @@
   "name": "GREAT_BALL",
   "price": 600,
   "battle_usage": 2,
+  "item_type": "BALL_ID_2",
+  "field_use_func": null,
   "pocket": "POKE_BALLS",
   "ball_bonus": 15
  },
@@ -29,6 +37,8 @@
   "name": "POKE_BALL",
   "price": 200,
   "battle_usage": 2,
+  "item_type": "BALL_ID_3",
+  "field_use_func": null,
   "pocket": "POKE_BALLS",
   "ball_bonus": 10
  },
@@ -36,6 +46,8 @@
   "name": "SAFARI_BALL",
   "price": 0,
   "battle_usage": 2,
+  "item_type": "BALL_ID_4",
+  "field_use_func": null,
   "pocket": "POKE_BALLS",
   "ball_bonus": 15
  },
@@ -43,48 +55,64 @@
   "name": "NET_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_5",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "DIVE_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_6",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "NEST_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_7",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "REPEAT_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_8",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "TIMER_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_9",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "LUXURY_BALL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BALL_ID_10",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "PREMIER_BALL",
   "price": 200,
   "battle_usage": 2,
+  "item_type": "BALL_ID_11",
+  "field_use_func": null,
   "pocket": "POKE_BALLS"
  },
  {
   "name": "POTION",
   "price": 300,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "heal": 20
  },
@@ -92,6 +120,8 @@
   "name": "ANTIDOTE",
   "price": 100,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "cures": "POISON"
  },
@@ -99,6 +129,8 @@
   "name": "BURN_HEAL",
   "price": 250,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "cures": "BURN"
  },
@@ -106,6 +138,8 @@
   "name": "ICE_HEAL",
   "price": 250,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "cures": "FREEZE"
  },
@@ -113,20 +147,25 @@
   "name": "AWAKENING",
   "price": 250,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "cures": "SLEEP"
  },
  {
-  "name": "PARALYZE_HEAL",
+  "name": "PARLYZ_HEAL",
   "price": 200,
   "battle_usage": 1,
-  "pocket": "ITEMS",
-  "cures": "PARALYSIS"
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
+  "pocket": "ITEMS"
  },
  {
   "name": "FULL_RESTORE",
   "price": 3000,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "heal": 999
  },
@@ -134,12 +173,16 @@
   "name": "MAX_POTION",
   "price": 2500,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "HYPER_POTION",
   "price": 1200,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "heal": 200
  },
@@ -147,6 +190,8 @@
   "name": "SUPER_POTION",
   "price": 700,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS",
   "heal": 50
  },
@@ -154,1602 +199,2136 @@
   "name": "FULL_HEAL",
   "price": 600,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "REVIVE",
   "price": 1500,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "MAX_REVIVE",
   "price": 4000,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "FRESH_WATER",
   "price": 200,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "SODA_POP",
   "price": 300,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "LEMONADE",
   "price": 350,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "MOOMOO_MILK",
   "price": 500,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
-  "name": "ENERGY_POWDER",
+  "name": "ENERGYPOWDER",
   "price": 500,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "ENERGY_ROOT",
   "price": 800,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "HEAL_POWDER",
   "price": 450,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "REVIVAL_HERB",
   "price": 2800,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "ETHER",
   "price": 1200,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Ether",
   "pocket": "ITEMS"
  },
  {
   "name": "MAX_ETHER",
   "price": 2000,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Ether",
   "pocket": "ITEMS"
  },
  {
   "name": "ELIXIR",
   "price": 3000,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Ether",
   "pocket": "ITEMS"
  },
  {
   "name": "MAX_ELIXIR",
   "price": 4500,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Ether",
   "pocket": "ITEMS"
  },
  {
   "name": "LAVA_COOKIE",
   "price": 200,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "BLUE_FLUTE",
   "price": 100,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "YELLOW_FLUTE",
   "price": 200,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "RED_FLUTE",
   "price": 300,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BLACK_FLUTE",
   "price": 400,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_BlackWhiteFlute",
   "pocket": "ITEMS"
  },
  {
   "name": "WHITE_FLUTE",
   "price": 500,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_BlackWhiteFlute",
   "pocket": "ITEMS"
  },
  {
   "name": "BERRY_JUICE",
   "price": 100,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "SACRED_ASH",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_SacredAsh",
   "pocket": "ITEMS"
  },
  {
   "name": "SHOAL_SALT",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SHOAL_SHELL",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "RED_SHARD",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BLUE_SHARD",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "YELLOW_SHARD",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "GREEN_SHARD",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "HP_UP",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "PROTEIN",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "IRON",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "CARBOS",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "CALCIUM",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "RARE_CANDY",
   "price": 4800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_RareCandy",
   "pocket": "ITEMS"
  },
  {
   "name": "PP_UP",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_PpUp",
   "pocket": "ITEMS"
  },
  {
   "name": "ZINC",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "ITEMS"
  },
  {
   "name": "PP_MAX",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_PpUp",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "GUARD_SPEC",
   "price": 700,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "DIRE_HIT",
   "price": 650,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "X_ATTACK",
   "price": 500,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "X_DEFEND",
   "price": 550,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "X_SPEED",
   "price": 350,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "X_ACCURACY",
   "price": 950,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "X_SPECIAL",
   "price": 350,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "POKE_DOLL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "FLUFFY_TAIL",
   "price": 1000,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SUPER_REPEL",
   "price": 500,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_Repel",
   "pocket": "ITEMS"
  },
  {
   "name": "MAX_REPEL",
   "price": 700,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_Repel",
   "pocket": "ITEMS"
  },
  {
   "name": "ESCAPE_ROPE",
   "price": 550,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "ItemUseOutOfBattle_EscapeRope",
   "pocket": "ITEMS"
  },
  {
   "name": "REPEL",
   "price": 350,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_Repel",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SUN_STONE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
   "name": "MOON_STONE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
   "name": "FIRE_STONE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
-  "name": "THUNDER_STONE",
+  "name": "THUNDERSTONE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
   "name": "WATER_STONE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
   "name": "LEAF_STONE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_EvoItem",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "TINY_MUSHROOM",
+  "name": "TINYMUSHROOM",
   "price": 500,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BIG_MUSHROOM",
   "price": 5000,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "PEARL",
   "price": 1400,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BIG_PEARL",
   "price": 7500,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "STARDUST",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "STAR_PIECE",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "NUGGET",
   "price": 10000,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "HEART_SCALE",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "ORANGE_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "HARBOR_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "GLITTER_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "MECH_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "WOOD_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "WAVE_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "BEAD_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "SHADOW_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "TROPIC_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "DREAM_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "FAB_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "RETRO_MAIL",
   "price": 50,
   "battle_usage": 0,
+  "item_type": "MAIL",
+  "field_use_func": "FieldUseFunc_Mail",
   "pocket": "ITEMS"
  },
  {
   "name": "CHERI_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "CHESTO_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "PECHA_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "RAWST_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "ASPEAR_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "LEPPA_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Ether",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "ORAN_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "PERSIM_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "LUM_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "SITRUS_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "PARTY_MENU",
+  "field_use_func": "FieldUseFunc_Medicine",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "FIGY_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "WIKI_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "MAGO_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "AGUAV_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "IAPAPA_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "RAZZ_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "BLUK_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "NANAB_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "WEPEAR_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "PINAP_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "POMEG_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "KELPSY_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "QUALOT_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "HONDEW_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "GREPA_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "TAMATO_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "CORNN_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "MAGOST_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "RABUTA_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "NOMEL_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "SPELON_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "PAMTRE_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "WATMEL_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "DURIN_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "BELUE_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "LIECHI_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "GANLON_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "SALAC_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "PETAYA_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "APICOT_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "LANSAT_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "STARF_BERRY",
   "price": 20,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "BERRY_POUCH"
  },
  {
   "name": "ENIGMA_BERRY",
   "price": 20,
   "battle_usage": 1,
+  "item_type": "BAG_MENU",
+  "field_use_func": "ItemUseOutOfBattle_EnigmaBerry",
   "pocket": "BERRY_POUCH"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "BRIGHT_POWDER",
+  "name": "BRIGHTPOWDER",
   "price": 10,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "WHITE_HERB",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MACHO_BRACE",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "EXP_SHARE",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "QUICK_CLAW",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SOOTHE_BELL",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MENTAL_HERB",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "CHOICE_BAND",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "KINGS_ROCK",
+  "name": "KING'S_ROCK",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "SILVER_POWDER",
+  "name": "SILVERPOWDER",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "AMULET_COIN",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "CLEANSE_TAG",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SOUL_DEW",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "DEEP_SEA_TOOTH",
+  "name": "DEEPSEATOOTH",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "DEEP_SEA_SCALE",
+  "name": "DEEPSEASCALE",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SMOKE_BALL",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "EVERSTONE",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "FOCUS_BAND",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "LUCKY_EGG",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SCOPE_LENS",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "METAL_COAT",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "LEFTOVERS",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "DRAGON_SCALE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "LIGHT_BALL",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SOFT_SAND",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "HARD_STONE",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MIRACLE_SEED",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "BLACK_GLASSES",
+  "name": "BLACKGLASSES",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BLACK_BELT",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MAGNET",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MYSTIC_WATER",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SHARP_BEAK",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "POISON_BARB",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NEVER_MELT_ICE",
+  "name": "NEVERMELTICE",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SPELL_TAG",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "TWISTED_SPOON",
+  "name": "TWISTEDSPOON",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "CHARCOAL",
   "price": 9800,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "DRAGON_FANG",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SILK_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "UP_GRADE",
   "price": 2100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SHELL_BELL",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "SEA_INCENSE",
   "price": 9600,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "LAX_INCENSE",
   "price": 9600,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "LUCKY_PUNCH",
   "price": 10,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "METAL_POWDER",
   "price": 10,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "THICK_CLUB",
   "price": 500,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "STICK",
   "price": 200,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "RED_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "BLUE_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "PINK_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "GREEN_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "YELLOW_SCARF",
   "price": 100,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "MACH_BIKE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Bike",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "COIN_CASE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_CoinCase",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "ITEMFINDER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "ItemUseOutOfBattle_Itemfinder",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "OLD_ROD",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Rod",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "GOOD_ROD",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Rod",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SUPER_ROD",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Rod",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SS_TICKET",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "CONTEST_PASS",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
   "name": "WAILMER_PAIL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "DEVON_GOODS",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SOOT_SACK",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "BASEMENT_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "ACRO_BIKE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Bike",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "POKEBLOCK_CASE",
+  "name": "{POKEBLOCK}_CASE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "LETTER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "EON_TICKET",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "RED_ORB",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "BLUE_ORB",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SCANNER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "GO_GOGGLES",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "METEORITE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "ROOM_1_KEY",
+  "name": "RM_1_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "ROOM_2_KEY",
+  "name": "RM_2_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "ROOM_4_KEY",
+  "name": "RM_4_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "ROOM_6_KEY",
+  "name": "RM_6_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "STORAGE_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "ROOT_FOSSIL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "CLAW_FOSSIL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "DEVON_SCOPE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TM01",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FOCUS_PUNCH"
  },
@@ -1757,6 +2336,8 @@
   "name": "TM02",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "DRAGON_CLAW"
  },
@@ -1764,6 +2345,8 @@
   "name": "TM03",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "WATER_PULSE"
  },
@@ -1771,6 +2354,8 @@
   "name": "TM04",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "CALM_MIND"
  },
@@ -1778,6 +2363,8 @@
   "name": "TM05",
   "price": 1000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "ROAR"
  },
@@ -1785,6 +2372,8 @@
   "name": "TM06",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "TOXIC"
  },
@@ -1792,6 +2381,8 @@
   "name": "TM07",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "HAIL"
  },
@@ -1799,6 +2390,8 @@
   "name": "TM08",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "BULK_UP"
  },
@@ -1806,6 +2399,8 @@
   "name": "TM09",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "BULLET_SEED"
  },
@@ -1813,6 +2408,8 @@
   "name": "TM10",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "HIDDEN_POWER"
  },
@@ -1820,6 +2417,8 @@
   "name": "TM11",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SUNNY_DAY"
  },
@@ -1827,6 +2426,8 @@
   "name": "TM12",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "TAUNT"
  },
@@ -1834,6 +2435,8 @@
   "name": "TM13",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "ICE_BEAM"
  },
@@ -1841,6 +2444,8 @@
   "name": "TM14",
   "price": 5500,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "BLIZZARD"
  },
@@ -1848,6 +2453,8 @@
   "name": "TM15",
   "price": 7500,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "HYPER_BEAM"
  },
@@ -1855,6 +2462,8 @@
   "name": "TM16",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "LIGHT_SCREEN"
  },
@@ -1862,6 +2471,8 @@
   "name": "TM17",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "PROTECT"
  },
@@ -1869,6 +2480,8 @@
   "name": "TM18",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "RAIN_DANCE"
  },
@@ -1876,6 +2489,8 @@
   "name": "TM19",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "GIGA_DRAIN"
  },
@@ -1883,6 +2498,8 @@
   "name": "TM20",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SAFEGUARD"
  },
@@ -1890,6 +2507,8 @@
   "name": "TM21",
   "price": 1000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FRUSTRATION"
  },
@@ -1897,6 +2516,8 @@
   "name": "TM22",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SOLAR_BEAM"
  },
@@ -1904,6 +2525,8 @@
   "name": "TM23",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "IRON_TAIL"
  },
@@ -1911,6 +2534,8 @@
   "name": "TM24",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "THUNDERBOLT"
  },
@@ -1918,6 +2543,8 @@
   "name": "TM25",
   "price": 5500,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "THUNDER"
  },
@@ -1925,6 +2552,8 @@
   "name": "TM26",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "EARTHQUAKE"
  },
@@ -1932,6 +2561,8 @@
   "name": "TM27",
   "price": 1000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "RETURN"
  },
@@ -1939,6 +2570,8 @@
   "name": "TM28",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "DIG"
  },
@@ -1946,6 +2579,8 @@
   "name": "TM29",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "PSYCHIC"
  },
@@ -1953,6 +2588,8 @@
   "name": "TM30",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SHADOW_BALL"
  },
@@ -1960,6 +2597,8 @@
   "name": "TM31",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "BRICK_BREAK"
  },
@@ -1967,6 +2606,8 @@
   "name": "TM32",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "DOUBLE_TEAM"
  },
@@ -1974,6 +2615,8 @@
   "name": "TM33",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "REFLECT"
  },
@@ -1981,6 +2624,8 @@
   "name": "TM34",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SHOCK_WAVE"
  },
@@ -1988,6 +2633,8 @@
   "name": "TM35",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FLAMETHROWER"
  },
@@ -1995,6 +2642,8 @@
   "name": "TM36",
   "price": 1000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SLUDGE_BOMB"
  },
@@ -2002,6 +2651,8 @@
   "name": "TM37",
   "price": 2000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SANDSTORM"
  },
@@ -2009,6 +2660,8 @@
   "name": "TM38",
   "price": 5500,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FIRE_BLAST"
  },
@@ -2016,6 +2669,8 @@
   "name": "TM39",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "ROCK_TOMB"
  },
@@ -2023,6 +2678,8 @@
   "name": "TM40",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "AERIAL_ACE"
  },
@@ -2030,6 +2687,8 @@
   "name": "TM41",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "TORMENT"
  },
@@ -2037,6 +2696,8 @@
   "name": "TM42",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FACADE"
  },
@@ -2044,6 +2705,8 @@
   "name": "TM43",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SECRET_POWER"
  },
@@ -2051,6 +2714,8 @@
   "name": "TM44",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "REST"
  },
@@ -2058,6 +2723,8 @@
   "name": "TM45",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "ATTRACT"
  },
@@ -2065,6 +2732,8 @@
   "name": "TM46",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "THIEF"
  },
@@ -2072,6 +2741,8 @@
   "name": "TM47",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "STEEL_WING"
  },
@@ -2079,6 +2750,8 @@
   "name": "TM48",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SKILL_SWAP"
  },
@@ -2086,6 +2759,8 @@
   "name": "TM49",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SNATCH"
  },
@@ -2093,6 +2768,8 @@
   "name": "TM50",
   "price": 3000,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "OVERHEAT"
  },
@@ -2100,6 +2777,8 @@
   "name": "HM01",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "CUT"
  },
@@ -2107,6 +2786,8 @@
   "name": "HM02",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FLY"
  },
@@ -2114,6 +2795,8 @@
   "name": "HM03",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "SURF"
  },
@@ -2121,6 +2804,8 @@
   "name": "HM04",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "STRENGTH"
  },
@@ -2128,6 +2813,8 @@
   "name": "HM05",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "FLASH"
  },
@@ -2135,6 +2822,8 @@
   "name": "HM06",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "ROCK_SMASH"
  },
@@ -2142,6 +2831,8 @@
   "name": "HM07",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "WATERFALL"
  },
@@ -2149,175 +2840,233 @@
   "name": "HM08",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "PARTY_MENU",
+  "field_use_func": null,
   "pocket": "TM_CASE",
   "teach": "DIVE"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "NONE",
+  "name": "????????",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "ITEMS"
  },
  {
-  "name": "OAKS_PARCEL",
+  "name": "OAK'S_PARCEL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "POKE_FLUTE",
   "price": 0,
   "battle_usage": 2,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_PokeFlute",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SECRET_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "BIKE_VOUCHER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "GOLD_TEETH",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "OLD_AMBER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "CARD_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "LIFT_KEY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "HELIX_FOSSIL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "DOME_FOSSIL",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SILPH_SCOPE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "BICYCLE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_Bike",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TOWN_MAP",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_TownMap",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "VS_SEEKER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_VsSeeker",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "FAME_CHECKER",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_FameChecker",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TM_CASE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_TmCase",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "BERRY_POUCH",
   "price": 0,
   "battle_usage": 3,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_BerryPouch",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TEACHY_TV",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "FIELD",
+  "field_use_func": "FieldUseFunc_TeachyTv",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TRI_PASS",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "RAINBOW_PASS",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "TEA",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "MYSTIC_TICKET",
+  "name": "MYSTICTICKET",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
-  "name": "AURORA_TICKET",
+  "name": "AURORATICKET",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "POWDER_JAR",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_PowderJar",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "RUBY",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  },
  {
   "name": "SAPPHIRE",
   "price": 0,
   "battle_usage": 0,
+  "item_type": "BAG_MENU",
+  "field_use_func": "FieldUseFunc_OakStopsYou",
   "pocket": "KEY_ITEMS"
  }
 ]

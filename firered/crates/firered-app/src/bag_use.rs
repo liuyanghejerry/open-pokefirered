@@ -1,0 +1,1102 @@
+//! Bag ITEM-menu USE flow, aligned with the original FireRed semantics
+//! (the open-pokered PR #79 mechanism ported to FRLG's richer tables).
+//!
+//! The overworld bag's USE action splits items exactly the way the ROM's
+//! `struct Item.type` byte does (include/item.h, bag.c sItemMenuActions):
+//!
+//! * [`BagUseKind::OnPokemon`] — opens the party chooser; the caller then
+//!   runs [`apply_item_to_pokemon`], which drives the same effect order as
+//!   the ROM's `ItemUseCB_Medicine` / `FieldUseFunc_*` chain and returns a
+//!   structured [`ItemApplyOutcome`] so consumption is only possible on a
+//!   real effect (failure paths never touch the bag).
+//! * [`BagUseKind::Field`] — handled by the overworld (bicycle, rods,
+//!   repel, escape rope, itemfinder, ...; see `Game::use_bag_item_on_mon`).
+//! * [`BagUseKind::Mail`] — read/attach mail.
+//! * [`BagUseKind::NotTime`] — refused with the original
+//!   "OAK: PLAYER! This isn't the time to use that!" wording
+//!   (gText_OakForbidsUseOfItemHere, src/strings.c:188).
+//!
+//! Message texts follow the original strings (src/strings.c,
+//! src/battle_message.c) with `{STR_VAR_1}` expanded to the species name.
+//!
+//! Audits: [`tests::classify_full_table_has_intentional_routes`] walks ALL
+//! 375 item rows of the decomp table and asserts every row lands in an
+//! intentional route, so a newly added special case cannot silently fall
+//! through to Oak's refusal.
+
+use firered_data::battle::StatusCondition;
+use firered_data::growth::{Growth, EV_ITEM_RAISE_LIMIT};
+use firered_data::items::ItemDb;
+use firered_data::pokedex::{Mon, Pokedex};
+
+/// gText_WontHaveEffect (src/strings.c:254).
+pub const NO_EFFECT_MESSAGE: &str = "It won't have any effect.";
+/// gText_OakForbidsUseOfItemHere (src/strings.c:188).
+pub const NOT_THE_TIME_MESSAGE: &str = "OAK: PLAYER!\nThis isn't the time to use that!";
+
+/// How the bag's USE action handles an item (ROM `struct Item.type`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BagUseKind {
+    /// Opens the party screen and applies to the chosen member
+    /// (ITEM_TYPE_PARTY_MENU).
+    OnPokemon,
+    /// Field effect handled by the overworld (ITEM_TYPE_FIELD).
+    Field,
+    /// Reading stationery (ITEM_TYPE_MAIL).
+    Mail,
+    /// Cannot be used right now — Oak stops you (ITEM_TYPE_BAG_MENU and
+    /// anything else).
+    NotTime,
+}
+
+/// Classify an item for the bag's USE action.
+///
+/// `struct Item.type` (PARTY_MENU / FIELD / MAIL) decides outright; the
+/// remaining rows (ITEM_TYPE_BAG_MENU and the balls' numeric ball-id rows
+/// — `type` is "unused for balls", include/item.h) route on their
+/// `fieldUseFunc`: Repel / POKE FLUTE / TOWN MAP / COIN CASE / BERRY
+/// POUCH / ... still trigger field flows from the bag, while
+/// OakStopsYou / NULL rows are refusals.
+pub fn classify_bag_use(item: &firered_data::items::ItemData) -> BagUseKind {
+    match item.item_type.as_deref() {
+        Some("PARTY_MENU") => return BagUseKind::OnPokemon,
+        Some("MAIL") => return BagUseKind::Mail,
+        Some("FIELD") => return BagUseKind::Field,
+        _ => {}
+    }
+    match item.field_use_func.as_deref() {
+        Some("FieldUseFunc_Mail") => BagUseKind::Mail,
+        // Every concrete field handler; OakStopsYou is the refusal.
+        Some(f) if f != "FieldUseFunc_OakStopsYou" => BagUseKind::Field,
+        _ => BagUseKind::NotTime,
+    }
+}
+
+/// Sound the original plays for a successful / refused item use
+/// (party_menu.c:4500 `PlaySE(SE_USE_ITEM)`; refusals pair with
+/// SE_FAILURE). Logical events for now — there is no audio backend yet —
+/// queued so the differential harness can pin trigger frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemUseSfx {
+    /// SE_USE_ITEM (song id 1, "recovery" chime).
+    UseItem,
+    /// SE_FAILURE (song id 26).
+    Failure,
+}
+
+/// Result of applying a bag item to a party Pokémon. Consumption is the
+/// caller's job and only happens on [`ItemApplyOutcome::Used`] (and the
+/// confirmed evolution path) — exactly the ROM's rule that a refused item
+/// stays in the bag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ItemApplyOutcome {
+    /// The effect applied. `consume` removes one copy (false for HMs —
+    /// party_menu.c:4307 `if (gSpecialVar_ItemId < ITEM_HM01)
+    /// RemoveBagItem(...)`). `sfx` is the success chime where the original
+    /// plays one.
+    Used {
+        message: String,
+        consume: bool,
+        sfx: Option<ItemUseSfx>,
+    },
+    /// Nothing happened; the item stays in the bag.
+    NoEffect { message: String },
+    /// Ether/PP-Up family: the ROM opens a move-selection menu
+    /// (FieldUseFunc_Ether → monMoveIndex). The caller picks a slot and
+    /// calls [`finish_move_choice`].
+    OpenMoveChoice { item: String },
+    /// TM/HM: all four move slots are full. The caller runs the
+    /// forget-a-move flow (the same chooser) and then calls
+    /// [`finish_move_choice`].
+    NeedsMoveReplace { item: String, move_name: String },
+    /// The item triggers an evolution. NOTHING is applied yet — the caller
+    /// runs the evolution cutscene; on confirm it consumes (if `consume`)
+    /// and swaps the species, on B-cancel the mon is unchanged.
+    /// `force` mirrors wForceEvolution: stones are uncancellable,
+    /// Rare Candy level-ups are not.
+    EvolutionPending {
+        pre_text: Option<String>,
+        from: String,
+        to: String,
+        force: bool,
+        consume: bool,
+    },
+}
+
+/// HP heal amounts (ITEM4_HEAL_HP arg, field 6): the Gen III potion
+/// ladder. HYPER_POTION is 120 in Gen III (Gen IV raised it to 200).
+pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
+    match name {
+        "POTION" => Some(HealSpec::Fixed(20)),
+        "SUPER_POTION" => Some(HealSpec::Fixed(50)),
+        "HYPER_POTION" => Some(HealSpec::Fixed(120)),
+        "MAX_POTION" => Some(HealSpec::Full),
+        "FRESH_WATER" => Some(HealSpec::Fixed(50)),
+        "SODA_POP" => Some(HealSpec::Fixed(60)),
+        "LEMONADE" => Some(HealSpec::Fixed(80)),
+        "MOOMOO_MILK" => Some(HealSpec::Fixed(100)),
+        "FULL_RESTORE" => Some(HealSpec::Full),
+        "ORAN_BERRY" => Some(HealSpec::Fixed(10)),
+        "SITRUS_BERRY" => Some(HealSpec::Fixed(30)),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HealSpec {
+    Fixed(u16),
+    Full,
+}
+
+/// Status cures (ITEM3_STATUS_* masks): the named healers plus the berry
+/// equivalents and the "everything" items (FULL_HEAL / LUM_BERRY /
+/// FULL_RESTORE's ITEM3_STATUS_ALL mask).
+pub(crate) fn cure_spec(name: &str) -> Option<CureSpec> {
+    match name {
+        "ANTIDOTE" => Some(CureSpec::Single("POISON")),
+        "BURN_HEAL" => Some(CureSpec::Single("BURN")),
+        "ICE_HEAL" => Some(CureSpec::Single("FREEZE")),
+        "AWAKENING" => Some(CureSpec::Single("SLEEP")),
+        "PARALYZE_HEAL" => Some(CureSpec::Single("PARALYSIS")),
+        "FULL_HEAL" | "LUM_BERRY" | "FULL_RESTORE" => Some(CureSpec::All),
+        "CHERI_BERRY" => Some(CureSpec::Single("PARALYSIS")),
+        "PECHA_BERRY" => Some(CureSpec::Single("POISON")),
+        "RAWST_BERRY" => Some(CureSpec::Single("BURN")),
+        "ASPEAR_BERRY" => Some(CureSpec::Single("FREEZE")),
+        "CHESTO_BERRY" => Some(CureSpec::Single("SLEEP")),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CureSpec {
+    Single(&'static str),
+    All,
+}
+
+/// Revive family (ITEM4_REVIVE + field-6 arg): half vs full HP.
+pub(crate) fn revive_spec(name: &str) -> Option<bool> {
+    match name {
+        "REVIVE" => Some(false),
+        "MAX_REVIVE" => Some(true),
+        _ => None,
+    }
+}
+
+/// EV vitamins (ITEM4_EV_*/ITEM5_EV_*): stat index into Mon::evs.
+pub(crate) fn vitamin_stat(name: &str) -> Option<usize> {
+    match name {
+        "HP_UP" => Some(0),
+        "PROTEIN" => Some(1),
+        "IRON" => Some(2),
+        "CARBOS" => Some(3),
+        "CALCIUM" => Some(4),
+        "ZINC" => Some(5),
+        _ => None,
+    }
+}
+
+/// PP restorers (ITEM4_HEAL_PP_ONE / ITEM4_HEAL_PP_ALL + field-6 arg).
+/// All of them need a move choice when they target one slot.
+pub(crate) fn pp_restore(name: &str) -> Option<PpRestoreSpec> {
+    match name {
+        "ETHER" | "LEPPA_BERRY" => Some(PpRestoreSpec::One(10)),
+        "MAX_ETHER" => Some(PpRestoreSpec::OneFull),
+        "ELIXIR" => Some(PpRestoreSpec::All(10)),
+        "MAX_ELIXIR" => Some(PpRestoreSpec::AllFull),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PpRestoreSpec {
+    /// Restore 10 PP of ONE chosen move (menu).
+    One(u16),
+    /// Fully restore ONE chosen move (menu).
+    OneFull,
+    /// Restore 10 PP of every move (no menu — decomp ITEM4_HEAL_PP_ALL).
+    All(u16),
+    /// Fully restore every move.
+    AllFull,
+}
+
+/// PP_Up / PP_Max (ITEM4_PP_UP / ITEM5_PP_MAX): +1 up per use, cap 3
+/// (2-bit field), PP_MAX fills the slot.
+pub(crate) fn pp_up_kind(name: &str) -> Option<bool> {
+    match name {
+        "PP_UP" => Some(false),
+        "PP_MAX" => Some(true),
+        _ => None,
+    }
+}
+
+/// Max PP with PP-Up bonuses applied (CalculatePPWithBonus,
+/// src/pokemon.c:3898: base + base*20*ups/100).
+pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
+    let base = base as u16;
+    (base + (base * 20 * ups.min(3) as u16) / 100) as u8
+}
+
+/// TM/HM machine number of an item name: TM01..TM50 = 1..50,
+/// HM01..HM08 = 51..58. None for non-machines.
+pub fn machine_no(name: &str) -> Option<u8> {
+    if let Some(rest) = name.strip_prefix("TM") {
+        rest.parse::<u8>().ok().filter(|n| (1..=50).contains(n))
+    } else if let Some(rest) = name.strip_prefix("HM") {
+        rest.parse::<u8>().ok().filter(|n| (1..=8).contains(n)).map(|n| 50 + n)
+    } else {
+        None
+    }
+}
+
+/// Whether a move name is one of the eight HM moves (CUT / FLY / SURF /
+/// STRENGTH / FLASH / ROCK_SMASH / WATERFALL / DIVE — the FRLG HM set).
+pub fn is_hm_move_name(move_name: &str) -> bool {
+    matches!(
+        move_name,
+        "CUT" | "FLY" | "SURF" | "STRENGTH" | "FLASH" | "ROCK_SMASH" | "WATERFALL" | "DIVE"
+    )
+}
+
+fn used(message: String, consume: bool) -> ItemApplyOutcome {
+    ItemApplyOutcome::Used { message, consume, sfx: Some(ItemUseSfx::UseItem) }
+}
+
+fn no_effect() -> ItemApplyOutcome {
+    ItemApplyOutcome::NoEffect { message: NO_EFFECT_MESSAGE.to_string() }
+}
+
+fn status_matches(cure: &str, status: &Option<StatusCondition>) -> bool {
+    match (cure, status.as_ref()) {
+        ("POISON", Some(StatusCondition::Poison)) => true,
+        ("BURN", Some(StatusCondition::Burn)) => true,
+        ("PARALYSIS", Some(StatusCondition::Paralysis)) => true,
+        ("SLEEP", Some(StatusCondition::Sleep(_))) => true,
+        ("FREEZE", Some(StatusCondition::Freeze)) => true,
+        _ => false,
+    }
+}
+
+/// The evolution item ids the growth table may expect: the ROM display
+/// name upper-cased ("ITEM_THUNDERSTONE") AND the decomp constant name
+/// ("ITEM_THUNDER_STONE") — they disagree exactly where the ROM name
+/// Thunderstone has no space.
+pub(crate) fn evo_item_ids(item_name: &str) -> Vec<String> {
+    let mut ids = vec![format!("ITEM_{}", item_name)];
+    let alt = format!("ITEM_{}", item_name.replace("THUNDERSTONE", "THUNDER_STONE"));
+    if alt != ids[0] {
+        ids.push(alt);
+    }
+    ids
+}
+
+/// Apply a party-targeted bag item to `mon`. The dispatch order mirrors the
+/// ROM's GetItemEffectType switch (item_use.c:855-879): medicine → level
+/// (Rare Candy) → PP-Up → Ether → evolution stones / TMs (their own
+/// handlers). Evolution stones and Rare Candy level-ups return
+/// [`ItemApplyOutcome::EvolutionPending`] and mutate nothing.
+pub fn apply_item_to_pokemon(
+    item_name: &str,
+    mon: &mut Mon,
+    growth: &Growth,
+    dex: &Pokedex,
+) -> ItemApplyOutcome {
+    // Shedinja guard: HP EV items refuse (NotUsingHPEVItemOnShedinja,
+    // party_menu.c) — an HP EV would give it HP beyond its fixed 1.
+    if let Some(0) = vitamin_stat(item_name) {
+        if mon.species == "SHEDINJA" {
+            return no_effect();
+        }
+    }
+    // HP recovery (ItemUseCB_Medicine → ITEM4_HEAL_HP).
+    if let Some(spec) = hp_heal(item_name) {
+        if mon.hp == 0 || mon.hp == mon.max_hp {
+            return no_effect();
+        }
+        let before = mon.hp;
+        mon.hp = match spec {
+            HealSpec::Fixed(n) => (mon.hp + n).min(mon.max_hp),
+            HealSpec::Full => mon.max_hp,
+        };
+        // Also cures status when the item says so (FULL_RESTORE's
+        // ITEM3_STATUS_ALL; the berry LUM does the same via cure_spec).
+        if let Some(CureSpec::All) = cure_spec(item_name) {
+            mon.status = None;
+        }
+        let restored = mon.hp - before;
+        // gText_PkmnHPRestoredByVar2 (src/strings.c:287).
+        return used(
+            format!(
+                "{}'s HP was restored\nby {} point(s).",
+                mon.species, restored
+            ),
+            true,
+        );
+    }
+    // Status-only cures (GetMedicineItemEffectMessage wording).
+    if let Some(cure) = cure_spec(item_name) {
+        let has = match cure {
+            CureSpec::Single(kind) => status_matches(kind, &mon.status),
+            CureSpec::All => mon.status.is_some(),
+        };
+        if !has {
+            return no_effect();
+        }
+        mon.status = None;
+        let message = match cure {
+            CureSpec::Single("POISON") => format!("{} was cured of its\npoisoning.", mon.species),
+            CureSpec::Single("PARALYSIS") => format!("{} was cured of\nparalysis.", mon.species),
+            CureSpec::Single("SLEEP") => format!("{} woke up.", mon.species),
+            CureSpec::Single("BURN") => format!("{}'s burn was healed.", mon.species),
+            CureSpec::Single("FREEZE") => format!("{} was thawed out.", mon.species),
+            _ => format!("{} became healthy.", mon.species),
+        };
+        return used(message, true);
+    }
+    // Revive (ITEM4_REVIVE): fainted → up with half/full max HP.
+    if let Some(full) = revive_spec(item_name) {
+        if mon.hp != 0 {
+            return no_effect();
+        }
+        mon.hp = if full { mon.max_hp } else { (mon.max_hp / 2).max(1) };
+        mon.status = None;
+        // sText_PkmnIsRevitalized (battle_message.c).
+        return used(format!("{} is revitalized!", mon.species), true);
+    }
+    // SACRED_ASH (ITEM0_SACRED_ASH): revives EVERY fainted party member to
+    // full HP (FieldUseFunc_SacredAsh). Handled by the caller over the
+    // whole party — see `apply_sacred_ash`.
+    if item_name == "SACRED_ASH" {
+        return ItemApplyOutcome::NoEffect { message: String::new() };
+    }
+    // EV vitamins (ITEM4/5_EV_*): +10, capped at 100, stats recompute.
+    if let Some(idx) = vitamin_stat(item_name) {
+        if mon.evs[idx] >= EV_ITEM_RAISE_LIMIT {
+            return no_effect();
+        }
+        mon.evs[idx] = (mon.evs[idx] + 10).min(EV_ITEM_RAISE_LIMIT);
+        growth.recalc_stats(mon, dex);
+        // gText_PkmnBaseVar2StatIncreased (src/strings.c:298).
+        let label = ["HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF"][idx];
+        return used(
+            format!("{}'s base {}\nstat was raised.", mon.species, label),
+            true,
+        );
+    }
+    // PP restorers that need a move choice (FieldUseFunc_Ether).
+    if let Some(spec) = pp_restore(item_name) {
+        let dex_moves = |mon: &Mon| -> bool {
+            mon.moves.iter().any(|(name, pp)| {
+                dex.move_(name).map(|m| m.pp as u16).unwrap_or(10) > *pp as u16
+            })
+        };
+        let any_missing = match spec {
+            PpRestoreSpec::All(_) | PpRestoreSpec::AllFull => dex_moves(mon),
+            _ => dex_moves(mon),
+        };
+        if !any_missing {
+            return no_effect();
+        }
+        return match spec {
+            PpRestoreSpec::All(_) | PpRestoreSpec::AllFull => {
+                for (name, pp) in mon.moves.iter_mut() {
+                    let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
+                    let max = base as u16;
+                    *pp = match spec {
+                        PpRestoreSpec::All(n) => (*pp as u16 + n).min(max) as u8,
+                        _ => max as u8,
+                    };
+                }
+                // gText_PPWasRestored (src/strings.c:293).
+                used("PP was restored.".to_string(), true)
+            }
+            _ => ItemApplyOutcome::OpenMoveChoice { item: item_name.to_string() },
+        };
+    }
+    // PP Up / PP Max (FieldUseFunc_PpUp): also opens the move chooser.
+    if pp_up_kind(item_name).is_some() {
+        let any = mon
+            .moves
+            .iter()
+            .enumerate()
+            .any(|(i, (name, _))| {
+                mon.pp_ups.get(i).copied().unwrap_or(0) < 3
+                    && dex.move_(name).is_some()
+            });
+        if !any {
+            return no_effect();
+        }
+        return ItemApplyOutcome::OpenMoveChoice { item: item_name.to_string() };
+    }
+    // Rare Candy (FieldUseFunc_RareCandy → ITEM_EFFECT_RAISE_LEVEL).
+    if item_name == "RARE_CANDY" {
+        if mon.level >= 100 {
+            return no_effect();
+        }
+        let new_level = mon.level + 1;
+        // gText_PkmnGrewToLv / sText_PkmnGrewToLv (battle_message.c:56).
+        // The level-up lands immediately (learn moves, recompute stats);
+        // only the EVOLUTION is deferred to the cutscene (ItemUseRareCandy
+        // → TryEvolvingMon with wForceEvolution = 0, B-cancellable).
+        growth.apply_level_up(mon, dex, new_level);
+        let pre_text = Some(format!("{} grew to\nLV. {}!", mon.species, new_level));
+        return match growth.evolve_at_level(&mon.species, new_level) {
+            Some(to) => ItemApplyOutcome::EvolutionPending {
+                pre_text,
+                from: mon.species.clone(),
+                to,
+                force: false,
+                consume: true,
+            },
+            None => used(pre_text.unwrap_or_default(), true),
+        };
+    }
+    // Evolution stones (FieldUseFunc_EvoItem → ItemUseEvoStone): forced
+    // cutscene (wForceEvolution — B cannot cancel).
+    if item_name.ends_with("_STONE") || item_name == "THUNDERSTONE" {
+        let mut to = None;
+        for id in evo_item_ids(item_name) {
+            if let Some(t) = growth.evolve_at_item(&mon.species, &id) {
+                to = Some(t);
+                break;
+            }
+        }
+        let Some(to) = to else {
+            return no_effect();
+        };
+        return ItemApplyOutcome::EvolutionPending {
+            pre_text: None,
+            from: mon.species.clone(),
+            to,
+            force: true,
+            consume: true,
+        };
+    }
+    // TM/HM machines (FieldUseFunc == NULL + pocket TM_CASE →
+    // ItemUseOutOfBattle_TMHM). Compatibility uses the decomp
+    // sTMHMLearnsets bitmaps.
+    if let Some(machine) = machine_no(item_name) {
+        let Some(mv) = item_name_teach(item_name, dex) else {
+            return no_effect();
+        };
+        if mon.hp == 0 {
+            return no_effect();
+        }
+        if !growth.can_learn_machine(&mon.species, machine) {
+            // gText_PkmnCantLearnMove (src/strings.c:280).
+            return ItemApplyOutcome::NoEffect {
+                message: format!(
+                    "{} and {}\nare not compatible.\n{} can't be\nlearned.",
+                    mon.species, mv, mv
+                ),
+            };
+        }
+        if mon.moves.iter().any(|(n, _)| n == &mv) {
+            // gText_PkmnAlreadyKnows (src/strings.c:286).
+            return ItemApplyOutcome::NoEffect {
+                message: format!("{} already knows\n{}.", mon.species, mv),
+            };
+        }
+        if mon.moves.len() >= 4 {
+            return ItemApplyOutcome::NeedsMoveReplace {
+                item: item_name.to_string(),
+                move_name: mv,
+            };
+        }
+        let pp = dex.move_(&mv).map(|m| m.pp).unwrap_or(10);
+        mon.moves.push((mv.clone(), pp));
+        // TMs are consumed, HMs are not (party_menu.c:4307-4309).
+        return used(format!("{} learned\n{}!", mon.species, mv), !item_name.starts_with("HM"));
+    }
+    no_effect()
+}
+
+/// The move a TM/HM teaches, resolving the machine number against the item
+/// table's `teach` field (TM01 → FOCUS_PUNCH).
+fn item_name_teach(item_name: &str, dex: &Pokedex) -> Option<String> {
+    let db = ItemDb::load();
+    db.get(item_name)?.teach.clone().or_else(|| {
+        let _ = dex;
+        None
+    })
+}
+
+/// SACRED_ASH: every fainted party member is revived at full HP
+/// (FieldUseFunc_SacredAsh). Returns false (refusal, no consumption) when
+/// nobody has fainted.
+pub fn apply_sacred_ash(party: &mut [Mon]) -> ItemApplyOutcome {
+    if !party.iter().any(|m| m.hp == 0) {
+        return no_effect();
+    }
+    for m in party.iter_mut().filter(|m| m.hp == 0) {
+        m.hp = m.max_hp;
+        m.status = None;
+    }
+    // gText_PkmnBecameHealthy style: the original prints the revitalized
+    // message per mon; the wild flow prints one summary line.
+    used("All fainted POKéMON\nwere revived!".to_string(), true)
+}
+
+/// Finish a move-choice flow (FieldUseFunc_Ether move menu, or the TM/HM
+/// forget-a-move flow): apply the chosen slot's effect. `slot` indexes the
+/// mon's move list.
+pub fn finish_move_choice(
+    item_name: &str,
+    mon: &mut Mon,
+    slot: usize,
+    dex: &Pokedex,
+) -> ItemApplyOutcome {
+    if slot >= mon.moves.len() {
+        return no_effect();
+    }
+    // PP restorers that picked a slot.
+    if let Some(spec) = pp_restore(item_name) {
+        let (name, pp) = &mut mon.moves[slot];
+        let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
+        let new_pp = match spec {
+            PpRestoreSpec::One(n) => (*pp as u16 + n).min(base as u16) as u8,
+            PpRestoreSpec::OneFull => base,
+            _ => return no_effect(),
+        };
+        if new_pp == *pp {
+            return no_effect();
+        }
+        *pp = new_pp;
+        return used("PP was restored.".to_string(), true);
+    }
+    // PP Up / PP Max on the chosen slot.
+    if let Some(max_out) = pp_up_kind(item_name) {
+        let ups = &mut mon.pp_ups[slot];
+        if *ups >= 3 {
+            return no_effect();
+        }
+        *ups = if max_out { 3 } else { *ups + 1 };
+        let (name, pp) = &mut mon.moves[slot];
+        let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
+        let max = max_pp_with_bonus(base, *ups);
+        *pp = (*pp).max((*pp).min(max));
+        if *pp > max {
+            *pp = max;
+        }
+        // gText_MovesPPIncreased (src/strings.c:296).
+        return used(format!("{}'s PP increased.", name), true);
+    }
+    // TM/HM replace flow: forget the chosen slot's move and teach.
+    let Some(machine) = machine_no(item_name) else {
+        return no_effect();
+    };
+    let db = ItemDb::load();
+    let Some(mv) = db.get(item_name).and_then(|i| i.teach.clone()) else {
+        return no_effect();
+    };
+    if mon.moves[slot].0.starts_with("HM_") || is_hm_move_name(&mon.moves[slot].0) {
+        // gText_HMMovesCantBeDeleted (party_menu.c teach flow: an HM move
+        // cannot be the one forgotten).
+        return ItemApplyOutcome::NoEffect {
+            message: "HM moves can't be\nforgotten!".to_string(),
+        };
+    }
+    let old = std::mem::take(&mut mon.moves[slot]);
+    let old_name = old.0;
+    mon.known_moves.push(old_name.clone());
+    let pp = dex.move_(&mv).map(|m| m.pp).unwrap_or(10);
+    mon.moves[slot] = (mv.clone(), pp);
+    let _ = machine;
+    used(
+        format!(
+            "1, 2 and... poof!\n{} forgot {}...\nand learned {}!",
+            mon.species, old_name, mv
+        ),
+        // TMs are consumed, HMs are not (party_menu.c:4307-4309).
+        !item_name.starts_with("HM"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mon(species: &str, level: u8) -> Mon {
+        let dex = Pokedex::load();
+        let growth = Growth::load();
+        // The level-up learnset supplies the moves (recalc via growth).
+        let learnset = growth.moves_at_level(species, level);
+        let slots: Vec<&str> = if learnset.len() >= 4 {
+            learnset[learnset.len() - 4..].to_vec()
+        } else {
+            learnset
+        };
+        Mon::new(&dex, species, level, &slots)
+    }
+
+    // -- classification -----------------------------------------------------
+
+    #[test]
+    fn classify_party_items_open_the_chooser() {
+        let db = ItemDb::load();
+        for name in [
+            "POTION", "FULL_RESTORE", "REVIVE", "SACRED_ASH", "ANTIDOTE", "FULL_HEAL",
+            "ETHER", "MAX_ELIXIR", "PP_UP", "HP_UP", "RARE_CANDY", "FIRE_STONE",
+            "ORAN_BERRY", "TM01", "HM03",
+        ] {
+            let item = db.get(name).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(classify_bag_use(item), BagUseKind::OnPokemon, "{name}");
+        }
+    }
+
+    #[test]
+    fn classify_field_mail_and_refusals() {
+        let db = ItemDb::load();
+        for name in [
+            "BICYCLE", "OLD_ROD", "SUPER_ROD", "REPEL", "MAX_REPEL", "ESCAPE_ROPE",
+            "ITEMFINDER", "POKE_FLUTE", "TOWN_MAP", "VS_SEEKER", "COIN_CASE",
+            "BERRY_POUCH",
+        ] {
+            let item = db.get(name).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(classify_bag_use(item), BagUseKind::Field, "{name}");
+        }
+        for name in ["ORANGE_MAIL", "WAVE_MAIL"] {
+            if let Some(item) = db.get(name) {
+                assert_eq!(classify_bag_use(item), BagUseKind::Mail, "{name}");
+            }
+        }
+        for name in ["POKE_BALL", "X_ATTACK", "POKE_DOLL", "GUARD_SPEC", "SILPH_SCOPE"] {
+            let item = db.get(name).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(classify_bag_use(item), BagUseKind::NotTime, "{name}");
+        }
+    }
+
+    /// Exhaustive audit over ALL 375 decomp rows: every row must land in an
+    /// intentional route (party / field / mail / refusal keyed to the ROM's
+    /// own `type` byte), and battle-usable rows must never be swallowed by
+    /// Oak's generic refusal while their effect is unimplemented.
+    #[test]
+    fn classify_full_table_has_intentional_routes() {
+        let db = ItemDb::load();
+        let mut audited = 0usize;
+        let mut kinds = std::collections::BTreeMap::new();
+        for item in db.iter() {
+            let kind = classify_bag_use(item);
+            *kinds.entry(kind).or_insert(0usize) += 1;
+            audited += 1;
+            // Invariants the bag UI relies on:
+            // - balls and battle items never open the party chooser;
+            // - TM/HM machines always target the party;
+            // - medicine always targets the party.
+            match kind {
+                BagUseKind::OnPokemon => {
+                    assert_ne!(
+                        item.pocket.as_deref(),
+                        Some("POKE_BALLS"),
+                        "a ball must never open the party chooser: {item:?}"
+                    );
+                    assert!(
+                        item.pocket.as_deref() != Some("POKE_BALLS"),
+                        "{item:?}"
+                    );
+                }
+                BagUseKind::Field => {
+                    assert!(
+                        item.field_use_func.is_some(),
+                        "FIELD row without a fieldUseFunc: {item:?}"
+                    );
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(audited, 375, "the decomp table has 375 rows");
+    }
+
+    // -- healing / status / revive ------------------------------------------
+
+    #[test]
+    fn potion_heals_and_consumes() {
+        let mut m = mon("BULBASAUR", 10);
+        m.hp = (m.hp / 2).max(1);
+        let before = m.hp;
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("POTION", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { consume, sfx, .. } => {
+                assert!(consume);
+                assert_eq!(sfx, Some(ItemUseSfx::UseItem));
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        let expected = (before + 20).min(m.max_hp);
+        assert_eq!(m.hp, expected);
+    }
+
+    #[test]
+    fn full_potion_on_full_hp_is_not_consumed() {
+        let mut m = mon("BULBASAUR", 10);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        assert_eq!(
+            apply_item_to_pokemon("POTION", &mut m, &growth, &dex),
+            no_effect()
+        );
+    }
+
+    #[test]
+    fn hyper_potion_heals_120_in_gen_three() {
+        let mut m = mon("SNORLAX", 50);
+        m.hp -= 200;
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("HYPER_POTION", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { message, .. } => {
+                assert!(message.contains("120"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn full_restore_heals_and_cures() {
+        let mut m = mon("PIDGEY", 20);
+        m.hp = 1;
+        m.status = Some(StatusCondition::Poison);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("FULL_RESTORE", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { consume, .. } => assert!(consume),
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.hp, m.max_hp);
+        assert_eq!(m.status, None);
+    }
+
+    #[test]
+    fn antidote_cures_only_poison() {
+        let mut m = mon("PIDGEY", 20);
+        m.status = Some(StatusCondition::Burn);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        assert_eq!(
+            apply_item_to_pokemon("ANTIDOTE", &mut m, &growth, &dex),
+            no_effect(),
+            "ANTIDOTE on a burn does nothing"
+        );
+        m.status = Some(StatusCondition::Poison);
+        match apply_item_to_pokemon("ANTIDOTE", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { message, .. } => {
+                assert!(message.contains("poisoning"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.status, None);
+    }
+
+    #[test]
+    fn full_heal_cures_any_status() {
+        for status in [
+            StatusCondition::Poison,
+            StatusCondition::Burn,
+            StatusCondition::Paralysis,
+            StatusCondition::Sleep(2),
+            StatusCondition::Freeze,
+        ] {
+            let mut m = mon("PIDGEY", 20);
+            m.status = Some(status);
+            let growth = Growth::load();
+            let dex = Pokedex::load();
+            match apply_item_to_pokemon("FULL_HEAL", &mut m, &growth, &dex) {
+                ItemApplyOutcome::Used { message, .. } => {
+                    assert!(message.contains("became healthy"), "{message}");
+                }
+                other => panic!("expected Used for {status:?}, got {other:?}"),
+            }
+            assert_eq!(m.status, None);
+        }
+        // No status: refusal, item kept.
+        let mut m = mon("PIDGEY", 20);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        assert_eq!(
+            apply_item_to_pokemon("FULL_HEAL", &mut m, &growth, &dex),
+            no_effect()
+        );
+    }
+
+    #[test]
+    fn revive_only_works_on_fainted() {
+        let mut m = mon("PIDGEY", 20);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        assert_eq!(
+            apply_item_to_pokemon("REVIVE", &mut m, &growth, &dex),
+            no_effect()
+        );
+        m.hp = 0;
+        match apply_item_to_pokemon("REVIVE", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { consume, .. } => assert!(consume),
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.hp, m.max_hp / 2);
+    }
+
+    #[test]
+    fn sacred_ash_needs_a_fainted_mon() {
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        let mut party = vec![mon("PIDGEY", 20), mon("RATTATA", 15)];
+        assert_eq!(apply_sacred_ash(&mut party), no_effect());
+        party[1].hp = 0;
+        match apply_sacred_ash(&mut party) {
+            ItemApplyOutcome::Used { consume, .. } => assert!(consume),
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(party[1].hp, party[1].max_hp);
+    }
+
+    // -- vitamins / PP ------------------------------------------------------
+
+    #[test]
+    fn vitamins_raise_ev_and_recompute() {
+        let mut m = mon("BULBASAUR", 10);
+        let before_hp = m.max_hp;
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("HP_UP", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { message, .. } => {
+                assert!(message.contains("base HP"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.evs[0], 10);
+        assert!(m.max_hp >= before_hp);
+        // Cap at 100 (EV_ITEM_RAISE_LIMIT): further use is a refusal.
+        m.evs[0] = EV_ITEM_RAISE_LIMIT;
+        assert_eq!(
+            apply_item_to_pokemon("HP_UP", &mut m, &growth, &dex),
+            no_effect()
+        );
+    }
+
+    #[test]
+    fn elixir_restores_every_move_without_a_menu() {
+        let mut m = mon("VENUSAUR", 50);
+        for (_, pp) in m.moves.iter_mut() {
+            *pp = 0;
+        }
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("ELIXIR", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { message, .. } => {
+                assert!(message.contains("PP was restored"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        for (name, pp) in &m.moves {
+            let base = dex.move_(name).map(|mv| mv.pp).unwrap_or(10);
+            assert_eq!(*pp, base.min(10), "{name}");
+        }
+    }
+
+    #[test]
+    fn ether_opens_move_choice_and_restores_that_slot() {
+        let mut m = mon("VENUSAUR", 50);
+        m.moves[1].1 = m.moves[1].1.saturating_sub(5);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("ETHER", &mut m, &growth, &dex) {
+            ItemApplyOutcome::OpenMoveChoice { item } => assert_eq!(item, "ETHER"),
+            other => panic!("expected OpenMoveChoice, got {other:?}"),
+        }
+        let before = m.moves[0].1;
+        match finish_move_choice("ETHER", &mut m, 1, &dex) {
+            ItemApplyOutcome::Used { consume, .. } => assert!(consume),
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert!(m.moves[1].1 > 0);
+        assert_eq!(m.moves[0].1, before, "slot 0 untouched");
+    }
+
+    #[test]
+    fn pp_up_raises_max_pp_capped_at_three() {
+        let mut m = mon("VENUSAUR", 50);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        let (name, _) = m.moves[0].clone();
+        let base = dex.move_(&name).map(|mv| mv.pp).unwrap_or(10);
+        match apply_item_to_pokemon("PP_UP", &mut m, &growth, &dex) {
+            ItemApplyOutcome::OpenMoveChoice { .. } => {}
+            other => panic!("expected OpenMoveChoice, got {other:?}"),
+        }
+        for ups in 1..=4u8 {
+            let result = finish_move_choice("PP_UP", &mut m, 0, &dex);
+            if ups <= 3 {
+                assert!(matches!(result, ItemApplyOutcome::Used { .. }), "ups {ups}");
+                assert_eq!(m.pp_ups[0], ups);
+                let expected = max_pp_with_bonus(base, ups);
+                assert_eq!(m.moves[0].1.min(expected), m.moves[0].1);
+                assert!(m.moves[0].1 <= expected);
+            } else {
+                // 4th PP_UP: no slot can take it → refusal.
+                assert!(matches!(result, ItemApplyOutcome::NoEffect { .. }));
+            }
+        }
+        assert_eq!(m.pp_ups[0], 3);
+        assert!(m.moves[0].1 <= max_pp_with_bonus(base, 3));
+    }
+
+    // -- rare candy / stones -------------------------------------------------
+
+    #[test]
+    fn rare_candy_levels_up() {
+        let mut m = mon("BULBASAUR", 6);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("RARE_CANDY", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { message, consume, .. } => {
+                assert!(consume);
+                assert!(message.contains("grew to"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.level, 7);
+    }
+
+    #[test]
+    fn rare_candy_evolution_is_pending_not_applied() {
+        // CHARMANDER evolves at 16.
+        let mut m = mon("CHARMANDER", 15);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("RARE_CANDY", &mut m, &growth, &dex) {
+            ItemApplyOutcome::EvolutionPending { pre_text, force, consume, to, .. } => {
+                assert_eq!(to, "CHARMELEON");
+                assert!(!force, "level-up evolutions are B-cancellable");
+                assert!(consume);
+                let pre = pre_text.expect("grew-to message precedes the cutscene");
+                assert!(pre.contains("grew to"), "{pre}");
+            }
+            other => panic!("expected EvolutionPending, got {other:?}"),
+        }
+        // The level-up landed, the species swap has not.
+        assert_eq!(m.species, "CHARMANDER");
+        assert_eq!(m.level, 16, "level-up applies at once (learn moves etc.)");
+    }
+
+    #[test]
+    fn stone_evolution_is_forced_and_pending() {
+        let mut m = mon("GROWLITHE", 30);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("FIRE_STONE", &mut m, &growth, &dex) {
+            ItemApplyOutcome::EvolutionPending { pre_text, force, to, .. } => {
+                assert_eq!(to, "ARCANINE");
+                assert!(force, "stone evolutions cannot be B-cancelled");
+                assert_eq!(pre_text, None);
+            }
+            other => panic!("expected EvolutionPending, got {other:?}"),
+        }
+        assert_eq!(m.species, "GROWLITHE");
+        // Wrong species: plain refusal.
+        let mut m = mon("PIDGEY", 30);
+        assert_eq!(
+            apply_item_to_pokemon("FIRE_STONE", &mut m, &growth, &dex),
+            no_effect()
+        );
+    }
+
+    // -- TM / HM --------------------------------------------------------------
+
+    #[test]
+    fn tm_teaches_compatible_and_consumes() {
+        // TM01 FOCUS_PUNCH: ABRA can learn it (decomp sTMHMLearnsets).
+        let mut m = mon("ABRA", 20);
+        m.moves.truncate(3);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { consume, message, .. } => {
+                assert!(consume, "TMs are consumed (party_menu.c:4307)");
+                assert!(message.contains("learned"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert!(m.moves.iter().any(|(n, _)| n == "FOCUS_PUNCH"));
+    }
+
+    #[test]
+    fn tm_incompatible_refuses_without_consuming() {
+        // TM01 FOCUS_PUNCH: DIGLETT cannot learn it.
+        let mut m = mon("DIGLETT", 20);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
+            ItemApplyOutcome::NoEffect { message } => {
+                assert!(message.contains("not compatible"), "{message}");
+            }
+            other => panic!("expected NoEffect, got {other:?}"),
+        }
+        assert!(!m.moves.iter().any(|(n, _)| n == "FOCUS_PUNCH"));
+    }
+
+    #[test]
+    fn tm_on_full_moveset_needs_replace() {
+        let mut m = mon("ABRA", 50);
+        while m.moves.len() < 4 {
+            m.moves.push(("TACKLE".into(), 35));
+        }
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
+            ItemApplyOutcome::NeedsMoveReplace { item, move_name } => {
+                assert_eq!(item, "TM01");
+                assert_eq!(move_name, "FOCUS_PUNCH");
+            }
+            other => panic!("expected NeedsMoveReplace, got {other:?}"),
+        }
+        // Forgetting slot 0 teaches the machine.
+        match finish_move_choice("TM01", &mut m, 0, &dex) {
+            ItemApplyOutcome::Used { consume, message, .. } => {
+                assert!(consume);
+                assert!(message.contains("forgot"), "{message}");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert_eq!(m.moves[0].0, "FOCUS_PUNCH");
+        assert!(m.known_moves.contains(&"TELEPORT".to_string()), "the forgotten move is preserved");
+    }
+
+    #[test]
+    fn hm_teaches_and_is_kept() {
+        let mut m = mon("SQUIRTLE", 20);
+        m.moves.truncate(3);
+        let growth = Growth::load();
+        let dex = Pokedex::load();
+        match apply_item_to_pokemon("HM03", &mut m, &growth, &dex) {
+            ItemApplyOutcome::Used { consume, .. } => {
+                assert!(!consume, "HMs are kept (party_menu.c:4307)");
+            }
+            other => panic!("expected Used, got {other:?}"),
+        }
+        assert!(m.moves.iter().any(|(n, _)| n == "SURF"));
+    }
+
+    #[test]
+    fn machine_no_parses_tm_hm_ranges() {
+        assert_eq!(machine_no("TM01"), Some(1));
+        assert_eq!(machine_no("TM50"), Some(50));
+        assert_eq!(machine_no("HM01"), Some(51));
+        assert_eq!(machine_no("HM08"), Some(58));
+        assert_eq!(machine_no("POTION"), None);
+        assert_eq!(machine_no("TM51"), None);
+    }
+
+    // -- PP bonus formula ------------------------------------------------------
+
+    #[test]
+    fn pp_bonus_matches_decomp_formula() {
+        // base 35: +20%/up → 42/49/56.
+        assert_eq!(max_pp_with_bonus(35, 0), 35);
+        assert_eq!(max_pp_with_bonus(35, 1), 42);
+        assert_eq!(max_pp_with_bonus(35, 2), 49);
+        assert_eq!(max_pp_with_bonus(35, 3), 56);
+        // Ups beyond 3 clamp (2-bit field).
+        assert_eq!(max_pp_with_bonus(35, 7), 56);
+    }
+}

@@ -1,0 +1,523 @@
+//! Ball-throw choreography — the FRLG port of the open-pokered PR #79
+//! ball-flow mechanism (a pure step list + per-frame tick + SFX events).
+//!
+//! Phase order and timings follow the decomp's ball-throw sprite state
+//! machine (src/battle_anim_special.c `SpriteCB_ThrowBall_*`):
+//!
+//! 1. ARC      — a throw from the player's corner to the target, a 40px
+//!               high arc (sTransl_ArcAmpl = -40), SE_BALL_THROW at the
+//!               release.
+//! 2. OPEN     — the ball pops open (AnimaBallOpenParticles) and the
+//!               target whitens (LaunchBallFadeMonTask), SE_BALL_OPEN.
+//! 3. SHRINK   — the mon is pulled in over gMonShrinkDuration = 28 frames;
+//!               SE_BALL_TRADE fires on the 11th (ShrinkMon data[1]==11).
+//! 4. FALL     — the closed ball drops to the ground (Cos(0..64, 40)).
+//! 5. BOUNCE   — four bounces, 10px lower each time
+//!               (data[4] = 40 - 10*bounce; SE_BALL_BOUNCE_1..4 per hit).
+//! 6. PAUSE    — 31 frames of stillness before the first wobble
+//!               (SpriteCB_ThrowBall_InitShake data[3] == 31), then
+//!               SE_BALL.
+//! 7. SHAKE    — one wobble per shake roll (~52 frames each; the 4-phase
+//!               DoShake movement).
+//! 8. RESULT   — CAUGHT rests on the ball (MUS_CAUGHT) or BROKE_FREE
+//!               re-opens it (DelayThenBreakOut, SE_BALL_OPEN).
+//!
+//! BALL_NO_SHAKES skips PAUSE+SHAKE entirely (the decomp branches to
+//! DelayThenBreakOut straight after the bounces).
+
+/// The twelve FRLG ball kinds (ItemIdToBallId, battle_anim_special.c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BallKind {
+    Poke,
+    Ultra,
+    Great,
+    Master,
+    Safari,
+    Net,
+    Dive,
+    Nest,
+    Repeat,
+    Timer,
+    Luxury,
+    Premier,
+}
+
+impl BallKind {
+    /// Item name → ball kind (the POKE_BALLS pocket rows).
+    pub fn from_item(name: &str) -> BallKind {
+        match name {
+            "ULTRA_BALL" => BallKind::Ultra,
+            "GREAT_BALL" => BallKind::Great,
+            "MASTER_BALL" => BallKind::Master,
+            "SAFARI_BALL" => BallKind::Safari,
+            "NET_BALL" => BallKind::Net,
+            "DIVE_BALL" => BallKind::Dive,
+            "NEST_BALL" => BallKind::Nest,
+            "REPEAT_BALL" => BallKind::Repeat,
+            "TIMER_BALL" => BallKind::Timer,
+            "LUXURY_BALL" => BallKind::Luxury,
+            "PREMIER_BALL" => BallKind::Premier,
+            _ => BallKind::Poke,
+        }
+    }
+
+    /// The ball's body colour (top half): the 12 ball palettes.
+    pub fn body_color(self) -> (u8, u8, u8) {
+        match self {
+            BallKind::Poke => (0xE8, 0x40, 0x38),
+            BallKind::Ultra => (0x38, 0x38, 0x40),
+            BallKind::Great => (0x38, 0x70, 0xC0),
+            BallKind::Master => (0x88, 0x38, 0xA0),
+            BallKind::Safari => (0x90, 0x80, 0x50),
+            BallKind::Net => (0x38, 0x90, 0xB0),
+            BallKind::Dive => (0x28, 0x50, 0xC0),
+            BallKind::Nest => (0x90, 0xB0, 0x50),
+            BallKind::Repeat => (0xC0, 0x80, 0x38),
+            BallKind::Timer => (0x60, 0x90, 0xB8),
+            BallKind::Luxury => (0xC0, 0xA0, 0x38),
+            BallKind::Premier => (0xE0, 0x60, 0x80),
+        }
+    }
+}
+
+/// How the throw resolves (Cmd_handleballthrow / EmitBallThrowAnim).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BallOutcome {
+    Caught,
+    BrokeFree,
+}
+
+/// One choreography step: a phase kind and its frame count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BallPhase {
+    pub kind: PhaseKind,
+    pub frames: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhaseKind {
+    Arc,
+    Open,
+    Shrink,
+    Fall,
+    Bounces,
+    Pause,
+    Shake,
+    RestCaught,
+    Breakout,
+}
+
+/// Logical sound events a running animation emits (the audio backend is
+/// not wired yet; the differential harness pins these to frames).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BallSfx {
+    /// SE_BALL_THROW (song id 54).
+    Throw,
+    /// SE_BALL_OPEN (15).
+    Open,
+    /// SE_BALL_TRADE (53) — the capture-beam pull-in.
+    Trade,
+    /// SE_BALL_BOUNCE_1..4 (49..52) — one per ground hit.
+    Bounce(u8),
+    /// SE_BALL (23) — the wobble tick.
+    Shake,
+    /// MUS_CAUGHT — the success jingle.
+    Caught,
+}
+
+/// Frame counts per phase (decomp timings, see module docs).
+pub const ARC_FRAMES: u32 = 36;
+pub const OPEN_FRAMES: u32 = 12;
+pub const SHRINK_FRAMES: u32 = 28;
+pub const FALL_FRAMES: u32 = 56;
+pub const BOUNCE_FRAMES: u32 = 112; // 4 bounces × 28
+pub const PAUSE_FRAMES: u32 = 31;
+pub const SHAKE_FRAMES: u32 = 52;
+pub const REST_FRAMES: u32 = 30;
+pub const BREAKOUT_FRAMES: u32 = 24;
+
+/// Build the step list for one throw (mirrors `TossBallAnimation`'s
+///pokeball animation tables: TOSS → OPEN → SHRINK → FALL → BOUNCE →
+/// [PAUSE → SHAKE × n] → RESULT).
+pub fn build_ball_choreo(shakes: u8, outcome: BallOutcome) -> Vec<BallPhase> {
+    let mut v = vec![
+        BallPhase { kind: PhaseKind::Arc, frames: ARC_FRAMES },
+        BallPhase { kind: PhaseKind::Open, frames: OPEN_FRAMES },
+        BallPhase { kind: PhaseKind::Shrink, frames: SHRINK_FRAMES },
+        BallPhase { kind: PhaseKind::Fall, frames: FALL_FRAMES },
+        BallPhase { kind: PhaseKind::Bounces, frames: BOUNCE_FRAMES },
+    ];
+    if shakes > 0 {
+        v.push(BallPhase { kind: PhaseKind::Pause, frames: PAUSE_FRAMES });
+        for _ in 0..shakes {
+            v.push(BallPhase { kind: PhaseKind::Shake, frames: SHAKE_FRAMES });
+        }
+    }
+    v.push(match outcome {
+        BallOutcome::Caught => BallPhase { kind: PhaseKind::RestCaught, frames: REST_FRAMES },
+        BallOutcome::BrokeFree => BallPhase { kind: PhaseKind::Breakout, frames: BREAKOUT_FRAMES },
+    });
+    v
+}
+
+/// Total animation length in frames.
+pub fn choreo_len(choreo: &[BallPhase]) -> u32 {
+    choreo.iter().map(|p| p.frames).sum()
+}
+
+/// The ball's on-screen position for frame `t` of `choreo` (0 = invisible
+/// before the throw), plus the target mon's visibility.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BallFrame {
+    /// Ball centre; `None` while the ball is not on screen.
+    pub ball: Option<(i32, i32)>,
+    /// The ball is open (drawn as the open-lid sprite).
+    pub open: bool,
+    /// Target-mon draw state: 1.0 normal, fading = the pull-in, 0 hidden.
+    pub mon_scale: f32,
+}
+
+/// Screen anchors (Battle::draw uses the same sprite boxes: enemy front
+/// 64×64 at (168,12), player side bottom-left).
+pub const TARGET_X: i32 = 200; // enemy sprite centre x
+pub const TARGET_Y: i32 = 44; // enemy sprite centre y
+pub const THROW_X: i32 = 48; // player release point
+pub const THROW_Y: i32 = 92;
+/// Where the ball comes to rest: right under the enemy sprite box. The
+/// player info panel starts at y=78, so the rest point must stay above it
+/// (the original's ground line sits under the foe sprite too).
+pub const GROUND_Y: i32 = 74;
+
+/// Resolve frame `t` (0-based) against the choreography.
+pub fn frame_at(choreo: &[BallPhase], t: u32) -> BallFrame {
+    let mut acc = 0u32;
+    for phase in choreo {
+        let local = t.saturating_sub(acc);
+        if local < phase.frames {
+            return frame_in_phase(phase, local);
+        }
+        acc += phase.frames;
+    }
+    // Past the end: the ball rests where it ended.
+    let last = *choreo.last().unwrap_or(&BallPhase { kind: PhaseKind::RestCaught, frames: 1 });
+    frame_in_phase(&last, last.frames.saturating_sub(1))
+}
+
+fn frame_in_phase(phase: &BallPhase, local: u32) -> BallFrame {
+    let k = if phase.frames > 1 {
+        local as f32 / (phase.frames - 1) as f32
+    } else {
+        1.0
+    };
+    match phase.kind {
+        PhaseKind::Arc => {
+            // Linear x lerp with a 40px sine arc (sTransl_ArcAmpl -40).
+            let x = THROW_X + ((TARGET_X - THROW_X) as f32 * k) as i32;
+            let arc = (-40.0 * (std::f32::consts::PI * k).sin()) as i32;
+            let y = THROW_Y + ((TARGET_Y - THROW_Y) as f32 * k) as i32 + arc;
+            BallFrame { ball: Some((x, y)), open: false, mon_scale: 1.0 }
+        }
+        PhaseKind::Open => BallFrame {
+            ball: Some((TARGET_X, TARGET_Y - 5)),
+            open: true,
+            mon_scale: 1.0 - 0.3 * k,
+        },
+        PhaseKind::Shrink => BallFrame {
+            ball: Some((TARGET_X, TARGET_Y - 5)),
+            open: false,
+            mon_scale: (0.7 * (1.0 - k)).max(0.0),
+        },
+        PhaseKind::Fall => {
+            // Drop from the open point to the ground, one soft bounce in
+            // the Cos curve (InitialFall data[4] = 40).
+            let drop = 40.0 * (1.0 - k);
+            BallFrame {
+                ball: Some((TARGET_X, GROUND_Y - (drop * 0.9) as i32)),
+                open: false,
+                mon_scale: 0.0,
+            }
+        }
+        PhaseKind::Bounces => {
+            // 4 bounces; the nth bounce peaks at (40 - 10n)px.
+            let per = phase.frames / 4;
+            let n = local / per;
+            let bk = (local % per) as f32 / per as f32;
+            let height = (40.0 - 10.0 * n as f32) * (std::f32::consts::PI * bk).sin();
+            BallFrame {
+                ball: Some((TARGET_X, GROUND_Y - height as i32)),
+                open: false,
+                mon_scale: 0.0,
+            }
+        }
+        PhaseKind::Pause => BallFrame {
+            ball: Some((TARGET_X, GROUND_Y)),
+            open: false,
+            mon_scale: 0.0,
+        },
+        PhaseKind::Shake => {
+            // The DoShake 4-phase wobble: lean right ~15px, back, left
+            // ~25px, settle (approximated with one sine sweep).
+            let wobble = (std::f32::consts::PI * k).sin();
+            let x = TARGET_X + (15.0 * wobble) as i32;
+            BallFrame { ball: Some((x, GROUND_Y)), open: false, mon_scale: 0.0 }
+        }
+        PhaseKind::RestCaught => BallFrame {
+            ball: Some((TARGET_X, GROUND_Y)),
+            open: false,
+            mon_scale: 0.0,
+        },
+        PhaseKind::Breakout => BallFrame {
+            ball: Some((TARGET_X, GROUND_Y)),
+            open: local < phase.frames / 2,
+            mon_scale: (k * 2.0).min(1.0),
+        },
+    }
+}
+
+/// Sound events with their absolute trigger frames (one-shot, collected
+/// by the battle loop each tick).
+pub fn sfx_events(choreo: &[BallPhase]) -> Vec<(u32, BallSfx)> {
+    let mut out = Vec::new();
+    let mut acc = 0u32;
+    for phase in choreo {
+        match phase.kind {
+            PhaseKind::Arc => out.push((acc, BallSfx::Throw)),
+            PhaseKind::Open => out.push((acc, BallSfx::Open)),
+            PhaseKind::Shrink => out.push((acc + 10, BallSfx::Trade)), // data[1]==11
+            PhaseKind::Bounces => {
+                let per = phase.frames / 4;
+                for n in 0..4u8 {
+                    out.push((acc + n as u32 * per + per - 1, BallSfx::Bounce(n + 1)));
+                }
+            }
+            PhaseKind::Pause => out.push((acc + phase.frames - 1, BallSfx::Shake)),
+            PhaseKind::RestCaught => out.push((acc, BallSfx::Caught)),
+            PhaseKind::Breakout => out.push((acc, BallSfx::Open)),
+            _ => {}
+        }
+        acc += phase.frames;
+    }
+    out
+}
+
+/// The running animation: choreography + frame counter + emitted sounds.
+pub struct BallAnim {
+    pub kind: BallKind,
+    pub choreo: Vec<BallPhase>,
+    pub t: u32,
+    /// (frame, event) pairs not yet consumed by the battle loop.
+    pending_sfx: Vec<(u32, BallSfx)>,
+    /// Sound events already fired this run, with battle-relative frames.
+    pub fired: Vec<(u32, BallSfx)>,
+    done: bool,
+}
+
+impl BallAnim {
+    pub fn start(kind: BallKind, shakes: u8, outcome: BallOutcome) -> BallAnim {
+        let choreo = build_ball_choreo(shakes, outcome);
+        let pending = sfx_events(&choreo);
+        BallAnim { kind, choreo, t: 0, pending_sfx: pending, fired: Vec::new(), done: false }
+    }
+
+    /// Advance one frame; returns the SFX events firing now.
+    pub fn tick(&mut self) -> Vec<BallSfx> {
+        let t = self.t;
+        let mut now = Vec::new();
+        self.pending_sfx.retain(|(f, ev)| {
+            if *f <= t {
+                now.push(*ev);
+                self.fired.push((t, *ev));
+                false
+            } else {
+                true
+            }
+        });
+        self.t += 1;
+        if self.t >= choreo_len(&self.choreo) {
+            self.done = true;
+        }
+        now
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.done
+    }
+
+    pub fn frame(&self) -> BallFrame {
+        frame_at(&self.choreo, self.t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Caught with 3 shakes: ARC → OPEN → SHRINK → FALL → BOUNCE →
+    /// PAUSE → SHAKE×3 → REST.
+    #[test]
+    fn caught_choreo_matches_tossballanimation() {
+        let choreo = build_ball_choreo(3, BallOutcome::Caught);
+        let kinds: Vec<PhaseKind> = choreo.iter().map(|p| p.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                PhaseKind::Arc,
+                PhaseKind::Open,
+                PhaseKind::Shrink,
+                PhaseKind::Fall,
+                PhaseKind::Bounces,
+                PhaseKind::Pause,
+                PhaseKind::Shake,
+                PhaseKind::Shake,
+                PhaseKind::Shake,
+                PhaseKind::RestCaught,
+            ]
+        );
+        assert_eq!(choreo.len(), 10);
+    }
+
+    /// Zero shakes skips the pause+wobble straight to the breakout
+    /// (BALL_NO_SHAKES → DelayThenBreakOut).
+    #[test]
+    fn no_shake_breakout_skips_pause_and_shake() {
+        let choreo = build_ball_choreo(0, BallOutcome::BrokeFree);
+        let kinds: Vec<PhaseKind> = choreo.iter().map(|p| p.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                PhaseKind::Arc,
+                PhaseKind::Open,
+                PhaseKind::Shrink,
+                PhaseKind::Fall,
+                PhaseKind::Bounces,
+                PhaseKind::Breakout,
+            ]
+        );
+    }
+
+    /// SFX: SE_BALL_THROW at 0, SE_BALL_OPEN at ARC, SE_BALL_TRADE on the
+    /// 11th shrink frame, four bounces, one SE_BALL per wobble start, and
+    /// the catch jingle / breakout pop.
+    #[test]
+    fn sfx_events_match_decomp_trigger_frames() {
+        let choreo = build_ball_choreo(2, BallOutcome::Caught);
+        let ev = sfx_events(&choreo);
+        let arc_end = ARC_FRAMES;
+        assert_eq!(ev[0], (0, BallSfx::Throw));
+        assert_eq!(ev[1], (arc_end, BallSfx::Open));
+        assert_eq!(ev[2], (arc_end + OPEN_FRAMES + 10, BallSfx::Trade));
+        let bounces_at: Vec<u32> = ev
+            .iter()
+            .filter(|(_, e)| matches!(e, BallSfx::Bounce(_)))
+            .map(|(f, _)| *f)
+            .collect();
+        assert_eq!(bounces_at.len(), 4);
+        let shake_count = ev.iter().filter(|(_, e)| *e == BallSfx::Shake).count();
+        assert_eq!(shake_count, 1, "SE_BALL fires once at the pause end; wobbles are visual");
+        assert!(ev.contains(&(choreo_len(&choreo) - REST_FRAMES, BallSfx::Caught)));
+    }
+
+    /// The ball lands at the ground anchor after the fall and rests there
+    /// through the wobbles.
+    #[test]
+    fn ball_path_lands_and_rests() {
+        let choreo = build_ball_choreo(1, BallOutcome::Caught);
+        let land_t = ARC_FRAMES + OPEN_FRAMES + SHRINK_FRAMES + FALL_FRAMES;
+        let f = frame_at(&choreo, land_t);
+        assert_eq!(f.ball, Some((TARGET_X, GROUND_Y - 0)));
+        let f2 = frame_at(&choreo, land_t + BOUNCE_FRAMES + PAUSE_FRAMES + 10);
+        assert_eq!(f2.ball.unwrap().1, GROUND_Y);
+        assert!(!f2.open);
+        assert_eq!(f2.mon_scale, 0.0, "the mon stays hidden after the pull-in");
+    }
+
+    /// The breakout re-reveals the mon (scale back to 1.0) with the ball
+    /// open in the first half.
+    #[test]
+    fn breakout_reopens_and_restores_the_mon() {
+        let choreo = build_ball_choreo(0, BallOutcome::BrokeFree);
+        let start = ARC_FRAMES + OPEN_FRAMES + SHRINK_FRAMES + FALL_FRAMES + BOUNCE_FRAMES;
+        let quarter = frame_at(&choreo, start + BREAKOUT_FRAMES / 4);
+        assert!(quarter.open, "the first half shows the open ball");
+        assert!(quarter.mon_scale > 0.3);
+        // The second half has the mon fully back out.
+        let late = frame_at(&choreo, start + BREAKOUT_FRAMES - 2);
+        assert!(!late.open);
+        assert!((late.mon_scale - 1.0).abs() < 0.01);
+    }
+
+    /// Tick emits each pending event exactly once and finishes on time.
+    #[test]
+    fn tick_emits_once_and_terminates() {
+        let mut anim = BallAnim::start(BallKind::Ultra, 1, BallOutcome::BrokeFree);
+        let total = choreo_len(&anim.choreo);
+        let mut all = Vec::new();
+        for _ in 0..total + 5 {
+            all.extend(anim.tick());
+        }
+        assert!(anim.is_done());
+        let throws = all.iter().filter(|e| **e == BallSfx::Throw).count();
+        assert_eq!(throws, 1);
+        assert!(all.contains(&BallSfx::Open));
+    }
+}
+
+/// Draw the 8×8 ball sprite centred at (cx, cy). Open balls show the top
+/// hemisphere tilted away (a 2px arc above the seam); closed balls are the
+/// classic two-tone sphere with a centre button.
+pub fn draw_ball_sprite(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    open: bool,
+) {
+    use dotzuki_engine::render::Rgba;
+    let (br, bg, bb) = kind.body_color();
+    let body = Rgba::new(br, bg, bb, 255);
+    let white = Rgba::rgb(0xF8, 0xF8, 0xF8);
+    let dark = Rgba::rgb(0x28, 0x28, 0x28);
+    // 8×8 disc mask.
+    let mask = [
+        [0, 0, 1, 1, 1, 1, 0, 0],
+        [0, 1, 1, 1, 1, 1, 1, 0],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+        [0, 1, 1, 1, 1, 1, 1, 0],
+        [0, 0, 1, 1, 1, 1, 0, 0],
+    ];
+    let x0 = cx - 4;
+    let y0 = cy - 4;
+    for (ry, row) in mask.iter().enumerate() {
+        for (rx, &m) in row.iter().enumerate() {
+            if m == 0 {
+                continue;
+            }
+            let px = (x0 + rx as i32) as u32;
+            let py = (y0 + ry as i32) as u32;
+            let color = if open && ry < 3 {
+                // Top hemisphere gone — a sliver of the flipped lid.
+                if ry == 0 && (rx == 3 || rx == 4) {
+                    body
+                } else {
+                    continue;
+                }
+            } else if ry <= 3 {
+                body
+            } else {
+                white
+            };
+            fb.set_pixel(px, py, color);
+        }
+    }
+    if !open {
+        // Seam + button.
+        for rx in 1..7 {
+            fb.set_pixel((x0 + rx) as u32, (y0 + 4) as u32, dark);
+        }
+        fb.set_pixel((x0 + 3) as u32, (y0 + 3) as u32, white);
+        fb.set_pixel((x0 + 4) as u32, (y0 + 3) as u32, white);
+    }
+}

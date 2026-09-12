@@ -11,6 +11,7 @@ use crate::pokedex::{Mon, Pokedex};
 use serde::Deserialize;
 
 const GROWTH_JSON: &str = include_str!("../../../assets/growth.json");
+const TMHM_JSON: &str = include_str!("../../../assets/tmhm_learnsets.json");
 
 #[derive(Deserialize)]
 struct GrowthFile {
@@ -49,16 +50,33 @@ pub struct Growth {
     learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
     evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
     growth_rate: std::collections::BTreeMap<String, String>,
+    /// TM/HM compatibility bitmaps (decomp
+    /// src/data/pokemon/tmhm_learnsets.h via scripts/gen_tmhm_learnsets.py):
+    /// machine numbers 1..58 per species (TM01..TM50 = 1..50,
+    /// HM01..HM08 = 51..58).
+    tmhm: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl Growth {
     pub fn load() -> Self {
         let f: GrowthFile = serde_json::from_str(GROWTH_JSON).expect("growth parse");
+        let tmhm: std::collections::BTreeMap<String, Vec<u8>> =
+            serde_json::from_str(TMHM_JSON).expect("tmhm learnsets parse");
         Self {
             learnsets: f.learnsets,
             evolutions: f.evolutions,
             growth_rate: f.growth_rate,
+            tmhm,
         }
+    }
+
+    /// TM/HM compatibility (decomp sTMHMLearnsets): machine 1..58 — TM01..50
+    /// then HM51..58. Unknown species learn nothing.
+    pub fn can_learn_machine(&self, species: &str, machine: u8) -> bool {
+        self.tmhm
+            .get(species)
+            .map(|list| list.contains(&machine))
+            .unwrap_or(false)
     }
 
     /// Cumulative exp at `level` for a species' growth rate (Gen III formulas
