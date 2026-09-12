@@ -1,0 +1,252 @@
+[
+ {
+  "id": 13,
+  "name": "RAZOR_WIND",
+  "model_share": 1.0
+ },
+ {
+  "id": 20,
+  "name": "BIND",
+  "model_share": 1.0
+ },
+ {
+  "id": 35,
+  "name": "WRAP",
+  "model_share": 1.0
+ },
+ {
+  "id": 39,
+  "name": "TAIL_WHIP",
+  "model_share": 1.0
+ },
+ {
+  "id": 74,
+  "name": "GROWTH",
+  "model_share": 1.0
+ },
+ {
+  "id": 91,
+  "name": "DIG",
+  "model_share": 1.0
+ },
+ {
+  "id": 93,
+  "name": "CONFUSION",
+  "model_share": 1.0
+ },
+ {
+  "id": 94,
+  "name": "PSYCHIC",
+  "model_share": 1.0
+ },
+ {
+  "id": 106,
+  "name": "HARDEN",
+  "model_share": 1.0
+ },
+ {
+  "id": 107,
+  "name": "MINIMIZE",
+  "model_share": 1.0
+ },
+ {
+  "id": 110,
+  "name": "WITHDRAW",
+  "model_share": 1.0
+ },
+ {
+  "id": 114,
+  "name": "HAZE",
+  "model_share": 1.0
+ },
+ {
+  "id": 117,
+  "name": "BIDE",
+  "model_share": 1.0
+ },
+ {
+  "id": 119,
+  "name": "MIRROR_MOVE",
+  "model_share": 1.0
+ },
+ {
+  "id": 130,
+  "name": "SKULL_BASH",
+  "model_share": 1.0
+ },
+ {
+  "id": 143,
+  "name": "SKY_ATTACK",
+  "model_share": 1.0
+ },
+ {
+  "id": 144,
+  "name": "TRANSFORM",
+  "model_share": 1.0
+ },
+ {
+  "id": 148,
+  "name": "FLASH",
+  "model_share": 1.0
+ },
+ {
+  "id": 151,
+  "name": "ACID_ARMOR",
+  "model_share": 1.0
+ },
+ {
+  "id": 164,
+  "name": "SUBSTITUTE",
+  "model_share": 1.0
+ },
+ {
+  "id": 171,
+  "name": "NIGHTMARE",
+  "model_share": 1.0
+ },
+ {
+  "id": 174,
+  "name": "CURSE",
+  "model_share": 1.0
+ },
+ {
+  "id": 180,
+  "name": "SPITE",
+  "model_share": 1.0
+ },
+ {
+  "id": 222,
+  "name": "MAGNITUDE",
+  "model_share": 1.0
+ },
+ {
+  "id": 248,
+  "name": "FUTURE_SIGHT",
+  "model_share": 1.0
+ },
+ {
+  "id": 252,
+  "name": "FAKE_OUT",
+  "model_share": 1.0
+ },
+ {
+  "id": 264,
+  "name": "FOCUS_PUNCH",
+  "model_share": 1.0
+ },
+ {
+  "id": 267,
+  "name": "NATURE_POWER",
+  "model_share": 1.0
+ },
+ {
+  "id": 272,
+  "name": "ROLE_PLAY",
+  "model_share": 1.0
+ },
+ {
+  "id": 289,
+  "name": "SNATCH",
+  "model_share": 1.0
+ },
+ {
+  "id": 290,
+  "name": "SECRET_POWER",
+  "model_share": 1.0
+ },
+ {
+  "id": 326,
+  "name": "EXTRASENSORY",
+  "model_share": 1.0
+ },
+ {
+  "id": 330,
+  "name": "MUDDY_WATER",
+  "model_share": 1.0
+ },
+ {
+  "id": 334,
+  "name": "IRON_DEFENSE",
+  "model_share": 1.0
+ },
+ {
+  "id": 284,
+  "name": "ERUPTION",
+  "model_share": 0.991
+ },
+ {
+  "id": 54,
+  "name": "MIST",
+  "model_share": 0.99
+ },
+ {
+  "id": 181,
+  "name": "POWDER_SNOW",
+  "model_share": 0.989
+ },
+ {
+  "id": 322,
+  "name": "COSMIC_POWER",
+  "model_share": 0.989
+ },
+ {
+  "id": 58,
+  "name": "ICE_BEAM",
+  "model_share": 0.987
+ },
+ {
+  "id": 63,
+  "name": "HYPER_BEAM",
+  "model_share": 0.987
+ },
+ {
+  "id": 123,
+  "name": "SMOG",
+  "model_share": 0.987
+ },
+ {
+  "id": 62,
+  "name": "AURORA_BEAM",
+  "model_share": 0.986
+ },
+ {
+  "id": 162,
+  "name": "SUPER_FANG",
+  "model_share": 0.986
+ },
+ {
+  "id": 38,
+  "name": "DOUBLE_EDGE",
+  "model_share": 0.985
+ },
+ {
+  "id": 60,
+  "name": "PSYBEAM",
+  "model_share": 0.985
+ },
+ {
+  "id": 149,
+  "name": "PSYWAVE",
+  "model_share": 0.985
+ },
+ {
+  "id": 320,
+  "name": "GRASS_WHISTLE",
+  "model_share": 0.985
+ },
+ {
+  "id": 321,
+  "name": "TICKLE",
+  "model_share": 0.985
+ },
+ {
+  "id": 240,
+  "name": "RAIN_DANCE",
+  "model_share": 0.984
+ },
+ {
+  "id": 147,
+  "name": "SPORE",
+  "model_share": 0.983
+ }
+]
