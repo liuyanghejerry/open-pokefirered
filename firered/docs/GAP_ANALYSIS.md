@@ -238,3 +238,5 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 - 本文档为纯审计产物；后续每补齐一项，建议在对应域表格打勾并在 PROGRESS 记轮次。
 
 **M365 像素步进差分补充**：RIGHT 68 帧 = x 像素 +32，140 个候选（含 020012B1-020016FB sprite 结构数组区——gSprites 就在此），下轮按 0x44 间隔找主角 sprite 条目读 x/y 像素即可 teleport/闭环出门。
+
+**M365 sprite 标定补记**：gSprites[0] 假设地址 0x020206E0 否证（0x44 结构 diff 与主角移动不符），gSprites 真实地址需 GHIDRA RE。
