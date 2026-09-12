@@ -1,4 +1,5 @@
 mod ball_anim;
+mod move_anim;
 mod bag_use;
 mod battle;
 mod double_battle;
@@ -88,6 +89,16 @@ struct Cli {
     #[arg(long)]
     ball: bool,
 
+    /// Run one move's animation script headlessly and write a per-frame
+    /// capture into DIR (frame_NNNN.png + meta.json with the SFX plan).
+    #[arg(long, value_name = "MOVE,DIR", num_args = 2)]
+    move_anim: Option<Vec<String>>,
+
+    /// Audit EVERY move's animation: run the interpreter and write one JSON
+    /// {move: {frames, sfx, ...}} — the differential harness's oracle.
+    #[arg(long, value_name = "OUT.json")]
+    move_anim_audit: Option<PathBuf>,
+
     /// Capture the ball-throw frame sequence into DIR: a wild battle, one
     /// POKE_BALL throw with a fixed seed, one PNG per frame plus
     /// meta.json (choreography phases + SFX trigger frames) — the
@@ -165,10 +176,186 @@ struct Cli {
     diff_fields: Option<String>,
 }
 
+fn run_move_anim_audit(out: &PathBuf) {
+    // Whole-roster move-animation audit: run every move's decomp script
+    // through the interpreter and dump the frame plans (the differential
+    // harness recomputes these from the command streams).
+    let db = firered_data::move_anims::MoveAnimsDb::shared();
+    let mut report = serde_json::Map::new();
+    for name in db.move_names() {
+        let Some(mut anim) = crate::move_anim::MoveAnim::new(db, name, true, false, 0) else {
+            continue;
+        };
+        let mut guard = 0;
+        while !anim.is_done() && guard < 2000 {
+            anim.tick();
+            guard += 1;
+        }
+        report.insert(
+            name.to_string(),
+            serde_json::json!({
+                "frames": anim.frame,
+                "terminated": anim.is_done(),
+                "sfx": anim
+                    .sfx_log
+                    .iter()
+                    .map(|e| vec![e.frame as i64, e.song as i64, e.pan as i64])
+                    .collect::<Vec<Vec<i64>>>(),
+            }),
+        );
+    }
+    let n = report.len();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&serde_json::Value::Object(report)).expect("json"),
+    )
+    .expect("write audit");
+    println!("wrote move-anim audit for {n} moves to {}", out.display());
+}
+
+fn run_move_anim_capture(move_name: &str, dir: &PathBuf) {
+    // One move's animation, rendered headlessly: a minimal battle backdrop
+    // (two battler anchors) with the interpreter's sprites/shake, one PNG
+    // per frame plus meta.json.
+    let db = firered_data::move_anims::MoveAnimsDb::shared();
+    let mut anim = match crate::move_anim::MoveAnim::new(db, move_name, true, false, 0) {
+        Some(a) => a,
+        None => {
+            eprintln!("move {move_name} has no animation script");
+            std::process::exit(1);
+        }
+    };
+    std::fs::create_dir_all(dir).expect("create move-anim dir");
+
+    let mut fb = FrameBuffer::new(
+        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+        Rgba::BLACK,
+    );
+    let mut frames = Vec::new();
+    let bg = Rgba::rgb(0xF8, 0xF0, 0xE0);
+    while !anim.is_done() && anim.frame < 2000 {
+        anim.tick();
+        fb.clear(bg);
+        draw_capture_anchor(&mut fb, 200, 44, Rgba::rgb(0x90, 0xB0, 0x68));
+        draw_capture_anchor(&mut fb, 64, 118, Rgba::rgb(0x68, 0x90, 0xB0));
+        let (edx, edy, pdx, pdy) = anim.mon_shake();
+        draw_capture_anchor(
+            &mut fb,
+            (200 + edx) as usize,
+            (44 + edy) as usize,
+            Rgba::rgb(0x78, 0x98, 0x50),
+        );
+        draw_capture_anchor(
+            &mut fb,
+            (64 + pdx) as usize,
+            (118 + pdy) as usize,
+            Rgba::rgb(0x50, 0x78, 0x98),
+        );
+        for sp in anim.sprites() {
+            let side = sp.anchor_override.unwrap_or(sp.side);
+            let (cx, cy): (i32, i32) = if side as i32 == crate::move_anim::ANIM_TARGET {
+                (200, 44)
+            } else {
+                (64, 118)
+            };
+            let (x, y) = (cx + sp.x as i32, cy + sp.y as i32);
+            match sp.kind {
+                crate::move_anim::SpriteKind::HitSplat => draw_capture_splat(&mut fb, x, y),
+                crate::move_anim::SpriteKind::Particle => {
+                    let c = Rgba::rgb(
+                        (sp.tag as u8).wrapping_mul(37).max(0x60),
+                        (sp.tag as u8).wrapping_mul(73).max(0x50),
+                        (sp.tag as u8).wrapping_mul(101).max(0x50),
+                    );
+                    for dy in -1i32..=1 {
+                        for dx in -1i32..=1 {
+                            if dx.abs() + dy.abs() <= 1 {
+                                let (px, py) = (x + dx, y + dy);
+                                if (0..GBA_SCREEN_WIDTH as i32).contains(&px)
+                                    && (0..GBA_SCREEN_HEIGHT as i32).contains(&py)
+                                {
+                                    fb.set_pixel(px as u32, py as u32, c);
+                                }
+                            }
+                        }
+                    }
+                }
+                crate::move_anim::SpriteKind::MonMove => {}
+            }
+        }
+        let path = dir.join(format!("frame_{:04}.png", anim.frame - 1));
+        fb.save_png(&path).expect("save frame");
+        frames.push(path.file_name().unwrap().to_string_lossy().to_string());
+    }
+    let meta = serde_json::json!({
+        "move": move_name,
+        "frames": frames,
+        "total_frames": anim.frame,
+        "sfx": anim
+            .sfx_log
+            .iter()
+            .map(|e| vec![e.frame as i64, e.song as i64, e.pan as i64])
+            .collect::<Vec<Vec<i64>>>(),
+    });
+    std::fs::write(
+        dir.join("meta.json"),
+        serde_json::to_string_pretty(&meta).expect("json"),
+    )
+    .expect("write meta");
+    println!(
+        "wrote {} frames of {} to {}",
+        frames.len(),
+        move_name,
+        dir.display()
+    );
+}
+
+fn draw_capture_anchor(
+    fb: &mut FrameBuffer,
+    cx: usize,
+    cy: usize,
+    c: Rgba,
+) {
+    for dy in -16i32..=15 {
+        for dx in -16i32..=15 {
+            let (px, py) = (cx as i32 + dx, cy as i32 + dy);
+            if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
+fn draw_capture_splat(fb: &mut FrameBuffer, x: i32, y: i32) {
+    let core = Rgba::rgb(0xF8, 0xF8, 0xF8);
+    let edge = Rgba::rgb(0xF8, 0xB0, 0x40);
+    for r in 0..6i32 {
+        for (dx, dy) in [(r, 0), (-r, 0), (0, r), (0, -r)] {
+            let c = if r < 2 { core } else { edge };
+            let (px, py) = (x + dx, y + dy);
+            if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
 fn main() {
     env_logger::init();
 
     let cli = Cli::parse();
+
+    if let Some(out) = &cli.move_anim_audit {
+        run_move_anim_audit(out);
+        return;
+    }
+    if let Some(args) = &cli.move_anim {
+        let mut it = args.iter();
+        let mv = it.next().expect("move name");
+        let dir = PathBuf::from(it.next().expect("capture dir"));
+        run_move_anim_capture(mv, &dir);
+        return;
+    }
 
     if let Some(paths) = &cli.diff {
         // Trace differ: pure file comparison, no game boot needed.

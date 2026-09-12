@@ -1,0 +1,9264 @@
+{
+  "ABSORB": {
+    "frames": 242,
+    "sfx": [
+      [
+        42,
+        173,
+        63
+      ],
+      [
+        60,
+        135,
+        63
+      ],
+      [
+        66,
+        135,
+        63
+      ],
+      [
+        72,
+        135,
+        63
+      ],
+      [
+        78,
+        135,
+        63
+      ],
+      [
+        84,
+        135,
+        63
+      ],
+      [
+        90,
+        135,
+        63
+      ],
+      [
+        96,
+        135,
+        63
+      ],
+      [
+        102,
+        135,
+        63
+      ],
+      [
+        151,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ACID": {
+    "frames": 115,
+    "sfx": [
+      [
+        4,
+        119,
+        -64
+      ],
+      [
+        11,
+        119,
+        -64
+      ],
+      [
+        18,
+        119,
+        -64
+      ],
+      [
+        35,
+        117,
+        63
+      ],
+      [
+        47,
+        117,
+        63
+      ],
+      [
+        59,
+        117,
+        63
+      ],
+      [
+        71,
+        117,
+        63
+      ],
+      [
+        83,
+        117,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ACID_ARMOR": {
+    "frames": 36,
+    "sfx": [
+      [
+        1,
+        211,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AERIAL_ACE": {
+    "frames": 43,
+    "sfx": [
+      [
+        4,
+        153,
+        -64
+      ],
+      [
+        11,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AEROBLAST": {
+    "frames": 39,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AGILITY": {
+    "frames": 74,
+    "sfx": [
+      [
+        1,
+        128,
+        -64
+      ],
+      [
+        15,
+        128,
+        -64
+      ],
+      [
+        29,
+        128,
+        -64
+      ],
+      [
+        43,
+        128,
+        -64
+      ],
+      [
+        57,
+        128,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AIR_CUTTER": {
+    "frames": 80,
+    "sfx": [
+      [
+        46,
+        121,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AMNESIA": {
+    "frames": 168,
+    "sfx": [
+      [
+        78,
+        179,
+        -64
+      ],
+      [
+        134,
+        179,
+        -64
+      ],
+      [
+        151,
+        179,
+        -64
+      ],
+      [
+        168,
+        179,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ANCIENT_POWER": {
+    "frames": 94,
+    "sfx": [
+      [
+        7,
+        164,
+        -64
+      ],
+      [
+        71,
+        170,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ARM_THRUST": {
+    "frames": 85,
+    "sfx": [
+      [
+        21,
+        186,
+        63
+      ],
+      [
+        53,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AROMATHERAPY": {
+    "frames": 194,
+    "sfx": [
+      [
+        1,
+        195,
+        0
+      ],
+      [
+        88,
+        232,
+        -64
+      ],
+      [
+        120,
+        221,
+        -64
+      ],
+      [
+        162,
+        95,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ASSIST": {
+    "frames": 52,
+    "sfx": [
+      [
+        8,
+        148,
+        0
+      ],
+      [
+        12,
+        148,
+        0
+      ],
+      [
+        16,
+        148,
+        0
+      ],
+      [
+        20,
+        148,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ASTONISH": {
+    "frames": 63,
+    "sfx": [
+      [
+        4,
+        215,
+        -64
+      ],
+      [
+        31,
+        198,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ATTRACT": {
+    "frames": 178,
+    "sfx": [
+      [
+        4,
+        205,
+        -64
+      ],
+      [
+        17,
+        205,
+        -64
+      ],
+      [
+        30,
+        205,
+        -64
+      ],
+      [
+        53,
+        219,
+        63
+      ],
+      [
+        101,
+        220,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "AURORA_BEAM": {
+    "frames": 217,
+    "sfx": [
+      [
+        36,
+        175,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BARRAGE": {
+    "frames": 69,
+    "sfx": [
+      [
+        4,
+        186,
+        -64
+      ],
+      [
+        30,
+        207,
+        63
+      ],
+      [
+        39,
+        207,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BARRIER": {
+    "frames": 39,
+    "sfx": [
+      [
+        20,
+        201,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BATON_PASS": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        217,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BEAT_UP": {
+    "frames": 49,
+    "sfx": [
+      [
+        7,
+        116,
+        63
+      ],
+      [
+        17,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BELLY_DRUM": {
+    "frames": 164,
+    "sfx": [
+      [
+        39,
+        178,
+        -64
+      ],
+      [
+        56,
+        178,
+        -64
+      ],
+      [
+        73,
+        178,
+        -64
+      ],
+      [
+        82,
+        178,
+        -64
+      ],
+      [
+        91,
+        178,
+        -64
+      ],
+      [
+        100,
+        178,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BIDE": {
+    "frames": 64,
+    "sfx": [
+      [
+        1,
+        145,
+        -64
+      ],
+      [
+        11,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BIND": {
+    "frames": 51,
+    "sfx": [
+      [
+        1,
+        163,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BITE": {
+    "frames": 42,
+    "sfx": [
+      [
+        7,
+        154,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BLAST_BURN": {
+    "frames": 100,
+    "sfx": [
+      [
+        7,
+        142,
+        -64
+      ],
+      [
+        34,
+        138,
+        -64
+      ],
+      [
+        61,
+        138,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BLAZE_KICK": {
+    "frames": 74,
+    "sfx": [
+      [
+        10,
+        137,
+        63
+      ],
+      [
+        42,
+        140,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BLIZZARD": {
+    "frames": 4,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BLOCK": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        186,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BODY_SLAM": {
+    "frames": 106,
+    "sfx": [
+      [
+        4,
+        145,
+        -64
+      ],
+      [
+        37,
+        134,
+        63
+      ],
+      [
+        48,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BONEMERANG": {
+    "frames": 60,
+    "sfx": [
+      [
+        7,
+        180,
+        -64
+      ],
+      [
+        29,
+        159,
+        63
+      ],
+      [
+        48,
+        115,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BONE_CLUB": {
+    "frames": 53,
+    "sfx": [
+      [
+        7,
+        180,
+        63
+      ],
+      [
+        21,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BONE_RUSH": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        180,
+        63
+      ],
+      [
+        21,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BOUNCE": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        196,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BRICK_BREAK": {
+    "frames": 176,
+    "sfx": [
+      [
+        22,
+        115,
+        63
+      ],
+      [
+        51,
+        115,
+        63
+      ],
+      [
+        112,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BUBBLE": {
+    "frames": 170,
+    "sfx": [
+      [
+        10,
+        117,
+        -64
+      ],
+      [
+        18,
+        117,
+        -64
+      ],
+      [
+        26,
+        117,
+        -64
+      ],
+      [
+        34,
+        117,
+        -64
+      ],
+      [
+        42,
+        117,
+        -64
+      ],
+      [
+        50,
+        117,
+        -64
+      ],
+      [
+        82,
+        119,
+        63
+      ],
+      [
+        90,
+        119,
+        63
+      ],
+      [
+        98,
+        119,
+        63
+      ],
+      [
+        106,
+        119,
+        63
+      ],
+      [
+        111,
+        118,
+        63
+      ],
+      [
+        114,
+        119,
+        63
+      ],
+      [
+        119,
+        118,
+        63
+      ],
+      [
+        122,
+        119,
+        63
+      ],
+      [
+        127,
+        118,
+        63
+      ],
+      [
+        130,
+        119,
+        63
+      ],
+      [
+        135,
+        118,
+        63
+      ],
+      [
+        138,
+        119,
+        63
+      ],
+      [
+        143,
+        118,
+        63
+      ],
+      [
+        151,
+        118,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BUBBLE_BEAM": {
+    "frames": 199,
+    "sfx": [
+      [
+        10,
+        117,
+        -64
+      ],
+      [
+        15,
+        117,
+        -64
+      ],
+      [
+        20,
+        117,
+        -64
+      ],
+      [
+        25,
+        117,
+        -64
+      ],
+      [
+        30,
+        117,
+        -64
+      ],
+      [
+        35,
+        117,
+        -64
+      ],
+      [
+        40,
+        117,
+        -64
+      ],
+      [
+        45,
+        117,
+        -64
+      ],
+      [
+        50,
+        117,
+        -64
+      ],
+      [
+        55,
+        117,
+        -64
+      ],
+      [
+        60,
+        117,
+        -64
+      ],
+      [
+        65,
+        117,
+        -64
+      ],
+      [
+        70,
+        117,
+        -64
+      ],
+      [
+        75,
+        117,
+        -64
+      ],
+      [
+        80,
+        117,
+        -64
+      ],
+      [
+        85,
+        117,
+        -64
+      ],
+      [
+        90,
+        117,
+        -64
+      ],
+      [
+        95,
+        117,
+        -64
+      ],
+      [
+        127,
+        119,
+        63
+      ],
+      [
+        135,
+        119,
+        63
+      ],
+      [
+        143,
+        119,
+        63
+      ],
+      [
+        151,
+        119,
+        63
+      ],
+      [
+        159,
+        119,
+        63
+      ],
+      [
+        167,
+        119,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BULK_UP": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        186,
+        -64
+      ],
+      [
+        36,
+        186,
+        -64
+      ],
+      [
+        41,
+        186,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "BULLET_SEED": {
+    "frames": 99,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CALM_MIND": {
+    "frames": 164,
+    "sfx": [
+      [
+        52,
+        177,
+        -64
+      ],
+      [
+        68,
+        177,
+        -64
+      ],
+      [
+        84,
+        177,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CAMOUFLAGE": {
+    "frames": 125,
+    "sfx": [
+      [
+        19,
+        183,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CHARGE": {
+    "frames": 260,
+    "sfx": [
+      [
+        42,
+        206,
+        -64
+      ],
+      [
+        74,
+        206,
+        -64
+      ],
+      [
+        106,
+        206,
+        -64
+      ],
+      [
+        133,
+        206,
+        -64
+      ],
+      [
+        155,
+        206,
+        -64
+      ],
+      [
+        172,
+        206,
+        -64
+      ],
+      [
+        192,
+        206,
+        -64
+      ],
+      [
+        196,
+        112,
+        -64
+      ],
+      [
+        199,
+        206,
+        -64
+      ],
+      [
+        206,
+        206,
+        -64
+      ],
+      [
+        213,
+        206,
+        -64
+      ],
+      [
+        220,
+        206,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CHARM": {
+    "frames": 70,
+    "sfx": [
+      [
+        4,
+        205,
+        -64
+      ],
+      [
+        21,
+        205,
+        -64
+      ],
+      [
+        38,
+        205,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CLAMP": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        149,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COMET_PUNCH": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CONFUSE_RAY": {
+    "frames": 134,
+    "sfx": [
+      [
+        68,
+        123,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CONFUSION": {
+    "frames": 151,
+    "sfx": [
+      [
+        84,
+        177,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CONSTRICT": {
+    "frames": 54,
+    "sfx": [
+      [
+        4,
+        148,
+        63
+      ],
+      [
+        11,
+        148,
+        63
+      ],
+      [
+        18,
+        148,
+        63
+      ],
+      [
+        25,
+        148,
+        63
+      ],
+      [
+        54,
+        163,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CONVERSION": {
+    "frames": 146,
+    "sfx": [
+      [
+        6,
+        199,
+        -64
+      ],
+      [
+        26,
+        199,
+        -64
+      ],
+      [
+        46,
+        199,
+        -64
+      ],
+      [
+        66,
+        199,
+        -64
+      ],
+      [
+        103,
+        201,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CONVERSION_2": {
+    "frames": 152,
+    "sfx": [
+      [
+        6,
+        201,
+        63
+      ],
+      [
+        68,
+        199,
+        63
+      ],
+      [
+        80,
+        199,
+        63
+      ],
+      [
+        92,
+        199,
+        63
+      ],
+      [
+        104,
+        199,
+        63
+      ],
+      [
+        116,
+        199,
+        63
+      ],
+      [
+        128,
+        199,
+        63
+      ],
+      [
+        140,
+        199,
+        63
+      ],
+      [
+        152,
+        199,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COSMIC_POWER": {
+    "frames": 272,
+    "sfx": [
+      [
+        4,
+        236,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COTTON_SPORE": {
+    "frames": 175,
+    "sfx": [
+      [
+        4,
+        162,
+        63
+      ],
+      [
+        23,
+        162,
+        63
+      ],
+      [
+        42,
+        162,
+        63
+      ],
+      [
+        61,
+        162,
+        63
+      ],
+      [
+        80,
+        162,
+        63
+      ],
+      [
+        99,
+        162,
+        63
+      ],
+      [
+        118,
+        162,
+        63
+      ],
+      [
+        137,
+        162,
+        63
+      ],
+      [
+        156,
+        162,
+        63
+      ],
+      [
+        175,
+        162,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COUNT": {
+    "frames": 15,
+    "sfx": [
+      [
+        4,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COUNTER": {
+    "frames": 97,
+    "sfx": [
+      [
+        7,
+        115,
+        -64
+      ],
+      [
+        45,
+        116,
+        63
+      ],
+      [
+        53,
+        116,
+        63
+      ],
+      [
+        61,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "COVET": {
+    "frames": 88,
+    "sfx": [
+      [
+        7,
+        205,
+        -64
+      ],
+      [
+        24,
+        205,
+        -64
+      ],
+      [
+        41,
+        205,
+        -64
+      ],
+      [
+        73,
+        169,
+        63
+      ],
+      [
+        78,
+        169,
+        63
+      ],
+      [
+        83,
+        169,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CRABHAMMER": {
+    "frames": 138,
+    "sfx": [
+      [
+        7,
+        116,
+        63
+      ],
+      [
+        64,
+        135,
+        63
+      ],
+      [
+        85,
+        135,
+        63
+      ],
+      [
+        106,
+        135,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CROSS_CHOP": {
+    "frames": 81,
+    "sfx": [
+      [
+        7,
+        133,
+        63
+      ],
+      [
+        49,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CRUNCH": {
+    "frames": 138,
+    "sfx": [
+      [
+        39,
+        154,
+        63
+      ],
+      [
+        71,
+        154,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CRUSH_CLAW": {
+    "frames": 62,
+    "sfx": [
+      [
+        16,
+        129,
+        63
+      ],
+      [
+        30,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CURSE": {
+    "frames": 285,
+    "sfx": [
+      [
+        123,
+        163,
+        -64
+      ],
+      [
+        166,
+        163,
+        -64
+      ],
+      [
+        209,
+        163,
+        -64
+      ],
+      [
+        221,
+        114,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "CUT": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        121,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DEFENSE_CURL": {
+    "frames": 100,
+    "sfx": [
+      [
+        4,
+        213,
+        -64
+      ],
+      [
+        23,
+        213,
+        -64
+      ],
+      [
+        42,
+        213,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DESTINY_BOND": {
+    "frames": 165,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ],
+      [
+        36,
+        189,
+        -64
+      ],
+      [
+        112,
+        114,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DETECT": {
+    "frames": 132,
+    "sfx": [
+      [
+        56,
+        202,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DIG": {
+    "frames": 223,
+    "sfx": [
+      [
+        18,
+        168,
+        -64
+      ],
+      [
+        52,
+        168,
+        -64
+      ],
+      [
+        86,
+        168,
+        -64
+      ],
+      [
+        120,
+        168,
+        -64
+      ],
+      [
+        154,
+        168,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DISABLE": {
+    "frames": 84,
+    "sfx": [
+      [
+        4,
+        202,
+        -64
+      ],
+      [
+        36,
+        163,
+        63
+      ],
+      [
+        52,
+        163,
+        63
+      ],
+      [
+        68,
+        163,
+        63
+      ],
+      [
+        84,
+        163,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DIVE": {
+    "frames": 74,
+    "sfx": [
+      [
+        10,
+        155,
+        -64
+      ],
+      [
+        42,
+        226,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DIZZY_PUNCH": {
+    "frames": 70,
+    "sfx": [
+      [
+        18,
+        132,
+        63
+      ],
+      [
+        38,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DOOM_DESIRE": {
+    "frames": 122,
+    "sfx": [
+      [
+        36,
+        182,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DOUBLE_EDGE": {
+    "frames": 205,
+    "sfx": [
+      [
+        4,
+        199,
+        -64
+      ],
+      [
+        48,
+        186,
+        -64
+      ],
+      [
+        57,
+        186,
+        -64
+      ],
+      [
+        112,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DOUBLE_KICK": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DOUBLE_SLAP": {
+    "frames": 15,
+    "sfx": [
+      [
+        4,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DOUBLE_TEAM": {
+    "frames": 132,
+    "sfx": [
+      [
+        1,
+        128,
+        -64
+      ],
+      [
+        35,
+        128,
+        -64
+      ],
+      [
+        61,
+        128,
+        -64
+      ],
+      [
+        79,
+        128,
+        -64
+      ],
+      [
+        89,
+        128,
+        -64
+      ],
+      [
+        99,
+        128,
+        -64
+      ],
+      [
+        109,
+        128,
+        -64
+      ],
+      [
+        119,
+        128,
+        -64
+      ],
+      [
+        129,
+        128,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DRAGON_BREATH": {
+    "frames": 92,
+    "sfx": [
+      [
+        4,
+        137,
+        -64
+      ],
+      [
+        12,
+        137,
+        -64
+      ],
+      [
+        20,
+        137,
+        -64
+      ],
+      [
+        28,
+        137,
+        -64
+      ],
+      [
+        36,
+        137,
+        -64
+      ],
+      [
+        44,
+        137,
+        -64
+      ],
+      [
+        52,
+        137,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DRAGON_CLAW": {
+    "frames": 131,
+    "sfx": [
+      [
+        7,
+        143,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DRAGON_DANCE": {
+    "frames": 84,
+    "sfx": [
+      [
+        7,
+        196,
+        -64
+      ],
+      [
+        49,
+        196,
+        -64
+      ],
+      [
+        81,
+        196,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DRAGON_RAGE": {
+    "frames": 195,
+    "sfx": [
+      [
+        7,
+        164,
+        -64
+      ],
+      [
+        130,
+        138,
+        63
+      ],
+      [
+        142,
+        138,
+        63
+      ],
+      [
+        154,
+        138,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DREAM_EATER": {
+    "frames": 288,
+    "sfx": [
+      [
+        7,
+        182,
+        -64
+      ],
+      [
+        71,
+        197,
+        63
+      ],
+      [
+        103,
+        186,
+        63
+      ],
+      [
+        109,
+        186,
+        63
+      ],
+      [
+        115,
+        186,
+        63
+      ],
+      [
+        121,
+        186,
+        63
+      ],
+      [
+        127,
+        186,
+        63
+      ],
+      [
+        133,
+        186,
+        63
+      ],
+      [
+        139,
+        186,
+        63
+      ],
+      [
+        145,
+        186,
+        63
+      ],
+      [
+        194,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DRILL_PECK": {
+    "frames": 126,
+    "sfx": [
+      [
+        7,
+        155,
+        -64
+      ],
+      [
+        47,
+        159,
+        63
+      ],
+      [
+        52,
+        159,
+        63
+      ],
+      [
+        57,
+        159,
+        63
+      ],
+      [
+        62,
+        159,
+        63
+      ],
+      [
+        67,
+        159,
+        63
+      ],
+      [
+        72,
+        159,
+        63
+      ],
+      [
+        77,
+        159,
+        63
+      ],
+      [
+        82,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "DYNAMIC_PUNCH": {
+    "frames": 83,
+    "sfx": [
+      [
+        16,
+        116,
+        63
+      ],
+      [
+        19,
+        170,
+        63
+      ],
+      [
+        27,
+        170,
+        63
+      ],
+      [
+        35,
+        170,
+        63
+      ],
+      [
+        43,
+        170,
+        63
+      ],
+      [
+        51,
+        170,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EARTHQUAKE": {
+    "frames": 63,
+    "sfx": [
+      [
+        1,
+        227,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EGG_BOMB": {
+    "frames": 91,
+    "sfx": [
+      [
+        7,
+        160,
+        -64
+      ],
+      [
+        39,
+        170,
+        63
+      ],
+      [
+        44,
+        170,
+        63
+      ],
+      [
+        49,
+        170,
+        63
+      ],
+      [
+        54,
+        170,
+        63
+      ],
+      [
+        59,
+        170,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EMBER": {
+    "frames": 78,
+    "sfx": [
+      [
+        4,
+        144,
+        -64
+      ],
+      [
+        10,
+        144,
+        -64
+      ],
+      [
+        34,
+        137,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ENCORE": {
+    "frames": 153,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ENDEAVOR": {
+    "frames": 73,
+    "sfx": [
+      [
+        7,
+        160,
+        -64
+      ],
+      [
+        15,
+        127,
+        63
+      ],
+      [
+        32,
+        160,
+        -64
+      ],
+      [
+        41,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ENDURE": {
+    "frames": 128,
+    "sfx": [
+      [
+        4,
+        164,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ERUPTION": {
+    "frames": 343,
+    "sfx": [
+      [
+        97,
+        171,
+        -64
+      ],
+      [
+        129,
+        171,
+        -64
+      ],
+      [
+        156,
+        124,
+        63
+      ],
+      [
+        173,
+        124,
+        63
+      ],
+      [
+        190,
+        124,
+        63
+      ],
+      [
+        207,
+        124,
+        63
+      ],
+      [
+        224,
+        124,
+        63
+      ],
+      [
+        241,
+        124,
+        63
+      ],
+      [
+        258,
+        124,
+        63
+      ],
+      [
+        275,
+        124,
+        63
+      ],
+      [
+        292,
+        124,
+        63
+      ],
+      [
+        309,
+        124,
+        63
+      ],
+      [
+        326,
+        124,
+        63
+      ],
+      [
+        343,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EXPLOSION": {
+    "frames": 176,
+    "sfx": [
+      [
+        4,
+        171,
+        -64
+      ],
+      [
+        12,
+        171,
+        -64
+      ],
+      [
+        20,
+        171,
+        -64
+      ],
+      [
+        28,
+        171,
+        -64
+      ],
+      [
+        36,
+        171,
+        -64
+      ],
+      [
+        44,
+        171,
+        -64
+      ],
+      [
+        52,
+        171,
+        -64
+      ],
+      [
+        60,
+        171,
+        -64
+      ],
+      [
+        68,
+        171,
+        -64
+      ],
+      [
+        76,
+        171,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EXTRASENSORY": {
+    "frames": 193,
+    "sfx": [
+      [
+        65,
+        163,
+        63
+      ],
+      [
+        97,
+        163,
+        63
+      ],
+      [
+        129,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "EXTREME_SPEED": {
+    "frames": 7,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FACADE": {
+    "frames": 54,
+    "sfx": [
+      [
+        4,
+        186,
+        -64
+      ],
+      [
+        29,
+        186,
+        -64
+      ],
+      [
+        54,
+        186,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FAINT_ATTACK": {
+    "frames": 209,
+    "sfx": [
+      [
+        38,
+        183,
+        -64
+      ],
+      [
+        76,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FAKE_OUT": {
+    "frames": 97,
+    "sfx": [
+      [
+        1,
+        222,
+        0
+      ],
+      [
+        33,
+        198,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FAKE_TEARS": {
+    "frames": 98,
+    "sfx": [
+      [
+        26,
+        160,
+        -64
+      ],
+      [
+        39,
+        160,
+        -64
+      ],
+      [
+        52,
+        160,
+        -64
+      ],
+      [
+        65,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FALSE_SWIPE": {
+    "frames": 88,
+    "sfx": [
+      [
+        7,
+        115,
+        63
+      ],
+      [
+        25,
+        128,
+        63
+      ],
+      [
+        33,
+        128,
+        63
+      ],
+      [
+        41,
+        128,
+        63
+      ],
+      [
+        77,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FEATHER_DANCE": {
+    "frames": 70,
+    "sfx": [
+      [
+        4,
+        195,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FIRE_BLAST": {
+    "frames": 176,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FIRE_PUNCH": {
+    "frames": 90,
+    "sfx": [
+      [
+        10,
+        137,
+        63
+      ],
+      [
+        48,
+        140,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FIRE_SPIN": {
+    "frames": 104,
+    "sfx": [
+      [
+        4,
+        143,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FISSURE": {
+    "frames": 272,
+    "sfx": [
+      [
+        4,
+        227,
+        63
+      ],
+      [
+        14,
+        168,
+        63
+      ],
+      [
+        48,
+        168,
+        63
+      ],
+      [
+        82,
+        168,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLAIL": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        155,
+        -64
+      ],
+      [
+        13,
+        155,
+        -64
+      ],
+      [
+        36,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLAMETHROWER": {
+    "frames": 128,
+    "sfx": [
+      [
+        12,
+        139,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLAME_WHEEL": {
+    "frames": 98,
+    "sfx": [
+      [
+        4,
+        137,
+        -64
+      ],
+      [
+        8,
+        137,
+        -64
+      ],
+      [
+        12,
+        137,
+        -64
+      ],
+      [
+        16,
+        137,
+        -64
+      ],
+      [
+        20,
+        137,
+        -64
+      ],
+      [
+        24,
+        137,
+        -64
+      ],
+      [
+        28,
+        137,
+        -64
+      ],
+      [
+        66,
+        138,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLASH": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLATTER": {
+    "frames": 158,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FLY": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        151,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FOCUS_ENERGY": {
+    "frames": 128,
+    "sfx": [
+      [
+        4,
+        164,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FOCUS_PUNCH": {
+    "frames": 133,
+    "sfx": [
+      [
+        42,
+        186,
+        63
+      ],
+      [
+        64,
+        116,
+        63
+      ],
+      [
+        74,
+        116,
+        63
+      ],
+      [
+        84,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FOLLOW_ME": {
+    "frames": 143,
+    "sfx": [
+      [
+        4,
+        160,
+        -64
+      ],
+      [
+        24,
+        219,
+        -64
+      ],
+      [
+        97,
+        160,
+        -64
+      ],
+      [
+        120,
+        160,
+        -64
+      ],
+      [
+        143,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FORESIGHT": {
+    "frames": 127,
+    "sfx": [
+      [
+        23,
+        198,
+        63
+      ],
+      [
+        40,
+        198,
+        63
+      ],
+      [
+        57,
+        198,
+        63
+      ],
+      [
+        74,
+        198,
+        63
+      ],
+      [
+        99,
+        198,
+        63
+      ],
+      [
+        111,
+        202,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FRENZY_PLANT": {
+    "frames": 173,
+    "sfx": [
+      [
+        39,
+        148,
+        -64
+      ],
+      [
+        46,
+        148,
+        -43
+      ],
+      [
+        53,
+        148,
+        -22
+      ],
+      [
+        60,
+        148,
+        0
+      ],
+      [
+        67,
+        148,
+        21
+      ],
+      [
+        74,
+        148,
+        42
+      ],
+      [
+        81,
+        148,
+        63
+      ],
+      [
+        88,
+        148,
+        63
+      ],
+      [
+        95,
+        148,
+        63
+      ],
+      [
+        102,
+        127,
+        63
+      ],
+      [
+        107,
+        127,
+        63
+      ],
+      [
+        112,
+        127,
+        63
+      ],
+      [
+        117,
+        127,
+        63
+      ],
+      [
+        121,
+        127,
+        63
+      ],
+      [
+        125,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FRUSTRATION": {
+    "frames": 219,
+    "sfx": [
+      [
+        7,
+        164,
+        -64
+      ],
+      [
+        61,
+        187,
+        -64
+      ],
+      [
+        93,
+        187,
+        -64
+      ],
+      [
+        144,
+        132,
+        63
+      ],
+      [
+        151,
+        132,
+        63
+      ],
+      [
+        158,
+        132,
+        63
+      ],
+      [
+        165,
+        132,
+        63
+      ],
+      [
+        172,
+        132,
+        63
+      ],
+      [
+        179,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FURY_ATTACK": {
+    "frames": 50,
+    "sfx": [
+      [
+        39,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FURY_CUTTER": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FURY_SWIPES": {
+    "frames": 60,
+    "sfx": [
+      [
+        10,
+        148,
+        63
+      ],
+      [
+        28,
+        148,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "FUTURE_SIGHT": {
+    "frames": 132,
+    "sfx": [
+      [
+        1,
+        182,
+        -64
+      ],
+      [
+        65,
+        177,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GIGA_DRAIN": {
+    "frames": 242,
+    "sfx": [
+      [
+        42,
+        173,
+        63
+      ],
+      [
+        60,
+        192,
+        63
+      ],
+      [
+        66,
+        192,
+        63
+      ],
+      [
+        72,
+        192,
+        63
+      ],
+      [
+        78,
+        192,
+        63
+      ],
+      [
+        84,
+        192,
+        63
+      ],
+      [
+        90,
+        192,
+        63
+      ],
+      [
+        96,
+        192,
+        63
+      ],
+      [
+        102,
+        192,
+        63
+      ],
+      [
+        151,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GLARE": {
+    "frames": 107,
+    "sfx": [
+      [
+        7,
+        193,
+        -64
+      ],
+      [
+        55,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GRASS_WHISTLE": {
+    "frames": 202,
+    "sfx": [
+      [
+        68,
+        224,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GROWL": {
+    "frames": 85,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GROWTH": {
+    "frames": 65,
+    "sfx": [
+      [
+        1,
+        145,
+        -64
+      ],
+      [
+        33,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GRUDGE": {
+    "frames": 162,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ],
+      [
+        36,
+        144,
+        -64
+      ],
+      [
+        53,
+        144,
+        -64
+      ],
+      [
+        70,
+        144,
+        -64
+      ],
+      [
+        87,
+        144,
+        -64
+      ],
+      [
+        130,
+        114,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GUILLOTINE": {
+    "frames": 162,
+    "sfx": [
+      [
+        39,
+        149,
+        63
+      ],
+      [
+        98,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "GUST": {
+    "frames": 52,
+    "sfx": [
+      [
+        7,
+        125,
+        63
+      ],
+      [
+        39,
+        126,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HAIL": {
+    "frames": 104,
+    "sfx": [
+      [
+        23,
+        235,
+        0
+      ],
+      [
+        32,
+        235,
+        0
+      ],
+      [
+        41,
+        235,
+        0
+      ],
+      [
+        50,
+        235,
+        0
+      ],
+      [
+        59,
+        235,
+        0
+      ],
+      [
+        68,
+        235,
+        0
+      ],
+      [
+        77,
+        235,
+        0
+      ],
+      [
+        86,
+        235,
+        0
+      ],
+      [
+        95,
+        235,
+        0
+      ],
+      [
+        104,
+        235,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HARDEN": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        113,
+        -64
+      ],
+      [
+        30,
+        113,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HAZE": {
+    "frames": 141,
+    "sfx": [
+      [
+        1,
+        239,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HEADBUTT": {
+    "frames": 104,
+    "sfx": [
+      [
+        4,
+        155,
+        -64
+      ],
+      [
+        72,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HEAL_BELL": {
+    "frames": 254,
+    "sfx": [
+      [
+        40,
+        188,
+        -64
+      ],
+      [
+        75,
+        188,
+        -64
+      ],
+      [
+        110,
+        188,
+        -64
+      ],
+      [
+        177,
+        221,
+        -64
+      ],
+      [
+        222,
+        95,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HEAT_WAVE": {
+    "frames": 128,
+    "sfx": [
+      [
+        4,
+        233,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HELPING_HAND": {
+    "frames": 82,
+    "sfx": [
+      [
+        25,
+        215,
+        0
+      ],
+      [
+        41,
+        215,
+        0
+      ],
+      [
+        63,
+        215,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HIDDEN_POWER": {
+    "frames": 160,
+    "sfx": [
+      [
+        4,
+        145,
+        -64
+      ],
+      [
+        74,
+        210,
+        -64
+      ],
+      [
+        128,
+        200,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HI_JUMP_KICK": {
+    "frames": 112,
+    "sfx": [
+      [
+        35,
+        136,
+        63
+      ],
+      [
+        67,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HORN_ATTACK": {
+    "frames": 107,
+    "sfx": [
+      [
+        7,
+        155,
+        -64
+      ],
+      [
+        75,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HORN_DRILL": {
+    "frames": 39,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HOWL": {
+    "frames": 99,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYDRO_CANNON": {
+    "frames": 187,
+    "sfx": [
+      [
+        7,
+        156,
+        -64
+      ],
+      [
+        51,
+        157,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYDRO_PUMP": {
+    "frames": 110,
+    "sfx": [
+      [
+        15,
+        157,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYPER_BEAM": {
+    "frames": 233,
+    "sfx": [
+      [
+        48,
+        208,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYPER_FANG": {
+    "frames": 129,
+    "sfx": [
+      [
+        4,
+        154,
+        63
+      ],
+      [
+        75,
+        185,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYPER_VOICE": {
+    "frames": 78,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "HYPNOSIS": {
+    "frames": 151,
+    "sfx": [
+      [
+        68,
+        177,
+        -64
+      ],
+      [
+        76,
+        177,
+        -64
+      ],
+      [
+        84,
+        177,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ICE_BALL": {
+    "frames": 7,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ICE_BEAM": {
+    "frames": 229,
+    "sfx": [
+      [
+        129,
+        130,
+        63
+      ],
+      [
+        135,
+        130,
+        63
+      ],
+      [
+        141,
+        130,
+        63
+      ],
+      [
+        147,
+        130,
+        63
+      ],
+      [
+        153,
+        130,
+        63
+      ],
+      [
+        159,
+        130,
+        63
+      ],
+      [
+        165,
+        130,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ICE_PUNCH": {
+    "frames": 207,
+    "sfx": [
+      [
+        32,
+        122,
+        63
+      ],
+      [
+        58,
+        132,
+        63
+      ],
+      [
+        107,
+        130,
+        63
+      ],
+      [
+        113,
+        130,
+        63
+      ],
+      [
+        119,
+        130,
+        63
+      ],
+      [
+        125,
+        130,
+        63
+      ],
+      [
+        131,
+        130,
+        63
+      ],
+      [
+        137,
+        130,
+        63
+      ],
+      [
+        143,
+        130,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ICICLE_SPEAR": {
+    "frames": 73,
+    "sfx": [
+      [
+        7,
+        130,
+        -64
+      ],
+      [
+        30,
+        159,
+        63
+      ],
+      [
+        47,
+        159,
+        63
+      ],
+      [
+        63,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ICY_WIND": {
+    "frames": 275,
+    "sfx": [
+      [
+        39,
+        130,
+        0
+      ],
+      [
+        39,
+        125,
+        -64
+      ],
+      [
+        102,
+        126,
+        63
+      ],
+      [
+        159,
+        130,
+        63
+      ],
+      [
+        166,
+        130,
+        63
+      ],
+      [
+        173,
+        130,
+        63
+      ],
+      [
+        180,
+        130,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "IMPRISON": {
+    "frames": 141,
+    "sfx": [
+      [
+        81,
+        159,
+        -64
+      ],
+      [
+        90,
+        159,
+        -64
+      ],
+      [
+        99,
+        159,
+        -64
+      ],
+      [
+        108,
+        159,
+        -64
+      ],
+      [
+        109,
+        208,
+        -64
+      ],
+      [
+        117,
+        159,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "INGRAIN": {
+    "frames": 145,
+    "sfx": [
+      [
+        7,
+        148,
+        -64
+      ],
+      [
+        19,
+        148,
+        -64
+      ],
+      [
+        31,
+        148,
+        -64
+      ],
+      [
+        43,
+        148,
+        -64
+      ],
+      [
+        92,
+        119,
+        -64
+      ],
+      [
+        99,
+        119,
+        -64
+      ],
+      [
+        106,
+        119,
+        -64
+      ],
+      [
+        113,
+        119,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "IRON_DEFENSE": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        95,
+        -64
+      ],
+      [
+        30,
+        95,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "IRON_TAIL": {
+    "frames": 87,
+    "sfx": [
+      [
+        4,
+        113,
+        -64
+      ],
+      [
+        33,
+        113,
+        -64
+      ],
+      [
+        44,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "JUMP_KICK": {
+    "frames": 57,
+    "sfx": [
+      [
+        12,
+        136,
+        63
+      ],
+      [
+        44,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "KARATE_CHOP": {
+    "frames": 50,
+    "sfx": [
+      [
+        7,
+        128,
+        63
+      ],
+      [
+        39,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "KINESIS": {
+    "frames": 269,
+    "sfx": [
+      [
+        7,
+        182,
+        -64
+      ],
+      [
+        71,
+        189,
+        -64
+      ],
+      [
+        93,
+        189,
+        -64
+      ],
+      [
+        133,
+        169,
+        -64
+      ],
+      [
+        165,
+        169,
+        -64
+      ],
+      [
+        186,
+        169,
+        -64
+      ],
+      [
+        237,
+        187,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "KNOCK_OFF": {
+    "frames": 55,
+    "sfx": [
+      [
+        13,
+        115,
+        63
+      ],
+      [
+        23,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LEAF_BLADE": {
+    "frames": 179,
+    "sfx": [
+      [
+        11,
+        121,
+        63
+      ],
+      [
+        63,
+        121,
+        63
+      ],
+      [
+        115,
+        121,
+        63
+      ],
+      [
+        144,
+        185,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LEECH_LIFE": {
+    "frames": 278,
+    "sfx": [
+      [
+        51,
+        173,
+        63
+      ],
+      [
+        96,
+        135,
+        63
+      ],
+      [
+        102,
+        135,
+        63
+      ],
+      [
+        108,
+        135,
+        63
+      ],
+      [
+        114,
+        135,
+        63
+      ],
+      [
+        120,
+        135,
+        63
+      ],
+      [
+        126,
+        135,
+        63
+      ],
+      [
+        132,
+        135,
+        63
+      ],
+      [
+        138,
+        135,
+        63
+      ],
+      [
+        187,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LEECH_SEED": {
+    "frames": 115,
+    "sfx": [
+      [
+        4,
+        162,
+        -64
+      ],
+      [
+        14,
+        162,
+        -64
+      ],
+      [
+        24,
+        162,
+        -64
+      ],
+      [
+        38,
+        160,
+        63
+      ],
+      [
+        49,
+        160,
+        63
+      ],
+      [
+        60,
+        160,
+        63
+      ],
+      [
+        71,
+        160,
+        63
+      ],
+      [
+        82,
+        160,
+        63
+      ],
+      [
+        93,
+        160,
+        63
+      ],
+      [
+        104,
+        160,
+        63
+      ],
+      [
+        115,
+        160,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LEER": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LICK": {
+    "frames": 53,
+    "sfx": [
+      [
+        21,
+        181,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LIGHT_SCREEN": {
+    "frames": 94,
+    "sfx": [
+      [
+        23,
+        200,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LOCK_ON": {
+    "frames": 126,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LOVELY_KISS": {
+    "frames": 71,
+    "sfx": [
+      [
+        7,
+        193,
+        63
+      ],
+      [
+        39,
+        219,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LOW_KICK": {
+    "frames": 57,
+    "sfx": [
+      [
+        13,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "LUSTER_PURGE": {
+    "frames": 230,
+    "sfx": [
+      [
+        71,
+        194,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MACH_PUNCH": {
+    "frames": 7,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MAGICAL_LEAF": {
+    "frames": 165,
+    "sfx": [
+      [
+        13,
+        162,
+        -64
+      ],
+      [
+        24,
+        162,
+        -64
+      ],
+      [
+        35,
+        162,
+        -64
+      ],
+      [
+        46,
+        162,
+        -64
+      ],
+      [
+        57,
+        162,
+        -64
+      ],
+      [
+        111,
+        153,
+        -64
+      ],
+      [
+        143,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MAGIC_COAT": {
+    "frames": 39,
+    "sfx": [
+      [
+        20,
+        201,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MAGNITUDE": {
+    "frames": 114,
+    "sfx": [
+      [
+        33,
+        207,
+        63
+      ],
+      [
+        42,
+        207,
+        63
+      ],
+      [
+        51,
+        207,
+        63
+      ],
+      [
+        60,
+        207,
+        63
+      ],
+      [
+        69,
+        207,
+        63
+      ],
+      [
+        78,
+        207,
+        63
+      ],
+      [
+        87,
+        207,
+        63
+      ],
+      [
+        96,
+        207,
+        63
+      ],
+      [
+        105,
+        207,
+        63
+      ],
+      [
+        114,
+        207,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEAN_LOOK": {
+    "frames": 158,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ],
+      [
+        4,
+        189,
+        63
+      ],
+      [
+        20,
+        189,
+        63
+      ],
+      [
+        36,
+        189,
+        63
+      ],
+      [
+        52,
+        189,
+        63
+      ],
+      [
+        90,
+        185,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEDITATE": {
+    "frames": 129,
+    "sfx": [
+      [
+        65,
+        155,
+        -64
+      ],
+      [
+        83,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEGAHORN": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        164,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEGA_DRAIN": {
+    "frames": 242,
+    "sfx": [
+      [
+        42,
+        173,
+        63
+      ],
+      [
+        60,
+        119,
+        63
+      ],
+      [
+        66,
+        119,
+        63
+      ],
+      [
+        72,
+        119,
+        63
+      ],
+      [
+        78,
+        119,
+        63
+      ],
+      [
+        84,
+        119,
+        63
+      ],
+      [
+        90,
+        119,
+        63
+      ],
+      [
+        96,
+        119,
+        63
+      ],
+      [
+        102,
+        119,
+        63
+      ],
+      [
+        151,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEGA_KICK": {
+    "frames": 146,
+    "sfx": [
+      [
+        11,
+        133,
+        63
+      ],
+      [
+        63,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEGA_PUNCH": {
+    "frames": 146,
+    "sfx": [
+      [
+        11,
+        133,
+        63
+      ],
+      [
+        67,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MEMENTO": {
+    "frames": 112,
+    "sfx": [
+      [
+        7,
+        182,
+        -64
+      ],
+      [
+        57,
+        193,
+        -64
+      ],
+      [
+        74,
+        182,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "METAL_CLAW": {
+    "frames": 86,
+    "sfx": [
+      [
+        4,
+        113,
+        -64
+      ],
+      [
+        33,
+        113,
+        -64
+      ],
+      [
+        40,
+        129,
+        63
+      ],
+      [
+        54,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "METAL_SOUND": {
+    "frames": 50,
+    "sfx": [
+      [
+        4,
+        174,
+        -64
+      ],
+      [
+        8,
+        174,
+        -64
+      ],
+      [
+        12,
+        174,
+        -64
+      ],
+      [
+        16,
+        174,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "METEOR_MASH": {
+    "frames": 201,
+    "sfx": [
+      [
+        10,
+        201,
+        -64
+      ],
+      [
+        118,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "METRONOME": {
+    "frames": 87,
+    "sfx": [
+      [
+        7,
+        179,
+        -64
+      ],
+      [
+        41,
+        160,
+        -64
+      ],
+      [
+        64,
+        160,
+        -64
+      ],
+      [
+        87,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MILK_DRINK": {
+    "frames": 179,
+    "sfx": [
+      [
+        52,
+        135,
+        -64
+      ],
+      [
+        66,
+        135,
+        -64
+      ],
+      [
+        88,
+        135,
+        -64
+      ],
+      [
+        88,
+        218,
+        -64
+      ],
+      [
+        120,
+        172,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIMIC": {
+    "frames": 69,
+    "sfx": [
+      [
+        4,
+        197,
+        63
+      ],
+      [
+        53,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIND_READER": {
+    "frames": 92,
+    "sfx": [
+      [
+        10,
+        189,
+        63
+      ],
+      [
+        52,
+        185,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MINIMIZE": {
+    "frames": 71,
+    "sfx": [
+      [
+        1,
+        197,
+        -64
+      ],
+      [
+        36,
+        197,
+        -64
+      ],
+      [
+        71,
+        197,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIRROR_COAT": {
+    "frames": 94,
+    "sfx": [
+      [
+        19,
+        200,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIRROR_MOVE": {
+    "frames": 1,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIST": {
+    "frames": 298,
+    "sfx": [
+      [
+        4,
+        161,
+        -64
+      ],
+      [
+        25,
+        161,
+        -64
+      ],
+      [
+        46,
+        161,
+        -64
+      ],
+      [
+        67,
+        161,
+        -64
+      ],
+      [
+        88,
+        161,
+        -64
+      ],
+      [
+        109,
+        161,
+        -64
+      ],
+      [
+        130,
+        161,
+        -64
+      ],
+      [
+        151,
+        161,
+        -64
+      ],
+      [
+        172,
+        161,
+        -64
+      ],
+      [
+        193,
+        161,
+        -64
+      ],
+      [
+        214,
+        161,
+        -64
+      ],
+      [
+        235,
+        161,
+        -64
+      ],
+      [
+        256,
+        161,
+        -64
+      ],
+      [
+        277,
+        161,
+        -64
+      ],
+      [
+        298,
+        161,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MIST_BALL": {
+    "frames": 141,
+    "sfx": [
+      [
+        9,
+        122,
+        -64
+      ],
+      [
+        41,
+        152,
+        63
+      ],
+      [
+        43,
+        239,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MOONLIGHT": {
+    "frames": 315,
+    "sfx": [
+      [
+        42,
+        204,
+        0
+      ],
+      [
+        256,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MORNING_SUN": {
+    "frames": 222,
+    "sfx": [
+      [
+        163,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MUDDY_WATER": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        158,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MUD_SHOT": {
+    "frames": 128,
+    "sfx": [
+      [
+        12,
+        158,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MUD_SLAP": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        152,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "MUD_SPORT": {
+    "frames": 184,
+    "sfx": [
+      [
+        30,
+        168,
+        -64
+      ],
+      [
+        64,
+        168,
+        -64
+      ],
+      [
+        98,
+        168,
+        -64
+      ],
+      [
+        132,
+        118,
+        0
+      ],
+      [
+        139,
+        118,
+        0
+      ],
+      [
+        139,
+        118,
+        0
+      ],
+      [
+        146,
+        118,
+        0
+      ],
+      [
+        155,
+        118,
+        0
+      ],
+      [
+        156,
+        118,
+        0
+      ],
+      [
+        159,
+        118,
+        0
+      ],
+      [
+        163,
+        118,
+        0
+      ],
+      [
+        164,
+        118,
+        0
+      ],
+      [
+        167,
+        118,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "NATURE_POWER": {
+    "frames": 1,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "NEEDLE_ARM": {
+    "frames": 121,
+    "sfx": [
+      [
+        10,
+        159,
+        63
+      ],
+      [
+        13,
+        159,
+        63
+      ],
+      [
+        16,
+        159,
+        63
+      ],
+      [
+        19,
+        159,
+        63
+      ],
+      [
+        22,
+        159,
+        63
+      ],
+      [
+        25,
+        159,
+        63
+      ],
+      [
+        28,
+        159,
+        63
+      ],
+      [
+        31,
+        159,
+        63
+      ],
+      [
+        34,
+        159,
+        63
+      ],
+      [
+        37,
+        159,
+        63
+      ],
+      [
+        40,
+        159,
+        63
+      ],
+      [
+        43,
+        159,
+        63
+      ],
+      [
+        46,
+        159,
+        63
+      ],
+      [
+        49,
+        159,
+        63
+      ],
+      [
+        52,
+        159,
+        63
+      ],
+      [
+        55,
+        159,
+        63
+      ],
+      [
+        86,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "NIGHTMARE": {
+    "frames": 144,
+    "sfx": [
+      [
+        33,
+        114,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "NIGHT_SHADE": {
+    "frames": 175,
+    "sfx": [
+      [
+        1,
+        182,
+        -64
+      ],
+      [
+        45,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "NONE": {
+    "frames": 1,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "OCTAZOOKA": {
+    "frames": 83,
+    "sfx": [
+      [
+        7,
+        134,
+        -64
+      ],
+      [
+        39,
+        170,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ODOR_SLEUTH": {
+    "frames": 82,
+    "sfx": [
+      [
+        27,
+        186,
+        -64
+      ],
+      [
+        35,
+        186,
+        -64
+      ],
+      [
+        50,
+        185,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "OUTRAGE": {
+    "frames": 93,
+    "sfx": [
+      [
+        4,
+        164,
+        -64
+      ],
+      [
+        13,
+        164,
+        -64
+      ],
+      [
+        22,
+        164,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "OVERHEAT": {
+    "frames": 340,
+    "sfx": [
+      [
+        77,
+        164,
+        -64
+      ],
+      [
+        112,
+        138,
+        -64
+      ],
+      [
+        158,
+        140,
+        63
+      ],
+      [
+        166,
+        140,
+        63
+      ],
+      [
+        176,
+        140,
+        63
+      ],
+      [
+        186,
+        140,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PAIN_SPLIT": {
+    "frames": 136,
+    "sfx": [
+      [
+        16,
+        187,
+        0
+      ],
+      [
+        60,
+        187,
+        0
+      ],
+      [
+        104,
+        187,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PAY_DAY": {
+    "frames": 71,
+    "sfx": [
+      [
+        7,
+        153,
+        -64
+      ],
+      [
+        39,
+        167,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PECK": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PERISH_SONG": {
+    "frames": 242,
+    "sfx": [
+      [
+        26,
+        166,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PETAL_DANCE": {
+    "frames": 179,
+    "sfx": [
+      [
+        7,
+        195,
+        -64
+      ],
+      [
+        142,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PIN_MISSILE": {
+    "frames": 73,
+    "sfx": [
+      [
+        7,
+        136,
+        -64
+      ],
+      [
+        30,
+        159,
+        63
+      ],
+      [
+        47,
+        159,
+        63
+      ],
+      [
+        63,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POISON_FANG": {
+    "frames": 111,
+    "sfx": [
+      [
+        7,
+        154,
+        63
+      ],
+      [
+        39,
+        141,
+        63
+      ],
+      [
+        47,
+        141,
+        63
+      ],
+      [
+        55,
+        141,
+        63
+      ],
+      [
+        63,
+        141,
+        63
+      ],
+      [
+        71,
+        141,
+        63
+      ],
+      [
+        79,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POISON_GAS": {
+    "frames": 228,
+    "sfx": [
+      [
+        11,
+        161,
+        -64
+      ],
+      [
+        17,
+        161,
+        -64
+      ],
+      [
+        23,
+        161,
+        -64
+      ],
+      [
+        29,
+        161,
+        -64
+      ],
+      [
+        35,
+        161,
+        -64
+      ],
+      [
+        41,
+        161,
+        -64
+      ],
+      [
+        83,
+        161,
+        63
+      ],
+      [
+        112,
+        161,
+        63
+      ],
+      [
+        141,
+        161,
+        63
+      ],
+      [
+        170,
+        161,
+        63
+      ],
+      [
+        199,
+        161,
+        63
+      ],
+      [
+        228,
+        161,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POISON_POWDER": {
+    "frames": 110,
+    "sfx": [
+      [
+        7,
+        162,
+        63
+      ],
+      [
+        18,
+        162,
+        63
+      ],
+      [
+        29,
+        162,
+        63
+      ],
+      [
+        40,
+        162,
+        63
+      ],
+      [
+        51,
+        162,
+        63
+      ],
+      [
+        62,
+        162,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POISON_STING": {
+    "frames": 123,
+    "sfx": [
+      [
+        10,
+        153,
+        -64
+      ],
+      [
+        42,
+        159,
+        63
+      ],
+      [
+        51,
+        141,
+        63
+      ],
+      [
+        59,
+        141,
+        63
+      ],
+      [
+        67,
+        141,
+        63
+      ],
+      [
+        75,
+        141,
+        63
+      ],
+      [
+        83,
+        141,
+        63
+      ],
+      [
+        91,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POISON_TAIL": {
+    "frames": 130,
+    "sfx": [
+      [
+        7,
+        113,
+        -64
+      ],
+      [
+        36,
+        113,
+        -64
+      ],
+      [
+        47,
+        116,
+        63
+      ],
+      [
+        58,
+        141,
+        63
+      ],
+      [
+        66,
+        141,
+        63
+      ],
+      [
+        74,
+        141,
+        63
+      ],
+      [
+        82,
+        141,
+        63
+      ],
+      [
+        90,
+        141,
+        63
+      ],
+      [
+        98,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POUND": {
+    "frames": 15,
+    "sfx": [
+      [
+        4,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "POWDER_SNOW": {
+    "frames": 279,
+    "sfx": [
+      [
+        36,
+        125,
+        -64
+      ],
+      [
+        106,
+        126,
+        63
+      ],
+      [
+        133,
+        130,
+        63
+      ],
+      [
+        139,
+        130,
+        63
+      ],
+      [
+        145,
+        130,
+        63
+      ],
+      [
+        151,
+        130,
+        63
+      ],
+      [
+        157,
+        130,
+        63
+      ],
+      [
+        163,
+        130,
+        63
+      ],
+      [
+        169,
+        130,
+        63
+      ],
+      [
+        175,
+        130,
+        63
+      ],
+      [
+        181,
+        130,
+        63
+      ],
+      [
+        187,
+        130,
+        63
+      ],
+      [
+        193,
+        130,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PRESENT": {
+    "frames": 125,
+    "sfx": [
+      [
+        4,
+        160,
+        -64
+      ],
+      [
+        20,
+        118,
+        -64
+      ],
+      [
+        36,
+        118,
+        0
+      ],
+      [
+        58,
+        118,
+        63
+      ],
+      [
+        61,
+        170,
+        63
+      ],
+      [
+        69,
+        170,
+        63
+      ],
+      [
+        77,
+        170,
+        63
+      ],
+      [
+        85,
+        170,
+        63
+      ],
+      [
+        93,
+        170,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PROTECT": {
+    "frames": 36,
+    "sfx": [
+      [
+        21,
+        200,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PSYBEAM": {
+    "frames": 195,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PSYCHIC": {
+    "frames": 151,
+    "sfx": [
+      [
+        84,
+        177,
+        63
+      ],
+      [
+        95,
+        177,
+        63
+      ],
+      [
+        106,
+        177,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PSYCHO_BOOST": {
+    "frames": 408,
+    "sfx": [
+      [
+        90,
+        193,
+        -64
+      ],
+      [
+        105,
+        193,
+        -64
+      ],
+      [
+        120,
+        193,
+        -64
+      ],
+      [
+        135,
+        193,
+        -64
+      ],
+      [
+        150,
+        193,
+        -64
+      ],
+      [
+        165,
+        193,
+        -64
+      ],
+      [
+        180,
+        193,
+        -64
+      ],
+      [
+        195,
+        193,
+        -64
+      ],
+      [
+        202,
+        193,
+        -64
+      ],
+      [
+        210,
+        193,
+        -64
+      ],
+      [
+        210,
+        193,
+        -64
+      ],
+      [
+        218,
+        193,
+        -64
+      ],
+      [
+        225,
+        193,
+        -64
+      ],
+      [
+        226,
+        193,
+        -64
+      ],
+      [
+        234,
+        193,
+        -64
+      ],
+      [
+        242,
+        193,
+        -64
+      ],
+      [
+        250,
+        193,
+        -64
+      ],
+      [
+        258,
+        193,
+        -64
+      ],
+      [
+        266,
+        193,
+        -64
+      ],
+      [
+        274,
+        193,
+        -64
+      ],
+      [
+        329,
+        185,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PSYCH_UP": {
+    "frames": 171,
+    "sfx": [
+      [
+        4,
+        193,
+        -64
+      ],
+      [
+        10,
+        193,
+        -64
+      ],
+      [
+        16,
+        193,
+        -64
+      ],
+      [
+        22,
+        193,
+        -64
+      ],
+      [
+        28,
+        193,
+        -64
+      ],
+      [
+        34,
+        193,
+        -64
+      ],
+      [
+        40,
+        193,
+        -64
+      ],
+      [
+        46,
+        193,
+        -64
+      ],
+      [
+        52,
+        193,
+        -64
+      ],
+      [
+        58,
+        193,
+        -64
+      ],
+      [
+        139,
+        182,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PSYWAVE": {
+    "frames": 201,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "PURSUIT": {
+    "frames": 104,
+    "sfx": [
+      [
+        38,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "QUICK_ATTACK": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        136,
+        -64
+      ],
+      [
+        10,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RAGE": {
+    "frames": 99,
+    "sfx": [
+      [
+        7,
+        187,
+        -64
+      ],
+      [
+        29,
+        187,
+        -64
+      ],
+      [
+        67,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RAIN_DANCE": {
+    "frames": 190,
+    "sfx": [
+      [
+        4,
+        120,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RAPID_SPIN": {
+    "frames": 113,
+    "sfx": [
+      [
+        7,
+        153,
+        -64
+      ],
+      [
+        16,
+        153,
+        -64
+      ],
+      [
+        25,
+        153,
+        -64
+      ],
+      [
+        34,
+        153,
+        -64
+      ],
+      [
+        39,
+        127,
+        63
+      ],
+      [
+        81,
+        153,
+        -64
+      ],
+      [
+        90,
+        153,
+        -64
+      ],
+      [
+        99,
+        153,
+        -64
+      ],
+      [
+        108,
+        153,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RAZOR_LEAF": {
+    "frames": 148,
+    "sfx": [
+      [
+        13,
+        162,
+        -64
+      ],
+      [
+        24,
+        162,
+        -64
+      ],
+      [
+        35,
+        162,
+        -64
+      ],
+      [
+        46,
+        162,
+        -64
+      ],
+      [
+        57,
+        162,
+        -64
+      ],
+      [
+        111,
+        153,
+        -64
+      ],
+      [
+        133,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RAZOR_WIND": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        125,
+        -64
+      ],
+      [
+        36,
+        126,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RECOVER": {
+    "frames": 201,
+    "sfx": [
+      [
+        7,
+        133,
+        -64
+      ],
+      [
+        21,
+        133,
+        -64
+      ],
+      [
+        35,
+        133,
+        -64
+      ],
+      [
+        142,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RECYCLE": {
+    "frames": 58,
+    "sfx": [
+      [
+        7,
+        145,
+        -64
+      ],
+      [
+        32,
+        145,
+        -64
+      ],
+      [
+        39,
+        145,
+        -64
+      ],
+      [
+        57,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "REFLECT": {
+    "frames": 82,
+    "sfx": [
+      [
+        23,
+        200,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "REFRESH": {
+    "frames": 113,
+    "sfx": [
+      [
+        7,
+        232,
+        -64
+      ],
+      [
+        39,
+        221,
+        -64
+      ],
+      [
+        81,
+        95,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "REST": {
+    "frames": 80,
+    "sfx": [
+      [
+        1,
+        190,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "RETURN": {
+    "frames": 79,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "REVENGE": {
+    "frames": 115,
+    "sfx": [
+      [
+        4,
+        145,
+        -64
+      ],
+      [
+        61,
+        186,
+        63
+      ],
+      [
+        96,
+        116,
+        63
+      ],
+      [
+        106,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "REVERSAL": {
+    "frames": 182,
+    "sfx": [
+      [
+        10,
+        202,
+        -64
+      ],
+      [
+        86,
+        210,
+        -64
+      ],
+      [
+        150,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROAR": {
+    "frames": 107,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROCK_BLAST": {
+    "frames": 76,
+    "sfx": [
+      [
+        12,
+        186,
+        -64
+      ],
+      [
+        44,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROCK_SLIDE": {
+    "frames": 115,
+    "sfx": [
+      [
+        4,
+        124,
+        63
+      ],
+      [
+        8,
+        124,
+        63
+      ],
+      [
+        12,
+        124,
+        63
+      ],
+      [
+        16,
+        124,
+        63
+      ],
+      [
+        20,
+        124,
+        63
+      ],
+      [
+        24,
+        124,
+        63
+      ],
+      [
+        28,
+        124,
+        63
+      ],
+      [
+        32,
+        124,
+        63
+      ],
+      [
+        36,
+        124,
+        63
+      ],
+      [
+        40,
+        124,
+        63
+      ],
+      [
+        44,
+        124,
+        63
+      ],
+      [
+        48,
+        124,
+        63
+      ],
+      [
+        52,
+        124,
+        63
+      ],
+      [
+        56,
+        124,
+        63
+      ],
+      [
+        60,
+        124,
+        63
+      ],
+      [
+        64,
+        124,
+        63
+      ],
+      [
+        68,
+        124,
+        63
+      ],
+      [
+        72,
+        124,
+        63
+      ],
+      [
+        76,
+        124,
+        63
+      ],
+      [
+        80,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROCK_SMASH": {
+    "frames": 77,
+    "sfx": [
+      [
+        13,
+        116,
+        63
+      ],
+      [
+        45,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROCK_THROW": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        124,
+        63
+      ],
+      [
+        12,
+        124,
+        63
+      ],
+      [
+        20,
+        124,
+        63
+      ],
+      [
+        28,
+        124,
+        63
+      ],
+      [
+        36,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROCK_TOMB": {
+    "frames": 174,
+    "sfx": [
+      [
+        49,
+        207,
+        63
+      ],
+      [
+        69,
+        207,
+        63
+      ],
+      [
+        89,
+        207,
+        63
+      ],
+      [
+        109,
+        207,
+        63
+      ],
+      [
+        135,
+        208,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROLE_PLAY": {
+    "frames": 107,
+    "sfx": [
+      [
+        33,
+        213,
+        -64
+      ],
+      [
+        64,
+        202,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROLLING_KICK": {
+    "frames": 83,
+    "sfx": [
+      [
+        7,
+        128,
+        -64
+      ],
+      [
+        15,
+        128,
+        -64
+      ],
+      [
+        46,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ROLLOUT": {
+    "frames": 74,
+    "sfx": [
+      [
+        42,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SACRED_FIRE": {
+    "frames": 178,
+    "sfx": [
+      [
+        7,
+        142,
+        -64
+      ],
+      [
+        15,
+        142,
+        -64
+      ],
+      [
+        23,
+        142,
+        -64
+      ],
+      [
+        31,
+        142,
+        -64
+      ],
+      [
+        39,
+        142,
+        -64
+      ],
+      [
+        63,
+        143,
+        63
+      ],
+      [
+        75,
+        143,
+        63
+      ],
+      [
+        87,
+        143,
+        63
+      ],
+      [
+        125,
+        138,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SAFEGUARD": {
+    "frames": 64,
+    "sfx": [
+      [
+        4,
+        218,
+        -64
+      ],
+      [
+        48,
+        95,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SANDSTORM": {
+    "frames": 126,
+    "sfx": [
+      [
+        4,
+        212,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SAND_ATTACK": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        152,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SAND_TOMB": {
+    "frames": 132,
+    "sfx": [
+      [
+        4,
+        223,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SCARY_FACE": {
+    "frames": 127,
+    "sfx": [
+      [
+        4,
+        182,
+        -64
+      ],
+      [
+        48,
+        185,
+        -64
+      ],
+      [
+        95,
+        123,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SCRATCH": {
+    "frames": 36,
+    "sfx": [
+      [
+        4,
+        148,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SCREECH": {
+    "frames": 62,
+    "sfx": [
+      [
+        4,
+        174,
+        -64
+      ],
+      [
+        8,
+        174,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SECRET_POWER": {
+    "frames": 121,
+    "sfx": [
+      [
+        10,
+        159,
+        63
+      ],
+      [
+        13,
+        159,
+        63
+      ],
+      [
+        16,
+        159,
+        63
+      ],
+      [
+        19,
+        159,
+        63
+      ],
+      [
+        22,
+        159,
+        63
+      ],
+      [
+        25,
+        159,
+        63
+      ],
+      [
+        28,
+        159,
+        63
+      ],
+      [
+        31,
+        159,
+        63
+      ],
+      [
+        34,
+        159,
+        63
+      ],
+      [
+        37,
+        159,
+        63
+      ],
+      [
+        40,
+        159,
+        63
+      ],
+      [
+        43,
+        159,
+        63
+      ],
+      [
+        46,
+        159,
+        63
+      ],
+      [
+        49,
+        159,
+        63
+      ],
+      [
+        52,
+        159,
+        63
+      ],
+      [
+        55,
+        159,
+        63
+      ],
+      [
+        86,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SEISMIC_TOSS": {
+    "frames": 124,
+    "sfx": [
+      [
+        42,
+        231,
+        0
+      ],
+      [
+        74,
+        207,
+        63
+      ],
+      [
+        92,
+        124,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SELF_DESTRUCT": {
+    "frames": 124,
+    "sfx": [
+      [
+        4,
+        170,
+        -64
+      ],
+      [
+        12,
+        170,
+        -64
+      ],
+      [
+        20,
+        170,
+        -64
+      ],
+      [
+        28,
+        170,
+        -64
+      ],
+      [
+        36,
+        170,
+        -64
+      ],
+      [
+        44,
+        170,
+        -64
+      ],
+      [
+        52,
+        170,
+        -64
+      ],
+      [
+        60,
+        170,
+        -64
+      ],
+      [
+        68,
+        170,
+        -64
+      ],
+      [
+        76,
+        170,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SHADOW_BALL": {
+    "frames": 132,
+    "sfx": [
+      [
+        85,
+        152,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SHADOW_PUNCH": {
+    "frames": 111,
+    "sfx": [
+      [
+        39,
+        136,
+        -64
+      ],
+      [
+        47,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SHARPEN": {
+    "frames": 36,
+    "sfx": [],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SHEER_COLD": {
+    "frames": 100,
+    "sfx": [
+      [
+        33,
+        130,
+        0
+      ],
+      [
+        54,
+        235,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SHOCK_WAVE": {
+    "frames": 190,
+    "sfx": [
+      [
+        45,
+        206,
+        -64
+      ],
+      [
+        123,
+        214,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SIGNAL_BEAM": {
+    "frames": 116,
+    "sfx": [
+      [
+        18,
+        175,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SILVER_WIND": {
+    "frames": 40,
+    "sfx": [
+      [
+        4,
+        125,
+        -64
+      ],
+      [
+        4,
+        221,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SING": {
+    "frames": 170,
+    "sfx": [
+      [
+        36,
+        165,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SKETCH": {
+    "frames": 75,
+    "sfx": [
+      [
+        36,
+        160,
+        -64
+      ],
+      [
+        75,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SKILL_SWAP": {
+    "frames": 150,
+    "sfx": [
+      [
+        68,
+        210,
+        -64
+      ],
+      [
+        93,
+        210,
+        -64
+      ],
+      [
+        118,
+        210,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SKULL_BASH": {
+    "frames": 113,
+    "sfx": [
+      [
+        1,
+        145,
+        -64
+      ],
+      [
+        57,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SKY_ATTACK": {
+    "frames": 101,
+    "sfx": [
+      [
+        47,
+        232,
+        -64
+      ],
+      [
+        52,
+        232,
+        -64
+      ],
+      [
+        57,
+        232,
+        -64
+      ],
+      [
+        62,
+        232,
+        -64
+      ],
+      [
+        67,
+        232,
+        -64
+      ],
+      [
+        72,
+        232,
+        -64
+      ],
+      [
+        77,
+        232,
+        -64
+      ],
+      [
+        82,
+        232,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SKY_UPPERCUT": {
+    "frames": 202,
+    "sfx": [
+      [
+        36,
+        231,
+        -64
+      ],
+      [
+        114,
+        116,
+        63
+      ],
+      [
+        117,
+        116,
+        63
+      ],
+      [
+        117,
+        116,
+        63
+      ],
+      [
+        120,
+        116,
+        63
+      ],
+      [
+        123,
+        116,
+        63
+      ],
+      [
+        126,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLACK_OFF": {
+    "frames": 95,
+    "sfx": [
+      [
+        4,
+        230,
+        -64
+      ],
+      [
+        36,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLAM": {
+    "frames": 61,
+    "sfx": [
+      [
+        7,
+        132,
+        -64
+      ],
+      [
+        15,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLASH": {
+    "frames": 45,
+    "sfx": [
+      [
+        4,
+        129,
+        63
+      ],
+      [
+        10,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLEEP_POWDER": {
+    "frames": 107,
+    "sfx": [
+      [
+        4,
+        162,
+        63
+      ],
+      [
+        15,
+        162,
+        63
+      ],
+      [
+        26,
+        162,
+        63
+      ],
+      [
+        37,
+        162,
+        63
+      ],
+      [
+        48,
+        162,
+        63
+      ],
+      [
+        59,
+        162,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLEEP_TALK": {
+    "frames": 150,
+    "sfx": [
+      [
+        26,
+        190,
+        -64
+      ],
+      [
+        64,
+        190,
+        -64
+      ],
+      [
+        102,
+        190,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLUDGE": {
+    "frames": 108,
+    "sfx": [
+      [
+        4,
+        119,
+        -64
+      ],
+      [
+        36,
+        141,
+        63
+      ],
+      [
+        44,
+        141,
+        63
+      ],
+      [
+        52,
+        141,
+        63
+      ],
+      [
+        60,
+        141,
+        63
+      ],
+      [
+        68,
+        141,
+        63
+      ],
+      [
+        76,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SLUDGE_BOMB": {
+    "frames": 172,
+    "sfx": [
+      [
+        4,
+        119,
+        -64
+      ],
+      [
+        9,
+        119,
+        -64
+      ],
+      [
+        14,
+        119,
+        -64
+      ],
+      [
+        19,
+        119,
+        -64
+      ],
+      [
+        24,
+        119,
+        -64
+      ],
+      [
+        29,
+        119,
+        -64
+      ],
+      [
+        34,
+        119,
+        -64
+      ],
+      [
+        39,
+        119,
+        -64
+      ],
+      [
+        44,
+        119,
+        -64
+      ],
+      [
+        49,
+        119,
+        -64
+      ],
+      [
+        54,
+        168,
+        63
+      ],
+      [
+        61,
+        168,
+        63
+      ],
+      [
+        68,
+        168,
+        63
+      ],
+      [
+        100,
+        141,
+        63
+      ],
+      [
+        108,
+        141,
+        63
+      ],
+      [
+        116,
+        141,
+        63
+      ],
+      [
+        124,
+        141,
+        63
+      ],
+      [
+        132,
+        141,
+        63
+      ],
+      [
+        140,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SMELLING_SALT": {
+    "frames": 113,
+    "sfx": [
+      [
+        41,
+        127,
+        63
+      ],
+      [
+        54,
+        127,
+        63
+      ],
+      [
+        79,
+        187,
+        63
+      ],
+      [
+        96,
+        187,
+        63
+      ],
+      [
+        113,
+        187,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SMOG": {
+    "frames": 230,
+    "sfx": [
+      [
+        4,
+        161,
+        63
+      ],
+      [
+        22,
+        161,
+        63
+      ],
+      [
+        40,
+        161,
+        63
+      ],
+      [
+        58,
+        161,
+        63
+      ],
+      [
+        76,
+        161,
+        63
+      ],
+      [
+        94,
+        161,
+        63
+      ],
+      [
+        112,
+        161,
+        63
+      ],
+      [
+        130,
+        161,
+        63
+      ],
+      [
+        148,
+        161,
+        63
+      ],
+      [
+        166,
+        161,
+        63
+      ],
+      [
+        189,
+        141,
+        63
+      ],
+      [
+        208,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SMOKESCREEN": {
+    "frames": 75,
+    "sfx": [
+      [
+        7,
+        128,
+        -64
+      ],
+      [
+        43,
+        152,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SNATCH": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        145,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SNORE": {
+    "frames": 68,
+    "sfx": [
+      [
+        4,
+        190,
+        -64
+      ],
+      [
+        36,
+        190,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SOFT_BOILED": {
+    "frames": 272,
+    "sfx": [
+      [
+        10,
+        160,
+        -64
+      ],
+      [
+        141,
+        159,
+        -64
+      ],
+      [
+        213,
+        172,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SOLAR_BEAM": {
+    "frames": 88,
+    "sfx": [
+      [
+        4,
+        133,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SONIC_BOOM": {
+    "frames": 51,
+    "sfx": [
+      [
+        7,
+        153,
+        -64
+      ],
+      [
+        13,
+        153,
+        -64
+      ],
+      [
+        19,
+        153,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPARK": {
+    "frames": 160,
+    "sfx": [
+      [
+        9,
+        112,
+        -64
+      ],
+      [
+        25,
+        112,
+        -64
+      ],
+      [
+        51,
+        112,
+        -64
+      ],
+      [
+        89,
+        208,
+        63
+      ],
+      [
+        100,
+        112,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPIDER_WEB": {
+    "frames": 179,
+    "sfx": [
+      [
+        41,
+        122,
+        -64
+      ],
+      [
+        51,
+        122,
+        -64
+      ],
+      [
+        61,
+        122,
+        -64
+      ],
+      [
+        71,
+        122,
+        -64
+      ],
+      [
+        81,
+        122,
+        -64
+      ],
+      [
+        91,
+        122,
+        -64
+      ],
+      [
+        112,
+        123,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPIKES": {
+    "frames": 60,
+    "sfx": [
+      [
+        4,
+        136,
+        -64
+      ],
+      [
+        16,
+        136,
+        -64
+      ],
+      [
+        33,
+        159,
+        63
+      ],
+      [
+        45,
+        159,
+        63
+      ],
+      [
+        57,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPIKE_CANNON": {
+    "frames": 84,
+    "sfx": [
+      [
+        39,
+        153,
+        -64
+      ],
+      [
+        45,
+        153,
+        -64
+      ],
+      [
+        51,
+        153,
+        -64
+      ],
+      [
+        71,
+        159,
+        63
+      ],
+      [
+        77,
+        159,
+        63
+      ],
+      [
+        83,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPITE": {
+    "frames": 97,
+    "sfx": [
+      [
+        1,
+        182,
+        -64
+      ],
+      [
+        33,
+        182,
+        63
+      ],
+      [
+        54,
+        182,
+        63
+      ],
+      [
+        75,
+        182,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPIT_UP": {
+    "frames": 66,
+    "sfx": [
+      [
+        7,
+        145,
+        -64
+      ],
+      [
+        54,
+        225,
+        -64
+      ]
+    ],
+    "sprites_alive": 8,
+    "terminated": true
+  },
+  "SPLASH": {
+    "frames": 89,
+    "sfx": [
+      [
+        11,
+        160,
+        -64
+      ],
+      [
+        50,
+        160,
+        -64
+      ],
+      [
+        89,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SPORE": {
+    "frames": 174,
+    "sfx": [
+      [
+        4,
+        162,
+        63
+      ],
+      [
+        21,
+        162,
+        63
+      ],
+      [
+        38,
+        162,
+        63
+      ],
+      [
+        55,
+        162,
+        63
+      ],
+      [
+        72,
+        162,
+        63
+      ],
+      [
+        89,
+        162,
+        63
+      ],
+      [
+        106,
+        162,
+        63
+      ],
+      [
+        123,
+        162,
+        63
+      ],
+      [
+        140,
+        162,
+        63
+      ],
+      [
+        157,
+        162,
+        63
+      ],
+      [
+        174,
+        162,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STEEL_WING": {
+    "frames": 104,
+    "sfx": [
+      [
+        7,
+        113,
+        -64
+      ],
+      [
+        36,
+        113,
+        -64
+      ],
+      [
+        39,
+        150,
+        -64
+      ],
+      [
+        60,
+        150,
+        -64
+      ],
+      [
+        84,
+        129,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STOCKPILE": {
+    "frames": 113,
+    "sfx": [
+      [
+        4,
+        133,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STOMP": {
+    "frames": 45,
+    "sfx": [
+      [
+        7,
+        128,
+        63
+      ],
+      [
+        28,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STRENGTH": {
+    "frames": 95,
+    "sfx": [
+      [
+        4,
+        145,
+        -64
+      ],
+      [
+        54,
+        134,
+        63
+      ],
+      [
+        60,
+        134,
+        63
+      ],
+      [
+        66,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STRING_SHOT": {
+    "frames": 203,
+    "sfx": [
+      [
+        41,
+        122,
+        -64
+      ],
+      [
+        51,
+        122,
+        -64
+      ],
+      [
+        61,
+        122,
+        -64
+      ],
+      [
+        71,
+        122,
+        -64
+      ],
+      [
+        81,
+        122,
+        -64
+      ],
+      [
+        91,
+        122,
+        -64
+      ],
+      [
+        124,
+        123,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STRUGGLE": {
+    "frames": 77,
+    "sfx": [
+      [
+        7,
+        155,
+        -64
+      ],
+      [
+        20,
+        155,
+        -64
+      ],
+      [
+        33,
+        155,
+        -64
+      ],
+      [
+        46,
+        155,
+        -64
+      ],
+      [
+        66,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "STUN_SPORE": {
+    "frames": 107,
+    "sfx": [
+      [
+        4,
+        162,
+        63
+      ],
+      [
+        15,
+        162,
+        63
+      ],
+      [
+        26,
+        162,
+        63
+      ],
+      [
+        37,
+        162,
+        63
+      ],
+      [
+        48,
+        162,
+        63
+      ],
+      [
+        59,
+        162,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUBMISSION": {
+    "frames": 95,
+    "sfx": [
+      [
+        4,
+        128,
+        -64
+      ],
+      [
+        15,
+        132,
+        63
+      ],
+      [
+        25,
+        128,
+        -64
+      ],
+      [
+        35,
+        132,
+        63
+      ],
+      [
+        45,
+        128,
+        -64
+      ],
+      [
+        55,
+        132,
+        63
+      ],
+      [
+        65,
+        128,
+        -64
+      ],
+      [
+        75,
+        132,
+        63
+      ],
+      [
+        85,
+        128,
+        -64
+      ],
+      [
+        95,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUBSTITUTE": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        219,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUNNY_DAY": {
+    "frames": 92,
+    "sfx": [
+      [
+        20,
+        195,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUPERPOWER": {
+    "frames": 242,
+    "sfx": [
+      [
+        10,
+        133,
+        -64
+      ],
+      [
+        190,
+        186,
+        -64
+      ],
+      [
+        208,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUPERSONIC": {
+    "frames": 56,
+    "sfx": [
+      [
+        4,
+        177,
+        -64
+      ],
+      [
+        8,
+        177,
+        -64
+      ],
+      [
+        12,
+        177,
+        -64
+      ],
+      [
+        16,
+        177,
+        -64
+      ],
+      [
+        20,
+        177,
+        -64
+      ],
+      [
+        24,
+        177,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SUPER_FANG": {
+    "frames": 208,
+    "sfx": [
+      [
+        4,
+        164,
+        -64
+      ],
+      [
+        166,
+        154,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SURF": {
+    "frames": 33,
+    "sfx": [
+      [
+        27,
+        156,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SWAGGER": {
+    "frames": 143,
+    "sfx": [
+      [
+        7,
+        186,
+        -64
+      ],
+      [
+        39,
+        186,
+        -64
+      ],
+      [
+        44,
+        186,
+        -64
+      ],
+      [
+        97,
+        187,
+        63
+      ],
+      [
+        111,
+        187,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SWALLOW": {
+    "frames": 62,
+    "sfx": [
+      [
+        7,
+        145,
+        -64
+      ],
+      [
+        47,
+        225,
+        -64
+      ]
+    ],
+    "sprites_alive": 5,
+    "terminated": true
+  },
+  "SWEET_KISS": {
+    "frames": 89,
+    "sfx": [
+      [
+        7,
+        188,
+        63
+      ],
+      [
+        32,
+        188,
+        63
+      ],
+      [
+        57,
+        188,
+        63
+      ],
+      [
+        57,
+        219,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SWEET_SCENT": {
+    "frames": 153,
+    "sfx": [
+      [
+        4,
+        229,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SWIFT": {
+    "frames": 67,
+    "sfx": [
+      [
+        7,
+        199,
+        -64
+      ],
+      [
+        14,
+        199,
+        -64
+      ],
+      [
+        21,
+        199,
+        -64
+      ],
+      [
+        28,
+        199,
+        -64
+      ],
+      [
+        35,
+        199,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SWORDS_DANCE": {
+    "frames": 63,
+    "sfx": [
+      [
+        4,
+        184,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "SYNTHESIS": {
+    "frames": 108,
+    "sfx": [
+      [
+        7,
+        133,
+        -64
+      ],
+      [
+        49,
+        172,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TACKLE": {
+    "frames": 23,
+    "sfx": [
+      [
+        12,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TAIL_GLOW": {
+    "frames": 141,
+    "sfx": [
+      [
+        56,
+        221,
+        -64
+      ],
+      [
+        73,
+        221,
+        -64
+      ],
+      [
+        90,
+        221,
+        -64
+      ],
+      [
+        107,
+        221,
+        -64
+      ],
+      [
+        124,
+        221,
+        -64
+      ],
+      [
+        141,
+        221,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TAIL_WHIP": {
+    "frames": 51,
+    "sfx": [
+      [
+        1,
+        160,
+        -64
+      ],
+      [
+        26,
+        160,
+        -64
+      ],
+      [
+        51,
+        160,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TAKE_DOWN": {
+    "frames": 117,
+    "sfx": [
+      [
+        4,
+        145,
+        -64
+      ],
+      [
+        41,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TAUNT": {
+    "frames": 138,
+    "sfx": [
+      [
+        10,
+        179,
+        -64
+      ],
+      [
+        24,
+        160,
+        -64
+      ],
+      [
+        41,
+        160,
+        -64
+      ],
+      [
+        60,
+        187,
+        63
+      ],
+      [
+        106,
+        187,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TEETER_DANCE": {
+    "frames": 143,
+    "sfx": [
+      [
+        7,
+        237,
+        -64
+      ],
+      [
+        33,
+        237,
+        -64
+      ],
+      [
+        59,
+        237,
+        -64
+      ],
+      [
+        85,
+        237,
+        -64
+      ],
+      [
+        111,
+        237,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TELEPORT": {
+    "frames": 114,
+    "sfx": [
+      [
+        65,
+        196,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THIEF": {
+    "frames": 116,
+    "sfx": [
+      [
+        47,
+        115,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THRASH": {
+    "frames": 99,
+    "sfx": [
+      [
+        7,
+        132,
+        63
+      ],
+      [
+        37,
+        116,
+        63
+      ],
+      [
+        67,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THUNDER": {
+    "frames": 273,
+    "sfx": [
+      [
+        86,
+        131,
+        63
+      ],
+      [
+        117,
+        131,
+        63
+      ],
+      [
+        123,
+        131,
+        63
+      ],
+      [
+        181,
+        214,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THUNDERBOLT": {
+    "frames": 288,
+    "sfx": [
+      [
+        38,
+        111,
+        63
+      ],
+      [
+        47,
+        111,
+        63
+      ],
+      [
+        56,
+        111,
+        63
+      ],
+      [
+        126,
+        208,
+        63
+      ],
+      [
+        190,
+        112,
+        63
+      ],
+      [
+        210,
+        112,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THUNDER_PUNCH": {
+    "frames": 96,
+    "sfx": [
+      [
+        42,
+        132,
+        63
+      ],
+      [
+        57,
+        214,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THUNDER_SHOCK": {
+    "frames": 203,
+    "sfx": [
+      [
+        35,
+        111,
+        63
+      ],
+      [
+        105,
+        112,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "THUNDER_WAVE": {
+    "frames": 120,
+    "sfx": [
+      [
+        38,
+        131,
+        63
+      ],
+      [
+        60,
+        112,
+        63
+      ],
+      [
+        71,
+        112,
+        63
+      ],
+      [
+        82,
+        112,
+        63
+      ],
+      [
+        93,
+        112,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TICKLE": {
+    "frames": 199,
+    "sfx": [
+      [
+        36,
+        202,
+        -64
+      ],
+      [
+        136,
+        160,
+        63
+      ],
+      [
+        145,
+        160,
+        63
+      ],
+      [
+        154,
+        160,
+        63
+      ],
+      [
+        163,
+        160,
+        63
+      ],
+      [
+        172,
+        160,
+        63
+      ],
+      [
+        181,
+        160,
+        63
+      ],
+      [
+        190,
+        160,
+        63
+      ],
+      [
+        199,
+        160,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TORMENT": {
+    "frames": 93,
+    "sfx": [
+      [
+        39,
+        187,
+        63
+      ],
+      [
+        61,
+        187,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TOXIC": {
+    "frames": 247,
+    "sfx": [
+      [
+        7,
+        141,
+        63
+      ],
+      [
+        24,
+        141,
+        63
+      ],
+      [
+        41,
+        141,
+        63
+      ],
+      [
+        58,
+        141,
+        63
+      ],
+      [
+        75,
+        141,
+        63
+      ],
+      [
+        92,
+        141,
+        63
+      ],
+      [
+        109,
+        141,
+        63
+      ],
+      [
+        126,
+        141,
+        63
+      ],
+      [
+        175,
+        141,
+        63
+      ],
+      [
+        183,
+        141,
+        63
+      ],
+      [
+        191,
+        141,
+        63
+      ],
+      [
+        199,
+        141,
+        63
+      ],
+      [
+        207,
+        141,
+        63
+      ],
+      [
+        215,
+        141,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TRANSFORM": {
+    "frames": 50,
+    "sfx": [
+      [
+        1,
+        196,
+        -64
+      ],
+      [
+        50,
+        197,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TRICK": {
+    "frames": 193,
+    "sfx": [
+      [
+        25,
+        198,
+        0
+      ],
+      [
+        57,
+        128,
+        0
+      ],
+      [
+        83,
+        128,
+        0
+      ],
+      [
+        101,
+        128,
+        0
+      ],
+      [
+        119,
+        128,
+        0
+      ],
+      [
+        137,
+        128,
+        0
+      ],
+      [
+        155,
+        128,
+        0
+      ],
+      [
+        173,
+        219,
+        0
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TRIPLE_KICK": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TRI_ATTACK": {
+    "frames": 261,
+    "sfx": [
+      [
+        4,
+        213,
+        -64
+      ],
+      [
+        26,
+        213,
+        -64
+      ],
+      [
+        69,
+        138,
+        63
+      ],
+      [
+        126,
+        214,
+        63
+      ],
+      [
+        193,
+        130,
+        63
+      ],
+      [
+        199,
+        130,
+        63
+      ],
+      [
+        205,
+        130,
+        63
+      ],
+      [
+        211,
+        130,
+        63
+      ],
+      [
+        217,
+        130,
+        63
+      ],
+      [
+        223,
+        130,
+        63
+      ],
+      [
+        229,
+        130,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TWINEEDLE": {
+    "frames": 40,
+    "sfx": [
+      [
+        7,
+        153,
+        -64
+      ],
+      [
+        14,
+        153,
+        -64
+      ],
+      [
+        29,
+        159,
+        63
+      ],
+      [
+        35,
+        159,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "TWISTER": {
+    "frames": 100,
+    "sfx": [
+      [
+        10,
+        228,
+        63
+      ],
+      [
+        74,
+        132,
+        63
+      ],
+      [
+        80,
+        132,
+        63
+      ],
+      [
+        86,
+        132,
+        63
+      ],
+      [
+        92,
+        132,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "UPROAR": {
+    "frames": 75,
+    "sfx": [
+      [
+        7,
+        234,
+        -64
+      ],
+      [
+        25,
+        234,
+        -64
+      ],
+      [
+        43,
+        234,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "VICE_GRIP": {
+    "frames": 39,
+    "sfx": [
+      [
+        7,
+        149,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "VINE_WHIP": {
+    "frames": 44,
+    "sfx": [
+      [
+        4,
+        136,
+        -64
+      ],
+      [
+        12,
+        148,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "VITAL_THROW": {
+    "frames": 85,
+    "sfx": [
+      [
+        4,
+        115,
+        -64
+      ],
+      [
+        40,
+        116,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "VOLT_TACKLE": {
+    "frames": 304,
+    "sfx": [
+      [
+        26,
+        206,
+        -64
+      ],
+      [
+        68,
+        111,
+        -64
+      ],
+      [
+        100,
+        111,
+        63
+      ],
+      [
+        132,
+        111,
+        -64
+      ],
+      [
+        164,
+        111,
+        63
+      ],
+      [
+        196,
+        111,
+        -64
+      ],
+      [
+        206,
+        170,
+        63
+      ],
+      [
+        252,
+        112,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WATERFALL": {
+    "frames": 175,
+    "sfx": [
+      [
+        17,
+        135,
+        -64
+      ],
+      [
+        23,
+        135,
+        -64
+      ],
+      [
+        29,
+        135,
+        -64
+      ],
+      [
+        35,
+        135,
+        -64
+      ],
+      [
+        41,
+        135,
+        -64
+      ],
+      [
+        47,
+        135,
+        -64
+      ],
+      [
+        53,
+        135,
+        -64
+      ],
+      [
+        59,
+        135,
+        -64
+      ],
+      [
+        111,
+        209,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WATER_GUN": {
+    "frames": 95,
+    "sfx": [
+      [
+        7,
+        117,
+        -64
+      ],
+      [
+        39,
+        135,
+        63
+      ],
+      [
+        51,
+        135,
+        63
+      ],
+      [
+        63,
+        135,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WATER_PULSE": {
+    "frames": 147,
+    "sfx": [
+      [
+        7,
+        119,
+        -64
+      ],
+      [
+        19,
+        119,
+        63
+      ],
+      [
+        51,
+        192,
+        -64
+      ],
+      [
+        58,
+        192,
+        -64
+      ],
+      [
+        65,
+        192,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WATER_SPORT": {
+    "frames": 152,
+    "sfx": [
+      [
+        14,
+        156,
+        -64
+      ],
+      [
+        60,
+        156,
+        -64
+      ],
+      [
+        106,
+        156,
+        -64
+      ],
+      [
+        152,
+        156,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WATER_SPOUT": {
+    "frames": 103,
+    "sfx": [
+      [
+        7,
+        155,
+        -64
+      ],
+      [
+        53,
+        226,
+        -64
+      ],
+      [
+        71,
+        156,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WEATHER_BALL": {
+    "frames": 148,
+    "sfx": [
+      [
+        14,
+        186,
+        -64
+      ],
+      [
+        63,
+        202,
+        0
+      ],
+      [
+        133,
+        134,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WHIRLPOOL": {
+    "frames": 124,
+    "sfx": [
+      [
+        6,
+        158,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WHIRLWIND": {
+    "frames": 83,
+    "sfx": [
+      [
+        11,
+        128,
+        63
+      ],
+      [
+        22,
+        128,
+        63
+      ],
+      [
+        33,
+        128,
+        63
+      ],
+      [
+        44,
+        128,
+        63
+      ],
+      [
+        51,
+        122,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WILL_O_WISP": {
+    "frames": 128,
+    "sfx": [
+      [
+        7,
+        144,
+        -64
+      ],
+      [
+        18,
+        144,
+        -64
+      ],
+      [
+        96,
+        138,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WING_ATTACK": {
+    "frames": 72,
+    "sfx": [
+      [
+        7,
+        150,
+        -64
+      ],
+      [
+        28,
+        150,
+        -64
+      ],
+      [
+        52,
+        127,
+        63
+      ],
+      [
+        58,
+        127,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WISH": {
+    "frames": 207,
+    "sfx": [
+      [
+        39,
+        200,
+        63
+      ],
+      [
+        133,
+        188,
+        -64
+      ],
+      [
+        150,
+        188,
+        -64
+      ],
+      [
+        167,
+        188,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WITHDRAW": {
+    "frames": 33,
+    "sfx": [
+      [
+        1,
+        155,
+        -64
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "WRAP": {
+    "frames": 51,
+    "sfx": [
+      [
+        1,
+        163,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "YAWN": {
+    "frames": 112,
+    "sfx": [
+      [
+        4,
+        230,
+        -64
+      ],
+      [
+        36,
+        225,
+        -64
+      ],
+      [
+        80,
+        230,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  },
+  "ZAP_CANNON": {
+    "frames": 116,
+    "sfx": [
+      [
+        7,
+        131,
+        -64
+      ],
+      [
+        56,
+        112,
+        63
+      ],
+      [
+        76,
+        112,
+        63
+      ]
+    ],
+    "sprites_alive": 0,
+    "terminated": true
+  }
+}

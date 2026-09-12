@@ -235,6 +235,7 @@ pub enum BattleOutcome {
     Lost,
 }
 
+#[derive(Clone)]
 pub enum Step {
     /// A mon is immobilized (sleep/freeze/paralysis) and loses its strike.
     Immobile { is_player: bool, reason: &'static str },
@@ -325,6 +326,9 @@ pub struct Battle {
     pub hit_anim: Option<(u32, bool)>,
     /// Attacker dash: ticks remaining + whether the PLAYER is the attacker.
     pub dash_anim: Option<(u32, bool)>,
+    /// Running move animation (move_anim.rs: the decomp battle-anim script
+    /// interpreter) for the move currently resolving.
+    pub move_anim: Option<crate::move_anim::MoveAnim<'static>>,
     /// OPTION battle animation: off doubles the tick step (faster screen).
     pub anim_on: bool,
     /// Type-effectiveness of the LAST landed hit (5 / 10 / 20) — drives the
@@ -683,6 +687,7 @@ impl Battle {
             frame: 0,
             hit_anim: None,
             dash_anim: None,
+            move_anim: None,
             anim_on: true,
             last_eff: 10,
             bag: firered_data::Bag::starter(),
@@ -1052,6 +1057,15 @@ impl Battle {
                 self.dash_anim = None;
             }
         }
+        // Move-animation interpreter: one display frame per update.  A move
+        // with a script suppresses the generic dash at spawn time (the
+        // script's lunge / ShakeMon tasks carry that role, like the decomp).
+        if self.move_anim.is_some() {
+            let done = !self.move_anim.as_mut().unwrap().tick();
+            if done {
+                self.move_anim = None;
+            }
+        }
         match &self.phase {
             BattlePhase::Intro => {
                 if input.is_just_pressed(GbButton::A)
@@ -1313,19 +1327,28 @@ impl Battle {
                 format!("Wild {}", b.enemy.species)
             }
         };
-        match &self.script[self.script_pos] {
+        let step = self.script[self.script_pos].clone();
+        match &step {
             Step::Immobile { is_player, reason } => {
                 self.message = vec![who(*is_player, self), format!("{}!", reason)];
             }
             Step::Attack { attacker_is_player, move_name, damage, eff_x10, missed } => {
+                // The decomp plays the move's anim script regardless of
+                // hit/miss; a scripted move suppresses the generic dash
+                // (its lunge / ShakeMon tasks carry that role).
+                let scripted = self.start_move_anim(move_name, *attacker_is_player);
                 // Hit shake: the victim side shivers; the attacker dashes in.
                 if !*missed && *eff_x10 != 0 {
                     self.hit_anim = Some((10, !*attacker_is_player));
-                    self.dash_anim = Some((12, *attacker_is_player));
+                    if !scripted {
+                        self.dash_anim = Some((12, *attacker_is_player));
+                    }
                     self.last_eff = *eff_x10;
                 } else {
                     self.hit_anim = None;
-                    self.dash_anim = None;
+                    if !scripted {
+                        self.dash_anim = None;
+                    }
                 }
                 let name = if *attacker_is_player {
                     self.player.species.clone()
@@ -5824,6 +5847,20 @@ impl Battle {
         self.phase = BattlePhase::Resolving { t: 0 };
     }
 
+    /// Start the move's decomp animation script (move_anim.rs interpreter).
+    /// Returns false when the move has no script (fallback to hit/dash).
+    pub fn start_move_anim(&mut self, move_name: &str, attacker_is_player: bool) -> bool {
+        let db = firered_data::move_anims::MoveAnimsDb::shared();
+        match crate::move_anim::MoveAnim::new(db, move_name, attacker_is_player, !attacker_is_player, 0)
+        {
+            Some(anim) => {
+                self.move_anim = Some(anim);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Roll already done: play the ball animation, then land the result.
     fn start_ball_anim(
         &mut self,
@@ -6205,17 +6242,26 @@ impl Battle {
             _ => (0, 0),
         };
         // Hit shake: the victim panel jitters (2px alternating).
-        let (enemy_shake_x, player_shake_x) = match self.hit_anim {
-            Some((t, enemy_victim)) if t > 0 => {
-                let off = if t % 2 == 0 { 2 } else { -2 };
-                if enemy_victim {
-                    (off, 0)
-                } else {
-                    (0, off)
+        let (mut enemy_shake_x, mut player_shake_x, mut enemy_shake_y, mut player_shake_y) =
+            match self.hit_anim {
+                Some((t, enemy_victim)) if t > 0 => {
+                    let off = if t % 2 == 0 { 2 } else { -2 };
+                    if enemy_victim {
+                        (off, 0, 0, 0)
+                    } else {
+                        (0, off, 0, 0)
+                    }
                 }
-            }
-            _ => (0, 0),
-        };
+                _ => (0, 0, 0, 0),
+            };
+        // Move-script ShakeMon tasks add their own amp (move_anim.rs).
+        if let Some(ma) = &self.move_anim {
+            let (edx, edy, pdx, pdy) = ma.mon_shake();
+            enemy_shake_x += edx;
+            enemy_shake_y += edy;
+            player_shake_x += pdx;
+            player_shake_y += pdy;
+        }
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
         // player back sheet is unwired). UNOWN picks its letter form by
@@ -6288,6 +6334,46 @@ impl Battle {
             let f = ba.frame();
             if let Some((bx, by)) = f.ball {
                 crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
+            }
+        }
+
+        // Move-animation sprites (createsprite): hit splats and particles,
+        // anchored to the attacker/target battler positions.
+        if let Some(ma) = &self.move_anim {
+            let attacker_is_player = !ma.enemy_is_attacker();
+            for sp in ma.sprites() {
+                // Re-anchoring templates (hit splats) override their side
+                // from args[2]; others anchor to the createsprite side.
+                let side = sp.anchor_override.unwrap_or(sp.side);
+                let anchor_player =
+                    (side as i32 == crate::move_anim::ANIM_TARGET) != attacker_is_player;
+                let (cx, cy) = if anchor_player { (64, 118) } else { (200, 44) };
+                let x = cx
+                    + sp.x as i32
+                    + if anchor_player { player_shake_x } else { enemy_shake_x };
+                let y = cy
+                    + sp.y as i32
+                    + if anchor_player { player_shake_y } else { enemy_shake_y };
+                match sp.kind {
+                    crate::move_anim::SpriteKind::HitSplat => {
+                        draw_hit_splat(fb, x, y);
+                    }
+                    crate::move_anim::SpriteKind::Particle => {
+                        let c = move_anim_tag_color(sp.tag);
+                        for dy in -1i32..=1 {
+                            for dx in -1i32..=1 {
+                                if dx.abs() + dy.abs() <= 1 {
+                                    let (px, py) = (x + dx, y + dy);
+                                    if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py)
+                                    {
+                                        fb.set_pixel(px as u32, py as u32, c);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    crate::move_anim::SpriteKind::MonMove => {}
+                }
             }
         }
 
@@ -12113,5 +12199,38 @@ mod tests {
         assert!(events.contains(&crate::ball_anim::BallSfx::Open));
         assert!(events.contains(&crate::ball_anim::BallSfx::Trade));
         assert!(events.iter().any(|e| matches!(e, crate::ball_anim::BallSfx::Bounce(_))));
+    }
+}
+
+/// 12px four-point star burst for the hit-splat sprites (gBasicHitSplat*
+/// family render as a white flash on the victim in the decomp).
+fn draw_hit_splat(fb: &mut FrameBuffer, x: i32, y: i32) {
+    let core = Rgba::rgb(0xF8, 0xF8, 0xF8);
+    let edge = Rgba::rgb(0xF8, 0xB0, 0x40);
+    for r in 0..6 {
+        for (dx, dy) in [(r, 0), (-r, 0), (0, r), (0, -r)] {
+            let c = if r < 2 { core } else { edge };
+            let (px, py) = (x + dx, y + dy);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
+/// Particle colour keyed by the loadspritegfx tag.  Exact per-tag palettes
+/// are a documented gap; well-known tag ranges get thematic colours and the
+/// tail falls back to a soft white.
+fn move_anim_tag_color(tag: i32) -> Rgba {
+    let t = tag - 10000;
+    if t == 135 {
+        return Rgba::rgb(0xF8, 0xE0, 0xA0); // ANIM_TAG_IMPACT
+    }
+    match t {
+        12..=33 => Rgba::rgb(0xF8, 0x58, 0x38),   // fire family
+        34..=57 => Rgba::rgb(0x70, 0xC0, 0xF8),   // water/ice family
+        58..=77 => Rgba::rgb(0x88, 0xD8, 0x60),   // grass family
+        78..=97 => Rgba::rgb(0xF8, 0xD8, 0x58),   // electric family
+        _ => Rgba::rgb(0xE8, 0xE8, 0xC0),
     }
 }
