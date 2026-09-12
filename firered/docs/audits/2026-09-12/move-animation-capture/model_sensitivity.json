@@ -1,0 +1,2502 @@
+{
+ "meta": {
+  "purpose": "quantify how much of each move's duration is decided by the declared sprite/task lifetime models vs decomp-exact command math",
+  "interpretation": "model_share ~0 = duration is decomp-exact; ~1 = duration is dominated by the declared lifetime constants and must be re-measured against the real ROM (M366+)",
+  "moves_total": 356,
+  "model_dominated_gt50": 227
+ },
+ "moves": [
+  {
+   "move": "NONE",
+   "lower_bound": 0,
+   "interpreter_frames": 1,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "RAZOR_WIND",
+   "lower_bound": 0,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "BIND",
+   "lower_bound": 0,
+   "interpreter_frames": 51,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "WRAP",
+   "lower_bound": 0,
+   "interpreter_frames": 51,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "TAIL_WHIP",
+   "lower_bound": 0,
+   "interpreter_frames": 51,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "GROWTH",
+   "lower_bound": 0,
+   "interpreter_frames": 65,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "DIG",
+   "lower_bound": 0,
+   "interpreter_frames": 223,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "CONFUSION",
+   "lower_bound": 0,
+   "interpreter_frames": 151,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "PSYCHIC",
+   "lower_bound": 0,
+   "interpreter_frames": 151,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "HARDEN",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "MINIMIZE",
+   "lower_bound": 0,
+   "interpreter_frames": 71,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "WITHDRAW",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "HAZE",
+   "lower_bound": 0,
+   "interpreter_frames": 141,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "BIDE",
+   "lower_bound": 0,
+   "interpreter_frames": 64,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "MIRROR_MOVE",
+   "lower_bound": 0,
+   "interpreter_frames": 1,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "SKULL_BASH",
+   "lower_bound": 0,
+   "interpreter_frames": 113,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "SKY_ATTACK",
+   "lower_bound": 0,
+   "interpreter_frames": 101,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "TRANSFORM",
+   "lower_bound": 0,
+   "interpreter_frames": 50,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "FLASH",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "ACID_ARMOR",
+   "lower_bound": 0,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "SUBSTITUTE",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "NIGHTMARE",
+   "lower_bound": 0,
+   "interpreter_frames": 144,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "CURSE",
+   "lower_bound": 0,
+   "interpreter_frames": 285,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "SPITE",
+   "lower_bound": 0,
+   "interpreter_frames": 97,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "MAGNITUDE",
+   "lower_bound": 0,
+   "interpreter_frames": 114,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "FUTURE_SIGHT",
+   "lower_bound": 0,
+   "interpreter_frames": 132,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "FAKE_OUT",
+   "lower_bound": 0,
+   "interpreter_frames": 97,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "FOCUS_PUNCH",
+   "lower_bound": 0,
+   "interpreter_frames": 133,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "NATURE_POWER",
+   "lower_bound": 0,
+   "interpreter_frames": 1,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "ROLE_PLAY",
+   "lower_bound": 0,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "SNATCH",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "SECRET_POWER",
+   "lower_bound": 0,
+   "interpreter_frames": 121,
+   "has_waitforvisualfinish": false,
+   "model_share": 1.0
+  },
+  {
+   "move": "EXTRASENSORY",
+   "lower_bound": 0,
+   "interpreter_frames": 193,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "MUDDY_WATER",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "IRON_DEFENSE",
+   "lower_bound": 0,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 1.0
+  },
+  {
+   "move": "ERUPTION",
+   "lower_bound": 3,
+   "interpreter_frames": 343,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.991
+  },
+  {
+   "move": "MIST",
+   "lower_bound": 3,
+   "interpreter_frames": 298,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.99
+  },
+  {
+   "move": "POWDER_SNOW",
+   "lower_bound": 3,
+   "interpreter_frames": 279,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.989
+  },
+  {
+   "move": "COSMIC_POWER",
+   "lower_bound": 3,
+   "interpreter_frames": 272,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.989
+  },
+  {
+   "move": "ICE_BEAM",
+   "lower_bound": 3,
+   "interpreter_frames": 229,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.987
+  },
+  {
+   "move": "HYPER_BEAM",
+   "lower_bound": 3,
+   "interpreter_frames": 233,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.987
+  },
+  {
+   "move": "SMOG",
+   "lower_bound": 3,
+   "interpreter_frames": 230,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.987
+  },
+  {
+   "move": "AURORA_BEAM",
+   "lower_bound": 3,
+   "interpreter_frames": 217,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.986
+  },
+  {
+   "move": "SUPER_FANG",
+   "lower_bound": 3,
+   "interpreter_frames": 208,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.986
+  },
+  {
+   "move": "DOUBLE_EDGE",
+   "lower_bound": 3,
+   "interpreter_frames": 205,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.985
+  },
+  {
+   "move": "PSYBEAM",
+   "lower_bound": 3,
+   "interpreter_frames": 195,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.985
+  },
+  {
+   "move": "PSYWAVE",
+   "lower_bound": 3,
+   "interpreter_frames": 201,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.985
+  },
+  {
+   "move": "GRASS_WHISTLE",
+   "lower_bound": 3,
+   "interpreter_frames": 202,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.985
+  },
+  {
+   "move": "TICKLE",
+   "lower_bound": 3,
+   "interpreter_frames": 199,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.985
+  },
+  {
+   "move": "RAIN_DANCE",
+   "lower_bound": 3,
+   "interpreter_frames": 190,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.984
+  },
+  {
+   "move": "SPORE",
+   "lower_bound": 3,
+   "interpreter_frames": 174,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.983
+  },
+  {
+   "move": "EXPLOSION",
+   "lower_bound": 3,
+   "interpreter_frames": 176,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.983
+  },
+  {
+   "move": "COTTON_SPORE",
+   "lower_bound": 3,
+   "interpreter_frames": 175,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.983
+  },
+  {
+   "move": "SLUDGE_BOMB",
+   "lower_bound": 3,
+   "interpreter_frames": 172,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.983
+  },
+  {
+   "move": "SING",
+   "lower_bound": 3,
+   "interpreter_frames": 170,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.982
+  },
+  {
+   "move": "OVERHEAT",
+   "lower_bound": 6,
+   "interpreter_frames": 340,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.982
+  },
+  {
+   "move": "CALM_MIND",
+   "lower_bound": 3,
+   "interpreter_frames": 164,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.982
+  },
+  {
+   "move": "HIDDEN_POWER",
+   "lower_bound": 3,
+   "interpreter_frames": 160,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.981
+  },
+  {
+   "move": "HYPNOSIS",
+   "lower_bound": 3,
+   "interpreter_frames": 151,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.98
+  },
+  {
+   "move": "DREAM_EATER",
+   "lower_bound": 6,
+   "interpreter_frames": 288,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.979
+  },
+  {
+   "move": "TAIL_GLOW",
+   "lower_bound": 3,
+   "interpreter_frames": 141,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.979
+  },
+  {
+   "move": "CONFUSE_RAY",
+   "lower_bound": 3,
+   "interpreter_frames": 134,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.978
+  },
+  {
+   "move": "ICY_WIND",
+   "lower_bound": 6,
+   "interpreter_frames": 275,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.978
+  },
+  {
+   "move": "DETECT",
+   "lower_bound": 3,
+   "interpreter_frames": 132,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.977
+  },
+  {
+   "move": "TOXIC",
+   "lower_bound": 6,
+   "interpreter_frames": 247,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.976
+  },
+  {
+   "move": "SELF_DESTRUCT",
+   "lower_bound": 3,
+   "interpreter_frames": 124,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.976
+  },
+  {
+   "move": "SCARY_FACE",
+   "lower_bound": 3,
+   "interpreter_frames": 127,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.976
+  },
+  {
+   "move": "DOOM_DESIRE",
+   "lower_bound": 3,
+   "interpreter_frames": 122,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.975
+  },
+  {
+   "move": "REVENGE",
+   "lower_bound": 3,
+   "interpreter_frames": 115,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.974
+  },
+  {
+   "move": "FRUSTRATION",
+   "lower_bound": 6,
+   "interpreter_frames": 219,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.973
+  },
+  {
+   "move": "STOCKPILE",
+   "lower_bound": 3,
+   "interpreter_frames": 113,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.973
+  },
+  {
+   "move": "YAWN",
+   "lower_bound": 3,
+   "interpreter_frames": 112,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.973
+  },
+  {
+   "move": "BODY_SLAM",
+   "lower_bound": 3,
+   "interpreter_frames": 106,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.972
+  },
+  {
+   "move": "SLUDGE",
+   "lower_bound": 3,
+   "interpreter_frames": 108,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.972
+  },
+  {
+   "move": "HEADBUTT",
+   "lower_bound": 3,
+   "interpreter_frames": 104,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.971
+  },
+  {
+   "move": "FIRE_SPIN",
+   "lower_bound": 3,
+   "interpreter_frames": 104,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.971
+  },
+  {
+   "move": "FAINT_ATTACK",
+   "lower_bound": 6,
+   "interpreter_frames": 209,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.971
+  },
+  {
+   "move": "MOONLIGHT",
+   "lower_bound": 9,
+   "interpreter_frames": 315,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.971
+  },
+  {
+   "move": "WISH",
+   "lower_bound": 6,
+   "interpreter_frames": 207,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.971
+  },
+  {
+   "move": "THUNDER_SHOCK",
+   "lower_bound": 6,
+   "interpreter_frames": 203,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.97
+  },
+  {
+   "move": "RECOVER",
+   "lower_bound": 6,
+   "interpreter_frames": 201,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.97
+  },
+  {
+   "move": "DEFENSE_CURL",
+   "lower_bound": 3,
+   "interpreter_frames": 100,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.97
+  },
+  {
+   "move": "SHEER_COLD",
+   "lower_bound": 3,
+   "interpreter_frames": 100,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.97
+  },
+  {
+   "move": "VOLT_TACKLE",
+   "lower_bound": 9,
+   "interpreter_frames": 304,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.97
+  },
+  {
+   "move": "DRAGON_RAGE",
+   "lower_bound": 6,
+   "interpreter_frames": 195,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.969
+  },
+  {
+   "move": "THUNDERBOLT",
+   "lower_bound": 9,
+   "interpreter_frames": 288,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.969
+  },
+  {
+   "move": "SUBMISSION",
+   "lower_bound": 3,
+   "interpreter_frames": 95,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.968
+  },
+  {
+   "move": "STRENGTH",
+   "lower_bound": 3,
+   "interpreter_frames": 95,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.968
+  },
+  {
+   "move": "SLACK_OFF",
+   "lower_bound": 3,
+   "interpreter_frames": 95,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.968
+  },
+  {
+   "move": "SUNNY_DAY",
+   "lower_bound": 3,
+   "interpreter_frames": 92,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.967
+  },
+  {
+   "move": "SOLAR_BEAM",
+   "lower_bound": 3,
+   "interpreter_frames": 88,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.966
+  },
+  {
+   "move": "IRON_TAIL",
+   "lower_bound": 3,
+   "interpreter_frames": 87,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.966
+  },
+  {
+   "move": "ROCK_TOMB",
+   "lower_bound": 6,
+   "interpreter_frames": 174,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.966
+  },
+  {
+   "move": "HEAL_BELL",
+   "lower_bound": 9,
+   "interpreter_frames": 254,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.965
+  },
+  {
+   "move": "METAL_CLAW",
+   "lower_bound": 3,
+   "interpreter_frames": 86,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.965
+  },
+  {
+   "move": "VITAL_THROW",
+   "lower_bound": 3,
+   "interpreter_frames": 85,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.965
+  },
+  {
+   "move": "CHARGE",
+   "lower_bound": 9,
+   "interpreter_frames": 260,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.965
+  },
+  {
+   "move": "FRENZY_PLANT",
+   "lower_bound": 6,
+   "interpreter_frames": 173,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.965
+  },
+  {
+   "move": "DISABLE",
+   "lower_bound": 3,
+   "interpreter_frames": 84,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.964
+  },
+  {
+   "move": "ABSORB",
+   "lower_bound": 9,
+   "interpreter_frames": 242,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.963
+  },
+  {
+   "move": "MEGA_DRAIN",
+   "lower_bound": 9,
+   "interpreter_frames": 242,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.963
+  },
+  {
+   "move": "BELLY_DRUM",
+   "lower_bound": 6,
+   "interpreter_frames": 164,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.963
+  },
+  {
+   "move": "GIGA_DRAIN",
+   "lower_bound": 9,
+   "interpreter_frames": 242,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.963
+  },
+  {
+   "move": "FLATTER",
+   "lower_bound": 6,
+   "interpreter_frames": 158,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.962
+  },
+  {
+   "move": "HYPER_VOICE",
+   "lower_bound": 3,
+   "interpreter_frames": 78,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.962
+  },
+  {
+   "move": "ENCORE",
+   "lower_bound": 6,
+   "interpreter_frames": 153,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.961
+  },
+  {
+   "move": "SKETCH",
+   "lower_bound": 3,
+   "interpreter_frames": 75,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.96
+  },
+  {
+   "move": "SWAGGER",
+   "lower_bound": 6,
+   "interpreter_frames": 143,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.958
+  },
+  {
+   "move": "SAND_ATTACK",
+   "lower_bound": 3,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "LEER",
+   "lower_bound": 3,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "STRING_SHOT",
+   "lower_bound": 9,
+   "interpreter_frames": 203,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "FLAIL",
+   "lower_bound": 3,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "MUD_SLAP",
+   "lower_bound": 3,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "BULK_UP",
+   "lower_bound": 3,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.956
+  },
+  {
+   "move": "BUBBLE_BEAM",
+   "lower_bound": 9,
+   "interpreter_frames": 199,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.955
+  },
+  {
+   "move": "METEOR_MASH",
+   "lower_bound": 9,
+   "interpreter_frames": 201,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.955
+  },
+  {
+   "move": "POISON_TAIL",
+   "lower_bound": 6,
+   "interpreter_frames": 130,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.954
+  },
+  {
+   "move": "DRILL_PECK",
+   "lower_bound": 6,
+   "interpreter_frames": 126,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.952
+  },
+  {
+   "move": "SEISMIC_TOSS",
+   "lower_bound": 6,
+   "interpreter_frames": 124,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.952
+  },
+  {
+   "move": "REVERSAL",
+   "lower_bound": 9,
+   "interpreter_frames": 182,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.951
+  },
+  {
+   "move": "SPIDER_WEB",
+   "lower_bound": 9,
+   "interpreter_frames": 179,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.95
+  },
+  {
+   "move": "ZAP_CANNON",
+   "lower_bound": 6,
+   "interpreter_frames": 116,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.948
+  },
+  {
+   "move": "RAPID_SPIN",
+   "lower_bound": 6,
+   "interpreter_frames": 113,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.947
+  },
+  {
+   "move": "REFRESH",
+   "lower_bound": 6,
+   "interpreter_frames": 113,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.947
+  },
+  {
+   "move": "SUPERSONIC",
+   "lower_bound": 3,
+   "interpreter_frames": 56,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.946
+  },
+  {
+   "move": "HI_JUMP_KICK",
+   "lower_bound": 6,
+   "interpreter_frames": 112,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.946
+  },
+  {
+   "move": "HORN_ATTACK",
+   "lower_bound": 6,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.944
+  },
+  {
+   "move": "GLARE",
+   "lower_bound": 6,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.944
+  },
+  {
+   "move": "SYNTHESIS",
+   "lower_bound": 6,
+   "interpreter_frames": 108,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.944
+  },
+  {
+   "move": "FACADE",
+   "lower_bound": 3,
+   "interpreter_frames": 54,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.944
+  },
+  {
+   "move": "STEEL_WING",
+   "lower_bound": 6,
+   "interpreter_frames": 104,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.942
+  },
+  {
+   "move": "PURSUIT",
+   "lower_bound": 6,
+   "interpreter_frames": 104,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.942
+  },
+  {
+   "move": "HAIL",
+   "lower_bound": 6,
+   "interpreter_frames": 104,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.942
+  },
+  {
+   "move": "METAL_SOUND",
+   "lower_bound": 3,
+   "interpreter_frames": 50,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.94
+  },
+  {
+   "move": "COUNTER",
+   "lower_bound": 6,
+   "interpreter_frames": 97,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.938
+  },
+  {
+   "move": "WATER_GUN",
+   "lower_bound": 6,
+   "interpreter_frames": 95,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.937
+  },
+  {
+   "move": "SHOCK_WAVE",
+   "lower_bound": 12,
+   "interpreter_frames": 190,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.937
+  },
+  {
+   "move": "MIST_BALL",
+   "lower_bound": 9,
+   "interpreter_frames": 141,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.936
+  },
+  {
+   "move": "LEECH_LIFE",
+   "lower_bound": 18,
+   "interpreter_frames": 278,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.935
+  },
+  {
+   "move": "CRABHAMMER",
+   "lower_bound": 9,
+   "interpreter_frames": 138,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.935
+  },
+  {
+   "move": "TORMENT",
+   "lower_bound": 6,
+   "interpreter_frames": 93,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.935
+  },
+  {
+   "move": "EGG_BOMB",
+   "lower_bound": 6,
+   "interpreter_frames": 91,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.934
+  },
+  {
+   "move": "BRICK_BREAK",
+   "lower_bound": 12,
+   "interpreter_frames": 176,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.932
+  },
+  {
+   "move": "SPIKE_CANNON",
+   "lower_bound": 6,
+   "interpreter_frames": 84,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.929
+  },
+  {
+   "move": "OCTAZOOKA",
+   "lower_bound": 6,
+   "interpreter_frames": 83,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.928
+  },
+  {
+   "move": "POISON_STING",
+   "lower_bound": 9,
+   "interpreter_frames": 123,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.927
+  },
+  {
+   "move": "THUNDER_WAVE",
+   "lower_bound": 9,
+   "interpreter_frames": 120,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.925
+  },
+  {
+   "move": "BARRIER",
+   "lower_bound": 3,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.923
+  },
+  {
+   "move": "MAGIC_COAT",
+   "lower_bound": 3,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.923
+  },
+  {
+   "move": "HYPER_FANG",
+   "lower_bound": 10,
+   "interpreter_frames": 129,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.922
+  },
+  {
+   "move": "STRUGGLE",
+   "lower_bound": 6,
+   "interpreter_frames": 77,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.922
+  },
+  {
+   "move": "SMOKESCREEN",
+   "lower_bound": 6,
+   "interpreter_frames": 75,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.92
+  },
+  {
+   "move": "DIVE",
+   "lower_bound": 6,
+   "interpreter_frames": 74,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.919
+  },
+  {
+   "move": "SCRATCH",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.917
+  },
+  {
+   "move": "PECK",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.917
+  },
+  {
+   "move": "SHARPEN",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.917
+  },
+  {
+   "move": "PROTECT",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.917
+  },
+  {
+   "move": "FURY_CUTTER",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.917
+  },
+  {
+   "move": "BATON_PASS",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.917
+  },
+  {
+   "move": "BLOCK",
+   "lower_bound": 3,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.917
+  },
+  {
+   "move": "PAY_DAY",
+   "lower_bound": 6,
+   "interpreter_frames": 71,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.915
+  },
+  {
+   "move": "LOVELY_KISS",
+   "lower_bound": 6,
+   "interpreter_frames": 71,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.915
+  },
+  {
+   "move": "FLAMETHROWER",
+   "lower_bound": 11,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.914
+  },
+  {
+   "move": "MUD_SHOT",
+   "lower_bound": 11,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.914
+  },
+  {
+   "move": "WEATHER_BALL",
+   "lower_bound": 13,
+   "interpreter_frames": 148,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.912
+  },
+  {
+   "move": "RETURN",
+   "lower_bound": 7,
+   "interpreter_frames": 79,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.911
+  },
+  {
+   "move": "FAKE_TEARS",
+   "lower_bound": 9,
+   "interpreter_frames": 98,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.908
+  },
+  {
+   "move": "THUNDER_PUNCH",
+   "lower_bound": 9,
+   "interpreter_frames": 96,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.906
+  },
+  {
+   "move": "FIRE_PUNCH",
+   "lower_bound": 9,
+   "interpreter_frames": 90,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.9
+  },
+  {
+   "move": "RECYCLE",
+   "lower_bound": 6,
+   "interpreter_frames": 58,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.897
+  },
+  {
+   "move": "PAIN_SPLIT",
+   "lower_bound": 15,
+   "interpreter_frames": 136,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.89
+  },
+  {
+   "move": "SPLASH",
+   "lower_bound": 10,
+   "interpreter_frames": 89,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.888
+  },
+  {
+   "move": "ATTRACT",
+   "lower_bound": 20,
+   "interpreter_frames": 178,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.888
+  },
+  {
+   "move": "IMPRISON",
+   "lower_bound": 16,
+   "interpreter_frames": 141,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.887
+  },
+  {
+   "move": "GUST",
+   "lower_bound": 6,
+   "interpreter_frames": 52,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.885
+  },
+  {
+   "move": "SONIC_BOOM",
+   "lower_bound": 6,
+   "interpreter_frames": 51,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.882
+  },
+  {
+   "move": "KARATE_CHOP",
+   "lower_bound": 6,
+   "interpreter_frames": 50,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.88
+  },
+  {
+   "move": "FURY_ATTACK",
+   "lower_bound": 6,
+   "interpreter_frames": 50,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.88
+  },
+  {
+   "move": "THIEF",
+   "lower_bound": 14,
+   "interpreter_frames": 116,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.879
+  },
+  {
+   "move": "ROLLOUT",
+   "lower_bound": 9,
+   "interpreter_frames": 74,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.878
+  },
+  {
+   "move": "BEAT_UP",
+   "lower_bound": 6,
+   "interpreter_frames": 49,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.878
+  },
+  {
+   "move": "LUSTER_PURGE",
+   "lower_bound": 28,
+   "interpreter_frames": 230,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.878
+  },
+  {
+   "move": "WATER_PULSE",
+   "lower_bound": 18,
+   "interpreter_frames": 147,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.878
+  },
+  {
+   "move": "SHADOW_PUNCH",
+   "lower_bound": 14,
+   "interpreter_frames": 111,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.874
+  },
+  {
+   "move": "HYDRO_PUMP",
+   "lower_bound": 14,
+   "interpreter_frames": 110,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.873
+  },
+  {
+   "move": "CRUNCH",
+   "lower_bound": 18,
+   "interpreter_frames": 138,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.87
+  },
+  {
+   "move": "MEDITATE",
+   "lower_bound": 18,
+   "interpreter_frames": 129,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.86
+  },
+  {
+   "move": "SKILL_SWAP",
+   "lower_bound": 21,
+   "interpreter_frames": 150,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.86
+  },
+  {
+   "move": "MORNING_SUN",
+   "lower_bound": 32,
+   "interpreter_frames": 222,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.856
+  },
+  {
+   "move": "CAMOUFLAGE",
+   "lower_bound": 18,
+   "interpreter_frames": 125,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.856
+  },
+  {
+   "move": "ROCK_BLAST",
+   "lower_bound": 11,
+   "interpreter_frames": 76,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.855
+  },
+  {
+   "move": "SIGNAL_BEAM",
+   "lower_bound": 17,
+   "interpreter_frames": 116,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.853
+  },
+  {
+   "move": "TELEPORT",
+   "lower_bound": 17,
+   "interpreter_frames": 114,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.851
+  },
+  {
+   "move": "SHADOW_BALL",
+   "lower_bound": 20,
+   "interpreter_frames": 132,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.848
+  },
+  {
+   "move": "COMET_PUNCH",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "FLY",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "DOUBLE_KICK",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.846
+  },
+  {
+   "move": "HORN_DRILL",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "TRIPLE_KICK",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "AEROBLAST",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "MEGAHORN",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "BOUNCE",
+   "lower_bound": 6,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.846
+  },
+  {
+   "move": "ROCK_SMASH",
+   "lower_bound": 12,
+   "interpreter_frames": 77,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.844
+  },
+  {
+   "move": "WHIRLPOOL",
+   "lower_bound": 20,
+   "interpreter_frames": 124,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.839
+  },
+  {
+   "move": "POISON_FANG",
+   "lower_bound": 18,
+   "interpreter_frames": 111,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.838
+  },
+  {
+   "move": "FIRE_BLAST",
+   "lower_bound": 29,
+   "interpreter_frames": 176,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.835
+  },
+  {
+   "move": "ROCK_SLIDE",
+   "lower_bound": 19,
+   "interpreter_frames": 115,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.835
+  },
+  {
+   "move": "TAUNT",
+   "lower_bound": 23,
+   "interpreter_frames": 138,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.833
+  },
+  {
+   "move": "ROLLING_KICK",
+   "lower_bound": 14,
+   "interpreter_frames": 83,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.831
+  },
+  {
+   "move": "HOWL",
+   "lower_bound": 17,
+   "interpreter_frames": 99,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.828
+  },
+  {
+   "move": "GROWL",
+   "lower_bound": 15,
+   "interpreter_frames": 85,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.824
+  },
+  {
+   "move": "FOCUS_ENERGY",
+   "lower_bound": 23,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.82
+  },
+  {
+   "move": "TRI_ATTACK",
+   "lower_bound": 47,
+   "interpreter_frames": 261,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.82
+  },
+  {
+   "move": "ENDURE",
+   "lower_bound": 23,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.82
+  },
+  {
+   "move": "SACRED_FIRE",
+   "lower_bound": 33,
+   "interpreter_frames": 178,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.815
+  },
+  {
+   "move": "AIR_CUTTER",
+   "lower_bound": 15,
+   "interpreter_frames": 80,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.812
+  },
+  {
+   "move": "LIGHT_SCREEN",
+   "lower_bound": 18,
+   "interpreter_frames": 94,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.809
+  },
+  {
+   "move": "MIRROR_COAT",
+   "lower_bound": 18,
+   "interpreter_frames": 94,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.809
+  },
+  {
+   "move": "JUMP_KICK",
+   "lower_bound": 11,
+   "interpreter_frames": 57,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.807
+  },
+  {
+   "move": "SWEET_SCENT",
+   "lower_bound": 30,
+   "interpreter_frames": 153,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.804
+  },
+  {
+   "move": "POUND",
+   "lower_bound": 3,
+   "interpreter_frames": 15,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.8
+  },
+  {
+   "move": "DOUBLE_SLAP",
+   "lower_bound": 3,
+   "interpreter_frames": 15,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.8
+  },
+  {
+   "move": "SLASH",
+   "lower_bound": 9,
+   "interpreter_frames": 45,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.8
+  },
+  {
+   "move": "COUNT",
+   "lower_bound": 3,
+   "interpreter_frames": 15,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.8
+  },
+  {
+   "move": "SAND_TOMB",
+   "lower_bound": 27,
+   "interpreter_frames": 132,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.795
+  },
+  {
+   "move": "LOW_KICK",
+   "lower_bound": 12,
+   "interpreter_frames": 57,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.789
+  },
+  {
+   "move": "SILVER_WIND",
+   "lower_bound": 9,
+   "interpreter_frames": 40,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.775
+  },
+  {
+   "move": "AERIAL_ACE",
+   "lower_bound": 10,
+   "interpreter_frames": 43,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.767
+  },
+  {
+   "move": "ROAR",
+   "lower_bound": 25,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.766
+  },
+  {
+   "move": "SAFEGUARD",
+   "lower_bound": 15,
+   "interpreter_frames": 64,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.766
+  },
+  {
+   "move": "ARM_THRUST",
+   "lower_bound": 20,
+   "interpreter_frames": 85,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.765
+  },
+  {
+   "move": "QUICK_ATTACK",
+   "lower_bound": 9,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.75
+  },
+  {
+   "move": "AROMATHERAPY",
+   "lower_bound": 49,
+   "interpreter_frames": 194,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.747
+  },
+  {
+   "move": "HYDRO_CANNON",
+   "lower_bound": 50,
+   "interpreter_frames": 187,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.733
+  },
+  {
+   "move": "FLAME_WHEEL",
+   "lower_bound": 27,
+   "interpreter_frames": 98,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.724
+  },
+  {
+   "move": "CUT",
+   "lower_bound": 10,
+   "interpreter_frames": 36,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.722
+  },
+  {
+   "move": "RAGE",
+   "lower_bound": 28,
+   "interpreter_frames": 99,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.717
+  },
+  {
+   "move": "BUBBLE",
+   "lower_bound": 49,
+   "interpreter_frames": 170,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.712
+  },
+  {
+   "move": "ICE_PUNCH",
+   "lower_bound": 61,
+   "interpreter_frames": 207,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.705
+  },
+  {
+   "move": "DIZZY_PUNCH",
+   "lower_bound": 21,
+   "interpreter_frames": 70,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.7
+  },
+  {
+   "move": "SLAM",
+   "lower_bound": 19,
+   "interpreter_frames": 61,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.689
+  },
+  {
+   "move": "ANCIENT_POWER",
+   "lower_bound": 30,
+   "interpreter_frames": 94,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.681
+  },
+  {
+   "move": "LEECH_SEED",
+   "lower_bound": 37,
+   "interpreter_frames": 115,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.678
+  },
+  {
+   "move": "OUTRAGE",
+   "lower_bound": 30,
+   "interpreter_frames": 93,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.677
+  },
+  {
+   "move": "WATERFALL",
+   "lower_bound": 58,
+   "interpreter_frames": 175,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.669
+  },
+  {
+   "move": "PSYCHO_BOOST",
+   "lower_bound": 138,
+   "interpreter_frames": 408,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.662
+  },
+  {
+   "move": "SCREECH",
+   "lower_bound": 21,
+   "interpreter_frames": 62,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.661
+  },
+  {
+   "move": "SMELLING_SALT",
+   "lower_bound": 40,
+   "interpreter_frames": 113,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.646
+  },
+  {
+   "move": "ASSIST",
+   "lower_bound": 19,
+   "interpreter_frames": 52,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.635
+  },
+  {
+   "move": "TAKE_DOWN",
+   "lower_bound": 43,
+   "interpreter_frames": 117,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.632
+  },
+  {
+   "move": "POISON_GAS",
+   "lower_bound": 84,
+   "interpreter_frames": 228,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.632
+  },
+  {
+   "move": "LICK",
+   "lower_bound": 20,
+   "interpreter_frames": 53,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.623
+  },
+  {
+   "move": "BONE_CLUB",
+   "lower_bound": 20,
+   "interpreter_frames": 53,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.623
+  },
+  {
+   "move": "SPARK",
+   "lower_bound": 61,
+   "interpreter_frames": 160,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.619
+  },
+  {
+   "move": "DRAGON_CLAW",
+   "lower_bound": 50,
+   "interpreter_frames": 131,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.618
+  },
+  {
+   "move": "GUILLOTINE",
+   "lower_bound": 65,
+   "interpreter_frames": 162,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.599
+  },
+  {
+   "move": "TWISTER",
+   "lower_bound": 41,
+   "interpreter_frames": 100,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.59
+  },
+  {
+   "move": "AMNESIA",
+   "lower_bound": 69,
+   "interpreter_frames": 168,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.589
+  },
+  {
+   "move": "ODOR_SLEUTH",
+   "lower_bound": 34,
+   "interpreter_frames": 82,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.585
+  },
+  {
+   "move": "BARRAGE",
+   "lower_bound": 29,
+   "interpreter_frames": 69,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.58
+  },
+  {
+   "move": "EMBER",
+   "lower_bound": 33,
+   "interpreter_frames": 78,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.577
+  },
+  {
+   "move": "MEGA_PUNCH",
+   "lower_bound": 62,
+   "interpreter_frames": 146,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.575
+  },
+  {
+   "move": "MEGA_KICK",
+   "lower_bound": 62,
+   "interpreter_frames": 146,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.575
+  },
+  {
+   "move": "SWORDS_DANCE",
+   "lower_bound": 27,
+   "interpreter_frames": 63,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.571
+  },
+  {
+   "move": "BITE",
+   "lower_bound": 18,
+   "interpreter_frames": 42,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.571
+  },
+  {
+   "move": "VINE_WHIP",
+   "lower_bound": 19,
+   "interpreter_frames": 44,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.568
+  },
+  {
+   "move": "VICE_GRIP",
+   "lower_bound": 17,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.564
+  },
+  {
+   "move": "NEEDLE_ARM",
+   "lower_bound": 53,
+   "interpreter_frames": 121,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.562
+  },
+  {
+   "move": "FURY_SWIPES",
+   "lower_bound": 27,
+   "interpreter_frames": 60,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.55
+  },
+  {
+   "move": "SPIKES",
+   "lower_bound": 27,
+   "interpreter_frames": 60,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.55
+  },
+  {
+   "move": "COVET",
+   "lower_bound": 40,
+   "interpreter_frames": 88,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.545
+  },
+  {
+   "move": "PRESENT",
+   "lower_bound": 57,
+   "interpreter_frames": 125,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.544
+  },
+  {
+   "move": "METRONOME",
+   "lower_bound": 40,
+   "interpreter_frames": 87,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.54
+  },
+  {
+   "move": "CLAMP",
+   "lower_bound": 18,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.538
+  },
+  {
+   "move": "MIMIC",
+   "lower_bound": 32,
+   "interpreter_frames": 69,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.536
+  },
+  {
+   "move": "DRAGON_BREATH",
+   "lower_bound": 43,
+   "interpreter_frames": 92,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.533
+  },
+  {
+   "move": "CRUSH_CLAW",
+   "lower_bound": 29,
+   "interpreter_frames": 62,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.532
+  },
+  {
+   "move": "EARTHQUAKE",
+   "lower_bound": 30,
+   "interpreter_frames": 63,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.524
+  },
+  {
+   "move": "ASTONISH",
+   "lower_bound": 30,
+   "interpreter_frames": 63,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.524
+  },
+  {
+   "move": "TACKLE",
+   "lower_bound": 11,
+   "interpreter_frames": 23,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.522
+  },
+  {
+   "move": "DESTINY_BOND",
+   "lower_bound": 79,
+   "interpreter_frames": 165,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.521
+  },
+  {
+   "move": "NIGHT_SHADE",
+   "lower_bound": 84,
+   "interpreter_frames": 175,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.52
+  },
+  {
+   "move": "MILK_DRINK",
+   "lower_bound": 87,
+   "interpreter_frames": 179,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.514
+  },
+  {
+   "move": "WILL_O_WISP",
+   "lower_bound": 63,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.508
+  },
+  {
+   "move": "MEMENTO",
+   "lower_bound": 56,
+   "interpreter_frames": 112,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.5
+  },
+  {
+   "move": "WATER_SPOUT",
+   "lower_bound": 52,
+   "interpreter_frames": 103,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.495
+  },
+  {
+   "move": "BONE_RUSH",
+   "lower_bound": 20,
+   "interpreter_frames": 39,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.487
+  },
+  {
+   "move": "ROCK_THROW",
+   "lower_bound": 35,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.485
+  },
+  {
+   "move": "SNORE",
+   "lower_bound": 35,
+   "interpreter_frames": 68,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.485
+  },
+  {
+   "move": "SKY_UPPERCUT",
+   "lower_bound": 105,
+   "interpreter_frames": 202,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.48
+  },
+  {
+   "move": "THUNDER",
+   "lower_bound": 144,
+   "interpreter_frames": 273,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.473
+  },
+  {
+   "move": "CHARM",
+   "lower_bound": 37,
+   "interpreter_frames": 70,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.471
+  },
+  {
+   "move": "FEATHER_DANCE",
+   "lower_bound": 38,
+   "interpreter_frames": 70,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.457
+  },
+  {
+   "move": "FALSE_SWIPE",
+   "lower_bound": 48,
+   "interpreter_frames": 88,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.455
+  },
+  {
+   "move": "ENDEAVOR",
+   "lower_bound": 40,
+   "interpreter_frames": 73,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.452
+  },
+  {
+   "move": "MIND_READER",
+   "lower_bound": 51,
+   "interpreter_frames": 92,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.446
+  },
+  {
+   "move": "BLAZE_KICK",
+   "lower_bound": 41,
+   "interpreter_frames": 74,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.446
+  },
+  {
+   "move": "UPROAR",
+   "lower_bound": 42,
+   "interpreter_frames": 75,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.44
+  },
+  {
+   "move": "REFLECT",
+   "lower_bound": 46,
+   "interpreter_frames": 82,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.439
+  },
+  {
+   "move": "PETAL_DANCE",
+   "lower_bound": 104,
+   "interpreter_frames": 179,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.419
+  },
+  {
+   "move": "REST",
+   "lower_bound": 47,
+   "interpreter_frames": 80,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.412
+  },
+  {
+   "move": "CROSS_CHOP",
+   "lower_bound": 48,
+   "interpreter_frames": 81,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.407
+  },
+  {
+   "move": "GRUDGE",
+   "lower_bound": 97,
+   "interpreter_frames": 162,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.401
+  },
+  {
+   "move": "STOMP",
+   "lower_bound": 27,
+   "interpreter_frames": 45,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.4
+  },
+  {
+   "move": "BLAST_BURN",
+   "lower_bound": 60,
+   "interpreter_frames": 100,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.4
+  },
+  {
+   "move": "WHIRLWIND",
+   "lower_bound": 50,
+   "interpreter_frames": 83,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.398
+  },
+  {
+   "move": "DYNAMIC_PUNCH",
+   "lower_bound": 50,
+   "interpreter_frames": 83,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.398
+  },
+  {
+   "move": "SWIFT",
+   "lower_bound": 41,
+   "interpreter_frames": 67,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.388
+  },
+  {
+   "move": "SWEET_KISS",
+   "lower_bound": 56,
+   "interpreter_frames": 89,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.371
+  },
+  {
+   "move": "LEAF_BLADE",
+   "lower_bound": 114,
+   "interpreter_frames": 179,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.363
+  },
+  {
+   "move": "KINESIS",
+   "lower_bound": 172,
+   "interpreter_frames": 269,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.361
+  },
+  {
+   "move": "FISSURE",
+   "lower_bound": 175,
+   "interpreter_frames": 272,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.357
+  },
+  {
+   "move": "THRASH",
+   "lower_bound": 66,
+   "interpreter_frames": 99,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.333
+  },
+  {
+   "move": "BULLET_SEED",
+   "lower_bound": 66,
+   "interpreter_frames": 99,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.333
+  },
+  {
+   "move": "FOLLOW_ME",
+   "lower_bound": 96,
+   "interpreter_frames": 143,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.329
+  },
+  {
+   "move": "STUN_SPORE",
+   "lower_bound": 74,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.308
+  },
+  {
+   "move": "SLEEP_POWDER",
+   "lower_bound": 74,
+   "interpreter_frames": 107,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.308
+  },
+  {
+   "move": "POISON_POWDER",
+   "lower_bound": 77,
+   "interpreter_frames": 110,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.3
+  },
+  {
+   "move": "WING_ATTACK",
+   "lower_bound": 51,
+   "interpreter_frames": 72,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.292
+  },
+  {
+   "move": "ACID",
+   "lower_bound": 82,
+   "interpreter_frames": 115,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.287
+  },
+  {
+   "move": "SANDSTORM",
+   "lower_bound": 93,
+   "interpreter_frames": 126,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.262
+  },
+  {
+   "move": "SWALLOW",
+   "lower_bound": 46,
+   "interpreter_frames": 62,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.258
+  },
+  {
+   "move": "HEAT_WAVE",
+   "lower_bound": 95,
+   "interpreter_frames": 128,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.258
+  },
+  {
+   "move": "BLIZZARD",
+   "lower_bound": 3,
+   "interpreter_frames": 4,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.25
+  },
+  {
+   "move": "HELPING_HAND",
+   "lower_bound": 62,
+   "interpreter_frames": 82,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.244
+  },
+  {
+   "move": "CONVERSION",
+   "lower_bound": 111,
+   "interpreter_frames": 146,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.24
+  },
+  {
+   "move": "TEETER_DANCE",
+   "lower_bound": 110,
+   "interpreter_frames": 143,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.231
+  },
+  {
+   "move": "TWINEEDLE",
+   "lower_bound": 31,
+   "interpreter_frames": 40,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.225
+  },
+  {
+   "move": "SOFT_BOILED",
+   "lower_bound": 212,
+   "interpreter_frames": 272,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.221
+  },
+  {
+   "move": "SLEEP_TALK",
+   "lower_bound": 117,
+   "interpreter_frames": 150,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.22
+  },
+  {
+   "move": "BONEMERANG",
+   "lower_bound": 47,
+   "interpreter_frames": 60,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.217
+  },
+  {
+   "move": "SURF",
+   "lower_bound": 26,
+   "interpreter_frames": 33,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.212
+  },
+  {
+   "move": "MUD_SPORT",
+   "lower_bound": 151,
+   "interpreter_frames": 184,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.179
+  },
+  {
+   "move": "KNOCK_OFF",
+   "lower_bound": 46,
+   "interpreter_frames": 55,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.164
+  },
+  {
+   "move": "PIN_MISSILE",
+   "lower_bound": 62,
+   "interpreter_frames": 73,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.151
+  },
+  {
+   "move": "ICICLE_SPEAR",
+   "lower_bound": 62,
+   "interpreter_frames": 73,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.151
+  },
+  {
+   "move": "INGRAIN",
+   "lower_bound": 124,
+   "interpreter_frames": 145,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.145
+  },
+  {
+   "move": "SUPERPOWER",
+   "lower_bound": 207,
+   "interpreter_frames": 242,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.145
+  },
+  {
+   "move": "MACH_PUNCH",
+   "lower_bound": 6,
+   "interpreter_frames": 7,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.143
+  },
+  {
+   "move": "EXTREME_SPEED",
+   "lower_bound": 6,
+   "interpreter_frames": 7,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.143
+  },
+  {
+   "move": "ICE_BALL",
+   "lower_bound": 6,
+   "interpreter_frames": 7,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.143
+  },
+  {
+   "move": "PERISH_SONG",
+   "lower_bound": 209,
+   "interpreter_frames": 242,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.136
+  },
+  {
+   "move": "FORESIGHT",
+   "lower_bound": 110,
+   "interpreter_frames": 127,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.134
+  },
+  {
+   "move": "TRICK",
+   "lower_bound": 172,
+   "interpreter_frames": 193,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.109
+  },
+  {
+   "move": "RAZOR_LEAF",
+   "lower_bound": 132,
+   "interpreter_frames": 148,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.108
+  },
+  {
+   "move": "AGILITY",
+   "lower_bound": 70,
+   "interpreter_frames": 74,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.054
+  },
+  {
+   "move": "DRAGON_DANCE",
+   "lower_bound": 80,
+   "interpreter_frames": 84,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.048
+  },
+  {
+   "move": "DOUBLE_TEAM",
+   "lower_bound": 128,
+   "interpreter_frames": 132,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.03
+  },
+  {
+   "move": "CONSTRICT",
+   "lower_bound": 53,
+   "interpreter_frames": 54,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.019
+  },
+  {
+   "move": "SPIT_UP",
+   "lower_bound": 65,
+   "interpreter_frames": 66,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.015
+  },
+  {
+   "move": "LOCK_ON",
+   "lower_bound": 125,
+   "interpreter_frames": 126,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.008
+  },
+  {
+   "move": "WATER_SPORT",
+   "lower_bound": 151,
+   "interpreter_frames": 152,
+   "has_waitforvisualfinish": false,
+   "model_share": 0.007
+  },
+  {
+   "move": "MEAN_LOOK",
+   "lower_bound": 157,
+   "interpreter_frames": 158,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.006
+  },
+  {
+   "move": "PSYCH_UP",
+   "lower_bound": 170,
+   "interpreter_frames": 171,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.006
+  },
+  {
+   "move": "MAGICAL_LEAF",
+   "lower_bound": 164,
+   "interpreter_frames": 165,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.006
+  },
+  {
+   "move": "CONVERSION_2",
+   "lower_bound": 152,
+   "interpreter_frames": 152,
+   "has_waitforvisualfinish": true,
+   "model_share": 0.0
+  }
+ ]
+}
