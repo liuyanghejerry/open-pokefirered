@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/firered-data",
     "crates/firered-app",
+    "tools/map_probe",
 ]
 
 [workspace.package]
