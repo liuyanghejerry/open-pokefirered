@@ -1,0 +1,39 @@
+load /tmp/refprobe/awake.ss1
+wait 30
+hold RIGHT 82
+hold UP 82
+hold LEFT 18
+wait 300
+shot /tmp/refprobe/m00_1f.png
+hold DOWN 18
+shot /tmp/refprobe/m1_0.png
+hold DOWN 18
+shot /tmp/refprobe/m1_1.png
+hold DOWN 18
+shot /tmp/refprobe/m1_2.png
+hold DOWN 18
+shot /tmp/refprobe/m1_3.png
+hold DOWN 18
+shot /tmp/refprobe/m1_4.png
+hold DOWN 18
+shot /tmp/refprobe/m1_5.png
+hold DOWN 18
+shot /tmp/refprobe/m1_6.png
+hold LEFT 18
+shot /tmp/refprobe/m2_0.png
+hold LEFT 18
+shot /tmp/refprobe/m2_1.png
+hold LEFT 18
+shot /tmp/refprobe/m2_2.png
+hold LEFT 18
+shot /tmp/refprobe/m2_3.png
+hold LEFT 18
+shot /tmp/refprobe/m2_4.png
+hold LEFT 18
+shot /tmp/refprobe/m2_5.png
+hold LEFT 18
+shot /tmp/refprobe/m2_6.png
+hold LEFT 18
+shot /tmp/refprobe/m2_7.png
+wait 300
+shot /tmp/refprobe/m3_end.png
