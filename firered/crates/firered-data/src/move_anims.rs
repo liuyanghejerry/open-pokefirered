@@ -64,6 +64,10 @@ pub struct MoveAnimsDb {
     pub meta: HashMap<String, serde_json::Value>,
     pub moves: HashMap<String, MoveEntry>,
     pub labels: HashMap<String, Vec<AnimCmd>>,
+    /// Per-move duration calibration (rom_net / plan, from the ROM capture
+    /// differential — assets/move_anim_calibration.json). Absence = 1.0.
+    #[serde(default)]
+    pub calibration: HashMap<String, f32>,
 }
 
 impl MoveAnimsDb {
@@ -80,6 +84,11 @@ impl MoveAnimsDb {
 
     pub fn label(&self, name: &str) -> Option<&[AnimCmd]> {
         self.labels.get(name).map(|v| v.as_slice())
+    }
+
+    /// Duration calibration ratio for a move (1.0 when uncalibrated).
+    pub fn calibration(&self, move_name: &str) -> f32 {
+        self.calibration.get(move_name).copied().unwrap_or(1.0).clamp(0.3, 3.0)
     }
 
     pub fn move_names(&self) -> Vec<&str> {
