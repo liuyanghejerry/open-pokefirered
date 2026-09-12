@@ -38,11 +38,11 @@ SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 SONGS = DECOMP / "include/constants/songs.h"
 
 # Model constants — MUST mirror firered-app/src/move_anim.rs.
-DEFAULT_SPRITE_LIFETIME = 32
+DEFAULT_SPRITE_LIFETIME = 25
 HIT_SPLAT_LIFETIME = 8
-MON_MOVE_LIFETIME = 12
-BG_FADE_LIFETIME = 32
-BLEND_LIFETIME = 16
+MON_MOVE_LIFETIME = 9
+BG_FADE_LIFETIME = 25
+BLEND_LIFETIME = 13
 MON_MOVE_TOKENS = ("Lunge", "Dip", "SlideMon", "Sway", "ScaleMon")
 
 

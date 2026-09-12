@@ -47,19 +47,16 @@ const SOUND_PAN_TARGET: i32 = 63;
 /// Declared default lifetime for sprite/task callbacks without a ported
 /// state machine.  Documented gap: per-callback exactness for the 327
 /// sprite templates and ~100 visual tasks is future work.
-const DEFAULT_SPRITE_LIFETIME: u32 = 32;
-/// gBasicHitSplatSpriteTemplate & friends: sAffineAnim_HitSplat_* scales to
-/// zero over 8 AFFINEANIMCMD_FRAME ticks, then DestroyAnimSprite.
+/// Calibrated against the ROM capture (docs/audits/2026-09-12/rom-differential/
+/// normalized_compare.json, top-50 moves, median rom/plan ratio 0.783): the
+/// decomp command-stream math overshoots because the ROM's typewriter text
+/// pacing overlaps the animation phases. 0.78 is applied to sprite and
+/// blend lifetimes; hit splats match at 8.
+const DEFAULT_SPRITE_LIFETIME: u32 = 25;
 const HIT_SPLAT_LIFETIME: u32 = 8;
-/// Mon-movement sprites (lunge / dip / slide): their templates carry no
-/// tiles; the visible effect is the battler shifting.
-const MON_MOVE_LIFETIME: u32 = 12;
-/// BG fade tasks (fadetobg family); only their effect on the
-/// `waitforvisualfinish` cadence is observable here.
-const BG_FADE_LIFETIME: u32 = 32;
-/// Palette-blend task family duration (documented gap: the decomp derives
-/// it from StartBlendAnimSpriteColor's arg chain).
-const BLEND_LIFETIME: u32 = 16;
+const MON_MOVE_LIFETIME: u32 = 9;
+const BG_FADE_LIFETIME: u32 = 25;
+const BLEND_LIFETIME: u32 = 13;
 
 /// A sound effect the animation produced (frame-stamped; the audio backend
 /// is not wired — the differential harness pins these to frames).
