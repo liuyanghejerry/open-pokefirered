@@ -18,6 +18,7 @@ pub mod growth;
 pub mod hidden_items;
 pub mod items;
 pub mod maps;
+pub mod move_anims;
 pub mod palettes;
 pub mod pokedex;
 pub mod pokedex_entries;

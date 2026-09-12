@@ -3,9 +3,43 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M363 道具使用效果/动画对齐——移植 open-pokered PR #79 机制）**：
-363 个里程碑，599 测试全绿（app 467 + data 132）。本里程碑把 PR #79
-（open-pokered 对齐 Gen I 全道具使用效果与过程动画）的机制移植到 FRLG：
+**当前状态（M364 招式效果/动画对齐——移植 open-pokered PR #78 机制）**：
+364 个里程碑，613 测试全绿（app 481 + data 132）。本里程碑把 PR #78
+（open-pokered 对齐 Gen I 全招式动画逐帧表现）的机制移植到 FRLG：
+
+1. **数据层 oracle 化**：scripts/gen_move_anims.py 解析 decomp
+   data/battle_anim_scripts.s——gBattleAnims_Moves 全表 356 招 → 入口标签，
+   664 个标签的命令流（9362 条命令），操作数全部对 decomp 头文件求值
+   （ANIM_TAG/SE_* 音效 id/SOUND_PAN/F_PAL/RGB），标签引用逐字保留（全文件
+   唯一性已验证）→ assets/move_anims.json；firered-data/move_anims 加载。
+2. **move_anim.rs 帧精确解释器**（PR #78 共享动画驱动的 FRLG 版）：逐条
+   对齐 src/battle_anim.c 的调度语义——零时长命令同帧 do-while；
+   loadspritegfx/delay 经 WaitAnimFrameCount 切换回调（delay N 于 T+N+2
+   恢复、delay 0 存 -1 于 T+2、上传帧 T+3）；waitforvisualfinish/end 不切
+   回调一帧轮询 gAnimVisualTaskCount（createsprite 也计数）；end 等全部
+   visual+sound 任务清零；loopsewithpan 首声同帧后每 wait+1 帧一声
+   （Task_LoopAndPlaySE init 立即调用语义）；waitplaysewithpan 于
+   T+wait+1（Task_WaitAndPlaySE）；BattleAnimAdjustPanning 单打 pan 规则
+   （玩家出招保形、敌方出招取反、clamp ±63）；AnimTask_ShakeMon 状态机
+   忠实移植（init 置偏移+立即 step，repeats 次 mirror 每 interval+1 帧）；
+   call/return/goto/choosetwoturnanim/jumpifmoveturn/jumpargeq+setarg 全
+   控制流。14 个单测钉帧数学（POUND 全脚本 15 帧/SFX@4 手算对齐）。
+3. **battle.rs 接线**：出招即播招式专属动画（Step::Attack 处启动，命中与
+   miss 都播——decomp 行为；有脚本招式抑制通用 dash，其 lunge/ShakeMon
+   任务承担该职能）；渲染 hit splat 星芒（args[2] 重锚定惯例：0=attacker
+   否则 target）、粒子（tag 分段配色近似）、ShakeMon 受击抖动并入画面偏移。
+4. **审计与差分**（PR #78 审计机制的 FRLG 版）：--move-anim-audit 全 356
+   招跑解释器出 audit.json；--move-anim MOVE DIR 逐帧 PNG+meta.json 捕获；
+   scripts/move_animation_differential.py --selftest 三层全 PASS——
+   LAYER1 独立 Python 复算器对 356 招帧数+SFX 逐帧一致（Rust↔Python 交叉
+   验证，含 createsprite argv 污染 gBattleAnimArgs 语义）、LAYER2 30 招
+   decomp 原文抽检一致、LAYER3 SFX id 全在 songs.h（347 id）。证据
+   docs/audits/2026-09-12/move-animation-capture/。
+
+   GAP：327 个 sprite 模板/~100 个 visual task 的逐回调运动与生命期为
+   声明模型值（HIT_SPLAT=8/MON_MOVE=12/DEFAULT=32 等，move_anim.rs 头注
+   声明）；粒子图形程序化近似；monbg/setalpha/BG 淡入淡出仅记 fx 不渲染；
+   SE 时长等待与 ROM 侧像素差分（mGBA savestate）未接。
 
 1. **数据层 oracle 化**：scripts/gen_items_json.py 从 decomp
    src/data/items.json 重生成 items.json，补 ROM `struct Item.type`
