@@ -237,6 +237,6 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 - "FRLG 无种植/无 RTC/无索道/无 battle tower 内容/Gen3 遗传 3 条 IV"等易错点均经反编译源码直接核实，不再以印象为准。
 - 本文档为纯审计产物；后续每补齐一项，建议在对应域表格打勾并在 PROGRESS 记轮次。
 
-**M365 像素步进差分补充**：RIGHT 68 帧 = x 像素 +32，140 个候选（含 020012B1-020016FB sprite 结构数组区——gSprites 就在此），下轮按 0x44 间隔找主角 sprite 条目读 x/y 像素即可 teleport/闭环出门。
+****M365 走图突破（walk_to_rival2.lua 最新）**：选球交互成功——wt02 出现 "I see! BULBASAUR is your choice" 确认对白（走位 UP 1+RIGHT 2 后 A 触发，claim 的是左侧妙蛙种子）。YES+昵称 NO 后 250 轮 tap 推进中画面维持 Lab（dark 839 恒定）——rival 剧情推进轮次仍不足或卡在 rival 战前的特定事件页，battle_anchor.ss1 已存当前状态。M365 像素步进差分补充**：RIGHT 68 帧 = x 像素 +32，140 个候选（含 020012B1-020016FB sprite 结构数组区——gSprites 就在此），下轮按 0x44 间隔找主角 sprite 条目读 x/y 像素即可 teleport/闭环出门。
 
 **M365 sprite 标定补记**：gSprites[0] 假设地址 0x020206E0 否证（0x44 结构 diff 与主角移动不符），gSprites 真实地址需 GHIDRA RE。
