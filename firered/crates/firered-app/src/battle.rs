@@ -243,6 +243,59 @@ const OPPONENT_BOX: (i32, i32) = (12, 14);
 /// and HP bar).
 const PLAYER_BOX: (i32, i32) = (126, 73);
 
+/// `gSineTable` (src/trig.c): Q8.8 sin values for `Sin(index, amplitude)`.
+const SINE_TABLE: [i16; 256] = [
+       0,    6,   12,   18,   25,   31,   37,   43,
+      49,   56,   62,   68,   74,   80,   86,   92,
+      97,  103,  109,  115,  120,  126,  131,  136,
+     142,  147,  152,  157,  162,  167,  171,  176,
+     181,  185,  189,  193,  197,  201,  205,  209,
+     212,  216,  219,  222,  225,  228,  231,  234,
+     236,  238,  241,  243,  244,  246,  248,  249,
+     251,  252,  253,  254,  254,  255,  255,  255,
+     256,  255,  255,  255,  254,  254,  253,  252,
+     251,  249,  248,  246,  244,  243,  241,  238,
+     236,  234,  231,  228,  225,  222,  219,  216,
+     212,  209,  205,  201,  197,  193,  189,  185,
+     181,  176,  171,  167,  162,  157,  152,  147,
+     142,  136,  131,  126,  120,  115,  109,  103,
+      97,   92,   86,   80,   74,   68,   62,   56,
+      49,   43,   37,   31,   25,   18,   12,    6,
+       0,   -6,  -12,  -18,  -25,  -31,  -37,  -43,
+     -49,  -56,  -62,  -68,  -74,  -80,  -86,  -92,
+     -97, -103, -109, -115, -120, -126, -131, -136,
+    -142, -147, -152, -157, -162, -167, -171, -176,
+    -181, -185, -189, -193, -197, -201, -205, -209,
+    -212, -216, -219, -222, -225, -228, -231, -234,
+    -236, -238, -241, -243, -244, -246, -248, -249,
+    -251, -252, -253, -254, -254, -255, -255, -255,
+    -256, -255, -255, -255, -254, -254, -253, -252,
+    -251, -249, -248, -246, -244, -243, -241, -238,
+    -236, -234, -231, -228, -225, -222, -219, -216,
+    -212, -209, -205, -201, -197, -193, -189, -185,
+    -181, -176, -171, -167, -162, -157, -152, -147,
+    -142, -136, -131, -126, -120, -115, -109, -103,
+     -97,  -92,  -86,  -80,  -74,  -68,  -62,  -56,
+     -49,  -43,  -37,  -31,  -25,  -18,  -12,   -6,
+];
+
+/// The ROM's `Sin(index, amplitude)` (trig.c:514): `amplitude * sin(index*pi/128)`
+/// in Q8.8, shifted back down.
+fn sin_scaled(index: u8, amplitude: i32) -> i32 {
+    (SINE_TABLE[index as usize] as i32 * amplitude) >> 8
+}
+
+/// The player's-side bounce (battle_main.c DoBounceEffect, driven from
+/// HandleInputChooseAction while the action menu is up): both the healthbox
+/// and the mon sprite ride a sine with `sDelta = 7` and amplitude 1, the mon's
+/// index starting at 192 (`-1`, so its first frame is the base position) and
+/// the box's at 128 (`0`, so it starts one pixel down). `y2 = Sin(index, 1) + 1`
+/// — a 1-px bob with a 256/7-frame period.
+fn bounce_index(t: u32, is_mon: bool) -> i32 {
+    let start = if is_mon { 192 } else { 128 };
+    (start + 7 * t as i32).rem_euclid(256)
+}
+
 /// How far a healthbox is pushed off-screen before its send-out. The ROM
 /// creates the boxes invisible and only shows them with the send-out
 /// (`SetHealthboxSpriteVisible`); this port has no per-sprite visibility, so it
@@ -558,6 +611,10 @@ pub struct Battle {
     /// while the intro message holds the boxes off-screen, then 0..23 for the
     /// 115-px slide at 5 px/frame.
     pub box_entry: Option<u32>,
+    /// Frames since the player's action menu opened — the bounce's sine clock
+    /// (DoBounceEffect BOUNCE_HEALTHBOX/BOUNCE_MON from HandleInputChooseAction);
+    /// None while the player's side is not bouncing.
+    pub bounce_t: Option<u32>,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
@@ -960,6 +1017,7 @@ impl Battle {
             sfx_log: Vec::new(),
             party_tray: None,
             box_entry: None,
+            bounce_t: None,
             frame: 0,
             hit_anim: None,
             dash_anim: None,
@@ -1342,6 +1400,22 @@ impl Battle {
         if let Some(t) = &mut self.box_entry {
             *t = (*t + 1).min(24);
         }
+        // The player's-side bounce runs while a menu is up (the ROM stops it
+        // with EndBounceEffect when the action is committed).
+        if self.bounce_t.is_some()
+            && !matches!(
+                self.phase,
+                BattlePhase::Menu
+                    | BattlePhase::MoveSelect
+                    | BattlePhase::BagMenu
+                    | BattlePhase::SwitchMenu
+            )
+        {
+            self.bounce_t = None;
+        }
+        if let Some(t) = &mut self.bounce_t {
+            *t += 1;
+        }
 
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
@@ -1379,6 +1453,9 @@ impl Battle {
                         tray.hide();
                     }
                     self.box_entry = Some(0);
+                    // The action menu's input handler starts the bounce
+                    // (HandleInputChooseAction).
+                    self.bounce_t = Some(0);
                     self.prompt();
                     self.apply_intimidate();
                     self.phase = BattlePhase::Menu;
@@ -6625,6 +6702,19 @@ impl Battle {
         }
     }
 
+    /// The player's-side bounce offset (DoBounceEffect: delta 7, amplitude 1).
+    /// Both sprites ride `y2 = Sin(index, 1) + 1` — 0, 1 or 2 — and the art's
+    /// calibrated position (docs/regression-m403) is the `y2 = 1` phase, so
+    /// the offset to draw with is `y2 - 1`. With no bounce running (the menu
+    /// closed, EndBounceEffect) the ROM pins `y2 = 0`, i.e. one pixel up.
+    fn bounce_off(&self, is_mon: bool) -> i32 {
+        let y2 = match self.bounce_t {
+            None => 0,
+            Some(t) => sin_scaled(bounce_index(t, is_mon) as u8, 1) + 1,
+        };
+        y2 - 1
+    }
+
     /// FRLG-style battle screen: enemy top-left / player bottom-right panels,
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
@@ -6835,6 +6925,7 @@ impl Battle {
         } else {
             icons.back_for(&self.player.species, self.player.personality)
         };
+        let player_bob = self.bounce_off(true);
         if let Some(back) = back {
             for y in 0..64i32 {
                 for x in 0..64i32 {
@@ -6843,7 +6934,7 @@ impl Battle {
                     if px[3] != 0 {
                         fb.set_pixel(
                             (player_ox + x - player_dash_x) as u32,
-                            (player_oy + y) as u32,
+                            (player_oy + y + player_bob) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -6858,7 +6949,7 @@ impl Battle {
                     if px[3] != 0 {
                         fb.set_pixel(
                             (player_ox + 8 + x - player_dash_x) as u32,
-                            (player_oy + y) as u32,
+                            (player_oy + y + player_bob) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -6955,10 +7046,10 @@ impl Battle {
         // from the left, the player's from the right.
         let enemy_dx = self.box_slide_dx(true);
         let player_dx = self.box_slide_dx(false);
-        // The player's box sits one pixel higher while the FIGHT list is open
-        // (the ROM's move-list frame has the whole box — art, nickname, bars —
-        // one row above its action-menu position; docs/regression-m402).
-        let player_box_y = PLAYER_BOX.1 - i32::from(matches!(self.phase, BattlePhase::MoveSelect));
+        // The player's box rides the action menu's bounce (docs/regression-m402
+        // saw it as a static one-row difference between the two oracle frames;
+        // it is the same sine the mon sprite rides).
+        let player_box_y = PLAYER_BOX.1 + self.bounce_off(false);
         blit_rgba(
             fb,
             firered_data::battle_bg::healthbox_opponent(),
@@ -14171,6 +14262,55 @@ mod tests {
             b.update(&d, &c, &idle);
         }
         assert!(b.party_tray.is_none(), "the tray is dropped after the fade");
+    }
+
+    /// M410: the player's side bounces while a menu is up — the ROM's
+    /// HandleInputChooseAction calls `DoBounceEffect(..., BOUNCE_HEALTHBOX/
+    /// BOUNCE_MON, 7, 1)` every frame, so the healthbox and the mon ride
+    /// `y2 = Sin(index, 1) + 1` (the mon's index starts at 192, the box's at
+    /// 128, +7 per frame). The oracle's action-menu frame is 60 frames in:
+    /// both sit at the calibrated phase, which is why that scene matches.
+    #[test]
+    fn player_side_bounce_follows_do_bounce_effect() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        // Before the menu: the ROM pins y2 = 0 (EndBounceEffect).
+        assert_eq!(b.bounce_off(true), -1);
+        assert_eq!(b.bounce_off(false), -1);
+
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert!(matches!(b.phase, BattlePhase::Menu));
+        assert_eq!(b.bounce_t, Some(0), "the action menu starts the bounce");
+        // First frame: the mon's index 192 is -1 (y2 0), the box's 128 is 0 (y2 1).
+        assert_eq!(b.bounce_off(true), -1);
+        assert_eq!(b.bounce_off(false), 0);
+
+        let mut idle = InputState::new();
+        for _ in 0..60 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(b.bounce_off(true), 0, "the mon at the calibrated phase");
+        assert_eq!(b.bounce_off(false), 0, "the box at the calibrated phase");
+        // Half a sine cycle later both have swung to the low phase.
+        for _ in 0..18 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(b.bounce_off(true), -1);
+        assert_eq!(b.bounce_off(false), -1);
+
+        // Committing an action ends the bounce (EndBounceEffect).
+        b.phase = BattlePhase::Resolving { t: 0 };
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert_eq!(b.bounce_t, None);
+        assert_eq!(b.bounce_off(true), -1);
     }
 
     /// M408: the healthboxes slide in with the send-out

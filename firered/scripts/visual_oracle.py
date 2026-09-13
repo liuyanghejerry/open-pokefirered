@@ -503,9 +503,13 @@ def rust_scenes(work, shots, scenes):
             g.step(30)
             g.tap("a")               # intro -> menu (the ROM's settled frame)
             # The battle-start party tray fades out when the intro clears
-            # (32 frames, battle_interface.c Task_HidePartyStatusSummary) —
-            # the ROM's own frame here has no tray, so wait the fade out.
-            g.step(40)
+            # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
+            # the player's side starts bouncing (DoBounceEffect from the action
+            # menu's input handler: the healthbox and mon ride a 256/7-frame
+            # sine). The ROM's own frame here is 60 frames after the menu
+            # opened, so land the same phase (a tap costs 13 frames, the
+            # bounce starting on the first one).
+            g.step(48)
             st = g.st()
             require(st["battle"]["phase"] == "menu",
                     f"rust battle not on the menu: {st['battle']['phase']}")
@@ -519,7 +523,11 @@ def rust_scenes(work, shots, scenes):
                 # ROM's own wait — the HP/EXP bars animate for a while after
                 # the menu opens, so a shorter wait compares different phases.
                 g.tap("a")
-                g.step(90)
+                # The ROM's move-list frame is 94 frames past its action-menu
+                # one (hold A 4 + wait 90); our tap already spent 13. The
+                # extra +4 lands the bounce's phase in the window that matches
+                # the ROM's frame (docs/regression-m410).
+                g.step(85)
                 png = shots / "ours_battle_moves.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs["battle_moves"] = png
