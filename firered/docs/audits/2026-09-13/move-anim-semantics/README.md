@@ -111,3 +111,29 @@ top50（48/50 量到，`anim_len_top50.txt`）：中位差 +16，±10 内 11 招
   BlendBattleAnimPal 公式、即时任务）。
 - `content_regression.py`：6/6 PASS。
 - headless 渲染 sanity：`--move-anim EMBER` 71 帧正常产出。
+
+## M367 续：视觉表现层追齐（真实图块渲染）
+
+- **提取管线** `scripts/gen_move_anim_sprites.py`：从 pret 检出解析
+  `src/data/battle_anim.h` 的 `gBattleAnimPicTable`（tag 序表）与
+  SpriteTemplate（tileTag/oam 尺寸/动画表），图形源用
+  `graphics/battle_anims/sprites/*.png`（16 色索引；整图或 `_0/_1` 分片
+  皆支持，按 8×8 图块线性重排）。产物：
+  `assets/move_anim_gfx.bin`（178 tag、424KB 线性图块）+
+  `assets/move_anim_sprites.json`（每模板 OAM 尺寸 + 动画变体帧表）。
+  覆盖 312/321 在用模板；缺的 9 个是 tag=0 的无图形工具 sprite
+  （blend/mon-move/地形摇动类）。
+- **渲染**：`firered-data::move_anim_gfx`（include_bytes/include_str，
+  icons.rs 同款）；`battle.rs` 与 `--move-anim` 捕获渲染器共用
+  `draw_anim_sprite`——按模板查表取真图块，动画帧按 age 在变体帧表
+  上推进（循环表回绕、非循环表钳制末帧），支持 hFlip/vFlip，色 0 透明；
+  无表模板回退色点。命中星不再手绘，用 ANIM_TAG_IMPACT 真图。
+- **MonMove 位移**：`MoveAnim::mon_sprite_offsets()`——Lunge/Dip 步进机
+  现在跟踪 decomp `x2/y2` 位移（`TranslateSpriteLinearById`：vel=args[1]，
+  敌方攻击者取负；Dip 按 args[2] 选边），battle.rs 并入 mon 绘制偏移。
+  TACKLE 验证：蓝锚点 +16px 冲出、回位，节奏与真机一致。
+- **对比图更新**（同目录 compare_*.png）：FIRE_PUNCH t=20 螺旋火、
+  t=40 命中星+火、t=60 火焰爆发——右列已是 ROM 提取的真图块；POUND
+  的星形命中特效与真机同图。残余差异：ROM 的多精灵散布定位（锚点
+  坐标系近似）、affine 旋转/缩放、FistFoot 等多变体模板的变体选择
+  （现固定用变体 0）、第一段螺旋门槛仍早约 20 帧（未移植机器挂账）。

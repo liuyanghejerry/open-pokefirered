@@ -239,18 +239,20 @@ fn run_move_anim_capture(move_name: &str, dir: &PathBuf) {
         draw_capture_anchor(&mut fb, 200, 44, Rgba::rgb(0x90, 0xB0, 0x68));
         draw_capture_anchor(&mut fb, 64, 118, Rgba::rgb(0x68, 0x90, 0xB0));
         let (edx, edy, pdx, pdy) = anim.mon_shake();
+        let (ldx, ldy, lpdx, lpdy) = anim.mon_sprite_offsets();
         draw_capture_anchor(
             &mut fb,
-            (200 + edx) as usize,
-            (44 + edy) as usize,
+            (200 + edx + ldx) as usize,
+            (44 + edy + ldy) as usize,
             Rgba::rgb(0x78, 0x98, 0x50),
         );
         draw_capture_anchor(
             &mut fb,
-            (64 + pdx) as usize,
-            (118 + pdy) as usize,
+            (64 + pdx + lpdx) as usize,
+            (118 + pdy + lpdy) as usize,
             Rgba::rgb(0x50, 0x78, 0x98),
         );
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
         for sp in anim.sprites() {
             let side = sp.anchor_override.unwrap_or(sp.side);
             let (cx, cy): (i32, i32) = if side as i32 == crate::move_anim::ANIM_TARGET {
@@ -260,21 +262,23 @@ fn run_move_anim_capture(move_name: &str, dir: &PathBuf) {
             };
             let (x, y) = (cx + sp.x as i32, cy + sp.y as i32);
             match sp.kind {
-                crate::move_anim::SpriteKind::HitSplat => draw_capture_splat(&mut fb, x, y),
-                crate::move_anim::SpriteKind::Particle => {
-                    let c = Rgba::rgb(
-                        (sp.tag as u8).wrapping_mul(37).max(0x60),
-                        (sp.tag as u8).wrapping_mul(73).max(0x50),
-                        (sp.tag as u8).wrapping_mul(101).max(0x50),
-                    );
-                    for dy in -1i32..=1 {
-                        for dx in -1i32..=1 {
-                            if dx.abs() + dy.abs() <= 1 {
-                                let (px, py) = (x + dx, y + dy);
-                                if (0..GBA_SCREEN_WIDTH as i32).contains(&px)
-                                    && (0..GBA_SCREEN_HEIGHT as i32).contains(&py)
-                                {
-                                    fb.set_pixel(px as u32, py as u32, c);
+                crate::move_anim::SpriteKind::HitSplat
+                | crate::move_anim::SpriteKind::Particle => {
+                    if !crate::battle::draw_anim_sprite(&mut fb, gfx, sp, x, y) {
+                        let c = Rgba::rgb(
+                            (sp.tag as u8).wrapping_mul(37).max(0x60),
+                            (sp.tag as u8).wrapping_mul(73).max(0x50),
+                            (sp.tag as u8).wrapping_mul(101).max(0x50),
+                        );
+                        for dy in -1i32..=1 {
+                            for dx in -1i32..=1 {
+                                if dx.abs() + dy.abs() <= 1 {
+                                    let (px, py) = (x + dx, y + dy);
+                                    if (0..GBA_SCREEN_WIDTH as i32).contains(&px)
+                                        && (0..GBA_SCREEN_HEIGHT as i32).contains(&py)
+                                    {
+                                        fb.set_pixel(px as u32, py as u32, c);
+                                    }
                                 }
                             }
                         }
@@ -319,20 +323,6 @@ fn draw_capture_anchor(
     for dy in -16i32..=15 {
         for dx in -16i32..=15 {
             let (px, py) = (cx as i32 + dx, cy as i32 + dy);
-            if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, c);
-            }
-        }
-    }
-}
-
-fn draw_capture_splat(fb: &mut FrameBuffer, x: i32, y: i32) {
-    let core = Rgba::rgb(0xF8, 0xF8, 0xF8);
-    let edge = Rgba::rgb(0xF8, 0xB0, 0x40);
-    for r in 0..6i32 {
-        for (dx, dy) in [(r, 0), (-r, 0), (0, r), (0, -r)] {
-            let c = if r < 2 { core } else { edge };
-            let (px, py) = (x + dx, y + dy);
             if (0..GBA_SCREEN_WIDTH as i32).contains(&px) && (0..GBA_SCREEN_HEIGHT as i32).contains(&py) {
                 fb.set_pixel(px as u32, py as u32, c);
             }

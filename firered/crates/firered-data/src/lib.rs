@@ -19,6 +19,7 @@ pub mod hidden_items;
 pub mod items;
 pub mod maps;
 pub mod move_anims;
+pub mod move_anim_gfx;
 pub mod palettes;
 pub mod pokedex;
 pub mod pokedex_entries;

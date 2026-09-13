@@ -6254,13 +6254,19 @@ impl Battle {
                 }
                 _ => (0, 0, 0, 0),
             };
-        // Move-script ShakeMon tasks add their own amp (move_anim.rs).
+        // Move-script ShakeMon tasks add their own amp (move_anim.rs);
+        // Lunge/Dip sprites displace the attacking/anchor mon itself.
         if let Some(ma) = &self.move_anim {
             let (edx, edy, pdx, pdy) = ma.mon_shake();
             enemy_shake_x += edx;
             enemy_shake_y += edy;
             player_shake_x += pdx;
             player_shake_y += pdy;
+            let (ldx, ldy, lpdx, lpdy) = ma.mon_sprite_offsets();
+            enemy_shake_x += ldx;
+            enemy_shake_y += ldy;
+            player_shake_x += lpdx;
+            player_shake_y += lpdy;
         }
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
@@ -6337,10 +6343,13 @@ impl Battle {
             }
         }
 
-        // Move-animation sprites (createsprite): hit splats and particles,
-        // anchored to the attacker/target battler positions.
+        // Move-animation sprites (createsprite): real tile graphics from
+        // the ROM's animation sheets (M367), keyed by the sprite template.
+        // Templates without a sheet (tag-0 utility sprites) fall back to
+        // the mote; mon-move sprites render as battler displacement.
         if let Some(ma) = &self.move_anim {
             let attacker_is_player = !ma.enemy_is_attacker();
+            let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
             for sp in ma.sprites() {
                 // Re-anchoring templates (hit splats) override their side
                 // from args[2]; others anchor to the createsprite side.
@@ -6355,18 +6364,19 @@ impl Battle {
                     + sp.y as i32
                     + if anchor_player { player_shake_y } else { enemy_shake_y };
                 match sp.kind {
-                    crate::move_anim::SpriteKind::HitSplat => {
-                        draw_hit_splat(fb, x, y);
-                    }
-                    crate::move_anim::SpriteKind::Particle => {
-                        let c = move_anim_tag_color(sp.tag);
-                        for dy in -1i32..=1 {
-                            for dx in -1i32..=1 {
-                                if dx.abs() + dy.abs() <= 1 {
-                                    let (px, py) = (x + dx, y + dy);
-                                    if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py)
-                                    {
-                                        fb.set_pixel(px as u32, py as u32, c);
+                    crate::move_anim::SpriteKind::HitSplat
+                    | crate::move_anim::SpriteKind::Particle => {
+                        if !draw_anim_sprite(fb, gfx, sp, x, y) {
+                            let c = move_anim_tag_color(sp.tag);
+                            for dy in -1i32..=1 {
+                                for dx in -1i32..=1 {
+                                    if dx.abs() + dy.abs() <= 1 {
+                                        let (px, py) = (x + dx, y + dy);
+                                        if (0..SCREEN_W).contains(&px)
+                                            && (0..SCREEN_H).contains(&py)
+                                        {
+                                            fb.set_pixel(px as u32, py as u32, c);
+                                        }
                                     }
                                 }
                             }
@@ -12204,18 +12214,69 @@ mod tests {
 
 /// 12px four-point star burst for the hit-splat sprites (gBasicHitSplat*
 /// family render as a white flash on the victim in the decomp).
-fn draw_hit_splat(fb: &mut FrameBuffer, x: i32, y: i32) {
-    let core = Rgba::rgb(0xF8, 0xF8, 0xF8);
-    let edge = Rgba::rgb(0xF8, 0xB0, 0x40);
-    for r in 0..6 {
-        for (dx, dy) in [(r, 0), (-r, 0), (0, r), (0, -r)] {
-            let c = if r < 2 { core } else { edge };
-            let (px, py) = (x + dx, y + dy);
+/// Draw an AnimSprite's real sheet graphics (decomp anim variant 0, frame
+/// picked by age, hFlip/vFlip per frame).  Returns false when the template
+/// has no sheet so the caller can fall back to the mote.
+pub(crate) fn draw_anim_sprite(
+    fb: &mut FrameBuffer,
+    gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
+    sp: &crate::move_anim::AnimSprite,
+    x: i32,
+    y: i32,
+) -> bool {
+    let Some(tg) = gfx.template(&sp.template) else {
+        return false;
+    };
+    let Some(frames) = tg.variants.first() else {
+        return false;
+    };
+    if frames.is_empty() {
+        return false;
+    }
+    // Walk the frame list by age; looped tables wrap, others clamp on the
+    // last frame (the sprite is destroyed by its own callback anyway).
+    let mut t = sp.age as i32;
+    let total: i32 = frames.iter().map(|f| f.dur.max(0)).sum();
+    if tg.loops && total > 0 {
+        t %= total;
+    }
+    let mut acc = 0i32;
+    let mut frame = &frames[frames.len() - 1];
+    for f in frames {
+        if t < acc + f.dur.max(0) {
+            frame = f;
+            break;
+        }
+        acc += f.dur.max(0);
+    }
+    let Some(pal) = gfx.palette(&tg.tag) else {
+        return false;
+    };
+    let (w, h) = (tg.w as i32, tg.h as i32);
+    let tw = tg.w / 8;
+    let (left, top) = (x - w / 2, y - h / 2);
+    for ry in 0..h {
+        for rx in 0..w {
+            let sx = if frame.hf { w - 1 - rx } else { rx };
+            let sy = if frame.vf { h - 1 - ry } else { ry };
+            let tile = (frame.off + (sy / 8) * tw as i32 + sx / 8) as usize;
+            let Some(tdata) = gfx.tile(&tg.tag, tile) else {
+                continue;
+            };
+            let idx = tdata[((sy % 8) * 8 + (sx % 8)) as usize] as usize;
+            if idx == 0 {
+                continue;
+            }
+            let Some(c) = pal.get(idx) else {
+                continue;
+            };
+            let (px, py) = (left + rx, top + ry);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, c);
+                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
             }
         }
     }
+    true
 }
 
 /// Particle colour keyed by the loadspritegfx tag.  Exact per-tag palettes
