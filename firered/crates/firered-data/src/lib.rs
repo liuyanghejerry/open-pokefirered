@@ -59,7 +59,7 @@ pub use font::{GameText, LatinFont, SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
 pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;
-pub use pokedex::{Mon, MoveData, Pokedex, SpeciesData};
+pub use pokedex::{gender_of, gender_ratio, Gender, Mon, MoveData, Pokedex, SpeciesData};
 pub use prizes::{PrizeEntry, PrizeTables};
 pub use pokedex_entries::{DexEntries, DexEntryText};
 pub use footprints::{Footprints, FOOTPRINT_BYTES, FOOTPRINT_H, FOOTPRINT_W};

@@ -6496,3 +6496,22 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       空槽显示美术自带槽底；本项目整条覆盖 → 约 300px）、菜单/我框剩余字形亚像素差
   - [x] 回归：cargo test 522+150 全绿；内容回归 11/11；playthrough m01–m05；
     三室外场景 0px、校准 3/3；证据 docs/regression-m385/
+
+## 里程碑（第三百八十六轮：经验条落点 + 性别符号——差距 3.55% → **2.77%**）
+
+- [x] 386. 两项收尾：EXP 条 1px 落点；宝可梦性别与血条框性别符号
+  - [x] **EXP 条**：美术随血条框一起下移了 1px，EXP 条却仍画在旧 y（104）→
+      与元素条逐行对照后改为 **105**（元素 tile 行序：tan/dark-green/sage/…），
+      该行区从 ~300px 差异直接归零
+  - [x] **性别**（原作 `GetGenderFromSpeciesAndPersonality`，pokemon.c:2733）：
+      新增 `firered_data::pokedex::{gender_of, gender_ratio, Gender}`（比值 0/254/255
+      固定、其余看 personality 低字节），并带缓存表（绘制路径不能每帧 parse 图鉴）
+  - [x] **血条框性别符号**（`UpdateNickInHealthbox`）：昵称后追加
+      `CHAR_MALE/CHAR_FEMALE`（0xB5/0xB6，include/characters.h），Nidoran-F/M
+      按原作抑制；新增 `SmallFont::text_width` 定位与 `draw_glyph_small` 绘制单字形
+  - [x] 复测：3.5547% → 2.8203% → **2.7734%（1065px）**；背景与精灵仍 **0 差**、
+      消息框 **0 差**
+  - [x] 测试 +1（性别推导：Nidoran 固定值 / 磁怪无性别 / 喷火龙看低字节）；data 151 全绿
+  - [x] 遗留：性别符号字形来自 `latin_{male,female}` 专用字体（本项目用 FONT_SMALL
+      的 0xB5/0xB6，略宽 2-3px）；剩余 ~1000px 为菜单与我框的字形亚像素差
+  - [x] 回归：cargo test 522+151；内容回归 11/11；playthrough m01–m05；证据 docs/regression-m386/

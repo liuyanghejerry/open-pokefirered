@@ -90,6 +90,14 @@ impl SmallFont {
         (b >> ((3 - (gx % 4)) * 2)) & 3
     }
 
+    /// Total advance of `s` in this font (sum of the glyph widths, matching
+    /// the battle windows' letterSpacing 0).
+    pub fn text_width(s: &str) -> i32 {
+        s.chars()
+            .map(|c| Self::code_char(c).map(|code| Self::width(code) as i32).unwrap_or(6))
+            .sum()
+    }
+
     /// The glyph's ink bounds (width, height).
     pub fn ink_bounds(code: u16) -> (usize, usize) {
         let (mut w, mut h) = (0, 0);
