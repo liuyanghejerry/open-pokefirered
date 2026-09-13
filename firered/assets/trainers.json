@@ -15,7 +15,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "AQUA_GRUNT_M",
@@ -33,7 +34,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "AQUA_GRUNT_F",
@@ -51,7 +53,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_AROMA_LADY",
@@ -69,7 +72,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_RUIN_MANIAC",
@@ -87,7 +91,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "INTERVIEWER",
@@ -105,7 +110,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "RS_TUBER_F",
@@ -123,7 +129,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_TUBER_M",
@@ -141,7 +148,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_COOLTRAINER_M",
@@ -159,7 +167,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_COOLTRAINER_F",
@@ -177,7 +186,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HEX_MANIAC",
@@ -195,7 +205,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_LADY",
@@ -213,7 +224,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_BEAUTY",
@@ -231,7 +243,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RICH_BOY",
@@ -249,7 +262,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_POKEMANIAC",
@@ -267,7 +281,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_SWIMMER_M",
@@ -285,7 +300,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_BLACK_BELT",
@@ -303,7 +319,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GUITARIST",
@@ -321,7 +338,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "KINDLER",
@@ -339,7 +357,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_CAMPER",
@@ -357,7 +376,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_MANIAC",
@@ -375,7 +395,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PSYCHIC_M",
@@ -393,7 +414,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PSYCHIC_F",
@@ -411,7 +433,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_GENTLEMAN",
@@ -429,7 +452,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_SIDNEY",
@@ -447,7 +471,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_PHOEBE",
@@ -465,7 +490,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_ROXANNE",
@@ -483,7 +509,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_BRAWLY",
@@ -501,7 +528,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_TATE_LIZA",
@@ -519,7 +547,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SCHOOL_KID_M",
@@ -537,7 +566,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCHOOL_KID_F",
@@ -555,7 +585,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SR_AND_JR",
@@ -573,7 +604,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "POKEFAN_M",
@@ -591,7 +623,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEFAN_F",
@@ -609,7 +642,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "EXPERT_M",
@@ -627,7 +661,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "EXPERT_F",
@@ -645,7 +680,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_YOUNGSTER",
@@ -663,7 +699,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_CHAMPION",
@@ -681,7 +718,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_FISHERMAN",
@@ -699,7 +737,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CYCLING_TRIATHLETE_M",
@@ -717,7 +756,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CYCLING_TRIATHLETE_F",
@@ -735,7 +775,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUNNING_TRIATHLETE_M",
@@ -753,7 +794,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUNNING_TRIATHLETE_F",
@@ -771,7 +813,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMING_TRIATHLETE_M",
@@ -789,7 +832,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMING_TRIATHLETE_F",
@@ -807,7 +851,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "DRAGON_TAMER",
@@ -825,7 +870,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_BIRD_KEEPER",
@@ -843,7 +889,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "NINJA_BOY",
@@ -861,7 +908,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BATTLE_GIRL",
@@ -879,7 +927,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PARASOL_LADY",
@@ -897,7 +946,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_SWIMMER_F",
@@ -915,7 +965,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PICNICKER",
@@ -933,7 +984,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_TWINS",
@@ -951,7 +1003,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "RS_SAILOR",
@@ -969,7 +1022,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BOARDER_M",
@@ -987,7 +1041,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BOARDER_F",
@@ -1005,7 +1060,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COLLECTOR",
@@ -1023,7 +1079,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "WALLY",
@@ -1041,7 +1098,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BRENDAN",
@@ -1059,7 +1117,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BRENDAN_2",
@@ -1077,7 +1136,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BRENDAN_3",
@@ -1095,7 +1155,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAY",
@@ -1113,7 +1174,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAY_2",
@@ -1131,7 +1193,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAY_3",
@@ -1149,7 +1212,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PKMN_BREEDER_M",
@@ -1167,7 +1231,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PKMN_BREEDER_F",
@@ -1185,7 +1250,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PKMN_RANGER_M",
@@ -1203,7 +1269,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_PKMN_RANGER_F",
@@ -1221,7 +1288,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAGMA_LEADER",
@@ -1239,7 +1307,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAGMA_GRUNT_M",
@@ -1257,7 +1326,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAMGA_GRUNT_F",
@@ -1275,7 +1345,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_LASS",
@@ -1293,7 +1364,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_BUG_CATCHER",
@@ -1311,7 +1383,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_HIKER",
@@ -1329,7 +1402,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RS_YOUNG_COUPLE",
@@ -1353,7 +1427,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "OLD_COUPLE",
@@ -1371,7 +1446,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "RS_SIS_AND_BRO",
@@ -1389,7 +1465,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "AQUA_ADMIN_MATT",
@@ -1407,7 +1484,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "AQUA_ADMIN_SHELLY",
@@ -1425,7 +1503,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAGMA_ADMIN_TABITHA",
@@ -1443,7 +1522,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "MAGMA_ADMIN_COURTNEY",
@@ -1461,7 +1541,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_WATTSON",
@@ -1479,7 +1560,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_FLANNERY",
@@ -1497,7 +1579,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_NORMAN",
@@ -1515,7 +1598,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_WINONA",
@@ -1533,7 +1617,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_WALLACE",
@@ -1551,7 +1636,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_GLACIA",
@@ -1569,7 +1655,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_DRAKE",
@@ -1587,7 +1674,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_BEN",
@@ -1611,7 +1699,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_CALVIN",
@@ -1629,7 +1718,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_JOSH",
@@ -1659,7 +1749,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_TIMMY",
@@ -1683,7 +1774,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_JOEY",
@@ -1707,7 +1799,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_DAN",
@@ -1725,7 +1818,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_CHAD",
@@ -1749,7 +1843,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_TYLER",
@@ -1767,7 +1862,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_EDDIE",
@@ -1785,7 +1881,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_DILLON",
@@ -1809,7 +1906,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_YASU",
@@ -1839,7 +1937,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_DAVE",
@@ -1863,7 +1962,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_BEN_2",
@@ -1887,7 +1987,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_RICK",
@@ -1911,7 +2012,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_DOUG",
@@ -1941,7 +2043,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_SAMMY",
@@ -1959,7 +2062,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_COLTON",
@@ -1989,7 +2093,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_GREG",
@@ -2025,7 +2130,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_JAMES",
@@ -2049,7 +2155,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_KENT",
@@ -2073,7 +2180,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_ROBBY",
@@ -2103,7 +2211,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_CALE",
@@ -2139,7 +2248,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_KEIGO",
@@ -2169,7 +2279,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_ELIJAH",
@@ -2187,7 +2298,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_2",
@@ -2217,7 +2329,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_BRENT",
@@ -2241,7 +2354,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_CONNER",
@@ -2271,7 +2385,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LASS_JANICE",
@@ -2295,7 +2410,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_SALLY",
@@ -2319,7 +2435,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_ROBIN",
@@ -2337,7 +2454,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_CRISSY",
@@ -2367,7 +2485,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_MIRIAM",
@@ -2391,7 +2510,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_IRIS",
@@ -2409,7 +2529,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_RELI",
@@ -2433,7 +2554,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_ALI",
@@ -2463,7 +2585,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_2",
@@ -2487,7 +2610,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_HALEY",
@@ -2517,7 +2641,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_ANN",
@@ -2541,7 +2666,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_DAWN",
@@ -2565,7 +2691,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_PAIGE",
@@ -2589,7 +2716,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_ANDREA",
@@ -2619,7 +2747,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_MEGAN",
@@ -2661,7 +2790,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_JULIA",
@@ -2685,7 +2815,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_KAY",
@@ -2709,7 +2840,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_LISA",
@@ -2733,7 +2865,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SAILOR_EDMOND",
@@ -2757,7 +2890,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_TREVOR",
@@ -2781,7 +2915,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_LEONARD",
@@ -2799,7 +2934,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_DUNCAN",
@@ -2829,7 +2965,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_HUEY",
@@ -2853,7 +2990,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_DYLAN",
@@ -2883,7 +3021,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_PHILLIP",
@@ -2901,7 +3040,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SAILOR_DWAYNE",
@@ -2925,7 +3065,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_LIAM",
@@ -2956,7 +3097,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_SHANE",
@@ -2980,7 +3122,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_ETHAN",
@@ -2998,7 +3141,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_RICKY",
@@ -3016,7 +3160,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_JEFF",
@@ -3040,7 +3185,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_2",
@@ -3058,7 +3204,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_CHRIS",
@@ -3082,7 +3229,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_DREW",
@@ -3118,7 +3266,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_DIANA",
@@ -3136,7 +3285,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_NANCY",
@@ -3160,7 +3310,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ISABELLE",
@@ -3190,7 +3341,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_KELSEY",
@@ -3214,7 +3366,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ALICIA",
@@ -3250,7 +3403,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_CAITLIN",
@@ -3268,7 +3422,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_HEIDI",
@@ -3292,7 +3447,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_CAROL",
@@ -3316,7 +3472,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_SOFIA",
@@ -3346,7 +3503,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_MARTHA",
@@ -3370,7 +3528,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_TINA",
@@ -3394,7 +3553,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_HANNAH",
@@ -3436,7 +3596,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "POKEMANIAC_MARK",
@@ -3460,7 +3621,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_HERMAN",
@@ -3484,7 +3646,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_COOPER",
@@ -3514,7 +3677,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_STEVE",
@@ -3538,7 +3702,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_WINSTON",
@@ -3556,7 +3721,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_DAWSON",
@@ -3586,7 +3752,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_ASHTON",
@@ -3610,7 +3777,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_JOVAN",
@@ -3634,7 +3802,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_MIGUEL",
@@ -3664,7 +3833,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_AIDAN",
@@ -3720,7 +3890,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_GLENN",
@@ -3750,7 +3921,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_LESLIE",
@@ -3773,7 +3945,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_1",
@@ -3803,7 +3976,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_2",
@@ -3839,7 +4013,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_3",
@@ -3863,7 +4038,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_ERIK",
@@ -3893,7 +4069,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_AVERY",
@@ -3929,7 +4106,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_DEREK",
@@ -3947,7 +4125,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SUPER_NERD_ZAC",
@@ -3971,7 +4150,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_MARCOS",
@@ -4001,7 +4181,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_FRANKLIN",
@@ -4025,7 +4206,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_NOB",
@@ -4061,7 +4243,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_WAYNE",
@@ -4079,7 +4262,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_ALAN",
@@ -4113,7 +4297,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_BRICE",
@@ -4143,7 +4328,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_CLARK",
@@ -4177,7 +4363,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_TRENT",
@@ -4201,7 +4388,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_DUDLEY",
@@ -4246,7 +4434,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_ALLEN",
@@ -4269,7 +4458,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_ERIC",
@@ -4293,7 +4483,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_LENNY",
@@ -4329,7 +4520,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_OLIVER",
@@ -4359,7 +4551,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_LUCAS",
@@ -4393,7 +4586,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_JARED",
@@ -4438,7 +4632,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_MALIK",
@@ -4472,7 +4667,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_ERNEST",
@@ -4539,7 +4735,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_ALEX",
@@ -4584,7 +4781,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_LAO",
@@ -4618,7 +4816,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_1",
@@ -4636,7 +4835,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_HIDEO",
@@ -4654,7 +4854,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_RUBEN",
@@ -4699,7 +4900,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_BILLY",
@@ -4717,7 +4919,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_NIKOLAS",
@@ -4751,7 +4954,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_JAXON",
@@ -4785,7 +4989,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_WILLIAM",
@@ -4852,7 +5057,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_LUKAS",
@@ -4908,7 +5114,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_ISAAC",
@@ -4953,7 +5160,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_GERALD",
@@ -4987,7 +5195,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_1",
@@ -5011,7 +5220,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_2",
@@ -5029,7 +5239,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_3",
@@ -5059,7 +5270,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_QUINN",
@@ -5089,7 +5301,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_RAMON",
@@ -5107,7 +5320,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_DUSTY",
@@ -5131,7 +5345,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_ARNIE",
@@ -5155,7 +5370,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_4",
@@ -5179,7 +5395,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_SIMON",
@@ -5197,7 +5414,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BURGLAR_LEWIS",
@@ -5221,7 +5439,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ENGINEER_BAILY",
@@ -5245,7 +5464,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ENGINEER_BRAXTON",
@@ -5263,7 +5483,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ENGINEER_BERNIE",
@@ -5293,7 +5514,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_DALE",
@@ -5323,7 +5545,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_BARNY",
@@ -5353,7 +5576,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_NED",
@@ -5383,7 +5607,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_CHIP",
@@ -5407,7 +5632,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_HANK",
@@ -5425,7 +5651,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_ELLIOT",
@@ -5461,7 +5688,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_RONALD",
@@ -5497,7 +5725,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_CLAUDE",
@@ -5521,7 +5750,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_WADE",
@@ -5569,7 +5799,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_NOLAN",
@@ -5593,7 +5824,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_ANDREW",
@@ -5617,7 +5849,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_LUIS",
@@ -5641,7 +5874,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_RICHARD",
@@ -5665,7 +5899,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_REECE",
@@ -5695,7 +5930,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_MATTHEW",
@@ -5719,7 +5955,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_DOUGLAS",
@@ -5755,7 +5992,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_DAVID",
@@ -5785,7 +6023,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_TONY",
@@ -5809,7 +6048,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_AXLE",
@@ -5851,7 +6091,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_BARRY",
@@ -5875,7 +6116,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_DEAN",
@@ -5893,7 +6135,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_DARRIN",
@@ -5929,7 +6172,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_SPENCER",
@@ -5953,7 +6197,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_JACK",
@@ -5971,7 +6216,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_JEROME",
@@ -5995,7 +6241,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_ROLAND",
@@ -6025,7 +6272,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_KOJI",
@@ -6055,7 +6303,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_LUKE",
@@ -6079,7 +6328,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_CAMRON",
@@ -6103,7 +6353,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_RAUL",
@@ -6127,7 +6378,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_ISAIAH",
@@ -6151,7 +6403,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_ZEEK",
@@ -6169,7 +6422,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_JAMAL",
@@ -6205,7 +6459,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_COREY",
@@ -6229,7 +6484,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_CHASE",
@@ -6259,7 +6515,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_HUGO",
@@ -6283,7 +6540,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_JASPER",
@@ -6307,7 +6565,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_DIRK",
@@ -6331,7 +6590,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_DARIAN",
@@ -6355,7 +6615,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_STAN",
@@ -6385,7 +6646,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_1",
@@ -6403,7 +6665,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_RICH",
@@ -6427,7 +6690,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BEAUTY_BRIDGET",
@@ -6463,7 +6727,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_TAMIA",
@@ -6487,7 +6752,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_LORI",
@@ -6505,7 +6771,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_LOLA",
@@ -6535,7 +6802,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_SHEILA",
@@ -6559,7 +6827,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_TIFFANY",
@@ -6577,7 +6846,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_NORA",
@@ -6607,7 +6877,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_MELISSA",
@@ -6631,7 +6902,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_GRACE",
@@ -6655,7 +6927,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_OLIVIA",
@@ -6679,7 +6952,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BEAUTY_LAUREN",
@@ -6709,7 +6983,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_ANYA",
@@ -6751,7 +7026,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_ALICE",
@@ -6775,7 +7051,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_CONNIE",
@@ -6805,7 +7082,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_SHIRLEY",
@@ -6835,7 +7113,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PSYCHIC_JOHAN",
@@ -6871,7 +7150,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_TYRON",
@@ -6895,7 +7175,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_CAMERON",
@@ -6925,7 +7206,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_PRESTON",
@@ -6943,7 +7225,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ROCKER_RANDALL",
@@ -6973,7 +7256,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ROCKER_LUCA",
@@ -6997,7 +7281,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_DALTON",
@@ -7021,7 +7306,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_NELSON",
@@ -7057,7 +7343,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_KIRK",
@@ -7093,7 +7380,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_SHAWN",
@@ -7117,7 +7405,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_GREGORY",
@@ -7140,7 +7429,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_EDWARD",
@@ -7196,7 +7486,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_KAYDEN",
@@ -7214,7 +7505,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "JUGGLER_NATE",
@@ -7238,7 +7530,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_PHIL",
@@ -7262,7 +7555,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_EDGAR",
@@ -7292,7 +7586,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_JASON",
@@ -7310,7 +7605,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_COLE",
@@ -7334,7 +7630,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_VINCENT",
@@ -7358,7 +7655,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_JOHN",
@@ -7394,7 +7692,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_SEBASTIAN",
@@ -7418,7 +7717,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_PERRY",
@@ -7460,7 +7760,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_ROBERT",
@@ -7496,7 +7797,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_DONALD",
@@ -7514,7 +7816,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_BENNY",
@@ -7538,7 +7841,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_EDWIN",
@@ -7574,7 +7878,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_CHESTER",
@@ -7604,7 +7909,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_WILTON",
@@ -7628,7 +7934,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_RAMIRO",
@@ -7646,7 +7953,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_JACOB",
@@ -7682,7 +7990,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_ROGER",
@@ -7712,7 +8021,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_REED",
@@ -7748,7 +8058,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_KEITH",
@@ -7772,7 +8083,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_CARTER",
@@ -7802,7 +8114,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MITCH",
@@ -7838,7 +8151,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_BECK",
@@ -7862,7 +8176,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MARLON",
@@ -7892,7 +8207,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_KOICHI",
@@ -7916,7 +8232,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_MIKE",
@@ -7946,7 +8263,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_HIDEKI",
@@ -7970,7 +8288,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_AARON",
@@ -7988,7 +8307,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_HITOSHI",
@@ -8018,7 +8338,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_ATSUSHI",
@@ -8042,7 +8363,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_KIYO",
@@ -8060,7 +8382,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_TAKASHI",
@@ -8090,7 +8413,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_DAISUKE",
@@ -8120,7 +8444,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_OAKS_LAB_SQUIRTLE",
@@ -8138,7 +8463,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_OAKS_LAB_BULBASAUR",
@@ -8156,7 +8482,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_OAKS_LAB_CHARMANDER",
@@ -8174,7 +8501,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_EARLY_SQUIRTLE",
@@ -8204,7 +8532,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_EARLY_BULBASAUR",
@@ -8234,7 +8563,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_EARLY_CHARMANDER",
@@ -8264,7 +8594,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_CERULEAN_SQUIRTLE",
@@ -8316,7 +8647,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_CERULEAN_BULBASAUR",
@@ -8368,7 +8700,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_CERULEAN_CHARMANDER",
@@ -8420,7 +8753,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_TED",
@@ -8444,7 +8778,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_CONNOR",
@@ -8500,7 +8835,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_JERRY",
@@ -8530,7 +8866,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_JOSE",
@@ -8564,7 +8901,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_RODNEY",
@@ -8582,7 +8920,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_BEAU",
@@ -8638,7 +8977,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_TAYLOR",
@@ -8705,7 +9045,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_JOSHUA",
@@ -8729,7 +9070,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_PARKER",
@@ -8753,7 +9095,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_ED",
@@ -8798,7 +9141,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_TRAVIS",
@@ -8822,7 +9166,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_BRAYDON",
@@ -8852,7 +9197,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_IVAN",
@@ -8876,7 +9222,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BOSS_GIOVANNI",
@@ -8906,7 +9253,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BOSS_GIOVANNI_2",
@@ -8942,7 +9290,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_GIOVANNI",
@@ -9013,7 +9362,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT",
@@ -9037,7 +9387,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_2",
@@ -9067,7 +9418,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_3",
@@ -9091,7 +9443,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_4",
@@ -9115,7 +9468,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_5",
@@ -9139,7 +9493,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_6",
@@ -9163,7 +9518,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_7",
@@ -9187,7 +9543,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_8",
@@ -9211,7 +9568,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_9",
@@ -9235,7 +9593,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_10",
@@ -9278,7 +9637,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_11",
@@ -9314,7 +9674,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_12",
@@ -9348,7 +9709,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_13",
@@ -9414,7 +9776,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_14",
@@ -9444,7 +9807,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_15",
@@ -9468,7 +9832,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_16",
@@ -9498,7 +9863,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_17",
@@ -9528,7 +9894,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_18",
@@ -9552,7 +9919,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_19",
@@ -9582,7 +9950,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_20",
@@ -9606,7 +9975,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_21",
@@ -9642,7 +10012,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_22",
@@ -9666,7 +10037,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_23",
@@ -9690,7 +10062,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_24",
@@ -9732,7 +10105,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_25",
@@ -9762,7 +10136,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_26",
@@ -9786,7 +10161,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_27",
@@ -9816,7 +10192,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_28",
@@ -9834,7 +10211,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_29",
@@ -9852,7 +10230,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_30",
@@ -9876,7 +10255,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_31",
@@ -9906,7 +10286,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_32",
@@ -9962,7 +10343,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_33",
@@ -9986,7 +10368,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_34",
@@ -10010,7 +10393,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_35",
@@ -10046,7 +10430,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_36",
@@ -10076,7 +10461,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_37",
@@ -10106,7 +10492,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_38",
@@ -10136,7 +10523,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_39",
@@ -10154,7 +10542,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_40",
@@ -10196,7 +10585,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_41",
@@ -10226,7 +10616,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_SAMUEL",
@@ -10295,7 +10686,8 @@
    "SUPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_GEORGE",
@@ -10364,7 +10756,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_COLBY",
@@ -10433,7 +10826,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_PAUL",
@@ -10502,7 +10896,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_ROLANDO",
@@ -10571,7 +10966,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_GILBERT",
@@ -10640,7 +11036,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_OWEN",
@@ -10709,7 +11106,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_BERKE",
@@ -10778,7 +11176,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_YUJI",
@@ -10847,7 +11246,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_WARREN",
@@ -10916,7 +11316,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_MARY",
@@ -10985,7 +11386,8 @@
    "SUPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_CAROLINE",
@@ -11054,7 +11456,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_ALEXA",
@@ -11123,7 +11526,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_SHANNON",
@@ -11192,7 +11596,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_NAOMI",
@@ -11261,7 +11666,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_BROOKE",
@@ -11330,7 +11736,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_AUSTINA",
@@ -11399,7 +11806,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_JULIE",
@@ -11468,7 +11876,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "ELITE_FOUR_LORELEI",
@@ -11538,7 +11947,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "ELITE_FOUR_BRUNO",
@@ -11608,7 +12018,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_AGATHA",
@@ -11678,7 +12089,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "ELITE_FOUR_LANCE",
@@ -11748,7 +12160,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_BROCK",
@@ -11779,7 +12192,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_MISTY",
@@ -11815,7 +12229,8 @@
    "SUPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LEADER_LT_SURGE",
@@ -11863,7 +12278,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_ERIKA",
@@ -11911,7 +12327,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LEADER_KOGA",
@@ -11971,7 +12388,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_BLAINE",
@@ -12031,7 +12449,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LEADER_SABRINA",
@@ -12091,7 +12510,8 @@
    "FULL_HEAL"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "GENTLEMAN_THOMAS",
@@ -12115,7 +12535,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_ARTHUR",
@@ -12139,7 +12560,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_TUCKER",
@@ -12157,7 +12579,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_NORTON",
@@ -12175,7 +12598,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_WALTER",
@@ -12199,7 +12623,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SS_ANNE_SQUIRTLE",
@@ -12235,7 +12660,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SS_ANNE_BULBASAUR",
@@ -12271,7 +12697,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SS_ANNE_CHARMANDER",
@@ -12307,7 +12734,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_POKEMON_TOWER_SQUIRTLE",
@@ -12349,7 +12777,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_POKEMON_TOWER_BULBASAUR",
@@ -12391,7 +12820,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_POKEMON_TOWER_CHARMANDER",
@@ -12433,7 +12863,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SILPH_SQUIRTLE",
@@ -12475,7 +12906,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SILPH_BULBASAUR",
@@ -12517,7 +12949,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_SILPH_CHARMANDER",
@@ -12559,7 +12992,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_LATE_SQUIRTLE",
@@ -12637,7 +13071,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_LATE_BULBASAUR",
@@ -12715,7 +13150,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RIVAL_ROUTE22_LATE_CHARMANDER",
@@ -12793,7 +13229,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_FIRST_SQUIRTLE",
@@ -12876,7 +13313,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_FIRST_BULBASAUR",
@@ -12959,7 +13397,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_FIRST_CHARMANDER",
@@ -13042,7 +13481,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHANNELER_PATRICIA",
@@ -13060,7 +13500,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_CARLY",
@@ -13078,7 +13519,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_HOPE",
@@ -13096,7 +13538,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_PAULA",
@@ -13114,7 +13557,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_LAUREL",
@@ -13138,7 +13582,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_JODY",
@@ -13156,7 +13601,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_TAMMY",
@@ -13174,7 +13620,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_RUTH",
@@ -13192,7 +13639,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_KARINA",
@@ -13210,7 +13658,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_JANAE",
@@ -13228,7 +13677,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_ANGELICA",
@@ -13258,7 +13708,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_EMILIA",
@@ -13276,7 +13727,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_JENNIFER",
@@ -13294,7 +13746,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_1",
@@ -13312,7 +13765,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_2",
@@ -13330,7 +13784,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_3",
@@ -13348,7 +13803,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_4",
@@ -13366,7 +13822,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_5",
@@ -13384,7 +13841,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_6",
@@ -13414,7 +13872,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_7",
@@ -13432,7 +13891,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_8",
@@ -13450,7 +13910,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_AMANDA",
@@ -13474,7 +13935,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_STACY",
@@ -13492,7 +13954,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CHANNELER_TASHA",
@@ -13522,7 +13985,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "HIKER_JEREMY",
@@ -13546,7 +14010,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_ALMA",
@@ -13576,7 +14041,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_SUSIE",
@@ -13618,7 +14084,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_VALERIE",
@@ -13642,7 +14109,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_GWEN",
@@ -13678,7 +14146,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BIKER_VIRGIL",
@@ -13723,7 +14192,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_FLINT",
@@ -13747,7 +14217,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_MISSY",
@@ -13771,7 +14242,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_IRENE",
@@ -13801,7 +14273,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_DANA",
@@ -13831,7 +14304,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ARIANA",
@@ -13867,7 +14341,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_LEAH",
@@ -13891,7 +14366,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CAMPER_JUSTIN",
@@ -13915,7 +14391,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_YAZMIN",
@@ -13945,7 +14422,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_KINDRA",
@@ -13975,7 +14453,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_BECKY",
@@ -13999,7 +14478,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_CELIA",
@@ -14017,7 +14497,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "GENTLEMAN_BROOKS",
@@ -14035,7 +14516,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_LAMAR",
@@ -14059,7 +14541,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TWINS_ELI_ANNE",
@@ -14083,7 +14566,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "COOL_COUPLE_RAY_TYRA",
@@ -14117,7 +14601,8 @@
   ],
   "items": [],
   "ai_flags": 7,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "YOUNG_COUPLE_GIA_JES",
@@ -14141,7 +14626,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "TWINS_KIRI_JAN",
@@ -14165,7 +14651,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "CRUSH_KIN_RON_MYA",
@@ -14189,7 +14676,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "YOUNG_COUPLE_LEA_JED",
@@ -14213,7 +14701,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SIS_AND_BRO_LIA_LUC",
@@ -14237,7 +14726,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SIS_AND_BRO_LIL_IAN",
@@ -14261,7 +14751,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_3",
@@ -14279,7 +14770,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_4",
@@ -14297,7 +14789,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_5",
@@ -14315,7 +14808,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_6",
@@ -14333,7 +14827,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_7",
@@ -14351,7 +14846,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_8",
@@ -14369,7 +14865,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_BEN_3",
@@ -14393,7 +14890,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_BEN_4",
@@ -14417,7 +14915,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_CHAD_2",
@@ -14441,7 +14940,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LASS_RELI_2",
@@ -14465,7 +14965,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_RELI_3",
@@ -14489,7 +14990,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "YOUNGSTER_TIMMY_2",
@@ -14519,7 +15021,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_TIMMY_3",
@@ -14549,7 +15052,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_TIMMY_4",
@@ -14579,7 +15083,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_CHAD_3",
@@ -14603,7 +15108,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LASS_JANICE_2",
@@ -14627,7 +15133,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_JANICE_3",
@@ -14651,7 +15158,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "YOUNGSTER_CHAD_4",
@@ -14675,7 +15183,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_FRANKLIN_2",
@@ -14699,7 +15208,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_PROF_PROF_OAK",
@@ -14717,7 +15227,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PLAYER_BRENDAN",
@@ -14735,7 +15246,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PLAYER_MAY",
@@ -14753,7 +15265,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PLAYER_RED",
@@ -14771,7 +15284,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PLAYER_LEAF",
@@ -14789,7 +15303,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_42",
@@ -14813,7 +15328,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_JACLYN",
@@ -14858,7 +15374,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CRUSH_GIRL_SHARON",
@@ -14882,7 +15399,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TUBER_AMIRA",
@@ -14912,7 +15430,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_BREEDER_ALIZE",
@@ -14942,7 +15461,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_NICOLAS",
@@ -14978,7 +15498,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_MADELINE",
@@ -15014,7 +15535,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "AROMA_LADY_NIKKI",
@@ -15038,7 +15560,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "RUIN_MANIAC_STANLY",
@@ -15068,7 +15591,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LADY_JACKI",
@@ -15094,7 +15618,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PAINTER_DAISY",
@@ -15117,7 +15642,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_GOON",
@@ -15151,7 +15677,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_GOON_2",
@@ -15174,7 +15701,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_GOON_3",
@@ -15192,7 +15720,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_2",
@@ -15210,7 +15739,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_ANTHONY",
@@ -15234,7 +15764,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_CHARLIE",
@@ -15264,7 +15795,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TWINS_ELI_ANNE_2",
@@ -15288,7 +15820,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "YOUNGSTER_JOHNSON",
@@ -15318,7 +15851,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_RICARDO",
@@ -15363,7 +15897,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_JAREN",
@@ -15387,7 +15922,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_43",
@@ -15411,7 +15947,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_44",
@@ -15447,7 +15984,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_45",
@@ -15477,7 +16015,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_46",
@@ -15507,7 +16046,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_47",
@@ -15537,7 +16077,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_48",
@@ -15561,7 +16102,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_ADMIN",
@@ -15608,7 +16150,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_ADMIN_2",
@@ -15655,7 +16198,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SCIENTIST_GIDEON",
@@ -15722,7 +16266,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_AMARA",
@@ -15752,7 +16297,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_MARIA",
@@ -15776,7 +16322,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_FEMALE_ABIGAIL",
@@ -15806,7 +16353,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_MALE_FINN",
@@ -15824,7 +16372,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_GARRETT",
@@ -15854,7 +16403,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_TOMMY",
@@ -15896,7 +16446,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_TANYA",
@@ -15920,7 +16471,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_SHEA",
@@ -15944,7 +16496,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_HUGH",
@@ -15968,7 +16521,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_BRYCE",
@@ -15998,7 +16552,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_CLAIRE",
@@ -16034,7 +16589,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CRUSH_KIN_MIK_KIA",
@@ -16058,7 +16614,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "AROMA_LADY_VIOLET",
@@ -16088,7 +16645,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "TUBER_ALEXIS",
@@ -16124,7 +16682,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TWINS_JOY_MEG",
@@ -16148,7 +16707,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_TISHA",
@@ -16166,7 +16726,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PAINTER_CELINA",
@@ -16189,7 +16750,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PAINTER_RAYNA",
@@ -16212,7 +16774,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LADY_GILLIAN",
@@ -16244,7 +16807,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_DESTIN",
@@ -16268,7 +16832,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_TOBY",
@@ -16298,7 +16863,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_49",
@@ -16328,7 +16894,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_50",
@@ -16362,7 +16929,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TEAM_ROCKET_GRUNT_51",
@@ -16392,7 +16960,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MILO",
@@ -16416,7 +16985,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_CHAZ",
@@ -16440,7 +17010,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_HAROLD",
@@ -16464,7 +17035,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_TYLOR",
@@ -16488,7 +17060,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_MYMO",
@@ -16512,7 +17085,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_NICOLE",
@@ -16530,7 +17104,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SIS_AND_BRO_AVA_GEB",
@@ -16554,7 +17129,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "AROMA_LADY_ROSE",
@@ -16578,7 +17154,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_MALE_SAMIR",
@@ -16596,7 +17173,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_DENISE",
@@ -16620,7 +17198,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "TWINS_MIU_MIA",
@@ -16644,7 +17223,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "HIKER_EARL",
@@ -16668,7 +17248,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_FOSTER",
@@ -16686,7 +17267,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_LARRY",
@@ -16710,7 +17292,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_DARYL",
@@ -16728,7 +17311,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_HECTOR",
@@ -16752,7 +17336,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_DARIO",
@@ -16775,7 +17360,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_RODETTE",
@@ -16820,7 +17406,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "AROMA_LADY_MIAH",
@@ -16844,7 +17431,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "YOUNG_COUPLE_EVE_JON",
@@ -16868,7 +17456,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "JUGGLER_MASON",
@@ -16924,7 +17513,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_CYNDY",
@@ -16954,7 +17544,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_JOCELYN",
@@ -16978,7 +17569,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_EVAN",
@@ -17008,7 +17600,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_MARK_2",
@@ -17032,7 +17625,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_LOGAN",
@@ -17068,7 +17662,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_JACKSON",
@@ -17115,7 +17710,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_BETH",
@@ -17147,7 +17743,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PKMN_RANGER_KATELYN",
@@ -17172,7 +17769,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_LEROY",
@@ -17241,7 +17839,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_MICHELLE",
@@ -17310,7 +17909,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOL_COUPLE_LEX_NYA",
@@ -17347,7 +17947,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_BRANDON",
@@ -17365,7 +17966,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_BENJAMIN",
@@ -17410,7 +18012,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PAINTER_EDNA",
@@ -17433,7 +18036,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GENTLEMAN_CLIFFORD",
@@ -17457,7 +18061,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LADY_SELPHY",
@@ -17493,7 +18098,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_LAWSON",
@@ -17523,7 +18129,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_LAURA",
@@ -17553,7 +18160,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PKMN_BREEDER_BETHANY",
@@ -17571,7 +18179,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_BREEDER_ALLISON",
@@ -17601,7 +18210,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_GARRET",
@@ -17619,7 +18229,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_JONAH",
@@ -17655,7 +18266,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_VANCE",
@@ -17679,7 +18291,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_NASH",
@@ -17709,7 +18322,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_CORDELL",
@@ -17733,7 +18347,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LASS_DALIA",
@@ -17769,7 +18384,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_JOANA",
@@ -17787,7 +18403,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CAMPER_RILEY",
@@ -17811,7 +18428,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_MARCY",
@@ -17841,7 +18459,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "RUIN_MANIAC_LAYTON",
@@ -17871,7 +18490,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_KELSEY_2",
@@ -17895,7 +18515,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_KELSEY_3",
@@ -17919,7 +18540,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_KELSEY_4",
@@ -17943,7 +18565,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CAMPER_RICKY_2",
@@ -17961,7 +18584,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_RICKY_3",
@@ -17979,7 +18603,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_RICKY_4",
@@ -17997,7 +18622,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_JEFF_2",
@@ -18021,7 +18647,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_JEFF_3",
@@ -18045,7 +18672,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_JEFF_4",
@@ -18069,7 +18697,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_ISABELLE_2",
@@ -18099,7 +18728,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ISABELLE_3",
@@ -18129,7 +18759,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ISABELLE_4",
@@ -18159,7 +18790,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "YOUNGSTER_YASU_2",
@@ -18189,7 +18821,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_YASU_3",
@@ -18219,7 +18852,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ENGINEER_BERNIE_2",
@@ -18249,7 +18883,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_DARIAN_2",
@@ -18273,7 +18908,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_CHRIS_2",
@@ -18297,7 +18933,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_CHRIS_3",
@@ -18321,7 +18958,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CAMPER_CHRIS_4",
@@ -18345,7 +18983,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_ALICIA_2",
@@ -18363,7 +19002,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ALICIA_3",
@@ -18381,7 +19021,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_ALICIA_4",
@@ -18399,7 +19040,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "HIKER_JEREMY_2",
@@ -18423,7 +19065,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_MARK_3",
@@ -18447,7 +19090,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_HERMAN_2",
@@ -18471,7 +19115,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_HERMAN_3",
@@ -18495,7 +19140,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_TRENT_2",
@@ -18519,7 +19165,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "LASS_MEGAN_2",
@@ -18561,7 +19208,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "LASS_MEGAN_3",
@@ -18603,7 +19251,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SUPER_NERD_GLENN_2",
@@ -18633,7 +19282,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "GAMER_RICH_2",
@@ -18657,7 +19307,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_JAREN_2",
@@ -18681,7 +19332,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "FISHERMAN_ELLIOT_2",
@@ -18717,7 +19369,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ROCKER_LUCA_2",
@@ -18741,7 +19394,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BEAUTY_SHEILA_2",
@@ -18765,7 +19419,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BIRD_KEEPER_ROBERT_2",
@@ -18801,7 +19456,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_ROBERT_3",
@@ -18837,7 +19493,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_SUSIE_2",
@@ -18879,7 +19536,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_SUSIE_3",
@@ -18921,7 +19579,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_SUSIE_4",
@@ -18963,7 +19622,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BIKER_LUKAS_2",
@@ -18999,7 +19659,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_BENNY_2",
@@ -19023,7 +19684,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_BENNY_3",
@@ -19047,7 +19709,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MARLON_2",
@@ -19077,7 +19740,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MARLON_3",
@@ -19107,7 +19771,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BEAUTY_GRACE_2",
@@ -19131,7 +19796,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "BIRD_KEEPER_CHESTER_2",
@@ -19161,7 +19827,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_CHESTER_3",
@@ -19191,7 +19858,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_BECKY_2",
@@ -19215,7 +19883,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_BECKY_3",
@@ -19239,7 +19908,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_BECKY_4",
@@ -19263,7 +19933,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CRUSH_KIN_RON_MYA_2",
@@ -19287,7 +19958,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "CRUSH_KIN_RON_MYA_3",
@@ -19311,7 +19983,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "CRUSH_KIN_RON_MYA_4",
@@ -19335,7 +20008,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "BIKER_RUBEN_2",
@@ -19365,7 +20039,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_CAMRON_2",
@@ -19389,7 +20064,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIKER_JAXON_2",
@@ -19413,7 +20089,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_ISAIAH_2",
@@ -19437,7 +20114,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_COREY_2",
@@ -19461,7 +20139,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_JACOB_2",
@@ -19497,7 +20176,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_JACOB_3",
@@ -19533,7 +20213,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_ALICE_2",
@@ -19557,7 +20238,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_MALE_DARRIN_2",
@@ -19593,7 +20275,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PICNICKER_MISSY_2",
@@ -19617,7 +20300,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PICNICKER_MISSY_3",
@@ -19641,7 +20325,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "FISHERMAN_WADE_2",
@@ -19689,7 +20374,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_JACK_2",
@@ -19707,7 +20393,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SIS_AND_BRO_LIL_IAN_2",
@@ -19731,7 +20418,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SIS_AND_BRO_LIL_IAN_3",
@@ -19755,7 +20443,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_FINN_2",
@@ -19773,7 +20462,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_SHARON_2",
@@ -19797,7 +20487,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_SHARON_3",
@@ -19821,7 +20512,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_TANYA_2",
@@ -19845,7 +20537,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_GIRL_TANYA_3",
@@ -19869,7 +20562,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_SHEA_2",
@@ -19893,7 +20587,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_SHEA_3",
@@ -19917,7 +20612,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_HUGH_2",
@@ -19941,7 +20637,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BLACK_BELT_HUGH_3",
@@ -19965,7 +20662,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CRUSH_KIN_MIK_KIA_2",
@@ -19989,7 +20687,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "CRUSH_KIN_MIK_KIA_3",
@@ -20013,7 +20712,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "TUBER_AMIRA_2",
@@ -20043,7 +20743,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TWINS_JOY_MEG_2",
@@ -20067,7 +20768,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "PAINTER_RAYNA_2",
@@ -20090,7 +20792,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNGSTER_DESTIN_2",
@@ -20114,7 +20817,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_BREEDER_ALIZE_2",
@@ -20144,7 +20848,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "YOUNG_COUPLE_GIA_JES_2",
@@ -20168,7 +20873,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "YOUNG_COUPLE_GIA_JES_3",
@@ -20192,7 +20898,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_MILO_2",
@@ -20216,7 +20923,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_CHAZ_2",
@@ -20240,7 +20948,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BIRD_KEEPER_HAROLD_2",
@@ -20264,7 +20973,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_NICOLE_2",
@@ -20282,7 +20992,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "PSYCHIC_JACLYN_2",
@@ -20327,7 +21038,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "SWIMMER_MALE_SAMIR_2",
@@ -20345,7 +21057,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "HIKER_EARL_2",
@@ -20369,7 +21082,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "RUIN_MANIAC_LARRY_2",
@@ -20393,7 +21107,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "POKEMANIAC_HECTOR_2",
@@ -20417,7 +21132,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_DARIO_2",
@@ -20440,7 +21156,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PSYCHIC_RODETTE_2",
@@ -20485,7 +21202,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "JUGGLER_MASON_2",
@@ -20521,7 +21239,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_NICOLAS_2",
@@ -20557,7 +21276,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_MADELINE_2",
@@ -20593,7 +21313,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "CRUSH_GIRL_CYNDY_2",
@@ -20623,7 +21344,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "TAMER_EVAN_2",
@@ -20653,7 +21375,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_JACKSON_2",
@@ -20700,7 +21423,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "PKMN_RANGER_KATELYN_2",
@@ -20725,7 +21449,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOLTRAINER_LEROY_2",
@@ -20794,7 +21519,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "COOLTRAINER_MICHELLE_2",
@@ -20863,7 +21589,8 @@
    "HYPER_POTION"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "COOL_COUPLE_LEX_NYA_2",
@@ -20900,7 +21627,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": true
+  "double_battle": true,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_COLTON_2",
@@ -20930,7 +21658,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_COLTON_3",
@@ -20960,7 +21689,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "BUG_CATCHER_COLTON_4",
@@ -20990,7 +21720,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_MATTHEW_2",
@@ -21014,7 +21745,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_MALE_TONY_2",
@@ -21038,7 +21770,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "SWIMMER_FEMALE_MELISSA_2",
@@ -21062,7 +21795,8 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": true
  },
  {
   "id": "ELITE_FOUR_LORELEI_2",
@@ -21132,7 +21866,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_BRUNO_2",
@@ -21202,7 +21937,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_AGATHA_2",
@@ -21272,7 +22008,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "ELITE_FOUR_LANCE_2",
@@ -21342,7 +22079,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_REMATCH_SQUIRTLE",
@@ -21425,7 +22163,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_REMATCH_BULBASAUR",
@@ -21508,7 +22247,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CHAMPION_REMATCH_CHARMANDER",
@@ -21591,7 +22331,8 @@
    "FULL_RESTORE"
   ],
   "ai_flags": 7,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  },
  {
   "id": "CUE_BALL_PAXTON",
@@ -21615,6 +22356,7 @@
   ],
   "items": [],
   "ai_flags": 1,
-  "double_battle": false
+  "double_battle": false,
+  "female": false
  }
 ]

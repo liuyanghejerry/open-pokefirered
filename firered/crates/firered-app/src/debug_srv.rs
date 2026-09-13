@@ -51,15 +51,24 @@ pub enum GameDebugCommand {
     /// source; see `FireRedGame::debug_map_snapshot`).
     GetMap,
     /// Add a party member (last four level-up moves at `level` when
-    /// `moves` is omitted).
+    /// `moves` is omitted). `ivs` (all six, or omitted for zeros) pins the
+    /// mon's IVs — and, through `Mon::personality_from`, its nature, ability
+    /// slot and gender; the frame oracle uses that to make our side's
+    /// observable state match the ROM savestate's.
     GivePokemon {
         species: String,
         level: u8,
         #[serde(default)]
         moves: Option<Vec<String>>,
+        #[serde(default)]
+        ivs: Option<Vec<u8>>,
     },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
+    /// Drop the credits roll (a champion win starts it — SetWarpsToRollCredits
+    /// — and the scenario harness needs to stand in the Hall of Fame room
+    /// instead of watching the roll).
+    SkipCredits,
     /// Start the new-game intro cut-scene (controls guide → Pikachu pages
     /// → Oak speech → naming) from the fresh overworld.
     #[serde(rename = "newgame")]
@@ -299,14 +308,19 @@ impl FireRedGame {
                     Err(e) => DebugResponse::err(format!("capture failed: {e}")),
                 }
             }
-            DebugCommand::Game(GameDebugCommand::GivePokemon { species, level, moves }) => {
-                match self.debug_give_pokemon(&species, level, moves) {
+            DebugCommand::Game(GameDebugCommand::GivePokemon { species, level, moves, ivs }) => {
+                match self.debug_give_pokemon(&species, level, moves, ivs) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
                     Err(e) => DebugResponse::err(e),
                 }
             }
             DebugCommand::Game(GameDebugCommand::HealParty) => {
                 self.debug_heal_party();
+                DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::SkipCredits) => {
+                self.credits = None;
+                self.diploma = None;
                 DebugResponse::ok()
             }
             DebugCommand::Game(GameDebugCommand::NewGame) => {

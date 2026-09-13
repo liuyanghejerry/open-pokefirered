@@ -283,7 +283,12 @@ def league_endgame(s):
             elif mode in ("encounter", "sight"):
                 g.wait("battle", 600)
             else:
-                g.wait("control_ready", 600)
+                # A win can hand off straight to the credits roll (the
+                # champion's fall sets SetWarpsToRollCredits), which is not
+                # `overworld` — the battle itself is over either way, so the
+                # caller takes it from here.
+                if mode != "credits":
+                    g.wait("control_ready", 600)
                 return st
         raise AssertionError(f"battle did not finish: {json.dumps(g.st().get('battle'))}")
 
@@ -377,9 +382,13 @@ def league_endgame(s):
     require(chmp_terrain == 19,
             f"champion terrain {chmp_terrain} (expected 19/CHAMPION)")
     fight()
-    require(g.st().get("mode") == "overworld",
-            f"champion battle stuck in {g.st().get('mode')}")
-    s.observe("Champion beaten")
+    champ_mode = g.st().get("mode")
+    require(champ_mode in ("overworld", "credits"),
+            f"champion battle stuck in {champ_mode}")
+    s.observe(f"Champion beaten ({champ_mode})")
+    # Beating the champion rolls the credits right after the record is
+    # written; the Hall of Fame room is the next stop here.
+    g.cmd(cmd="skip_credits")
 
     # 6) Hall of Fame.
     g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=3)

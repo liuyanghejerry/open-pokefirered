@@ -6581,3 +6581,49 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
         personality/IV 注入到我们的 `give_pokemon`），而不是继续改渲染。
   - [x] 回归：cargo test 522+151；内容回归 11/11；playthrough m01–m05；
         verify_battle_art 0 diffs；证据 docs/regression-m388/
+
+## 里程碑（第三百八十九轮：训练家宝可梦种子 + 帧 oracle 状态对齐——差距 0.58% → **0.12%**）
+
+上一轮把战斗屏压到 0.58% 后，残留被判定为"两侧状态不同"。本轮不去继续改渲染，而是把
+**状态本身**对齐——结果发现其中一半是真 bug。
+
+- [x] 389. NPC 训练家宝可梦按 `CreateNPCTrainerParty` 播种（真 fidelity 修复）
+  - [x] **personality 是确定性函数**（`battle_main.c:1539-1610`）：
+        `personalityValue = 0x88`（男性训练家）/ `0x78`（`F_TRAINER_FEMALE`）/
+        `0x80`（双打），再 `+= nameHash << 8`，其中 `nameHash` 是**训练家名 +
+        已播种物种名的 charmap 字节和**（逐只累加，不是随机数）。
+        §我们此前用 `personality_from([iv;6])`——对手是 SQUIRTLE 时 low byte 0
+        → **性别判成 ♀**，而 ROM 存档的对手是 ♂。修正后：Oak 研究所对手
+        （TERRY + SQUIRTLE）= `0x88 + ((1016+1609) << 8)` = **0xA4188**，
+        low byte 0x88 ≥ SQUIRTLE 的 31 性别比 → ♂，与 ROM 帧逐像素吻合。
+        （`firered-data` 新增测试把这个值钉死。）
+  - [x] **固定个体值要缩放**：`fixedIV = partyData.iv * MAX_PER_STAT_IVS / 255`
+        （31）。我们此前把 `.iv` 原样当个体值用——`.iv = 100` 的行（RS 遗留
+        假人）等于给了 100 的个体值，冠军队伍 `.iv = 255` 侥幸正确。现在按
+        公式缩放，并新增 `encounter_music_gender & F_TRAINER_FEMALE` 字段提取
+        （converter → trainers.json → `TrainerData::female`）。
+  - [x] 我方血条框草稿格漏了一处：`UpdateHpTextInHealthbox` 的当前 HP 是
+        **三处**粘贴（`+0x2E0`/`+0xA00`/`+0x800`），上一轮我只补了两处，
+        表里 tile 72 的 "Lv" 于是又在屏上露出 (190..197, 83..88) 一块假墨迹。
+- [x] 389 附. 帧 oracle 两侧状态对齐（测量仪器修正）
+  - [x] ROM 存档里那只 Lv5 小火龙是 `ScriptGiveMon` 随机掷出的
+        （HP 20、♂）；我们注入的是 IV 0 → HP 18、♀ → 116+37px 的差值**不是
+        渲染差**。`give_pokemon` 新增 `ivs` 参数，oracle 用它把可观测状态钉到
+        与存档一致（IV 31 → HP 20；派生 personality low byte 0xFF → ♂）。
+  - [x] HP 数字字段整体 +1px（186/206，前一轮量到 185/205 被同一块假墨迹带偏）
+  - [x] `scripts/frlg.py::ensure_binary` 的陈旧判定原来只看 `crates/**`——
+        而资产是 `include_bytes!` 编进二进制的：重跑转换器后二进制不会重建，
+        正是它自己注释里警告的"静默重放昨天的行为"。现在把 `assets/**` 也纳入。
+  - [x] 复测：0.5807% → 0.5104%（personality 修好敌框）→ 0.474% → **0.1198%（46px）**
+        且 oracle 判定 **pass**。剩余 46px 全部是行动菜单窗框/光标的 1–4px 边缘差，
+        背景 / 双方精灵 / 消息框 / 昵称 / 等级 / 性别符号 / HP 数字 **全部 0 差**。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        verify_battle_art 0 diffs；证据 docs/regression-m389/
+  - [x] 顺带：`league-endgame-ladder` 的场景此前是**输掉冠军战**在跑（旧代码下
+        我方与冠军同归于尽，反而看不到 credits 屏）；personality 修好后冠军被
+        打赢，`mode == "credits"` 让 `control_ready` 永远等不到 → 场景挂死。
+        新增 harness 命令 `skip_credits`，并让 `fight()` 把 credits 当作战斗已结束
+        的合法收尾（两种结局都能跑完，且现在真的验证了"冠军被打赢"这条路径）。
+  - [x] 遗留：`champion_writes_hall_of_fame` 原先钉死 "CHARMANDER"——那是
+        "我方在冠军战里同归于尽"的偶然后果（`grant_exp_from_foes` 只给 HP>0 的
+        队员分经验；Gen III 里参战但倒下的宝可梦其实也该分到，**待查**）。

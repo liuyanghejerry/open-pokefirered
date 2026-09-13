@@ -222,7 +222,7 @@ M379/M380 之后战斗视觉的已知缺口：
   切 `graphics/fonts/latin_{male,female}.png`，各 226 个非空格）是**另一套机制**，
   用于 Oak 开场台词 / 商店等整段文本（`oak_speech.c`、`shop.c`），尚未实现。
 
-3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
+3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。✅ **血条框已整屏收敛（M389）**：`battle_oaks_lab_rival` **0.1198%（46px）**，且残留只剩行动菜单窗框/光标的 1–4px 边缘差——昵称 / 等级 / 性别符号 / HP 数字 / 血条 / EXP 条全部 0 差。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
 

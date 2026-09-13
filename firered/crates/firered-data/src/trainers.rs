@@ -6,6 +6,12 @@ use serde::Deserialize;
 
 const TRAINERS_JSON: &str = include_str!("../../../assets/trainers.json");
 
+/// One char of a name as the ROM's text engine stores it — the charmap byte
+/// (`CreateNPCTrainerParty` hashes those, not the ASCII values).
+fn ascii_code(b: u8) -> u8 {
+    crate::font_gen::ascii_to_code(b).unwrap_or(0) as u8
+}
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct TrainerMon {
     pub level: u8,
@@ -48,6 +54,11 @@ pub struct TrainerData {
     /// LEADER_TATE_LIZA) that sit unreferenced in the table.
     #[serde(default)]
     pub double_battle: bool,
+    /// `encounterMusic_gender & F_TRAINER_FEMALE` (include/constants/
+    /// trainers.h:442): `CreateNPCTrainerParty` gives a female trainer's mons
+    /// the 0x78 personality lean (battle_main.c:1556-1566).
+    #[serde(default)]
+    pub female: bool,
 }
 
 pub struct TrainerDb {
@@ -65,15 +76,43 @@ impl TrainerDb {
         self.trainers.iter().find(|t| t.id == id)
     }
 
-    /// Lead mons for a trainer (the battle runs the party one at a time).
+    /// Lead mons for a trainer (the battle runs the party one at a time),
+    /// seeded exactly like `CreateNPCTrainerParty` (battle_main.c:1539-1610):
+    /// every IV is `partyData.iv * MAX_PER_STAT_IVS / 255` and the personality
+    /// word is `0x88` (male trainer) / `0x78` (F_TRAINER_FEMALE) / `0x80`
+    /// (double battle) plus `nameHash << 8`, where `nameHash` accumulates the
+    /// trainer name's and the already-seeded species' charmap bytes.
     pub fn build_party(&self, dex: &crate::pokedex::Pokedex, id: &str) -> Vec<Mon> {
         self.get(id)
             .map(|t| {
+                let lean: u32 = if t.double_battle {
+                    0x80
+                } else if t.female {
+                    0x78
+                } else {
+                    0x88
+                };
+                let trainer_hash: u32 = t
+                    .name
+                    .bytes()
+                    .map(|b| ascii_code(b) as u32)
+                    .fold(0u32, |a, b| a.wrapping_add(b));
+                let mut name_hash: u32 = 0;
                 t.party
                     .iter()
                     .map(|m| {
+                        name_hash = name_hash.wrapping_add(trainer_hash);
+                        for b in m.species.bytes() {
+                            name_hash = name_hash.wrapping_add(ascii_code(b) as u32);
+                        }
+                        let iv = (m.iv as u32 * 31 / 255) as u8;
                         let moves: Vec<&str> = m.moves.iter().map(String::as_str).collect();
-                        Mon::new_with_ivs(dex, &m.species, m.level, &moves, [m.iv; 6])
+                        let mut mon = Mon::new_with_ivs(dex, &m.species, m.level, &moves, [iv; 6]);
+                        mon.apply_personality(
+                            lean.wrapping_add(name_hash.wrapping_shl(8)),
+                            dex,
+                        );
+                        mon
                     })
                     .collect()
             })
@@ -110,6 +149,28 @@ mod tests {
         assert_eq!(party[0].level, 12);
         assert_eq!(party[1].species, "ONIX");
         assert!(party[1].moves.iter().any(|(n, _)| n == "ROCK_TOMB"));
+    }
+
+    /// `CreateNPCTrainerParty` seeds the personality deterministically:
+    /// 0x88 (male trainer) + (nameHash << 8), nameHash = the trainer name's
+    /// plus the species name's charmap bytes. For the Oak's-lab rival that is
+    /// 0x88 + ((TERRY 1016 + SQUIRTLE 1609) << 8) = 0xA4188, whose low byte
+    /// 0x88 is above SQUIRTLE's 31 gender ratio — the healthbox prints ♂.
+    #[test]
+    fn npc_party_personality_follows_create_npc_trainer_party() {
+        let db = TrainerDb::load();
+        let d = Pokedex::load();
+        let party = db.build_party(&d, "RIVAL_OAKS_LAB_SQUIRTLE");
+        assert_eq!(party.len(), 1);
+        assert_eq!(party[0].personality, 0xA4188);
+        assert_eq!(party[0].gender(), crate::pokedex::Gender::Male);
+        // The IV field is scaled (partyData.iv * MAX_PER_STAT_IVS / 255):
+        // this row's .iv is 0, Brock's have 0 too, the RS-leftover dummies 100.
+        assert_eq!(party[0].ivs, [0; 6]);
+        let dummies = db.build_party(&d, "DUMMY_1");
+        if let Some(m) = dummies.first() {
+            assert_eq!(m.ivs[0], 12); // 100 * 31 / 255
+        }
     }
 
     /// trainers.h sets `.aiFlags` on every row — 657 plain CHECK_BAD_MOVE (1),

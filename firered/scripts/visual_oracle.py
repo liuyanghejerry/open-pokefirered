@@ -362,8 +362,22 @@ def rust_scenes(work, shots, scenes):
             # documented setup injection (warp + give_pokemon + the flag the
             # real Oak-lab chain would have set), then real inputs: talk to
             # the rival and page the intro down to the action menu.
+            #
+            # The savestate's starter is a Lv5 CHARMANDER with 20 max HP and a
+            # male gender — both rolled at gift time (ScriptGiveMon leaves the
+            # IVs at 0 but rolls the personality, so HP/IV and gender are RNG
+            # on the ROM side). Feeding IVs pins our side's observable state to
+            # the same values (HP IV >= 24 → 20 HP; the derived personality's
+            # low byte >= Charmander's 31 gender ratio → male) so the frame
+            # diff measures rendering, not the two RNG rolls. If the ROM setup
+            # script ever changes, these freeze with it.
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
-            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5)
+            g.cmd(
+                cmd="give_pokemon",
+                species="CHARMANDER",
+                level=5,
+                ivs=[31, 31, 31, 31, 31, 31],
+            )
             g.cmd(cmd="set_flag", name="starter_chosen", value=True)
             g.face("up")
             g.d.press("a")

@@ -1462,6 +1462,7 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
             ai_flags |= 1 << ai_bits[flag]
         items_m = _re.search(r"\.items\s*=\s*\{([^}]*)\}", body)
         pic_m = _re.search(r"\.trainerPic\s*=\s*(TRAINER_PIC_\w+)", body)
+        double_battle = ".doubleBattle = TRUE" in body
         roster.append({
             "id": tid.removeprefix("TRAINER_"),
             "name": name_m.group(1) if name_m else tid,
@@ -1471,7 +1472,10 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
             "party": parties.get(party_ref.group(1), []),
             "items": _re.findall(r"ITEM_(\w+)", items_m.group(1)) if items_m else [],
             "ai_flags": ai_flags,
-            "double_battle": ".doubleBattle = TRUE" in body,
+            "double_battle": double_battle,
+            # F_TRAINER_FEMALE (include/constants/trainers.h:442) — read by
+            # CreateNPCTrainerParty to pick the personality's gender lean.
+            "female": "F_TRAINER_FEMALE" in body,
         })
     (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
 
@@ -1876,14 +1880,14 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     )
     # Player: 128 tiles = two 8x8-tile (64x64) sprites; nickname at tile 2
     # (0x40), current HP at 23 (0x2E0) and 80 (0xA00), max HP at 82 (0xA40),
-    # level at 65 (0x820).
+    # level at 65 (0x820) and the single spare tile at 64 (0x800).
     (dest / "healthbox_player.bin").write_bytes(
         compose_healthbox(
             "healthbox_singles_player.png",
             8,
             8,
             2,
-            ((2, 6), (23, 1), (65, 3), (80, 2), (82, 2)),
+            ((2, 6), (23, 1), (64, 1), (65, 3), (80, 2), (82, 2)),
         )
     )
 
