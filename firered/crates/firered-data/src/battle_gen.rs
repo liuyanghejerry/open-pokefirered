@@ -1046,53 +1046,58 @@ pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!("../../../assets/battle_inter
 
 pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[
     BattleIfaceElement {
+        name: "hp_bar_hp_text",
+        tiles: 2,
+        offset: 0,
+    },
+    BattleIfaceElement {
         name: "hp_bar_green",
         tiles: 9,
-        offset: 0,
+        offset: 512,
     },
     BattleIfaceElement {
         name: "exp_bar",
         tiles: 9,
-        offset: 2304,
+        offset: 2816,
     },
     BattleIfaceElement {
         name: "status_psn",
         tiles: 3,
-        offset: 4608,
+        offset: 5120,
     },
     BattleIfaceElement {
         name: "status_par",
         tiles: 3,
-        offset: 5376,
+        offset: 5888,
     },
     BattleIfaceElement {
         name: "status_slp",
         tiles: 3,
-        offset: 6144,
+        offset: 6656,
     },
     BattleIfaceElement {
         name: "status_frz",
         tiles: 3,
-        offset: 6912,
+        offset: 7424,
     },
     BattleIfaceElement {
         name: "status_brn",
         tiles: 3,
-        offset: 7680,
+        offset: 8192,
     },
     BattleIfaceElement {
         name: "hp_bar_yellow",
         tiles: 9,
-        offset: 8448,
+        offset: 8960,
     },
     BattleIfaceElement {
         name: "hp_bar_red",
         tiles: 9,
-        offset: 10752,
+        offset: 11264,
     },
     BattleIfaceElement {
         name: "hp_bar_left_border",
         tiles: 1,
-        offset: 13056,
+        offset: 13568,
     },
 ];

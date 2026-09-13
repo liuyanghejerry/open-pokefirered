@@ -6704,9 +6704,11 @@ impl Battle {
             .filter(|(e, _, _)| *e)
             .map(|(_, s, _)| s as u16)
             .unwrap_or(self.enemy.hp);
-        // HP bar: bar sprite centre (hb.x + 8, hb.y) with a 32x8 OAM whose
-        // vector is (-16, -4) -> the 48-px strip starts at x 52, y 26.
-        draw_hp_bar(fb, 52, 26, 48, enemy_shown, self.enemy.max_hp);
+        // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
+        // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
+        // first two tiles, drawn to the left of the strip (x-16).
+        draw_hp_bar(fb, 52, 30, 48, enemy_shown, self.enemy.max_hp);
+        blit_element(fb, "hp_bar_hp_text", 36, 30);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -6769,8 +6771,10 @@ impl Battle {
                 .filter(|(e, _, _)| !*e)
                 .map(|(_, s, _)| s as u16)
                 .unwrap_or(self.player.hp);
-            // Bar strip: bar sprite centre (hb.x + 16, hb.y) minus (-16, -4).
-            draw_hp_bar(fb, 174, 84, 48, player_shown, self.player.max_hp);
+            // Bar strip: the ROM frame puts its top at y 89; the "HP" label
+            // sits 16 px to the left.
+            draw_hp_bar(fb, 174, 89, 48, player_shown, self.player.max_hp);
+            blit_element(fb, "hp_bar_hp_text", 158, 89);
             // HP numbers strip (player-only): current HP right-aligned against
             // the baked "/", max HP after it (art 56..96 -> 182..222).
             let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
@@ -6812,26 +6816,42 @@ impl Battle {
             draw_text_shadow(fb, 8, SCREEN_H - 36 + i as i32 * 16, line, msg_ink, msg_shadow);
         }
 
-        // Action menu: FIGHT / BAG / POKéMON / RUN (Safari: THROW BALL / RUN).
+        // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
+        // window, which sits over the message box's right end. Geometry and
+        // colours measured from the ROM frame (docs/regression-m381/
+        // visual_oracle/rom_battle_oaks_lab_rival.png): the window's outer box
+        // is (118, 112) 120x47 with a 2-px dark border and a 1-px lavender
+        // inner line around a white field; the two label columns sit at x 131
+        // and 193, the two rows' ink at y 124..133 and 141..149.
         if matches!(self.phase, BattlePhase::Menu) {
-            let menu_h = if self.safari { 66 } else { 72 };
-            draw_panel(fb, SCREEN_W - 88, SCREEN_H - menu_h, 88, menu_h, panel, border);
             if self.safari {
+                let menu_h = 66;
+                draw_panel(fb, SCREEN_W - 88, SCREEN_H - menu_h, 88, menu_h, panel, border);
                 for (i, label) in ["THROW BALL", "THROW ROCK", "BAIT", "RUN"]
                     .iter()
                     .enumerate()
                 {
                     draw_text(fb, SCREEN_W - 76, SCREEN_H - menu_h + 4 + i as i32 * 14, label, ink);
                 }
+                let cy = SCREEN_H - menu_h + 4 + self.cursor as i32 * 14;
+                draw_cursor(fb, SCREEN_W - 90, cy);
             } else {
-                draw_text(fb, SCREEN_W - 76, SCREEN_H - 68, "FIGHT", ink);
-                draw_text(fb, SCREEN_W - 76, SCREEN_H - 52, "BAG", ink);
-                draw_text(fb, SCREEN_W - 76, SCREEN_H - 36, "POKéMON", ink);
-                draw_text(fb, SCREEN_W - 76, SCREEN_H - 20, "RUN", ink);
+                draw_battle_menu_window(fb);
+                for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
+                    let col = (i % 2) as i32;
+                    let row = (i / 2) as i32;
+                    draw_text_shadow(
+                        fb,
+                        131 + col * 62,
+                        124 + row * 17,
+                        label,
+                        MENU_INK,
+                        MENU_INK_SHADOW,
+                    );
+                }
+                let cy = 124 + (self.cursor as i32 / 2) * 17 + 1;
+                draw_cursor(fb, 119, cy);
             }
-            let step = if self.safari { 14 } else { 16 };
-            let cy = SCREEN_H - menu_h + 4 + self.cursor as i32 * step;
-            draw_cursor(fb, SCREEN_W - 90, cy);
         }
 
         // Move-select list: up to 4 moves with PP.
@@ -6894,7 +6914,7 @@ pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: 
 pub(crate) fn draw_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
     for dy in 0..7 {
         for dx in 0..(7 - dy) {
-            fb.set_pixel((x + dx) as u32, (y + dy) as u32, Rgba::rgb(0xE0, 0x20, 0x20));
+            fb.set_pixel((x + dx) as u32, (y + dy) as u32, MENU_INK);
         }
     }
 }
@@ -7006,6 +7026,57 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
                     (y + py) as u32,
                     Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
                 );
+            }
+        }
+    }
+}
+
+/// The battle action menu's window (FIGHT / BAG / POKéMON / RUN): a 2-px dark
+/// outline, a 1-px lavender inner line and a white field, at the rect the ROM
+/// frame shows it in.
+pub(crate) const MENU_RECT: (i32, i32, i32, i32) = (118, 112, 120, 47);
+/// Colours measured from the ROM frame's menu window.
+pub(crate) const MENU_OUTLINE: Rgba = Rgba::new(41, 49, 49, 255);
+pub(crate) const MENU_INNER: Rgba = Rgba::new(140, 140, 206, 255);
+pub(crate) const MENU_FILL: Rgba = Rgba::new(255, 255, 255, 255);
+pub(crate) const MENU_INK: Rgba = Rgba::new(41, 41, 41, 255);
+pub(crate) const MENU_INK_SHADOW: Rgba = Rgba::new(255, 255, 255, 255);
+
+pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
+    let (x0, y0, w, h) = MENU_RECT;
+    for y in y0..y0 + h {
+        for x in x0..x0 + w {
+            if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
+                continue;
+            }
+            let dx = x - x0;
+            let dy = y - y0;
+            let c = match (dx, dy, w - 1 - dx, h - 1 - dy) {
+                _ if dx < 2 || dy < 2 || dx >= w - 2 || dy >= h - 2 => MENU_OUTLINE,
+                _ if dx == 2 || dy == 2 || dx == w - 3 || dy == h - 3 => MENU_INNER,
+                _ => MENU_FILL,
+            };
+            fb.set_pixel(x as u32, y as u32, c);
+        }
+    }
+}
+
+/// Blit an 8x8-tile element strip at (x, y), tiles left to right.
+pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32) {
+    let Some(element) = firered_data::battle_bg::element(name) else { return };
+    for t in 0..element.tiles() {
+        let tile = element.tile(t);
+        for py in 0..8i32 {
+            for px in 0..8i32 {
+                let i = ((py * 8 + px) as usize) * 4;
+                if tile[i + 3] == 0 {
+                    continue;
+                }
+                let dx = x + t as i32 * 8 + px;
+                let dy = y + py;
+                if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
+                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                }
             }
         }
     }
@@ -12833,8 +12904,9 @@ mod tests {
                 }
             }
         }
-        // (the nickname, level and HP bar overlay parts of the art)
-        assert!(matched > 2000, "enemy healthbox art drawn ({matched} px)");
+        // (the nickname, level and HP bar/label overlay parts of the art, and
+        // the re-wrapped sheet carries the box's own anti-aliased edges)
+        assert!(matched > 1800, "enemy healthbox art drawn ({matched} px)");
         let cream = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
         assert_eq!(px(50, 20), cream, "enemy box fill");
         let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);

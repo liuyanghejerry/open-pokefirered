@@ -1670,6 +1670,7 @@ def extract_trainer_pics(ref: Path, out_root: Path) -> None:
 #   HP bar elements are 9 tiles — tile k is one bar tile filled k pixels from
 #   the left (HP bars are 48px = 6 tiles wide), status icons are 3 tiles.
 BATTLE_IFACE_ELEMENTS = [
+    ("hp_bar_hp_text", 1, 2),
     ("hp_bar_green", 3, 9),
     ("exp_bar", 12, 9),
     ("status_psn", 21, 3),
@@ -1762,19 +1763,43 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     # ── healthbox art ──
     # healthbox.pal is the sprite palette both boxes are drawn with; index 0
     # is transparent (the boxes are OAM sprites).
+    #
+    # The sheets are TILE-ordered: each box is two OAM sprites (src/
+    # battle_interface.c:552-566) and each sprite renders its own contiguous
+    # run of tiles 8 tiles per row, so the sheet's 16-tiles-per-row layout has
+    # to be re-wrapped to the two 8-tile-wide halves the sprites show.
     hpal = jasc_pal_all(src / "healthbox.pal")
-    for name, png in (
-        ("healthbox_opponent", "healthbox_singles_opponent.png"),
-        ("healthbox_player", "healthbox_singles_player.png"),
-    ):
+
+    def compose_healthbox(png: str, sprite_w: int, sprite_h: int, sprites: int) -> bytes:
         img = Image.open(src / png)
         if img.mode != "P":
             raise ValueError(f"{png}: expected indexed PNG")
-        blob = bytearray()
-        for pi in img.tobytes():
-            r, g, b = hpal[pi] if pi else (0, 0, 0)
-            blob += bytes((r, g, b, 255 if pi else 0))
-        (dest / f"{name}.bin").write_bytes(bytes(blob))
+        sheet_w = img.width // TILE
+        tiles = png_tiles(src / png, sheet_w * (img.height // TILE))
+        w, h = sprite_w * sprites * TILE, sprite_h * TILE
+        out = bytearray(w * h * 4)
+        for sp in range(sprites):
+            for ly in range(sprite_h):
+                for lx in range(sprite_w):
+                    k = sp * sprite_w * sprite_h + ly * sprite_w + lx
+                    for y in range(TILE):
+                        for x in range(TILE):
+                            pi = tiles[k * 64 + y * TILE + x]
+                            r, g, b = hpal[pi] if pi else (0, 0, 0)
+                            dx = sp * sprite_w * TILE + lx * TILE + x
+                            dy = ly * TILE + y
+                            o = (dy * w + dx) * 4
+                            out[o : o + 4] = bytes((r, g, b, 255 if pi else 0))
+        return bytes(out)
+
+    # Opponent: 64 tiles = two 8x4-tile (64x32) sprites.
+    (dest / "healthbox_opponent.bin").write_bytes(
+        compose_healthbox("healthbox_singles_opponent.png", 8, 4, 2)
+    )
+    # Player: 128 tiles = two 8x8-tile (64x64) sprites.
+    (dest / "healthbox_player.bin").write_bytes(
+        compose_healthbox("healthbox_singles_player.png", 8, 8, 2)
+    )
 
     # ── enemy shadow + palette ──
     shadow = Image.open(src / "enemy_mon_shadow.png")

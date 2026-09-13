@@ -120,6 +120,7 @@ def verify_interface(ref, diffs):
     """Message-box frame, healthbox element strips, shadow and palettes."""
     src = ref / "graphics" / "battle_interface"
     iface = ASSETS / "battle_interface"
+    hpal = jasc(src / "healthbox.pal")
 
     # ── BG0 message-box frame (tilemap over the textbox sheet) ──
     pal = jasc(src / "textbox1.pal") + jasc(src / "textbox2.pal")
@@ -183,6 +184,34 @@ def verify_interface(ref, diffs):
         if bytes(want) != got:
             diffs.append(f"{name}: strip at {off} differs ({count} tiles)")
 
+    # ── healthbox art (tile-ordered sheets: re-wrap to the sprites' layout) ──
+    for name, png, sprite_w, sprite_h, sprites in (
+        ("healthbox_opponent", "healthbox_singles_opponent.png", 8, 4, 2),
+        ("healthbox_player", "healthbox_singles_player.png", 8, 8, 2),
+    ):
+        sheet = Image.open(src / png)
+        sw = sheet.width // TILE
+        tiles = sheet.tobytes()
+        want = bytearray(sprite_w * sprites * TILE * sprite_h * TILE * 4)
+        w = sprite_w * sprites * TILE
+        for sp in range(sprites):
+            for ly in range(sprite_h):
+                for lx in range(sprite_w):
+                    k = sp * sprite_w * sprite_h + ly * sprite_w + lx
+                    tx, ty = (k % sw) * TILE, (k // sw) * TILE
+                    for y in range(TILE):
+                        for x in range(TILE):
+                            pi = tiles[(ty + y) * sheet.width + tx + x]
+                            o = (((ly * TILE + y) * w) + sp * sprite_w * TILE + lx * TILE + x) * 4
+                            if pi:
+                                r, g, b = hpal[pi]
+                                want[o : o + 4] = bytes((r, g, b, 255))
+        got = (iface / f"{name}.bin").read_bytes()
+        if bytes(want) != got:
+            diffs.append(
+                f"{name}.bin: {sum(1 for i in range(0, len(got), 4) if got[i:i+4] != want[i:i+4])} px differ"
+            )
+
     # ── shadow + palettes ──
     shadow = Image.open(src / "enemy_mon_shadow.png")
     spal = shadow.getpalette() or []
@@ -192,7 +221,7 @@ def verify_interface(ref, diffs):
         want += bytes((spal[o], spal[o + 1], spal[o + 2], 255 if pi else 0)) if pi else bytes(4)
     if bytes(want) != (iface / "shadow.bin").read_bytes():
         diffs.append("shadow.bin differs from enemy_mon_shadow.png")
-    hb = bytes(c for r, g, b in jasc(src / "healthbox.pal") for c in (r, g, b, 255))
+    hb = bytes(c for r, g, b in hpal for c in (r, g, b, 255))
     if hb != (iface / "palette.bin").read_bytes():
         diffs.append("palette.bin differs from healthbox.pal")
     tb = bytes(c for r, g, b in pal for c in (r, g, b, 255))
