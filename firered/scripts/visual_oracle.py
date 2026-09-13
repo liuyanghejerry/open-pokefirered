@@ -11,6 +11,11 @@ one-time setup drive (the new-game intro), then replayed deterministically.
 Scenes (stable, NPC-free):
   bedroom   post-introom bedroom, player one step below spawn (6,7)
   house_1f  players house 1F, player mid-room below the stairs
+  pallet_outdoor  outside the players house (6,8), tileset animations docked
+  battle_oaks_lab_rival  the first battle's action menu (rival throws in)
+      — the ROM run is driven through Oak's intercept and starter scene;
+      the Rust side builds the same state from the documented setup
+      injection (warp + give_pokemon + starter_chosen) and real inputs.
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -39,7 +44,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -52,6 +57,8 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # phase, so the animated tiles are compared like the rest of the scene.
 ANIMATED_SCENES = {"pallet_outdoor"}
 SETTLE_FRAMES = 30
+# battle_bg.c: gym/lab interiors share the TERRAIN_INDOOR background.
+BATTLE_TERRAIN_INDOOR = 8
 # The delayed intro lines ("...played with the NES.") need this dance:
 # page them out with A, close any re-examined box with B, step down to
 # break the NES-facing, land the scene tile.
@@ -61,6 +68,42 @@ ROM_SETUP_TAIL = [
     "hold B 4", "wait 40",
     "hold B 4", "wait 40",
     "hold DOWN 18", "wait 60",
+]
+# After the three overworld states, keep driving the same ROM run into the
+# first battle: Oak's intercept at Pallet Town's north exit, the starter
+# scene, the CHARMANDER ball and its confirm dialogue, ending on the free
+# tile (10,5) of the lab — the savestate the battle scene replays from.
+# Oak's intercept fires when the player steps into the north exit corridor
+# (12,1); the corridor column is x=12 for both Pallet Town and the walk back.
+ROM_SETUP_BATTLE = [
+    "wait 20",
+    "hold RIGHT 96", "wait 20",      # (6,8) -> (12,8), the middle column
+    "hold UP 112", "wait 90",        # -> (12,1); Oak's cut-scene takes over
+    # Oak's lines + the walk into the lab; 40 taps is what the cut-scene
+    # needs (extra taps land on no object at the entry tile).
+    *[x for _ in range(40) for x in ("hold A 4", "wait 40")],
+    # The starter scene: page the four boxes with A. The DOWN is a no-op
+    # while the scene holds the player, so once it releases he drifts clear
+    # of Oak's facing line instead of re-opening his box.
+    *[x for _ in range(22) for x in ("hold DOWN 16", "wait 30",
+                                     "hold A 4", "wait 50")],
+    # Back up into Oak (blocked at (6,4) -> a known tile), then along row 5
+    # to the CHARMANDER ball at (10,4) and press A facing up.
+    "hold UP 300", "wait 30",
+    "hold DOWN 16", "wait 30",
+    "hold RIGHT 64", "wait 30",
+    "hold UP 2", "wait 24",
+    "hold A 4", "wait 40",
+    # Confirm scene: the mon picture + "you're claiming ... CHARMANDER?"
+    # (YES is the default cursor), then the fanfare and the nickname prompt.
+    *[x for _ in range(18) for x in ("hold A 4", "wait 60")],
+    # Nickname prompt: DOWN moves the cursor to NO, A answers it (a plain
+    # message box ignores DOWN, so this is safe wherever the prompt lands).
+    "wait 120",
+    "hold DOWN 4", "wait 30", "hold A 4", "wait 60",
+    # The rival's post-choice lines and the walk-out animation.
+    *[x for _ in range(10) for x in ("hold A 4", "wait 60")],
+    "wait 300",
 ]
 
 
@@ -202,17 +245,54 @@ def rom_setup_states(work, shots, mgba):
         f"shot {shots / 'setup_pallet_outdoor.png'}",
         "save " + str(work / "states" / "pallet_outdoor.ss1"),
     ]
+    lines += ROM_SETUP_BATTLE
+    lines += [
+        f"shot {shots / 'setup_battle_oaks_lab_rival.png'}",
+        "save " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
+    ]
     return run_rom_script(work, lines, "rom_setup", mgba)
+
+
+def rom_battle_scene_lines(state, png, png_stability):
+    """Battle scene script: walk into the rival's sight/step trigger, page
+    the rival-battle cut-scene and stop on the action menu.
+
+    The stopping point is the 39th tap at this cadence (88 frames apart) —
+    the tap that lands after Oak's last tutorial line closes the box and
+    lets the menu come up; the next tap would open the FIGHT list. The
+    cadence and the count are what the drive was converged on (see
+    docs/regression-m381/): each tap is a separate 4-frame press so a
+    typewriter line and a page turn are distinct presses, exactly like a
+    player reading the boxes.
+    """
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",   # (10,5) -> (10,7), the desk row
+        "hold LEFT 64", "wait 30",   # -> (6,7), the rival's column
+        "hold DOWN 16", "wait 90",   # -> (6,8): the battle trigger tile
+        *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
+        "wait 60",
+        "shot " + str(png),
+        # The action menu holds until input, so a second shot 30 frames
+        # later must be identical — a desynced drive lands in an animation.
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
 
 
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
-    run_rom_script(work, [
-        "load " + str(state),
-        f"wait {SETTLE_FRAMES}",
-        "shot " + str(png),
-    ], f"rom_{scene}", mgba)
+    if scene == "battle_oaks_lab_rival":
+        run_rom_script(work, rom_battle_scene_lines(
+            state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    else:
+        run_rom_script(work, [
+            "load " + str(state),
+            f"wait {SETTLE_FRAMES}",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
     require(png.exists(), f"rom scene {scene}: no screenshot")
     return png
 
@@ -277,6 +357,30 @@ def rust_scenes(work, shots, scenes):
                 pngs.setdefault("pallet_outdoor", png)
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
                 g.step(1)
+        if "battle_oaks_lab_rival" in scenes:
+            # Same logical state as the ROM's savestate, built from the
+            # documented setup injection (warp + give_pokemon + the flag the
+            # real Oak-lab chain would have set), then real inputs: talk to
+            # the rival and page the intro down to the action menu.
+            g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5)
+            g.cmd(cmd="set_flag", name="starter_chosen", value=True)
+            g.face("up")
+            g.d.press("a")
+            g.wait("battle", 300)
+            # Indoor terrain (battle_bg.c: gym/lab interiors share the
+            # indoor background) — pinned so a terrain regression is loud.
+            require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
+                    f"rust battle terrain {g.st()['battle']['terrain']}")
+            g.step(30)
+            g.tap("a")               # intro -> menu (the ROM's settled frame)
+            g.step(20)
+            st = g.st()
+            require(st["battle"]["phase"] == "menu",
+                    f"rust battle not on the menu: {st['battle']['phase']}")
+            png = shots / "ours_battle_oaks_lab_rival.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_oaks_lab_rival"] = png
     finally:
         g.close()
     return pngs
@@ -353,10 +457,11 @@ def main():
     started = time.monotonic()
 
     if not (states / "bedroom.ss1").exists() or args.setup_only:
-        print("[setup] driving the ROM new-game intro (one-time, ~40s)...",
-              flush=True)
+        print("[setup] driving the ROM new-game intro + the Oak-lab chain "
+              "(one-time, ~90s)...", flush=True)
         log = rom_setup_states(work, shots, mgba)
-        require((states / "house_1f.ss1").exists(), "setup missed a savestate")
+        require((states / "battle_oaks_lab_rival.ss1").exists(),
+                "setup missed a savestate")
         st = diff_stats(load(shots / "setup_bedroom.png"),
                         load(shots / "setup_bedroom_stability.png"))
         report["setup"] = {"stability_diff_pixels": st["diff_pixels"],
@@ -390,6 +495,14 @@ def main():
         else:
             st = diff_stats(load(rom_pngs[s]), load(ours_pngs[s]),
                             exclude=SCENE_EXCLUDE.get(s))
+        if s == "battle_oaks_lab_rival":
+            # The action menu waits for input: the ROM frame 30 frames later
+            # must be identical, otherwise the drive desynced into an
+            # animation and the comparison is measuring the wrong state.
+            again = shots / f"rom_{s}_stability.png"
+            require(again.exists(), f"{s}: no stability frame")
+            st["rom_stability_diff_pixels"] = diff_stats(
+                load(rom_pngs[s]), load(again))["diff_pixels"]
         composite(rom_pngs[s], ours_pngs[s], shots / f"cmp_{s}.png", st)
         st["verdict"] = "pass" if st["diff_pct"] <= 0.5 and st["best_offset"] == [0, 0] else "needs_review"
         report["comparisons"][s] = st

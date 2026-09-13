@@ -1,0 +1,18 @@
+total diff: 12245 px of 38400 (31.888%)  offset [0, 0]  bbox [8, 14, 240, 160]
+
+opponent health box    rect=(  0,  8)-(120, 48)   2021px / 4800 =  42.1% of the rect
+opponent mon slot      rect=(120,  8)-(240, 72)    300px / 7680 =   3.9% of the rect
+player health box      rect=(120, 72)-(240,112)   3311px / 4800 =  69.0% of the rect
+player mon slot        rect=(  0, 48)-(120,112)      0px / 7680 =   0.0% of the rect
+message box            rect=(  0,112)-(124,160)   1157px / 5952 =  19.4% of the rect
+action menu box        rect=(124,112)-(240,160)   5456px / 5568 =  98.0% of the rect
+everything else        (背景与精灵带)                  0px / 1920 =   0.0% of the rect
+
+opponent front pic core (144,20)-(208,60): 0 px
+player back pic core   (36,52)-(100,108): 0 px
+
+health box ink extents (border colour (82, 106, 98) = healthbox.pal slot 6):
+  ROM  opponent  (13, 16)-(111, 44)  99x29  (659 px)
+  OURS opponent  (12, 14)-(139, 45)  128x32  (560 px)
+  ROM  player    (127, 75)-(229, 111)  103x37  (698 px)
+  OURS player    (126, 72)-(239, 124)  114x53  (400 px)
