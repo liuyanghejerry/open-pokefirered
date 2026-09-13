@@ -6859,7 +6859,7 @@ impl Battle {
                     let row = (i / 2) as i32;
                     draw_text_shadow_ls(
                         fb,
-                        135 + col * 57,
+                        136 + col * 57,
                         122 + row * 17,
                         label,
                         MENU_INK,
@@ -7107,14 +7107,24 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
 /// frame shows it in.
 pub(crate) const MENU_RECT: (i32, i32, i32, i32) = (120, 112, 120, 48);
 /// Colours measured from the ROM frame's menu window.
-pub(crate) const MENU_INK: Rgba = Rgba::new(41, 41, 41, 255);
-pub(crate) const MENU_INK_SHADOW: Rgba = Rgba::new(255, 255, 255, 255);
+/// The menu's text colours (measured off the ROM frame: dark grey ink on a
+/// light grey drop shadow — the window's fg/bg/shadow palette slots 13/14/15).
+pub(crate) const MENU_INK: Rgba = Rgba::new(74, 74, 74, 255);
+pub(crate) const MENU_INK_SHADOW: Rgba = Rgba::new(214, 214, 206, 255);
 /// The window's bevelled frame, from the outside in: two dark rows, one
 /// lavender row, two shadowed-lavender rows and one light row (measured off
 /// the ROM's battle frame, which shows the same bands on all four edges).
-const MENU_FRAME: [(i32, Rgba); 4] = [
+const MENU_FRAME_TOPLEFT: [(i32, Rgba); 4] = [
     (2, Rgba::new(41, 49, 49, 255)),
     (1, Rgba::new(140, 140, 206, 255)),
+    (2, Rgba::new(115, 107, 132, 255)),
+    (1, Rgba::new(222, 214, 222, 255)),
+];
+/// The bottom-right edges are beveled the other way: no lavender highlight,
+/// a darker blue band instead (ROM frame: x237 / y157).
+const MENU_FRAME_BOTTOMRIGHT: [(i32, Rgba); 4] = [
+    (2, Rgba::new(41, 49, 49, 255)),
+    (1, Rgba::new(74, 74, 107, 255)),
     (2, Rgba::new(115, 107, 132, 255)),
     (1, Rgba::new(222, 214, 222, 255)),
 ];
@@ -7122,22 +7132,30 @@ pub(crate) const MENU_FILL: Rgba = Rgba::new(255, 255, 255, 255);
 
 pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
     let (x0, y0, w, h) = MENU_RECT;
-    let frame: i32 = MENU_FRAME.iter().map(|(n, _)| *n).sum();
+    let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
     for y in y0..y0 + h {
         for x in x0..x0 + w {
             if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
                 continue;
             }
-            let d = (x - x0).min(y - y0).min(w - 1 - (x - x0)).min(h - 1 - (y - y0));
+            let d_left = x - x0;
+            let d_top = y - y0;
+            let d_right = w - 1 - (x - x0);
+            let d_bottom = h - 1 - (y - y0);
+            let (d, bands) = if d_left.min(d_top) <= d_right.min(d_bottom) {
+                (d_left.min(d_top), &MENU_FRAME_TOPLEFT)
+            } else {
+                (d_right.min(d_bottom), &MENU_FRAME_BOTTOMRIGHT)
+            };
             let c = if d >= frame {
                 MENU_FILL
             } else {
                 let mut acc = 0;
                 let mut colour = MENU_FILL;
-                for (n, band) in MENU_FRAME {
+                for (n, band) in bands {
                     acc += n;
                     if d < acc {
-                        colour = band;
+                        colour = *band;
                         break;
                     }
                 }
