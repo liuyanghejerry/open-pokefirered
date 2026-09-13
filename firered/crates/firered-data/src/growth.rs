@@ -521,6 +521,25 @@ mod tests {
         assert!(g.evolutions.len() > 150);
     }
 
+    /// The starter's own row: `[SPECIES_BULBASAUR]` puts its brace on the
+    /// next line, which an earlier extractor pattern missed — the entry then
+    /// landed under a `NONE` key and BULBASAUR fell back to MEDIUM_FAST
+    /// (species_info.h GROWTH_MEDIUM_SLOW is the real one).
+    #[test]
+    fn bulbasaur_growth_is_medium_slow() {
+        let g = Growth::load();
+        assert_eq!(
+            g.growth_rate.get("BULBASAUR").map(String::as_str),
+            Some("GROWTH_MEDIUM_SLOW")
+        );
+        assert!(!g.growth_rate.contains_key("NONE"), "no placeholder row");
+        assert_eq!(g.growth_rate.len(), 386, "every species carries a rate");
+        // The curve difference is visible: medium-slow sits below medium-fast
+        // at the same level (slower early growth).
+        assert!(g.exp_for_level("BULBASAUR", 20) < g.exp_for_level("CHARMANDER", 20) + 1);
+        assert!(g.exp_for_level("BULBASAUR", 20) < g.exp_for_level("RATTATA", 20));
+    }
+
     #[test]
     fn charmander_learnset_and_evolution() {
         let g = Growth::load();

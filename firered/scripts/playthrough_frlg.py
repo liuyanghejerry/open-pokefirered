@@ -119,6 +119,19 @@ def mom_heal(g):
     require(g.st()["party"][0]["hp"] == g.st()["party"][0]["max"], "Mom heal failed")
 
 
+def press_through(g, direction, presses=6):
+    """Tap `direction` until the map changes, fighting any wild encounter that
+    interrupts the crossing (Route 1's grass sits right on the edge)."""
+    for _ in range(presses):
+        g.d.press(direction)
+        g.step(18)
+        if g.in_battle_chain():
+            g.battle_loop(max_iters=400)
+        if g.st()["map"] != "Route1":
+            return
+    g.battle_loop(max_iters=400)
+
+
 def cross_route1(g, direction="north", max_attempts=4):
     """Pallet <-> ViridianCity over Route 1. Grass canyons force wild
     battles; a whiteout costs an attempt (it re-heals the party and
@@ -149,29 +162,25 @@ def cross_route1(g, direction="north", max_attempts=4):
                 for _ in range(4):
                     g.d.press("up")
                     g.step(18)
+                    if g.in_battle_chain():
+                        g.battle_loop(max_iters=400)
                     if g.st()["map"] != "PalletTown":
                         break
                 require(g.st()["map"] == "Route1", f"entry: {g.pos()}")
                 g.nav_to(12, 0)
-                for _ in range(4):
-                    g.d.press("up")
-                    g.step(18)
-                    if g.st()["map"] != "Route1":
-                        break
+                press_through(g, "up", presses=4)
             else:
                 g.nav_to(24, 36)
                 for _ in range(6):
                     g.d.press("down")
                     g.step(18)
+                    if g.in_battle_chain():
+                        g.battle_loop(max_iters=400)
                     if g.st()["map"] != "ViridianCity":
                         break
                 require(g.st()["map"] == "Route1", f"entry: {g.pos()}")
                 g.nav_to(12, 38)
-                for _ in range(6):
-                    g.d.press("down")
-                    g.step(18)
-                    if g.st()["map"] != "Route1":
-                        break
+                press_through(g, "down")
             if g.st()["map"] == target:
                 return
             raise AssertionError(f"cross ended at {g.pos()}")

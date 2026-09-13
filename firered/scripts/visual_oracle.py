@@ -39,7 +39,18 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor"]
+# Scenes whose camera window contains a wandering NPC: the diff inside this
+# rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
+# is RNG-driven on both sides; the title screen's ember band set the precedent).
+SCENE_EXCLUDE = {"pallet_outdoor": [
+    # the wandering NPC's box (its frame is RNG-driven on both sides)
+    (32, 96, 112, 160),
+]}
+# Scenes whose tiles animate: the Rust side captures one frame per animation
+# phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
+# phase, so the animated tiles are compared like the rest of the scene.
+ANIMATED_SCENES = {"pallet_outdoor"}
 SETTLE_FRAMES = 30
 # The delayed intro lines ("...played with the NES.") need this dance:
 # page them out with A, close any re-examined box with B, step down to
@@ -65,14 +76,27 @@ def load(path):
     return quantize5(img)
 
 
-def diff_stats(a, b, max_offset=8):
+def diff_stats(a, b, max_offset=8, exclude=None):
     """Exact pixel diff after quantization + translation search. Returns
     full-frame stats, the best (dx, dy) offset by residual, and the diff
-    bounding box at that offset."""
+    bounding box at that offset. `exclude` (x0, y0, x1, y1) is reported
+    separately as the wandered-NPC band and left out of the gated count."""
     w, h = a.size
     ab, bb = a.tobytes(), b.tobytes()
 
+    rects = [] if exclude is None else (exclude if isinstance(exclude, list) else [exclude])
+
+    def inside(x, y):
+        return any(r[0] <= x < r[2] and r[1] <= y < r[3] for r in rects)
+
     def count(ca, cb):
+        n = 0
+        for i in range(0, len(ca), 3):
+            if ca[i:i + 3] != cb[i:i + 3] and not inside((i // 3) % w, (i // 3) // w):
+                n += 1
+        return n
+
+    def count_all(ca, cb):
         n = 0
         for i in range(0, len(ca), 3):
             if ca[i:i + 3] != cb[i:i + 3]:
@@ -92,15 +116,19 @@ def diff_stats(a, b, max_offset=8):
             best = (dx, dy, n)
     bx, by, bd = best
     # bbox at the best offset
-    mask = ImageChops.difference(a, b.transform(
-        (w, h), Image.AFFINE, (1, 0, bx, 0, 1, by), fillcolor=None))
+    shifted = b.transform((w, h), Image.AFFINE, (1, 0, bx, 0, 1, by), fillcolor=None)
+    mask = ImageChops.difference(a, shifted)
     bbox = mask.getbbox()
-    return {
+    out = {
         "diff_pixels": bd,
         "diff_pct": round(100.0 * bd / total, 4),
         "best_offset": [bx, by],
         "bbox": list(bbox) if bbox else None,
     }
+    if rects:
+        out["excluded_bands"] = [list(r) for r in rects]
+        out["excluded_diff_pixels"] = count_all(ab, shifted.tobytes()) - bd
+    return out
 
 
 def composite(rom_path, ours_path, out_path, stats):
@@ -162,6 +190,17 @@ def rom_setup_states(work, shots, mgba):
         "hold DOWN 50", "wait 60",
         f"shot {shots / 'setup_house_1f.png'}",
         "save " + str(work / "states" / "house_1f.ss1"),
+        # Out the front door: down to the doormat row, left onto the mat,
+        # then the door cutscene dumps the player on the doorstep (6,7);
+        # one step south settles the outdoor scene.
+        "hold DOWN 64", "wait 20",
+        "hold LEFT 96", "wait 400",
+        "hold DOWN 18", "wait 90",
+        # Let the "PALLET TOWN" banner finish its popup on the ROM side (our
+        # capture happens later in the settle, so the banner is gone there).
+        "wait 600",
+        f"shot {shots / 'setup_pallet_outdoor.png'}",
+        "save " + str(work / "states" / "pallet_outdoor.ss1"),
     ]
     return run_rom_script(work, lines, "rom_setup", mgba)
 
@@ -209,6 +248,35 @@ def rust_scenes(work, shots, scenes):
             png = shots / "ours_house_1f.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["house_1f"] = png
+        if "pallet_outdoor" in scenes:
+            if "house_1f" not in scenes:
+                g.nav_to(10, 7)
+                g.nav_to(10, 3)
+                g.d.press("up")
+                g.step(180)
+                g.wait("control_ready", 600)
+            # Walk onto the exit mat (4,8) from above (the same recipe the
+            # playthrough uses) and out through the door cutscene.
+            g.nav_to(4, 7)
+            g.face("down")
+            g.d.press("down")
+            g.step(120)
+            g.wait("control_ready", 600)
+            require(g.pos() == ("PalletTown", 6, 7), f"rust door exit {g.pos()}")
+            g.d.press("down")
+            g.step(18 + SETTLE_FRAMES)
+            require(g.pos() == ("PalletTown", 6, 8), f"rust outdoor settle {g.pos()}")
+            # Let our map-name banner finish its popup too (the ROM side waits
+            # out its own before the capture).
+            g.step(240)
+            # One capture per animation phase (16-frame cycles): the
+            # comparison picks the frame whose phase matches the ROM's.
+            for i in range(16):
+                png = shots / f"ours_pallet_outdoor_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("pallet_outdoor", png)
+                pngs[f"pallet_outdoor_f{i:02d}"] = png
+                g.step(1)
     finally:
         g.close()
     return pngs
@@ -305,7 +373,23 @@ def main():
 
     report["comparisons"] = {}
     for s in scenes:
-        st = diff_stats(load(rom_pngs[s]), load(ours_pngs[s]))
+        if s in ANIMATED_SCENES:
+            best = None
+            for i in range(16):
+                cand = ours_pngs.get(f"{s}_f{i:02d}")
+                if cand is None:
+                    continue
+                st = diff_stats(load(rom_pngs[s]), load(cand),
+                                exclude=SCENE_EXCLUDE.get(s))
+                if best is None or st["diff_pixels"] < best[1]["diff_pixels"]:
+                    best = (i, st, cand)
+            require(best is not None, f"{s}: no phase frames captured")
+            phase, st, cand = best
+            st["phase_frame"] = phase
+            ours_pngs[s] = cand
+        else:
+            st = diff_stats(load(rom_pngs[s]), load(ours_pngs[s]),
+                            exclude=SCENE_EXCLUDE.get(s))
         composite(rom_pngs[s], ours_pngs[s], shots / f"cmp_{s}.png", st)
         st["verdict"] = "pass" if st["diff_pct"] <= 0.5 and st["best_offset"] == [0, 0] else "needs_review"
         report["comparisons"][s] = st

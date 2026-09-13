@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Verify the battle screen art against pret/pokefirered.
+
+Independent re-parse of the decompilation sources the art is composed from:
+
+  graphics/battle_terrain/<dir>/terrain.png|.bin|.pal   background screens
+  graphics/battle_interface/textbox1|2.pal              bank-0 palette
+  src/battle_bg.c                                       sBattleTerrainTable
+  src/data/graphics/trainers.h                          front-pic INCBIN paths
+  src/data/trainer_graphics/front_pic_tables.h          TRAINER_SPRITE mapping
+  src/data/trainers.h                                   .trainerPic per trainer
+
+It rebuilds every battle background with its own PIL image-based composition
+(convert.py fills a flat RGBA buffer instead) and diffs the bytes against
+assets/battle_terrain/<name>.bin, then re-derives the trainer portrait table
+and diffs it against assets/trainer_pics/index.json + assets/trainers.json.
+
+Usage:
+  verify_battle_art.py [decomp_repo]
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+WORKSPACE = Path(__file__).resolve().parent.parent
+ASSETS = WORKSPACE / "assets"
+DEFAULT_DECOMP_REPO = "/Users/liuyanghe02/develop/pokefirered"
+SCREEN_W, SCREEN_H = 240, 160
+TILE = 8
+
+# src/battle_bg.c sBattleTerrainTable -> (asset name, tile dir, palette path).
+TERRAINS = [
+    ("grass", "grass", "grass/terrain.pal"),
+    ("long_grass", "longgrass", "longgrass/terrain.pal"),
+    ("sand", "sand", "sand/terrain.pal"),
+    ("underwater", "underwater", "underwater/terrain.pal"),
+    ("water", "water", "water/terrain.pal"),
+    ("pond", "pond", "pond/terrain.pal"),
+    ("mountain", "mountain", "mountain/terrain.pal"),
+    ("cave", "cave", "cave/terrain.pal"),
+    ("building", "building", "building/terrain.pal"),
+    ("plain", "building", "indoor/plain.pal"),
+    ("link", "building", "indoor/link.pal"),
+    ("gym", "building", "indoor/gym.pal"),
+    ("leader", "building", "indoor/leader.pal"),
+    ("indoor_2", "indoor", "indoor/2.pal"),
+    ("indoor_1", "indoor", "indoor/1.pal"),
+    ("lorelei", "indoor", "indoor/lorelei.pal"),
+    ("bruno", "indoor", "indoor/bruno.pal"),
+    ("agatha", "indoor", "indoor/agatha.pal"),
+    ("lance", "indoor", "indoor/lance.pal"),
+    ("champion", "indoor", "indoor/champion.pal"),
+]
+
+
+def jasc(path):
+    lines = path.read_text().splitlines()
+    if lines[0] != "JASC-PAL":
+        raise ValueError(f"not a JASC-PAL file: {path}")
+    count = int(lines[2])
+    return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
+
+
+def compose(ref, gfx_dir, pal_rel):
+    """240x160 RGB of one battle background (PIL-image path)."""
+    base = ref / "graphics" / "battle_terrain" / gfx_dir
+    source = Image.open(base / "terrain.png")
+    sheet = source.convert("RGB")  # indices resolved later from tobytes()
+    sheet_px = source.tobytes()
+    tiles_w = source.width // TILE
+    pal = jasc(ref / "graphics" / "battle_terrain" / pal_rel)
+    textbox = jasc(ref / "graphics" / "battle_interface" / "textbox1.pal") + jasc(
+        ref / "graphics" / "battle_interface" / "textbox2.pal"
+    )
+    tilemap = (base / "terrain.bin").read_bytes()
+
+    def pixel(tile, gx, gy):
+        tx, ty = tile % tiles_w, tile // tiles_w
+        return sheet_px[(ty * TILE + gy) * source.width + tx * TILE + gx]
+
+    out = Image.new("RGB", (SCREEN_W, SCREEN_H))
+    px = out.load()
+    for ty in range(SCREEN_H // TILE):
+        for tx in range(SCREEN_W // TILE):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            tile, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            colors = pal[(bank - 2) * 16 : (bank - 1) * 16] if bank >= 2 else textbox[bank * 16 : (bank + 1) * 16]
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = pixel(tile, gx, gy)
+                    px[tx * TILE + x, ty * TILE + y] = colors[pi] if pi else (0, 0, 0)
+    del sheet
+    return out
+
+
+# src/battle_interface.c names the element strips in gBattleInterface_Gfx by
+# tile index; the strip lengths come from the copies in MoveBattleBarGraphically
+# (HP bars: 6 tiles + 3 fill levels each = 9) and the status-icon consumers
+# (3 tiles per badge).
+IFACE_ELEMENTS = [
+    ("hp_bar_green", "B_INTERFACE_GFX_HP_BAR_GREEN", 9),
+    ("exp_bar", "B_INTERFACE_GFX_EXP_BAR", 9),
+    ("status_psn", "B_INTERFACE_GFX_STATUS_PSN_BATTLER0", 3),
+    ("status_par", "B_INTERFACE_GFX_STATUS_PAR_BATTLER0", 3),
+    ("status_slp", "B_INTERFACE_GFX_STATUS_SLP_BATTLER0", 3),
+    ("status_frz", "B_INTERFACE_GFX_STATUS_FRZ_BATTLER0", 3),
+    ("status_brn", "B_INTERFACE_GFX_STATUS_BRN_BATTLER0", 3),
+    ("hp_bar_yellow", "B_INTERFACE_GFX_HP_BAR_YELLOW", 9),
+    ("hp_bar_red", "B_INTERFACE_GFX_HP_BAR_RED", 9),
+    ("hp_bar_left_border", "B_INTERFACE_GFX_HP_BAR_LEFT_BORDER", 1),
+]
+
+
+def verify_interface(ref, diffs):
+    """Message-box frame, healthbox element strips, shadow and palettes."""
+    src = ref / "graphics" / "battle_interface"
+    iface = ASSETS / "battle_interface"
+
+    # ── BG0 message-box frame (tilemap over the textbox sheet) ──
+    pal = jasc(src / "textbox1.pal") + jasc(src / "textbox2.pal")
+    sheet = Image.open(src / "textbox.png")
+    sheet_px = sheet.tobytes()
+    tiles_w = sheet.width // TILE
+    tilemap = (src / "textbox.bin").read_bytes()
+    want = bytearray(SCREEN_W * SCREEN_H * 4)
+    for ty in range(SCREEN_H // TILE):
+        for tx in range(SCREEN_W // TILE):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            tile, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    stx, sty = tile % tiles_w, tile // tiles_w
+                    pi = sheet_px[(sty * TILE + gy) * sheet.width + stx * TILE + gx]
+                    o = ((ty * TILE + y) * SCREEN_W + tx * TILE + x) * 4
+                    if pi:
+                        r, g, b = pal[bank * 16 + pi]
+                        want[o : o + 4] = bytes((r, g, b, 255))
+    got = (iface / "textbox_frame.bin").read_bytes()
+    if bytes(want) != got:
+        diffs.append(f"textbox_frame.bin: {sum(1 for i in range(0, len(got), 4) if got[i:i+4] != want[i:i+4])} px differ")
+
+    # ── element strips (tile ranges from battle_interface.c) ──
+    source = (ref / "src" / "battle_interface.c").read_text()
+    defines = {
+        m.group(1): int(m.group(2))
+        for m in re.finditer(r"#define (B_INTERFACE_GFX_\w+)\s+(\d+)", source)
+    }
+    elements = json.loads((iface / "elements.json").read_text())["elements"]
+    blob = (iface / "elements.bin").read_bytes()
+    elems_img = Image.open(src / "healthbox_elements.png")
+    epal = elems_img.getpalette() or []
+    esheet = elems_img.tobytes()
+    ew = elems_img.width
+    for name, define, count in IFACE_ELEMENTS:
+        if define not in defines:
+            diffs.append(f"{name}: {define} not found in battle_interface.c")
+            continue
+        meta = elements.get(name)
+        if meta is None:
+            diffs.append(f"{name}: missing from elements.json")
+            continue
+        if meta["tiles"] != count:
+            diffs.append(f"{name}: {meta['tiles']} tiles, expected {count}")
+            continue
+        first = defines[define]
+        want = bytearray()
+        for k in range(first, first + count):
+            tx, ty = (k % 40) * TILE, (k // 40) * TILE
+            for y in range(TILE):
+                for x in range(TILE):
+                    pi = esheet[(ty + y) * ew + tx + x]
+                    o = pi * 3
+                    want += bytes((epal[o], epal[o + 1], epal[o + 2], 255 if pi else 0))
+        off = meta["offset"]
+        got = blob[off : off + count * 256]
+        if bytes(want) != got:
+            diffs.append(f"{name}: strip at {off} differs ({count} tiles)")
+
+    # ── shadow + palettes ──
+    shadow = Image.open(src / "enemy_mon_shadow.png")
+    spal = shadow.getpalette() or []
+    want = bytearray()
+    for pi in shadow.tobytes():
+        o = pi * 3
+        want += bytes((spal[o], spal[o + 1], spal[o + 2], 255 if pi else 0)) if pi else bytes(4)
+    if bytes(want) != (iface / "shadow.bin").read_bytes():
+        diffs.append("shadow.bin differs from enemy_mon_shadow.png")
+    hb = bytes(c for r, g, b in jasc(src / "healthbox.pal") for c in (r, g, b, 255))
+    if hb != (iface / "palette.bin").read_bytes():
+        diffs.append("palette.bin differs from healthbox.pal")
+    tb = bytes(c for r, g, b in pal for c in (r, g, b, 255))
+    if tb != (iface / "textbox_pal.bin").read_bytes():
+        diffs.append("textbox_pal.bin differs from textbox1+2.pal")
+
+
+def main():
+    ref = Path(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DECOMP_REPO)
+    diffs = []
+
+    # ── backgrounds ──
+    index = json.loads((ASSETS / "battle_terrain" / "index.json").read_text())["terrains"]
+    if sorted(index) != sorted(name for name, _, _ in TERRAINS):
+        diffs.append(f"index.json terrain set {sorted(index)} != {sorted(n for n, _, _ in TERRAINS)}")
+    for name, gfx_dir, pal_rel in TERRAINS:
+        want = (ASSETS / "battle_terrain" / f"{name}.bin").read_bytes()
+        img = compose(ref, gfx_dir, pal_rel)
+        got = bytearray()
+        for y in range(SCREEN_H):
+            for x in range(SCREEN_W):
+                r, g, b = img.getpixel((x, y))
+                got += bytes((r, g, b, 255))
+        if bytes(got) != want:
+            first = next(
+                (i for i in range(0, len(want), 4) if bytes(got[i : i + 3]) != want[i : i + 3]),
+                None,
+            )
+            px = first // 4
+            diffs.append(
+                f"{name}.bin: {sum(1 for i in range(0, len(want), 4) if bytes(got[i:i+3]) != want[i:i+3])} px differ"
+                f" (first at {px % SCREEN_W},{px // SCREEN_W})"
+            )
+
+    # ── trainer portraits ──
+    pics = json.loads((ASSETS / "trainer_pics" / "index.json").read_text())["pics"]
+    graphics = (ref / "src" / "data" / "graphics" / "trainers.h").read_text()
+    symbols = {
+        m.group(1): m.group(2).removesuffix(".4bpp.lz") + ".png"
+        for m in re.finditer(r'(gTrainerFrontPic_\w+)\[\]\s*=\s*INCBIN_U32\("([^"]+)"\)', graphics)
+    }
+    tables = (ref / "src" / "data" / "trainer_graphics" / "front_pic_tables.h").read_text()
+    want_pics = {}
+    for m in re.finditer(r"TRAINER_SPRITE\((\w+),\s*(gTrainerFrontPic_\w+),", tables):
+        pic, sym = f"TRAINER_PIC_{m.group(1)}", m.group(2)
+        if sym not in symbols:
+            diffs.append(f"{pic}: no INCBIN for {sym}")
+            continue
+        want_pics[pic] = symbols[sym]
+    if set(want_pics) != set(pics):
+        missing = sorted(set(want_pics) - set(pics))[:5]
+        extra = sorted(set(pics) - set(want_pics))[:5]
+        diffs.append(f"portrait table mismatch: missing {missing}, extra {extra}")
+    else:
+        for pic, png_rel in want_pics.items():
+            entry = pics[pic]
+            png = ref / png_rel
+            pixels = entry["file"]
+            blob = (ASSETS / "trainer_pics" / pixels).read_bytes()
+            img = Image.open(png)
+            if (entry["width"], entry["height"]) != (img.width, img.height):
+                diffs.append(f"{pic}: index says {entry['width']}x{entry['height']}, png is {img.width}x{img.height}")
+            if len(blob) != img.width * img.height * 4:
+                diffs.append(f"{pic}: {pixels} is {len(blob)} bytes, expected {img.width * img.height * 4}")
+                continue
+            pal = img.getpalette()
+            src = img.tobytes()
+            for i, idx in enumerate(src):
+                o = i * 4
+                want_px = (0, 0, 0, 0) if idx == 0 else (pal[idx * 3], pal[idx * 3 + 1], pal[idx * 3 + 2], 255)
+                if tuple(blob[o : o + 4]) != want_px:
+                    diffs.append(f"{pic}: pixel {i % img.width},{i // img.width} {tuple(blob[o:o+4])} != {want_px}")
+                    break
+
+    # ── trainers.json .trainerPic ──
+    roster = json.loads((ASSETS / "trainers.json").read_text())
+    trainers_src = (ref / "src" / "data" / "trainers.h").read_text()
+    want_pic = {}
+    for m in re.finditer(r"\[(TRAINER_\w+)\]\s*=\s*\{(.*?)\n    \},", trainers_src, re.S):
+        pic = re.search(r"\.trainerPic\s*=\s*(TRAINER_PIC_\w+)", m.group(2))
+        want_pic[m.group(1).removeprefix("TRAINER_")] = pic.group(1) if pic else None
+    for row in roster:
+        want = want_pic.get(row["id"], "<missing>")
+        if row.get("pic") != want:
+            diffs.append(f"{row['id']}.pic: decomp={want} json={row.get('pic')}")
+        elif want is not None and want not in pics:
+            diffs.append(f"{row['id']}.pic {want} is not in the portrait table")
+
+    # ── battle interface chrome ──
+    verify_interface(ref, diffs)
+
+    # ── palette coverage ──
+    used = sorted({row["pic"] for row in roster})
+    unused = sorted(set(pics) - set(used))
+    print(
+        f"terrains: {len(TERRAINS)}  portraits: {len(pics)} ({len(used)} used by the roster)"
+        f"  interface elements: {len(IFACE_ELEMENTS)}"
+    )
+    if unused:
+        print(f"note: {len(unused)} portraits unreferenced by the roster (RS leftovers): {unused[:6]}")
+
+    if diffs:
+        for line in diffs[:40]:
+            print("DIFF", line)
+        if len(diffs) > 40:
+            print(f"... {len(diffs) - 40} more")
+        print(f"\nRESULT: {len(diffs)} diff(s)")
+        return 1
+    print("\nRESULT: 0 diffs — battle art matches the decompilation")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -40,6 +40,10 @@ pub struct MapTable {
     pub water: Option<LandMons>,
     #[serde(default)]
     pub fishing: Option<LandMons>,
+    /// Rock Smash table (`rock_smash_mons`): five slots, one per smashed
+    /// boulder (decomp `ChooseWildMonIndex_RockSmash`).
+    #[serde(default)]
+    pub rock_smash: Option<LandMons>,
 }
 
 #[derive(Deserialize)]
@@ -115,6 +119,30 @@ impl EncounterTables {
     /// Fishing table for `map_name` (per-map 10-slot table shared by rods).
     pub fn fishing(&self, map_name: &str) -> Option<&LandMons> {
         self.land(map_name)?.fishing.as_ref()
+    }
+
+    /// Rock Smash table for `map_name`, if any.
+    pub fn rock_smash(&self, map_name: &str) -> Option<&LandMons> {
+        self.land(map_name)?.rock_smash.as_ref()
+    }
+
+    /// Rock Smash roll (`ChooseWildMonIndex_RockSmash`): the boulder's smasher
+    /// gets a uniform slot pick at the table's rate.
+    pub fn roll_rock_smash(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        let table = self.rock_smash(map_name)?;
+        if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
+            return None;
+        }
+        if table.mons.is_empty() {
+            return None;
+        }
+        let mon = &table.mons[(rng.next(table.mons.len() as u32)) as usize];
+        let level = if mon.min_level == mon.max_level {
+            mon.min_level
+        } else {
+            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
+        };
+        Some((mon.species.clone(), level))
     }
 
     /// Pick a fishing slot for `rod` (decomp `ChooseWildMonIndex_Fishing`):

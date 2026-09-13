@@ -1,0 +1,586 @@
+//! Battle screen art: the background, the opponent trainer's portrait and the
+//! interface chrome (src/battle_bg.c, src/battle_setup.c, src/battle_interface.c).
+//!
+//! Backgrounds are composed at convert time (tools/firered-asset-converter/
+//! convert.py) from the decomp's `graphics/battle_terrain/<dir>/` — a 32x32
+//! tilemap, an 8x8-tile sheet and three 16-colour palette banks — into the
+//! 240x160 screen BG3 shows with the scroll registers at 0,0. Which of the
+//! `BATTLE_TERRAIN_*` constants a battle uses is decided on the way in
+//! (`BattleSetup_GetTerrainId` from the map type + the tile underfoot, then
+//! `GetBattleTerrainOverride` for trainer-class and map-scene overrides).
+
+use crate::battle_gen::{BattleTerrainImage, TrainerPicImage};
+use crate::battle_gen::{BATTLE_TERRAIN_IMAGES, TRAINER_PIC_IMAGES};
+
+
+/// `BATTLE_TERRAIN_*` (include/constants/battle.h:287), in table order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BattleTerrain {
+    Grass,
+    LongGrass,
+    Sand,
+    Underwater,
+    Water,
+    Pond,
+    Mountain,
+    Cave,
+    Building,
+    Plain,
+    Link,
+    Gym,
+    Leader,
+    Indoor2,
+    Indoor1,
+    Lorelei,
+    Bruno,
+    Agatha,
+    Lance,
+    Champion,
+}
+
+impl BattleTerrain {
+    pub const ALL: [BattleTerrain; 20] = [
+        BattleTerrain::Grass,
+        BattleTerrain::LongGrass,
+        BattleTerrain::Sand,
+        BattleTerrain::Underwater,
+        BattleTerrain::Water,
+        BattleTerrain::Pond,
+        BattleTerrain::Mountain,
+        BattleTerrain::Cave,
+        BattleTerrain::Building,
+        BattleTerrain::Plain,
+        BattleTerrain::Link,
+        BattleTerrain::Gym,
+        BattleTerrain::Leader,
+        BattleTerrain::Indoor2,
+        BattleTerrain::Indoor1,
+        BattleTerrain::Lorelei,
+        BattleTerrain::Bruno,
+        BattleTerrain::Agatha,
+        BattleTerrain::Lance,
+        BattleTerrain::Champion,
+    ];
+
+    /// Asset name (the constant lowercased), matching
+    /// `assets/battle_terrain/<name>.bin`.
+    pub fn asset_name(self) -> &'static str {
+        match self {
+            BattleTerrain::Grass => "grass",
+            BattleTerrain::LongGrass => "long_grass",
+            BattleTerrain::Sand => "sand",
+            BattleTerrain::Underwater => "underwater",
+            BattleTerrain::Water => "water",
+            BattleTerrain::Pond => "pond",
+            BattleTerrain::Mountain => "mountain",
+            BattleTerrain::Cave => "cave",
+            BattleTerrain::Building => "building",
+            BattleTerrain::Plain => "plain",
+            BattleTerrain::Link => "link",
+            BattleTerrain::Gym => "gym",
+            BattleTerrain::Leader => "leader",
+            BattleTerrain::Indoor2 => "indoor_2",
+            BattleTerrain::Indoor1 => "indoor_1",
+            BattleTerrain::Lorelei => "lorelei",
+            BattleTerrain::Bruno => "bruno",
+            BattleTerrain::Agatha => "agatha",
+            BattleTerrain::Lance => "lance",
+            BattleTerrain::Champion => "champion",
+        }
+    }
+
+    /// The 240x160 RGBA screen for this terrain.
+    pub fn image(self) -> Option<&'static BattleTerrainImage> {
+        battle_terrain_image(self.asset_name())
+    }
+
+    /// The `BATTLE_TERRAIN_*` numeric id (the value the engine stores in
+    /// `Battle::terrain` / the decomp's `gBattleTerrain`).
+    pub fn id(self) -> u8 {
+        BattleTerrain::ALL.iter().position(|t| *t == self).unwrap() as u8
+    }
+
+    /// From a `BATTLE_TERRAIN_*` id; out-of-range ids fall back to PLAIN
+    /// (battle_bg.c LoadBattleTerrainGfx does the same).
+    pub fn from_id(id: u8) -> BattleTerrain {
+        BattleTerrain::ALL.get(id as usize).copied().unwrap_or(BattleTerrain::Plain)
+    }
+}
+
+/// A composed battle background by asset name.
+pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
+    BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name)
+}
+
+/// A trainer battle portrait by `TRAINER_PIC_*` name.
+pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
+    TRAINER_PIC_IMAGES.iter().find(|p| p.name == name)
+}
+
+// ── battle screen chrome (graphics/battle_interface/) ──
+
+/// BG0's message-box frame: 240x160 RGBA, transparent outside the box
+/// (`gBattleInterface_Textbox_Gfx` + `.bin` tilemap, loaded at BG_PLT_ID(0)).
+pub fn textbox_frame() -> &'static [u8] {
+    crate::battle_gen::TEXTBOX_FRAME
+}
+
+/// The enemy mon's ground shadow (32x8 RGBA, `enemy_mon_shadow.png`).
+pub fn enemy_mon_shadow() -> &'static [u8] {
+    crate::battle_gen::ENEMY_MON_SHADOW
+}
+
+/// One healthbox element strip (HP bars in nine fill levels, EXP bar, status
+/// badges) as 8x8 RGBA tiles, `src/battle_interface.c`'s `gBattleInterface_Gfx`.
+pub struct BattleIfaceElement {
+    pub name: &'static str,
+    /// 8x8 RGBA tiles in the strip.
+    pub pixels: &'static [u8],
+}
+
+impl BattleIfaceElement {
+    /// Tile `k` (8x8 RGBA).
+    pub fn tile(&self, k: usize) -> &[u8] {
+        &self.pixels[k * 256..(k + 1) * 256]
+    }
+
+    pub fn tiles(&self) -> usize {
+        self.pixels.len() / 256
+    }
+}
+
+/// A named element strip by the converter's name (`hp_bar_green`, `status_psn`,
+/// ...).
+pub fn element(name: &str) -> Option<BattleIfaceElement> {
+    let e = crate::battle_gen::BATTLE_IFACE_ELEMENTS.iter().find(|e| e.name == name)?;
+    Some(BattleIfaceElement {
+        name: e.name,
+        pixels: &crate::battle_gen::BATTLE_IFACE_ELEMENTS_BIN
+            [e.offset..e.offset + e.tiles * 256],
+    })
+}
+
+/// The healthbox sprite palette (`healthbox.pal`) as RGBA: the battle panels'
+/// cream fill and dark-green border come from here.
+pub fn healthbox_color(index: usize) -> [u8; 3] {
+    let p = crate::battle_gen::HEALTHBOX_PALETTE;
+    [p[index * 4], p[index * 4 + 1], p[index * 4 + 2]]
+}
+
+/// `POKéMON` healthbox palette slots (`healthbox.pal`).
+pub const HEALTHBOX_FILL: usize = 2;
+pub const HEALTHBOX_BORDER: usize = 6;
+/// Healthbox text colours (`AddTextPrinterAndCreateWindowOnHealthbox`'s
+/// `color[3] = {2, 1, 3}`: fill 2, ink 1, shadow 3).
+pub const HEALTHBOX_INK: usize = 1;
+pub const HEALTHBOX_INK_SHADOW: usize = 3;
+/// Battle message colours (`sBattleTextColors[B_WIN_MSG]` with the textbox
+/// palette: fill 15, ink 1, shadow 6).
+pub const TEXTBOX_INK: usize = 1;
+pub const TEXTBOX_INK_SHADOW: usize = 6;
+
+/// A `textbox1.pal` + `textbox2.pal` colour (BG_PLT_ID(0) of the message box).
+pub fn textbox_color(index: usize) -> [u8; 3] {
+    let p = crate::battle_gen::TEXTBOX_PALETTE;
+    [p[index * 4], p[index * 4 + 1], p[index * 4 + 2]]
+}
+
+/// The status badge for a condition, front-battler art (`TRAINER`-side icons
+/// are separate copies of the same art in the ROM sheet).
+pub fn status_badge(condition: &crate::battle::StatusCondition) -> Option<BattleIfaceElement> {
+    use crate::battle::StatusCondition as S;
+    let name = match condition {
+        S::Poison => "status_psn",
+        S::Paralysis => "status_par",
+        S::Sleep(_) => "status_slp",
+        S::Freeze => "status_frz",
+        S::Burn => "status_brn",
+        _ => return None,
+    };
+    element(name)
+}
+
+// ── terrain selection ──
+
+/// `MB_*` metatile behaviors the terrain choice looks at
+/// (include/constants/metatile_behaviors.h).
+pub mod behavior {
+    pub const TALL_GRASS: u16 = 0x02;
+    pub const CYCLING_ROAD_PULL_DOWN_GRASS: u16 = 0xD1;
+    pub const INDOOR_ENCOUNTER: u16 = 0x0B;
+    pub const MOUNTAIN_TOP: u16 = 0x0C;
+    pub const POND_WATER: u16 = 0x10;
+    pub const FAST_WATER: u16 = 0x11;
+    pub const DEEP_WATER: u16 = 0x12;
+    pub const WATERFALL: u16 = 0x13;
+    pub const OCEAN_WATER: u16 = 0x15;
+    pub const SHALLOW_WATER: u16 = 0x17;
+    pub const UNUSED_WATER: u16 = 0x1A;
+    pub const CYCLING_ROAD_WATER: u16 = 0x1B;
+    pub const SAND: u16 = 0x21;
+    pub const EASTWARD_CURRENT: u16 = 0x50;
+    pub const WESTWARD_CURRENT: u16 = 0x51;
+    pub const NORTHWARD_CURRENT: u16 = 0x52;
+    pub const SOUTHWARD_CURRENT: u16 = 0x53;
+}
+
+/// `MetatileBehavior_IsTallGrass` (metatile_behavior.c:212).
+fn is_tall_grass(b: u16) -> bool {
+    b == behavior::TALL_GRASS || b == behavior::CYCLING_ROAD_PULL_DOWN_GRASS
+}
+
+/// FRLG left `MetatileBehavior_IsLongGrass` stubbed out to FALSE.
+fn is_long_grass(_b: u16) -> bool {
+    false
+}
+
+/// `MetatileBehavior_IsSandOrShallowFlowingWater` (metatile_behavior.c:189).
+fn is_sand(b: u16) -> bool {
+    b == behavior::SAND || b == behavior::SHALLOW_WATER
+}
+
+/// `MetatileBehavior_IsIndoorEncounter` (metatile_behavior.c:1085).
+fn is_indoor_encounter(b: u16) -> bool {
+    b == behavior::INDOOR_ENCOUNTER
+}
+
+/// `MetatileBehavior_IsMountain` (metatile_behavior.c:1095).
+fn is_mountain(b: u16) -> bool {
+    b == behavior::MOUNTAIN_TOP
+}
+
+/// `MetatileBehavior_IsDeepWaterTerrain` (metatile_behavior.c:1105).
+fn is_deep_water(b: u16) -> bool {
+    (behavior::FAST_WATER..=behavior::DEEP_WATER).contains(&b) || b == behavior::OCEAN_WATER
+}
+
+/// `MetatileBehavior_IsSurfable` (sBehaviorSurfable, metatile_behavior.c:5).
+fn is_surfable(b: u16) -> bool {
+    matches!(
+        b,
+        behavior::POND_WATER
+            | behavior::FAST_WATER
+            | behavior::DEEP_WATER
+            | behavior::WATERFALL
+            | behavior::OCEAN_WATER
+            | behavior::UNUSED_WATER
+            | behavior::CYCLING_ROAD_WATER
+            | behavior::EASTWARD_CURRENT
+            | behavior::WESTWARD_CURRENT
+            | behavior::NORTHWARD_CURRENT
+            | behavior::SOUTHWARD_CURRENT
+    )
+}
+
+/// Everything `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` read
+/// from the game state.
+pub struct TerrainContext<'a> {
+    /// `MAP_TYPE_*` of the map the battle started on.
+    pub map_type: &'a str,
+    /// `MAP_BATTLE_SCENE_*` of that map (defaults to NORMAL).
+    pub battle_scene: &'a str,
+    /// The `MB_*` behavior of the tile the player stands on.
+    pub tile_behavior: u16,
+    /// The opponent's `TRAINER_CLASS_*` (trainer battles only).
+    pub trainer_class: Option<&'a str>,
+}
+
+/// `BattleSetup_GetTerrainId` (battle_setup.c:466): the terrain implied by
+/// where the player is standing.
+fn terrain_by_location(ctx: &TerrainContext) -> BattleTerrain {
+    let b = ctx.tile_behavior;
+    if is_tall_grass(b) {
+        return BattleTerrain::Grass;
+    }
+    if is_long_grass(b) {
+        return BattleTerrain::LongGrass;
+    }
+    if is_sand(b) {
+        return BattleTerrain::Sand;
+    }
+    match ctx.map_type {
+        "MAP_TYPE_TOWN" | "MAP_TYPE_CITY" | "MAP_TYPE_ROUTE" => {}
+        "MAP_TYPE_UNDERGROUND" => {
+            if is_indoor_encounter(b) {
+                return BattleTerrain::Building;
+            }
+            if is_surfable(b) {
+                return BattleTerrain::Pond;
+            }
+            return BattleTerrain::Cave;
+        }
+        "MAP_TYPE_INDOOR" | "MAP_TYPE_SECRET_BASE" => return BattleTerrain::Building,
+        "MAP_TYPE_UNDERWATER" => return BattleTerrain::Underwater,
+        "MAP_TYPE_OCEAN_ROUTE" => {
+            if is_surfable(b) {
+                return BattleTerrain::Water;
+            }
+            return BattleTerrain::Plain;
+        }
+        _ => {}
+    }
+    if is_deep_water(b) {
+        return BattleTerrain::Water;
+    }
+    if is_surfable(b) {
+        return BattleTerrain::Pond;
+    }
+    if is_mountain(b) {
+        return BattleTerrain::Mountain;
+    }
+    // The two PLAYER_AVATAR_FLAG_SURFING bridge checks
+    // (MetatileBehavior_GetBridgeType / IsBridge) are stubs returning FALSE
+    // in FRLG, so they fall straight through.
+    BattleTerrain::Plain
+}
+
+/// `sMapBattleSceneMapping` (battle_bg.c:605).
+fn terrain_by_map_scene(scene: &str) -> BattleTerrain {
+    match scene {
+        "MAP_BATTLE_SCENE_GYM" => BattleTerrain::Gym,
+        "MAP_BATTLE_SCENE_INDOOR_1" => BattleTerrain::Indoor1,
+        "MAP_BATTLE_SCENE_INDOOR_2" => BattleTerrain::Indoor2,
+        "MAP_BATTLE_SCENE_LORELEI" => BattleTerrain::Lorelei,
+        "MAP_BATTLE_SCENE_BRUNO" => BattleTerrain::Bruno,
+        "MAP_BATTLE_SCENE_AGATHA" => BattleTerrain::Agatha,
+        "MAP_BATTLE_SCENE_LANCE" => BattleTerrain::Lance,
+        "MAP_BATTLE_SCENE_LINK" => BattleTerrain::Link,
+        _ => BattleTerrain::Plain,
+    }
+}
+
+/// `GetBattleTerrainOverride` (battle_bg.c:26): the terrain the screen
+/// actually loads — trainer class and map scene can override the location.
+pub fn terrain_for(ctx: &TerrainContext) -> BattleTerrain {
+    if let Some(class) = ctx.trainer_class {
+        if class == "TRAINER_CLASS_LEADER" {
+            return BattleTerrain::Leader;
+        }
+        if class == "TRAINER_CLASS_CHAMPION" {
+            return BattleTerrain::Champion;
+        }
+    }
+    match ctx.battle_scene {
+        "" | "MAP_BATTLE_SCENE_NORMAL" => terrain_by_location(ctx),
+        scene => terrain_by_map_scene(scene),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx<'a>(map_type: &'a str, behavior: u16, scene: &'a str) -> TerrainContext<'a> {
+        TerrainContext { map_type, battle_scene: scene, tile_behavior: behavior, trainer_class: None }
+    }
+
+    #[test]
+    fn every_terrain_has_a_screen() {
+        for t in BattleTerrain::ALL {
+            let img = t.image().unwrap_or_else(|| panic!("{t:?} has no background"));
+            assert_eq!((img.width, img.height), (240, 160), "{t:?}");
+            assert_eq!(img.pixels.len(), 240 * 160 * 4, "{t:?}");
+        }
+    }
+
+    #[test]
+    fn terrains_differ_from_each_other() {
+        // 19 distinct screens: only gym and leader match, because their
+        // palettes differ solely in the entry-animation bank (the terrain
+        // tilemap never samples it) — documented in docs/PROGRESS.md.
+        let mut screens: Vec<&[u8]> = BattleTerrain::ALL
+            .iter()
+            .map(|t| t.image().unwrap().pixels)
+            .collect();
+        screens.sort();
+        screens.dedup();
+        assert_eq!(screens.len(), 19, "expected 19 distinct battle screens");
+        let gym = BattleTerrain::Gym.image().unwrap().pixels;
+        let leader = BattleTerrain::Leader.image().unwrap().pixels;
+        assert_eq!(gym, leader, "gym/leader differ only in the entry anim palette");
+        for (a, b) in [
+            (BattleTerrain::Grass, BattleTerrain::Plain),
+            (BattleTerrain::Gym, BattleTerrain::Plain),
+            (BattleTerrain::Indoor1, BattleTerrain::Indoor2),
+            (BattleTerrain::Lorelei, BattleTerrain::Bruno),
+            (BattleTerrain::Agatha, BattleTerrain::Lance),
+            (BattleTerrain::Water, BattleTerrain::Pond),
+        ] {
+            assert_ne!(a.image().unwrap().pixels, b.image().unwrap().pixels, "{a:?} vs {b:?}");
+        }
+    }
+
+    #[test]
+    fn terrain_follows_the_tile_underfoot() {
+        let route = "MAP_TYPE_ROUTE";
+        assert_eq!(terrain_for(&ctx(route, behavior::TALL_GRASS, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Grass);
+        assert_eq!(terrain_for(&ctx(route, behavior::SAND, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Sand);
+        assert_eq!(terrain_for(&ctx(route, behavior::POND_WATER, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Pond);
+        assert_eq!(terrain_for(&ctx(route, behavior::OCEAN_WATER, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Water);
+        assert_eq!(terrain_for(&ctx(route, behavior::MOUNTAIN_TOP, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Mountain);
+        assert_eq!(terrain_for(&ctx(route, behavior::SHALLOW_WATER, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Sand);
+        assert_eq!(terrain_for(&ctx(route, 0x00, "MAP_BATTLE_SCENE_NORMAL")), BattleTerrain::Plain);
+    }
+
+    #[test]
+    fn terrain_follows_the_map_type() {
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_UNDERGROUND", 0x00, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Cave
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_UNDERGROUND", behavior::INDOOR_ENCOUNTER, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Building
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_UNDERGROUND", behavior::POND_WATER, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Pond
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Building
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_UNDERWATER", behavior::DEEP_WATER, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Underwater
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_OCEAN_ROUTE", 0x00, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Plain
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_OCEAN_ROUTE", behavior::OCEAN_WATER, "MAP_BATTLE_SCENE_NORMAL")),
+            BattleTerrain::Water
+        );
+    }
+
+    #[test]
+    fn map_scene_and_class_override() {
+        // A gym's normal-tile trainer battle shows the gym palette.
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_GYM")),
+            BattleTerrain::Gym
+        );
+        // Pokemon Tower / Tanoby (INDOOR_1) and the mansion (INDOOR_2).
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_INDOOR_1")),
+            BattleTerrain::Indoor1
+        );
+        assert_eq!(
+            terrain_for(&ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_INDOOR_2")),
+            BattleTerrain::Indoor2
+        );
+        // The league rooms.
+        for (scene, want) in [
+            ("MAP_BATTLE_SCENE_LORELEI", BattleTerrain::Lorelei),
+            ("MAP_BATTLE_SCENE_BRUNO", BattleTerrain::Bruno),
+            ("MAP_BATTLE_SCENE_AGATHA", BattleTerrain::Agatha),
+            ("MAP_BATTLE_SCENE_LANCE", BattleTerrain::Lance),
+        ] {
+            assert_eq!(terrain_for(&ctx("MAP_TYPE_INDOOR", 0x00, scene)), want);
+        }
+        // A LEADER outranks the map scene, CHAMPION follows (battle_bg.c:32).
+        let mut c = ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_GYM");
+        c.trainer_class = Some("TRAINER_CLASS_LEADER");
+        assert_eq!(terrain_for(&c), BattleTerrain::Leader);
+        let mut c = ctx("MAP_TYPE_INDOOR", 0x00, "MAP_BATTLE_SCENE_NORMAL");
+        c.trainer_class = Some("TRAINER_CLASS_CHAMPION");
+        assert_eq!(terrain_for(&c), BattleTerrain::Champion);
+        // A plain trainer class leaves the location rule alone.
+        let mut c = ctx("MAP_TYPE_ROUTE", behavior::TALL_GRASS, "MAP_BATTLE_SCENE_NORMAL");
+        c.trainer_class = Some("TRAINER_CLASS_YOUNGSTER");
+        assert_eq!(terrain_for(&c), BattleTerrain::Grass);
+    }
+
+    /// M380: the message-box frame is BG0's textbox graphic — transparent
+    /// outside the box, the textbox palette's teal (index 15) inside it.
+    #[test]
+    fn textbox_frame_is_the_rom_message_box() {
+        let frame = textbox_frame();
+        assert_eq!(frame.len(), 240 * 160 * 4);
+        let px = |x: usize, y: usize| {
+            let i = (y * 240 + x) * 4;
+            [frame[i], frame[i + 1], frame[i + 2], frame[i + 3]]
+        };
+        assert_eq!(px(120, 10)[3], 0, "the sky above the box is transparent");
+        let fill = textbox_color(15);
+        assert_eq!(&px(120, 140)[..3], &fill[..], "box interior is palette 15");
+        // The gold border sits on the frame's top edge.
+        let gold = textbox_color(14);
+        let edge = (0..240)
+            .map(|x| px(x, 116))
+            .find(|p| p[3] != 0 && p[..3] == gold[..])
+            .expect("gold border row");
+        assert_eq!(edge[3], 255);
+    }
+
+    /// M380: the healthbox element strips — bars carry nine fill levels, the
+    /// status badges one art per condition.
+    #[test]
+    fn healthbox_elements_are_the_rom_strips() {
+        let bar = element("hp_bar_green").expect("green bar");
+        assert_eq!(bar.tiles(), 9, "nine fill levels");
+        // Tile k is the bar with k pixels filled: count the columns carrying
+        // the fill colour (taken from the fully filled tile's left edge).
+        let full = bar.tile(8);
+        let mid = (3 * 8) * 4; // middle row, left edge
+        let fill_color = [full[mid], full[mid + 1], full[mid + 2]];
+        let filled = |k: usize| {
+            let t = bar.tile(k);
+            (0..8)
+                .filter(|x| {
+                    let i = (3 * 8 + x) * 4;
+                    t[i + 3] != 0 && t[i..i + 3] == fill_color
+                })
+                .count()
+        };
+        assert_eq!(filled(0), 0, "level 0 is empty");
+        assert_eq!(filled(8), 8, "level 8 is full");
+        assert!(filled(4) > 0 && filled(4) < 8, "level 4 is half filled");
+        for name in ["hp_bar_yellow", "hp_bar_red", "exp_bar"] {
+            assert_eq!(element(name).expect(name).tiles(), 9, "{name}");
+        }
+        for (name, status) in [
+            ("status_psn", crate::battle::StatusCondition::Poison),
+            ("status_par", crate::battle::StatusCondition::Paralysis),
+            ("status_slp", crate::battle::StatusCondition::Sleep(3)),
+            ("status_frz", crate::battle::StatusCondition::Freeze),
+            ("status_brn", crate::battle::StatusCondition::Burn),
+        ] {
+            let badge = status_badge(&status).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(badge.name, name);
+            assert_eq!(badge.tiles(), 3, "{name} is 24x8");
+            let opaque = badge.pixels.chunks_exact(4).filter(|p| p[3] != 0).count();
+            assert!(opaque > 40, "{name} has art ({opaque} px)");
+        }
+        assert!(status_badge(&crate::battle::StatusCondition::None).is_none());
+        assert!(status_badge(&crate::battle::StatusCondition::Confusion(2)).is_none());
+    }
+
+    #[test]
+    fn healthbox_palette_and_shadow() {
+        assert_eq!(healthbox_color(HEALTHBOX_FILL), [255, 255, 222]);
+        assert_eq!(healthbox_color(HEALTHBOX_BORDER), [82, 106, 98]);
+        assert_eq!(healthbox_color(HEALTHBOX_INK), [65, 65, 65]);
+        assert_eq!(healthbox_color(HEALTHBOX_INK_SHADOW), [222, 213, 180]);
+        assert_eq!(textbox_color(TEXTBOX_INK), [255, 255, 255]);
+        assert_eq!(textbox_color(TEXTBOX_INK_SHADOW), [106, 90, 115]);
+        let shadow = enemy_mon_shadow();
+        assert_eq!(shadow.len(), 32 * 8 * 4);
+        let opaque = shadow.chunks_exact(4).filter(|p| p[3] != 0).count();
+        assert!(opaque > 100, "shadow has art ({opaque} px)");
+    }
+
+    #[test]
+    fn trainer_portraits_are_64x64_and_opaque_somewhere() {
+        let mut checked = 0;
+        for p in crate::battle_gen::TRAINER_PIC_IMAGES {
+            assert_eq!((p.width, p.height), (64, 64), "{}", p.name);
+            assert_eq!(p.pixels.len(), 64 * 64 * 4, "{}", p.name);
+            let opaque = p.pixels.chunks_exact(4).filter(|px| px[3] != 0).count();
+            assert!(opaque > 200, "{} is (nearly) empty: {opaque} px", p.name);
+            checked += 1;
+        }
+        assert!(checked > 100, "expected the full portrait table, got {checked}");
+    }
+}

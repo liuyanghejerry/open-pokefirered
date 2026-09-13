@@ -125,6 +125,11 @@ struct Cli {
     #[arg(long)]
     gym: bool,
 
+    /// With --screenshot --gym: stop on the battle intro (the leader's
+    /// portrait in the enemy slot) instead of skipping to the action menu.
+    #[arg(long)]
+    gym_intro: bool,
+
     /// With --screenshot: grant chips of exp to the lead and show the level-up
     /// / learn / evolution banner afterwards (drawn on the menu overlay).
     #[arg(long)]
@@ -538,6 +543,7 @@ fn main() {
             cli.levelup,
             cli.menu,
             cli.gym,
+            cli.gym_intro,
             cli.intro,
             cli.save.as_deref(),
             cli.ball_flow.as_ref(),
@@ -851,6 +857,7 @@ fn screenshot(
     levelup: bool,
     menu: bool,
     gym: bool,
+    gym_intro: bool,
     intro: bool,
     save_to: Option<&str>,
     ball_flow: Option<&PathBuf>,
@@ -988,8 +995,12 @@ fn screenshot(
         input.release(GbButton::Left);
         input.release(GbButton::Right);
         game.pending_encounter = Some(("PIDGEY".to_string(), 2));
-        input.begin_frame();
-        game.update(&input); // battle created
+        // The encounter plays its 33-frame blink (M270 EncounterIntro) before
+        // the battle screen exists; idle through it, then a frame to build.
+        for _ in 0..40 {
+            input.begin_frame();
+            game.update(&input);
+        }
         input.begin_frame();
         input.press(GbButton::A);
         game.update(&input); // intro -> menu
@@ -1127,12 +1138,18 @@ fn screenshot(
         input.release(GbButton::Left);
         input.release(GbButton::Right);
         b.bag = game.bag.clone();
+        // A gym leader battle: BATTLE_TERRAIN_LEADER for the screen, and the
+        // leader's roster portrait for the intro (battle_bg.c:32).
+        b.terrain = firered_data::BattleTerrain::Leader.id();
+        b.trainer_pic = db.get("LEADER_BROCK").and_then(|t| t.pic.clone());
         game.battle = Some(b);
-        // Skip the intro to the menu.
-        input.begin_frame();
-        input.press(GbButton::A);
-        game.update(&input);
-        input.release(GbButton::A);
+        if !gym_intro {
+            // Skip the intro to the menu.
+            input.begin_frame();
+            input.press(GbButton::A);
+            game.update(&input);
+            input.release(GbButton::A);
+        }
     }
 
     if levelup {

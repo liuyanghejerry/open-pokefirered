@@ -264,6 +264,7 @@ def convert_map(ref: Path, out_root: Path, map_name: str, layouts: dict, map_ids
         "music": map_json.get("music"),
         "weather": map_json.get("weather"),
         "map_type": map_json.get("map_type"),
+        "battle_scene": map_json.get("battle_scene"),
         "allow_running": map_json.get("allow_running"),
         "allow_cycling": map_json.get("allow_cycling"),
         "show_map_name": map_json.get("show_map_name"),
@@ -495,7 +496,10 @@ def extract_dialogues(ref: Path, out_root: Path, metas: list[dict]) -> None:
     import re as _re
 
     # Named capture-free patterns kept simple on purpose (asm macros).
-    TB_SINGLE = _re.compile(r"trainerbattle_(?:single|no_intro)\s+TRAINER_(\w+)")
+    # `trainerbattle_double` too: the couple on Route 12 is the one map object
+    # fought by a double-battle script (trainers.inc), and dropping the id
+    # would leave it a plain NPC.
+    TB_SINGLE = _re.compile(r"trainerbattle_(?:single|no_intro|double)\s+TRAINER_(\w+)")
     FIND_ITEM = _re.compile(r"(?:finditem|giveitem\w*)\s+(?:[A-Za-z0-9_]+,?\s*)?ITEM_(\w+)")
 
     for meta in metas:
@@ -962,6 +966,19 @@ def extract_wild_encounters(ref: Path, out_root: Path, metas: list[dict], map_id
                         for m in wm["mons"]
                     ],
                 }
+            rs = e.get("rock_smash_mons")
+            if rs:
+                entry["rock_smash"] = {
+                    "rate": rs["encounter_rate"],
+                    "mons": [
+                        {
+                            "species": m["species"].removeprefix("SPECIES_"),
+                            "min_level": m["min_level"],
+                            "max_level": m["max_level"],
+                        }
+                        for m in rs["mons"]
+                    ],
+                }
             fm = e.get("fishing_mons")
             if fm:
                 entry["fishing"] = {
@@ -1258,9 +1275,17 @@ def extract_growth(ref: Path, out_root: Path) -> None:
 
     species_src = (ref / "src" / "data" / "pokemon" / "species_info.h").read_text()
     growth_rate = {}
-    for m in _re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*\{(.*?)\n    \},", species_src, _re.S):
+    # Multi-line blocks, then one-line placeholders: `[SPECIES_NONE] = {0},`
+    # must be consumed on its own or it swallows BULBASAUR's block (the
+    # non-greedy body would run to the next `},`). Rows without a growthRate
+    # are not species entries and are dropped (the Rust side defaults).
+    rows = list(_re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*\{\n(.*?)\n    \},", species_src, _re.S))
+    rows += list(_re.finditer(r"\[(SPECIES_\w+)\]\s*=\s*\{([^{}]*)\},", species_src))
+    for m in rows:
         gr = _re.search(r"\.growthRate\s*=\s*(GROWTH_\w+)", m.group(2))
-        growth_rate[m.group(1).removeprefix("SPECIES_")] = gr.group(1) if gr else "GROWTH_MEDIUM_FAST"
+        if not gr:
+            continue
+        growth_rate[m.group(1).removeprefix("SPECIES_")] = gr.group(1)
 
     learn_src = (ref / "src" / "data" / "pokemon" / "level_up_learnsets.h").read_text()
     moves = {}
@@ -1310,14 +1335,35 @@ def extract_growth(ref: Path, out_root: Path) -> None:
 
 
 def extract_trainers(ref: Path, out_root: Path) -> None:
-    """A small trainer roster for the gym slice: parse trainers.h entries that
-    reference sParty_* tables, then those party tables (lvl/species/moves).
+    """The trainer roster: parse trainers.h entries that reference sParty_*
+    tables, then those party tables (lvl/species/moves).
     -> assets/trainers.json. Also folds in the prize multiplier per class
-    (gTrainerMoneyTable in src/battle_main.c: prize = 4 * lastLevel * mult)."""
+    (gTrainerMoneyTable in src/battle_main.c: prize = 4 * lastLevel * mult),
+    the AI script flags (include/constants/battle_ai.h), the .items list, and
+    .doubleBattle."""
     import re as _re
 
     trainers_src = (ref / "src" / "data" / "trainers.h").read_text()
     parties_src = (ref / "src" / "data" / "trainer_parties.h").read_text()
+    # The RS-leftover rows reuse three placeholder mons through macros
+    # (trainer_parties.h:4-19); expand them so those parties are not empty.
+    for macro, body in (
+        ("DUMMY_TRAINER_MON_IV",
+         "{ .iv = 100, .lvl = 5, .species = SPECIES_EKANS }"),
+        ("DUMMY_TRAINER_MON", "{ .lvl = 5, .species = SPECIES_EKANS }"),
+        ("DUMMY_TRAINER_STARMIE",
+         "{ .lvl = 38, .species = SPECIES_STARMIE }"),
+    ):
+        parties_src = parties_src.replace(macro, body)
+
+    # AI_SCRIPT_FOO -> bit index (the flags are stored as a bitfield).
+    ai_bits = {
+        name: int(bit)
+        for name, bit in _re.findall(
+            r"#define AI_SCRIPT_(\w+)\s+\(1 << (\d+)\)",
+            (ref / "include" / "constants" / "battle_ai.h").read_text(),
+        )
+    }
 
     # Prize multipliers by class id (battle_main.c gTrainerMoneyTable).
     money = {}
@@ -1354,14 +1400,464 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
             continue
         name_m = _re.search(r"\.trainerName\s*=\s*_\(\s*\"\s*([^\"]+)\s*\"\s*\)", body)
         class_m = _re.search(r"\.trainerClass\s*=\s*(TRAINER_CLASS_\w+)", body)
+        ai_m = _re.search(r"\.aiFlags\s*=\s*([^,\n]+)", body)
+        ai_flags = 0
+        for flag in _re.findall(r"AI_SCRIPT_(\w+)", ai_m.group(1) if ai_m else ""):
+            if flag not in ai_bits:
+                raise KeyError(f"{tid}: unknown AI_SCRIPT_{flag}")
+            ai_flags |= 1 << ai_bits[flag]
+        items_m = _re.search(r"\.items\s*=\s*\{([^}]*)\}", body)
+        pic_m = _re.search(r"\.trainerPic\s*=\s*(TRAINER_PIC_\w+)", body)
         roster.append({
             "id": tid.removeprefix("TRAINER_"),
             "name": name_m.group(1) if name_m else tid,
             "class": class_m.group(1) if class_m else "",
+            "pic": pic_m.group(1) if pic_m else None,
             "money_mult": money.get(class_m.group(1), 0) if class_m else 0,
             "party": parties.get(party_ref.group(1), []),
+            "items": _re.findall(r"ITEM_(\w+)", items_m.group(1)) if items_m else [],
+            "ai_flags": ai_flags,
+            "double_battle": ".doubleBattle = TRUE" in body,
         })
     (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
+
+
+def extract_tileset_anims(ref: Path, out_root: Path) -> None:
+    """Tileset animations (src/tileset_anims.c + data/tilesets/*/<ts>/anim/*).
+
+    Every frame is a run of 8x8 tiles the engine copies into a fixed tile
+    range, and each tileset's dispatcher decides when: `timer % period ==
+    phase` selects the animation, `timer / period` the frame (mod frame
+    count), all inside a `counter_max`-frame cycle the tileset resets on map
+    load. -> assets/tileset_anims.json + assets/tileset_anims.bin (64 bytes
+    per tile, palette indices — the same layout as the map tiles.bin).
+    """
+    import re as _re
+
+    src = (ref / "src" / "tileset_anims.c").read_text()
+    # Frame tables: sTilesetAnims_<Tileset>_<Name>_FrameN[] = INCBIN_U16("<path>")
+    frames = {}
+    for m in _re.finditer(
+        r'sTilesetAnims_(\w+?)_(\w+)_Frame(\d+)\[\]\s*=\s*INCBIN_U16\("([^"]+)"\)', src
+    ):
+        key = (m.group(1), m.group(2))
+        frames.setdefault(key, {})[int(m.group(3))] = m.group(4)
+
+    # Queue functions: the VRAM tile offset and how many tiles a frame is.
+    queue = {}
+    for m in _re.finditer(
+        r"static void QueueAnimTiles_(\w+?)_(\w+)\(u16 timer\)\s*\{(.*?)\n\}", src, _re.S
+    ):
+        body = m.group(3)
+        off = _re.search(r"TILE_OFFSET_4BPP\((\d+)\)", body)
+        cnt = _re.search(r"(\d+)\s*\*\s*TILE_SIZE_4BPP", body)
+        if off and cnt:
+            queue[(m.group(1), m.group(2))] = (int(off.group(1)), int(cnt.group(1)))
+
+    # Dispatchers: `if (timer % period == phase) QueueAnimTiles_<Ts>_<Name>(...)`.
+    tilesets = {}
+    for m in _re.finditer(
+        r"static void TilesetAnim_(\w+)\(u16 timer\)\s*\{(.*?)\n\}", src, _re.S
+    ):
+        name, body = m.group(1), m.group(2)
+        entries = []
+        for mm in _re.finditer(
+            r"if \(timer % (\d+) == (\d+)\)\s*\n\s*QueueAnimTiles_\w+?_\w+", body
+        ):
+            entries.append((int(mm.group(1)), int(mm.group(2))))
+        calls = _re.findall(r"QueueAnimTiles_(\w+?)_(\w+)\(timer", body)
+        if len(entries) != len(calls):
+            raise ValueError(f"TilesetAnim_{name}: {len(entries)} conditions for {len(calls)} calls")
+        tilesets[name] = (entries, calls)
+
+    # Registration: which cycle length, primary or secondary.
+    cycles, kinds = {}, {}
+    for m in _re.finditer(
+        r"void Init(Secondary)?TilesetAnim_(\w+)\(void\)\s*\{(.*?)\n\}", src, _re.S
+    ):
+        secondary, name, body = bool(m.group(1)), m.group(2), m.group(3)
+        cm = _re.search(r"s(?:Primary|Secondary)TilesetAnimCounterMax = (\d+)", body)
+        cycles[name] = int(cm.group(1)) if cm else 0
+        kinds[name] = "secondary" if secondary else "primary"
+
+    out = {"tilesets": {}}
+    blob = bytearray()
+    frame_cache = {}
+    for ts, (entries, calls) in tilesets.items():
+        anims = []
+        for (period, phase), call in zip(entries, calls):
+            key = (call[0], call[1])
+            tiles, count = queue.get(key, (0, 0))
+            paths = frames.get(key)
+            if not paths or not count:
+                continue
+            frame_list = [paths[i] for i in sorted(paths)]
+            blob_offset = len(blob)
+            for path in frame_list:
+                png = ref / path.replace(".4bpp", ".png")
+                tile_bytes = png_tiles(png, count)
+                blob += tile_bytes
+            anims.append({
+                "name": call[1],
+                "tile_offset": tiles,
+                "tiles": count,
+                "period": period,
+                "phase": phase,
+                "frames": len(frame_list),
+                "frame_bytes": count * 64,
+                "blob_offset": blob_offset,
+            })
+            frame_cache[key] = len(frame_list)
+        out["tilesets"][ts.lower()] = {
+            "kind": kinds.get(ts, "primary"),
+            "cycle": cycles.get(ts, 0),
+            "anims": anims,
+        }
+    (out_root / "tileset_anims.json").write_text(json.dumps(out, indent=1) + "\n")
+    (out_root / "tileset_anims.bin").write_bytes(bytes(blob))
+
+
+BATTLE_SCREEN_W = 240
+BATTLE_SCREEN_H = 160
+
+# src/battle_bg.c sBattleTerrainTable: asset name (the BATTLE_TERRAIN_*
+# constant lowercased) -> (tile graphic dir, palette file). Each tile dir holds
+# terrain.png (an 8-tile-wide 4bpp sheet), terrain.bin (a 32x32 tilemap) and
+# terrain.pal (three 16-colour banks); the table shares the building/indoor
+# sheets between several terrains and only swaps the palette.
+BATTLE_TERRAINS = [
+    ("grass", "grass", "grass/terrain.pal"),
+    ("long_grass", "longgrass", "longgrass/terrain.pal"),
+    ("sand", "sand", "sand/terrain.pal"),
+    ("underwater", "underwater", "underwater/terrain.pal"),
+    ("water", "water", "water/terrain.pal"),
+    ("pond", "pond", "pond/terrain.pal"),
+    ("mountain", "mountain", "mountain/terrain.pal"),
+    ("cave", "cave", "cave/terrain.pal"),
+    ("building", "building", "building/terrain.pal"),
+    ("plain", "building", "indoor/plain.pal"),
+    ("link", "building", "indoor/link.pal"),
+    ("gym", "building", "indoor/gym.pal"),
+    ("leader", "building", "indoor/leader.pal"),
+    ("indoor_2", "indoor", "indoor/2.pal"),
+    ("indoor_1", "indoor", "indoor/1.pal"),
+    ("lorelei", "indoor", "indoor/lorelei.pal"),
+    ("bruno", "indoor", "indoor/bruno.pal"),
+    ("agatha", "indoor", "indoor/agatha.pal"),
+    ("lance", "indoor", "indoor/lance.pal"),
+    ("champion", "indoor", "indoor/champion.pal"),
+]
+
+
+def jasc_pal_all(path: Path) -> list[tuple[int, int, int]]:
+    """JASC-PAL with every colour (the battle palettes carry 3 x 16 banks)."""
+    lines = path.read_text().splitlines()
+    if lines[0] != "JASC-PAL":
+        raise ValueError(f"unexpected palette header in {path}")
+    count = int(lines[2])
+    return [tuple(int(v) for v in lines[3 + i].split()) for i in range(count)]
+
+
+def compose_battle_bg(ref: Path, gfx_dir: str, pal_rel: str) -> bytes:
+    """One 240x160 RGBA screen of a battle background (BG3 at offset 0).
+
+    The 32x32 tilemap picks per 8x8 cell: a tile index into terrain.png, H/V
+    flips and a palette bank. Banks 2..4 are the terrain palette
+    (src/battle_bg.c loads it at BG_PLT_ID(2)); entries pointing at bank 0/1
+    render through the *textbox* palette (BG_PLT_ID(0), textbox1+textbox2) —
+    those cells sit under the message box frame, and their index-0 pixels are
+    transparent, falling through to the backdrop.
+    """
+    base = ref / "graphics" / "battle_terrain"
+    img = Image.open(base / gfx_dir / "terrain.png")
+    if img.mode != "P":
+        raise ValueError(f"{gfx_dir}/terrain.png: expected indexed PNG")
+    tiles_w = img.width // TILE
+    tiles = png_tiles(base / gfx_dir / "terrain.png", tiles_w * (img.height // TILE))
+    pal = jasc_pal_all(base / pal_rel)
+    if len(pal) < 48:
+        raise ValueError(f"{pal_rel}: expected 3 palette banks, got {len(pal)}")
+    textbox = jasc_pal_all(ref / "graphics" / "battle_interface" / "textbox1.pal") + \
+        jasc_pal_all(ref / "graphics" / "battle_interface" / "textbox2.pal")
+    tilemap = (base / gfx_dir / "terrain.bin").read_bytes()
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    for ty in range(BATTLE_SCREEN_H // TILE):
+        for tx in range(BATTLE_SCREEN_W // TILE):
+            off = (ty * 32 + tx) * 2
+            e = int.from_bytes(tilemap[off:off + 2], "little")
+            idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            if idx * 64 + 64 > len(tiles):
+                raise ValueError(f"{gfx_dir}/terrain.bin: tile {idx} out of range")
+            colors = pal[(bank - 2) * 16:(bank - 1) * 16] if bank >= 2 else textbox[bank * 16:(bank + 1) * 16]
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = tiles[idx * 64 + gy * TILE + gx]
+                    # BG palette index 0 is transparent: below the message box
+                    # frame that shows the (black) battle backdrop.
+                    r, g, b = colors[pi] if pi else (0, 0, 0)
+                    o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                    out[o:o + 4] = bytes((r, g, b, 255))
+    return bytes(out)
+
+
+def extract_battle_terrain(ref: Path, out_root: Path) -> None:
+    """Compose every battle background screen -> assets/battle_terrain/.
+
+    One 240x160 RGBA frame per BATTLE_TERRAIN_* constant (the screen the ROM
+    shows with BG3 scrolled to 0,0), plus index.json naming the files.
+    """
+    dest = out_root / "battle_terrain"
+    dest.mkdir(parents=True, exist_ok=True)
+    index = {}
+    for name, gfx_dir, pal_rel in BATTLE_TERRAINS:
+        dest.joinpath(f"{name}.bin").write_bytes(compose_battle_bg(ref, gfx_dir, pal_rel))
+        index[name] = {
+            "file": f"{name}.bin",
+            "width": BATTLE_SCREEN_W,
+            "height": BATTLE_SCREEN_H,
+            "tiles": gfx_dir,
+            "palette": pal_rel,
+        }
+    (dest / "index.json").write_text(json.dumps({"terrains": index}, indent=1) + "\n")
+
+
+def extract_trainer_pics(ref: Path, out_root: Path) -> None:
+    """Trainer battle portraits -> assets/trainer_pics/<file>.bin (64x64 RGBA).
+
+    The mapping is gTrainers[].trainerPic -> gTrainerFrontPicTable
+    (src/data/trainer_graphics/front_pic_tables.h) -> INCBIN path
+    (src/data/graphics/trainers.h). Palette index 0 is transparent, like every
+    other object sprite.
+    """
+    import re as _re
+
+    tables = (ref / "src" / "data" / "trainer_graphics" / "front_pic_tables.h").read_text()
+    graphics = (ref / "src" / "data" / "graphics" / "trainers.h").read_text()
+    symbols = {
+        m.group(1): m.group(2)
+        for m in _re.finditer(
+            r'(gTrainerFrontPic_\w+)\[\]\s*=\s*INCBIN_U32\("([^"]+)"\)', graphics
+        )
+    }
+    dest = out_root / "trainer_pics"
+    dest.mkdir(parents=True, exist_ok=True)
+    index, written = {}, {}
+    for m in _re.finditer(r"TRAINER_SPRITE\((\w+),\s*(gTrainerFrontPic_\w+),\s*(0x[0-9A-Fa-f]+)\)", tables):
+        pic, sym = f"TRAINER_PIC_{m.group(1)}", m.group(2)
+        if sym not in symbols:
+            raise KeyError(f"{pic}: no INCBIN for {sym}")
+        png_rel = symbols[sym].removesuffix(".4bpp.lz") + ".png"
+        stem = Path(png_rel).stem
+        if stem not in written:
+            img = Image.open(ref / png_rel)
+            if img.mode != "P":
+                raise ValueError(f"{png_rel}: expected indexed PNG")
+            dest.joinpath(f"{stem}.bin").write_bytes(indexed_png_to_rgba(img))
+            written[stem] = {
+                "file": f"{stem}.bin",
+                "width": img.width,
+                "height": img.height,
+                "size": m.group(3),
+            }
+        index[pic] = written[stem]
+    (dest / "index.json").write_text(json.dumps({"pics": index}, indent=1) + "\n")
+
+
+# graphics/battle_interface/healthbox_elements.png is one sheet of 8x8 tiles
+# (40 per row). src/battle_interface.c names the strips by tile index:
+#   HP bar elements are 9 tiles — tile k is one bar tile filled k pixels from
+#   the left (HP bars are 48px = 6 tiles wide), status icons are 3 tiles.
+BATTLE_IFACE_ELEMENTS = [
+    ("hp_bar_green", 3, 9),
+    ("exp_bar", 12, 9),
+    ("status_psn", 21, 3),
+    ("status_par", 24, 3),
+    ("status_slp", 27, 3),
+    ("status_frz", 30, 3),
+    ("status_brn", 33, 3),
+    ("hp_bar_yellow", 47, 9),
+    ("hp_bar_red", 56, 9),
+    ("hp_bar_left_border", 65, 1),
+]
+
+
+def extract_battle_interface(ref: Path, out_root: Path) -> None:
+    """Battle screen chrome -> assets/battle_interface/.
+
+      textbox_frame.bin   the BG0 message-box frame, 240x160 RGBA (index 0
+                          transparent) — composed from textbox.bin + textbox.png
+                          exactly like a battle background
+      elements.json/.bin  the healthbox element strips (HP bars in their nine
+                          fill levels, EXP bar, status icons) as 8x8 RGBA tiles
+      shadow.bin          the enemy mon's ground shadow (32x8 RGBA)
+      palette.bin         healthbox.pal as 16 RGBA colours (panel fill/border)
+    """
+    src = ref / "graphics" / "battle_interface"
+    dest = out_root / "battle_interface"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    # ── message-box frame (BG0) ──
+    img = Image.open(src / "textbox.png")
+    if img.mode != "P":
+        raise ValueError("textbox.png: expected indexed PNG")
+    tiles_w = img.width // TILE
+    tiles = png_tiles(src / "textbox.png", tiles_w * (img.height // TILE))
+    pal = jasc_pal_all(src / "textbox1.pal") + jasc_pal_all(src / "textbox2.pal")
+    tilemap = (src / "textbox.bin").read_bytes()
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    for ty in range(BATTLE_SCREEN_H // TILE):
+        for tx in range(BATTLE_SCREEN_W // TILE):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = tiles[idx * 64 + gy * TILE + gx]
+                    # BG palette index 0 is the transparent backdrop.
+                    o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                    if pi:
+                        r, g, b = pal[bank * 16 + pi]
+                        out[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "textbox_frame.bin").write_bytes(bytes(out))
+    (dest / "textbox_pal.bin").write_bytes(
+        bytes(c for r, g, b in pal for c in (r, g, b, 255))
+    )
+
+    # ── healthbox elements ──
+    # The sheet is drawn with several sprite palettes (the HP bars read
+    # healthbar.pal, the status badges their own), so the source PNG's own
+    # palette — one 16-colour bank per consumer — carries the intended colour
+    # of every pixel; the .4bpp conversion keeps only the low nibble.
+    elems = Image.open(src / "healthbox_elements.png")
+    if elems.mode != "P":
+        raise ValueError("healthbox_elements.png: expected indexed PNG")
+    epal = elems.getpalette() or []
+    etiles_w = elems.width // TILE
+    etiles = png_tiles(src / "healthbox_elements.png", etiles_w * (elems.height // TILE))
+
+    def tile_rgba(k: int) -> bytes:
+        out = bytearray()
+        for i in range(64):
+            pi = etiles[k * 64 + i]
+            o = pi * 3
+            out += bytes((epal[o], epal[o + 1], epal[o + 2], 255 if pi else 0))
+        return bytes(out)
+
+    index, blob = {}, bytearray()
+    for name, first, count in BATTLE_IFACE_ELEMENTS:
+        index[name] = {
+            "tiles": count,
+            "width": count * TILE,
+            "height": TILE,
+            "offset": len(blob),
+        }
+        for k in range(first, first + count):
+            blob += tile_rgba(k)
+    (dest / "elements.json").write_text(json.dumps({"elements": index}, indent=1) + "\n")
+    (dest / "elements.bin").write_bytes(bytes(blob))
+
+    # ── enemy shadow + palette ──
+    shadow = Image.open(src / "enemy_mon_shadow.png")
+    if shadow.mode != "P":
+        raise ValueError("enemy_mon_shadow.png: expected indexed PNG")
+    spal = shadow.getpalette() or []
+    sbytes = bytearray()
+    for pi in shadow.tobytes():
+        if pi:
+            sbytes += bytes((spal[pi * 3], spal[pi * 3 + 1], spal[pi * 3 + 2], 255))
+        else:
+            sbytes += bytes((0, 0, 0, 0))
+    (dest / "shadow.bin").write_bytes(bytes(sbytes))
+    (dest / "palette.bin").write_bytes(
+        bytes(c for r, g, b in jasc_pal_all(src / "healthbox.pal") for c in (r, g, b, 255))
+    )
+
+
+def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
+    """battle_gen.rs — the battle background screens, trainer portraits and
+    healthbox/message-box art embedded (RGBA, one entry per terrain /
+    TRAINER_PIC_* constant / named element)."""
+    rel = os.path.relpath(out_root, gen_dir).replace(os.sep, "/")
+    terrains = json.loads((out_root / "battle_terrain" / "index.json").read_text())["terrains"]
+    pics = json.loads((out_root / "trainer_pics" / "index.json").read_text())["pics"]
+    iface = json.loads((out_root / "battle_interface" / "elements.json").read_text())["elements"]
+    terrain_entries = []
+    for name, meta in terrains.items():
+        terrain_entries += [
+            "    BattleTerrainImage {",
+            f"        name: \"{name}\",",
+            f"        width: {meta['width']},",
+            f"        height: {meta['height']},",
+            f"        pixels: include_bytes!(\"{rel}/battle_terrain/{meta['file']}\"),",
+            "    },",
+        ]
+    pic_entries = []
+    for name, meta in pics.items():
+        pic_entries += [
+            "    TrainerPicImage {",
+            f"        name: \"{name}\",",
+            f"        width: {meta['width']},",
+            f"        height: {meta['height']},",
+            f"        pixels: include_bytes!(\"{rel}/trainer_pics/{meta['file']}\"),",
+            "    },",
+        ]
+    iface_entries = []
+    for name, meta in iface.items():
+        iface_entries += [
+            "    BattleIfaceElement {",
+            f"        name: \"{name}\",",
+            f"        tiles: {meta['tiles']},",
+            f"        offset: {meta['offset']},",
+            "    },",
+        ]
+    src = "\n".join([
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "pub struct BattleTerrainImage {",
+        "    pub name: &'static str,",
+        "    pub width: usize,",
+        "    pub height: usize,",
+        "    pub pixels: &'static [u8],",
+        "}",
+        "",
+        "pub static BATTLE_TERRAIN_IMAGES: &[BattleTerrainImage] = &[",
+        *terrain_entries,
+        "];",
+        "",
+        "pub struct TrainerPicImage {",
+        "    pub name: &'static str,",
+        "    pub width: usize,",
+        "    pub height: usize,",
+        "    pub pixels: &'static [u8],",
+        "}",
+        "",
+        "pub static TRAINER_PIC_IMAGES: &[TrainerPicImage] = &[",
+        *pic_entries,
+        "];",
+        "",
+        "/// One healthbox element strip: `tiles` 8x8 RGBA tiles starting at",
+        "/// `offset` bytes into BATTLE_IFACE_ELEMENTS_BIN.",
+        "pub struct BattleIfaceElement {",
+        "    pub name: &'static str,",
+        "    pub tiles: usize,",
+        "    pub offset: usize,",
+        "}",
+        "",
+        f"pub const BATTLE_IFACE_ELEMENTS_BIN: &[u8] = include_bytes!(\"{rel}/battle_interface/elements.bin\");",
+        f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
+        f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
+        f"pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!(\"{rel}/battle_interface/shadow.bin\");",
+        f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
+        "",
+        "pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[",
+        *iface_entries,
+        "];",
+        "",
+    ])
+    (gen_dir / "battle_gen.rs").write_text(src)
 
 
 def write_index(out_root: Path, metas: list[dict]) -> None:
@@ -1376,6 +1872,7 @@ def write_index(out_root: Path, metas: list[dict]) -> None:
                 "height": m["map_height"],
                 "music": m["music"],
                 "map_type": m["map_type"],
+                "battle_scene": m["battle_scene"],
                 "show_map_name": m["show_map_name"],
             }
             for m in metas
@@ -1405,6 +1902,8 @@ def write_gen_src(gen_src: Path, out_root: Path, metas: list[dict]) -> None:
         "    pub border: &'static [u8],",
         "    pub events: &'static str,",
         "    pub show_map_name: bool,",
+        "    pub primary_tileset: &'static str,",
+        "    pub secondary_tileset: &'static str,",
         "}",
         "",
         "pub static MAP_ASSETS: &[MapFiles] = &[",
@@ -1426,6 +1925,8 @@ def write_gen_src(gen_src: Path, out_root: Path, metas: list[dict]) -> None:
             f"        border: include_bytes!(\"{rel}/border.bin\"),",
             f"        events: include_str!(\"{rel}/events.json\"),",
             f"        show_map_name: {str(m['show_map_name']).lower()},",
+            f"        primary_tileset: \"{m['primary_tileset']}\",",
+            f"        secondary_tileset: \"{m['secondary_tileset']}\",",
             "    },",
         ]
     lines += ["];", ""]
@@ -1510,7 +2011,11 @@ def main() -> None:
     extract_type_chart(args.ref, args.out)
     extract_items(args.ref, args.out)
     extract_growth(args.ref, args.out)
+    extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
+    extract_battle_terrain(args.ref, args.out)
+    extract_trainer_pics(args.ref, args.out)
+    extract_battle_interface(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
     extract_door_anims(args.ref, args.out)
     extract_font(args.ref, args.out)
@@ -1519,6 +2024,7 @@ def main() -> None:
         write_font_gen(args.gen_src.parent, args.out)
         write_door_gen(args.gen_src.parent, args.out)
         write_sprites_gen(args.gen_src.parent, args.out)
+        write_battle_gen(args.gen_src.parent, args.out)
     print(f"converted {len(metas)} maps -> {args.out / 'maps'}")
     for m in metas:
         print(f"  {m['map_name']}: {m['map_width']}x{m['map_height']} "

@@ -131,6 +131,34 @@ fn ability_dmg_mult(
     m
 }
 
+/// `CalculateBaseDamage`'s badge boosts (pokemon.c:2440-2446) on one side's
+/// copy of a battler: only the player's side carries badges, each boosting
+/// the stat the decomp multiplies. Cloned so the damage branches never touch
+/// the live battler.
+pub(crate) fn badge_boosted(
+    mon: &firered_data::Mon,
+    player_side: bool,
+    badges: firered_data::BadgeBoosts,
+) -> firered_data::Mon {
+    let mut m = mon.clone();
+    if !player_side {
+        return m;
+    }
+    if badges.atk {
+        m.attack = m.attack * 110 / 100;
+    }
+    if badges.def {
+        m.defense = m.defense * 110 / 100;
+    }
+    if badges.sp_atk {
+        m.sp_atk = m.sp_atk * 110 / 100;
+    }
+    if badges.sp_def {
+        m.sp_def = m.sp_def * 110 / 100;
+    }
+    m
+}
+
 /// Gen III physical type list (same as calc_damage_ctx).
 fn is_physical(mv: &firered_data::MoveData) -> bool {
     matches!(
@@ -287,6 +315,10 @@ pub struct Battle {
     /// CHECK_BAD_MOVE, bit1 CHECK_VIABILITY, bit2 TRY_TO_FAINT. Wild
     /// battles have none (the wild mon picks at random-ish scoring).
     pub ai_flags: u8,
+    /// The player's gym badges (ShouldGetStatBadgeBoost, pokemon.c:2381):
+    /// BADGE01 lifts his Attack, BADGE05 his Defense and BADGE07 both special
+    /// stats, each by 110/100.
+    pub badges: firered_data::BadgeBoosts,
     /// The trainer's usable battle items (decomp .items, max 4) — the AI
     /// drinks a potion below 1/4 HP and a FULL_HEAL on status
     /// (battle_ai_switch_items.c ShouldUseItem).
@@ -351,6 +383,10 @@ pub struct Battle {
     /// A PROTECT/DETECT shield active this turn (strike is absorbed).
     player_protect: bool,
     enemy_protect: bool,
+    /// Consecutive protect-family uses (gDisableStructs.protectUses): each
+    /// success halves the next one's odds, and a non-protect move resets it.
+    player_protect_uses: u8,
+    enemy_protect_uses: u8,
     /// ENDURE: this side survives a lethal hit at 1 HP this turn.
     player_endure: bool,
     enemy_endure: bool,
@@ -481,8 +517,14 @@ pub struct Battle {
     player_transformed: bool,
     enemy_transformed: bool,
     /// Battle terrain (sNaturePowerMoves / sTerrainToType /
-    /// Cmd_getsecretpowereffect read it; grass by default).
-    terrain: u8,
+    /// Cmd_getsecretpowereffect read it; grass by default). The value is the
+    /// `BATTLE_TERRAIN_*` id (src/battle_setup.c BattleSetup_GetTerrainId +
+    /// src/battle_bg.c GetBattleTerrainOverride), so it also selects the
+    /// battle background.
+    pub terrain: u8,
+    /// The opponent's `TRAINER_PIC_*` portrait (trainer battles, set by the
+    /// overworld from the roster); shown while the intro text plays.
+    pub trainer_pic: Option<String>,
     /// The type of the last move that landed on this side (feeds
     /// CONVERSION_2, decomp gLastHitByType).
     player_last_hit_type: Option<u8>,
@@ -671,6 +713,7 @@ impl Battle {
             trainer_id: None,
             trainer_last_level: 0,
             ai_flags: 0,
+            badges: firered_data::BadgeBoosts::default(),
             trainer_items: Vec::new(),
             safari: false,
             safari_flee_pct: 20,
@@ -709,6 +752,8 @@ impl Battle {
             enemy_seeded: false,
             player_protect: false,
             enemy_protect: false,
+            player_protect_uses: 0,
+            enemy_protect_uses: 0,
             player_endure: false,
             enemy_endure: false,
             player_flinched: false,
@@ -790,6 +835,7 @@ impl Battle {
             player_transformed: false,
             enemy_transformed: false,
             terrain: firered_data::battle::TERRAIN_GRASS,
+            trainer_pic: None,
             player_last_hit_type: None,
             enemy_last_hit_type: None,
             player_mud_sport: 0,
@@ -905,6 +951,12 @@ impl Battle {
             BattlePhase::SwitchMenu => "switch",
             BattlePhase::Resolving { .. } => "resolving",
         }
+    }
+
+    /// Debug-server: the battle phase label ("menu"/"moves"/"bag"/...).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub fn debug_phase(&self) -> &'static str {
+        self.debug_ball_phase()
     }
 
     #[cfg(test)]
@@ -1215,7 +1267,20 @@ impl Battle {
                     return;
                 }
                 if input.is_just_pressed(GbButton::A) {
-                    // PP-exhausted slots are refused with a message.
+                    // PP-exhausted slots are refused with a message — unless
+                    // every slot is dry, in which case the turn is STRUGGLE
+                    // (AreAllMovesUnusable, battle_util.c:405).
+                    if self.player.moves[self.move_cursor].1 == 0
+                        && self.player.moves.iter().all(|(_, pp)| *pp == 0)
+                    {
+                        self.player_last_move = Some("STRUGGLE".into());
+                        let name = "STRUGGLE";
+                        self.script = self.plan_turn(pokedex, chart, name);
+                        self.script_pos = 0;
+                        self.phase = BattlePhase::Resolving { t: 0 };
+                        self.apply_step_text();
+                        return;
+                    }
                     if self.player.moves[self.move_cursor].1 == 0 {
                         self.message = vec!["No PP left".into(), "for this move!".into()];
                         return;
@@ -1643,9 +1708,12 @@ impl Battle {
                     continue;
                 }
                 let Some(mv) = pokedex.move_(name) else { continue };
+                // The player's badges boost his Defense / Sp. Def
+                // (ShouldGetStatBadgeBoost) — the AI's estimate sees them too.
+                let target = badge_boosted(&self.player, true, self.badges);
                 let (dmg, eff) = calc_damage_ctx(
                     pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
-                    &self.player, &self.player_stages, mv,
+                    &target, &self.player_stages, mv,
                 );
                 if eff > 0 && dmg >= self.player.hp {
                     let sc = 1.0 + mv.accuracy.max(1) as f64 / 100.0;
@@ -1834,7 +1902,7 @@ impl Battle {
                     }
                     MoveEffect::InflictStatus(s) => {
                         eff == 0
-                            || firered_data::status_immune(self.player.ability.as_deref(), s)
+                            || firered_data::status_immune(pokedex, self.player.ability.as_deref(), &self.player.type_ids, s)
                             || !matches!(self.player_status, StatusCondition::None)
                     }
                     MoveEffect::Hit => eff == 0,
@@ -1862,11 +1930,17 @@ impl Battle {
             }
         }
         if best.is_empty() {
-            self.enemy
-                .moves
-                .first()
-                .map(|(n, _)| n.clone())
-                .unwrap_or_else(|| "TACKLE".into())
+            // Nothing usable left: STRUGGLE (AreAllMovesUnusable) — never a
+            // 0-PP move.
+            if self.enemy.moves.iter().all(|(_, pp)| *pp == 0) {
+                "STRUGGLE".into()
+            } else {
+                self.enemy
+                    .moves
+                    .first()
+                    .map(|(n, _)| n.clone())
+                    .unwrap_or_else(|| "TACKLE".into())
+            }
         } else {
             best
         }
@@ -1992,9 +2066,10 @@ impl Battle {
                 && self.enemy.moves.iter().any(|(n, pp)| n == "PURSUIT" && *pp > 0);
             if pursuing {
                 if let Some(mv) = pokedex.move_("PURSUIT") {
+                    let target = badge_boosted(&self.player, true, self.badges);
                     let (d, e) = calc_damage_ctx(
                         pokedex, chart, &self.enemy, &self.enemy_stages,
-                        self.enemy_status, &self.player, &self.player_stages, mv,
+                        self.enemy_status, &target, &self.player_stages, mv,
                     );
                     let dmg = ((d as u32 * 2).min(u16::MAX as u32)) as u16;
                     out.push(Step::Attack {
@@ -2067,7 +2142,15 @@ impl Battle {
         } else if p_quick != e_quick {
             p_quick
         } else {
-            self.eff_speed(true) >= self.eff_speed(false)
+            // Same priority: the faster battler leads; equal speeds flip a
+            // coin (battle_main.c:3509 `Random() & 1` — the player is
+            // battler1, so an odd roll hands the turn to the enemy).
+            let (p_speed, e_speed) = (self.eff_speed(true), self.eff_speed(false));
+            if p_speed == e_speed {
+                self.rng.next(2) == 0
+            } else {
+                p_speed > e_speed
+            }
         };
         let mut steps: Vec<Step> = Vec::new();
         if let Some(item_step) = item_step {
@@ -2092,24 +2175,65 @@ impl Battle {
         self.player_flinched = false;
         self.enemy_flinched = false;
         {
+            // setprotectlike (battle_script_commands.c:6220): the protect
+            // family fails for the turn's last battler, and its success rate
+            // halves on consecutive uses (sProtectSuccessRates = 100/50/25/12.5%).
+            // A different move in between resets the counter.
+            let protect_family =
+                |name: &str| matches!(name, "PROTECT" | "DETECT" | "ENDURE");
+            let rolls = |uses: u8, roll: u32| roll < (65536u32 >> uses.min(3));
+            let last_family =
+                |last: Option<&str>| last.map(protect_family).unwrap_or(false);
+            // Player side.
             if let Some(mv) = pokedex.move_(&player_move_effective).cloned() {
-                if matches!(move_effect(&mv), MoveEffect::Protect) {
-                    self.player_protect = true;
-                    steps.push(Step::ShowText("Protected itself!".into()));
+                if matches!(move_effect(&mv), MoveEffect::Protect | MoveEffect::Endure) {
+                    // The protect family is the battler's last move too
+                    // (gLastResultingMoves), so the counter survives turns.
+                    self.player_last_move = Some(player_move_effective.clone());
+                    if !last_family(self.player_last_move.as_deref()) {
+                        self.player_protect_uses = 0;
+                    }
+                    let roll = self.rng.next(65536);
+                    if !player_first || !rolls(self.player_protect_uses, roll) {
+                        self.player_protect_uses = 0;
+                        steps.push(Step::ShowText("But it failed!".into()));
+                    } else {
+                        self.player_protect_uses = self.player_protect_uses.saturating_add(1);
+                        if matches!(move_effect(&mv), MoveEffect::Endure) {
+                            self.player_endure = true;
+                            steps.push(Step::ShowText("Braced itself!".into()));
+                        } else {
+                            self.player_protect = true;
+                            steps.push(Step::ShowText("Protected itself!".into()));
+                        }
+                    }
+                } else {
+                    self.player_protect_uses = 0;
                 }
             }
+            // Enemy side.
             if let Some(mv) = pokedex.move_(&enemy_move).cloned() {
-                if matches!(move_effect(&mv), MoveEffect::Protect) {
-                    self.enemy_protect = true;
-                    steps.push(Step::ShowText("Protected itself!".into()));
-                }
-                if matches!(move_effect(&mv), MoveEffect::Endure) {
-                    self.enemy_endure = true;
-                }
-            }
-            if let Some(mv) = pokedex.move_(&player_move_effective).cloned() {
-                if matches!(move_effect(&mv), MoveEffect::Endure) {
-                    self.player_endure = true;
+                if matches!(move_effect(&mv), MoveEffect::Protect | MoveEffect::Endure) {
+                    self.enemy_last_move = Some(enemy_move.clone());
+                    if !last_family(self.enemy_last_move.as_deref()) {
+                        self.enemy_protect_uses = 0;
+                    }
+                    let roll = self.rng.next(65536);
+                    if player_first || !rolls(self.enemy_protect_uses, roll) {
+                        self.enemy_protect_uses = 0;
+                        steps.push(Step::ShowText("But it failed!".into()));
+                    } else {
+                        self.enemy_protect_uses = self.enemy_protect_uses.saturating_add(1);
+                        if matches!(move_effect(&mv), MoveEffect::Endure) {
+                            self.enemy_endure = true;
+                            steps.push(Step::ShowText("Braced itself!".into()));
+                        } else {
+                            self.enemy_protect = true;
+                            steps.push(Step::ShowText("Protected itself!".into()));
+                        }
+                    }
+                } else {
+                    self.enemy_protect_uses = 0;
                 }
             }
         }
@@ -3651,10 +3775,12 @@ impl Battle {
                     } else {
                         b.enemy.ability.as_deref()
                     };
+                    let type_ids =
+                        if is_player_target { &b.player.type_ids } else { &b.enemy.type_ids };
                     let immune =
                         (matches!(status, StatusCondition::Confusion(_))
                             && ability == Some("OWN_TEMPO"))
-                            || firered_data::status_immune(ability, status)
+                            || firered_data::status_immune(pokedex, ability, type_ids, status)
                             // SAFEGUARD blocks all status infliction.
                             || (if is_player_target { b.player_safeguard > 0 } else { b.enemy_safeguard > 0 });
                     let subbed = if is_player_target {
@@ -4045,6 +4171,12 @@ impl Battle {
                         } else {
                             (&b.enemy, &b.player)
                         };
+                        // ShouldGetStatBadgeBoost (pokemon.c:2381/2440-2446):
+                        // the player's own badges lift his side's stats by
+                        // 110/100 inside CalculateBaseDamage. Applied to local
+                        // copies so every damage branch below uses them.
+                        let atk_mon = &badge_boosted(atk_mon, attacker_is_player, b.badges);
+                        let def_mon = &badge_boosted(def_mon, !attacker_is_player, b.badges);
                         // Type-boost/species/ability modifiers (SILK_SCARF
                         // ×1.1, THICK_CLUB ×2, HUGE_POWER ×2, ...).
                         let mut boost = held_type_boost(atk_mon, &mv.move_type)
@@ -4491,10 +4623,15 @@ impl Battle {
                                 } else {
                                     b.enemy.ability.as_deref()
                                 };
+                                let type_ids = if is_player_target {
+                                    &b.player.type_ids
+                                } else {
+                                    &b.enemy.type_ids
+                                };
                                 let immune =
                                     (matches!(status, StatusCondition::Confusion(_))
                                         && ability == Some("OWN_TEMPO"))
-                                        || firered_data::status_immune(ability, status)
+                                        || firered_data::status_immune(pokedex, ability, type_ids, status)
                                         // SAFEGUARD blocks all status infliction.
                                         || (if is_player_target { b.player_safeguard > 0 } else { b.enemy_safeguard > 0 });
                                 if target_status.is_none() && !immune {
@@ -6222,11 +6359,45 @@ impl Battle {
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
         let bg = Rgba::rgb(0x28, 0x50, 0x88);
-        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
-        let border = Rgba::rgb(0x40, 0x40, 0x40);
-        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        // Panel colours come from the ROM's healthbox palette (cream fill,
+        // dark-green border); the text ink stays the battle font's own ink.
+        let fill = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
+        let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);
+        let panel = Rgba::new(fill[0], fill[1], fill[2], 255);
+        let border = Rgba::new(edge[0], edge[1], edge[2], 255);
+        // Healthbox text colours: AddTextPrinterAndCreateWindowOnHealthbox's
+        // color[] = {2, 1, 3} against healthbox.pal (dark ink, tan shadow).
+        let hb_ink = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK);
+        let hb_shadow =
+            firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK_SHADOW);
+        let ink = Rgba::new(hb_ink[0], hb_ink[1], hb_ink[2], 255);
+        let ink_shadow = Rgba::new(hb_shadow[0], hb_shadow[1], hb_shadow[2], 255);
+        // Message-box text: sBattleTextColors[B_WIN_MSG] (ink 1, shadow 6).
+        let msg_ink_c = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
+        let msg_shadow_c =
+            firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK_SHADOW);
+        let msg_ink = Rgba::new(msg_ink_c[0], msg_ink_c[1], msg_ink_c[2], 255);
+        let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
 
+        // Battle background (BG3): the terrain screen composed from the ROM's
+        // battle_terrain art. The flat blue stays as a fallback.
         fb.clear(bg);
+        let terrain = firered_data::BattleTerrain::from_id(self.terrain);
+        if let Some(img) = terrain.image() {
+            for y in 0..img.height.min(SCREEN_H as usize) {
+                for x in 0..img.width.min(SCREEN_W as usize) {
+                    let i = (y * img.width + x) * 4;
+                    if img.pixels[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        x as u32,
+                        y as u32,
+                        Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255),
+                    );
+                }
+            }
+        }
 
         // Attacker dash: the attacking panel lunges toward the other side
         // for the first half of the animation, then returns.
@@ -6277,7 +6448,49 @@ impl Battle {
         // (SpriteCB_ThrowBall_ShrinkMon); a scale of 0 hides it.
         let ball_frame = self.ball_anim.as_ref().map(|b| b.frame());
         let mon_scale = ball_frame.map(|f| f.mon_scale).unwrap_or(1.0);
-        if mon_scale > 0.0 {
+        // Trainer intro (OpponentHandleDrawTrainerPic / SpriteCB_TrainerSlideIn):
+        // while "X wants to battle!" is on screen the enemy slot holds the
+        // trainer's portrait; the mon only appears once the battle starts.
+        let portrait = match self.phase {
+            BattlePhase::Intro => self
+                .trainer_pic
+                .as_deref()
+                .and_then(firered_data::battle_bg::trainer_pic),
+            _ => None,
+        };
+        // Ground shadow under the enemy mon (enemy_mon_shadow.png, drawn
+        // before the mon so its feet sit on the ellipse).
+        if portrait.is_none() && mon_scale > 0.0 {
+            let shadow = firered_data::battle_bg::enemy_mon_shadow();
+            for y in 0..8i32 {
+                for x in 0..32i32 {
+                    let i = ((y * 32 + x) as usize) * 4;
+                    if shadow[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        (184 + x + enemy_dash_x + enemy_shake_x) as u32,
+                        (64 + y) as u32,
+                        Rgba::new(shadow[i], shadow[i + 1], shadow[i + 2], 255),
+                    );
+                }
+            }
+        }
+        if let Some(pic) = portrait {
+            for y in 0..64i32 {
+                for x in 0..64i32 {
+                    let i = ((y as usize) * 64 + x as usize) * 4;
+                    let px = &pic.pixels[i..i + 4];
+                    if px[3] != 0 {
+                        fb.set_pixel(
+                            (168 + x + enemy_dash_x + enemy_shake_x) as u32,
+                            (12 + y) as u32,
+                            Rgba::new(px[0], px[1], px[2], 255),
+                        );
+                    }
+                }
+            }
+        } else if mon_scale > 0.0 {
             if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
                 // Nearest-neighbour resample 64×64 → scale×64.
                 let size = ((64.0 * mon_scale) as i32).max(1);
@@ -6429,7 +6642,7 @@ impl Battle {
         }
         draw_text(fb, 8, 24, &format!("Lv{}", self.enemy.level), ink);
         if !self.enemy_status.is_none() {
-            draw_text(fb, 66, 24, self.enemy_status.marker(), Rgba::rgb(0xC0, 0x30, 0x30));
+            draw_status_badge(fb, 64, 23, &self.enemy_status);
         }
         let enemy_shown = self
             .hp_anim
@@ -6487,7 +6700,7 @@ impl Battle {
             }
             draw_text(fb, SCREEN_W - 100, 93, &format!("Lv{}", self.player.level), ink);
             if !self.player_status.is_none() {
-                draw_text(fb, SCREEN_W - 40, 93, self.player_status.marker(), Rgba::rgb(0xC0, 0x30, 0x30));
+                draw_status_badge(fb, SCREEN_W - 64, 92, &self.player_status);
             }
             let player_shown = self
                 .hp_anim
@@ -6498,10 +6711,24 @@ impl Battle {
             draw_text(fb, SCREEN_W - 100, 108, &format!("{}/{}", self.player.hp, self.player.max_hp), ink);
         }
 
-        // Message box (bottom).
-        draw_panel(fb, 0, SCREEN_H - 40, SCREEN_W, 40, panel, border);
+        // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
+        // drop shadow and border rows come straight from the ROM art.
+        let frame = firered_data::battle_bg::textbox_frame();
+        for py in 0..SCREEN_H as usize {
+            for px in 0..SCREEN_W as usize {
+                let i = (py * SCREEN_W as usize + px) * 4;
+                if frame[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
+                );
+            }
+        }
         for (i, line) in self.message.iter().take(2).enumerate() {
-            draw_text(fb, 8, SCREEN_H - 36 + i as i32 * 16, line, ink);
+            draw_text_shadow(fb, 8, SCREEN_H - 36 + i as i32 * 16, line, msg_ink, msg_shadow);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN (Safari: THROW BALL / RUN).
@@ -6582,6 +6809,20 @@ pub(crate) fn draw_panel(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, f
 }
 
 pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba) {
+    draw_text_shadow(fb, x, y, s, ink, Rgba::rgb(0x58, 0x58, 0x58));
+}
+
+/// Same glyph pass, with the drop-shadow colour spelled out: the battle
+/// screens take both colours from the window palettes (message box: white on
+/// grey-purple; healthbox: dark grey on tan).
+pub(crate) fn draw_text_shadow(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+) {
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
@@ -6599,7 +6840,7 @@ pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba
                 // (sFontHalfRowOffsets) maps to bg.
                 let c = match shade {
                     1 => ink,
-                    2 => Rgba::rgb(0x58, 0x58, 0x58),
+                    2 => shadow,
                     _ => continue,
                 };
                 let px = pen_x + gx as i32;
@@ -6613,24 +6854,84 @@ pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba
     }
 }
 
+/// The ROM's HP bar: a 48-pixel, six-tile strip drawn from the healthbox
+/// element art, where tile `k` of an element is one bar tile filled `k`
+/// pixels from the left (src/battle_interface.c MoveBattleBarGraphically).
+/// The fill level picks the element (green > 50%, yellow > 20%, red else).
 pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16, max: u16) {
     let frac = if max == 0 { 0.0 } else { hp as f32 / max as f32 };
-    for px in x..x + w {
-        for py in y..y + 4 {
-            fb.set_pixel(px as u32, py as u32, Rgba::rgb(0x80, 0x80, 0x80));
+    let element_name = if frac > 0.5 {
+        "hp_bar_green"
+    } else if frac > 0.2 {
+        "hp_bar_yellow"
+    } else {
+        "hp_bar_red"
+    };
+    let Some(element) = firered_data::battle_bg::element(element_name) else {
+        // Asset missing: keep a plain bar so the screen still reads.
+        let color = if frac > 0.5 {
+            Rgba::rgb(0x30, 0xD8, 0x30)
+        } else if frac > 0.2 {
+            Rgba::rgb(0xF8, 0xC0, 0x30)
+        } else {
+            Rgba::rgb(0xF8, 0x30, 0x30)
+        };
+        for px in x..x + w {
+            for py in y..y + 8 {
+                fb.set_pixel(px as u32, py as u32, if px - x < (w as f32 * frac) as i32 {
+                    color
+                } else {
+                    Rgba::rgb(0x80, 0x80, 0x80)
+                });
+            }
+        }
+        return;
+    };
+    // Tiles are 8x8; the bar is a whole number of them.
+    let tiles = (w / 8).max(1);
+    let filled = (w as f32 * frac).round() as i32;
+    for t in 0..tiles {
+        let tile_fill = (filled - t * 8).clamp(0, 8) as usize;
+        let tile = element.tile(tile_fill);
+        for py in 0..8i32 {
+            for px in 0..8i32 {
+                let i = ((py * 8 + px) as usize) * 4;
+                if tile[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    (x + t * 8 + px) as u32,
+                    (y + py) as u32,
+                    Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
+                );
+            }
         }
     }
-    let color = if frac > 0.5 {
-        Rgba::rgb(0x30, 0xD8, 0x30)
-    } else if frac > 0.2 {
-        Rgba::rgb(0xF8, 0xC0, 0x30)
-    } else {
-        Rgba::rgb(0xF8, 0x30, 0x30)
-    };
-    let filled = (w as f32 * frac).round() as i32;
-    for px in x..x + filled {
-        for py in y..y + 4 {
-            fb.set_pixel(px as u32, py as u32, color);
+}
+
+/// Blit a healthbox element strip (status badge, 24x8) at (x, y).
+pub(crate) fn draw_status_badge(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    status: &firered_data::StatusCondition,
+) {
+    let Some(badge) = firered_data::battle_bg::status_badge(status) else { return };
+    let tiles = badge.tiles();
+    for t in 0..tiles {
+        let tile = badge.tile(t);
+        for py in 0..8i32 {
+            for px in 0..8i32 {
+                let i = ((py * 8 + px) as usize) * 4;
+                if tile[i + 3] == 0 {
+                    continue;
+                }
+                let dx = x + t as i32 * 8 + px;
+                let dy = y + py;
+                if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
+                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                }
+            }
         }
     }
 }
@@ -7786,7 +8087,12 @@ mod tests {
                 Rgba::rgb(0, 0, 0),
             )
         };
-        let bg = [0x28u8, 0x50, 0x88];
+        // Sprite pixels are told apart from the terrain background (M379).
+        let terrain = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
+        let bg_at = |x: usize, y: usize| {
+            let i = (y * terrain.width + x) * 4;
+            [terrain.pixels[i], terrain.pixels[i + 1], terrain.pixels[i + 2]]
+        };
         let mut fa = fb();
         b.draw(&mut fa);
         // Enemy front region (168..232, 12..76) carries sprite pixels.
@@ -7794,7 +8100,7 @@ mod tests {
             .flat_map(|y| (168..232usize).map(move |x| (y, x)))
             .filter(|&(y, x)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
-                fa.data[i..i + 3] != bg
+                fa.data[i..i + 3] != bg_at(x, y)
             })
             .count();
         assert!(front_px > 200, "enemy front drawn ({front_px} px)");
@@ -7804,7 +8110,7 @@ mod tests {
             .flat_map(|y| (32..96usize).map(move |x| (y, x)))
             .filter(|&(y, x)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
-                fa.data[i..i + 3] != bg
+                fa.data[i..i + 3] != bg_at(x, y)
             })
             .count();
         assert!(back_px > 200, "player back drawn ({back_px} px)");
@@ -7871,6 +8177,201 @@ mod tests {
         b.enemy.speed = 100;
         b.plan_turn(&dex(), &chart(), "TACKLE");
         assert_eq!(b.player_stages.speed, 1, "one stage after the turn");
+    }
+
+    /// setprotectlike (battle_script_commands.c:6220): the first PROTECT
+    /// always works, a second consecutive one is a coin flip
+    /// (sProtectSuccessRates), and the turn's LAST battler can never protect.
+    #[test]
+    fn protect_halves_on_consecutive_use() {
+        let (d, c) = (dex(), chart());
+        let (mut second_ok, mut second_fail) = (0, 0);
+        for seed in 0..40u32 {
+            let party = vec![Mon::new(&d, "CHARMANDER", 40, &["PROTECT", "SLASH"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 5, seed);
+            b.player.speed = 200; // act first: the last-battler rule is separate
+            b.enemy.speed = 10;
+            b.plan_turn(&d, &c, "PROTECT");
+            assert!(b.player_protect, "the first PROTECT works (seed {seed})");
+            let steps = b.plan_turn(&d, &c, "PROTECT");
+            let worked = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("Protected itself")));
+            if worked {
+                second_ok += 1;
+            } else {
+                second_fail += 1;
+            }
+        }
+        assert!(second_ok > 0, "the second PROTECT still lands sometimes");
+        assert!(second_fail > 0, "and fails the rest of the time ({second_ok}/{second_fail})");
+
+        // Acting last: with both sides shielding (equal priority, the foe is
+        // faster) the turn's last battler's PROTECT fails outright.
+        let party = vec![Mon::new(&d, "CHARMANDER", 40, &["PROTECT", "SLASH"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 1);
+        b.enemy.moves = vec![("PROTECT".to_string(), 10)];
+        b.player.speed = 10;
+        b.enemy.speed = 200;
+        let steps = b.plan_turn(&d, &c, "PROTECT");
+        assert!(b.enemy_protect, "the faster foe shields first");
+        assert!(!b.player_protect, "the last battler cannot protect");
+        assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("failed"))));
+    }
+
+    /// AreAllMovesUnusable (battle_util.c:405): picking a dry move when every
+    /// move is dry becomes STRUGGLE (and its recoil bites).
+    #[test]
+    fn all_moves_dry_becomes_struggle() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 40, &["SCRATCH", "GROWL"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        b.player.moves.iter_mut().for_each(|(_, pp)| *pp = 0);
+        let hp_before = b.player.hp;
+        let mut input = InputState::new();
+        for _ in 0..400 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+            if b.player_last_move.as_deref() == Some("STRUGGLE") {
+                break;
+            }
+        }
+        assert_eq!(
+            b.player_last_move.as_deref(),
+            Some("STRUGGLE"),
+            "all-dry moves fall back to STRUGGLE (phase {:?}, msg {:?})",
+            b.debug_ball_phase(),
+            b.message
+        );
+        assert!(b.player.hp < hp_before, "STRUGGLE's recoil applies");
+    }
+
+    /// Equal speeds: the decomp flips a coin (battle_main.c:3509
+    /// `Random() & 1`) instead of always handing the turn to the player —
+    /// over a spread of seeds both sides lead the turn.
+    #[test]
+    fn speed_ties_flip_a_coin() {
+        let (d, c) = (dex(), chart());
+        let (mut player_leads, mut enemy_leads) = (0, 0);
+        for seed in 0..24u32 {
+            let mut b = test_battle(seed);
+            b.player.speed = 100;
+            b.enemy.speed = 100;
+            b.player.attack = 40;
+            b.enemy.attack = 40;
+            b.player.max_hp = 200;
+            b.player.hp = 200;
+            b.enemy.max_hp = 200;
+            b.enemy.hp = 200;
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            match steps.iter().find_map(|s| match s {
+                Step::Attack { attacker_is_player, .. } => Some(*attacker_is_player),
+                _ => None,
+            }) {
+                Some(true) => player_leads += 1,
+                Some(false) => enemy_leads += 1,
+                None => {}
+            }
+        }
+        assert!(player_leads > 0, "the player sometimes leads ({player_leads})");
+        assert!(enemy_leads > 0, "the enemy sometimes leads ({enemy_leads})");
+    }
+
+    /// ShouldGetStatBadgeBoost (pokemon.c:2381/2440-2446): the player's
+    /// badges lift his own side by 110/100 — BADGE01 Attack, BADGE05 Defense,
+    /// BADGE07 both special stats — and never the opponent's.
+    #[test]
+    fn badge_boosts_lift_only_the_players_side() {
+        let dex = dex();
+        let mut mon = Mon::new(&dex, "CHARMANDER", 20, &["SCRATCH"]);
+        mon.attack = 100;
+        mon.defense = 100;
+        mon.sp_atk = 100;
+        mon.sp_def = 100;
+        let badges = firered_data::BadgeBoosts {
+            atk: true,
+            def: true,
+            sp_atk: false,
+            sp_def: false,
+        };
+        let boosted = badge_boosted(&mon, true, badges);
+        assert_eq!((boosted.attack, boosted.defense), (110, 110));
+        assert_eq!((boosted.sp_atk, boosted.sp_def), (100, 100));
+        // The enemy side never benefits, even with the flags set.
+        let enemy = badge_boosted(&mon, false, badges);
+        assert_eq!((enemy.attack, enemy.defense), (100, 100));
+        assert_eq!(mon.attack, 100, "the live battler is untouched");
+        // BADGE07 is the special pair (Blaine).
+        let sp = badge_boosted(
+            &mon,
+            true,
+            firered_data::BadgeBoosts { atk: false, def: false, sp_atk: true, sp_def: true },
+        );
+        assert_eq!((sp.sp_atk, sp.sp_def), (110, 110));
+        assert_eq!(sp.attack, 100);
+    }
+
+    /// The AI's damage estimate and the real damage agree about the player's
+    /// badge-boosted Defense: a Koga badge must lower the damage the enemy
+    /// deals (battle_main.c GetWhoStrikesFirst → CalculateBaseDamage).
+    #[test]
+    fn badge_boost_shows_up_in_damage() {
+        let (d, c) = (dex(), chart());
+        let damage_for = |badges: firered_data::BadgeBoosts| {
+            let mut b = test_battle(3);
+            b.badges = badges;
+            b.player.defense = 100;
+            b.player.max_hp = 400;
+            b.player.hp = 400;
+            b.enemy.attack = 200;
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { attacker_is_player: false, damage, .. } => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let plain = damage_for(firered_data::BadgeBoosts::default());
+        let koga = damage_for(firered_data::BadgeBoosts {
+            atk: false,
+            def: true,
+            sp_atk: false,
+            sp_def: false,
+        });
+        assert!(plain > 0, "the enemy lands damage");
+        assert!(koga < plain, "BADGE05 defense boost softens it ({koga} < {plain})");
+    }
+
+    /// Type immunity reaches the infliction path (battle_script_commands.c
+    /// SetMoveEffect): TOXIC never poisons a STEEL-type, while the same move
+    /// poisons a NORMAL-type — the control proving the test can see it.
+    #[test]
+    fn status_type_immunity_blocks_toxic_on_steel() {
+        let (d, c) = (dex(), chart());
+        let poisoned = |species: &str, turns: u32| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 50, &["TOXIC"])];
+            let mut b = Battle::new(&d, party, species, 50, 11);
+            b.enemy.ability = None;
+            b.enemy.max_hp = 500;
+            b.enemy.hp = 500;
+            b.player.max_hp = 500;
+            b.player.hp = 500;
+            for _ in 0..turns {
+                b.player.moves[0].1 = 30; // keep PP up across turns
+                b.plan_turn(&d, &c, "TOXIC");
+                if !matches!(b.enemy_status, StatusCondition::None) {
+                    return true;
+                }
+            }
+            false
+        };
+        assert!(poisoned("RATTATA", 8), "TOXIC lands on a NORMAL-type");
+        assert!(!poisoned("STEELIX", 8), "a STEEL-type shrugs it off");
     }
 
     /// TRUANT (Slaking): acts, then loafs, then acts.
@@ -10606,6 +11107,10 @@ mod tests {
             b.invuln_lock = Some(flyer_move.to_string());
             b.invuln_phase = 0;
             b.enemy.moves = vec![(enemy_move.to_string(), 30)];
+            // Max accuracy stage: this test is about the invulnerability
+            // interaction, not the hit roll (the speed-tie coin flip can
+            // shift the accuracy draw).
+            b.enemy_stages.accuracy = 6;
             b.plan_turn(&d, &c, flyer_move)
         };
         let gust_on_fly = hidden("FLY", "GUST");
@@ -12033,6 +12538,229 @@ mod tests {
             }
         }
         assert!(gold > 0, "gold marker drawn on shiny enemy panel");
+    }
+
+    /// M379: the battle background is the terrain screen composed from the
+    /// ROM's battle_terrain art, not a flat colour — and the terrain the
+    /// battle runs with picks the image.
+    #[test]
+    fn battle_background_follows_the_terrain() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // Plain terrain (the default) paints the plain screen: the top 8 rows
+        // are pure background (no panel or sprite reaches there).
+        let plain = firered_data::BattleTerrain::Plain.image().unwrap();
+        let cave = firered_data::BattleTerrain::Cave.image().unwrap();
+        let top_rows = |f: &FrameBuffer, img: &firered_data::battle_gen::BattleTerrainImage| {
+            (0..8usize)
+                .flat_map(|y| (0..SCREEN_W as usize).map(move |x| (y, x)))
+                .filter(|&(y, x)| {
+                    let i = (y * 240 + x) * 4;
+                    f.data[i..i + 3] == img.pixels[i..i + 3]
+                })
+                .count()
+        };
+        let mut f = fb();
+        b.draw(&mut f);
+        assert_eq!(top_rows(&f, plain), 8 * 240, "plain terrain background");
+        assert!(
+            top_rows(&f, cave) < 8 * 240 * 3 / 4,
+            "a plain battle is not painted with the cave screen"
+        );
+        // A cave battle swaps the whole screen.
+        b.terrain = firered_data::BattleTerrain::Cave.id();
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        assert_eq!(top_rows(&f2, cave), 8 * 240, "cave terrain background");
+        assert!(
+            top_rows(&f2, plain) < 8 * 240 * 3 / 4,
+            "a cave battle is not painted with the plain screen"
+        );
+        assert!(plain.pixels != cave.pixels);
+    }
+
+    /// M380: the battle screen's chrome is the ROM art — the message box is
+    /// BG0's textbox frame (gold border, teal interior) and the panels take
+    /// their colours from the healthbox palette.
+    #[test]
+    fn battle_screen_draws_the_rom_chrome() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        b.message = vec!["PIDGEY used TACKLE!".into()];
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        b.draw(&mut fb);
+        let px = |x: i32, y: i32| {
+            let i = (y * SCREEN_W as i32 + x) as usize * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        // The message box interior is the textbox palette's fill colour
+        // (x < 152: the action menu covers the box's right end).
+        let fill = firered_data::battle_bg::textbox_color(15);
+        // The frame's interior spans y 119..=152 (probed from the asset);
+        // the gold border wraps it at y 114..=116 above.
+        // (clear of the message text and the box border)
+        assert_eq!(px(215, 147), fill, "message box interior is the ROM frame");
+        let gold = firered_data::battle_bg::textbox_color(14);
+        let header = (0..240).filter(|x| px(*x, 115) == gold).count();
+        assert!(header > 100, "gold border row drawn ({header} px)");
+        // The enemy panel is cream with a dark-green edge.
+        let cream = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
+        assert_eq!(px(50, 20), cream, "enemy panel fill");
+        let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);
+        assert_eq!(px(4, 8), edge, "enemy panel border");
+    }
+
+    /// M380: HP bars are drawn from the ROM's healthbox elements — green
+    /// above half HP, red at 20% or less (MoveBattleBarGraphically).
+    #[test]
+    fn hp_bar_uses_the_rom_element_colours() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        let green = firered_data::battle_bg::element("hp_bar_green").unwrap();
+        let red = firered_data::battle_bg::element("hp_bar_red").unwrap();
+        // A full bar is six copies of the green element's filled tile.
+        draw_hp_bar(&mut fb, 10, 10, 48, 100, 100);
+        let mut full_ok = 0;
+        for t in 0..6usize {
+            let tile = green.tile(8);
+            for y in 0..8i32 {
+                for x in 0..8i32 {
+                    let i = ((y * 8 + x) as usize) * 4;
+                    let o = ((10 + y) * SCREEN_W as i32 + 10 + t as i32 * 8 + x) as usize * 4;
+                    if tile[i + 3] == 0 || fb.data[o..o + 3] == tile[i..i + 3] {
+                        full_ok += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(full_ok, 6 * 64, "a full bar is the green element");
+        // 10% HP switches to the red element and leaves most tiles empty.
+        draw_hp_bar(&mut fb, 10, 10, 48, 10, 100);
+        let mut filled_tiles = 0;
+        for t in 0..6usize {
+            let full = red.tile(8);
+            let empty = red.tile(0);
+            let mut differs_from_empty = false;
+            for i in 0..64usize {
+                let o = ((10 + (i / 8) as i32) * SCREEN_W as i32 + 10 + t as i32 * 8 + (i % 8) as i32) as usize * 4;
+                if fb.data[o..o + 3] != empty[i * 4..i * 4 + 3] {
+                    differs_from_empty = true;
+                }
+                let _ = full;
+            }
+            if differs_from_empty {
+                filled_tiles += 1;
+            }
+        }
+        assert!(
+            (1..3).contains(&filled_tiles),
+            "10% HP fills one or two of the six tiles ({filled_tiles})"
+        );
+    }
+
+    /// M380: a status condition paints the ROM's badge art in the panel.
+    #[test]
+    fn status_condition_draws_the_badge_art() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        b.enemy_status = firered_data::StatusCondition::Poison;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        b.draw(&mut fb);
+        let badge = firered_data::battle_bg::status_badge(&firered_data::StatusCondition::Poison).unwrap();
+        let mut drawn = 0;
+        for y in 0..8i32 {
+            for x in 0..24i32 {
+                let i = ((y * 8 + x) as usize) * 4;
+                if badge.pixels[i + 3] == 0 {
+                    continue;
+                }
+                let o = ((23 + y) * SCREEN_W as i32 + 64 + x) as usize * 4;
+                if fb.data[o..o + 3] == badge.pixels[i..i + 3] {
+                    drawn += 1;
+                }
+            }
+        }
+        assert!(drawn > 50, "poison badge pixels in the panel ({drawn})");
+    }
+
+    /// M379: a trainer battle shows the opponent's portrait in the enemy
+    /// slot while the intro text plays (OpponentHandleDrawTrainerPic /
+    /// SpriteCB_TrainerSlideIn); the mon takes the slot once the battle
+    /// starts.
+    #[test]
+    fn trainer_intro_shows_the_portrait_instead_of_the_mon() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "GEODUDE", 10, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "HIKER MARC".into(), 7);
+        b.trainer_pic = Some("TRAINER_PIC_HIKER".into());
+        assert!(matches!(b.phase, BattlePhase::Intro));
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut f = fb();
+        b.draw(&mut f);
+        // Every opaque portrait pixel lands in the enemy slot.
+        let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
+        let opaque = pic
+            .pixels
+            .chunks_exact(4)
+            .filter(|px| px[3] != 0)
+            .count();
+        let mut drawn = 0;
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let i = (y * 64 + x) * 4;
+                if pic.pixels[i + 3] == 0 {
+                    continue;
+                }
+                let o = ((12 + y) * 240 + 168 + x) * 4;
+                let want = &pic.pixels[i..i + 3];
+                if f.data[o..o + 3] == *want {
+                    drawn += 1;
+                }
+            }
+        }
+        assert_eq!(drawn, opaque, "all {opaque} portrait pixels in the enemy slot");
+        // Once the intro is over the mon is back in the slot (and the
+        // portrait's pixels are gone).
+        b.prompt();
+        b.phase = BattlePhase::Menu;
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        let mut still = 0;
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let i = (y * 64 + x) * 4;
+                if pic.pixels[i + 3] == 0 {
+                    continue;
+                }
+                let o = ((12 + y) * 240 + 168 + x) * 4;
+                if f2.data[o..o + 3] == pic.pixels[i..i + 3] {
+                    still += 1;
+                }
+            }
+        }
+        assert!(still * 10 < drawn, "portrait replaced by the mon ({still} px left)");
     }
     // ---- Item-use fidelity (PR #79 mechanism: semantics + message
     // alignment) ----------------------------------------------------------

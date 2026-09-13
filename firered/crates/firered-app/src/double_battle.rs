@@ -200,6 +200,9 @@ pub struct DoubleBattle {
     /// Battle terrain (sNaturePowerMoves / sTerrainToType /
     /// Cmd_getsecretpowereffect read it; grass by default).
     pub terrain: u8,
+    /// The player's gym badges (ShouldGetStatBadgeBoost, pokemon.c:2381) —
+    /// only his own side is boosted.
+    pub badges: firered_data::BadgeBoosts,
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -255,6 +258,7 @@ impl DoubleBattle {
             action_list: true,
             bench_picking: false,
             terrain: firered_data::battle::TERRAIN_GRASS,
+            badges: firered_data::BadgeBoosts::default(),
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -401,9 +405,12 @@ impl DoubleBattle {
                     {
                         score = score * 3 / 2;
                     }
+                    // The player's badges boost his Defense here too — the
+                    // AI's estimate must see the same stats the hit will.
+                    let target = crate::battle::badge_boosted(&self.player[t].mon, true, self.badges);
                     let (dmg, _) = calc_damage_ctx(
                         dex, chart, &self.enemy[slot].mon, &self.enemy[slot].stages,
-                        self.enemy[slot].status.clone(), &self.player[t].mon,
+                        self.enemy[slot].status.clone(), &target,
                         &self.player[t].stages, mv,
                     );
                     if dmg as u32 >= self.player[t].mon.hp as u32 {
@@ -1075,9 +1082,11 @@ impl DoubleBattle {
                     self.messages
                         .push("Rested and regained health!".into());
                 }
-                _ => match parse_stat_effect(&mv.effect) {
-                    Some((kind, delta)) => {
-                        self.apply_stage(action.side, action.slot, kind, delta);
+                _ => match parse_stat_effects(&mv.effect) {
+                    Some(changes) => {
+                        for (kind, delta) in changes {
+                            self.apply_stage(action.side, action.slot, kind, delta);
+                        }
                     }
                     None => self.messages.push(format!(
                         "{actor_name} used {}! But nothing happened!",
@@ -1401,8 +1410,8 @@ impl DoubleBattle {
         }
 
         // Stat-lowering families (EFFECT_<STAT>[_2]_DOWN).
-        if let Some((kind, delta)) = parse_stat_effect(&mv.effect) {
-            if delta < 0 {
+        if let Some(changes) = parse_stat_effects(&mv.effect) {
+            if changes.iter().all(|(_, delta)| *delta < 0) {
                 let targets: Vec<usize> =
                     if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
                         self.alive_foes(action.side)
@@ -1414,7 +1423,9 @@ impl DoubleBattle {
                     return;
                 }
                 for target in targets {
-                    self.apply_stage(action.side.other(), target, kind, delta);
+                    for (kind, delta) in &changes {
+                        self.apply_stage(action.side.other(), target, *kind, *delta);
+                    }
                 }
                 return;
             }
@@ -1589,8 +1600,20 @@ impl DoubleBattle {
                     .push(format!("It doesn't affect {dname}..."));
                 return false;
             }
+            // ShouldGetStatBadgeBoost (pokemon.c:2381): the player's badges
+            // lift his own side's stats, exactly as in the singles engine.
+            let attacker = crate::battle::badge_boosted(
+                &a.mon,
+                action.side == Side::Player,
+                self.badges,
+            );
+            let defender = crate::battle::badge_boosted(
+                &d.mon,
+                action.side != Side::Player,
+                self.badges,
+            );
             let (dmg, eff) = calc_damage_ctx(
-                dex, chart, &a.mon, &a.stages, a.status.clone(), &d.mon, &d.stages, &mv_use,
+                dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
             );
             let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
             (dmg, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone())
@@ -1612,6 +1635,10 @@ impl DoubleBattle {
             return false;
         }
         let mut dmg = dmg as u32;
+        // Damage spread (battle_script_commands.c Cmd_damagecalc: the
+        // 85..=100% roll) — the singles engine applies it in the same place,
+        // right after the accuracy roll and before crits.
+        dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
         // CHARGE consumed by the next electric move.
         let charged = {
             let a = self.battler(action.side, action.slot);
@@ -2009,10 +2036,10 @@ mod tests {
         );
         assert_eq!(eff, 10, "ground vs water is neutral");
         let ally_dmg = ally - b.player[1].mon.hp;
-        assert_eq!(
+        assert_within_spread(
             ally_dmg as u32,
             want_ally as u32 * 5 / 10,
-            "ally takes exactly half of its own roll"
+            "ally takes half of its own roll",
         );
     }
 
@@ -2036,7 +2063,7 @@ mod tests {
             &b.enemy[0].mon, &b.enemy[0].stages, mv,
         );
         let want = base as u32 * 15 / 10;
-        assert_eq!(boosted as u32, want, "×15/10 of {base}");
+        assert_within_spread(boosted as u32, want, "helping hand ×15/10");
         assert!(
             b.messages.iter().any(|m| m.contains("is helping")),
             "the help line shows"
@@ -2482,10 +2509,7 @@ mod tests320 {
                     &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
                     &b.enemy[0].mon, &b.enemy[0].stages, mv,
                 );
-                assert_eq!(
-                    dealt as u32, base as u32 * 2,
-                    "crit doubles the roll at seed {seed}"
-                );
+                assert_within_spread(dealt as u32, base as u32 * 2, "crit doubles the roll");
                 return;
             }
         }
@@ -2638,10 +2662,29 @@ mod tests325 {
     }
 }
 
-/// Parse the generic stat-stage effect families:
-/// `EFFECT_<STAT>[_2]_UP` (self) and `EFFECT_<STAT>[_2]_DOWN` (foe).
-/// Returns the stat kind and signed delta.
-fn parse_stat_effect(effect: &str) -> Option<(StatKind, i8)> {
+/// Test helper (all test modules): the engine applies the decomp's 85..=100%
+/// damage spread, so exact pre-spread expectations need a band.
+#[cfg(test)]
+fn assert_within_spread(got: u32, expected: u32, what: &str) {
+    assert!(
+        got + 1 >= expected * 85 / 100 && got <= expected + 1,
+        "{what}: got {got}, expected ~{expected} (85-100% spread)"
+    );
+}
+
+/// Parse the stat-stage effect families: `EFFECT_<STAT>[_2]_UP` (self) and
+/// `EFFECT_<STAT>[_2]_DOWN` (foe), where `<STAT>` is either the short
+/// spelling (ATTACK/SPATK/SPDEF/…) or the decomp's long one
+/// (SPECIAL_ATTACK/SPECIAL_DEFENSE), plus the multi-stat effects the decomp
+/// gives their own ids (BULK_UP / CALM_MIND / DRAGON_DANCE).
+/// Returns the stat kinds with signed deltas.
+fn parse_stat_effects(effect: &str) -> Option<Vec<(StatKind, i8)>> {
+    match effect {
+        "EFFECT_BULK_UP" => return Some(vec![(StatKind::Attack, 1), (StatKind::Defense, 1)]),
+        "EFFECT_CALM_MIND" => return Some(vec![(StatKind::SpAtk, 1), (StatKind::SpDef, 1)]),
+        "EFFECT_DRAGON_DANCE" => return Some(vec![(StatKind::Attack, 1), (StatKind::Speed, 1)]),
+        _ => {}
+    }
     let rest = effect.strip_prefix("EFFECT_")?;
     // Optional _2 magnitude suffix (SWORDS_DANCE / SCARY_FACE class).
     let (body, step) = match rest.strip_suffix("_2") {
@@ -2660,13 +2703,13 @@ fn parse_stat_effect(effect: &str) -> Option<(StatKind, i8)> {
         "ATTACK" => StatKind::Attack,
         "DEFENSE" => StatKind::Defense,
         "SPEED" => StatKind::Speed,
-        "SPATK" => StatKind::SpAtk,
-        "SPDEF" => StatKind::SpDef,
+        "SPATK" | "SPECIAL_ATTACK" => StatKind::SpAtk,
+        "SPDEF" | "SPECIAL_DEFENSE" => StatKind::SpDef,
         "ACCURACY" => StatKind::Accuracy,
         "EVASION" => StatKind::Evasion,
         _ => return None,
     };
-    Some((kind, delta))
+    Some(vec![(kind, delta)])
 }
 
 #[cfg(test)]
@@ -2991,14 +3034,18 @@ mod tests329 {
             b.messages.iter().any(|m| m.contains("But it failed!")),
             "awake foe: dream eater fails"
         );
-        // Put the foe to sleep and bite: drain heals the attacker.
+        // Put the foe to sleep and bite: drain heals the attacker. The
+        // second foe only boosts itself, so the low-HP attacker can't be
+        // picked off mid-test (the AI hunts the weakest target).
         let mut b2 = session();
         b2.enemy[0].status = StatusCondition::Sleep(4);
+        b2.enemy[1].mon.moves = vec![("HOWL".to_string(), 30)];
         b2.player[0].mon.moves = vec![("DREAM_EATER".to_string(), 15)];
         b2.player[0].mon.hp = 50;
         b2.choose_action(&d, &c, 0, "DREAM_EATER", 0);
         b2.choose_action(&d, &c, 1, "TACKLE", 1);
         let drained = 200 - b2.enemy[0].mon.hp;
+        assert!(drained > 0, "the sleeping foe was bitten");
         assert!(b2.player[0].mon.hp > 50, "attacker drained HP back");
         let _ = drained;
     }
@@ -3543,24 +3590,49 @@ mod tests331 {
     fn rollout_doubles_consecutively() {
         let d = dex();
         let c = chart();
-        let mut b = session();
-        let mut deltas: Vec<u16> = Vec::new();
-        for _ in 0..3 {
-            let before = b.enemy[0].mon.hp;
-            b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
-            while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
-                b.page();
+        // Each turn carries its own 85..=100% roll and its own 90% accuracy
+        // roll, so a single run can miss or crit: look for a clean streak.
+        for seed in 0..60u32 {
+            let player = vec![
+                strong("CHARMANDER", &["ROLLOUT", "FURY_CUTTER", "FLAIL"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ];
+            let mut b = DoubleBattle::new_trainer(
+                &d,
+                &player,
+                "YOUNG_COUPLE_GIA_JES",
+                "GIA & JES",
+                20,
+                vec![strong("MEOWTH", &["TACKLE"], 10), strong("RATTATA", &["TACKLE"], 20)],
+                seed,
+            );
+            let mut deltas: Vec<u16> = Vec::new();
+            for _ in 0..3 {
+                b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+                while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+                    b.page();
+                }
+                let before = b.enemy[0].mon.hp;
+                b.choose_action(&d, &c, 0, "ROLLOUT", 0);
+                b.choose_action(&d, &c, 1, "TACKLE", 1);
+                deltas.push(before - b.enemy[0].mon.hp);
             }
-            let before = b.enemy[0].mon.hp;
-            b.choose_action(&d, &c, 0, "ROLLOUT", 0);
-            b.choose_action(&d, &c, 1, "TACKLE", 1);
-            deltas.push(before - b.enemy[0].mon.hp);
+            if deltas.iter().any(|d| *d == 0) {
+                continue; // a miss (or an early faint) — try another grain
+            }
+            assert!(
+                deltas[1] as u32 * 100 >= deltas[0] as u32 * 170,
+                "second turn doubles the roll ({:?} at seed {seed})",
+                deltas
+            );
+            assert!(
+                deltas[2] as u32 * 100 >= deltas[1] as u32 * 170,
+                "third turn doubles again ({:?} at seed {seed})",
+                deltas
+            );
+            return;
         }
-        assert!(deltas[0] > 0);
-        // The doubling: d2 ≥ 2×d1 (d1 may include a lucky crit) and
-        // d3 lands in the ×2..×4 band of d2.
-        assert!(deltas[1] >= deltas[0], "streak never shrinks below base");
-        assert!(deltas[2] >= deltas[1], "third ≥ second");
+        panic!("no clean three-hit ROLLOUT streak in 60 seeds");
     }
 
     /// FURY_CUTTER streak: the consecutive-use counter climbs and every
@@ -3826,4 +3898,134 @@ mod tests354 {
             "the picked type resists water"
         );
     }
+    /// The decomp's long stat-effect names parse too (M372): GROWTH
+    /// (EFFECT_SPECIAL_ATTACK_UP), TAIL_GLOW (…_UP_2), AMNESIA
+    /// (SPECIAL_DEFENSE_UP_2) and FAKE_TEARS / METAL_SOUND
+    /// (SPECIAL_DEFENSE_DOWN_2) stop fizzling in doubles.
+    #[test]
+    fn special_stat_effects_resolve() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(21, &["AMNESIA", "GROWTH"], "MEOWTH");
+        b.player[0].mon.moves = vec![
+            ("AMNESIA".to_string(), 20),
+            ("TAIL_GLOW".to_string(), 20),
+            ("GROWTH".to_string(), 20),
+        ];
+        b.choose_action(&d, &c, 0, "AMNESIA", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player[0].stages.sp_def, 2, "AMNESIA: Sp. Def +2");
+        assert!(
+            !b.messages.iter().any(|m| m.contains("nothing happened")),
+            "{:?}",
+            b.messages
+        );
+
+        // TAIL_GLOW: Sp. Atk +2; GROWTH: Sp. Atk +1 — cumulative stages cap
+        // at 6 like every other stat effect.
+        let mut b = session(22, &["TAIL_GLOW", "GROWTH"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "TAIL_GLOW", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player[0].stages.sp_atk, 2, "TAIL_GLOW: Sp. Atk +2");
+
+        // FAKE_TEARS / METAL_SOUND drop the TARGET's Sp. Def two stages.
+        let mut b = session(23, &["FAKE_TEARS", "METAL_SOUND"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "FAKE_TEARS", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.enemy[0].stages.sp_def, -2, "FAKE_TEARS: foe Sp. Def -2");
+    }
+
+    /// Multi-stat effects (BULK_UP / CALM_MIND / DRAGON_DANCE) move both
+    /// stats in one use (M372).
+    #[test]
+    fn multi_stat_effects_resolve() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(24, &["BULK_UP"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "BULK_UP", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(
+            (b.player[0].stages.attack, b.player[0].stages.defense),
+            (1, 1),
+            "BULK_UP: Attack + Defense"
+        );
+
+        let mut b = session(25, &["CALM_MIND"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "CALM_MIND", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(
+            (b.player[0].stages.sp_atk, b.player[0].stages.sp_def),
+            (1, 1),
+            "CALM_MIND: Sp. Atk + Sp. Def"
+        );
+
+        let mut b = session(26, &["DRAGON_DANCE"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "DRAGON_DANCE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(
+            (b.player[0].stages.attack, b.player[0].stages.speed),
+            (1, 1),
+            "DRAGON_DANCE: Attack + Speed"
+        );
+    }
+
+    /// Damage spread (battle_script_commands.c Cmd_damagecalc: 85..=100%)
+    /// lands in doubles too (M372) — the same attack against the same target
+    /// varies by seed instead of being a constant.
+    #[test]
+    fn damage_spread_applies_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut damages = std::collections::BTreeSet::new();
+        for seed in 0..16u32 {
+            let mut b = session(seed, &["TACKLE"], "MEOWTH");
+            b.enemy[0].mon.hp = 400;
+            let before = b.enemy[0].mon.hp;
+            b.choose_action(&d, &c, 0, "TACKLE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            if b.messages.iter().any(|m| m.contains("critical hit")) {
+                continue;
+            }
+            let dealt = before.saturating_sub(b.enemy[0].mon.hp);
+            if dealt > 0 {
+                damages.insert(dealt);
+            }
+        }
+        assert!(
+            damages.len() > 1,
+            "the 85..=100% roll varies the damage: {damages:?}"
+        );
+    }
+
+    /// The player's badges lift his side in doubles as well
+    /// (ShouldGetStatBadgeBoost, pokemon.c:2381) — summed over seeds so the
+    /// damage spread averages out.
+    #[test]
+    fn badge_boosts_apply_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let total = |badges: firered_data::BadgeBoosts| {
+            let mut sum = 0u32;
+            for seed in 0..24u32 {
+                let mut b = session(seed, &["TACKLE"], "MEOWTH");
+                b.badges = badges;
+                b.enemy[0].mon.hp = 400;
+                let before = b.enemy[0].mon.hp;
+                b.choose_action(&d, &c, 0, "TACKLE", 0);
+                b.choose_action(&d, &c, 1, "TACKLE", 0);
+                sum += before.saturating_sub(b.enemy[0].mon.hp) as u32;
+            }
+            sum
+        };
+        let plain = total(firered_data::BadgeBoosts::default());
+        let brock = total(firered_data::BadgeBoosts {
+            atk: true,
+            def: false,
+            sp_atk: false,
+            sp_def: false,
+        });
+        assert!(plain > 0, "the attacks connect");
+        assert!(brock > plain, "BADGE01 lifts the player's Attack ({brock} > {plain})");
+    }
+
 }

@@ -137,13 +137,40 @@ impl StatusCondition {
     }
 }
 
-/// Ability-based status immunity (LIMBER/INSOMNIA/VITAL_SPIRIT/IMMUNITY/
-/// WATER_VEIL/MAGMA_ARMOR).
-pub fn status_immune(ability: Option<&str>, status: StatusCondition) -> bool {
+/// Which gym badges the player owns, as `CalculateBaseDamage` reads them
+/// (`ShouldGetStatBadgeBoost`, pokemon.c:2381): each flag lifts the player's
+/// own side by 110/100 — Attack (BADGE01), Defense (BADGE05), and both
+/// special stats (BADGE07). The opponent is never boosted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BadgeBoosts {
+    pub atk: bool,
+    pub def: bool,
+    pub sp_atk: bool,
+    pub sp_def: bool,
+}
+
+/// Status immunity for one victim: the ability checks plus the type
+/// immunities of the infliction code (battle_script_commands.c SetMoveEffect):
+/// POISON-type and STEEL-type POKéMON never poison, FIRE-type never burns,
+/// ICE-type never freezes.
+pub fn status_immune(
+    dex: &crate::pokedex::Pokedex,
+    ability: Option<&str>,
+    type_ids: &[u8],
+    status: StatusCondition,
+) -> bool {
+    let of_type = |t: &str| dex.type_id(t).is_some_and(|id| type_ids.contains(&id));
     match status {
-        StatusCondition::Poison => ability == Some("IMMUNITY"),
+        StatusCondition::Poison => {
+            ability == Some("IMMUNITY") || of_type("TYPE_POISON") || of_type("TYPE_STEEL")
+        }
         StatusCondition::Burn => {
-            ability == Some("WATER_VEIL") || ability == Some("MAGMA_ARMOR")
+            ability == Some("WATER_VEIL") || of_type("TYPE_FIRE")
+        }
+        // MAGMA_ARMOR is the freeze guard (the burn case above checks
+        // WATER_VEIL only — battle_script_commands.c:2218/2233).
+        StatusCondition::Freeze => {
+            ability == Some("MAGMA_ARMOR") || of_type("TYPE_ICE")
         }
         StatusCondition::Paralysis => ability == Some("LIMBER"),
         StatusCondition::Sleep(_) => {
@@ -1573,15 +1600,39 @@ mod tests {
         );
     }
     /// Status-immunity abilities: LIMBER blocks paralysis, IMMUNITY poison,
-    /// WATER_VEIL burn, INSOMNIA sleep; non-matching statuses still land.
+    /// WATER_VEIL burn, MAGMA_ARMOR freeze, INSOMNIA sleep; non-matching
+    /// statuses still land.
     #[test]
     fn status_immunity_abilities() {
-        assert!(status_immune(Some("LIMBER"), StatusCondition::Paralysis));
-        assert!(status_immune(Some("IMMUNITY"), StatusCondition::Poison));
-        assert!(status_immune(Some("WATER_VEIL"), StatusCondition::Burn));
-        assert!(status_immune(Some("INSOMNIA"), StatusCondition::Sleep(3)));
-        assert!(status_immune(Some("VITAL_SPIRIT"), StatusCondition::Sleep(2)));
-        assert!(!status_immune(Some("LIMBER"), StatusCondition::Poison));
-        assert!(!status_immune(None, StatusCondition::Paralysis));
+        let dex = crate::pokedex::Pokedex::load();
+        let none: Vec<u8> = Vec::new();
+        assert!(status_immune(&dex, Some("LIMBER"), &none, StatusCondition::Paralysis));
+        assert!(status_immune(&dex, Some("IMMUNITY"), &none, StatusCondition::Poison));
+        assert!(status_immune(&dex, Some("WATER_VEIL"), &none, StatusCondition::Burn));
+        assert!(status_immune(&dex, Some("MAGMA_ARMOR"), &none, StatusCondition::Freeze));
+        assert!(status_immune(&dex, Some("INSOMNIA"), &none, StatusCondition::Sleep(3)));
+        assert!(status_immune(&dex, Some("VITAL_SPIRIT"), &none, StatusCondition::Sleep(2)));
+        assert!(!status_immune(&dex, Some("LIMBER"), &none, StatusCondition::Poison));
+        assert!(!status_immune(&dex, None, &none, StatusCondition::Paralysis));
+    }
+
+    /// Type immunity (battle_script_commands.c SetMoveEffect): the type
+    /// alone blocks the status before any accuracy roll.
+    #[test]
+    fn status_immunity_types() {
+        let dex = crate::pokedex::Pokedex::load();
+        let t = |names: &[&str]| {
+            names.iter().filter_map(|n| dex.type_id(n)).collect::<Vec<u8>>()
+        };
+        assert!(status_immune(&dex, None, &t(&["TYPE_FIRE"]), StatusCondition::Burn));
+        assert!(status_immune(&dex, None, &t(&["TYPE_ICE"]), StatusCondition::Freeze));
+        assert!(status_immune(&dex, None, &t(&["TYPE_POISON"]), StatusCondition::Poison));
+        assert!(status_immune(&dex, None, &t(&["TYPE_STEEL"]), StatusCondition::Poison));
+        assert!(status_immune(&dex, None, &t(&["TYPE_FIRE", "TYPE_FLYING"]), StatusCondition::Burn));
+        // Not immune: a fire mon still freezes; water still burns.
+        assert!(!status_immune(&dex, None, &t(&["TYPE_FIRE"]), StatusCondition::Freeze));
+        assert!(!status_immune(&dex, None, &t(&["TYPE_WATER"]), StatusCondition::Burn));
+        assert!(!status_immune(&dex, None, &t(&["TYPE_NORMAL"]), StatusCondition::Paralysis));
+        assert!(!status_immune(&dex, None, &t(&["TYPE_STEEL"]), StatusCondition::Burn));
     }
 }
