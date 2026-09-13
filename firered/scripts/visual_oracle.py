@@ -501,6 +501,8 @@ def rust_scenes(work, shots, scenes):
             require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
                     f"rust battle terrain {g.st()['battle']['terrain']}")
             g.step(30)
+            g.tap("a")               # skip the intro's lead-in
+            g.step(10)
             g.tap("a")               # fast-forward the typed greeting
             g.step(10)
             g.tap("a")               # intro -> menu (the ROM's settled frame)
