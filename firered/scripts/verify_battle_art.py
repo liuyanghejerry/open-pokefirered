@@ -101,7 +101,9 @@ def compose(ref, gfx_dir, pal_rel):
 # src/battle_interface.c names the element strips in gBattleInterface_Gfx by
 # tile index; the strip lengths come from the copies in MoveBattleBarGraphically
 # (HP bars: 6 tiles + 3 fill levels each = 9) and the status-icon consumers
-# (3 tiles per badge).
+# (3 tiles per badge). The party-summary ball is the 4-tile sheet
+# sPartySummaryBallSpriteSheets copies, and the caught ball the 1 tile
+# TryAddPokeballIconToHealthbox stamps in.
 IFACE_ELEMENTS = [
     ("hp_bar_green", "B_INTERFACE_GFX_HP_BAR_GREEN", 9),
     ("exp_bar", "B_INTERFACE_GFX_EXP_BAR", 9),
@@ -113,6 +115,8 @@ IFACE_ELEMENTS = [
     ("hp_bar_yellow", "B_INTERFACE_GFX_HP_BAR_YELLOW", 9),
     ("hp_bar_red", "B_INTERFACE_GFX_HP_BAR_RED", 9),
     ("hp_bar_left_border", "B_INTERFACE_GFX_HP_BAR_LEFT_BORDER", 1),
+    ("ball_party_summary", "B_INTERFACE_GFX_BALL_PARTY_SUMMARY", 4),
+    ("ball_caught", "B_INTERFACE_GFX_BALL_CAUGHT", 1),
 ]
 
 
@@ -242,6 +246,14 @@ def verify_interface(ref, diffs):
     hb = bytes(c for r, g, b in hpal for c in (r, g, b, 255))
     if hb != (iface / "palette.bin").read_bytes():
         diffs.append("palette.bin differs from healthbox.pal")
+    # Party-summary tray: same indexing as the sheet, drawn with healthbox.pal.
+    bar = Image.open(src / "party_summary_bar.png")
+    want = bytearray()
+    for pi in bar.tobytes():
+        r, g, b = hpal[pi] if pi else (0, 0, 0)
+        want += bytes((r, g, b, 255 if pi else 0))
+    if bytes(want) != (iface / "party_summary_bar.bin").read_bytes():
+        diffs.append("party_summary_bar.bin differs from party_summary_bar.png")
     tb = bytes(c for r, g, b in pal for c in (r, g, b, 255))
     if tb != (iface / "textbox_pal.bin").read_bytes():
         diffs.append("textbox_pal.bin differs from textbox1+2.pal")

@@ -1860,6 +1860,12 @@ BATTLE_IFACE_ELEMENTS = [
     ("hp_bar_yellow", 47, 9),
     ("hp_bar_red", 56, 9),
     ("hp_bar_left_border", 65, 1),
+    # The party-summary ball, four 8x8 frames: plain, empty slot, statused,
+    # fainted (CreatePartyStatusSummarySprites adds 0..3 to the tile number).
+    ("ball_party_summary", 66, 4),
+    # The "already caught" ball stamped into the foe's healthbar strip
+    # (TryAddPokeballIconToHealthbox).
+    ("ball_caught", 70, 1),
 ]
 
 
@@ -1870,9 +1876,11 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
                           transparent) — composed from textbox.bin + textbox.png
                           exactly like a battle background
       elements.json/.bin  the healthbox element strips (HP bars in their nine
-                          fill levels, EXP bar, status icons) as 8x8 RGBA tiles
+                          fill levels, EXP bar, status badges, party-summary
+                          and caught balls) as 8x8 RGBA tiles
       shadow.bin          the enemy mon's ground shadow (32x8 RGBA)
       palette.bin         healthbox.pal as 16 RGBA colours (panel fill/border)
+      party_summary_bar.bin  the 128x8 party-summary tray (party_summary_bar.png)
     """
     src = ref / "graphics" / "battle_interface"
     dest = out_root / "battle_interface"
@@ -2028,6 +2036,17 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
         bytes(c for r, g, b in jasc_pal_all(src / "healthbox.pal") for c in (r, g, b, 255))
     )
 
+    # ── party-summary bar ──
+    # 128x8 drawn with healthbox.pal (the PNG's own palette is that palette).
+    bar = Image.open(src / "party_summary_bar.png")
+    if bar.mode != "P":
+        raise ValueError("party_summary_bar.png: expected indexed PNG")
+    bbytes = bytearray()
+    for pi in bar.tobytes():
+        r, g, b = hpal[pi] if pi else (0, 0, 0)
+        bbytes += bytes((r, g, b, 255 if pi else 0))
+    (dest / "party_summary_bar.bin").write_bytes(bytes(bbytes))
+
 
 def extract_mon_coords(ref: Path, out_root: Path) -> None:
     """Battle sprite sizes / y-offsets / elevations -> assets/mon_coords.json.
@@ -2178,6 +2197,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
         f"pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_opponent.bin\");",
         f"pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_player.bin\");",
+        f"pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!(\"{rel}/battle_interface/party_summary_bar.bin\");",
         "",
         "pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[",
         *iface_entries,

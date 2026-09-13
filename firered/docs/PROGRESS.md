@@ -7031,3 +7031,57 @@ bag_open              0.0% (0px)
         这点也与既有测试一致）。
   - [x] 回归：cargo test 523+152（新增 1 个双打天气测试）；内容回归 11/11；
         playthrough m01–m05；证据 docs/regression-m406/。
+
+## 里程碑（第四百零七轮：战斗开场的队伍球条）
+
+审计里"球数图标"那条的落地。原作在**训练家战斗**开场会把双方队伍球条从屏幕外滑进来
+（`BattleIntroDrawPartySummaryScreens` → `CreatePartyStatusSummarySprites`），我们此前
+完全没有这个元素，战斗开场只有血条框。
+
+- [x] 407. 美术提取（converter + 独立校验）
+  - [x] `healthbox_elements.png` 再加两条元素：**tile 66..69**（
+        `B_INTERFACE_GFX_BALL_PARTY_SUMMARY` 的 4 张 8x8：普通球 / 空位球 / 异常球 /
+        濒死球）与 **tile 70**（`B_INTERFACE_GFX_BALL_CAUGHT`，1 tile，已捕获角标）。
+  - [x] `party_summary_bar.png`（128x8，`gBattleInterface_PartySummaryBar_Gfx`，用
+        healthbox.pal 索引）单独提取成 `assets/battle_interface/party_summary_bar.bin`，
+        `battle_bg::party_summary_bar()` + `PARTY_SUMMARY_BAR_W/H` 暴露。
+  - [x] `verify_battle_art.py` 独立复推同一张表（define 名 → tile 区间 → 逐像素），
+        新增两个元素与托盘的校验；`RESULT: 0 diffs`（12 elements）。
+- [x] 407 附. 几何与时序**逐帧从 ROM 反解**（docs/regression-m407/）
+  - [x] mGBA headless 抓战斗开场（脚本里 `shot` 命令本身消耗 1 帧，帧号从日志 `f=` 取），
+        量得：
+    * 托盘 128x8 的 OAM 锚点 = sprite.x 减 (32,16)（64x32 形状），subsprites 铺在
+      `baseX-96..baseX+32`；**对手侧 h-flip**（`oam.matrixNum = ST_OAM_HFLIP`）把片子
+      镜像到 `baseX-32..baseX+96`。实到屏幕：**玩家可见 x136..239、对手可见 x0..103**
+      （各自有 24px 在屏幕外）。
+    * 球是 8x8 精灵（中心到角 (-4,-4)）：**玩家 slot i = (160+10i, 92)、对手 slot i =
+      (80-10i, 36)**，`x2 = ±120` 起步。
+    * 入场：托盘 **5px/帧**（20 帧到位）；球在 **10+7i** 帧（对手按 sprite 序 10+7(6-i)）
+      后以 **3,6,9,…px/帧**（速度每帧 +56，取 >>4）加速，越过 0 即夹住。
+    * 收场：`hidepartystatussummary` → `Task_HidePartyStatusSummary` 把精灵切到
+      `objMode = BLEND`，BLDALPHA 权重 16→0（每 2 帧 1 步，≈32 帧）把精灵淡成底下的
+      画面，同时 `SpriteCB_PartySummaryBall_Exit` 用同样的加速度继续把球送出屏幕；
+      之后销毁。
+  - [x] 逐帧对表：ROM 在 **f=21244** 建条、**f=21264** 托盘到位、**f=21263** 第一颗球
+        到位、**f=21297** 最后一颗球在半途（x2=12，第 8 步）——我们的公式给出同一批值
+        （单测 `party_tray_timeline_matches_the_rom_frames` 把这些帧值钉住）。
+- [x] 407 附. battle.rs 接线
+  - [x] `PartyTray`（帧计数 + 每侧 6 个 `TrayBall` + 隐藏时刻）挂在 `Battle` 上，**只有
+        训练家战斗**创建（原作只在 `BATTLE_TYPE_TRAINER` 跑 `BattleIntroDrawPartySummaryScreens`；
+        野生/roamer/safari 都没有）。球的选择照 `HpAndStatus`：空位 → 灰球、HP 0 →
+        濒死球、有异常 → 异常球、其余普通球。
+  - [x] `draw()` 里画托盘（对手侧整体 h-flip）+ 6 颗球，位置/偏移按上面的公式；开场
+        消息按 A 结束时 `tray.hide()`，32 帧淡出（alpha 逐像素混合到底下的画面）后丢弃。
+  - [x] 新增 3 个单测：帧值表、球的选择、整屏像素（两侧各 6 颗球逐像素落在 ROM 坐标上、
+        托盘美术与镜像位置）。
+- [x] 407 附. 已知差异（记进 FIDELITY_AUDIT）
+  - [x] 原作 OAM 排序把血条框放在球**前面**（subpriority 1 vs 9/10），但原作的**开场帧
+        里没有血条框**——血条框是随"送出"动画才出现的，那时球条已经在淡出（ROM 侧两
+        者在屏幕上从不重叠）。我们的引擎从第一帧就画血条框，所以把球条画在框**上面**，
+        否则这功能在屏幕上一个像素也看不到。**下一刀**（如果要完全对齐）：把血条框改成
+        随开场结束才出现（原作 `BattleIntro...` 的顺序），那时球条就能按 OAM 顺序藏在
+        框后面。
+  - [x] oracle 的 Rust 侧战斗驱动在清掉开场消息后多等 20 帧（20→40），让淡出跑完——
+        ROM 侧那一帧本来就没有球条（其余 6 个场景不受影响）。
+- [x] 回归：cargo test 526+152（新增 3 个球条单测）；内容回归 11/11；playthrough
+      m01–m05；证据 docs/regression-m407/。

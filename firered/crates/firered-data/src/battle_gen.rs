@@ -1045,6 +1045,7 @@ pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!("../../../assets/battle_inter
 pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/palette.bin");
 pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_opponent.bin");
 pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_player.bin");
+pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!("../../../assets/battle_interface/party_summary_bar.bin");
 
 pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[
     BattleIfaceElement {
@@ -1101,5 +1102,15 @@ pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[
         name: "hp_bar_left_border",
         tiles: 1,
         offset: 13568,
+    },
+    BattleIfaceElement {
+        name: "ball_party_summary",
+        tiles: 4,
+        offset: 13824,
+    },
+    BattleIfaceElement {
+        name: "ball_caught",
+        tiles: 1,
+        offset: 14848,
     },
 ];

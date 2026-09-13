@@ -65,6 +65,18 @@
    "width": 8,
    "height": 8,
    "offset": 13568
+  },
+  "ball_party_summary": {
+   "tiles": 4,
+   "width": 32,
+   "height": 8,
+   "offset": 13824
+  },
+  "ball_caught": {
+   "tiles": 1,
+   "width": 8,
+   "height": 8,
+   "offset": 14848
   }
  }
 }

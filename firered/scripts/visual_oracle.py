@@ -502,7 +502,10 @@ def rust_scenes(work, shots, scenes):
                     f"rust battle terrain {g.st()['battle']['terrain']}")
             g.step(30)
             g.tap("a")               # intro -> menu (the ROM's settled frame)
-            g.step(20)
+            # The battle-start party tray fades out when the intro clears
+            # (32 frames, battle_interface.c Task_HidePartyStatusSummary) —
+            # the ROM's own frame here has no tray, so wait the fade out.
+            g.step(40)
             st = g.st()
             require(st["battle"]["phase"] == "menu",
                     f"rust battle not on the menu: {st['battle']['phase']}")
