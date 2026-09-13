@@ -6331,3 +6331,31 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       徽章像素落在面板里），521+147 全绿
   - [x] 回归电池：内容回归 11/11、playthrough m01–m05、visual oracle 3 场景 0px
       + 校准 3/3；证据 docs/regression-m380/
+
+## 里程碑（第三百八十一轮：落点与闪光——审计 P2#12 收官 + 战斗精灵对位）
+
+- [x] 381. 战斗精灵落点按原作坐标，闪光改用真调色板（金色 "S" 退场）
+  - [x] **落点**（`GetBattlerSpriteFinal_Y` + `sBattlerCoords`）：新提取
+      `assets/mon_coords.json`（`gMon{Front,Back}PicCoords` 440 项 + 
+      `gEnemyMonElevation` 60 项）。敌方位中心 = `(176, 40 + front_y − elevation)`、
+      我方位 = `(72, 80 + back_y)`，64×64 画布左上角 = 中心 − 32——原先硬编码
+      `(168,12)`/`(32,86)`，敌方位整体偏右 24px、我方位偏低 22px
+    - 脚下阴影按原作：32×8 精灵以 `(COORD_X, COORD_Y+29)` 为中心，且**只对
+      `gEnemyMonElevation ≠ 0` 的宝可梦显示**，玩家侧永不显示
+      （`SetBattlerShadowSpriteCallback`/`SpriteCB_EnemyShadow`）→ 卡比兽/皮卡丘
+      不再有阴影，Geodude（elevation 16）浮起且带影
+    - 立绘沿用敌方位锚点；HP 框美术 `healthbox_{opponent,player}.bin`
+      （128×32 / 128×64）已入库待接线
+  - [x] **闪光**（审计 P2#12，391 张调色板）：`extract_shiny_palettes` 生成
+      `assets/shiny_map.json`（384 物种目录的 normal→shiny 颜色对；映射按**烘焙
+      精灵所用的板**建立，故 `manectric`/`ursaring` 这两处 front.png 自带板与
+      `normal.pal` 不一致的条目也正确）。引擎侧 `tint_shiny` 把烘焙 RGBA 逐像素
+      重映射（alpha 保留），battle.rs 首次绘制时按物种重着色并缓存，换怪失效；
+      **面板上的金色 "S" 标记按原作移除**——闪光只体现在精灵本身。实测
+      Bulbasaur/Charizard/Pikachu/Gyarados/Eevee/Manectric 的换色与原作一致
+      （证据 `docs/regression-m381/shiny_before_after.png`）
+  - [x] 审计脚本 `verify_battle_art.py` 追加闪光段：384 个映射的目标色必须全部
+      落在该物种 `shiny.pal` 内、且至少改动到烘焙精灵里真实出现的颜色（0 diffs）
+  - [x] 测试 +3（数据层落点表、数据层重着色、引擎层闪光帧只在精灵区不同）
+  - [x] 回归电池：cargo test 521+149 全绿；内容回归 11/11；playthrough m01–m05；
+      证据 docs/regression-m381/

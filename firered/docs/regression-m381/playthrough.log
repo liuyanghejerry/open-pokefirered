@@ -1,0 +1,9 @@
+[ok] m01 at PalletTown_PlayersHouse_2F (6,6) t=0.3s
+[ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.6s
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=6.5s
+[ok] m04 at ViridianCity_Mart (4,7) t=7.1s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=9.9s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05"]}

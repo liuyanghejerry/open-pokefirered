@@ -6668,15 +6668,19 @@ impl Battle {
                 _ => panel,
             }
         };
-        // Enemy info panel (top-left): species, Lv, HP bar, status.
-        draw_panel(
+        // Enemy healthbox: the ROM's 128x32 art (two 64x32 OAM sprites) whose
+        // top-left is (12, 14) in a single battle — centre (44, 30) minus the
+        // sprite's centre-to-corner vector (-32, -16)
+        // (InitBattlerHealthboxCoords, battle_interface.c:733).
+        const OPPONENT_BOX: (i32, i32) = (12, 14);
+        const PLAYER_BOX: (i32, i32) = (126, 72);
+        blit_rgba(
             fb,
-            4 + enemy_shake_x + enemy_dash_x,
-            8,
-            100,
-            32,
-            eff_tint(true),
-            border,
+            firered_data::battle_bg::healthbox_opponent(),
+            firered_data::battle_bg::HEALTHBOX_W as i32,
+            firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
+            OPPONENT_BOX.0 + enemy_shake_x + enemy_dash_x,
+            OPPONENT_BOX.1,
         );
         let foe_label = firered_data::unown::display_suffix(
             &self.enemy.species,
@@ -6684,19 +6688,25 @@ impl Battle {
         )
         .map(|suffix| format!("{}{suffix}", self.enemy.species))
         .unwrap_or_else(|| self.enemy.species.clone());
-        draw_text(fb, 8, 10, &foe_label, ink);
-        // (the shiny "S" marker is gone: a shiny mon is drawn through its own
-        // palette now, exactly like the ROM)
-        draw_text(fb, 8, 24, &format!("Lv{}", self.enemy.level), ink);
+        // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
+        // window paste drops the first five rows), x from art 8 -> 20.
+        draw_text_shadow(fb, 20, 19, &foe_label, ink, ink_shadow);
+        // Level digits right-align in the art's baked "Lv" field (art 64..88
+        // -> 76..100; the window printer uses a 3-digit field there).
+        let lv = format!("{}", self.enemy.level);
+        draw_text_shadow(fb, 100 - lv.len() as i32 * 6, 19, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
-            draw_status_badge(fb, 64, 23, &self.enemy_status);
+            // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
+            draw_status_badge(fb, 20, 30, &self.enemy_status);
         }
         let enemy_shown = self
             .hp_anim
             .filter(|(e, _, _)| *e)
             .map(|(_, s, _)| s as u16)
             .unwrap_or(self.enemy.hp);
-        draw_hp_bar(fb, 46, 29, 50, enemy_shown, self.enemy.max_hp);
+        // HP bar: bar sprite centre (hb.x + 8, hb.y) with a 32x8 OAM whose
+        // vector is (-16, -4) -> the 48-px strip starts at x 52, y 26.
+        draw_hp_bar(fb, 52, 26, 48, enemy_shown, self.enemy.max_hp);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -6734,19 +6744,38 @@ impl Battle {
                 ink,
             );
         } else {
-            draw_panel(fb, SCREEN_W - 104 + player_shake_x + player_dash_x, 78, 100, 38, panel, border);
-            draw_text(fb, SCREEN_W - 100, 80, &self.player.species, ink);
-            draw_text(fb, SCREEN_W - 100, 93, &format!("Lv{}", self.player.level), ink);
+            // Player healthbox: 128x64 art, top-left (126, 72) — centre
+            // (158, 88) minus the sprite's vector (-32, -16); the right 14
+            // columns fall off the 240-px screen exactly like the ROM.
+            blit_rgba(
+                fb,
+                firered_data::battle_bg::healthbox_player(),
+                firered_data::battle_bg::HEALTHBOX_W as i32,
+                firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
+                PLAYER_BOX.0 + player_shake_x + player_dash_x,
+                PLAYER_BOX.1,
+            );
+            // Nickname slot 142..198 (ink rows 77..85), level digits after the
+            // baked "Lv" at 198..222.
+            draw_text_shadow(fb, 142, 77, &self.player.species, ink, ink_shadow);
+            let lv = format!("{}", self.player.level);
+            draw_text_shadow(fb, 222 - lv.len() as i32 * 6, 77, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
-                draw_status_badge(fb, SCREEN_W - 64, 92, &self.player_status);
+                // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
+                draw_status_badge(fb, 142, 96, &self.player_status);
             }
             let player_shown = self
                 .hp_anim
                 .filter(|(e, _, _)| !*e)
                 .map(|(_, s, _)| s as u16)
                 .unwrap_or(self.player.hp);
-            draw_hp_bar(fb, SCREEN_W - 58, 96, 48, player_shown, self.player.max_hp);
-            draw_text(fb, SCREEN_W - 100, 108, &format!("{}/{}", self.player.hp, self.player.max_hp), ink);
+            // Bar strip: bar sprite centre (hb.x + 16, hb.y) minus (-16, -4).
+            draw_hp_bar(fb, 174, 84, 48, player_shown, self.player.max_hp);
+            // HP numbers strip (player-only): current HP right-aligned against
+            // the baked "/", max HP after it (art 56..96 -> 182..222).
+            let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
+            let hp_x = 222 - hp_text.len() as i32 * 6;
+            draw_text_shadow(fb, hp_x, 94, &hp_text, ink, ink_shadow);
         }
 
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
@@ -6823,6 +6852,27 @@ impl Battle {
                 }
             }
             draw_text(fb, 20, 100, "B:back", Rgba::rgb(0x80, 0x80, 0x80));
+        }
+    }
+}
+
+/// Blit an RGBA sheet (transparent pixels skipped) at (x, y), clipped to the
+/// screen.
+pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: i32, y: i32) {
+    for py in 0..h {
+        for px in 0..w {
+            let i = ((py * w + px) as usize) * 4;
+            if pixels[i + 3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (x + px, y + py);
+            if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
+                fb.set_pixel(
+                    dx as u32,
+                    dy as u32,
+                    Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255),
+                );
+            }
         }
     }
 }
@@ -12724,11 +12774,35 @@ mod tests {
         let gold = firered_data::battle_bg::textbox_color(14);
         let header = (0..240).filter(|x| px(*x, 115) == gold).count();
         assert!(header > 100, "gold border row drawn ({header} px)");
-        // The enemy panel is cream with a dark-green edge.
+        // The enemy healthbox is the ROM's art at its battler position
+        // (12, 14) — cream fill inside, dark-green border on the outline.
+        let art = firered_data::battle_bg::healthbox_opponent();
+        let (bx, by) = (12i32, 14i32);
+        let art_at = |x: i32, y: i32| {
+            let i = ((y * 128 + x) as usize) * 4;
+            [art[i], art[i + 1], art[i + 2], art[i + 3]]
+        };
+        let mut matched = 0;
+        for y in 0..32i32 {
+            for x in 0..128i32 {
+                let a = art_at(x, y);
+                if a[3] == 0 {
+                    continue;
+                }
+                if px(bx + x, by + y)[..] == a[..3] {
+                    matched += 1;
+                }
+            }
+        }
+        // (the nickname, level and HP bar overlay parts of the art)
+        assert!(matched > 2000, "enemy healthbox art drawn ({matched} px)");
         let cream = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
-        assert_eq!(px(50, 20), cream, "enemy panel fill");
+        assert_eq!(px(50, 20), cream, "enemy box fill");
         let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);
-        assert_eq!(px(4, 8), edge, "enemy panel border");
+        let art_edge = (0..128)
+            .find(|x| art_at(*x, 3)[3] != 0 && art_at(*x, 3)[..3] == edge[..])
+            .expect("border row in the art");
+        assert_eq!(px(bx + art_edge, by + 3), edge, "enemy box border");
     }
 
     /// M380: HP bars are drawn from the ROM's healthbox elements — green
@@ -12803,7 +12877,7 @@ mod tests {
                 if badge.pixels[i + 3] == 0 {
                     continue;
                 }
-                let o = ((23 + y) * SCREEN_W as i32 + 64 + x) as usize * 4;
+                let o = ((30 + y) * SCREEN_W as i32 + 20 + x) as usize * 4;
                 if fb.data[o..o + 3] == badge.pixels[i..i + 3] {
                     drawn += 1;
                 }
