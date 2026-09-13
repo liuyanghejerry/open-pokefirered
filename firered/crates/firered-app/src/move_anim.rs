@@ -468,6 +468,14 @@ pub struct MoveAnim<'a> {
     pub frame: u32,
     pub sfx_log: Vec<SfxEvent>,
     pub fx_log: Vec<FxEvent>,
+    /// The blend registers' EVA while a `setalpha` is in force (None after
+    /// `blendoff`): the animation layer mixes with the frame at eva/16
+    /// (src/battle_anim.c Cmd_setalpha sets BLDCNT/BLDALPHA outright).
+    blend_eva: Option<u8>,
+    /// `invisible`/`visible` on a battler's own sprite, indexed
+    /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
+    /// battle's target side factors in).
+    hidden: [bool; 2],
     pub sprites: Vec<AnimSprite>,
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
@@ -502,6 +510,8 @@ impl<'a> MoveAnim<'a> {
             frame: 0,
             sfx_log: Vec::new(),
             fx_log: Vec::new(),
+            blend_eva: None,
+            hidden: [false, false],
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
@@ -519,6 +529,22 @@ impl<'a> MoveAnim<'a> {
 
     /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
     /// for the frames where a mirror polarity is active.
+    /// The live BLDALPHA EVA coefficient while a `setalpha` blend is in force.
+    pub fn alpha_blend(&self) -> Option<u8> {
+        self.blend_eva
+    }
+
+    /// `invisible`/`visible` state per battler: (enemy, player).
+    pub fn mon_hidden(&self) -> (bool, bool) {
+        (self.hidden[0], self.hidden[1])
+    }
+
+    /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
+    /// names the player's side.
+    fn anim_side_is_player(&self, side: i32) -> bool {
+        (side == ANIM_TARGET) == self.target_is_player
+    }
+
     pub fn mon_shake(&self) -> (i32, i32, i32, i32) {
         let mut out = (0, 0, 0, 0);
         for t in &self.visual_tasks {
@@ -889,12 +915,14 @@ impl<'a> MoveAnim<'a> {
             }
             "setalpha" => {
                 let evb = cmd.arg(1);
+                self.blend_eva = Some((cmd.arg(0) & 0xFF) as u8);
                 self.fx(FxKind::SetAlpha(
                     (((evb & 0xFF) << 8) | (cmd.arg(0) & 0xFF)) as u32,
                 ));
                 self.pc += 1;
             }
             "blendoff" => {
+                self.blend_eva = None;
                 self.fx(FxKind::BlendOff);
                 self.pc += 1;
             }
@@ -920,10 +948,12 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "invisible" => {
+                self.hidden[self.anim_side_is_player(cmd.arg(0)) as usize] = true;
                 self.fx(FxKind::Invisible(cmd.arg(0)));
                 self.pc += 1;
             }
             "visible" => {
+                self.hidden[self.anim_side_is_player(cmd.arg(0)) as usize] = false;
                 self.fx(FxKind::Visible(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -1343,6 +1373,39 @@ mod tests {
         assert_eq!(frames, 1, "all zero-time commands + end run in frame 1");
         assert!(sfx.is_empty());
         assert!(matches!(a.fx_log.last().unwrap().kind, FxKind::BlendOff));
+    }
+
+    /// M424: the blend registers and the battler invisibility are live state
+    /// the renderer reads every frame, not just fx_log lines — `setalpha`
+    /// puts the animation layer at eva/16 over what is underneath and
+    /// `blendoff` lifts it; `invisible`/`visible` flip a battler's sprite.
+    #[test]
+    fn setalpha_and_invisible_track_live_state() {
+        let d = db(r#"{"E":[["setalpha",12,8],["delay",2],["blendoff"],
+                     ["invisible",1],["delay",2],["visible",1],["end"]]}"#);
+        // target_is_player = true, so ANIM_TARGET (1) names the player's side.
+        let mut a = MoveAnim::new(&d, "TEST", true, true, 0).unwrap();
+        a.tick();
+        assert_eq!(a.alpha_blend(), Some(12), "setalpha 12,8 -> EVA 12");
+        assert_eq!(a.mon_hidden(), (false, false));
+        let (_, _) = run(&mut a, 100);
+        assert_eq!(a.alpha_blend(), None, "blendoff lifts the blend");
+        assert_eq!(a.mon_hidden(), (false, false), "visible clears the hide");
+    }
+
+    /// ANIM_ATTACKER/ANIM_TARGET name the script's sides, and the battle's
+    /// attacker/target mapping decides which battler that is.
+    #[test]
+    fn invisible_maps_the_script_side_to_the_battler() {
+        // The enemy attacks the player: ANIM_ATTACKER = the enemy.
+        let d = db(r#"{"E":[["invisible",0],["delay",2],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        a.tick();
+        assert_eq!(a.mon_hidden(), (true, false), "the enemy's own sprite hides");
+        // The player attacks the enemy: ANIM_ATTACKER = the player.
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        b.tick();
+        assert_eq!(b.mon_hidden(), (false, true), "the player's own sprite hides");
     }
 
     #[test]
