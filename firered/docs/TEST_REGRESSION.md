@@ -12,7 +12,7 @@
 # 构建(一次)
 cargo build --release --features debug-server -p firered-app
 
-# 内容回归(5 场景,~2s,证据落盘,任一失败退出码 1)
+# 内容回归(11 场景,~25s,证据落盘,任一失败退出码 1)
 python3 scripts/content_regression.py --list
 python3 scripts/content_regression.py --output /tmp/frlg-content
 python3 scripts/content_regression.py --only mart-buy-potion-and-insufficient-funds --repeat 3
@@ -69,12 +69,25 @@ python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
 | `route2-itemball-ether-stack-merge-reload` | Route2 scripts.inc `finditem ITEM_ETHER` | 已有栈合并拾取(×2→×3 不开新格)、消失持久化 |
 | `mart-buy-potion-and-insufficient-funds` | items.json 价格 300 | 买 POTION 扣钱入包;钱不够 "Not enough money!" 且零状态变化;B 退出 |
 | `route1-clerk-sample-potion` | Route1 scripts.inc `additem ITEM_POTION` + FLAG_GOT_POTION_ON_ROUTE_1 | 样品 POTION 一次(推销词+notice)、重复给 ComeSeeUs 原文、存档重启不复得;游走 NPC 追位交互 |
+| `vermilion-gym-trash-can-puzzle` | VermilionCity_Gym scripts.inc `SetVermilionTrashCans` + TrashCan1-15 + text.inc | 进馆时电栅封死 Surge(审计同款 BFS);真实走位+按键逐筒读,每次按键后复查可达性;第一把锁→半开仍不通,第二把→放行(实测 12 次按键解开) |
+| `league-endgame-ladder` | Route22/常磐道馆门禁 + 四天王脚本 | 七徽章开门 → Giovanni 实战 → 闸口放行 → 四天王/冠军五连实战 → 名人堂；铺底用 `defeat_trainer`+`give_pokemon`（documented setup），其余全真实输入 |
+| `warden-hm04-gold-teeth-chain` | FuchsiaCity_WardensHouse scripts.inc `EventScript_Warden` + text.inc | 园长的胡话问句(YES/NO 行 live)→ 交金牙 → HM04 入包、金牙移除、notice 到位(教会 STRENGTH→推石→Rare Candy 由 Rust 用例覆盖) |
+| `cinnabar-gym-quiz-door` | CinnabarIsland_Gym scripts.inc `EventScript_Quiz1` + `OpenDoor1` + text.inc | 门在进馆时封死(可达性 BFS 拒绝);真实走位到门牌 → 规则页翻完 → 选项行 live(`dchoice=[YES,NO]`、光标在 YES)+ 截图;答对后门洞可走(17 步) |
+| `route14-twins-double-battle` | Route14 对象脚本 `trainerbattle_double`(trainers.inc) | 双胞胎视线触发必须进 **dbattle**(双打引擎),打赢后同一 trainer_id 的两人一起退役,再走一次不再触发（M379 新增第 11 例） |
 
 实测(2026-09-10,engine 5fda11b 后工作树):首日 5 场景 × 3 轮 15/15 通过
 5.5s。**M357 起为 6 场景**:探针 `route1-clerk-sample-potion` 发现的赠药
 缺口按 decomp 语义修复后毕业为正式场景,6 × 3 轮 **18/18 通过 8.9s**;
 校准按预期失败(退出码 1)。报告归档 `docs/regression-m356/`（首轮）与
-`docs/regression-m357/`（修复后）。
+`docs/regression-m357/`（修复后）。**M368 起为 7 场景**:新增枯叶道馆
+垃圾桶谜题(审计 P0#2 其一),7/7 通过(`docs/regression-m368/`)。**M369
+起为 8 场景**:新增红莲答题门(其第二半),8/8 通过,证据
+`docs/regression-m369/`(含选项窗截图 `quiz-prompt.png`)。**M373 起为 9 场景**:
+新增园长 HM04 链,9/9 通过(`docs/regression-m373/`)。**M376 起为 10 场景**:
+新增终局链 `league-endgame-ladder`,10/10 通过(`docs/regression-m376/`)。
+**M379 起为 11 场景**:新增双胞胎双打 `route14-twins-double-battle`,11/11
+通过(`docs/regression-m379/`);同一里程碑给 `league-endgame-ladder` 加了
+6 处 `st.battle.terrain` 断言(12/15/16/17/18/19)。
 
 > 驱动防呆:frlg.py `ensure_binary()` 双重自检——①哈希戳:scripts/
 > .debug-binary-sha 记录最近一次已知良好 debug-server 构建的 sha256,被
@@ -186,3 +199,82 @@ python3 scripts/visual_oracle.py --output /tmp/vo-run
   mGBA headless(M351)已能取真机帧哈希,是它的天然延伸,另立项。
 - 命名屏驱动配方(↓×4 →→ A 选 END,空输入确认默认 RED/BLUE)对
   intro 内嵌命名屏与 PC 盒命名通用,可复用到后续场景。
+
+## 7. 数据审计脚本（M367 起，对齐 open-pokered 的 verify_*_data.py）
+
+open-pokered 对"数据即事实"的表（招式动画表 / 招式音效表 / 叫声表）配
+**逐字节审计脚本**：独立重解析 pret 反汇编，与被审表逐项 diff，要求
+0 diffs——数据表一旦被手工补丁悄悄改坏，由门禁（而非肉眼）负责发现。
+本仓库此前只有"生成器 + 手工补丁"，审计发现 `assets/trainers.json` 的
+`ai_flags` 就是这类损坏（643 行缺键 → serde 默认 0 → AI 全关，见
+FIDELITY_AUDIT §2.2#1）。M367 起引入同类脚本。
+
+```bash
+# 训练家表：assets/trainers.json vs pret/pokefirered 四份源文件
+python3 scripts/verify_trainers_data.py            # diff 模式，0 diffs 才退出码 0
+python3 scripts/verify_trainers_data.py --stats     # 只看分布（旗标/道具/双打/队伍）
+python3 scripts/verify_trainers_data.py /path/to/pokefirered   # 指定 decomp 检出
+```
+
+- **独立性**：审计器不复用 `convert.py` 的正则（那是"被审对象"的一半），
+  而是**逐行状态机**重解析 `trainers.h` / `trainer_parties.h` /
+  `battle_main.c`（gTrainerMoneyTable）/ `battle_ai.h`（AI_SCRIPT_* 位值），
+  与被审 JSON 逐字段比对（id/name/class/money_mult/party 四元组/items/
+  ai_flags/double_battle），另有行数、缺行、多行三项结构检查。实测 0 diffs
+  （742 训练家 / 1650 只宝可梦 / 60 道具行 / 33 双打行）。
+- **校准**：注入三类故障——旗标篡改（1↔7）、队伍等级 +1、删除一行——
+  审计器分别以 1 / 1 / 2 条 diff、退出码 1 检出；真实数据 0 diffs。
+- **规矩**：改动 `assets/trainers.json` 或 `extract_trainers()` 之后必须
+  重跑本脚本并保持 0 diffs；`cargo test -p firered-data` 的
+  `ai_flags_match_decomp` 是它的常驻轻量代理（钉住 657/85 分布）。
+
+第二个审计脚本（M374）：`scripts/verify_pokemon_data.py` —— 生长曲线
+（`species_info.h` ↔ `assets/growth.json`，386 物种）与碎岩遭遇表
+（`wild_encounters.json` ↔ `assets/encounters.json`，14 图）；同样要求
+0 diffs，注入故障（曲线替换 / 槽位删除）已校准为退出码 1。改动这两份资产
+或 `extract_growth()` / `extract_wild_encounters()` 之后必须重跑。
+
+第三个审计脚本（M379）：`scripts/verify_battle_art.py` —— 战斗美术
+（`assets/battle_terrain/*.bin` 与 `assets/trainer_pics/*`）。
+
+```bash
+python3 scripts/verify_battle_art.py                 # 0 diffs 才退出码 0
+python3 scripts/verify_battle_art.py /path/to/pokefirered
+```
+
+- **独立性**：不复用 `convert.py` 的合成代码（它填的是扁平 RGBA 缓冲），
+  而是**用 PIL 图像路径重新合成** 20 张 240×160 战斗背景（tilemap 32×32 +
+  8 图块宽 4bpp 片 + 48 色 JASC-PAL + textbox 双 bank），逐字节比对；
+  训练家立绘则从 `src/data/graphics/trainers.h` 的 INCBIN 路径、
+  `front_pic_tables.h` 的 `TRAINER_SPRITE` 映射与 `trainers.h` 的
+  `.trainerPic` 三处独立重解析，逐像素比对 RGBA（含 index 0 透明），并交叉
+  检查 `assets/trainers.json` 的 `pic` 字段是否都落在立绘表里。
+- **实测**：20 背景 / 148 立绘 **0 diffs**（148 项中 146 个源文件，2 项共用）。
+- **M380 扩展**：同一脚本再验战斗界面——BG0 文本框框体（独立重合成 tilemap）、
+  从 `battle_interface.c` 的 `#define B_INTERFACE_GFX_*` **现解析**每个元素条的
+  首 tile 与长度再逐字节比对 10 条元素（HP 条三色九档、EXP 条、五种状态徽章、
+  左端盖）、脚下阴影与两份调色板。合计 20 背景 + 148 立绘 + 10 元素 **0 diffs**。
+- **规矩**：改动 `extract_battle_terrain` / `extract_trainer_pics` 或这两份
+  资产之后必须重跑；`cargo test -p firered-data` 的 `battle_bg::tests`
+  是常驻轻量代理（20 张屏幕互异、地形选择规则、立绘非空）。
+
+## 8. 战斗表现层的断言（M379）
+
+- **内容回归 `league-endgame-ladder`** 新增 6 处 `st.battle.terrain` 断言：
+  Giovanni **12/LEADER**、Lorelei **15**、Bruno **16**、Agatha **17**、
+  Lance **18**、Champion **19** —— 一次跑通即证明"训练家职业 > 地图场景 >
+  脚下 tile"三层优先级在真实剧情流程里都对。协议里可直接数出
+  `"terrain": 12/15/16/17/18/19` 计数（`docs/regression-m379/league_terrain_counts.txt`）。
+- **内容回归 `route14-twins-double-battle`**（M379 新增第 11 例）：Route 14
+  双胞胎的 `trainerbattle_double` 对象脚本——`extract_dialogues` 曾漏掉这种
+  形式（M319 是手工补的 Route12 那一对），补上后原作 13 对情侣/双胞胎
+  （26 个对象）全部拿到 `trainer_id`。本用例用真实输入走进视线：必须进入
+  **dbattle**（而不是单打）、打赢后两人一起退役（同一 trainer_id）、
+  再走一次不再触发。
+- **战斗界面贴图的断言（M380）**：数据层 4 例（框体透明区/内区/金边、HP 条九档
+  填充由空到满、徽章是 24×8 且有图、`healthbox.pal` 四个槽与阴影非空）+ 引擎层
+  3 例（屏幕上真的出现文本框内区与金边、面板填充/描边等于 `healthbox.pal` 2/6、
+  HP 条满血画绿元素 10% 画红元素、中毒徽章像素落在面板里）。
+- **golden trace 隔离法**：debug 状态加字段会让 `golden_traces_hold` 失败，
+  按文档重生成之外，M379 用"摘字段重生成 → 逐字段 diff → 恢复重生成"
+  证明**只多这两个字段**（`docs/regression-m379/golden_trace_isolation.txt`）。

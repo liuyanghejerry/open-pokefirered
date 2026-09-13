@@ -1,0 +1,830 @@
+[
+  {
+    "label": "quiz prompt",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dchoice": [
+        "YES",
+        "NO"
+      ],
+      "dchoice_cursor": 0,
+      "dchoice_live": true,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 5,
+        "pages": 6,
+        "shown": 30
+      },
+      "dpage": 5,
+      "dready": true,
+      "dtext": [
+        "POK\u00e9MON Quiz!",
+        "Get it right, and the door opens to the next room.",
+        "Get it wrong, and face a TRAINER!",
+        "If you want to conserve your POK\u00e9MON for the GYM LEADER\u2026",
+        "Then get it right! Here we go!",
+        "CATERPIE evolves into METAPOD?"
+      ],
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "CinnabarIsland_Gym",
+      "mid": "MAP_CINNABAR_ISLAND_GYM",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 272.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 288.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 304.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 384.0,
+          "y": 320.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 352.0,
+      "py": 176.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 18,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 22,
+      "y": 11
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Quinn",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "I surrender!",
+        "trainer": "BURGLAR_QUINN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Erik",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Yow!\\nHot, hot, hot!",
+        "trainer": "SUPER_NERD_ERIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Avery",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Waah!\\nMy studies were insufficient!",
+        "trainer": "SUPER_NERD_AVERY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 17,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Ramon",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Too hot to handle!",
+        "trainer": "BURGLAR_RAMON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Derek",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Ow!",
+        "trainer": "SUPER_NERD_DEREK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 18
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Dusty",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Yowza!\\nToo hot!",
+        "trainer": "BURGLAR_DUSTY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 19
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Zac",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Oh!\\nSnuffed out!",
+        "trainer": "SUPER_NERD_ZAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Blaine",
+        "sight": 0,
+        "sprite": "blaine",
+        "text": "I have burned down to nothing!\\nNot even ashes remain!\\pYou have earned the VOLCANOBADGE.",
+        "trainer": "LEADER_BLAINE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pThe hotheaded BLAINE is a FIRE\\nPOK\u00e9MON pro.\\pDouse his spirits with water!\\pYou'd better take some\\nBURN HEALS, too.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 24,
+        "y": 20
+      }
+    ]
+  },
+  {
+    "label": "door 1 open",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 0,
+        "pages": 2,
+        "shown": 1
+      },
+      "dpage": 0,
+      "dready": false,
+      "dtext": [
+        "You're absolutely correct!",
+        "Go on through!"
+      ],
+      "flags": [
+        "cinnabar_quiz_1",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "CinnabarIsland_Gym",
+      "mid": "MAP_CINNABAR_ISLAND_GYM",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 272.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 288.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 304.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 384.0,
+          "y": 320.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 352.0,
+      "py": 176.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 18,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 22,
+      "y": 11
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Quinn",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "I surrender!",
+        "trainer": "BURGLAR_QUINN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Erik",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Yow!\\nHot, hot, hot!",
+        "trainer": "SUPER_NERD_ERIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Avery",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Waah!\\nMy studies were insufficient!",
+        "trainer": "SUPER_NERD_AVERY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 17,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Ramon",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Too hot to handle!",
+        "trainer": "BURGLAR_RAMON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Derek",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Ow!",
+        "trainer": "SUPER_NERD_DEREK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 18
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Dusty",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Yowza!\\nToo hot!",
+        "trainer": "BURGLAR_DUSTY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 19
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Zac",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Oh!\\nSnuffed out!",
+        "trainer": "SUPER_NERD_ZAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Blaine",
+        "sight": 0,
+        "sprite": "blaine",
+        "text": "I have burned down to nothing!\\nNot even ashes remain!\\pYou have earned the VOLCANOBADGE.",
+        "trainer": "LEADER_BLAINE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pThe hotheaded BLAINE is a FIRE\\nPOK\u00e9MON pro.\\pDouse his spirits with water!\\pYou'd better take some\\nBURN HEALS, too.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 24,
+        "y": 20
+      }
+    ]
+  },
+  {
+    "label": "final",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 0,
+        "pages": 2,
+        "shown": 1
+      },
+      "dpage": 0,
+      "dready": false,
+      "dtext": [
+        "You're absolutely correct!",
+        "Go on through!"
+      ],
+      "flags": [
+        "cinnabar_quiz_1",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "CinnabarIsland_Gym",
+      "mid": "MAP_CINNABAR_ISLAND_GYM",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 400.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 272.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 288.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 304.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 64.0
+        },
+        {
+          "d": "down",
+          "x": 384.0,
+          "y": 320.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 352.0,
+      "py": 176.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 18,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 22,
+      "y": 11
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Quinn",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "I surrender!",
+        "trainer": "BURGLAR_QUINN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Erik",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Yow!\\nHot, hot, hot!",
+        "trainer": "SUPER_NERD_ERIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 25,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Avery",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Waah!\\nMy studies were insufficient!",
+        "trainer": "SUPER_NERD_AVERY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 17,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Ramon",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Too hot to handle!",
+        "trainer": "BURGLAR_RAMON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Derek",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Ow!",
+        "trainer": "SUPER_NERD_DEREK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 18
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Dusty",
+        "sight": 0,
+        "sprite": "poke_maniac",
+        "text": "Yowza!\\nToo hot!",
+        "trainer": "BURGLAR_DUSTY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 19
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Zac",
+        "sight": 0,
+        "sprite": "scientist",
+        "text": "Oh!\\nSnuffed out!",
+        "trainer": "SUPER_NERD_ZAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 4,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_Blaine",
+        "sight": 0,
+        "sprite": "blaine",
+        "text": "I have burned down to nothing!\\nNot even ashes remain!\\pYou have earned the VOLCANOBADGE.",
+        "trainer": "LEADER_BLAINE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 4
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "CinnabarIsland_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pThe hotheaded BLAINE is a FIRE\\nPOK\u00e9MON pro.\\pDouse his spirits with water!\\pYou'd better take some\\nBURN HEALS, too.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 24,
+        "y": 20
+      }
+    ]
+  }
+]

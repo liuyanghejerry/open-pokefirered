@@ -1,0 +1,1707 @@
+[
+  {
+    "label": "viridian gym door open",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "ViridianCity_Gym",
+      "mid": "MAP_VIRIDIAN_CITY_GYM",
+      "mode": "warp",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 32.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 160.0
+        },
+        {
+          "d": "up",
+          "x": 176.0,
+          "y": 224.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 160.0
+        },
+        {
+          "d": "right",
+          "x": 32.0,
+          "y": 336.0
+        },
+        {
+          "d": "left",
+          "x": 48.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 128.0
+        },
+        {
+          "d": "down",
+          "x": 32.0,
+          "y": 32.0
+        },
+        {
+          "d": "right",
+          "x": 208.0,
+          "y": 112.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 320.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 272.0,
+      "py": 352.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 1,
+      "tid": 3932295394,
+      "trainers": 7,
+      "tspeed": 1,
+      "vss": 0,
+      "warp": {
+        "frame": 15,
+        "kind": "door",
+        "stage": 4
+      },
+      "x": 17,
+      "y": 22
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Takashi",
+        "sight": 3,
+        "sprite": "black_belt",
+        "text": "Ayah!",
+        "trainer": "BLACK_BELT_TAKASHI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Yuji",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I ran out of gas!",
+        "trainer": "COOLTRAINER_YUJI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 12,
+        "y": 10
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Atsushi",
+        "sight": 3,
+        "sprite": "black_belt",
+        "text": "Wargh!",
+        "trainer": "BLACK_BELT_ATSUSHI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 11,
+        "y": 14
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Jason",
+        "sight": 3,
+        "sprite": "man",
+        "text": "You are in perfect harmony!",
+        "trainer": "TAMER_JASON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 10
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Cole",
+        "sight": 2,
+        "sprite": "man",
+        "text": "Yowch!\\nWhiplash!",
+        "trainer": "TAMER_COLE",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 2,
+        "y": 21
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Kiyo",
+        "sight": 2,
+        "sprite": "black_belt",
+        "text": "Aiyah!",
+        "trainer": "BLACK_BELT_KIYO",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 3,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Samuel",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I was beaten?",
+        "trainer": "COOLTRAINER_SAMUEL",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 6,
+        "y": 8
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Giovanni",
+        "sight": 0,
+        "sprite": "giovanni",
+        "text": "Ha!\\nThat was a truly intense fight.\\lYou have won!\\pAs proof, here is the EARTHBADGE!\\n{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}",
+        "trainer": "LEADER_GIOVANNI",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 2,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Warren",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I lost my grip!",
+        "trainer": "COOLTRAINER_WARREN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 13,
+        "y": 7
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pEven I don't know the VIRIDIAN\\nLEADER's identity.\\pBut one thing's certain.\\nThis will be the toughest of all\\lthe GYM LEADERS.\\pAlso, I heard that the TRAINERS\\nhere like GROUND-type POK\u00e9MON.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 16,
+        "y": 20
+      }
+    ]
+  },
+  {
+    "label": "Giovanni beaten",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        4,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "ViridianCity_Gym",
+      "mid": "MAP_VIRIDIAN_CITY_GYM",
+      "mode": "overworld",
+      "money": 8000,
+      "moving": false,
+      "notice": "Defeated GIOVANNI! Won \u00a55000 for winning!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 32.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 160.0
+        },
+        {
+          "d": "up",
+          "x": 176.0,
+          "y": 224.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 160.0
+        },
+        {
+          "d": "right",
+          "x": 32.0,
+          "y": 336.0
+        },
+        {
+          "d": "left",
+          "x": 48.0,
+          "y": 176.0
+        },
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 128.0
+        },
+        {
+          "d": "down",
+          "x": 32.0,
+          "y": 32.0
+        },
+        {
+          "d": "right",
+          "x": 208.0,
+          "y": 112.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 320.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 202,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 32.0,
+      "py": 48.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 1009867644,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 1,
+      "tid": 3932295394,
+      "trainers": 8,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 2,
+      "y": 3
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Takashi",
+        "sight": 3,
+        "sprite": "black_belt",
+        "text": "Ayah!",
+        "trainer": "BLACK_BELT_TAKASHI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Yuji",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I ran out of gas!",
+        "trainer": "COOLTRAINER_YUJI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 12,
+        "y": 10
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Atsushi",
+        "sight": 3,
+        "sprite": "black_belt",
+        "text": "Wargh!",
+        "trainer": "BLACK_BELT_ATSUSHI",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 11,
+        "y": 14
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Jason",
+        "sight": 3,
+        "sprite": "man",
+        "text": "You are in perfect harmony!",
+        "trainer": "TAMER_JASON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 10
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Cole",
+        "sight": 2,
+        "sprite": "man",
+        "text": "Yowch!\\nWhiplash!",
+        "trainer": "TAMER_COLE",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 2,
+        "y": 21
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Kiyo",
+        "sight": 2,
+        "sprite": "black_belt",
+        "text": "Aiyah!",
+        "trainer": "BLACK_BELT_KIYO",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 3,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Samuel",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I was beaten?",
+        "trainer": "COOLTRAINER_SAMUEL",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 6,
+        "y": 8
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Giovanni",
+        "sight": 0,
+        "sprite": "giovanni",
+        "text": "Ha!\\nThat was a truly intense fight.\\lYou have won!\\pAs proof, here is the EARTHBADGE!\\n{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}",
+        "trainer": "LEADER_GIOVANNI",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 2,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_Warren",
+        "sight": 3,
+        "sprite": "cooltrainer_m",
+        "text": "I lost my grip!",
+        "trainer": "COOLTRAINER_WARREN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 13,
+        "y": 7
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "ViridianCity_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pEven I don't know the VIRIDIAN\\nLEADER's identity.\\pBut one thing's certain.\\nThis will be the toughest of all\\lthe GYM LEADERS.\\pAlso, I heard that the TRAINERS\\nhere like GROUND-type POK\u00e9MON.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 16,
+        "y": 20
+      }
+    ]
+  },
+  {
+    "label": "league gate open",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "banner": {
+        "frame": 0
+      },
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        4,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "Route23",
+      "mid": "MAP_ROUTE23",
+      "mode": "warp",
+      "money": 8000,
+      "moving": false,
+      "notice": "Defeated GIOVANNI! Won \u00a55000 for winning!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 240.0,
+          "y": 2384.0
+        },
+        {
+          "d": "down",
+          "x": 128.0,
+          "y": 2240.0
+        },
+        {
+          "d": "down",
+          "x": 224.0,
+          "y": 1968.0
+        },
+        {
+          "d": "down",
+          "x": 256.0,
+          "y": 1792.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 1504.0
+        },
+        {
+          "d": "down",
+          "x": 224.0,
+          "y": 976.0
+        },
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 560.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 202,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 128.0,
+      "py": 2448.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 1009867644,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 2,
+      "tid": 3932295394,
+      "trainers": 8,
+      "tspeed": 1,
+      "vss": 0,
+      "warp": {
+        "frame": 8,
+        "kind": "fade",
+        "stage": 1
+      },
+      "x": 8,
+      "y": 153
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_CascadeBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 15,
+        "y": 149
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_ThunderBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 8,
+        "y": 140
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_RainbowBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 14,
+        "y": 123
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_SoulBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 16,
+        "y": 112
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_MarshBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 10,
+        "y": 94
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_VolcanoBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 14,
+        "y": 61
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route23_EventScript_EarthBadgeGuard",
+        "sight": 0,
+        "sprite": "policeman",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 6,
+        "y": 35
+      }
+    ]
+  },
+  {
+    "label": "PokemonLeague_LoreleisRoom cleared",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        9,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PalletTown_PlayersHouse_1F",
+      "mid": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "mode": "overworld",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!\nDropped \u00a58000 while scurrying back...",
+      "npcs": [
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 64.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 3905690687,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 2,
+      "tid": 3932295394,
+      "trainers": 8,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 4,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "PalletTown_PlayersHouse_1F_EventScript_Mom",
+        "sight": 0,
+        "sprite": "mom",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 8,
+        "y": 4
+      }
+    ]
+  },
+  {
+    "label": "PokemonLeague_BrunosRoom cleared",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        13,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PokemonLeague_BrunosRoom",
+      "mid": "MAP_POKEMON_LEAGUE_BRUNOS_ROOM",
+      "mode": "overworld",
+      "money": 5600,
+      "moving": false,
+      "notice": "Defeated ELITE_FOUR BRUNO! Won \u00a55600 for winning!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 80.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 39,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 96.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 658348358,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 2,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 6,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "PokemonLeague_BrunosRoom_EventScript_Bruno",
+        "sight": 0,
+        "sprite": "bruno",
+        "text": null,
+        "trainer": "ELITE_FOUR_BRUNO",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 6,
+        "y": 5
+      }
+    ]
+  },
+  {
+    "label": "PokemonLeague_AgathasRoom cleared",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        17,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_AGATHA_0",
+        "fame_AGATHA_4",
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "fame_OAK_4",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PalletTown_PlayersHouse_1F",
+      "mid": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "mode": "overworld",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!\nDropped \u00a55600 while scurrying back...",
+      "npcs": [
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 64.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 3423729473,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 2,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 4,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "PalletTown_PlayersHouse_1F_EventScript_Mom",
+        "sight": 0,
+        "sprite": "mom",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 8,
+        "y": 4
+      }
+    ]
+  },
+  {
+    "label": "PokemonLeague_LancesRoom cleared",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        21,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_AGATHA_0",
+        "fame_AGATHA_4",
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LANCE_0",
+        "fame_LANCE_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "fame_OAK_4",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PalletTown_PlayersHouse_1F",
+      "mid": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "mode": "overworld",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!",
+      "npcs": [
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 64.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 440562976,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 2,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 4,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "PalletTown_PlayersHouse_1F_EventScript_Mom",
+        "sight": 0,
+        "sprite": "mom",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 8,
+        "y": 4
+      }
+    ]
+  },
+  {
+    "label": "Champion beaten",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        26,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_AGATHA_0",
+        "fame_AGATHA_4",
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LANCE_0",
+        "fame_LANCE_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "fame_OAK_4",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PalletTown_PlayersHouse_1F",
+      "mid": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "mode": "overworld",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!",
+      "npcs": [
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 64.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 616300307,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 3,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 4,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "PalletTown_PlayersHouse_1F_EventScript_Mom",
+        "sight": 0,
+        "sprite": "mom",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 8,
+        "y": 4
+      }
+    ]
+  },
+  {
+    "label": "Hall of Fame",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        26,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_AGATHA_0",
+        "fame_AGATHA_4",
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LANCE_0",
+        "fame_LANCE_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "fame_OAK_4",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PokemonLeague_HallOfFame",
+      "mid": "MAP_POKEMON_LEAGUE_HALL_OF_FAME",
+      "mode": "warp",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 80.0,
+      "py": 192.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 616300307,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 3,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "warp": {
+        "frame": 8,
+        "kind": "fade",
+        "stage": 1
+      },
+      "x": 5,
+      "y": 12
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "0x0",
+        "sight": 0,
+        "sprite": "prof_oak",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 6,
+        "y": 4
+      }
+    ]
+  },
+  {
+    "label": "final",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        26,
+        0
+      ],
+      "dir": "up",
+      "escw": [
+        "MAP_VIRIDIAN_CITY",
+        36,
+        11
+      ],
+      "flags": [
+        "fame_AGATHA_0",
+        "fame_AGATHA_4",
+        "fame_BRUNO_0",
+        "fame_BRUNO_1",
+        "fame_LANCE_0",
+        "fame_LANCE_1",
+        "fame_LORELEI_0",
+        "fame_LORELEI_1",
+        "fame_OAK_4",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "PokemonLeague_HallOfFame",
+      "mid": "MAP_POKEMON_LEAGUE_HALL_OF_FAME",
+      "mode": "warp",
+      "money": 0,
+      "moving": false,
+      "notice": "You whited out!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 96.0,
+          "y": 64.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 322,
+          "id": 150,
+          "lv": 100,
+          "max": 322,
+          "moves": [
+            "PSYCHIC",
+            "ICE_BEAM",
+            "THUNDERBOLT",
+            "FLAMETHROWER"
+          ],
+          "sp": "MEWTWO"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 80.0,
+      "py": 192.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 616300307,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 3,
+      "tid": 3932295394,
+      "trainers": 9,
+      "tspeed": 1,
+      "vss": 0,
+      "warp": {
+        "frame": 8,
+        "kind": "fade",
+        "stage": 1
+      },
+      "x": 5,
+      "y": 12
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "0x0",
+        "sight": 0,
+        "sprite": "prof_oak",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 6,
+        "y": 4
+      }
+    ]
+  }
+]

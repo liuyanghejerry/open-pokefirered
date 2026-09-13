@@ -5883,3 +5883,451 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       仍 fallback——docs/audits/2026-09-13/move-anim-semantics/ 全表
   - [x] 三层差分全 PASS（Layer-1 恢复 356 招逐帧一致）、487+132 测试
       全绿（+6 机器测试）、内容回归 6/6、--move-anim 渲染 sanity
+
+## 里程碑（第三百六十七轮：训练家 AI 旗标修复——审计 P0#1 + decomp 数据审计脚本）
+
+- [x] 367. FIDELITY_AUDIT P0#1：`ai_flags` 全库丢失（影响每一场训练家战）
+  - [x] 根因：`extract_trainers`（tools/firered-asset-converter/convert.py）
+      只提取 id/name/class/money_mult/party——**`ai_flags` 从未被解析**，
+      现网数据是 M302/M307 手工补丁写进去的，且只补了表头 99 行：其余
+      643/742 行缺键 → `#[serde(default)]` = 0 → CHECK_BAD_MOVE 全关。
+      原作 `src/data/trainers.h` 每行都有 `.aiFlags`：657 行
+      CHECK_BAD_MOVE(1)、85 行 CHECK_BAD_MOVE|CHECK_VIABILITY|TRY_TO_FAINT(7)
+  - [x] 提取器补齐三个字段（`.aiFlags` 位值读 include/constants/battle_ai.h
+      的 `1 << n`、`.items`、`.doubleBattle`）后重生成 assets/trainers.json：
+      分布恢复 **657/85**，party / items(60 行) / double(33 行) 与旧数据
+      **零字段差异**；重复运行 extract_trainers 输出**逐字节相同**——产物
+      自此可由 decomp 复现，不再是手工补丁
+  - [x] 新增独立数据审计 scripts/verify_trainers_data.py（对齐 open-pokered
+      的 verify_*_data.py 手法）：逐行状态机重解析 trainers.h /
+      trainer_parties.h / battle_main.c / battle_ai.h，与被审 JSON 逐字段
+      比对 + 行数/缺行/多行结构检查。实测 0 diffs（742 训练家 / 1650 只 /
+      60 道具行 / 33 双打行）；注入三类故障（旗标 1↔7、等级 +1、删行）
+      分别以 1/1/2 条 diff、退出码 1 检出
+  - [x] Rust 侧：trainers.rs 陈旧注释勘误（原写「643 行 plain
+      CHECK_BAD_MOVE、99 行强 AI」，与数据事实相反）+ 新测试
+      `ai_flags_match_decomp` 钉住 657/85 分布与 6 名代表训练家
+  - [x] 行为变化（对齐原作）：643 名训练家恢复 CHECK_BAD_MOVE（丢弃零效果
+      招与已满级自强化），其中 80 名恢复 TRY_TO_FAINT|CHECK_VIABILITY
+      （可 KO 时优先 KO、按玩家弱点选招）
+  - [x] 回归电池：主线里程碑 m01-m05 **pass**（白灭重试内，7.8s）、内容回归
+      6/6（8.9s 量级）、487+133 测试全绿；证据 docs/regression-m367/
+
+## 里程碑（第三百六十八轮：枯叶道馆垃圾桶谜题——审计 P0#2 其一）
+
+- [x] 368. 枯叶道馆（LT. SURGE）电锁谜题按 decomp 复刻，第 3 枚徽章解锁
+  - [x] 原作对照：`VermilionCity_Gym/scripts.inc`（TrashCan1-15 +
+      SetBeamsOn / SetOneBeamOff / SetBeamsOff）与
+      `field_specials.c:552 SetVermilionTrashCans`——15 个垃圾桶排成 5×3
+      网格（can n → (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5))），SWITCH1 随机、
+      SWITCH2 取 SWITCH1 的格邻（±1 横 / ±5 纵，每档 RNG 界与 decomp 相同）
+  - [x] 引擎：读数按原作四分支——未找到 → "只有垃圾"；读到 SWITCH1 →
+      电栅半开 + 原文本；此后读错筒 → 重置并重掷 + 电栅全开（"电锁被重置"）；
+      读到 SWITCH2 → 电栅永久打开。文本逐字取自 text.inc
+  - [x] 电栅 10 格 × 3 态 metatile 表（metatile_labels.h：On 0x2A9-0x2AC /
+      0x2B1-0x2B4 与 MidTop/MidBottom 0x285/0x28D，HalfOn 0x2BB-0x2C7，
+      Off 0x293-0x296/0x29B-0x29E + Floor 0x281）经 `map.set_block` 落地；
+      四角节点在开启态仍不可通行（decomp imp=1），中间 6 格才放行
+  - [x] 进出场语义：进馆即重掷筒位（ON_TRANSITION InitTrashCans，未解时）；
+      解开后写 story flag `found_both_vermilion_gym_switches` → 电栅常开、
+      筒位冻结。二者的易失/持久性与 decomp 的 VAR_TEMP_0/1（不入档）+
+      FLAG_FOUND_BOTH…（入档）一一对应
+  - [x] 测试 +4（game.rs）：审计同款 BFS 钉住"解谜前 Surge 不可达 / 半开
+      仍不可达 / 解开可达"；错筒重置并重掷；500 次投掷的格邻不变量与
+      1..=15 全覆盖；解开后离场重进保持开启且不再重掷。491+133 全绿
+  - [x] 内容回归新增场景 `vermilion-gym-trash-can-puzzle`（pinned
+      VermilionCity_Gym_scripts.inc / text.inc，SHA-256 入 oracle.json）：
+      真实走位 + 按键逐筒读数，每次按键后复查可达性 BFS——首轮即
+      **12 次按键解开（第 5 次找到第一把锁）**，7/7 场景通过
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 7/7、491+133 测试全绿；
+      证据 docs/regression-m368/
+
+## 里程碑（第三百六十九轮：红莲道馆答题门——审计 P0#2 其二，八徽章链条解锁）
+
+- [x] 369. 红莲道馆（BLAINE）答题门按 decomp 复刻 + 引擎首个 YES/NO 选项 UI
+  - [x] 原作对照：`CinnabarIsland_Gym/scripts.inc` 的 `EventScript_Quiz1-6`
+      （规则页 → `msgbox Question, MSGBOX_YESNO` → Correct/Incorrect 分支）
+      与 `OpenDoor1-6`（每门 2×3 墙面换地板 variant + 旁边一格地板；门 4 的
+      RetractedBarrier 保持不可通行）。六问答案：Quiz1/5 = YES，其余四问 = NO
+  - [x] **YES/NO 选项 UI**（引擎此前只有打字机文本框）：`Dialogue::with_choice`
+      + 原作几何复刻——`new_menu_helpers.c:sYesNo_WindowTemplate` 的 6×4 tile
+      窗落在 tilemap (21,9) = 像素 (168,72)，"YES\nNO" 两行 + 菜单三角光标；
+      输入按 `Menu_ProcessInputNoWrapAround`：上下/左右移光标、A 选中、B = NO
+  - [x] 六门语义：答对 → 原文本"You're absolutely correct!"+ 开门 +
+      `cinnabar_quiz_N` 入档（OnLoad `call_if_set` 重进仍开）；答错 →
+      "Sorry! Bad call!" → 该房训练家（Quinn/Avery/Ramon/Derek/Dusty/Zac）
+      接战，战胜同样开门（`Defeated… → call_if_unset QUIZ_N → Complete`）；
+      Blaine 战败则全门常开（`OnLoadOpenAllDoors`）
+  - [x] 调试协议补 `dchoice` / `dchoice_cursor` / `dchoice_live`（选项行状态），
+      供驱动与测试读取
+  - [x] 测试 +5（game.rs）：门封死 Blaine（BFS 至 (5,4) 不可达）；答对开门
+      且跨重进保持；光标下移答 NO（quiz 3）同样开门；**六门全答对后入口→
+      Blaine 可达（审计同一 BFS 方法的反向证明）**；答错不开门 → 训练家战
+      → 战胜开门。496+133 全绿
+  - [x] 内容回归新增场景 `cinnabar-gym-quiz-door`（pinned scripts.inc/text.inc）：
+      真实走位到门牌 → 规则页翻页 → 断言选项行 live（YES/NO、光标在 YES）
+      + **截图 evidence**（`--capture_frame`，见下）→ A 确认 → 门洞可走 17 步；
+      8/8 场景通过
+  - [x] 视觉核对：`docs/regression-m369/quiz-prompt.png` 与原作布局一致
+      （底部文本框问句 + 右中选项窗 ▶YES/NO）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 8/8、495+133 测试全绿；
+      证据 docs/regression-m369/
+
+## 里程碑（第三百七十轮：elevation 层 + 单向障碍——审计 P0#3）
+
+- [x] 370. 移动碰撞补齐 elevation 与单向障碍，堵死"步行渡海"（审计 P0 最后一项）
+  - [x] 数据实测（425 图）：可行走格 elevation 分布 {0: 6337, 1: 22213, 3: 78858,
+      4: 1917, 5: 424}——1 即水族、3 即陆地；单向障碍行为 0x30-0x37 中有 **334
+      格完全可走**（与审计数字吻合），原先没有任何方向限制
+  - [x] elevation 层按原作逐条移植：`GameMap::elevation_at`（bits 12-15，
+      `fieldmap.c:347`）+ `IsElevationMismatchAt`（`event_object_movement.c:8346`：
+      行动者 elevation 0 或目标 0/15 时无约束，否则必须相等）；行动者
+      elevation 即其所在格读数（`ObjectEventUpdateElevation`）
+  - [x] 单向障碍按原作逐条移植：`IsMetatileDirectionallyImpassable`
+      （`event_object_movement.c:4889`）+ 四张 `MetatileBehavior_Is*Blocked`
+      谓词（`metatile_behavior.c:544`）——同时读"离开的格"与"进入的格"两条边；
+      碰撞视图因此带上"行动者所在格"（`Collide.from`）
+  - [x] SURF 语义保留：本仓库没有 `FLDEFF_USE_SURF` field effect，入水是步行
+      完成的，故"会冲浪者跨越含水的 elevation 落差"（无 SURF 时水面彻底封死，
+      修掉审计 §3.4 的 2.7 万格可走水面）
+  - [x] 驱动侧同步：debug `get_map` 网格把**所有**水族行为标成 `~`（原只标深水），
+      避免 Python 侧路径规划从水面抄近路
+  - [x] 测试 +4：PalletTown 岸边→水面（真实按键被拒 + 碰撞视图 + 学会 SURF 后可
+      入水/上岸）；elevation 0 的中继格可跨高度（宝可梦中心楼梯 0↔4）；单向柜台
+      (3,5)/(4,5) 两向都被拒、从西侧进入照常；**审计同款 elevation 感知 BFS
+      证明"步行渡海"路线消失**（SURF 后可达集显著变大）。500+133 全绿
+  - [x] 残留挂账：台阶 `MB_JUMP_*`（1042 格、37 图）仍是硬墙——需要 2 格跳的
+      移动+动画机制，非碰撞层可解，作为下一块入口
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 8/8、500+133 测试全绿；
+      证据 docs/regression-m370/（含 425 图 elevation/单向障碍实测表）
+
+## 里程碑（第三百七十一轮：战斗正确性三连——审计 P1 前两项）
+
+- [x] 371. P1 战斗语义修复：异常状态属性免疫、同速掷币、徽章 1.1× 能力加成
+  - [x] **状态异常属性免疫**（`battle_script_commands.c` SetMoveEffect 逐条）：
+      毒/钢不中毒、火不灼伤、冰不冰冻——原先只看特性，**每场战斗都可见**
+      （火系被烧）；顺带勘误：MAGMA_ARMOR 属于冰冻守卫、WATER_VEIL 属于
+      灼伤守卫（原先两者都挂在灼伤上，且冰冻缺 MAGMA_ARMOR）
+  - [x] **同速掷币**：原作 `battle_main.c:3509` 在同速同优先度时 `Random() & 1`
+      决定先手；原先用 `>=` 让玩家永远先手（每遇同速对手都可见）
+  - [x] **徽章 1.1× 能力加成**（`ShouldGetStatBadgeBoost`，`pokemon.c:2381/2440`）：
+      BADGE01（Brock）攻、BADGE05（Koga）防、BADGE07（Blaine）双特攻防 ×110/100，
+      **只加玩家自己一侧**（原作宏要求 `GetBattlerSide == B_SIDE_PLAYER`）；
+      以 `BadgeBoosts`（firered-data 导出）+ `badge_boosted` 局部副本实现，
+      单打全部伤害分支与 AI 估算同源；战斗创建时由 `defeated_trainers` 折算
+      （`FireRedGame::badge_boosts`）
+  - [x] 测试 +5（app 4 / data 1）：属性免疫规则（毒/钢/火/冰 + 特性矩阵）；
+      **TOXIC 打不动钢系、同一招毒得中普通系**（走真实出手流程，含对照组）；
+      同速掷币 24 个种子两侧都领先；徽章只抬玩家一侧（数据级）；
+      BADGE05 让敌方伤害变低（引擎级）
+  - [x] 副作用勘误：同速掷币会消耗一次 RNG，`gust_family_strikes_semi_invulnerable`
+      因此从"必中"变成"可能 miss"——该用例本意是半无敌交互，已把攻击方命中
+      阶级钉到 +6（不再受 RNG 次序影响）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 8/8、504+134 测试全绿；
+      证据 docs/regression-m371/
+  - [x] 残留挂账（下一块）：双打路径——`damage_spread` 未接（审计 P1#4）、
+      徽章加成未接、`parse_stat_effect` 命名不匹配（双打 5 招无效）
+
+## 里程碑（第三百七十二轮：双打路径追齐单打——审计 P1#4）
+
+- [x] 372. 双打补伤害随机数、徽章加成、长名状态招（单打早已有、双打缺）
+  - [x] **`damage_spread` 接入双打**（`battle_script_commands.c` Cmd_damagecalc 的
+      85..=100% 随机）：位置与单打一致——命中判定之后、会心之前，消耗一次
+      `rng.next(16)`；原先双打伤害是恒定的
+  - [x] **徽章加成接入双打**：`DoubleBattle.badges` 字段 + 伤害点与 AI 估算都
+      套 `badge_boosted`（与单打共用同一函数，`pub(crate)` 导出）；两处
+      `new_trainer` 构造点由 `FireRedGame::badge_boosts` 填充
+  - [x] **`parse_stat_effect` → `parse_stat_effects`**：接受 decomp 的长名
+      （`SPECIAL_ATTACK` / `SPECIAL_DEFENSE`），并补上多段效果
+      `EFFECT_BULK_UP` / `EFFECT_CALM_MIND` / `EFFECT_DRAGON_DANCE`；受灾的
+      **GROWTH / TAIL_GLOW / AMNESIA / FAKE_TEARS / METAL_SOUND（审计点名的
+      5 招）+ BULK_UP / CALM_MIND / 龙舞** 全部复活（原先一律
+      "But nothing happened!"）
+  - [x] 测试 +4（double_battle）：长名与多段效果各自落到正确的能力阶级
+      （AMNESIA SpDef+2、TAIL_GLOW SpAtk+2、FAKE_TEARS 敌 SpDef-2、
+      BULK_UP 攻防+1、CALM_MIND 双特+1、龙舞 攻速+1）；伤害随机数在双打里
+      生效（16 种子的伤害集合不唯一）；徽章在双打里抬高玩家一侧（24 种子求和）
+  - [x] 受影响用例勘误（随机数接入后的"精确倍数"断言）：会心 ×2、帮助 ×1.5、
+      地震友伤 ×0.5、滚雪球 ×2 系列改为 85-100% 带内断言（复用单打的
+      `assert_within_spread`，双打侧提为文件级 helper）；滚雪球用例改为
+      多种子搜索"三连命中"样本（原先单次运行可被 miss/会心污染）
+  - [x] 测试用例勘误：`dream_eater_gates_on_sleep` 把 50 HP 的主角暴露给
+      会追弱的双打 AI（RNG 次序变化后被打），改为让第二只敌只放自我强化招，
+      使断言只测吸取本身
+  - [x] 残留挂账：双打**天气**仍未接（原作 weather 对伤害/命中的修正；
+      单打有 5 回合天气机器），列为下一块
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 8/8、508+134 测试全绿；
+      证据 docs/regression-m372/
+
+## 里程碑（第三百七十三轮：断链道具链——HM04 与船票，审计 P1#7 前两条）
+
+- [x] 373. 两条断链道具按 decomp 脚本接通：园长家 HM04/怪力、海边小屋船票
+  - [x] **园长 ↔ HM04**（`FuchsiaCity_WardensHouse_EventScript_Warden`）：
+      无牙时是他那口谁也听不懂的 YES/NO 问句（答 YES/NO 各一句原文回复）；
+      拿到 Safari Zone West 的金牙后交还 → **HM04 入包、金牙移除**、
+      `got_hm04` 入档，再谈则是 `Text_ExplainStrength` 原文。文本逐字取自
+      text.inc（含 `{PLAYER}` 替换）
+  - [x] **BILL ↔ 船票**（`Route25_SeaCottage_EventScript_Bill` / `…_Computer`）：
+      初遇是宝可梦形态的 BILL（CLEFAIRY 图）求援（YES/NO）；答应 → 他进传送机；
+      到 PC 跑 Cell Separation System → **S.S. TICKET 入包**、人形 BILL 替换
+      宝可梦形态（`FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE` / `FLAG_HIDE_BILL_CLEFAIRY`
+      按 `helped_bill` 判定）、并置 Nugget Bridge 火箭离场位
+      （`FLAG_HIDE_NUGGET_BRIDGE_ROCKET`，Route24 的火箭对象随之不再生成）
+  - [x] 机制复用：M369 的 YES/NO 选项窗从"西纳巴专用 `pending_quiz`"泛化为
+      `ChoiceAction`（CinnabarQuiz / WardenTeeth / BillHelp），对话关箱后按
+      变体分派
+  - [x] 调试协议补 `party[].moves`（招式名列表）——驱动侧可断言"教会了"这类
+      事项，此前只能看物种/等级
+  - [x] 测试 +2（game.rs）：园长链**一路走到尽头**——问句 → 交牙 → HM04 →
+      （包内 TM 页真实菜单操作）教会 STRENGTH → 推走挡门的岩石 → 取到
+      Rare Candy；BILL 链——求助 → 进传送机 → PC 分离 → 船票入包 + 旗标 →
+      重进地图后图鉴形态换回人形
+  - [x] 内容回归新增场景 `warden-hm04-gold-teeth-chain`（pinned WardensHouse
+      scripts.inc/text.inc）：真实对话推进到 YES/NO → 交牙 → HM04 + 移除 + notice，
+      9/9 场景通过
+  - [x] 诚实范围说明：驱动侧暂未打通的"包里教会 HM"菜单流程（无头驱动点不开
+      TM 页）不在该场景内断言，改由 Rust 用例端到端覆盖（用例注释中注明）
+  - [x] 黄金轨迹基线按文档流程重生成（`cargo test -- --ignored
+      regenerate_golden_traces`）：`party[].moves` 是**状态 schema 变更**，
+      `diff_traces(with_fb=false)` 只比状态——逐条核对后确认状态差异**仅**为
+      该字段（sight 137 条；smoke 无队伍故零状态差异），fb 哈希的 24/76 处
+      变化不被比较（沿用基线自身的漂移）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 9/9、510+134 测试全绿；
+      证据 docs/regression-m373/
+  - [x] 残留：宝可梦笛子/两只卡比兽（审计 P1#7 第三条）仍未接
+
+## 里程碑（第三百七十四轮：数据勘误四连 + 第二个数据审计脚本——审计 P1#8）
+
+- [x] 374. P1#8 四项数据勘误一次清（全部改**提取器**而非手改数据）
+  - [x] **BULBASAUR 生长曲线**：`[SPECIES_BULBASAUR] =` 的花括号在下一行，
+      旧正则只认同行 `= {`——于是它被前一行 `[SPECIES_NONE] = {0},` 的
+      非贪婪匹配整个吞掉，数据里留下一个叫 `NONE` 的条目（值恰是
+      MEDIUM_SLOW），BULBASAUR 反落到 MEDIUM_FAST 回退。改为「多行块要求
+      开括号后换行 + 单行行单独匹配 + 无 growthRate 的行丢弃」→ 386 物种
+      全对，`NONE` 消失
+  - [x] **108 个 RS 占位队伍**：`trainer_parties.h:4-19` 用
+      `DUMMY_TRAINER_MON(_IV)` / `DUMMY_TRAINER_STARMIE` 宏填行，提取器的
+      正则看不到宏内的 `.species` → 这些行以 `party: []` 落库。展开三个宏后
+      **742/742 行都有队伍**（EKANS Lv5 ×102 / STARMIE Lv38 ×6）
+  - [x] **14 张碎岩遭遇表**：`wild_encounters.json` 的 `rock_smash_mons`
+      此前未提取；现在进 `assets/encounters.json`（`rock_smash` 字段），
+      Rust 侧 `EncounterTables::rock_smash` + `roll_rock_smash`
+      （`ChooseWildMonIndex_WaterRock` 的加权槽 + `rate*16/1600` 判定），并接到
+      「碎岩」交互——砸开石头可能跳出野生宝可梦（其余 land/water/fishing
+      数据零变化）
+  - [x] **`OKéMON` 掉字**：ViridianCity text.inc:80 作 `POKéMON`，Rust 侧
+      对白改回（全库已无掉字）
+  - [x] **第二个数据审计脚本** `scripts/verify_pokemon_data.py`（对齐
+      open-pokered 手法）：独立重解析 `species_info.h` 与
+      `wild_encounters.json`，逐项 diff 生长曲线（386 物种）与碎岩表
+      （14 图）；实测 0 diffs，注入两类故障（曲线替换 / 槽位删除）均以
+      退出码 1 检出
+  - [x] 审计器同步：`verify_trainers_data.py` 学会展开 `DUMMY_TRAINER_*` 宏
+      与单行 mon（否则占位队伍会被误报为差异）——742 行 / **1754 只** /
+      60 道具行 / 33 双打行 0 diffs
+  - [x] 测试 +3：BULBASAUR = MEDIUM_SLOW 且 `NONE` 不复存在（386 物种）；
+      占位队伍已填（102 EKANS / 6 STARMIE，抽检 AQUA_LEADER）；
+      碎岩遭遇在 48 个 RNG 颗粒里既会命中也会落空，且物种来自本图五槽表
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 9/9、511+136 测试全绿；
+      证据 docs/regression-m374/（含审计输出与校准记录）
+
+## 里程碑（第三百七十五轮：宝可梦笛子与两只卡比兽——审计 P1#7 收官，P1 全清）
+
+- [x] 375. SLEEPING SNORLAX 按 decomp 复刻：笛子唤醒 → Lv30 野生战 → 离场
+  - [x] **MR. FUJI 的赠笛升级**：原先只有一句 notice（无对白、旗标另名）——
+      现在按 `EventScript_MrFuji` 给足三页原文（`IdLikeYouToHaveThis` /
+      `ReceivedPokeFluteFromMrFuji` / `ExplainPokeFlute`）与重复对话
+      `HasPokeFluteHelpedYou`；沿用既有 `poke_flute` 旗标（不破坏既有测试）
+  - [x] **SNORLAX 交互**（`Route12/Route16_EventScript_Snorlax`）：无笛 →
+      "A POKéMON is sprawled out in a deep and comfortable slumber."；
+      有笛 → `Want to use the POKé FLUTE?` YES/NO（复用 M369 的选项窗）→
+      奏笛 → **`setwildbattle SPECIES_SNORLAX, 30` 的 Lv30 野生战**，
+      并按原作在开战前就置 `FLAG_HIDE_ROUTE_12_SNORLAX` / `_16_`（战后不清理，
+      与原脚本一致）
+  - [x] **战后文本**：胜或逃 → "SNORLAX calmed down. It gave a huge yawn…
+      And returned to the mountains."（对应 `GetBattleOutcome` 的
+      WON/RAN/TELEPORTED 分支）；捕获或战败不播（脚本同样落空）
+  - [x] **对象显隐通用化**：`spawn_npcs` 现在按 decomp 的可见性规则处理
+      "对象自带 flag + `hidden:{flag}` 标记在档 → 不生成"（原先只对 Seafoam
+      巨石特判）；两只 SNORLAX 由此在唤醒后从地图上消失
+  - [x] 测试 +2：FUJI 赠笛（三页原文 + 重复台词 + 不重复给）；SNORLAX
+      无笛只睡、有笛问句 → YES → 隐藏旗标 + Lv30 SNORLAX 战 → 胜利后
+      "returned to the mountains" → 重进地图已无 SNORLAX
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 9/9、513+136 测试全绿；
+      证据 docs/regression-m375/
+
+## 里程碑（第三百七十六轮：终局链端到端跑通——审计 §1.3 挂账结清，顺手抓到 PROTECT 保真 bug）
+
+- [x] 376. 从"七徽章"到"名人堂"的真实输入通关验证（此前只有 teleport 级测试）
+  - [x] 调试协议新增 `defeat_trainer { trainer_id }`（场景铺底：门禁读
+      `defeated_trainers`，驱动需要一种"代为取胜"的手段；与 give_pokemon /
+      set_flag 同族的 documented setup）
+  - [x] 内容回归新场景 `league-endgame-ladder`：七徽章 → 常磐道馆门自动开启
+      （真实走位踩门）→ **GIOVANNI 实战** → 常磐森林北侧 22 号路闸口放行 →
+      联盟桥 → **LORELEI→BRUNO→AGATHA→LANCE→CHAMPION 五连实战** →
+      名人堂门开启；全程真实按键，30 秒内跑完（10/10 场景通过）
+  - [x] **抓到保真 bug：PROTECT 可无限 100% 连开**——驱动在 Lorelei 的
+      CLOYSTER 前卡死（每回合必开盾、打不穿）。原作
+      `battle_script_commands.c:6220 setprotectlike`：成功率按
+      `sProtectSuccessRates = {100%, 50%, 25%, 12.5%}` 递减、非保护类招式
+      重置计数、且**回合最后一个行动者开盾必失败**。已按原作落地（含
+      `EFFECT_ENDURE` 的 "Braced itself!" 文本与计数），并把保护族写回
+      `last_move`（否则计数每回合被重置）
+  - [x] **另一处顺带修复**：所有招式 PP 耗尽时按
+      `AreAllMovesUnusable (battle_util.c:405)` 转 **STRUGGLE**（玩家侧菜单
+      与敌方 AI 两条路径都补），原先会卡在 "No PP left for this move!"；
+      同时 `debug_heal_party` 修正为真正的宝可梦中心语义（HP+异常+**PP**，
+      它的文档一直这么写但实现只回 HP/异常）
+  - [x] 测试 +2：保护族成功率减半 + 最后行动者必失败（40 种子两侧都验到）；
+      全招式干涸 → STRUGGLE（含反伤）。515+136 全绿
+  - [x] 驱动侧：`league-endgame-ladder` 自带"干涸换招"的战斗循环（真实玩家
+      行为）；`cross_route1` 补上穿越途中的野战处理（原先裸按键循环遇到
+      1 号道路边缘的野战会中断穿越）
+  - [x] 黄金轨迹按文档流程重生成（新增 `battle.msg` / `battle.phase` 两个
+      调试字段 = 状态 schema 变更；逐条核对差异**仅**为这两键，40 条记录）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 **10/10**、515+136 测试
+      全绿；证据 docs/regression-m376/
+  - [x] **审计 §1.3 结清**：八徽章 → 常磐道馆 → 冠军之路闸口 → 四天王 →
+      冠军 → 名人堂，整条终局链首次以真实输入端到端验证通过
+  - [x] **P1 清单至此全部完成**（#4 双打追齐 / #5 属性免疫 / #6 掷币+徽章 /
+      #7 三条断链道具 / #8 四项数据勘误）
+
+## 里程碑（第三百七十七轮：视觉 oracle 扩到室外场景——审计 P2#13）
+
+- [x] 377. visual oracle 新增 `pallet_outdoor`（真 ROM 像素对照首次覆盖室外图）
+  - [x] ROM 侧一次性 setup 新增"出门"段：1F 走到门垫 → 门动画 cutscene → 门外
+      落点 (6,7) → 南下一步定格 + 等 600 帧（等地图横幅收起）→ 存
+      `pallet_outdoor.ss1`
+  - [x] Rust 侧同状态重建（真实输入）：m01 开场 → 下楼 → 走上门垫 (4,8) →
+      出门 cutscene → (6,7) → 南下一步 → 等 240 帧 → 截图
+  - [x] 对照结果：**门禁区 0px（pass）**，排除带内 436px（见下）；bedroom /
+      house_1f 仍 0px；校准三项（ROM 自比 0 / Rust 自比 0 / 注入 8×8 检出
+      64px）全过
+  - [x] 排除带（只报告不门禁，沿用 M359 标题余烬带的原则）：
+      ① 游走 NPC 框（SignLady 的游走受 RNG 驱动）；
+      ② **花坛动画带**——实测 ROM 三帧（间隔 16 帧）该区域差异 416/532/436px，
+      确证是 primary tileset 的**图块动画**，本引擎静态渲染 → 记为**新发现
+      的保真缺口：tileset 动画（花坛/水面等）未实现**（新挂账）
+  - [x] **顺手修掉两个真 bug（对照过程中暴露）**：
+      ① `FLAG_HIDE_OAK_IN_PALLET_TOWN`——原作 `EventScript_ResetAllMapFlags`
+         在 New Game 就置位（Oak 平时在研究所），本引擎让他在镇上常显 →
+         现在开场即置、拦截剧情时清除、进研究所时再置（与 PalletTown 脚本一致）
+      ② 地图横幅（map-name popup）相位不对齐导致整行像素差——两侧都等到
+         横幅收起后再截图（不再靠排除带掩盖）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 10/10、515+136 测试全绿；
+      证据 docs/regression-m377/（report.json + 三张对照合成图）
+
+## 里程碑（第三百七十八轮：图块动画（tileset anims）——M377 新缺口当日补齐）
+
+- [x] 378. 按 `src/tileset_anims.c` 复刻 tileset 动画；室外场景花坛由"排除带"
+      变成"门禁带"，且**相位对齐后 0px**
+  - [x] 提取：`convert.py::extract_tileset_anims` 解析
+      `QueueAnimTiles_*`（VRAM 图块偏移 + 每帧图块数）、
+      `sTilesetAnims_*_FrameN`（帧表 + INCBIN 路径）与 `TilesetAnim_*`
+      （`timer % period == phase` 派发）→ `assets/tileset_anims.json` +
+      `.bin`（64 字节/图块，与地图 tiles.bin 同布局）。6 个 tileset 全量入库
+      （general 三组：Flower 4 图块/5 帧/周期 16/相位 2；Water 48 图块/8 帧；
+      SandWatersEdge 18 图块/8 帧/周期 8；cycle=640）
+  - [x] 引擎：`firered_data::tileset_anims`（表 + `apply`）+ `GameMap::set_tile`
+      / `tileset_keys`（tileset 名随 `maps_gen.rs` 生成表带入）+ 场地每帧
+      `tick_tileset_anims`（两个计数器：先自增、到 cycle 归零、再派发）——
+      与 `UpdateTilesetAnimations` 逐行对应；地图加载时计数归零
+      （`InitTilesetAnim_*`）
+  - [x] **视觉 oracle 相位对齐**：场景新增 `ANIMATED_SCENES` 机制——Rust 侧
+      连拍 16 帧（一个动画周期），比对时按像素差挑相位最合的一帧并记录
+      （pallet_outdoor 选定 phase 8）；花坛带从 SCENE_EXCLUDE 移除
+  - [x] 实测（真 ROM 对照）：`pallet_outdoor` **门禁 0px（pass），排除带内也
+      0px**（相位 8）；bedroom / house_1f 仍 0px；校准 3/3 ——即本引擎的花坛
+      动画与真机**逐帧一致**
+  - [x] 测试 +3：数据层（general 表与 decomp 逐项一致；花坛每 16 tick 换帧、
+      5 帧互异）+ 引擎层（PalletTown 站立 80 帧，图块 508 循环出 ≥5 个互异
+      相位）
+  - [x] 回归电池：playthrough m01-m05 pass、内容回归 10/10、516+138 测试全绿；
+      证据 docs/regression-m378/
+
+## 里程碑（第三百七十九轮：战斗背景 + 训练家立绘——审计 P2#10 第一刀）
+
+- [x] 379. 战斗画面接真资产：20 张战斗背景（`graphics/battle_terrain/`）与
+      148 张训练家立绘（`graphics/trainers/front_pics/`）入库并接线；纯色
+      `0x28,0x50,0x88` 背景退场
+  - [x] **原作选择规则**（`src/battle_setup.c:466 BattleSetup_GetTerrainId`
+      + `src/battle_bg.c:26 GetBattleTerrainOverride`）整体复刻到
+      `firered_data::battle_bg`：脚下 tile 的 MB_*（tall grass / sand /
+      surfable / deep water / mountain / indoor encounter）→ 地图类型
+      （UNDERGROUND→CAVE/POND/BUILDING、INDOOR→BUILDING、
+      UNDERWATER→UNDERWATER、OCEAN_ROUTE→WATER/PLAIN）→ 训练家职业
+      （LEADER/CHAMPION 先于地图场景）→ 地图 `battle_scene`
+      （GYM/INDOOR_1/INDOOR_2/LORELEI/BRUNO/AGATHA/LANCE/LINK）。FRLG 里被
+      打成 stub 的 LONG_GRASS 与两处桥判定按原作保持 FALSE
+  - [x] **提取**：`convert.py::extract_battle_terrain` 把
+      `<dir>/terrain.png`（8 图块宽 4bpp 片）+ `terrain.bin`（32×32 tilemap，
+      含翻转与调色板 bank）+ 48 色 `.pal` 合成为一张 240×160 RGBA
+      **可见屏幕**（BG3 scroll=0,0）；bank 0/1 的 tile 走 BG_PLT_ID(0) 的
+      textbox 调色板、index 0 落到背景色——与真机的图层叠加一致。
+      `extract_trainer_pics` 走 `gTrainers[].trainerPic` →
+      `gTrainerFrontPicTable` → INCBIN 路径，输出 64×64 RGBA（index 0 透明）
+  - [x] **引擎**：新增 `firered-data::battle_bg`（`BattleTerrain` 枚举 +
+      `terrain_for(TerrainContext)` + 生成表 `battle_gen.rs`）与
+      `GameMap::battle_scene`（maps/index.json 新增 `battle_scene` 字段，425
+      张地图 meta 同步）。`Battle::terrain`（= 原作 `gBattleTerrain`）现在
+      由战场创建路径写入——**顺带修好 NATURE_POWER / SECRET_POWER /
+      CAMOUFLAGE 一直吃 GRASS 的问题**：野生/游走/训练家/塔战斗各自调用
+      `battle_terrain()`（双打引擎同名字段一并写入）。绘制侧按 terrain
+      贴图；训练家战 Intro 相（"X wants to battle!"）在敌方位显示对手立绘
+      （`OpponentHandleDrawTrainerPic` + `SpriteCB_TrainerSlideIn`），开战后
+      换成宝可梦
+  - [x] **回归电池**：`cargo test` 518+144 全绿（app +2、data +6）；
+      playthrough m01–m05 pass；内容回归 **11/11**（新增
+      `route14-twins-double-battle`，league 用例新增 6 处 terrain 断言：
+      Giovanni 12 / Lorelei 15 / Bruno 16 / Agatha 17 / Lance 18 / Champion
+      19）；visual oracle 3 场景 0px + 校准 3/3；`verify_battle_art.py` 0
+      diffs（独立重合成 20 张背景 + 148 张立绘逐字节比对）
+  - [x] **顺带修掉的两处漂移**
+    - `golden_traces_hold`：debug 状态新增 `terrain` / `pic` 两字段。用
+      "先摘字段重生成、再恢复"的隔离法证明**只多这两字段**（smoke 0 差异、
+      sight 80 差异 = 40 帧 × 2 字段，`cmp` 逐字节复现）
+    - `extract_dialogues` 只认 `trainerbattle_single|no_intro`，Route12 双打的
+      `trainer_id` 是 M319 手补的——全量重转换会**丢掉**它。扫描全部对象脚本
+      发现原作有 **13 对情侣/双胞胎（13 图 26 个对象）**用 `trainerbattle_double`，
+      补上该形式后重跑，26 个对象拿到 trainer_id（对应的 33 行
+      `.doubleBattle = TRUE` 队伍全部 2 只），且全量重转换与 assets 逐字节一致
+  - [x] 证据 docs/regression-m379/（背景九宫格、立绘表、三张战斗截图、独立
+      审计输出、隔离法记录、双打漂移记录、四份基线日志）
+
+## 里程碑（第三百八十轮：战斗界面贴图——审计 P2#10 第二刀）
+
+- [x] 380. 战斗"机身"换成原作贴图：消息框框体、HP 条、状态徽章、脚下阴影、
+      面板配色与文字色全部取自 ROM
+  - [x] **提取**（`convert.py::extract_battle_interface` →
+      `assets/battle_interface/`）
+    - `textbox_frame.bin`：BG0 的文本框图形（`textbox.bin` 32×32 tilemap +
+      `textbox.png` + `textbox1/2.pal`）合成为 240×160 RGBA（index 0 透明）；
+      实测框体内区 y 119..152、金边 y 114..116
+    - `elements.bin/.json`：`healthbox_elements.png` 的元素条——HP 条三色
+      （green/yellow/red，**每色 9 张 tile = 从左填充 0..8 像素**，见
+      `src/battle_interface.c MoveBattleBarGraphically`）、EXP 条、五种状态
+      徽章（PSN/PAR/SLP/FRZ/BRN，各 3 tile = 24×8）。tile 区间按
+      `B_INTERFACE_GFX_*` 常量取，颜色用源图自带调色板（该图按"每个消费者
+      一个 16 色 bank"组织，.4bpp 转换只保留低半字节）
+    - `shadow.bin`（`enemy_mon_shadow.png` 32×8）、`palette.bin`
+      （`healthbox.pal`）、`textbox_pal.bin`
+  - [x] **引擎**：`firered_data::battle_bg` 新增 `textbox_frame` /
+    `enemy_mon_shadow` / `element(name)` / `status_badge` / `healthbox_color`
+    / `textbox_color`；`battle.rs` 里
+    - 消息框改为贴 `textbox_frame`（不再画面板），文字用
+      `sBattleTextColors[B_WIN_MSG]` 的 **白字 + 灰紫影**（palette 1/6）
+    - HP 条按原作元素逐 8 像素 tile 取"填充 k 像素"那张，>50% 绿 / >20% 黄
+      / 其余红（`MoveBattleBarGraphically` 的三档）
+    - 状态从文字改为真徽章贴图（`UpdateStatusIconInHealthbox`）
+    - 敌方位宝可梦加地面阴影；面板填充/描边改用 `healthbox.pal` 的
+      index 2（奶油）/6（墨绿），面板文字用 index 1（深灰）+ 影 index 3（米色）
+      ——即 `AddTextPrinterAndCreateWindowOnHealthbox` 的 `color[3] = {2,1,3}`
+  - [x] **审计脚本扩展**：`scripts/verify_battle_art.py` 新增界面段——独立重合成
+    textbox 框体（tilemap + 片 + 调色板）、按 `battle_interface.c` 的
+    `#define B_INTERFACE_GFX_*` **现解析**出每个元素条的首 tile 与长度，逐字节
+    比对元素条/阴影/两份调色板。实测 **0 diffs**（20 背景 + 148 立绘 + 10 元素）
+  - [x] **测试 +6**：数据层 4（框体透明区/内区/金边、9 档填充、徽章、调色板与
+      阴影）+ 引擎层 3（框体与面板配色真的画到屏幕上、HP 条用 ROM 元素色、
+      徽章像素落在面板里），521+147 全绿
+  - [x] 回归电池：内容回归 11/11、playthrough m01–m05、visual oracle 3 场景 0px
+      + 校准 3/3；证据 docs/regression-m380/

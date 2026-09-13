@@ -1,0 +1,18 @@
+# verify_trainers_data.py — diff mode (decomp: /Users/liuyanghe02/develop/pokefirered)
+checked 742 trainers against src/data/trainers.h
+(party: 1650 mons, items: 60 rows, double battles: 33 rows)
+
+RESULT: 0 diffs — roster matches the decompilation
+
+# --stats (distribution)
+ai_flags 0x01 (  1): 657 rows
+ai_flags 0x07 (  7): 85 rows
+items: 60 rows
+double battles: 33 rows
+party: 1650 mons in 742 rows
+
+# calibration: injected faults must fail
+ai_flags 1->7 on row 5: exit=1 :: RESULT: 1 diff(s)
+party level +1 on row 100: exit=1 :: RESULT: 1 diff(s)
+drop row 400: exit=1 :: RESULT: 2 diff(s)
+restored: exit=0 :: RESULT: 0 diffs — roster matches the decompilation

@@ -1,0 +1,89 @@
+== pallet-npc-dialogue-parity attempt 1
+[ensure_binary] (re)building debug-server binary...
+   Compiling firered-app v0.1.0 (/Users/liuyanghe02/develop/open-pokefirered/firered/crates/firered-app)
+warning: variable does not need to be mutable
+    --> crates/firered-app/src/game.rs:6869:13
+     |
+6869 |         let mut advance = |anims: &firered_data::tileset_anims::Anims,
+     |             ----^^^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `mon`
+     --> crates/firered-app/src/game.rs:18343:68
+      |
+18343 |                         Some(crate::battle::MenuAction::MoveChosen(mon, slot)) => {
+      |                                                                    ^^^ help: if this is intentional, prefix it with an underscore: `_mon`
+      |
+      = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `lifetime` is never read
+   --> crates/firered-app/src/move_anim.rs:414:5
+    |
+411 | struct LiveTask {
+    |        -------- field in this struct
+...
+414 |     lifetime: u32,
+    |     ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Failure` is never constructed
+  --> crates/firered-app/src/bag_use.rs:84:5
+   |
+80 | pub enum ItemUseSfx {
+   |          ---------- variant in this enum
+...
+84 |     Failure,
+   |     ^^^^^^^
+   |
+   = note: `ItemUseSfx` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `ball` is never read
+   --> crates/firered-app/src/battle.rs:255:9
+    |
+253 | pub struct PendingBall {
+    |            ----------- field in this struct
+254 |     pub outcome: firered_data::CatchOutcome,
+255 |     pub ball: String,
+    |         ^^^^
+
+warning: field `pp_restored_note` is never read
+   --> crates/firered-app/src/battle.rs:574:5
+    |
+299 | pub struct Battle {
+    |            ------ field in this struct
+...
+574 |     pp_restored_note: Option<String>,
+    |     ^^^^^^^^^^^^^^^^
+
+warning: `firered-app` (bin "firered-app") generated 6 warnings (run `cargo fix --bin "firered-app" -p firered-app` to apply 2 suggestions)
+    Finished `release` profile [optimized] target(s) in 6.43s
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 7.031}
+== viridian-city-sign-parity attempt 1
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.285}
+== viridian-itemball-potion-once-reload attempt 1
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.539}
+== route2-itemball-ether-stack-merge-reload attempt 1
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.521}
+== mart-buy-potion-and-insufficient-funds attempt 1
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.34}
+== league-endgame-ladder attempt 1
+    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 3.422}
+== warden-hm04-gold-teeth-chain attempt 1
+    (gibberish question -> GOLD TEETH -> HM04 received)
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.365}
+== cinnabar-gym-quiz-door attempt 1
+    (quiz prompt captured; door 1 opened, 17 steps in)
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.726}
+== vermilion-gym-trash-can-puzzle attempt 1
+    (solved after 12 can presses; first lock at press 5, 12 messages)
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.162}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 0.977}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.982}
+Report: /tmp/m379-final/report.json

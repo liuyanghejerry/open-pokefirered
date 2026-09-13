@@ -1,0 +1,197 @@
+{
+  "milestones": [
+    {
+      "id": "m01",
+      "wall_seconds": 0.3,
+      "snapshot": {
+        "map": "PalletTown_PlayersHouse_2F",
+        "x": 6,
+        "y": 6,
+        "money": 3000,
+        "party": [],
+        "flags": [
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped"
+        ],
+        "bag": [],
+        "dex": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "m02",
+      "wall_seconds": 1.6,
+      "snapshot": {
+        "map": "PalletTown_ProfessorOaksLab",
+        "x": 5,
+        "y": 5,
+        "money": 3080,
+        "party": [
+          {
+            "hp": 20,
+            "id": 4,
+            "lv": 6,
+            "max": 20,
+            "moves": [
+              "SCRATCH",
+              "GROWL"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [],
+        "dex": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m03",
+      "wall_seconds": 6.7,
+      "snapshot": {
+        "map": "ViridianCity",
+        "x": 24,
+        "y": 39,
+        "money": 2976,
+        "party": [
+          {
+            "hp": 10,
+            "id": 4,
+            "lv": 7,
+            "max": 22,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m04",
+      "wall_seconds": 7.3,
+      "snapshot": {
+        "map": "ViridianCity_Mart",
+        "x": 4,
+        "y": 7,
+        "money": 2976,
+        "party": [
+          {
+            "hp": 10,
+            "id": 4,
+            "lv": 7,
+            "max": 22,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "parcel_scene",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [
+          "OAKS_PARCELx1"
+        ],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m05",
+      "wall_seconds": 9.3,
+      "snapshot": {
+        "map": "PalletTown_ProfessorOaksLab",
+        "x": 6,
+        "y": 4,
+        "money": 2912,
+        "party": [
+          {
+            "hp": 24,
+            "id": 4,
+            "lv": 8,
+            "max": 24,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "got_pokedex",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "parcel_delivered",
+          "parcel_scene",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [
+          "POKE_BALLx5"
+        ],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    }
+  ],
+  "engine_commit": "f34793505e86482bff97652f1de0ea3af9c34e02",
+  "status": "pass",
+  "error": null,
+  "wall_seconds": 9.3
+}
