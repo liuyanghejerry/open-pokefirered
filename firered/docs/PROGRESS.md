@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M422：送出流程细化 + 第 9 个 oracle 场景）**：
-351 个里程碑小节、422 轮迭代；本机测试 683 全绿（app 530 + data 153），
+**当前状态（M423：对手一侧的送出——battle_sendout 归零）**：
+352 个里程碑小节、423 轮迭代；本机测试 683 全绿（app 530 + data 153），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
-（七个 0px、battle_moves 4px、battle_sendout 1112px＝对手一侧送出未实现）。
+（**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -7492,3 +7492,20 @@ SQUIRTLE，我们仍是训练家立绘），其余全部对齐；因此它就是
 - [x] 九场景电池：0/0/0/0/0/4/**1112**/0/0，校准 3/3；683 测试全绿。
 - [x] 证据 `docs/regression-m422/`：notes（帧复核表 + 场景说明）、三联对照图与两张整帧、
       report。
+
+## 里程碑（第四百二十三轮：对手一侧的送出——battle_sendout 归零）
+
+M422 的场景只剩右上角 `[160,14,198,72]`（ROM 已是 SQUIRTLE、我们还是训练家立绘）。
+本轮补上对手的送出：
+
+1. 第二条消息 `sText_Trainer1SentOutPkmn`（`"{class} {name} sent\nout {mon}!"`），
+   打完 + `SEND_OUT_LEAD` 后对手投球（与 `Go! <宝可梦>!` 同一套节奏）。
+2. 对手立绘在它的投球开始时以 2px/帧向右滑出（`SpriteCB_TrainerSlideOut` 的镜像）。
+3. 对手的球走镜像抛物线 (180,60) → (172,111)；宝可梦同样从粉色剪影实体化。
+4. 白闪对两侧的爆闪都生效；血条框拆成 `box_entry`（我方）与 `foe_box_entry`（对手），
+   各随自己一侧的投球滑入；野生战没有对手投球（对手框随我方滑入），Safari 不进送出。
+5. 调试状态新增 `battle.foe_sendout`。
+
+- [x] `battle_sendout` **1112px → 0px**；其余八场景 0/0/0/0/0/4/0/0 无回归；校准 3/3。
+- [x] 683 测试全绿；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m423/`。

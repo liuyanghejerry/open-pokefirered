@@ -659,8 +659,9 @@ pub struct Battle {
     pub intro_frame: u32,
     /// Frames into the healthbox entry slide (StartHealthboxSlideIn): None
     /// while the intro message holds the boxes off-screen, then 0..23 for the
-    /// 115-px slide at 5 px/frame.
+    /// 115-px slide at 5 px/frame. Each side slides in with its own send-out.
     pub box_entry: Option<u32>,
+    pub foe_box_entry: Option<u32>,
     /// Frames since the player's action menu opened — the bounce's sine clock
     /// (DoBounceEffect BOUNCE_HEALTHBOX/BOUNCE_MON from HandleInputChooseAction);
     /// None while the player's side is not bouncing.
@@ -670,6 +671,9 @@ pub struct Battle {
     /// flash / materialise / fade (docs/regression-m420). The phase stays
     /// `Intro` throughout.
     pub sendout_t: Option<u32>,
+    /// "{Rival} sent out <mon>!" is up and typing; the foe's throw follows.
+    pub foe_sendout_t: Option<u32>,
+    foe_sendout_pending: bool,
     /// "Go! <mon>!" is up and typing; the throw starts when it finishes.
     sendout_pending: bool,
     /// Frame counter for the SFX log timebase.
@@ -1086,8 +1090,11 @@ impl Battle {
             tray_pending: None,
             intro_frame: 0,
             box_entry: None,
+            foe_box_entry: None,
             bounce_t: None,
             sendout_t: None,
+            foe_sendout_t: None,
+            foe_sendout_pending: false,
             sendout_pending: false,
             frame: 0,
             hit_anim: None,
@@ -1484,13 +1491,17 @@ impl Battle {
         if self.typing && self.message_up() {
             self.typed_frames = self.typed_frames.saturating_add(1);
         }
-        // The throw follows "Go! <mon>!": the ROM's script waits for the line
-        // to finish (plus a beat), then the trainer moves.
-        if self.sendout_pending
-            && self.typing
+        // A throw follows its message: the ROM's script waits for the line to
+        // finish (plus a beat), then the trainer moves — the foe first, then
+        // the player's "Go! <mon>!".
+        let typed_enough = self.typing
             && self.typed_frames
-                >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD
-        {
+                >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        if self.foe_sendout_pending && typed_enough {
+            self.foe_sendout_pending = false;
+            self.foe_sendout_t = Some(0);
+        }
+        if self.sendout_pending && typed_enough {
             self.sendout_pending = false;
             if let Some(tray) = &mut self.party_tray {
                 tray.hide();
@@ -1501,14 +1512,28 @@ impl Battle {
         if let Some(t) = &mut self.box_entry {
             *t = (*t + 1).min(24);
         }
+        if let Some(t) = &mut self.foe_box_entry {
+            *t = (*t + 1).min(24);
+        }
         // The send-out clock: the healthboxes start sliding in with the
         // materialise (the ROM's frames have the box's top edge arrive mid
         // blend, docs/regression-m420), everything else is read off `t` by the
         // drawing code.
+        if let Some(t) = &mut self.foe_sendout_t {
+            *t += 1;
+            if *t == SEND_OUT_BOX_IN {
+                self.foe_box_entry = Some(0);
+            }
+        }
         if let Some(t) = &mut self.sendout_t {
             *t += 1;
             if *t == SEND_OUT_BOX_IN {
                 self.box_entry = Some(0);
+                if !self.is_trainer {
+                    // A wild battle has no foe's throw: its box slides in with
+                    // the player's.
+                    self.foe_box_entry = Some(0);
+                }
             }
         }
         // The player's-side bounce runs while a menu is up (the ROM stops it
@@ -1585,14 +1610,30 @@ impl Battle {
                             tray.hide();
                         }
                         self.box_entry = Some(0);
+                        self.foe_box_entry = Some(0);
                         self.bounce_t = Some(0);
                         self.prompt();
                         self.apply_intimidate();
                         self.phase = BattlePhase::Menu;
                         return;
                     }
-                    // Paging the greeting puts "Go! <mon>!" up; the throw
-                    // follows once it has typed out (docs/regression-m421).
+                    // Paging the greeting sends the FOE's mon out first
+                    // (sText_Trainer1SentOutPkmn: "{class} {name} sent\nout
+                    // {mon}!", battle_message.c:391), whose throw follows once
+                    // the line has typed out; ours ("Go! <mon>!") comes next.
+                    if self.is_trainer
+                        && self.foe_sendout_t.is_none()
+                        && !self.foe_sendout_pending
+                    {
+                        self.message = vec![
+                            format!("{} sent", self.trainer_name),
+                            format!("out {}!", self.enemy.species),
+                        ];
+                        self.typing = true;
+                        self.typed_frames = 0;
+                        self.foe_sendout_pending = true;
+                        return;
+                    }
                     if self.sendout_t.is_none() && !self.sendout_pending {
                         self.message =
                             vec![format!("Go! {}!", self.player.species), String::new()];
@@ -1601,13 +1642,18 @@ impl Battle {
                         self.sendout_pending = true;
                         return;
                     }
-                    // The throw's frames belong to the ROM's battle script:
+                    // A throw's frames belong to the ROM's battle script:
                     // presses are ignored until the timeline has run out.
-                    if self.sendout_pending
+                    if self.foe_sendout_pending
+                        || self.foe_sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
+                        || self.sendout_pending
                         || self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
                     {
                         return;
                     }
+                    // The party tray leaves with the player's throw, which has
+                    // long happened by the time the menu opens; a Safari battle
+                    // never shows a throw at all (handled above).
                     // The action menu's input handler starts the bounce
                     // (HandleInputChooseAction).
                     self.bounce_t = Some(0);
@@ -6846,7 +6892,8 @@ impl Battle {
     /// screen while the intro holds (the ROM keeps the sprite invisible until
     /// the send-out), then 5 px/frame of slide — 23 frames — to rest.
     pub fn box_slide_dx(&self, is_opponent: bool) -> i32 {
-        let dx = match self.box_entry {
+        let entry = if is_opponent { self.foe_box_entry } else { self.box_entry };
+        let dx = match entry {
             None => return box_off_dx(is_opponent),
             Some(t) => (115 - 5 * t.min(23) as i32).max(0),
         };
@@ -6970,7 +7017,10 @@ impl Battle {
         // the message box. The ROM's frames keep the arena's frame colour
         // (the green border reads (33,57,0) through the flash), so that one
         // colour is left alone — it is the terrain art's own corner pixel.
-        if let Some(t) = self.sendout_t {
+        if let Some(t) = self
+            .sendout_t
+            .or(self.foe_sendout_t.filter(|t| *t < SEND_OUT_FLASH + SEND_OUT_FLASH_LEN))
+        {
             if (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t) {
                 let key = terrain.image().map(|img| {
                     (img.pixels[0], img.pixels[1], img.pixels[2])
@@ -7041,11 +7091,15 @@ impl Battle {
         // Trainer intro (OpponentHandleDrawTrainerPic / SpriteCB_TrainerSlideIn):
         // while "X wants to battle!" is on screen the enemy slot holds the
         // trainer's portrait; the mon only appears once the battle starts.
+        let foe_sendout = self.foe_sendout_t;
         let portrait = match self.phase {
-            BattlePhase::Intro => self
-                .trainer_pic
-                .as_deref()
-                .and_then(firered_data::battle_bg::trainer_pic),
+            BattlePhase::Intro
+                if !foe_sendout.is_some_and(|t| t >= SEND_OUT_MATERIALIZE) =>
+            {
+                self.trainer_pic
+                    .as_deref()
+                    .and_then(firered_data::battle_bg::trainer_pic)
+            }
             _ => None,
         };
         // The enemy picture is placed by the ROM's battler coordinate:
@@ -7082,7 +7136,12 @@ impl Battle {
             // (176, 40) puts the art at (144, 8) — and it slides in from
             // x2 = -240 at 2 px per frame (OpponentHandleDrawTrainerPic,
             // SpriteCB_TrainerSlideIn).
-            let x2 = (-240 + 2 * self.frame as i32).min(0);
+            let x2 = match foe_sendout {
+                // SpriteCB_TrainerSlideOut on the foe's side walks it back off
+                // to the right at the same 2 px a frame.
+                Some(t) => (2 * t.min(SEND_OUT_TRAINER_OUT) as i32).min(240),
+                None => (-240 + 2 * self.frame as i32).min(0),
+            };
             let px0 = firered_data::battle_bg::TRAINER_PIC_X + x2;
             let py0 = firered_data::battle_bg::TRAINER_PIC_Y;
             for y in 0..64i32 {
@@ -7119,6 +7178,14 @@ impl Battle {
             } else {
                 icons.front_for(&self.enemy.species, self.enemy.personality)
             };
+            // The foe materialises out of the same pink silhouette when its
+            // own throw's burst goes off (docs/regression-m420).
+            let foe_blend = match foe_sendout {
+                Some(t) if t >= SEND_OUT_MATERIALIZE => Some(
+                    ((t - SEND_OUT_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
+                ),
+                _ => None,
+            };
             if let Some(front) = front {
                 // Nearest-neighbour resample 64×64 → scale×64.
                 let size = ((64.0 * mon_scale) as i32).max(1);
@@ -7131,11 +7198,11 @@ impl Battle {
                         let i = ((sy * 64) + sx) * 4;
                         let px = &front[i..i + 4];
                         if px[3] != 0 {
-                            fb.set_pixel(
-                                (ex + x) as u32,
-                                (ey + y) as u32,
-                                Rgba::new(px[0], px[1], px[2], 255),
-                            );
+                            let c = match foe_blend {
+                                Some(a) => mix_silhouette(px, a),
+                                None => Rgba::new(px[0], px[1], px[2], 255),
+                            };
+                            fb.set_pixel((ex + x) as u32, (ey + y) as u32, c);
                         }
                     }
                 }
@@ -7253,6 +7320,23 @@ impl Battle {
             let f = ba.frame();
             if let Some((bx, by)) = f.ball {
                 crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
+            }
+        }
+        // The foe's throw is the mirror image: its hand at (180, 60), the mon's
+        // spot at (172, 111).
+        if let Some(t) = self.foe_sendout_t {
+            if (SEND_OUT_BALL_START..SEND_OUT_BALL_END).contains(&t) {
+                let p = (t - SEND_OUT_BALL_START) as f32
+                    / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
+                let bx = 180.0 - 8.0 * p;
+                let by = 60.0 + 51.0 * p * p;
+                crate::ball_anim::draw_ball_sprite(
+                    fb,
+                    bx as i32,
+                    by as i32,
+                    crate::ball_anim::BallKind::Poke,
+                    false,
+                );
             }
         }
         // The send-out's ball: thrown from the trainer's raised hand (60, 60)
@@ -9977,7 +10061,7 @@ mod tests {
         // done). Each pass runs a frame, so the loop bound covers the
         // timeline plus the presses.
         let mut a = InputState::new();
-        for _ in 0..(SEND_OUT_LEN as usize + 40) {
+        for _ in 0..(2 * (SEND_OUT_LEN as usize + 140) + 40) {
             if matches!(b.phase, BattlePhase::Menu) {
                 break;
             }
@@ -9999,9 +10083,10 @@ mod tests {
     /// advance the clock instead of pressing.
     fn skip_sendout(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
         let mut idle = InputState::new();
-        // "Go! <mon>!" types out first (SEND_OUT_LEAD frames past the last
-        // character), then the timeline runs.
-        for _ in 0..(SEND_OUT_LEAD + 64 + SEND_OUT_LEN + 8) {
+        // Each "…sent out…"/"Go!" line types out first (SEND_OUT_LEAD frames
+        // past its last character), then that side's timeline runs: the foe's
+        // throw, then the player's.
+        for _ in 0..(2 * (SEND_OUT_LEAD + 64 + SEND_OUT_LEN + 8) + 32) {
             if b.sendout_t.is_some_and(|t| t >= SEND_OUT_LEN) {
                 break;
             }
@@ -14683,13 +14768,28 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        assert!(b.sendout_pending, "the intro message cleared into the send-out");
-        // "Go!" types out first (four frames a character, plus the script's
-        // SEND_OUT_LEAD beat); the tray leaves with the throw.
-        while b.sendout_t.is_none() {
-            idle.begin_frame();
-            b.update(&d, &c, &idle);
+        assert!(b.foe_sendout_pending, "the intro message cleared into the foe's throw");
+        // The foe's line and throw come first; the next press that lands puts
+        // "Go! <mon>!" up, and the tray leaves with the player's throw
+        // (HidePartyStatusSummary).
+        let mut a = InputState::new();
+        for _ in 0..400 {
+            if b.sendout_pending {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if b.foe_sendout_pending {
+                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+            }
         }
+        assert!(b.sendout_pending, "the foe's throw done and 'Go!' is up");
+        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert!(b.sendout_t.is_some(), "the player's throw is running");
         let a = b.party_tray.as_ref().unwrap().alpha();
         assert_eq!(a, 1.0, "the fade starts at full alpha");
         idle.begin_frame();
@@ -14998,10 +15098,10 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        assert!(b.sendout_pending, "the second A puts 'Go!' up");
+        assert!(b.foe_sendout_pending, "the second A puts the foe's line up");
         a.release(GbButton::A);
-        // "Go!" types out (SEND_OUT_LEAD past the last character), then the
-        // send-out's timeline runs and the box enters at SEND_OUT_BOX_IN.
+        // That line types out (SEND_OUT_LEAD past the last character), then
+        // the foe's throw runs and its box enters at SEND_OUT_BOX_IN.
         idle.begin_frame();
         b.update(&d, &c, &idle);
         b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
@@ -15010,7 +15110,11 @@ mod tests {
             b.update(&d, &c, &idle);
         }
         assert_eq!(b.box_slide_dx(true), -115, "the foe's box enters from the left");
-        assert_eq!(b.box_slide_dx(false), 115, "the player's from the right");
+        assert_eq!(
+            b.box_slide_dx(false),
+            SCREEN_W - PLAYER_BOX.0,
+            "the player's box waits for its own throw"
+        );
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert_eq!(b.box_slide_dx(true), -110, "5 px per frame");
@@ -15019,10 +15123,32 @@ mod tests {
             b.update(&d, &c, &idle);
         }
         assert_eq!(b.box_slide_dx(true), 0, "the slide lands after 23 frames");
-        assert_eq!(b.box_slide_dx(false), 0);
+        assert_eq!(
+            b.box_slide_dx(false),
+            SCREEN_W - PLAYER_BOX.0,
+            "the player's box is still parked (its throw has not gone off)"
+        );
         let mut f2 = fb();
         b.draw(&mut f2);
         assert!(box_pixels(&f2) > 400, "the foe's box is in place ({})", box_pixels(&f2));
+
+        // The player's box does the same 115 px at 5 px/frame, but only once
+        // its own throw's burst goes off.
+        let mut a = InputState::new();
+        for _ in 0..400 {
+            if b.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_IN) {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if b.foe_sendout_pending {
+                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+            }
+        }
+        assert!(b.sendout_t.is_some_and(|t| t >= SEND_OUT_BOX_IN), "its throw ran");
+        assert_eq!(b.box_slide_dx(false), 115, "the player's enters from the right");
     }
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the
