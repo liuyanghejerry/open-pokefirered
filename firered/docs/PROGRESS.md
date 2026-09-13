@@ -7148,3 +7148,34 @@ M405 之后 battle_moves 停在 6.9974%（2687px）。这轮把它压到 **0.919
 - [x] 回归：cargo test 527+152；内容回归 11/11；playthrough m01–m05；oracle 六个场景
       仍 0px、battle_moves **0.9193%**、校准 3/3；证据 docs/regression-m409/
       （含 notes.md 的逐轮收益表与可复现的 drive_moves.py）。
+
+## 里程碑（第四百一十轮：玩家一侧的"浮动"真身——行动菜单的 DoBounceEffect）
+
+M402/M403 当时把"FIGHT 列表打开时血条框整体上移 1px"当成静态相位差硬编码。这轮找到
+真身：**原作的行动菜单每帧调 `DoBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX/
+BOUNCE_MON, 7, 1)`**（`HandleInputChooseAction`），血条框与宝可梦一起做
+`y2 = Sin(index, 1) + 1` 的正弦浮动（mon 的 index 从 192、框从 128，每帧 +7）。
+
+- [x] 410. 逐帧量 ROM（行动菜单状态抓 160 帧）
+  - [x] 玩家宝可梦与血条框一起浮动：**半周期 18 帧**（= 正弦表 128 个索引单位 ÷ 7 ✓），
+        幅度 1px；**对手一侧不动** ✓（对手控制器没有 DoBounceEffect）。
+  - [x] 相位锚点：oracle 的行动菜单帧（菜单开后 60 帧）两处都落在 `y2 = 1` ——
+        正是我们此前标定的位置（所以那帧是 0px）；招式列表帧在同一条正弦上。
+- [x] 410 附. 实现
+  - [x] `gSineTable`（src/trig.c 的 256 项 Q8.8）抄进 `battle.rs`，`sin_scaled` 按
+        `(table[index]*amp)>>8`；`bounce_index(t, is_mon)` = 192/128 + 7t (mod 256)。
+  - [x] `Battle.bounce_t: Option<u32>`：intro→menu 那一帧置 0；只在 Menu/MoveSelect/
+        BagMenu/SwitchMenu 期间走表（原作选定动作时 EndBounceEffect）。
+  - [x] `bounce_off(is_mon) = y2 - 1`（标定相位 y2 = 1 记 0）：血条框美术与**全部字段**、
+        玩家宝可梦精灵都用它；**M403 的硬编码删除**（同一现象的正式实现）。
+- [x] 410 附. oracle 相位对齐
+  - [x] 我们侧驱动的等待改成与 ROM 同相：行动菜单帧 = 菜单开后 60 帧（`g.step(48)`，
+        一次 tap 自带 13 帧、浮动在 tap 第一帧开始；实测 0px 窗口有 9 帧宽 t=55..63），
+        招式列表帧 = 菜单后 154 帧（`g.step(85)`）。
+  - [x] 复测：`battle_oaks_lab_rival` 仍 **0px**；`battle_moves` 353px（与 M409 持平）；
+        其余六场景 0px；校准 3/3。
+- [x] 新增单测 `player_side_bounce_follows_do_bounce_effect`（菜单前/第一帧/60 帧/
+      半周期后/选定动作后五个状态）。
+- [x] 回归：cargo test 528+152；内容回归 11/11；playthrough m01–m05；
+      证据 docs/regression-m410/。**下一刀**：招式列表相位下 ROM 与我们仍差一步
+      （353px），需再核对 FIGHT 切换时正弦索引是否被重置。
