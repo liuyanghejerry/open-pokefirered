@@ -185,6 +185,14 @@ def verify_interface(ref, diffs):
             diffs.append(f"{name}: strip at {off} differs ({count} tiles)")
 
     # ── healthbox art (tile-ordered sheets: re-wrap to the sprites' layout) ──
+    # Tiles the game pastes rendered text over at runtime: TextIntoHealthboxObject
+    # writes the window's second row into `width` tiles at `start + 8` and only
+    # the bottom three rows of the `width` tiles at `start`; the fill is the
+    # window's PIXEL_FILL(2), so the sheet's own content there is scratch.
+    scratch = {
+        "healthbox_opponent": ((1, 7), (32, 3)),
+        "healthbox_player": ((2, 6), (23, 1), (65, 3), (80, 2), (82, 2)),
+    }
     for name, png, sprite_w, sprite_h, sprites in (
         ("healthbox_opponent", "healthbox_singles_opponent.png", 8, 4, 2),
         ("healthbox_player", "healthbox_singles_player.png", 8, 8, 2),
@@ -206,6 +214,16 @@ def verify_interface(ref, diffs):
                             if pi:
                                 r, g, b = hpal[pi]
                                 want[o : o + 4] = bytes((r, g, b, 255))
+        fill = bytes((*hpal[2], 255))
+        for start, width in scratch[name]:
+            for j in range(width):
+                for tile, y0 in ((start + j, 5), (start + 8 + j, 0)):
+                    r = tile % (sprite_w * sprite_h)
+                    sc, lx, ly = tile // (sprite_w * sprite_h), r % sprite_w, r // sprite_w
+                    for y in range(y0, TILE):
+                        for x in range(TILE):
+                            o = (((ly * TILE + y) * w) + sc * sprite_w * TILE + lx * TILE + x) * 4
+                            want[o : o + 4] = fill
         got = (iface / f"{name}.bin").read_bytes()
         if bytes(want) != got:
             diffs.append(

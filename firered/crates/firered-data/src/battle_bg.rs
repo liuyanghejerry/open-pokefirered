@@ -333,6 +333,10 @@ pub const HEALTHBOX_BORDER: usize = 6;
 /// Healthbox text colours (`AddTextPrinterAndCreateWindowOnHealthbox`'s
 /// `color[3] = {2, 1, 3}`: fill 2, ink 1, shadow 3).
 pub const HEALTHBOX_INK: usize = 1;
+/// The gender symbols' ink slots (♂ cyan-blue 11, ♀ pink 10 —
+/// `TEXT_DYNAMIC_COLOR_1/2` in UpdateNickInHealthbox).
+pub const GENDER_MALE_SLOT: usize = 11;
+pub const GENDER_FEMALE_SLOT: usize = 10;
 pub const HEALTHBOX_INK_SHADOW: usize = 3;
 /// Battle message colours (`sBattleTextColors[B_WIN_MSG]` with the textbox
 /// palette: fill 15, ink 1, shadow 6).
