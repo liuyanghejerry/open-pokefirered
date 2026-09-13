@@ -42,6 +42,69 @@ impl LatinFont {
     }
 }
 
+/// `FONT_SMALL` (graphics/fonts/latin_small): the battle screens' font. Each
+/// code is an 8x16 glyph (32 bytes: 16 rows of two 4-px bytes, 2bpp MSB-first);
+/// the ink sits in rows 4..11 for the plain letters, and the advance is 4..8 px
+/// — which is why battle text is laid out tighter than `LatinFont`.
+pub struct SmallFont;
+
+/// The small font's glyph cell.
+pub const SMALL_GLYPH_W: usize = 8;
+pub const SMALL_GLYPH_H: usize = 16;
+/// 4 px per byte at 2bpp.
+const SMALL_BYTES_PER_ROW: usize = 2;
+
+impl SmallFont {
+    pub fn width(code: u16) -> usize {
+        crate::font_gen::SMALL_WIDTHS
+            .get(code as usize)
+            .copied()
+            .unwrap_or(6) as usize
+    }
+
+    pub fn code(b: u8) -> Option<u16> {
+        crate::font_gen::ascii_to_code(b)
+    }
+
+    /// Char lookup that also covers the charmap's non-ASCII glyphs (é, ...).
+    pub fn code_char(c: char) -> Option<u16> {
+        if c.is_ascii() {
+            if let Some(code) = crate::font_gen::ascii_to_code(c as u8) {
+                return Some(code);
+            }
+        }
+        crate::font_gen::CHAR_TO_CODE
+            .iter()
+            .find(|(ch, _)| *ch == c)
+            .map(|(_, code)| *code)
+    }
+
+    pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
+        if gx >= SMALL_GLYPH_W || gy >= SMALL_GLYPH_H {
+            return 0;
+        }
+        let off = code as usize * (SMALL_GLYPH_H * SMALL_BYTES_PER_ROW)
+            + gy * SMALL_BYTES_PER_ROW
+            + gx / 4;
+        let Some(&b) = crate::font_gen::SMALL_GLYPHS.get(off) else { return 0 };
+        (b >> ((3 - (gx % 4)) * 2)) & 3
+    }
+
+    /// The glyph's ink bounds (width, height).
+    pub fn ink_bounds(code: u16) -> (usize, usize) {
+        let (mut w, mut h) = (0, 0);
+        for gy in 0..SMALL_GLYPH_H {
+            for gx in 0..SMALL_GLYPH_W {
+                if Self::shade(code, gx, gy) != 0 {
+                    w = w.max(gx + 1);
+                    h = h.max(gy + 1);
+                }
+            }
+        }
+        (w, h)
+    }
+}
+
 /// A page of dialogue: raw text with the decomp's inline escapes
 /// (`\n` line break, `\p` paragraph/page break, `$` end).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,5 +214,62 @@ mod tests {
     fn game_text_strips_placeholders() {
         let t = GameText::new("Hi, {PLAYER}!\\nBye, {RIVAL}.");
         assert_eq!(t.0, "Hi, !\\nBye, .");
+    }
+}
+
+#[cfg(test)]
+mod small_font_tests {
+    use super::*;
+
+    /// M382: FONT_SMALL (graphics/fonts/latin_small) — the battle screens'
+    /// font. Each code is an 8x16 glyph whose ink sits in rows 4..11 for the
+    /// plain capitals, and the advance is 4..8 px (versus FONT_NORMAL's 16 px
+    /// cells), which is why battle text is laid out tighter.
+    #[test]
+    fn small_font_matches_the_rom_metrics() {
+        assert_eq!(SmallFont::code(b'A'), Some(187));
+        assert_eq!(SmallFont::code_char('A'), Some(187));
+        assert_eq!(SmallFont::code_char('é'), Some(27), "charmap non-ASCII");
+        assert_eq!(SmallFont::width(187), 5, "A advance");
+        assert_eq!(SmallFont::width(27), 5, "é advance");
+        for ch in ['F', 'I', 'G', 'H', 'T'] {
+            let code = SmallFont::code_char(ch).unwrap();
+            let (w, h) = SmallFont::ink_bounds(code);
+            // widths come from the game's own table (5 for most letters, 4
+            // for the narrow ones like I)
+            let declared = SmallFont::width(code);
+            assert!((4..=8).contains(&declared), "{ch} declared width {declared}");
+            assert!(w <= declared + 1, "{ch} ink width {w} vs advance {declared}");
+            // 13 rows including the drop shadow = FONT_SMALL's maxLetterHeight
+            assert_eq!(h, 13, "{ch} ink height");
+            // The body (shade 1) sits in rows 4..11; the shadow starts a row
+            // earlier, which is why the first non-zero row is 3.
+            let first_body_row = (0..SMALL_GLYPH_H)
+                .find(|gy| (0..SMALL_GLYPH_W).any(|gx| SmallFont::shade(code, gx, *gy) == 1))
+                .unwrap();
+            assert_eq!(first_body_row, 4, "{ch} body row");
+            // (F stops one row earlier than the round letters)
+            let last_ink_row = (0..SMALL_GLYPH_H)
+                .filter(|gy| (0..SMALL_GLYPH_W).any(|gx| SmallFont::shade(code, gx, *gy) != 0))
+                .max()
+                .unwrap();
+            assert!(last_ink_row <= 12, "{ch} stays inside the 13-row metric");
+        }
+        // é (code 27) carries ink and 'A' is real art, not a blank cell.
+        for code in [27u16, 187] {
+            let ink = (0..SMALL_GLYPH_H)
+                .flat_map(|gy| (0..SMALL_GLYPH_W).map(move |gx| (gx, gy)))
+                .filter(|(gx, gy)| SmallFont::shade(code, *gx, *gy) != 0)
+                .count();
+            assert!(ink > 10, "code {code} ink {ink}");
+        }
+        // The battle font is narrower than the overworld font for the same
+        // letter (that is the whole point of the switch).
+        assert!(
+            SmallFont::width(187) < LatinFont::width(187),
+            "small {} < normal {}",
+            SmallFont::width(187),
+            LatinFont::width(187)
+        );
     }
 }

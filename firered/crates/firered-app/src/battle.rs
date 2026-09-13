@@ -6690,11 +6690,11 @@ impl Battle {
         .unwrap_or_else(|| self.enemy.species.clone());
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
-        draw_text_shadow(fb, 20, 19, &foe_label, ink, ink_shadow);
+        draw_text_small(fb, 20, 15, &foe_label, ink, ink_shadow);
         // Level digits right-align in the art's baked "Lv" field (art 64..88
         // -> 76..100; the window printer uses a 3-digit field there).
         let lv = format!("{}", self.enemy.level);
-        draw_text_shadow(fb, 100 - lv.len() as i32 * 6, 19, &lv, ink, ink_shadow);
+        draw_text_small(fb, 102 - lv.len() as i32 * 5, 15, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
             draw_status_badge(fb, 20, 30, &self.enemy_status);
@@ -6759,9 +6759,9 @@ impl Battle {
             );
             // Nickname slot 142..198 (ink rows 77..85), level digits after the
             // baked "Lv" at 198..222.
-            draw_text_shadow(fb, 142, 77, &self.player.species, ink, ink_shadow);
+            draw_text_small(fb, 142, 73, &self.player.species, ink, ink_shadow);
             let lv = format!("{}", self.player.level);
-            draw_text_shadow(fb, 222 - lv.len() as i32 * 6, 77, &lv, ink, ink_shadow);
+            draw_text_small(fb, 224 - lv.len() as i32 * 5, 73, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
                 draw_status_badge(fb, 142, 96, &self.player_status);
@@ -6778,8 +6778,8 @@ impl Battle {
             // HP numbers strip (player-only): current HP right-aligned against
             // the baked "/", max HP after it (art 56..96 -> 182..222).
             let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
-            let hp_x = 222 - hp_text.len() as i32 * 6;
-            draw_text_shadow(fb, hp_x, 94, &hp_text, ink, ink_shadow);
+            let hp_x = 224 - hp_text.len() as i32 * 5;
+            draw_text_small(fb, hp_x, 90, &hp_text, ink, ink_shadow);
             // EXP bar: art rows 32..40 -> screen y 104, x 158..222 (64 px).
             // fill = (exp - expForLevel(level)) / (expForLevel(level+1) - ...)
             // (UpdateHealthboxAttribute, battle_interface.c:1806-1812).
@@ -6813,7 +6813,7 @@ impl Battle {
             }
         }
         for (i, line) in self.message.iter().take(2).enumerate() {
-            draw_text_shadow(fb, 8, SCREEN_H - 36 + i as i32 * 16, line, msg_ink, msg_shadow);
+            draw_text_small(fb, 8, SCREEN_H - 40 + i as i32 * 16, line, msg_ink, msg_shadow);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
@@ -6840,10 +6840,10 @@ impl Battle {
                 for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
                     let col = (i % 2) as i32;
                     let row = (i / 2) as i32;
-                    draw_text_shadow(
+                    draw_text_small(
                         fb,
                         131 + col * 62,
-                        124 + row * 17,
+                        122 + row * 17,
                         label,
                         MENU_INK,
                         MENU_INK_SHADOW,
@@ -6932,6 +6932,44 @@ pub(crate) fn draw_panel(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, f
 
 pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba) {
     draw_text_shadow(fb, x, y, s, ink, Rgba::rgb(0x58, 0x58, 0x58));
+}
+
+/// Battle text uses `FONT_SMALL` (8x16 cells, 4..8 px advance) — the same
+/// glyph pass as [`draw_text_shadow`] but through `firered_data::SmallFont`.
+pub(crate) fn draw_text_small(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+) {
+    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    let mut pen_x = x;
+    for ch in s.chars() {
+        let Some(code) = SmallFont::code_char(ch) else {
+            pen_x += 6;
+            continue;
+        };
+        for gy in 0..SMALL_GLYPH_H {
+            for gx in 0..SMALL_GLYPH_W {
+                let c = match SmallFont::shade(code, gx, gy) {
+                    1 => ink,
+                    2 => shadow,
+                    _ => continue,
+                };
+                let px = pen_x + gx as i32;
+                let py = y + gy as i32;
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
+            }
+        }
+        // The battle windows print with letterSpacing 0 (text_window.c
+        // AddTextPrinterParameterized4's letterSpacing argument), so the
+        // advance is the glyph's own width.
+        pen_x += SmallFont::width(code) as i32;
+    }
 }
 
 /// Same glyph pass, with the drop-shadow colour spelled out: the battle
@@ -12907,8 +12945,14 @@ mod tests {
         // (the nickname, level and HP bar/label overlay parts of the art, and
         // the re-wrapped sheet carries the box's own anti-aliased edges)
         assert!(matched > 1800, "enemy healthbox art drawn ({matched} px)");
+        // The box's cream field shows through wherever the nickname, level and
+        // HP bar do not cover it.
         let cream = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_FILL);
-        assert_eq!(px(50, 20), cream, "enemy box fill");
+        let cream_px = (16..44)
+            .flat_map(|y| (13..112).map(move |x| (x, y)))
+            .filter(|(x, y)| px(*x, *y) == cream)
+            .count();
+        assert!(cream_px > 800, "enemy box cream field ({cream_px} px)");
         let edge = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_BORDER);
         let art_edge = (0..128)
             .find(|x| art_at(*x, 3)[3] != 0 && art_at(*x, 3)[..3] == edge[..])
@@ -13047,6 +13091,7 @@ mod tests {
         }
         assert!(drawn > 50, "poison badge pixels in the panel ({drawn})");
     }
+
     // ---- Item-use fidelity (PR #79 mechanism: semantics + message
     // alignment) ----------------------------------------------------------
 
