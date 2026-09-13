@@ -6673,7 +6673,11 @@ impl Battle {
         // sprite's centre-to-corner vector (-32, -16)
         // (InitBattlerHealthboxCoords, battle_interface.c:733).
         const OPPONENT_BOX: (i32, i32) = (12, 14);
-        const PLAYER_BOX: (i32, i32) = (126, 72);
+        // The player's box art lands one pixel lower than the sprite maths
+        // suggests: sliding the art over the ROM's battle frame picks (126, 73)
+        // as the best match (70.8% of its opaque pixels, the rest covered by
+        // the nickname, level and HP bar).
+        const PLAYER_BOX: (i32, i32) = (126, 73);
         blit_rgba(
             fb,
             firered_data::battle_bg::healthbox_opponent(),
@@ -6821,7 +6825,7 @@ impl Battle {
         // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
         // 16 px apart (lineSpacing 2 + the font's own cell).
         for (i, line) in self.message.iter().take(2).enumerate() {
-            draw_text_shadow(fb, 10, 122 + i as i32 * 16, line, msg_ink, msg_shadow);
+            draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, line, msg_ink, msg_shadow, 0);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
@@ -6853,17 +6857,17 @@ impl Battle {
                 for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
                     let col = (i % 2) as i32;
                     let row = (i / 2) as i32;
-                    draw_text_shadow(
+                    draw_text_shadow_ls(
                         fb,
                         135 + col * 57,
                         122 + row * 17,
                         label,
                         MENU_INK,
                         MENU_INK_SHADOW,
+                        0,
                     );
                 }
-                let cy = 124 + (self.cursor as i32 / 2) * 17 + 1;
-                draw_cursor(fb, 128, cy);
+                draw_menu_cursor(fb, 127, 124 + (self.cursor as i32 / 2) * 17);
             }
         }
 
@@ -6996,6 +7000,22 @@ pub(crate) fn draw_text_shadow(
     ink: Rgba,
     shadow: Rgba,
 ) {
+    // The field message boxes print with letterSpacing 1.
+    draw_text_shadow_ls(fb, x, y, s, ink, shadow, 1);
+}
+
+/// The same glyph pass with an explicit letterSpacing: the battle windows
+/// print with 0 (`sBattleTextColors` `.letterSpacing`), which is why their
+/// text is tighter than the overworld's.
+pub(crate) fn draw_text_shadow_ls(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+    letter_spacing: i32,
+) {
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
@@ -7023,7 +7043,7 @@ pub(crate) fn draw_text_shadow(
                 }
             }
         }
-        pen_x += LatinFont::width(code) as i32 + 1;
+        pen_x += LatinFont::width(code) as i32 + letter_spacing;
     }
 }
 
@@ -7085,29 +7105,59 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
 /// The battle action menu's window (FIGHT / BAG / POKéMON / RUN): a 2-px dark
 /// outline, a 1-px lavender inner line and a white field, at the rect the ROM
 /// frame shows it in.
-pub(crate) const MENU_RECT: (i32, i32, i32, i32) = (118, 112, 120, 47);
+pub(crate) const MENU_RECT: (i32, i32, i32, i32) = (120, 112, 120, 48);
 /// Colours measured from the ROM frame's menu window.
-pub(crate) const MENU_OUTLINE: Rgba = Rgba::new(41, 49, 49, 255);
-pub(crate) const MENU_INNER: Rgba = Rgba::new(140, 140, 206, 255);
-pub(crate) const MENU_FILL: Rgba = Rgba::new(255, 255, 255, 255);
 pub(crate) const MENU_INK: Rgba = Rgba::new(41, 41, 41, 255);
 pub(crate) const MENU_INK_SHADOW: Rgba = Rgba::new(255, 255, 255, 255);
+/// The window's bevelled frame, from the outside in: two dark rows, one
+/// lavender row, two shadowed-lavender rows and one light row (measured off
+/// the ROM's battle frame, which shows the same bands on all four edges).
+const MENU_FRAME: [(i32, Rgba); 4] = [
+    (2, Rgba::new(41, 49, 49, 255)),
+    (1, Rgba::new(140, 140, 206, 255)),
+    (2, Rgba::new(115, 107, 132, 255)),
+    (1, Rgba::new(222, 214, 222, 255)),
+];
+pub(crate) const MENU_FILL: Rgba = Rgba::new(255, 255, 255, 255);
 
 pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
     let (x0, y0, w, h) = MENU_RECT;
+    let frame: i32 = MENU_FRAME.iter().map(|(n, _)| *n).sum();
     for y in y0..y0 + h {
         for x in x0..x0 + w {
             if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
                 continue;
             }
-            let dx = x - x0;
-            let dy = y - y0;
-            let c = match (dx, dy, w - 1 - dx, h - 1 - dy) {
-                _ if dx < 2 || dy < 2 || dx >= w - 2 || dy >= h - 2 => MENU_OUTLINE,
-                _ if dx == 2 || dy == 2 || dx == w - 3 || dy == h - 3 => MENU_INNER,
-                _ => MENU_FILL,
+            let d = (x - x0).min(y - y0).min(w - 1 - (x - x0)).min(h - 1 - (y - y0));
+            let c = if d >= frame {
+                MENU_FILL
+            } else {
+                let mut acc = 0;
+                let mut colour = MENU_FILL;
+                for (n, band) in MENU_FRAME {
+                    acc += n;
+                    if d < acc {
+                        colour = band;
+                        break;
+                    }
+                }
+                colour
             };
             fb.set_pixel(x as u32, y as u32, c);
+        }
+    }
+}
+
+/// The action menu's ▶ cursor: the ROM frame's shape is a 5x9 arrow whose row
+/// runs are 2,3,4,5,5,5,4,3,2 pixels.
+pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
+    const RUNS: [i32; 9] = [2, 3, 4, 5, 5, 5, 4, 3, 2];
+    for (dy, run) in RUNS.iter().enumerate() {
+        for dx in 0..*run {
+            let (px, py) = (x + dx, y + dy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, MENU_INK);
+            }
         }
     }
 }
