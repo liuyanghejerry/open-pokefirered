@@ -7085,3 +7085,34 @@ bag_open              0.0% (0px)
         ROM 侧那一帧本来就没有球条（其余 6 个场景不受影响）。
 - [x] 回归：cargo test 526+152（新增 3 个球条单测）；内容回归 11/11；playthrough
       m01–m05；证据 docs/regression-m407/。
+
+## 里程碑（第四百零八轮：血条框随"送出"滑入——开场帧与 ROM 对齐）
+
+M407 留下的"已知差异"收尾。原作的血条框**不是一开场就在**：精灵在
+`BattleIntroDrawPartySummaryScreens` 里以 (240,160) 创建且**不可见**，到送出时才
+`SetHealthboxSpriteVisible` + `StartHealthboxSlideIn`——所以 ROM 的开场帧里只有球条、
+没有血条框，OAM 顺序（框 subpriority 1 < 球 9 < 托盘 10）在 ROM 里从不显形。我们把
+这条照做，球条就能回到框后面。
+
+- [x] 408. 血条框入场（`StartHealthboxSlideIn`：115px、5px/帧）
+  - [x] 逐帧量 ROM：玩家框左缘 237 → 127、对手框右缘 21 → 111，都是每 3 帧 15px
+        （**5px/帧**，总位移 115px、**23 帧**到位）——与源码常量 `x2 = 0x73`、
+        `sSpeedX = 5` 逐字吻合（docs/regression-m408/notes.md）。
+  - [x] `Battle.box_entry: Option<u32>`：None = 开场消息期间把两个框推到各自屏幕外侧
+        之外（与原作"不可见"在像素上等价）；Some(t) 后 `dx = max(0, 115 − 5·t)`，
+        玩家侧 +dx / 对手侧 −dx。框的美术与**全部字段**（昵称/性别/等级/状态徽章/HP 条/
+        HP 数字/EXP 条）共用同一个 dx（M404 的 `dy` 手法），safari 占位面板同随。
+  - [x] 球条绘制挪回血条框**之前**（原作 OAM 顺序）：开场期间框在屏外、球条不受遮挡；
+        之后框滑进来盖住淡出中的球条，先后次序与 ROM 一致。
+  - [x] 新增单测 `healthbox_entry_slide_matches_the_rom_frames`（屏外 → 115 → 每帧 5px
+        → 23 帧归零，并用整屏像素确认开场无框/落地有框）；三个既有绘制测试补
+        `settle_intro()`（它们量的是落地后的版式）。
+  - [x] 对照：docs/regression-m408/compare_intro.png——ROM 的开场帧与我们的开场帧现在
+        都是"球条 + 训练家立绘 + 消息框、没有血条框"，球条落在同一坐标；
+        ours_entry_slide.png 是清掉消息后 +1/+8/+16/+40 帧的滑入过程。
+  - [x] 回归：cargo test 527+152；内容回归 11/11；playthrough m01–m05；
+        oracle 7 场景不变（bedroom/house_1f/pallet_outdoor/battle_oaks_lab_rival/
+        menu_start/bag_open 0px、battle_moves 6.9974%）+ 校准 3/3；
+        证据 docs/regression-m408/。
+  - [ ] 剩余入场动画：背景滑入（`DrawBattleEntryBackground`/`HandleIntroSlide`）、
+        精灵球的送出与宝可梦滑入（`Task_DoPokeballSendOutAnim`）、双打开场的两个框。
