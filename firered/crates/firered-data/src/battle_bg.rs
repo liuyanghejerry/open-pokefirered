@@ -346,6 +346,14 @@ pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;
 
+/// Where a trainer portrait sits (every `gTrainerFrontPicCoords` entry is a
+/// 64x64 pic — size 8): `OpponentHandleDrawTrainerPic` centres it at
+/// (176, (8 - size) * 4 + 40) = (176, 40), so with the 64x64 centre-to-corner
+/// vector the art's top-left is (144, 8) — which the ROM's own intro frame
+/// confirms pixel-for-pixel (docs/regression-m413).
+pub const TRAINER_PIC_X: i32 = 144;
+pub const TRAINER_PIC_Y: i32 = 8;
+
 /// The player's battle back picture (64x64 RGBA, `red_back_pic.png` /
 /// `leaf_back_pic.png` frame 0 — `gTrainerBackPicTable`, picked by the save's
 /// gender like `PlayerHandleDrawTrainerPic`). The battle shows it on the

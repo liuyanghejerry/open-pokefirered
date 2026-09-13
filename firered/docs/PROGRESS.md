@@ -7237,3 +7237,30 @@ Safari 战里玩家 battler 数据被清零（同函数的 BATTLE_TYPE_SAFARI �
         调色板需要单独对齐。
 - [x] 回归：cargo test 530+152；内容回归 11/11；playthrough m01–m05；oracle 七场景
       不变（场景都停在结算画面，背影图不影响）；证据 docs/regression-m412/。
+
+## 里程碑（第四百一十三轮：敌方位立绘的坐标与入场滑入）
+
+M412 比对开场帧时发现敌方位立绘区域差 ~1900px。原作立绘用的是**立绘自己的**
+battler 坐标（不是宝可梦那套），并且开场会从左侧滑入。
+
+- [x] 413. 原作参数（`OpponentHandleDrawTrainerPic`）
+  - [x] 精灵中心 `(176, (8 - gTrainerFrontPicCoords[id].size) * 4 + 40)`；该表全 148 条
+        **都是 size 8**（64x64）⇒ 中心 (176,40)，减去 64x64 的中心到角矢量 ⇒
+        **美术左上 (144,8)**。
+  - [x] 滑入：`x2 = -DISPLAY_WIDTH`(-240)、`data[0] = 2` ⇒ 2px/帧、**120 帧**（与玩家
+        背影图同一支 `SpriteCB_TrainerSlideIn`、方向相反）。
+  - [x] 我们此前把立绘画在**宝可梦的坐标**（`enemy_pic_origin`）上 ⇒ 低 12px ✗。
+- [x] 413 附. 验证（同一张 ROM 开场帧）
+  - [x] 模板匹配：ROM 与我们**都给出 (144,8)、42/195 采样点一致**（两边同值 = 同状态）。
+  - [x] 整帧比对：**2103px → 1050px**；剩余构成已逐行归因（球条 213px 是"抓帧年龄"
+        差异；消息文本 837px 是文案，见下一刀）。
+- [x] 413 附. 实现
+  - [x] `battle_bg::TRAINER_PIC_X/Y = (144,8)`；`battle.rs` 立绘用
+        `min(0, -240 + 2*frame)` 的滑入；宝可梦仍用 `enemy_pic_origin`。
+  - [x] M379 的旧单测改为先让立绘落位再断言（原先按宝可梦坐标断言，正是被修的 bug）。
+- [x] 413 附. 下一刀（已记）
+  - [x] 开场**消息文案**：原作的开场文本与我们的不同（"would like to battle!" vs
+        "wants to battle!" 等），747px 都在这上面；需要按 `battle_message.c` 的
+        `sText_...` 逐字对齐。
+- [x] 回归：cargo test 530+152；内容回归 11/11；playthrough m01–m05；oracle 七场景不变；
+      证据 docs/regression-m413/。
