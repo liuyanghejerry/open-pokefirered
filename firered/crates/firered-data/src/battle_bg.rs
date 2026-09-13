@@ -346,6 +346,14 @@ pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;
 
+/// The Safari Zone's player-side healthbox art (128x64 RGBA,
+/// `healthbox_safari.png` with `healthbox.pal`): `CreateSafariPlayerHealthboxSprites`
+/// builds it from two 64x64 sprites at the player's healthbox centre, so the
+/// art's top-left is (126, 56). Its two runtime texts are drawn by the port.
+pub fn healthbox_safari() -> &'static [u8] {
+    crate::battle_gen::HEALTHBOX_SAFARI
+}
+
 /// The party-summary tray art (128x8 RGBA, `party_summary_bar.png` drawn with
 /// `healthbox.pal`) — `gBattleInterface_PartySummaryBar_Gfx`. The player's
 /// tray shows it as-is; the opponent's is h-flipped (`CreatePartyStatusSummarySprites`

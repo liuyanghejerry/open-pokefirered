@@ -7098,47 +7098,22 @@ impl Battle {
         // battles the player's mon is on the sidelines: the decomp's safari
         // healthbox shows the catch/escape factors instead.
         if self.safari {
-            let p_h = 70;
-            // The placeholder panel carries the same entry slide as the boxes
-            // (the ROM's safari healthbox slides in too).
-            draw_panel(
-                fb,
-                SCREEN_W - 104 + player_dx + player_shake_x + player_dash_x,
-                78,
-                100,
-                p_h,
-                panel,
-                border,
-            );
-            draw_text(fb, SCREEN_W - 100, 80, "SAFARI ZONE", ink);
-            draw_text(
-                fb,
-                SCREEN_W - 100,
-                94,
-                &format!("CATCH  {}", self.safari_catch_factor),
-                ink,
-            );
-            draw_text(
-                fb,
-                SCREEN_W - 100,
-                106,
-                &format!("FLEE   {}", self.safari_flee_pct),
-                ink,
-            );
-            draw_text(
-                fb,
-                SCREEN_W - 100,
-                118,
-                &format!("BALLS  {}", self.bag.count("SAFARI_BALL")),
-                ink,
-            );
-            draw_text(
-                fb,
-                SCREEN_W - 100,
-                130,
-                &format!("STEPS  {}", self.safari_steps_left),
-                ink,
-            );
+            // Safari Zone: the player's mon is on the sidelines, so its slot
+            // holds the safari box instead (healthbox_safari.png — two 64x64
+            // sprites at the player's healthbox centre (158, 88), art top-left
+            // (126, 56)). It carries the same entry slide and menu bounce as
+            // the other boxes.
+            let dx = player_dx + player_shake_x + player_dash_x;
+            let dy = self.bounce_off(false) + player_shake_y;
+            blit_rgba(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy);
+            // The ROM's two runtime texts: UpdateSafariBallsTextOnHealthbox
+            // pastes the 8-tile run at tile 2 (+0x800 for its tail) and
+            // UpdateLeftNoOfBallsTextOnHealthbox right-aligns "Left: N" to
+            // x 47 of the block pasted at tile 22.
+            draw_text_small(fb, 142 + dx, 59 + dy, "SAFARI BALLS", ink, ink_shadow);
+            let left = format!("Left: {}", self.bag.count("SAFARI_BALL"));
+            let w = firered_data::SmallFont::text_width(&left);
+            draw_text_small(fb, 221 + dx - w, 75 + dy, &left, ink, ink_shadow);
         } else {
             // Player healthbox: 128x64 art, top-left (126, 72) — centre
             // (158, 88) minus the sprite's vector (-32, -16); the right 14
@@ -14311,6 +14286,81 @@ mod tests {
         b.update(&d, &c, &idle);
         assert_eq!(b.bounce_t, None);
         assert_eq!(b.bounce_off(true), -1);
+    }
+
+    /// Dump the safari battle screen for eyeballing (writes /tmp, ignored by
+    /// default): `cargo test -p firered-app -- --ignored safari_frame_dump`.
+    #[test]
+    #[ignore]
+    fn safari_frame_dump() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new_safari(&d, party, "NIDORAN_F", 22, 3, [31; 6]);
+        settle_intro(&mut b, &d, &c);
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        b.draw(&mut fb);
+        let mut png = Vec::new();
+        png.extend_from_slice(&[0x89, b'P', b'N', b'G']);
+        std::fs::write("/tmp/safari_frame.rgba", &fb.data).unwrap();
+        let _ = png;
+    }
+
+    /// M411: a Safari Zone battle draws the real safari healthbox in the
+    /// player's slot (healthbox_safari.png at (126, 56) — two 64x64 sprites at
+    /// the player's healthbox centre) with the ROM's two runtime texts:
+    /// "SAFARI BALLS" pasted from tile 2 and "Left: N" right-aligned to x 47
+    /// of the block pasted at tile 22.
+    #[test]
+    fn safari_battle_draws_the_safari_healthbox() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new_safari(&d, party, "NIDORAN_F", 22, 3, [31; 6]);
+        b.bag = firered_data::Bag::starter();
+        settle_intro(&mut b, &d, &c);
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        b.draw(&mut fb);
+        let at = |x: usize, y: usize| {
+            let o = (y * 240 + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The box art lands at (126, 56): its first opaque pixel is the top
+        // border at art (1, 2).
+        let art = firered_data::battle_bg::healthbox_safari();
+        let art_px = |x: usize, y: usize| {
+            let i = (y * 128 + x) * 4;
+            [art[i], art[i + 1], art[i + 2]]
+        };
+        let first_opaque = (0..128 * 64)
+            .map(|i| (i % 128, i / 128))
+            .find(|&(x, y)| art[(y * 128 + x) * 4 + 3] != 0)
+            .expect("safari art has opaque pixels");
+        assert_eq!(
+            at(126 + first_opaque.0, 56 + first_opaque.1),
+            art_px(first_opaque.0, first_opaque.1),
+            "safari box art lands at (126, 56)"
+        );
+        // The two texts are drawn in the healthbox ink near their slots.
+        let ink = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK);
+        let text_px = (56..70)
+            .flat_map(|y| (140..210).map(move |x| (x, y)))
+            .filter(|(x, y)| at(*x as usize, *y as usize) == ink)
+            .count();
+        assert!(text_px > 20, "SAFARI BALLS ink drawn ({text_px} px)");
+        let left_px = (72..86)
+            .flat_map(|y| (170..226).map(move |x| (x, y)))
+            .filter(|(x, y)| at(*x as usize, *y as usize) == ink)
+            .count();
+        assert!(left_px > 10, "Left: N ink drawn ({left_px} px)");
     }
 
     /// M408: the healthboxes slide in with the send-out
