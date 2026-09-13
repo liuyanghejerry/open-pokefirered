@@ -1,64 +1,70 @@
 {
  "elements": {
+  "hp_bar_hp_text": {
+   "tiles": 2,
+   "width": 16,
+   "height": 8,
+   "offset": 0
+  },
   "hp_bar_green": {
    "tiles": 9,
    "width": 72,
    "height": 8,
-   "offset": 0
+   "offset": 512
   },
   "exp_bar": {
    "tiles": 9,
    "width": 72,
    "height": 8,
-   "offset": 2304
+   "offset": 2816
   },
   "status_psn": {
    "tiles": 3,
    "width": 24,
    "height": 8,
-   "offset": 4608
+   "offset": 5120
   },
   "status_par": {
    "tiles": 3,
    "width": 24,
    "height": 8,
-   "offset": 5376
+   "offset": 5888
   },
   "status_slp": {
    "tiles": 3,
    "width": 24,
    "height": 8,
-   "offset": 6144
+   "offset": 6656
   },
   "status_frz": {
    "tiles": 3,
    "width": 24,
    "height": 8,
-   "offset": 6912
+   "offset": 7424
   },
   "status_brn": {
    "tiles": 3,
    "width": 24,
    "height": 8,
-   "offset": 7680
+   "offset": 8192
   },
   "hp_bar_yellow": {
    "tiles": 9,
    "width": 72,
    "height": 8,
-   "offset": 8448
+   "offset": 8960
   },
   "hp_bar_red": {
    "tiles": 9,
    "width": 72,
    "height": 8,
-   "offset": 10752
+   "offset": 11264
   },
   "hp_bar_left_border": {
    "tiles": 1,
    "width": 8,
    "height": 8,
-   "offset": 13056
+   "offset": 13568
   }
  }
 }
