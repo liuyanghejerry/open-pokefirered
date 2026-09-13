@@ -6791,21 +6791,24 @@ impl Battle {
                 PLAYER_BOX.0 + player_shake_x + player_dash_x,
                 player_box_y + player_shake_y,
             );
+            // Every field inside the box follows the art (the ROM moves the
+            // whole box, text included, when the FIGHT list opens).
+            let dy = player_box_y - PLAYER_BOX.1;
             // Nickname slot starts at 142 with the gender symbol appended to
             // the same run, both on the ink row at y 76.
-            draw_text_small(fb, 142, 76, &self.player.species, ink, ink_shadow);
+            draw_text_small(fb, 142, 76 + dy, &self.player.species, ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
                 let w = firered_data::SmallFont::text_width(&self.player.species);
-                draw_glyph_small(fb, 142 + w, 76, code, gender_ink(code), ink_shadow);
+                draw_glyph_small(fb, 142 + w, 76 + dy, code, gender_ink(code), ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
             let lv = self.player.level.to_string();
             let lv_x = 198 + 5 * (3 - lv.len() as i32);
-            draw_glyph_small(fb, lv_x, 76, CHAR_LV_2, ink, ink_shadow);
-            draw_text_small(fb, lv_x + 8, 76, &lv, ink, ink_shadow);
+            draw_glyph_small(fb, lv_x, 76 + dy, CHAR_LV_2, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8, 76 + dy, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
-                draw_status_badge(fb, 142, 96, &self.player_status);
+                draw_status_badge(fb, 142, 96 + dy, &self.player_status);
             }
             let player_shown = self
                 .hp_anim
@@ -6814,19 +6817,19 @@ impl Battle {
                 .unwrap_or(self.player.hp);
             // Bar strip: the ROM frame puts its top at y 89; the "HP" label
             // sits 16 px to the left.
-            draw_hp_bar(fb, 174, 89, 48, player_shown, self.player.max_hp);
-            blit_element(fb, "hp_bar_hp_text", 158, 89);
+            draw_hp_bar(fb, 174, 89 + dy, 48, player_shown, self.player.max_hp);
+            blit_element(fb, "hp_bar_hp_text", 158, 89 + dy);
             // HP numbers strip (player-only). `UpdateHpTextInHealthbox` prints
             // the current HP as a three-char right-aligned field with the "/"
             // appended (window x 4) and the max HP as its own three-char field
             // (window x 0), then pastes them at different tile offsets — so the
             // two sit 20 px apart rather than being one string: the ROM frame
             // puts the fields at x 186 and 206, ink rows 97..104.
-            draw_text_small(fb, 186, 94, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
+            draw_text_small(fb, 186, 94 + dy, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
             draw_text_small(
                 fb,
                 206,
-                94,
+                94 + dy,
                 &format!("{:>3}", self.player.max_hp),
                 ink,
                 ink_shadow,
@@ -6842,7 +6845,7 @@ impl Battle {
                 if next > base {
                     let frac = (self.player.exp.saturating_sub(base)) as f32 / (next - base) as f32;
                     let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
-                    draw_exp_bar(fb, 158, 105, 64, filled);
+                    draw_exp_bar(fb, 158, 105 + dy, 64, filled);
                 }
             }
         }
@@ -6964,23 +6967,29 @@ impl Battle {
                 }
                 None => (0, 0, "TYPE_NORMAL".into()),
             };
+            // The PP window's three pieces come from three of the battle's
+            // own text windows (battle_message.c sBattleWindowTemplates):
+            // B_WIN_PP prints "PP" in FONT_SMALL, B_WIN_PP_REMAINING the
+            // digits in FONT_NORMAL_COPY_1, and B_WIN_MOVE_TYPE
+            // "TYPE/{type}" in FONT_SMALL. Positions measured off the ROM
+            // frame (docs/regression-m403).
+            draw_text_small(fb, 165, 122, "PP", MENU_INK, MENU_INK_SHADOW);
             draw_text_shadow_ls(
                 fb,
-                168,
-                122,
-                &format!("PP    {}/{}", pp, max_pp),
+                196,
+                119,
+                &format!("{:>2}/{:<2}", pp, max_pp),
                 MENU_INK,
                 MENU_INK_SHADOW,
                 0,
             );
-            draw_text_shadow_ls(
+            draw_text_small(
                 fb,
-                168,
-                138,
+                165,
+                137,
                 &format!("TYPE/{}", type_name.trim_start_matches("TYPE_")),
                 MENU_INK,
                 MENU_INK_SHADOW,
-                0,
             );
         }
 
