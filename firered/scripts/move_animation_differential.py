@@ -62,6 +62,237 @@ def sprite_kind(template: str) -> str:
     return "particle"
 
 
+class PaletteFade:
+    """Port of the decomp's software palette-fade singleton
+    (palette.c BeginNormalPaletteFade / UpdateNormalPaletteFade)."""
+
+    def __init__(self, delay, start, target):
+        self.delta_y = 2
+        if delay < 0:
+            self.delta_y += -delay
+            delay = 0
+        self.delay = delay
+        self.delay_counter = delay
+        self.y = start
+        self.target = target
+        self.obj_toggle = False
+        self.finishing = False
+        self.finishing_counter = 0
+        self.active = True
+        self.update()  # Begin runs the first UpdatePaletteFade call
+
+    def update(self):
+        if not self.active:
+            return
+        if self.finishing:
+            if self.finishing_counter == 4:
+                self.active = False
+            else:
+                self.finishing_counter += 1
+            return
+        if not self.obj_toggle:
+            if self.delay_counter < self.delay:
+                self.delay_counter += 1
+                return
+            self.delay_counter = 0
+        self.obj_toggle = not self.obj_toggle
+        if not self.obj_toggle:
+            if self.y == self.target:
+                self.finishing = True
+            elif self.y < self.target:
+                self.y = min(self.y + self.delta_y, self.target)
+            else:
+                self.y = max(self.y - self.delta_y, self.target)
+
+
+def sprite_step(m, fade_active):
+    """One sprite-callback step; returns False when DestroyAnimSprite fired.
+    Machine forms mirror move_anim.rs SpriteMachine."""
+    k = m[0]
+    if k == "count":
+        if m[1] > 0:
+            m[1] -= 1
+            return True
+        return False
+    if k == "lunge":
+        if m[2] > 0:
+            m[2] -= 1
+            return True
+        if not m[3]:
+            m[3] = True
+            m[2] = m[1]
+            return True
+        return False
+    if k == "fixed":
+        m[2] += 1
+        return m[2] < m[1]
+    if k == "confetti":
+        m[1] += 1
+        return m[1] < 31
+    if k == "fadebound":
+        return fade_active
+    if k == "cmplx":
+        if m[1] > 0:
+            m[1] -= 1
+            return True
+        if m[2] > 0:
+            m[2] -= 1
+            m[1] = m[3]
+            return True
+        return fade_active
+    raise AssertionError(f"unknown sprite machine {k}")
+
+
+def task_step(m, fade):
+    """One task run; returns False when DestroyAnimVisualTask fired."""
+    k = m[0]
+    if k == "shake":
+        sh = m[1]
+        if sh["phase"] == 0:
+            sh["on"] = not sh["on"]
+            sh["phase"] = sh["interval"]
+            sh["repeats"] -= 1
+            return sh["repeats"] > 0
+        sh["phase"] -= 1
+        return True
+    if k == "fixed":
+        m[2] += 1
+        return m[2] < m[1]
+    if k == "colorcycle":
+        f = fade[0]
+        if f is not None and f.active:
+            return True
+        if m[1] == 0:
+            return False
+        s, t = (m[4], m[3]) if m[2] else (m[3], m[4])
+        if m[1] == 1:
+            t = 0
+        fade[0] = PaletteFade(m[5], s, t)
+        m[2] = not m[2]
+        m[1] -= 1
+        return True
+    raise AssertionError(f"unknown task machine {k}")
+
+
+def sprite_machine(fade, template, argv):
+    """Sprite destroy-decision machine by decomp template callback
+    (mirror of move_anim.rs sprite_machine)."""
+    def arg(i):
+        return argv[i] if i < len(argv) else 0
+
+    if template in ("gBasicHitSplatSpriteTemplate", "gWaterHitSplatSpriteTemplate"):
+        return ["fixed", 8, 0]
+    if template == "gFlashingHitSplatSpriteTemplate":
+        return ["fixed", 13, 0]
+    if template == "gSimplePaletteBlendSpriteTemplate":
+        if fade[0] is None:
+            fade[0] = PaletteFade(arg(1), arg(2), arg(3))
+        return ["fadebound"]
+    if template == "gComplexPaletteBlendSpriteTemplate":
+        return ["cmplx", arg(1), arg(2), arg(1)]
+    if template == "gFlatterConfettiSpriteTemplate":
+        return ["confetti", 0]
+    if template in ("gFistFootSpriteTemplate", "gElectricitySpriteTemplate"):
+        return ["count", arg(2)]
+    if template in ("gSandAttackDirtSpriteTemplate", "gMudSlapMudSpriteTemplate",
+                    "gTealAlertSpriteTemplate", "gWeatherBallDownSpriteTemplate"):
+        m = ["count", arg(2)]
+        sprite_step(m, False)  # init chains the first step
+        return m
+    if template == "gBlackSmokeSpriteTemplate":
+        return ["count", arg(4)]
+    if template in ("gFireSpreadSpriteTemplate", "gSlideMonToOffsetSpriteTemplate"):
+        return ["count", arg(4)]
+    if template == "gSlideMonToOriginalPosSpriteTemplate":
+        return ["count", arg(2)]
+    if template in ("gHorizontalLungeSpriteTemplate", "gVerticalDipSpriteTemplate"):
+        return ["lunge", arg(0), arg(0), False]
+    if template == "gRedHeartBurstSpriteTemplate":
+        return ["fixed", 41, 0]
+    if template == "gHealingBlueStarSpriteTemplate":
+        return ["fixed", 22, 0]
+    if template in ("gExplosionSpriteTemplate", "gScratchSpriteTemplate",
+                    "gToxicBubbleSpriteTemplate"):
+        return ["fixed", 21, 0]
+    if template == "gOctazookaSmokeSpriteTemplate":
+        return ["fixed", 16, 0]
+    if template == "gBellSpriteTemplate":
+        return ["fixed", 106, 0]
+    if template == "gOpeningEyeSpriteTemplate":
+        return ["fixed", 89, 0]
+    if template == "gEclipsingOrbSpriteTemplate":
+        return ["fixed", 43, 0]
+    if template in ("gIceCrystalHitLargeSpriteTemplate", "gIceCrystalHitSmallSpriteTemplate",
+                    "gAngerMarkSpriteTemplate"):
+        return ["fixed", 17, 0]
+    if template == "gPoisonBubbleSpriteTemplate":
+        return ["fixed", 21, 0]
+    if template in ("gLusterPurgeCircleSpriteTemplate", "gPsychUpSpiralSpriteTemplate"):
+        return ["fixed", 121, 0]
+    if template in ("gThinRingExpandingSpriteTemplate", "gThinRingShrinkingSpriteTemplate"):
+        return ["fixed", 61, 0]
+    return ["fixed", sprite_lifetime(template), 0]
+
+
+def task_machine(fade, name, argv):
+    """Visual-task machine by decomp task function (mirror of
+    move_anim.rs cmd_createvisualtask). Returns (machine, lifetime)."""
+    def arg(i):
+        return argv[i] if i < len(argv) else 0
+
+    if name.startswith("AnimTask_ShakeMon") or name in (
+        "AnimTask_HorizontalShake", "AnimTask_ShakeMonInPlace"
+    ):
+        repeats = max(arg(3), 0)
+        interval = max(arg(4), 0)
+        sh = {"repeats": repeats, "interval": interval, "phase": interval, "on": True}
+        # the immediate func(taskId) call in the decomp init
+        if sh["phase"] == 0:
+            sh["on"] = not sh["on"]
+            sh["phase"] = sh["interval"]
+            sh["repeats"] -= 1
+        else:
+            sh["phase"] -= 1
+        return (["shake", sh], 1 + repeats * (interval + 1))
+    if name.startswith("AnimTask_BlendColorCycle"):
+        cycles = max(arg(2), 0)
+        if fade[0] is None or not fade[0].active:
+            fade[0] = PaletteFade(arg(1), 0, arg(4))
+        return (["colorcycle", max(cycles - 1, 0), True, arg(3), arg(4), arg(1)], 0)
+    if name == "AnimTask_BlendBattleAnimPal":
+        delay = max(arg(1), 0)
+        steps = max(abs(arg(3) - arg(2)), 0)
+        total = max(arg(1), 0) + steps * (delay + 1)
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_ScaleMonAndRestore":
+        steps = max(arg(2), 0)
+        return (["fixed", 2 * steps + 1, 0], 2 * steps + 1)
+    if name == "AnimTask_SwayMon":
+        speed = max(arg(2), 1)
+        cycles = max(arg(3), 0)
+        total = cycles * 32768 // speed + 1
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_RotateMonSpriteToSide":
+        legs = 2 if arg(3) == 2 else 1
+        total = max(arg(0), 0) * legs + 1
+        return (["fixed", total, 0], total)
+    if name.startswith("AnimTask_TranslateMonElliptical"):
+        period = 1 << max(0, min(arg(4), 5))
+        laps = max(arg(3), 0)
+        total = max(laps * max(256 // period, 1) - 1, 0)
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_BlendMonInAndOut":
+        reps = max(arg(4), 0)
+        steps = max(arg(2), 0)
+        per = max(arg(3), 0) + 1
+        total = 2 * steps * per * reps + 1
+        return (["fixed", total, 0], total)
+    if name in ("AnimTask_SetPsychicBackground", "AnimTask_StartSlidingBg",
+                "AnimTask_IsTargetPlayerSide", "AnimTask_IsContest"):
+        return (None, 0)  # self-destroying: never queued
+    return (["fixed", DEFAULT_SPRITE_LIFETIME, 0], DEFAULT_SPRITE_LIFETIME)
+
+
 class PyInterpreter:
     """Independent re-computation of the move_anim.rs scheduling math."""
 
@@ -77,56 +308,47 @@ class PyInterpreter:
         callback = "run"
         active = True
         frame = 0
-        visual_tasks = []  # dicts: {lifetime, age, shake or None}
-        sprites = []       # dicts: {lifetime, age}
+        sprites = []       # [machine, kind, side, template]
+        visual_tasks = []  # [machine, lifetime_estimate]
         sound_tasks = []   # dicts: {next, interval, remaining}
         sfx = []
         cur_tag = 0
         bargs = [0] * 16   # gBattleAnimArgs
+        fade = [None]      # gPaletteFade singleton
+        bg_fade = [None]   # Task_FadeToBg {out_done, in_done}
 
         def jump(name):
-            nonlocal entry_name, stream, pc
+            nonlocal entry_name, stream, pc, active
             if name in self.labels:
                 entry_name = name
                 stream = self.labels[name]
                 pc = 0
             else:
-                nonlocal active
                 active = False
 
         def tick_tasks():
-            nonlocal visual_tasks, sprites, sound_tasks, sfx
+            nonlocal sprites, visual_tasks, sound_tasks, sfx
+            if fade[0] is not None:
+                fade[0].update()
+            fade_active = fade[0] is not None and fade[0].active
+            sprites = [s for s in sprites if sprite_step(s[0], fade_active)]
+            keep = []
             for t in visual_tasks:
-                if t["shake"] is not None:
-                    sh = t["shake"]
-                    if t["age"] < t["lifetime"]:
-                        if sh["phase"] == 0:
-                            sh["on"] = not sh["on"]
-                            sh["phase"] = sh["interval"]
-                            sh["repeats"] -= 1
-                            if sh["repeats"] <= 0:
-                                t["age"] = t["lifetime"]
-                        else:
-                            sh["phase"] -= 1
-                t["age"] += 1
-            visual_tasks = [t for t in visual_tasks if t["age"] < t["lifetime"]]
-            for sp in sprites:
-                sp["age"] += 1
-            sprites = [s for s in sprites if s["age"] < s["lifetime"]]
-            due = []
+                if task_step(t[0], fade):
+                    keep.append(t)
+                elif t[0][0] == "shake":
+                    pass
+            visual_tasks = keep
             for st in sound_tasks:
                 if st["remaining"] > 0 and st["next"] <= frame:
-                    due.append((st["next"], st["song"], st["pan"]))
+                    sfx.append((st["next"], st["song"], st["pan"]))
                     st["remaining"] -= 1
                     st["next"] += st["interval"]
-            sfx.extend(due)
             sound_tasks = [s for s in sound_tasks if s["remaining"] > 0]
 
         def exec_one():
             nonlocal pc, wait, callback, active, cur_tag
             if pc >= len(stream):
-                # Ran off the end without `end` — mirror move_anim.rs and
-                # stop the playback instead of looping forever.
                 active = False
                 return
             cmd = stream[pc]
@@ -144,49 +366,45 @@ class PyInterpreter:
             elif op == "unloadspritegfx":
                 pc += 1
             elif op == "createsprite":
+                # stream layout (asm/macros/battle_anim_script.inc):
+                # [op, template, anim_battler, subpriority_offset, a0, ...]
                 template = args[0]
-                flags = args[1]
+                side = num(args[1])
                 argv = [num(v) for v in args[3:]]
-                sprites.append({"lifetime": sprite_lifetime(template), "age": 0,
-                                "kind": sprite_kind(template), "side": num(flags) & 0x80,
-                                "tag": cur_tag})
+                machine = sprite_machine(fade, template, argv)
+                sprites.append([machine, sprite_kind(template), side, template])
                 for i, v in enumerate(argv[:16]):
                     bargs[i] = v
                 pc += 1
             elif op == "createvisualtask":
                 name = args[0]
                 argv = [num(v) for v in args[2:]]
-                if name.startswith("AnimTask_ShakeMon") or name in (
-                    "AnimTask_HorizontalShake", "AnimTask_ShakeMonInPlace"
-                ):
-                    repeats = max(argv[3] if len(argv) > 3 else 0, 0)
-                    interval = max(argv[4] if len(argv) > 4 else 0, 0)
-                    # Port of ShakeMon::new + its immediate step() (Rust):
-                    # offset starts ON; the init call burns one phase tick.
-                    sh = {"repeats": repeats, "interval": interval,
-                          "phase": interval, "on": True}
-                    if sh["phase"] == 0:
-                        sh["on"] = not sh["on"]
-                        sh["phase"] = sh["interval"]
-                        sh["repeats"] -= 1
-                    else:
-                        sh["phase"] -= 1
-                    visual_tasks.append({"lifetime": 1 + repeats * (interval + 1),
-                                         "age": 0, "shake": sh, "done": False})
-                elif name.startswith("AnimTask_Blend"):
-                    visual_tasks.append({"lifetime": BLEND_LIFETIME, "age": 0,
-                                         "shake": None, "done": False})
-                else:
-                    visual_tasks.append({"lifetime": DEFAULT_SPRITE_LIFETIME, "age": 0,
-                                         "shake": None, "done": False})
+                machine, _life = task_machine(fade, name, argv)
+                if machine is not None:
+                    visual_tasks.append([machine, 0])
                 pc += 1
             elif op == "delay":
                 n = args[0]
                 wait = -1 if n == 0 else n
                 callback = "wait"
                 pc += 1
-            elif op in ("waitforvisualfinish", "waitbgfadeout", "waitbgfadein"):
+            elif op == "waitforvisualfinish":
                 if not visual_tasks and not sprites:
+                    pc += 1
+                    wait = 0
+                else:
+                    wait = 1
+            elif op == "waitbgfadeout":
+                b = bg_fade[0]
+                if b is None or frame >= b["out_done"]:
+                    pc += 1
+                    wait = 0
+                else:
+                    wait = 1
+            elif op == "waitbgfadein":
+                b = bg_fade[0]
+                if b is None or frame >= b["in_done"]:
+                    bg_fade[0] = None
                     pc += 1
                     wait = 0
                 else:
@@ -209,13 +427,9 @@ class PyInterpreter:
                 sound_tasks.append({"next": frame + max(args[2], 0) + 1, "interval": 0,
                                     "remaining": 1, "song": args[0], "pan": args[1]})
                 pc += 1
-            elif op == "fadetobg" or op == "fadetobgfromset":
-                visual_tasks.append({"lifetime": BG_FADE_LIFETIME, "age": 0,
-                                     "shake": None, "done": False})
-                pc += 1
-            elif op == "restorebg":
-                visual_tasks.append({"lifetime": BG_FADE_LIFETIME, "age": 0,
-                                     "shake": None, "done": False})
+            elif op in ("fadetobg", "fadetobgfromset", "restorebg"):
+                # Task_FadeToBg is outside gAnimVisualTaskCount.
+                bg_fade[0] = {"out_done": frame + 18, "in_done": frame + 36}
                 pc += 1
             elif op == "call":
                 stack.append((entry_name, pc + 1))
@@ -278,15 +492,11 @@ class PyInterpreter:
                 else:
                     wait -= 1
             else:
-                # RunAnimScriptCommand is a do-while: at least one command
-                # executes every Run frame (this is what lets
-                # waitforvisualfinish re-poll while wait == 1).
                 while True:
                     exec_one()
                     if wait != 0 or not active:
                         break
         return frame, sorted(sfx)
-
 
 def layer1_cross_check(db, audit, verbose):
     """Independent Python re-computation vs the Rust interpreter audit."""

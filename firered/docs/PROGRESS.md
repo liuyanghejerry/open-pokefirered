@@ -5846,3 +5846,40 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       确认 [迈步姿态×8 滑动][并腿姿态×8 滑动]——附注：capture_frame 在
       StepFrames 驱动下渲染滞后帧、ImageChops.getbbox 对含透明像素的
       RGBA 差分不可靠，逐像素比对才可信
+
+## 里程碑（第三百六十六轮：招式动画语义修复 + 真机状态量测）
+
+- [x] 366. 拆除 M365 每招 delay 校准 hack，按 decomp 移植真实生命期——
+      用游戏自身状态（gAnimScriptActive @ 0x02037EE1）替代饱和的像素
+      差分做真机对照
+  - [x] 勘误：v5r/v6 的 rom_net（120 帧像素差分窗口）尾部饱和，280 招
+      挤在 89~117（PSYCHO_BOOST 记 39 帧），"收敛 58%"实为拟合测量
+      垃圾常数；校准表（ratio 0.3~3.0）删除，Layer-1 自测恢复
+  - [x] 量化定位：356 招计划时长 92% 是 waitforvisualfinish/end 轮询
+      帧（等猜的生命期），delay 数学只占零头——移植头部阻塞者：
+      调色板淡变单例（BeginNormalPaletteFade/UpdateNormalPaletteFade
+      全语义：deltaY=2、BG/OBJ 双趟、5 帧收尾）、Task_FadeToBg 不进
+      gAnimVisualTaskCount（不阻塞 waitforvisualfinish/end，只有
+      waitbgfadeout/in 轮询）、WaitAnimForDuration/
+      StartAnimLinearTranslation/TranslateSpriteLinear* 倒计时家族、
+      Lunge/Dip 双腿、FlatterConfetti 31、ParticleBurst 41、
+      AnimSpriteOnMonPos 动画表时长族、affine 结束族、
+      BlendBattleAnimPal/ScaleMonAndRestore/SwayMon/RotateMon/
+      TranslateMonElliptical/BlendMonInAndOut 参数公式、
+      即时销毁任务（SetPsychicBackground/StartSlidingBg/IsTargetPlayer
+      Side/IsContest）不入队
+  - [x] createsprite 操作数布局勘误（battle_anim_script.inc 宏签名）：
+      [op, template, anim_battler, subpriority_offset, a0...]——旧模型
+      flags=arg(1)&0x80 永不成立，目标侧 sprite 全锚错边（渲染层），
+      改按 operand1 取 side；argv 索引维持 operand3
+  - [x] 真机量测新工具：tools/mgba/anim_window_poll.lua（EWRAM 扫描
+      定位 gAnimScriptActive，邻域证实 EE2=gAnimVisualTaskCount）、
+      anim_len_measure.lua / anim_len_top50.lua（逐帧状态窗口量测）。
+      14 招精测 14/14 落 ±45 内（SE 收尾等待 ≤90 未建模）、9 招 ±10 内；
+      top50 48/50 量到，中位差 +16；FIRE_PUNCH plan 289→89（ROM 98，
+      此前把 FireSpread 的 args[4]=176 当倒计时，实为 40）
+  - [x] 残差挂账：SE 收尾正偏、战斗上下文分支（turn/天气/隐匿）、
+      复杂机器（MetallicShine/Minimize/Withdraw/AcidArmor/SurfWave）
+      仍 fallback——docs/audits/2026-09-13/move-anim-semantics/ 全表
+  - [x] 三层差分全 PASS（Layer-1 恢复 356 招逐帧一致）、487+132 测试
+      全绿（+6 机器测试）、内容回归 6/6、--move-anim 渲染 sanity
