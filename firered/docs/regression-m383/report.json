@@ -1,0 +1,65 @@
+{
+  "scenes": [
+    "bedroom",
+    "battle_oaks_lab_rival"
+  ],
+  "started": "2026-09-14 02:40:38",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=20207 wait 300",
+      "f=20208 shot /tmp/m383-vo2/shots/setup_battle_oaks_lab_rival.png",
+      "f=20208 save /tmp/m383-vo2/states/battle_oaks_lab_rival.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "battle_oaks_lab_rival": {
+      "diff_pixels": 4258,
+      "diff_pct": 11.0885,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        16,
+        21,
+        238,
+        158
+      ],
+      "rom_stability_diff_pixels": 0,
+      "verdict": "needs_review"
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 21.0
+}

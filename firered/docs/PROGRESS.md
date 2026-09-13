@@ -6431,3 +6431,24 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   - [x] 证据 docs/regression-m382/（ROM/我方战斗帧、字体对照、报告）
   - [ ] 遗留：血条框文本的**精确槽位微调**（我方昵称比 ROM 宽 ~18px，待查是字距
       还是槽位起点差异）；性别符号（`FONT_MALE/FONT_FEMALE` 控制码）
+
+## 里程碑（第三百八十三轮：战斗屏文本槽位对齐——差距 12.62% → 11.09%）
+
+- [x] 383. 按 ROM 帧逐元素量测并校正战斗文本槽位与字体归属
+  - [x] **字体归属勘误**（对照 `sBattleTextColors`，`battle_message.c:2402+`）：
+    - 消息框 = **FONT_NORMAL**（`[B_WIN_MSG].fontId`），不是小字体；文本原点 =
+      窗口 + (2,2) = **(10, 122)**，两行相隔 16 ✓
+    - 行动菜单四项 = **FONT_NORMAL_COPY_1**（同 `latin_normal.latfont`、另一张宽度表
+      `sFontNormalCopy1LatinGlyphWidths`，已一并提取），槽位实测 **x 135 / 192、y 122 / 139**
+    - 血条框三处（昵称/等级/HP 数字）= **FONT_SMALL** ✓（上一轮已切）
+  - [x] **等级文本勘误**：原作 `UpdateLvlInHealthbox` 打印的是 `"{LV_2}"+数字`
+    整串（"Lv" 并非美术自带）→ 改为 `format!("Lv{}", level)`，起点按原作三位数
+    字段 `x = slot + 5*(3-len)`：敌 76 / 我 198
+  - [x] 逐元素量测（ROM 帧 vs 我方帧，5bit 量化同色判定）后校正：敌昵称 y 17、
+    我昵称 y 76、HP 数字 y 94；等级与他人对齐后
+  - [x] **视觉 oracle 同场景复测**：12.6172% → **11.0885%（4258px）**；分区
+    敌框 11.5%→**4.3%**、我框 33.5%→**27.4%**、消息框 15.8%→**13.4%**、
+    上半屏（背景+精灵）**5.1%**；bedroom/house 仍 0px、校准 3/3
+  - [x] 回归：cargo test 522+150 全绿；内容回归 11/11；playthrough m01–m05；
+    `verify_battle_art.py` 0 diffs（含新提取的 copy-1 宽度表）
+  - [x] 证据 docs/regression-m383/
