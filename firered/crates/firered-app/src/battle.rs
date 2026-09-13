@@ -6776,6 +6776,20 @@ impl Battle {
             let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
             let hp_x = 222 - hp_text.len() as i32 * 6;
             draw_text_shadow(fb, hp_x, 94, &hp_text, ink, ink_shadow);
+            // EXP bar: art rows 32..40 -> screen y 104, x 158..222 (64 px).
+            // fill = (exp - expForLevel(level)) / (expForLevel(level+1) - ...)
+            // (UpdateHealthboxAttribute, battle_interface.c:1806-1812).
+            let growth = firered_data::Growth::load();
+            let level = self.player.level;
+            if level < 100 {
+                let base = growth.exp_for_level(&self.player.species, level);
+                let next = growth.exp_for_level(&self.player.species, level + 1);
+                if next > base {
+                    let frac = (self.player.exp.saturating_sub(base)) as f32 / (next - base) as f32;
+                    let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
+                    draw_exp_bar(fb, 158, 104, 64, filled);
+                }
+            }
         }
 
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
@@ -6992,6 +7006,31 @@ pub(crate) fn draw_hp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, hp: u16,
                     (y + py) as u32,
                     Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
                 );
+            }
+        }
+    }
+}
+
+/// The player's EXP bar (singles only): 64 px = 8 tiles of the `exp_bar`
+/// element, each tile the segment filled k pixels from the left
+/// (B_EXPBAR_NUM_TILES, UpdateHealthboxAttribute's HEALTHBOX_EXP_BAR).
+pub(crate) fn draw_exp_bar(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, filled_px: i32) {
+    let Some(element) = firered_data::battle_bg::element("exp_bar") else { return };
+    let tiles = (w / 8).max(1);
+    for t in 0..tiles {
+        let fill = (filled_px - t * 8).clamp(0, 8) as usize;
+        let tile = element.tile(fill.min(element.tiles() - 1));
+        for py in 0..8i32 {
+            for px in 0..8i32 {
+                let i = ((py * 8 + px) as usize) * 4;
+                if tile[i + 3] == 0 {
+                    continue;
+                }
+                let dx = x + t * 8 + px;
+                let dy = y + py;
+                if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
+                    fb.set_pixel(dx as u32, dy as u32, Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
+                }
             }
         }
     }
@@ -12853,6 +12892,57 @@ mod tests {
         assert!(
             (1..3).contains(&filled_tiles),
             "10% HP fills one or two of the six tiles ({filled_tiles})"
+        );
+    }
+
+    /// M381: the player's healthbox carries the ROM's EXP strip — frame y
+    /// 104, x 158..222, filled from the level's experience range.
+    #[test]
+    fn player_exp_bar_follows_the_level_range() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let growth = firered_data::Growth::load();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        let element = firered_data::battle_bg::element("exp_bar").unwrap();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        // Count the element's own fill colour (the art's baked frame is
+        // opaque everywhere, so "non-black" would not tell the fill apart).
+        let full = element.tile(8);
+        let mid = (3 * 8) * 4;
+        let fill = [full[mid], full[mid + 1], full[mid + 2]];
+        let count = |fb: &FrameBuffer| {
+            let mut n = 0;
+            for y in 104..112 {
+                for x in 158..222 {
+                    let i = (y * SCREEN_W + x) as usize * 4;
+                    if fb.data[i..i + 3] == fill {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        // A freshly built mon sits at the bottom of its level (exp = the
+        // level's entry point) -> at most a sliver of bar.
+        b.draw(&mut fb);
+        let at_level_start = count(&fb);
+        // Halfway to the next level fills about half the strip.
+        let base = growth.exp_for_level(&b.player.species, b.player.level);
+        let next = growth.exp_for_level(&b.player.species, b.player.level + 1);
+        b.player.exp = base + (next - base) / 2;
+        let mut fb2 = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        b.draw(&mut fb2);
+        let halfway = count(&fb2);
+        assert!(
+            halfway > at_level_start + 40,
+            "halfway exp draws more bar ({halfway} vs {at_level_start})"
         );
     }
 

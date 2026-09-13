@@ -187,7 +187,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 | 训练家立绘 | 148（`gTrainerFrontPicTable` 全表，146 个源文件） | **148（M379）**（训练家战 Intro 画在敌方位） |
 | 道具图标 | 215 | **0**（背包/商店是文字列表） |
 | 战斗背景 | 20 张屏幕（11 套图 + 12 种调色板） | **20（M379）**（`BattleSetup_GetTerrainId` 全规则） |
-| 战斗界面 | 45 | **10 条元素 + 文本框框体 + 阴影（M380）**（HP 条三色九档、EXP 条、五种状态徽章、BG0 框体、脚下阴影；HP 框美术与球数/数字仍程序化） |
+| 战斗界面 | 45 | **2 张 HP 框美术 + 10 条元素 + 文本框框体 + 阴影（M380/M381）**（真 HP 框按原作 128 宽布局与文本槽位、HP 条三色九档、五种状态徽章、BG0 框体、脚下阴影；EXP 条与球数未接） |
 | UI 框体 | 60+ | **0**（文本框/菜单/名牌/训练家卡/区域图全程序化） |
 | 天气 | 9 | **0** |
 | 开场/大木演讲 | 33 | **0**（纯色舞台） |
@@ -199,7 +199,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 M379/M380 之后战斗视觉的已知缺口：
 
 1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
-2. **HP 框美术**（`healthbox_singles_{opponent,player}.png`：128×32 / 128×64 的圆角盒子 + "Lv" 标签 + EXP 标签）未接——本项目仍是 100 像素宽的程序化面板（配色与文字色已按 `healthbox.pal` 对齐）；接真图需要按原作 128 宽的布局重排面板与文字槽位。EXP 条、球数、HP 数字（`gInterfaceGfx_HPNumbers`）同理；
+2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`，本项目用拉丁字体数字）；
 3. **战斗精灵锚点与原作有偏差**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调，本项目用左上角常量（敌 `(168,12)`、我 `(32,86)`）；敌人立绘沿用同一锚点；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
