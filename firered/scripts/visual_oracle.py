@@ -20,6 +20,8 @@ Scenes (stable, NPC-free):
       press START once). The ROM's frame is the blue standard window scrolled
       to BAG with the bag description in the message box; ours is still the
       placeholder list, so this scene is the work order for the field menus.
+  bag_open  the BAG page, opened from that same menu (START then A: the
+      savestate's cursor already sits on BAG, ours walks down to it).
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -48,7 +50,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "menu_start"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "menu_start", "bag_open"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -306,10 +308,28 @@ def rom_menu_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_bag_scene_lines(state, png, png_stability):
+    """Bag scene: the bedroom savestate with the BAG page open (the savestate's
+    start-menu cursor already sits on BAG, so START then A gets there)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold START 4", "wait 90",
+        "hold A 4", "wait 120",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
-    if scene == "menu_start":
+    if scene == "bag_open":
+        run_rom_script(work, rom_bag_scene_lines(
+            work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "menu_start":
         # The menu opens on the bedroom savestate (no extra setup state).
         run_rom_script(work, rom_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
@@ -335,8 +355,10 @@ def rust_scenes(work, shots, scenes):
     pngs = {}
     g = Game(save_path=work / "ours.json")
     try:
+        booted = False
         if "bedroom" in scenes:
             m01_boot(g)
+            booted = True
             require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 6),
                     f"rust intro end {g.pos()}")
             g.d.press("down")
@@ -391,8 +413,9 @@ def rust_scenes(work, shots, scenes):
             # The ROM side reloads the bedroom savestate, so ours has to stand
             # on the same tile whatever the earlier scenes left behind (the
             # shared drive walks outside and into the rival battle).
-            if "bedroom" not in scenes:
+            if not booted:
                 m01_boot(g)
+                booted = True
             g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
             g.step(30)
             g.d.press("start")
@@ -410,6 +433,32 @@ def rust_scenes(work, shots, scenes):
             png = shots / "ours_menu_start.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["menu_start"] = png
+        if "bag_open" in scenes:
+            # Self-sufficient like menu_start: whatever the earlier scenes left
+            # (an open menu, a closed one, a battle), stand in the bedroom and
+            # walk the cursor from the top.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            # The START cursor starts on POKéDEX; BAG is the third row.
+            for _ in range(7):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(2):
+                g.d.press("down")
+                g.step(10)
+            g.d.press("a")
+            # The bag page shares the debug state's "menu" mode, so there is no
+            # condition to wait on beyond letting it draw (like the ROM drive).
+            g.step(60)
+            png = shots / "ours_bag_open.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["bag_open"] = png
         if "battle_oaks_lab_rival" in scenes:
             # Same logical state as the ROM's savestate, built from the
             # documented setup injection (warp + give_pokemon + the flag the
@@ -503,6 +552,10 @@ def main():
     require(ROM_SRC.exists(), f"missing ROM {ROM_SRC}")
 
     scenes = [s for s in args.scenes.split(",") if s]
+    # The calibration replays the bedroom scene on both sides (ROM self-compare,
+    # Rust self-compare, injected-patch detection), so its frame has to be in
+    # the set — say so instead of dying with a KeyError later.
+    require("bedroom" in scenes, "--scenes must include bedroom (calibration)")
     for s in scenes:
         require(s in SCENES, f"unknown scene {s}")
 
