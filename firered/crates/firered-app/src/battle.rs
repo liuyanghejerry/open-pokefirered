@@ -6697,14 +6697,16 @@ impl Battle {
         draw_text_small(fb, 20, 17, &foe_label, ink, ink_shadow);
         if let Some(code) = gender_symbol(&self.enemy) {
             let w = firered_data::SmallFont::text_width(&foe_label);
-            draw_gender_symbol(fb, 21 + w, 21, code == CHAR_MALE, ink, ink_shadow);
+            draw_glyph_small(fb, 20 + w, 17, code, gender_ink(code), ink_shadow);
         }
-        // Level: the ROM prints "{LV_2}" + digits into a three-digit field at
-        // window x = 5*(3-digits) (UpdateLvlInHealthbox, battle_interface.c:
-        // 763-770); the field's slot is art 64..88 -> screen 76..100, and the
-        // ink starts at its left edge (ROM frame: x 86 for one digit).
-        let lv = format!("Lv{}", self.enemy.level);
-        draw_text_small(fb, 76 + 5 * (3 - lv.len() as i32), 17, &lv, ink, ink_shadow);
+        // Level: `UpdateLvlInHealthbox` prints "{LV_2}" — one 8-px ligature
+        // glyph (small-font code 0x105) — followed by the digits, the pair
+        // right-aligned in the 24-px field at art 64..88 -> screen 76..100 by
+        // x = 5*(3-digits) (battle_interface.c:763-770).
+        let lv = self.enemy.level.to_string();
+        let lv_x = 76 + 5 * (3 - lv.len() as i32);
+        draw_glyph_small(fb, lv_x, 17, CHAR_LV_2, ink, ink_shadow);
+        draw_text_small(fb, lv_x + 8, 17, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
             draw_status_badge(fb, 20, 30, &self.enemy_status);
@@ -6767,16 +6769,18 @@ impl Battle {
                 PLAYER_BOX.0 + player_shake_x + player_dash_x,
                 PLAYER_BOX.1,
             );
-            // Nickname slot 142..198 (ink rows 77..85), level digits after the
-            // baked "Lv" at 198..222.
+            // Nickname slot starts at 142 with the gender symbol appended to
+            // the same run, both on the ink row at y 76.
             draw_text_small(fb, 142, 76, &self.player.species, ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
                 let w = firered_data::SmallFont::text_width(&self.player.species);
-                draw_gender_symbol(fb, 143 + w, 80, code == CHAR_MALE, ink, ink_shadow);
+                draw_glyph_small(fb, 142 + w, 76, code, gender_ink(code), ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
-            let lv = format!("Lv{}", self.player.level);
-            draw_text_small(fb, 198 + 5 * (3 - lv.len() as i32), 76, &lv, ink, ink_shadow);
+            let lv = self.player.level.to_string();
+            let lv_x = 198 + 5 * (3 - lv.len() as i32);
+            draw_glyph_small(fb, lv_x, 76, CHAR_LV_2, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8, 76, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
                 draw_status_badge(fb, 142, 96, &self.player_status);
@@ -6790,13 +6794,21 @@ impl Battle {
             // sits 16 px to the left.
             draw_hp_bar(fb, 174, 89, 48, player_shown, self.player.max_hp);
             blit_element(fb, "hp_bar_hp_text", 158, 89);
-            // HP numbers strip (player-only): current HP right-aligned against
-            // the baked "/", max HP after it (art 56..96 -> 182..222).
-            // HP numbers strip: the ROM frame puts "cur/max" ink at rows
-            // 97..104, right-aligned against the baked "/" (x 191..219).
-            let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
-            let hp_x = 224 - hp_text.len() as i32 * 5;
-            draw_text_small(fb, hp_x, 94, &hp_text, ink, ink_shadow);
+            // HP numbers strip (player-only). `UpdateHpTextInHealthbox` prints
+            // the current HP as a three-char right-aligned field with the "/"
+            // appended (window x 4) and the max HP as its own three-char field
+            // (window x 0), then pastes them at different tile offsets — so the
+            // two sit 20 px apart rather than being one string: the ROM frame
+            // puts the fields at x 185 and 205, ink rows 97..104.
+            draw_text_small(fb, 185, 94, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
+            draw_text_small(
+                fb,
+                205,
+                94,
+                &format!("{:>3}", self.player.max_hp),
+                ink,
+                ink_shadow,
+            );
             // EXP bar: art rows 32..40 -> screen y 104, x 158..222 (64 px).
             // fill = (exp - expForLevel(level)) / (expForLevel(level+1) - ...)
             // (UpdateHealthboxAttribute, battle_interface.c:1806-1812).
@@ -6867,7 +6879,7 @@ impl Battle {
                     let row = (i / 2) as i32;
                     draw_text_shadow_ls(
                         fb,
-                        136 + col * 57,
+                        136 + col * 56,
                         122 + row * 16,
                         label,
                         MENU_INK,
@@ -6992,31 +7004,21 @@ pub(crate) fn draw_glyph_small(
 pub(crate) const CHAR_MALE: u16 = 0xB5;
 pub(crate) const CHAR_FEMALE: u16 = 0xB6;
 
-/// Draw the healthbox gender symbol (♂/♀) at (x, y).
-pub(crate) fn draw_gender_symbol(
-    fb: &mut FrameBuffer,
-    x: i32,
-    y: i32,
-    male: bool,
-    ink: Rgba,
-    shadow: Rgba,
-) {
-    use firered_data::font::GenderGlyph;
-    for gy in 0..16usize {
-        for gx in 0..16usize {
-            let c = match GenderGlyph::shade(male, gx, gy) {
-                1 => ink,
-                2 => shadow,
-                _ => continue,
-            };
-            let px = x + gx as i32;
-            let py = y + gy as i32;
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, c);
-            }
-        }
-    }
+/// The gender symbol's ink: the healthbox palette's gender slots — ♂ is the
+/// cyan-blue slot 11, ♀ the pink slot 10 (the nickname's `TEXT_DYNAMIC_COLOR_1`
+/// / `_2` in UpdateNickInHealthbox).
+pub(crate) fn gender_ink(code: u16) -> Rgba {
+    let slot = if code == CHAR_MALE {
+        firered_data::battle_bg::GENDER_MALE_SLOT
+    } else {
+        firered_data::battle_bg::GENDER_FEMALE_SLOT
+    };
+    let c = firered_data::battle_bg::healthbox_color(slot);
+    Rgba::new(c[0], c[1], c[2], 255)
 }
+
+/// `{LV_2}` (charmap.txt `F9 05`) — the small font's one-glyph "Lv" ligature.
+pub(crate) const CHAR_LV_2: u16 = 0x105;
 
 pub(crate) fn gender_symbol(mon: &firered_data::Mon) -> Option<u16> {
     // The ROM suppresses the symbol for a Nidoran-F/M whose nickname is the

@@ -459,30 +459,6 @@ def extract_font(ref: Path, out_root: Path) -> None:
     widths = bytes(int(x) for x in re.findall(r"\d+", seg))
     (fdir / "latin_widths.bin").write_bytes(widths)
 
-    # The gender symbols come from their own fonts: a text run switches to
-    # FONT_MALE / FONT_FEMALE for one glyph (CHAR_MALE 0xB5 / CHAR_FEMALE 0xB6,
-    # include/characters.h). Both sheets use latin_normal's 16x16 cell layout;
-    # only the one glyph is kept (2bpp, MSB-first, 64 B each).
-    genders = bytearray()
-    for name in ("latin_male", "latin_female"):
-        gimg = Image.open(ref / "graphics" / "fonts" / f"{name}.png")
-        if gimg.mode != "P":
-            raise ValueError(f"{name}.png: expected indexed PNG")
-        gpx = gimg.load()
-        code = 0xB5 if name == "latin_male" else 0xB6
-        row, col = code // 16, code % 16
-        for gy in range(16):
-            for half in range(2):
-                b0 = b1 = 0
-                for gx in range(4):
-                    v = gpx[col * 16 + half * 8 + gx, row * 16 + gy] & 3
-                    b0 |= v << ((3 - gx) * 2)
-                for gx in range(4, 8):
-                    v = gpx[col * 16 + half * 8 + gx, row * 16 + gy] & 3
-                    b1 |= v << ((7 - gx) * 2)
-                genders += bytes((b0, b1))
-    (fdir / "gender.bin").write_bytes(bytes(genders))
-
     # FONT_NORMAL_COPY_1: the same latin_normal glyphs with their own width
     # table (the battle action menu prints with it, sBattleTextColors
     # [B_WIN_ACTION_MENU].fontId).
@@ -928,7 +904,6 @@ def write_font_gen(gen_dir: Path, out_root: Path) -> None:
         *pairs,
         "];",
         f"pub const WIDTHS_COPY1: &[u8] = include_bytes!(\"{rel}/latin_widths_copy1.bin\");",
-        f"pub const GENDER_GLYPHS: &[u8] = include_bytes!(\"{rel}/gender.bin\");",
         f"pub const SMALL_GLYPHS: &[u8] = include_bytes!(\"{rel}/latin_small.bin\");",
         f"pub const SMALL_WIDTHS: &[u8] = include_bytes!(\"{rel}/small_widths.bin\");",
         "",
@@ -1849,7 +1824,9 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     # to be re-wrapped to the two 8-tile-wide halves the sprites show.
     hpal = jasc_pal_all(src / "healthbox.pal")
 
-    def compose_healthbox(png: str, sprite_w: int, sprite_h: int, sprites: int) -> bytes:
+    def compose_healthbox(
+        png: str, sprite_w: int, sprite_h: int, sprites: int, scratch: tuple = ()
+    ) -> bytes:
         img = Image.open(src / png)
         if img.mode != "P":
             raise ValueError(f"{png}: expected indexed PNG")
@@ -1869,15 +1846,45 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
                             dy = ly * TILE + y
                             o = (dy * w + dx) * 4
                             out[o : o + 4] = bytes((r, g, b, 255 if pi else 0))
+        # Tiles the game pastes rendered text over at runtime hold scratch art
+        # in the sheet and are never visible as graphics. TextIntoHealthboxObject
+        # writes the window's second row into the `width` tiles at `start + 8`
+        # (windowWidth tiles, 32 B each) and only the bottom three rows
+        # (bytes 20..31) of the `width` tiles at `start`; the fill comes from
+        # FillWindowPixelBuffer(winId, PIXEL_FILL(2)), so blank them to palette
+        # 2 — otherwise the sheet's leftover "Lv" shows through.
+        fill = hpal[2]
+        for start, width in scratch:
+            for j in range(width):
+                for tile, y0 in ((start + j, 5), (start + 8 + j, 0)):
+                    r = tile % (sprite_w * sprite_h)
+                    sp, lx, ly = tile // (sprite_w * sprite_h), r % sprite_w, r // sprite_w
+                    ox = sp * sprite_w * TILE + lx * TILE
+                    oy = ly * TILE
+                    for y in range(y0, TILE):
+                        for x in range(TILE):
+                            o = ((oy + y) * w + ox + x) * 4
+                            out[o : o + 4] = bytes((*fill, 255))
         return bytes(out)
 
-    # Opponent: 64 tiles = two 8x4-tile (64x32) sprites.
+    # Opponent: 64 tiles = two 8x4-tile (64x32) sprites. The nickname window
+    # starts at tile 1 (OBJ_VRAM0 + 0x20) and the level at tile 32
+    # (+ 0x400), 7 and 3 tiles wide (UpdateNickInHealthbox,
+    # UpdateLvlInHealthbox).
     (dest / "healthbox_opponent.bin").write_bytes(
-        compose_healthbox("healthbox_singles_opponent.png", 8, 4, 2)
+        compose_healthbox("healthbox_singles_opponent.png", 8, 4, 2, ((1, 7), (32, 3)))
     )
-    # Player: 128 tiles = two 8x8-tile (64x64) sprites.
+    # Player: 128 tiles = two 8x8-tile (64x64) sprites; nickname at tile 2
+    # (0x40), current HP at 23 (0x2E0) and 80 (0xA00), max HP at 82 (0xA40),
+    # level at 65 (0x820).
     (dest / "healthbox_player.bin").write_bytes(
-        compose_healthbox("healthbox_singles_player.png", 8, 8, 2)
+        compose_healthbox(
+            "healthbox_singles_player.png",
+            8,
+            8,
+            2,
+            ((2, 6), (23, 1), (65, 3), (80, 2), (82, 2)),
+        )
     )
 
     # ── enemy shadow + palette ──

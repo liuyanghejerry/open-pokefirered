@@ -199,7 +199,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 M379/M380 之后战斗视觉的已知缺口：
 
 1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
-2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`）。
+2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。✅ **字段机制已按原作重做（M388）**：等级 = 小字体合体字形 `{LV_2}`（0x105）+ `5*(3-位数)` 右对齐；性别 = 昵称 run 尾部的小字体 0xB5/0xB6（非 FONT_MALE/FEMALE）；HP 数字 = **两个独立的三位右对齐字段**（当前 HP 窗口 x=4 带 `/`，最大 HP x=0）。✅ **美术草稿格已按 `TextIntoHealthboxObject` 抹平**：原作运行时把渲染文字贴进 OAM VRAM 的固定 tile（昵称/HP/等级各一处），表里那些格子永远不可见，我们的合成器此前把它们当美术画了出来（屏上假 "Lv" 27px）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`）。
 
 **战斗文本字体缺口（下一刀，已做完侦察）**：真机战斗文本用 **FONT_SMALL**
 （`graphics/fonts/latin_small.png`，`maxLetterWidth 8 / maxLetterHeight 13`），
@@ -215,8 +215,12 @@ M379/M380 之后战斗视觉的已知缺口：
 - 现成参照物：decomp 仓库自带 `tools/gbagfx/gbagfx`（Mach-O 可直接跑），
   `./tools/gbagfx/gbagfx graphics/fonts/latin_small.png /tmp/x.latfont` 可产出
   ROM 构建用的字节流，作为提取器的黄金参照。
-- 性别符号同理：真机用 `FONT_MALE/FONT_FEMALE` 控制码（`FC 06 04/05`）临时切到
-  `graphics/fonts/latin_{male,female}.png`（各 226 个非空格），本项目尚未实现性别。
+- ✅ **性别符号不是 FONT_MALE/FONT_FEMALE**（M388 修正）：血条框的 ♂/♀ 是
+  **小字体自己的字形码 0xB5/0xB6**（`UpdateNickInHealthbox` 把 `CHAR_MALE`/
+  `CHAR_FEMALE` 直接接在昵称之后，同一条 run：`{DYNAMIC 0x00}昵称` +
+  `TEXT_DYNAMIC_COLOR_{2,1}` + 符号）。`FONT_MALE/FONT_FEMALE`（`FC 06 04/05`
+  切 `graphics/fonts/latin_{male,female}.png`，各 226 个非空格）是**另一套机制**，
+  用于 Oak 开场台词 / 商店等整段文本（`oak_speech.c`、`shop.c`），尚未实现。
 
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；

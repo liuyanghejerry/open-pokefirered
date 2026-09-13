@@ -126,38 +126,6 @@ impl SmallFont {
     }
 }
 
-/// The gender symbols, from their own fonts (`latin_male` / `latin_female`):
-/// a text run switches to FONT_MALE / FONT_FEMALE for one glyph
-/// (CHAR_MALE 0xB5 / CHAR_FEMALE 0xB6, UpdateNickInHealthbox).
-pub struct GenderGlyph;
-
-impl GenderGlyph {
-    /// Shade (0..3) of glyph pixel `(gx, gy)`; `male` picks ♂ over ♀.
-    pub fn shade(male: bool, gx: usize, gy: usize) -> u8 {
-        if gx >= GLYPH_W || gy >= GLYPH_H {
-            return 0;
-        }
-        let base = if male { 0 } else { GLYPH_H * BYTES_PER_ROW };
-        let off = base + gy * BYTES_PER_ROW + gx / 4;
-        let Some(&b) = crate::font_gen::GENDER_GLYPHS.get(off) else { return 0 };
-        (b >> ((3 - (gx % 4)) * 2)) & 3
-    }
-
-    /// The glyph's ink bounds (width, height).
-    pub fn ink_bounds(male: bool) -> (usize, usize) {
-        let (mut w, mut h) = (0, 0);
-        for gy in 0..GLYPH_H {
-            for gx in 0..GLYPH_W {
-                if Self::shade(male, gx, gy) != 0 {
-                    w = w.max(gx + 1);
-                    h = h.max(gy + 1);
-                }
-            }
-        }
-        (w, h)
-    }
-}
-
 /// A page of dialogue: raw text with the decomp's inline escapes
 /// (`\n` line break, `\p` paragraph/page break, `$` end).
 #[derive(Debug, Clone, PartialEq, Eq)]
