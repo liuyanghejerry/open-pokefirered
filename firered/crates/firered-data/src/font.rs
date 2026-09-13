@@ -31,6 +31,19 @@ impl LatinFont {
         ascii_to_code(b)
     }
 
+    /// Char lookup that also covers the charmap's non-ASCII glyphs (é, …).
+    pub fn code_char(c: char) -> Option<u16> {
+        if c.is_ascii() {
+            if let Some(code) = ascii_to_code(c as u8) {
+                return Some(code);
+            }
+        }
+        crate::font_gen::CHAR_TO_CODE
+            .iter()
+            .find(|(ch, _)| *ch == c)
+            .map(|(_, code)| *code)
+    }
+
     /// Shade (0..3) of glyph pixel `(gx, gy)` for `code`.
     pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
         if gx >= GLYPH_W || gy >= GLYPH_H {
@@ -104,6 +117,38 @@ impl SmallFont {
         for gy in 0..SMALL_GLYPH_H {
             for gx in 0..SMALL_GLYPH_W {
                 if Self::shade(code, gx, gy) != 0 {
+                    w = w.max(gx + 1);
+                    h = h.max(gy + 1);
+                }
+            }
+        }
+        (w, h)
+    }
+}
+
+/// The gender symbols, from their own fonts (`latin_male` / `latin_female`):
+/// a text run switches to FONT_MALE / FONT_FEMALE for one glyph
+/// (CHAR_MALE 0xB5 / CHAR_FEMALE 0xB6, UpdateNickInHealthbox).
+pub struct GenderGlyph;
+
+impl GenderGlyph {
+    /// Shade (0..3) of glyph pixel `(gx, gy)`; `male` picks ♂ over ♀.
+    pub fn shade(male: bool, gx: usize, gy: usize) -> u8 {
+        if gx >= GLYPH_W || gy >= GLYPH_H {
+            return 0;
+        }
+        let base = if male { 0 } else { GLYPH_H * BYTES_PER_ROW };
+        let off = base + gy * BYTES_PER_ROW + gx / 4;
+        let Some(&b) = crate::font_gen::GENDER_GLYPHS.get(off) else { return 0 };
+        (b >> ((3 - (gx % 4)) * 2)) & 3
+    }
+
+    /// The glyph's ink bounds (width, height).
+    pub fn ink_bounds(male: bool) -> (usize, usize) {
+        let (mut w, mut h) = (0, 0);
+        for gy in 0..GLYPH_H {
+            for gx in 0..GLYPH_W {
+                if Self::shade(male, gx, gy) != 0 {
                     w = w.max(gx + 1);
                     h = h.max(gy + 1);
                 }

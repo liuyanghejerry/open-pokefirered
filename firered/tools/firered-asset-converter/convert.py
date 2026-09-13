@@ -459,6 +459,30 @@ def extract_font(ref: Path, out_root: Path) -> None:
     widths = bytes(int(x) for x in re.findall(r"\d+", seg))
     (fdir / "latin_widths.bin").write_bytes(widths)
 
+    # The gender symbols come from their own fonts: a text run switches to
+    # FONT_MALE / FONT_FEMALE for one glyph (CHAR_MALE 0xB5 / CHAR_FEMALE 0xB6,
+    # include/characters.h). Both sheets use latin_normal's 16x16 cell layout;
+    # only the one glyph is kept (2bpp, MSB-first, 64 B each).
+    genders = bytearray()
+    for name in ("latin_male", "latin_female"):
+        gimg = Image.open(ref / "graphics" / "fonts" / f"{name}.png")
+        if gimg.mode != "P":
+            raise ValueError(f"{name}.png: expected indexed PNG")
+        gpx = gimg.load()
+        code = 0xB5 if name == "latin_male" else 0xB6
+        row, col = code // 16, code % 16
+        for gy in range(16):
+            for half in range(2):
+                b0 = b1 = 0
+                for gx in range(4):
+                    v = gpx[col * 16 + half * 8 + gx, row * 16 + gy] & 3
+                    b0 |= v << ((3 - gx) * 2)
+                for gx in range(4, 8):
+                    v = gpx[col * 16 + half * 8 + gx, row * 16 + gy] & 3
+                    b1 |= v << ((7 - gx) * 2)
+                genders += bytes((b0, b1))
+    (fdir / "gender.bin").write_bytes(bytes(genders))
+
     # FONT_NORMAL_COPY_1: the same latin_normal glyphs with their own width
     # table (the battle action menu prints with it, sBattleTextColors
     # [B_WIN_ACTION_MENU].fontId).
@@ -904,6 +928,7 @@ def write_font_gen(gen_dir: Path, out_root: Path) -> None:
         *pairs,
         "];",
         f"pub const WIDTHS_COPY1: &[u8] = include_bytes!(\"{rel}/latin_widths_copy1.bin\");",
+        f"pub const GENDER_GLYPHS: &[u8] = include_bytes!(\"{rel}/gender.bin\");",
         f"pub const SMALL_GLYPHS: &[u8] = include_bytes!(\"{rel}/latin_small.bin\");",
         f"pub const SMALL_WIDTHS: &[u8] = include_bytes!(\"{rel}/small_widths.bin\");",
         "",

@@ -6515,3 +6515,20 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
   - [x] 遗留：性别符号字形来自 `latin_{male,female}` 专用字体（本项目用 FONT_SMALL
       的 0xB5/0xB6，略宽 2-3px）；剩余 ~1000px 为菜单与我框的字形亚像素差
   - [x] 回归：cargo test 522+151；内容回归 11/11；playthrough m01–m05；证据 docs/regression-m386/
+
+## 里程碑（第三百八十七轮：战斗屏字形级收敛——差距 2.77% → **2.09%**）
+
+- [x] 387. 字形级收尾：光标颜色、菜单行距、é 与性别字形
+  - [x] **▶ 光标**：颜色是窗框深色 (41,49,49)（不是文本墨色），位置 x 128
+  - [x] **菜单两行间距 16px**（原按 17px），第二行整体对齐 ROM
+  - [x] **`draw_text_shadow_ls` 的 é 缺失**：该函数仍用 `LatinFont::code(ch as u8)`
+      （非 ASCII 直接丢字）→ 补 `LatinFont::code_char`（与 `SmallFont` 对称），
+      菜单 "POKéMON" 的 é 恢复（这正是上一轮菜单行剩余差额的主体）
+  - [x] **性别字形改用专用字库**：新增 `assets/font/gender.bin`（从
+      `latin_male`/`latin_female` 各取 CHAR_MALE/CHAR_FEMALE 那一个 16×16 2bpp
+      字形）+ `firered_data::GenderGlyph`；血条框昵称后的符号改用它绘制
+  - [x] 复测：2.7734% → 2.6875% → **2.0885%（802px）**；背景/精灵/消息框仍 0 差
+  - [x] 遗留：ROM 帧里 ♀ 的墨迹形态与两套候选字形都不完全吻合（最佳 34%）——
+      疑为 FONT_SMALL 下的字号缩放或另一处字形来源，留作后续；其余 ~700px 为
+      各文本行的 1px 级字形差
+  - [x] 回归：cargo test 522+151；内容回归 11/11；playthrough m01–m05；证据 docs/regression-m387/
