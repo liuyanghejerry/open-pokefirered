@@ -3,7 +3,37 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M364 招式效果/动画对齐——移植 open-pokered PR #78 机制）**：
+**当前状态（M416：战斗开场的原作还原 + visual oracle 八场景）**：
+346 个里程碑小节、416 轮迭代；本机测试 682 全绿（app 530 + data 152），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle 八场景。
+
+最近十轮（M407–M416）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
+
+1. 队伍球条（`CreatePartyStatusSummarySprites`：5px/帧托盘 + 10+7i 帧延迟的球、
+   32 帧混合淡出）；
+2. 血条框随"送出"滑入（`StartHealthboxSlideIn`：115px、5px/帧、23 帧），
+   开场期间框不在屏上；
+3. 行动菜单的 `DoBounceEffect(BOUNCE_HEALTHBOX/BOUNCE_MON, 7, 1)` 正弦浮动
+   （血条框与宝可梦同乘一条曲线，18 帧半周期）；
+4. Safari 专用血条框（`healthbox_safari.png` + 两条运行时文字）；
+5. 玩家背影图与敌方位立绘（各自的 battler 坐标 (48,48)/(144,8) +
+   `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入）；
+6. 开场文案与打字机（`sText_Trainer1WantsToBattle`，4 帧/字符 = OPTION 的 MID，
+   第一次 A 快进、第二次翻页）；
+7. "先立绘、后球条/消息"的两段式开场（`INTRO_LEAD_FRAMES`）。
+
+visual oracle（`scripts/visual_oracle.py`，独立于 cargo test 的像素级电池）：
+
+| 场景 | 差 |
+|---|---|
+| bedroom / house_1f / pallet_outdoor / battle_oaks_lab_rival / menu_start / bag_open | **0px** |
+| battle_intro（M416 新增，球条 age 120） | 628px（余量 = harness 的对手名字） |
+| battle_moves（FIGHT 招式列表） | 353px（余量 = 列表相位） |
+
+历轮细节见文末各"## 里程碑（第…轮）"小节。
+
+## 里程碑（第三百六十四轮：招式效果/动画对齐——移植 open-pokered PR #78 机制）
+
 364 个里程碑，613 测试全绿（app 481 + data 132）。本里程碑把 PR #78
 （open-pokered 对齐 Gen I 全招式动画逐帧表现）的机制移植到 FRLG：
 
@@ -7328,3 +7358,14 @@ M407–M415 的开场成果此前只由一次性脚本验证（每轮都要重�
 - [x] 416 附. 复测：`battle_intro` **628px（1.6354%）**、其余七场景不变（6×0px +
       battle_moves 353px）、校准 3/3；628px 全在消息框文字上（对手名字 + 1 字符打字相位）。
 - [x] 证据 docs/regression-m416/（并排对照图 + 相位扫描脚本）。
+
+## 里程碑（第四百一十七轮：文档"当前状态"头部刷新）
+
+`docs/PROGRESS.md` 顶部"当前状态"停在 M364（52 轮之前），与文末的里程碑日志脱节。
+这轮把它刷新成当前事实，并保留 M364 的内容为独立小节（原样下移）：
+
+- [x] 新头部：M416 状态（682 测试 = app 530 + data 152；内容回归 11/11；
+      playthrough m01–m05；visual oracle 八场景及其逐场景差值表）。
+- [x] 最近十轮（M407–M416）的七条开场成果摘要（球条/血条框入场/菜单浮动/Safari 框/
+      背影图与立绘/文案与打字机/两段式序列）。
+- [x] 旧的 M364 文本整段保留为"## 里程碑（第三百六十四轮…）"，内容未改。
