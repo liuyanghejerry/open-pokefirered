@@ -16,6 +16,10 @@ Scenes (stable, NPC-free):
       — the ROM run is driven through Oak's intercept and starter scene;
       the Rust side builds the same state from the documented setup
       injection (warp + give_pokemon + starter_chosen) and real inputs.
+  menu_start  the START menu paged open on the bedroom savestate (both sides
+      press START once). The ROM's frame is the blue standard window scrolled
+      to BAG with the bag description in the message box; ours is still the
+      placeholder list, so this scene is the work order for the field menus.
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -44,7 +48,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "menu_start"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -281,10 +285,32 @@ def rom_battle_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_menu_scene_lines(state, png, png_stability):
+    """START-menu scene: the bedroom savestate with the menu paged open.
+
+    The menu slides in over ~16 frames, so the capture waits it out and takes
+    a second frame 30 later — an unlocked (animating) menu would show up as a
+    non-zero stability diff.
+    """
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold START 4", "wait 90",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
-    if scene == "battle_oaks_lab_rival":
+    if scene == "menu_start":
+        # The menu opens on the bedroom savestate (no extra setup state).
+        run_rom_script(work, rom_menu_scene_lines(
+            work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "battle_oaks_lab_rival":
         run_rom_script(work, rom_battle_scene_lines(
             state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     else:
@@ -357,6 +383,17 @@ def rust_scenes(work, shots, scenes):
                 pngs.setdefault("pallet_outdoor", png)
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
                 g.step(1)
+        if "menu_start" in scenes:
+            if "bedroom" not in scenes:
+                m01_boot(g)
+                g.d.press("down")
+                g.step(18 + SETTLE_FRAMES)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            png = shots / "ours_menu_start.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["menu_start"] = png
         if "battle_oaks_lab_rival" in scenes:
             # Same logical state as the ROM's savestate, built from the
             # documented setup injection (warp + give_pokemon + the flag the
