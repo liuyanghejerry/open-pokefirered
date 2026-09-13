@@ -320,7 +320,7 @@ M379/M380 之后战斗视觉的已知缺口：
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、EXP 条、球数、入场动画。
 11. `fx_log` 接线（`monbg` 52% 招式）与 4 个辅助模板误判（77 招杂点）。
 12. 闪光调色板（调色板替换，数据 391 张在 decomp 现成）。
-13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／✅ **1 场战斗（M381）**：`battle_oaks_lab_rival`（研究所对手战，双方停在行动菜单），首次测量 31.888% → 血条框真美术接线后 **13.5469%（5202px）**，余量集中在 FONT_SMALL 字体与性别符号/菜单圆角；⏳ 1 个菜单（START/背包/队伍页）。**tileset 动画已补（M378）**。
+13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／✅ **1 场战斗（M381）**：`battle_oaks_lab_rival`（研究所对手战，双方停在行动菜单），首次测量 31.888% → 血条框真美术接线后 **13.5469%（5202px）**，余量集中在血条框文本的槽位微调与性别符号（**FONT_SMALL 已于 M382 接入**：13.5469% → 12.6172%）；⏳ 1 个菜单（START/背包/队伍页）。**tileset 动画已补（M378）**。
 
 **P3 — 结构性（大工程）**
 

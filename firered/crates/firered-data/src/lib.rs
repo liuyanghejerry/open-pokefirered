@@ -55,7 +55,7 @@ pub use encounters::{EncounterRng, EncounterTables, LandMons, WildMon};
 pub use events::{
     resolve_connection, ConnectDir, Connection, MapEvents, ObjectEvent, WarpEvent,
 };
-pub use font::{GameText, LatinFont};
+pub use font::{GameText, LatinFont, SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
 pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;

@@ -6403,3 +6403,31 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
       敌框 11.6% / 我框 32.6% / 菜单 38.7% / 消息框 17.3% / 背景与精灵 **7.6%**）
 - [x] 下一刀建议（已入审计）：抽 `FONT_SMALL` 换战斗文本字体（余量主体），
       再补性别符号与生成 IV 差异
+
+## 里程碑（第三百八十二轮：FONT_SMALL——战斗文本换真字体，审计 P2#13 战斗屏差距再降）
+
+- [x] 382. 战斗文本从拉丁正体切到原作 **FONT_SMALL**（`graphics/fonts/latin_small.png`）
+  - [x] **摸清 .latfont 容器**：512 码 × 32 B = 8×16 字形；sheet 的 16×16 cell 竖着
+      放**两个码**（code k = cell k//2、上下半 = k%2），字形行 0..7 取自 cell 的
+      **左** 8 像素列、行 8..15 取自**右**列；行内两字节需与 gbagfx 输出**对调**
+      （本项目渲染端约定）
+  - [x] **双向验证**：① 用 decomp 自带 `tools/gbagfx/gbagfx` 产出 `latin_small.latfont`
+      并在**真 ROM 里逐字节命中**（0x1EAF00，2048 B）→ 证明 ROM 字节 = gbagfx 输出；
+      ② 本项目提取物与 gbagfx 输出满足"逐字节对调"关系（0 处违反）；③ 解码出的
+      `FIGHT/POKéMON/RUN` 字形与 ROM 战斗帧**逐像素一致**（含 é）
+  - [x] 引擎：`firered_data::SmallFont`（8×16 cell、`code_char` 覆盖非 ASCII charmap、
+      `ink_bounds`）+ `battle.rs::draw_text_small`；战斗文本全部切过去（消息框、
+      血条框昵称/等级/HP 数字、行动菜单四选项）；**字距按原作 letterSpacing 0**
+      （`AddTextPrinterParameterized4` 第 5 参）→ 文字宽度与 ROM 对齐
+  - [x] **顺带修掉一个真 bug**：行动菜单四选项此前仍走 `draw_text_shadow`（正体、
+      16×16 cell、`ch as u8` 丢非 ASCII）→ é 直接消失（"POK MON"）；切换后
+      `POKéMON` 正常
+  - [x] **视觉 oracle 同场景复测**：13.5469% → **12.6172%（4845px）**（含 letterSpacing
+      修正的两次迭代：13.078 → 12.617）；三个室外场景仍 0px、校准 3/3
+  - [x] 审计脚本 `verify_battle_art.py` 追加小字体段：独立重推 512 个字形与
+      `sFontSmallLatinGlyphWidths`（0 diffs）
+  - [x] 测试 +1（数据层：宽 4..8、墨迹行 4..11、字高 13 = maxLetterHeight、
+      é 码 27 有墨迹、小字体比正体窄）；cargo test 522+150 全绿
+  - [x] 证据 docs/regression-m382/（ROM/我方战斗帧、字体对照、报告）
+  - [ ] 遗留：血条框文本的**精确槽位微调**（我方昵称比 ROM 宽 ~18px，待查是字距
+      还是槽位起点差异）；性别符号（`FONT_MALE/FONT_FEMALE` 控制码）

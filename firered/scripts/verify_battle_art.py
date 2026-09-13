@@ -263,6 +263,47 @@ def verify_mon_coords(ref, diffs):
     print(f"mon coords: {len(got)} species, {len(want_elev)} elevations")
 
 
+def verify_small_font(ref, diffs):
+    """assets/font/latin_small.bin: 512 codes x 32 B (8x16 glyphs), re-derived
+    from graphics/fonts/latin_small.png. The sheet's cells are 16x16 holding two
+    codes stacked vertically; a code's glyph rows 0..7 come from the cell's left
+    8-px column and rows 8..15 from the right one (verified against the ROM
+    image, where the gbagfx output matches byte-for-byte)."""
+    blob = (ASSETS / "font" / "latin_small.bin").read_bytes()
+    if len(blob) != 512 * 32:
+        diffs.append(f"latin_small.bin: {len(blob)} bytes, expected 512*32")
+        return
+    sheet = Image.open(ref / "graphics" / "fonts" / "latin_small.png")
+    px = sheet.load()
+    want = bytearray()
+    for code in range(512):
+        cell = code // 2
+        row, col = cell // 16, cell % 16
+        base_x, base_y = col * 16, row * 16
+        half = code % 2
+        for gy in range(16):
+            src_y = base_y + half * 8 + (gy % 8)
+            src_x = base_x + (0 if gy < 8 else 8)
+            b0 = b1 = 0
+            for x in range(4):
+                v = px[src_x + x, src_y] & 3
+                b0 |= v << ((3 - x) * 2)
+                v = px[src_x + 4 + x, src_y] & 3
+                b1 |= v << ((3 - x) * 2)
+            want += bytes((b0, b1))
+    if bytes(want) != blob:
+        diffs.append(
+            f"latin_small.bin: {sum(1 for i in range(len(blob)) if blob[i] != want[i])} bytes differ"
+        )
+    widths = (ASSETS / "font" / "small_widths.bin").read_bytes()
+    text = (ref / "src" / "text.c").read_text()
+    seg = text.split("sFontSmallLatinGlyphWidths[] =")[1].split("};")[0]
+    want_w = bytes(int(x) for x in re.findall(r"\d+", seg))
+    if widths != want_w:
+        diffs.append("small_widths.bin differs from sFontSmallLatinGlyphWidths")
+    print(f"small font: {len(blob) // 32} glyphs, {len(widths)} widths")
+
+
 def verify_shiny(ref, diffs):
     """Every map entry must land on a colour of the species' shiny.pal, and the
     map must actually change the baked front sprite."""
@@ -383,6 +424,9 @@ def main():
 
     # ── battler sprite placement tables ──
     verify_mon_coords(ref, diffs)
+
+    # ── battle font (FONT_SMALL) ──
+    verify_small_font(ref, diffs)
 
     # ── battle interface chrome ──
     verify_interface(ref, diffs)
