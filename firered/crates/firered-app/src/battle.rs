@@ -398,6 +398,11 @@ pub struct PartyTray {
     pub enemy: Vec<TrayBall>,
 }
 
+/// The text printer's speed (frames per character) — measured off the ROM's
+/// intro frames: the greeting's 34 characters take ~136 frames, i.e. the MID
+/// option's four frames per character (docs/regression-m414).
+const TYPED_FRAMES_PER_CHAR: u32 = 4;
+
 /// The hide's blend runs 16 steps of two frames (BattleStart_1).
 const TRAY_FADE_FRAMES: u32 = 32;
 
@@ -836,6 +841,11 @@ pub struct Battle {
     move_cursor: usize,
     /// Message lines shown in the message box.
     pub message: Vec<String>,
+    /// The current message types out (the ROM's text printer — the intro's
+    /// printed strings type at two frames per character; menu prompts appear
+    /// whole). `typed_frames` counts the frames since it was set.
+    pub typing: bool,
+    pub typed_frames: u32,
     /// One-shot note for a single-move PP restorer (ETHER line) — replaces
     /// the default "HP restored!" line.
     pp_restored_note: Option<String>,
@@ -938,7 +948,11 @@ impl Battle {
         enemy_party.extend(b.enemy_queue.iter().cloned());
         let enemy_balls = tray_balls(&enemy_party);
         b.party_tray = Some(PartyTray::new(tray_balls(&b.party), enemy_balls));
-        b.message = vec![format!("{} wants to battle!", trainer_name), "Go!".into()];
+        // The ROM's sText_Trainer1WantsToBattle: "{class} {name}\nwould like
+        // to battle!" (battle_message.c:388) — our trainer_name already carries
+        // "class name". Printed strings type out character by character.
+        b.message = vec![trainer_name.to_string(), "would like to battle!".into()];
+        b.typing = true;
         b
     }
 
@@ -1160,6 +1174,8 @@ impl Battle {
             cursor: 0,
             move_cursor: 0,
             message: vec![format!("Wild {} appeared!", species)],
+            typing: false,
+            typed_frames: 0,
             pp_restored_note: None,
             script: Vec::new(),
             script_pos: 0,
@@ -1396,6 +1412,11 @@ impl Battle {
                 self.party_tray = None;
             }
         }
+        // The text printer: four frames per character (measured off the ROM's
+        // intro frames, docs/regression-m414).
+        if self.typing {
+            self.typed_frames = self.typed_frames.saturating_add(1);
+        }
         // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
         if let Some(t) = &mut self.box_entry {
             *t = (*t + 1).min(24);
@@ -1446,6 +1467,14 @@ impl Battle {
                     || input.is_just_pressed(GbButton::B)
                     || input.is_held(GbButton::A)
                 {
+                    // A half-typed line is fast-forwarded first, like the ROM's
+                    // text printer (the next press pages it away).
+                    if self.typing
+                        && (self.typed_frames / TYPED_FRAMES_PER_CHAR) < self.typed_total() as u32
+                    {
+                        self.typed_frames = self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR;
+                        return;
+                    }
                     // The last intro box closes as the mons are sent out, which
                     // is when the ROM hides the tray (HidePartyStatusSummary)
                     // and slides the healthboxes in (StartHealthboxSlideIn).
@@ -6702,6 +6731,20 @@ impl Battle {
         }
     }
 
+    /// How many characters the current message has revealed (the text
+    /// printer's progress; `usize::MAX` when the message is not typed).
+    fn typed_revealed(&self) -> usize {
+        if !self.typing {
+            return usize::MAX;
+        }
+        (self.typed_frames / TYPED_FRAMES_PER_CHAR) as usize
+    }
+
+    /// Total characters across the message's lines.
+    fn typed_total(&self) -> usize {
+        self.message.iter().map(|l| l.chars().count()).sum()
+    }
+
     /// The player's-side bounce offset (DoBounceEffect: delta 7, amplitude 1).
     /// Both sprites ride `y2 = Sin(index, 1) + 1` — 0, 1 or 2 — and the art's
     /// calibrated position (docs/regression-m403) is the `y2 = 1` phase, so
@@ -7239,8 +7282,16 @@ impl Battle {
         // The message window prints with FONT_NORMAL (sBattleTextColors
         // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
         // 16 px apart (lineSpacing 2 + the font's own cell).
+        let mut budget = self.typed_revealed();
         for (i, line) in self.message.iter().take(2).enumerate() {
-            draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, line, msg_ink, msg_shadow, 0);
+            let chars = line.chars().count();
+            let shown: String = if budget >= chars {
+                line.clone()
+            } else {
+                line.chars().take(budget).collect()
+            };
+            draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, &shown, msg_ink, msg_shadow, 0);
+            budget = budget.saturating_sub(chars);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
@@ -9591,10 +9642,17 @@ mod tests {
     /// M408: dismiss the intro message and run the healthbox entry slide out,
     /// leaving the settled menu screen the drawing tests measure.
     fn settle_intro(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
+        // The intro text types out: the first A fast-forwards it, the second
+        // pages the box away (tests with their own input use the same pair).
         let mut a = InputState::new();
         a.begin_frame();
         a.press(GbButton::A);
         b.update(d, c, &a);
+        a.release(GbButton::A);
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(d, c, &a);
+        a.release(GbButton::A);
         let mut idle = InputState::new();
         for _ in 0..24 {
             idle.begin_frame();
@@ -14268,7 +14326,12 @@ mod tests {
             "foe tray art reaches screen x 0 (art x 103)"
         );
         // The intro clears -> the blend runs 32 frames, then the tray is gone.
+        // (The greeting types out: the first A fast-forwards, the second pages.)
         let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        a.release(GbButton::A);
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
@@ -14538,8 +14601,18 @@ mod tests {
         b.draw(&mut f);
         assert!(box_pixels(&f) < 40, "no healthbox on screen during the intro ({})", box_pixels(&f));
 
-        // The intro clears -> the slide runs 115 px at 5 px/frame.
+        // The intro clears -> the slide runs 115 px at 5 px/frame. (The first
+        // A fast-forwards the typed greeting, the second pages it away.)
         let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert_eq!(
+            b.box_slide_dx(true),
+            -(OPPONENT_BOX.0 + 128),
+            "still in the intro after the first A"
+        );
+        a.release(GbButton::A);
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);

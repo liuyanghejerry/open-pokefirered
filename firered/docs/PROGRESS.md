@@ -7264,3 +7264,28 @@ battler 坐标（不是宝可梦那套），并且开场会从左侧滑入。
         `sText_...` 逐字对齐。
 - [x] 回归：cargo test 530+152；内容回归 11/11；playthrough m01–m05；oracle 七场景不变；
       证据 docs/regression-m413/。
+
+## 里程碑（第四百一十四轮：开场文案与打字机）
+
+M413 的整帧比对里最大一块是消息文本（837px）：原作的开场是
+`sText_Trainer1WantsToBattle`（`"{class} {name}\nwould like to battle!"`）且**逐字打印**；
+我们此前是 `"{} wants to battle!" + "Go!"` ✗。
+
+- [x] 414. 量 ROM（每 2 帧一张的抓帧序列）
+  - [x] 消息框墨迹随时间增长：20→222→313→440px，34 字符 ≈ 136 帧 ⇒ **4 帧/字符**
+        （OPTION 的 MID 档），开战即开始打印。
+- [x] 414 附. 实现
+  - [x] 文案改成 `[trainer_name, "would like to battle!"]`（我们的 trainer_name 本身
+        就是 "CLASS NAME"，与 `{B_TRAINER1_CLASS} {B_TRAINER1_NAME}` 同形）。
+  - [x] 打字机：`Battle.typing/typed_frames` + `TYPED_FRAMES_PER_CHAR = 4`；绘制按
+        已打印字符数跨行截断；**开场第一次按 A 先快进到整段、第二次才翻页**（原作打印
+        机语义）。
+  - [x] oracle 的 Rust 侧驱动多按一次 A（快进 + 翻页），后续等待仍 48 帧 —— 相位锚点
+        是"菜单打开"帧，bob 的 t=60 不变（七场景复测不变）。
+  - [x] `settle_intro` 与相关单测同步改成"两次 A"；golden traces 按新行为重生成。
+- [x] 414 附. 复测
+  - [x] 同龄（开战 120 帧、两侧都打完字）整帧比对：**2103 → 465px**，余量全部是对手
+        **名字**（399px）与它带来的打字进度差（66px）——ROM 的驱动把 "AAAAAAA" 打进了
+        对手命名界面，我们的引擎没有这个场景（名字来自训练家数据）。
+- [x] 回归：cargo test 530+152；内容回归 11/11；playthrough m01–m05；oracle 七场景不变；
+      证据 docs/regression-m414/。
