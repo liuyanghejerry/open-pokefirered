@@ -8606,7 +8606,7 @@ impl StartMenu {
                         .get(i)
                         .map(|(name, _)| name.clone())
                         .unwrap_or_else(|| "CANCEL".to_string());
-                    draw_text_shadow_ls(fb, 98, cy, &label, row_ink, row_shadow, 0);
+                    draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);
                     // Counts go in the small font at column 0x6e of the window.
                     if let Some((_, count)) = list.get(i) {
                         draw_text_small(fb, 150, cy, &format!("x{}", count), row_ink, row_shadow);
@@ -8616,6 +8616,85 @@ impl StartMenu {
                 // frame at x 90, one row above its label).
                 draw_field_menu_cursor(fb, 90, 12 + self.cursor as i32 * 16, row_ink, row_shadow);
                 draw_text_shadow_ls(fb, 40, 115, "CLOSE BAG", white, dark, 0);
+                // The pocket scroll arrow to the right of the bag (orange
+                // triangle + dark outline, plus the window's edge column at
+                // x 80..81), encoded off the ROM frame like the badge.
+                const ARROW: [&str; 20] = [
+                    "..........33..",
+                    "..........33..",
+                    "..........33..",
+                    ".22.......33..",
+                    "2112......33..",
+                    "21112.....33..",
+                    ".21112....33..",
+                    ".211112...33..",
+                    "..211112..33..",
+                    "..2111112.33..",
+                    "..2111112.33..",
+                    "..211112..33..",
+                    ".211112...33..",
+                    ".21112....33..",
+                    "21112.....33..",
+                    "2112......33..",
+                    ".22.......33..",
+                    "..........33..",
+                    "..........33..",
+                    "..........33..",
+                ];
+                for (dy, row) in ARROW.iter().enumerate() {
+                    for (dx, ch) in row.bytes().enumerate() {
+                        let c = match ch {
+                            b'1' => Rgba::new(255, 82, 0, 255),
+                            b'2' => Rgba::new(132, 33, 0, 255),
+                            b'3' => Rgba::new(107, 107, 107, 255),
+                            _ => continue,
+                        };
+                        let (px, py) = (70 + dx as i32, 62 + dy as i32);
+                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                            fb.set_pixel(px as u32, py as u32, c);
+                        }
+                    }
+                }
+                // The B/back badge next to it: the art has no extractable
+                // source (not in menu_message.png nor the bg tilemap), so the
+                // 20x20 icon is encoded from the ROM frame
+                // (docs/regression-m398): three shades of the bag's grey-blue.
+                const BADGE: [&str; 20] = [
+                    "...........222222222",
+                    "...........233333332",
+                    "...........23.....32",
+                    "...........23.....32",
+                    "...........23.....32",
+                    "......231..23.....32",
+                    ".....2331..23.....32",
+                    "....23131..23.....32",
+                    "...231.322223.....32",
+                    "..231..233332.....32",
+                    ".231..............32",
+                    "231...............32",
+                    "23................32",
+                    "231...............32",
+                    ".231..............32",
+                    "..231..2333333333332",
+                    "...231.3222222222221",
+                    "....23131...........",
+                    ".....2331...........",
+                    "......231...........",
+                ];
+                for (dy, row) in BADGE.iter().enumerate() {
+                    for (dx, ch) in row.bytes().enumerate() {
+                        let c = match ch {
+                            b'1' => Rgba::new(206, 206, 222, 255),
+                            b'2' => Rgba::new(173, 173, 189, 255),
+                            b'3' => Rgba::new(132, 132, 156, 255),
+                            _ => continue,
+                        };
+                        let (px, py) = (10 + dx as i32, 126 + dy as i32);
+                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                            fb.set_pixel(px as u32, py as u32, c);
+                        }
+                    }
+                }
             }
             MenuState::Party => {
                 for py in 0..SCREEN_H {
