@@ -315,6 +315,7 @@ pub static CHAR_TO_CODE: &[(char, u16)] = &[
     ('$', 255),
 ];
 pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+pub const GENDER_GLYPHS: &[u8] = include_bytes!("../../../assets/font/gender.bin");
 pub const SMALL_GLYPHS: &[u8] = include_bytes!("../../../assets/font/latin_small.bin");
 pub const SMALL_WIDTHS: &[u8] = include_bytes!("../../../assets/font/small_widths.bin");
 

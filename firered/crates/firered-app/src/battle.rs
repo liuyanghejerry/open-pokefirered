@@ -6697,7 +6697,7 @@ impl Battle {
         draw_text_small(fb, 20, 17, &foe_label, ink, ink_shadow);
         if let Some(code) = gender_symbol(&self.enemy) {
             let w = firered_data::SmallFont::text_width(&foe_label);
-            draw_glyph_small(fb, 20 + w, 17, code, ink, ink_shadow);
+            draw_gender_symbol(fb, 21 + w, 21, code == CHAR_MALE, ink, ink_shadow);
         }
         // Level: the ROM prints "{LV_2}" + digits into a three-digit field at
         // window x = 5*(3-digits) (UpdateLvlInHealthbox, battle_interface.c:
@@ -6772,7 +6772,7 @@ impl Battle {
             draw_text_small(fb, 142, 76, &self.player.species, ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
                 let w = firered_data::SmallFont::text_width(&self.player.species);
-                draw_glyph_small(fb, 142 + w, 76, code, ink, ink_shadow);
+                draw_gender_symbol(fb, 143 + w, 80, code == CHAR_MALE, ink, ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
             let lv = format!("Lv{}", self.player.level);
@@ -6868,14 +6868,14 @@ impl Battle {
                     draw_text_shadow_ls(
                         fb,
                         136 + col * 57,
-                        122 + row * 17,
+                        122 + row * 16,
                         label,
                         MENU_INK,
                         MENU_INK_SHADOW,
                         0,
                     );
                 }
-                draw_menu_cursor(fb, 127, 124 + (self.cursor as i32 / 2) * 17);
+                draw_menu_cursor(fb, 128, 124 + (self.cursor as i32 / 2) * 16);
             }
         }
 
@@ -6992,6 +6992,32 @@ pub(crate) fn draw_glyph_small(
 pub(crate) const CHAR_MALE: u16 = 0xB5;
 pub(crate) const CHAR_FEMALE: u16 = 0xB6;
 
+/// Draw the healthbox gender symbol (♂/♀) at (x, y).
+pub(crate) fn draw_gender_symbol(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    male: bool,
+    ink: Rgba,
+    shadow: Rgba,
+) {
+    use firered_data::font::GenderGlyph;
+    for gy in 0..16usize {
+        for gx in 0..16usize {
+            let c = match GenderGlyph::shade(male, gx, gy) {
+                1 => ink,
+                2 => shadow,
+                _ => continue,
+            };
+            let px = x + gx as i32;
+            let py = y + gy as i32;
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
 pub(crate) fn gender_symbol(mon: &firered_data::Mon) -> Option<u16> {
     // The ROM suppresses the symbol for a Nidoran-F/M whose nickname is the
     // species name (their names are already gendered) — ours always are.
@@ -7074,7 +7100,7 @@ pub(crate) fn draw_text_shadow_ls(
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
     for ch in s.chars() {
-        let Some(code) = LatinFont::code(ch as u8) else {
+        let Some(code) = LatinFont::code_char(ch) else {
             pen_x += 8;
             continue;
         };
@@ -7224,11 +7250,14 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
 /// runs are 2,3,4,5,5,5,4,3,2 pixels.
 pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
     const RUNS: [i32; 9] = [2, 3, 4, 5, 5, 5, 4, 3, 2];
+    // The arrow itself is the window frame's dark colour, not the text ink
+    // (ROM frame: (41,49,49) at x 128..132, rows 124..132).
+    let arrow = Rgba::new(41, 49, 49, 255);
     for (dy, run) in RUNS.iter().enumerate() {
         for dx in 0..*run {
             let (px, py) = (x + dx, y + dy as i32);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, MENU_INK);
+                fb.set_pixel(px as u32, py as u32, arrow);
             }
         }
     }
