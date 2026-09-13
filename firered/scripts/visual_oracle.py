@@ -406,9 +406,16 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             if not booted:
                 m01_boot(g)
                 booted = True
-            # The same setup, stopped at our frame 240 — the ROM's tray age 120
-            # (our battle screen appears without the ROM's lead-in, so our clock
-            # is the ROM's tray clock + 120, docs/regression-m415).
+            # The same setup, stopped at our frame 338 = the tray's age 218 —
+            # the ROM's own age at its capture (docs/regression-m419: the
+            # drive's frame numbering puts the tray's first draw at frame 737
+            # and the shot at 955; the greeting types from that same frame at
+            # four frames a character, so 218 frames in it is long complete and
+            # the cursor is up). Our battle screen appears without the ROM's
+            # lead-in, so our clock is the ROM's tray clock + 120
+            # (docs/regression-m415). The rival's name rides the savestate's
+            # ("AAAAAAA" — the greeting prints it, battle_message.c:2074).
+            g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
             g.cmd(
                 cmd="give_pokemon",
@@ -420,7 +427,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.face("up")
             g.d.press("a")
             g.wait("battle", 300)
-            g.step(240)
+            g.step(338)
             st = g.st()
             require(st["battle"]["phase"] == "intro",
                     f"rust battle not on the intro: {st['battle']['phase']}")
@@ -545,6 +552,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # low byte >= Charmander's 31 gender ratio → male) so the frame
             # diff measures rendering, not the two RNG rolls. If the ROM setup
             # script ever changes, these freeze with it.
+            #
+            # The savestate's rival was named "AAAAAAA" (seven A's) when the
+            # harness recorded it, and the greeting prints that name rather than
+            # the roster row's own (battle_message.c:2074: the rival classes
+            # expand PLACEHOLDER_ID_RIVAL), so ours has to carry it too.
+            g.cmd(cmd="set_name", who="rival", value="AAAAAAA")
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
             g.cmd(
                 cmd="give_pokemon",

@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M418：浮动相位的真锚点——battle_moves 353px → 4px）**：
-347 个里程碑小节、418 轮迭代；本机测试 682 全绿（app 530 + data 152），
+**当前状态（M419：开场帧归零——battle_intro 628px → 0px）**：
+348 个里程碑小节、419 轮迭代；本机测试 683 全绿（app 530 + data 153），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle 八场景。
 
-最近十轮（M407–M418）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
+最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
 1. 队伍球条（`CreatePartyStatusSummarySprites`：5px/帧托盘 + 10+7i 帧延迟的球、
    32 帧混合淡出）；
@@ -23,14 +23,17 @@
 7. "先立绘、后球条/消息"的两段式开场（`INTRO_LEAD_FRAMES`）；
 8. 浮动相位的逐帧定锚（M418）：ROM 的 `sSinIndex` 只在谱上取 {0,1,2}，本端口的
    玩家精灵静止位（y2=1 那一帧）此前差 1px，驱动器采样相位也偏了 7 帧——修正后
-   招式列表场景 353px → **4px**。
+   招式列表场景 353px → **4px**；
+9. 开场帧归零（M419）：对手名改从存档取（对手类走 `PLACEHOLDER_ID_RIVAL`）、
+   类名用 `gTrainerClassNames`（两代对手类都是 "RIVAL"）、采样点对齐到 ROM 的
+   tray age 218，并补上消息框的 ▼ 光标（含描边与四相位浮动）——开场场景
+   137px → **0px**。
 
 visual oracle（`scripts/visual_oracle.py`，独立于 cargo test 的像素级电池）：
 
 | 场景 | 差 |
 |---|---|
-| bedroom / house_1f / pallet_outdoor / battle_oaks_lab_rival / menu_start / bag_open | **0px** |
-| battle_intro（M416 新增，球条 age 120） | 628px（余量 = harness 的对手名字） |
+| bedroom / house_1f / pallet_outdoor / battle_intro / battle_oaks_lab_rival / menu_start / bag_open | **0px** |
 | battle_moves（FIGHT 招式列表） | **4px**（余量 = 空槽 PP 条末端一列） |
 
 历轮细节见文末各"## 里程碑（第…轮）"小节。
@@ -7399,3 +7402,30 @@ M407–M415 的开场成果此前只由一次性脚本验证（每轮都要重�
 - [x] `battle_oaks_lab_rival` 保持 0px；其余六场景 0px / battle_intro 628px 不回归。
 - [x] 证据 `docs/regression-m418/`：notes、探针脚本、三联对照图与末端 4px 放大图、
       oracle/content/playthrough 三份 report。
+
+## 里程碑（第四百一十九轮：开场帧归零——对手名、采样点与消息框 ▼ 光标）
+
+M418 之后 `battle_intro` 还剩 137px，全在消息框第二行。本轮查清三件事，把它打到
+**0px**（八场景里七个 0px）：
+
+1. **对手名从存档取**：`B_TRAINER1_NAME` 对 RIVAL_EARLY/RIVAL_LATE/CHAMPION 走
+   `GetExpandedPlaceholder(PLACEHOLDER_ID_RIVAL)`（battle_message.c:2074），我们却
+   用训练家表的 `.trainerName`。同时把类名换成 `gTrainerClassNames` 的真串
+   （两代对手类都是 "RIVAL"，此前显示成 "RIVAL EARLY"），顺带删掉 `LEADER` 类
+   被特判掉的类名（原作会打 `LEADER MISTY`）。转换器新增 `class_display` 字段，
+   `verify_trainers_data.py` 独立重解析同一张表逐行核对（0 diffs）。
+2. **采样点**：用 1 帧分辨率抓 ROM 驱动自己的时间线，量到球条滑入与打字机的第 1 个
+   字母同帧（f=21249）、34 字符打完于 f=21384、驱动截图在 f=21467 ⇒ **tray age 218**
+   （M416 按 120 采样）。Rust 侧 `g.step(240)` → `g.step(338)` 对齐。
+3. **消息框的 ▼ 光标**：原作在等按键时每帧重画光标（text.c
+   `TextPrinterDrawDownArrow` → `graphics/fonts/down_arrows.png`）：9×5 红三角、
+   左/右/下各 1px 描边（描边色 = 窗口框色 (41,49,49)，不是文字阴影色）、四个相位
+   0/-1/0/+1 各 9 帧、相位钟从打字结束 +8 帧起算、**不闪烁**。新增
+   `message_waits_for_a()` / `arrow_dy()` 与绘制块。
+4. 新增调试命令 `set_name {who, value}`（oracle 把对手名钉成存档里的 `AAAAAAA`，
+   与"喂 IV 钉个性值"同一理由）。
+
+- [x] battle_intro 137px → **0px**；battle_moves 4px、其余六场景 0px 不回归；校准 3/3。
+- [x] 683 测试全绿（app 530 + data 153）、内容回归 11/11、playthrough m01–m05。
+- [x] 证据 `docs/regression-m419/`：notes（含 ROM 时间线表与光标形状）、三联对照图、
+      抽帧拼图、三份 report。

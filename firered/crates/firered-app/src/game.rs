@@ -4512,6 +4512,33 @@ impl FireRedGame {
         });
     }
 
+    /// The name the battle text prints for a trainer: `{class} {name}`
+    /// (battle_message.c:388/2048) — the class string from `gTrainerClassNames`
+    /// plus the row's `.trainerName`, except for the rival classes and the
+    /// champion, whose text carries the *save's* rival name
+    /// (`GetExpandedPlaceholder(PLACEHOLDER_ID_RIVAL)`, battle_message.c:2074).
+    /// The row's own name still seeds the party personality hash
+    /// (`CreateNPCTrainerParty`).
+    fn trainer_display(&self, t: &firered_data::trainers::TrainerData) -> String {
+        let name = if firered_data::trainers::class_uses_rival_name(&t.class) {
+            if self.rival_name.is_empty() {
+                "BLUE".to_string()
+            } else {
+                self.rival_name.clone()
+            }
+        } else {
+            t.name.clone()
+        };
+        // `{PKMN}` is the charmap's `PK`+`MN` ligature pair (charmap.txt:51);
+        // this port's text engine takes plain characters.
+        let class = t.class_display.replace("{PKMN}", "PKMN");
+        if class.is_empty() {
+            name
+        } else {
+            format!("{class} {name}")
+        }
+    }
+
     fn start_trainer_battle(&mut self, trainer_id: &str) {
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
         if self.party.is_empty() {
@@ -4529,7 +4556,7 @@ impl FireRedGame {
         if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let display = db
                 .get(trainer_id)
-                .map(|t| t.name.clone())
+                .map(|t| self.trainer_display(t))
                 .unwrap_or_else(|| trainer_id.to_string());
             let money_mult = db.get(trainer_id).map(|t| t.money_mult).unwrap_or(0);
             let trainer_class = db.get(trainer_id).map(|t| t.class.clone()).unwrap_or_default();
@@ -4559,14 +4586,7 @@ impl FireRedGame {
         }
         let display = db
             .get(trainer_id)
-            .map(|t| {
-                let class = t.class.strip_prefix("TRAINER_CLASS_").unwrap_or(&t.class);
-                if class.is_empty() || class == "LEADER" {
-                    t.name.clone()
-                } else {
-                    format!("{} {}", class, t.name)
-                }
-            })
+            .map(|t| self.trainer_display(t))
             .unwrap_or_else(|| trainer_id.to_string());
         let mut b = crate::battle::Battle::new_trainer(
             &self.pokedex,
@@ -8990,7 +9010,10 @@ mod tests {
         press(&mut g, GbButton::A);
         assert!(g.battle.is_some(), "Misty battle must start");
         assert_eq!(g.battle.as_ref().unwrap().trainer_id.as_deref(), Some("LEADER_MISTY"));
-        assert_eq!(g.battle.as_ref().unwrap().trainer_name, "MISTY");
+        // The battle text prints the class string too (battle_message.c:388
+        // `{B_TRAINER1_CLASS} {B_TRAINER1_NAME}`), and the LEADER class reads
+        // "LEADER" (trainer_class_names.h:86).
+        assert_eq!(g.battle.as_ref().unwrap().trainer_name, "LEADER MISTY");
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 20;
             b.player.max_hp = 60;
@@ -9393,7 +9416,8 @@ mod tests {
         press(&mut g, GbButton::A);
         let b = g.battle.as_ref().expect("Surge battle");
         assert_eq!(b.trainer_id.as_deref(), Some("LEADER_LT_SURGE"));
-        assert_eq!(b.trainer_name, "LT. SURGE");
+        // Class + name, like every other trainer (battle_message.c:388).
+        assert_eq!(b.trainer_name, "LEADER LT. SURGE");
         // Win with a boosted lead.
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 25;

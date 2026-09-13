@@ -75,6 +75,12 @@ pub enum GameDebugCommand {
     NewGame,
     /// Overwrite the wallet (scenario setup only).
     SetMoney { amount: u32 },
+    /// Overwrite the player's or the rival's name (scenario setup only). The
+    /// rival's name is not just cosmetics: the battle greeting prints it in
+    /// place of the roster's `.trainerName` for the rival classes
+    /// (battle_message.c:2074), so a driver aligning our frame with a ROM
+    /// savestate has to set the same name that savestate carries.
+    SetName { who: String, value: String },
     /// Mark a trainer as already beaten (scenario setup only): the endgame
     /// gates read `defeated_trainers`, so a driver needs a way to stand in
     /// for the seven badges the Viridian Gym door asks for.
@@ -331,6 +337,17 @@ impl FireRedGame {
                 self.money = amount;
                 DebugResponse::ok()
             }
+            DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
+                "player" => {
+                    self.player_name = value;
+                    DebugResponse::ok_with_data(self.debug_server_state())
+                }
+                "rival" => {
+                    self.rival_name = value;
+                    DebugResponse::ok_with_data(self.debug_server_state())
+                }
+                other => DebugResponse::err(format!("unknown name '{other}' (player|rival)")),
+            },
             DebugCommand::Game(GameDebugCommand::DefeatTrainer { trainer_id }) => {
                 match self.debug_defeat_trainer(&trainer_id) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),

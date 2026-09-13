@@ -27,6 +27,13 @@ pub struct TrainerData {
     pub id: String,
     pub name: String,
     pub class: String,
+    /// `gTrainerClassNames[.trainerClass]` (src/data/text/trainer_class_names.h):
+    /// the string the battle text prints before the trainer's name
+    /// (battle_message.c:2048). The `{PKMN}` charmap token (charmap.txt:51) is
+    /// the font's `PK`+`MN` ligature pair; it is left literal here and expanded
+    /// at use time.
+    #[serde(default)]
+    pub class_display: String,
     /// `TRAINER_PIC_*` battle portrait (decomp `.trainerPic`); the image
     /// itself lives in `crate::battle_bg::trainer_pic`.
     #[serde(default)]
@@ -120,11 +127,22 @@ impl TrainerDb {
     }
 }
 
+/// Whether the battle text prints the *save's* rival name in place of the
+/// row's `.trainerName` — battle_message.c:2074 expands
+/// `GetExpandedPlaceholder(PLACEHOLDER_ID_RIVAL)` for the two rival classes
+/// and the champion, so the Oak's-lab greeting follows the name the player
+/// typed (the table's own name still seeds the party's personality hash).
+pub fn class_uses_rival_name(class: &str) -> bool {
+    matches!(
+        class,
+        "TRAINER_CLASS_RIVAL_EARLY" | "TRAINER_CLASS_RIVAL_LATE" | "TRAINER_CLASS_CHAMPION"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::pokedex::Pokedex;
-
     #[test]
     fn roster_loads_with_brock() {
         let db = TrainerDb::load();
@@ -269,5 +287,34 @@ mod tests {
             .filter(|t| t.get("double_battle").is_none())
             .count();
         assert_eq!(no_flag, 0, "every row carries an explicit flag");
+    }
+    /// `gTrainerClassNames` (src/data/text/trainer_class_names.h) reaches the
+    /// roster as `class_display`; the battle text prints it before the name, so
+    /// the rows whose constant differs from the ROM's string matter most
+    /// (both rival classes are plain "RIVAL", the SWIMMERs carry the ♀/♂
+    /// glyph, the `{PKMN}` rows a ligature token).
+    #[test]
+    fn class_display_matches_decomp() {
+        let db = TrainerDb::load();
+        let show = |id: &str| db.get(id).unwrap().class_display.clone();
+        assert_eq!(show("RIVAL_OAKS_LAB_SQUIRTLE"), "RIVAL");
+        assert_eq!(show("RIVAL_SS_ANNE_SQUIRTLE"), "RIVAL");
+        assert_eq!(show("CHAMPION_FIRST_SQUIRTLE"), "CHAMPION");
+        assert_eq!(show("LEADER_BROCK"), "LEADER");
+        assert_eq!(show("SWIMMER_MALE_LUIS"), "SWIMMER♂");
+        assert_eq!(show("SWIMMER_FEMALE_TIFFANY"), "SWIMMER♀");
+        assert_eq!(show("WALLY"), "{PKMN} TRAINER");
+        assert_eq!(show("BUG_CATCHER_RICK"), "BUG CATCHER");
+        assert_eq!(show("POKEMANIAC_MARK"), "POKéMANIAC");
+        assert!(
+            db.trainers.iter().all(|t| !t.class_display.is_empty()),
+            "every row resolves its class string"
+        );
+        // Only the three rival-flagged classes take the save's rival name.
+        assert!(class_uses_rival_name("TRAINER_CLASS_RIVAL_EARLY"));
+        assert!(class_uses_rival_name("TRAINER_CLASS_RIVAL_LATE"));
+        assert!(class_uses_rival_name("TRAINER_CLASS_CHAMPION"));
+        assert!(!class_uses_rival_name("TRAINER_CLASS_LEADER"));
+        assert!(!class_uses_rival_name("TRAINER_CLASS_YOUNGSTER"));
     }
 }

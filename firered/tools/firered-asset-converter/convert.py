@@ -1393,12 +1393,24 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
     tables, then those party tables (lvl/species/moves).
     -> assets/trainers.json. Also folds in the prize multiplier per class
     (gTrainerMoneyTable in src/battle_main.c: prize = 4 * lastLevel * mult),
-    the AI script flags (include/constants/battle_ai.h), the .items list, and
-    .doubleBattle."""
+    the AI script flags (include/constants/battle_ai.h), the .items list,
+    .doubleBattle, and the class's battle-text string
+    (src/data/text/trainer_class_names.h, `gTrainerClassNames` — "RIVAL" for
+    both rival classes, "POKéMON TRAINER" for the {PKMN} placeholder rows)."""
     import re as _re
 
     trainers_src = (ref / "src" / "data" / "trainers.h").read_text()
     parties_src = (ref / "src" / "data" / "trainer_parties.h").read_text()
+    # The class string the battle text prints before the trainer's name
+    # (battle_message.c:2048 `gTrainerClassNames[gTrainers[...].trainerClass]`).
+    class_names = {
+        name: display
+        for name, display in _re.findall(
+            r"\[(TRAINER_CLASS_\w+)\]\s*=\s*_\("
+            r'"([^"]*)"\)',
+            (ref / "src" / "data" / "text" / "trainer_class_names.h").read_text(),
+        )
+    }
     # The RS-leftover rows reuse three placeholder mons through macros
     # (trainer_parties.h:4-19); expand them so those parties are not empty.
     for macro, body in (
@@ -1467,6 +1479,7 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
             "id": tid.removeprefix("TRAINER_"),
             "name": name_m.group(1) if name_m else tid,
             "class": class_m.group(1) if class_m else "",
+            "class_display": class_names.get(class_m.group(1), "") if class_m else "",
             "pic": pic_m.group(1) if pic_m else None,
             "money_mult": money.get(class_m.group(1), 0) if class_m else 0,
             "party": parties.get(party_ref.group(1), []),
