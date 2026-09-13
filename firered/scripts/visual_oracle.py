@@ -55,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "menu_start", "bag_open"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -316,6 +316,30 @@ def rom_battle_intro_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_sendout_scene_lines(state, png, png_stability):
+    """The send-out frame: twelve intro taps (the greeting, the foe's send-out
+    and "Go! CHARMANDER!"), then the throw's own timeline.
+
+    The drive's frames were mapped one-to-one against the 1-frame capture in
+    docs/regression-m420: the trainer's slide-out starts at that run's frame
+    21712, so t=110 — the mon coloured, the healthbox done sliding, the fade
+    not yet started — is frame 21822, which is 261 frames past the twelfth
+    tap's wait.
+    """
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(12) for x in ("hold A 4", "wait 84")],
+        "wait 261",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_menu_scene_lines(state, png, png_stability):
     """START-menu scene: the bedroom savestate with the menu paged open.
 
@@ -375,6 +399,10 @@ def rom_scene(work, shots, scene, mgba):
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "battle_intro":
         run_rom_script(work, rom_battle_intro_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "battle_sendout":
+        run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "battle_oaks_lab_rival":
@@ -538,7 +566,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_bag_open.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bag_open"] = png
-        if "battle_oaks_lab_rival" in scenes or "battle_moves" in scenes:
+        if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
+                or "battle_sendout" in scenes):
             # Same logical state as the ROM's savestate, built from the
             # documented setup injection (warp + give_pokemon + the flag the
             # real Oak-lab chain would have set), then real inputs: talk to
@@ -579,12 +608,25 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.tap("a")               # fast-forward the typed greeting
             g.step(10)
             g.tap("a")               # page the greeting -> the send-out runs
-            # The send-out (docs/regression-m420): "Go! CHARMANDER!" goes up and
-            # the ROM's battle script owns the next 147 frames — trainer slide
+            # The send-out (docs/regression-m420): "Go! CHARMANDER!" types out
+            # (16 characters at four frames each) and the ROM's script waits a
+            # beat (SEND_OUT_LEAD) before the throw's 147 frames — trainer slide
             # out, ball, burst, materialise, fade. Presses are ignored until it
-            # is done, so the drive walks the clock out and only then opens the
-            # menu (a tap spends 13 frames, the first of them starting it).
-            g.step(135)
+            # is done, so the drive walks that out and only then opens the menu
+            # (a tap spends 13 frames, the first of them putting "Go!" up).
+            # "Go! CHARMANDER!" is fifteen characters at four frames each
+            # (sixty) plus the script's SEND_OUT_LEAD beat of eighteen: the
+            # throw starts sixty-six frames after this tap's last frame.
+            if "battle_sendout" in scenes:
+                # t=110 of the throw: the mon coloured, the boxes in, the fade
+                # still to come (docs/regression-m420's clean window).
+                g.step(66 + 110)
+                png = shots / "ours_battle_sendout.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs["battle_sendout"] = png
+                g.step(147 - 110)    # walk the rest of the timeline out
+            else:
+                g.step(66 + 147)
             g.tap("a")               # send-out -> menu (the ROM's settled frame)
             # The battle-start party tray fades out when the intro clears
             # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and

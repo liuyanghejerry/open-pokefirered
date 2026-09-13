@@ -422,10 +422,13 @@ const TRAY_FADE_FRAMES: u32 = 32;
 /// that blends into its own colours over ten frames — and the intro fades to
 /// the dark stage one step every six frames.
 const SEND_OUT_TRAINER_OUT: u32 = 32;
-const SEND_OUT_BALL_START: u32 = 33;
-const SEND_OUT_BALL_END: u32 = 74;
+const SEND_OUT_BALL_START: u32 = 34;
+const SEND_OUT_BALL_END: u32 = 63;
 const SEND_OUT_FLASH: u32 = 81;
 const SEND_OUT_FLASH_LEN: u32 = 6;
+/// The healthboxes start sliding in while the burst is still up — the ROM's
+/// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
+const SEND_OUT_BOX_IN: u32 = 84;
 const SEND_OUT_MATERIALIZE: u32 = 91;
 const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
 const SEND_OUT_DARK_START: u32 = 117;
@@ -433,6 +436,10 @@ const SEND_OUT_DARK_STEP: u32 = 6;
 const SEND_OUT_DARK_STEPS: u32 = 5;
 /// The timeline is done: the next press opens the action menu.
 pub(crate) const SEND_OUT_LEN: u32 = 147;
+/// "Go! <mon>!" types out first: the ROM's script starts the throw about
+/// eighteen frames after the last character lands (its box is full and still
+/// for ~18 frames before the trainer moves, docs/regression-m421).
+pub(crate) const SEND_OUT_LEAD: u32 = 18;
 
 /// The silhouette colour the mon blends out of (the ROM's frames read
 /// (255,173,206) at the start of the materialise).
@@ -658,10 +665,13 @@ pub struct Battle {
     /// (DoBounceEffect BOUNCE_HEALTHBOX/BOUNCE_MON from HandleInputChooseAction);
     /// None while the player's side is not bouncing.
     pub bounce_t: Option<u32>,
-    /// The intro's send-out clock: None until the greeting is dismissed, then
-    /// SEND_OUT_LEN frames of trainer slide-out / ball / flash / materialise /
-    /// fade (docs/regression-m420). The phase stays `Intro` throughout.
+    /// The intro's send-out clock: None until "Go! <mon>!" has typed out (plus
+    /// SEND_OUT_LEAD), then SEND_OUT_LEN frames of trainer slide-out / ball /
+    /// flash / materialise / fade (docs/regression-m420). The phase stays
+    /// `Intro` throughout.
     pub sendout_t: Option<u32>,
+    /// "Go! <mon>!" is up and typing; the throw starts when it finishes.
+    sendout_pending: bool,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
@@ -1078,6 +1088,7 @@ impl Battle {
             box_entry: None,
             bounce_t: None,
             sendout_t: None,
+            sendout_pending: false,
             frame: 0,
             hit_anim: None,
             dash_anim: None,
@@ -1473,6 +1484,19 @@ impl Battle {
         if self.typing && self.message_up() {
             self.typed_frames = self.typed_frames.saturating_add(1);
         }
+        // The throw follows "Go! <mon>!": the ROM's script waits for the line
+        // to finish (plus a beat), then the trainer moves.
+        if self.sendout_pending
+            && self.typing
+            && self.typed_frames
+                >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD
+        {
+            self.sendout_pending = false;
+            if let Some(tray) = &mut self.party_tray {
+                tray.hide();
+            }
+            self.sendout_t = Some(0);
+        }
         // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
         if let Some(t) = &mut self.box_entry {
             *t = (*t + 1).min(24);
@@ -1483,7 +1507,7 @@ impl Battle {
         // drawing code.
         if let Some(t) = &mut self.sendout_t {
             *t += 1;
-            if *t == SEND_OUT_MATERIALIZE {
+            if *t == SEND_OUT_BOX_IN {
                 self.box_entry = Some(0);
             }
         }
@@ -1567,23 +1591,21 @@ impl Battle {
                         self.phase = BattlePhase::Menu;
                         return;
                     }
-                    // Paging the greeting sends the mon out: "Go! <mon>!" goes
-                    // up and the send-out timeline runs under it (the ROM's own
-                    // frames, docs/regression-m420). The tray leaves with the
-                    // throw (HidePartyStatusSummary).
-                    if self.sendout_t.is_none() {
-                        if let Some(tray) = &mut self.party_tray {
-                            tray.hide();
-                        }
-                        self.message = vec![format!("Go! {}!", self.player.species), String::new()];
+                    // Paging the greeting puts "Go! <mon>!" up; the throw
+                    // follows once it has typed out (docs/regression-m421).
+                    if self.sendout_t.is_none() && !self.sendout_pending {
+                        self.message =
+                            vec![format!("Go! {}!", self.player.species), String::new()];
                         self.typing = true;
                         self.typed_frames = 0;
-                        self.sendout_t = Some(0);
+                        self.sendout_pending = true;
                         return;
                     }
-                    // The timeline has to finish before the menu can open — the
-                    // ROM's battle script owns those frames, not the player.
-                    if self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+                    // The throw's frames belong to the ROM's battle script:
+                    // presses are ignored until the timeline has run out.
+                    if self.sendout_pending
+                        || self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
+                    {
                         return;
                     }
                     // The action menu's input handler starts the bounce
@@ -6858,6 +6880,13 @@ impl Battle {
     /// of characters and the next A pages it away (text.c
     /// `TextPrinterWaitWithDownArrow`, reached from `EXT_CTRL_CODE_PAUSE_UNTIL_PRESS`).
     fn message_waits_for_a(&self) -> bool {
+        // The send-out's own frames belong to the battle script, not to a
+        // press-wait: the ROM's "Go! <mon>!" box carries no cursor while the
+        // trainer throws and the mon materialises (docs/regression-m420's
+        // frames).
+        if self.sendout_pending || self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+            return false;
+        }
         self.message_up()
             && (!self.typing || self.typed_revealed() >= self.typed_total())
             && matches!(
@@ -7235,6 +7264,7 @@ impl Battle {
                     / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
                 let bx = 60.0 + 8.0 * p;
                 let by = 60.0 + 51.0 * p * p;
+
                 crate::ball_anim::draw_ball_sprite(
                     fb,
                     bx as i32,
@@ -9969,7 +9999,12 @@ mod tests {
     /// advance the clock instead of pressing.
     fn skip_sendout(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
         let mut idle = InputState::new();
-        while b.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+        // "Go! <mon>!" types out first (SEND_OUT_LEAD frames past the last
+        // character), then the timeline runs.
+        for _ in 0..(SEND_OUT_LEAD + 64 + SEND_OUT_LEN + 8) {
+            if b.sendout_t.is_some_and(|t| t >= SEND_OUT_LEN) {
+                break;
+            }
             idle.begin_frame();
             b.update(d, c, &idle);
         }
@@ -14648,7 +14683,13 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        assert!(b.sendout_t.is_some(), "the intro message cleared into the send-out");
+        assert!(b.sendout_pending, "the intro message cleared into the send-out");
+        // "Go!" types out first (four frames a character, plus the script's
+        // SEND_OUT_LEAD beat); the tray leaves with the throw.
+        while b.sendout_t.is_none() {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
         let a = b.party_tray.as_ref().unwrap().alpha();
         assert_eq!(a, 1.0, "the fade starts at full alpha");
         idle.begin_frame();
@@ -14815,7 +14856,9 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        for _ in 0..(SEND_OUT_TRAINER_OUT + 2) {
+        // "Go!" types out (SEND_OUT_LEAD past its last character) and then the
+        // throw carries the picture off.
+        for _ in 0..(SEND_OUT_LEAD + 64 + SEND_OUT_TRAINER_OUT + 4) {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }
@@ -14955,11 +14998,14 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        assert!(b.sendout_t.is_some(), "the second A sends the mon out");
+        assert!(b.sendout_pending, "the second A puts 'Go!' up");
         a.release(GbButton::A);
-        // The slide starts with the materialise (docs/regression-m420): the
-        // send-out's timeline runs, then the box enters.
-        for _ in 0..SEND_OUT_MATERIALIZE {
+        // "Go!" types out (SEND_OUT_LEAD past the last character), then the
+        // send-out's timeline runs and the box enters at SEND_OUT_BOX_IN.
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        for _ in 0..SEND_OUT_BOX_IN {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }

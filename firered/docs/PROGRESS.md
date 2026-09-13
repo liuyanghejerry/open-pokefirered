@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M421：送出序列已实现）**：
-350 个里程碑小节、421 轮迭代；本机测试 683 全绿（app 530 + data 153），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle 八场景
-（七个 0px，battle_moves 剩 4px）。
+**当前状态（M422：送出流程细化 + 第 9 个 oracle 场景）**：
+351 个里程碑小节、422 轮迭代；本机测试 683 全绿（app 530 + data 153），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
+（七个 0px、battle_moves 4px、battle_sendout 1112px＝对手一侧送出未实现）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -7472,3 +7472,23 @@ CHARMANDER!` 之后的整段**送出**量成帧表（驱动 + 探针 + 拼图都
       逐格对照）、ours_sendout_strip.png、capture_sendout.py、三份 report。
 - [] 下一刀：对手一侧的送出（"sent out SQUIRTLE!" + 立绘投球）与第 9 个 oracle 场景
       `battle_sendout`（建议采 t≈100 的"上色 + 血条框刚到位"格）。
+
+## 里程碑（第四百二十二轮：送出流程细化 + 第 9 个 oracle 场景 `battle_sendout`）
+
+M421 让 `Go! <宝可梦>!` 与送出同时起跑，本轮逐帧复核 ROM 后改成**先打字、后投球**：
+
+- `SEND_OUT_LEAD = 18`：ROM 的 "Go! CHARMANDER!" 打字约 52 帧（f=21642..21694），
+  投球起点 f=21712 —— 打字完再等 ~18 帧（15 字符 × 4 帧/字符 ✓）。
+- 球的飞行窗修正为 t=34..63（ROM f=21745..21774，中心 (60,60) → (68,111)）。
+- 血条框滑入起点修正为 `SEND_OUT_BOX_IN = 84`（ROM f=21796，领先边 5 px/帧）。
+- 投球期间消息框**不显示 ▼ 光标**（ROM 那几帧的消息不属于按键等待），
+  `message_waits_for_a()` 在送出期间返回 false。
+
+新增第 9 个场景 `battle_sendout`：ROM 侧 12 tap + `wait 261` 落到 1 帧连拍里的
+f=21822（投球后第 110 帧：宝可梦已上色、血条框滑完、渐暗未开始），Rust 侧同逻辑帧。
+结果 **1112px**，bbox `[160,14,198,72]` —— **只剩右上角"对手那一格"**（ROM 已是送出的
+SQUIRTLE，我们仍是训练家立绘），其余全部对齐；因此它就是下一刀最精确的工作单。
+
+- [x] 九场景电池：0/0/0/0/0/4/**1112**/0/0，校准 3/3；683 测试全绿。
+- [x] 证据 `docs/regression-m422/`：notes（帧复核表 + 场景说明）、三联对照图与两张整帧、
+      report。
