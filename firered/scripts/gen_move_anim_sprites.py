@@ -69,7 +69,7 @@ def parse_templates():
             seg = m.group(2)
 
             def field(k):
-                mm = re.search(r"\." + k + r"\s*=\s*([\w]+)", seg)
+                mm = re.search(r"\." + k + r"\s*=\s*&?([\w]+)", seg)
                 return mm.group(1) if mm else None
 
             templates[m.group(1)] = {

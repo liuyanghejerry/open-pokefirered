@@ -98,6 +98,10 @@ pub struct Metatile {
 pub struct GameMap {
     name: &'static str,
     show_map_name: bool,
+    /// Tileset identifiers (gTileset_*): the tileset-animation tables key on
+    /// these (`src/tileset_anims.c`).
+    primary_tileset: &'static str,
+    secondary_tileset: &'static str,
     width: usize,
     height: usize,
     /// Combined indexed tiles, 64 indices (0..15) per 8×8 tile.
@@ -186,19 +190,34 @@ impl GameMap {
     /// The MAP_TYPE_* constant of the map (maps/index.json, converter
     /// output). "MAP_TYPE_INDOOR"/"MAP_TYPE_INDOOR_WATER" are interior.
     pub fn map_type(name: &str) -> &'static str {
-        static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> =
-            std::sync::OnceLock::new();
+        Self::map_header(name).0
+    }
+
+    /// The MAP_BATTLE_SCENE_* constant of the map (map.json `battle_scene`):
+    /// gyms, Pokemon Tower, the mansion, the league rooms and the link
+    /// colosseum each swap the battle background. `GetCurrentMapBattleScene`
+    /// (overworld.c) reads the same header field.
+    pub fn battle_scene(name: &str) -> &'static str {
+        Self::map_header(name).1
+    }
+
+    /// (map_type, battle_scene) for a map, from the one parsed index.
+    fn map_header(name: &str) -> (&'static str, &'static str) {
+        #[derive(serde::Deserialize)]
+        struct IdxMap {
+            name: String,
+            #[serde(rename = "map_type")]
+            ty: String,
+            battle_scene: Option<String>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Idx {
+            maps: Vec<IdxMap>,
+        }
+        static INDEX: std::sync::OnceLock<
+            std::collections::HashMap<&'static str, (&'static str, &'static str)>,
+        > = std::sync::OnceLock::new();
         let index = INDEX.get_or_init(|| {
-            #[derive(serde::Deserialize)]
-            struct IdxMap {
-                name: String,
-                #[serde(rename = "map_type")]
-                ty: String,
-            }
-            #[derive(serde::Deserialize)]
-            struct Idx {
-                maps: Vec<IdxMap>,
-            }
             let idx: Idx =
                 serde_json::from_str(include_str!("../../../assets/maps/index.json"))
                     .expect("maps index parses");
@@ -207,11 +226,19 @@ impl GameMap {
                 .map(|m| {
                     let n: &'static str = Box::leak(m.name.into_boxed_str());
                     let t: &'static str = Box::leak(m.ty.into_boxed_str());
-                    (n, t)
+                    let s: &'static str = Box::leak(
+                        m.battle_scene
+                            .unwrap_or_else(|| "MAP_BATTLE_SCENE_NORMAL".into())
+                            .into_boxed_str(),
+                    );
+                    (n, (t, s))
                 })
                 .collect()
         });
-        index.get(name).copied().unwrap_or("MAP_TYPE_NONE")
+        index
+            .get(name)
+            .copied()
+            .unwrap_or(("MAP_TYPE_NONE", "MAP_BATTLE_SCENE_NORMAL"))
     }
 
     /// Names of every embedded map, in asset-table order.
@@ -239,6 +266,8 @@ impl GameMap {
             map: parse_u16_le(f.map),
             block_undo: Vec::new(),
             show_map_name: f.show_map_name,
+            primary_tileset: f.primary_tileset,
+            secondary_tileset: f.secondary_tileset,
             border: parse_u16_le(f.border),
             border_w: 2,
             border_h: 2,
@@ -250,6 +279,27 @@ impl GameMap {
     /// Whether entering the map shows the region-name banner (FRLG).
     pub fn show_map_name(&self) -> bool {
         self.show_map_name
+    }
+
+    /// The tileset names the animation tables key on, lowercased and stripped
+    /// of the `gTileset_` prefix ("general", "pallet_town", ...).
+    pub fn tileset_keys(&self) -> (String, String) {
+        let key = |name: &str| {
+            name.trim_start_matches("gTileset_")
+                .to_ascii_lowercase()
+        };
+        (key(self.primary_tileset), key(self.secondary_tileset))
+    }
+
+    /// Replace tile `index`'s pixels (the tileset-animation writer).
+    pub fn set_tile(&mut self, index: usize, pixels: &[u8; 64]) {
+        if let Some(t) = self.tiles.get_mut(index) {
+            *t = *pixels;
+        }
+    }
+
+    pub fn tile_count(&self) -> usize {
+        self.tiles.len()
     }
 
     pub fn name(&self) -> &'static str {
@@ -306,6 +356,14 @@ impl GameMap {
         ((block >> 10) & 0x3) as u8
     }
 
+    /// Elevation field of a map-grid block (bits 12..15) — the decomp's
+    /// `MapGridGetElevationAt` (fieldmap.c:347). 0 and 15 mean "no
+    /// constraint" (`IsElevationMismatchAt`, event_object_movement.c:8346).
+    #[inline]
+    pub fn block_elevation(block: u16) -> u8 {
+        ((block >> 12) & 0xF) as u8
+    }
+
     /// The raw map-grid block at metatile coords `(x, y)`, wrapping the border
     /// around off-map coordinates (as `GetBorderBlockAt` does).
     #[inline]
@@ -347,6 +405,13 @@ impl GameMap {
     #[inline]
     pub fn is_blocked(&self, x: i32, y: i32) -> bool {
         Self::block_collision(self.block_at(x, y)) != 0
+    }
+
+    /// Block elevation at `(x, y)` (the player's own elevation is just this
+    /// read at his tile: `ObjectEventUpdateElevation` copies the map grid).
+    #[inline]
+    pub fn elevation_at(&self, x: i32, y: i32) -> u8 {
+        Self::block_elevation(self.block_at(x, y))
     }
 
     /// Metatile behavior id at `(x, y)` (0 when out of data range). Behavior

@@ -64,6 +64,10 @@ pub struct MoveAnimsDb {
     pub meta: HashMap<String, serde_json::Value>,
     pub moves: HashMap<String, MoveEntry>,
     pub labels: HashMap<String, Vec<AnimCmd>>,
+    /// Labels in .s file order — the decomp's script memory is linear and
+    /// labels fall through into the next one when they run off their end.
+    #[serde(default)]
+    pub label_order: Vec<String>,
 }
 
 impl MoveAnimsDb {
@@ -80,6 +84,13 @@ impl MoveAnimsDb {
 
     pub fn label(&self, name: &str) -> Option<&[AnimCmd]> {
         self.labels.get(name).map(|v| v.as_slice())
+    }
+
+    /// The label that follows `name` in .s order (fall-through target).
+    pub fn next_label(&self, name: &str) -> Option<&str> {
+        let idx = self.label_order.iter().position(|l| l == name)?;
+        let next = self.label_order.get(idx + 1)?;
+        self.labels.contains_key(next).then_some(next.as_str())
     }
 
     pub fn move_names(&self) -> Vec<&str> {

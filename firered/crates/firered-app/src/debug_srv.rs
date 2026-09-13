@@ -66,6 +66,10 @@ pub enum GameDebugCommand {
     NewGame,
     /// Overwrite the wallet (scenario setup only).
     SetMoney { amount: u32 },
+    /// Mark a trainer as already beaten (scenario setup only): the endgame
+    /// gates read `defeated_trainers`, so a driver needs a way to stand in
+    /// for the seven badges the Viridian Gym door asks for.
+    DefeatTrainer { trainer_id: String },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -312,6 +316,12 @@ impl FireRedGame {
             DebugCommand::Game(GameDebugCommand::SetMoney { amount }) => {
                 self.money = amount;
                 DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::DefeatTrainer { trainer_id }) => {
+                match self.debug_defeat_trainer(&trainer_id) {
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Err(e) => DebugResponse::err(e),
+                }
             }
         }
     }

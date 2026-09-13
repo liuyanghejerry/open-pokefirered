@@ -49,6 +49,37 @@ const MB_FALL_WARP: u16 = 0x66;
 /// Waterfall wall (MetatileBehavior_IsWaterfall): facing one with a mon
 /// knowing WATERFALL climbs it (EventScript_Waterfall, FLDEFF_USE_WATERFALL).
 const MB_WATERFALL: u16 = 0x13;
+/// One-way metatiles (constants/metatile_behaviors.h 0x30..=0x37): each
+/// forbids crossing one edge of its tile (MetatileBehavior_Is*Blocked).
+const MB_IMPASSABLE_EAST: u16 = 0x30;
+const MB_IMPASSABLE_WEST: u16 = 0x31;
+const MB_IMPASSABLE_NORTH: u16 = 0x32;
+const MB_IMPASSABLE_SOUTH: u16 = 0x33;
+const MB_IMPASSABLE_NORTHEAST: u16 = 0x34;
+const MB_IMPASSABLE_NORTHWEST: u16 = 0x35;
+const MB_IMPASSABLE_SOUTHEAST: u16 = 0x36;
+const MB_IMPASSABLE_SOUTHWEST: u16 = 0x37;
+
+/// `MetatileBehavior_IsEastBlocked` (metatile_behavior.c:544) and the three
+/// siblings: the tile refuses to be crossed along that compass edge.
+fn blocks_east(b: u16) -> bool {
+    matches!(b, MB_IMPASSABLE_EAST | MB_IMPASSABLE_NORTHEAST | MB_IMPASSABLE_SOUTHEAST)
+}
+fn blocks_west(b: u16) -> bool {
+    matches!(b, MB_IMPASSABLE_WEST | MB_IMPASSABLE_NORTHWEST | MB_IMPASSABLE_SOUTHWEST)
+}
+fn blocks_north(b: u16) -> bool {
+    matches!(b, MB_IMPASSABLE_NORTH | MB_IMPASSABLE_NORTHEAST | MB_IMPASSABLE_NORTHWEST)
+}
+fn blocks_south(b: u16) -> bool {
+    matches!(b, MB_IMPASSABLE_SOUTH | MB_IMPASSABLE_SOUTHEAST | MB_IMPASSABLE_SOUTHWEST)
+}
+
+/// Surfable water (the MB water family): the elevation step between water (1)
+/// and dry land (3) is crossed by the SURF field effect, not by walking.
+fn is_water_behavior(b: u16) -> bool {
+    matches!(b, 0x10 | 0x11 | 0x12 | 0x13 | 0x15 | 0x17 | 0x1A | 0x1B)
+}
 
 /// Map-name banner lifetime (map_name_popup.c Task_MapNamePopup): slide-in
 /// 12 frames + hold 121 (timer > 120) + slide-out 12.
@@ -1683,6 +1714,21 @@ fn opposite(d: Direction) -> Direction {
     }
 }
 
+/// What a live YES/NO row will act on when answered (the decomp keeps the
+/// answer in VAR_RESULT and branches per script; this is the same idea with
+/// one variant per conversation).
+enum ChoiceAction {
+    /// Cinnabar Gym quiz door `n` (EventScript_QuizN).
+    CinnabarQuiz(u8),
+    /// The WARDEN asks about his teeth (EventScript_Warden).
+    WardenTeeth,
+    /// BILL asks to be helped out of the teleporter (EventScript_Bill).
+    BillHelp,
+    /// The player answers "use the POKé FLUTE?" at a sleeping SNORLAX
+    /// (Route12/Route16 EventScript_Snorlax).
+    Snorlax,
+}
+
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
 /// tick, A/button advances (finish page, then next page).
 struct Dialogue {
@@ -1694,13 +1740,32 @@ struct Dialogue {
     page_len: usize,
     /// Frames since the last revealed character (text-speed accumulator).
     frame_acc: u32,
+    /// MSGBOX_YESNO choices for the last page (decomp gText_YesNo "YES\nNO"
+    /// in the 6x4-tile window at tilemap (21,9)). None = plain message box.
+    choice: Option<Vec<String>>,
+    /// Highlighted choice row.
+    cursor: usize,
 }
 
 impl Dialogue {
     fn new(text: &str) -> Self {
         let pages = GameText::new(text).pages();
         let page_len = pages.first().map(|p| p.iter().map(|l| l.len()).sum()).unwrap_or(0);
-        Self { pages, page: 0, revealed: 0, page_len, frame_acc: 0 }
+        Self { pages, page: 0, revealed: 0, page_len, frame_acc: 0, choice: None, cursor: 0 }
+    }
+
+    /// A YES/NO question (decomp `msgbox …, MSGBOX_YESNO`): the last page
+    /// carries the option row, the cursor starts on the first entry.
+    fn with_choice(text: &str, choices: &[&str]) -> Self {
+        let mut d = Self::new(text);
+        d.choice = Some(choices.iter().map(|c| c.to_string()).collect());
+        d
+    }
+
+    /// Whether the answer row is live (choice questions and last page fully
+    /// revealed) — input routes to the cursor instead of page-advance.
+    fn awaiting_choice(&self) -> bool {
+        self.choice.is_some() && self.page + 1 == self.pages.len() && self.finished_page()
     }
 
     /// Dialogue with {PLAYER}/{RIVAL} placeholder substitution (decomp
@@ -1782,9 +1847,36 @@ struct Collide<'a> {
     npcs: &'a [Npc],
     /// A party mon knows SURF: deep water is walkable.
     can_surf: bool,
+    /// The mover's own tile: elevation and one-way checks are relative to it
+    /// (`objectEvent->currentElevation` / `currentMetatileBehavior`).
+    from: (i32, i32),
 }
 
 impl Collide<'_> {
+    /// `IsMetatileDirectionallyImpassable` (event_object_movement.c:4889):
+    /// a metatile can forbid one side of a crossing — either the mover's own
+    /// tile (`MB_IMPASSABLE_*` on the edge it is leaving) or the target tile
+    /// (on the edge being entered). The eight behaviors are 0x30..=0x37.
+    fn directionally_blocked(&self, x: i32, y: i32) -> bool {
+        let (fx, fy) = self.from;
+        let dir = match (x - fx, y - fy) {
+            (0, 1) => 1u8,  // south
+            (0, -1) => 2,   // north
+            (-1, 0) => 3,   // west
+            (1, 0) => 4,    // east
+            _ => return false,
+        };
+        let here = self.map.behavior_at(fx, fy);
+        let there = self.map.behavior_at(x, y);
+        match dir {
+            // gOppositeDirectionBlockedMetatileFuncs / gDirectionBlocked...
+            1 => blocks_south(here) || blocks_north(there),
+            2 => blocks_north(here) || blocks_south(there),
+            3 => blocks_west(here) || blocks_east(there),
+            _ => blocks_east(here) || blocks_west(there),
+        }
+    }
+
     /// Where a step onto off-map `(x, y)` leads: `(map_name, nx, ny)` in the
     /// neighbor, requiring the landing tile to exist and be walkable there.
     fn transition(&self, x: i32, y: i32) -> Option<(String, i32, i32)> {
@@ -1818,12 +1910,30 @@ impl OverworldCollision for Collide<'_> {
             && x < self.map.map_width() as i32
             && y < self.map.map_height() as i32;
         if in_bounds {
+            // GetCollisionAtCoords (event_object_movement.c:4833): collision
+            // bits first, then the metatiles that block only one side of a
+            // crossing, then the elevation mismatch.
             if self.map.is_blocked(x, y) {
                 // Surf cannot stand on deep water unless a mon knows SURF.
-                !(self.can_surf && self.map.behavior_at(x, y) == MB_DEEP_WATER)
-            } else {
-                false
+                return !(self.can_surf && self.map.behavior_at(x, y) == MB_DEEP_WATER);
             }
+            if self.directionally_blocked(x, y) {
+                return true;
+            }
+            // IsElevationMismatchAt: a non-zero target elevation must match
+            // the mover's; 0/15 on either side means "no constraint".
+            let here = self.map.elevation_at(self.from.0, self.from.1);
+            let there = self.map.elevation_at(x, y);
+            if here != 0 && there != 0 && there != 15 && there != here {
+                // The engine has no SURF field-effect task, so water is
+                // entered by walking: a surfer may cross the land/water
+                // elevation step (FLDEFF_USE_SURF moves him there in the
+                // decomp) when either side of the crossing is water.
+                return !(self.can_surf
+                    && (is_water_behavior(self.map.behavior_at(x, y))
+                        || is_water_behavior(self.map.behavior_at(self.from.0, self.from.1))));
+            }
+            false
         } else {
             self.transition(x, y).is_none()
         }
@@ -1922,6 +2032,30 @@ pub struct FireRedGame {
     pub boulder_moves: Vec<firered_data::BoulderMove>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
     pub smashed_rocks: Vec<String>,
+    /// Vermilion Gym trash-can puzzle: the (SWITCH1_ID, SWITCH2_ID) can
+    /// indices for the current visit (decomp SetVermilionTrashCans,
+    /// field_specials.c:552). These live in VAR_TEMP_0/1, so they are
+    /// re-rolled on every gym entry while the lock is unsolved and are
+    /// deliberately not part of the save.
+    vermilion_switches: (u8, u8),
+    /// FOUND_FIRST_SWITCH (FLAG_TEMP_1): the first electric lock was found
+    /// this visit, so the beams show half-on and only SWITCH2 opens them.
+    vermilion_first_switch: bool,
+    /// What a live YES/NO row is asking about (decomp `msgbox …, MSGBOX_YESNO`):
+    /// the Cinnabar Gym quiz doors, or the item-chain conversations.
+    pending_choice: Option<ChoiceAction>,
+    /// A trainer battle queued behind the current message box (a wrong
+    /// Cinnabar quiz answer hands over the room's trainer, decomp
+    /// QuizNIncorrect → Battle…).
+    pending_trainer_after_dialogue: Option<String>,
+    /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
+    /// mountains" (EventScript_FoughtSnorlax).
+    pending_snorlax_aftermath: bool,
+    /// Tileset animation tables (src/tileset_anims.c) and this map's counters:
+    /// (primary, secondary) — both reset on map load, wrapping at the
+    /// tileset's cycle length.
+    tileset_anims: firered_data::tileset_anims::Anims,
+    tileset_anim_counters: (u16, u16),
     /// Pokémon Center PC: boxed monsters and deposited items.
     /// The 14-box PC storage (decomp struct PokemonStorage); the cursor
     /// is the box the terminal currently shows.
@@ -2152,6 +2286,15 @@ impl FireRedGame {
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
             smashed_rocks: Vec::new(),
+            // Placeholder pair: the gym rolls its own on entry
+            // (SetVermilionTrashCans never runs outside the gym).
+            vermilion_switches: (1, 2),
+            vermilion_first_switch: false,
+            pending_choice: None,
+            pending_trainer_after_dialogue: None,
+            pending_snorlax_aftermath: false,
+            tileset_anims: firered_data::tileset_anims::Anims::load(),
+            tileset_anim_counters: (0, 0),
             pc_boxes: {
                 // InitPokemonStorage: 14 empty boxes, default names
                 // "BOX1".."BOX14", wallpaper cycling boxId % 4.
@@ -2223,6 +2366,17 @@ impl FireRedGame {
     /// screen; the world only appears afterwards (CB2_NewGame warps to the
     /// player's bedroom).
     pub fn start_intro(&mut self) {
+        // New-game setup runs EventScript_ResetAllMapFlags (event_scripts.s:1013):
+        // the story's initial hide flags. OAK waits in his lab until the
+        // PalletTown interception clears this one.
+        if !self
+            .story_flags
+            .iter()
+            .any(|f| f == "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN")
+        {
+            self.story_flags
+                .push("hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN".into());
+        }
         self.intro = Some(IntroScene::new());
     }
 
@@ -2304,6 +2458,8 @@ impl FireRedGame {
                 "sp": m.species, "lv": m.level, "hp": m.hp, "max": m.max_hp,
                 // National dex number — matches the ROM's decrypted species id.
                 "id": self.pokedex.national_no(&m.species),
+                // Move names: the field tests (bag teach, field moves) read.
+                "moves": m.moves.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "bag": self.bag.slots.iter()
                 .map(|(n, c)| format!("{n}x{c}"))
@@ -2388,8 +2544,12 @@ impl FireRedGame {
             v["battle"] = json!({
                 "foe": b.enemy.species, "foe_lv": b.enemy.level,
                 "foe_hp": b.enemy.hp, "foe_max": b.enemy.max_hp,
+                "phase": b.debug_phase(),
                 "hp": b.player.hp, "max": b.player.max_hp,
                 "trainer": b.trainer_name,
+                "terrain": b.terrain,
+                "pic": b.trainer_pic.clone(),
+                "msg": b.message.join(" | "),
             });
         }
         if let Some(i) = &self.intro {
@@ -2441,6 +2601,13 @@ impl FireRedGame {
             obj.insert("dtext".into(), json!(full));
             obj.insert("dpage".into(), json!(d.page));
             obj.insert("dready".into(), json!(d.finished_page()));
+            // MSGBOX_YESNO prompt state (the Cinnabar quiz doors): the option
+            // row and which entry the cursor is on.
+            if let Some(choice) = &d.choice {
+                obj.insert("dchoice".into(), json!(choice));
+                obj.insert("dchoice_cursor".into(), json!(d.cursor));
+                obj.insert("dchoice_live".into(), json!(d.awaiting_choice()));
+            }
         }
         if let Some(s) = &self.shop {
             obj.insert(
@@ -2525,7 +2692,9 @@ impl FireRedGame {
                     'a'
                 } else if b == MB_ICE {
                     'i'
-                } else if b == MB_DEEP_WATER {
+                } else if is_water_behavior(b) {
+                    // Any water, not just deep water: with the elevation layer
+                    // (M370) the driver must not route through the sea.
                     '~'
                 } else if self.map.encounter_type_at(x, y) == 1 {
                     'g'
@@ -2610,10 +2779,9 @@ impl FireRedGame {
     /// Debug party heal: full HP + status clear (Poké Center semantics).
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_heal_party(&mut self) {
-        for m in &mut self.party {
-            m.hp = m.max_hp;
-            m.status = None;
-        }
+        // Poké Center semantics: HP, status AND PP (the nurse restores all
+        // three; the scenario harness relies on it between league rooms).
+        self.heal_party();
     }
 
     /// Snapshot the playable state for persistence.
@@ -2747,6 +2915,48 @@ impl FireRedGame {
         let mut game = Self::new(&state.map).map_err(|e| e.to_string())?;
         game.load_save(&state);
         Ok(game)
+    }
+
+    /// BattleSetup_GetTerrainId (battle_setup.c:466) + GetBattleTerrainOverride
+    /// (battle_bg.c:26): the tile the player stands on and the map header
+    /// decide the battle's `BATTLE_TERRAIN_*`, which drives both the
+    /// background screen and NATURE_POWER / SECRET_POWER / CAMOUFLAGE.
+    fn battle_terrain(&self, trainer_class: Option<&str>) -> firered_data::BattleTerrain {
+        let (x, y) = self.actor.tile();
+        firered_data::terrain_for(&firered_data::TerrainContext {
+            map_type: GameMap::map_type(self.map.name()),
+            battle_scene: GameMap::battle_scene(self.map.name()),
+            tile_behavior: self.map.behavior_at(x, y),
+            trainer_class,
+        })
+    }
+
+    /// The player's gym badges in `ShouldGetStatBadgeBoost` terms
+    /// (pokemon.c:2381): BADGE01 (Brock) lifts Attack, BADGE05 (Koga)
+    /// Defense, BADGE07 (Blaine) both special stats. Only the player's side
+    /// ever carries badges, so the enemy's set stays empty.
+    fn badge_boosts(&self) -> firered_data::BadgeBoosts {
+        let has = |leader: &str| self.defeated_trainers.iter().any(|d| d.ends_with(leader));
+        let blaine = has("BLAINE");
+        firered_data::BadgeBoosts {
+            atk: has("BROCK"),
+            def: has("KOGA"),
+            sp_atk: blaine,
+            sp_def: blaine,
+        }
+    }
+
+    /// Debug setup: record a trainer as beaten (the badge gates and the
+    /// rematch bookkeeping read `defeated_trainers`). Scenario harness only.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_defeat_trainer(&mut self, trainer_id: &str) -> Result<(), String> {
+        if firered_data::TrainerDb::load().get(trainer_id).is_none() {
+            return Err(format!("unknown trainer '{trainer_id}'"));
+        }
+        if !self.defeated_trainers.iter().any(|t| t == trainer_id) {
+            self.defeated_trainers.push(trainer_id.to_string());
+        }
+        Ok(())
     }
 
     /// Pick up the ground item at NPC `i`: add to bag, hide the object for
@@ -3561,6 +3771,265 @@ impl FireRedGame {
         self.notice = Some("The CARD KEY opened the door!".into());
     }
 
+    /// Vermilion Gym electric beams (decomp SetBeamsOn / SetOneBeamOff /
+    /// SetBeamsOff): the ten tiles of the 5x2 beam wall take the On, half-on
+    /// or Off metatiles, and only the Off state's six middle tiles become
+    /// passable — the four corner nodes stay solid in every state.
+    fn set_vermilion_beams(&mut self) {
+        let solved = self
+            .story_flags
+            .iter()
+            .any(|f| f == VERMILION_SOLVED_FLAG);
+        for &(x, y, on, half, off) in Self::VERMILION_BEAMS.iter() {
+            let block = if solved {
+                if Self::VERMILION_BEAM_NODES.contains(&(x, y)) {
+                    off | (1 << 10)
+                } else {
+                    off
+                }
+            } else if self.vermilion_first_switch {
+                half | (1 << 10)
+            } else {
+                on | (1 << 10)
+            };
+            self.map.set_block(x, y, block);
+        }
+    }
+
+    /// Write quiz door `quiz`'s tiles (decomp EventScript_OpenDoorN): a 2x3
+    /// wall block replaced by its floor variants plus the floor tile beside
+    /// it. Door 4's retracted barrier stays impassable (the script's imp 1).
+    fn write_cinnabar_door(&mut self, quiz: u8) {
+        if let Some((_, tiles)) = Self::CINNABAR_DOORS.iter().find(|(n, _)| *n == quiz) {
+            for &(x, y, block) in *tiles {
+                self.map.set_block(x, y, block);
+            }
+        }
+    }
+
+    /// Open quiz door `quiz` and latch FLAG_CINNABAR_GYM_QUIZ_N.
+    fn open_cinnabar_door(&mut self, quiz: u8) {
+        self.write_cinnabar_door(quiz);
+        let flag = format!("cinnabar_quiz_{quiz}");
+        if !self.story_flags.iter().any(|f| *f == flag) {
+            self.story_flags.push(flag);
+        }
+    }
+
+    /// Ask quiz `quiz` at its door (decomp EventScript_QuizN): the rules
+    /// page first, then the question whose page carries the YES/NO row.
+    fn ask_cinnabar_quiz(&mut self, quiz: u8) {
+        let question = Self::CINNABAR_QUIZ_QUESTIONS[(quiz - 1) as usize];
+        self.pending_choice = Some(ChoiceAction::CinnabarQuiz(quiz));
+        self.dialogue = Some(Dialogue::with_choice(
+            &format!("{}\\p{}", CINNABAR_QUIZ_RULES, question),
+            &["YES", "NO"],
+        ));
+    }
+
+    /// The MSGBOX_YESNO answer: close the box and run what asked.
+    fn resolve_choice(&mut self, yes: bool) {
+        self.dialogue = None;
+        match self.pending_choice.take() {
+            Some(ChoiceAction::CinnabarQuiz(quiz)) => self.cinnabar_quiz_answer(quiz, yes),
+            Some(ChoiceAction::WardenTeeth) => self.warden_answer(yes),
+            Some(ChoiceAction::BillHelp) => self.bill_answer(yes),
+            Some(ChoiceAction::Snorlax) => self.snorlax_answer(yes),
+            None => {}
+        }
+    }
+
+    /// Quiz answer branch (decomp QuizNCorrect / QuizNIncorrect): a right
+    /// answer opens the door; a wrong one hands the room's trainer the
+    /// battle — unless they are already beaten, in which case nothing more
+    /// happens (the script's goto_if_not_defeated).
+    fn cinnabar_quiz_answer(&mut self, quiz: u8, yes: bool) {
+        let idx = quiz.saturating_sub(1) as usize;
+        if idx >= Self::CINNABAR_TRAINERS.len() {
+            return;
+        }
+        if yes == Self::CINNABAR_ANSWERS[idx] {
+            self.dialogue =
+                Some(Dialogue::new("You're absolutely correct!\\pGo on through!"));
+            self.open_cinnabar_door(quiz);
+            return;
+        }
+        self.dialogue = Some(Dialogue::new("Sorry!\nBad call!"));
+        let tid = Self::CINNABAR_TRAINERS[idx];
+        if !self.defeated_trainers.iter().any(|t| t == tid) {
+            self.pending_trainer_after_dialogue = Some(tid.to_string());
+        }
+    }
+
+    /// A Cinnabar Gym trainer's defeat opens that room's door too (decomp
+    /// Defeated… → `call_if_unset FLAG_CINNABAR_GYM_QUIZ_N` → QuizNComplete).
+    fn cinnabar_door_after_battle(&mut self, trainer_id: &str) {
+        let Some(idx) = Self::CINNABAR_TRAINERS
+            .iter()
+            .position(|t| *t == trainer_id)
+        else {
+            return;
+        };
+        let quiz = idx as u8 + 1;
+        if !self
+            .story_flags
+            .iter()
+            .any(|f| *f == format!("cinnabar_quiz_{quiz}"))
+        {
+            self.open_cinnabar_door(quiz);
+            self.notice = Some("The door opened!".into());
+        }
+    }
+
+    /// The WARDEN's conversation (FuchsiaCity_WardensHouse_EventScript_Warden):
+    /// he hands over HM04 once the GOLD TEETH from Safari Zone West are in
+    /// the bag, and explains STRENGTH afterwards.
+    fn warden_interact(&mut self) {
+        if self.story_flags.iter().any(|f| f == "got_hm04") {
+            self.dialogue = Some(Dialogue::new(
+                "WARDEN: Inside HM04 you'll find\nSTRENGTH.\\pIt lets POKéMON move boulders when\nyou're outside of battle.\\pOh yes, did you find the SECRET\nHOUSE in the SAFARI ZONE?",
+            ));
+            return;
+        }
+        // The GOLD TEETH came out of the Safari Zone ball (its FLAG_HIDE_...
+        // marker is what the decomp tests), so the exchange keys on the flag.
+        let has_teeth = self.bag.count("GOLD_TEETH") > 0;
+        if has_teeth {
+            self.bag.take("GOLD_TEETH");
+            self.bag.add("HM04", 1);
+            self.story_flags.push("got_hm04".into());
+            let thanks = "WARDEN: Thanks, son!\nYou're a real lifesaver!\\pNo one could understand a word\nthat I said, not a one!\\pI was too ashamed to show my face\naround the OFFICE, even.\\pLet me give you something for your\ntrouble.\\pThe WARDEN popped in his teeth!\\p{P} received HM04\nfrom the WARDEN.";
+            self.dialogue = Some(Dialogue::new(&thanks.replace("{P}", &self.player_name)));
+            self.notice = Some("Obtained the HM04!".into());
+            return;
+        }
+        self.pending_choice = Some(ChoiceAction::WardenTeeth);
+        self.dialogue = Some(Dialogue::with_choice(
+            "WARDEN: Hif fuff hefifoo!\\pHa lof ha feef ee hafahi ho.\nHeff hee fwee!",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// The WARDEN's YES/NO replies (AhHowheeHoHoo / HeOhayHeHaHoo): he can't
+    /// say anything useful until his teeth are back.
+    fn warden_answer(&mut self, yes: bool) {
+        self.dialogue = Some(Dialogue::new(if yes {
+            "Ah howhee ho hoo!\nEef ee hafahi ho!"
+        } else {
+            "Ha?\nHe ohay heh ha hoo ee haheh!"
+        }));
+    }
+
+    /// BILL's conversation in the Sea Cottage (Route25_SeaCottage_
+    /// EventScript_Bill): he is stuck in the teleporter at first and asks for
+    /// help; running the Cell Separation System at his PC frees him and he
+    /// hands over the S.S. TICKET.
+    fn bill_interact(&mut self) {
+        if self.story_flags.iter().any(|f| f == "helped_bill") {
+            self.dialogue = Some(Dialogue::new(
+                "BILL: Feel like checking out some\nof my rare POKéMON on my PC?\\pGo on, check out my PC.",
+            ));
+            return;
+        }
+        if self.story_flags.iter().any(|f| f == "bill_in_teleporter") {
+            self.dialogue = Some(Dialogue::new(
+                "Wait till I get inside the\nTELEPORTER.\\pWhen I do, go to my PC and run\nthe Cell Separation System.",
+            ));
+            return;
+        }
+        self.pending_choice = Some(ChoiceAction::BillHelp);
+        self.dialogue = Some(Dialogue::with_choice(
+            "Hiya! I'm a POKéMON…\n…No I'm not!\\pCall me BILL!\nI'm a true-blue POKéMANIAC!\\pHey!\nWhat's with that skeptical look?\\pI'm not joshing you, pal.\\pI screwed up an experiment and got\ncombined with a POKéMON!\\pSo, how about it?\nHelp me out here!",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// BILL's answer: agreeing sends him into the teleporter (the PC then
+    /// runs the separator); refusing gets his "don't be so cold" plea.
+    fn bill_answer(&mut self, yes: bool) {
+        if yes {
+            self.story_flags.push("bill_in_teleporter".into());
+            self.dialogue = Some(Dialogue::new(
+                "Wait till I get inside the\nTELEPORTER.\\pWhen I do, go to my PC and run\nthe Cell Separation System.",
+            ));
+        } else {
+            self.dialogue = Some(Dialogue::new(
+                "No!?\nNow don't be so cold!\\pCome on, you gotta help a guy in\ndeep, deep trouble!\\pWhat do you say, chief?\nPlease?\\lOkay?\\lAll right!",
+            ));
+        }
+    }
+
+    /// A sleeping SNORLAX (Route12/Route16 EventScript_Snorlax): without the
+    /// POKé FLUTE it just snores; with it, YES wakes the beast into a Lv30
+    /// wild battle and marks it off the map either way.
+    fn snorlax_interact(&mut self) {
+        if !self.story_flags.iter().any(|f| f == "poke_flute") {
+            self.dialogue = Some(Dialogue::new(
+                "A POKéMON is sprawled out in\na deep and comfortable slumber.",
+            ));
+            return;
+        }
+        self.pending_choice = Some(ChoiceAction::Snorlax);
+        self.dialogue = Some(Dialogue::with_choice(
+            "Want to use the POKé FLUTE?",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// SNORLAX's answer: YES plays the flute, hides the beast and drops the
+    /// player into the special wild battle (setwildbattle SPECIES_SNORLAX, 30).
+    fn snorlax_answer(&mut self, yes: bool) {
+        if !yes {
+            return;
+        }
+        let map = self.map.name().to_string();
+        self.story_flags.push(format!("hidden:FLAG_HIDE_{}_SNORLAX", match map.as_str() {
+            "Route12" => "ROUTE_12",
+            _ => "ROUTE_16",
+        }));
+        self.pending_snorlax_aftermath = true;
+        self.dialogue = Some(Dialogue::new(&format!(
+            "{} played the POKé FLUTE.\nSNORLAX woke up!",
+            self.player_name
+        )));
+        self.pending_encounter = Some(("SNORLAX".to_string(), 30));
+    }
+
+    /// The Cell Separation System (Route25_SeaCottage_EventScript_Computer →
+    /// RunCellSeparator): frees BILL, swaps the POKéMON-shaped sprite for the
+    /// human one and hands over the S.S. TICKET (with FLAG_HIDE_NUGGET_BRIDGE_
+    /// ROCKET / FLAG_SYS_NOT_SOMEONES_PC alongside it).
+    fn bill_pc_interact(&mut self) {
+        if self.story_flags.iter().any(|f| f == "helped_bill") {
+            self.dialogue = Some(Dialogue::new(
+                "BILL: Feel like checking out some\nof my rare POKéMON on my PC?\\pGo on, check out my PC.",
+            ));
+            return;
+        }
+        if !self.story_flags.iter().any(|f| f == "bill_in_teleporter") {
+            self.dialogue = Some(Dialogue::new("A teleporter is displayed."));
+            return;
+        }
+        self.story_flags.retain(|f| f != "bill_in_teleporter");
+        self.story_flags.push("helped_bill".into());
+        self.story_flags.push("nugget_bridge_rocket_gone".into());
+        let text = "Initiated the TELEPORTER's Cell\nSeparation System!\\pBILL: Yeehah!\nThanks, bud! I owe you one!\\pSo, did you come to see my\nPOKéMON collection?\\pYou didn't?\nThat's a bummer.\\pI've got to thank you…\nOh, here, maybe this'll do.\\p{P} received an S.S. TICKET\nfrom BILL.\\pBILL: That cruise ship S.S. ANNE is in\nVERMILION CITY.\\pI hear there are lots of TRAINERS\non board, too.\\pThey invited me to their party, but\nI can't stand fancy do's.\\pWhy don't you go instead of me?\nGo on and have a good time.";
+        self.dialogue = Some(Dialogue::new(&text.replace("{P}", &self.player_name)));
+        self.bag.add("SS_TICKET", 1);
+        self.story_flags.push("got_ss_ticket".into());
+    }
+
+    /// The quiz number of a Cinnabar Gym door script — the decomp's own
+    /// labels are `…_Quz1Left`/`…_Quz1Right` for the first door and
+    /// `…_Quiz2Left` … `…_Quiz6Right` for the rest.
+    fn cinnabar_quiz_of(script: &str) -> Option<u8> {
+        let rest = script.strip_prefix("CinnabarIsland_Gym_EventScript_")?;
+        ["Quz1", "Quiz2", "Quiz3", "Quiz4", "Quiz5", "Quiz6"]
+            .iter()
+            .position(|name| rest.starts_with(name))
+            .map(|i| i as u8 + 1)
+    }
+
     /// Day-Care interactions: deposit the last party mon, pick it up with
     /// the stored steps converted to EXP (FRLG rules). The Four Island
     /// day-care runs two slots (DAYCARE_MON_COUNT) — deposits fill the
@@ -3970,7 +4439,7 @@ impl FireRedGame {
         // DOUBLE floors fight in the doubles engine (M319): the set team
         // splits into two actives + bench, the settle path is shared.
         if set.challenge == "DOUBLE" && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
-            self.double_battle = Some(DoubleBattle::new_trainer(
+            let mut db = DoubleBattle::new_trainer(
                 &self.pokedex,
                 &self.party,
                 &marker,
@@ -3978,7 +4447,11 @@ impl FireRedGame {
                 0,
                 mons,
                 seed,
-            ));
+            );
+            db.badges = self.badge_boosts();
+            // Trainer Tower rides BATTLE_TERRAIN_LINK (battle_bg.c:26).
+            db.terrain = firered_data::BattleTerrain::Link.id();
+            self.double_battle = Some(db);
             return;
         }
         let mut b = crate::battle::Battle::new_trainer(
@@ -3989,6 +4462,9 @@ impl FireRedGame {
             seed,
         );
         b.trainer_id = Some(marker);
+        // BATTLE_TYPE_TRAINER_TOWER rides BATTLE_TERRAIN_LINK even inside a
+        // building (battle_bg.c:26 reads the battle type before the map).
+        b.terrain = firered_data::BattleTerrain::Link.id();
         self.battle = Some(b);
     }
 
@@ -4046,11 +4522,12 @@ impl FireRedGame {
                 .map(|t| t.name.clone())
                 .unwrap_or_else(|| trainer_id.to_string());
             let money_mult = db.get(trainer_id).map(|t| t.money_mult).unwrap_or(0);
+            let trainer_class = db.get(trainer_id).map(|t| t.class.clone()).unwrap_or_default();
             let seed = self.rng.next(0xFFFF_FFFF);
             for m in &mons {
                 self.dex_see(&m.species);
             }
-            self.double_battle = Some(DoubleBattle::new_trainer(
+            let mut db = DoubleBattle::new_trainer(
                 &self.pokedex,
                 &self.party,
                 trainer_id,
@@ -4058,7 +4535,10 @@ impl FireRedGame {
                 money_mult,
                 mons,
                 seed,
-            ));
+            );
+            db.badges = self.badge_boosts();
+            db.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
+            self.double_battle = Some(db);
             return;
         }
         let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
@@ -4087,6 +4567,11 @@ impl FireRedGame {
         );
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;
+        b.badges = self.badge_boosts();
+        b.terrain = self
+            .battle_terrain(db.get(trainer_id).map(|t| t.class.as_str()))
+            .id();
+        b.trainer_pic = db.get(trainer_id).and_then(|t| t.pic.clone());
         b.trainer_items = trainer_items;
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
@@ -4480,6 +4965,73 @@ impl FireRedGame {
         ("ThreeIsland", 9, 24, "BIKER_GOON_2", Direction::Down, 0),
         ("ThreeIsland", 9, 23, "BIKER_GOON_3", Direction::Left, 0),
         ("ThreeIsland", 10, 24, "CUE_BALL_PAXTON", Direction::Down, 0),
+    ];
+
+    /// Vermilion Gym beam wall, x/y plus the three metatile ids from
+    /// metatile_labels.h (SetBeamsOn / SetOneBeamOff / SetBeamsOff). The
+    /// decomp passes impassable = 1 for every On and half-on tile and for
+    /// the four Off-state nodes; the six Off-state middle tiles pass 0.
+    const VERMILION_BEAMS: &[(i32, i32, u16, u16, u16)] = &[
+        (3, 6, 0x2A9, 0x2BB, 0x293), // Node_TopLeft(_HalfOn/_Off)
+        (4, 6, 0x2AA, 0x2BC, 0x294), // Node_TopLeft_Edge
+        (5, 6, 0x285, 0x2BD, 0x281), // Beam_MidTop -> Floor
+        (6, 6, 0x2AB, 0x2BE, 0x295), // Node_TopRight_Edge
+        (7, 6, 0x2AC, 0x2BF, 0x296), // Node_TopRight
+        (3, 7, 0x2B1, 0x2C3, 0x29B), // Node_BottomLeft
+        (4, 7, 0x2B2, 0x2C4, 0x29C), // Node_BottomLeft_Edge
+        (5, 7, 0x28D, 0x2C5, 0x281), // Beam_MidBottom -> Floor
+        (6, 7, 0x2B3, 0x2C6, 0x29D), // Node_BottomRight_Edge
+        (7, 7, 0x2B4, 0x2C7, 0x29E), // Node_BottomRight
+    ];
+
+    /// The four beam-wall corner nodes: impassable even with the locks open.
+    const VERMILION_BEAM_NODES: &[(i32, i32)] = &[(3, 6), (7, 6), (3, 7), (7, 7)];
+
+    /// Cinnabar Gym quiz doors (decomp EventScript_OpenDoor1-6): (quiz, tiles
+    /// (x, y, block)). Each door is a 2x3 wall block swapped for its floor
+    /// variants plus one floor tile beside it; the script passes impassable
+    /// 0 everywhere except door 4's retracted barrier, which stays solid.
+    /// Metatiles from metatile_labels.h (WallLeftCorner 0x2C7, WallRightCorner
+    /// 0x2C6, WallLeftEdge 0x2CF, WallRightEdge 0x2CE, ShadeFull 0x289,
+    /// Floor 0x281, ShadeDiagonal 0x282, Wall_RetractedBarrier 0x2D1).
+    const CINNABAR_DOORS: &[(u8, &[(i32, i32, u16)])] = &[
+        (1, &[(26, 8, 0x2C7), (27, 8, 0x2C6), (26, 9, 0x2CF), (27, 9, 0x2CE),
+              (26, 10, 0x289), (27, 10, 0x281), (28, 10, 0x282)]),
+        (2, &[(17, 8, 0x2C7), (18, 8, 0x2C6), (17, 9, 0x2CF), (18, 9, 0x2CE),
+              (17, 10, 0x289), (18, 10, 0x281), (19, 10, 0x282)]),
+        (3, &[(17, 15, 0x2C7), (18, 15, 0x2C6), (17, 16, 0x2CF), (18, 16, 0x2CE),
+              (17, 17, 0x289), (18, 17, 0x281), (19, 17, 0x282)]),
+        (4, &[(11, 21, 0x2D1 | (1 << 10)), (11, 22, 0x289), (11, 23, 0x281)]),
+        (5, &[(5, 16, 0x2C7), (6, 16, 0x2C6), (5, 17, 0x2CF), (6, 17, 0x2CE),
+              (5, 18, 0x289), (6, 18, 0x281), (7, 18, 0x282)]),
+        (6, &[(5, 8, 0x2C7), (6, 8, 0x2C6), (5, 9, 0x2CF), (6, 9, 0x2CE),
+              (5, 10, 0x289), (6, 10, 0x281), (7, 10, 0x282)]),
+    ];
+
+    /// The six gym trainers, in quiz order: a wrong answer hands the player
+    /// to CINNABAR_TRAINERS[quiz - 1] (decomp QuizNIncorrect → Battle…), and
+    /// beating them opens the same door (Defeated… → QuizNComplete).
+    const CINNABAR_TRAINERS: [&str; 6] = [
+        "BURGLAR_QUINN",
+        "SUPER_NERD_AVERY",
+        "BURGLAR_RAMON",
+        "SUPER_NERD_DEREK",
+        "BURGLAR_DUSTY",
+        "SUPER_NERD_ZAC",
+    ];
+
+    /// Which answer each question wants: the decomp sends Quiz1 and Quiz5's
+    /// YES to QuizNCorrect, the other four gate on NO.
+    const CINNABAR_ANSWERS: [bool; 6] = [true, false, false, false, true, false];
+
+    /// The questions, verbatim from CinnabarIsland_Gym/text.inc.
+    const CINNABAR_QUIZ_QUESTIONS: [&'static str; 6] = [
+        "CATERPIE evolves into METAPOD?",
+        "There are nine certified POKéMON\\nLEAGUE BADGES?",
+        "POLIWAG evolves three times?",
+        "Are electric moves effective\\nagainst GROUND-type POKéMON?",
+        "POKéMON of the same kind and level\\nare not identical?",
+        "TM28 contains TOMBSTONY?",
     ];
 
     /// Item balls that stay hidden until their story battle is won
@@ -4996,11 +5548,12 @@ impl FireRedGame {
                     continue;
                 }
             }
-            // Seafoam hole-drop boulders: hidden behind their HIDE-flag
-            // marker (set by the Route20 reset, cleared when the floor above
-            // drops one in) until the chain reaches them.
-            if o.sprite_name() == "pushable_boulder" && o.flag.is_some() {
-                let hidden = format!("hidden:{}", o.flag.as_ref().unwrap());
+            // An object whose FLAG_HIDE_* marker is set is off the map: the
+            // decomp's object visibility test is `flag == 0 || !FlagGet(flag)`
+            // (spawn_npcs has no per-flag state, so the marker entry stands
+            // for "this flag is set").
+            if let Some(flag) = &o.flag {
+                let hidden = format!("hidden:{flag}");
                 if story_flags.iter().any(|f| f == &hidden) {
                     continue;
                 }
@@ -5024,6 +5577,30 @@ impl FireRedGame {
                 }
                 if flag == "FLAG_HIDE_SAFFRON_CIVILIANS" && !rockets_gone {
                     continue;
+                }
+                // The Nugget Bridge rocket clears out once BILL hands over
+                // the S.S. TICKET (FLAG_HIDE_NUGGET_BRIDGE_ROCKET is set by
+                // BillGiveSSTicket in the decomp).
+                if flag == "FLAG_HIDE_NUGGET_BRIDGE_ROCKET"
+                    && story_flags.iter().any(|f| f == "nugget_bridge_rocket_gone")
+                {
+                    continue;
+                }
+                // Bill's Sea Cottage (Route25_SeaCottage): the POKéMON-shaped
+                // BILL greets you first; the human BILL appears once the Cell
+                // Separation System has run (FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE
+                // is set until then).
+                if flag == "FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE" {
+                    let helped = story_flags.iter().any(|f| f == "helped_bill");
+                    if !helped {
+                        continue;
+                    }
+                }
+                if flag == "FLAG_HIDE_BILL_CLEFAIRY" {
+                    let helped = story_flags.iter().any(|f| f == "helped_bill");
+                    if helped {
+                        continue;
+                    }
                 }
             }
             let mut name = o.sprite_name();
@@ -5182,6 +5759,34 @@ impl FireRedGame {
         self.purified_zone_armed = true;
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
+        // Tileset animations restart with the map (InitTilesetAnim_*).
+        self.tileset_anim_counters = (0, 0);
+        // Vermilion Gym: OnTransition (InitTrashCans) re-rolls which two cans
+        // hide the electric locks while they are unsolved; OnLoad paints the
+        // beams from this visit's progress.
+        if map_name == "VermilionCity_Gym" {
+            if !self.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG) {
+                self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
+            }
+            self.set_vermilion_beams();
+        }
+        // Cinnabar Gym OnLoad (call_if_set FLAG_CINNABAR_GYM_QUIZ_N): doors
+        // whose quiz is answered stay open, and beating BLAINE opens every
+        // door (OnLoadOpenAllDoors). The map data ships them closed.
+        if map_name == "CinnabarIsland_Gym" {
+            let all =
+                self.defeated_trainers.iter().any(|t| t == "LEADER_BLAINE");
+            for (quiz, _) in Self::CINNABAR_DOORS {
+                if all
+                    || self
+                        .story_flags
+                        .iter()
+                        .any(|f| *f == format!("cinnabar_quiz_{quiz}"))
+                {
+                    self.write_cinnabar_door(*quiz);
+                }
+            }
+        }
         self.map_banner = if self.map.show_map_name() {
             Some((banner_text(self.map.name()), 0))
         } else {
@@ -5307,6 +5912,8 @@ impl FireRedGame {
         // GenerateWildMon (wild_encounter.c:231): UNOWN skips the nature
         // targeting — its word is rejection-rolled against the Tanoby
         // chamber's letter pool (GenerateUnownPersonalityByLetter).
+        b.badges = self.badge_boosts();
+        b.terrain = self.battle_terrain(None).id();
         if species == "UNOWN" {
             if let Some(chamber) = firered_data::unown::chamber_of_map(self.map.name()) {
                 let personality =
@@ -5429,6 +6036,7 @@ impl FireRedGame {
         b.enemy_status = b.enemy.status.clone().unwrap_or(firered_data::StatusCondition::None);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
+        b.terrain = self.battle_terrain(None).id();
         self.roamer_battle = true;
         self.battle = Some(b);
     }
@@ -5659,6 +6267,7 @@ impl FireRedGame {
                 events: &self.events,
                 npcs: &self.npcs,
                 can_surf: self.has_surf(),
+                from: self.actor.tile(),
             };
             if let Some((name, nx, ny)) = collide.transition(x, y) {
                 self.roamer_via_connection = true;
@@ -5717,6 +6326,10 @@ impl FireRedGame {
             && !self.story_flags.iter().any(|f| f == "oak_intercept_done")
         {
             self.story_flags.push("oak_intercept_done".into());
+            // OAK steps out for the interception (the trigger clears
+            // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line).
+            self.story_flags
+                .retain(|f| f != "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN");
             self.actor.set_facing(Direction::Down);
             self.dialogue = Some(Dialogue::new(
                 "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
@@ -6248,6 +6861,32 @@ impl FireRedGame {
     /// Step NPC wander one frame. Follows movement_type with range limits;
     /// NPCs never enter walls, the player's tile, or each other's tiles.
     /// Dialogue pauses movement (callers skip this when text is open).
+    /// One frame of the tileset-animation dispatchers for this map's primary
+    /// and secondary tilesets (src/tileset_anims.c UpdateTilesetAnimations).
+    fn tick_tileset_anims(&mut self) {
+        let (primary, secondary) = self.map.tileset_keys();
+        let mut writes: Vec<(usize, [u8; 64])> = Vec::new();
+        let mut advance = |anims: &firered_data::tileset_anims::Anims,
+                           counter: &mut u16,
+                           key: &str,
+                           writes: &mut Vec<(usize, [u8; 64])>| {
+            let cycle = anims.cycle(key);
+            if cycle == 0 {
+                return;
+            }
+            *counter += 1;
+            if *counter >= cycle {
+                *counter = 0;
+            }
+            anims.apply(key, *counter, &mut |idx, px| writes.push((idx, *px)));
+        };
+        advance(&self.tileset_anims, &mut self.tileset_anim_counters.0, &primary, &mut writes);
+        advance(&self.tileset_anims, &mut self.tileset_anim_counters.1, &secondary, &mut writes);
+        for (idx, px) in writes {
+            self.map.set_tile(idx, &px);
+        }
+    }
+
     fn tick_npcs(&mut self) {
         let (ptx, pty) = self.actor.tile();
         let mut moves: Vec<(usize, f32, f32, Direction)> = Vec::new();
@@ -6725,6 +7364,32 @@ impl FireRedGame {
                 fb.set_pixel((ax + i) as u32, ay as u32, c);
                 fb.set_pixel((ax + 8 - i) as u32, ay as u32, c);
                 fb.set_pixel((ax + 4) as u32, (ay + 1 + i) as u32, c);
+            }
+        }
+
+        // YES/NO prompt (decomp DisplayYesNoMenuDefaultYes): the option row
+        // lives in the 6x4-tile window at tilemap (21,9) — 48x32 px at
+        // (168,72) — with gText_YesNo ("YES\nNO") on FONT_NORMAL's 14px
+        // lines and the menu cursor left of the picked row.
+        if let Some(choice) = &d.choice {
+            if d.awaiting_choice() {
+                let (wx, wy, ww, wh) = (168i32, 72i32, 48i32, 32i32);
+                for y in wy..wy + wh {
+                    for x in wx..wx + ww {
+                        let edge = y == wy || y == wy + wh - 1 || x == wx || x == wx + ww - 1;
+                        fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
+                    }
+                }
+                for (i, label) in choice.iter().enumerate() {
+                    draw_latin_text(fb, label, wx + 12, wy + 2 + i as i32 * 14);
+                }
+                let cy = wy + 6 + d.cursor as i32 * 14;
+                for row in 0..7i32 {
+                    let half = (3 - (row - 3).abs()).max(0);
+                    for dx in 0..half {
+                        fb.set_pixel((wx + 5 + dx) as u32, (cy + row) as u32, Rgba::rgb(0x20, 0x20, 0x20));
+                    }
+                }
             }
         }
     }
@@ -8723,6 +9388,610 @@ mod tests {
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_LT_SURGE"));
         // He earned the badge... prize money reflects the class multiplier.
         assert!(g.money > 3000, "trainer prize paid");
+    }
+
+    /// Can `g`'s player walk from `from` to `to`? BFS over the engine's own
+    /// collision — the same method the fidelity audit used to prove the gyms
+    /// were sealed.
+    fn reachable(g: &FireRedGame, from: (i32, i32), to: (i32, i32)) -> bool {
+        let (w, h) = (g.map.map_width() as i32, g.map.map_height() as i32);
+        let mut seen = std::collections::HashSet::new();
+        let mut queue = std::collections::VecDeque::from([from]);
+        seen.insert(from);
+        while let Some((x, y)) = queue.pop_front() {
+            if (x, y) == to {
+                return true;
+            }
+            for (dx, dy) in [(0i32, -1i32), (0, 1), (-1, 0), (1, 0)] {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx < 0 || ny < 0 || nx >= w || ny >= h || !seen.insert((nx, ny)) {
+                    continue;
+                }
+                if !g.map.is_blocked(nx, ny) {
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        false
+    }
+
+    /// A step is legal when the destination is collision-free and its
+    /// elevation matches the walker's (0/15 on either side = no constraint) —
+    /// the rule the engine now applies, as a BFS predicate.
+    fn elevation_step_ok(g: &FireRedGame, from: (i32, i32), to: (i32, i32)) -> bool {
+        if g.map.is_blocked(to.0, to.1) {
+            return false;
+        }
+        let here = g.map.elevation_at(from.0, from.1);
+        let there = g.map.elevation_at(to.0, to.1);
+        here == 0 || there == 0 || there == 15 || there == here
+    }
+
+    /// The audit's sea-route finding, reversed: a BFS that models the
+    /// elevation rule cannot cross PalletTown's pond from the beach, so the
+    /// "walk to Cinnabar over the water" route is gone (a SURF party opens
+    /// it again).
+    #[test]
+    fn elevation_seals_the_sea_route() {
+        let g = game_on("PalletTown", 6, 17);
+        let flood = |surf: bool| {
+            let mut seen = std::collections::HashSet::new();
+            let mut queue = std::collections::VecDeque::from([(6i32, 17i32)]);
+            seen.insert((6i32, 17i32));
+            while let Some((x, y)) = queue.pop_front() {
+                for (dx, dy) in [(0i32, -1i32), (0, 1), (-1, 0), (1, 0)] {
+                    let to = (x + dx, y + dy);
+                    if !(0..g.map.map_width() as i32).contains(&to.0)
+                        || !(0..g.map.map_height() as i32).contains(&to.1)
+                        || seen.contains(&to)
+                    {
+                        continue;
+                    }
+                    let water = is_water_behavior(g.map.behavior_at(to.0, to.1));
+                    if elevation_step_ok(&g, (x, y), to) || (surf && water) {
+                        seen.insert(to);
+                        queue.push_back(to);
+                    }
+                }
+            }
+            seen
+        };
+        let pond = [(7i32, 17i32), (8, 18), (9, 19), (10, 17)];
+        let dry = flood(false);
+        for t in pond {
+            assert!(!dry.contains(&t), "{t:?} is dry land without SURF");
+        }
+        let wet = flood(true);
+        for t in pond {
+            assert!(wet.contains(&t), "{t:?} opens up to a surfer");
+        }
+        assert!(wet.len() > dry.len(), "SURF opens far more of the map");
+    }
+
+    /// Vermilion Gym: the beams wall Lt. Surge (5,2) off from the entrance.
+    fn surge_reachable(g: &FireRedGame) -> bool {
+        reachable(g, (4, 19), (5, 2))
+    }
+
+    /// The collision view the player's steps go through (test-side access to
+    /// the private fields).
+    fn collide_at(g: &FireRedGame, x: i32, y: i32) -> bool {
+        Collide {
+            registry: &g.registry,
+            map: &g.map,
+            events: &g.events,
+            npcs: &g.npcs,
+            can_surf: g.has_surf(),
+            from: g.actor.tile(),
+        }
+        .is_blocked(x, y)
+    }
+
+    /// The elevation layer (audit P0#3): PalletTown's pond sits at elevation 1
+    /// against the beach's 3, so without SURF the sea route is gone
+    /// (IsElevationMismatchAt, event_object_movement.c:8346) — and a surfer
+    /// may cross it (the decomp's FLDEFF_USE_SURF).
+    #[test]
+    fn elevation_mismatch_keeps_land_out_of_water() {
+        let mut g = game_on("PalletTown", 6, 17);
+        assert_eq!(
+            (g.map.elevation_at(6, 17), g.map.elevation_at(7, 17)),
+            (3, 1),
+            "beach vs pond elevations"
+        );
+        assert!(!g.map.is_blocked(7, 17), "the water tile's collision is 0");
+        assert!(collide_at(&g, 7, 17), "no SURF: elevation seals the pond");
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (6, 17), "the step never happens");
+        // A party mon knowing SURF crosses the land/water step (and back).
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        assert!(!collide_at(&g, 7, 17), "a surfer enters the water");
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (7, 17), "surfed onto the pond");
+        assert!(!collide_at(&g, 6, 17), "and may come back ashore");
+    }
+
+    /// Elevation 0 and 15 mean "no constraint" (IsElevationMismatchAt), so
+    /// indoor floors at 0 still connect to raised 4-tile landings — the
+    /// Pokémon Center staircase, for one.
+    #[test]
+    fn elevation_zero_tiles_bridge_any_height() {
+        let g = game_on("FuchsiaCity_PokemonCenter_1F", 3, 6);
+        assert_eq!(g.map.elevation_at(3, 6), 0, "the landing tile is 0");
+        assert_eq!(g.map.elevation_at(2, 6), 4, "the raised tile is 4");
+        assert_eq!(g.map.elevation_at(3, 5), 3, "the floor is 3");
+        assert!(!collide_at(&g, 2, 6), "0 -> 4 is allowed");
+        assert!(!collide_at(&g, 3, 5), "0 -> 3 is allowed");
+    }
+
+    /// One-way metatiles (0x30..=0x37): the Fan Club counter blocks the
+    /// crossing between its tiles whichever way you try, while their other
+    /// edges stay open (IsMetatileDirectionallyImpassable reads both the tile
+    /// being left and the tile being entered).
+    #[test]
+    fn one_way_metatiles_block_one_edge() {
+        let mut g = game_on("VermilionCity_PokemonFanClub", 3, 5);
+        assert_eq!(g.actor.tile(), (3, 5));
+        assert!(collide_at(&g, 4, 5), "(3,5) is MB_IMPASSABLE_EAST");
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (3, 5), "eastward step refused");
+        g.teleport(4, 5);
+        assert!(collide_at(&g, 3, 5), "(4,5) is MB_IMPASSABLE_WEST");
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.actor.tile(), (4, 5), "westward step refused");
+        // Entering the same tile through its open edge is fine.
+        g.teleport(2, 5);
+        assert!(!collide_at(&g, 3, 5), "the west edge is open");
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (3, 5), "walked in from the west");
+    }
+
+    /// Page a message box shut (long multi-page scenes need more than a
+    /// couple of presses).
+    fn close_dialogue(g: &mut FireRedGame) {
+        for _ in 0..40 {
+            if g.dialogue.is_none() {
+                return;
+            }
+            press(g, GbButton::A);
+        }
+        panic!("the message box never closed");
+    }
+
+    /// Page a message box through until its YES/NO row goes live (the
+    /// typewriter has to finish first).
+    fn until_choice(g: &mut FireRedGame) {
+        for _ in 0..16 {
+            if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
+                return;
+            }
+            press(g, GbButton::A);
+        }
+        panic!("no live YES/NO row appeared");
+    }
+
+    /// Can `n` (1..=15) sits at (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5)): stand
+    /// under it and press A, the way a player reads a trash can. Any message
+    /// box still open from a previous can is dismissed first.
+    fn read_trash_can(g: &mut FireRedGame, n: u8) {
+        for _ in 0..8 {
+            if g.dialogue.is_none() {
+                break;
+            }
+            press(g, GbButton::A);
+        }
+        let x = 1 + 2 * ((n as i32 - 1) % 5);
+        let y = 10 + 2 * ((n as i32 - 1) / 5);
+        g.teleport(x, y + 1);
+        press(g, GbButton::Up);
+        press(g, GbButton::A);
+    }
+
+    /// Vermilion Gym trash-can puzzle (decomp SetVermilionTrashCans +
+    /// EventScript_TrashCan): two random neighbouring cans hide the electric
+    /// locks; the beams keep Lt. Surge walled off until both are turned.
+    #[test]
+    fn vermilion_trash_puzzle_unlocks_surge() {
+        let mut g = FireRedGame::new("VermilionCity").unwrap();
+        g.enter_map("VermilionCity_Gym", 4, 19);
+        assert!(!surge_reachable(&g), "the beams seal Surge's room");
+
+        // SWITCH2 before SWITCH1 does nothing.
+        let (first, second) = g.vermilion_switches;
+        assert_ne!(first, second);
+        read_trash_can(&mut g, second);
+        assert!(g.dialogue.as_ref().unwrap().text().contains("only trash"));
+        assert!(!g.vermilion_first_switch);
+        assert!(!surge_reachable(&g));
+
+        // SWITCH1 lights the beams half-on — still impassable.
+        read_trash_can(&mut g, first);
+        assert!(g.vermilion_first_switch, "first lock found");
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("first electric lock"), "{}", d.text());
+        }
+        assert!(!surge_reachable(&g), "half-on beams still block");
+
+        // SWITCH2 opens the wall for good.
+        read_trash_can(&mut g, second);
+        assert!(g.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG));
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("second electric lock"), "{}", d.text());
+        }
+        assert!(surge_reachable(&g), "the open beams let the player through");
+    }
+
+    /// A wrong can after the first lock resets the puzzle: the beams come
+    /// back on and SetVermilionTrashCans re-rolls the pair.
+    #[test]
+    fn vermilion_wrong_can_resets_the_locks() {
+        let mut g = FireRedGame::new("VermilionCity").unwrap();
+        g.enter_map("VermilionCity_Gym", 4, 19);
+        let (first, second) = g.vermilion_switches;
+        read_trash_can(&mut g, first);
+        assert!(g.vermilion_first_switch);
+
+        let other = (1..=15u8).find(|n| *n != second).unwrap();
+        read_trash_can(&mut g, other);
+        assert!(!g.vermilion_first_switch, "FOUND_FIRST_SWITCH cleared");
+        assert!(!g.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG));
+        assert!(g.dialogue.as_ref().unwrap().text().contains("were reset"));
+        assert!(!surge_reachable(&g), "beams back on");
+        let (a, b) = g.vermilion_switches;
+        assert!((1..=15).contains(&a) && (1..=15).contains(&b) && a != b);
+    }
+
+    /// The rolled pair always lands on grid neighbours (±1 sideways, ±5
+    /// up/down in the 5x3 can grid), and every can can hide SWITCH1.
+    #[test]
+    fn vermilion_switch_pair_is_a_grid_neighbour() {
+        let mut rng = EncounterRng::new(0x1234_5678);
+        let mut firsts = std::collections::HashSet::new();
+        for _ in 0..500 {
+            let (a, b) = roll_vermilion_switches(&mut rng);
+            assert!((1..=15).contains(&a) && (1..=15).contains(&b), "{a} {b}");
+            let tile = |n: u8| {
+                (1 + 2 * ((n as i32 - 1) % 5), 10 + 2 * ((n as i32 - 1) / 5))
+            };
+            let (ax, ay) = tile(a);
+            let (bx, by) = tile(b);
+            assert_eq!(
+                (bx - ax).abs() + (by - ay).abs(),
+                2,
+                "cans {a} and {b} must be grid neighbours"
+            );
+            firsts.insert(a);
+        }
+        assert_eq!(firsts.len(), 15, "every can can hide SWITCH1");
+    }
+
+    /// An unsolved gym re-rolls the pair on entry (OnTransition InitTrashCans);
+    /// a solved one keeps it and leaves the beams open.
+    #[test]
+    fn vermilion_solved_puzzle_survives_reentry() {
+        let mut g = FireRedGame::new("VermilionCity").unwrap();
+        g.enter_map("VermilionCity_Gym", 4, 19);
+        let before = g.rng.state();
+        g.enter_map("VermilionCity_Gym", 4, 19);
+        assert_ne!(g.rng.state(), before, "unsolved entry re-rolls the pair");
+
+        let (first, second) = g.vermilion_switches;
+        read_trash_can(&mut g, first);
+        read_trash_can(&mut g, second);
+        assert!(surge_reachable(&g));
+        g.enter_map("VermilionCity", 14, 26);
+        let pair = g.vermilion_switches;
+        g.enter_map("VermilionCity_Gym", 4, 19);
+        assert_eq!(g.vermilion_switches, pair, "solved gym keeps its pair");
+        assert!(surge_reachable(&g), "beams stay open");
+    }
+
+    /// Stand under the Cinnabar quiz sign at (x, y), read it, page the rules
+    /// through, walk the cursor to `row` (0 = YES, 1 = NO) and confirm — the
+    /// real input path a player takes at a quiz door.
+    fn answer_cinnabar_quiz(g: &mut FireRedGame, x: i32, y: i32, row: usize) {
+        g.teleport(x, y + 1);
+        press(g, GbButton::Up);
+        press(g, GbButton::A);
+        for _ in 0..20 {
+            if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
+                break;
+            }
+            press(g, GbButton::A);
+        }
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()),
+            "the door must ask its question"
+        );
+        for _ in 0..row {
+            press(g, GbButton::Down);
+        }
+        press(g, GbButton::A);
+    }
+
+    /// The WARDEN trades HM04 for the GOLD TEETH (EventScript_Warden): the
+    /// gibberish YES/NO question until the teeth are in the bag, then HM04
+    /// plus the STRENGTH explanation — and the HM04 teaches STRENGTH, which
+    /// moves the boulder guarding his Rare Candy.
+    #[test]
+    fn warden_trades_hm04_for_the_gold_teeth() {
+        let mut g = game_on("FuchsiaCity_WardensHouse", 3, 6);
+        // He only looks around, so his tile is the fixture's (3,5).
+        g.teleport(3, 6);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()),
+            "the WARDEN mumbles a question"
+        );
+        press(&mut g, GbButton::A); // YES
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("howhee"), "gibberish reply: {}", d.text());
+        }
+        close_dialogue(&mut g);
+        assert_eq!(g.bag.count("HM04"), 0, "nothing given before the teeth");
+
+        // With the Gold Teeth in the bag the exchange happens.
+        g.bag.add("GOLD_TEETH", 1);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("HM04"), 1, "HM04 received");
+        assert_eq!(g.bag.count("GOLD_TEETH"), 0, "the teeth handed over");
+        assert!(g.story_flags.iter().any(|f| f == "got_hm04"));
+        assert_eq!(g.notice.as_deref(), Some("Obtained the HM04!"));
+        close_dialogue(&mut g);
+        // Talking again: the STRENGTH explanation.
+        press(&mut g, GbButton::A);
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("STRENGTH"), "explains HM04: {}", d.text());
+        }
+        close_dialogue(&mut g);
+
+        // Teach HM04 from the bag (TMs tab) and push the boulder aside —
+        // the Rare Candy behind it becomes reachable.
+        press(&mut g, GbButton::Start);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        assert!(
+            g.party[0].moves.iter().any(|(m, _)| m == "STRENGTH"),
+            "HM04 taught STRENGTH: {:?}",
+            g.party[0].moves
+        );
+        // Leave the bag/START menu: it swallows overworld input otherwise.
+        for _ in 0..12 {
+            if g.menu.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::B);
+        }
+        assert!(g.menu.is_none(), "the START menu is closed");
+        assert!(
+            g.npcs.iter().any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
+            "the boulder starts at (11,6)"
+        );
+        g.teleport(10, 6);
+        step(&mut g, GbButton::Right, STEP);
+        assert!(
+            !g.npcs.iter().any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
+            "the boulder moved east out of the doorway"
+        );
+        // The alcove is open: the candy ball is now reachable (the ball
+        // occupies its tile, so it is taken with A, not walked onto).
+        g.teleport(11, 6);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.bag.count("RARE_CANDY"),
+            1,
+            "the Rare Candy behind the boulder is reachable"
+        );
+    }
+
+    /// BILL's Sea Cottage scene (Route25_SeaCottage_EventScript_Bill and
+    /// …_Computer): the POKéMON-shaped BILL asks for help, the Cell
+    /// Separation System frees him and he hands over the S.S. TICKET — after
+    /// which the human sprite replaces the CLEFAIRY one on the map.
+    #[test]
+    fn bill_hands_over_the_ss_ticket() {
+        let mut g = game_on("Route25_SeaCottage", 10, 7);
+        assert!(
+            g.npcs.iter().any(|n| n.tile() == (10, 6)),
+            "the POKéMON-shaped BILL is here first"
+        );
+        assert!(
+            !g.npcs.iter().any(|n| n.tile() == (7, 5)),
+            "the human BILL is hidden until the separator runs"
+        );
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()),
+            "BILL asks for help"
+        );
+        press(&mut g, GbButton::A); // YES
+        assert!(
+            g.story_flags.iter().any(|f| f == "bill_in_teleporter"),
+            "agreement sends him into the teleporter"
+        );
+        close_dialogue(&mut g);
+        // Run the Cell Separation System at his PC (4,5).
+        g.teleport(4, 6);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.story_flags.iter().any(|f| f == "helped_bill"), "he is out");
+        assert!(
+            !g.story_flags.iter().any(|f| f == "bill_in_teleporter"),
+            "the teleporter flag clears"
+        );
+        assert_eq!(g.bag.count("SS_TICKET"), 1, "the S.S. TICKET is in the bag");
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("S.S. TICKET"), "{}", d.text());
+        }
+        assert!(
+            g.story_flags.iter().any(|f| f == "nugget_bridge_rocket_gone"),
+            "the Nugget Bridge rocket clears out (FLAG_HIDE_NUGGET_BRIDGE_ROCKET)"
+        );
+        // Re-entering the map swaps the sprites.
+        g.enter_map("Route25_SeaCottage", 7, 6);
+        assert!(
+            g.npcs.iter().any(|n| n.tile() == (7, 5)),
+            "human BILL stands in the cottage"
+        );
+        assert!(
+            !g.npcs.iter().any(|n| n.tile() == (10, 6)),
+            "the POKéMON-shaped BILL is gone"
+        );
+    }
+
+    /// The nine quiz doors seal Blaine off: BFS from the gym entrance (24,23)
+    /// cannot reach him at (5,4).
+    #[test]
+    fn cinnabar_quiz_doors_seal_blaine() {
+        // A starter party is needed for the wrong-answer battle flow.
+        let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+        assert!(
+            !reachable(&g, (24, 23), (5, 4)),
+            "the quiz doors wall Blaine's room off"
+        );
+        // Each door's two wall-edge tiles carry the collision; the rest of
+        // the doorway is decorative floor that only becomes reachable once
+        // those are rewritten.
+        assert!(g.map.is_blocked(26, 9), "door 1 starts closed");
+        assert!(!reachable(&g, (24, 23), (26, 8)), "door 1's far side is sealed");
+    }
+
+    /// Quiz 1 ("CATERPIE evolves into METAPOD?") wants YES: the question page
+    /// carries the YES/NO row, and confirming opens the door for good.
+    #[test]
+    fn cinnabar_quiz_correct_answer_opens_door() {
+        // A starter party is needed for the wrong-answer battle flow.
+        let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+        answer_cinnabar_quiz(&mut g, 22, 10, 0);
+        assert!(
+            g.story_flags.iter().any(|f| f == "cinnabar_quiz_1"),
+            "quiz 1 answered"
+        );
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("absolutely correct"), "{}", d.text());
+        }
+        assert!(!g.map.is_blocked(26, 9), "door 1's wall edge opened");
+        assert!(reachable(&g, (24, 23), (26, 8)), "the doorway is walkable through");
+        // The other doors stay shut, and the open one survives re-entry
+        // (OnLoad call_if_set FLAG_CINNABAR_GYM_QUIZ_1).
+        assert!(g.map.is_blocked(17, 9), "door 2 still closed");
+        g.enter_map("CinnabarIsland_Gym", 24, 23);
+        assert!(!g.map.is_blocked(26, 9), "door 1 stays open");
+        assert!(g.map.is_blocked(17, 9), "door 2 stays closed");
+    }
+
+    /// Quiz 3 ("POLIWAG evolves three times?") wants NO: the cursor moves
+    /// down to NO and that answer opens the door.
+    #[test]
+    fn cinnabar_quiz_no_answer_opens_door() {
+        // A starter party is needed for the wrong-answer battle flow.
+        let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+        answer_cinnabar_quiz(&mut g, 13, 10, 1);
+        assert!(
+            g.story_flags.iter().any(|f| f == "cinnabar_quiz_3"),
+            "quiz 3 accepted NO"
+        );
+        assert!(!g.map.is_blocked(17, 16), "door 3's wall edge opened");
+        assert!(reachable(&g, (19, 17), (17, 15)), "the doorway joins its rooms");
+        assert!(g.map.is_blocked(26, 9), "door 1 untouched");
+    }
+
+    /// Answering all six doors correctly opens the chain: the audit's BFS
+    /// from the entrance now reaches Blaine at (5,4) — the finding this pair
+    /// of milestones exists to reverse.
+    #[test]
+    fn cinnabar_all_doors_reach_blaine() {
+        let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+        assert!(!reachable(&g, (24, 23), (5, 4)), "sealed before the quizzes");
+        for (x, y, row) in [
+            (22, 10, 0), // quiz 1 wants YES
+            (15, 2, 1),  // quizzes 2-4, 6 want NO
+            (13, 10, 1),
+            (13, 17, 1),
+            (1, 18, 0), // quiz 5 wants YES
+            (1, 10, 1),
+        ] {
+            answer_cinnabar_quiz(&mut g, x, y, row);
+            for _ in 0..8 {
+                if g.dialogue.is_none() {
+                    break;
+                }
+                press(&mut g, GbButton::A);
+            }
+        }
+        for quiz in 1..=6 {
+            assert!(
+                g.story_flags.iter().any(|f| *f == format!("cinnabar_quiz_{quiz}")),
+                "quiz {quiz} answered"
+            );
+        }
+        assert!(
+            reachable(&g, (24, 23), (5, 4)),
+            "the six answered doors open the way to Blaine"
+        );
+    }
+
+    /// A wrong answer hands the room's trainer the battle (decomp
+    /// QuizNIncorrect → Battle…), and beating them opens the same door
+    /// (Defeated… → QuizNComplete) — here quiz 2, which wants NO.
+    #[test]
+    fn cinnabar_wrong_answer_battles_and_beating_opens_door() {
+        // A starter party is needed for the wrong-answer battle flow.
+        let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+        answer_cinnabar_quiz(&mut g, 15, 2, 0); // YES — wrong for quiz 2
+        assert!(
+            !g.story_flags.iter().any(|f| f == "cinnabar_quiz_2"),
+            "a wrong answer must not open the door"
+        );
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("Bad call"), "{}", d.text());
+        }
+        assert!(g.map.is_blocked(17, 9), "door still closed after the answer");
+        // Closing the message hands over the room's trainer (the first A only
+        // finishes the typewriter).
+        for _ in 0..4 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("the trainer takes the battle");
+        assert_eq!(b.trainer_id.as_deref(), Some("SUPER_NERD_AVERY"));
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 40;
+            b.player.max_hp = 120;
+            b.player.hp = 120;
+            b.player.attack = 90;
+            b.player.sp_atk = 90;
+            b.player.speed = 90;
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the quiz battle must finish");
+        assert!(g.defeated_trainers.iter().any(|t| t == "SUPER_NERD_AVERY"));
+        assert!(!g.map.is_blocked(17, 9), "beating him opens door 2");
+        assert!(
+            g.story_flags.iter().any(|f| f == "cinnabar_quiz_2"),
+            "door 2's flag latched too"
+        );
     }
 
     /// S.S. Anne: dock -> exterior -> corridors -> rival Blue fight -> captain
@@ -11125,6 +12394,197 @@ mod tests {
         assert!(g.party[0].status.is_none(), "status cleared by the PC");
         let msg = g.pc_menu.as_ref().unwrap().message.clone();
         assert!(msg.contains("healed"), "{}", msg);
+    }
+
+    /// MR. FUJI's POKé FLUTE (LavenderTown_VolunteerPokemonHouse): the gift
+    /// speech verbatim, then the "has it helped you?" line.
+    #[test]
+    fn fuji_gives_the_poke_flute() {
+        let mut g = game_on("LavenderTown_VolunteerPokemonHouse", 3, 4);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("POKE_FLUTE"), 1, "the flute lands in the bag");
+        assert!(g.story_flags.iter().any(|f| f == "poke_flute"));
+        if let Some(d) = &g.dialogue {
+            let t = d.text();
+            assert!(t.contains("strong dedication"), "gift speech: {t}");
+            assert!(t.contains("received a POKé FLUTE"), "receive line: {t}");
+            assert!(t.contains("sleeping obstacles"), "explanation: {t}");
+        } else {
+            panic!("the gift dialogue opens");
+        }
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        if let Some(d) = &g.dialogue {
+            assert!(d.text().contains("Has my POKé FLUTE"), "{}", d.text());
+        }
+        assert_eq!(g.bag.count("POKE_FLUTE"), 1, "no second flute");
+    }
+
+    /// The sleeping SNORLAX (Route12_EventScript_Snorlax): without the flute it
+    /// just snores; with it, YES wakes it into the Lv30 wild battle, the
+    /// beast leaves the map for good, and a win plays the "returned to the
+    /// mountains" line.
+    #[test]
+    fn snorlax_wakes_to_the_flute() {
+        // No flute: the slumber line, no choice row.
+        let mut g = game_on("Route12", 14, 71);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.text().contains("slumber")),
+            "without the flute: {:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        assert!(g.battle.is_none(), "no battle without the flute");
+        close_dialogue(&mut g);
+
+        // With the flute: the question, then the battle.
+        g.bag.add("POKE_FLUTE", 1);
+        g.story_flags.push("poke_flute".into());
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
+        press(&mut g, GbButton::A); // YES
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_ROUTE_12_SNORLAX"),
+            "the beast is marked off the map"
+        );
+        for _ in 0..40 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("SNORLAX battle");
+        assert_eq!(b.enemy.species, "SNORLAX");
+        assert_eq!(b.enemy.level, 30, "setwildbattle SPECIES_SNORLAX, 30");
+        // Win it: the aftermath line plays.
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 40;
+            b.player.max_hp = 120;
+            b.player.hp = 120;
+            b.player.attack = 90;
+            b.player.sp_atk = 90;
+            b.player.speed = 90;
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the battle finishes");
+        assert!(
+            g.dialogue
+                .as_ref()
+                .is_some_and(|d| d.text().contains("returned to the mountains")),
+            "aftermath line: {:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        // And the SNORLAX is gone from the map on re-entry.
+        g.enter_map("Route12", 14, 71);
+        assert!(
+            !g.npcs.iter().any(|n| n.sprite_name == "snorlax"),
+            "no SNORLAX left on Route 12"
+        );
+
+        // Route 16's beast uses its own flag.
+        let mut g = game_on("Route16", 31, 14);
+        g.bag.add("POKE_FLUTE", 1);
+        g.story_flags.push("poke_flute".into());
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert!(
+            g.story_flags
+                .iter()
+                .any(|f| f == "hidden:FLAG_HIDE_ROUTE_16_SNORLAX"),
+            "Route 16 sets its own hide flag"
+        );
+        g.enter_map("Route16", 31, 14);
+        assert!(
+            !g.npcs.iter().any(|n| n.sprite_name == "snorlax"),
+            "no SNORLAX left on Route 16"
+        );
+    }
+
+    /// Tileset animations (src/tileset_anims.c): PalletTown's flower tile
+    /// swaps every 16 frames through five frames — the visual oracle's
+    /// `pallet_outdoor` scene verifies the same pixels against the ROM.
+    #[test]
+    fn pallet_town_flowers_animate() {
+        let mut g = game_on("PalletTown", 6, 8);
+        let mut input = InputState::new();
+        let tile_at = |g: &FireRedGame| *g.map.tile(508).expect("flower tile slot");
+        let start = tile_at(&g);
+        let mut seen = vec![start];
+        for frame in 1..=80u32 {
+            input.begin_frame();
+            g.update(&input);
+            if frame % 16 == 0 {
+                let now = tile_at(&g);
+                if seen.last() != Some(&now) {
+                    seen.push(now);
+                }
+            }
+        }
+        assert!(seen.len() >= 5, "the flower cycles through its frames: {}", seen.len());
+        for pair in seen.windows(2) {
+            assert_ne!(pair[0], pair[1], "each phase is a distinct tile");
+        }
+    }
+
+    /// Smashing a rock can turn up a wild POKéMON from the map's
+    /// `rock_smash_mons` table (Cerulean Cave B1F: 50% per smash). Over a
+    /// spread of RNG grains the roll both hits and misses.
+    #[test]
+    fn rock_smash_rolls_a_wild_encounter() {
+        let mut saw_encounter = false;
+        let mut saw_quiet = false;
+        // Same map + fresh game gives the same RNG grain, so walk the stream
+        // forward between attempts.
+        for i in 0..48u32 {
+            let mut g = game_on("CeruleanCave_B1F", 36, 1);
+            g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
+            for _ in 0..i {
+                g.rng.next(1600);
+            }
+            press(&mut g, GbButton::Right); // face the rock
+            press(&mut g, GbButton::A);
+            // The encounter starts through the usual intro (the test helper
+            // pumps it), so the battle is what proves the roll landed.
+            if g.battle.is_some() || g.pending_encounter.is_some() {
+                saw_encounter = true;
+            } else {
+                saw_quiet = true;
+            }
+            if saw_encounter && saw_quiet {
+                break;
+            }
+        }
+        assert!(saw_encounter, "the rock smash table produces encounters");
+        assert!(saw_quiet, "and sometimes nothing at all");
+        // Whatever turns up comes from the map's five-slot table.
+        let mut g = game_on("CeruleanCave_B1F", 36, 1);
+        g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
+        let species: Vec<String> = g
+            .encounters
+            .rock_smash("CeruleanCave_B1F")
+            .expect("table")
+            .mons
+            .iter()
+            .map(|m| m.species.clone())
+            .collect();
+        assert!(species.contains(&"GEODUDE".to_string()), "table slots: {species:?}");
     }
 
     /// Rock Smash (HM06): smash rocks with a ROCK SMASH user; without one
@@ -16509,6 +17969,20 @@ impl GameLoop for FireRedGame {
                 } else {
                     self.grant_exp_from_foes(&foes, is_trainer);
                 }
+                // A woken SNORLAX that was beaten or fled from heads back to
+                // the mountains (EventScript_FoughtSnorlax; a capture or a
+                // loss leaves the text unplayed, exactly as the script's
+                // outcome switch does).
+                if self.pending_snorlax_aftermath {
+                    let won = matches!(b.outcome, Some(crate::battle::BattleOutcome::Won));
+                    let ran = matches!(b.outcome, Some(crate::battle::BattleOutcome::Ran));
+                    if caught_species.is_none() && (won || ran) {
+                        self.dialogue = Some(Dialogue::new(
+                            "SNORLAX calmed down.\nIt gave a huge yawn…\\lAnd returned to the mountains.",
+                        ));
+                    }
+                    self.pending_snorlax_aftermath = false;
+                }
 
                 // Scripted story battle (tower ghost, Mewtwo): mark done per
                 // its rule — the ghost needs a win, Mewtwo leaves on win OR
@@ -16572,6 +18046,9 @@ impl GameLoop for FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
+                    // Cinnabar Gym: beating a room's trainer opens its quiz
+                    // door (decomp Defeated… → call_if_unset QUIZ_N → Complete).
+                    self.cinnabar_door_after_battle(&tid);
                     // Rematch bookkeeping: a stage-_N win or a rematch win
                     // counts toward the chain (vs_seeker.c rematch states).
                     if firered_data::rematches::RematchTable::load()
@@ -16963,7 +18440,33 @@ impl GameLoop for FireRedGame {
 
         // Dialogue takes over input while open: typewriter + A to advance.
         if self.dialogue.is_some() {
-            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+            // A live YES/NO row takes the directions and A/B instead of
+            // page-advance (decomp Menu_ProcessInputNoWrapAround): Up/Down
+            // (and Left/Right) move the cursor, A picks it, B is NO.
+            let choosing = self
+                .dialogue
+                .as_ref()
+                .is_some_and(|d| d.awaiting_choice());
+            if choosing {
+                let mut picked = None;
+                if let Some(d) = self.dialogue.as_mut() {
+                    let row = d.choice.as_ref().map(|c| c.len()).unwrap_or(2).max(1);
+                    if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Left) {
+                        d.cursor = (d.cursor + row - 1) % row;
+                    } else if input.is_just_pressed(GbButton::Down)
+                        || input.is_just_pressed(GbButton::Right)
+                    {
+                        d.cursor = (d.cursor + 1) % row;
+                    } else if input.is_just_pressed(GbButton::A) {
+                        picked = Some(d.cursor == 0);
+                    } else if input.is_just_pressed(GbButton::B) {
+                        picked = Some(false);
+                    }
+                }
+                if let Some(yes) = picked {
+                    self.resolve_choice(yes);
+                }
+            } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                 let mut keep = false;
                 if let Some(d) = self.dialogue.as_mut() {
                     keep = d.advance();
@@ -16975,6 +18478,17 @@ impl GameLoop for FireRedGame {
                     // scene: MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB 6,12).
                     if self.pending_oak_lab_warp {
                         self.pending_oak_lab_warp = false;
+                        // Oak walks the player into the lab and stays there
+                        // (PalletTown/scripts.inc sets FLAG_HIDE_OAK_IN_PALLET_TOWN
+                        // before the warp).
+                        if !self
+                            .story_flags
+                            .iter()
+                            .any(|f| f == "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN")
+                        {
+                            self.story_flags
+                                .push("hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN".into());
+                        }
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
                     }
@@ -16986,6 +18500,11 @@ impl GameLoop for FireRedGame {
                     else if self.pending_cerulean_grunt {
                         self.pending_cerulean_grunt = false;
                         self.start_trainer_battle("TEAM_ROCKET_GRUNT_5");
+                    }
+                    // A wrong Cinnabar quiz answer hands the room's trainer
+                    // the battle (decomp QuizNIncorrect → Battle<Name>).
+                    else if let Some(tid) = self.pending_trainer_after_dialogue.take() {
+                        self.start_trainer_battle(&tid);
                     }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
@@ -17159,6 +18678,15 @@ impl GameLoop for FireRedGame {
                         self.smashed_rocks.push(key);
                         self.npcs.remove(i);
                         self.notice = Some("Smash! The rock broke apart!".into());
+                        // Smashing can turn up a wild POKéMON
+                        // (wild_encounter.c ChooseWildMonIndex_RockSmash).
+                        if let Some((species, level)) = self
+                            .encounters
+                            .roll_rock_smash(self.map.name(), &mut self.rng)
+                        {
+                            self.dex_see(&species);
+                            self.pending_encounter = Some((species, level));
+                        }
                     } else {
                         self.notice =
                             Some("It's a rock... you'd need ROCK SMASH to break it!".into());
@@ -17224,13 +18752,16 @@ impl GameLoop for FireRedGame {
                 // Mr. Fuji at the Volunteer Pokemon House: one-time POKé FLUTE.
                 if self.npcs[i].script == "LavenderTown_VolunteerPokemonHouse_EventScript_MrFuji" {
                     if self.story_flags.iter().any(|f| f == "poke_flute") {
-                        if let Some(text) = self.npcs[i].text.clone() {
-                            self.dialogue = Some(Dialogue::new(&text));
-                        }
+                        self.dialogue = Some(Dialogue::new(
+                            "MR. FUJI: Has my POKé FLUTE\\nhelped you?",
+                        ));
                     } else {
                         self.bag.add("POKE_FLUTE", 1);
                         self.story_flags.push("poke_flute".into());
-                        self.notice = Some("Obtained POKé FLUTE!".into());
+                        self.notice = Some("Obtained the POKE FLUTE!".into());
+                        let text = "MR. FUJI: {P}…\\pYour POKéDEX quest is one that\\nrequires strong dedication.\\pWithout deep love for POKéMON,\\nyour quest may fail.\\pI'm not sure if this will help you,\\nbut I'd like you to have it.\\p{P} received a POKé FLUTE\\nfrom MR. FUJI.\\pUpon hearing the POKé FLUTE,\\nsleeping POKéMON will spring awake.\\pTry using it on POKéMON that are\\nsleeping obstacles.";
+                        self.dialogue =
+                            Some(Dialogue::new(&text.replace("{P}", &self.player_name)));
                     }
                     return;
                 }
@@ -17875,7 +19406,7 @@ impl GameLoop for FireRedGame {
                     if self.story_flags.iter().any(|f| f == "old_man_tutorial_done") {
                         if self.story_flags.iter().any(|f| f == "got_teachy_tv") {
                             self.dialogue = Some(Dialogue::new(
-                                "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache...\\pIncidentally, are you filling your\\nPOKéDEX?\\pAt first, focus on weakening the\\nOKéMON before trying to catch it.",
+                                "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache...\\pIncidentally, are you filling your\\nPOKéDEX?\\pAt first, focus on weakening the\\nPOKéMON before trying to catch it.",
                             ));
                         } else {
                             self.bag.add("TEACHY_TV", 1);
@@ -18319,6 +19850,21 @@ impl GameLoop for FireRedGame {
                     self.daycare_interact();
                     return;
                 }
+                // Item-chain conversations: the WARDEN trades HM04 for the
+                // GOLD TEETH, BILL trades the S.S. TICKET for freeing him.
+                if self.npcs[i].script == "FuchsiaCity_WardensHouse_EventScript_Warden" {
+                    self.warden_interact();
+                    return;
+                }
+                if self.npcs[i].script == "Route25_SeaCottage_EventScript_Bill" {
+                    self.bill_interact();
+                    return;
+                }
+                // The two sleeping SNORLAX (Route 12 / Route 16).
+                if self.npcs[i].sprite_name == "snorlax" {
+                    self.snorlax_interact();
+                    return;
+                }
                 // Game Corner clerk: 1000 -> 50 coins.
                 if self.npcs[i].is_coin_clerk {
                     if self.money >= 1000 {
@@ -18476,6 +20022,63 @@ impl GameLoop for FireRedGame {
                 }
                 // (fall through to the poster text below)
             }
+            // Vermilion Gym trash cans (FRLG EventScript_TrashCan1-15): two
+            // cans hide the electric locks. Finding SWITCH1 shows the beams
+            // half-on; a later wrong can re-rolls the pair and turns them
+            // back on; SWITCH2 opens the wall for good.
+            if let Some(sign) = self.events.bg_at(fx, fy) {
+                let can = sign
+                    .script
+                    .strip_prefix("VermilionCity_Gym_EventScript_TrashCan")
+                    .and_then(|n| n.parse::<u8>().ok());
+                if let Some(can) = can {
+                    if self.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG) {
+                        self.dialogue =
+                            Some(Dialogue::new("Nope!\nThere's only trash here."));
+                    } else if !self.vermilion_first_switch {
+                        if can == self.vermilion_switches.0 {
+                            self.vermilion_first_switch = true;
+                            self.set_vermilion_beams();
+                            self.dialogue = Some(Dialogue::new(
+                                "Hey! There's a switch under the\ntrash! Turn it on!\\pThe first electric lock opened!",
+                            ));
+                        } else {
+                            self.dialogue =
+                                Some(Dialogue::new("Nope!\nThere's only trash here."));
+                        }
+                    } else if can == self.vermilion_switches.1 {
+                        self.story_flags.push(VERMILION_SOLVED_FLAG.into());
+                        self.set_vermilion_beams();
+                        self.dialogue = Some(Dialogue::new(
+                            "The second electric lock opened!\nThe motorized door opened!",
+                        ));
+                    } else {
+                        self.vermilion_first_switch = false;
+                        self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
+                        self.set_vermilion_beams();
+                        self.dialogue = Some(Dialogue::new(
+                            "Nope!\nThere's only trash here.\\pHey!\nThe electric locks were reset!",
+                        ));
+                    }
+                    return;
+                }
+            }
+            // Cinnabar Gym quiz doors (decomp EventScript_Quz1Left/Right …
+            // Quiz6Left/Right): the door asks its question; a right answer
+            // opens it, a wrong one hands the room's trainer the battle. An
+            // opened door just ends (EventScript_DoorAlreadyOpen).
+            if let Some(sign) = self.events.bg_at(fx, fy) {
+                if let Some(quiz) = Self::cinnabar_quiz_of(&sign.script) {
+                    if !self
+                        .story_flags
+                        .iter()
+                        .any(|f| *f == format!("cinnabar_quiz_{quiz}"))
+                    {
+                        self.ask_cinnabar_quiz(quiz);
+                    }
+                    return;
+                }
+            }
             // Player's house TV (FRLG EventScript_TV): facing north reads the
             // movie; any other side gets the wrong-side line.
             if let Some(sign) = self.events.bg_at(fx, fy) {
@@ -18529,6 +20132,14 @@ impl GameLoop for FireRedGame {
                     return;
                 }
             }
+            // BILL's PC (Route25_SeaCottage_EventScript_Computer): the Cell
+            // Separation System frees the POKéMON-shaped BILL.
+            if let Some(sign) = self.events.bg_at(fx, fy) {
+                if sign.script == "Route25_SeaCottage_EventScript_Computer" {
+                    self.bill_pc_interact();
+                    return;
+                }
+            }
             // Route signs / trainer tips (bg events): read the text.
             if let Some(sign) = self.events.bg_at(fx, fy) {
                 // FAME CHECKER grants on signs too (PewterCity gym sign →
@@ -18551,6 +20162,11 @@ impl GameLoop for FireRedGame {
 
         // NPCs wander while the player is free to move.
         self.tick_npcs();
+
+        // Tileset animations tick with the field (UpdateTilesetAnimations):
+        // each counter advances first, wraps at its tileset's cycle, and then
+        // the dispatcher writes whichever frames are due.
+        self.tick_tileset_anims();
 
         // Bicycle: B toggles ride/off; riding runs at bike speed. Indoors
         // the bike is parked (handled by enter_map clearing it).
@@ -18599,6 +20215,7 @@ impl GameLoop for FireRedGame {
                 events: &self.events,
                 npcs: &self.npcs,
                 can_surf: self.has_surf(),
+                from: self.actor.tile(),
             },
         );
         if let Some((x, y)) = arrived {
@@ -18977,6 +20594,34 @@ struct SightAnim {
 /// sprite-anim dwell (graphics-dependent — approximated, documented).
 const SIGHT_EXCL_FRAMES: u32 = 32;
 
+/// One line of Latin-font text at (x, y) — the glyph loop the dialogue box
+/// shares with its YES/NO prompt.
+fn draw_latin_text(fb: &mut FrameBuffer, text: &str, x: i32, y: i32) {
+    let mut pen_x = x;
+    for ch in text.chars() {
+        let Some(code) = LatinFont::code(ch as u8) else {
+            pen_x += 8;
+            continue;
+        };
+        for gy in 0..firered_data::font::GLYPH_H {
+            for gx in 0..firered_data::font::GLYPH_W {
+                let shade = LatinFont::shade(code, gx, gy);
+                // 1 = dark body, 2 = light drop shadow; 0 and 3 are
+                // background (see draw_dialogue).
+                if shade != 1 && shade != 2 {
+                    continue;
+                }
+                let g = firered_data::font::INK_SHADES[shade as usize];
+                let (px, py) = (pen_x + gx as i32, y + gy as i32);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, Rgba::rgb(g, g, g));
+                }
+            }
+        }
+        pen_x += LatinFont::width(code) as i32 + 1;
+    }
+}
+
 /// Per-frame slide deltas for directional stair behaviors (decomp
 /// GetStairsMovementDirection speeds divided by 32).
 fn stair_slide(behavior: u16) -> Option<(f32, f32)> {
@@ -18987,6 +20632,35 @@ fn stair_slide(behavior: u16) -> Option<(f32, f32)> {
         0x6F => Some((-17.0 / 32.0, 3.0 / 32.0)), // down-left
         _ => None,
     }
+}
+
+/// FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES: both electric locks are open, so
+/// the beams stay off and the can pair is never re-rolled again.
+const VERMILION_SOLVED_FLAG: &str = "found_both_vermilion_gym_switches";
+
+/// Cinnabar Gym's shared quiz preamble
+/// (CinnabarIsland_Gym_Text_PokemonQuizRules, verbatim).
+const CINNABAR_QUIZ_RULES: &str = "POKéMON Quiz!\\pGet it right, and the door opens to\\nthe next room.\\pGet it wrong, and face a TRAINER!\\pIf you want to conserve your\\nPOKéMON for the GYM LEADER…\\pThen get it right!\\nHere we go!";
+
+/// SetVermilionTrashCans (field_specials.c:552): both lock ids start at the
+/// same random can, then SWITCH2 becomes one of its grid neighbours. The
+/// fifteen cans sit on a 5x3 grid (can n -> x = 1 + 2*((n-1) % 5),
+/// y = 10 + 2*((n-1)/5)), so ±1 steps sideways and ±5 up/down — the RNG
+/// bounds per case are the decomp's `Random() % n`.
+fn roll_vermilion_switches(rng: &mut EncounterRng) -> (u8, u8) {
+    let first = rng.next(15) as i32 + 1;
+    let step = match first {
+        1 => [1, 5][rng.next(2) as usize],
+        2..=4 => [1, 5, -1][rng.next(3) as usize],
+        5 => [5, -1][rng.next(2) as usize],
+        6 => [-5, 1, 5][rng.next(3) as usize],
+        7..=9 => [-5, 1, 5, -1][rng.next(4) as usize],
+        10 => [-5, 5, -1][rng.next(3) as usize],
+        11 => [-5, 1][rng.next(2) as usize],
+        12..=14 => [-5, 1, -1][rng.next(3) as usize],
+        _ => [-5, -1][rng.next(2) as usize],
+    };
+    (first as u8, (first + step) as u8)
 }
 
 /// Apply Silph Co door tile edits for `map`: locked tiles write the barrier
@@ -19089,4 +20763,5 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
 

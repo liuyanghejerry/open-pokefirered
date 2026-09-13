@@ -21,15 +21,20 @@ pub struct TrainerData {
     pub id: String,
     pub name: String,
     pub class: String,
+    /// `TRAINER_PIC_*` battle portrait (decomp `.trainerPic`); the image
+    /// itself lives in `crate::battle_bg::trainer_pic`.
+    #[serde(default)]
+    pub pic: Option<String>,
     /// Prize multiplier by class (`gTrainerMoneyTable`): prize =
     /// 4 * lastMonLevel * money_mult.
     #[serde(default)]
     pub money_mult: u8,
     pub party: Vec<TrainerMon>,
-    /// AI script flags (battle_ai.h): bit0 CHECK_BAD_MOVE, bit1
-    /// CHECK_VIABILITY, bit2 TRY_TO_FAINT. 643 rows use plain
-    /// CHECK_BAD_MOVE; 99 strong rows (gym leaders, Elite Four, bosses)
-    /// add TRY_TO_FAINT | CHECK_VIABILITY.
+    /// AI script flags (include/constants/battle_ai.h): bit0 CHECK_BAD_MOVE,
+    /// bit1 CHECK_VIABILITY, bit2 TRY_TO_FAINT. trainers.h sets `.aiFlags` on
+    /// every row: 657 rows plain CHECK_BAD_MOVE (1), 85 rows CHECK_BAD_MOVE |
+    /// CHECK_VIABILITY | TRY_TO_FAINT (7). A row that lost the key would
+    /// default to 0 and silently disable the whole AI.
     #[serde(default)]
     pub ai_flags: u8,
     /// Items the trainer may use mid-battle (decomp .items, max 4):
@@ -105,6 +110,68 @@ mod tests {
         assert_eq!(party[0].level, 12);
         assert_eq!(party[1].species, "ONIX");
         assert!(party[1].moves.iter().any(|(n, _)| n == "ROCK_TOMB"));
+    }
+
+    /// trainers.h sets `.aiFlags` on every row — 657 plain CHECK_BAD_MOVE (1),
+    /// 85 CHECK_BAD_MOVE | CHECK_VIABILITY | TRY_TO_FAINT (7). Rows that lost
+    /// the key would default to 0, which switches the AI off entirely; the
+    /// distribution is the cheap guard that catches it (scripts/
+    /// verify_trainers_data.py does the field-by-field check).
+    #[test]
+    fn ai_flags_match_decomp() {
+        let db = TrainerDb::load();
+        let plain = db.trainers.iter().filter(|t| t.ai_flags == 1).count();
+        let strong = db.trainers.iter().filter(|t| t.ai_flags == 7).count();
+        assert_eq!(plain, 657, "plain CHECK_BAD_MOVE rows in trainers.h");
+        assert_eq!(strong, 85, "three-flag rows in trainers.h");
+        assert_eq!(
+            plain + strong,
+            db.trainers.len(),
+            "every roster row carries an explicit ai_flags"
+        );
+        for (id, flags) in [
+            ("LEADER_BROCK", 7),
+            ("LEADER_MISTY", 7),
+            ("ELITE_FOUR_LORELEI", 7),
+            ("RIVAL_OAKS_LAB_CHARMANDER", 7),
+            ("YOUNGSTER_BEN", 1),
+            ("RS_COOLTRAINER_M", 7),
+        ] {
+            let t = db.get(id).unwrap_or_else(|| panic!("{id} present"));
+            assert_eq!(t.ai_flags, flags, "{id} ai_flags");
+        }
+    }
+
+    /// Every roster row carries a party, placeholders included: the RS
+    /// leftovers reuse trainer_parties.h's DUMMY_TRAINER_* macros (EKANS Lv5
+    /// / EKANS iv 100 / STARMIE Lv38), which an earlier extractor could not
+    /// expand — those 108 rows shipped as `party: []`.
+    #[test]
+    fn leftover_placeholder_parties_are_filled() {
+        let db = TrainerDb::load();
+        let empty: Vec<&str> = db
+            .trainers
+            .iter()
+            .filter(|t| t.party.is_empty())
+            .map(|t| t.id.as_str())
+            .collect();
+        assert!(empty.is_empty(), "rows without a party: {empty:?}");
+        let ekans = db
+            .trainers
+            .iter()
+            .filter(|t| t.party.iter().all(|m| m.species == "EKANS"))
+            .count();
+        let starmie = db
+            .trainers
+            .iter()
+            .filter(|t| t.party.iter().all(|m| m.species == "STARMIE"))
+            .count();
+        assert_eq!(ekans, 102, "DUMMY_TRAINER_MON / _MON_IV rows");
+        assert_eq!(starmie, 6, "DUMMY_TRAINER_STARMIE rows");
+        let aqua = db.get("AQUA_LEADER").expect("RS leftover row");
+        assert_eq!(aqua.party.len(), 1);
+        assert_eq!(aqua.party[0].species, "EKANS");
+        assert_eq!(aqua.party[0].level, 5);
     }
 
     /// .doubleBattle (battle_main.c:1556): exactly the 33 decomp rows —

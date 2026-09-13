@@ -234,7 +234,7 @@ def sprite_machine(fade, template, argv):
     return ["fixed", sprite_lifetime(template), 0]
 
 
-def task_machine(fade, name, argv):
+def task_machine(fade, name, argv, attacker_is_player=True):
     """Visual-task machine by decomp task function (mirror of
     move_anim.rs cmd_createvisualtask). Returns (machine, lifetime)."""
     def arg(i):
@@ -287,17 +287,27 @@ def task_machine(fade, name, argv):
         per = max(arg(3), 0) + 1
         total = 2 * steps * per * reps + 1
         return (["fixed", total, 0], total)
-    if name in ("AnimTask_SetPsychicBackground", "AnimTask_StartSlidingBg",
-                "AnimTask_IsTargetPlayerSide", "AnimTask_IsContest"):
+    if name in ("AnimTask_SetPsychicBackground", "AnimTask_StartSlidingBg"):
         return (None, 0)  # self-destroying: never queued
+    if name in ("AnimTask_IsTargetPlayerSide", "AnimTask_GetAttackerSide",
+                "AnimTask_IsContest", "AnimTask_IsTargetSameSide"):
+        # writes gBattleAnimArgs[7] for the jumpret gates right after
+        if name == "AnimTask_GetAttackerSide":
+            ret = 1 if attacker_is_player else 0
+        elif name == "AnimTask_IsTargetPlayerSide":
+            ret = 0  # single-battle default: target is the foe
+        else:
+            ret = 0  # not a contest / opposite sides
+        return (["query", ret], 0)
     return (["fixed", DEFAULT_SPRITE_LIFETIME, 0], DEFAULT_SPRITE_LIFETIME)
 
 
 class PyInterpreter:
     """Independent re-computation of the move_anim.rs scheduling math."""
 
-    def __init__(self, labels):
+    def __init__(self, labels, label_order=None):
         self.labels = labels
+        self.label_order = label_order or list(labels)
 
     def run(self, entry, attacker_is_player=True, turn=0, max_frames=2000):
         entry_name = entry
@@ -347,9 +357,17 @@ class PyInterpreter:
             sound_tasks = [s for s in sound_tasks if s["remaining"] > 0]
 
         def exec_one():
-            nonlocal pc, wait, callback, active, cur_tag
+            nonlocal pc, wait, callback, active, cur_tag, entry_name, stream
             if pc >= len(stream):
-                active = False
+                # linear script memory: fall through to the next label
+                idx = self.label_order.index(entry_name) if entry_name in self.label_order else -1
+                nxt = self.label_order[idx + 1] if 0 <= idx < len(self.label_order) - 1 else None
+                if nxt is not None and nxt in self.labels:
+                    entry_name = nxt
+                    stream = self.labels[nxt]
+                    pc = 0
+                else:
+                    active = False
                 return
             cmd = stream[pc]
             op = cmd[0]
@@ -380,7 +398,9 @@ class PyInterpreter:
                 name = args[0]
                 argv = [num(v) for v in args[2:]]
                 machine, _life = task_machine(fade, name, argv)
-                if machine is not None:
+                if machine is not None and machine[0] == "query":
+                    bargs[7] = machine[1]
+                elif machine is not None:
                     visual_tasks.append([machine, 0])
                 pc += 1
             elif op == "delay":
@@ -500,7 +520,7 @@ class PyInterpreter:
 
 def layer1_cross_check(db, audit, verbose):
     """Independent Python re-computation vs the Rust interpreter audit."""
-    it = PyInterpreter(db["labels"])
+    it = PyInterpreter(db["labels"], db.get("label_order"))
     fails = []
     for name, meta in db["moves"].items():
         entry = meta["entry"]

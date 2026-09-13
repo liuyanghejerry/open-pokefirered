@@ -443,6 +443,8 @@ enum Callback {
 pub struct MoveAnim<'a> {
     db: &'a MoveAnimsDb,
     entry: &'a [AnimCmd],
+    /// Name of the current label stream (fall-through lookups).
+    entry_name: String,
     pc: usize,
     stack: Vec<(&'a [AnimCmd], usize)>,
     /// sAnimFramesToWait (negative = resume next frame, per `delay 0`).
@@ -480,9 +482,11 @@ impl<'a> MoveAnim<'a> {
         turn: u32,
     ) -> Option<MoveAnim<'a>> {
         let entry = db.script_for(move_name)?;
+        let entry_name = db.moves.get(move_name).map(|m| m.entry.clone()).unwrap_or_default();
         Some(MoveAnim {
             db,
             entry,
+            entry_name,
             pc: 0,
             stack: Vec::new(),
             wait: 0,
@@ -673,9 +677,17 @@ impl<'a> MoveAnim<'a> {
 
     fn exec_one(&mut self) {
         if self.pc >= self.entry.len() {
-            // Ran off the end without `end` — the audit flags this via a
-            // truncated playback rather than looping forever.
-            self.active = false;
+            // The decomp's script memory is linear: labels fall through
+            // into the next one when they run off their end.
+            let next = self.db.next_label(&self.entry_name).map(str::to_string);
+            match next {
+                Some(n) => {
+                    self.entry = self.db.label(&n).expect("next label exists");
+                    self.entry_name = n;
+                    self.pc = 0;
+                }
+                None => self.active = false,
+            }
             return;
         }
         let cmd = self.entry[self.pc].clone();
@@ -952,6 +964,7 @@ impl<'a> MoveAnim<'a> {
     fn jump(&mut self, label: &str) {
         if let Some(stream) = self.db.label(label) {
             self.entry = stream;
+            self.entry_name = label.to_string();
             self.pc = 0;
         } else {
             self.active = false;
@@ -1197,13 +1210,39 @@ impl<'a> MoveAnim<'a> {
             (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name == "AnimTask_SetPsychicBackground"
             || name == "AnimTask_StartSlidingBg"
-            || name == "AnimTask_IsTargetPlayerSide"
-            || name == "AnimTask_IsContest"
         {
             // Self-destroying helpers: the init decrements the visual-task
             // count again, so they never block waitforvisualfinish/end.
             // Nothing is queued — gAnimVisualTaskCount nets to zero on the
             // spawn frame.
+            self.pc += 1;
+            return;
+        } else if name == "AnimTask_IsTargetPlayerSide"
+            || name == "AnimTask_GetAttackerSide"
+            || name == "AnimTask_IsContest"
+            || name == "AnimTask_IsTargetSameSide"
+        {
+            // Instant query tasks: they write their answer into
+            // gBattleAnimArgs[ARG_RET_ID] and destroy themselves — the
+            // jumprettrue/false gates right after read it.
+            self.args[ARG_RET_ID] = match name.as_str() {
+                "AnimTask_IsTargetPlayerSide" => {
+                    if self.target_is_player {
+                        1
+                    } else {
+                        0
+                    }
+                }
+                "AnimTask_GetAttackerSide" => {
+                    if self.attacker_is_player {
+                        1
+                    } else {
+                        0
+                    }
+                }
+                // not a contest; attacker and target are on opposite sides
+                _ => 0,
+            };
             self.pc += 1;
             return;
         } else {

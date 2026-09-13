@@ -14,6 +14,8 @@ pub struct MapFiles {
     pub border: &'static [u8],
     pub events: &'static str,
     pub show_map_name: bool,
+    pub primary_tileset: &'static str,
+    pub secondary_tileset: &'static str,
 }
 
 pub static MAP_ASSETS: &[MapFiles] = &[
@@ -31,6 +33,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/BattleColosseum_2P/border.bin"),
         events: include_str!("../../../assets/maps/BattleColosseum_2P/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CableClub",
     },
     MapFiles {
         name: "BattleColosseum_4P",
@@ -46,6 +50,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/BattleColosseum_4P/border.bin"),
         events: include_str!("../../../assets/maps/BattleColosseum_4P/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CableClub",
     },
     MapFiles {
         name: "BirthIsland_Exterior",
@@ -61,6 +67,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/BirthIsland_Exterior/border.bin"),
         events: include_str!("../../../assets/maps/BirthIsland_Exterior/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "BirthIsland_Harbor",
@@ -76,6 +84,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/BirthIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/BirthIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "CeladonCity",
@@ -91,6 +101,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "CeladonCity_Condominiums_1F",
@@ -106,6 +118,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Condominiums_1F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Condominiums_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Condominiums",
     },
     MapFiles {
         name: "CeladonCity_Condominiums_2F",
@@ -121,6 +135,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Condominiums_2F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Condominiums_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Condominiums",
     },
     MapFiles {
         name: "CeladonCity_Condominiums_3F",
@@ -136,6 +152,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Condominiums_3F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Condominiums_3F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Condominiums",
     },
     MapFiles {
         name: "CeladonCity_Condominiums_Roof",
@@ -151,6 +169,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Condominiums_Roof/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Condominiums_Roof/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Condominiums",
     },
     MapFiles {
         name: "CeladonCity_Condominiums_RoofRoom",
@@ -166,6 +186,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Condominiums_RoofRoom/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Condominiums_RoofRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_School",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_1F",
@@ -181,6 +203,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_1F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_2F",
@@ -196,6 +220,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_2F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_3F",
@@ -211,6 +237,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_3F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_4F",
@@ -226,6 +254,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_4F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_5F",
@@ -241,6 +271,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_5F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_Elevator",
@@ -256,6 +288,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_Elevator/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_Elevator/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "CeladonCity_DepartmentStore_Roof",
@@ -271,6 +305,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_DepartmentStore_Roof/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_DepartmentStore_Roof/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_DepartmentStore",
     },
     MapFiles {
         name: "CeladonCity_GameCorner",
@@ -286,6 +322,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_GameCorner/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_GameCorner/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GameCorner",
     },
     MapFiles {
         name: "CeladonCity_GameCorner_PrizeRoom",
@@ -301,6 +339,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_GameCorner_PrizeRoom/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_GameCorner_PrizeRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GameCorner",
     },
     MapFiles {
         name: "CeladonCity_Gym",
@@ -316,6 +356,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CeladonGym",
     },
     MapFiles {
         name: "CeladonCity_Hotel",
@@ -331,6 +373,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Hotel/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Hotel/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_RestaurantHotel",
     },
     MapFiles {
         name: "CeladonCity_House1",
@@ -346,6 +390,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_House1/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "CeladonCity_PokemonCenter_1F",
@@ -361,6 +407,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CeladonCity_PokemonCenter_2F",
@@ -376,6 +424,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CeladonCity_Restaurant",
@@ -391,6 +441,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeladonCity_Restaurant/border.bin"),
         events: include_str!("../../../assets/maps/CeladonCity_Restaurant/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_RestaurantHotel",
     },
     MapFiles {
         name: "CeruleanCave_1F",
@@ -406,6 +458,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCave_1F/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCave_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCave",
     },
     MapFiles {
         name: "CeruleanCave_2F",
@@ -421,6 +475,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCave_2F/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCave_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCave",
     },
     MapFiles {
         name: "CeruleanCave_B1F",
@@ -436,6 +492,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCave_B1F/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCave_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCave",
     },
     MapFiles {
         name: "CeruleanCity",
@@ -451,6 +509,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "CeruleanCity_BikeShop",
@@ -466,6 +526,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_BikeShop/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_BikeShop/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_BikeShop",
     },
     MapFiles {
         name: "CeruleanCity_Gym",
@@ -481,6 +543,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CeruleanGym",
     },
     MapFiles {
         name: "CeruleanCity_House1",
@@ -496,6 +560,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_House1/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "CeruleanCity_House2",
@@ -511,6 +577,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_House2/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_BurgledHouse",
     },
     MapFiles {
         name: "CeruleanCity_House3",
@@ -526,6 +594,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_House3/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_House3/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "CeruleanCity_House4",
@@ -541,6 +611,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_House4/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_House4/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "CeruleanCity_House5",
@@ -556,6 +628,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_House5/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_House5/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "CeruleanCity_Mart",
@@ -571,6 +645,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "CeruleanCity_PokemonCenter_1F",
@@ -586,6 +662,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CeruleanCity_PokemonCenter_2F",
@@ -601,6 +679,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CeruleanCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/CeruleanCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CinnabarIsland",
@@ -616,6 +696,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CinnabarIsland",
     },
     MapFiles {
         name: "CinnabarIsland_Gym",
@@ -631,6 +713,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_Gym/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CinnabarGym",
     },
     MapFiles {
         name: "CinnabarIsland_Mart",
@@ -646,6 +730,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_Mart/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonCenter_1F",
@@ -661,6 +747,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonCenter_2F",
@@ -676,6 +764,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonLab_Entrance",
@@ -691,6 +781,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonLab_Entrance/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonLab_Entrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonLab_ExperimentRoom",
@@ -706,6 +798,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonLab_ExperimentRoom/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonLab_ExperimentRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonLab_Lounge",
@@ -721,6 +815,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonLab_Lounge/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonLab_Lounge/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "CinnabarIsland_PokemonLab_ResearchRoom",
@@ -736,6 +832,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/CinnabarIsland_PokemonLab_ResearchRoom/border.bin"),
         events: include_str!("../../../assets/maps/CinnabarIsland_PokemonLab_ResearchRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "DiglettsCave_B1F",
@@ -751,6 +849,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/DiglettsCave_B1F/border.bin"),
         events: include_str!("../../../assets/maps/DiglettsCave_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_DiglettsCave",
     },
     MapFiles {
         name: "DiglettsCave_NorthEntrance",
@@ -766,6 +866,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/DiglettsCave_NorthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/DiglettsCave_NorthEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_DiglettsCave",
     },
     MapFiles {
         name: "DiglettsCave_SouthEntrance",
@@ -781,6 +883,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/DiglettsCave_SouthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/DiglettsCave_SouthEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_DiglettsCave",
     },
     MapFiles {
         name: "FiveIsland",
@@ -796,6 +900,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FiveIsland_Harbor",
@@ -811,6 +917,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "FiveIsland_House1",
@@ -826,6 +934,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_House1/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "FiveIsland_House2",
@@ -841,6 +951,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_House2/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Entrance",
@@ -856,6 +968,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Entrance/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Entrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room1",
@@ -871,6 +985,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room1/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room1/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room10",
@@ -886,6 +1002,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room10/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room10/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room11",
@@ -901,6 +1019,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room11/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room11/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room12",
@@ -916,6 +1036,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room12/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room12/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room13",
@@ -931,6 +1053,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room13/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room13/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room14",
@@ -946,6 +1070,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room14/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room14/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room2",
@@ -961,6 +1087,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room2/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room2/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room3",
@@ -976,6 +1104,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room3/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room3/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room4",
@@ -991,6 +1121,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room4/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room4/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room5",
@@ -1006,6 +1138,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room5/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room5/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room6",
@@ -1021,6 +1155,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room6/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room6/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room7",
@@ -1036,6 +1172,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room7/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room7/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room8",
@@ -1051,6 +1189,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room8/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room8/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_LostCave_Room9",
@@ -1066,6 +1206,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_LostCave_Room9/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_LostCave_Room9/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "FiveIsland_Meadow",
@@ -1081,6 +1223,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_Meadow/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_Meadow/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FiveIsland_MemorialPillar",
@@ -1096,6 +1240,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_MemorialPillar/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_MemorialPillar/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FiveIsland_PokemonCenter_1F",
@@ -1111,6 +1257,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FiveIsland_PokemonCenter_2F",
@@ -1126,6 +1274,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FiveIsland_ResortGorgeous",
@@ -1141,6 +1291,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_ResortGorgeous/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_ResortGorgeous/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FiveIsland_ResortGorgeous_House",
@@ -1156,6 +1308,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_ResortGorgeous_House/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_ResortGorgeous_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Museum",
     },
     MapFiles {
         name: "FiveIsland_RocketWarehouse",
@@ -1171,6 +1325,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_RocketWarehouse/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_RocketWarehouse/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "FiveIsland_WaterLabyrinth",
@@ -1186,6 +1342,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FiveIsland_WaterLabyrinth/border.bin"),
         events: include_str!("../../../assets/maps/FiveIsland_WaterLabyrinth/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FourIsland",
@@ -1201,6 +1359,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands45",
     },
     MapFiles {
         name: "FourIsland_Harbor",
@@ -1216,6 +1376,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "FourIsland_House1",
@@ -1231,6 +1393,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_House1/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "FourIsland_House2",
@@ -1246,6 +1410,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_House2/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "FourIsland_IcefallCave_1F",
@@ -1261,6 +1427,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_IcefallCave_1F/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_IcefallCave_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "FourIsland_IcefallCave_B1F",
@@ -1276,6 +1444,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_IcefallCave_B1F/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_IcefallCave_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "FourIsland_IcefallCave_Back",
@@ -1291,6 +1461,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_IcefallCave_Back/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_IcefallCave_Back/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "FourIsland_IcefallCave_Entrance",
@@ -1306,6 +1478,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_IcefallCave_Entrance/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_IcefallCave_Entrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "FourIsland_LoreleisHouse",
@@ -1321,6 +1495,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_LoreleisHouse/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_LoreleisHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "FourIsland_Mart",
@@ -1336,6 +1512,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_Mart/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "FourIsland_PokemonCenter_1F",
@@ -1351,6 +1529,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FourIsland_PokemonCenter_2F",
@@ -1366,6 +1546,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FourIsland_PokemonDayCare",
@@ -1381,6 +1563,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FourIsland_PokemonDayCare/border.bin"),
         events: include_str!("../../../assets/maps/FourIsland_PokemonDayCare/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FanClubDaycare",
     },
     MapFiles {
         name: "FuchsiaCity",
@@ -1396,6 +1580,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "FuchsiaCity_Gym",
@@ -1411,6 +1597,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FuchsiaGym",
     },
     MapFiles {
         name: "FuchsiaCity_House1",
@@ -1426,6 +1614,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_House1/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "FuchsiaCity_House2",
@@ -1441,6 +1631,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_House2/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Museum",
     },
     MapFiles {
         name: "FuchsiaCity_House3",
@@ -1456,6 +1648,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_House3/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_House3/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "FuchsiaCity_Mart",
@@ -1471,6 +1665,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "FuchsiaCity_PokemonCenter_1F",
@@ -1486,6 +1682,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FuchsiaCity_PokemonCenter_2F",
@@ -1501,6 +1699,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "FuchsiaCity_SafariZone_Entrance",
@@ -1516,6 +1716,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_SafariZone_Entrance/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_SafariZone_Entrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "FuchsiaCity_SafariZone_Office",
@@ -1531,6 +1733,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_SafariZone_Office/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_SafariZone_Office/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "FuchsiaCity_WardensHouse",
@@ -1546,6 +1750,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/FuchsiaCity_WardensHouse/border.bin"),
         events: include_str!("../../../assets/maps/FuchsiaCity_WardensHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Museum",
     },
     MapFiles {
         name: "IndigoPlateau_Exterior",
@@ -1561,6 +1767,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/IndigoPlateau_Exterior/border.bin"),
         events: include_str!("../../../assets/maps/IndigoPlateau_Exterior/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IndigoPlateau",
     },
     MapFiles {
         name: "IndigoPlateau_PokemonCenter_1F",
@@ -1576,6 +1784,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/IndigoPlateau_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/IndigoPlateau_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "IndigoPlateau_PokemonCenter_2F",
@@ -1591,6 +1801,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/IndigoPlateau_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/IndigoPlateau_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "LavenderTown",
@@ -1606,6 +1818,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "LavenderTown_House1",
@@ -1621,6 +1835,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_House1/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "LavenderTown_House2",
@@ -1636,6 +1852,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_House2/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "LavenderTown_Mart",
@@ -1651,6 +1869,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_Mart/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "LavenderTown_PokemonCenter_1F",
@@ -1666,6 +1886,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "LavenderTown_PokemonCenter_2F",
@@ -1681,6 +1903,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "LavenderTown_VolunteerPokemonHouse",
@@ -1696,6 +1920,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/LavenderTown_VolunteerPokemonHouse/border.bin"),
         events: include_str!("../../../assets/maps/LavenderTown_VolunteerPokemonHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FanClubDaycare",
     },
     MapFiles {
         name: "MtEmber_Exterior",
@@ -1711,6 +1937,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_Exterior/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_Exterior/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "MtEmber_RubyPath_1F",
@@ -1726,6 +1954,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_1F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B1F",
@@ -1741,6 +1971,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B1F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B1F_Stairs",
@@ -1756,6 +1988,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B1F_Stairs/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B1F_Stairs/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B2F",
@@ -1771,6 +2005,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B2F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B2F_Stairs",
@@ -1786,6 +2022,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B2F_Stairs/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B2F_Stairs/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B3F",
@@ -1801,6 +2039,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B3F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B4F",
@@ -1816,6 +2056,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B4F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_RubyPath_B5F",
@@ -1831,6 +2073,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_RubyPath_B5F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_RubyPath_B5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_Summit",
@@ -1846,6 +2090,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_Summit/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_Summit/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "MtEmber_SummitPath_1F",
@@ -1861,6 +2107,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_SummitPath_1F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_SummitPath_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_SummitPath_2F",
@@ -1876,6 +2124,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_SummitPath_2F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_SummitPath_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtEmber_SummitPath_3F",
@@ -1891,6 +2141,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtEmber_SummitPath_3F/border.bin"),
         events: include_str!("../../../assets/maps/MtEmber_SummitPath_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "MtMoon_1F",
@@ -1906,6 +2158,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtMoon_1F/border.bin"),
         events: include_str!("../../../assets/maps/MtMoon_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "MtMoon_B1F",
@@ -1921,6 +2175,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtMoon_B1F/border.bin"),
         events: include_str!("../../../assets/maps/MtMoon_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "MtMoon_B2F",
@@ -1936,6 +2192,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/MtMoon_B2F/border.bin"),
         events: include_str!("../../../assets/maps/MtMoon_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "NavelRock_1F",
@@ -1951,6 +2209,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_1F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_B1F",
@@ -1966,6 +2226,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_B1F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_Base",
@@ -1981,6 +2243,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_Base/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_Base/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B10F",
@@ -1996,6 +2260,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B10F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B10F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B11F",
@@ -2011,6 +2277,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B11F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B11F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B1F",
@@ -2026,6 +2294,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B1F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B2F",
@@ -2041,6 +2311,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B2F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B3F",
@@ -2056,6 +2328,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B3F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B4F",
@@ -2071,6 +2345,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B4F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B5F",
@@ -2086,6 +2362,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B5F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B6F",
@@ -2101,6 +2379,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B6F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B6F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B7F",
@@ -2116,6 +2396,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B7F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B7F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B8F",
@@ -2131,6 +2413,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B8F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B8F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_BasePath_B9F",
@@ -2146,6 +2430,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_BasePath_B9F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_BasePath_B9F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_Exterior",
@@ -2161,6 +2447,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_Exterior/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_Exterior/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "NavelRock_Fork",
@@ -2176,6 +2464,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_Fork/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_Fork/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_Harbor",
@@ -2191,6 +2481,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "NavelRock_Summit",
@@ -2206,6 +2498,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_Summit/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_Summit/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_SummitPath_2F",
@@ -2221,6 +2515,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_SummitPath_2F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_SummitPath_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_SummitPath_3F",
@@ -2236,6 +2532,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_SummitPath_3F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_SummitPath_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_SummitPath_4F",
@@ -2251,6 +2549,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_SummitPath_4F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_SummitPath_4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "NavelRock_SummitPath_5F",
@@ -2266,6 +2566,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/NavelRock_SummitPath_5F/border.bin"),
         events: include_str!("../../../assets/maps/NavelRock_SummitPath_5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "OneIsland",
@@ -2281,6 +2583,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "OneIsland_Harbor",
@@ -2296,6 +2600,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "OneIsland_House1",
@@ -2311,6 +2617,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_House1/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "OneIsland_House2",
@@ -2326,6 +2634,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_House2/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "OneIsland_KindleRoad",
@@ -2341,6 +2651,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_KindleRoad/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_KindleRoad/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "OneIsland_KindleRoad_EmberSpa",
@@ -2356,6 +2668,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_KindleRoad_EmberSpa/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_KindleRoad_EmberSpa/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_MtEmber",
     },
     MapFiles {
         name: "OneIsland_PokemonCenter_1F",
@@ -2371,6 +2685,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "OneIsland_PokemonCenter_2F",
@@ -2386,6 +2702,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "OneIsland_TreasureBeach",
@@ -2401,6 +2719,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/OneIsland_TreasureBeach/border.bin"),
         events: include_str!("../../../assets/maps/OneIsland_TreasureBeach/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "PalletTown",
@@ -2416,6 +2736,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PalletTown/border.bin"),
         events: include_str!("../../../assets/maps/PalletTown/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_PalletTown",
     },
     MapFiles {
         name: "PalletTown_PlayersHouse_1F",
@@ -2431,6 +2753,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PalletTown_PlayersHouse_1F/border.bin"),
         events: include_str!("../../../assets/maps/PalletTown_PlayersHouse_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "PalletTown_PlayersHouse_2F",
@@ -2446,6 +2770,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PalletTown_PlayersHouse_2F/border.bin"),
         events: include_str!("../../../assets/maps/PalletTown_PlayersHouse_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "PalletTown_ProfessorOaksLab",
@@ -2461,6 +2787,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PalletTown_ProfessorOaksLab/border.bin"),
         events: include_str!("../../../assets/maps/PalletTown_ProfessorOaksLab/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "PalletTown_RivalsHouse",
@@ -2476,6 +2804,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PalletTown_RivalsHouse/border.bin"),
         events: include_str!("../../../assets/maps/PalletTown_RivalsHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "PewterCity",
@@ -2491,6 +2821,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_PewterCity",
     },
     MapFiles {
         name: "PewterCity_Gym",
@@ -2506,6 +2838,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PewterGym",
     },
     MapFiles {
         name: "PewterCity_House1",
@@ -2521,6 +2855,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_House1/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "PewterCity_House2",
@@ -2536,6 +2872,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_House2/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "PewterCity_Mart",
@@ -2551,6 +2889,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "PewterCity_Museum_1F",
@@ -2566,6 +2906,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_Museum_1F/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_Museum_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Museum",
     },
     MapFiles {
         name: "PewterCity_Museum_2F",
@@ -2581,6 +2923,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_Museum_2F/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_Museum_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Museum",
     },
     MapFiles {
         name: "PewterCity_PokemonCenter_1F",
@@ -2596,6 +2940,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "PewterCity_PokemonCenter_2F",
@@ -2611,6 +2957,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PewterCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/PewterCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "PokemonLeague_AgathasRoom",
@@ -2626,6 +2974,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_AgathasRoom/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_AgathasRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonLeague",
     },
     MapFiles {
         name: "PokemonLeague_BrunosRoom",
@@ -2641,6 +2991,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_BrunosRoom/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_BrunosRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonLeague",
     },
     MapFiles {
         name: "PokemonLeague_ChampionsRoom",
@@ -2656,6 +3008,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_ChampionsRoom/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_ChampionsRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonLeague",
     },
     MapFiles {
         name: "PokemonLeague_HallOfFame",
@@ -2671,6 +3025,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_HallOfFame/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_HallOfFame/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_HallOfFame",
     },
     MapFiles {
         name: "PokemonLeague_LancesRoom",
@@ -2686,6 +3042,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_LancesRoom/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_LancesRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonLeague",
     },
     MapFiles {
         name: "PokemonLeague_LoreleisRoom",
@@ -2701,6 +3059,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonLeague_LoreleisRoom/border.bin"),
         events: include_str!("../../../assets/maps/PokemonLeague_LoreleisRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonLeague",
     },
     MapFiles {
         name: "PokemonMansion_1F",
@@ -2716,6 +3076,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonMansion_1F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonMansion_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonMansion",
     },
     MapFiles {
         name: "PokemonMansion_2F",
@@ -2731,6 +3093,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonMansion_2F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonMansion_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonMansion",
     },
     MapFiles {
         name: "PokemonMansion_3F",
@@ -2746,6 +3110,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonMansion_3F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonMansion_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonMansion",
     },
     MapFiles {
         name: "PokemonMansion_B1F",
@@ -2761,6 +3127,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonMansion_B1F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonMansion_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonMansion",
     },
     MapFiles {
         name: "PokemonTower_1F",
@@ -2776,6 +3144,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_1F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_2F",
@@ -2791,6 +3161,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_2F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_3F",
@@ -2806,6 +3178,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_3F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_4F",
@@ -2821,6 +3195,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_4F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_5F",
@@ -2836,6 +3212,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_5F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_6F",
@@ -2851,6 +3229,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_6F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_6F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PokemonTower_7F",
@@ -2866,6 +3246,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PokemonTower_7F/border.bin"),
         events: include_str!("../../../assets/maps/PokemonTower_7F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonTower",
     },
     MapFiles {
         name: "PowerPlant",
@@ -2881,6 +3263,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/PowerPlant/border.bin"),
         events: include_str!("../../../assets/maps/PowerPlant/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PowerPlant",
     },
     MapFiles {
         name: "Prototype_SeviiIsle_6",
@@ -2896,6 +3280,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Prototype_SeviiIsle_6/border.bin"),
         events: include_str!("../../../assets/maps/Prototype_SeviiIsle_6/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Prototype_SeviiIsle_7",
@@ -2911,6 +3297,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Prototype_SeviiIsle_7/border.bin"),
         events: include_str!("../../../assets/maps/Prototype_SeviiIsle_7/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Prototype_SeviiIsle_8",
@@ -2926,6 +3314,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Prototype_SeviiIsle_8/border.bin"),
         events: include_str!("../../../assets/maps/Prototype_SeviiIsle_8/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Prototype_SeviiIsle_9",
@@ -2941,6 +3331,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Prototype_SeviiIsle_9/border.bin"),
         events: include_str!("../../../assets/maps/Prototype_SeviiIsle_9/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "RecordCorner",
@@ -2956,6 +3348,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RecordCorner/border.bin"),
         events: include_str!("../../../assets/maps/RecordCorner/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CableClub",
     },
     MapFiles {
         name: "RockTunnel_1F",
@@ -2971,6 +3365,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RockTunnel_1F/border.bin"),
         events: include_str!("../../../assets/maps/RockTunnel_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_RockTunnel",
     },
     MapFiles {
         name: "RockTunnel_B1F",
@@ -2986,6 +3382,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RockTunnel_B1F/border.bin"),
         events: include_str!("../../../assets/maps/RockTunnel_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_RockTunnel",
     },
     MapFiles {
         name: "RocketHideout_B1F",
@@ -3001,6 +3399,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RocketHideout_B1F/border.bin"),
         events: include_str!("../../../assets/maps/RocketHideout_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "RocketHideout_B2F",
@@ -3016,6 +3416,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RocketHideout_B2F/border.bin"),
         events: include_str!("../../../assets/maps/RocketHideout_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "RocketHideout_B3F",
@@ -3031,6 +3433,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RocketHideout_B3F/border.bin"),
         events: include_str!("../../../assets/maps/RocketHideout_B3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "RocketHideout_B4F",
@@ -3046,6 +3450,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RocketHideout_B4F/border.bin"),
         events: include_str!("../../../assets/maps/RocketHideout_B4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "RocketHideout_Elevator",
@@ -3061,6 +3467,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/RocketHideout_Elevator/border.bin"),
         events: include_str!("../../../assets/maps/RocketHideout_Elevator/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "Route1",
@@ -3076,6 +3484,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route1/border.bin"),
         events: include_str!("../../../assets/maps/Route1/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_PalletTown",
     },
     MapFiles {
         name: "Route10",
@@ -3091,6 +3501,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route10/border.bin"),
         events: include_str!("../../../assets/maps/Route10/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "Route10_PokemonCenter_1F",
@@ -3106,6 +3518,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route10_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route10_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "Route10_PokemonCenter_2F",
@@ -3121,6 +3535,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route10_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route10_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "Route11",
@@ -3136,6 +3552,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route11/border.bin"),
         events: include_str!("../../../assets/maps/Route11/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_VermilionCity",
     },
     MapFiles {
         name: "Route11_EastEntrance_1F",
@@ -3151,6 +3569,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route11_EastEntrance_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route11_EastEntrance_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route11_EastEntrance_2F",
@@ -3166,6 +3586,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route11_EastEntrance_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route11_EastEntrance_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route12",
@@ -3181,6 +3603,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route12/border.bin"),
         events: include_str!("../../../assets/maps/Route12/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "Route12_FishingHouse",
@@ -3196,6 +3620,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route12_FishingHouse/border.bin"),
         events: include_str!("../../../assets/maps/Route12_FishingHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route12_NorthEntrance_1F",
@@ -3211,6 +3637,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route12_NorthEntrance_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route12_NorthEntrance_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route12_NorthEntrance_2F",
@@ -3226,6 +3654,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route12_NorthEntrance_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route12_NorthEntrance_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route13",
@@ -3241,6 +3671,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route13/border.bin"),
         events: include_str!("../../../assets/maps/Route13/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "Route14",
@@ -3256,6 +3688,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route14/border.bin"),
         events: include_str!("../../../assets/maps/Route14/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "Route15",
@@ -3271,6 +3705,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route15/border.bin"),
         events: include_str!("../../../assets/maps/Route15/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "Route15_WestEntrance_1F",
@@ -3286,6 +3722,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route15_WestEntrance_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route15_WestEntrance_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route15_WestEntrance_2F",
@@ -3301,6 +3739,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route15_WestEntrance_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route15_WestEntrance_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route16",
@@ -3316,6 +3756,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route16/border.bin"),
         events: include_str!("../../../assets/maps/Route16/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Route16_House",
@@ -3331,6 +3773,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route16_House/border.bin"),
         events: include_str!("../../../assets/maps/Route16_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "Route16_NorthEntrance_1F",
@@ -3346,6 +3790,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route16_NorthEntrance_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route16_NorthEntrance_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route16_NorthEntrance_2F",
@@ -3361,6 +3807,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route16_NorthEntrance_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route16_NorthEntrance_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route17",
@@ -3376,6 +3824,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route17/border.bin"),
         events: include_str!("../../../assets/maps/Route17/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Route18",
@@ -3391,6 +3841,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route18/border.bin"),
         events: include_str!("../../../assets/maps/Route18/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Route18_EastEntrance_1F",
@@ -3406,6 +3858,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route18_EastEntrance_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route18_EastEntrance_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route18_EastEntrance_2F",
@@ -3421,6 +3875,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route18_EastEntrance_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route18_EastEntrance_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route19",
@@ -3436,6 +3892,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route19/border.bin"),
         events: include_str!("../../../assets/maps/Route19/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "Route19_UnusedHouse",
@@ -3451,6 +3909,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route19_UnusedHouse/border.bin"),
         events: include_str!("../../../assets/maps/Route19_UnusedHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route2",
@@ -3466,6 +3926,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route2/border.bin"),
         events: include_str!("../../../assets/maps/Route2/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_ViridianCity",
     },
     MapFiles {
         name: "Route20",
@@ -3481,6 +3943,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route20/border.bin"),
         events: include_str!("../../../assets/maps/Route20/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CinnabarIsland",
     },
     MapFiles {
         name: "Route21_North",
@@ -3496,6 +3960,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route21_North/border.bin"),
         events: include_str!("../../../assets/maps/Route21_North/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_PalletTown",
     },
     MapFiles {
         name: "Route21_South",
@@ -3511,6 +3977,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route21_South/border.bin"),
         events: include_str!("../../../assets/maps/Route21_South/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CinnabarIsland",
     },
     MapFiles {
         name: "Route22",
@@ -3526,6 +3994,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route22/border.bin"),
         events: include_str!("../../../assets/maps/Route22/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_ViridianCity",
     },
     MapFiles {
         name: "Route22_NorthEntrance",
@@ -3541,6 +4011,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route22_NorthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route22_NorthEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route23",
@@ -3556,6 +4028,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route23/border.bin"),
         events: include_str!("../../../assets/maps/Route23/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IndigoPlateau",
     },
     MapFiles {
         name: "Route23_UnusedHouse",
@@ -3571,6 +4045,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route23_UnusedHouse/border.bin"),
         events: include_str!("../../../assets/maps/Route23_UnusedHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route24",
@@ -3586,6 +4062,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route24/border.bin"),
         events: include_str!("../../../assets/maps/Route24/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "Route25",
@@ -3601,6 +4079,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route25/border.bin"),
         events: include_str!("../../../assets/maps/Route25/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "Route25_SeaCottage",
@@ -3616,6 +4096,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route25_SeaCottage/border.bin"),
         events: include_str!("../../../assets/maps/Route25_SeaCottage/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SeaCottage",
     },
     MapFiles {
         name: "Route2_EastBuilding",
@@ -3631,6 +4113,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route2_EastBuilding/border.bin"),
         events: include_str!("../../../assets/maps/Route2_EastBuilding/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route2_House",
@@ -3646,6 +4130,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route2_House/border.bin"),
         events: include_str!("../../../assets/maps/Route2_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route2_ViridianForest_NorthEntrance",
@@ -3661,6 +4147,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route2_ViridianForest_NorthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route2_ViridianForest_NorthEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route2_ViridianForest_SouthEntrance",
@@ -3676,6 +4164,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route2_ViridianForest_SouthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route2_ViridianForest_SouthEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route3",
@@ -3691,6 +4181,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route3/border.bin"),
         events: include_str!("../../../assets/maps/Route3/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_PewterCity",
     },
     MapFiles {
         name: "Route4",
@@ -3706,6 +4198,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route4/border.bin"),
         events: include_str!("../../../assets/maps/Route4/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "Route4_PokemonCenter_1F",
@@ -3721,6 +4215,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route4_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/Route4_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "Route4_PokemonCenter_2F",
@@ -3736,6 +4232,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route4_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/Route4_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "Route5",
@@ -3751,6 +4249,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route5/border.bin"),
         events: include_str!("../../../assets/maps/Route5/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "Route5_PokemonDayCare",
@@ -3766,6 +4266,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route5_PokemonDayCare/border.bin"),
         events: include_str!("../../../assets/maps/Route5_PokemonDayCare/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FanClubDaycare",
     },
     MapFiles {
         name: "Route5_SouthEntrance",
@@ -3781,6 +4283,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route5_SouthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route5_SouthEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route6",
@@ -3796,6 +4300,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route6/border.bin"),
         events: include_str!("../../../assets/maps/Route6/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_VermilionCity",
     },
     MapFiles {
         name: "Route6_NorthEntrance",
@@ -3811,6 +4317,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route6_NorthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route6_NorthEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route6_UnusedHouse",
@@ -3826,6 +4334,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route6_UnusedHouse/border.bin"),
         events: include_str!("../../../assets/maps/Route6_UnusedHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route7",
@@ -3841,6 +4351,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route7/border.bin"),
         events: include_str!("../../../assets/maps/Route7/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeladonCity",
     },
     MapFiles {
         name: "Route7_EastEntrance",
@@ -3856,6 +4368,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route7_EastEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route7_EastEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route8",
@@ -3871,6 +4385,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route8/border.bin"),
         events: include_str!("../../../assets/maps/Route8/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_LavenderTown",
     },
     MapFiles {
         name: "Route8_WestEntrance",
@@ -3886,6 +4402,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route8_WestEntrance/border.bin"),
         events: include_str!("../../../assets/maps/Route8_WestEntrance/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "Route9",
@@ -3901,6 +4419,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/Route9/border.bin"),
         events: include_str!("../../../assets/maps/Route9/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_CeruleanCity",
     },
     MapFiles {
         name: "SSAnne_1F_Corridor",
@@ -3916,6 +4436,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Corridor/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Corridor/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room1",
@@ -3931,6 +4453,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room1/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room1/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room2",
@@ -3946,6 +4470,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room2/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room2/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room3",
@@ -3961,6 +4487,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room3/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room3/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room4",
@@ -3976,6 +4504,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room4/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room4/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room5",
@@ -3991,6 +4521,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room5/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room5/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room6",
@@ -4006,6 +4538,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room6/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room6/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_1F_Room7",
@@ -4021,6 +4555,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_1F_Room7/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_1F_Room7/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Corridor",
@@ -4036,6 +4572,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Corridor/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Corridor/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room1",
@@ -4051,6 +4589,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room1/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room1/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room2",
@@ -4066,6 +4606,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room2/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room2/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room3",
@@ -4081,6 +4623,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room3/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room3/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room4",
@@ -4096,6 +4640,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room4/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room4/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room5",
@@ -4111,6 +4657,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room5/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room5/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_2F_Room6",
@@ -4126,6 +4674,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_2F_Room6/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_2F_Room6/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_3F_Corridor",
@@ -4141,6 +4691,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_3F_Corridor/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_3F_Corridor/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Corridor",
@@ -4156,6 +4708,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Corridor/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Corridor/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Room1",
@@ -4171,6 +4725,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Room1/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Room1/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Room2",
@@ -4186,6 +4742,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Room2/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Room2/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Room3",
@@ -4201,6 +4759,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Room3/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Room3/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Room4",
@@ -4216,6 +4776,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Room4/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Room4/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_B1F_Room5",
@@ -4231,6 +4793,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_B1F_Room5/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_B1F_Room5/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_CaptainsOffice",
@@ -4246,6 +4810,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_CaptainsOffice/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_CaptainsOffice/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_Deck",
@@ -4261,6 +4827,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_Deck/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_Deck/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SSAnne_Exterior",
@@ -4276,6 +4844,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_Exterior/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_Exterior/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_VermilionCity",
     },
     MapFiles {
         name: "SSAnne_Kitchen",
@@ -4291,6 +4861,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SSAnne_Kitchen/border.bin"),
         events: include_str!("../../../assets/maps/SSAnne_Kitchen/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SSAnne",
     },
     MapFiles {
         name: "SafariZone_Center",
@@ -4306,6 +4878,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_Center/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_Center/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "SafariZone_Center_RestHouse",
@@ -4321,6 +4895,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_Center_RestHouse/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_Center_RestHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "SafariZone_East",
@@ -4336,6 +4912,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_East/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_East/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "SafariZone_East_RestHouse",
@@ -4351,6 +4929,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_East_RestHouse/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_East_RestHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "SafariZone_North",
@@ -4366,6 +4946,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_North/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_North/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "SafariZone_North_RestHouse",
@@ -4381,6 +4963,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_North_RestHouse/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_North_RestHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "SafariZone_SecretHouse",
@@ -4396,6 +4980,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_SecretHouse/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_SecretHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "SafariZone_West",
@@ -4411,6 +4997,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_West/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_West/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_FuchsiaCity",
     },
     MapFiles {
         name: "SafariZone_West_RestHouse",
@@ -4426,6 +5014,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SafariZone_West_RestHouse/border.bin"),
         events: include_str!("../../../assets/maps/SafariZone_West_RestHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SafariZoneBuilding",
     },
     MapFiles {
         name: "SaffronCity",
@@ -4441,6 +5031,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SaffronCity",
     },
     MapFiles {
         name: "SaffronCity_Connection",
@@ -4456,6 +5048,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_Connection/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_Connection/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SaffronCity",
     },
     MapFiles {
         name: "SaffronCity_CopycatsHouse_1F",
@@ -4471,6 +5065,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_CopycatsHouse_1F/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_CopycatsHouse_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "SaffronCity_CopycatsHouse_2F",
@@ -4486,6 +5082,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_CopycatsHouse_2F/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_CopycatsHouse_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "SaffronCity_Dojo",
@@ -4501,6 +5099,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_Dojo/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_Dojo/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PewterGym",
     },
     MapFiles {
         name: "SaffronCity_Gym",
@@ -4516,6 +5116,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SaffronGym",
     },
     MapFiles {
         name: "SaffronCity_House",
@@ -4531,6 +5133,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_House/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "SaffronCity_Mart",
@@ -4546,6 +5150,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "SaffronCity_MrPsychicsHouse",
@@ -4561,6 +5167,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_MrPsychicsHouse/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_MrPsychicsHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "SaffronCity_PokemonCenter_1F",
@@ -4576,6 +5184,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SaffronCity_PokemonCenter_2F",
@@ -4591,6 +5201,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SaffronCity_PokemonTrainerFanClub",
@@ -4606,6 +5218,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SaffronCity_PokemonTrainerFanClub/border.bin"),
         events: include_str!("../../../assets/maps/SaffronCity_PokemonTrainerFanClub/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FanClubDaycare",
     },
     MapFiles {
         name: "SeafoamIslands_1F",
@@ -4621,6 +5235,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SeafoamIslands_1F/border.bin"),
         events: include_str!("../../../assets/maps/SeafoamIslands_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SeafoamIslands_B1F",
@@ -4636,6 +5252,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SeafoamIslands_B1F/border.bin"),
         events: include_str!("../../../assets/maps/SeafoamIslands_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SeafoamIslands_B2F",
@@ -4651,6 +5269,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SeafoamIslands_B2F/border.bin"),
         events: include_str!("../../../assets/maps/SeafoamIslands_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SeafoamIslands_B3F",
@@ -4666,6 +5286,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SeafoamIslands_B3F/border.bin"),
         events: include_str!("../../../assets/maps/SeafoamIslands_B3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SeafoamIslands_B4F",
@@ -4681,6 +5303,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SeafoamIslands_B4F/border.bin"),
         events: include_str!("../../../assets/maps/SeafoamIslands_B4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SevenIsland",
@@ -4696,6 +5320,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SevenIsland_Harbor",
@@ -4711,6 +5337,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "SevenIsland_House_Room1",
@@ -4726,6 +5354,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_House_Room1/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_House_Room1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SeafoamIslands",
     },
     MapFiles {
         name: "SevenIsland_House_Room2",
@@ -4741,6 +5371,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_House_Room2/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_House_Room2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "SevenIsland_Mart",
@@ -4756,6 +5388,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_Mart/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "SevenIsland_PokemonCenter_1F",
@@ -4771,6 +5405,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SevenIsland_PokemonCenter_2F",
@@ -4786,6 +5422,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SevenIsland_SevaultCanyon",
@@ -4801,6 +5439,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_SevaultCanyon/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_SevaultCanyon/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SevenIsland_SevaultCanyon_Entrance",
@@ -4816,6 +5456,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_SevaultCanyon_Entrance/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_SevaultCanyon_Entrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SevenIsland_SevaultCanyon_House",
@@ -4831,6 +5473,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_SevaultCanyon_House/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_SevaultCanyon_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "SevenIsland_SevaultCanyon_TanobyKey",
@@ -4846,6 +5490,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_SevaultCanyon_TanobyKey/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_SevaultCanyon_TanobyKey/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_DiglettsCave",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins",
@@ -4861,6 +5507,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_DilfordChamber",
@@ -4876,6 +5524,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_DilfordChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_DilfordChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_LiptooChamber",
@@ -4891,6 +5541,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_LiptooChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_LiptooChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_MoneanChamber",
@@ -4906,6 +5558,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_MoneanChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_MoneanChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_RixyChamber",
@@ -4921,6 +5575,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_RixyChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_RixyChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_ScufibChamber",
@@ -4936,6 +5592,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_ScufibChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_ScufibChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_ViapoisChamber",
@@ -4951,6 +5609,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_ViapoisChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_ViapoisChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TanobyRuins_WeepthChamber",
@@ -4966,6 +5626,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TanobyRuins_WeepthChamber/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TanobyRuins_WeepthChamber/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TanobyRuins",
     },
     MapFiles {
         name: "SevenIsland_TrainerTower",
@@ -4981,6 +5643,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_TrainerTower/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_TrainerTower/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SevenIsland_UnusedHouse",
@@ -4996,6 +5660,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SevenIsland_UnusedHouse/border.bin"),
         events: include_str!("../../../assets/maps/SevenIsland_UnusedHouse/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "SilphCo_10F",
@@ -5011,6 +5677,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_10F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_10F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_11F",
@@ -5026,6 +5694,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_11F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_11F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_1F",
@@ -5041,6 +5711,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_1F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_2F",
@@ -5056,6 +5728,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_2F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_3F",
@@ -5071,6 +5745,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_3F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_4F",
@@ -5086,6 +5762,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_4F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_5F",
@@ -5101,6 +5779,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_5F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_5F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_6F",
@@ -5116,6 +5796,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_6F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_6F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_7F",
@@ -5131,6 +5813,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_7F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_7F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_8F",
@@ -5146,6 +5830,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_8F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_8F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_9F",
@@ -5161,6 +5847,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_9F/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_9F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SilphCo_Elevator",
@@ -5176,6 +5864,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SilphCo_Elevator/border.bin"),
         events: include_str!("../../../assets/maps/SilphCo_Elevator/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "SixIsland",
@@ -5191,6 +5881,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SixIsland_AlteringCave",
@@ -5206,6 +5898,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_AlteringCave/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_AlteringCave/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_RockTunnel",
     },
     MapFiles {
         name: "SixIsland_DottedHole_1F",
@@ -5221,6 +5915,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_1F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_DottedHole_B1F",
@@ -5236,6 +5932,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_B1F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_B1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_DottedHole_B2F",
@@ -5251,6 +5949,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_B2F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_B2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_DottedHole_B3F",
@@ -5266,6 +5966,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_B3F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_B3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_DottedHole_B4F",
@@ -5281,6 +5983,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_B4F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_B4F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_DottedHole_SapphireRoom",
@@ -5296,6 +6000,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_DottedHole_SapphireRoom/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_DottedHole_SapphireRoom/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_NavelRock",
     },
     MapFiles {
         name: "SixIsland_GreenPath",
@@ -5311,6 +6017,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_GreenPath/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_GreenPath/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SixIsland_Harbor",
@@ -5326,6 +6034,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "SixIsland_House",
@@ -5341,6 +6051,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_House/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "SixIsland_Mart",
@@ -5356,6 +6068,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_Mart/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "SixIsland_OutcastIsland",
@@ -5371,6 +6085,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_OutcastIsland/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_OutcastIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SixIsland_PatternBush",
@@ -5386,6 +6102,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_PatternBush/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_PatternBush/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_ViridianForest",
     },
     MapFiles {
         name: "SixIsland_PokemonCenter_1F",
@@ -5401,6 +6119,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SixIsland_PokemonCenter_2F",
@@ -5416,6 +6136,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "SixIsland_RuinValley",
@@ -5431,6 +6153,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_RuinValley/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_RuinValley/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SixIsland_WaterPath",
@@ -5446,6 +6170,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_WaterPath/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_WaterPath/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands67",
     },
     MapFiles {
         name: "SixIsland_WaterPath_House1",
@@ -5461,6 +6187,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_WaterPath_House1/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_WaterPath_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "SixIsland_WaterPath_House2",
@@ -5476,6 +6204,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/SixIsland_WaterPath_House2/border.bin"),
         events: include_str!("../../../assets/maps/SixIsland_WaterPath_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ThreeIsland",
@@ -5491,6 +6221,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "ThreeIsland_BerryForest",
@@ -5506,6 +6238,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_BerryForest/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_BerryForest/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_BerryForest",
     },
     MapFiles {
         name: "ThreeIsland_BondBridge",
@@ -5521,6 +6255,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_BondBridge/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_BondBridge/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "ThreeIsland_DunsparceTunnel",
@@ -5536,6 +6272,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_DunsparceTunnel/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_DunsparceTunnel/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "ThreeIsland_Harbor",
@@ -5551,6 +6289,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "ThreeIsland_House1",
@@ -5566,6 +6306,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_House1/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Lab",
     },
     MapFiles {
         name: "ThreeIsland_House2",
@@ -5581,6 +6323,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_House2/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ThreeIsland_House3",
@@ -5596,6 +6340,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_House3/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_House3/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ThreeIsland_House4",
@@ -5611,6 +6357,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_House4/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_House4/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ThreeIsland_House5",
@@ -5626,6 +6374,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_House5/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_House5/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ThreeIsland_Mart",
@@ -5641,6 +6391,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_Mart/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "ThreeIsland_PokemonCenter_1F",
@@ -5656,6 +6408,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "ThreeIsland_PokemonCenter_2F",
@@ -5671,6 +6425,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "ThreeIsland_Port",
@@ -5686,6 +6442,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ThreeIsland_Port/border.bin"),
         events: include_str!("../../../assets/maps/ThreeIsland_Port/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "TradeCenter",
@@ -5701,6 +6459,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TradeCenter/border.bin"),
         events: include_str!("../../../assets/maps/TradeCenter/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_CableClub",
     },
     MapFiles {
         name: "TrainerTower_1F",
@@ -5716,6 +6476,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_1F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_2F",
@@ -5731,6 +6493,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_2F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_3F",
@@ -5746,6 +6510,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_3F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_3F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_4F",
@@ -5761,6 +6527,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_4F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_4F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_5F",
@@ -5776,6 +6544,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_5F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_5F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_6F",
@@ -5791,6 +6561,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_6F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_6F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_7F",
@@ -5806,6 +6578,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_7F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_7F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_8F",
@@ -5821,6 +6595,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_8F/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_8F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_Elevator",
@@ -5836,6 +6612,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_Elevator/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_Elevator/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_SilphCo",
     },
     MapFiles {
         name: "TrainerTower_Lobby",
@@ -5851,6 +6629,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_Lobby/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_Lobby/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TrainerTower_Roof",
@@ -5866,6 +6646,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TrainerTower_Roof/border.bin"),
         events: include_str!("../../../assets/maps/TrainerTower_Roof/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_TrainerTower",
     },
     MapFiles {
         name: "TwoIsland",
@@ -5881,6 +6663,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "TwoIsland_CapeBrink",
@@ -5896,6 +6680,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_CapeBrink/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_CapeBrink/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_SeviiIslands123",
     },
     MapFiles {
         name: "TwoIsland_CapeBrink_House",
@@ -5911,6 +6697,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_CapeBrink_House/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_CapeBrink_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "TwoIsland_Harbor",
@@ -5926,6 +6714,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_Harbor/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_Harbor/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_IslandHarbor",
     },
     MapFiles {
         name: "TwoIsland_House",
@@ -5941,6 +6731,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_House/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "TwoIsland_JoyfulGameCorner",
@@ -5956,6 +6748,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_JoyfulGameCorner/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_JoyfulGameCorner/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GameCorner",
     },
     MapFiles {
         name: "TwoIsland_PokemonCenter_1F",
@@ -5971,6 +6765,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "TwoIsland_PokemonCenter_2F",
@@ -5986,6 +6782,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/TwoIsland_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/TwoIsland_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "UndergroundPath_EastEntrance",
@@ -6001,6 +6799,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_EastEntrance/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_EastEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "UndergroundPath_EastWestTunnel",
@@ -6016,6 +6816,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_EastWestTunnel/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_EastWestTunnel/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_UndergroundPath",
     },
     MapFiles {
         name: "UndergroundPath_NorthEntrance",
@@ -6031,6 +6833,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_NorthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_NorthEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "UndergroundPath_NorthSouthTunnel",
@@ -6046,6 +6850,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_NorthSouthTunnel/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_NorthSouthTunnel/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_UndergroundPath",
     },
     MapFiles {
         name: "UndergroundPath_SouthEntrance",
@@ -6061,6 +6867,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_SouthEntrance/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_SouthEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "UndergroundPath_WestEntrance",
@@ -6076,6 +6884,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UndergroundPath_WestEntrance/border.bin"),
         events: include_str!("../../../assets/maps/UndergroundPath_WestEntrance/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "UnionRoom",
@@ -6091,6 +6901,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/UnionRoom/border.bin"),
         events: include_str!("../../../assets/maps/UnionRoom/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_HallOfFame",
     },
     MapFiles {
         name: "VermilionCity",
@@ -6106,6 +6918,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_VermilionCity",
     },
     MapFiles {
         name: "VermilionCity_Gym",
@@ -6121,6 +6935,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_VermilionGym",
     },
     MapFiles {
         name: "VermilionCity_House1",
@@ -6136,6 +6952,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_House1/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_House1/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "VermilionCity_House2",
@@ -6151,6 +6969,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_House2/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_House2/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "VermilionCity_House3",
@@ -6166,6 +6986,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_House3/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_House3/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding1",
     },
     MapFiles {
         name: "VermilionCity_Mart",
@@ -6181,6 +7003,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "VermilionCity_PokemonCenter_1F",
@@ -6196,6 +7020,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "VermilionCity_PokemonCenter_2F",
@@ -6211,6 +7037,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "VermilionCity_PokemonFanClub",
@@ -6226,6 +7054,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VermilionCity_PokemonFanClub/border.bin"),
         events: include_str!("../../../assets/maps/VermilionCity_PokemonFanClub/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_FanClubDaycare",
     },
     MapFiles {
         name: "VictoryRoad_1F",
@@ -6241,6 +7071,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VictoryRoad_1F/border.bin"),
         events: include_str!("../../../assets/maps/VictoryRoad_1F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "VictoryRoad_2F",
@@ -6256,6 +7088,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VictoryRoad_2F/border.bin"),
         events: include_str!("../../../assets/maps/VictoryRoad_2F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "VictoryRoad_3F",
@@ -6271,6 +7105,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/VictoryRoad_3F/border.bin"),
         events: include_str!("../../../assets/maps/VictoryRoad_3F/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_Cave",
     },
     MapFiles {
         name: "ViridianCity",
@@ -6286,6 +7122,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_ViridianCity",
     },
     MapFiles {
         name: "ViridianCity_Gym",
@@ -6301,6 +7139,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_Gym/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_Gym/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_ViridianGym",
     },
     MapFiles {
         name: "ViridianCity_House",
@@ -6316,6 +7156,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_House/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_House/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_GenericBuilding2",
     },
     MapFiles {
         name: "ViridianCity_Mart",
@@ -6331,6 +7173,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_Mart/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_Mart/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_Mart",
     },
     MapFiles {
         name: "ViridianCity_PokemonCenter_1F",
@@ -6346,6 +7190,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_PokemonCenter_1F/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_PokemonCenter_1F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "ViridianCity_PokemonCenter_2F",
@@ -6361,6 +7207,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_PokemonCenter_2F/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_PokemonCenter_2F/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_PokemonCenter",
     },
     MapFiles {
         name: "ViridianCity_School",
@@ -6376,6 +7224,8 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianCity_School/border.bin"),
         events: include_str!("../../../assets/maps/ViridianCity_School/events.json"),
         show_map_name: false,
+        primary_tileset: "gTileset_Building",
+        secondary_tileset: "gTileset_School",
     },
     MapFiles {
         name: "ViridianForest",
@@ -6391,5 +7241,7 @@ pub static MAP_ASSETS: &[MapFiles] = &[
         border: include_bytes!("../../../assets/maps/ViridianForest/border.bin"),
         events: include_str!("../../../assets/maps/ViridianForest/events.json"),
         show_map_name: true,
+        primary_tileset: "gTileset_General",
+        secondary_tileset: "gTileset_ViridianForest",
     },
 ];

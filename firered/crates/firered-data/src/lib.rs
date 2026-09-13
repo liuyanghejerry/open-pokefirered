@@ -7,6 +7,8 @@
 //! sprites, and UI elements.
 
 pub mod battle;
+pub mod battle_bg;
+pub mod battle_gen;
 pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
@@ -32,6 +34,7 @@ pub mod roamer;
 pub mod rom_maps;
 pub mod save;
 pub mod silph_doors;
+pub mod tileset_anims;
 pub mod trainers;
 pub mod wallpapers;
 pub mod trainer_tower;
@@ -43,9 +46,11 @@ pub use battle::{
     calc_damage, calc_damage_ctx, damage_spread, move_effect, move_hits, residual_damage,
     roll_sleep_duration, secondary_triggers, sleep_tick, try_run, status_immune,
     wonder_guard_blocks,
+    BadgeBoosts,
     BlockReason, MoveEffect,
     StatKind, StatStages, StatusCondition, TypeChart,
 };
+pub use battle_bg::{terrain_for, BattleTerrain, TerrainContext};
 pub use encounters::{EncounterRng, EncounterTables, LandMons, WildMon};
 pub use events::{
     resolve_connection, ConnectDir, Connection, MapEvents, ObjectEvent, WarpEvent,

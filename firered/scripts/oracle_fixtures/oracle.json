@@ -26,6 +26,30 @@
     {
       "fixture": "ViridianCity_Mart_scripts.inc",
       "sha256": "b8ffccc716ae3d79be432c37213e3284849c5d5dd160757a8a1a9f1c5bc61e8b"
+    },
+    {
+      "fixture": "VermilionCity_Gym_scripts.inc",
+      "sha256": "3341fb187215a9b961bde55465491fb3b24772fe11b0f801d840dcea3888ed7c"
+    },
+    {
+      "fixture": "VermilionCity_Gym_text.inc",
+      "sha256": "9136e4a0e91d6d535e588d94a386fb7d4b9eb0c3bdcdab70ece63edce6b418e6"
+    },
+    {
+      "fixture": "CinnabarIsland_Gym_scripts.inc",
+      "sha256": "a7769487aa375adb295fff759126307d074699f5c839a09fe68970c4669da17f"
+    },
+    {
+      "fixture": "CinnabarIsland_Gym_text.inc",
+      "sha256": "599b91912b14f361afbaa82d5975fb8fda9be565f2b886b15aa30b8d074307c1"
+    },
+    {
+      "fixture": "FuchsiaCity_WardensHouse_scripts.inc",
+      "sha256": "8fa85e60af38591f8386df4aca612bdfb37511d2dcc10780e532a50eb20bd995"
+    },
+    {
+      "fixture": "FuchsiaCity_WardensHouse_text.inc",
+      "sha256": "39cc51f7ddbbd74cca63c9986c8f5aba5d7f20a5052bc084b4525d8aa4923f5d"
     }
   ]
 }
