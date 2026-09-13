@@ -1,0 +1,97 @@
+{
+  "scenes": [
+    "bedroom",
+    "house_1f",
+    "pallet_outdoor",
+    "battle_oaks_lab_rival"
+  ],
+  "started": "2026-09-14 02:00:11",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=20207 wait 300",
+      "f=20208 shot /tmp/vo-battle/shots/setup_battle_oaks_lab_rival.png",
+      "f=20208 save /tmp/vo-battle/states/battle_oaks_lab_rival.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "house_1f": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "pallet_outdoor": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          32,
+          96,
+          112,
+          160
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "phase_frame": 8,
+      "verdict": "pass"
+    },
+    "battle_oaks_lab_rival": {
+      "diff_pixels": 12245,
+      "diff_pct": 31.888,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        8,
+        14,
+        240,
+        160
+      ],
+      "rom_stability_diff_pixels": 0,
+      "verdict": "needs_review"
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 36.7
+}
