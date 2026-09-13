@@ -346,6 +346,17 @@ pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;
 
+/// The party-summary tray art (128x8 RGBA, `party_summary_bar.png` drawn with
+/// `healthbox.pal`) — `gBattleInterface_PartySummaryBar_Gfx`. The player's
+/// tray shows it as-is; the opponent's is h-flipped (`CreatePartyStatusSummarySprites`
+/// sets `oam.matrixNum = ST_OAM_HFLIP`).
+pub fn party_summary_bar() -> &'static [u8] {
+    crate::battle_gen::PARTY_SUMMARY_BAR
+}
+
+pub const PARTY_SUMMARY_BAR_W: usize = 128;
+pub const PARTY_SUMMARY_BAR_H: usize = 8;
+
 /// The healthbox sprite palette (`healthbox.pal`) as RGBA: the battle panels'
 /// cream fill and dark-green border come from here.
 pub fn healthbox_color(index: usize) -> [u8; 3] {

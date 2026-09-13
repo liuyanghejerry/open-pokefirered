@@ -256,6 +256,179 @@ pub struct PendingBall {
     pub safari: bool,
 }
 
+/// Which of the party-summary ball's four tiles a slot shows
+/// (CreatePartyStatusSummarySprites adds 0..3 to the gfx pointer): the plain
+/// ball, the empty slot, the statused ball and the fainted ball.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TrayBall {
+    Plain,
+    Empty,
+    Status,
+    Fainted,
+}
+
+impl TrayBall {
+    /// Tile index inside `ball_party_summary`.
+    pub fn tile(self) -> usize {
+        match self {
+            TrayBall::Plain => 0,
+            TrayBall::Empty => 1,
+            TrayBall::Status => 2,
+            TrayBall::Fainted => 3,
+        }
+    }
+}
+
+/// One party slot as the tray shows it: an empty slot past the party end is
+/// `Empty` (HP_EMPTY_SLOT), 0 HP the fainted ball, a status the status ball.
+fn tray_ball(hp: u16, status: Option<&firered_data::StatusCondition>) -> TrayBall {
+    if hp == 0 {
+        TrayBall::Fainted
+    } else if status.is_some_and(|s| !matches!(s, firered_data::StatusCondition::None)) {
+        TrayBall::Status
+    } else {
+        TrayBall::Plain
+    }
+}
+
+/// The six tray balls for a party (Cmd_drawpartystatussummary fills the
+/// HpAndStatus array the tray reads).
+fn tray_balls(party: &[firered_data::Mon]) -> Vec<TrayBall> {
+    (0..6)
+        .map(|i| match party.get(i) {
+            Some(m) => tray_ball(m.hp, m.status.as_ref()),
+            None => TrayBall::Empty,
+        })
+        .collect()
+}
+
+/// The battle-start party tray (battle_interface.c
+/// CreatePartyStatusSummarySprites with isBattleStart): trainer battles open
+/// with both sides' party balls sliding onto a tray — the balls from ±120 px
+/// after 10 + 7*i frames, at 3, 6, 9, ... px/frame
+/// (SpriteCB_PartySummaryBall_OnBattleStart), the tray itself from ±100 px at
+/// 5 px/frame — then the intro ends and everything fades out over 32 frames
+/// while sliding off (Task_HidePartyStatusSummary's BLDALPHA 16 -> 0 blend,
+/// SpriteCB_PartySummaryBall_Exit).
+pub struct PartyTray {
+    /// Frames since the tray was created; the ROM's sprite timers count these.
+    pub t: u32,
+    /// Frame the hide started (the ROM hides each side when its send-out
+    /// animation ends; this port hides both when the intro message clears).
+    hide_at: Option<u32>,
+    /// Party slot → ball art, in slot order (the ROM reads gPlayerParty /
+    /// gEnemyParty).
+    pub player: Vec<TrayBall>,
+    pub enemy: Vec<TrayBall>,
+}
+
+/// The hide's blend runs 16 steps of two frames (BattleStart_1).
+const TRAY_FADE_FRAMES: u32 = 32;
+
+impl PartyTray {
+    fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
+        Self { t: 0, hide_at: None, player, enemy }
+    }
+
+    /// Start the fade-out (idempotent).
+    pub fn hide(&mut self) {
+        if self.hide_at.is_none() {
+            self.hide_at = Some(self.t);
+        }
+    }
+
+    /// The blended alpha: 1 while the tray is up, then 16 -> 0 over 32 frames.
+    pub fn alpha(&self) -> f32 {
+        match self.hide_at {
+            None => 1.0,
+            Some(h) => {
+                let over = self.t.saturating_sub(h);
+                if over >= TRAY_FADE_FRAMES {
+                    0.0
+                } else {
+                    1.0 - over as f32 / TRAY_FADE_FRAMES as f32
+                }
+            }
+        }
+    }
+
+    /// The tray is dropped once the fade has run out.
+    pub fn finished(&self) -> bool {
+        self.hide_at.is_some_and(|h| self.t.saturating_sub(h) >= TRAY_FADE_FRAMES + 2)
+    }
+}
+
+/// One ball's sub-pixel offset (sprite x2) while sliding in: the ROM's
+/// OnBattleStart callback holds for `delay` frames, then adds 56/frame to the
+/// speed and moves by speed>>4 (3, 6, 9, ... px), clamped once it lands. The
+/// balls start 120 px off the tray's edge — to the right on the player's side,
+/// to the left on the foe's (CreatePartyStatusSummarySprites' `x2 = 120`).
+fn tray_ball_x2(t: u32, delay: u32, is_opponent: bool) -> i32 {
+    let (mut x2, step) = if is_opponent { (-120, 1) } else { (120, -1) };
+    if t <= delay {
+        return x2;
+    }
+    let mut speed: u32 = 0;
+    for _ in 0..(t - delay) {
+        speed = (speed + 56) & 0xFFF0;
+        x2 += step * (speed as i32 / 16);
+        if step > 0 {
+            x2 = x2.min(0);
+        } else {
+            x2 = x2.max(0);
+        }
+        if x2 == 0 {
+            break;
+        }
+    }
+    x2
+}
+
+/// One ball's offset while sliding off (SpriteCB_PartySummaryBall_Exit): same
+/// acceleration, but the speed starts over and never clamps, and the ball
+/// keeps drifting the way it came in.
+fn tray_ball_exit_x2(steps: u32, is_opponent: bool) -> i32 {
+    let step = if is_opponent { 1 } else { -1 };
+    let mut x2 = 0;
+    let mut speed: u32 = 0;
+    for _ in 0..steps {
+        speed = (speed + 56) & 0xFFF0;
+        x2 += step * (speed as i32 / 16);
+    }
+    x2
+}
+
+/// The tray's own offset: 5 px/frame in from 100 px off (SpriteCB_PartySummaryBar),
+/// then 2 px/frame further out during the exit (the ROM halves sEnterSpeed and
+/// swaps in the _Exit callback).
+fn tray_bar_x2(t: u32, hide_at: Option<u32>, is_opponent: bool) -> i32 {
+    let (mut x2, step) = if is_opponent { (-100, 1) } else { (100, -1) };
+    x2 += step * 5 * t.min(20) as i32;
+    if let Some(h) = hide_at {
+        x2 += step * 2 * t.saturating_sub(h) as i32;
+    }
+    x2
+}
+
+/// The ROM's per-ball timers: the player's slot i is sprite i (10 + 7*i), the
+/// opponent's slot s is sprite 5 - s ((6 - i)*7 + 10).
+fn tray_ball_delay(slot: usize, is_opponent: bool) -> u32 {
+    if is_opponent {
+        (6 - (5 - slot)) as u32 * 7 + 10
+    } else {
+        slot as u32 * 7 + 10
+    }
+}
+
+/// The exit's timers (Task_HidePartyStatusSummary). The ROM's loop is written
+/// per sprite index — the player's sprite i (slot i) leaves after 7*i frames,
+/// the opponent's sprite 5 - i, which is slot i, after 7*i as well — so both
+/// sides stagger by slot.
+fn tray_ball_exit_delay(slot: usize) -> u32 {
+    slot as u32 * 7
+}
+
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum BattleOutcome {
     Won,
@@ -355,6 +528,9 @@ pub struct Battle {
     /// Sound events fired so far, with battle-relative frames (the audio
     /// backend is not wired; the differential harness pins these).
     pub sfx_log: Vec<(u32, crate::ball_anim::BallSfx)>,
+    /// The battle-start party tray (trainer battles only — wild battles never
+    /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens).
+    pub party_tray: Option<PartyTray>,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
@@ -672,6 +848,12 @@ impl Battle {
         b.is_trainer = true;
         b.trainer_name = trainer_name.clone();
         b.trainer_last_level = last_level;
+        // Trainer battles open on the party tray (single battles only — the
+        // ROM draws it for BATTLE_TYPE_TRAINER in BattleIntroDrawPartySummaryScreens).
+        let mut enemy_party = vec![b.enemy.clone()];
+        enemy_party.extend(b.enemy_queue.iter().cloned());
+        let enemy_balls = tray_balls(&enemy_party);
+        b.party_tray = Some(PartyTray::new(tray_balls(&b.party), enemy_balls));
         b.message = vec![format!("{} wants to battle!", trainer_name), "Go!".into()];
         b
     }
@@ -749,6 +931,7 @@ impl Battle {
             player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
+            party_tray: None,
             frame: 0,
             hit_anim: None,
             dash_anim: None,
@@ -1119,6 +1302,15 @@ impl Battle {
         }
         self.tick_hp_scroll();
 
+        // Party tray: one timeline frame per update, dropped once its fade
+        // has run out (trainer battles only).
+        if let Some(tray) = &mut self.party_tray {
+            tray.t += 1;
+            if tray.finished() {
+                self.party_tray = None;
+            }
+        }
+
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
         if let Some((t, _)) = &mut self.hit_anim {
@@ -1148,6 +1340,11 @@ impl Battle {
                     || input.is_just_pressed(GbButton::B)
                     || input.is_held(GbButton::A)
                 {
+                    // The last intro box closes as the mons are sent out, which
+                    // is when the ROM hides the tray (HidePartyStatusSummary).
+                    if let Some(tray) = &mut self.party_tray {
+                        tray.hide();
+                    }
                     self.prompt();
                     self.apply_intimidate();
                     self.phase = BattlePhase::Menu;
@@ -6850,6 +7047,17 @@ impl Battle {
             }
         }
 
+        // Party tray: the battle-start party balls. The ROM's OAM sort puts
+        // the healthboxes (subpriority 1) in front of the balls (9) and the
+        // tray (10), but the ROM only shows the boxes once the tray is
+        // already fading out (the boxes arrive with the send-out), so the two
+        // never share a frame there — this port keeps the boxes up from the
+        // start and draws the tray over them so the intro still reads.
+        if let Some(tray) = &self.party_tray {
+            draw_party_tray(fb, tray, false);
+            draw_party_tray(fb, tray, true);
+        }
+
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
         // drop shadow and border rows come straight from the ROM art.
         let frame = firered_data::battle_bg::textbox_frame();
@@ -7033,6 +7241,92 @@ pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: 
             }
         }
     }
+}
+
+/// Draw one side's battle-start party tray (CreatePartyStatusSummarySprites):
+/// the tray art, then its six balls. Runs before the healthbox blits — the
+/// ROM's OAM sort keeps the boxes (subpriority 1) in front of the balls (9)
+/// and the tray (10).
+fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
+    let alpha = tray.alpha();
+    if alpha <= 0.0 {
+        return;
+    }
+    let hide_at = tray.hide_at;
+
+    // The tray: the sprite sits at (136, 96) / (104, 40), shifted +-96 so its
+    // OAM anchor is at 232 / 8, and its four subsprites put the art between
+    // baseX - 96 and baseX + 32 — mirrored by the foe's H-flip, which lands
+    // the art between baseX - 32 and baseX + 96.
+    let bar_x2 = tray_bar_x2(tray.t, hide_at, is_opponent);
+    let (bar_x, bar_y) = if is_opponent { (8, 40) } else { (232, 96) };
+    let left = if is_opponent { bar_x + bar_x2 - 32 } else { bar_x + bar_x2 - 96 };
+    let art = firered_data::battle_bg::party_summary_bar();
+    let w = firered_data::battle_bg::PARTY_SUMMARY_BAR_W as i32;
+    for py in 0..firered_data::battle_bg::PARTY_SUMMARY_BAR_H as i32 {
+        for px in 0..w {
+            let sx = if is_opponent { w - 1 - px } else { px };
+            let i = ((py * w + sx) as usize) * 4;
+            if art[i + 3] == 0 {
+                continue;
+            }
+            blend_pixel(fb, left + px, bar_y + py, Rgba::new(art[i], art[i + 1], art[i + 2], 255), alpha);
+        }
+    }
+
+    // The balls: the player's slot i is sprite i (160 + 10*i), the foe's is
+    // sprite 5 - i (30 + 10*i), four pixels above/below the tray line.
+    let balls = if is_opponent { &tray.enemy } else { &tray.player };
+    let Some(element) = firered_data::battle_bg::element("ball_party_summary") else { return };
+    for slot in 0..6usize {
+        let ball = balls.get(slot).copied().unwrap_or(TrayBall::Empty);
+        let sprite = if is_opponent { 5 - slot } else { slot };
+        let (x, y) = if is_opponent {
+            (30 + 10 * sprite as i32, 36)
+        } else {
+            (160 + 10 * sprite as i32, 92)
+        };
+        let mut x2 = tray_ball_x2(tray.t, tray_ball_delay(slot, is_opponent), is_opponent);
+        if let Some(h) = hide_at {
+            let steps = tray.t.saturating_sub(h).saturating_sub(tray_ball_exit_delay(slot));
+            x2 += tray_ball_exit_x2(steps, is_opponent);
+        }
+        let tile = element.tile(ball.tile());
+        for py in 0..8i32 {
+            for px in 0..8i32 {
+                let i = ((py * 8 + px) as usize) * 4;
+                if tile[i + 3] == 0 {
+                    continue;
+                }
+                blend_pixel(
+                    fb,
+                    x + x2 - 4 + px,
+                    y - 4 + py,
+                    Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255),
+                    alpha,
+                );
+            }
+        }
+    }
+}
+
+/// One tray pixel with the fade's alpha — the ROM blends the sprites toward
+/// the layers below (BLDALPHA weight 16 -> 0 over the hide's 32 frames).
+fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, alpha: f32) {
+    if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
+        return;
+    }
+    if alpha >= 1.0 {
+        fb.set_pixel(x as u32, y as u32, c);
+        return;
+    }
+    let Some(dst) = fb.get_pixel(x as u32, y as u32) else { return };
+    let mix = |s: u8, d: u8| (s as f32 * alpha + d as f32 * (1.0 - alpha)).round().clamp(0.0, 255.0) as u8;
+    fb.set_pixel(
+        x as u32,
+        y as u32,
+        Rgba::rgb(mix(c.r, dst.r), mix(c.g, dst.g), mix(c.b, dst.b)),
+    );
 }
 
 pub(crate) fn draw_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
@@ -13573,6 +13867,194 @@ mod tests {
             }
         }
         assert!(still * 10 < drawn, "portrait replaced by the mon ({still} px left)");
+    }
+
+    /// M407: the battle-start party tray's timeline, straight off the captured
+    /// ROM frames (docs/regression-m407). The tray lands 20 frames after it is
+    /// created (100 px at 5 px/frame), the balls 19..54 depending on the slot
+    /// (10 + 7*i frames of hold, then 3, 6, 9, ... px/frame).
+    #[test]
+    fn party_tray_timeline_matches_the_rom_frames() {
+        // The tray: 5 px/frame in from 100 px out (SpriteCB_PartySummaryBar).
+        assert_eq!(tray_bar_x2(0, None, false), 100);
+        assert_eq!(tray_bar_x2(1, None, false), 95);
+        assert_eq!(tray_bar_x2(19, None, false), 5);
+        assert_eq!(tray_bar_x2(20, None, false), 0);
+        assert_eq!(tray_bar_x2(80, None, false), 0);
+        assert_eq!(tray_bar_x2(0, None, true), -100);
+        assert_eq!(tray_bar_x2(20, None, true), 0);
+        // The balls hold for 10 + 7*i frames, then accelerate: the ROM frame
+        // 21261 (creation + 17) shows the player's first ball 36 px out, 21264
+        // (creation + 20) lands it.
+        assert_eq!(tray_ball_x2(10, 10, false), 120);
+        assert_eq!(tray_ball_x2(11, 10, false), 117);
+        assert_eq!(tray_ball_x2(13, 10, false), 102);
+        assert_eq!(tray_ball_x2(17, 10, false), 36);
+        assert_eq!(tray_ball_x2(19, 10, false), 0);
+        // Slot 5: delay 45, so the ROM's frame 21297 mid-slide (12 px, 8
+        // steps) is t = 53 and it lands at 54.
+        assert_eq!(tray_ball_x2(52, 45, false), 36);
+        assert_eq!(tray_ball_x2(53, 45, false), 12);
+        assert_eq!(tray_ball_x2(54, 45, false), 0);
+        // The foe's side mirrors: slot 0 is sprite 5 (17 frames), slot 5 is
+        // sprite 0 (52 frames).
+        assert_eq!(tray_ball_delay(0, true), 17);
+        assert_eq!(tray_ball_delay(5, true), 52);
+        assert_eq!(tray_ball_delay(0, false), 10);
+        assert_eq!(tray_ball_delay(5, false), 45);
+        assert_eq!(tray_ball_x2(17, 17, true), -120);
+        assert_eq!(tray_ball_x2(18, 17, true), -117);
+        // The exit keeps drifting the way the ball came in, restarted at
+        // 56/frame (SpriteCB_PartySummaryBall_Exit).
+        assert_eq!(tray_ball_exit_x2(0, false), 0);
+        assert_eq!(tray_ball_exit_x2(1, false), -3);
+        assert_eq!(tray_ball_exit_x2(2, false), -9);
+        assert_eq!(tray_ball_exit_x2(3, true), 18);
+        // The tray's own exit adds 2 px/frame on top of the slide-in
+        // (sEnterSpeed /= 2, SpriteCB_PartySummaryBar_Exit).
+        assert_eq!(tray_bar_x2(21, Some(20), false), -2);
+        assert_eq!(tray_bar_x2(22, Some(20), false), -4);
+    }
+
+    /// M407: which ball tile a slot uses — the ROM's HpAndStatus read
+    /// (Cmd_drawpartystatussummary): the plain ball, the status ball, the
+    /// fainted ball, and the empty-slot ball past the party's end.
+    #[test]
+    fn party_tray_balls_follow_the_party() {
+        let d = dex();
+        assert_eq!(tray_balls(&[]), vec![TrayBall::Empty; 6]);
+        let mut fainted = Mon::new(&d, "PIDGEY", 5, &["TACKLE"]);
+        fainted.hp = 0;
+        let mut poisoned = Mon::new(&d, "RATTATA", 5, &["TACKLE"]);
+        poisoned.status = Some(StatusCondition::Poison);
+        let party = vec![
+            Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"]),
+            fainted,
+            poisoned,
+        ];
+        assert_eq!(
+            tray_balls(&party),
+            vec![
+                TrayBall::Plain,
+                TrayBall::Fainted,
+                TrayBall::Status,
+                TrayBall::Empty,
+                TrayBall::Empty,
+                TrayBall::Empty,
+            ]
+        );
+    }
+
+    /// M407: the tray's geometry against the ROM frames — the player's balls
+    /// at (160 + 10*i, 92), the foe's at (30 + 10*i, 36), the tray art 24 px
+    /// off the screen edge — and its fade: the intro message clears, the
+    /// blend runs 32 frames, then the sprites are gone. Trainer battles only
+    /// (wild battles never draw one).
+    #[test]
+    fn party_tray_draws_at_the_rom_coordinates() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let wild = Battle::new(&d, party.clone(), "PIDGEY", 4, 3);
+        assert!(wild.party_tray.is_none(), "wild battles draw no tray");
+
+        let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        assert_eq!(
+            b.party_tray.as_ref().map(|t| t.player.clone()),
+            Some(vec![
+                TrayBall::Plain,
+                TrayBall::Empty,
+                TrayBall::Empty,
+                TrayBall::Empty,
+                TrayBall::Empty,
+                TrayBall::Empty,
+            ])
+        );
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // The intro holds the tray on screen: step 80 frames of idle.
+        let mut idle = InputState::new();
+        for _ in 0..80 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert!(b.party_tray.as_ref().is_some_and(|t| t.hide_at.is_none()));
+        let mut f = fb();
+        b.draw(&mut f);
+        // Every ball lands on its slot's ROM position: the player's slot i at
+        // (156 + 10*i, 88), the foe's slot i at (26 + 10*(5 - i), 32) — the
+        // (-4, -4) centre-to-corner offset of 8x8 sprites at (160 + 10*i, 92)
+        // and (30 + 10*i, 36). Slot 0 is the coloured ball, the rest the
+        // empty-slot art.
+        let ball = firered_data::battle_bg::element("ball_party_summary").unwrap();
+        let at = |x: usize, y: usize| {
+            let o = (y * 240 + x) * 4;
+            f.data[o..o + 3].to_vec()
+        };
+        for (is_opponent, side) in [(false, "player"), (true, "foe")] {
+            for slot in 0..6usize {
+                let tile = ball.tile(if slot == 0 { 0 } else { 1 });
+                let (x0, y0) = if is_opponent {
+                    (26 + 10 * (5 - slot), 32)
+                } else {
+                    (156 + 10 * slot, 88)
+                };
+                for py in 0..8 {
+                    for px in 0..8 {
+                        let i = (py * 8 + px) * 4;
+                        if tile[i + 3] == 0 {
+                            continue;
+                        }
+                        assert_eq!(
+                            at(x0 + px, y0 + py),
+                            tile[i..i + 3].to_vec(),
+                            "{side} ball {slot} art at ({x0}, {y0}) pixel ({px}, {py})"
+                        );
+                    }
+                }
+            }
+        }
+        // The tray art itself: the player's line starts 24 px off the left of
+        // its sprite anchor (232 - 96 + x2), so art (4, 2) lands on (140, 98).
+        let art = firered_data::battle_bg::party_summary_bar();
+        assert_eq!(
+            at(140, 98),
+            art[(2 * 128 + 4) * 4..(2 * 128 + 4) * 4 + 3].to_vec(),
+            "player tray art at (136, 96)"
+        );
+        // The foe's tray is h-flipped: screen x = 103 - art_x (the art's tab
+        // at x 2..7 lands at the right end, 96..101, and its row-3 body at
+        // 0..103 comes from the art's own 0..103).
+        assert_eq!(
+            at(97, 42),
+            art[(2 * 128 + 6) * 4..(2 * 128 + 6) * 4 + 3].to_vec(),
+            "foe tray art is the mirror of the player's (art x 6 at screen 97)"
+        );
+        assert_eq!(
+            at(0, 43),
+            art[(3 * 128 + 103) * 4..(3 * 128 + 103) * 4 + 3].to_vec(),
+            "foe tray art reaches screen x 0 (art x 103)"
+        );
+        // The intro clears -> the blend runs 32 frames, then the tray is gone.
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert!(matches!(b.phase, BattlePhase::Menu), "the intro message cleared");
+        let a = b.party_tray.as_ref().unwrap().alpha();
+        assert_eq!(a, 1.0, "the fade starts at full alpha");
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        let a = b.party_tray.as_ref().unwrap().alpha();
+        assert!(a > 0.9 && a < 1.0, "the blend ticks down ({a})");
+        for _ in 0..33 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert!(b.party_tray.is_none(), "the tray is dropped after the fade");
     }
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the

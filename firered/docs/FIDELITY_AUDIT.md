@@ -187,7 +187,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 | 训练家立绘 | 148（`gTrainerFrontPicTable` 全表，146 个源文件） | **148（M379）**（训练家战 Intro 画在敌方位） |
 | 道具图标 | 215 | **0**（背包/商店是文字列表） |
 | 战斗背景 | 20 张屏幕（11 套图 + 12 种调色板） | **20（M379）**（`BattleSetup_GetTerrainId` 全规则） |
-| 战斗界面 | 45 | **2 张 HP 框美术 + 10 条元素 + 文本框框体 + 阴影（M380/M381）**（真 HP 框按原作 128 宽布局与文本槽位、HP 条三色九档、五种状态徽章、BG0 框体、脚下阴影；EXP 条与球数未接） |
+| 战斗界面 | 45 | **2 张 HP 框美术 + 15 条元素 + 队伍球条托盘 + 文本框框体 + 阴影（M380/M381/M407）**（真 HP 框按原作 128 宽布局与文本槽位、HP 条三色九档、五种状态徽章、BG0 框体、脚下阴影、开局双方队伍球条；safari 血条框未接） |
 | UI 框体 | 60+ | **0**（文本框/菜单/名牌/训练家卡/区域图全程序化） |
 | 天气 | 9 | **0** |
 | 开场/大木演讲 | 33 | **0**（纯色舞台） |
@@ -199,7 +199,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 M379/M380 之后战斗视觉的已知缺口：
 
 1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
-2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。✅ **字段机制已按原作重做（M388）**：等级 = 小字体合体字形 `{LV_2}`（0x105）+ `5*(3-位数)` 右对齐；性别 = 昵称 run 尾部的小字体 0xB5/0xB6（非 FONT_MALE/FEMALE）；HP 数字 = **两个独立的三位右对齐字段**（当前 HP 窗口 x=4 带 `/`，最大 HP x=0）。✅ **美术草稿格已按 `TextIntoHealthboxObject` 抹平**：原作运行时把渲染文字贴进 OAM VRAM 的固定 tile（昵称/HP/等级各一处），表里那些格子永远不可见，我们的合成器此前把它们当美术画了出来（屏上假 "Lv" 27px）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`）。
+2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。✅ **字段机制已按原作重做（M388）**：等级 = 小字体合体字形 `{LV_2}`（0x105）+ `5*(3-位数)` 右对齐；性别 = 昵称 run 尾部的小字体 0xB5/0xB6（非 FONT_MALE/FEMALE）；HP 数字 = **两个独立的三位右对齐字段**（当前 HP 窗口 x=4 带 `/`，最大 HP x=0）。✅ **美术草稿格已按 `TextIntoHealthboxObject` 抹平**：原作运行时把渲染文字贴进 OAM VRAM 的固定 tile（昵称/HP/等级各一处），表里那些格子永远不可见，我们的合成器此前把它们当美术画了出来（屏上假 "Lv" 27px）。✅ **开局队伍球条已接（M407）**：`B_INTERFACE_GFX_BALL_PARTY_SUMMARY`（tile 66..69：普通/空位/异常/濒死）+ `party_summary_bar.png` 提取进 assets，训练家战斗开场双方各 6 颗球按 `CreatePartyStatusSummarySprites` 的 5px/帧托盘 + `10+7i` 帧延迟的加速滑入，开场消息结束按 `Task_HidePartyStatusSummary` 的 32 帧混合淡出（几何/时序从 mGBA 逐帧反解，docs/regression-m407/）。⏳ 剩余：safari 专用血条框 `healthbox_safari.png` 与 `TryAddPokeballIconToHealthbox` 的"已捕获球"角标（美术已提取成 `ball_caught`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`）、双打 4 精灵版球条。
 
 **战斗文本字体缺口（下一刀，已做完侦察）**：真机战斗文本用 **FONT_SMALL**
 （`graphics/fonts/latin_small.png`，`maxLetterWidth 8 / maxLetterHeight 13`），
@@ -321,7 +321,7 @@ M379/M380 之后战斗视觉的已知缺口：
 **P2 — 表现层**
 
 9. 音频（明确范围外，做则需先立音频后端）。
-10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、EXP 条、球数、入场动画。
+10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。✅ **队伍球条（M407）**：开局双方 6 颗球的滑入/淡出与托盘几何按 `CreatePartyStatusSummarySprites` 实现，美术从 `healthbox_elements.png` tile 66..69 与 `party_summary_bar.png` 提取（mGBA 逐帧反解，docs/regression-m407/）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、入场动画（开场的 BG 滑入 + 送出动画，血条框在原作里随送出才出现）。
 11. `fx_log` 接线（`monbg` 52% 招式）与 4 个辅助模板误判（77 招杂点）。
 12. 闪光调色板（调色板替换，数据 391 张在 decomp 现成）。
 13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／✅ **1 场战斗（M381）**：`battle_oaks_lab_rival`（研究所对手战，双方停在行动菜单），首次测量 31.888% → 血条框真美术接线后 **13.5469%（5202px）**，余量集中在血条框文本的槽位微调与性别符号（**FONT_SMALL 已于 M382 接入**：13.5469% → 12.6172%）；✅ **1 个菜单（M391/M393/M394/M395）**：`menu_start`（卧室存档按 START）76.1927% → **0.0%（0px）**——蓝窗框（场地角块 + 边色带）、真实条目表（POKéDEX/POKéMON/BAG/<玩家名>/SAVE/OPTION/EXIT）、滚动状态（`Menu_InitCursor` 语义）、底部说明栏（`sStartMenuDescPointers`）与两种 ▶ 字形全部逐像素对齐。✅ **背包页（M396–M399）**：97.93% → **0.0%（0px）**——BG tilemap（`item_menu/bg.png`+`bg.bin`）、背包精灵（`bag_male.png` 第 2 帧 @ (8,36)）、口袋标签/列表/CLOSE BAG 三处文字、B 徽章与口袋箭头。⏳ 队伍页 / PC / 商店。**tileset 动画已补（M378）**。
