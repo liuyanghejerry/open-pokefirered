@@ -196,10 +196,15 @@ def verify_interface(ref, diffs):
     scratch = {
         "healthbox_opponent": ((1, 7), (32, 3)),
         "healthbox_player": ((2, 6), (23, 1), (64, 1), (65, 3), (80, 2), (82, 2)),
+        "healthbox_safari": (),
     }
     for name, png, sprite_w, sprite_h, sprites in (
         ("healthbox_opponent", "healthbox_singles_opponent.png", 8, 4, 2),
         ("healthbox_player", "healthbox_singles_player.png", 8, 8, 2),
+        # The safari box is the same two-64x64-sprite layout with its two
+        # runtime text tiles (UpdateSafariBallsTextOnHealthbox /
+        # UpdateLeftNoOfBallsTextOnHealthbox) blanked to the panel fill.
+        ("healthbox_safari", "healthbox_safari.png", 8, 8, 2),
     ):
         sheet = Image.open(src / png)
         sw = sheet.width // TILE
@@ -219,6 +224,17 @@ def verify_interface(ref, diffs):
                                 r, g, b = hpal[pi]
                                 want[o : o + 4] = bytes((r, g, b, 255))
         fill = bytes((*hpal[2], 255))
+        if name == "healthbox_safari":
+            # The safari box's two runtime texts land on explicit sheet tiles
+            # (battle_interface.c writes 2 tiles at 0x40 + 6 at 0x800 and 2 at
+            # 0x2C0 + 4 at 0xA00) rather than the other boxes' window layout.
+            for tile in (2, 3, 64, 65, 66, 67, 68, 69, 22, 23, 80, 81, 82, 83):
+                r = tile % (sprite_w * sprite_h)
+                sc, lx, ly = tile // (sprite_w * sprite_h), r % sprite_w, r // sprite_w
+                for y in range(TILE):
+                    for x in range(TILE):
+                        o = (((ly * TILE + y) * w) + sc * sprite_w * TILE + lx * TILE + x) * 4
+                        want[o : o + 4] = fill
         for start, width in scratch[name]:
             for j in range(width):
                 for tile, y0 in ((start + j, 5), (start + 8 + j, 0)):

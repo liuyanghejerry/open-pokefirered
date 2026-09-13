@@ -2019,6 +2019,24 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
             ((2, 6), (23, 1), (64, 1), (65, 3), (80, 2), (82, 2)),
         )
     )
+    # Safari: the player's box in a Safari Zone battle. Same two 64x64 sprites
+    # (CreateSafariPlayerHealthboxSprites), the second one at tile +64. The
+    # sheet keeps artwork where the ROM's two runtime texts are painted
+    # (UpdateSafariBallsTextOnHealthbox writes 2 tiles at 0x40 and 6 at 0x800,
+    # UpdateLeftNoOfBallsTextOnHealthbox 2 at 0x2C0 and 4 at 0xA00), so those
+    # sheet tiles are blanked to the panel fill like the other boxes' text
+    # slots — the port draws the text itself.
+    safari = bytearray(compose_healthbox("healthbox_safari.png", 8, 8, 2))
+    fill = hpal[2]
+    for k in (2, 3, 64, 65, 66, 67, 68, 69, 22, 23, 80, 81, 82, 83):
+        sprite, r = k // 64, k % 64
+        lx, ly = r % 8, r // 8
+        ox, oy = sprite * 64 + lx * TILE, ly * TILE
+        for y in range(TILE):
+            for x in range(TILE):
+                o = ((oy + y) * 128 + ox + x) * 4
+                safari[o : o + 4] = bytes((*fill, 255))
+    (dest / "healthbox_safari.bin").write_bytes(bytes(safari))
 
     # ── enemy shadow + palette ──
     shadow = Image.open(src / "enemy_mon_shadow.png")
@@ -2197,6 +2215,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
         f"pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_opponent.bin\");",
         f"pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_player.bin\");",
+        f"pub const HEALTHBOX_SAFARI: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_safari.bin\");",
         f"pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!(\"{rel}/battle_interface/party_summary_bar.bin\");",
         "",
         "pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[",

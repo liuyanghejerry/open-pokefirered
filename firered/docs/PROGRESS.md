@@ -7179,3 +7179,30 @@ BOUNCE_MON, 7, 1)`**（`HandleInputChooseAction`），血条框与宝可梦一�
 - [x] 回归：cargo test 528+152；内容回归 11/11；playthrough m01–m05；
       证据 docs/regression-m410/。**下一刀**：招式列表相位下 ROM 与我们仍差一步
       （353px），需再核对 FIGHT 切换时正弦索引是否被重置。
+
+## 里程碑（第四百一十一轮：Safari 专用血条框）
+
+审计"战斗界面"里最后一块占位美术：Safari 战斗此前画的是自造面板
+（"SAFARI ZONE / CATCH / FLEE / BALLS / STEPS"），原作是一张专用血条框。
+
+- [x] 411. 美术提取（converter + 独立校验）
+  - [x] `healthbox_safari.png`（64x128 = 两张 64x64 精灵，第二张在 tile +64）→
+        `healthbox_safari.bin`（128x64）；按 `CreateSafariPlayerHealthboxSprites` +
+        `SpriteCB_HealthBoxOther`（第二张钉在 +64px）合成。
+  - [x] 两条运行时文字的草稿格（`UpdateSafariBallsTextOnHealthbox` 写 0x40 两格与
+        0x800 六格；`UpdateLeftNoOfBallsTextOnHealthbox` 写 0x2C0 两格与 0xA00 四格）
+        按其它血条框的惯例抹成面板底色。
+  - [x] `verify_battle_art.py` 独立重合成（含同一组草稿格）⇒ **0 diffs**。
+- [x] 411 附. 接线
+  - [x] 位置：`InitBattlerHealthboxCoords` 的玩家单打中心 (158,88) 与 64x64 的中心到角
+        矢量 (-32,-32) ⇒ 美术左上 **(126,56)**；带进场滑入与菜单浮动。
+  - [x] 文字：`SAFARI BALLS` 印在贴块原点 (142,59)；`Left: {n}` 右对齐到 x 221、
+        y 75（= 贴块原点 + 窗口的 x 47 / y 3）；用血条框的小字体与墨色。
+  - [x] 单测 `safari_battle_draws_the_safari_healthbox`（美术落点 + 两处文字墨迹）与
+        `#[ignore]` 的 `safari_frame_dump`（写 /tmp 供肉眼核对）。
+- [x] 411 附. 边界（写进 notes）
+  - [x] 没有 ROM 帧可校验（Safari 战需打通到狩猎区），文字坐标按贴块 tile 与窗口参数
+        推导；美术本身由 verify 脚本按像素守门。
+  - [x] 玩家宝可梦精灵在 Safari 战里仍会画出（原作此时没有宝可梦出场）——记为待办。
+- [x] 回归：cargo test 529+152；内容回归 11/11；playthrough m01–m05；
+      oracle 七场景不变（改动只在 `if self.safari` 分支内）；证据 docs/regression-m411/。
