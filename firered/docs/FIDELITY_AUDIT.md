@@ -199,7 +199,25 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 M379/M380 之后战斗视觉的已知缺口：
 
 1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
-2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`，本项目用拉丁字体数字）；
+2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`）。
+
+**战斗文本字体缺口（下一刀，已做完侦察）**：真机战斗文本用 **FONT_SMALL**
+（`graphics/fonts/latin_small.png`，`maxLetterWidth 8 / maxLetterHeight 13`），
+本项目所有文本都用拉丁正体（`latin_normal`）——视觉 oracle 战斗帧 13.55% 的差额
+主要来自它（菜单 38.7% / 我框 32.6% / 消息框 17.3% 三块文字区）。侦察结论：
+- `.latfont` 容器同形（16 宽 × 16 高 cell，4 个 8×8 2bpp 子块按 TL,TR,BL,BR
+  写入，每行两字节互换），但**小字体的每码字节数与游戏读取步长一致为 32 B**
+  （`text.c:1380` `sFontSmallLatinGlyphs + 0x10 * glyphId`，512 码 × 32 B = 16384 B），
+  而正体是 64 B/码（4 子块）。即小字体的一"码"= 2 个连续 8×8 2bpp 子块，
+  由 `DecompressGlyph_Small`（`text.c:1367`）竖排拼成 8×16（墨迹 13 行）。
+- 解码时**子块顺序/字节序仍需一次对照实验**（本项目 latin_normal 的字节序与
+  gbagfx 输出互为字节对调，渲染端约定一致即可）。
+- 现成参照物：decomp 仓库自带 `tools/gbagfx/gbagfx`（Mach-O 可直接跑），
+  `./tools/gbagfx/gbagfx graphics/fonts/latin_small.png /tmp/x.latfont` 可产出
+  ROM 构建用的字节流，作为提取器的黄金参照。
+- 性别符号同理：真机用 `FONT_MALE/FONT_FEMALE` 控制码（`FC 06 04/05`）临时切到
+  `graphics/fonts/latin_{male,female}.png`（各 226 个非空格），本项目尚未实现性别。
+
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
