@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M423：对手一侧的送出——battle_sendout 归零）**：
-352 个里程碑小节、423 轮迭代；本机测试 683 全绿（app 530 + data 153），
+**当前状态（M424：招式动画的混合层与精灵隐现）**：
+353 个里程碑小节、424 轮迭代；本机测试 685 全绿（app 532 + data 153），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7509,3 +7509,20 @@ M422 的场景只剩右上角 `[160,14,198,72]`（ROM 已是 SQUIRTLE、我们�
 - [x] `battle_sendout` **1112px → 0px**；其余八场景 0/0/0/0/0/4/0/0 无回归；校准 3/3。
 - [x] 683 测试全绿；内容回归 11/11；playthrough m01–m05。
 - [x] 证据 `docs/regression-m423/`。
+
+## 里程碑（第四百二十四轮：招式动画的混合层与精灵隐现）
+
+审计 P2 #11 的"`fx_log` 没有读取方"本轮接上前两项（`monbg`/`fadetobg` 需要 50 张
+背景素材，留下一轮）：
+
+1. **`setalpha` 是整层混合**（不是给某个精灵设透明度）：原作 `Cmd_setalpha` 直接写
+   `BLDCNT`/`BLDALPHA`，效果是动画层以 `EVA/16` 与底下画面混合、`blendoff` 清空。
+   新 `draw_anim_sprite_blended()` 在动画精灵落像素时按该系数与目标像素混合。
+2. **`invisible`/`visible`**：按 `ANIM_ATTACKER`/`ANIM_TARGET` 映射到实际 battler，
+   本帧不画被隐藏的一侧。
+3. 两条状态都从"只写日志"改成 `MoveAnim` 的活状态（`blend_eva`、`hidden[2]`），
+   渲染器每帧读取；新增两个单测钉住语义与两侧映射。
+
+- [x] 685 测试全绿（app 532 + data 153）；九场景 0/0/0/0/0/4/0/0/0 无回归（校准 3/3）；
+      内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m424/`。

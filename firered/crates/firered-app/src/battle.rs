@@ -7091,6 +7091,14 @@ impl Battle {
         // Trainer intro (OpponentHandleDrawTrainerPic / SpriteCB_TrainerSlideIn):
         // while "X wants to battle!" is on screen the enemy slot holds the
         // trainer's portrait; the mon only appears once the battle starts.
+        // A move script's `invisible <side>` hides that battler's own sprite
+        // for the duration (src/battle_anim.c Cmd_invisible, cleared by
+        // `visible`).
+        let (foe_hidden, player_hidden) = self
+            .move_anim
+            .as_ref()
+            .map(|ma| ma.mon_hidden())
+            .unwrap_or((false, false));
         let foe_sendout = self.foe_sendout_t;
         let portrait = match self.phase {
             BattlePhase::Intro
@@ -7130,7 +7138,9 @@ impl Battle {
                 }
             }
         }
-        if let Some(pic) = portrait {
+        if foe_hidden {
+            // nothing: the script hid the foe's sprite
+        } else if let Some(pic) = portrait {
             // The portrait has its own battler coordinate — every trainer pic
             // is 64x64 (gTrainerFrontPicCoords size 8), so the sprite centre
             // (176, 40) puts the art at (144, 8) — and it slides in from
@@ -7279,7 +7289,9 @@ impl Battle {
             _ => None,
         };
         let player_bob = self.bounce_off(true);
-        if let Some(back) = back {
+        if player_hidden {
+            // nothing: the script hid the player's sprite
+        } else if let Some(back) = back {
             for y in 0..64i32 {
                 for x in 0..64i32 {
                     let i = ((y as usize) * 64 + x as usize) * 4;
@@ -7382,7 +7394,7 @@ impl Battle {
                 match sp.kind {
                     crate::move_anim::SpriteKind::HitSplat
                     | crate::move_anim::SpriteKind::Particle => {
-                        if !draw_anim_sprite(fb, gfx, sp, x, y) {
+                        if !draw_anim_sprite_blended(fb, gfx, sp, x, y, ma.alpha_blend()) {
                             let c = move_anim_tag_color(sp.tag);
                             for dy in -1i32..=1 {
                                 for dx in -1i32..=1 {
@@ -15589,6 +15601,21 @@ pub(crate) fn draw_anim_sprite(
     x: i32,
     y: i32,
 ) -> bool {
+    draw_anim_sprite_blended(fb, gfx, sp, x, y, None)
+}
+
+/// The same blit with the animation layer's BLDALPHA in force (`setalpha`):
+/// the blend registers put the whole animation layer over what is underneath,
+/// so `eva` sixteenths of the sprite mix with the destination pixel
+/// (src/battle_anim.c Cmd_setalpha).
+pub(crate) fn draw_anim_sprite_blended(
+    fb: &mut FrameBuffer,
+    gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
+    sp: &crate::move_anim::AnimSprite,
+    x: i32,
+    y: i32,
+    blend: Option<u8>,
+) -> bool {
     let Some(tg) = gfx.template(&sp.template) else {
         return false;
     };
@@ -15637,7 +15664,23 @@ pub(crate) fn draw_anim_sprite(
             };
             let (px, py) = (left + rx, top + ry);
             if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
+                let src = Rgba::rgb(c[0], c[1], c[2]);
+                let c = match blend {
+                    Some(eva) => {
+                        let a = (eva.min(16)) as u32;
+                        match fb.get_pixel(px as u32, py as u32) {
+                            Some(dst) => Rgba::new(
+                                ((src.r as u32 * a + dst.r as u32 * (16 - a)) / 16) as u8,
+                                ((src.g as u32 * a + dst.g as u32 * (16 - a)) / 16) as u8,
+                                ((src.b as u32 * a + dst.b as u32 * (16 - a)) / 16) as u8,
+                                255,
+                            ),
+                            None => src,
+                        }
+                    }
+                    None => src,
+                };
+                fb.set_pixel(px as u32, py as u32, c);
             }
         }
     }
