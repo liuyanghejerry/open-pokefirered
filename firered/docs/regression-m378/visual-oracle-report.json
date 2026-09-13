@@ -1,0 +1,80 @@
+{
+  "scenes": [
+    "bedroom",
+    "house_1f",
+    "pallet_outdoor"
+  ],
+  "started": "2026-09-14 01:08:12",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=13058 wait 600",
+      "f=13059 shot /tmp/vo-m378/shots/setup_pallet_outdoor.png",
+      "f=13059 save /tmp/vo-m378/states/pallet_outdoor.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "house_1f": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "pallet_outdoor": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          32,
+          96,
+          112,
+          160
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "phase_frame": 8,
+      "verdict": "pass"
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 29.4
+}

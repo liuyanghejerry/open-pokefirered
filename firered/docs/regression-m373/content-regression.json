@@ -1,0 +1,64 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "f34793505e86482bff97652f1de0ea3af9c34e02",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 6.212,
+  "results": [
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.315
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.291
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.514
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.512
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.338
+    },
+    {
+      "id": "warden-hm04-gold-teeth-chain",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.35
+    },
+    {
+      "id": "cinnabar-gym-quiz-door",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.725
+    },
+    {
+      "id": "vermilion-gym-trash-can-puzzle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.169
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.972
+    }
+  ]
+}

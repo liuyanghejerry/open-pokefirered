@@ -1,0 +1,504 @@
+[
+  {
+    "label": "warden question",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dchoice": [
+        "YES",
+        "NO"
+      ],
+      "dchoice_cursor": 0,
+      "dchoice_live": true,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 1,
+        "pages": 2,
+        "shown": 43
+      },
+      "dpage": 1,
+      "dready": true,
+      "dtext": [
+        "WARDEN: Hif fuff hefifoo!",
+        "Ha lof ha feef ee hafahi ho.\nHeff hee fwee!"
+      ],
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "FuchsiaCity_WardensHouse",
+      "mid": "MAP_FUCHSIA_CITY_WARDENS_HOUSE",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 48.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 80.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 45,
+          "id": 4,
+          "lv": 20,
+          "max": 45,
+          "moves": [
+            "GROWL",
+            "EMBER",
+            "METAL_CLAW",
+            "SMOKESCREEN"
+          ],
+          "sp": "CHARMANDER"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 0,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_Warden",
+        "sight": 0,
+        "sprite": "old_man_2",
+        "text": "WARDEN: Hif fuff hefifoo!\\pHa lof ha feef ee hafahi ho.\\nHeff hee fwee!",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 3,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_StrengthBoulder",
+        "sight": 0,
+        "sprite": "pushable_boulder",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": "RARE_CANDY",
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_ItemRareCandy",
+        "sight": 0,
+        "sprite": "item_ball",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 5
+      }
+    ]
+  },
+  {
+    "label": "HM04 received",
+    "state": {
+      "anim": true,
+      "bag": [
+        "HM04x1"
+      ],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 0,
+        "pages": 6,
+        "shown": 1
+      },
+      "dpage": 0,
+      "dready": false,
+      "dtext": [
+        "WARDEN: Thanks, son!\nYou're a real lifesaver!",
+        "No one could understand a word\nthat I said, not a one!",
+        "I was too ashamed to show my face\naround the OFFICE, even.",
+        "Let me give you something for your\ntrouble.",
+        "The WARDEN popped in his teeth!",
+        " received HM04\nfrom the WARDEN."
+      ],
+      "flags": [
+        "got_hm04",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "FuchsiaCity_WardensHouse",
+      "mid": "MAP_FUCHSIA_CITY_WARDENS_HOUSE",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "notice": "Obtained the HM04!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 48.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 80.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 45,
+          "id": 4,
+          "lv": 20,
+          "max": 45,
+          "moves": [
+            "GROWL",
+            "EMBER",
+            "METAL_CLAW",
+            "SMOKESCREEN"
+          ],
+          "sp": "CHARMANDER"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 0,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_Warden",
+        "sight": 0,
+        "sprite": "old_man_2",
+        "text": "WARDEN: Hif fuff hefifoo!\\pHa lof ha feef ee hafahi ho.\\nHeff hee fwee!",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 3,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_StrengthBoulder",
+        "sight": 0,
+        "sprite": "pushable_boulder",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": "RARE_CANDY",
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_ItemRareCandy",
+        "sight": 0,
+        "sprite": "item_ball",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 5
+      }
+    ]
+  },
+  {
+    "label": "final",
+    "state": {
+      "anim": true,
+      "bag": [
+        "HM04x1"
+      ],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "dlg": {
+        "page": 0,
+        "pages": 6,
+        "shown": 1
+      },
+      "dpage": 0,
+      "dready": false,
+      "dtext": [
+        "WARDEN: Thanks, son!\nYou're a real lifesaver!",
+        "No one could understand a word\nthat I said, not a one!",
+        "I was too ashamed to show my face\naround the OFFICE, even.",
+        "Let me give you something for your\ntrouble.",
+        "The WARDEN popped in his teeth!",
+        " received HM04\nfrom the WARDEN."
+      ],
+      "flags": [
+        "got_hm04",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "FuchsiaCity_WardensHouse",
+      "mid": "MAP_FUCHSIA_CITY_WARDENS_HOUSE",
+      "mode": "dialog",
+      "money": 3000,
+      "moving": false,
+      "notice": "Obtained the HM04!",
+      "npcs": [
+        {
+          "d": "down",
+          "x": 48.0,
+          "y": 80.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 176.0,
+          "y": 80.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 45,
+          "id": 4,
+          "lv": 20,
+          "max": 45,
+          "moves": [
+            "GROWL",
+            "EMBER",
+            "METAL_CLAW",
+            "SMOKESCREEN"
+          ],
+          "sp": "CHARMANDER"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 96.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 2101693837,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 0,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 6
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_Warden",
+        "sight": 0,
+        "sprite": "old_man_2",
+        "text": "WARDEN: Hif fuff hefifoo!\\pHa lof ha feef ee hafahi ho.\\nHeff hee fwee!",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 3,
+        "y": 5
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_StrengthBoulder",
+        "sight": 0,
+        "sprite": "pushable_boulder",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": "RARE_CANDY",
+        "mart": null,
+        "nurse": false,
+        "script": "FuchsiaCity_WardensHouse_EventScript_ItemRareCandy",
+        "sight": 0,
+        "sprite": "item_ball",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 11,
+        "y": 5
+      }
+    ]
+  }
+]

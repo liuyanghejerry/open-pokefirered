@@ -1,0 +1,20 @@
+Converter drift found while re-verifying the asset pipeline (M379)
+
+A full conversion into a scratch directory (425 maps) reproduces
+assets/maps/** byte for byte except:
+  * the new "battle_scene" meta/index field written this milestone, and
+  * Route12/events.json, where the committed assets carry
+    trainer_id = YOUNG_COUPLE_GIA_JES on the two NPCs but a fresh
+    conversion did not.
+
+Root cause: extract_dialogues matched `trainerbattle_single|no_intro` only,
+while the couple's script uses `trainerbattle_double` (data/scripts/
+trainers.inc:914). M319 hand-added the id to the assets and assumed Route 12
+was the only double-battle trigger point; a scan of every object script shows
+13 couples/twins on 13 maps (26 objects), all pointing at .doubleBattle = TRUE
+rosters with 2 mons.
+
+Fix: the matcher now accepts `trainerbattle_double`, and extract_dialogues was
+re-run over all 425 maps, which made a fresh conversion byte-identical to
+assets/maps/** for every events.json again. All 26 objects gained their
+trainer_id (they now start the double battle the original does).

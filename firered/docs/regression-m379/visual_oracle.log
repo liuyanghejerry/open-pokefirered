@@ -1,0 +1,7 @@
+[setup] driving the ROM new-game intro (one-time, ~40s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m379-vo/report.json

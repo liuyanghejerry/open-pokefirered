@@ -1,0 +1,3 @@
+terrains: 20  portraits: 148 (148 used by the roster)
+
+RESULT: 0 diffs — battle art matches the decompilation

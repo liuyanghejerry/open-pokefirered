@@ -1,0 +1,21 @@
+# 数据勘误审计（M374，对照 pret/pokefirered）
+
+# verify_pokemon_data.py（生长曲线 + 碎岩遭遇表）
+checked 386 growth rates against species_info.h
+checked 14 rock smash tables against wild_encounters.json
+
+RESULT: 0 diffs — pokemon data matches the decompilation
+
+growth rates: 386 species
+rock smash tables: 14 maps
+
+# 校准：注入故障必须失败
+growth rate swapped: exit=1 :: DIFF growth BULBASAUR: decomp=GROWTH_MEDIUM_SLOW json=GROWTH_FAST
+rock smash slot dropped: exit=1 :: DIFF rock_smash RockTunnel_B1F: decomp={'rate': 50, 'mons': [{'species': 'GEODUDE', 'min_level': 5, 'max_level': 20}, {'species': 'GEODUDE', 'min_level': 10, 'max_level': 20}, {'species': 'GEODUDE', 'min_level': 15, 'max_level': 30}, {'species': 'GRAVELER', 'min_level': 25, 'max_level': 40}, {'species': 'GRAVELER', 'min_level': 30, 'max_level': 40}]} json={'rate': 50, 'mons': [{'species': 'GEODUDE', 'min_level': 5, 'max_level': 20}, {'species': 'GEODUDE', 'min_level': 10, 'max_level': 20}, {'species': 'GEODUDE', 'min_level': 15, 'max_level': 30}, {'species': 'GRAVELER', 'min_level': 25, 'max_level': 40}]}
+restored: exit=0 :: checked 386 growth rates against species_info.h
+
+# verify_trainers_data.py（含 DUMMY_TRAINER_* 宏展开后的 742 行）
+checked 742 trainers against src/data/trainers.h
+(party: 1754 mons, items: 60 rows, double battles: 33 rows)
+
+RESULT: 0 diffs — roster matches the decompilation

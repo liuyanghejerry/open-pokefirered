@@ -1,0 +1,354 @@
+# FIDELITY_AUDIT — 相对原作反编译的独立忠实度审计
+
+> 审计基准：`/Users/liuyanghe02/develop/pokefirered`（pret/pokefirered，FireRed 英版反编译，`src/` 283 文件 / 约 32 万行）
+> 被审对象：本仓库 `firered/`（Rust 重制版，M367 工作树）
+> 日期：2026-09-13
+> 方法：**独立复核**——全表数据逐项 diff、关键断路手工验算（碰撞 BFS / 数据解码 / 代码级对照），**不采信项目自述文档**；与 `GAP_ANALYSIS.md`（M292 自审）结论冲突处见 §6。
+> 已复核项：`cargo test` 619 全绿；PalletTown/两座道馆碰撞数据逐格解码；trainers.json 全表；原作 `trainers.h` / `battle_script_commands.c` 对照。
+
+## 0. 结论速览
+
+**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成，音频为零；八徽章链条已解锁（M368/M369），终局链未做端到端跑通验证。**
+
+| 层 | 还原度 | 一句话依据 |
+|---|---|---|
+| 数据表（道具/招式/物种/训练家/地图） | **~100%** | 5 处提取缺陷已全部修复（M367/M374），现有两个数据审计脚本逐字段守门（0 diffs） |
+| 地图/世界结构 | **100%** | 425 图全嵌入，warp/object/bg/coord 事件数量与内容全对 |
+| 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
+| 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
+| 双打 | **~45%** | 状态类招式约 104 招在双打中不产生效果 |
+| AI | **~25%** | 3 旗标替代原作脚本，且 643/742 训练家的旗标数据丢失 |
+| 剧情脚本 | **~30%**（主线关键场景 ~85%） | 无字节码解释器，全手写；67 个脚本标签 vs 资产 1611 个 |
+| 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
+| 音频 | **0%** | 依赖树中无任何音频 crate |
+
+**三条最重要结论**
+
+1. **通关链路已解锁**（§1）：枯叶垃圾桶（M368）与红莲答题门（M369）都已按原作复刻 → 八枚徽章全部可达，常磐道馆门（`game.rs:3782`）与联盟门（`game.rs:3789`）的 8 徽章条件现在可满足。**（终局链本身尚未做端到端跑通验证）**
+2. **训练家 AI 数据是坏的**（§2.1）：原作 657 人 `CHECK_BAD_MOVE`、85 人三旗组合；本仓库 **643/742 行没有 `ai_flags` 键**（默认 0）。所有道馆主、四天王、对手的 AI 旗标都是 0。**（✅ 已修复：M367，见 §2.2#1）**
+3. **没有 elevation 层，可以步行渡海**（§3.4）：`is_blocked` 只看碰撞位。玩家家门口水面格 `(7..10, 17..19)` 实测可直接走上，全国约 2.7 万格水面同理。**（✅ 已修复：M370，见 §3.4）**
+
+---
+
+## 1. P0 — 无法通关（已手工验算）
+
+### 1.1 枯叶道馆（LT. SURGE）封死 — **✅ 已修复（M368）**
+
+- 原作 `VermilionCity_Gym/scripts.inc:21-40` 是垃圾桶开关谜题：踩对开关后 `setmetatile` 打开 (5,6)/(5,7) 的电流栅。
+- 本仓库**没有任何垃圾桶/开关逻辑**（`grep -i "trash\|quiz\|beam" game.rs` 零命中），`assets/maps/VermilionCity_Gym/events.json` 的对象只有 4 名训练家 + 道馆向导，没有开关对象。
+- **复算**：以本仓库碰撞规则（`is_blocked = collision != 0`）对道馆做 BFS，从入口格 (4,19) 只能到达 **115/149 走行格**，Surge 所在 (5,2) 与身后 34 格全部不可达。
+- **修复**：按 `field_specials.c:552 SetVermilionTrashCans` + `EventScript_TrashCan` 四分支复刻（15 筒 5×3 网格、SWITCH2 取 SWITCH1 格邻、错筒重置重掷、电栅三态 metatile 落地）；`game.rs` 测试用同一 BFS 钉住"解谜前不可达 / 半开不可达 / 解开可达"，内容回归场景 `vermilion-gym-trash-can-puzzle` 以真实按键 12 次解开。红莲（§1.2）仍待修。
+
+### 1.2 红莲道馆（BLAINE）封死 — **✅ 已修复（M369）**
+
+- 原作 `CinnabarIsland_Gym/scripts.inc:5-13` 是答题门（答对 `setmetatile` 开门）。
+- 本仓库同样零实现。
+- **复算**：从入口 (24,23) 只能到达 **86/438 走行格**，Blaine 所在 (5,4) 与 352 格房间不可达。
+- **修复**：按 `EventScript_Quiz1-6` + `OpenDoor1-6` 复刻——六道门各自提问（YES/NO 选项窗按原作 `sYesNo_WindowTemplate` 的 6×4 tile 落在 (168,72)，文本逐字取自 text.inc），答对开门（`FLAG_CINNABAR_GYM_QUIZ_N` 入档，OnLoad 重开），答错转该房训练家战、战胜同样开门；`game.rs` 测试钉住"门封死 Blaine / 答对开门 / 答错不开 / 战胜开门 / 重进保持"，内容回归场景 `cinnabar-gym-quiz-door` 以真实走位+按键完成第一道门（截图 `docs/regression-m369/quiz-prompt.png`）。
+
+### 1.3 连带锁死终局 — **✅ 已端到端跑通（M376）**
+
+```
+八位馆主全部可打（枯叶 M368、红莲 M369 解锁）
+→ 常磐道馆门（其余七位馆主）→ GIOVANNI → 8 枚徽章
+→ Route22 闸口放行 → 联盟桥 → 四天王（LORELEI/BRUNO/AGATHA/LANCE）
+→ 冠军 → 名人堂：**真实输入端到端验证通过**（内容回归场景
+   league-endgame-ladder，10/10；证据 docs/regression-m376/）
+```
+跑这条链顺手抓到并修掉一个保真 bug（PROTECT 可无限 100% 连开，
+原作 `sProtectSuccessRates` 递减 + 最后行动者必失败）与一处断路
+（全招式 PP 耗尽时应转 STRUGGLE），见 §3.1。
+
+### 1.4 为什么测试没发现
+
+相关测试直接 `teleport()` 越过谜题再开战：`game.rs:8694`（Surge）、`game.rs:9286`（Blaine）。**619 测试全绿与「能否通关」是两件事**——通关基线 `playthrough_frlg.py` 只覆盖 m01-m05（新游戏→常磐），不触终局。
+
+### 1.5 修复路径
+
+两处都是原作有明确源码可抄的小工程（垃圾桶 4 选 1 + 重置、答题门正确/错误分支），加 `set_block` 调用即可；`set_block` 机制已存在（`game.rs:3556` Silph 门、`:4197` 冠军之路开关）。
+
+---
+
+## 2. 数据层
+
+### 2.1 对齐面（逐字段 diff，零分歧）
+
+| 域 | 原作 | 本仓库 | 判定 |
+|---|---|---|---|
+| 道具 | 375（`src/data/items.json`） | 375 | 价格/battleUsage/type/fieldUseFunc/口袋全对 |
+| 招式 | 355（`battle_moves.h`） | 355 | power/type/accuracy/pp/effect/priority/target/6 flags 零分歧 |
+| 物种基础值 | 386（`species_info.h`） | 386 | 种族值/属性/特性/蛋组/性别比/EV/经验/捕获/逃率/好感/孵化步数全对 |
+| 升级学招 | 411 表 / 4040 对 | 412 / 4051 | 386 物种逐字节相同 |
+| TM/HM 学招 | 412 位图 | 411 | 372 有机器招物种零分歧，原始 u64 位图零分歧 |
+| 训练家 | 743 行 / 742 队伍 | 742 | class/双打/道具/等级/物种/IV/招式全对（旗标除外，见 2.2） |
+| 地图/布局 | 425 `map.json` | 425 | **`map.bin`/`border.bin` sha1 与原作相同** |
+| warp/object/bg/coord | 1294 / 1648 / 702 / 228 | 1294 / 1648 / 702 / 228 | 零字段分歧，1294 个 warp 目的地全部可解析 |
+| 野生遭遇 | 124 图 ×{FR,LG} | 124 | 各图与 FireRed 表全对 |
+| 招式动画脚本 | 356 招 / 664 标签 | 356 / 664 | 命令流与操作数对头文件求值 |
+
+### 2.2 提取缺陷（均已复现）
+
+1. **`ai_flags` 大面积丢失（最严重）** — **✅ 已修复（M367）**
+   - 原作 `src/data/trainers.h`：**657 行 = `CHECK_BAD_MOVE`，85 行 = 三旗组合**，1 行缺失。
+   - `assets/trainers.json` 实测分布：**643 行无该键**、94 行 = 1、5 行 = 7（且这 5 行是 RS 残留）。
+   - `crates/firered-data/src/trainers.rs:32-34` 用 `#[serde(default)]` → 缺键即 0。该处注释写的「643 rows use plain CHECK_BAD_MOVE」与数据事实相反——注释描述了意图，提取器没落实。
+   - 影响：**每一场训练家战斗**。Brock/Misty/Surge/Erika/Koga/Sabrina/Blaine/Giovanni、四天王、对手的旗标全为 0。
+   - **修复**：`extract_trainers` 补齐 `.aiFlags`（位值取自 `battle_ai.h` 的 `1 << n`）、`.items`、`.doubleBattle` 三个字段并重生成；分布恢复 **657/85**，其余字段与旧数据零差异；新增 `scripts/verify_trainers_data.py` 独立审计（0 diffs）与 `ai_flags_match_decomp` 测试。
+2. ✅ **BULBASAUR 经验曲线已修（M374）**：根因是 `[SPECIES_BULBASAUR] =` 开括号在下行、被前一行的非贪婪匹配吞掉（数据里留下 `NONE` 键）；提取器改为按行形分别匹配后 386 物种全对，`NONE` 消失。
+3. ✅ **RS 占位队伍已修（M374）**：`DUMMY_TRAINER_MON(_IV)` / `DUMMY_TRAINER_STARMIE` 宏展开后 742/742 行有队伍（108 行占位，审计器同步学会展开）。
+4. ✅ **碎岩遭遇表已补（M374）**：`rock_smash_mons` 进 assets（14 图），Rust 侧有 `roll_rock_smash` 并接到碎岩交互（砸石可能跳出野生宝可梦）。
+5. ✅ **掉字已修（M374）**：`OKéMON` → `POKéMON`（原作 `ViridianCity/text.inc:80`）。
+
+### 2.3 文本覆盖（忠实但稀疏）
+
+| 类 | 覆盖 |
+|---|---|
+| 地图内联 NPC 对白 | **922/922 逐字节等于原作**（含 `\n`/`\l`/`\p` 与 U+2026）→ 证明是抽取而非重打 |
+| 地图对白总量 | 1199/3107 = **38.6%** |
+| `data/text/*.inc` 菜单/系统 | 125/1314 = 9.5%（Help 4.2%、Fame Checker 26%、训练家台词 0/238） |
+| 引擎字符串 `src/**/*.c` | 284/2637 = 10.8%（`battle_message.c` 4.2%） |
+| 招式说明 | **0/354** |
+| 道具说明 | **0/375** |
+| 图鉴说明 | 只保留第一行，15336/39211 字符 = 39%（380/384 是逐字前缀） |
+
+Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原作多条消息拼接（`…`→`...`、`\l`→`\n`、`{PLAYER}`→`{P}`），75 条为战斗/UI 新写。
+
+---
+
+## 3. 行为层
+
+### 3.1 单打（~80%）
+
+准的：伤害主链 `((2L/5+2)·P·A/D)/50+2`、能力阶级表、命中/会心表数值逐项相同；异常状态生命周期、换人、道具、捕获、逃跑、经验结算（含 ×1.5 训练家/交换/幸运蛋与 EXP SHARE 加算）语义对齐；`atkCanceller` 类门禁（睡眠/冰冻/麻痹/畏缩/混乱/充能/定身/挑拨/Magic Coat）顺序一致。
+
+偏差：
+
+- **无属性状态免疫** — **✅ 已修（M371）**：原作 `battle_script_commands.c` SetMoveEffect 的毒/钢不中毒、火不灼伤、冰不冰冻已逐条移植（`status_immune` 现在吃特性 + `type_ids`）；顺带勘误 MAGMA_ARMOR 属冰冻守卫、WATER_VEIL 属灼伤守卫。测试含 TOXIC 打钢系（对照组普通系中毒）。
+- **同速玩家必胜** — **✅ 已修（M371）**：`battle_main.c:3509` 的 `Random() & 1` 掷币已落地（同速同优先度时两侧都可能领先，24 种子实测两侧均有）。
+- **无徽章能力加成** — **✅ 已修（M371）**：`ShouldGetStatBadgeBoost`（`pokemon.c:2381/2440-2446`）落地——BADGE01 攻 / BADGE05 防 / BADGE07 双特攻防 ×110/100，且只作用于玩家一侧；单打伤害分支与 AI 估算共用。
+- **伤害随机数仅单打** — **✅ 已修（M372）**：双打路径现在同样调用 `damage_spread`（命中后、会心前，逐击一次 RNG）。
+- **回合末顺序不同**：原作有固定 field/battler 两段次序（`battle_util.c:450-1050`），本仓库顺序自定（中毒/剩饭同回合时可见）。
+- Hidden Power 固定 60；Spikes 不判飞行/浮游；`wonder_guard_blocks` 连 0 威力变化招也挡（原作 `&& power` 门槛）。
+- ✅ **PROTECT/ENDURE 连开衰减已修（M376）**：`sProtectSuccessRates`（100/50/25/12.5%）+ 非保护招重置计数 + 回合最后行动者必失败；**全招式 PP 耗尽转 STRUGGLE**（`AreAllMovesUnusable`）也已补（原先卡在 "No PP left"）。
+
+### 3.2 双打（~45%）
+
+- **状态类招式约 104/355 在双打中不产生任何效果**（按双打分派表 + 名称表统计）：PROTECT/DETECT、替身、寄生种子、光墙/反射盾、鬼火、四个天气招、催眠/剧毒等。
+- ✅ **命名不匹配已修（M372）**：`parse_stat_effect` → `parse_stat_effects`，除短名外接受 decomp 的 `SPECIAL_ATTACK` / `SPECIAL_DEFENSE`，并补上 `EFFECT_BULK_UP` / `EFFECT_CALM_MIND` / `EFFECT_DRAGON_DANCE` 多段效果——AMNESIA/FAKE_TEARS/GROWTH/METAL_SOUND/TAIL_GLOW + BULK_UP/CALM_MIND/龙舞 全部复活（用例在案）。
+- ✅ **伤害随机数与徽章加成已接（M372）**：`damage_spread`（85..=100%）位置与单打一致（命中后、会心前），逐击消耗一次 RNG；`DoubleBattle.badges` + 伤害点/AI 估算共用 `badge_boosted`。
+- **仍未接**：双打天气（四个天气招 + 伤害/命中修正；单打已有 5 回合天气机器）、特性只有 LEVITATE/INTIMIDATE 两个；战斗画面是黑底文字（§4）。
+
+### 3.3 AI（~25%）
+
+原作是 1970 行脚本解释器 + 3259 行 AI 脚本、9 个旗标；本仓库是 `battle.rs:1629-1873` 的 245 行打分启发式，只读 3 个旗标，且这 3 个旗标的数据是坏的（§2.2）。选招用严格 `>` 比较，同分永远取下标最小者；原作是 `Random()%numOfBestMoves` 随机打破。
+
+### 3.4 移动/碰撞（结构性缺口）
+
+- **elevation 层 — ✅ 已补（M370）**：原先 `is_blocked` 只看碰撞位（bit10-11），忽略 elevation（bit12-15）。
+  - 实测 PalletTown 有 12 格 `collision=0, elevation=1`（水面）可走；全国约 2.7 万格水面同理 → 不用冲浪可横渡海洋。
+  - **修复**：`GameMap::elevation_at`（bits 12-15）+ `IsElevationMismatchAt` 逐条移植（`event_object_movement.c:8346`：0/15 无约束、非零须与行动者所在格的 elevation 一致）；行动者的 elevation 即其所在格读数（`ObjectEventUpdateElevation`）。SURF 保留原语义：水面（0x10-0x1B 水族）与陆地的 elevation 落差由 `FLDEFF_USE_SURF` 越过——本仓库无该 field effect，改为"会冲浪者跨越含水的落差"。
+  - 测试钉住：PalletTown 岸边→水面在无 SURF 时不可走（真实按键 + 碰撞视图两种断言）、有 SURF 可入水与上岸、elevation 0 的中继格可跨高度（宝可梦中心楼梯）、审计同款 elevation 感知 BFS 证明"步行渡海"路线消失。
+- **单向障碍 — ✅ 已补（M370）**：`IsMetatileDirectionallyImpassable`（`event_object_movement.c:4889`）+ 四张 `MetatileBehavior_Is*Blocked` 谓词逐条移植（0x30-0x37，读"离开的格"与"进入的格"两条边）；样例：VermilionCity_PokemonFanClub 柜台 (3,5)/(4,5) 之间的穿越两个方向都被拒、而从西侧进入该格照常。
+  - 调试网格把 `0x30-0x33` 标成 `l` 的错标保留（驱动侧当作避让格处理），真正的跳台是 `0x38-0x3B`。
+- **台阶（MB_JUMP_*）仍未建模**：1042 格 `MB_JUMP_*`（37 图）是硬墙，无法跳下——**下一块的入口**（需要 2 格跳的移动与动画机制，非碰撞层可解）。
+  - 实测样例：Route1 有 61 格行为 `0x3B`（`MB_JUMP_SOUTH`）、collision=1 → 在本仓库是墙，原作可跳下。
+
+### 3.5 无脚本解释器（剧情层根因）
+
+- 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；本仓库**没有任何 VM**（`scr_cmd`/ScriptContext 零命中）。
+- 228 个 `coord_events` 只被解析成一堆 `serde_json::Value`（`firered-data/src/events.rs:152`，全库唯一出现处），**零消费**。
+- 资产转换器只保留每对象的 4 件事：首条 `msgbox`、`trainerbattle_single` id、`finditem`/`giveitem`、`pokemart` 标签（`tools/firered-asset-converter/convert.py:484-632`）；`setflag`/`checkflag`/`applymovement`/`setmetatile`/`special` 全丢。
+- 结果：剧情靠 `game.rs:16335-18650` 的 2315 行手写 `if` 链，**67 个脚本标签** vs 资产里 **1611 个**；**25 个 `FLAG_*`** vs 原作 320 个 `FLAG_HIDE_*` 隐藏旗标；**12 处 `set_block`** vs 原作 533 处 `setmetatile`。
+- 可见后果：引擎没有对象显隐系统，476 个对象（29%）无任何交互（97 碎岩、58 推石、55 砍树、57 电缆俱乐部职员、20 护士…）。
+
+### 3.6 其它可玩性断路（已逐个确认）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| HM04 怪力 | ✅ **已接通（M373）** | 园长对话按其脚本复刻：金牙（Safari Zone West 道具球，资产里已有）交还 → HM04 入包 + `got_hm04`；包内教会 STRENGTH 后推石可用——用例一路验到"推走园长家挡门岩石、取到 Rare Candy" |
+| 船票 SS_TICKET | ✅ **已接通（M373）** | 海边小屋 BILL 场景复刻（求援 YES/NO → 进传送机 → PC 跑 Cell Separation System → 船票入包 + `FLAG_HIDE_NUGGET_BRIDGE_ROCKET` → 人形 BILL 替换宝可梦形态）；`SS_TICKET` 闸口不再是死代码 |
+| 两只卡比兽 | ✅ **已接通（M375）** | 笛子唤醒 → Lv30 野生战 → `FLAG_HIDE_ROUTE_12/16_SNORLAX` 离场 + 战后「回到山里」文本；Fuji 赠笛对白补全（对象显隐规则同时通用化） |
+| 游戏中心老虎机 | 缺 | 只有兑换壳 |
+| 剩余断路 | — | 训练家粉丝俱乐部 / 百货楼顶自动售货机链等：地图可达、无内容 |
+
+---
+
+## 4. 表现层
+
+### 4.1 图形资产
+
+真资产（从 ROM/decomp 抽取）：425 图的图块+metatile+调色板、386 正面图 / 384 背面图 / 387 图标（+Unown 28 形态各一套）、117 张 NPC 图、178 个招式动画 tag（312/321 模板）、门动画 32 套、墙壁纸 16 张、图鉴脚印、标题板、通关滚屏素材、字体 `latin_normal`（真原作字体 + 宽度表）、**20 张战斗背景 + 148 张训练家立绘（M379）**。
+
+缺失：
+
+| 类 | 原作 | 本仓库 |
+|---|---|---|
+| 闪光调色板 | 391 | **0**（战斗里用金色 "S" 文字标记，`battle.rs:6426`） |
+| 训练家立绘 | 148（`gTrainerFrontPicTable` 全表，146 个源文件） | **148（M379）**（训练家战 Intro 画在敌方位） |
+| 道具图标 | 215 | **0**（背包/商店是文字列表） |
+| 战斗背景 | 20 张屏幕（11 套图 + 12 种调色板） | **20（M379）**（`BattleSetup_GetTerrainId` 全规则） |
+| 战斗界面 | 45 | **10 条元素 + 文本框框体 + 阴影（M380）**（HP 条三色九档、EXP 条、五种状态徽章、BG0 框体、脚下阴影；HP 框美术与球数/数字仍程序化） |
+| UI 框体 | 60+ | **0**（文本框/菜单/名牌/训练家卡/区域图全程序化） |
+| 天气 | 9 | **0** |
+| 开场/大木演讲 | 33 | **0**（纯色舞台） |
+| 字体 | 15 | 1 |
+| NPC 图 | 157 | 117（缺玩家骑车/冲浪/钓鱼 16 张等） |
+
+量化：战斗画面打开菜单时背景已是真图，但 HP 框/菜单/文本框仍是**程序化面板**（约 40% 像素）；双打是文字屏；开场的操作说明/皮卡丘/命名界面都在纯色底上画。
+
+M379/M380 之后战斗视觉的已知缺口：
+
+1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
+2. **HP 框美术**（`healthbox_singles_{opponent,player}.png`：128×32 / 128×64 的圆角盒子 + "Lv" 标签 + EXP 标签）未接——本项目仍是 100 像素宽的程序化面板（配色与文字色已按 `healthbox.pal` 对齐）；接真图需要按原作 128 宽的布局重排面板与文字槽位。EXP 条、球数、HP 数字（`gInterfaceGfx_HPNumbers`）同理；
+3. **战斗精灵锚点与原作有偏差**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调，本项目用左上角常量（敌 `(168,12)`、我 `(32,86)`）；敌人立绘沿用同一锚点；
+4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
+5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
+
+### 4.2 招式动画
+
+- 312/321 模板能画真图；但 `monbg`（52% 招式）、`setalpha`（44%）、`fadetobg`/`restorebg`（各约 50 招）只写进 `fx_log`，**`fx_log` 在 `move_anim.rs` 之外没有任何读取方** → 全屏动画背景、精灵隐现效果全部不显示。
+- 4 个无图的辅助模板被误当粒子，在 **77 招（22%）** 里画出一个 5px 杂点（`battle.rs:6369-6382`）。
+- 时长：**227/356 招（64%）的动画时长 >50% 由模型常量决定**（项目自己的 `docs/audits/2026-09-12/.../model_sensitivity.json`），即"待真机校准清单"。
+
+### 4.3 音频：0%
+
+- `Cargo.lock` 中无任何音频 crate（`dotzuki-app` 自身也不带）；`firered-app/Cargo.toml` 只依赖 data/engine/renderer/app + log/env_logger/clap/serde。
+- 原作 `sound/` = **92 首歌 + 255 个音效 + 90 个直录音采样**，**一件都没抽取进 `assets/`**。
+- 代码里的 "SFX" 只是逻辑账本（`ball_anim.rs:110-137`、`move_anim.rs:469`、`bag_use.rs:77`），供 JSON 导出/差分用，从不发声。
+- 注：音频是项目早期明写的"范围外"（`PROGRESS.md:284`），此处只作事实记录，不作为缺陷。
+
+### 4.4 视觉 oracle 的真实覆盖
+
+- 工具是真的：`scripts/visual_oracle.py` + `tools/mgba/headless.c` + `visual.lua`，用 libmgba 无头跑**真 ROM** 取帧，5bit 量化精确比对 + ±8px 平移搜索，零内存读取，含自校准（ROM 自比 0 / Rust 自比 0 / 注入 8×8 精确检出 64px）。
+- 成绩是真的：`docs/regression-m358/report.json` —— bedroom **0.00%（0px）**、house_1f **0.00%（0px）**，偏移 [0,0]；标题静态带 0px（`docs/regression-m359/title-report.json`）。
+- **M377 扩展**：新增 **`pallet_outdoor`（室外场景）**——对照过程中修掉两个真 bug（Oak 在镇上的显隐、地图横幅相位）；覆盖现为 **2 室内 + 1 室外 + 1 标题帧**。
+- **M378**：**图块动画（tileset anims）按 `src/tileset_anims.c` 复刻**（general 三组 + 其余 5 个 tileset 全量入库；字段/周期/相位/帧数逐项对表），oracle 增加**相位对齐**机制（Rust 侧连拍一个动画周期，比对挑相位）——`pallet_outdoor` 由"排除花坛带"变为 **门禁 0px（含花坛，选定相位 8）**，即花坛动画与真机逐帧一致。
+- **边界**：**战斗、菜单、过场、招式动画、场景切换仍未与真机比过像素**；水面/瀑布等其余动画已按同一套表实现但**尚未逐帧对照**（室外场景只覆盖了花坛）。
+- `scripts/move_animation_differential.py` 是 Rust↔Python **自洽**验证（项目 M365 已诚实标注"自洽≠保真"）；`assets/reference/` 是**死数据**（无任何代码/脚本引用）。
+
+---
+
+## 5. 分域剧本覆盖（抽样核实）
+
+| 区域 | 状态 | 说明 |
+|---|---|---|
+| 真新镇：开场→命名→大木拦截→选御三家→对手战→妈妈治疗→包裹→图鉴 | ✅ | 通关基线 m01-m05 实测通过 |
+| 常磐 / 常磐森林 / 2 号路 / 尼比（Brock） | ✅（TM 错） | Brock 发 **TM01**，原作是 **TM39**（`PewterCity_Gym/scripts.inc:27` vs `game.rs:4830`） |
+| 月见山 | ⚠️ | 两块化石都拿得走（原作二选一） |
+| 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ✅ | |
+| 24-25 号路 / 金钩桥 | ✅ | |
+| **海边小屋 Bill** | ❌ | 空房间，船票断链 |
+| S.S. Anne / CUT | ⚠️ | 船长能教 CUT，但船票闸口是死代码 |
+| **枯叶道馆** | ❌ **封死** | 见 §1 |
+| 岩山隧道（闪光） | ✅ | |
+| 紫苑 / 宝可梦塔（笛子 / Marowak / 富士老人） | ✅ | |
+| 玉虹（Erika / 火箭基地 / 海报开关 / 兑换所） | ✅（老虎机缺） | |
+| 浅红（Koga / Safari 600 步 / HM03） | ✅ | |
+| **园长家 HM04** | ❌ | 怪力断链 |
+| 金黄（Silph 卡钥匙门/传送垫/拉普拉斯/社长/对手、道场、Sabrina） | ✅ | |
+| 12-15 号路 | ⚠️ | 训练家/双打组合正常，两只卡比兽死 NPC |
+| 双子岛（水流/推石/急冻鸟） | ✅ | |
+| 红莲（宅邸钥匙 / 化石复活） | ✅ | |
+| **红莲道馆** | ❌ **封死** | 见 §1 |
+| 常磐道馆 + Giovanni | ⚠️ 已实现但**不可达** | 门禁 §1.3 |
+| 冠军之路 / 联盟 / 四天王 / 名人堂 / 滚屏 | ⚠️ 已实现但**不可达** | 有测试（teleport 进入） |
+| 七之岛 1-5（Celio / 红宝石 / Lostelle / 自行车帮 / 冰瀑洞） | ✅ | |
+| 五岛仓库→蓝宝石 | ❌ 封死 | 口令只在六岛场景给出，而六岛航线不通 |
+| 七之岛 6-7（DottedHole/RuinValley/三神岛/Trainer Tower） | ❌ 不可达（代码在） | 渡轮网只到五岛 |
+| 华蓝洞窟 / 三鸟 / 超梦 / 洛奇亚 / 凤王 / 代欧奇希斯 / 游走圣兽 | ✅ | |
+| 训练家塔 | ❌ 不可达（已实现） | `trainer_tower.rs` + 32 层数据齐 |
+
+**量级**：对象级环境内容（单句对白/训练家战/道具球/商店/告示牌）覆盖约 **71%（1172/1648 对象）**；**定制化多步剧情约 8-10%**（150 个手写交互点 vs 1611 脚本标签 + 228 触发 + 533 setmetatile）——主线关键路径是例外，约 85%。
+
+---
+
+## 6. 与项目自述文档的冲突（勘误）
+
+| 自述 | 事实 |
+|---|---|
+| `GAP_ANALYSIS.md` M302：「ai_flags 全量入 trainers.json（742 训练家 643/99 两种配置）」 | **相反**：643 行根本没有该键（默认 0），94 行=1、5 行=7 且是 RS 残留 |
+| `GAP_ANALYSIS.md` P0 #5「伤害 85-100% 随机」已修（M293） | **仅单打**；双打路径无该随机数 |
+| `GAP_ANALYSIS.md` §2.6「持有道具 LEFTOVERS 战斗内零接线」 | 已过时：M298 已接线（该表其他行也有类似陈旧项） |
+| `crates/firered-data/src/trainers.rs:32-34` 注释「643 rows use plain CHECK_BAD_MOVE」 | 注释描述意图，数据未落实（同上） |
+| `PROGRESS.md:278`「`--screenshot` 与 `assets/reference/` 逐像素一致」 | `assets/reference/` 是**死数据**，无代码/脚本引用；真实像素对比是 M358 的 visual oracle |
+| `GAP_ANALYSIS.md` §1 特性「✅（M298 补面 →42/76）」 | 单打 42 个有效无误；但 KEEN_EYE/STURDY 只是名字（无效果点），双打仅 2 个 |
+| `GAP_ANALYSIS.md` §2「HM 野外技 8/8」 | 动作代码齐，但 **HM04 道具不存在** → 怪力实际不可得 |
+| `GAP_ANALYSIS.md` §1 #14 招式动画「机制落地」 | 机制在，但 64% 招式时长由模型常量决定、`fx_log` 类效果零渲染（项目在 M365 已诚实记录） |
+
+`GAP_ANALYSIS.md` 对**大部分**结构性问题（elevation、通用调度器、Whiteout、隐藏道具等）的记录是准确的，本文不重复；上表只列自审**记错或已过时**的项。
+
+---
+
+## 7. 建议修复顺序（按性价比）
+
+**P0 — 影响"是否算通关 / 每场战斗"**
+
+1. ✅ **已修（M367）· 修 `trainers.json` 的 `ai_flags`**：提取器按原作补全 657/85 两档（一处提取 bug，影响每一场训练家战）。证据：`scripts/verify_trainers_data.py` 0 diffs、`ai_flags_match_decomp` 全绿。
+2. ✅ **两个道馆谜题已补（M368 枯叶 / M369 红莲）**：垃圾桶 15 筒 5×3 网格 + 电栅三态；答题门六道 × YES/NO 选项窗（原作 6×4 tile 几何）+ 答错转训练家战 + 战胜同样开门。回归场景 `vermilion-gym-trash-can-puzzle` / `cinnabar-gym-quiz-door` 均已通过，8 徽章链条解锁 → 四天王 → 通关（终局链待端到端验证）。
+3. ✅ **elevation 层已补（M370）**：`GameMap::elevation_at`（bits 12-15）+ `IsElevationMismatchAt` 移植 → 水面（elev 1）对陆地（elev 3）封死，SURF 语义保留；顺带做掉单向障碍 `IsMetatileDirectionallyImpassable`（0x30-0x37）。**台阶 `MB_JUMP_*` 未建模（1042 格硬墙）——下一块的入口**（需 2 格跳的移动机制）。
+
+**P1 — 手工感最重**
+
+4. ✅ **已修（M372）· 双打追齐**：`parse_stat_effects` 认 `SPECIAL_ATTACK_*`/`SPECIAL_DEFENSE_*` 与 BULK_UP/CALM_MIND/龙舞（8 招复活）；双打接上伤害随机数（85..=100%）与徽章加成。⏳ 双打天气仍未接（下一块）。
+5. ✅ **已修（M371）· 状态异常属性免疫（火/冰/毒/钢）**：`status_immune` 吃类型（`type_ids`）+ 特性；TOXIC 打钢系的对照测试在案。
+6. ✅ **已修（M371）· 同速掷币 + 徽章 1.1× 能力加成**：`Random() & 1` 与 `ShouldGetStatBadgeBoost` 均已落地（只作用于玩家一侧）。
+7. ✅ **断链道具全部接通（M373/M375）**：园长家 HM04、Bill 海边小屋船票、宝可梦笛子与两只卡比兽。P1 五项至此全部完成。
+8. ✅ **数据勘误四项已修（M374）**：掉字 / BULBASAUR 曲线 / 108 个占位队伍 / 14 张碎岩表；新增审计脚本 `scripts/verify_pokemon_data.py`（生长曲线 + 碎岩表，0 diffs + 注入故障校准）。
+
+**P2 — 表现层**
+
+9. 音频（明确范围外，做则需先立音频后端）。
+10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、EXP 条、球数、入场动画。
+11. `fx_log` 接线（`monbg` 52% 招式）与 4 个辅助模板误判（77 招杂点）。
+12. 闪光调色板（调色板替换，数据 391 张在 decomp 现成）。
+13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／⏳ 1 场战斗／⏳ 1 个菜单。**tileset 动画已补（M378）**。
+
+**P3 — 结构性（大工程）**
+
+14. 通用脚本解释器（把 `scripts.inc` 编成字节码 + VM），替代手写 `if` 链——这是把剧情覆盖从 30% 抬上去的唯一现实路径。
+
+---
+
+## 8. 复现命令
+
+```bash
+cd firered
+
+# 全量测试
+cargo test                       # 500 passed + 1 ignored (app) / 133 passed (data)
+
+# AI 旗标分布（M367 前为 {'MISSING': 643, 1: 94, 7: 5}；现与原作一致）
+python3 - <<'PY'
+import json,collections
+d=json.load(open('assets/trainers.json'))
+print(collections.Counter(t.get('ai_flags','MISSING') for t in d))
+# -> {1: 657, 7: 85}      原作: {1: 657, 7: 85}
+PY
+
+# 水面 elevation 读数（M370 前：这些格在碰撞模型里可走——elevation 未被读取）
+python3 - <<'PY'
+import json,struct
+meta=json.load(open('assets/maps/PalletTown/meta.json')); w,h=meta['map_width'],meta['map_height']
+bl=[struct.unpack_from('<H',open('assets/maps/PalletTown/map.bin','rb').read(),i)[0] for i in range(0,w*h*2,2)]
+print([(x,y) for y in range(h) for x in range(w)
+       if ((bl[y*w+x]>>10)&3)==0 and ((bl[y*w+x]>>12)&0xF)!=3])
+# -> [(7,17)..(10,19)]  elevation=1（陆地=3）
+# M370 起引擎按 IsElevationMismatchAt 拒绝陆地→水面的步伐（无 SURF），
+# 见 game.rs:Collide::is_blocked 与测试 elevation_mismatch_keeps_land_out_of_water
+PY
+
+# 道馆封死（对每座道馆跑 BFS，从入口格出发）
+# 见本文件 §1；修复前：VermilionCity_Gym 115/149 可达、Surge 不可达
+#                       CinnabarIsland_Gym  86/438 可达、Blaine 不可达
+# 修复后同一 BFS 在解谜完成时可达两位馆主——见 game.rs 测试
+#   vermilion_trash_puzzle_unlocks_surge / cinnabar_all_doors_reach_blaine
+```
+
+---
+
+## 9. 审计边界（置信度声明）
+
+- **已手工验算**（最高置信）：`cargo test` 结果、`ai_flags` 分布、PalletTown elevation 数据（水面 12 格可走）、两座道馆 BFS 与对象表（无开关对象）、徽章门源码、`parse_stat_effect` 命名不匹配、`status_immune` 无属性项、无音频依赖、`fx_log` 无读取方、HM04/SS_TICKET 断链、Route1 跳台 collision（61 格 `0x3B`）、`MB_IMPASSABLE_*` 常量表、Brock TM39 对照、`OKéMON` 掉字。
+- **由全表 diff / 结构化统计得出**（高置信，方法见 §2）：各数据域计数与字段吻合、文本覆盖率、图形资产计数、对象级交互覆盖率、双打空操作招数（按分派表启发式，约 104 招；项目自审记为 85 招，口径不同）。
+- **未覆盖**：本审计**未**逐招复算 355 个招式效果的实际结算路径，也**未**对每个 UI 状态与每次画面输出做真机对比；§3.1 的公式偏差来自 6 项抽样，不排除还有同类整数顺序/边界差异。
+- 本文只记录**事实与证据**，不替代 `GAP_ANALYSIS.md`（那是项目自审的分域缺口表）；两者冲突处以本文 §6 为准。

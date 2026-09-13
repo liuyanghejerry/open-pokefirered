@@ -1,0 +1,536 @@
+[
+  {
+    "label": "after trash sweeps",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "found_both_vermilion_gym_switches",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "VermilionCity_Gym",
+      "mid": "MAP_VERMILION_CITY_GYM",
+      "mode": "overworld",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 32.0
+        },
+        {
+          "d": "up",
+          "x": 32.0,
+          "y": 176.0
+        },
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 208.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 272.0
+        },
+        {
+          "d": "left",
+          "x": 112.0,
+          "y": 128.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 240.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 3423729473,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 69,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 15
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_LtSurge",
+        "sight": 0,
+        "sprite": "lt_surge",
+        "text": "Now that's a shocker!\\pYou're the real deal, kid!\\pFine, then, take the THUNDERBADGE!",
+        "trainer": "LEADER_LT_SURGE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Baily",
+        "sight": 3,
+        "sprite": "balding_man",
+        "text": "Fried!",
+        "trainer": "ENGINEER_BAILY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 2,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Dwayne",
+        "sight": 3,
+        "sprite": "sailor",
+        "text": "Wow!\\nSurprised me!",
+        "trainer": "SAILOR_DWAYNE",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 8,
+        "y": 13
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pLT. SURGE has a nickname.\\pPeople refer to him as the\\nLightning American!\\pHe's an expert on electric\\nPOK\u00e9MON.\\pBIRD/WATER-type POK\u00e9MON match\\npoorly against the ELECTRIC type.\\pBeware of paralysis, too.\\pLT. SURGE is very cautious.\\pHe's locked himself in, so it won't\\nbe easy getting to him.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 4,
+        "y": 17
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Tucker",
+        "sight": 3,
+        "sprite": "gentleman",
+        "text": "Stop!\\nYou're very good!",
+        "trainer": "GENTLEMAN_TUCKER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 8
+      }
+    ]
+  },
+  {
+    "label": "beams open",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "found_both_vermilion_gym_switches",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "VermilionCity_Gym",
+      "mid": "MAP_VERMILION_CITY_GYM",
+      "mode": "overworld",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 32.0
+        },
+        {
+          "d": "up",
+          "x": 32.0,
+          "y": 176.0
+        },
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 208.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 272.0
+        },
+        {
+          "d": "left",
+          "x": 112.0,
+          "y": 128.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 240.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 3423729473,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 69,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 15
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_LtSurge",
+        "sight": 0,
+        "sprite": "lt_surge",
+        "text": "Now that's a shocker!\\pYou're the real deal, kid!\\pFine, then, take the THUNDERBADGE!",
+        "trainer": "LEADER_LT_SURGE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Baily",
+        "sight": 3,
+        "sprite": "balding_man",
+        "text": "Fried!",
+        "trainer": "ENGINEER_BAILY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 2,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Dwayne",
+        "sight": 3,
+        "sprite": "sailor",
+        "text": "Wow!\\nSurprised me!",
+        "trainer": "SAILOR_DWAYNE",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 8,
+        "y": 13
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pLT. SURGE has a nickname.\\pPeople refer to him as the\\nLightning American!\\pHe's an expert on electric\\nPOK\u00e9MON.\\pBIRD/WATER-type POK\u00e9MON match\\npoorly against the ELECTRIC type.\\pBeware of paralysis, too.\\pLT. SURGE is very cautious.\\pHe's locked himself in, so it won't\\nbe easy getting to him.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 4,
+        "y": 17
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Tucker",
+        "sight": 3,
+        "sprite": "gentleman",
+        "text": "Stop!\\nYou're very good!",
+        "trainer": "GENTLEMAN_TUCKER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 8
+      }
+    ]
+  },
+  {
+    "label": "final",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        0,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "found_both_vermilion_gym_switches",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "VermilionCity_Gym",
+      "mid": "MAP_VERMILION_CITY_GYM",
+      "mode": "overworld",
+      "money": 3000,
+      "moving": false,
+      "npcs": [
+        {
+          "d": "down",
+          "x": 80.0,
+          "y": 32.0
+        },
+        {
+          "d": "up",
+          "x": 32.0,
+          "y": 176.0
+        },
+        {
+          "d": "left",
+          "x": 128.0,
+          "y": 208.0
+        },
+        {
+          "d": "down",
+          "x": 64.0,
+          "y": 272.0
+        },
+        {
+          "d": "left",
+          "x": 112.0,
+          "y": 128.0
+        }
+      ],
+      "party": [],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 48.0,
+      "py": 240.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 3423729473,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 69,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 3,
+      "y": 15
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_LtSurge",
+        "sight": 0,
+        "sprite": "lt_surge",
+        "text": "Now that's a shocker!\\pYou're the real deal, kid!\\pFine, then, take the THUNDERBADGE!",
+        "trainer": "LEADER_LT_SURGE",
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 5,
+        "y": 2
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Baily",
+        "sight": 3,
+        "sprite": "balding_man",
+        "text": "Fried!",
+        "trainer": "ENGINEER_BAILY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 2,
+        "y": 11
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Dwayne",
+        "sight": 3,
+        "sprite": "sailor",
+        "text": "Wow!\\nSurprised me!",
+        "trainer": "SAILOR_DWAYNE",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 8,
+        "y": 13
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": true,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_GymGuy",
+        "sight": 0,
+        "sprite": "gym_guy",
+        "text": "Yo!\\nChamp in the making!\\pLT. SURGE has a nickname.\\pPeople refer to him as the\\nLightning American!\\pHe's an expert on electric\\nPOK\u00e9MON.\\pBIRD/WATER-type POK\u00e9MON match\\npoorly against the ELECTRIC type.\\pBeware of paralysis, too.\\pLT. SURGE is very cautious.\\pHe's locked himself in, so it won't\\nbe easy getting to him.",
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 4,
+        "y": 17
+      },
+      {
+        "clerk": false,
+        "facing": "left",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "VermilionCity_Gym_EventScript_Tucker",
+        "sight": 3,
+        "sprite": "gentleman",
+        "text": "Stop!\\nYou're very good!",
+        "trainer": "GENTLEMAN_TUCKER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 8
+      }
+    ]
+  }
+]

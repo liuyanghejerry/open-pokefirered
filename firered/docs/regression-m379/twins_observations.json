@@ -1,0 +1,1192 @@
+[
+  {
+    "label": "twins double battle",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "banner": {
+        "frame": 21
+      },
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        2,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "Route14",
+      "mid": "MAP_ROUTE14",
+      "mode": "dbattle",
+      "money": 3000,
+      "moving": true,
+      "npcs": [
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 548.0
+        },
+        {
+          "d": "right",
+          "x": 160.0,
+          "y": 224.0
+        },
+        {
+          "d": "up",
+          "x": 256.0,
+          "y": 256.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 496.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 544.0
+        },
+        {
+          "d": "right",
+          "x": 140.0,
+          "y": 144.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 752.0
+        },
+        {
+          "d": "down",
+          "x": 112.0,
+          "y": 416.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 560.0
+        },
+        {
+          "d": "down",
+          "x": 16.0,
+          "y": 752.0
+        },
+        {
+          "d": "down",
+          "x": 208.0,
+          "y": 816.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 816.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 95,
+          "id": 4,
+          "lv": 48,
+          "max": 95,
+          "moves": [
+            "EMBER"
+          ],
+          "sp": "CHARMANDER"
+        },
+        {
+          "hp": 100,
+          "id": 7,
+          "lv": 48,
+          "max": 100,
+          "moves": [
+            "WATER_GUN"
+          ],
+          "sp": "SQUIRTLE"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 208.0,
+      "py": 847.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 1009867644,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 0,
+      "tid": 3932295394,
+      "trainers": 0,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 13,
+      "y": 52
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Gerald",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Wipeout!",
+        "trainer": "BIKER_GERALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Donald",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Why?\\nWhy'd I lose?",
+        "trainer": "BIRD_KEEPER_DONALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Beck",
+        "sight": 4,
+        "sprite": "rocker",
+        "text": "Aww, bummer!",
+        "trainer": "BIRD_KEEPER_BECK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 14
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Marlon",
+        "sight": 3,
+        "sprite": "rocker",
+        "text": "Shot down in flames!",
+        "trainer": "BIRD_KEEPER_MARLON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 16
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Isaac",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "What?\\nYou!?",
+        "trainer": "BIKER_ISAAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 31
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Malik",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Blown away!",
+        "trainer": "BIKER_MALIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Mitch",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not ready yet!",
+        "trainer": "BIRD_KEEPER_MITCH",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 8,
+        "y": 9
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Carter",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not good enough quite yet.",
+        "trainer": "BIRD_KEEPER_CARTER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Lukas",
+        "sight": 1,
+        "sprite": "biker",
+        "text": "Arrg!\\nLost! Get lost!",
+        "trainer": "BIKER_LUKAS",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Benny",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "I knew it!",
+        "trainer": "BIRD_KEEPER_BENNY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 47
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 7,
+        "y": 26
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 12,
+        "y": 35
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 1,
+        "y": 47
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Jan",
+        "sight": 1,
+        "sprite": "little_girl",
+        "text": "JAN: KIRI, don't cry!\\nWe'll just try harder next time.",
+        "trainer": "TWINS_KIRI_JAN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 13,
+        "y": 51
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Kiri",
+        "sight": 1,
+        "sprite": "little_girl",
+        "text": "KIRI: Did we lose because of me?",
+        "trainer": "TWINS_KIRI_JAN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 12,
+        "y": 51
+      }
+    ]
+  },
+  {
+    "label": "twins beaten",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        2,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "Route14",
+      "mid": "MAP_ROUTE14",
+      "mode": "overworld",
+      "money": 3348,
+      "moving": true,
+      "notice": "You defeated KIRI & JAN!\nGot \u00a5348 for winning!",
+      "npcs": [
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 544.0
+        },
+        {
+          "d": "right",
+          "x": 160.0,
+          "y": 224.0
+        },
+        {
+          "d": "up",
+          "x": 256.0,
+          "y": 256.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 496.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 544.0
+        },
+        {
+          "d": "right",
+          "x": 144.0,
+          "y": 144.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 740.0
+        },
+        {
+          "d": "down",
+          "x": 112.0,
+          "y": 416.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 560.0
+        },
+        {
+          "d": "down",
+          "x": 16.0,
+          "y": 752.0
+        },
+        {
+          "d": "down",
+          "x": 208.0,
+          "y": 816.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 816.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 45,
+          "id": 4,
+          "lv": 48,
+          "max": 95,
+          "moves": [
+            "EMBER"
+          ],
+          "sp": "CHARMANDER"
+        },
+        {
+          "hp": 100,
+          "id": 7,
+          "lv": 48,
+          "max": 100,
+          "moves": [
+            "WATER_GUN"
+          ],
+          "sp": "SQUIRTLE"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 208.0,
+      "py": 835.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 1009867644,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 0,
+      "tid": 3932295394,
+      "trainers": 1,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 13,
+      "y": 52
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Gerald",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Wipeout!",
+        "trainer": "BIKER_GERALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Donald",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Why?\\nWhy'd I lose?",
+        "trainer": "BIRD_KEEPER_DONALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Beck",
+        "sight": 4,
+        "sprite": "rocker",
+        "text": "Aww, bummer!",
+        "trainer": "BIRD_KEEPER_BECK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 14
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Marlon",
+        "sight": 3,
+        "sprite": "rocker",
+        "text": "Shot down in flames!",
+        "trainer": "BIRD_KEEPER_MARLON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 16
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Isaac",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "What?\\nYou!?",
+        "trainer": "BIKER_ISAAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 31
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Malik",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Blown away!",
+        "trainer": "BIKER_MALIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Mitch",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not ready yet!",
+        "trainer": "BIRD_KEEPER_MITCH",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 9,
+        "y": 9
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Carter",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not good enough quite yet.",
+        "trainer": "BIRD_KEEPER_CARTER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Lukas",
+        "sight": 1,
+        "sprite": "biker",
+        "text": "Arrg!\\nLost! Get lost!",
+        "trainer": "BIKER_LUKAS",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Benny",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "I knew it!",
+        "trainer": "BIRD_KEEPER_BENNY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 46
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 7,
+        "y": 26
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 12,
+        "y": 35
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 1,
+        "y": 47
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Jan",
+        "sight": 1,
+        "sprite": "little_girl",
+        "text": "JAN: KIRI, don't cry!\\nWe'll just try harder next time.",
+        "trainer": "TWINS_KIRI_JAN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 13,
+        "y": 51
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Kiri",
+        "sight": 1,
+        "sprite": "little_girl",
+        "text": "KIRI: Did we lose because of me?",
+        "trainer": "TWINS_KIRI_JAN",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 12,
+        "y": 51
+      }
+    ]
+  },
+  {
+    "label": "final",
+    "state": {
+      "anim": true,
+      "bag": [],
+      "banner": {
+        "frame": 60
+      },
+      "bike": false,
+      "boxed": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "coins": 200,
+      "dex": [
+        2,
+        0
+      ],
+      "dir": "up",
+      "flags": [
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "flash": false,
+      "hof": 0,
+      "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+      "map": "Route14",
+      "mid": "MAP_ROUTE14",
+      "mode": "overworld",
+      "money": 3348,
+      "moving": false,
+      "notice": "You defeated KIRI & JAN!\nGot \u00a5348 for winning!",
+      "npcs": [
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 544.0
+        },
+        {
+          "d": "right",
+          "x": 160.0,
+          "y": 224.0
+        },
+        {
+          "d": "up",
+          "x": 256.0,
+          "y": 256.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 496.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 544.0
+        },
+        {
+          "d": "right",
+          "x": 144.0,
+          "y": 144.0
+        },
+        {
+          "d": "right",
+          "x": 112.0,
+          "y": 96.0
+        },
+        {
+          "d": "down",
+          "x": 160.0,
+          "y": 592.0
+        },
+        {
+          "d": "up",
+          "x": 288.0,
+          "y": 736.0
+        },
+        {
+          "d": "down",
+          "x": 112.0,
+          "y": 416.0
+        },
+        {
+          "d": "down",
+          "x": 192.0,
+          "y": 560.0
+        },
+        {
+          "d": "down",
+          "x": 16.0,
+          "y": 752.0
+        }
+      ],
+      "party": [
+        {
+          "hp": 45,
+          "id": 4,
+          "lv": 48,
+          "max": 95,
+          "moves": [
+            "EMBER"
+          ],
+          "sp": "CHARMANDER"
+        },
+        {
+          "hp": 100,
+          "id": 7,
+          "lv": 48,
+          "max": 100,
+          "moves": [
+            "WATER_GUN"
+          ],
+          "sp": "SQUIRTLE"
+        }
+      ],
+      "pc": [
+        14,
+        0,
+        0
+      ],
+      "picked": 0,
+      "pname": "",
+      "px": 208.0,
+      "py": 832.0,
+      "rematches": 0,
+      "repel": 0,
+      "rname": "",
+      "rng": 1009867644,
+      "safari": [
+        0,
+        0
+      ],
+      "shoes": false,
+      "steps": 1,
+      "tid": 3932295394,
+      "trainers": 1,
+      "tspeed": 1,
+      "vss": 0,
+      "x": 13,
+      "y": 52
+    },
+    "npcs": [
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Gerald",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Wipeout!",
+        "trainer": "BIKER_GERALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Donald",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Why?\\nWhy'd I lose?",
+        "trainer": "BIRD_KEEPER_DONALD",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Beck",
+        "sight": 4,
+        "sprite": "rocker",
+        "text": "Aww, bummer!",
+        "trainer": "BIRD_KEEPER_BECK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 14
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Marlon",
+        "sight": 3,
+        "sprite": "rocker",
+        "text": "Shot down in flames!",
+        "trainer": "BIRD_KEEPER_MARLON",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 16,
+        "y": 16
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Isaac",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "What?\\nYou!?",
+        "trainer": "BIKER_ISAAC",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 31
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Malik",
+        "sight": 2,
+        "sprite": "biker",
+        "text": "Blown away!",
+        "trainer": "BIKER_MALIK",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 34
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Mitch",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not ready yet!",
+        "trainer": "BIRD_KEEPER_MITCH",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 9,
+        "y": 9
+      },
+      {
+        "clerk": false,
+        "facing": "right",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Carter",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "Not good enough quite yet.",
+        "trainer": "BIRD_KEEPER_CARTER",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 7,
+        "y": 6
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Lukas",
+        "sight": 1,
+        "sprite": "biker",
+        "text": "Arrg!\\nLost! Get lost!",
+        "trainer": "BIKER_LUKAS",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 10,
+        "y": 37
+      },
+      {
+        "clerk": false,
+        "facing": "up",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "Route14_EventScript_Benny",
+        "sight": 1,
+        "sprite": "rocker",
+        "text": "I knew it!",
+        "trainer": "BIRD_KEEPER_BENNY",
+        "trainer_type": "TRAINER_TYPE_NORMAL",
+        "x": 18,
+        "y": 46
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 7,
+        "y": 26
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 12,
+        "y": 35
+      },
+      {
+        "clerk": false,
+        "facing": "down",
+        "gym_leader": false,
+        "item": null,
+        "mart": null,
+        "nurse": false,
+        "script": "EventScript_CutTree",
+        "sight": 0,
+        "sprite": "cut_tree",
+        "text": null,
+        "trainer": null,
+        "trainer_type": "TRAINER_TYPE_NONE",
+        "x": 1,
+        "y": 47
+      }
+    ]
+  }
+]

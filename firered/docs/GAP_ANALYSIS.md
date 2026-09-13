@@ -4,6 +4,8 @@
 > 被审对象：本仓库 `firered/`（Rust 重制版，M291 后）。
 > 审计方法：按战斗 / 野外 / 养成 / UI 元系统 / 联机与杂项五个域，逐一对照原作源文件与常量表；所有"缺陷/缺失"结论均经代码级证据复核（原作 file:line × 重制版 file:line），两个域代理结论冲突处（训练师经验倍率）由人工读源码裁决。
 > 日期：2026-09-02（对应 PROGRESS 第二百九十二轮，纯审计无代码改动）。
+>
+> **另有独立复核：[`FIDELITY_AUDIT.md`](FIDELITY_AUDIT.md)（2026-09-13）**——外部独立审计（全表 diff + 手工验算），记录了本文未发现/记错的项（AI 旗标数据丢失、双打空操作、两座道馆封死导致无法通关等），两文冲突处以该文为准。
 
 ## 0. 结论速览
 
@@ -65,7 +67,7 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 | # | 机制 | 状态 | 备注 |
 |---|------|------|------|
 | 1 | 移动：跑步鞋/冰面/推石/水流/连接地图 | ✅ | 自行车恒速近似（原作有加速状态机，已记录 M148） |
-| 2 | **elevation 层（台阶/跨层）** | ❌ 缺失 | 单层平面碰撞；原作地图有高层判定 |
+| 2 | **elevation 层（台阶/跨层）** | ✅ 落地（M370） | `GameMap::elevation_at`（bits 12-15）+ `IsElevationMismatchAt` 移植（0/15 无约束、非零须一致）→ 水面（elev 1）对陆地（elev 3）封死，SURF 语义保留；顺带 `IsMetatileDirectionallyImpassable`（0x30-0x37 单向障碍，334 格可行走者）与 debug 网格全水族标 `~`。**残**：台阶 `MB_JUMP_*`（1042 格）仍是硬墙，需 2 格跳移动机制 |
 | 3 | HM 野外技 | ✅ 8/8（M305 收官/M312 补完） | ✅ CUT/SURF/STRENGTH/碎岩/FLY（M299）/WATERFALL（M303）/DIG+脱出绳+Teleport（M304）/**SWEET_SCENT**（M305：当格强制遇敌 roll，SweetScentWildEncounter）/**SOFTBOILED**（M305：目标回复 lead 半血）/亲密度步数加成（128/256/512 三档）|；**FLASH（M312）**：requires_flash 暗图（仅 RockTunnel 两张）绘制半径 24px 光圈遮罩（sFlashLevelToRadius level 4），HM05 点亮 FLAG_SYS_FLASH_ACTIVE 全程持续、出洞/Teleport/Dig/白灭清除（overworld.c 语义） |
 | 4 | 遇敌表/遇敌率/repel | ✅ | 12 槽权重、rate*16、repel 全对齐 |
 | 5 | 钓鱼 | ⚠️ | 表格与 roll 对齐；原作咬钩时机小游戏简化为即掷 |
@@ -168,6 +170,9 @@ PRINTED 语义），效果落在夺取者/原使用者；无余项 |
 > **更新（M302）**：P2 #17 首期——AI 升级：ai_flags 全量入 trainers.json
 > （742 训练家 643/99 两种配置），引擎实现 CHECK_BAD_MOVE /
 > TRY_TO_FAINT / CHECK_VIABILITY 三旗行为。
+> **勘误（M367）**：M302 的旗标数据只落到表头 99 行（且 643 行缺键 → 默认
+> 0 → AI 全关）；已由提取器补齐并重生成，真实分布为 **657 行 = 1、
+> 85 行 = 7**，见 FIDELITY_AUDIT §2.2#1 与 scripts/verify_trainers_data.py。
 > **更新（M303）**：P2 #14 WATERFALL 接通——A 键面向瀑布柱攀爬
 > （MB_WATERFALL 0x13 行为位 + checkpartymove MOVE_WATERFALL 语义）。
 > **更新（M304）**：P2 #14 续——DIG/脱出绳（escape_warp 户外→室内

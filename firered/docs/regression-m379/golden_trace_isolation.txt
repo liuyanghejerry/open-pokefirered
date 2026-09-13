@@ -1,0 +1,12 @@
+Golden-trace schema isolation (M379)
+
+debug_state grew two battle fields ("terrain", "pic"). To prove nothing else
+moved, the fields were removed again, the traces regenerated, and the result
+compared with the shipped traces:
+
+  smoke: 79 frames, 0 diffs = 0 new fields + 0 others
+  sight: 138 frames, 80 diffs = 80 new fields + 0 others
+
+(80 = 40 battle frames x {"terrain", "pic"}.) Restoring the fields and
+regenerating reproduced the shipped trace files byte for byte
+(`cmp` clean for both smoke.jsonl and sight.jsonl).
