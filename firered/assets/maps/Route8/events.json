@@ -201,7 +201,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route8_EventScript_Eli",
    "flag": "0",
-   "text": "ELI: I caught my POK\u00e9MON with\\nANNE!"
+   "text": "ELI: I caught my POK\u00e9MON with\\nANNE!",
+   "trainer_id": "TWINS_ELI_ANNE"
   },
   {
    "type": "object",
@@ -216,7 +217,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route8_EventScript_Anne",
    "flag": "0",
-   "text": "ANNE: I'm raising POK\u00e9MON with\\nELI."
+   "text": "ANNE: I'm raising POK\u00e9MON with\\nELI.",
+   "trainer_id": "TWINS_ELI_ANNE"
   },
   {
    "type": "object",

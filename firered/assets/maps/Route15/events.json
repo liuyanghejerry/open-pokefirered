@@ -204,7 +204,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route15_EventScript_Ron",
    "flag": "0",
-   "text": "RON: Oh, bleah\u2026\\nI wish I had a nice sister\u2026"
+   "text": "RON: Oh, bleah\u2026\\nI wish I had a nice sister\u2026",
+   "trainer_id": "CRUSH_KIN_RON_MYA"
   },
   {
    "type": "object",
@@ -219,7 +220,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route15_EventScript_Mya",
    "flag": "0",
-   "text": "MYA: Okay, we'll turn it up.\\nI'll add to our training menu!"
+   "text": "MYA: Okay, we'll turn it up.\\nI'll add to our training menu!",
+   "trainer_id": "CRUSH_KIN_RON_MYA"
   },
   {
    "type": "clone",

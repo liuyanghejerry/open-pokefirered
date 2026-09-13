@@ -212,7 +212,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "OneIsland_KindleRoad_EventScript_Mik",
    "flag": "0",
-   "text": "MIK: How could my combination\\nwith KIA fail?"
+   "text": "MIK: How could my combination\\nwith KIA fail?",
+   "trainer_id": "CRUSH_KIN_MIK_KIA"
   },
   {
    "type": "object",
@@ -227,7 +228,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "OneIsland_KindleRoad_EventScript_Kia",
    "flag": "0",
-   "text": "KIA: How could there be anyone\\nbetter than my big brother?"
+   "text": "KIA: How could there be anyone\\nbetter than my big brother?",
+   "trainer_id": "CRUSH_KIN_MIK_KIA"
   },
   {
    "type": "object",

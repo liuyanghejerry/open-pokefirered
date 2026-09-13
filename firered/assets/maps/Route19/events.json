@@ -174,7 +174,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route19_EventScript_Lia",
    "flag": "0",
-   "text": "LIA: Do you have a younger\\nbrother?\\pI hope you're teaching him all\\nsorts of things."
+   "text": "LIA: Do you have a younger\\nbrother?\\pI hope you're teaching him all\\nsorts of things.",
+   "trainer_id": "SIS_AND_BRO_LIA_LUC"
   },
   {
    "type": "object",
@@ -189,7 +190,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route19_EventScript_Luc",
    "flag": "0",
-   "text": "LUC: My big sis is strong and nice.\\nI think she's awesome!"
+   "text": "LUC: My big sis is strong and nice.\\nI think she's awesome!",
+   "trainer_id": "SIS_AND_BRO_LIA_LUC"
   }
  ],
  "coord_events": [],

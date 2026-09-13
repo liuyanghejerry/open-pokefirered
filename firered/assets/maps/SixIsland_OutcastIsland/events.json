@@ -86,7 +86,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SixIsland_OutcastIsland_EventScript_Ava",
    "flag": "0",
-   "text": "AVA: You know, I do prefer the\\nsea over any pool."
+   "text": "AVA: You know, I do prefer the\\nsea over any pool.",
+   "trainer_id": "SIS_AND_BRO_AVA_GEB"
   },
   {
    "type": "object",
@@ -101,7 +102,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SixIsland_OutcastIsland_EventScript_Geb",
    "flag": "0",
-   "text": "GEB: I'm hanging onto my sister\\nbecause I can't touch the bottom."
+   "text": "GEB: I'm hanging onto my sister\\nbecause I can't touch the bottom.",
+   "trainer_id": "SIS_AND_BRO_AVA_GEB"
   },
   {
    "type": "object",

@@ -17,6 +17,7 @@
  "music": "MUS_PEWTER",
  "weather": "WEATHER_NONE",
  "map_type": "MAP_TYPE_INDOOR",
+ "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
  "allow_running": true,
  "allow_cycling": false,
  "show_map_name": true

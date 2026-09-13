@@ -1,0 +1,64 @@
+{
+ "elements": {
+  "hp_bar_green": {
+   "tiles": 9,
+   "width": 72,
+   "height": 8,
+   "offset": 0
+  },
+  "exp_bar": {
+   "tiles": 9,
+   "width": 72,
+   "height": 8,
+   "offset": 2304
+  },
+  "status_psn": {
+   "tiles": 3,
+   "width": 24,
+   "height": 8,
+   "offset": 4608
+  },
+  "status_par": {
+   "tiles": 3,
+   "width": 24,
+   "height": 8,
+   "offset": 5376
+  },
+  "status_slp": {
+   "tiles": 3,
+   "width": 24,
+   "height": 8,
+   "offset": 6144
+  },
+  "status_frz": {
+   "tiles": 3,
+   "width": 24,
+   "height": 8,
+   "offset": 6912
+  },
+  "status_brn": {
+   "tiles": 3,
+   "width": 24,
+   "height": 8,
+   "offset": 7680
+  },
+  "hp_bar_yellow": {
+   "tiles": 9,
+   "width": 72,
+   "height": 8,
+   "offset": 8448
+  },
+  "hp_bar_red": {
+   "tiles": 9,
+   "width": 72,
+   "height": 8,
+   "offset": 10752
+  },
+  "hp_bar_left_border": {
+   "tiles": 1,
+   "width": 8,
+   "height": 8,
+   "offset": 13056
+  }
+ }
+}

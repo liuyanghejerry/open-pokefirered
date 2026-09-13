@@ -125,7 +125,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SevenIsland_SevaultCanyon_EventScript_Lex",
    "flag": "0",
-   "text": "LEX: I think it was a good\\nexperience for NYA.\\pYou have my gratitude."
+   "text": "LEX: I think it was a good\\nexperience for NYA.\\pYou have my gratitude.",
+   "trainer_id": "COOL_COUPLE_LEX_NYA"
   },
   {
    "type": "object",
@@ -140,7 +141,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SevenIsland_SevaultCanyon_EventScript_Nya",
    "flag": "0",
-   "text": "NYA: I think I'm going to need\\nmuch more seasoning and tutoring\\lunder LEX\u2026\\p\u2026So, LEX, please, may I stay with\\nyou like this?"
+   "text": "NYA: I think I'm going to need\\nmuch more seasoning and tutoring\\lunder LEX\u2026\\p\u2026So, LEX, please, may I stay with\\nyou like this?",
+   "trainer_id": "COOL_COUPLE_LEX_NYA"
   },
   {
    "type": "object",

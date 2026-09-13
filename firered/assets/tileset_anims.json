@@ -1,0 +1,120 @@
+{
+ "tilesets": {
+  "general": {
+   "kind": "primary",
+   "cycle": 640,
+   "anims": [
+    {
+     "name": "SandWatersEdge",
+     "tile_offset": 464,
+     "tiles": 18,
+     "period": 8,
+     "phase": 0,
+     "frames": 8,
+     "frame_bytes": 1152,
+     "blob_offset": 0
+    },
+    {
+     "name": "Water_Current_LandWatersEdge",
+     "tile_offset": 416,
+     "tiles": 48,
+     "period": 16,
+     "phase": 1,
+     "frames": 8,
+     "frame_bytes": 3072,
+     "blob_offset": 9216
+    },
+    {
+     "name": "Flower",
+     "tile_offset": 508,
+     "tiles": 4,
+     "period": 16,
+     "phase": 2,
+     "frames": 5,
+     "frame_bytes": 256,
+     "blob_offset": 33792
+    }
+   ]
+  },
+  "celadoncity": {
+   "kind": "primary",
+   "cycle": 120,
+   "anims": [
+    {
+     "name": "Fountain",
+     "tile_offset": 744,
+     "tiles": 8,
+     "period": 12,
+     "phase": 0,
+     "frames": 5,
+     "frame_bytes": 512,
+     "blob_offset": 35072
+    }
+   ]
+  },
+  "silphco": {
+   "kind": "primary",
+   "cycle": 160,
+   "anims": [
+    {
+     "name": "Fountain",
+     "tile_offset": 976,
+     "tiles": 8,
+     "period": 10,
+     "phase": 0,
+     "frames": 4,
+     "frame_bytes": 512,
+     "blob_offset": 37632
+    }
+   ]
+  },
+  "mtember": {
+   "kind": "primary",
+   "cycle": 256,
+   "anims": [
+    {
+     "name": "Steam",
+     "tile_offset": 896,
+     "tiles": 8,
+     "period": 16,
+     "phase": 0,
+     "frames": 4,
+     "frame_bytes": 512,
+     "blob_offset": 39680
+    }
+   ]
+  },
+  "vermiliongym": {
+   "kind": "primary",
+   "cycle": 240,
+   "anims": [
+    {
+     "name": "MotorizedDoor",
+     "tile_offset": 880,
+     "tiles": 7,
+     "period": 2,
+     "phase": 0,
+     "frames": 2,
+     "frame_bytes": 448,
+     "blob_offset": 41728
+    }
+   ]
+  },
+  "celadongym": {
+   "kind": "primary",
+   "cycle": 256,
+   "anims": [
+    {
+     "name": "Flowers",
+     "tile_offset": 739,
+     "tiles": 4,
+     "period": 16,
+     "phase": 0,
+     "frames": 3,
+     "frame_bytes": 256,
+     "blob_offset": 42624
+    }
+   ]
+  }
+ }
+}

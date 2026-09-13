@@ -61,7 +61,8 @@
    "trainer_type": "TRAINER_TYPE_NORMAL",
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route21_North_EventScript_Lil",
-   "flag": "0"
+   "flag": "0",
+   "trainer_id": "SIS_AND_BRO_LIL_IAN"
   },
   {
    "type": "object",
@@ -75,7 +76,8 @@
    "trainer_type": "TRAINER_TYPE_NORMAL",
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route21_North_EventScript_Ian",
-   "flag": "0"
+   "flag": "0",
+   "trainer_id": "SIS_AND_BRO_LIL_IAN"
   },
   {
    "type": "clone",

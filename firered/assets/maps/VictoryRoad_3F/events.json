@@ -202,7 +202,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "VictoryRoad_3F_EventScript_Ray",
    "flag": "0",
-   "text": "RAY: You've beaten us.\\nGreatness remains elusive\u2026"
+   "text": "RAY: You've beaten us.\\nGreatness remains elusive\u2026",
+   "trainer_id": "COOL_COUPLE_RAY_TYRA"
   },
   {
    "type": "object",
@@ -217,7 +218,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "VictoryRoad_3F_EventScript_Tyra",
    "flag": "0",
-   "text": "TYRA: You've taught me that power\\ncan be infinite in shape and form."
+   "text": "TYRA: You've taught me that power\\ncan be infinite in shape and form.",
+   "trainer_id": "COOL_COUPLE_RAY_TYRA"
   }
  ],
  "coord_events": [

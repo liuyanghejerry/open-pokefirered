@@ -93,7 +93,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SixIsland_WaterPath_EventScript_Miu",
    "flag": "0",
-   "text": "MIU: It makes me all sad inside\\nwhen we lose\u2026"
+   "text": "MIU: It makes me all sad inside\\nwhen we lose\u2026",
+   "trainer_id": "TWINS_MIU_MIA"
   },
   {
    "type": "object",
@@ -108,7 +109,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SixIsland_WaterPath_EventScript_Mia",
    "flag": "0",
-   "text": "MIA: Ohh\u2026\\nI'm sorry, my POK\u00e9MON\u2026"
+   "text": "MIA: Ohh\u2026\\nI'm sorry, my POK\u00e9MON\u2026",
+   "trainer_id": "TWINS_MIU_MIA"
   },
   {
    "type": "object",

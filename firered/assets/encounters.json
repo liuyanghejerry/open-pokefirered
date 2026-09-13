@@ -2062,6 +2062,36 @@
      }
     ]
    },
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 40,
+      "max_level": 50
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 45,
+      "max_level": 55
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 40,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 40,
+      "max_level": 50
+     }
+    ]
+   },
    "fishing": {
     "rate": 20,
     "mons": [
@@ -2181,7 +2211,37 @@
      "min_level": 64,
      "max_level": 64
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 35,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 45,
+      "max_level": 55
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 50,
+      "max_level": 60
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 45,
+      "max_level": 55
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 45,
+      "max_level": 55
+     }
+    ]
+   }
   },
   "CeruleanCave_B1F": {
    "rate": 7,
@@ -2272,6 +2332,36 @@
      },
      {
       "species": "PSYDUCK",
+      "min_level": 50,
+      "max_level": 60
+     }
+    ]
+   },
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 40,
+      "max_level": 50
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 50,
+      "max_level": 60
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 55,
+      "max_level": 65
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 50,
+      "max_level": 60
+     },
+     {
+      "species": "GEODUDE",
       "min_level": 50,
       "max_level": 60
      }
@@ -2461,7 +2551,37 @@
      "min_level": 17,
      "max_level": 17
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 5,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 10,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 15,
+      "max_level": 30
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 25,
+      "max_level": 40
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "SeafoamIslands_1F": {
    "rate": 7,
@@ -3411,7 +3531,37 @@
      "min_level": 42,
      "max_level": 42
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 5,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 10,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 15,
+      "max_level": 30
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 25,
+      "max_level": 40
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_SummitPath_1F": {
    "rate": 7,
@@ -3541,7 +3691,37 @@
      "min_level": 40,
      "max_level": 40
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 5,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 10,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 15,
+      "max_level": 30
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 25,
+      "max_level": 40
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_SummitPath_3F": {
    "rate": 7,
@@ -3671,7 +3851,37 @@
      "min_level": 42,
      "max_level": 42
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_RubyPath_B1F": {
    "rate": 7,
@@ -3736,7 +3946,37 @@
      "min_level": 30,
      "max_level": 30
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_RubyPath_B2F": {
    "rate": 7,
@@ -3801,7 +4041,37 @@
      "min_level": 22,
      "max_level": 22
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_RubyPath_B3F": {
    "rate": 7,
@@ -3866,7 +4136,37 @@
      "min_level": 18,
      "max_level": 18
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "SLUGMA",
+      "min_level": 15,
+      "max_level": 25
+     },
+     {
+      "species": "SLUGMA",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "MAGCARGO",
+      "min_level": 40,
+      "max_level": 45
+     },
+     {
+      "species": "MAGCARGO",
+      "min_level": 35,
+      "max_level": 45
+     },
+     {
+      "species": "MAGCARGO",
+      "min_level": 25,
+      "max_level": 35
+     }
+    ]
+   }
   },
   "MtEmber_RubyPath_B1F_Stairs": {
    "rate": 7,
@@ -3931,7 +4231,37 @@
      "min_level": 22,
      "max_level": 22
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "MtEmber_RubyPath_B2F_Stairs": {
    "rate": 7,
@@ -3996,7 +4326,37 @@
      "min_level": 30,
      "max_level": 30
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 50,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "ThreeIsland_BerryForest": {
    "rate": 21,
@@ -5643,6 +6003,36 @@
      {
       "species": "TENTACRUEL",
       "min_level": 35,
+      "max_level": 40
+     }
+    ]
+   },
+   "rock_smash": {
+    "rate": 25,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 5,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 10,
+      "max_level": 20
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 15,
+      "max_level": 30
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 25,
+      "max_level": 40
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
       "max_level": 40
      }
     ]
@@ -7391,7 +7781,37 @@
      "min_level": 52,
      "max_level": 52
     }
-   ]
+   ],
+   "rock_smash": {
+    "rate": 25,
+    "mons": [
+     {
+      "species": "GEODUDE",
+      "min_level": 25,
+      "max_level": 35
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 30,
+      "max_level": 45
+     },
+     {
+      "species": "GRAVELER",
+      "min_level": 35,
+      "max_level": 50
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     },
+     {
+      "species": "GEODUDE",
+      "min_level": 30,
+      "max_level": 40
+     }
+    ]
+   }
   },
   "SevenIsland_TanobyRuins": {
    "rate": 0,

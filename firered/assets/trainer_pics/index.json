@@ -1,0 +1,892 @@
+{
+ "pics": {
+  "TRAINER_PIC_AQUA_LEADER_ARCHIE": {
+   "file": "aqua_leader_archie_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_AQUA_GRUNT_M": {
+   "file": "aqua_grunt_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_AQUA_GRUNT_F": {
+   "file": "aqua_grunt_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_AROMA_LADY": {
+   "file": "rs_aroma_lady_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_RUIN_MANIAC": {
+   "file": "rs_ruin_maniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_INTERVIEWER": {
+   "file": "interviewer_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_TUBER_F": {
+   "file": "rs_tuber_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_TUBER_M": {
+   "file": "tuber_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_COOLTRAINER_M": {
+   "file": "rs_cool_trainer_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_COOLTRAINER_F": {
+   "file": "rs_cool_trainer_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_HEX_MANIAC": {
+   "file": "hex_maniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_LADY": {
+   "file": "rs_lady_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BEAUTY": {
+   "file": "rs_beauty_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RICH_BOY": {
+   "file": "rich_boy_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_POKEMANIAC": {
+   "file": "rs_pokemaniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_SWIMMER_M": {
+   "file": "rs_swimmer_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BLACK_BELT": {
+   "file": "rs_black_belt_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_GUITARIST": {
+   "file": "guitarist_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_KINDLER": {
+   "file": "kindler_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_CAMPER": {
+   "file": "rs_camper_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BUG_MANIAC": {
+   "file": "bug_maniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_PSYCHIC_M": {
+   "file": "rs_psychic_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_PSYCHIC_F": {
+   "file": "rs_psychic_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_GENTLEMAN": {
+   "file": "rs_gentleman_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_SIDNEY": {
+   "file": "elite_four_sidney_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_PHOEBE": {
+   "file": "elite_four_phoebe_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_ROXANNE": {
+   "file": "leader_roxanne_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_BRAWLY": {
+   "file": "leader_brawly_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_TATE_AND_LIZA": {
+   "file": "leader_tate_and_liza_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SCHOOL_KID_M": {
+   "file": "school_kid_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SCHOOL_KID_F": {
+   "file": "school_kid_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SR_AND_JR": {
+   "file": "sr_and_jr_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x1000"
+  },
+  "TRAINER_PIC_POKEFAN_M": {
+   "file": "pokefan_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x1000"
+  },
+  "TRAINER_PIC_POKEFAN_F": {
+   "file": "pokefan_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_EXPERT_M": {
+   "file": "expert_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_EXPERT_F": {
+   "file": "expert_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_YOUNGSTER": {
+   "file": "rs_youngster_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CHAMPION_STEVEN": {
+   "file": "champion_steven_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_FISHERMAN": {
+   "file": "rs_fisherman_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CYCLING_TRIATHLETE_M": {
+   "file": "cycling_triathlete_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x1000"
+  },
+  "TRAINER_PIC_CYCLING_TRIATHLETE_F": {
+   "file": "cycling_triathlete_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RUNNING_TRIATHLETE_M": {
+   "file": "running_triathlete_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RUNNING_TRIATHLETE_F": {
+   "file": "running_triathlete_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SWIMMING_TRIATHLETE_M": {
+   "file": "swimming_triathlete_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SWIMMING_TRIATHLETE_F": {
+   "file": "swimming_triathlete_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_DRAGON_TAMER": {
+   "file": "dragon_tamer_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BIRD_KEEPER": {
+   "file": "rs_bird_keeper_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_NINJA_BOY": {
+   "file": "ninja_boy_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BATTLE_GIRL": {
+   "file": "battle_girl_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x1000"
+  },
+  "TRAINER_PIC_PARASOL_LADY": {
+   "file": "parasol_lady_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_SWIMMER_F": {
+   "file": "rs_swimmer_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_PICNICKER": {
+   "file": "rs_picnicker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_TWINS": {
+   "file": "rs_twins_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_SAILOR": {
+   "file": "rs_sailor_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_COLLECTOR": {
+   "file": "collector_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_WALLY": {
+   "file": "wally_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BRENDAN_1": {
+   "file": "ruby_sapphire_brendan_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_MAY_1": {
+   "file": "ruby_sapphire_may_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_POKEMON_BREEDER_M": {
+   "file": "rs_pokemon_breeder_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_POKEMON_BREEDER_F": {
+   "file": "rs_pokemon_breeder_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_POKEMON_RANGER_M": {
+   "file": "rs_pokemon_ranger_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_POKEMON_RANGER_F": {
+   "file": "rs_pokemon_ranger_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_MAGMA_LEADER_MAXIE": {
+   "file": "magma_leader_maxie_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_MAGMA_GRUNT_M": {
+   "file": "magma_grunt_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_MAGMA_GRUNT_F": {
+   "file": "magma_grunt_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_LASS": {
+   "file": "rs_lass_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BUG_CATCHER": {
+   "file": "rs_bug_catcher_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_HIKER": {
+   "file": "rs_hiker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_YOUNG_COUPLE": {
+   "file": "rs_young_couple_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_OLD_COUPLE": {
+   "file": "old_couple_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_SIS_AND_BRO": {
+   "file": "rs_sis_and_bro_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_AQUA_ADMIN_M": {
+   "file": "aqua_admin_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_AQUA_ADMIN_F": {
+   "file": "aqua_admin_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_MAGMA_ADMIN_M": {
+   "file": "magma_admin_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_MAGMA_ADMIN_F": {
+   "file": "magma_admin_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_WATTSON": {
+   "file": "leader_wattson_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_FLANNERY": {
+   "file": "leader_flannery_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_NORMAN": {
+   "file": "leader_norman_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_WINONA": {
+   "file": "leader_winona_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_WALLACE": {
+   "file": "leader_wallace_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_GLACIA": {
+   "file": "elite_four_glacia_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_DRAKE": {
+   "file": "elite_four_drake_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_YOUNGSTER": {
+   "file": "youngster_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BUG_CATCHER": {
+   "file": "bug_catcher_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LASS": {
+   "file": "lass_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SAILOR": {
+   "file": "sailor_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CAMPER": {
+   "file": "camper_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_PICNICKER": {
+   "file": "picnicker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_POKEMANIAC": {
+   "file": "pokemaniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SUPER_NERD": {
+   "file": "super_nerd_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_HIKER": {
+   "file": "hiker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BIKER": {
+   "file": "biker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BURGLAR": {
+   "file": "burglar_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ENGINEER": {
+   "file": "engineer_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_FISHERMAN": {
+   "file": "fisherman_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SWIMMER_M": {
+   "file": "swimmer_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CUE_BALL": {
+   "file": "cue_ball_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_GAMER": {
+   "file": "gamer_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BEAUTY": {
+   "file": "beauty_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SWIMMER_F": {
+   "file": "swimmer_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_PSYCHIC_M": {
+   "file": "psychic_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ROCKER": {
+   "file": "rocker_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_JUGGLER": {
+   "file": "juggler_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_TAMER": {
+   "file": "tamer_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BIRD_KEEPER": {
+   "file": "bird_keeper_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_BLACK_BELT": {
+   "file": "black_belt_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RIVAL_EARLY": {
+   "file": "rival_early_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SCIENTIST": {
+   "file": "scientist_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_GIOVANNI": {
+   "file": "leader_giovanni_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ROCKET_GRUNT_M": {
+   "file": "rocket_grunt_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_COOLTRAINER_M": {
+   "file": "cool_trainer_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_COOLTRAINER_F": {
+   "file": "cool_trainer_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_LORELEI": {
+   "file": "elite_four_lorelei_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_BRUNO": {
+   "file": "elite_four_bruno_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_AGATHA": {
+   "file": "elite_four_agatha_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ELITE_FOUR_LANCE": {
+   "file": "elite_four_lance_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_BROCK": {
+   "file": "leader_brock_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_MISTY": {
+   "file": "leader_misty_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_LT_SURGE": {
+   "file": "leader_lt_surge_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_ERIKA": {
+   "file": "leader_erika_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_KOGA": {
+   "file": "leader_koga_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_BLAINE": {
+   "file": "leader_blaine_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEADER_SABRINA": {
+   "file": "leader_sabrina_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_GENTLEMAN": {
+   "file": "gentleman_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RIVAL_LATE": {
+   "file": "rival_late_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CHAMPION_RIVAL": {
+   "file": "champion_rival_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CHANNELER": {
+   "file": "channeler_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_TWINS": {
+   "file": "twins_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_COOL_COUPLE": {
+   "file": "cool_couple_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_YOUNG_COUPLE": {
+   "file": "young_couple_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CRUSH_KIN": {
+   "file": "crush_kin_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_SIS_AND_BRO": {
+   "file": "sis_and_bro_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_PROFESSOR_OAK": {
+   "file": "professor_oak_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_BRENDAN_2": {
+   "file": "ruby_sapphire_brendan_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RS_MAY_2": {
+   "file": "ruby_sapphire_may_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RED": {
+   "file": "red_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LEAF": {
+   "file": "leaf_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_ROCKET_GRUNT_F": {
+   "file": "rocket_grunt_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_PSYCHIC_F": {
+   "file": "psychic_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_CRUSH_GIRL": {
+   "file": "crush_girl_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_TUBER_F": {
+   "file": "tuber_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_POKEMON_BREEDER": {
+   "file": "pokemon_breeder_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_POKEMON_RANGER_M": {
+   "file": "pokemon_ranger_m_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_POKEMON_RANGER_F": {
+   "file": "pokemon_ranger_f_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_AROMA_LADY": {
+   "file": "aroma_lady_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_RUIN_MANIAC": {
+   "file": "ruin_maniac_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_LADY": {
+   "file": "lady_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  },
+  "TRAINER_PIC_PAINTER": {
+   "file": "painter_front_pic.bin",
+   "width": 64,
+   "height": 64,
+   "size": "0x800"
+  }
+ }
+}

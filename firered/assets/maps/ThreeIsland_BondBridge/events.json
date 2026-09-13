@@ -109,7 +109,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "ThreeIsland_BondBridge_EventScript_Joy",
    "flag": "0",
-   "text": "JOY: Wasn't that fun?\\nI hope we can battle again!"
+   "text": "JOY: Wasn't that fun?\\nI hope we can battle again!",
+   "trainer_id": "TWINS_JOY_MEG"
   },
   {
    "type": "object",
@@ -124,7 +125,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "ThreeIsland_BondBridge_EventScript_Meg",
    "flag": "0",
-   "text": "MEG: JOY, wasn't that fun?"
+   "text": "MEG: JOY, wasn't that fun?",
+   "trainer_id": "TWINS_JOY_MEG"
   },
   {
    "type": "object",

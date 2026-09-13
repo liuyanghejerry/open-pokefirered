@@ -217,7 +217,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route14_EventScript_Jan",
    "flag": "0",
-   "text": "JAN: KIRI, don't cry!\\nWe'll just try harder next time."
+   "text": "JAN: KIRI, don't cry!\\nWe'll just try harder next time.",
+   "trainer_id": "TWINS_KIRI_JAN"
   },
   {
    "type": "object",
@@ -232,7 +233,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "Route14_EventScript_Kiri",
    "flag": "0",
-   "text": "KIRI: Did we lose because of me?"
+   "text": "KIRI: Did we lose because of me?",
+   "trainer_id": "TWINS_KIRI_JAN"
   }
  ],
  "coord_events": [],

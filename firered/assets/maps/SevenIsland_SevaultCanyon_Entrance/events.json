@@ -30,7 +30,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SevenIsland_SevaultCanyon_Entrance_EventScript_Eve",
    "flag": "0",
-   "text": "EVE: I'm going to work harder with\\nJON."
+   "text": "EVE: I'm going to work harder with\\nJON.",
+   "trainer_id": "YOUNG_COUPLE_EVE_JON"
   },
   {
    "type": "object",
@@ -45,7 +46,8 @@
    "trainer_sight_or_berry_tree_id": "1",
    "script": "SevenIsland_SevaultCanyon_Entrance_EventScript_Jon",
    "flag": "0",
-   "text": "JON: When I'm with EVE, I feel\\ngiddy whether I win or lose.\\pIt's magical!"
+   "text": "JON: When I'm with EVE, I feel\\ngiddy whether I win or lose.\\pIt's magical!",
+   "trainer_id": "YOUNG_COUPLE_EVE_JON"
   },
   {
    "type": "object",
