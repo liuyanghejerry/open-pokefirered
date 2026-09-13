@@ -346,6 +346,26 @@ pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;
 
+/// The player's battle back picture (64x64 RGBA, `red_back_pic.png` /
+/// `leaf_back_pic.png` frame 0 — `gTrainerBackPicTable`, picked by the save's
+/// gender like `PlayerHandleDrawTrainerPic`). The battle shows it on the
+/// player's side until the send-out replaces it with the mon; a Safari Zone
+/// battle never sends a mon, so it stays.
+pub fn trainer_back_pic(name: &str) -> Option<&'static [u8]> {
+    match name {
+        "red" => Some(crate::battle_gen::TRAINER_BACK_PIC_RED),
+        "leaf" => Some(crate::battle_gen::TRAINER_BACK_PIC_LEAF),
+        _ => None,
+    }
+}
+
+/// Where the player's back picture sits in a single battle: the sprite centre
+/// (80, 80) (`PlayerHandleDrawTrainerPic`, `(8 - size) * 4 + 80` with size 8)
+/// minus the 64x64 centre-to-corner vector — the ROM's own intro frame has the
+/// art's first pixel exactly at (48, 48) (docs/regression-m412).
+pub const TRAINER_BACK_PIC_X: i32 = 48;
+pub const TRAINER_BACK_PIC_Y: i32 = 48;
+
 /// The Safari Zone's player-side healthbox art (128x64 RGBA,
 /// `healthbox_safari.png` with `healthbox.pal`): `CreateSafariPlayerHealthboxSprites`
 /// builds it from two 64x64 sprites at the player's healthbox centre, so the

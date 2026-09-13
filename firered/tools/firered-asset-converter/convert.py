@@ -1869,6 +1869,36 @@ BATTLE_IFACE_ELEMENTS = [
 ]
 
 
+def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
+    """The player's battle back pictures -> assets/trainer_back_pics/<file>.bin.
+
+    `gTrainerBackPicTable` (src/data/trainer_graphics/back_pic_tables.h) holds
+    the six 64x320 sheets (five stacked 64x64 frames: the idle plus the throw
+    animation); the battle draws frame 0. The player's own pic is Red/Leaf by
+    gender (`trainerPicId = gSaveBlock2Ptr->playerGender`), placed at the
+    single-battle sprite centre (80, 80) — art top-left (48, 48), which the
+    ROM's own intro frame confirms pixel-for-pixel (docs/regression-m412).
+    """
+    src = ref / "graphics" / "trainers" / "back_pics"
+    dest = out_root / "trainer_back_pics"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, png in (("red", "red_back_pic.png"), ("leaf", "leaf_back_pic.png")):
+        img = Image.open(src / png)
+        if img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        pal = img.getpalette() or []
+        px = img.tobytes()
+        out = bytearray()
+        for y in range(64):
+            for x in range(64):
+                pi = px[y * img.width + x]
+                if pi:
+                    out += bytes((pal[pi * 3], pal[pi * 3 + 1], pal[pi * 3 + 2], 255))
+                else:
+                    out += bytes(4)
+        (dest / f"{name}_back_pic.bin").write_bytes(bytes(out))
+
+
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
 
@@ -2210,6 +2240,8 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
+        f"pub const TRAINER_BACK_PIC_RED: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/red_back_pic.bin\");",
+        f"pub const TRAINER_BACK_PIC_LEAF: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/leaf_back_pic.bin\");",
         f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
         f"pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!(\"{rel}/battle_interface/shadow.bin\");",
         f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
@@ -2383,6 +2415,7 @@ def main() -> None:
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)
     extract_trainer_pics(args.ref, args.out)
+    extract_trainer_back_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)

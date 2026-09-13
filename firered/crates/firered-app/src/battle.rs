@@ -6919,9 +6919,35 @@ impl Battle {
                     .map(|px| (self.player.species.clone(), px));
             }
         }
-        let shiny_back = self.player_shiny.as_ref().map(|(_, px)| px.as_slice());
-        let back = if self.player.shiny {
+        // The player's side shows the trainer back picture until the send-out
+        // replaces it with the mon's back sprite (PlayerHandleDrawTrainerPic:
+        // the sprite slides in from x2 = 240 at 2 px per frame,
+        // SpriteCB_TrainerSlideIn). A Safari Zone battle never sends a mon
+        // (its battler data is zeroed, BattleIntroDrawTrainersOrMonsSprites),
+        // so the picture stays for the whole battle.
+        let show_back_pic = self.safari || matches!(self.phase, BattlePhase::Intro);
+        if show_back_pic {
+            if let Some(pic) = firered_data::battle_bg::trainer_back_pic("red") {
+                let x2 = (240 - 2 * self.frame as i32).max(0);
+                blit_rgba(
+                    fb,
+                    pic,
+                    64,
+                    64,
+                    firered_data::battle_bg::TRAINER_BACK_PIC_X + x2,
+                    firered_data::battle_bg::TRAINER_BACK_PIC_Y,
+                );
+            }
+        }
+        let shiny_back = if show_back_pic {
+            None
+        } else {
+            self.player_shiny.as_ref().map(|(_, px)| px.as_slice())
+        };
+        let back = if self.player.shiny && !show_back_pic {
             shiny_back.or_else(|| icons.back_for(&self.player.species, self.player.personality))
+        } else if show_back_pic {
+            None
         } else {
             icons.back_for(&self.player.species, self.player.personality)
         };
@@ -6940,18 +6966,19 @@ impl Battle {
                     }
                 }
             }
-        } else if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality)
-        {
-            for y in 0..32i32 {
-                for x in 0..32i32 {
-                    let i = ((y as usize) * 32 + x as usize) * 4;
-                    let px = &icon[i..i + 4];
-                    if px[3] != 0 {
-                        fb.set_pixel(
-                            (player_ox + 8 + x - player_dash_x) as u32,
-                            (player_oy + y + player_bob) as u32,
-                            Rgba::new(px[0], px[1], px[2], 255),
-                        );
+        } else if !show_back_pic {
+            if let Some(icon) = icons.icon_for(&self.player.species, self.player.personality) {
+                for y in 0..32i32 {
+                    for x in 0..32i32 {
+                        let i = ((y as usize) * 32 + x as usize) * 4;
+                        let px = &icon[i..i + 4];
+                        if px[3] != 0 {
+                            fb.set_pixel(
+                                (player_ox + 8 + x - player_dash_x) as u32,
+                                (player_oy + y + player_bob) as u32,
+                                Rgba::new(px[0], px[1], px[2], 255),
+                            );
+                        }
                     }
                 }
             }
@@ -14308,6 +14335,82 @@ mod tests {
         png.extend_from_slice(&[0x89, b'P', b'N', b'G']);
         std::fs::write("/tmp/safari_frame.rgba", &fb.data).unwrap();
         let _ = png;
+    }
+
+    /// M412: the player's side shows the trainer's back picture until the
+    /// send-out swaps in the mon's back sprite (`PlayerHandleDrawTrainerPic`,
+    /// sliding in from x2 = 240 at 2 px per frame), and a Safari Zone battle
+    /// keeps it — no mon is ever sent there. The ROM's own intro frame pins
+    /// the rest position (48, 48) pixel-for-pixel (docs/regression-m412).
+    #[test]
+    fn player_back_pic_slides_in_and_stays_in_safari() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let art = firered_data::battle_bg::trainer_back_pic("red").unwrap();
+        let fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // How many of the picture's pixels are on screen at its rest position.
+        let matches = |f: &FrameBuffer| {
+            let mut n = 0;
+            for y in 0..64usize {
+                for x in 0..64usize {
+                    let i = (y * 64 + x) * 4;
+                    if art[i + 3] == 0 {
+                        continue;
+                    }
+                    let sx = firered_data::battle_bg::TRAINER_BACK_PIC_X as usize + x;
+                    let sy = firered_data::battle_bg::TRAINER_BACK_PIC_Y as usize + y;
+                    if sx >= 240 {
+                        continue;
+                    }
+                    let o = (sy * 240 + sx) * 4;
+                    if f.data[o..o + 3] == art[i..i + 3] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 5, 3);
+        let mut f = fb();
+        b.draw(&mut f);
+        assert_eq!(matches(&f), 0, "the picture starts off-screen (x2 = 240)");
+        let mut idle = InputState::new();
+        for _ in 0..120 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        assert!(matches(&f2) > 500, "the picture slid home ({} px)", matches(&f2));
+
+        // Clearing the intro sends the mon out; the picture goes away.
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        for _ in 0..24 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        let mut f3 = fb();
+        b.draw(&mut f3);
+        assert!(matches(&f3) < 50, "the mon replaced the picture ({} px)", matches(&f3));
+
+        // Safari: it stays for the whole battle (and the slide still runs out).
+        let mut s = Battle::new_safari(&d, party, "NIDORAN_F", 22, 3, [31; 6]);
+        settle_intro(&mut s, &d, &c);
+        for _ in 0..120 {
+            idle.begin_frame();
+            s.update(&d, &c, &idle);
+        }
+        let mut f4 = fb();
+        s.draw(&mut f4);
+        assert!(matches(&f4) > 500, "safari keeps the picture ({} px)", matches(&f4));
     }
 
     /// M411: a Safari Zone battle draws the real safari healthbox in the

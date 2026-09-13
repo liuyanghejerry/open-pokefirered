@@ -7206,3 +7206,34 @@ BOUNCE_MON, 7, 1)`**（`HandleInputChooseAction`），血条框与宝可梦一�
   - [x] 玩家宝可梦精灵在 Safari 战里仍会画出（原作此时没有宝可梦出场）——记为待办。
 - [x] 回归：cargo test 529+152；内容回归 11/11；playthrough m01–m05；
       oracle 七场景不变（改动只在 `if self.safari` 分支内）；证据 docs/regression-m411/。
+
+## 里程碑（第四百一十二轮：玩家背影图——开场画的是训练家不是宝可梦）
+
+原作开场在**玩家侧**画的是训练家背影图（`BattleIntroDrawTrainersOrMonsSprites` 对
+B_POSITION_PLAYER_LEFT 一律 `EmitDrawTrainerPic`），宝可梦是送出时才顶替它；
+Safari 战里玩家 battler 数据被清零（同函数的 BATTLE_TYPE_SAFARI 分支），
+**永远不送出宝可梦**，背影图一直留着。我们此前开场就直接画宝可梦 ✗。
+
+- [x] 412. 参数与几何（src/battle_controller_player.c PlayerHandleDrawTrainerPic）
+  - [x] 单打精灵中心 (80,80)（`(8 - size)*4 + 80`，Red/Leaf 的 size 都是 8），
+        64x64 的中心到角矢量 (-32,-32) ⇒ **美术左上 (48,48)**。
+  - [x] 滑入：`x2 = DISPLAY_WIDTH`(240)、`data[0] = -2` ⇒ 2px/帧、**120 帧**到位。
+  - [x] 资源 `gTrainerBackPicTable`：Red/Leaf 各 64x320（5 帧，战斗用第 0 帧）。
+- [x] 412 附. 逐像素验证（这次有 ROM 帧）
+  - [x] 把 `red_back_pic.png` 第 0 帧滑过抓来的 ROM 开场帧做模板匹配：最佳偏移正好
+        **(48,48)、221/221 采样点全中** ✓。
+  - [x] 实现后对同一区域整帧比对：**0 px 差异**（docs/regression-m412/）。
+- [x] 412 附. 实现
+  - [x] `extract_trainer_back_pics`（Red/Leaf 第 0 帧 → assets）+ `battle_gen` 常量 +
+        `battle_bg::trainer_back_pic/TRAINER_BACK_PIC_X/Y`。
+  - [x] `battle.rs`：`show_back_pic = self.safari || phase == Intro` 时画背影图，
+        `x2 = max(0, 240 - 2 * self.frame)`；否则照旧画宝可梦背影（Safari 不再画宝可梦，
+        修掉 M411 记的那条）。
+  - [x] 单测 `player_back_pic_slides_in_and_stays_in_safari`（屏外 → 120 帧到位 →
+        清开场被顶替 → Safari 全程保留）。
+- [x] 412 附. 顺带发现（下一刀）
+  - [x] 同一张 ROM 开场帧在**敌方位立绘**区域与我们差 ~1900px：原作的立绘此时还在
+        滑入（同为 `SpriteCB_TrainerSlideIn`），我们的立绘是瞬间出现——入场滑入 +
+        调色板需要单独对齐。
+- [x] 回归：cargo test 530+152；内容回归 11/11；playthrough m01–m05；oracle 七场景
+      不变（场景都停在结算画面，背影图不影响）；证据 docs/regression-m412/。
