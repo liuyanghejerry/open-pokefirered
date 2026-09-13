@@ -7769,6 +7769,24 @@ mod tests {
         assert_eq!(g.actor.tile(), (5, 19));
     }
 
+    /// Move the start menu cursor onto `item` (FRLG order, `sStartMenuOrder`)
+    /// with real presses — the tests name the row instead of counting downs, so
+    /// a reorder can't silently retarget them.
+    fn menu_cursor_to(g: &mut FireRedGame, item: &str) {
+        let idx = crate::battle::StartMenu::ROOT_ITEMS
+            .iter()
+            .position(|i| *i == item)
+            .unwrap_or_else(|| panic!("start menu has no {item} row"));
+        // Absolute, not relative: walk to the top first (the cursor
+        // saturates), so a leftover press can't shift the target row.
+        for _ in 0..crate::battle::StartMenu::ROOT_ITEMS.len() {
+            press(g, GbButton::Up);
+        }
+        for _ in 0..idx {
+            press(g, GbButton::Down);
+        }
+    }
+
     fn press(g: &mut FireRedGame, b: GbButton) {
         let mut input = InputState::new();
         input.begin_frame();
@@ -8018,7 +8036,7 @@ mod tests {
         let mut g = game_on("Route1", 10, 6);
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 4, &["GUST"]));
-        // Open the start menu (Start) -> Party page (POKéMON row 0 -> A).
+        // Open the start menu (Start) -> Party page (POKéMON row -> A).
         // The root list draws progressively (DoDrawStartMenu): idle out the
         // draw lock before the confirming A press.
         let mut input = InputState::new();
@@ -8027,6 +8045,11 @@ mod tests {
         g.update(&input);
         input.release(GbButton::Start);
         pump_menu(&mut g);
+        // POKéMON is the second row (FRLG's list leads with POKéDEX).
+        input.begin_frame();
+        input.press(GbButton::Down);
+        g.update(&input);
+        input.release(GbButton::Down);
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
@@ -8072,6 +8095,7 @@ mod tests {
         press(&mut g, GbButton::Start);
         assert!(g.menu.is_some());
 
+        menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
@@ -8097,9 +8121,7 @@ mod tests {
     fn start_menu_exit_entry_closes() {
         let mut g = game_on("PalletTown", 8, 9);
         press(&mut g, GbButton::Start);
-        for _ in 0..7 {
-            press(&mut g, GbButton::Down); // cursor to EXIT (8th entry)
-        }
+        menu_cursor_to(&mut g, "EXIT");
         press(&mut g, GbButton::A);
         assert!(g.menu.is_none());
     }
@@ -8112,9 +8134,7 @@ mod tests {
         g.defeated_trainers.push("LEADER_MISTY".into());
         g.defeated_trainers.push("LEADER_BROCK".into());
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::Down); // POKéDEX
-        press(&mut g, GbButton::Down); // PLAYER
+        menu_cursor_to(&mut g, "PLAYER");
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
@@ -9760,7 +9780,7 @@ mod tests {
         // Teach HM04 from the bag (TMs tab) and push the boulder aside —
         // the Rare Candy behind it becomes reachable.
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
@@ -10062,7 +10082,7 @@ mod tests {
         assert!(!g.party[0].moves.iter().any(|(n, _)| n == "CUT"));
         // Use HM01 from the BAG menu: the lead learns CUT; the HM stays.
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // BAG
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         // HM01 lives in the TMs tab (ITEMS -> BALLS -> TMs): switch twice.
         press(&mut g, GbButton::Right);
@@ -10478,7 +10498,7 @@ mod tests {
         g.party[0] = firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 20, &["TACKLE"]);
         // Teach SURF from the bag (HM03 in the TMs tab: ITEMS->BALLS->TMs).
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
@@ -15464,8 +15484,7 @@ mod tests {
         g.dex_catch("PIKACHU");
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // detail
         assert!(matches!(
@@ -15766,8 +15785,7 @@ mod tests {
         g.story_flags.push("pika_intro_seen".into());
         // Without the dex: the menu refuses and shows the message.
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -15795,8 +15813,7 @@ mod tests {
             }
         }
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down);
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -15969,8 +15986,7 @@ mod tests {
         // Menu dex page (clear the battle first — it took input priority).
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         if let Some(m) = &g.menu {
             assert!(matches!(m.state, crate::battle::MenuState::Dex));
@@ -15993,8 +16009,7 @@ mod tests {
         g.dex_catch("CHARMANDER");
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Dex));
         press(&mut g, GbButton::A); // open the detail
@@ -16024,8 +16039,7 @@ mod tests {
         g.dex_catch("CHARMANDER");
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // detail
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::DexDetail));
@@ -16068,8 +16082,7 @@ mod tests {
         g.dex_catch("UNOWN");
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // detail
         assert!(matches!(
@@ -16111,7 +16124,7 @@ mod tests {
         ];
         g.party[0].hp = g.party[0].max_hp.saturating_sub(10);
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // BAG
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         // Default tab = ITEMS: POTION + REPEL.
         let list = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0);
@@ -16202,10 +16215,7 @@ mod tests {
     fn option_menu_adjusts_speed_and_anim() {
         let mut g = game_on("Route1", 12, 6);
         press(&mut g, GbButton::Start);
-        // Cursor down to OPTION (6).
-        for _ in 0..6 {
-            press(&mut g, GbButton::Down);
-        }
+        menu_cursor_to(&mut g, "OPTION");
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -16263,6 +16273,7 @@ mod tests {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("Route1", 12, 6);
         press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON page
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -16295,8 +16306,7 @@ mod tests {
         g.dex_catch("CHARMANDER");
         g.battle = None;
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // POKéDEX
+        menu_cursor_to(&mut g, "POKéDEX");
         press(&mut g, GbButton::A);
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
@@ -16475,7 +16485,7 @@ mod tests {
         g.party[0].hp = g.party[0].max_hp.saturating_sub(12);
         // Open the menu, go to BAG.
         press(&mut g, GbButton::Start);
-        press(&mut g, GbButton::Down); // cursor 1 = BAG
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         let st = g.menu.as_ref().unwrap();
         assert_eq!(st.cursor, 0, "BAG page opens at the first slot");
@@ -16497,7 +16507,7 @@ mod tests {
         // lock, walk to the BAG row and re-open it.
         press(&mut g, GbButton::B);
         pump_menu(&mut g);
-        press(&mut g, GbButton::Down); // root cursor 0 -> 1 (BAG)
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         // POKE_BALL lives in the BALLS tab (cursor 0 now): switch and try.
         press(&mut g, GbButton::Right);
@@ -16521,6 +16531,7 @@ mod tests {
         // Start -> POKéMON (A) -> MonMenu (A) -> ITEM (Down, A) -> chooser.
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
+        menu_cursor_to(&mut g, "POKéMON");
         press(&mut g, GbButton::A); // POKéMON -> party page
         press(&mut g, GbButton::A); // MonMenu (SWITCH/ITEM/CANCEL)
         press(&mut g, GbButton::Down); // ITEM
@@ -16570,7 +16581,7 @@ mod tests {
         g.bag.add("POTION", 1);
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
-        press(&mut g, GbButton::Down); // BAG row
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // POTION -> party chooser
         assert!(matches!(
@@ -16840,7 +16851,7 @@ mod tests {
         g.bag.add("TOWN_MAP", 1);
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
-        press(&mut g, GbButton::Down); // BAG row
+        menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
         // The bag cursor sits on TOWN_MAP? Simpler: A on slot 0 of the
         // KEY_ITEMS pocket via use_bag_item_on (the chooser-free key item).
@@ -20317,28 +20328,6 @@ impl GameLoop for FireRedGame {
             entry.draw(fb);
             return;
         }
-        // Start menu overlays the world.
-        if let Some(menu) = &self.menu {
-            let party = std::mem::take(&mut self.party);
-            menu.draw(
-                fb,
-                &party,
-                self.money,
-                &self.bag,
-                &self.items,
-                &self.dex_seen,
-                &self.dex_caught,
-                &self.dex_entries,
-                &self.footprints,
-                &self.icons,
-                &self.player_name,
-                &self.defeated_trainers,
-                firered_data::region_map::section_of_map(self.map.name()),
-                &self.story_flags,
-            );
-            self.party = party;
-            return;
-        }
         // Mart shop overlays the world.
         if let Some(shop) = &self.shop {
             shop.draw(fb, self.money, &self.bag);
@@ -20452,6 +20441,29 @@ impl GameLoop for FireRedGame {
             }
         }
 
+        // Start menu: a window over the world (the ROM draws the field
+        // first and the menu window on top, so this must not return early).
+        if let Some(menu) = &self.menu {
+            let party = std::mem::take(&mut self.party);
+            menu.draw(
+                fb,
+                &party,
+                self.money,
+                &self.bag,
+                &self.items,
+                &self.dex_seen,
+                &self.dex_caught,
+                &self.dex_entries,
+                &self.footprints,
+                &self.icons,
+                &self.player_name,
+                &self.defeated_trainers,
+                firered_data::region_map::section_of_map(self.map.name()),
+                &self.story_flags,
+            );
+            self.party = party;
+            return;
+        }
         // Growth banner after battles (level-up / learn / evolve).
         if let Some(note) = &self.notice {
             let panel = Rgba::rgb(0x28, 0x28, 0x38);

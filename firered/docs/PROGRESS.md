@@ -6705,3 +6705,38 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
 - [x] 392 附. 仍缺：START 菜单（76.19%）
   - [x] 场地菜单的角块（较薄那一套：`WIN_TL/TR/BL/BR`）已从 ROM 帧量出并记录在
         M391，等 START 菜单重写时使用；本轮没有引入未验证的中间态实现。
+
+## 里程碑（第三百九十三轮：START 菜单还原第一步——76.19% → **27.20%**）
+
+按 M391 量出的场地窗口画 START 菜单，并顺带修掉一个真渲染 bug。
+
+- [x] 393. START 菜单：窗口 + 真实条目表 + 位置
+  - [x] **真 bug：打开菜单时地图不画（全黑）**。`FireRedGame::draw` 里 START 菜单
+        分支世界绘制**之前**就 `return` 了（注释写着"overlays the world"但没画世界）。
+        原作是"世界 + 菜单窗叠加"→ 把该分支移到世界绘制之后（不再提前返回）。
+        这一项单独就值 76.19% → 66.44%。
+  - [x] **条目表按原作**（`sStartMenuItems`/`sStartMenuOrder`）：POKéDEX / POKéMON /
+        BAG / <玩家名> / SAVE / OPTION / EXIT —— 我们此前是 POKéMON/BAG/POKéDEX/
+        PLAYER/SAVE/**LOAD**/OPTION/EXIT（8 条且顺序不同，LOAD 是 harness 私有、原作没有）。
+        第 4 行打印玩家名（`gText_MenuPlayer` = `{PLAYER}`）。
+  - [x] **窗口与排版按 ROM 帧**：盒子 (169,1)..(238,86)，用场地角块（M391 量出的
+        四张 8×8）；条目标签 cell 从 (184, by0+6) 起、**行距 15**；光标 ▶ 在 x177、
+        比自己的标签高一行；文字墨色 = `gStandardMenuPalette[2]`（std_menu.pal，
+        RGB555 → 屏上 (99,99,99)）+ 阴影 (214,214,206)。**去掉钱币行**（原作
+        START 菜单不显示钱，钱在 TRAINER CARD 里）。
+  - [x] 光标颜色参数化（战斗菜单 (41,49,49)/(214,206,214)；场地菜单 (99,99,99)/
+        (214,214,206)）。
+  - [x] 复测：76.19% → 66.44%（修地图绘制）→ **27.20%（10444px）**，
+        `bedroom` 与 `battle_oaks_lab_rival` 仍 **0px**。
+  - [x] 剩余构成：**底部说明栏 ~9600px**（原作在下方消息框显示高亮条目的描述，
+        如 BAG → "Equipped with pockets for storing items you bought, received,
+        or found."；`sStartMenuDescPointers` 的文本我们还没有）+ 条目标签
+        ~700px（玩家名不同：ROM 存档是 "AAAAAAA"，我们是 "RED"）。
+  - [x] **下一刀**：①把 `sStartMenuDescPointers` 的说明文本提出来 + 画说明栏；
+        ②harness 两侧玩家名对齐（把 m01_boot 的命名改成与 ROM setup 相同的按键，
+        ROM 侧是连按 A 得到 "AAAAAAA"）。
+  - [x] 测试：新增 `menu_cursor_to(g, "BAG")` 测试助手——**按条目名**把光标移到目标
+        行（先一路 UP 到顶再 DOWN，绝对定位），22 处按次数数方向键的调用点全部改写，
+        这样以后再改顺序不会静默改错目标。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        证据 docs/regression-m393/。

@@ -7192,6 +7192,9 @@ pub(crate) const MENU_RECT: (i32, i32, i32, i32) = (120, 112, 120, 48);
 /// The menu's text colours (measured off the ROM frame: dark grey ink on a
 /// light grey drop shadow — the window's fg/bg/shadow palette slots 13/14/15).
 pub(crate) const MENU_INK: Rgba = Rgba::new(74, 74, 74, 255);
+/// The field menus' text ink: `gStandardMenuPalette`'s grey (std_menu.pal
+/// entry 2, (98,98,98) -> the RGB555 screen colour (99,99,99)).
+pub(crate) const ROOT_INK: Rgba = Rgba::new(99, 99, 99, 255);
 pub(crate) const MENU_INK_SHADOW: Rgba = Rgba::new(214, 214, 206, 255);
 /// The window's bevelled frame, from the outside in: two dark rows, one
 /// lavender row, two shadowed-lavender rows and one light row (measured off
@@ -7278,6 +7281,102 @@ fn winb_colour(c: u8) -> Option<Rgba> {
         _ => None,
     }
 }
+/// The field menus' blue window: the same bevel bands as the battle menu
+/// (`K K A L L s` top/left, `s L L X K` right/bottom) with the *field* corner
+/// tiles, measured pixel-by-pixel off the ROM's START-menu frame
+/// (docs/regression-m391). The battle window's corners differ (they carry an
+/// extra dark ring where the screen band and the message box's border merge),
+/// which is why the two renderers keep their own tiles.
+const FIELD_TL: [&str; 8] = [
+    "?KKKKKKK",
+    "KXAAAAAA",
+    "KALLLLLL",
+    "KALLLLLL",
+    "KALLLGss",
+    "KALLG...",
+    "KALLs...",
+    "KALLs...",
+];
+const FIELD_TR: [&str; 8] = [
+    "KKKKKKK?",
+    "AAAAAAXK",
+    "LLLLLLLK",
+    "LLLLLLXK",
+    "ssGLLLXK",
+    "...GLLXK",
+    "...sLLXK",
+    "...sLLXK",
+];
+const FIELD_BL: [&str; 8] = [
+    "KALLs...",
+    "KALLs...",
+    "KALLG...",
+    "KALLLGss",
+    "KALLLLLL",
+    "KLLLLLLL",
+    "KKXXXXXX",
+    "?KKKKKKK",
+];
+const FIELD_BR: [&str; 8] = [
+    "...sLLXK",
+    "...sLLXK",
+    "...GLLXK",
+    "ssGLLLXK",
+    "LLLLLLXK",
+    "LLLLLLXK",
+    "XXXXXXKK",
+    "KKKKKKK?",
+];
+
+/// Draw the field blue window `(x0, y0)..=(x1, y1)`: fill, the shared bevel
+/// bands, then the measured corner tiles on top.
+pub(crate) fn draw_field_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let put = |fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba| {
+        if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+            fb.set_pixel(x as u32, y as u32, c);
+        }
+    };
+    for y in y0 + 5..=y1 - 5 {
+        for x in x0 + 5..=x1 - 5 {
+            put(fb, x, y, MENU_FILL);
+        }
+    }
+    const TOP_LEFT: [Rgba; 5] = [WINB_K, WINB_A, WINB_L, WINB_L, WINB_S];
+    const BOTTOM_RIGHT: [Rgba; 5] = [WINB_K, WINB_X, WINB_L, WINB_L, WINB_S];
+    for (i, c) in TOP_LEFT.iter().enumerate() {
+        let i = i as i32;
+        for x in x0 + 8..=x1 - 8 {
+            put(fb, x, y0 + i, *c);
+        }
+        for y in y0 + 8..=y1 - 8 {
+            put(fb, x0 + i, y, *c);
+        }
+    }
+    for (i, c) in BOTTOM_RIGHT.iter().enumerate() {
+        let i = i as i32;
+        for x in x0 + 8..=x1 - 8 {
+            put(fb, x, y1 - i, *c);
+        }
+        for y in y0 + 8..=y1 - 8 {
+            put(fb, x1 - i, y, *c);
+        }
+    }
+    for (cx, cy, tile) in [
+        (x0, y0, &FIELD_TL),
+        (x1 - 7, y0, &FIELD_TR),
+        (x0, y1 - 7, &FIELD_BL),
+        (x1 - 7, y1 - 7, &FIELD_BR),
+    ] {
+        for (dy, row) in tile.iter().enumerate() {
+            for (dx, ch) in row.bytes().enumerate() {
+                if let Some(colour) = winb_colour(ch) {
+                    put(fb, cx + dx as i32, cy + dy as i32, colour);
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
     let (x0, y0, w, h) = MENU_RECT;
     let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
@@ -7336,13 +7435,29 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
 /// The action menu's ▶ cursor: the ROM frame's shape is a 5x9 arrow whose row
 /// runs are 2,3,4,5,5,5,4,3,2 pixels.
 pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
+    // The battle menu's ▶: the window frame's dark colour, not the text ink
+    // (ROM frame: (41,49,49) at x 129..133, rows 124..132), with its own drop
+    // shadow — the same triangle shifted (+1, +1) in (214,206,214), one pixel
+    // darker-purple than the labels' (214,214,206).
+    draw_menu_cursor_coloured(
+        fb,
+        x,
+        y,
+        Rgba::new(41, 49, 49, 255),
+        Rgba::new(214, 206, 214, 255),
+    );
+}
+
+/// The ▶ glyph with explicit colours: the field menus draw the same arrow in
+/// the menu palette's grey (99,99,99) with the usual (214,214,206) shadow.
+pub(crate) fn draw_menu_cursor_coloured(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    arrow: Rgba,
+    shadow: Rgba,
+) {
     const RUNS: [i32; 9] = [2, 3, 4, 5, 5, 5, 4, 3, 2];
-    // The arrow itself is the window frame's dark colour, not the text ink
-    // (ROM frame: (41,49,49) at x 129..133, rows 124..132), and it carries its
-    // own drop shadow — the same triangle shifted (+1, +1) in (214,206,214),
-    // one pixel darker-purple than the labels' (214,214,206).
-    let arrow = Rgba::new(41, 49, 49, 255);
-    let shadow = Rgba::new(214, 206, 214, 255);
     for (dx, dy, c) in [(1, 1, shadow), (0, 0, arrow)] {
         for (row, run) in RUNS.iter().enumerate() {
             for dxx in 0..*run {
@@ -7525,18 +7640,15 @@ pub struct StartMenu {
 }
 
 impl StartMenu {
-    /// Root list entries (FRLG start menu order).
-    const ROOT_ITEMS: [&str; 8] = [
-        "POKéMON",
-        "BAG",
-        "POKéDEX",
-        // FRLG names this entry "PLAYER" (trainer card).
-        "PLAYER",
-        "SAVE",
-        "LOAD",
-        "OPTION",
-        "EXIT",
-    ];
+    /// Root list entries in FRLG's order (`sStartMenuItems` /
+    /// `sStartMenuOrder`): POKéDEX, POKéMON, BAG, the TRAINER CARD row, SAVE,
+    /// OPTION, EXIT. The fourth row prints the player's name (`gText_MenuPlayer`
+    /// is `{PLAYER}`), so the label is filled in at draw time.
+    pub const ROOT_ITEMS: [&str; 7] =
+        ["POKéDEX", "POKéMON", "BAG", "PLAYER", "SAVE", "OPTION", "EXIT"];
+    /// Rows the window shows at once (`CreateStartMenuWindow` sizes it for the
+    /// item count; the ROM frame shows five rows and scrolls the rest).
+    pub const ROOT_ROWS: usize = 5;
     /// Frames the root draw takes: states 0-3 (4) + items 2/frame (4 for
     /// 8 items) + cursor (1) — DoDrawStartMenu via task50_startmenu.
     pub const ROOT_DRAW_FRAMES: u32 = 4 + (8 + 1) as u32 / 2 + 1;
@@ -7670,13 +7782,23 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor < 7 {
+                if input.is_just_pressed(GbButton::Down)
+                    && (self.cursor as usize) < Self::ROOT_ITEMS.len() - 1
+                {
                     self.cursor += 1;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     match self.cursor {
-                        0 => self.state = MenuState::Party,
-                        1 => {
+                        0 => {
+                            if dex_got {
+                                self.state = MenuState::Dex;
+                                self.cursor = 0;
+                            } else {
+                                self.message = "No POKéDEX yet!".into();
+                            }
+                        }
+                        1 => self.state = MenuState::Party,
+                        2 => {
                             self.state = MenuState::Bag;
                             self.cursor = 0;
                         }
@@ -7698,14 +7820,12 @@ impl StartMenu {
                             return false;
                         }
                         5 => {
-                            self.pending = Some(MenuAction::Load);
-                            return false;
-                        }
-                        6 => {
                             self.state = MenuState::Option;
                             self.cursor = 0;
                             self.opt_cursor = 0;
                         }
+                        // EXIT: the ROM has no LOAD entry (a loaded state is a
+                        // harness affordance, not a start-menu row).
                         _ => return false,
                     }
                 }
@@ -8051,26 +8171,69 @@ impl StartMenu {
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         match self.state {
             MenuState::Root => {
-                // Progressive draw (DoDrawStartMenu): blank -> window ->
-                // items 2 per frame -> cursor + money. `age` advances in
-                // update(); a freshly created menu shows nothing on the
-                // first frames, exactly like the hardware task.
-                let (x, y, w, h) = (SCREEN_W - 84, 4, 80, 124);
+                // Progressive draw (DoDrawStartMenu): blank -> window -> items
+                // 2 per frame -> cursor. `age` advances in update(); a freshly
+                // created menu shows nothing on the first frames, exactly like
+                // the hardware task.
+                //
+                // Geometry from the ROM frame (docs/regression-m391): the
+                // window box is (169,1)..(238,86), the labels start at x 184
+                // with their ink rows 15 apart, and the ▶ sits one row above
+                // its label at x 177. There is no money line — FRLG keeps that
+                // in the TRAINER CARD.
+                const ROOT_BOX: (i32, i32, i32, i32) = (169, 1, 238, 86);
+                let (bx0, by0, bx1, by1) = ROOT_BOX;
+                let first = (self.cursor as usize + 1).saturating_sub(Self::ROOT_ROWS);
                 if self.age >= 3 {
-                    draw_panel(fb, x, y, w, h, panel, border);
+                    draw_field_window(fb, bx0, by0, bx1, by1);
                 }
                 if self.age >= 4 {
                     let shown = ((self.age - 4) as usize * 2).min(Self::ROOT_ITEMS.len());
-                    for (i, label) in Self::ROOT_ITEMS.iter().take(shown).enumerate() {
-                        draw_text(fb, x + 16, y + 6 + i as i32 * 14, label, ink);
+                    for (row, i) in (first..Self::ROOT_ITEMS.len())
+                        .take(Self::ROOT_ROWS)
+                        .enumerate()
+                    {
+                        if i >= shown {
+                            break;
+                        }
+                        let item = Self::ROOT_ITEMS[i];
+                        // gText_MenuPlayer is `{PLAYER}`: the trainer-card row
+                        // prints the player's name, not the word.
+                        let label = if item == "PLAYER" && !player_name.is_empty() {
+                            player_name
+                        } else {
+                            item
+                        };
+                        draw_text_shadow_ls(
+                            fb,
+                            bx0 + 15,
+                            by0 + 6 + row as i32 * 15,
+                            label,
+                            ROOT_INK,
+                            MENU_INK_SHADOW,
+                            0,
+                        );
                     }
                 }
                 if self.age >= Self::ROOT_DRAW_FRAMES {
-                    let cy = y + 6 + self.cursor as i32 * 14;
-                    draw_cursor(fb, x + 5, cy);
-                    draw_text(fb, x + 16, y + 108, &format!("¥{}", money), ink);
+                    let row = (self.cursor as usize).saturating_sub(first);
+                    draw_menu_cursor_coloured(
+                        fb,
+                        bx0 + 8,
+                        by0 + 9 + row as i32 * 15,
+                        ROOT_INK,
+                        MENU_INK_SHADOW,
+                    );
                     if !self.message.is_empty() {
-                        draw_text(fb, x + 16, y + 118, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
+                        draw_text_shadow_ls(
+                            fb,
+                            bx0 + 10,
+                            by1 - 14,
+                            &self.message,
+                            ROOT_INK,
+                            MENU_INK_SHADOW,
+                            0,
+                        );
                     }
                 }
             }
