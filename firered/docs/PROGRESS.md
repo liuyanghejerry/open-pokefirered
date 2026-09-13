@@ -6971,3 +6971,20 @@ bag_open              0.0% (0px)
         **下一刀**：把 PP 窗的文本改用小字体（字号与坐标都从帧上量），并核右侧边缘。
   - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
         证据 docs/regression-m403/。其余六个场景仍 0px。
+
+## 里程碑（第四百零四轮：血条框字段随框位移 + PP 窗字体——10.29% → **7.33%**）
+
+- [x] 404. 血条框内的字段跟着框一起上移
+  - [x] 上一轮只移动了血条框的**贴图**，框里的昵称/性别符号/等级/HP 条/HP 数字/
+        EXP 条还是固定坐标 → 补上同一个 `dy`（`player_box_y - PLAYER_BOX.1`）。
+        复测：10.24% → 8.17%（字段）→ **7.33%**（EXP 条）。
+  - [x] 行动菜单场景仍 **0px**（`dy` 只在 MoveSelect 相位为 -1）。
+- [x] 404 附. PP 窗的字体按原作窗口模板改
+  - [x] `sBattleWindowTemplates`（battle_message.c）给了权威参数：
+        `B_WIN_PP`（"PP"）与 `B_WIN_MOVE_TYPE`（"TYPE/{type}"）用 **FONT_SMALL**，
+        `B_WIN_PP_REMAINING`（数字）用 **FONT_NORMAL_COPY_1**；
+        窗口位置在 battle_bg.c（tilemap coords，还需按 BG0 的滚动换算）。
+  - [x] 已按此改：PP/ TYPE 用小字体、数字用 FONT_NORMAL，坐标按帧量。
+  - [x] 剩余 2816px：PP 窗右缘 + 招式格文字/PP 条的像素级差。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        证据 docs/regression-m404/。其余六个场景仍 0px。
