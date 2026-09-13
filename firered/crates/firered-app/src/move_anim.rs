@@ -16,7 +16,9 @@
 //!   and `loadspritegfx` eats its VRAM upload frame the same way;
 //! - `waitforvisualfinish` and `end` do *not* switch the callback: they
 //!   re-execute every frame while `sAnimFramesToWait` is 1 (one-frame
-//!   polling of `gAnimVisualTaskCount`);
+//!   polling of `gAnimVisualTaskCount`, which counts both live visual
+//!   tasks and live anim sprites — sprites decrement it via
+//!   `DestroyAnimSprite`);
 //! - `end` keeps running until every visual *and* sound task finished
 //!   (the SE-drain wait ≤90 frames is not modelled: the audio backend is
 //!   not wired, matching ball_anim.rs);
@@ -27,13 +29,30 @@
 //! - panning follows BattleAnimAdjustPanning for the single-battle layout:
 //!   attacker-on-left keeps the operand, enemy-side attackers flip it.
 //!
-//! Effects are modelled, not sprite-perfect: `AnimTask_ShakeMon*` is a
-//! faithful port of its step state machine (init sets the offset, then
-//! `repeats` mirrors every interval+1 frames); hit-splat sprites use their
-//! affine-anim lifetime (8 frames); the long tail falls back to declared
-//! default lifetimes (documented gap).  Everything the differential harness
-//! checks is independent of those constants: SFX frame positions, command
-//! ordering and the delay/upload-frame math are decomp-exact.
+//! Sprite/task lifetimes are not constants: sprites and tasks are destroyed
+//! by their own callbacks, and the high-frequency callbacks are ported as
+//! step machines driven by the script args (gBattleAnimArgs at spawn):
+//!
+//! - the software palette-fade singleton (`gPaletteFade`, palette.c
+//!   BeginNormalPaletteFade/UpdateNormalPaletteFade) — bound sprites
+//!   (AnimSimplePaletteBlend) live while it is active, the complex blend
+//!   toggles against it, and BlendColorCycle drives it per cycle;
+//! - Task_FadeToBg (fadetobg/restorebg) is *not* counted in
+//!   gAnimVisualTaskCount: it never blocks `waitforvisualfinish`/`end`,
+//!   only `waitbgfadeout`/`waitbgfadein` poll it;
+//! - WaitAnimForDuration / StartAnimLinearTranslation /
+//!   TranslateSpriteLinear* families: `data[0] = args[k]` countdown;
+//! - DoHorizontalLunge/DoVerticalDip: `args[0]` frames out, reversed, back;
+//! - affine-anim-terminated templates (hit splats, ice crystals, anger
+//!   mark, poison bubble …) use their affine/anim table durations read off
+//!   the decomp data;
+//! - BlendBattleAnimPal / BlendColorCycle / ScaleMonAndRestore / SwayMon /
+//!   RotateMonSpriteToSide / TranslateMonElliptical / BlendMonInAndOut are
+//!   args-driven counters; self-destroying helpers
+//!   (SetPsychicBackground, StartSlidingBg, IsTargetPlayerSide, IsContest)
+//!   never block;
+//! - the long tail (327 sprite templates, ~100 visual tasks) falls back to
+//!   declared default lifetimes — a documented gap, now much smaller.
 
 use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 
@@ -45,18 +64,11 @@ const SOUND_PAN_ATTACKER: i32 = -64;
 const SOUND_PAN_TARGET: i32 = 63;
 
 /// Declared default lifetime for sprite/task callbacks without a ported
-/// state machine.  Documented gap: per-callback exactness for the 327
-/// sprite templates and ~100 visual tasks is future work.
-/// Calibrated against the ROM capture (docs/audits/2026-09-12/rom-differential/
-/// normalized_compare.json, top-50 moves, median rom/plan ratio 0.783): the
-/// decomp command-stream math overshoots because the ROM's typewriter text
-/// pacing overlaps the animation phases. 0.78 is applied to sprite and
-/// blend lifetimes; hit splats match at 8.
+/// state machine.  Documented gap: per-callback exactness for the long tail
+/// of the 327 sprite templates / ~100 visual tasks is future work.
 const DEFAULT_SPRITE_LIFETIME: u32 = 25;
 const HIT_SPLAT_LIFETIME: u32 = 8;
 const MON_MOVE_LIFETIME: u32 = 9;
-const BG_FADE_LIFETIME: u32 = 25;
-const BLEND_LIFETIME: u32 = 13;
 
 /// A sound effect the animation produced (frame-stamped; the audio backend
 /// is not wired — the differential harness pins these to frames).
@@ -120,11 +132,173 @@ pub struct AnimSprite {
     pub tag: i32,
     pub age: u32,
     pub lifetime: u32,
+    /// Destroy-decision state machine (decomp sprite callback port).
+    machine: SpriteMachine,
 }
 
-impl AnimSprite {
-    fn done(&self) -> bool {
-        self.age >= self.lifetime
+/// Port of the decomp's software palette fade singleton
+/// (palette.c BeginNormalPaletteFade / UpdateNormalPaletteFade).
+/// `update()` is one UpdatePaletteFade call: the engine runs it once per
+/// frame; Begin itself runs the first call immediately.
+struct PaletteFade {
+    delay: i32,
+    delay_counter: i32,
+    y: i32,
+    target: i32,
+    delta_y: i32,
+    obj_toggle: bool,
+    finishing: bool,
+    finishing_counter: i32,
+    active: bool,
+}
+
+impl PaletteFade {
+    /// BeginNormalPaletteFade (including its immediate UpdatePaletteFade).
+    fn new(delay: i32, start: i32, target: i32) -> PaletteFade {
+        let mut delta_y = 2i32;
+        let mut delay = delay;
+        if delay < 0 {
+            delta_y += -delay;
+            delay = 0;
+        }
+        let mut f = PaletteFade {
+            delay,
+            delay_counter: delay,
+            y: start,
+            target,
+            delta_y,
+            obj_toggle: false,
+            finishing: false,
+            finishing_counter: 0,
+            active: true,
+        };
+        f.update();
+        f
+    }
+
+    fn update(&mut self) {
+        if !self.active {
+            return;
+        }
+        if self.finishing {
+            // IsSoftwarePaletteFadeFinishing: 5 calls later active clears.
+            if self.finishing_counter == 4 {
+                self.active = false;
+            } else {
+                self.finishing_counter += 1;
+            }
+            return;
+        }
+        if !self.obj_toggle {
+            if self.delay_counter < self.delay {
+                self.delay_counter += 1;
+                return;
+            }
+            self.delay_counter = 0;
+        }
+        self.obj_toggle = !self.obj_toggle;
+        if !self.obj_toggle {
+            // y steps only on the pass after the OBJ one, by delta_y units.
+            if self.y == self.target {
+                self.finishing = true;
+            } else if self.y < self.target {
+                self.y = (self.y + self.delta_y).min(self.target);
+            } else {
+                self.y = (self.y - self.delta_y).max(self.target);
+            }
+        }
+    }
+}
+
+/// Task_FadeToBg: a hardware fade to black (16 units), the bg swap, a fade
+/// back.  The task is created outside gAnimVisualTaskCount — it never
+/// blocks `waitforvisualfinish`/`end`; `waitbgfadeout` polls until the
+/// out-leg completes (sAnimBackgroundFadeState == 2) and `waitbgfadein`
+/// until the whole task is gone (state == 0).
+struct BgFade {
+    out_done: u32,
+    in_done: u32,
+}
+
+/// Sprite destroy-decision machines (decomp sprite callback ports).
+/// `step()` is one callback invocation; it runs once per frame starting the
+/// frame after spawn (CreateSpriteAndAnimate runs the init callback and
+/// `immediate` machines one first step on the spawn frame itself).
+#[derive(Debug, Clone)]
+enum SpriteMachine {
+    /// Countdown in data[0]: WaitAnimForDuration (BasicFistOrFoot,
+    /// Electricity), SlideMonToOriginalPos/ToOffset, TranslateSpriteLinear*
+    /// (FireSpread), StartAnimLinearTranslation (DirtScatter, TealAlert,
+    /// WeatherBallDown — its init chains the first step on the spawn
+    /// frame), AnimBlackSmoke.  Destroyed on the first step finding the
+    /// counter 0.
+    Countdown { left: i32 },
+    /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById for
+    /// `leg` frames, then Reverse*Direction re-arms and mirrors back.
+    Lunge { leg: i32, left: i32, reversed: bool },
+    /// Affine/anim-table terminated templates (RunStoredCallbackWhenAffine
+    /// AnimEnds / AnimSpriteOnMonPos) — fixed table durations.
+    Fixed { total: u32, age: u32 },
+    /// AnimFlatterConfetti: data[3] hits 31.
+    Confetti { count: u32 },
+    /// AnimParticleBurst: data[3] += 3 per frame, destroyed past 120 (41).
+    Burst,
+    /// AnimSimplePaletteBlend: invisible sprite destroyed by its step the
+    /// first frame it observes !gPaletteFade.active.
+    FadeBound,
+    /// AnimComplexPaletteBlend: args[1] frames between args[2] palette
+    /// toggles, then Step2 waits for the fade singleton to go idle.
+    ComplexBlend { wait: i32, blends: i32, delay: i32 },
+}
+
+impl SpriteMachine {
+    /// Runs one callback step; returns false when DestroyAnimSprite fired.
+    fn step(&mut self, fade_active: bool) -> bool {
+        match self {
+            SpriteMachine::Countdown { left } => {
+                if *left > 0 {
+                    *left -= 1;
+                    true
+                } else {
+                    false
+                }
+            }
+            SpriteMachine::Lunge { leg, left, reversed } => {
+                if *left > 0 {
+                    *left -= 1;
+                    true
+                } else if !*reversed {
+                    *reversed = true;
+                    *left = *leg;
+                    true
+                } else {
+                    false
+                }
+            }
+            SpriteMachine::Fixed { total, age } => {
+                *age += 1;
+                *age < *total
+            }
+            SpriteMachine::Confetti { count } => {
+                *count += 1;
+                *count < 31
+            }
+            SpriteMachine::Burst => false, // replaced by Fixed(41) at spawn
+            SpriteMachine::FadeBound => fade_active,
+            SpriteMachine::ComplexBlend { wait, blends, delay } => {
+                if *wait > 0 {
+                    *wait -= 1;
+                    true
+                } else if *blends > 0 {
+                    *blends -= 1;
+                    *wait = *delay;
+                    true
+                } else {
+                    // Step2: destroy once the fade singleton is idle.
+                    fade_active
+                }
+            }
+        }
     }
 }
 
@@ -170,6 +344,68 @@ impl ShakeMon {
     }
 }
 
+/// Visual-task machines.  `Fixed` covers args-derived counters whose whole
+/// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
+/// RotateMonSpriteToSide, TranslateMonElliptical, BlendMonInAndOut) plus the
+/// fallback default; `ColorCycle` drives the fade singleton per cycle.
+enum TaskMachine {
+    Shake(ShakeMon),
+    /// AnimTask_BlendColorCycle family: the init Begin(0→target) already
+    /// ran; `cycles_left` loop begins alternate initial/target, the last
+    /// one targeting 0 (tNumBlends == 1).
+    ColorCycle {
+        cycles_left: u32,
+        restore: bool,
+        initial: i32,
+        target: i32,
+        delay: i32,
+    },
+    Fixed { total: u32, age: u32 },
+}
+
+impl TaskMachine {
+    /// One task run; returns false when DestroyAnimVisualTask fired.
+    fn step(&mut self, fade: &mut Option<PaletteFade>) -> bool {
+        match self {
+            TaskMachine::Shake(shake) => shake.step(),
+            TaskMachine::Fixed { total, age } => {
+                *age += 1;
+                *age < *total
+            }
+            TaskMachine::ColorCycle {
+                cycles_left,
+                restore,
+                initial,
+                target,
+                delay,
+            } => {
+                if fade.as_ref().is_some_and(|f| f.active) {
+                    return true;
+                }
+                if *cycles_left == 0 {
+                    return false;
+                }
+                let (from, to) = if *restore {
+                    (*target, *initial)
+                } else {
+                    (*initial, *target)
+                };
+                let to = if *cycles_left == 1 { 0 } else { to };
+                *fade = Some(PaletteFade::new(*delay, from, to));
+                *restore = !*restore;
+                *cycles_left -= 1;
+                true
+            }
+        }
+    }
+}
+
+struct LiveTask {
+    machine: TaskMachine,
+    /// Counted lifetime estimate (observability; `Fixed` machines only).
+    lifetime: u32,
+}
+
 /// Sound-task model: emits its remaining events on schedule, then destroys
 /// itself (decrementing gAnimSoundTaskCount — what `waitsound`/`end` watch).
 struct SoundTask {
@@ -183,18 +419,6 @@ struct SoundTask {
 impl SoundTask {
     fn done(&self) -> bool {
         self.remaining == 0
-    }
-}
-
-struct LiveTask {
-    lifetime: u32,
-    age: u32,
-    shake: Option<ShakeMon>,
-}
-
-impl LiveTask {
-    fn done(&self) -> bool {
-        self.age >= self.lifetime
     }
 }
 
@@ -226,8 +450,10 @@ pub struct MoveAnim<'a> {
     target_is_player: bool,
     /// Most recent loadspritegfx tag (sprite colour keying).
     cur_tag: i32,
-    /// Duration calibration ratio (rom_net / plan, 1.0 when uncalibrated).
-    ratio: f32,
+    /// The gPaletteFade singleton; software blends bind to it.
+    palette_fade: Option<PaletteFade>,
+    /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
+    bg_fade: Option<BgFade>,
 
     pub frame: u32,
     pub sfx_log: Vec<SfxEvent>,
@@ -259,7 +485,8 @@ impl<'a> MoveAnim<'a> {
             attacker_is_player,
             target_is_player,
             cur_tag: 0,
-            ratio: db.calibration(move_name),
+            palette_fade: None,
+            bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
             fx_log: Vec::new(),
@@ -283,21 +510,19 @@ impl<'a> MoveAnim<'a> {
     pub fn mon_shake(&self) -> (i32, i32, i32, i32) {
         let mut out = (0, 0, 0, 0);
         for t in &self.visual_tasks {
-            if t.done() {
+            let TaskMachine::Shake(shake) = &t.machine else {
+                continue;
+            };
+            if !shake.on {
                 continue;
             }
-            if let Some(shake) = &t.shake {
-                if !shake.on {
-                    continue;
-                }
-                let to_player = (shake.side as i32 == ANIM_TARGET) == self.target_is_player;
-                if to_player {
-                    out.2 = shake.amp_x as i32;
-                    out.3 = shake.amp_y as i32;
-                } else {
-                    out.0 = shake.amp_x as i32;
-                    out.1 = shake.amp_y as i32;
-                }
+            let to_player = (shake.side as i32 == ANIM_TARGET) == self.target_is_player;
+            if to_player {
+                out.2 = shake.amp_x as i32;
+                out.3 = shake.amp_y as i32;
+            } else {
+                out.0 = shake.amp_x as i32;
+                out.1 = shake.amp_y as i32;
             }
         }
         out
@@ -314,7 +539,8 @@ impl<'a> MoveAnim<'a> {
         }
         self.frame += 1;
 
-        // Task/sprite callbacks run before the script callback this frame.
+        // Task/sprite callbacks run before the script callback this frame;
+        // the palette-fade singleton ticks once per frame.
         self.tick_tasks();
 
         match self.callback {
@@ -344,38 +570,46 @@ impl<'a> MoveAnim<'a> {
     }
 
     fn tick_tasks(&mut self) {
-        // ShakeMon steps (its init step already ran on the spawn frame).
+        // gPaletteFade singleton (UpdatePaletteFade, once per frame).
+        if let Some(f) = &mut self.palette_fade {
+            f.update();
+        }
+        let fade_active = self.palette_fade.as_ref().is_some_and(|f| f.active);
+
+        // Sprite callbacks: DestroyAnimSprite frees the visual-task count.
         let frame = self.frame;
-        for t in &mut self.visual_tasks {
-            let finished = t.done();
-            if let Some(shake) = &mut t.shake {
-                if !finished {
-                    let alive = shake.step();
-                    if !alive {
-                        t.age = t.lifetime; // DestroyAnimVisualTask
+        self.sprites.retain_mut(|s| {
+            let alive = s.machine.step(fade_active);
+            if alive {
+                s.age += 1;
+            }
+            alive
+        });
+
+        // Visual tasks: shake machines also emit their mirror polarity.
+        let mut shake_events: Vec<FxEvent> = Vec::new();
+        let mut fade = self.palette_fade.take();
+        self.visual_tasks.retain_mut(|t| {
+            let alive = t.machine.step(&mut fade);
+            if alive {
+                if let TaskMachine::Shake(shake) = &t.machine {
+                    if shake.on {
+                        shake_events.push(FxEvent {
+                            frame,
+                            kind: FxKind::ShakeMon {
+                                side: shake.side as u8,
+                                amp_x: shake.amp_x,
+                                amp_y: shake.amp_y,
+                                on: shake.on,
+                            },
+                        });
                     }
                 }
             }
-        }
-        for t in &self.visual_tasks {
-            if let Some(shake) = &t.shake {
-                if shake.on && !t.done() {
-                    self.fx_log.push(FxEvent {
-                        frame,
-                        kind: FxKind::ShakeMon {
-                            side: shake.side as u8,
-                            amp_x: shake.amp_x,
-                            amp_y: shake.amp_y,
-                            on: shake.on,
-                        },
-                    });
-                }
-            }
-        }
-        for t in &mut self.visual_tasks {
-            t.age += 1;
-        }
-        self.visual_tasks.retain(|t| !t.done());
+            alive
+        });
+        self.palette_fade = fade;
+        self.fx_log.extend(shake_events);
 
         // Sound tasks fire their scheduled events.
         let due: Vec<SfxEvent> = self
@@ -400,12 +634,6 @@ impl<'a> MoveAnim<'a> {
             .collect();
         self.sfx_log.extend(due);
         self.sound_tasks.retain(|st| !st.done());
-
-        // Sprites age out (DestroyAnimSprite at lifetime).
-        for s in &mut self.sprites {
-            s.age += 1;
-        }
-        self.sprites.retain(|s| !s.done());
     }
 
     // ----- command execution (one command per call) -----
@@ -430,13 +658,39 @@ impl<'a> MoveAnim<'a> {
             "createvisualtask" => self.cmd_createvisualtask(&cmd),
             "delay" => {
                 let n = cmd.arg(0);
-                let scaled = (n as f32 * self.ratio).round().max(1.0) as i32;
-                self.wait = if n == 0 { -1 } else { scaled };
+                self.wait = if n == 0 { -1 } else { n };
                 self.callback = Callback::WaitFrames;
                 self.pc += 1;
             }
-            "waitforvisualfinish" | "waitbgfadeout" | "waitbgfadein" => {
+            "waitforvisualfinish" => {
                 if self.visual_tasks.is_empty() && self.sprites.is_empty() {
+                    self.pc += 1;
+                    self.wait = 0;
+                } else {
+                    self.wait = 1;
+                }
+            }
+            "waitbgfadeout" => {
+                let done = match &self.bg_fade {
+                    Some(b) => self.frame >= b.out_done,
+                    None => true, // no fade running (post-completion edge)
+                };
+                if done {
+                    self.pc += 1;
+                    self.wait = 0;
+                } else {
+                    self.wait = 1;
+                }
+            }
+            "waitbgfadein" => {
+                let done = match &self.bg_fade {
+                    Some(b) => self.frame >= b.in_done,
+                    None => true,
+                };
+                if done {
+                    if self.bg_fade.is_some() {
+                        self.bg_fade = None;
+                    }
                     self.pc += 1;
                     self.wait = 0;
                 } else {
@@ -599,20 +853,21 @@ impl<'a> MoveAnim<'a> {
                 self.fx(FxKind::BlendOff);
                 self.pc += 1;
             }
-            "fadetobg" => {
-                self.fx(FxKind::FadeToBg(cmd.arg(0)));
-                self.spawn_bg_fade();
-                self.pc += 1;
-            }
-            "fadetobgfromset" => {
-                // Single battles take the opponent-side bg (arg 0).
-                self.fx(FxKind::FadeToBg(cmd.arg(0)));
-                self.spawn_bg_fade();
-                self.pc += 1;
-            }
-            "restorebg" => {
-                self.fx(FxKind::RestoreBg);
-                self.spawn_bg_fade();
+            "fadetobg" | "fadetobgfromset" | "restorebg" => {
+                if cmd.op() == "restorebg" {
+                    self.fx(FxKind::RestoreBg);
+                } else {
+                    self.fx(FxKind::FadeToBg(cmd.arg(0)));
+                }
+                // Task_FadeToBg: 16-unit hardware fade out, the bg swap,
+                // 16-unit fade back (1 unit per frame + finishing/state
+                // frames; single battles take the opponent-side bg for
+                // fadetobgfromset).
+                let t = self.frame;
+                self.bg_fade = Some(BgFade {
+                    out_done: t + 18,
+                    in_done: t + 36,
+                });
                 self.pc += 1;
             }
             "changebg" => {
@@ -654,14 +909,6 @@ impl<'a> MoveAnim<'a> {
         }
     }
 
-    fn spawn_bg_fade(&mut self) {
-        self.visual_tasks.push(LiveTask {
-            lifetime: BG_FADE_LIFETIME,
-            age: 0,
-            shake: None,
-        });
-    }
-
     fn fx(&mut self, kind: FxKind) {
         self.fx_log.push(FxEvent {
             frame: self.frame,
@@ -680,15 +927,18 @@ impl<'a> MoveAnim<'a> {
 
     fn cmd_createsprite(&mut self, cmd: &AnimCmd) {
         let template = cmd.args()[0].sym().unwrap_or("").to_string();
-        let flags = cmd.arg(1);
-        let argv: Vec<i32> = cmd.args()[3..].iter().map(|o| o.num()).collect();
-        let side = if flags & ANIMSPRITE_IS_TARGET != 0 {
+        // Stream layout (asm/macros/battle_anim_script.inc):
+        // [op, template, anim_battler, subpriority_offset, a0, a1, ...] —
+        // the ROM flags byte merges anim_battler|subpriority, so the side
+        // is operand 1 (0 = attacker, 1 = target) and gBattleAnimArgs
+        // start at operand 3.
+        let side = if cmd.arg(1) != 0 {
             ANIM_TARGET
         } else {
             ANIM_ATTACKER
         };
+        let argv: Vec<i32> = cmd.args()[3..].iter().map(|o| o.num()).collect();
         let kind = sprite_kind(&template);
-        let lifetime = sprite_lifetime(&template);
         // AnimHitSplatBasic & friends: args[2] selects the anchor (0 =
         // attacker, else target); args[3] picks the affine variant.
         let anchor_override = match kind {
@@ -698,6 +948,14 @@ impl<'a> MoveAnim<'a> {
                 _ => None,
             },
             _ => None,
+        };
+        let machine = self.sprite_machine(&template, &argv);
+        // Counted lifetime: machines that know their length report it
+        // (observability; the machine decides destruction).
+        let lifetime = match &machine {
+            SpriteMachine::Fixed { total, .. } => *total,
+            SpriteMachine::Confetti { .. } => 31,
+            _ => 0,
         };
         self.sprites.push(AnimSprite {
             template,
@@ -709,6 +967,7 @@ impl<'a> MoveAnim<'a> {
             tag: self.cur_tag,
             age: 0,
             lifetime,
+            machine,
         });
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.
@@ -718,10 +977,103 @@ impl<'a> MoveAnim<'a> {
         self.pc += 1;
     }
 
+    /// Sprite destroy-decision machine by decomp template callback, driven
+    /// by the spawn argv (gBattleAnimArgs).  Unported templates fall back
+    /// to the declared default lifetimes by kind.
+    fn sprite_machine(&mut self, template: &str, argv: &[i32]) -> SpriteMachine {
+        let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        match template {
+            // Affine-anims_HitSplat (8 delay units, all variants).
+            "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" => {
+                SpriteMachine::Fixed { total: 8, age: 0 }
+            }
+            // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
+            "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
+            // AnimSimplePaletteBlend: bound to the fade singleton.
+            "gSimplePaletteBlendSpriteTemplate" => {
+                if self.palette_fade.is_none() {
+                    // BeginNormalPaletteFade (returns FALSE when busy —
+                    // the sprite then binds to the ongoing fade).
+                    self.palette_fade = Some(PaletteFade::new(arg(1), arg(2), arg(3)));
+                }
+                SpriteMachine::FadeBound
+            }
+            // AnimComplexPaletteBlend: delay/numBlends toggle machine.
+            "gComplexPaletteBlendSpriteTemplate" => SpriteMachine::ComplexBlend {
+                wait: arg(1),
+                blends: arg(2),
+                delay: arg(1),
+            },
+            // AnimFlatterConfetti_Step: destroyed at data[3] == 31.
+            "gFlatterConfettiSpriteTemplate" => SpriteMachine::Confetti { count: 0 },
+            // WaitAnimForDuration family (data[0] = args[2]).
+            "gFistFootSpriteTemplate" | "gElectricitySpriteTemplate" => {
+                SpriteMachine::Countdown { left: arg(2) }
+            }
+            // StartAnimLinearTranslation family (data[0] = args[2], first
+            // step chained on the spawn frame).
+            "gSandAttackDirtSpriteTemplate"
+            | "gMudSlapMudSpriteTemplate"
+            | "gTealAlertSpriteTemplate"
+            | "gWeatherBallDownSpriteTemplate" => {
+                let mut m = SpriteMachine::Countdown { left: arg(2) };
+                m.step(false); // the immediate sprite->callback(sprite) call
+                m
+            }
+            // AnimBlackSmoke_Step (data[1] = args[4]).
+            "gBlackSmokeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
+            // TranslateSpriteLinearFixedPoint / ByIdFixedPoint (args[4]).
+            "gFireSpreadSpriteTemplate" | "gSlideMonToOffsetSpriteTemplate" => {
+                SpriteMachine::Countdown { left: arg(4) }
+            }
+            // SlideMonToOriginalPos_Step (data[0] = args[2]).
+            "gSlideMonToOriginalPosSpriteTemplate" => {
+                SpriteMachine::Countdown { left: arg(2) }
+            }
+            // DoHorizontalLunge/DoVerticalDip (args[0] per leg).
+            "gHorizontalLungeSpriteTemplate" | "gVerticalDipSpriteTemplate" => {
+                let leg = arg(0);
+                SpriteMachine::Lunge { leg, left: leg, reversed: false }
+            }
+            // AnimParticleBurst: data[3] += 3/frame, destroyed past 120.
+            "gRedHeartBurstSpriteTemplate" => SpriteMachine::Fixed { total: 41, age: 0 },
+            // AnimSpriteOnMonPos users: destroyed when their anim table
+            // ends (durations summed from the decomp ANIMCMD_FRAME delays).
+            "gHealingBlueStarSpriteTemplate" => SpriteMachine::Fixed { total: 22, age: 0 },
+            "gExplosionSpriteTemplate" | "gScratchSpriteTemplate" | "gToxicBubbleSpriteTemplate" => {
+                SpriteMachine::Fixed { total: 21, age: 0 }
+            }
+            "gOctazookaSmokeSpriteTemplate" => SpriteMachine::Fixed { total: 16, age: 0 },
+            "gBellSpriteTemplate" => SpriteMachine::Fixed { total: 106, age: 0 },
+            "gOpeningEyeSpriteTemplate" => SpriteMachine::Fixed { total: 89, age: 0 },
+            "gEclipsingOrbSpriteTemplate" => SpriteMachine::Fixed { total: 43, age: 0 },
+            // Affine-terminated templates (durations summed from the decomp
+            // AFFINEANIMCMD_FRAME delays, +1 for the end-observing step).
+            "gIceCrystalHitLargeSpriteTemplate" | "gIceCrystalHitSmallSpriteTemplate"
+            | "gAngerMarkSpriteTemplate" => SpriteMachine::Fixed { total: 17, age: 0 },
+            "gPoisonBubbleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            "gLusterPurgeCircleSpriteTemplate" | "gPsychUpSpiralSpriteTemplate" => {
+                SpriteMachine::Fixed { total: 121, age: 0 }
+            }
+            // ThinRing*AffineAnim (30-unit legs, END_ALT(1) double play).
+            "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" => {
+                SpriteMachine::Fixed { total: 61, age: 0 }
+            }
+            other => {
+                let _ = other;
+                SpriteMachine::Fixed {
+                    total: sprite_lifetime(template),
+                    age: 0,
+                }
+            }
+        }
+    }
+
     fn cmd_createvisualtask(&mut self, cmd: &AnimCmd) {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
-        if name.starts_with("AnimTask_ShakeMon")
+        let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        let task = if name.starts_with("AnimTask_ShakeMon")
             || name == "AnimTask_HorizontalShake"
             || name == "AnimTask_ShakeMonInPlace"
         {
@@ -739,24 +1091,87 @@ impl<'a> MoveAnim<'a> {
                     on: shake.on,
                 },
             });
-            self.visual_tasks.push(LiveTask {
-                lifetime: 1 + shake.repeats.max(0) as u32 * (shake.interval.max(0) as u32 + 1),
-                age: 0,
-                shake: Some(shake),
-            });
-        } else if name.starts_with("AnimTask_Blend") || name == "AnimTask_BlendColorCycle" {
-            self.visual_tasks.push(LiveTask {
-                lifetime: BLEND_LIFETIME,
-                age: 0,
-                shake: None,
-            });
+            let lifetime = 1 + shake.repeats.max(0) as u32 * (shake.interval.max(0) as u32 + 1);
+            (TaskMachine::Shake(shake), lifetime)
+        } else if name.starts_with("AnimTask_BlendColorCycle") {
+            // Init ran Begin(0→target) and set tRestoreBlend; the loop
+            // begins the remaining cycles, the last one targeting 0.
+            let cycles = arg(2).max(0) as u32;
+            if self.palette_fade.as_ref().is_none_or(|f| !f.active) {
+                self.palette_fade = Some(PaletteFade::new(arg(1), 0, arg(4)));
+            }
+            (
+                TaskMachine::ColorCycle {
+                    cycles_left: cycles.saturating_sub(1),
+                    restore: true,
+                    initial: arg(3),
+                    target: arg(4),
+                    delay: arg(1),
+                },
+                0,
+            )
+        } else if name == "AnimTask_BlendBattleAnimPal" {
+            // AnimTask_BlendSpriteColor_Step2: one blendY step per
+            // delay+1 frames (first step chained at init), destroyed on
+            // the step finding y == target: a1 + |a3−a2|×(a1+1).
+            let delay = arg(1).max(0) as u32;
+            let steps = (arg(3) - arg(2)).abs().max(0) as u32;
+            (TaskMachine::Fixed { total: arg(1).max(0) as u32 + steps * (delay + 1), age: 0 }, steps * (delay + 1))
+        } else if name == "AnimTask_ScaleMonAndRestore" {
+            // data[2] steps down, reversed, data[2] steps up, destroyed.
+            let steps = arg(2).max(0) as u32;
+            (TaskMachine::Fixed { total: 2 * steps + 1, age: 0 }, 2 * steps + 1)
+        } else if name == "AnimTask_SwayMon" {
+            // Half-period = 0x8000 sine-index units per toggle at speed
+            // args[2] (8.8); destroyed after args[3] toggles.
+            let speed = arg(2).max(1);
+            let cycles = arg(3).max(0) as u32;
+            let total = (cycles as i64 * 32768 / speed as i64) as u32 + 1;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_RotateMonSpriteToSide" {
+            // args[0] frames per leg; mode args[3] == 2 plays it twice.
+            let legs = if arg(3) == 2 { 2 } else { 1 };
+            let total = arg(0).max(0) as u32 * legs + 1;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name.starts_with("AnimTask_TranslateMonElliptical") {
+            // Angle += 2^min(args[4],5) per frame; a wrap per lap; destroyed
+            // after args[3] laps (init step counts as the first).
+            let period = 1u32 << arg(4).clamp(0, 5) as u32;
+            let laps = arg(3).max(0) as u32;
+            let total = laps * (256 / period).max(1);
+            (TaskMachine::Fixed { total: total.saturating_sub(1), age: 0 }, total)
+        } else if name == "AnimTask_BlendMonInAndOut" {
+            // Blend up args[2] steps then down, each step delay args[3]+1
+            // frames, args[4] repetitions.
+            let reps = arg(4).max(0) as u32;
+            let steps = arg(2).max(0) as u32;
+            let per = arg(3).max(0) as u32 + 1;
+            let total = 2 * steps * per * reps + 1;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_SetPsychicBackground"
+            || name == "AnimTask_StartSlidingBg"
+            || name == "AnimTask_IsTargetPlayerSide"
+            || name == "AnimTask_IsContest"
+        {
+            // Self-destroying helpers: the init decrements the visual-task
+            // count again, so they never block waitforvisualfinish/end.
+            // Nothing is queued — gAnimVisualTaskCount nets to zero on the
+            // spawn frame.
+            self.pc += 1;
+            return;
         } else {
-            self.visual_tasks.push(LiveTask {
-                lifetime: DEFAULT_SPRITE_LIFETIME,
-                age: 0,
-                shake: None,
-            });
-        }
+            (
+                TaskMachine::Fixed {
+                    total: DEFAULT_SPRITE_LIFETIME,
+                    age: 0,
+                },
+                DEFAULT_SPRITE_LIFETIME,
+            )
+        };
+        self.visual_tasks.push(LiveTask {
+            machine: task.0,
+            lifetime: task.1,
+        });
         self.pc += 1;
     }
 
@@ -961,6 +1376,85 @@ mod tests {
         let (frames, sfx) = run(&mut a, 100);
         assert_eq!(sfx, vec![(9, 100, 63)], "splat spawned at 1, gone at 9");
         assert_eq!(frames, 9);
+    }
+
+    #[test]
+    fn simple_palette_blend_lives_while_fade_active() {
+        // AnimSimplePaletteBlend (delay 0, blend 0 -> 8): the fade singleton
+        // clears after 2*(8/2)+7 = 15 updates; the binding sprite dies on
+        // its first step afterwards.
+        let d = db(
+            r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,0,0,0,8,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 100);
+        assert_eq!(sfx[0].0, 15, "fade 0→8 clears after 15 updates, dead at 15");
+        assert_eq!(frames, 15);
+    }
+
+    #[test]
+    fn bg_fade_does_not_block_visual_finish_but_blocks_waitbg() {
+        // Task_FadeToBg is outside gAnimVisualTaskCount: waitforvisualfinish
+        // passes immediately; waitbgfadeout holds until the out-leg (T+18).
+        let d = db(
+            r#"{"E":[["fadetobg",3],["waitforvisualfinish"],["playsewithpan",10,63],["waitbgfadeout"],["playsewithpan",11,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx[0].0, 1, "fadetobg does not block waitforvisualfinish");
+        assert_eq!(sfx[1].0, 19, "waitbgfadeout passes when state hits 2 (T+18)");
+        assert_eq!(frames, 19);
+    }
+
+    #[test]
+    fn lunge_sprite_lives_two_legs() {
+        // DoHorizontalLunge(args[0]=8): 8 frames out, reversed, 8 back,
+        // destroyed on the following step -> poll clears at T+18.
+        let d = db(
+            r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,0,8,2,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx[0].0, 19, "2*8+2 = 18 frames, free at 19");
+        assert_eq!(frames, 19);
+    }
+
+    #[test]
+    fn fist_foot_counts_args2() {
+        // AnimBasicFistOrFoot: WaitAnimForDuration(data[0]=args[2]=10) ->
+        // destroyed on the step finding the counter 0 (T+11).
+        let d = db(
+            r#"{"E":[["createsprite","gFistFootSpriteTemplate",0,2,0,0,10,1,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx[0].0, 12);
+        assert_eq!(frames, 12);
+    }
+
+    #[test]
+    fn blend_battle_anim_pal_is_args_driven() {
+        // delay args[1]=0, start args[2]=0, target args[3]=4: destroyed on
+        // the step finding y == 4 (|4-0| frames after the init step).
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,1,0,0,4,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 200);
+        assert_eq!(sfx[0].0, 5);
+        assert_eq!(frames, 5);
+    }
+
+    #[test]
+    fn instant_tasks_never_block() {
+        // SetPsychicBackground decrements gAnimVisualTaskCount in its init.
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_SetPsychicBackground",2],["playsewithpan",100,63],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 100);
+        assert_eq!(sfx, vec![(1, 100, 63)], "the task is gone the same frame");
+        assert_eq!(frames, 1);
     }
 
     #[test]
