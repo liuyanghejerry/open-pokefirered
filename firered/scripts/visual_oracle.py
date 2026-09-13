@@ -578,7 +578,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(10)
             g.tap("a")               # fast-forward the typed greeting
             g.step(10)
-            g.tap("a")               # intro -> menu (the ROM's settled frame)
+            g.tap("a")               # page the greeting -> the send-out runs
+            # The send-out (docs/regression-m420): "Go! CHARMANDER!" goes up and
+            # the ROM's battle script owns the next 147 frames — trainer slide
+            # out, ball, burst, materialise, fade. Presses are ignored until it
+            # is done, so the drive walks the clock out and only then opens the
+            # menu (a tap spends 13 frames, the first of them starting it).
+            g.step(135)
+            g.tap("a")               # send-out -> menu (the ROM's settled frame)
             # The battle-start party tray fades out when the intro clears
             # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
             # the player's side starts bouncing (DoBounceEffect from the action

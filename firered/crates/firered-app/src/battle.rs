@@ -414,6 +414,30 @@ const TYPED_FRAMES_PER_CHAR: u32 = 4;
 /// The hide's blend runs 16 steps of two frames (BattleStart_1).
 const TRAY_FADE_FRAMES: u32 = 32;
 
+/// The send-out's timeline (frames since the "Go! <mon>!" box went up), read
+/// off the ROM's own frames one frame at a time (docs/regression-m420):
+/// the trainer's back picture slides out at 2 px a frame (gone by 32), the
+/// ball leaves his hand and accelerates down onto the mon's spot, the burst
+/// whitens the field for six frames, the mon materialises — a pink silhouette
+/// that blends into its own colours over ten frames — and the intro fades to
+/// the dark stage one step every six frames.
+const SEND_OUT_TRAINER_OUT: u32 = 32;
+const SEND_OUT_BALL_START: u32 = 33;
+const SEND_OUT_BALL_END: u32 = 74;
+const SEND_OUT_FLASH: u32 = 81;
+const SEND_OUT_FLASH_LEN: u32 = 6;
+const SEND_OUT_MATERIALIZE: u32 = 91;
+const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
+const SEND_OUT_DARK_START: u32 = 117;
+const SEND_OUT_DARK_STEP: u32 = 6;
+const SEND_OUT_DARK_STEPS: u32 = 5;
+/// The timeline is done: the next press opens the action menu.
+pub(crate) const SEND_OUT_LEN: u32 = 147;
+
+/// The silhouette colour the mon blends out of (the ROM's frames read
+/// (255,173,206) at the start of the materialise).
+const SEND_OUT_PINK: (u8, u8, u8) = (255, 173, 206);
+
 impl PartyTray {
     fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
         Self { t: 0, hide_at: None, player, enemy }
@@ -634,6 +658,10 @@ pub struct Battle {
     /// (DoBounceEffect BOUNCE_HEALTHBOX/BOUNCE_MON from HandleInputChooseAction);
     /// None while the player's side is not bouncing.
     pub bounce_t: Option<u32>,
+    /// The intro's send-out clock: None until the greeting is dismissed, then
+    /// SEND_OUT_LEN frames of trainer slide-out / ball / flash / materialise /
+    /// fade (docs/regression-m420). The phase stays `Intro` throughout.
+    pub sendout_t: Option<u32>,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
@@ -1049,6 +1077,7 @@ impl Battle {
             intro_frame: 0,
             box_entry: None,
             bounce_t: None,
+            sendout_t: None,
             frame: 0,
             hit_anim: None,
             dash_anim: None,
@@ -1448,6 +1477,16 @@ impl Battle {
         if let Some(t) = &mut self.box_entry {
             *t = (*t + 1).min(24);
         }
+        // The send-out clock: the healthboxes start sliding in with the
+        // materialise (the ROM's frames have the box's top edge arrive mid
+        // blend, docs/regression-m420), everything else is read off `t` by the
+        // drawing code.
+        if let Some(t) = &mut self.sendout_t {
+            *t += 1;
+            if *t == SEND_OUT_MATERIALIZE {
+                self.box_entry = Some(0);
+            }
+        }
         // The player's-side bounce runs while a menu is up (the ROM stops it
         // with EndBounceEffect when the action is committed).
         if self.bounce_t.is_some()
@@ -1514,13 +1553,39 @@ impl Battle {
                         self.typed_frames = self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR;
                         return;
                     }
-                    // The last intro box closes as the mons are sent out, which
-                    // is when the ROM hides the tray (HidePartyStatusSummary)
-                    // and slides the healthboxes in (StartHealthboxSlideIn).
-                    if let Some(tray) = &mut self.party_tray {
-                        tray.hide();
+                    // A Safari Zone battle never sends a mon out (its battler
+                    // data is zeroed, BattleIntroDrawTrainersOrMonsSprites), so
+                    // the intro closes the moment the greeting is paged.
+                    if self.safari {
+                        if let Some(tray) = &mut self.party_tray {
+                            tray.hide();
+                        }
+                        self.box_entry = Some(0);
+                        self.bounce_t = Some(0);
+                        self.prompt();
+                        self.apply_intimidate();
+                        self.phase = BattlePhase::Menu;
+                        return;
                     }
-                    self.box_entry = Some(0);
+                    // Paging the greeting sends the mon out: "Go! <mon>!" goes
+                    // up and the send-out timeline runs under it (the ROM's own
+                    // frames, docs/regression-m420). The tray leaves with the
+                    // throw (HidePartyStatusSummary).
+                    if self.sendout_t.is_none() {
+                        if let Some(tray) = &mut self.party_tray {
+                            tray.hide();
+                        }
+                        self.message = vec![format!("Go! {}!", self.player.species), String::new()];
+                        self.typing = true;
+                        self.typed_frames = 0;
+                        self.sendout_t = Some(0);
+                        return;
+                    }
+                    // The timeline has to finish before the menu can open — the
+                    // ROM's battle script owns those frames, not the player.
+                    if self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
+                        return;
+                    }
                     // The action menu's input handler starts the bounce
                     // (HandleInputChooseAction).
                     self.bounce_t = Some(0);
@@ -6872,6 +6937,29 @@ impl Battle {
             }
         }
 
+        // The send-out's burst: six frames of white wash over everything above
+        // the message box. The ROM's frames keep the arena's frame colour
+        // (the green border reads (33,57,0) through the flash), so that one
+        // colour is left alone — it is the terrain art's own corner pixel.
+        if let Some(t) = self.sendout_t {
+            if (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t) {
+                let key = terrain.image().map(|img| {
+                    (img.pixels[0], img.pixels[1], img.pixels[2])
+                });
+                for y in 0..112u32 {
+                    for x in 0..SCREEN_W as u32 {
+                        let is_frame = key.is_some_and(|(r, g, b)| {
+                            fb.get_pixel(x, y)
+                                .is_some_and(|c| c.r == r && c.g == g && c.b == b)
+                        });
+                        if !is_frame {
+                            fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
+                        }
+                    }
+                }
+            }
+        }
+
         // Attacker dash: the attacking panel lunges toward the other side
         // for the first half of the animation, then returns.
         let (enemy_dash_x, player_dash_x) = match self.dash_anim {
@@ -7043,13 +7131,26 @@ impl Battle {
         // The player's side shows the trainer back picture until the send-out
         // replaces it with the mon's back sprite (PlayerHandleDrawTrainerPic:
         // the sprite slides in from x2 = 240 at 2 px per frame,
-        // SpriteCB_TrainerSlideIn). A Safari Zone battle never sends a mon
-        // (its battler data is zeroed, BattleIntroDrawTrainersOrMonsSprites),
-        // so the picture stays for the whole battle.
-        let show_back_pic = self.safari || matches!(self.phase, BattlePhase::Intro);
+        // SpriteCB_TrainerSlideIn; SpriteCB_TrainerSlideOut walks it back out
+        // at the same speed once the ball is thrown, docs/regression-m420). A
+        // Safari Zone battle never sends a mon (its battler data is zeroed,
+        // BattleIntroDrawTrainersOrMonsSprites), so the picture stays for the
+        // whole battle.
+        let sendout = self.sendout_t;
+        let mon_out = !self.safari
+            && match sendout {
+                Some(t) => t >= SEND_OUT_MATERIALIZE,
+                None => !matches!(self.phase, BattlePhase::Intro),
+            };
+        let show_back_pic =
+            self.safari || (matches!(self.phase, BattlePhase::Intro) && !mon_out);
         if show_back_pic {
             if let Some(pic) = firered_data::battle_bg::trainer_back_pic("red") {
-                let x2 = (240 - 2 * self.frame as i32).max(0);
+                let x2 = match sendout {
+                    // Sliding out: 2 px a frame off the left edge.
+                    Some(t) => -(2 * t.min(SEND_OUT_TRAINER_OUT) as i32),
+                    None => (240 - 2 * self.frame as i32).max(0),
+                };
                 blit_rgba(
                     fb,
                     pic,
@@ -7060,17 +7161,26 @@ impl Battle {
                 );
             }
         }
-        let shiny_back = if show_back_pic {
+        let shiny_back = if !mon_out {
             None
         } else {
             self.player_shiny.as_ref().map(|(_, px)| px.as_slice())
         };
-        let back = if self.player.shiny && !show_back_pic {
+        let back = if self.player.shiny && mon_out {
             shiny_back.or_else(|| icons.back_for(&self.player.species, self.player.personality))
-        } else if show_back_pic {
+        } else if !mon_out {
             None
         } else {
             icons.back_for(&self.player.species, self.player.personality)
+        };
+        // While the mon materialises the ROM blends it out of a pink
+        // silhouette (docs/regression-m420): alpha 0 is the silhouette, 16 is
+        // the art's own colours.
+        let materialize = match sendout {
+            Some(t) if t >= SEND_OUT_MATERIALIZE => Some(
+                ((t - SEND_OUT_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
+            ),
+            _ => None,
         };
         let player_bob = self.bounce_off(true);
         if let Some(back) = back {
@@ -7079,10 +7189,14 @@ impl Battle {
                     let i = ((y as usize) * 64 + x as usize) * 4;
                     let px = &back[i..i + 4];
                     if px[3] != 0 {
+                        let c = match materialize {
+                            Some(a) => mix_silhouette(px, a),
+                            None => Rgba::new(px[0], px[1], px[2], 255),
+                        };
                         fb.set_pixel(
                             (player_ox + x - player_dash_x) as u32,
                             (player_oy + y + player_bob) as u32,
-                            Rgba::new(px[0], px[1], px[2], 255),
+                            c,
                         );
                     }
                 }
@@ -7110,6 +7224,24 @@ impl Battle {
             let f = ba.frame();
             if let Some((bx, by)) = f.ball {
                 crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
+            }
+        }
+        // The send-out's ball: thrown from the trainer's raised hand (60, 60)
+        // down onto the mon's spot (68, 111), the fall accelerating — the
+        // ROM's own centres, docs/regression-m420.
+        if let Some(t) = self.sendout_t {
+            if (SEND_OUT_BALL_START..SEND_OUT_BALL_END).contains(&t) {
+                let p = (t - SEND_OUT_BALL_START) as f32
+                    / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
+                let bx = 60.0 + 8.0 * p;
+                let by = 60.0 + 51.0 * p * p;
+                crate::ball_anim::draw_ball_sprite(
+                    fb,
+                    bx as i32,
+                    by as i32,
+                    crate::ball_anim::BallKind::Poke,
+                    false,
+                );
             }
         }
 
@@ -7583,7 +7715,49 @@ impl Battle {
             }
             draw_text(fb, 20, 100, "B:back", Rgba::rgb(0x80, 0x80, 0x80));
         }
+
+        // The intro's fade to the dark stage (docs/regression-m420): one step
+        // every six frames from SEND_OUT_DARK_START, four steps of 1/7 each —
+        // the ROM's field colour reads (33,57,0) -> (24,49,0) -> (24,41,0) ->
+        // (16,33,0) -> (16,24,0) and then holds. The menu's own frame is
+        // bright again, so the wash only runs while the send-out is up.
+        if matches!(self.phase, BattlePhase::Intro) {
+            if let Some(t) = self.sendout_t.filter(|t| *t >= SEND_OUT_DARK_START) {
+                let step = ((t - SEND_OUT_DARK_START) / SEND_OUT_DARK_STEP)
+                    .min(SEND_OUT_DARK_STEPS);
+                if step > 0 {
+                    for y in 0..SCREEN_H as u32 {
+                        for x in 0..SCREEN_W as u32 {
+                            if let Some(c) = fb.get_pixel(x, y) {
+                                let f = |v: u8| {
+                                    ((v as u32 * (7 - step)) / 7) as u8
+                                };
+                                fb.set_pixel(
+                                    x,
+                                    y,
+                                    Rgba::new(f(c.r), f(c.g), f(c.b), 255),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+
+/// Blend one mon pixel out of the send-out's pink silhouette: `a` runs 0
+/// (fully the silhouette colour) to 16 (the art's own colours).
+fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
+    let mix = |art: u8, pink: u8| {
+        ((art as u32 * a + pink as u32 * (16 - a)) / 16) as u8
+    };
+    Rgba::new(
+        mix(px[0], SEND_OUT_PINK.0),
+        mix(px[1], SEND_OUT_PINK.1),
+        mix(px[2], SEND_OUT_PINK.2),
+        255,
+    )
 }
 
 /// Blit an RGBA sheet (transparent pixels skipped) at (x, y), clipped to the
@@ -9768,9 +9942,12 @@ mod tests {
         // The intro has a lead-in (the trainer pictures slide in for 120
         // frames) before the greeting and the tray appear; an A press skips
         // it, the next fast-forwards the typed text and the one after pages
-        // the box away.
+        // the box away into the send-out ("Go! <mon>!", SEND_OUT_LEN frames
+        // the ROM's battle script owns — presses are ignored until it is
+        // done). Each pass runs a frame, so the loop bound covers the
+        // timeline plus the presses.
         let mut a = InputState::new();
-        for _ in 0..6 {
+        for _ in 0..(SEND_OUT_LEN as usize + 40) {
             if matches!(b.phase, BattlePhase::Menu) {
                 break;
             }
@@ -9782,6 +9959,17 @@ mod tests {
         assert!(matches!(b.phase, BattlePhase::Menu), "the action menu came up");
         let mut idle = InputState::new();
         for _ in 0..24 {
+            idle.begin_frame();
+            b.update(d, c, &idle);
+        }
+    }
+
+    /// Step the intro's send-out out. The ROM's battle script owns its frames
+    /// (presses are ignored), so tests that only care about the state behind it
+    /// advance the clock instead of pressing.
+    fn skip_sendout(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
+        let mut idle = InputState::new();
+        while b.sendout_t.is_some_and(|t| t < SEND_OUT_LEN) {
             idle.begin_frame();
             b.update(d, c, &idle);
         }
@@ -14460,7 +14648,7 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        assert!(matches!(b.phase, BattlePhase::Menu), "the intro message cleared");
+        assert!(b.sendout_t.is_some(), "the intro message cleared into the send-out");
         let a = b.party_tray.as_ref().unwrap().alpha();
         assert_eq!(a, 1.0, "the fade starts at full alpha");
         idle.begin_frame();
@@ -14508,6 +14696,12 @@ mod tests {
             b.update(&d, &c, &a);
             a.release(GbButton::A);
         }
+        assert!(matches!(b.phase, BattlePhase::Intro), "still in the intro");
+        // The send-out owns its frames; a press only lands once it is done.
+        skip_sendout(&mut b, &d, &c);
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
         assert!(matches!(b.phase, BattlePhase::Menu), "the action menu came up");
         assert_eq!(b.bounce_t, Some(0), "the action menu starts the bounce");
         // First frame: the mon's index 192 is -1 (y2 0), the box's 128 is 0 (y2 1).
@@ -14615,12 +14809,13 @@ mod tests {
             b.update(&d, &c, &idle);
         }
 
-        // Clearing the intro sends the mon out; the picture goes away.
+        // Clearing the intro sends the mon out; the picture slides away with
+        // the throw (SEND_OUT_TRAINER_OUT frames, docs/regression-m420).
         let mut a = InputState::new();
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        for _ in 0..24 {
+        for _ in 0..(SEND_OUT_TRAINER_OUT + 2) {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }
@@ -14760,6 +14955,14 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
+        assert!(b.sendout_t.is_some(), "the second A sends the mon out");
+        a.release(GbButton::A);
+        // The slide starts with the materialise (docs/regression-m420): the
+        // send-out's timeline runs, then the box enters.
+        for _ in 0..SEND_OUT_MATERIALIZE {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
         assert_eq!(b.box_slide_dx(true), -115, "the foe's box enters from the left");
         assert_eq!(b.box_slide_dx(false), 115, "the player's from the right");
         idle.begin_frame();
