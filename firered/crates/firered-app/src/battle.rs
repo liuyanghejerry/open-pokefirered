@@ -6695,6 +6695,10 @@ impl Battle {
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
         draw_text_small(fb, 20, 17, &foe_label, ink, ink_shadow);
+        if let Some(code) = gender_symbol(&self.enemy) {
+            let w = firered_data::SmallFont::text_width(&foe_label);
+            draw_glyph_small(fb, 20 + w, 17, code, ink, ink_shadow);
+        }
         // Level: the ROM prints "{LV_2}" + digits into a three-digit field at
         // window x = 5*(3-digits) (UpdateLvlInHealthbox, battle_interface.c:
         // 763-770); the field's slot is art 64..88 -> screen 76..100, and the
@@ -6766,6 +6770,10 @@ impl Battle {
             // Nickname slot 142..198 (ink rows 77..85), level digits after the
             // baked "Lv" at 198..222.
             draw_text_small(fb, 142, 76, &self.player.species, ink, ink_shadow);
+            if let Some(code) = gender_symbol(&self.player) {
+                let w = firered_data::SmallFont::text_width(&self.player.species);
+                draw_glyph_small(fb, 142 + w, 76, code, ink, ink_shadow);
+            }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
             let lv = format!("Lv{}", self.player.level);
             draw_text_small(fb, 198 + 5 * (3 - lv.len() as i32), 76, &lv, ink, ink_shadow);
@@ -6800,7 +6808,7 @@ impl Battle {
                 if next > base {
                     let frac = (self.player.exp.saturating_sub(base)) as f32 / (next - base) as f32;
                     let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
-                    draw_exp_bar(fb, 158, 104, 64, filled);
+                    draw_exp_bar(fb, 158, 105, 64, filled);
                 }
             }
         }
@@ -6949,6 +6957,52 @@ pub(crate) fn draw_panel(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, f
 
 pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba) {
     draw_text_shadow(fb, x, y, s, ink, Rgba::rgb(0x58, 0x58, 0x58));
+}
+
+/// Draw one `FONT_SMALL` glyph by char code (the gender symbols are codes
+/// 0xB5/0xB6 — CHAR_MALE / CHAR_FEMALE in include/characters.h).
+pub(crate) fn draw_glyph_small(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    code: u16,
+    ink: Rgba,
+    shadow: Rgba,
+) {
+    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    for gy in 0..SMALL_GLYPH_H {
+        for gx in 0..SMALL_GLYPH_W {
+            let c = match SmallFont::shade(code, gx, gy) {
+                1 => ink,
+                2 => shadow,
+                _ => continue,
+            };
+            let px = x + gx as i32;
+            let py = y + gy as i32;
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
+/// The healthbox nickname's gender symbol: `CHAR_MALE` 0xB5 / `CHAR_FEMALE`
+/// 0xB6 appended to the name (UpdateNickInHealthbox, battle_interface.c:1510+).
+/// Nidoran-F/M carry no symbol (the name itself is gendered).
+pub(crate) const CHAR_MALE: u16 = 0xB5;
+pub(crate) const CHAR_FEMALE: u16 = 0xB6;
+
+pub(crate) fn gender_symbol(mon: &firered_data::Mon) -> Option<u16> {
+    // The ROM suppresses the symbol for a Nidoran-F/M whose nickname is the
+    // species name (their names are already gendered) — ours always are.
+    if mon.species == "NIDORAN_F" || mon.species == "NIDORAN_M" {
+        return None;
+    }
+    match firered_data::pokedex::gender_of(&mon.species, mon.personality) {
+        firered_data::Gender::Male => Some(CHAR_MALE),
+        firered_data::Gender::Female => Some(CHAR_FEMALE),
+        firered_data::Gender::Genderless => None,
+    }
 }
 
 /// Battle text uses `FONT_SMALL` (8x16 cells, 4..8 px advance) — the same

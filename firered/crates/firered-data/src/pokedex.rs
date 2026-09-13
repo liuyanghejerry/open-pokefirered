@@ -222,6 +222,42 @@ impl Pokedex {
     }
 }
 
+/// `GetGenderFromSpeciesAndPersonality` (pokemon.c:2733) against the cached
+/// species table — the draw path cannot afford a full `Pokedex::load()`.
+pub fn gender_of(species: &str, personality: u32) -> Gender {
+    let ratio = gender_ratio(species);
+    match ratio {
+        0 => Gender::Male,
+        254 => Gender::Female,
+        255 => Gender::Genderless,
+        r if r > (personality & 0xFF) as u8 => Gender::Female,
+        _ => Gender::Male,
+    }
+}
+
+/// The species' `genderRatio` (cached: the table is parsed once).
+pub fn gender_ratio(species: &str) -> u8 {
+    static RATIOS: std::sync::OnceLock<std::collections::HashMap<String, u8>> =
+        std::sync::OnceLock::new();
+    let ratios = RATIOS.get_or_init(|| {
+        serde_json::from_str::<PokedexJson>(POKEDEX_JSON)
+            .expect("embedded pokedex parses")
+            .species
+            .into_iter()
+            .map(|s| (s.name.clone(), s.gender_ratio))
+            .collect()
+    });
+    ratios.get(species).copied().unwrap_or(255)
+}
+
+/// `MON_MALE` / `MON_FEMALE` / `MON_GENDERLESS` (include/constants/pokemon.h).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Gender {
+    Male,
+    Female,
+    Genderless,
+}
+
 /// A battle-ready Pokémon: species + level + computed stats + moves.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mon {
@@ -321,6 +357,27 @@ pub struct Mon {
 }
 
 impl Mon {
+    /// The mon's gender as the game derives it (`GetGenderFromSpeciesAndPersonality`,
+    /// pokemon.c:2733): the species' gender ratio picks the fixed cases
+    /// (MON_MALE 0 / MON_FEMALE 254 / MON_GENDERLESS 255) and otherwise the
+    /// personality's low byte decides.
+    pub fn gender(&self) -> Gender {
+        gender_of(&self.species, self.personality)
+    }
+
+    /// [`Self::gender`] against an already-loaded table (kept for callers
+    /// that hold a `Pokedex`).
+    pub fn gender_with(&self, dex: &Pokedex) -> Gender {
+        let ratio = dex.species(&self.species).map(|s| s.gender_ratio).unwrap_or(255);
+        match ratio {
+            0 => Gender::Male,
+            254 => Gender::Female,
+            255 => Gender::Genderless,
+            r if r > (self.personality & 0xFF) as u8 => Gender::Female,
+            _ => Gender::Male,
+        }
+    }
+
     /// Build a wild-style mon (EV 0, IV 0 unless `ivs` given) with moves.
     pub fn new(dex: &Pokedex, species: &str, level: u8, moves: &[&str]) -> Self {
         Self::new_with_ivs(dex, species, level, moves, [0; 6])
@@ -588,5 +645,25 @@ mod tests {
         assert_eq!(m.attack, 7);
         assert_eq!(m.hp, m.max_hp);
         assert_eq!(m.type_ids, vec![0, 2]);
+    }
+}
+
+#[cfg(test)]
+mod gender_tests {
+    use super::*;
+
+    /// M386: `GetGenderFromSpeciesAndPersonality` — fixed ratios win, the
+    /// personality's low byte decides everything else.
+    #[test]
+    fn gender_follows_the_ratio() {
+        assert_eq!(gender_of("NIDORAN_F", 0), Gender::Female, "ratio 254");
+        assert_eq!(gender_of("NIDORAN_M", 255), Gender::Male, "ratio 0");
+        assert_eq!(gender_of("MAGNEMITE", 0), Gender::Genderless, "ratio 255");
+        // Charmander: ratio 31 -> the low byte decides.
+        assert_eq!(gender_of("CHARMANDER", 0), Gender::Female, "31 > 0");
+        assert_eq!(gender_of("CHARMANDER", 31), Gender::Male, "not > 31");
+        assert_eq!(gender_of("CHARMANDER", 0x100), Gender::Female, "low byte 0");
+        assert_eq!(gender_ratio("CHARMANDER"), 31);
+        assert_eq!(gender_ratio("NOT_A_SPECIES"), 255);
     }
 }
