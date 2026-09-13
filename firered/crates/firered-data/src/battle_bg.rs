@@ -277,6 +277,19 @@ pub fn menu_descs() -> &'static [String] {
     })
 }
 
+/// The bag screen's background (240x160 RGBA, `graphics/item_menu`'s BG1):
+/// the pocket tabs, the list window's frame and the bottom bar come from the
+/// ROM's own tilemap (see `extract_bag_screen`).
+/// The backpack artwork for the ITEMS pocket (64x64 RGBA, `bag_male.png`'s
+/// frame 2 + `bag.pal`).
+pub fn bag_male() -> &'static [u8] {
+    crate::battle_gen::BAG_MALE
+}
+
+pub fn bag_bg() -> &'static [u8] {
+    crate::battle_gen::BAG_BG
+}
+
 pub fn textbox_frame() -> &'static [u8] {
     crate::battle_gen::TEXTBOX_FRAME
 }
