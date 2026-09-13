@@ -298,6 +298,9 @@ pub enum Step {
 
 pub struct Battle {
     pub player: Mon,
+    /// (max PP, `TYPE_*`) per player move, captured at construction (the
+    /// move-select window prints both; `Mon` only carries the current PP).
+    pub player_move_info: Vec<(u8, String)>,
     pub enemy: Mon,
     /// Remaining trainer mons after the current enemy (trainer battles).
     pub(crate) enemy_queue: Vec<Mon>,
@@ -709,6 +712,20 @@ impl Battle {
         // (start_wild_battle); trainer mons are never shiny.
         let player = party.get(0).cloned().unwrap_or_else(|| Mon::new(pokedex, "CHARMANDER", 5, &["SCRATCH"]));
         let player_status = player.status.unwrap_or(StatusCondition::None);
+        // The move-select window prints each move's max PP and type; `Mon`
+        // only carries the current PP, so capture both here.
+        let player_move_info: Vec<(u8, String)> = player
+            .moves
+            .iter()
+            .map(|(n, _)| {
+                let d = pokedex.move_(n);
+                (
+                    d.as_ref().map(|d| d.pp).unwrap_or(0),
+                    d.map(|d| d.move_type.clone())
+                        .unwrap_or_else(|| "TYPE_NORMAL".into()),
+                )
+            })
+            .collect();
         let mut b = Self {
             party: party.into_iter().collect::<Vec<_>>(),
             enemy_queue: Vec::new(),
@@ -729,6 +746,7 @@ impl Battle {
             ball_anim: None,
             pending_ball: None,
             hp_anim: None,
+            player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
             frame: 0,
@@ -6891,20 +6909,68 @@ impl Battle {
             }
         }
 
-        // Move-select list: up to 4 moves with PP.
+        // Move-select list: FIGHT opens the ROM's two windows over the message
+        // box — the move list on the left and the PP/TYPE window on the right,
+        // both with the field menus' blue frame (positions and text layout
+        // measured off the ROM frame, docs/regression-m400):
+        //   move cells   two columns (names at y 121/137, x 17 and 88) with the
+        //                PP that follows the name on the row below
+        //   PP window    "PP 35/35" at (168, 122) and "TYPE/NORMAL" at (168, 138)
         if matches!(self.phase, BattlePhase::MoveSelect) {
-            draw_panel(fb, SCREEN_W - 128, 16, 124, 88, panel, border);
+            crate::battle::draw_field_window(fb, 0, 113, 157, 159);
+            crate::battle::draw_field_window(fb, 160, 113, 239, 159);
             for (i, (name, pp)) in self.player.moves.iter().take(4).enumerate() {
-                let y = 22 + i as i32 * 20;
-                let disabled = *pp == 0;
-                let color = if disabled { Rgba::rgb(0xB0, 0xB0, 0xB0) } else { ink };
-                draw_text(fb, SCREEN_W - 118, y, name, color);
-                draw_text(fb, SCREEN_W - 44, y, &format!("{:2}", pp), color);
+                let col = (i % 2) as i32;
+                let row = (i / 2) as i32;
+                let x = 17 + col * 71;
+                let y = 122 + row * 16;
+                draw_text_shadow_ls(fb, x, y, name, MENU_INK, MENU_INK_SHADOW, 0);
+                // A four-pixel PP bar under the name (full at full PP), one
+                // ink row plus its shadow row (ROM frame: x 16..19, y 144).
+                let max = self
+                    .player_move_info
+                    .get(i)
+                    .map(|(m, _)| *m as u32)
+                    .unwrap_or(0)
+                    .max(1);
+                let frac = (*pp as u32 * 4).div_ceil(max).clamp(1, 4);
+                for dx in 0..frac as i32 {
+                    fb.set_pixel((x - 1 + dx) as u32, (y + 22) as u32, MENU_INK);
+                    fb.set_pixel((x - 1 + dx) as u32, (y + 23) as u32, MENU_INK_SHADOW);
+                }
                 if i == self.move_cursor {
-                    draw_cursor(fb, SCREEN_W - 122, y);
+                    draw_field_menu_cursor(fb, 9 + col * 71, y - 1, MENU_INK, MENU_INK_SHADOW);
                 }
             }
-            draw_text(fb, SCREEN_W - 118, 92, "PP  B:back", Rgba::rgb(0x80, 0x80, 0x80));
+            let (pp, max_pp, type_name) = match self.player.moves.get(self.move_cursor) {
+                Some((_, pp)) => {
+                    let (max, ty) = self
+                        .player_move_info
+                        .get(self.move_cursor)
+                        .cloned()
+                        .unwrap_or((*pp, "TYPE_NORMAL".into()));
+                    (*pp, max, ty)
+                }
+                None => (0, 0, "TYPE_NORMAL".into()),
+            };
+            draw_text_shadow_ls(
+                fb,
+                168,
+                122,
+                &format!("PP    {}/{}", pp, max_pp),
+                MENU_INK,
+                MENU_INK_SHADOW,
+                0,
+            );
+            draw_text_shadow_ls(
+                fb,
+                168,
+                138,
+                &format!("TYPE/{}", type_name.trim_start_matches("TYPE_")),
+                MENU_INK,
+                MENU_INK_SHADOW,
+                0,
+            );
         }
 
         // Bag list (left panel): every slot with a scrolling window —
