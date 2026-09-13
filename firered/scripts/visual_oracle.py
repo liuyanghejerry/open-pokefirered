@@ -388,10 +388,13 @@ def rust_scenes(work, shots, scenes):
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
                 g.step(1)
         if "menu_start" in scenes:
+            # The ROM side reloads the bedroom savestate, so ours has to stand
+            # on the same tile whatever the earlier scenes left behind (the
+            # shared drive walks outside and into the rival battle).
             if "bedroom" not in scenes:
                 m01_boot(g)
-                g.d.press("down")
-                g.step(18 + SETTLE_FRAMES)
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
