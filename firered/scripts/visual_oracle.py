@@ -296,9 +296,9 @@ def rom_menu_scene_lines(state, png, png_stability):
         "load " + str(state),
         f"wait {SETTLE_FRAMES}",
         "hold START 4", "wait 90",
-        # Down to the last row on both sides: the savestate's cursor starts on
-        # BAG while ours starts on POKéDEX, so the only scroll position both
-        # can agree on is the bottom (EXIT, window on BAG..EXIT).
+        # The savestate's cursor starts on BAG and the drive below ends on
+        # OPTION (measured off its frame); ours walks to the top first so the
+        # same row is reached without depending on the start position.
         *[x for _ in range(8) for x in ("hold DOWN 4", "wait 20")],
         "shot " + str(png),
         "wait 30",
@@ -395,9 +395,15 @@ def rust_scenes(work, shots, scenes):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            # The savestate's menu is scrolled to its bottom slice with the
+            # cursor on BAG, and its drive ends on OPTION. Walk ours to the
+            # bottom (EXIT scrolls the list) and back up one row, which lands
+            # on the same row with the same scroll.
             for _ in range(8):
                 g.d.press("down")
-                g.step(10)
+                g.step(6)
+            g.d.press("up")
+            g.step(6)
             png = shots / "ours_menu_start.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["menu_start"] = png

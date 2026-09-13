@@ -56,7 +56,10 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20):
 def m01_boot_milestone(g, ev):
     st = m01_boot(g)
     require(st["map"] == "PalletTown_PlayersHouse_2F", f"not in bedroom: {st['map']}")
-    require(st["pname"] == "RED" and st["rname"] == "BLUE",
+    # m01_boot types the same name the ROM frame-oracle's setup does (A on the
+    # naming keyboard fills the field with A's), so the screens that print
+    # `{PLAYER}` line up with the ROM's.
+    require(st["pname"] == "AAAAAAA" and st["rname"] == "AAAAAAA",
             f"naming failed: {st['pname']}/{st['rname']}")
     ev("m01", st)
 
