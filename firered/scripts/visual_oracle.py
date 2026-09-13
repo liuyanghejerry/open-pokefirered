@@ -12,6 +12,8 @@ Scenes (stable, NPC-free):
   bedroom   post-introom bedroom, player one step below spawn (6,7)
   house_1f  players house 1F, player mid-room below the stairs
   pallet_outdoor  outside the players house (6,8), tileset animations docked
+  battle_moves  the same battle one step further in: FIGHT opens the move list
+      (the ROM's drive is the action-menu one plus a confirming A).
   battle_oaks_lab_rival  the first battle's action menu (rival throws in)
       — the ROM run is driven through Oak's intercept and starter scene;
       the Rust side builds the same state from the documented setup
@@ -50,7 +52,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "menu_start", "bag_open"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "battle_moves", "menu_start", "bag_open"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -322,10 +324,20 @@ def rom_bag_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_moves_scene_lines(state, png, png_stability):
+    """Move-list scene: the battle drive plus the A that opens FIGHT's list."""
+    lines = rom_battle_scene_lines(state, png, png_stability)
+    return lines[:-4] + ["hold A 4", "wait 90"] + lines[-4:]
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
-    if scene == "bag_open":
+    if scene == "battle_moves":
+        run_rom_script(work, rom_moves_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "bag_open":
         run_rom_script(work, rom_bag_scene_lines(
             work / "states" / "bedroom.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
@@ -459,7 +471,7 @@ def rust_scenes(work, shots, scenes):
             png = shots / "ours_bag_open.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bag_open"] = png
-        if "battle_oaks_lab_rival" in scenes:
+        if "battle_oaks_lab_rival" in scenes or "battle_moves" in scenes:
             # Same logical state as the ROM's savestate, built from the
             # documented setup injection (warp + give_pokemon + the flag the
             # real Oak-lab chain would have set), then real inputs: talk to
@@ -494,9 +506,18 @@ def rust_scenes(work, shots, scenes):
             st = g.st()
             require(st["battle"]["phase"] == "menu",
                     f"rust battle not on the menu: {st['battle']['phase']}")
-            png = shots / "ours_battle_oaks_lab_rival.png"
-            g.cmd(cmd="capture_frame", path=str(png))
-            pngs["battle_oaks_lab_rival"] = png
+            if "battle_oaks_lab_rival" in scenes:
+                png = shots / "ours_battle_oaks_lab_rival.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs["battle_oaks_lab_rival"] = png
+            if "battle_moves" in scenes:
+                # One step further: A on FIGHT opens the move list (the ROM
+                # drive is the same with one extra A).
+                g.tap("a")
+                g.step(30)
+                png = shots / "ours_battle_moves.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs["battle_moves"] = png
     finally:
         g.close()
     return pngs

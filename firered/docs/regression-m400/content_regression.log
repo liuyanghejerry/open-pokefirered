@@ -1,0 +1,27 @@
+== pallet-npc-dialogue-parity attempt 1
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.388}
+== viridian-city-sign-parity attempt 1
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.287}
+== viridian-itemball-potion-once-reload attempt 1
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.521}
+== route2-itemball-ether-stack-merge-reload attempt 1
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.504}
+== mart-buy-potion-and-insufficient-funds attempt 1
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.337}
+== league-endgame-ladder attempt 1
+    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 3.228}
+== warden-hm04-gold-teeth-chain attempt 1
+    (gibberish question -> GOLD TEETH -> HM04 received)
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.349}
+== cinnabar-gym-quiz-door attempt 1
+    (quiz prompt captured; door 1 opened, 17 steps in)
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.721}
+== vermilion-gym-trash-can-puzzle attempt 1
+    (solved after 12 can presses; first lock at press 5, 12 messages)
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.147}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 0.97}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.967}
+Report: /tmp/m400-content/report.json
