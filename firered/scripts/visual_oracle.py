@@ -501,6 +501,8 @@ def rust_scenes(work, shots, scenes):
             require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
                     f"rust battle terrain {g.st()['battle']['terrain']}")
             g.step(30)
+            g.tap("a")               # fast-forward the typed greeting
+            g.step(10)
             g.tap("a")               # intro -> menu (the ROM's settled frame)
             # The battle-start party tray fades out when the intro clears
             # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
