@@ -58,7 +58,6 @@ use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 
 pub const ANIM_ATTACKER: i32 = 0;
 pub const ANIM_TARGET: i32 = 1;
-const ANIMSPRITE_IS_TARGET: i32 = 0x80;
 const ARG_RET_ID: usize = 7;
 const SOUND_PAN_ATTACKER: i32 = -64;
 const SOUND_PAN_TARGET: i32 = 63;
@@ -131,7 +130,6 @@ pub struct AnimSprite {
     /// Graphics tag of the most recent loadspritegfx (colour keying).
     pub tag: i32,
     pub age: u32,
-    pub lifetime: u32,
     /// Destroy-decision state machine (decomp sprite callback port).
     machine: SpriteMachine,
 }
@@ -233,16 +231,25 @@ enum SpriteMachine {
     /// frame), AnimBlackSmoke.  Destroyed on the first step finding the
     /// counter 0.
     Countdown { left: i32 },
-    /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById for
-    /// `leg` frames, then Reverse*Direction re-arms and mirrors back.
-    Lunge { leg: i32, left: i32, reversed: bool },
+    /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById moves
+    /// the anchor mon by vel px per frame for `leg` frames, then the
+    /// Reverse*Direction callback flips vel and mirrors back.  `pos`
+    /// tracks the current mon displacement (decomp x2/y2).
+    Lunge {
+        leg: i32,
+        left: i32,
+        reversed: bool,
+        vel: i32,
+        pos: i32,
+        vertical: bool,
+        /// Which mon the decomp moves: attacker for Lunge, args[2] for Dip.
+        target_side: i32,
+    },
     /// Affine/anim-table terminated templates (RunStoredCallbackWhenAffine
     /// AnimEnds / AnimSpriteOnMonPos) — fixed table durations.
     Fixed { total: u32, age: u32 },
     /// AnimFlatterConfetti: data[3] hits 31.
     Confetti { count: u32 },
-    /// AnimParticleBurst: data[3] += 3 per frame, destroyed past 120 (41).
-    Burst,
     /// AnimSimplePaletteBlend: invisible sprite destroyed by its step the
     /// first frame it observes !gPaletteFade.active.
     FadeBound,
@@ -263,13 +270,15 @@ impl SpriteMachine {
                     false
                 }
             }
-            SpriteMachine::Lunge { leg, left, reversed } => {
+            SpriteMachine::Lunge { leg, left, reversed, vel, pos, .. } => {
                 if *left > 0 {
                     *left -= 1;
+                    *pos += *vel;
                     true
                 } else if !*reversed {
                     *reversed = true;
                     *left = *leg;
+                    *vel = -*vel;
                     true
                 } else {
                     false
@@ -283,7 +292,6 @@ impl SpriteMachine {
                 *count += 1;
                 *count < 31
             }
-            SpriteMachine::Burst => false, // replaced by Fixed(41) at spawn
             SpriteMachine::FadeBound => fade_active,
             SpriteMachine::ComplexBlend { wait, blends, delay } => {
                 if *wait > 0 {
@@ -523,6 +531,31 @@ impl<'a> MoveAnim<'a> {
             } else {
                 out.0 = shake.amp_x as i32;
                 out.1 = shake.amp_y as i32;
+            }
+        }
+        out
+    }
+
+    /// Current Lunge/Dip mon displacement (decomp TranslateSpriteLinearById
+    /// writing the anchor mon's x2/y2): (enemy_dx, enemy_dy, player_dx,
+    /// player_dy).
+    pub fn mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
+        let mut out = (0, 0, 0, 0);
+        for s in &self.sprites {
+            let SpriteMachine::Lunge {
+                pos, vertical, target_side, ..
+            } = &s.machine
+            else {
+                continue;
+            };
+            let to_player = (*target_side == ANIM_TARGET) == self.target_is_player;
+            let (dx, dy) = if *vertical { (0, *pos) } else { (*pos, 0) };
+            if to_player {
+                out.2 += dx;
+                out.3 += dy;
+            } else {
+                out.0 += dx;
+                out.1 += dy;
             }
         }
         out
@@ -950,13 +983,6 @@ impl<'a> MoveAnim<'a> {
             _ => None,
         };
         let machine = self.sprite_machine(&template, &argv);
-        // Counted lifetime: machines that know their length report it
-        // (observability; the machine decides destruction).
-        let lifetime = match &machine {
-            SpriteMachine::Fixed { total, .. } => *total,
-            SpriteMachine::Confetti { .. } => 31,
-            _ => 0,
-        };
         self.sprites.push(AnimSprite {
             template,
             kind,
@@ -966,7 +992,6 @@ impl<'a> MoveAnim<'a> {
             anchor_override,
             tag: self.cur_tag,
             age: 0,
-            lifetime,
             machine,
         });
         // The decomp loads gBattleAnimArgs with the sprite's argv before
@@ -1030,10 +1055,32 @@ impl<'a> MoveAnim<'a> {
             "gSlideMonToOriginalPosSpriteTemplate" => {
                 SpriteMachine::Countdown { left: arg(2) }
             }
-            // DoHorizontalLunge/DoVerticalDip (args[0] per leg).
-            "gHorizontalLungeSpriteTemplate" | "gVerticalDipSpriteTemplate" => {
-                let leg = arg(0);
-                SpriteMachine::Lunge { leg, left: leg, reversed: false }
+            // DoHorizontalLunge/DoVerticalDip (args[0] per leg; the decomp
+            // moves the attacker's mon for Lunge, args[2]-selected side for
+            // Dip; enemy-side attackers negate the velocity).
+            "gHorizontalLungeSpriteTemplate" => {
+                let vel = if self.attacker_is_player { arg(1) } else { -arg(1) };
+                SpriteMachine::Lunge {
+                    leg: arg(0),
+                    left: arg(0),
+                    reversed: false,
+                    vel,
+                    pos: 0,
+                    vertical: false,
+                    target_side: ANIM_ATTACKER,
+                }
+            }
+            "gVerticalDipSpriteTemplate" => {
+                let side = if arg(2) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                SpriteMachine::Lunge {
+                    leg: arg(0),
+                    left: arg(0),
+                    reversed: false,
+                    vel: arg(1),
+                    pos: 0,
+                    vertical: true,
+                    target_side: side,
+                }
             }
             // AnimParticleBurst: data[3] += 3/frame, destroyed past 120.
             "gRedHeartBurstSpriteTemplate" => SpriteMachine::Fixed { total: 41, age: 0 },
