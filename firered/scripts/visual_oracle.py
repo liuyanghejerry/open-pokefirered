@@ -570,10 +570,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # (32 frames, battle_interface.c Task_HidePartyStatusSummary) and
             # the player's side starts bouncing (DoBounceEffect from the action
             # menu's input handler: the healthbox and mon ride a 256/7-frame
-            # sine). The ROM's own frame here is 60 frames after the menu
-            # opened, so land the same phase (a tap costs 13 frames, the
-            # bounce starting on the first one).
-            g.step(48)
+            # sine, indices 128 and 192, +7 a frame). The ROM's action-menu
+            # frame carries index 88 (the box at its y2 = 1 rest place, the mon
+            # at y2 = 0 one pixel up); our tap's bounce starts on its first
+            # frame, so stepping 12 + 55 = 67 frames lands index 85 — the same
+            # two phases (docs/regression-m418).
+            g.step(55)
             st = g.st()
             require(st["battle"]["phase"] == "menu",
                     f"rust battle not on the menu: {st['battle']['phase']}")
@@ -588,10 +590,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 # the menu opens, so a shorter wait compares different phases.
                 g.tap("a")
                 # The ROM's move-list frame is 94 frames past its action-menu
-                # one (hold A 4 + wait 90); our tap already spent 13. The
-                # extra +4 lands the bounce's phase in the window that matches
-                # the ROM's frame (docs/regression-m410).
-                g.step(85)
+                # one (hold A 4 + wait 90); our tap already spent 13, so the
+                # remaining 81 make the gap the same 94 — that puts index 231 on
+                # the box (up, one pixel above its rest) and 39 on the mon
+                # (rest), exactly the ROM's phases (docs/regression-m418).
+                g.step(81)
                 png = shots / "ours_battle_moves.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs["battle_moves"] = png

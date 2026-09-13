@@ -191,11 +191,22 @@ pub fn enemy_pic_origin(species: &str) -> (i32, i32) {
 }
 
 /// The player's back picture's top-left corner.
+///
+/// The ROM centres the sprite on `sBattlerCoords[...].y + y_offset` and puts
+/// the 64x64 canvas' corner at `centre - 32` (sCenterToCornerVecTable), which
+/// is where the sprite sits while `y2 = 0` — the state it is created in and the
+/// one `EndBounceEffect` pins it back to. This port draws at `origin + (y2-1)`
+/// (battle.rs `bounce_off`: the ROM's `y2 = Sin(index, 1) + 1` less its own
+/// one), so the origin here is the art's *rest* place — the `y2 = 1` frame,
+/// one pixel below that corner. Measured off the ROM's move-list frames
+/// (docs/regression-m418): its mon rests on row 78 (y2 = 1) and drops to 77
+/// when the bounce's `y2 = 0` — the phase our action-menu scene happened to
+/// sample before, which is how the off-by-one stayed hidden.
 pub fn player_pic_origin(species: &str) -> (i32, i32) {
     let (c, _) = mon_coords(species);
     (
         PLAYER_LEFT_CENTER.0 - MON_CANVAS / 2,
-        PLAYER_LEFT_CENTER.1 + c.back_y as i32 - MON_CANVAS / 2,
+        PLAYER_LEFT_CENTER.1 + c.back_y as i32 - MON_CANVAS / 2 + 1,
     )
 }
 
@@ -813,7 +824,7 @@ mod tests {
         // The player's back picture uses gMonBackPicCoords (no elevation).
         let (bc, _) = mon_coords("CHARMANDER");
         assert_eq!((bc.back_w, bc.back_h, bc.back_y), (48, 48, 10));
-        assert_eq!(player_pic_origin("CHARMANDER"), (40, 80 + 10 - 32));
+        assert_eq!(player_pic_origin("CHARMANDER"), (40, 80 + 10 - 32 + 1));
         // Unknown species fall back to a plain 64x64 picture on the line.
         assert_eq!(enemy_pic_center_y("NOT_A_SPECIES"), 40);
     }
