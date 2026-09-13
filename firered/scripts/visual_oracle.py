@@ -512,9 +512,11 @@ def rust_scenes(work, shots, scenes):
                 pngs["battle_oaks_lab_rival"] = png
             if "battle_moves" in scenes:
                 # One step further: A on FIGHT opens the move list (the ROM
-                # drive is the same with one extra A).
+                # drive is the same with one extra A). The 90 frames match the
+                # ROM's own wait — the HP/EXP bars animate for a while after
+                # the menu opens, so a shorter wait compares different phases.
                 g.tap("a")
-                g.step(30)
+                g.step(90)
                 png = shots / "ours_battle_moves.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs["battle_moves"] = png
