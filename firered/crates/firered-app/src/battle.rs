@@ -8549,9 +8549,39 @@ impl StartMenu {
                 draw_text(fb, 150, 8, "B:back", ink);
             }
             MenuState::Bag => {
-                for py in 0..SCREEN_H {
-                    for px in 0..SCREEN_W {
-                        fb.set_pixel(px as u32, py as u32, panel);
+                // The ROM's own BG1 frame (pocket tabs, list window, bottom
+                // bar) — see extract_bag_screen.
+                let bg = firered_data::battle_bg::bag_bg();
+                for py in 0..SCREEN_H as usize {
+                    for px in 0..SCREEN_W as usize {
+                        let i = (py * SCREEN_W as usize + px) * 4;
+                        if bg[i + 3] == 0 {
+                            continue;
+                        }
+                        fb.set_pixel(
+                            px as u32,
+                            py as u32,
+                            Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
+                        );
+                    }
+                }
+                // The backpack sprite: the ROM draws frame 2 of bag_male at
+                // (8, 36) (matched against its frame at a 1.000 ratio).
+                let sprite = firered_data::battle_bg::bag_male();
+                for y in 0..64usize {
+                    for x in 0..64usize {
+                        let i = (y * 64 + x) * 4;
+                        if sprite[i + 3] == 0 {
+                            continue;
+                        }
+                        let (px, py) = (8 + x as i32, 36 + y as i32);
+                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                            fb.set_pixel(
+                                px as u32,
+                                py as u32,
+                                Rgba::new(sprite[i], sprite[i + 1], sprite[i + 2], 255),
+                            );
+                        }
                     }
                 }
                 let tab = Self::POCKETS[self.bag_pocket];

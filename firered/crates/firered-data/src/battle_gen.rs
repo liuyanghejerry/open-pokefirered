@@ -1038,6 +1038,8 @@ pub struct BattleIfaceElement {
 
 pub const BATTLE_IFACE_ELEMENTS_BIN: &[u8] = include_bytes!("../../../assets/battle_interface/elements.bin");
 pub const TEXTBOX_FRAME: &[u8] = include_bytes!("../../../assets/battle_interface/textbox_frame.bin");
+pub const BAG_BG: &[u8] = include_bytes!("../../../assets/bag/bg.bin");
+pub const BAG_MALE: &[u8] = include_bytes!("../../../assets/bag/bag_male.bin");
 pub const TEXTBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/textbox_pal.bin");
 pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!("../../../assets/battle_interface/shadow.bin");
 pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/palette.bin");

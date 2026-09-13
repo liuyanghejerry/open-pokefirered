@@ -1480,6 +1480,95 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
     (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
 
 
+def extract_bag_screen(ref: Path, out_root: Path) -> None:
+    """The bag screen's background (graphics/item_menu): BG1's tilemap
+    (`bg.bin`) + tiles (`bg.png`) + the palette, composed into a 240x160 RGBA
+    image -> assets/bag/bg.bin.
+
+    The male palette file (`bg.pal`) is missing from the reference checkout
+    (the build generates `bg.gbapal` from it), so the boy-only slots come from
+    the ROM's own rendering (docs/regression-m396, derived by matching the
+    composed tilemap against its frame): slot 3 is (66,181,165), slot 6
+    (107,206,198). Slots 7..15 are identical to `bg_female.pal` and are read
+    from it; slots 0..2/4/5 never appear on this screen and fall back to the
+    female values as well.
+    """
+    import re as _re
+
+    dest = out_root / "bag"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def jasc(path: Path):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                out.append(tuple(int(x) for x in parts))
+        return out
+
+    female = jasc(ref / "graphics" / "item_menu" / "bg_female.pal")
+    boy = {
+        3: (66, 181, 165),
+        6: (107, 206, 198),
+    }
+    bank0 = [boy.get(i, female[i]) for i in range(16)]
+    # Bank 1 (the bottom bar's blues) is not in the female palette either; the
+    # values below are the ROM frame's.
+    bank1 = [(0, 0, 0)] * 16
+    bank1[7] = (189, 214, 214)
+    bank1[10] = (255, 255, 255)
+    bank1[12] = (16, 173, 222)
+    bank1[13] = (0, 82, 115)
+    bank1[14] = (0, 115, 140)
+    bank1[15] = (0, 123, 198)
+    # Three banks are loaded (3 * PLTT_SIZE_4BPP); the third is unused on this
+    # screen, so it stays zeroed.
+    pal = bank0 + bank1 + [(0, 0, 0)] * 16
+
+    img = Image.open(ref / "graphics" / "item_menu" / "bg.png")
+    if img.mode != "P":
+        raise ValueError("item_menu/bg.png: expected indexed PNG")
+    tiles_w = img.width // TILE
+    tiles = png_tiles(ref / "graphics" / "item_menu" / "bg.png", tiles_w * (img.height // TILE))
+    tilemap = (ref / "graphics" / "item_menu" / "bg.bin").read_bytes()
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    for ty in range(BATTLE_SCREEN_H // TILE):
+        for tx in range(BATTLE_SCREEN_W // TILE):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+            if idx * 64 >= len(tiles):
+                continue
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = tiles[idx * 64 + gy * TILE + gx] & 15
+                    o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                    if pi:
+                        r, g, b = pal[bank * 16 + pi]
+                        out[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "bg.bin").write_bytes(bytes(out))
+
+    # The backpack artwork (`bag_male.png`, 64x256 = four 64x64 frames). The
+    # ITEMS pocket draws frame 2 at (8, 36) — matched against the ROM's frame
+    # in docs/regression-m396 with a 1.000 ratio — with `bag.pal`.
+    bag_pal = [tuple(c) for c in jasc(ref / "graphics" / "interface" / "bag.pal")]
+    art = Image.open(ref / "graphics" / "interface" / "bag_male.png")
+    if art.mode != "P":
+        raise ValueError("bag_male.png: expected indexed PNG")
+    apx = art.load()
+    frame = 2
+    sprite = bytearray(64 * 64 * 4)
+    for y in range(64):
+        for x in range(64):
+            pi = apx[x, frame * 64 + y] & 15
+            o = (y * 64 + x) * 4
+            if pi:
+                r, g, b = bag_pal[pi]
+                sprite[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "bag_male.bin").write_bytes(bytes(sprite))
+
+
 def extract_menu_descs(ref: Path, out_root: Path) -> None:
     """The START menu's help-bar descriptions (src/strings.c): the bar shows
     `sStartMenuDescPointers[sStartMenuOrder[cursor]]` in the bottom help
@@ -2082,6 +2171,8 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         "",
         f"pub const BATTLE_IFACE_ELEMENTS_BIN: &[u8] = include_bytes!(\"{rel}/battle_interface/elements.bin\");",
         f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
+        f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
+        f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
         f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
         f"pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!(\"{rel}/battle_interface/shadow.bin\");",
         f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
@@ -2248,6 +2339,7 @@ def main() -> None:
     extract_items(args.ref, args.out)
     extract_growth(args.ref, args.out)
     extract_menu_descs(args.ref, args.out)
+    extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)

@@ -6825,3 +6825,28 @@ menu_start           0.0% (0px)
         `battle_oaks_lab_rival`/`menu_start`）。
   - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
         证据 docs/regression-m396/。
+
+## 里程碑（第三百九十七轮：背包界面复原第一步——97.93% → **4.63%**）
+
+按原作的资产组织方式复原背包整屏（不是逐像素硬画）。
+
+- [x] 397. 背包 BG：原作本身就是一张 240×160 的 tilemap
+  - [x] `graphics/item_menu/bg.png`（60 个 tile）+ `bg.bin`（32×32 tilemap）
+        + 调色板 → converter 新增 `extract_bag_screen` 合成
+        `assets/bag/bg.bin`（240×160 RGBA）。**不透明像素 92.1% 与 ROM 帧一致**，
+        差值正是被精灵与文字盖住的部分。
+  - [x] 调色板有个坑：**男孩版的 `item_menu/bg.pal` 不在这个 checkout 里**
+        （Makefile 会由它生成 `bg.gbapal`）。做法：槽位 7..15 与 `bg_female.pal`
+        逐色相同 → 直接读它；男孩独有的槽位从 ROM 自己的渲染反解（把合成结果
+        与帧对齐、按 (bank,index) 投票）：槽 3 = (66,181,165)、槽 6 = (107,206,198)；
+        槽 0..2/4/5 在本屏不可见，回落 female 值。bank1（底栏蓝）同样来自帧。
+  - [x] 精灵：`bag_male.png` 是 64×256（四帧）；把每一帧按 `bag.pal` 铺开放到
+        帧上做滑窗匹配 → **第 2 帧 @ (8,36)，比值 1.000**（2077 个不透明像素全中）。
+        converter 提取 `assets/bag/bag_male.bin`（64×64 RGBA）。
+  - [x] 复测：**97.93% → 10.03%（只画 BG）→ 4.63%（加精灵）**，1776px。
+  - [x] 剩余构成：顶部标签行 825px（"ITEMS" 标签 + 列表首行 "▶ CANCEL"）、
+        底部条 717px（"CLOSE BAG" + B 键图标）、其余零散 ~230px。
+        **下一刀**：这三处文字——位置与字体从 `item_menu.c` 的窗口模板/打印坐标取，
+        不要靠眼睛量。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        证据 docs/regression-m397/。其余五个场景仍 0px。
