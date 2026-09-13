@@ -233,6 +233,29 @@ fn stat_label(k: StatKind) -> &'static str {
 /// Battle RNG — same LCG as encounters.
 pub use firered_data::EncounterRng;
 
+/// The enemy healthbox's art top-left in a single battle: centre (44, 30) minus
+/// the sprite's centre-to-corner vector (-32, -16)
+/// (InitBattlerHealthboxCoords, battle_interface.c:733).
+const OPPONENT_BOX: (i32, i32) = (12, 14);
+/// The player's box art lands one pixel lower than the sprite maths suggests:
+/// sliding the art over the ROM's battle frame picks (126, 73) as the best
+/// match (70.8% of its opaque pixels, the rest covered by the nickname, level
+/// and HP bar).
+const PLAYER_BOX: (i32, i32) = (126, 73);
+
+/// How far a healthbox is pushed off-screen before its send-out. The ROM
+/// creates the boxes invisible and only shows them with the send-out
+/// (`SetHealthboxSpriteVisible`); this port has no per-sprite visibility, so it
+/// parks them just past their own edge of the screen instead — the pixels are
+/// the same as invisible.
+fn box_off_dx(is_opponent: bool) -> i32 {
+    if is_opponent {
+        -(OPPONENT_BOX.0 + firered_data::battle_bg::HEALTHBOX_W as i32)
+    } else {
+        SCREEN_W - PLAYER_BOX.0
+    }
+}
+
 #[derive(Debug)]
 pub enum BattlePhase {
     /// Intro message ("Wild PIDGEY appeared!").
@@ -531,6 +554,10 @@ pub struct Battle {
     /// The battle-start party tray (trainer battles only — wild battles never
     /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens).
     pub party_tray: Option<PartyTray>,
+    /// Frames into the healthbox entry slide (StartHealthboxSlideIn): None
+    /// while the intro message holds the boxes off-screen, then 0..23 for the
+    /// 115-px slide at 5 px/frame.
+    pub box_entry: Option<u32>,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (false = the enemy side).
@@ -932,6 +959,7 @@ impl Battle {
             pp_choice: None,
             sfx_log: Vec::new(),
             party_tray: None,
+            box_entry: None,
             frame: 0,
             hit_anim: None,
             dash_anim: None,
@@ -1310,6 +1338,10 @@ impl Battle {
                 self.party_tray = None;
             }
         }
+        // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
+        if let Some(t) = &mut self.box_entry {
+            *t = (*t + 1).min(24);
+        }
 
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
@@ -1341,10 +1373,12 @@ impl Battle {
                     || input.is_held(GbButton::A)
                 {
                     // The last intro box closes as the mons are sent out, which
-                    // is when the ROM hides the tray (HidePartyStatusSummary).
+                    // is when the ROM hides the tray (HidePartyStatusSummary)
+                    // and slides the healthboxes in (StartHealthboxSlideIn).
                     if let Some(tray) = &mut self.party_tray {
                         tray.hide();
                     }
+                    self.box_entry = Some(0);
                     self.prompt();
                     self.apply_intimidate();
                     self.phase = BattlePhase::Menu;
@@ -6576,6 +6610,21 @@ impl Battle {
         }
     }
 
+    /// The healthboxes' entry offset (StartHealthboxSlideIn): 115 px off the
+    /// screen while the intro holds (the ROM keeps the sprite invisible until
+    /// the send-out), then 5 px/frame of slide — 23 frames — to rest.
+    pub fn box_slide_dx(&self, is_opponent: bool) -> i32 {
+        let dx = match self.box_entry {
+            None => return box_off_dx(is_opponent),
+            Some(t) => (115 - 5 * t.min(23) as i32).max(0),
+        };
+        if is_opponent {
+            -dx
+        } else {
+            dx
+        }
+    }
+
     /// FRLG-style battle screen: enemy top-left / player bottom-right panels,
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
@@ -6883,16 +6932,29 @@ impl Battle {
                 _ => panel,
             }
         };
+        // Party tray: the battle-start party balls, drawn *before* the
+        // healthboxes — the ROM's OAM sort puts the boxes (subpriority 1) in
+        // front of the balls (9) and the tray (10), and the tray only ever
+        // shows while the boxes are still off-screen (they arrive with the
+        // send-out), so the layering costs nothing and the fade runs behind
+        // the incoming boxes exactly like the ROM's.
+        if let Some(tray) = &self.party_tray {
+            draw_party_tray(fb, tray, false);
+            draw_party_tray(fb, tray, true);
+        }
+
         // Enemy healthbox: the ROM's 128x32 art (two 64x32 OAM sprites) whose
         // top-left is (12, 14) in a single battle — centre (44, 30) minus the
         // sprite's centre-to-corner vector (-32, -16)
         // (InitBattlerHealthboxCoords, battle_interface.c:733).
-        const OPPONENT_BOX: (i32, i32) = (12, 14);
         // The player's box art lands one pixel lower than the sprite maths
         // suggests: sliding the art over the ROM's battle frame picks (126, 73)
         // as the best match (70.8% of its opaque pixels, the rest covered by
         // the nickname, level and HP bar).
-        const PLAYER_BOX: (i32, i32) = (126, 73);
+        // Both boxes carry the entry slide (box_slide_dx): the foe's comes in
+        // from the left, the player's from the right.
+        let enemy_dx = self.box_slide_dx(true);
+        let player_dx = self.box_slide_dx(false);
         // The player's box sits one pixel higher while the FIGHT list is open
         // (the ROM's move-list frame has the whole box — art, nickname, bars —
         // one row above its action-menu position; docs/regression-m402).
@@ -6902,7 +6964,7 @@ impl Battle {
             firered_data::battle_bg::healthbox_opponent(),
             firered_data::battle_bg::HEALTHBOX_W as i32,
             firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
-            OPPONENT_BOX.0 + enemy_shake_x + enemy_dash_x,
+            OPPONENT_BOX.0 + enemy_dx + enemy_shake_x + enemy_dash_x,
             OPPONENT_BOX.1,
         );
         let foe_label = firered_data::unown::display_suffix(
@@ -6913,10 +6975,10 @@ impl Battle {
         .unwrap_or_else(|| self.enemy.species.clone());
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
-        draw_text_small(fb, 20, 17, &foe_label, ink, ink_shadow);
+        draw_text_small(fb, 20 + enemy_dx, 17, &foe_label, ink, ink_shadow);
         if let Some(code) = gender_symbol(&self.enemy) {
             let w = firered_data::SmallFont::text_width(&foe_label);
-            draw_glyph_small(fb, 20 + w, 17, code, gender_ink(code), ink_shadow);
+            draw_glyph_small(fb, 20 + enemy_dx + w, 17, code, gender_ink(code), ink_shadow);
         }
         // Level: `UpdateLvlInHealthbox` prints "{LV_2}" — one 8-px ligature
         // glyph (small-font code 0x105) — followed by the digits, the pair
@@ -6924,11 +6986,11 @@ impl Battle {
         // x = 5*(3-digits) (battle_interface.c:763-770).
         let lv = self.enemy.level.to_string();
         let lv_x = 76 + 5 * (3 - lv.len() as i32);
-        draw_glyph_small(fb, lv_x, 17, CHAR_LV_2, ink, ink_shadow);
-        draw_text_small(fb, lv_x + 8, 17, &lv, ink, ink_shadow);
+        draw_glyph_small(fb, lv_x + enemy_dx, 17, CHAR_LV_2, ink, ink_shadow);
+        draw_text_small(fb, lv_x + 8 + enemy_dx, 17, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
-            draw_status_badge(fb, 20, 30, &self.enemy_status);
+            draw_status_badge(fb, 20 + enemy_dx, 30, &self.enemy_status);
         }
         let enemy_shown = self
             .hp_anim
@@ -6938,15 +7000,25 @@ impl Battle {
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
         // first two tiles, drawn to the left of the strip (x-16).
-        draw_hp_bar(fb, 52, 30, 48, enemy_shown, self.enemy.max_hp);
-        blit_element(fb, "hp_bar_hp_text", 36, 30);
+        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp);
+        blit_element(fb, "hp_bar_hp_text", 36 + enemy_dx, 30);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
         // healthbox shows the catch/escape factors instead.
         if self.safari {
             let p_h = 70;
-            draw_panel(fb, SCREEN_W - 104 + player_shake_x + player_dash_x, 78, 100, p_h, panel, border);
+            // The placeholder panel carries the same entry slide as the boxes
+            // (the ROM's safari healthbox slides in too).
+            draw_panel(
+                fb,
+                SCREEN_W - 104 + player_dx + player_shake_x + player_dash_x,
+                78,
+                100,
+                p_h,
+                panel,
+                border,
+            );
             draw_text(fb, SCREEN_W - 100, 80, "SAFARI ZONE", ink);
             draw_text(
                 fb,
@@ -6985,7 +7057,7 @@ impl Battle {
                 firered_data::battle_bg::healthbox_player(),
                 firered_data::battle_bg::HEALTHBOX_W as i32,
                 firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
-                PLAYER_BOX.0 + player_shake_x + player_dash_x,
+                PLAYER_BOX.0 + player_dx + player_shake_x + player_dash_x,
                 player_box_y + player_shake_y,
             );
             // Every field inside the box follows the art (the ROM moves the
@@ -6993,19 +7065,19 @@ impl Battle {
             let dy = player_box_y - PLAYER_BOX.1;
             // Nickname slot starts at 142 with the gender symbol appended to
             // the same run, both on the ink row at y 76.
-            draw_text_small(fb, 142, 76 + dy, &self.player.species, ink, ink_shadow);
+            draw_text_small(fb, 142 + player_dx, 76 + dy, &self.player.species, ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
                 let w = firered_data::SmallFont::text_width(&self.player.species);
-                draw_glyph_small(fb, 142 + w, 76 + dy, code, gender_ink(code), ink_shadow);
+                draw_glyph_small(fb, 142 + player_dx + w, 76 + dy, code, gender_ink(code), ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
             let lv = self.player.level.to_string();
             let lv_x = 198 + 5 * (3 - lv.len() as i32);
-            draw_glyph_small(fb, lv_x, 76 + dy, CHAR_LV_2, ink, ink_shadow);
-            draw_text_small(fb, lv_x + 8, 76 + dy, &lv, ink, ink_shadow);
+            draw_glyph_small(fb, lv_x + player_dx, 76 + dy, CHAR_LV_2, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
-                draw_status_badge(fb, 142, 96 + dy, &self.player_status);
+                draw_status_badge(fb, 142 + player_dx, 96 + dy, &self.player_status);
             }
             let player_shown = self
                 .hp_anim
@@ -7014,18 +7086,18 @@ impl Battle {
                 .unwrap_or(self.player.hp);
             // Bar strip: the ROM frame puts its top at y 89; the "HP" label
             // sits 16 px to the left.
-            draw_hp_bar(fb, 174, 89 + dy, 48, player_shown, self.player.max_hp);
-            blit_element(fb, "hp_bar_hp_text", 158, 89 + dy);
+            draw_hp_bar(fb, 174 + player_dx, 89 + dy, 48, player_shown, self.player.max_hp);
+            blit_element(fb, "hp_bar_hp_text", 158 + player_dx, 89 + dy);
             // HP numbers strip (player-only). `UpdateHpTextInHealthbox` prints
             // the current HP as a three-char right-aligned field with the "/"
             // appended (window x 4) and the max HP as its own three-char field
             // (window x 0), then pastes them at different tile offsets — so the
             // two sit 20 px apart rather than being one string: the ROM frame
             // puts the fields at x 186 and 206, ink rows 97..104.
-            draw_text_small(fb, 186, 94 + dy, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
+            draw_text_small(fb, 186 + player_dx, 94 + dy, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
             draw_text_small(
                 fb,
-                206,
+                206 + player_dx,
                 94 + dy,
                 &format!("{:>3}", self.player.max_hp),
                 ink,
@@ -7042,20 +7114,9 @@ impl Battle {
                 if next > base {
                     let frac = (self.player.exp.saturating_sub(base)) as f32 / (next - base) as f32;
                     let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
-                    draw_exp_bar(fb, 158, 105 + dy, 64, filled);
+                    draw_exp_bar(fb, 158 + player_dx, 105 + dy, 64, filled);
                 }
             }
-        }
-
-        // Party tray: the battle-start party balls. The ROM's OAM sort puts
-        // the healthboxes (subpriority 1) in front of the balls (9) and the
-        // tray (10), but the ROM only shows the boxes once the tray is
-        // already fading out (the boxes arrive with the send-out), so the two
-        // never share a frame there — this port keeps the boxes up from the
-        // start and draws the tray over them so the intro still reads.
-        if let Some(tray) = &self.party_tray {
-            draw_party_tray(fb, tray, false);
-            draw_party_tray(fb, tray, true);
         }
 
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
@@ -9384,6 +9445,20 @@ mod tests {
         assert!(diff > 50, "letter form alters the front ({diff} px)");
     }
     use super::*;
+
+    /// M408: dismiss the intro message and run the healthbox entry slide out,
+    /// leaving the settled menu screen the drawing tests measure.
+    fn settle_intro(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(d, c, &a);
+        let mut idle = InputState::new();
+        for _ in 0..24 {
+            idle.begin_frame();
+            b.update(d, c, &idle);
+        }
+    }
 
     fn dex() -> Pokedex {
         Pokedex::load()
@@ -14056,6 +14131,79 @@ mod tests {
         }
         assert!(b.party_tray.is_none(), "the tray is dropped after the fade");
     }
+
+    /// M408: the healthboxes slide in with the send-out
+    /// (`StartHealthboxSlideIn`: 115 px at 5 px/frame, 23 frames), and nothing
+    /// of them is on screen while the intro message holds — the ROM's intro
+    /// frames show the tray on a box-free stage (docs/regression-m407/).
+    #[test]
+    fn healthbox_entry_slide_matches_the_rom_frames() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        // Before the send-out both boxes sit just past their own edge of the
+        // screen (the ROM keeps them invisible instead).
+        assert_eq!(b.box_slide_dx(true), -(OPPONENT_BOX.0 + 128));
+        assert_eq!(b.box_slide_dx(false), SCREEN_W - PLAYER_BOX.0);
+
+        // How many of the foe's box pixels are drawn where the art says.
+        let art = firered_data::battle_bg::healthbox_opponent();
+        let box_pixels = |f: &FrameBuffer| {
+            let mut n = 0;
+            for y in 0..firered_data::battle_bg::HEALTHBOX_OPPONENT_H {
+                for x in 0..firered_data::battle_bg::HEALTHBOX_W {
+                    let i = (y * 128 + x) * 4;
+                    if art[i + 3] == 0 {
+                        continue;
+                    }
+                    let sx = OPPONENT_BOX.0 as usize + x;
+                    let sy = OPPONENT_BOX.1 as usize + y;
+                    if sx >= 240 {
+                        continue;
+                    }
+                    let o = (sy * 240 + sx) * 4;
+                    if f.data[o..o + 3] == art[i..i + 3] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut idle = InputState::new();
+        for _ in 0..40 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        let mut f = fb();
+        b.draw(&mut f);
+        assert!(box_pixels(&f) < 40, "no healthbox on screen during the intro ({})", box_pixels(&f));
+
+        // The intro clears -> the slide runs 115 px at 5 px/frame.
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert_eq!(b.box_slide_dx(true), -115, "the foe's box enters from the left");
+        assert_eq!(b.box_slide_dx(false), 115, "the player's from the right");
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert_eq!(b.box_slide_dx(true), -110, "5 px per frame");
+        for _ in 0..22 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        assert_eq!(b.box_slide_dx(true), 0, "the slide lands after 23 frames");
+        assert_eq!(b.box_slide_dx(false), 0);
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        assert!(box_pixels(&f2) > 400, "the foe's box is in place ({})", box_pixels(&f2));
+    }
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the
     /// battle runs with picks the image.
@@ -14110,6 +14258,10 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
         b.message = vec!["PIDGEY used TACKLE!".into()];
+        // Settle the entry slide, then show the message without the action
+        // menu (the menu covers the message box's right end).
+        settle_intro(&mut b, &d, &chart());
+        b.phase = BattlePhase::Resolving { t: 0 };
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -14227,6 +14379,7 @@ mod tests {
         let growth = firered_data::Growth::load();
         let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
+        settle_intro(&mut b, &d, &chart());
         let element = firered_data::battle_bg::element("exp_bar").unwrap();
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
@@ -14277,6 +14430,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
         b.enemy_status = firered_data::StatusCondition::Poison;
+        settle_intro(&mut b, &d, &chart());
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
