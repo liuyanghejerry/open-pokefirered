@@ -1822,6 +1822,47 @@ def extract_mon_coords(ref: Path, out_root: Path) -> None:
     (out_root / "mon_coords.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def extract_shiny_palettes(ref: Path, out_root: Path) -> None:
+    """Shiny sprite recolouring -> assets/shiny_map.json.
+
+    Every species directory carries `normal.pal` + `shiny.pal`; the battle
+    sprites in this repo are baked from the PNG's own palette, so the remap is
+    built from that same palette (index i: normal colour -> shiny colour),
+    dropping pairs that would be ambiguous (same normal colour, different
+    shiny colour) and entries that do not change.
+    """
+    poke = ref / "graphics" / "pokemon"
+    out = {}
+    for d in sorted(p for p in poke.iterdir() if p.is_dir()):
+        front, pal, shiny = d / "front.png", d / "normal.pal", d / "shiny.pal"
+        if not (front.exists() and shiny.exists()):
+            continue
+        img = Image.open(front)
+        if img.mode != "P":
+            continue
+        png_pal = img.getpalette() or []
+        npal = jasc_pal_all(pal) if pal.exists() else None
+        spal = jasc_pal_all(shiny)
+        pairs = []
+        for i in range(16):
+            src = tuple(png_pal[i * 3 : i * 3 + 3])
+            dst = tuple(spal[i])
+            if src == dst or src == (0, 0, 0):
+                continue
+            pairs.append((src, dst))
+        # Drop ambiguous sources (same normal colour mapping to two shinies).
+        counts = {}
+        for src, _ in pairs:
+            counts[src] = counts.get(src, 0) + 1
+        table = []
+        for src, dst in pairs:
+            if counts[src] == 1:
+                table.append({"from": list(src), "to": list(dst)})
+        out[d.name] = {"source": "png" if npal != jasc_pal_all(pal) or not pal.exists() else "pal",
+                       "map": table}
+    (out_root / "shiny_map.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
     """battle_gen.rs — the battle background screens, trainer portraits and
     healthbox/message-box art embedded (RGBA, one entry per terrain /
@@ -2065,6 +2106,7 @@ def main() -> None:
     extract_trainer_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
+    extract_shiny_palettes(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
     extract_door_anims(args.ref, args.out)
     extract_font(args.ref, args.out)

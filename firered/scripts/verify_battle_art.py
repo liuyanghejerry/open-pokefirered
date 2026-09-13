@@ -200,6 +200,40 @@ def verify_interface(ref, diffs):
         diffs.append("textbox_pal.bin differs from textbox1+2.pal")
 
 
+def verify_shiny(ref, diffs):
+    """Every map entry must land on a colour of the species' shiny.pal, and the
+    map must actually change the baked front sprite."""
+    maps = json.loads((ASSETS / "shiny_map.json").read_text())
+    fronts = json.loads((ASSETS / "battle_fronts.json").read_text())
+    blob = (ASSETS / "battle_fronts.bin").read_bytes()
+    checked = 0
+    for dir_name, entry in maps.items():
+        shiny = ref / "graphics" / "pokemon" / dir_name / "shiny.pal"
+        if not shiny.exists():
+            diffs.append(f"{dir_name}: shiny_map entry without shiny.pal")
+            continue
+        want = {tuple(c) for c in jasc(shiny)}
+        for pair in entry["map"]:
+            if tuple(pair["to"]) not in want:
+                diffs.append(f"{dir_name}: map target {pair['to']} is not in shiny.pal")
+        if dir_name not in fronts:
+            continue
+        off = fronts[dir_name]
+        sprite = blob[off : off + 64 * 64 * 4]
+        remap = {tuple(p["from"]): tuple(p["to"]) for p in entry["map"]}
+        changed = 0
+        for i in range(0, len(sprite), 4):
+            if sprite[i + 3] == 0:
+                continue
+            rgb = (sprite[i], sprite[i + 1], sprite[i + 2])
+            if rgb in remap:
+                changed += 1
+        if changed == 0 and entry["map"]:
+            diffs.append(f"{dir_name}: map matches none of the baked sprite's colours")
+        checked += 1
+    print(f"shiny maps: {len(maps)} ({checked} checked against the baked fronts)")
+
+
 def main():
     ref = Path(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DECOMP_REPO)
     diffs = []
@@ -280,6 +314,9 @@ def main():
             diffs.append(f"{row['id']}.pic: decomp={want} json={row.get('pic')}")
         elif want is not None and want not in pics:
             diffs.append(f"{row['id']}.pic {want} is not in the portrait table")
+
+    # ── shiny recolour map ──
+    verify_shiny(ref, diffs)
 
     # ── battle interface chrome ──
     verify_interface(ref, diffs)

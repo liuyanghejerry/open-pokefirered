@@ -525,6 +525,10 @@ pub struct Battle {
     /// The opponent's `TRAINER_PIC_*` portrait (trainer battles, set by the
     /// overworld from the roster); shown while the intro text plays.
     pub trainer_pic: Option<String>,
+    /// Lazily built shiny recolours of the two battle pictures (M381); the
+    /// species tag invalidates the cache when a switch swaps the mon.
+    enemy_shiny: Option<(String, Vec<u8>)>,
+    player_shiny: Option<(String, Vec<u8>)>,
     /// The type of the last move that landed on this side (feeds
     /// CONVERSION_2, decomp gLastHitByType).
     player_last_hit_type: Option<u8>,
@@ -836,6 +840,8 @@ impl Battle {
             enemy_transformed: false,
             terrain: firered_data::battle::TERRAIN_GRASS,
             trainer_pic: None,
+            enemy_shiny: None,
+            player_shiny: None,
             player_last_hit_type: None,
             enemy_last_hit_type: None,
             player_mud_sport: 0,
@@ -6501,7 +6507,27 @@ impl Battle {
                 }
             }
         } else if mon_scale > 0.0 {
-            if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
+            // A shiny mon draws through its own palette (M381): the base art is
+            // recoloured once per species and cached for the battle.
+            let stale = self
+                .enemy_shiny
+                .as_ref()
+                .map(|(sp, _)| sp != &self.enemy.species)
+                .unwrap_or(true);
+            if self.enemy.shiny && stale {
+                self.enemy_shiny = None;
+                if let Some(base) = icons.front_for(&self.enemy.species, self.enemy.personality) {
+                    self.enemy_shiny = firered_data::battle_bg::tint_shiny(&self.enemy.species, base)
+                        .map(|px| (self.enemy.species.clone(), px));
+                }
+            }
+            let shiny_front = self.enemy_shiny.as_ref().map(|(_, px)| px.as_slice());
+            let front = if self.enemy.shiny {
+                shiny_front.or_else(|| icons.front_for(&self.enemy.species, self.enemy.personality))
+            } else {
+                icons.front_for(&self.enemy.species, self.enemy.personality)
+            };
+            if let Some(front) = front {
                 // Nearest-neighbour resample 64×64 → scale×64.
                 let size = ((64.0 * mon_scale) as i32).max(1);
                 let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
@@ -6527,7 +6553,25 @@ impl Battle {
         // message box overlaps its lower edge like the original). The
         // menu icon is the fallback when no back sheet exists (egg,
         // ghost).
-        if let Some(back) = icons.back_for(&self.player.species, self.player.personality) {
+        let stale_back = self
+            .player_shiny
+            .as_ref()
+            .map(|(sp, _)| sp != &self.player.species)
+            .unwrap_or(true);
+        if self.player.shiny && stale_back {
+            self.player_shiny = None;
+            if let Some(base) = icons.back_for(&self.player.species, self.player.personality) {
+                self.player_shiny = firered_data::battle_bg::tint_shiny(&self.player.species, base)
+                    .map(|px| (self.player.species.clone(), px));
+            }
+        }
+        let shiny_back = self.player_shiny.as_ref().map(|(_, px)| px.as_slice());
+        let back = if self.player.shiny {
+            shiny_back.or_else(|| icons.back_for(&self.player.species, self.player.personality))
+        } else {
+            icons.back_for(&self.player.species, self.player.personality)
+        };
+        if let Some(back) = back {
             for y in 0..64i32 {
                 for x in 0..64i32 {
                     let i = ((y as usize) * 64 + x as usize) * 4;
@@ -6641,15 +6685,8 @@ impl Battle {
         .map(|suffix| format!("{}{suffix}", self.enemy.species))
         .unwrap_or_else(|| self.enemy.species.clone());
         draw_text(fb, 8, 10, &foe_label, ink);
-        if self.enemy.shiny {
-            draw_text(
-                fb,
-                8 + self.enemy.species.len() as i32 * 9 + 2,
-                10,
-                "S",
-                Rgba::rgb(0xF8, 0xC0, 0x30),
-            );
-        }
+        // (the shiny "S" marker is gone: a shiny mon is drawn through its own
+        // palette now, exactly like the ROM)
         draw_text(fb, 8, 24, &format!("Lv{}", self.enemy.level), ink);
         if !self.enemy_status.is_none() {
             draw_status_badge(fb, 64, 23, &self.enemy_status);
@@ -6699,15 +6736,6 @@ impl Battle {
         } else {
             draw_panel(fb, SCREEN_W - 104 + player_shake_x + player_dash_x, 78, 100, 38, panel, border);
             draw_text(fb, SCREEN_W - 100, 80, &self.player.species, ink);
-            if self.player.shiny {
-                draw_text(
-                    fb,
-                    SCREEN_W - 100 + self.player.species.len() as i32 * 9 + 2,
-                    80,
-                    "S",
-                    Rgba::rgb(0xF8, 0xC0, 0x30),
-                );
-            }
             draw_text(fb, SCREEN_W - 100, 93, &format!("Lv{}", self.player.level), ink);
             if !self.player_status.is_none() {
                 draw_status_badge(fb, SCREEN_W - 64, 92, &self.player_status);
@@ -12515,9 +12543,10 @@ mod tests {
 
     /// An enemy whose (otId, personality) pair folds under SHINY_ODDS
     /// shows the gold `S` on the info panel (and the plain sibling does
-    /// not).
+    /// A shiny enemy is drawn through its own palette (M381): the front
+    /// sprite's pixels change while everything else stays put.
     #[test]
-    fn shiny_enemy_shows_star_on_panel() {
+    fn shiny_enemy_uses_its_palette() {
         use dotzuki_engine::render_config::RenderConfig;
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH"])];
@@ -12527,7 +12556,7 @@ mod tests {
         shiny.enemy.personality = 0;
         shiny.enemy.shiny = shiny.enemy.shiny_value() < 8;
         plain.enemy.ot_id = 0;
-        plain.enemy.personality = 0x0100_0000; // folds to 0x100 ≥ 8
+        plain.enemy.personality = 0x0100_0000; // folds to 0x100 >= 8
         plain.enemy.shiny = plain.enemy.shiny_value() < 8;
         assert!(shiny.enemy.shiny, "otId 0 + personality 0 is shiny");
         assert!(!plain.enemy.shiny, "fold 0x100 is plain");
@@ -12537,20 +12566,91 @@ mod tests {
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
         shiny.draw(&mut fs);
         plain.draw(&mut fp);
-        assert!(fs.data != fp.data, "shiny panel differs from plain");
-        // The gold marker (0xF8,0xC0,0x30) appears inside the enemy panel.
-        let mut gold = 0u32;
-        for yy in 8..40 {
-            for xx in 4..104 {
-                let i = (yy * SCREEN_W as i32 + xx) as usize * 4;
-                if fs.data[i..i + 4] == [0xF8, 0xC0, 0x30, 0xFF] {
-                    gold += 1;
+        // The picture region differs, the background and the panels do not.
+        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin("PIDGEOT");
+        let mut pic_diff = 0;
+        for y in oy..oy + 64 {
+            for x in ox..ox + 64 {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                if fs.data[i..i + 3] != fp.data[i..i + 3] {
+                    pic_diff += 1;
                 }
             }
         }
-        assert!(gold > 0, "gold marker drawn on shiny enemy panel");
+        assert!(pic_diff > 100, "shiny picture differs ({pic_diff} px)");
+        // Outside the picture slot (e.g. the enemy panel) the two frames match.
+        let panel_same = (8..40)
+            .flat_map(|y| (4..104).map(move |x| (y, x)))
+            .all(|(y, x)| {
+                let i = (y * SCREEN_W + x) as usize * 4;
+                fs.data[i..i + 3] == fp.data[i..i + 3]
+            });
+        assert!(panel_same, "the shiny change is confined to the sprite");
     }
 
+    /// M379: a trainer battle shows the opponent's portrait in the enemy
+    /// slot while the intro text plays (OpponentHandleDrawTrainerPic /
+    /// SpriteCB_TrainerSlideIn); the mon takes the slot once the battle
+    /// starts.
+    #[test]
+    fn trainer_intro_shows_the_portrait_instead_of_the_mon() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "GEODUDE", 10, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "HIKER MARC".into(), 7);
+        b.trainer_pic = Some("TRAINER_PIC_HIKER".into());
+        assert!(matches!(b.phase, BattlePhase::Intro));
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        let mut f = fb();
+        b.draw(&mut f);
+        // Every opaque portrait pixel lands in the enemy slot (the ROM's
+        // battler coordinate for the opponent's picture).
+        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
+        let opaque = pic
+            .pixels
+            .chunks_exact(4)
+            .filter(|px| px[3] != 0)
+            .count();
+        let mut drawn = 0;
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let i = (y * 64 + x) * 4;
+                if pic.pixels[i + 3] == 0 {
+                    continue;
+                }
+                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
+                let want = &pic.pixels[i..i + 3];
+                if f.data[o..o + 3] == *want {
+                    drawn += 1;
+                }
+            }
+        }
+        assert_eq!(drawn, opaque, "all {opaque} portrait pixels in the enemy slot");
+        // Once the intro is over the mon is back in the slot (and the
+        // portrait's pixels are gone).
+        b.prompt();
+        b.phase = BattlePhase::Menu;
+        let mut f2 = fb();
+        b.draw(&mut f2);
+        let mut still = 0;
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let i = (y * 64 + x) * 4;
+                if pic.pixels[i + 3] == 0 {
+                    continue;
+                }
+                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
+                if f2.data[o..o + 3] == pic.pixels[i..i + 3] {
+                    still += 1;
+                }
+            }
+        }
+        assert!(still * 10 < drawn, "portrait replaced by the mon ({still} px left)");
+    }
     /// M379: the battle background is the terrain screen composed from the
     /// ROM's battle_terrain art, not a flat colour — and the terrain the
     /// battle runs with picks the image.
@@ -12710,70 +12810,6 @@ mod tests {
             }
         }
         assert!(drawn > 50, "poison badge pixels in the panel ({drawn})");
-    }
-
-    /// M379: a trainer battle shows the opponent's portrait in the enemy
-    /// slot while the intro text plays (OpponentHandleDrawTrainerPic /
-    /// SpriteCB_TrainerSlideIn); the mon takes the slot once the battle
-    /// starts.
-    #[test]
-    fn trainer_intro_shows_the_portrait_instead_of_the_mon() {
-        use dotzuki_engine::render_config::RenderConfig;
-        let d = dex();
-        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
-        let mons = vec![Mon::new(&d, "GEODUDE", 10, &["TACKLE"])];
-        let mut b = Battle::new_trainer(&d, party, mons, "HIKER MARC".into(), 7);
-        b.trainer_pic = Some("TRAINER_PIC_HIKER".into());
-        assert!(matches!(b.phase, BattlePhase::Intro));
-        let mut fb = || {
-            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
-        };
-        let mut f = fb();
-        b.draw(&mut f);
-        // Every opaque portrait pixel lands in the enemy slot (the ROM's
-        // battler coordinate for the opponent's picture).
-        let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
-        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
-        let opaque = pic
-            .pixels
-            .chunks_exact(4)
-            .filter(|px| px[3] != 0)
-            .count();
-        let mut drawn = 0;
-        for y in 0..64usize {
-            for x in 0..64usize {
-                let i = (y * 64 + x) * 4;
-                if pic.pixels[i + 3] == 0 {
-                    continue;
-                }
-                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
-                let want = &pic.pixels[i..i + 3];
-                if f.data[o..o + 3] == *want {
-                    drawn += 1;
-                }
-            }
-        }
-        assert_eq!(drawn, opaque, "all {opaque} portrait pixels in the enemy slot");
-        // Once the intro is over the mon is back in the slot (and the
-        // portrait's pixels are gone).
-        b.prompt();
-        b.phase = BattlePhase::Menu;
-        let mut f2 = fb();
-        b.draw(&mut f2);
-        let mut still = 0;
-        for y in 0..64usize {
-            for x in 0..64usize {
-                let i = (y * 64 + x) * 4;
-                if pic.pixels[i + 3] == 0 {
-                    continue;
-                }
-                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
-                if f2.data[o..o + 3] == pic.pixels[i..i + 3] {
-                    still += 1;
-                }
-            }
-        }
-        assert!(still * 10 < drawn, "portrait replaced by the mon ({still} px left)");
     }
     // ---- Item-use fidelity (PR #79 mechanism: semantics + message
     // alignment) ----------------------------------------------------------
