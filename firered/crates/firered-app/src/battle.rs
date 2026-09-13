@@ -6925,11 +6925,11 @@ impl Battle {
         //   PP window    "PP 35/35" at (168, 122) and "TYPE/NORMAL" at (168, 138)
         if matches!(self.phase, BattlePhase::MoveSelect) {
             crate::battle::draw_field_window(fb, 0, 113, 158, 159);
-            crate::battle::draw_field_window(fb, 161, 113, 239, 159);
+            crate::battle::draw_field_window(fb, 161, 113, 238, 159);
             // The two window borders meet: the ROM frame shows a four-pixel
             // dark column at x 158..161 between them.
             for y in 113..=159 {
-                for x in 158..=161 {
+                for x in [158, 159, 160, 161, 239] {
                     fb.set_pixel(x as u32, y as u32, Rgba::new(41, 49, 49, 255));
                 }
             }
@@ -6953,7 +6953,7 @@ impl Battle {
                     fb.set_pixel((x - 1 + dx) as u32, (y + 23) as u32, MENU_INK_SHADOW);
                 }
                 if i == self.move_cursor {
-                    draw_field_menu_cursor(fb, 9 + col * 71, y - 1, MENU_INK, MENU_INK_SHADOW);
+                    draw_field_menu_cursor(fb, 9 + col * 71, y + 2, MENU_INK, MENU_INK_SHADOW);
                 }
             }
             let (pp, max_pp, type_name) = match self.player.moves.get(self.move_cursor) {
@@ -6973,23 +6973,24 @@ impl Battle {
             // digits in FONT_NORMAL_COPY_1, and B_WIN_MOVE_TYPE
             // "TYPE/{type}" in FONT_SMALL. Positions measured off the ROM
             // frame (docs/regression-m403).
-            draw_text_small(fb, 165, 122, "PP", MENU_INK, MENU_INK_SHADOW);
+            draw_text_small(fb, 166, 122, "PP", MENU_INK, MENU_INK_SHADOW);
             draw_text_shadow_ls(
                 fb,
-                196,
-                119,
+                201,
+                122,
                 &format!("{:>2}/{:<2}", pp, max_pp),
                 MENU_INK,
                 MENU_INK_SHADOW,
                 0,
             );
-            draw_text_small(
+            draw_text_shadow_ls(
                 fb,
-                165,
+                168,
                 137,
                 &format!("TYPE/{}", type_name.trim_start_matches("TYPE_")),
                 MENU_INK,
                 MENU_INK_SHADOW,
+                0,
             );
         }
 
