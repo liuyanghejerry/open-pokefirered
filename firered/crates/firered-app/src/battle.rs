@@ -6696,6 +6696,10 @@ impl Battle {
         // as the best match (70.8% of its opaque pixels, the rest covered by
         // the nickname, level and HP bar).
         const PLAYER_BOX: (i32, i32) = (126, 73);
+        // The player's box sits one pixel higher while the FIGHT list is open
+        // (the ROM's move-list frame has the whole box — art, nickname, bars —
+        // one row above its action-menu position; docs/regression-m402).
+        let player_box_y = PLAYER_BOX.1 - i32::from(matches!(self.phase, BattlePhase::MoveSelect));
         blit_rgba(
             fb,
             firered_data::battle_bg::healthbox_opponent(),
@@ -6785,7 +6789,7 @@ impl Battle {
                 firered_data::battle_bg::HEALTHBOX_W as i32,
                 firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
                 PLAYER_BOX.0 + player_shake_x + player_dash_x,
-                PLAYER_BOX.1,
+                player_box_y + player_shake_y,
             );
             // Nickname slot starts at 142 with the gender symbol appended to
             // the same run, both on the ink row at y 76.
