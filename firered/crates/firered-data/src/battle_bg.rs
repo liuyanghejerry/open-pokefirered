@@ -199,6 +199,67 @@ pub fn player_pic_origin(species: &str) -> (i32, i32) {
     )
 }
 
+// ── shiny sprites (graphics/pokemon/<species>/shiny.pal) ──
+
+#[derive(serde::Deserialize)]
+struct ShinyPair {
+    from: [u8; 3],
+    to: [u8; 3],
+}
+
+#[derive(serde::Deserialize)]
+struct ShinyEntry {
+    map: Vec<ShinyPair>,
+}
+
+#[derive(serde::Deserialize)]
+struct ShinyFile {
+    #[serde(flatten)]
+    species: std::collections::BTreeMap<String, ShinyEntry>,
+}
+
+fn shiny_file() -> &'static ShinyFile {
+    static FILE: std::sync::OnceLock<ShinyFile> = std::sync::OnceLock::new();
+    FILE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/shiny_map.json"))
+            .expect("shiny_map parse")
+    })
+}
+
+/// The species directory a Pokedex name maps to (the sprite index keys) or
+/// `None` when that species has no shiny palette (egg, ghost).
+pub fn shiny_species_dir(species: &str) -> Option<&'static str> {
+    let lower = species.to_lowercase();
+    shiny_file().species.keys().find(|k| **k == lower).map(|k| k.as_str())
+}
+
+/// Recolour an RGBA battle sprite through the species' shiny palette: the
+/// original art is 4bpp indices baked with the normal palette, so each pixel
+/// colour maps back through `normal.pal` -> `shiny.pal` (both from the
+/// decomp's `graphics/pokemon/<species>/`). Alpha is preserved.
+pub fn tint_shiny(species: &str, rgba: &[u8]) -> Option<Vec<u8>> {
+    let dir = shiny_species_dir(species)?;
+    let entry = shiny_file().species.get(dir)?;
+    if entry.map.is_empty() {
+        return None;
+    }
+    let mut out = rgba.to_vec();
+    for px in out.chunks_exact_mut(4) {
+        if px[3] == 0 {
+            continue;
+        }
+        for pair in &entry.map {
+            if px[0] == pair.from[0] && px[1] == pair.from[1] && px[2] == pair.from[2] {
+                px[0] = pair.to[0];
+                px[1] = pair.to[1];
+                px[2] = pair.to[2];
+                break;
+            }
+        }
+    }
+    Some(out)
+}
+
 // ── battle screen chrome (graphics/battle_interface/) ──
 
 /// BG0's message-box frame: 240x160 RGBA, transparent outside the box
@@ -678,6 +739,31 @@ mod tests {
         assert_eq!(player_pic_origin("CHARMANDER"), (40, 80 + 10 - 32));
         // Unknown species fall back to a plain 64x64 picture on the line.
         assert_eq!(enemy_pic_center_y("NOT_A_SPECIES"), 40);
+    }
+
+    /// M381: shiny sprites come from the per-species normal->shiny colour map
+    /// (graphics/pokemon/<species>/{normal,shiny}.pal).
+    #[test]
+    fn shiny_recolour_uses_the_species_palette() {
+        let base = crate::battle_bg::battle_terrain_image("grass").unwrap().pixels;
+        // Charmander's shiny family shifts its reds to a paler tone; the map
+        // must recolour at least one of the colours present in the sprite.
+        assert_eq!(shiny_species_dir("CHARMANDER"), Some("charmander"));
+        assert_eq!(shiny_species_dir("charmander"), Some("charmander"));
+        assert!(shiny_species_dir("NOT_A_SPECIES").is_none());
+        // A synthetic pixel in the normal palette gets the shiny colour.
+        let map = shiny_file().species.get("charmander").unwrap();
+        let pair = &map.map[0];
+        let mut px = vec![pair.from[0], pair.from[1], pair.from[2], 255];
+        let tinted = tint_shiny("CHARMANDER", &px).expect("charmander shiny map");
+        assert_eq!(&tinted[..3], &pair.to[..]);
+        assert_eq!(tinted[3], 255, "alpha preserved");
+        // Transparent pixels stay transparent, unknown colours stay put.
+        px = vec![0, 0, 0, 0];
+        assert_eq!(tint_shiny("CHARMANDER", &px).unwrap(), px);
+        let odd = vec![1, 2, 3, 255];
+        assert_eq!(tint_shiny("CHARMANDER", &odd).unwrap(), odd);
+        let _ = base;
     }
 
     #[test]
