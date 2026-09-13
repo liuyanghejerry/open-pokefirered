@@ -398,6 +398,14 @@ pub struct PartyTray {
     pub enemy: Vec<TrayBall>,
 }
 
+/// The intro's lead-in: the ROM draws the battler sprites first (both trainer
+/// pictures slide in over 120 frames, `SpriteCB_TrainerSlideIn`) and only then
+/// the party tray, the healthboxes and the greeting — the ROM's own frames have
+/// the pictures settled at (48,48)/(144,8) the moment the tray appears
+/// (docs/regression-m415). Our port compresses that into one timeline, so the
+/// tray and the message wait this many frames.
+const INTRO_LEAD_FRAMES: u32 = 120;
+
 /// The text printer's speed (frames per character) — measured off the ROM's
 /// intro frames: the greeting's 34 characters take ~136 frames, i.e. the MID
 /// option's four frames per character (docs/regression-m414).
@@ -610,8 +618,14 @@ pub struct Battle {
     /// backend is not wired; the differential harness pins these).
     pub sfx_log: Vec<(u32, crate::ball_anim::BallSfx)>,
     /// The battle-start party tray (trainer battles only — wild battles never
-    /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens).
+    /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens). It is
+    /// created once the intro's lead-in has played (`tray_pending` holds the
+    /// two sides' balls until then).
     pub party_tray: Option<PartyTray>,
+    tray_pending: Option<(Vec<TrayBall>, Vec<TrayBall>)>,
+    /// The intro's own clock: the lead-in (the pictures slide in) runs to
+    /// INTRO_LEAD_FRAMES, then the tray/greeting appear. A press skips it.
+    pub intro_frame: u32,
     /// Frames into the healthbox entry slide (StartHealthboxSlideIn): None
     /// while the intro message holds the boxes off-screen, then 0..23 for the
     /// 115-px slide at 5 px/frame.
@@ -943,11 +957,12 @@ impl Battle {
         b.trainer_name = trainer_name.clone();
         b.trainer_last_level = last_level;
         // Trainer battles open on the party tray (single battles only — the
-        // ROM draws it for BATTLE_TYPE_TRAINER in BattleIntroDrawPartySummaryScreens).
+        // ROM draws it for BATTLE_TYPE_TRAINER in BattleIntroDrawPartySummaryScreens),
+        // but not before the intro's lead-in has played (INTRO_LEAD_FRAMES).
         let mut enemy_party = vec![b.enemy.clone()];
         enemy_party.extend(b.enemy_queue.iter().cloned());
         let enemy_balls = tray_balls(&enemy_party);
-        b.party_tray = Some(PartyTray::new(tray_balls(&b.party), enemy_balls));
+        b.tray_pending = Some((tray_balls(&b.party), enemy_balls));
         // The ROM's sText_Trainer1WantsToBattle: "{class} {name}\nwould like
         // to battle!" (battle_message.c:388) — our trainer_name already carries
         // "class name". Printed strings type out character by character.
@@ -1030,6 +1045,8 @@ impl Battle {
             pp_choice: None,
             sfx_log: Vec::new(),
             party_tray: None,
+            tray_pending: None,
+            intro_frame: 0,
             box_entry: None,
             bounce_t: None,
             frame: 0,
@@ -1404,6 +1421,16 @@ impl Battle {
         }
         self.tick_hp_scroll();
 
+        // The intro's lead-in: the trainer pictures slide in first; the tray
+        // (and with it the greeting) starts once they have landed.
+        if matches!(self.phase, BattlePhase::Intro) {
+            self.intro_frame = self.intro_frame.saturating_add(1);
+        }
+        if self.intro_frame >= INTRO_LEAD_FRAMES {
+            if let Some((player, enemy)) = self.tray_pending.take() {
+                self.party_tray = Some(PartyTray::new(player, enemy));
+            }
+        }
         // Party tray: one timeline frame per update, dropped once its fade
         // has run out (trainer battles only).
         if let Some(tray) = &mut self.party_tray {
@@ -1414,7 +1441,7 @@ impl Battle {
         }
         // The text printer: four frames per character (measured off the ROM's
         // intro frames, docs/regression-m414).
-        if self.typing {
+        if self.typing && self.message_up() {
             self.typed_frames = self.typed_frames.saturating_add(1);
         }
         // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
@@ -1462,6 +1489,18 @@ impl Battle {
             }
         }
         match &self.phase {
+            BattlePhase::Intro if !self.message_up() => {
+                // The lead-in: the pictures are still sliding in. The ROM has
+                // no message box yet, so an A press does nothing there; this
+                // port lets it skip the rest of the lead-in (our battle screen
+                // appears without the ROM's ~200-frame transition).
+                if input.is_just_pressed(GbButton::A)
+                    || input.is_just_pressed(GbButton::B)
+                    || input.is_held(GbButton::A)
+                {
+                    self.intro_frame = INTRO_LEAD_FRAMES;
+                }
+            }
             BattlePhase::Intro => {
                 if input.is_just_pressed(GbButton::A)
                     || input.is_just_pressed(GbButton::B)
@@ -6731,6 +6770,11 @@ impl Battle {
         }
     }
 
+    /// Whether the intro's greeting is on screen (the lead-in has played).
+    fn message_up(&self) -> bool {
+        !matches!(self.phase, BattlePhase::Intro) || self.intro_frame >= INTRO_LEAD_FRAMES
+    }
+
     /// How many characters the current message has revealed (the text
     /// printer's progress; `usize::MAX` when the message is not typed).
     fn typed_revealed(&self) -> usize {
@@ -7282,7 +7326,7 @@ impl Battle {
         // The message window prints with FONT_NORMAL (sBattleTextColors
         // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
         // 16 px apart (lineSpacing 2 + the font's own cell).
-        let mut budget = self.typed_revealed();
+        let mut budget = if self.message_up() { self.typed_revealed() } else { 0 };
         for (i, line) in self.message.iter().take(2).enumerate() {
             let chars = line.chars().count();
             let shown: String = if budget >= chars {
@@ -9642,17 +9686,21 @@ mod tests {
     /// M408: dismiss the intro message and run the healthbox entry slide out,
     /// leaving the settled menu screen the drawing tests measure.
     fn settle_intro(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
-        // The intro text types out: the first A fast-forwards it, the second
-        // pages the box away (tests with their own input use the same pair).
+        // The intro has a lead-in (the trainer pictures slide in for 120
+        // frames) before the greeting and the tray appear; an A press skips
+        // it, the next fast-forwards the typed text and the one after pages
+        // the box away.
         let mut a = InputState::new();
-        a.begin_frame();
-        a.press(GbButton::A);
-        b.update(d, c, &a);
-        a.release(GbButton::A);
-        a.begin_frame();
-        a.press(GbButton::A);
-        b.update(d, c, &a);
-        a.release(GbButton::A);
+        for _ in 0..6 {
+            if matches!(b.phase, BattlePhase::Menu) {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(d, c, &a);
+            a.release(GbButton::A);
+        }
+        assert!(matches!(b.phase, BattlePhase::Menu), "the action menu came up");
         let mut idle = InputState::new();
         for _ in 0..24 {
             idle.begin_frame();
@@ -10068,10 +10116,8 @@ mod tests {
         let mut party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH"])];
         party.push(Mon::new(&d, "PIDGEOT", 28, &["GUST"]));
         let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        settle_intro(&mut b, &d, &c);
         let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A); // intro -> menu
-        b.update(&d, &c, &input);
         for _ in 0..2 {
             let mut inp = InputState::new();
             inp.begin_frame();
@@ -10135,10 +10181,7 @@ mod tests {
         b.bag = firered_data::Bag::starter();
         b.bag.slots.clear();
         b.bag.add("MASTER_BALL", 1);
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A); // intro -> menu
-        b.update(&d, &c, &input);
+        settle_intro(&mut b, &d, &c);
         let mut a = InputState::new();
         a.begin_frame();
         a.press(GbButton::Down); // cursor to BAG
@@ -10180,10 +10223,7 @@ mod tests {
         let party = vec![Mon::new(&d, "TAUROS", 30, &["TACKLE"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 5, 3);
         assert_eq!(b.player.ability.as_deref(), Some("INTIMIDATE"));
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A);
-        b.update(&d, &chart(), &input);
+        settle_intro(&mut b, &d, &chart());
         assert_eq!(b.debug_enemy_stage_attack(), -1, "foe attack lowered");
         assert!(
             b.message.iter().any(|m| m.contains("intimidates")),
@@ -14248,6 +14288,12 @@ mod tests {
 
         let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
         let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        // The tray is built once the intro's lead-in has played.
+        let mut lead = InputState::new();
+        for _ in 0..INTRO_LEAD_FRAMES {
+            lead.begin_frame();
+            b.update(&d, &c, &lead);
+        }
         assert_eq!(
             b.party_tray.as_ref().map(|t| t.player.clone()),
             Some(vec![
@@ -14365,17 +14411,27 @@ mod tests {
         assert_eq!(b.bounce_off(true), -1);
         assert_eq!(b.bounce_off(false), -1);
 
+        let mut idle = InputState::new();
+        for _ in 0..INTRO_LEAD_FRAMES {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
         let mut a = InputState::new();
-        a.begin_frame();
-        a.press(GbButton::A);
-        b.update(&d, &c, &a);
-        assert!(matches!(b.phase, BattlePhase::Menu));
+        for _ in 0..6 {
+            if matches!(b.phase, BattlePhase::Menu) {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+        }
+        assert!(matches!(b.phase, BattlePhase::Menu), "the action menu came up");
         assert_eq!(b.bounce_t, Some(0), "the action menu starts the bounce");
         // First frame: the mon's index 192 is -1 (y2 0), the box's 128 is 0 (y2 1).
         assert_eq!(b.bounce_off(true), -1);
         assert_eq!(b.bounce_off(false), 0);
 
-        let mut idle = InputState::new();
         for _ in 0..60 {
             idle.begin_frame();
             b.update(&d, &c, &idle);
@@ -14470,6 +14526,12 @@ mod tests {
         let mut f2 = fb();
         b.draw(&mut f2);
         assert!(matches(&f2) > 500, "the picture slid home ({} px)", matches(&f2));
+
+        // The greeting only types once the lead-in has played.
+        for _ in 0..INTRO_LEAD_FRAMES {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
 
         // Clearing the intro sends the mon out; the picture goes away.
         let mut a = InputState::new();
@@ -14593,7 +14655,7 @@ mod tests {
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
         };
         let mut idle = InputState::new();
-        for _ in 0..40 {
+        for _ in 0..(INTRO_LEAD_FRAMES + 40) {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }
