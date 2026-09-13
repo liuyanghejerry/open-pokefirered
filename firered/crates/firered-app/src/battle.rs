@@ -7637,6 +7637,10 @@ pub struct StartMenu {
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
     age: u32,
+    /// First row the root window shows. FRLG's menus keep a scroll state: the
+    /// window only moves when the cursor leaves it (Menu_InitCursor), so the
+    /// window stays put while the cursor walks inside it.
+    pub root_first: usize,
 }
 
 impl StartMenu {
@@ -7726,6 +7730,7 @@ impl StartMenu {
     pub fn new(text_speed: u8, battle_anim: bool) -> Self {
         Self {
             state: MenuState::Root,
+            root_first: 0,
             cursor: 0,
             party_cursor: 0,
             party_grab: None,
@@ -7786,6 +7791,14 @@ impl StartMenu {
                     && (self.cursor as usize) < Self::ROOT_ITEMS.len() - 1
                 {
                     self.cursor += 1;
+                }
+                // Keep the cursor inside the window (the ROM's list scrolls
+                // only when it would leave).
+                let cur = self.cursor as usize;
+                if cur < self.root_first {
+                    self.root_first = cur;
+                } else if cur >= self.root_first + Self::ROOT_ROWS {
+                    self.root_first = cur + 1 - Self::ROOT_ROWS;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     match self.cursor {
@@ -8183,7 +8196,7 @@ impl StartMenu {
                 // in the TRAINER CARD.
                 const ROOT_BOX: (i32, i32, i32, i32) = (169, 1, 238, 86);
                 let (bx0, by0, bx1, by1) = ROOT_BOX;
-                let first = (self.cursor as usize + 1).saturating_sub(Self::ROOT_ROWS);
+                let first = self.root_first;
                 if self.age >= 3 {
                     draw_field_window(fb, bx0, by0, bx1, by1);
                 }
@@ -8215,7 +8228,41 @@ impl StartMenu {
                         );
                     }
                 }
+                // Help bar (help_message.c): the window at tilemapTop 15
+                // (30x5 tiles) spans the bottom 40 px and shows the
+                // highlighted row's description. Bands and the two text lines
+                // are measured off the ROM frame (docs/regression-m393).
+                if self.age >= 3 {
+                    let dark = Rgba::new(0, 82, 115, 255);
+                    let light = Rgba::new(16, 173, 222, 255);
+                    let fill = Rgba::new(0, 123, 198, 255);
+                    let shade = Rgba::new(0, 115, 140, 255);
+                    let mut rows: Vec<(i32, Rgba)> = vec![(120, dark), (121, dark), (122, light)];
+                    rows.extend((123..=156).map(|y| (y, fill)));
+                    rows.push((157, shade));
+                    rows.push((158, dark));
+                    rows.push((159, dark));
+                    for (y, c) in rows {
+                        for x in 0..SCREEN_W {
+                            fb.set_pixel(x as u32, y as u32, c);
+                        }
+                    }
+                }
                 if self.age >= Self::ROOT_DRAW_FRAMES {
+                    let descs = firered_data::battle_bg::menu_descs();
+                    if let Some(desc) = descs.get(self.cursor as usize) {
+                        for (i, line) in desc.split('\n').take(2).enumerate() {
+                            draw_text_shadow_ls(
+                                fb,
+                                2,
+                                124 + i as i32 * 15,
+                                line,
+                                Rgba::new(255, 255, 255, 255),
+                                Rgba::new(99, 99, 99, 255),
+                                0,
+                            );
+                        }
+                    }
                     let row = (self.cursor as usize).saturating_sub(first);
                     draw_menu_cursor_coloured(
                         fb,

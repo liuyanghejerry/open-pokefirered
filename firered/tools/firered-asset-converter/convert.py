@@ -1480,6 +1480,38 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
     (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
 
 
+def extract_menu_descs(ref: Path, out_root: Path) -> None:
+    """The START menu's help-bar descriptions (src/strings.c): the bar shows
+    `sStartMenuDescPointers[sStartMenuOrder[cursor]]` in the bottom help
+    window (help_message.c; window template tilemapTop 15, 30x5 tiles).
+    -> assets/menu_descs.json, in `sStartMenuOrder`'s fixed order.
+    """
+    import re as _re
+
+    src = (ref / "src" / "strings.c").read_text()
+    order = [
+        "gStartMenuDesc_Pokedex",
+        "gStartMenuDesc_Pokemon",
+        "gStartMenuDesc_Bag",
+        "gStartMenuDesc_Player",
+        "gStartMenuDesc_Save",
+        "gStartMenuDesc_Option",
+        "gStartMenuDesc_Exit",
+        "gStartMenuDesc_Retire",
+    ]
+    found = {}
+    for name, text in _re.findall(
+        r"const u8 (gStartMenuDesc_\w+)\[\] = _\(\"((?:[^\"\\]|\\.)*)\"\);", src
+    ):
+        found[name] = text.replace("\\n", "\n").replace('\\"', '"')
+    missing = [n for n in order if n not in found]
+    if missing:
+        raise KeyError(f"strings.c is missing {missing}")
+    (out_root / "menu_descs.json").write_text(
+        json.dumps([found[n] for n in order], indent=1) + "\n"
+    )
+
+
 def extract_tileset_anims(ref: Path, out_root: Path) -> None:
     """Tileset animations (src/tileset_anims.c + data/tilesets/*/<ts>/anim/*).
 
@@ -2215,6 +2247,7 @@ def main() -> None:
     extract_type_chart(args.ref, args.out)
     extract_items(args.ref, args.out)
     extract_growth(args.ref, args.out)
+    extract_menu_descs(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)

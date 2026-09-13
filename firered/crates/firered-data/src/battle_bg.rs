@@ -264,6 +264,19 @@ pub fn tint_shiny(species: &str, rgba: &[u8]) -> Option<Vec<u8>> {
 
 /// BG0's message-box frame: 240x160 RGBA, transparent outside the box
 /// (`gBattleInterface_Textbox_Gfx` + `.bin` tilemap, loaded at BG_PLT_ID(0)).
+/// The START menu's help-bar descriptions (`sStartMenuDescPointers` in
+/// `sStartMenuOrder`'s order), from assets/menu_descs.json
+/// (`extract_menu_descs`): the bar under the menu shows the highlighted row's
+/// line, `\n` splitting the two lines (help_message.c).
+pub fn menu_descs() -> &'static [String] {
+    use std::sync::OnceLock;
+    static DESCS: OnceLock<Vec<String>> = OnceLock::new();
+    DESCS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/menu_descs.json"))
+            .expect("menu_descs parse")
+    })
+}
+
 pub fn textbox_frame() -> &'static [u8] {
     crate::battle_gen::TEXTBOX_FRAME
 }

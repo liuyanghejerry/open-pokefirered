@@ -349,7 +349,12 @@ def m01_boot(g, taps=300):
         st = g.st()
         if st["mode"] == "intro":
             if (st.get("intro") or {}).get("naming"):
-                g.d.press_sequence(["down"] * 4 + ["right"] * 2 + ["a"])
+                # Type the same default the ROM drive produces: the Oak-lab
+                # setup mashes A on the naming keyboards, which fills the name
+                # with A's (the cursor starts on that key), so ours presses A
+                # to type before walking to END. Mismatched names would show up
+                # in every screen that prints `{PLAYER}`.
+                g.d.press_sequence(["a"] * 7 + ["down"] * 4 + ["right"] * 2 + ["a"])
                 g.step(30)
                 named += 1
             else:

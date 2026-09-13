@@ -6740,3 +6740,32 @@ Silph 门卫全部对齐；161 个剩余触发分档归档（七岛暂缓/联机
         这样以后再改顺序不会静默改错目标。
   - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
         证据 docs/regression-m393/。
+
+## 里程碑（第三百九十四轮：START 菜单说明栏 + 玩家名对齐——27.20% → **5.21%**）
+
+- [x] 394. 底部说明栏（原作 `help_message.c`）——本轮的大头（~9600px）
+  - [x] 数据：原作 `sStartMenuDescPointers` 的 8 条说明在 `src/strings.c`
+        （`gStartMenuDesc_*`）。converter 新增 `extract_menu_descs` →
+        `assets/menu_descs.json`（按 `sStartMenuOrder` 顺序，保留 `\n` 换行）；
+        `firered_data::battle_bg::menu_descs()` 载入。
+  - [x] 窗口：`sHelpMessageWindowTemplate`（tilemapTop 15 → 屏上 y120、30×5 tile、
+        全宽）。色带逐像素量自 ROM 帧：top `005273`×2 + `10ADDE`×1，fill `007BC6`
+        （y123..156），bottom `00738C`×1 + `005273`×2，左右到屏幕边缘（无竖框）。
+  - [x] 文本：高亮行的说明，两行画在 (2,124)/(2,139)，白色 + 灰影 `636363`。
+        **字距用 0**（原作调用写的是 letterSpacing 1，但实测 ROM 那行 41 字符正好
+        铺满 227px ≈ 字宽和 → 实际间距为 0；用 1 会让我们的换行位置偏左）。
+  - [x] 复测：27.20% → 6.57%（画上说明栏）→ 5.44%（字距改 0）
+- [x] 394 附1. **滚动状态**：FRLG 的菜单保留滚动位置（`Menu_InitCursor`），窗口只在
+      光标离开时才移动。加了 `StartMenu::root_first`：光标越界才调整；oracle 场景
+      让两侧都走到同一状态（ROM 存档是"滚到底、光标在 BAG"，驱动后停在 OPTION）。
+- [x] 394 附2. **玩家名对齐**：ROM 的 setup 在命名键盘上连按 A，名字填成 "AAAAAAA"；
+      我们原来是走 END 确认默认 "RED" —— 凡是印 `{PLAYER}` 的界面（START 菜单第 4 行、
+      TRAINER CARD…）都会差。`m01_boot` 改成先按 7 次 A 再走 END，实测 `pname` 与
+      对手名都变成 "AAAAAAA" ✓。
+- [x] 复测：`menu_start` 27.20% → **5.21%（2000px）**；`bedroom` 与
+      `battle_oaks_lab_rival` 仍 **0px**。
+- [x] 剩余 2000px：菜单标签区 ~685px（x177..225，字形/字距级差异）+ 说明栏文字
+      ~1315px（同样在字形级）。**下一刀**：逐字符对齐 FONT_NORMAL 的两处文本
+      （说明栏与菜单标签）。
+- [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+      证据 docs/regression-m394/。
