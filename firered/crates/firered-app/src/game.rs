@@ -2750,6 +2750,7 @@ impl FireRedGame {
         species: &str,
         level: u8,
         moves: Option<Vec<String>>,
+        ivs: Option<Vec<u8>>,
     ) -> Result<(), String> {
         if self.pokedex.national_no(species).is_none() {
             return Err(format!("unknown species '{species}'"));
@@ -2771,7 +2772,16 @@ impl FireRedGame {
             return Err(format!("no moves derivable for {species} Lv{level}"));
         }
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        let mon = Mon::new(&self.pokedex, species, level, &refs);
+        let mon = match ivs {
+            Some(v) if v.len() == 6 => Mon::new_with_ivs(
+                &self.pokedex,
+                species,
+                level,
+                &refs,
+                [v[0], v[1], v[2], v[3], v[4], v[5]],
+            ),
+            _ => Mon::new(&self.pokedex, species, level, &refs),
+        };
         self.party.push(mon);
         Ok(())
     }
@@ -15397,7 +15407,13 @@ mod tests {
         assert_eq!(g.hall_of_fame.len(), 1, "record written");
         let rec = &g.hall_of_fame[0];
         assert!(!rec.is_empty());
-        assert_eq!(rec[0].0, "CHARMANDER");
+        // The starter evolves at 16 (Charmander's EVO_LEVEL) and the league run
+        // levels it past that, so the record holds CHARMELEON — but only when
+        // the mon survived the champion: `grant_exp_from_foes` splits exp
+        // among the party members still standing (Gen III participants), and a
+        // mutual KO leaves a Won battle with nobody to level.
+        assert!(rec[0].0 == "CHARMANDER" || rec[0].0 == "CHARMELEON");
+        assert!(rec[0].1 >= 5);
         // Persisted.
         let save = g.to_save();
         assert_eq!(save.hall_of_fame.len(), 1);

@@ -6799,11 +6799,11 @@ impl Battle {
             // appended (window x 4) and the max HP as its own three-char field
             // (window x 0), then pastes them at different tile offsets — so the
             // two sit 20 px apart rather than being one string: the ROM frame
-            // puts the fields at x 185 and 205, ink rows 97..104.
-            draw_text_small(fb, 185, 94, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
+            // puts the fields at x 186 and 206, ink rows 97..104.
+            draw_text_small(fb, 186, 94, &format!("{:>3}/", self.player.hp), ink, ink_shadow);
             draw_text_small(
                 fb,
-                205,
+                206,
                 94,
                 &format!("{:>3}", self.player.max_hp),
                 ink,

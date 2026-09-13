@@ -191,7 +191,7 @@ def verify_interface(ref, diffs):
     # window's PIXEL_FILL(2), so the sheet's own content there is scratch.
     scratch = {
         "healthbox_opponent": ((1, 7), (32, 3)),
-        "healthbox_player": ((2, 6), (23, 1), (65, 3), (80, 2), (82, 2)),
+        "healthbox_player": ((2, 6), (23, 1), (64, 1), (65, 3), (80, 2), (82, 2)),
     }
     for name, png, sprite_w, sprite_h, sprites in (
         ("healthbox_opponent", "healthbox_singles_opponent.png", 8, 4, 2),

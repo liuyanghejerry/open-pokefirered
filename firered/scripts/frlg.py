@@ -48,6 +48,10 @@ def ensure_binary():
         sources = list((ROOT / "crates").rglob("*.rs"))
         sources += (ROOT / "crates").rglob("Cargo.toml")
         sources.append(ROOT / "Cargo.toml")
+        # Assets are compiled in (include_bytes!/include_str!), so a
+        # regenerated sheet or table makes the binary just as stale as a
+        # source edit — the converter rewrites them under assets/.
+        sources += [q for q in (ROOT / "assets").rglob("*") if q.is_file()]
         stale = any(p.stat().st_mtime > bin_mtime for p in sources)
     if stale:
         print("[ensure_binary] (re)building debug-server binary...",
