@@ -12,6 +12,9 @@ Scenes (stable, NPC-free):
   bedroom   post-introom bedroom, player one step below spawn (6,7)
   house_1f  players house 1F, player mid-room below the stairs
   pallet_outdoor  outside the players house (6,8), tileset animations docked
+  battle_intro  the battle's opening frame: the trainer pictures have slid in,
+      the party tray is up and the greeting is (nearly) typed out — the ROM's
+      drive stops 120 frames after the tray appeared
   battle_moves  the same battle one step further in: FIGHT opens the move list
       (the ROM's drive is the action-menu one plus a confirming A).
   battle_oaks_lab_rival  the first battle's action menu (rival throws in)
@@ -52,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_oaks_lab_rival", "battle_moves", "menu_start", "bag_open"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "menu_start", "bag_open"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -289,6 +292,30 @@ def rom_battle_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_battle_intro_scene_lines(state, png, png_stability):
+    """The battle's opening frame: same walk as the action-menu scene, but the
+    taps stop while the greeting is on screen.
+
+    The ROM's tray appears 834 frames after the walk-in (the drive's own frame
+    numbers, docs/regression-m415) and the greeting types out over the next
+    ~136 frames. Nine taps (792 frames) plus the waits land at the tray's age
+    ~120 — the pictures settled, the tray up, the greeting fully typed.
+    """
+    return [
+        "load " + str(state),
+        "wait 30",
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(9) for x in ("hold A 4", "wait 84")],
+        "wait 42",                   # -> 834 frames: the tray appears
+        "wait 120",                  # -> the tray's age 120: the greeting is typed
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_menu_scene_lines(state, png, png_stability):
     """START-menu scene: the bedroom savestate with the menu paged open.
 
@@ -346,6 +373,10 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_menu_scene_lines(
             work / "states" / "bedroom.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "battle_intro":
+        run_rom_script(work, rom_battle_intro_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "battle_oaks_lab_rival":
         run_rom_script(work, rom_battle_scene_lines(
             state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
@@ -361,13 +392,42 @@ def rom_scene(work, shots, scene, mgba):
 
 # ── Rust side ───────────────────────────────────────────────────────────
 
-def rust_scenes(work, shots, scenes):
+def rust_scenes(work, shots, scenes, save_name="ours.json"):
     """Construct the same logical states through the debug server with
     real inputs (m01 intro drive), capturing frames at the settled tiles."""
     pngs = {}
-    g = Game(save_path=work / "ours.json")
+    g = Game(save_path=work / save_name)
+    booted = False
     try:
-        booted = False
+        if "battle_intro" in scenes:
+            # The intro scene needs the battle's first frames, so it runs
+            # before the others; it leaves a battle running, so the game gets
+            # a fresh boot for whatever follows.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            # The same setup, stopped at our frame 240 — the ROM's tray age 120
+            # (our battle screen appears without the ROM's lead-in, so our clock
+            # is the ROM's tray clock + 120, docs/regression-m415).
+            g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+            g.cmd(
+                cmd="give_pokemon",
+                species="CHARMANDER",
+                level=5,
+                ivs=[31, 31, 31, 31, 31, 31],
+            )
+            g.cmd(cmd="set_flag", name="starter_chosen", value=True)
+            g.face("up")
+            g.d.press("a")
+            g.wait("battle", 300)
+            g.step(240)
+            st = g.st()
+            require(st["battle"]["phase"] == "intro",
+                    f"rust battle not on the intro: {st['battle']['phase']}")
+            png = shots / "ours_battle_intro.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["battle_intro"] = png
+
         if "bedroom" in scenes:
             m01_boot(g)
             booted = True
@@ -632,7 +692,13 @@ def main():
             return 0
 
     rom_pngs = {s: rom_scene(work, shots, s, mgba) for s in scenes}
-    ours_pngs = rust_scenes(work, shots, scenes)
+    # The intro scene leaves a battle running, which blocks the intro drive a
+    # later scene would need (m01_boot is not re-entrant), so it gets its own
+    # server/save.
+    other = [sc for sc in scenes if sc != "battle_intro"]
+    ours_pngs = rust_scenes(work, shots, other) if other else {}
+    if "battle_intro" in scenes:
+        ours_pngs.update(rust_scenes(work, shots, ["battle_intro"], save_name="ours-intro.json"))
 
     report["comparisons"] = {}
     for s in scenes:
