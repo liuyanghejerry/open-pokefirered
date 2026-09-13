@@ -7212,6 +7212,72 @@ const MENU_FRAME_BOTTOMRIGHT: [(i32, Rgba); 4] = [
 ];
 pub(crate) const MENU_FILL: Rgba = Rgba::new(255, 255, 255, 255);
 
+/// The action menu window's own corner tiles — box (120, 112)..(239, 159),
+/// measured pixel-by-pixel off the ROM frame (docs/regression-m390). The
+/// rounded corners are what the distance-band pass below can't express; they
+/// carry an extra dark ring because the screen's y 112 band and the message
+/// box's x 120 border merge with the window's edge. The field menus use the
+/// same bands with their own (thinner) corner tiles — see PROGRESS M391.
+const WINB_K: Rgba = Rgba::new(41, 49, 49, 255);
+const WINB_X: Rgba = Rgba::new(74, 74, 107, 255);
+const WINB_A: Rgba = Rgba::new(140, 140, 206, 255);
+const WINB_L: Rgba = Rgba::new(115, 107, 132, 255);
+const WINB_G: Rgba = Rgba::new(173, 189, 173, 255);
+const WINB_S: Rgba = Rgba::new(222, 214, 222, 255);
+const WINB_TL: [&str; 8] = [
+    "KKKKKKKK",
+    "KKKKKKKK",
+    "KKXAAAAA",
+    "KKALLLLL",
+    "KKALLLLL",
+    "KKALLLGs",
+    "KKALLG..",
+    "KKALLs..",
+];
+const WINB_TR: [&str; 8] = [
+    "KKKKKKKK",
+    "KKKKKKKK",
+    "AAAAAXKK",
+    "LLLLLLKK",
+    "LLLLLXKK",
+    "sGLLLXKK",
+    "..GLLXKK",
+    "..sLLXKK",
+];
+const WINB_BL: [&str; 8] = [
+    "KKALLs..",
+    "KKALLG..",
+    "KKALLLGs",
+    "KKALLLLL",
+    "KKLLLLLL",
+    "KKKXXXXX",
+    "KKKKKKKK",
+    "KKKKKKKK",
+];
+const WINB_BR: [&str; 8] = [
+    "..sLLXKK",
+    "..GLLXKK",
+    "sGLLLXKK",
+    "LLLLLXKK",
+    "LLLLLXKK",
+    "XXXXXKKK",
+    "KKKKKKKK",
+    "KKKKKKKK",
+];
+
+/// Decode one corner-tile character; `?` leaves the pixel alone.
+fn winb_colour(c: u8) -> Option<Rgba> {
+    match c {
+        b'K' => Some(WINB_K),
+        b'X' => Some(WINB_X),
+        b'A' => Some(WINB_A),
+        b'L' => Some(WINB_L),
+        b'G' => Some(WINB_G),
+        b's' => Some(WINB_S),
+        b'.' => Some(Rgba::new(255, 255, 255, 255)),
+        _ => None,
+    }
+}
 pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
     let (x0, y0, w, h) = MENU_RECT;
     let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
@@ -7244,6 +7310,25 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
                 colour
             };
             fb.set_pixel(x as u32, y as u32, c);
+        }
+    }
+    let (x1, y1) = (x0 + w - 1, y0 + h - 1);
+    for (cx, cy, tile) in [
+        (x0, y0, &WINB_TL),
+        (x1 - 7, y0, &WINB_TR),
+        (x0, y1 - 7, &WINB_BL),
+        (x1 - 7, y1 - 7, &WINB_BR),
+    ] {
+        for (dy, row) in tile.iter().enumerate() {
+            for (dx, ch) in row.bytes().enumerate() {
+                let (px, py) = (cx + dx as i32, cy + dy as i32);
+                if !(0..SCREEN_W).contains(&px) || !(0..SCREEN_H).contains(&py) {
+                    continue;
+                }
+                if let Some(colour) = winb_colour(ch) {
+                    fb.set_pixel(px as u32, py as u32, colour);
+                }
+            }
         }
     }
 }
