@@ -6887,7 +6887,7 @@ impl Battle {
                         0,
                     );
                 }
-                draw_menu_cursor(fb, 128, 124 + (self.cursor as i32 / 2) * 16);
+                draw_menu_cursor(fb, 129, 124 + (self.cursor as i32 / 2) * 16);
             }
         }
 
@@ -7253,13 +7253,18 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
 pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
     const RUNS: [i32; 9] = [2, 3, 4, 5, 5, 5, 4, 3, 2];
     // The arrow itself is the window frame's dark colour, not the text ink
-    // (ROM frame: (41,49,49) at x 128..132, rows 124..132).
+    // (ROM frame: (41,49,49) at x 129..133, rows 124..132), and it carries its
+    // own drop shadow — the same triangle shifted (+1, +1) in (214,206,214),
+    // one pixel darker-purple than the labels' (214,214,206).
     let arrow = Rgba::new(41, 49, 49, 255);
-    for (dy, run) in RUNS.iter().enumerate() {
-        for dx in 0..*run {
-            let (px, py) = (x + dx, y + dy as i32);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, arrow);
+    let shadow = Rgba::new(214, 206, 214, 255);
+    for (dx, dy, c) in [(1, 1, shadow), (0, 0, arrow)] {
+        for (row, run) in RUNS.iter().enumerate() {
+            for dxx in 0..*run {
+                let (px, py) = (x + dxx + dx, y + row as i32 + dy);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
             }
         }
     }
