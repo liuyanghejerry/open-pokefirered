@@ -6847,14 +6847,22 @@ impl Battle {
             }
         }
         if let Some(pic) = portrait {
+            // The portrait has its own battler coordinate — every trainer pic
+            // is 64x64 (gTrainerFrontPicCoords size 8), so the sprite centre
+            // (176, 40) puts the art at (144, 8) — and it slides in from
+            // x2 = -240 at 2 px per frame (OpponentHandleDrawTrainerPic,
+            // SpriteCB_TrainerSlideIn).
+            let x2 = (-240 + 2 * self.frame as i32).min(0);
+            let px0 = firered_data::battle_bg::TRAINER_PIC_X + x2;
+            let py0 = firered_data::battle_bg::TRAINER_PIC_Y;
             for y in 0..64i32 {
                 for x in 0..64i32 {
                     let i = ((y as usize) * 64 + x as usize) * 4;
                     let px = &pic.pixels[i..i + 4];
                     if px[3] != 0 {
                         fb.set_pixel(
-                            (enemy_ox + x + enemy_dash_x + enemy_shake_x) as u32,
-                            (enemy_oy + y) as u32,
+                            (px0 + x + enemy_dash_x + enemy_shake_x) as u32,
+                            (py0 + y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -14027,14 +14035,26 @@ mod tests {
         let mut b = Battle::new_trainer(&d, party, mons, "HIKER MARC".into(), 7);
         b.trainer_pic = Some("TRAINER_PIC_HIKER".into());
         assert!(matches!(b.phase, BattlePhase::Intro));
+        // The portrait slides in from the left (x2 = -240, 2 px per frame,
+        // OpponentHandleDrawTrainerPic → SpriteCB_TrainerSlideIn): let it land.
+        let c = chart();
+        let mut idle = InputState::new();
+        for _ in 0..120 {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
         let mut fb = || {
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
         };
         let mut f = fb();
         b.draw(&mut f);
-        // Every opaque portrait pixel lands in the enemy slot (the ROM's
-        // battler coordinate for the opponent's picture).
-        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        // Every opaque portrait pixel lands on the picture's own battler
+        // coordinate (144, 8) — a 64x64 pic centred at (176, 40) — not the
+        // mon's.
+        let (ox, oy) = (
+            firered_data::battle_bg::TRAINER_PIC_X,
+            firered_data::battle_bg::TRAINER_PIC_Y,
+        );
         let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
         let opaque = pic
             .pixels
