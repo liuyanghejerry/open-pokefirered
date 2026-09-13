@@ -6917,8 +6917,15 @@ impl Battle {
         //                PP that follows the name on the row below
         //   PP window    "PP 35/35" at (168, 122) and "TYPE/NORMAL" at (168, 138)
         if matches!(self.phase, BattlePhase::MoveSelect) {
-            crate::battle::draw_field_window(fb, 0, 113, 157, 159);
-            crate::battle::draw_field_window(fb, 160, 113, 239, 159);
+            crate::battle::draw_field_window(fb, 0, 113, 158, 159);
+            crate::battle::draw_field_window(fb, 161, 113, 239, 159);
+            // The two window borders meet: the ROM frame shows a four-pixel
+            // dark column at x 158..161 between them.
+            for y in 113..=159 {
+                for x in 158..=161 {
+                    fb.set_pixel(x as u32, y as u32, Rgba::new(41, 49, 49, 255));
+                }
+            }
             for (i, (name, pp)) in self.player.moves.iter().take(4).enumerate() {
                 let col = (i % 2) as i32;
                 let row = (i / 2) as i32;
