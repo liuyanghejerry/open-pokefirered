@@ -2550,6 +2550,9 @@ impl FireRedGame {
                 "terrain": b.terrain,
                 "pic": b.trainer_pic.clone(),
                 "msg": b.message.join(" | "),
+                // The send-out's clock (docs/regression-m420): null until the
+                // greeting is paged, then the frame count of its timeline.
+                "sendout": b.sendout_t,
             });
         }
         if let Some(i) = &self.intro {
@@ -8170,15 +8173,35 @@ mod tests {
         assert!(g.menu.is_none());
     }
 
+    /// Press A (or B, to back out of a sub-menu) until the action menu is up.
+    /// The intro is long: the lead-in, the greeting and then the send-out,
+    /// whose SEND_OUT_LEN frames the ROM's battle script owns — presses during
+    /// it are swallowed — so the loop is bounded by that timeline.
+    fn march_to_menu(g: &mut FireRedGame) {
+        let mut input = InputState::new();
+        for _ in 0..240 {
+            let Some(b) = g.battle.as_ref() else { return };
+            if b.debug_phase_is_menu() {
+                return;
+            }
+            let key = if b.debug_phase_is_resolving_or_submenu() {
+                GbButton::B
+            } else {
+                GbButton::A
+            };
+            input.begin_frame();
+            input.press(key);
+            g.update(&input);
+            input.release(key);
+        }
+    }
+
     /// Drive the battle UI: intro → FIGHT → move slot `mv_index` (0-based).
     /// Returns false if the battle ended during the sequence.
     fn choose_move(g: &mut FireRedGame, mv_index: usize) -> bool {
         let mut input = InputState::new();
-        // Intro → menu.
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        // Intro (through the send-out) → menu.
+        march_to_menu(g);
         if g.battle.is_none() {
             return false;
         }
@@ -8228,26 +8251,9 @@ mod tests {
     /// Works from any phase: intro → menu, sub-menus → back to menu first.
     fn battle_action(g: &mut FireRedGame, action: usize) -> bool {
         let mut input = InputState::new();
-        // Advance to the main menu: press A (intro / FIGHT / confirm) or B
-        // (sub-menu back out) until we land on Menu.
-        for _ in 0..8 {
-            if let Some(b) = g.battle.as_ref() {
-                if b.debug_phase_is_menu() {
-                    break;
-                }
-                let key = if b.debug_phase_is_resolving_or_submenu() {
-                    GbButton::B
-                } else {
-                    GbButton::A
-                };
-                input.begin_frame();
-                input.press(key);
-                g.update(&input);
-                input.release(key);
-            } else {
-                return false;
-            }
-        }
+        // Advance to the main menu: the intro (lead-in, greeting, send-out) or
+        // a sub-menu back out.
+        march_to_menu(g);
         if g.battle.is_none() {
             return false;
         }
@@ -11142,7 +11148,7 @@ mod tests {
         g2.update(&input);
         pump_encounter(&mut g);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g2, GbButton::A);
             if g2.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -11156,7 +11162,7 @@ mod tests {
         for _ in 0..idx { press(&mut g2, GbButton::Down); }
         press(&mut g2, GbButton::A);
         let mut ok = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g2.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { ok = true; break; }
             press(&mut g2, GbButton::A);
         }
@@ -11173,7 +11179,7 @@ mod tests {
         g3.update(&input);
         pump_encounter(&mut g);
         let mut in_menu3 = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g3, GbButton::A);
             if g3.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { in_menu3 = true; break; }
         }
@@ -11860,7 +11866,7 @@ mod tests {
             "steps snapshot on the battle panel"
         );
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g, GbButton::A);
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -12035,7 +12041,7 @@ mod tests {
         g.update(&input);
         pump_encounter(&mut g);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g, GbButton::A);
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -12075,7 +12081,7 @@ mod tests {
         }
         press(&mut g, GbButton::A); // use ETHER
         let mut in_menu2 = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu2 = true;
                 break;
@@ -12101,7 +12107,7 @@ mod tests {
         pump_encounter(&mut g);
         // Advance the wild-intro text to the action menu.
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g, GbButton::A);
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -12125,7 +12131,7 @@ mod tests {
         }
         press(&mut g, GbButton::A); // resolve: stat boost + enemy free hit
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
                 break;
@@ -12152,7 +12158,7 @@ mod tests {
         g.update(&input); // battle starts (Intro phase)
         pump_encounter(&mut g);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g, GbButton::A);
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -12177,7 +12183,7 @@ mod tests {
         }
         press(&mut g, GbButton::A);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
                 break;
@@ -12200,7 +12206,7 @@ mod tests {
         }
         press(&mut g, GbButton::A);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
                 break;
@@ -12252,7 +12258,7 @@ mod tests {
         g.update(&input); // battle starts (Intro phase)
         pump_encounter(&mut g);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             press(&mut g, GbButton::A);
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
@@ -12276,7 +12282,7 @@ mod tests {
         }
         press(&mut g, GbButton::A);
         let mut in_menu = false;
-        for _ in 0..30 {
+        for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
                 in_menu = true;
                 break;
