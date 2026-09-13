@@ -3,6 +3,7 @@
   "id": "AQUA_LEADER",
   "name": "TRAINER_AQUA_LEADER",
   "class": "TRAINER_CLASS_AQUA_LEADER",
+  "class_display": "AQUA LEADER",
   "pic": "TRAINER_PIC_AQUA_LEADER_ARCHIE",
   "money_mult": 20,
   "party": [
@@ -22,6 +23,7 @@
   "id": "AQUA_GRUNT_M",
   "name": "TRAINER_AQUA_GRUNT_M",
   "class": "TRAINER_CLASS_TEAM_AQUA",
+  "class_display": "TEAM AQUA",
   "pic": "TRAINER_PIC_AQUA_GRUNT_M",
   "money_mult": 5,
   "party": [
@@ -41,6 +43,7 @@
   "id": "AQUA_GRUNT_F",
   "name": "TRAINER_AQUA_GRUNT_F",
   "class": "TRAINER_CLASS_TEAM_AQUA",
+  "class_display": "TEAM AQUA",
   "pic": "TRAINER_PIC_AQUA_GRUNT_F",
   "money_mult": 5,
   "party": [
@@ -60,6 +63,7 @@
   "id": "RS_AROMA_LADY",
   "name": "TRAINER_RS_AROMA_LADY",
   "class": "TRAINER_CLASS_RS_AROMA_LADY",
+  "class_display": "AROMA LADY",
   "pic": "TRAINER_PIC_RS_AROMA_LADY",
   "money_mult": 10,
   "party": [
@@ -79,6 +83,7 @@
   "id": "RS_RUIN_MANIAC",
   "name": "TRAINER_RS_RUIN_MANIAC",
   "class": "TRAINER_CLASS_RS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RS_RUIN_MANIAC",
   "money_mult": 15,
   "party": [
@@ -98,6 +103,7 @@
   "id": "INTERVIEWER",
   "name": "TRAINER_INTERVIEWER",
   "class": "TRAINER_CLASS_INTERVIEWER",
+  "class_display": "INTERVIEWER",
   "pic": "TRAINER_PIC_INTERVIEWER",
   "money_mult": 12,
   "party": [
@@ -117,6 +123,7 @@
   "id": "RS_TUBER_F",
   "name": "TRAINER_RS_TUBER_F",
   "class": "TRAINER_CLASS_RS_TUBER_F",
+  "class_display": "TUBER",
   "pic": "TRAINER_PIC_RS_TUBER_F",
   "money_mult": 1,
   "party": [
@@ -136,6 +143,7 @@
   "id": "RS_TUBER_M",
   "name": "TRAINER_RS_TUBER_M",
   "class": "TRAINER_CLASS_RS_TUBER_M",
+  "class_display": "TUBER",
   "pic": "TRAINER_PIC_RS_TUBER_M",
   "money_mult": 1,
   "party": [
@@ -155,6 +163,7 @@
   "id": "RS_COOLTRAINER_M",
   "name": "TRAINER_RS_COOLTRAINER_M",
   "class": "TRAINER_CLASS_RS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_RS_COOLTRAINER_M",
   "money_mult": 12,
   "party": [
@@ -174,6 +183,7 @@
   "id": "RS_COOLTRAINER_F",
   "name": "TRAINER_RS_COOLTRAINER_F",
   "class": "TRAINER_CLASS_RS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_RS_COOLTRAINER_F",
   "money_mult": 12,
   "party": [
@@ -193,6 +203,7 @@
   "id": "HEX_MANIAC",
   "name": "TRAINER_HEX_MANIAC",
   "class": "TRAINER_CLASS_HEX_MANIAC",
+  "class_display": "HEX MANIAC",
   "pic": "TRAINER_PIC_HEX_MANIAC",
   "money_mult": 6,
   "party": [
@@ -212,6 +223,7 @@
   "id": "RS_LADY",
   "name": "TRAINER_RS_LADY",
   "class": "TRAINER_CLASS_RS_LADY",
+  "class_display": "LADY",
   "pic": "TRAINER_PIC_RS_LADY",
   "money_mult": 50,
   "party": [
@@ -231,6 +243,7 @@
   "id": "RS_BEAUTY",
   "name": "TRAINER_RS_BEAUTY",
   "class": "TRAINER_CLASS_RS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_RS_BEAUTY",
   "money_mult": 20,
   "party": [
@@ -250,6 +263,7 @@
   "id": "RICH_BOY",
   "name": "TRAINER_RICH_BOY",
   "class": "TRAINER_CLASS_RICH_BOY",
+  "class_display": "RICH BOY",
   "pic": "TRAINER_PIC_RICH_BOY",
   "money_mult": 50,
   "party": [
@@ -269,6 +283,7 @@
   "id": "RS_POKEMANIAC",
   "name": "TRAINER_RS_POKEMANIAC",
   "class": "TRAINER_CLASS_RS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_RS_POKEMANIAC",
   "money_mult": 15,
   "party": [
@@ -288,6 +303,7 @@
   "id": "RS_SWIMMER_M",
   "name": "TRAINER_RS_SWIMMER_M",
   "class": "TRAINER_CLASS_RS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_RS_SWIMMER_M",
   "money_mult": 2,
   "party": [
@@ -307,6 +323,7 @@
   "id": "RS_BLACK_BELT",
   "name": "TRAINER_RS_BLACK_BELT",
   "class": "TRAINER_CLASS_RS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_RS_BLACK_BELT",
   "money_mult": 8,
   "party": [
@@ -326,6 +343,7 @@
   "id": "GUITARIST",
   "name": "TRAINER_GUITARIST",
   "class": "TRAINER_CLASS_GUITARIST",
+  "class_display": "GUITARIST",
   "pic": "TRAINER_PIC_GUITARIST",
   "money_mult": 8,
   "party": [
@@ -345,6 +363,7 @@
   "id": "KINDLER",
   "name": "TRAINER_KINDLER",
   "class": "TRAINER_CLASS_KINDLER",
+  "class_display": "KINDLER",
   "pic": "TRAINER_PIC_KINDLER",
   "money_mult": 8,
   "party": [
@@ -364,6 +383,7 @@
   "id": "RS_CAMPER",
   "name": "TRAINER_RS_CAMPER",
   "class": "TRAINER_CLASS_RS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_RS_CAMPER",
   "money_mult": 4,
   "party": [
@@ -383,6 +403,7 @@
   "id": "BUG_MANIAC",
   "name": "TRAINER_BUG_MANIAC",
   "class": "TRAINER_CLASS_BUG_MANIAC",
+  "class_display": "BUG MANIAC",
   "pic": "TRAINER_PIC_BUG_MANIAC",
   "money_mult": 15,
   "party": [
@@ -402,6 +423,7 @@
   "id": "RS_PSYCHIC_M",
   "name": "TRAINER_RS_PSYCHIC_M",
   "class": "TRAINER_CLASS_RS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_RS_PSYCHIC_M",
   "money_mult": 6,
   "party": [
@@ -421,6 +443,7 @@
   "id": "RS_PSYCHIC_F",
   "name": "TRAINER_RS_PSYCHIC_F",
   "class": "TRAINER_CLASS_RS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_RS_PSYCHIC_F",
   "money_mult": 6,
   "party": [
@@ -440,6 +463,7 @@
   "id": "RS_GENTLEMAN",
   "name": "TRAINER_RS_GENTLEMAN",
   "class": "TRAINER_CLASS_RS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_RS_GENTLEMAN",
   "money_mult": 20,
   "party": [
@@ -459,6 +483,7 @@
   "id": "ELITE_FOUR_SIDNEY",
   "name": "SIDNEY",
   "class": "TRAINER_CLASS_RS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_SIDNEY",
   "money_mult": 25,
   "party": [
@@ -478,6 +503,7 @@
   "id": "ELITE_FOUR_PHOEBE",
   "name": "PHOEBE",
   "class": "TRAINER_CLASS_RS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_PHOEBE",
   "money_mult": 25,
   "party": [
@@ -497,6 +523,7 @@
   "id": "LEADER_ROXANNE",
   "name": "ROXANNE",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_ROXANNE",
   "money_mult": 25,
   "party": [
@@ -516,6 +543,7 @@
   "id": "LEADER_BRAWLY",
   "name": "BRAWLY",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_BRAWLY",
   "money_mult": 25,
   "party": [
@@ -535,6 +563,7 @@
   "id": "LEADER_TATE_LIZA",
   "name": "TATE&LIZA",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_TATE_AND_LIZA",
   "money_mult": 25,
   "party": [
@@ -554,6 +583,7 @@
   "id": "SCHOOL_KID_M",
   "name": "TRAINER_SCHOOL_KID_M",
   "class": "TRAINER_CLASS_SCHOOL_KID",
+  "class_display": "SCHOOL KID",
   "pic": "TRAINER_PIC_SCHOOL_KID_M",
   "money_mult": 5,
   "party": [
@@ -573,6 +603,7 @@
   "id": "SCHOOL_KID_F",
   "name": "TRAINER_SCHOOL_KID_F",
   "class": "TRAINER_CLASS_SCHOOL_KID",
+  "class_display": "SCHOOL KID",
   "pic": "TRAINER_PIC_SCHOOL_KID_F",
   "money_mult": 5,
   "party": [
@@ -592,6 +623,7 @@
   "id": "SR_AND_JR",
   "name": "TRAINER_SR_AND_JR",
   "class": "TRAINER_CLASS_SR_AND_JR",
+  "class_display": "SR. AND JR.",
   "pic": "TRAINER_PIC_SR_AND_JR",
   "money_mult": 4,
   "party": [
@@ -611,6 +643,7 @@
   "id": "POKEFAN_M",
   "name": "TRAINER_POKEFAN_M",
   "class": "TRAINER_CLASS_POKEFAN",
+  "class_display": "POK\u00e9FAN",
   "pic": "TRAINER_PIC_POKEFAN_M",
   "money_mult": 20,
   "party": [
@@ -630,6 +663,7 @@
   "id": "POKEFAN_F",
   "name": "TRAINER_POKEFAN_F",
   "class": "TRAINER_CLASS_POKEFAN",
+  "class_display": "POK\u00e9FAN",
   "pic": "TRAINER_PIC_POKEFAN_F",
   "money_mult": 20,
   "party": [
@@ -649,6 +683,7 @@
   "id": "EXPERT_M",
   "name": "TRAINER_EXPERT_M",
   "class": "TRAINER_CLASS_EXPERT",
+  "class_display": "EXPERT",
   "pic": "TRAINER_PIC_EXPERT_M",
   "money_mult": 10,
   "party": [
@@ -668,6 +703,7 @@
   "id": "EXPERT_F",
   "name": "TRAINER_EXPERT_F",
   "class": "TRAINER_CLASS_EXPERT",
+  "class_display": "EXPERT",
   "pic": "TRAINER_PIC_EXPERT_F",
   "money_mult": 10,
   "party": [
@@ -687,6 +723,7 @@
   "id": "RS_YOUNGSTER",
   "name": "TRAINER_RS_YOUNGSTER",
   "class": "TRAINER_CLASS_RS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_RS_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -706,6 +743,7 @@
   "id": "RS_CHAMPION",
   "name": "TRAINER_RS_CHAMPION",
   "class": "TRAINER_CLASS_RS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_STEVEN",
   "money_mult": 50,
   "party": [
@@ -725,6 +763,7 @@
   "id": "RS_FISHERMAN",
   "name": "TRAINER_RS_FISHERMAN",
   "class": "TRAINER_CLASS_RS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_RS_FISHERMAN",
   "money_mult": 10,
   "party": [
@@ -744,6 +783,7 @@
   "id": "CYCLING_TRIATHLETE_M",
   "name": "TRAINER_CYCLING_TRIATHLETE_M",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_CYCLING_TRIATHLETE_M",
   "money_mult": 10,
   "party": [
@@ -763,6 +803,7 @@
   "id": "CYCLING_TRIATHLETE_F",
   "name": "TRAINER_CYCLING_TRIATHLETE_F",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_CYCLING_TRIATHLETE_F",
   "money_mult": 10,
   "party": [
@@ -782,6 +823,7 @@
   "id": "RUNNING_TRIATHLETE_M",
   "name": "TRAINER_RUNNING_TRIATHLETE_M",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_RUNNING_TRIATHLETE_M",
   "money_mult": 10,
   "party": [
@@ -801,6 +843,7 @@
   "id": "RUNNING_TRIATHLETE_F",
   "name": "TRAINER_RUNNING_TRIATHLETE_F",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_RUNNING_TRIATHLETE_F",
   "money_mult": 10,
   "party": [
@@ -820,6 +863,7 @@
   "id": "SWIMMING_TRIATHLETE_M",
   "name": "TRAINER_SWIMMING_TRIATHLETE_M",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_SWIMMING_TRIATHLETE_M",
   "money_mult": 10,
   "party": [
@@ -839,6 +883,7 @@
   "id": "SWIMMING_TRIATHLETE_F",
   "name": "TRAINER_SWIMMING_TRIATHLETE_F",
   "class": "TRAINER_CLASS_TRIATHLETE",
+  "class_display": "TRIATHLETE",
   "pic": "TRAINER_PIC_SWIMMING_TRIATHLETE_F",
   "money_mult": 10,
   "party": [
@@ -858,6 +903,7 @@
   "id": "DRAGON_TAMER",
   "name": "TRAINER_DRAGON_TAMER",
   "class": "TRAINER_CLASS_DRAGON_TAMER",
+  "class_display": "DRAGON TAMER",
   "pic": "TRAINER_PIC_DRAGON_TAMER",
   "money_mult": 12,
   "party": [
@@ -877,6 +923,7 @@
   "id": "RS_BIRD_KEEPER",
   "name": "TRAINER_RS_BIRD_KEEPER",
   "class": "TRAINER_CLASS_RS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_RS_BIRD_KEEPER",
   "money_mult": 8,
   "party": [
@@ -896,6 +943,7 @@
   "id": "NINJA_BOY",
   "name": "TRAINER_NINJA_BOY",
   "class": "TRAINER_CLASS_NINJA_BOY",
+  "class_display": "NINJA BOY",
   "pic": "TRAINER_PIC_NINJA_BOY",
   "money_mult": 3,
   "party": [
@@ -915,6 +963,7 @@
   "id": "BATTLE_GIRL",
   "name": "TRAINER_BATTLE_GIRL",
   "class": "TRAINER_CLASS_BATTLE_GIRL",
+  "class_display": "BATTLE GIRL",
   "pic": "TRAINER_PIC_BATTLE_GIRL",
   "money_mult": 6,
   "party": [
@@ -934,6 +983,7 @@
   "id": "PARASOL_LADY",
   "name": "TRAINER_PARASOL_LADY",
   "class": "TRAINER_CLASS_PARASOL_LADY",
+  "class_display": "PARASOL LADY",
   "pic": "TRAINER_PIC_PARASOL_LADY",
   "money_mult": 10,
   "party": [
@@ -953,6 +1003,7 @@
   "id": "RS_SWIMMER_F",
   "name": "TRAINER_RS_SWIMMER_F",
   "class": "TRAINER_CLASS_RS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_RS_SWIMMER_F",
   "money_mult": 2,
   "party": [
@@ -972,6 +1023,7 @@
   "id": "RS_PICNICKER",
   "name": "TRAINER_RS_PICNICKER",
   "class": "TRAINER_CLASS_RS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_RS_PICNICKER",
   "money_mult": 4,
   "party": [
@@ -991,6 +1043,7 @@
   "id": "RS_TWINS",
   "name": "TRAINER_RS_TWINS",
   "class": "TRAINER_CLASS_RS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_RS_TWINS",
   "money_mult": 3,
   "party": [
@@ -1010,6 +1063,7 @@
   "id": "RS_SAILOR",
   "name": "TRAINER_RS_SAILOR",
   "class": "TRAINER_CLASS_RS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_RS_SAILOR",
   "money_mult": 8,
   "party": [
@@ -1029,6 +1083,7 @@
   "id": "BOARDER_M",
   "name": "TRAINER_BOARDER_M",
   "class": "TRAINER_CLASS_BOARDER",
+  "class_display": "BOARDER",
   "pic": "TRAINER_PIC_RS_YOUNGSTER",
   "money_mult": 0,
   "party": [
@@ -1048,6 +1103,7 @@
   "id": "BOARDER_F",
   "name": "TRAINER_BOARDER_F",
   "class": "TRAINER_CLASS_BOARDER",
+  "class_display": "BOARDER",
   "pic": "TRAINER_PIC_RS_YOUNGSTER",
   "money_mult": 0,
   "party": [
@@ -1067,6 +1123,7 @@
   "id": "COLLECTOR",
   "name": "TRAINER_COLLECTOR",
   "class": "TRAINER_CLASS_COLLECTOR",
+  "class_display": "COLLECTOR",
   "pic": "TRAINER_PIC_COLLECTOR",
   "money_mult": 15,
   "party": [
@@ -1086,6 +1143,7 @@
   "id": "WALLY",
   "name": "TRAINER_WALLY",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_WALLY",
   "money_mult": 15,
   "party": [
@@ -1105,6 +1163,7 @@
   "id": "BRENDAN",
   "name": "TRAINER_BRENDAN",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_BRENDAN_1",
   "money_mult": 15,
   "party": [
@@ -1124,6 +1183,7 @@
   "id": "BRENDAN_2",
   "name": "TRAINER_BRENDAN_2",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_BRENDAN_1",
   "money_mult": 15,
   "party": [
@@ -1143,6 +1203,7 @@
   "id": "BRENDAN_3",
   "name": "TRAINER_BRENDAN_3",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_BRENDAN_1",
   "money_mult": 15,
   "party": [
@@ -1162,6 +1223,7 @@
   "id": "MAY",
   "name": "TRAINER_MAY",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_MAY_1",
   "money_mult": 15,
   "party": [
@@ -1181,6 +1243,7 @@
   "id": "MAY_2",
   "name": "TRAINER_MAY_2",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_MAY_1",
   "money_mult": 15,
   "party": [
@@ -1200,6 +1263,7 @@
   "id": "MAY_3",
   "name": "TRAINER_MAY_3",
   "class": "TRAINER_CLASS_PKMN_TRAINER",
+  "class_display": "{PKMN} TRAINER",
   "pic": "TRAINER_PIC_RS_MAY_1",
   "money_mult": 15,
   "party": [
@@ -1219,6 +1283,7 @@
   "id": "RS_PKMN_BREEDER_M",
   "name": "TRAINER_RS_PKMN_BREEDER_M",
   "class": "TRAINER_CLASS_RS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_RS_POKEMON_BREEDER_M",
   "money_mult": 10,
   "party": [
@@ -1238,6 +1303,7 @@
   "id": "RS_PKMN_BREEDER_F",
   "name": "TRAINER_RS_PKMN_BREEDER_F",
   "class": "TRAINER_CLASS_RS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_RS_POKEMON_BREEDER_F",
   "money_mult": 10,
   "party": [
@@ -1257,6 +1323,7 @@
   "id": "RS_PKMN_RANGER_M",
   "name": "TRAINER_RS_PKMN_RANGER_M",
   "class": "TRAINER_CLASS_RS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_RS_POKEMON_RANGER_M",
   "money_mult": 12,
   "party": [
@@ -1276,6 +1343,7 @@
   "id": "RS_PKMN_RANGER_F",
   "name": "TRAINER_RS_PKMN_RANGER_F",
   "class": "TRAINER_CLASS_RS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_RS_POKEMON_RANGER_F",
   "money_mult": 12,
   "party": [
@@ -1295,6 +1363,7 @@
   "id": "MAGMA_LEADER",
   "name": "TRAINER_MAGMA_LEADER",
   "class": "TRAINER_CLASS_MAGMA_LEADER",
+  "class_display": "MAGMA LEADER",
   "pic": "TRAINER_PIC_MAGMA_LEADER_MAXIE",
   "money_mult": 20,
   "party": [
@@ -1314,6 +1383,7 @@
   "id": "MAGMA_GRUNT_M",
   "name": "TRAINER_MAGMA_GRUNT_M",
   "class": "TRAINER_CLASS_TEAM_MAGMA",
+  "class_display": "TEAM MAGMA",
   "pic": "TRAINER_PIC_MAGMA_GRUNT_M",
   "money_mult": 5,
   "party": [
@@ -1333,6 +1403,7 @@
   "id": "MAMGA_GRUNT_F",
   "name": "TRAINER_MAMGA_GRUNT_F",
   "class": "TRAINER_CLASS_TEAM_MAGMA",
+  "class_display": "TEAM MAGMA",
   "pic": "TRAINER_PIC_MAGMA_GRUNT_F",
   "money_mult": 5,
   "party": [
@@ -1352,6 +1423,7 @@
   "id": "RS_LASS",
   "name": "TRAINER_RS_LASS",
   "class": "TRAINER_CLASS_RS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_RS_LASS",
   "money_mult": 4,
   "party": [
@@ -1371,6 +1443,7 @@
   "id": "RS_BUG_CATCHER",
   "name": "TRAINER_RS_BUG_CATCHER",
   "class": "TRAINER_CLASS_RS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_RS_BUG_CATCHER",
   "money_mult": 4,
   "party": [
@@ -1390,6 +1463,7 @@
   "id": "RS_HIKER",
   "name": "TRAINER_RS_HIKER",
   "class": "TRAINER_CLASS_RS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_RS_HIKER",
   "money_mult": 10,
   "party": [
@@ -1409,6 +1483,7 @@
   "id": "RS_YOUNG_COUPLE",
   "name": "TRAINER_RS_YOUNG_COUPLE",
   "class": "TRAINER_CLASS_RS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_RS_YOUNG_COUPLE",
   "money_mult": 8,
   "party": [
@@ -1434,6 +1509,7 @@
   "id": "OLD_COUPLE",
   "name": "TRAINER_OLD_COUPLE",
   "class": "TRAINER_CLASS_OLD_COUPLE",
+  "class_display": "OLD COUPLE",
   "pic": "TRAINER_PIC_OLD_COUPLE",
   "money_mult": 10,
   "party": [
@@ -1453,6 +1529,7 @@
   "id": "RS_SIS_AND_BRO",
   "name": "TRAINER_RS_SIS_AND_BRO",
   "class": "TRAINER_CLASS_RS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_RS_SIS_AND_BRO",
   "money_mult": 3,
   "party": [
@@ -1472,6 +1549,7 @@
   "id": "AQUA_ADMIN_MATT",
   "name": "MATT",
   "class": "TRAINER_CLASS_AQUA_ADMIN",
+  "class_display": "AQUA ADMIN",
   "pic": "TRAINER_PIC_AQUA_ADMIN_M",
   "money_mult": 10,
   "party": [
@@ -1491,6 +1569,7 @@
   "id": "AQUA_ADMIN_SHELLY",
   "name": "SHELLY",
   "class": "TRAINER_CLASS_AQUA_ADMIN",
+  "class_display": "AQUA ADMIN",
   "pic": "TRAINER_PIC_AQUA_ADMIN_F",
   "money_mult": 10,
   "party": [
@@ -1510,6 +1589,7 @@
   "id": "MAGMA_ADMIN_TABITHA",
   "name": "TABITHA",
   "class": "TRAINER_CLASS_MAGMA_ADMIN",
+  "class_display": "MAGMA ADMIN",
   "pic": "TRAINER_PIC_MAGMA_ADMIN_M",
   "money_mult": 10,
   "party": [
@@ -1529,6 +1609,7 @@
   "id": "MAGMA_ADMIN_COURTNEY",
   "name": "COURTNEY",
   "class": "TRAINER_CLASS_MAGMA_ADMIN",
+  "class_display": "MAGMA ADMIN",
   "pic": "TRAINER_PIC_MAGMA_ADMIN_F",
   "money_mult": 10,
   "party": [
@@ -1548,6 +1629,7 @@
   "id": "LEADER_WATTSON",
   "name": "WATTSON",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_WATTSON",
   "money_mult": 25,
   "party": [
@@ -1567,6 +1649,7 @@
   "id": "LEADER_FLANNERY",
   "name": "FLANNERY",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_FLANNERY",
   "money_mult": 25,
   "party": [
@@ -1586,6 +1669,7 @@
   "id": "LEADER_NORMAN",
   "name": "NORMAN",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_NORMAN",
   "money_mult": 25,
   "party": [
@@ -1605,6 +1689,7 @@
   "id": "LEADER_WINONA",
   "name": "WINONA",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_WINONA",
   "money_mult": 25,
   "party": [
@@ -1624,6 +1709,7 @@
   "id": "LEADER_WALLACE",
   "name": "WALLACE",
   "class": "TRAINER_CLASS_RS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_WALLACE",
   "money_mult": 25,
   "party": [
@@ -1643,6 +1729,7 @@
   "id": "ELITE_FOUR_GLACIA",
   "name": "GLACIA",
   "class": "TRAINER_CLASS_RS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_GLACIA",
   "money_mult": 25,
   "party": [
@@ -1662,6 +1749,7 @@
   "id": "ELITE_FOUR_DRAKE",
   "name": "DRAKE",
   "class": "TRAINER_CLASS_RS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_DRAKE",
   "money_mult": 25,
   "party": [
@@ -1681,6 +1769,7 @@
   "id": "YOUNGSTER_BEN",
   "name": "BEN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1706,6 +1795,7 @@
   "id": "YOUNGSTER_CALVIN",
   "name": "CALVIN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1725,6 +1815,7 @@
   "id": "YOUNGSTER_JOSH",
   "name": "JOSH",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1756,6 +1847,7 @@
   "id": "YOUNGSTER_TIMMY",
   "name": "TIMMY",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1781,6 +1873,7 @@
   "id": "YOUNGSTER_JOEY",
   "name": "JOEY",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1806,6 +1899,7 @@
   "id": "YOUNGSTER_DAN",
   "name": "DAN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1825,6 +1919,7 @@
   "id": "YOUNGSTER_CHAD",
   "name": "CHAD",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1850,6 +1945,7 @@
   "id": "YOUNGSTER_TYLER",
   "name": "TYLER",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1869,6 +1965,7 @@
   "id": "YOUNGSTER_EDDIE",
   "name": "EDDIE",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1888,6 +1985,7 @@
   "id": "YOUNGSTER_DILLON",
   "name": "DILLON",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1913,6 +2011,7 @@
   "id": "YOUNGSTER_YASU",
   "name": "YASU",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1944,6 +2043,7 @@
   "id": "YOUNGSTER_DAVE",
   "name": "DAVE",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1969,6 +2069,7 @@
   "id": "YOUNGSTER_BEN_2",
   "name": "BEN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -1994,6 +2095,7 @@
   "id": "BUG_CATCHER_RICK",
   "name": "RICK",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2019,6 +2121,7 @@
   "id": "BUG_CATCHER_DOUG",
   "name": "DOUG",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2050,6 +2153,7 @@
   "id": "BUG_CATCHER_SAMMY",
   "name": "SAMMY",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2069,6 +2173,7 @@
   "id": "BUG_CATCHER_COLTON",
   "name": "COLTON",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2100,6 +2205,7 @@
   "id": "BUG_CATCHER_GREG",
   "name": "GREG",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2137,6 +2243,7 @@
   "id": "BUG_CATCHER_JAMES",
   "name": "JAMES",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2162,6 +2269,7 @@
   "id": "BUG_CATCHER_KENT",
   "name": "KENT",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2187,6 +2295,7 @@
   "id": "BUG_CATCHER_ROBBY",
   "name": "ROBBY",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2218,6 +2327,7 @@
   "id": "BUG_CATCHER_CALE",
   "name": "CALE",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2255,6 +2365,7 @@
   "id": "BUG_CATCHER_KEIGO",
   "name": "KEIGO",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2286,6 +2397,7 @@
   "id": "BUG_CATCHER_ELIJAH",
   "name": "ELIJAH",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2305,6 +2417,7 @@
   "id": "BUG_CATCHER_2",
   "name": "TRAINER_BUG_CATCHER_2",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2336,6 +2449,7 @@
   "id": "BUG_CATCHER_BRENT",
   "name": "BRENT",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2361,6 +2475,7 @@
   "id": "BUG_CATCHER_CONNER",
   "name": "CONNER",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -2392,6 +2507,7 @@
   "id": "LASS_JANICE",
   "name": "JANICE",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2417,6 +2533,7 @@
   "id": "LASS_SALLY",
   "name": "SALLY",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2442,6 +2559,7 @@
   "id": "LASS_ROBIN",
   "name": "ROBIN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2461,6 +2579,7 @@
   "id": "LASS_CRISSY",
   "name": "CRISSY",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2492,6 +2611,7 @@
   "id": "LASS_MIRIAM",
   "name": "MIRIAM",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2517,6 +2637,7 @@
   "id": "LASS_IRIS",
   "name": "IRIS",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2536,6 +2657,7 @@
   "id": "LASS_RELI",
   "name": "RELI",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2561,6 +2683,7 @@
   "id": "LASS_ALI",
   "name": "ALI",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2592,6 +2715,7 @@
   "id": "LASS_2",
   "name": "TRAINER_LASS_2",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2617,6 +2741,7 @@
   "id": "LASS_HALEY",
   "name": "HALEY",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2648,6 +2773,7 @@
   "id": "LASS_ANN",
   "name": "ANN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2673,6 +2799,7 @@
   "id": "LASS_DAWN",
   "name": "DAWN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2698,6 +2825,7 @@
   "id": "LASS_PAIGE",
   "name": "PAIGE",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2723,6 +2851,7 @@
   "id": "LASS_ANDREA",
   "name": "ANDREA",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2754,6 +2883,7 @@
   "id": "LASS_MEGAN",
   "name": "MEGAN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2797,6 +2927,7 @@
   "id": "LASS_JULIA",
   "name": "JULIA",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2822,6 +2953,7 @@
   "id": "LASS_KAY",
   "name": "KAY",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2847,6 +2979,7 @@
   "id": "LASS_LISA",
   "name": "LISA",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -2872,6 +3005,7 @@
   "id": "SAILOR_EDMOND",
   "name": "EDMOND",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -2897,6 +3031,7 @@
   "id": "SAILOR_TREVOR",
   "name": "TREVOR",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -2922,6 +3057,7 @@
   "id": "SAILOR_LEONARD",
   "name": "LEONARD",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -2941,6 +3077,7 @@
   "id": "SAILOR_DUNCAN",
   "name": "DUNCAN",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -2972,6 +3109,7 @@
   "id": "SAILOR_HUEY",
   "name": "HUEY",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -2997,6 +3135,7 @@
   "id": "SAILOR_DYLAN",
   "name": "DYLAN",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -3028,6 +3167,7 @@
   "id": "SAILOR_PHILLIP",
   "name": "PHILLIP",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -3047,6 +3187,7 @@
   "id": "SAILOR_DWAYNE",
   "name": "DWAYNE",
   "class": "TRAINER_CLASS_SAILOR",
+  "class_display": "SAILOR",
   "pic": "TRAINER_PIC_SAILOR",
   "money_mult": 8,
   "party": [
@@ -3072,6 +3213,7 @@
   "id": "CAMPER_LIAM",
   "name": "LIAM",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3104,6 +3246,7 @@
   "id": "CAMPER_SHANE",
   "name": "SHANE",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3129,6 +3272,7 @@
   "id": "CAMPER_ETHAN",
   "name": "ETHAN",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3148,6 +3292,7 @@
   "id": "CAMPER_RICKY",
   "name": "RICKY",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3167,6 +3312,7 @@
   "id": "CAMPER_JEFF",
   "name": "JEFF",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3192,6 +3338,7 @@
   "id": "CAMPER_2",
   "name": "TRAINER_CAMPER_2",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3211,6 +3358,7 @@
   "id": "CAMPER_CHRIS",
   "name": "CHRIS",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3236,6 +3384,7 @@
   "id": "CAMPER_DREW",
   "name": "DREW",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -3273,6 +3422,7 @@
   "id": "PICNICKER_DIANA",
   "name": "DIANA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3292,6 +3442,7 @@
   "id": "PICNICKER_NANCY",
   "name": "NANCY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3317,6 +3468,7 @@
   "id": "PICNICKER_ISABELLE",
   "name": "ISABELLE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3348,6 +3500,7 @@
   "id": "PICNICKER_KELSEY",
   "name": "KELSEY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3373,6 +3526,7 @@
   "id": "PICNICKER_ALICIA",
   "name": "ALICIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3410,6 +3564,7 @@
   "id": "PICNICKER_CAITLIN",
   "name": "CAITLIN",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3429,6 +3584,7 @@
   "id": "PICNICKER_HEIDI",
   "name": "HEIDI",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3454,6 +3610,7 @@
   "id": "PICNICKER_CAROL",
   "name": "CAROL",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3479,6 +3636,7 @@
   "id": "PICNICKER_SOFIA",
   "name": "SOFIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3510,6 +3668,7 @@
   "id": "PICNICKER_MARTHA",
   "name": "MARTHA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3535,6 +3694,7 @@
   "id": "PICNICKER_TINA",
   "name": "TINA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3560,6 +3720,7 @@
   "id": "PICNICKER_HANNAH",
   "name": "HANNAH",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -3603,6 +3764,7 @@
   "id": "POKEMANIAC_MARK",
   "name": "MARK",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3628,6 +3790,7 @@
   "id": "POKEMANIAC_HERMAN",
   "name": "HERMAN",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3653,6 +3816,7 @@
   "id": "POKEMANIAC_COOPER",
   "name": "COOPER",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3684,6 +3848,7 @@
   "id": "POKEMANIAC_STEVE",
   "name": "STEVE",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3709,6 +3874,7 @@
   "id": "POKEMANIAC_WINSTON",
   "name": "WINSTON",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3728,6 +3894,7 @@
   "id": "POKEMANIAC_DAWSON",
   "name": "DAWSON",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3759,6 +3926,7 @@
   "id": "POKEMANIAC_ASHTON",
   "name": "ASHTON",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -3784,6 +3952,7 @@
   "id": "SUPER_NERD_JOVAN",
   "name": "JOVAN",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3809,6 +3978,7 @@
   "id": "SUPER_NERD_MIGUEL",
   "name": "MIGUEL",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3840,6 +4010,7 @@
   "id": "SUPER_NERD_AIDAN",
   "name": "AIDAN",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3897,6 +4068,7 @@
   "id": "SUPER_NERD_GLENN",
   "name": "GLENN",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3928,6 +4100,7 @@
   "id": "SUPER_NERD_LESLIE",
   "name": "LESLIE",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3952,6 +4125,7 @@
   "id": "SUPER_NERD_1",
   "name": "TRAINER_SUPER_NERD_1",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -3983,6 +4157,7 @@
   "id": "SUPER_NERD_2",
   "name": "TRAINER_SUPER_NERD_2",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4020,6 +4195,7 @@
   "id": "SUPER_NERD_3",
   "name": "TRAINER_SUPER_NERD_3",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4045,6 +4221,7 @@
   "id": "SUPER_NERD_ERIK",
   "name": "ERIK",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4076,6 +4253,7 @@
   "id": "SUPER_NERD_AVERY",
   "name": "AVERY",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4113,6 +4291,7 @@
   "id": "SUPER_NERD_DEREK",
   "name": "DEREK",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4132,6 +4311,7 @@
   "id": "SUPER_NERD_ZAC",
   "name": "ZAC",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -4157,6 +4337,7 @@
   "id": "HIKER_MARCOS",
   "name": "MARCOS",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4188,6 +4369,7 @@
   "id": "HIKER_FRANKLIN",
   "name": "FRANKLIN",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4213,6 +4395,7 @@
   "id": "HIKER_NOB",
   "name": "NOB",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4250,6 +4433,7 @@
   "id": "HIKER_WAYNE",
   "name": "WAYNE",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4269,6 +4453,7 @@
   "id": "HIKER_ALAN",
   "name": "ALAN",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4304,6 +4489,7 @@
   "id": "HIKER_BRICE",
   "name": "BRICE",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4335,6 +4521,7 @@
   "id": "HIKER_CLARK",
   "name": "CLARK",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4370,6 +4557,7 @@
   "id": "HIKER_TRENT",
   "name": "TRENT",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4395,6 +4583,7 @@
   "id": "HIKER_DUDLEY",
   "name": "DUDLEY",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4441,6 +4630,7 @@
   "id": "HIKER_ALLEN",
   "name": "ALLEN",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4465,6 +4655,7 @@
   "id": "HIKER_ERIC",
   "name": "ERIC",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4490,6 +4681,7 @@
   "id": "HIKER_LENNY",
   "name": "LENNY",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4527,6 +4719,7 @@
   "id": "HIKER_OLIVER",
   "name": "OLIVER",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4558,6 +4751,7 @@
   "id": "HIKER_LUCAS",
   "name": "LUCAS",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -4593,6 +4787,7 @@
   "id": "BIKER_JARED",
   "name": "JARED",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4639,6 +4834,7 @@
   "id": "BIKER_MALIK",
   "name": "MALIK",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4674,6 +4870,7 @@
   "id": "BIKER_ERNEST",
   "name": "ERNEST",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4742,6 +4939,7 @@
   "id": "BIKER_ALEX",
   "name": "ALEX",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4788,6 +4986,7 @@
   "id": "BIKER_LAO",
   "name": "LAO",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4823,6 +5022,7 @@
   "id": "BIKER_1",
   "name": "TRAINER_BIKER_1",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4842,6 +5042,7 @@
   "id": "BIKER_HIDEO",
   "name": "HIDEO",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4861,6 +5062,7 @@
   "id": "BIKER_RUBEN",
   "name": "RUBEN",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4907,6 +5109,7 @@
   "id": "BIKER_BILLY",
   "name": "BILLY",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4926,6 +5129,7 @@
   "id": "BIKER_NIKOLAS",
   "name": "NIKOLAS",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4961,6 +5165,7 @@
   "id": "BIKER_JAXON",
   "name": "JAXON",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -4996,6 +5201,7 @@
   "id": "BIKER_WILLIAM",
   "name": "WILLIAM",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -5064,6 +5270,7 @@
   "id": "BIKER_LUKAS",
   "name": "LUKAS",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -5121,6 +5328,7 @@
   "id": "BIKER_ISAAC",
   "name": "ISAAC",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -5167,6 +5375,7 @@
   "id": "BIKER_GERALD",
   "name": "GERALD",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -5202,6 +5411,7 @@
   "id": "BURGLAR_1",
   "name": "TRAINER_BURGLAR_1",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5227,6 +5437,7 @@
   "id": "BURGLAR_2",
   "name": "TRAINER_BURGLAR_2",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5246,6 +5457,7 @@
   "id": "BURGLAR_3",
   "name": "TRAINER_BURGLAR_3",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5277,6 +5489,7 @@
   "id": "BURGLAR_QUINN",
   "name": "QUINN",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5308,6 +5521,7 @@
   "id": "BURGLAR_RAMON",
   "name": "RAMON",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5327,6 +5541,7 @@
   "id": "BURGLAR_DUSTY",
   "name": "DUSTY",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5352,6 +5567,7 @@
   "id": "BURGLAR_ARNIE",
   "name": "ARNIE",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5377,6 +5593,7 @@
   "id": "BURGLAR_4",
   "name": "TRAINER_BURGLAR_4",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5402,6 +5619,7 @@
   "id": "BURGLAR_SIMON",
   "name": "SIMON",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5421,6 +5639,7 @@
   "id": "BURGLAR_LEWIS",
   "name": "LEWIS",
   "class": "TRAINER_CLASS_BURGLAR",
+  "class_display": "BURGLAR",
   "pic": "TRAINER_PIC_BURGLAR",
   "money_mult": 22,
   "party": [
@@ -5446,6 +5665,7 @@
   "id": "ENGINEER_BAILY",
   "name": "BAILY",
   "class": "TRAINER_CLASS_ENGINEER",
+  "class_display": "ENGINEER",
   "pic": "TRAINER_PIC_ENGINEER",
   "money_mult": 12,
   "party": [
@@ -5471,6 +5691,7 @@
   "id": "ENGINEER_BRAXTON",
   "name": "BRAXTON",
   "class": "TRAINER_CLASS_ENGINEER",
+  "class_display": "ENGINEER",
   "pic": "TRAINER_PIC_ENGINEER",
   "money_mult": 12,
   "party": [
@@ -5490,6 +5711,7 @@
   "id": "ENGINEER_BERNIE",
   "name": "BERNIE",
   "class": "TRAINER_CLASS_ENGINEER",
+  "class_display": "ENGINEER",
   "pic": "TRAINER_PIC_ENGINEER",
   "money_mult": 12,
   "party": [
@@ -5521,6 +5743,7 @@
   "id": "FISHERMAN_DALE",
   "name": "DALE",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5552,6 +5775,7 @@
   "id": "FISHERMAN_BARNY",
   "name": "BARNY",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5583,6 +5807,7 @@
   "id": "FISHERMAN_NED",
   "name": "NED",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5614,6 +5839,7 @@
   "id": "FISHERMAN_CHIP",
   "name": "CHIP",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5639,6 +5865,7 @@
   "id": "FISHERMAN_HANK",
   "name": "HANK",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5658,6 +5885,7 @@
   "id": "FISHERMAN_ELLIOT",
   "name": "ELLIOT",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5695,6 +5923,7 @@
   "id": "FISHERMAN_RONALD",
   "name": "RONALD",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5732,6 +5961,7 @@
   "id": "FISHERMAN_CLAUDE",
   "name": "CLAUDE",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5757,6 +5987,7 @@
   "id": "FISHERMAN_WADE",
   "name": "WADE",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5806,6 +6037,7 @@
   "id": "FISHERMAN_NOLAN",
   "name": "NOLAN",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5831,6 +6063,7 @@
   "id": "FISHERMAN_ANDREW",
   "name": "ANDREW",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -5856,6 +6089,7 @@
   "id": "SWIMMER_MALE_LUIS",
   "name": "LUIS",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -5881,6 +6115,7 @@
   "id": "SWIMMER_MALE_RICHARD",
   "name": "RICHARD",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -5906,6 +6141,7 @@
   "id": "SWIMMER_MALE_REECE",
   "name": "REECE",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -5937,6 +6173,7 @@
   "id": "SWIMMER_MALE_MATTHEW",
   "name": "MATTHEW",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -5962,6 +6199,7 @@
   "id": "SWIMMER_MALE_DOUGLAS",
   "name": "DOUGLAS",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -5999,6 +6237,7 @@
   "id": "SWIMMER_MALE_DAVID",
   "name": "DAVID",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6030,6 +6269,7 @@
   "id": "SWIMMER_MALE_TONY",
   "name": "TONY",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6055,6 +6295,7 @@
   "id": "SWIMMER_MALE_AXLE",
   "name": "AXLE",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6098,6 +6339,7 @@
   "id": "SWIMMER_MALE_BARRY",
   "name": "BARRY",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6123,6 +6365,7 @@
   "id": "SWIMMER_MALE_DEAN",
   "name": "DEAN",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6142,6 +6385,7 @@
   "id": "SWIMMER_MALE_DARRIN",
   "name": "DARRIN",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6179,6 +6423,7 @@
   "id": "SWIMMER_MALE_SPENCER",
   "name": "SPENCER",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6204,6 +6449,7 @@
   "id": "SWIMMER_MALE_JACK",
   "name": "JACK",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6223,6 +6469,7 @@
   "id": "SWIMMER_MALE_JEROME",
   "name": "JEROME",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6248,6 +6495,7 @@
   "id": "SWIMMER_MALE_ROLAND",
   "name": "ROLAND",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -6279,6 +6527,7 @@
   "id": "CUE_BALL_KOJI",
   "name": "KOJI",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6310,6 +6559,7 @@
   "id": "CUE_BALL_LUKE",
   "name": "LUKE",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6335,6 +6585,7 @@
   "id": "CUE_BALL_CAMRON",
   "name": "CAMRON",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6360,6 +6611,7 @@
   "id": "CUE_BALL_RAUL",
   "name": "RAUL",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6385,6 +6637,7 @@
   "id": "CUE_BALL_ISAIAH",
   "name": "ISAIAH",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6410,6 +6663,7 @@
   "id": "CUE_BALL_ZEEK",
   "name": "ZEEK",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6429,6 +6683,7 @@
   "id": "CUE_BALL_JAMAL",
   "name": "JAMAL",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6466,6 +6721,7 @@
   "id": "CUE_BALL_COREY",
   "name": "COREY",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6491,6 +6747,7 @@
   "id": "CUE_BALL_CHASE",
   "name": "CHASE",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -6522,6 +6779,7 @@
   "id": "GAMER_HUGO",
   "name": "HUGO",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6547,6 +6805,7 @@
   "id": "GAMER_JASPER",
   "name": "JASPER",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6572,6 +6831,7 @@
   "id": "GAMER_DIRK",
   "name": "DIRK",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6597,6 +6857,7 @@
   "id": "GAMER_DARIAN",
   "name": "DARIAN",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6622,6 +6883,7 @@
   "id": "GAMER_STAN",
   "name": "STAN",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6653,6 +6915,7 @@
   "id": "GAMER_1",
   "name": "TRAINER_GAMER_1",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6672,6 +6935,7 @@
   "id": "GAMER_RICH",
   "name": "RICH",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -6697,6 +6961,7 @@
   "id": "BEAUTY_BRIDGET",
   "name": "BRIDGET",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6734,6 +6999,7 @@
   "id": "BEAUTY_TAMIA",
   "name": "TAMIA",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6759,6 +7025,7 @@
   "id": "BEAUTY_LORI",
   "name": "LORI",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6778,6 +7045,7 @@
   "id": "BEAUTY_LOLA",
   "name": "LOLA",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6809,6 +7077,7 @@
   "id": "BEAUTY_SHEILA",
   "name": "SHEILA",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6834,6 +7103,7 @@
   "id": "SWIMMER_FEMALE_TIFFANY",
   "name": "TIFFANY",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -6853,6 +7123,7 @@
   "id": "SWIMMER_FEMALE_NORA",
   "name": "NORA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -6884,6 +7155,7 @@
   "id": "SWIMMER_FEMALE_MELISSA",
   "name": "MELISSA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -6909,6 +7181,7 @@
   "id": "BEAUTY_GRACE",
   "name": "GRACE",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6934,6 +7207,7 @@
   "id": "BEAUTY_OLIVIA",
   "name": "OLIVIA",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -6959,6 +7233,7 @@
   "id": "BEAUTY_LAUREN",
   "name": "LAUREN",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 18,
   "party": [
@@ -6990,6 +7265,7 @@
   "id": "SWIMMER_FEMALE_ANYA",
   "name": "ANYA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -7033,6 +7309,7 @@
   "id": "SWIMMER_FEMALE_ALICE",
   "name": "ALICE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -7058,6 +7335,7 @@
   "id": "SWIMMER_FEMALE_CONNIE",
   "name": "CONNIE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -7089,6 +7367,7 @@
   "id": "SWIMMER_FEMALE_SHIRLEY",
   "name": "SHIRLEY",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -7120,6 +7399,7 @@
   "id": "PSYCHIC_JOHAN",
   "name": "JOHAN",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -7157,6 +7437,7 @@
   "id": "PSYCHIC_TYRON",
   "name": "TYRON",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -7182,6 +7463,7 @@
   "id": "PSYCHIC_CAMERON",
   "name": "CAMERON",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -7213,6 +7495,7 @@
   "id": "PSYCHIC_PRESTON",
   "name": "PRESTON",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -7232,6 +7515,7 @@
   "id": "ROCKER_RANDALL",
   "name": "RANDALL",
   "class": "TRAINER_CLASS_ROCKER",
+  "class_display": "ROCKER",
   "pic": "TRAINER_PIC_ROCKER",
   "money_mult": 6,
   "party": [
@@ -7263,6 +7547,7 @@
   "id": "ROCKER_LUCA",
   "name": "LUCA",
   "class": "TRAINER_CLASS_ROCKER",
+  "class_display": "ROCKER",
   "pic": "TRAINER_PIC_ROCKER",
   "money_mult": 6,
   "party": [
@@ -7288,6 +7573,7 @@
   "id": "JUGGLER_DALTON",
   "name": "DALTON",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7313,6 +7599,7 @@
   "id": "JUGGLER_NELSON",
   "name": "NELSON",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7350,6 +7637,7 @@
   "id": "JUGGLER_KIRK",
   "name": "KIRK",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7387,6 +7675,7 @@
   "id": "JUGGLER_SHAWN",
   "name": "SHAWN",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7412,6 +7701,7 @@
   "id": "JUGGLER_GREGORY",
   "name": "GREGORY",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7436,6 +7726,7 @@
   "id": "JUGGLER_EDWARD",
   "name": "EDWARD",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7493,6 +7784,7 @@
   "id": "JUGGLER_KAYDEN",
   "name": "KAYDEN",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7512,6 +7804,7 @@
   "id": "JUGGLER_NATE",
   "name": "NATE",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -7537,6 +7830,7 @@
   "id": "TAMER_PHIL",
   "name": "PHIL",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7562,6 +7856,7 @@
   "id": "TAMER_EDGAR",
   "name": "EDGAR",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7593,6 +7888,7 @@
   "id": "TAMER_JASON",
   "name": "JASON",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7612,6 +7908,7 @@
   "id": "TAMER_COLE",
   "name": "COLE",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7637,6 +7934,7 @@
   "id": "TAMER_VINCENT",
   "name": "VINCENT",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7662,6 +7960,7 @@
   "id": "TAMER_JOHN",
   "name": "JOHN",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -7699,6 +7998,7 @@
   "id": "BIRD_KEEPER_SEBASTIAN",
   "name": "SEBASTIAN",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7724,6 +8024,7 @@
   "id": "BIRD_KEEPER_PERRY",
   "name": "PERRY",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7767,6 +8068,7 @@
   "id": "BIRD_KEEPER_ROBERT",
   "name": "ROBERT",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7804,6 +8106,7 @@
   "id": "BIRD_KEEPER_DONALD",
   "name": "DONALD",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7823,6 +8126,7 @@
   "id": "BIRD_KEEPER_BENNY",
   "name": "BENNY",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7848,6 +8152,7 @@
   "id": "BIRD_KEEPER_EDWIN",
   "name": "EDWIN",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7885,6 +8190,7 @@
   "id": "BIRD_KEEPER_CHESTER",
   "name": "CHESTER",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7916,6 +8222,7 @@
   "id": "BIRD_KEEPER_WILTON",
   "name": "WILTON",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7941,6 +8248,7 @@
   "id": "BIRD_KEEPER_RAMIRO",
   "name": "RAMIRO",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7960,6 +8268,7 @@
   "id": "BIRD_KEEPER_JACOB",
   "name": "JACOB",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -7997,6 +8306,7 @@
   "id": "BIRD_KEEPER_ROGER",
   "name": "ROGER",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8028,6 +8338,7 @@
   "id": "BIRD_KEEPER_REED",
   "name": "REED",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8065,6 +8376,7 @@
   "id": "BIRD_KEEPER_KEITH",
   "name": "KEITH",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8090,6 +8402,7 @@
   "id": "BIRD_KEEPER_CARTER",
   "name": "CARTER",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8121,6 +8434,7 @@
   "id": "BIRD_KEEPER_MITCH",
   "name": "MITCH",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8158,6 +8472,7 @@
   "id": "BIRD_KEEPER_BECK",
   "name": "BECK",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8183,6 +8498,7 @@
   "id": "BIRD_KEEPER_MARLON",
   "name": "MARLON",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -8214,6 +8530,7 @@
   "id": "BLACK_BELT_KOICHI",
   "name": "KOICHI",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8239,6 +8556,7 @@
   "id": "BLACK_BELT_MIKE",
   "name": "MIKE",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8270,6 +8588,7 @@
   "id": "BLACK_BELT_HIDEKI",
   "name": "HIDEKI",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8295,6 +8614,7 @@
   "id": "BLACK_BELT_AARON",
   "name": "AARON",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8314,6 +8634,7 @@
   "id": "BLACK_BELT_HITOSHI",
   "name": "HITOSHI",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8345,6 +8666,7 @@
   "id": "BLACK_BELT_ATSUSHI",
   "name": "ATSUSHI",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8370,6 +8692,7 @@
   "id": "BLACK_BELT_KIYO",
   "name": "KIYO",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8389,6 +8712,7 @@
   "id": "BLACK_BELT_TAKASHI",
   "name": "TAKASHI",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8420,6 +8744,7 @@
   "id": "BLACK_BELT_DAISUKE",
   "name": "DAISUKE",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -8451,6 +8776,7 @@
   "id": "RIVAL_OAKS_LAB_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8470,6 +8796,7 @@
   "id": "RIVAL_OAKS_LAB_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8489,6 +8816,7 @@
   "id": "RIVAL_OAKS_LAB_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8508,6 +8836,7 @@
   "id": "RIVAL_ROUTE22_EARLY_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8539,6 +8868,7 @@
   "id": "RIVAL_ROUTE22_EARLY_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8570,6 +8900,7 @@
   "id": "RIVAL_ROUTE22_EARLY_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8601,6 +8932,7 @@
   "id": "RIVAL_CERULEAN_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8654,6 +8986,7 @@
   "id": "RIVAL_CERULEAN_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8707,6 +9040,7 @@
   "id": "RIVAL_CERULEAN_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_EARLY",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_EARLY",
   "money_mult": 4,
   "party": [
@@ -8760,6 +9094,7 @@
   "id": "SCIENTIST_TED",
   "name": "TED",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8785,6 +9120,7 @@
   "id": "SCIENTIST_CONNOR",
   "name": "CONNOR",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8842,6 +9178,7 @@
   "id": "SCIENTIST_JERRY",
   "name": "JERRY",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8873,6 +9210,7 @@
   "id": "SCIENTIST_JOSE",
   "name": "JOSE",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8908,6 +9246,7 @@
   "id": "SCIENTIST_RODNEY",
   "name": "RODNEY",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8927,6 +9266,7 @@
   "id": "SCIENTIST_BEAU",
   "name": "BEAU",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -8984,6 +9324,7 @@
   "id": "SCIENTIST_TAYLOR",
   "name": "TAYLOR",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9052,6 +9393,7 @@
   "id": "SCIENTIST_JOSHUA",
   "name": "JOSHUA",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9077,6 +9419,7 @@
   "id": "SCIENTIST_PARKER",
   "name": "PARKER",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9102,6 +9445,7 @@
   "id": "SCIENTIST_ED",
   "name": "ED",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9148,6 +9492,7 @@
   "id": "SCIENTIST_TRAVIS",
   "name": "TRAVIS",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9173,6 +9518,7 @@
   "id": "SCIENTIST_BRAYDON",
   "name": "BRAYDON",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9204,6 +9550,7 @@
   "id": "SCIENTIST_IVAN",
   "name": "IVAN",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -9229,6 +9576,7 @@
   "id": "BOSS_GIOVANNI",
   "name": "GIOVANNI",
   "class": "TRAINER_CLASS_BOSS",
+  "class_display": "BOSS",
   "pic": "TRAINER_PIC_LEADER_GIOVANNI",
   "money_mult": 25,
   "party": [
@@ -9260,6 +9608,7 @@
   "id": "BOSS_GIOVANNI_2",
   "name": "GIOVANNI",
   "class": "TRAINER_CLASS_BOSS",
+  "class_display": "BOSS",
   "pic": "TRAINER_PIC_LEADER_GIOVANNI",
   "money_mult": 25,
   "party": [
@@ -9297,6 +9646,7 @@
   "id": "LEADER_GIOVANNI",
   "name": "GIOVANNI",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_GIOVANNI",
   "money_mult": 25,
   "party": [
@@ -9369,6 +9719,7 @@
   "id": "TEAM_ROCKET_GRUNT",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9394,6 +9745,7 @@
   "id": "TEAM_ROCKET_GRUNT_2",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9425,6 +9777,7 @@
   "id": "TEAM_ROCKET_GRUNT_3",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9450,6 +9803,7 @@
   "id": "TEAM_ROCKET_GRUNT_4",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9475,6 +9829,7 @@
   "id": "TEAM_ROCKET_GRUNT_5",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9500,6 +9855,7 @@
   "id": "TEAM_ROCKET_GRUNT_6",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9525,6 +9881,7 @@
   "id": "TEAM_ROCKET_GRUNT_7",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9550,6 +9907,7 @@
   "id": "TEAM_ROCKET_GRUNT_8",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9575,6 +9933,7 @@
   "id": "TEAM_ROCKET_GRUNT_9",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9600,6 +9959,7 @@
   "id": "TEAM_ROCKET_GRUNT_10",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9644,6 +10004,7 @@
   "id": "TEAM_ROCKET_GRUNT_11",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9681,6 +10042,7 @@
   "id": "TEAM_ROCKET_GRUNT_12",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9716,6 +10078,7 @@
   "id": "TEAM_ROCKET_GRUNT_13",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9783,6 +10146,7 @@
   "id": "TEAM_ROCKET_GRUNT_14",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9814,6 +10178,7 @@
   "id": "TEAM_ROCKET_GRUNT_15",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9839,6 +10204,7 @@
   "id": "TEAM_ROCKET_GRUNT_16",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9870,6 +10236,7 @@
   "id": "TEAM_ROCKET_GRUNT_17",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9901,6 +10268,7 @@
   "id": "TEAM_ROCKET_GRUNT_18",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9926,6 +10294,7 @@
   "id": "TEAM_ROCKET_GRUNT_19",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9957,6 +10326,7 @@
   "id": "TEAM_ROCKET_GRUNT_20",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -9982,6 +10352,7 @@
   "id": "TEAM_ROCKET_GRUNT_21",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10019,6 +10390,7 @@
   "id": "TEAM_ROCKET_GRUNT_22",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10044,6 +10416,7 @@
   "id": "TEAM_ROCKET_GRUNT_23",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10069,6 +10442,7 @@
   "id": "TEAM_ROCKET_GRUNT_24",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10112,6 +10486,7 @@
   "id": "TEAM_ROCKET_GRUNT_25",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10143,6 +10518,7 @@
   "id": "TEAM_ROCKET_GRUNT_26",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10168,6 +10544,7 @@
   "id": "TEAM_ROCKET_GRUNT_27",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10199,6 +10576,7 @@
   "id": "TEAM_ROCKET_GRUNT_28",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10218,6 +10596,7 @@
   "id": "TEAM_ROCKET_GRUNT_29",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10237,6 +10616,7 @@
   "id": "TEAM_ROCKET_GRUNT_30",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10262,6 +10642,7 @@
   "id": "TEAM_ROCKET_GRUNT_31",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10293,6 +10674,7 @@
   "id": "TEAM_ROCKET_GRUNT_32",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10350,6 +10732,7 @@
   "id": "TEAM_ROCKET_GRUNT_33",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10375,6 +10758,7 @@
   "id": "TEAM_ROCKET_GRUNT_34",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10400,6 +10784,7 @@
   "id": "TEAM_ROCKET_GRUNT_35",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10437,6 +10822,7 @@
   "id": "TEAM_ROCKET_GRUNT_36",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10468,6 +10854,7 @@
   "id": "TEAM_ROCKET_GRUNT_37",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10499,6 +10886,7 @@
   "id": "TEAM_ROCKET_GRUNT_38",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10530,6 +10918,7 @@
   "id": "TEAM_ROCKET_GRUNT_39",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10549,6 +10938,7 @@
   "id": "TEAM_ROCKET_GRUNT_40",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10592,6 +10982,7 @@
   "id": "TEAM_ROCKET_GRUNT_41",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -10623,6 +11014,7 @@
   "id": "COOLTRAINER_SAMUEL",
   "name": "SAMUEL",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -10693,6 +11085,7 @@
   "id": "COOLTRAINER_GEORGE",
   "name": "GEORGE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -10763,6 +11156,7 @@
   "id": "COOLTRAINER_COLBY",
   "name": "COLBY",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -10833,6 +11227,7 @@
   "id": "COOLTRAINER_PAUL",
   "name": "PAUL",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -10903,6 +11298,7 @@
   "id": "COOLTRAINER_ROLANDO",
   "name": "ROLANDO",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -10973,6 +11369,7 @@
   "id": "COOLTRAINER_GILBERT",
   "name": "GILBERT",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -11043,6 +11440,7 @@
   "id": "COOLTRAINER_OWEN",
   "name": "OWEN",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -11113,6 +11511,7 @@
   "id": "COOLTRAINER_BERKE",
   "name": "BERKE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -11183,6 +11582,7 @@
   "id": "COOLTRAINER_YUJI",
   "name": "YUJI",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -11253,6 +11653,7 @@
   "id": "COOLTRAINER_WARREN",
   "name": "WARREN",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -11323,6 +11724,7 @@
   "id": "COOLTRAINER_MARY",
   "name": "MARY",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11393,6 +11795,7 @@
   "id": "COOLTRAINER_CAROLINE",
   "name": "CAROLINE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11463,6 +11866,7 @@
   "id": "COOLTRAINER_ALEXA",
   "name": "ALEXA",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11533,6 +11937,7 @@
   "id": "COOLTRAINER_SHANNON",
   "name": "SHANNON",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11603,6 +12008,7 @@
   "id": "COOLTRAINER_NAOMI",
   "name": "NAOMI",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11673,6 +12079,7 @@
   "id": "COOLTRAINER_BROOKE",
   "name": "BROOKE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11743,6 +12150,7 @@
   "id": "COOLTRAINER_AUSTINA",
   "name": "AUSTINA",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11813,6 +12221,7 @@
   "id": "COOLTRAINER_JULIE",
   "name": "JULIE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -11883,6 +12292,7 @@
   "id": "ELITE_FOUR_LORELEI",
   "name": "LORELEI",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_LORELEI",
   "money_mult": 25,
   "party": [
@@ -11954,6 +12364,7 @@
   "id": "ELITE_FOUR_BRUNO",
   "name": "BRUNO",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_BRUNO",
   "money_mult": 25,
   "party": [
@@ -12025,6 +12436,7 @@
   "id": "ELITE_FOUR_AGATHA",
   "name": "AGATHA",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_AGATHA",
   "money_mult": 25,
   "party": [
@@ -12096,6 +12508,7 @@
   "id": "ELITE_FOUR_LANCE",
   "name": "LANCE",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_LANCE",
   "money_mult": 25,
   "party": [
@@ -12167,6 +12580,7 @@
   "id": "LEADER_BROCK",
   "name": "BROCK",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_BROCK",
   "money_mult": 25,
   "party": [
@@ -12199,6 +12613,7 @@
   "id": "LEADER_MISTY",
   "name": "MISTY",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_MISTY",
   "money_mult": 25,
   "party": [
@@ -12236,6 +12651,7 @@
   "id": "LEADER_LT_SURGE",
   "name": "LT. SURGE",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_LT_SURGE",
   "money_mult": 25,
   "party": [
@@ -12285,6 +12701,7 @@
   "id": "LEADER_ERIKA",
   "name": "ERIKA",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_ERIKA",
   "money_mult": 25,
   "party": [
@@ -12334,6 +12751,7 @@
   "id": "LEADER_KOGA",
   "name": "KOGA",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_KOGA",
   "money_mult": 25,
   "party": [
@@ -12395,6 +12813,7 @@
   "id": "LEADER_BLAINE",
   "name": "BLAINE",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_BLAINE",
   "money_mult": 25,
   "party": [
@@ -12456,6 +12875,7 @@
   "id": "LEADER_SABRINA",
   "name": "SABRINA",
   "class": "TRAINER_CLASS_LEADER",
+  "class_display": "LEADER",
   "pic": "TRAINER_PIC_LEADER_SABRINA",
   "money_mult": 25,
   "party": [
@@ -12517,6 +12937,7 @@
   "id": "GENTLEMAN_THOMAS",
   "name": "THOMAS",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -12542,6 +12963,7 @@
   "id": "GENTLEMAN_ARTHUR",
   "name": "ARTHUR",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -12567,6 +12989,7 @@
   "id": "GENTLEMAN_TUCKER",
   "name": "TUCKER",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -12586,6 +13009,7 @@
   "id": "GENTLEMAN_NORTON",
   "name": "NORTON",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -12605,6 +13029,7 @@
   "id": "GENTLEMAN_WALTER",
   "name": "WALTER",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -12630,6 +13055,7 @@
   "id": "RIVAL_SS_ANNE_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12667,6 +13093,7 @@
   "id": "RIVAL_SS_ANNE_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12704,6 +13131,7 @@
   "id": "RIVAL_SS_ANNE_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12741,6 +13169,7 @@
   "id": "RIVAL_POKEMON_TOWER_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12784,6 +13213,7 @@
   "id": "RIVAL_POKEMON_TOWER_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12827,6 +13257,7 @@
   "id": "RIVAL_POKEMON_TOWER_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12870,6 +13301,7 @@
   "id": "RIVAL_SILPH_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12913,6 +13345,7 @@
   "id": "RIVAL_SILPH_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12956,6 +13389,7 @@
   "id": "RIVAL_SILPH_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -12999,6 +13433,7 @@
   "id": "RIVAL_ROUTE22_LATE_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -13078,6 +13513,7 @@
   "id": "RIVAL_ROUTE22_LATE_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -13157,6 +13593,7 @@
   "id": "RIVAL_ROUTE22_LATE_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_RIVAL_LATE",
+  "class_display": "RIVAL",
   "pic": "TRAINER_PIC_RIVAL_LATE",
   "money_mult": 9,
   "party": [
@@ -13236,6 +13673,7 @@
   "id": "CHAMPION_FIRST_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -13320,6 +13758,7 @@
   "id": "CHAMPION_FIRST_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -13404,6 +13843,7 @@
   "id": "CHAMPION_FIRST_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -13488,6 +13928,7 @@
   "id": "CHANNELER_PATRICIA",
   "name": "PATRICIA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13507,6 +13948,7 @@
   "id": "CHANNELER_CARLY",
   "name": "CARLY",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13526,6 +13968,7 @@
   "id": "CHANNELER_HOPE",
   "name": "HOPE",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13545,6 +13988,7 @@
   "id": "CHANNELER_PAULA",
   "name": "PAULA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13564,6 +14008,7 @@
   "id": "CHANNELER_LAUREL",
   "name": "LAUREL",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13589,6 +14034,7 @@
   "id": "CHANNELER_JODY",
   "name": "JODY",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13608,6 +14054,7 @@
   "id": "CHANNELER_TAMMY",
   "name": "TAMMY",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13627,6 +14074,7 @@
   "id": "CHANNELER_RUTH",
   "name": "RUTH",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13646,6 +14094,7 @@
   "id": "CHANNELER_KARINA",
   "name": "KARINA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13665,6 +14114,7 @@
   "id": "CHANNELER_JANAE",
   "name": "JANAE",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13684,6 +14134,7 @@
   "id": "CHANNELER_ANGELICA",
   "name": "ANGELICA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13715,6 +14166,7 @@
   "id": "CHANNELER_EMILIA",
   "name": "EMILIA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13734,6 +14186,7 @@
   "id": "CHANNELER_JENNIFER",
   "name": "JENNIFER",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13753,6 +14206,7 @@
   "id": "CHANNELER_1",
   "name": "TRAINER_CHANNELER_1",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13772,6 +14226,7 @@
   "id": "CHANNELER_2",
   "name": "TRAINER_CHANNELER_2",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13791,6 +14246,7 @@
   "id": "CHANNELER_3",
   "name": "TRAINER_CHANNELER_3",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13810,6 +14266,7 @@
   "id": "CHANNELER_4",
   "name": "TRAINER_CHANNELER_4",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13829,6 +14286,7 @@
   "id": "CHANNELER_5",
   "name": "TRAINER_CHANNELER_5",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13848,6 +14306,7 @@
   "id": "CHANNELER_6",
   "name": "TRAINER_CHANNELER_6",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13879,6 +14338,7 @@
   "id": "CHANNELER_7",
   "name": "TRAINER_CHANNELER_7",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13898,6 +14358,7 @@
   "id": "CHANNELER_8",
   "name": "TRAINER_CHANNELER_8",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13917,6 +14378,7 @@
   "id": "CHANNELER_AMANDA",
   "name": "AMANDA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13942,6 +14404,7 @@
   "id": "CHANNELER_STACY",
   "name": "STACY",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13961,6 +14424,7 @@
   "id": "CHANNELER_TASHA",
   "name": "TASHA",
   "class": "TRAINER_CLASS_CHANNELER",
+  "class_display": "CHANNELER",
   "pic": "TRAINER_PIC_CHANNELER",
   "money_mult": 8,
   "party": [
@@ -13992,6 +14456,7 @@
   "id": "HIKER_JEREMY",
   "name": "JEREMY",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -14017,6 +14482,7 @@
   "id": "PICNICKER_ALMA",
   "name": "ALMA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14048,6 +14514,7 @@
   "id": "PICNICKER_SUSIE",
   "name": "SUSIE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14091,6 +14558,7 @@
   "id": "PICNICKER_VALERIE",
   "name": "VALERIE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14116,6 +14584,7 @@
   "id": "PICNICKER_GWEN",
   "name": "GWEN",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14153,6 +14622,7 @@
   "id": "BIKER_VIRGIL",
   "name": "VIRGIL",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -14199,6 +14669,7 @@
   "id": "CAMPER_FLINT",
   "name": "FLINT",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -14224,6 +14695,7 @@
   "id": "PICNICKER_MISSY",
   "name": "MISSY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14249,6 +14721,7 @@
   "id": "PICNICKER_IRENE",
   "name": "IRENE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14280,6 +14753,7 @@
   "id": "PICNICKER_DANA",
   "name": "DANA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14311,6 +14785,7 @@
   "id": "PICNICKER_ARIANA",
   "name": "ARIANA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14348,6 +14823,7 @@
   "id": "PICNICKER_LEAH",
   "name": "LEAH",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14373,6 +14849,7 @@
   "id": "CAMPER_JUSTIN",
   "name": "JUSTIN",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -14398,6 +14875,7 @@
   "id": "PICNICKER_YAZMIN",
   "name": "YAZMIN",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14429,6 +14907,7 @@
   "id": "PICNICKER_KINDRA",
   "name": "KINDRA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14460,6 +14939,7 @@
   "id": "PICNICKER_BECKY",
   "name": "BECKY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14485,6 +14965,7 @@
   "id": "PICNICKER_CELIA",
   "name": "CELIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -14504,6 +14985,7 @@
   "id": "GENTLEMAN_BROOKS",
   "name": "BROOKS",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -14523,6 +15005,7 @@
   "id": "GENTLEMAN_LAMAR",
   "name": "LAMAR",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -14548,6 +15031,7 @@
   "id": "TWINS_ELI_ANNE",
   "name": "ELI & ANNE",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -14573,6 +15057,7 @@
   "id": "COOL_COUPLE_RAY_TYRA",
   "name": "RAY & TYRA",
   "class": "TRAINER_CLASS_COOL_COUPLE",
+  "class_display": "COOL COUPLE",
   "pic": "TRAINER_PIC_COOL_COUPLE",
   "money_mult": 6,
   "party": [
@@ -14608,6 +15093,7 @@
   "id": "YOUNG_COUPLE_GIA_JES",
   "name": "GIA & JES",
   "class": "TRAINER_CLASS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_YOUNG_COUPLE",
   "money_mult": 7,
   "party": [
@@ -14633,6 +15119,7 @@
   "id": "TWINS_KIRI_JAN",
   "name": "KIRI & JAN",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -14658,6 +15145,7 @@
   "id": "CRUSH_KIN_RON_MYA",
   "name": "RON & MYA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -14683,6 +15171,7 @@
   "id": "YOUNG_COUPLE_LEA_JED",
   "name": "LEA & JED",
   "class": "TRAINER_CLASS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_YOUNG_COUPLE",
   "money_mult": 7,
   "party": [
@@ -14708,6 +15197,7 @@
   "id": "SIS_AND_BRO_LIA_LUC",
   "name": "LIA & LUC",
   "class": "TRAINER_CLASS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_SIS_AND_BRO",
   "money_mult": 1,
   "party": [
@@ -14733,6 +15223,7 @@
   "id": "SIS_AND_BRO_LIL_IAN",
   "name": "LIL & IAN",
   "class": "TRAINER_CLASS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_SIS_AND_BRO",
   "money_mult": 1,
   "party": [
@@ -14758,6 +15249,7 @@
   "id": "BUG_CATCHER_3",
   "name": "TRAINER_BUG_CATCHER_3",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14777,6 +15269,7 @@
   "id": "BUG_CATCHER_4",
   "name": "TRAINER_BUG_CATCHER_4",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14796,6 +15289,7 @@
   "id": "BUG_CATCHER_5",
   "name": "TRAINER_BUG_CATCHER_5",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14815,6 +15309,7 @@
   "id": "BUG_CATCHER_6",
   "name": "TRAINER_BUG_CATCHER_6",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14834,6 +15329,7 @@
   "id": "BUG_CATCHER_7",
   "name": "TRAINER_BUG_CATCHER_7",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14853,6 +15349,7 @@
   "id": "BUG_CATCHER_8",
   "name": "TRAINER_BUG_CATCHER_8",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -14872,6 +15369,7 @@
   "id": "YOUNGSTER_BEN_3",
   "name": "BEN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -14897,6 +15395,7 @@
   "id": "YOUNGSTER_BEN_4",
   "name": "BEN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -14922,6 +15421,7 @@
   "id": "YOUNGSTER_CHAD_2",
   "name": "CHAD",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -14947,6 +15447,7 @@
   "id": "LASS_RELI_2",
   "name": "RELI",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -14972,6 +15473,7 @@
   "id": "LASS_RELI_3",
   "name": "RELI",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -14997,6 +15499,7 @@
   "id": "YOUNGSTER_TIMMY_2",
   "name": "TIMMY",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15028,6 +15531,7 @@
   "id": "YOUNGSTER_TIMMY_3",
   "name": "TIMMY",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15059,6 +15563,7 @@
   "id": "YOUNGSTER_TIMMY_4",
   "name": "TIMMY",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15090,6 +15595,7 @@
   "id": "YOUNGSTER_CHAD_3",
   "name": "CHAD",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15115,6 +15621,7 @@
   "id": "LASS_JANICE_2",
   "name": "JANICE",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -15140,6 +15647,7 @@
   "id": "LASS_JANICE_3",
   "name": "JANICE",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -15165,6 +15673,7 @@
   "id": "YOUNGSTER_CHAD_4",
   "name": "CHAD",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15190,6 +15699,7 @@
   "id": "HIKER_FRANKLIN_2",
   "name": "FRANKLIN",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -15215,6 +15725,7 @@
   "id": "PKMN_PROF_PROF_OAK",
   "name": "PROF. OAK",
   "class": "TRAINER_CLASS_PKMN_PROF",
+  "class_display": "{PKMN} PROF.",
   "pic": "TRAINER_PIC_PROFESSOR_OAK",
   "money_mult": 25,
   "party": [
@@ -15234,6 +15745,7 @@
   "id": "PLAYER_BRENDAN",
   "name": "BRENDAN",
   "class": "TRAINER_CLASS_PLAYER",
+  "class_display": "PLAYER",
   "pic": "TRAINER_PIC_RS_BRENDAN_2",
   "money_mult": 1,
   "party": [
@@ -15253,6 +15765,7 @@
   "id": "PLAYER_MAY",
   "name": "MAY",
   "class": "TRAINER_CLASS_PLAYER",
+  "class_display": "PLAYER",
   "pic": "TRAINER_PIC_RS_MAY_2",
   "money_mult": 1,
   "party": [
@@ -15272,6 +15785,7 @@
   "id": "PLAYER_RED",
   "name": "RED",
   "class": "TRAINER_CLASS_PLAYER",
+  "class_display": "PLAYER",
   "pic": "TRAINER_PIC_RED",
   "money_mult": 1,
   "party": [
@@ -15291,6 +15805,7 @@
   "id": "PLAYER_LEAF",
   "name": "LEAF",
   "class": "TRAINER_CLASS_PLAYER",
+  "class_display": "PLAYER",
   "pic": "TRAINER_PIC_LEAF",
   "money_mult": 1,
   "party": [
@@ -15310,6 +15825,7 @@
   "id": "TEAM_ROCKET_GRUNT_42",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_F",
   "money_mult": 8,
   "party": [
@@ -15335,6 +15851,7 @@
   "id": "PSYCHIC_JACLYN",
   "name": "JACLYN",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_F",
   "money_mult": 5,
   "party": [
@@ -15381,6 +15898,7 @@
   "id": "CRUSH_GIRL_SHARON",
   "name": "SHARON",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -15406,6 +15924,7 @@
   "id": "TUBER_AMIRA",
   "name": "AMIRA",
   "class": "TRAINER_CLASS_TUBER",
+  "class_display": "TUBER",
   "pic": "TRAINER_PIC_TUBER_F",
   "money_mult": 1,
   "party": [
@@ -15437,6 +15956,7 @@
   "id": "PKMN_BREEDER_ALIZE",
   "name": "ALIZE",
   "class": "TRAINER_CLASS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_POKEMON_BREEDER",
   "money_mult": 7,
   "party": [
@@ -15468,6 +15988,7 @@
   "id": "PKMN_RANGER_NICOLAS",
   "name": "NICOLAS",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_M",
   "money_mult": 9,
   "party": [
@@ -15505,6 +16026,7 @@
   "id": "PKMN_RANGER_MADELINE",
   "name": "MADELINE",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_F",
   "money_mult": 9,
   "party": [
@@ -15542,6 +16064,7 @@
   "id": "AROMA_LADY_NIKKI",
   "name": "NIKKI",
   "class": "TRAINER_CLASS_AROMA_LADY",
+  "class_display": "AROMA LADY",
   "pic": "TRAINER_PIC_AROMA_LADY",
   "money_mult": 7,
   "party": [
@@ -15567,6 +16090,7 @@
   "id": "RUIN_MANIAC_STANLY",
   "name": "STANLY",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -15598,6 +16122,7 @@
   "id": "LADY_JACKI",
   "name": "JACKI",
   "class": "TRAINER_CLASS_LADY",
+  "class_display": "LADY",
   "pic": "TRAINER_PIC_LADY",
   "money_mult": 50,
   "party": [
@@ -15625,6 +16150,7 @@
   "id": "PAINTER_DAISY",
   "name": "DAISY",
   "class": "TRAINER_CLASS_PAINTER",
+  "class_display": "PAINTER",
   "pic": "TRAINER_PIC_PAINTER",
   "money_mult": 4,
   "party": [
@@ -15649,6 +16175,7 @@
   "id": "BIKER_GOON",
   "name": "GOON",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15684,6 +16211,7 @@
   "id": "BIKER_GOON_2",
   "name": "GOON",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15708,6 +16236,7 @@
   "id": "BIKER_GOON_3",
   "name": "GOON",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15727,6 +16256,7 @@
   "id": "BIKER_2",
   "name": "TRAINER_BIKER_2",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15746,6 +16276,7 @@
   "id": "BUG_CATCHER_ANTHONY",
   "name": "ANTHONY",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -15771,6 +16302,7 @@
   "id": "BUG_CATCHER_CHARLIE",
   "name": "CHARLIE",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -15802,6 +16334,7 @@
   "id": "TWINS_ELI_ANNE_2",
   "name": "ELI & ANNE",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -15827,6 +16360,7 @@
   "id": "YOUNGSTER_JOHNSON",
   "name": "JOHNSON",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -15858,6 +16392,7 @@
   "id": "BIKER_RICARDO",
   "name": "RICARDO",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15904,6 +16439,7 @@
   "id": "BIKER_JAREN",
   "name": "JAREN",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -15929,6 +16465,7 @@
   "id": "TEAM_ROCKET_GRUNT_43",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -15954,6 +16491,7 @@
   "id": "TEAM_ROCKET_GRUNT_44",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -15991,6 +16529,7 @@
   "id": "TEAM_ROCKET_GRUNT_45",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16022,6 +16561,7 @@
   "id": "TEAM_ROCKET_GRUNT_46",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16053,6 +16593,7 @@
   "id": "TEAM_ROCKET_GRUNT_47",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16084,6 +16625,7 @@
   "id": "TEAM_ROCKET_GRUNT_48",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16109,6 +16651,7 @@
   "id": "TEAM_ROCKET_ADMIN",
   "name": "ADMIN",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_F",
   "money_mult": 8,
   "party": [
@@ -16157,6 +16700,7 @@
   "id": "TEAM_ROCKET_ADMIN_2",
   "name": "ADMIN",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16205,6 +16749,7 @@
   "id": "SCIENTIST_GIDEON",
   "name": "GIDEON",
   "class": "TRAINER_CLASS_SCIENTIST",
+  "class_display": "SCIENTIST",
   "pic": "TRAINER_PIC_SCIENTIST",
   "money_mult": 12,
   "party": [
@@ -16273,6 +16818,7 @@
   "id": "SWIMMER_FEMALE_AMARA",
   "name": "AMARA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -16304,6 +16850,7 @@
   "id": "SWIMMER_FEMALE_MARIA",
   "name": "MARIA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -16329,6 +16876,7 @@
   "id": "SWIMMER_FEMALE_ABIGAIL",
   "name": "ABIGAIL",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -16360,6 +16908,7 @@
   "id": "SWIMMER_MALE_FINN",
   "name": "FINN",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -16379,6 +16928,7 @@
   "id": "SWIMMER_MALE_GARRETT",
   "name": "GARRETT",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -16410,6 +16960,7 @@
   "id": "FISHERMAN_TOMMY",
   "name": "TOMMY",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -16453,6 +17004,7 @@
   "id": "CRUSH_GIRL_TANYA",
   "name": "TANYA",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -16478,6 +17030,7 @@
   "id": "BLACK_BELT_SHEA",
   "name": "SHEA",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -16503,6 +17056,7 @@
   "id": "BLACK_BELT_HUGH",
   "name": "HUGH",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -16528,6 +17082,7 @@
   "id": "CAMPER_BRYCE",
   "name": "BRYCE",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -16559,6 +17114,7 @@
   "id": "PICNICKER_CLAIRE",
   "name": "CLAIRE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -16596,6 +17152,7 @@
   "id": "CRUSH_KIN_MIK_KIA",
   "name": "MIK & KIA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -16621,6 +17178,7 @@
   "id": "AROMA_LADY_VIOLET",
   "name": "VIOLET",
   "class": "TRAINER_CLASS_AROMA_LADY",
+  "class_display": "AROMA LADY",
   "pic": "TRAINER_PIC_AROMA_LADY",
   "money_mult": 7,
   "party": [
@@ -16652,6 +17210,7 @@
   "id": "TUBER_ALEXIS",
   "name": "ALEXIS",
   "class": "TRAINER_CLASS_TUBER",
+  "class_display": "TUBER",
   "pic": "TRAINER_PIC_TUBER_F",
   "money_mult": 1,
   "party": [
@@ -16689,6 +17248,7 @@
   "id": "TWINS_JOY_MEG",
   "name": "JOY & MEG",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -16714,6 +17274,7 @@
   "id": "SWIMMER_FEMALE_TISHA",
   "name": "TISHA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -16733,6 +17294,7 @@
   "id": "PAINTER_CELINA",
   "name": "CELINA",
   "class": "TRAINER_CLASS_PAINTER",
+  "class_display": "PAINTER",
   "pic": "TRAINER_PIC_PAINTER",
   "money_mult": 4,
   "party": [
@@ -16757,6 +17319,7 @@
   "id": "PAINTER_RAYNA",
   "name": "RAYNA",
   "class": "TRAINER_CLASS_PAINTER",
+  "class_display": "PAINTER",
   "pic": "TRAINER_PIC_PAINTER",
   "money_mult": 4,
   "party": [
@@ -16781,6 +17344,7 @@
   "id": "LADY_GILLIAN",
   "name": "GILLIAN",
   "class": "TRAINER_CLASS_LADY",
+  "class_display": "LADY",
   "pic": "TRAINER_PIC_LADY",
   "money_mult": 50,
   "party": [
@@ -16814,6 +17378,7 @@
   "id": "YOUNGSTER_DESTIN",
   "name": "DESTIN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -16839,6 +17404,7 @@
   "id": "SWIMMER_MALE_TOBY",
   "name": "TOBY",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -16870,6 +17436,7 @@
   "id": "TEAM_ROCKET_GRUNT_49",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16901,6 +17468,7 @@
   "id": "TEAM_ROCKET_GRUNT_50",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_M",
   "money_mult": 8,
   "party": [
@@ -16936,6 +17504,7 @@
   "id": "TEAM_ROCKET_GRUNT_51",
   "name": "GRUNT",
   "class": "TRAINER_CLASS_TEAM_ROCKET",
+  "class_display": "TEAM ROCKET",
   "pic": "TRAINER_PIC_ROCKET_GRUNT_F",
   "money_mult": 8,
   "party": [
@@ -16967,6 +17536,7 @@
   "id": "BIRD_KEEPER_MILO",
   "name": "MILO",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -16992,6 +17562,7 @@
   "id": "BIRD_KEEPER_CHAZ",
   "name": "CHAZ",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -17017,6 +17588,7 @@
   "id": "BIRD_KEEPER_HAROLD",
   "name": "HAROLD",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -17042,6 +17614,7 @@
   "id": "FISHERMAN_TYLOR",
   "name": "TYLOR",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -17067,6 +17640,7 @@
   "id": "SWIMMER_MALE_MYMO",
   "name": "MYMO",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -17092,6 +17666,7 @@
   "id": "SWIMMER_FEMALE_NICOLE",
   "name": "NICOLE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -17111,6 +17686,7 @@
   "id": "SIS_AND_BRO_AVA_GEB",
   "name": "AVA & GEB",
   "class": "TRAINER_CLASS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_SIS_AND_BRO",
   "money_mult": 1,
   "party": [
@@ -17136,6 +17712,7 @@
   "id": "AROMA_LADY_ROSE",
   "name": "ROSE",
   "class": "TRAINER_CLASS_AROMA_LADY",
+  "class_display": "AROMA LADY",
   "pic": "TRAINER_PIC_AROMA_LADY",
   "money_mult": 7,
   "party": [
@@ -17161,6 +17738,7 @@
   "id": "SWIMMER_MALE_SAMIR",
   "name": "SAMIR",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -17180,6 +17758,7 @@
   "id": "SWIMMER_FEMALE_DENISE",
   "name": "DENISE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -17205,6 +17784,7 @@
   "id": "TWINS_MIU_MIA",
   "name": "MIU & MIA",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -17230,6 +17810,7 @@
   "id": "HIKER_EARL",
   "name": "EARL",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -17255,6 +17836,7 @@
   "id": "RUIN_MANIAC_FOSTER",
   "name": "FOSTER",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -17274,6 +17856,7 @@
   "id": "RUIN_MANIAC_LARRY",
   "name": "LARRY",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -17299,6 +17882,7 @@
   "id": "HIKER_DARYL",
   "name": "DARYL",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -17318,6 +17902,7 @@
   "id": "POKEMANIAC_HECTOR",
   "name": "HECTOR",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -17343,6 +17928,7 @@
   "id": "PSYCHIC_DARIO",
   "name": "DARIO",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -17367,6 +17953,7 @@
   "id": "PSYCHIC_RODETTE",
   "name": "RODETTE",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_F",
   "money_mult": 5,
   "party": [
@@ -17413,6 +18000,7 @@
   "id": "AROMA_LADY_MIAH",
   "name": "MIAH",
   "class": "TRAINER_CLASS_AROMA_LADY",
+  "class_display": "AROMA LADY",
   "pic": "TRAINER_PIC_AROMA_LADY",
   "money_mult": 7,
   "party": [
@@ -17438,6 +18026,7 @@
   "id": "YOUNG_COUPLE_EVE_JON",
   "name": "EVE & JON",
   "class": "TRAINER_CLASS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_YOUNG_COUPLE",
   "money_mult": 7,
   "party": [
@@ -17463,6 +18052,7 @@
   "id": "JUGGLER_MASON",
   "name": "MASON",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -17520,6 +18110,7 @@
   "id": "CRUSH_GIRL_CYNDY",
   "name": "CYNDY",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -17551,6 +18142,7 @@
   "id": "CRUSH_GIRL_JOCELYN",
   "name": "JOCELYN",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -17576,6 +18168,7 @@
   "id": "TAMER_EVAN",
   "name": "EVAN",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -17607,6 +18200,7 @@
   "id": "POKEMANIAC_MARK_2",
   "name": "MARK",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -17632,6 +18226,7 @@
   "id": "PKMN_RANGER_LOGAN",
   "name": "LOGAN",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_M",
   "money_mult": 9,
   "party": [
@@ -17669,6 +18264,7 @@
   "id": "PKMN_RANGER_JACKSON",
   "name": "JACKSON",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_M",
   "money_mult": 9,
   "party": [
@@ -17717,6 +18313,7 @@
   "id": "PKMN_RANGER_BETH",
   "name": "BETH",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_F",
   "money_mult": 9,
   "party": [
@@ -17750,6 +18347,7 @@
   "id": "PKMN_RANGER_KATELYN",
   "name": "KATELYN",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_F",
   "money_mult": 9,
   "party": [
@@ -17776,6 +18374,7 @@
   "id": "COOLTRAINER_LEROY",
   "name": "LEROY",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -17846,6 +18445,7 @@
   "id": "COOLTRAINER_MICHELLE",
   "name": "MICHELLE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -17916,6 +18516,7 @@
   "id": "COOL_COUPLE_LEX_NYA",
   "name": "LEX & NYA",
   "class": "TRAINER_CLASS_COOL_COUPLE",
+  "class_display": "COOL COUPLE",
   "pic": "TRAINER_PIC_COOL_COUPLE",
   "money_mult": 6,
   "party": [
@@ -17954,6 +18555,7 @@
   "id": "RUIN_MANIAC_BRANDON",
   "name": "BRANDON",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -17973,6 +18575,7 @@
   "id": "RUIN_MANIAC_BENJAMIN",
   "name": "BENJAMIN",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -18019,6 +18622,7 @@
   "id": "PAINTER_EDNA",
   "name": "EDNA",
   "class": "TRAINER_CLASS_PAINTER",
+  "class_display": "PAINTER",
   "pic": "TRAINER_PIC_PAINTER",
   "money_mult": 4,
   "party": [
@@ -18043,6 +18647,7 @@
   "id": "GENTLEMAN_CLIFFORD",
   "name": "CLIFFORD",
   "class": "TRAINER_CLASS_GENTLEMAN",
+  "class_display": "GENTLEMAN",
   "pic": "TRAINER_PIC_GENTLEMAN",
   "money_mult": 18,
   "party": [
@@ -18068,6 +18673,7 @@
   "id": "LADY_SELPHY",
   "name": "SELPHY",
   "class": "TRAINER_CLASS_LADY",
+  "class_display": "LADY",
   "pic": "TRAINER_PIC_LADY",
   "money_mult": 50,
   "party": [
@@ -18105,6 +18711,7 @@
   "id": "RUIN_MANIAC_LAWSON",
   "name": "LAWSON",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -18136,6 +18743,7 @@
   "id": "PSYCHIC_LAURA",
   "name": "LAURA",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_F",
   "money_mult": 5,
   "party": [
@@ -18167,6 +18775,7 @@
   "id": "PKMN_BREEDER_BETHANY",
   "name": "BETHANY",
   "class": "TRAINER_CLASS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_POKEMON_BREEDER",
   "money_mult": 7,
   "party": [
@@ -18186,6 +18795,7 @@
   "id": "PKMN_BREEDER_ALLISON",
   "name": "ALLISON",
   "class": "TRAINER_CLASS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_POKEMON_BREEDER",
   "money_mult": 7,
   "party": [
@@ -18217,6 +18827,7 @@
   "id": "BUG_CATCHER_GARRET",
   "name": "GARRET",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -18236,6 +18847,7 @@
   "id": "BUG_CATCHER_JONAH",
   "name": "JONAH",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -18273,6 +18885,7 @@
   "id": "BUG_CATCHER_VANCE",
   "name": "VANCE",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -18298,6 +18911,7 @@
   "id": "YOUNGSTER_NASH",
   "name": "NASH",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -18329,6 +18943,7 @@
   "id": "YOUNGSTER_CORDELL",
   "name": "CORDELL",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -18354,6 +18969,7 @@
   "id": "LASS_DALIA",
   "name": "DALIA",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -18391,6 +19007,7 @@
   "id": "LASS_JOANA",
   "name": "JOANA",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -18410,6 +19027,7 @@
   "id": "CAMPER_RILEY",
   "name": "RILEY",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18435,6 +19053,7 @@
   "id": "PICNICKER_MARCY",
   "name": "MARCY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18466,6 +19085,7 @@
   "id": "RUIN_MANIAC_LAYTON",
   "name": "LAYTON",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -18497,6 +19117,7 @@
   "id": "PICNICKER_KELSEY_2",
   "name": "KELSEY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18522,6 +19143,7 @@
   "id": "PICNICKER_KELSEY_3",
   "name": "KELSEY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18547,6 +19169,7 @@
   "id": "PICNICKER_KELSEY_4",
   "name": "KELSEY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18572,6 +19195,7 @@
   "id": "CAMPER_RICKY_2",
   "name": "RICKY",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18591,6 +19215,7 @@
   "id": "CAMPER_RICKY_3",
   "name": "RICKY",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18610,6 +19235,7 @@
   "id": "CAMPER_RICKY_4",
   "name": "RICKY",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18629,6 +19255,7 @@
   "id": "CAMPER_JEFF_2",
   "name": "JEFF",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18654,6 +19281,7 @@
   "id": "CAMPER_JEFF_3",
   "name": "JEFF",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18679,6 +19307,7 @@
   "id": "CAMPER_JEFF_4",
   "name": "JEFF",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18704,6 +19333,7 @@
   "id": "PICNICKER_ISABELLE_2",
   "name": "ISABELLE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18735,6 +19365,7 @@
   "id": "PICNICKER_ISABELLE_3",
   "name": "ISABELLE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18766,6 +19397,7 @@
   "id": "PICNICKER_ISABELLE_4",
   "name": "ISABELLE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -18797,6 +19429,7 @@
   "id": "YOUNGSTER_YASU_2",
   "name": "YASU",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -18828,6 +19461,7 @@
   "id": "YOUNGSTER_YASU_3",
   "name": "YASU",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -18859,6 +19493,7 @@
   "id": "ENGINEER_BERNIE_2",
   "name": "BERNIE",
   "class": "TRAINER_CLASS_ENGINEER",
+  "class_display": "ENGINEER",
   "pic": "TRAINER_PIC_ENGINEER",
   "money_mult": 12,
   "party": [
@@ -18890,6 +19525,7 @@
   "id": "GAMER_DARIAN_2",
   "name": "DARIAN",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -18915,6 +19551,7 @@
   "id": "CAMPER_CHRIS_2",
   "name": "CHRIS",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18940,6 +19577,7 @@
   "id": "CAMPER_CHRIS_3",
   "name": "CHRIS",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18965,6 +19603,7 @@
   "id": "CAMPER_CHRIS_4",
   "name": "CHRIS",
   "class": "TRAINER_CLASS_CAMPER",
+  "class_display": "CAMPER",
   "pic": "TRAINER_PIC_CAMPER",
   "money_mult": 5,
   "party": [
@@ -18990,6 +19629,7 @@
   "id": "PICNICKER_ALICIA_2",
   "name": "ALICIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19009,6 +19649,7 @@
   "id": "PICNICKER_ALICIA_3",
   "name": "ALICIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19028,6 +19669,7 @@
   "id": "PICNICKER_ALICIA_4",
   "name": "ALICIA",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19047,6 +19689,7 @@
   "id": "HIKER_JEREMY_2",
   "name": "JEREMY",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -19072,6 +19715,7 @@
   "id": "POKEMANIAC_MARK_3",
   "name": "MARK",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -19097,6 +19741,7 @@
   "id": "POKEMANIAC_HERMAN_2",
   "name": "HERMAN",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -19122,6 +19767,7 @@
   "id": "POKEMANIAC_HERMAN_3",
   "name": "HERMAN",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -19147,6 +19793,7 @@
   "id": "HIKER_TRENT_2",
   "name": "TRENT",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -19172,6 +19819,7 @@
   "id": "LASS_MEGAN_2",
   "name": "MEGAN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -19215,6 +19863,7 @@
   "id": "LASS_MEGAN_3",
   "name": "MEGAN",
   "class": "TRAINER_CLASS_LASS",
+  "class_display": "LASS",
   "pic": "TRAINER_PIC_LASS",
   "money_mult": 4,
   "party": [
@@ -19258,6 +19907,7 @@
   "id": "SUPER_NERD_GLENN_2",
   "name": "GLENN",
   "class": "TRAINER_CLASS_SUPER_NERD",
+  "class_display": "SUPER NERD",
   "pic": "TRAINER_PIC_SUPER_NERD",
   "money_mult": 6,
   "party": [
@@ -19289,6 +19939,7 @@
   "id": "GAMER_RICH_2",
   "name": "RICH",
   "class": "TRAINER_CLASS_GAMER",
+  "class_display": "GAMER",
   "pic": "TRAINER_PIC_GAMER",
   "money_mult": 18,
   "party": [
@@ -19314,6 +19965,7 @@
   "id": "BIKER_JAREN_2",
   "name": "JAREN",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -19339,6 +19991,7 @@
   "id": "FISHERMAN_ELLIOT_2",
   "name": "ELLIOT",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -19376,6 +20029,7 @@
   "id": "ROCKER_LUCA_2",
   "name": "LUCA",
   "class": "TRAINER_CLASS_ROCKER",
+  "class_display": "ROCKER",
   "pic": "TRAINER_PIC_ROCKER",
   "money_mult": 6,
   "party": [
@@ -19401,6 +20055,7 @@
   "id": "BEAUTY_SHEILA_2",
   "name": "SHEILA",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -19426,6 +20081,7 @@
   "id": "BIRD_KEEPER_ROBERT_2",
   "name": "ROBERT",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19463,6 +20119,7 @@
   "id": "BIRD_KEEPER_ROBERT_3",
   "name": "ROBERT",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19500,6 +20157,7 @@
   "id": "PICNICKER_SUSIE_2",
   "name": "SUSIE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19543,6 +20201,7 @@
   "id": "PICNICKER_SUSIE_3",
   "name": "SUSIE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19586,6 +20245,7 @@
   "id": "PICNICKER_SUSIE_4",
   "name": "SUSIE",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19629,6 +20289,7 @@
   "id": "BIKER_LUKAS_2",
   "name": "LUKAS",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -19666,6 +20327,7 @@
   "id": "BIRD_KEEPER_BENNY_2",
   "name": "BENNY",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19691,6 +20353,7 @@
   "id": "BIRD_KEEPER_BENNY_3",
   "name": "BENNY",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19716,6 +20379,7 @@
   "id": "BIRD_KEEPER_MARLON_2",
   "name": "MARLON",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19747,6 +20411,7 @@
   "id": "BIRD_KEEPER_MARLON_3",
   "name": "MARLON",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19778,6 +20443,7 @@
   "id": "BEAUTY_GRACE_2",
   "name": "GRACE",
   "class": "TRAINER_CLASS_BEAUTY",
+  "class_display": "BEAUTY",
   "pic": "TRAINER_PIC_BEAUTY",
   "money_mult": 18,
   "party": [
@@ -19803,6 +20469,7 @@
   "id": "BIRD_KEEPER_CHESTER_2",
   "name": "CHESTER",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19834,6 +20501,7 @@
   "id": "BIRD_KEEPER_CHESTER_3",
   "name": "CHESTER",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -19865,6 +20533,7 @@
   "id": "PICNICKER_BECKY_2",
   "name": "BECKY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19890,6 +20559,7 @@
   "id": "PICNICKER_BECKY_3",
   "name": "BECKY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19915,6 +20585,7 @@
   "id": "PICNICKER_BECKY_4",
   "name": "BECKY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -19940,6 +20611,7 @@
   "id": "CRUSH_KIN_RON_MYA_2",
   "name": "RON & MYA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -19965,6 +20637,7 @@
   "id": "CRUSH_KIN_RON_MYA_3",
   "name": "RON & MYA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -19990,6 +20663,7 @@
   "id": "CRUSH_KIN_RON_MYA_4",
   "name": "RON & MYA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -20015,6 +20689,7 @@
   "id": "BIKER_RUBEN_2",
   "name": "RUBEN",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -20046,6 +20721,7 @@
   "id": "CUE_BALL_CAMRON_2",
   "name": "CAMRON",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -20071,6 +20747,7 @@
   "id": "BIKER_JAXON_2",
   "name": "JAXON",
   "class": "TRAINER_CLASS_BIKER",
+  "class_display": "BIKER",
   "pic": "TRAINER_PIC_BIKER",
   "money_mult": 5,
   "party": [
@@ -20096,6 +20773,7 @@
   "id": "CUE_BALL_ISAIAH_2",
   "name": "ISAIAH",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -20121,6 +20799,7 @@
   "id": "CUE_BALL_COREY_2",
   "name": "COREY",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [
@@ -20146,6 +20825,7 @@
   "id": "BIRD_KEEPER_JACOB_2",
   "name": "JACOB",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -20183,6 +20863,7 @@
   "id": "BIRD_KEEPER_JACOB_3",
   "name": "JACOB",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -20220,6 +20901,7 @@
   "id": "SWIMMER_FEMALE_ALICE_2",
   "name": "ALICE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -20245,6 +20927,7 @@
   "id": "SWIMMER_MALE_DARRIN_2",
   "name": "DARRIN",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -20282,6 +20965,7 @@
   "id": "PICNICKER_MISSY_2",
   "name": "MISSY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -20307,6 +20991,7 @@
   "id": "PICNICKER_MISSY_3",
   "name": "MISSY",
   "class": "TRAINER_CLASS_PICNICKER",
+  "class_display": "PICNICKER",
   "pic": "TRAINER_PIC_PICNICKER",
   "money_mult": 5,
   "party": [
@@ -20332,6 +21017,7 @@
   "id": "FISHERMAN_WADE_2",
   "name": "WADE",
   "class": "TRAINER_CLASS_FISHERMAN",
+  "class_display": "FISHERMAN",
   "pic": "TRAINER_PIC_FISHERMAN",
   "money_mult": 9,
   "party": [
@@ -20381,6 +21067,7 @@
   "id": "SWIMMER_MALE_JACK_2",
   "name": "JACK",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -20400,6 +21087,7 @@
   "id": "SIS_AND_BRO_LIL_IAN_2",
   "name": "LIL & IAN",
   "class": "TRAINER_CLASS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_SIS_AND_BRO",
   "money_mult": 1,
   "party": [
@@ -20425,6 +21113,7 @@
   "id": "SIS_AND_BRO_LIL_IAN_3",
   "name": "LIL & IAN",
   "class": "TRAINER_CLASS_SIS_AND_BRO",
+  "class_display": "SIS AND BRO",
   "pic": "TRAINER_PIC_SIS_AND_BRO",
   "money_mult": 1,
   "party": [
@@ -20450,6 +21139,7 @@
   "id": "SWIMMER_MALE_FINN_2",
   "name": "FINN",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -20469,6 +21159,7 @@
   "id": "CRUSH_GIRL_SHARON_2",
   "name": "SHARON",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -20494,6 +21185,7 @@
   "id": "CRUSH_GIRL_SHARON_3",
   "name": "SHARON",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -20519,6 +21211,7 @@
   "id": "CRUSH_GIRL_TANYA_2",
   "name": "TANYA",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -20544,6 +21237,7 @@
   "id": "CRUSH_GIRL_TANYA_3",
   "name": "TANYA",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -20569,6 +21263,7 @@
   "id": "BLACK_BELT_SHEA_2",
   "name": "SHEA",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -20594,6 +21289,7 @@
   "id": "BLACK_BELT_SHEA_3",
   "name": "SHEA",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -20619,6 +21315,7 @@
   "id": "BLACK_BELT_HUGH_2",
   "name": "HUGH",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -20644,6 +21341,7 @@
   "id": "BLACK_BELT_HUGH_3",
   "name": "HUGH",
   "class": "TRAINER_CLASS_BLACK_BELT",
+  "class_display": "BLACK BELT",
   "pic": "TRAINER_PIC_BLACK_BELT",
   "money_mult": 6,
   "party": [
@@ -20669,6 +21367,7 @@
   "id": "CRUSH_KIN_MIK_KIA_2",
   "name": "MIK & KIA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -20694,6 +21393,7 @@
   "id": "CRUSH_KIN_MIK_KIA_3",
   "name": "MIK & KIA",
   "class": "TRAINER_CLASS_CRUSH_KIN",
+  "class_display": "CRUSH KIN",
   "pic": "TRAINER_PIC_CRUSH_KIN",
   "money_mult": 6,
   "party": [
@@ -20719,6 +21419,7 @@
   "id": "TUBER_AMIRA_2",
   "name": "AMIRA",
   "class": "TRAINER_CLASS_TUBER",
+  "class_display": "TUBER",
   "pic": "TRAINER_PIC_TUBER_F",
   "money_mult": 1,
   "party": [
@@ -20750,6 +21451,7 @@
   "id": "TWINS_JOY_MEG_2",
   "name": "JOY & MEG",
   "class": "TRAINER_CLASS_TWINS",
+  "class_display": "TWINS",
   "pic": "TRAINER_PIC_TWINS",
   "money_mult": 3,
   "party": [
@@ -20775,6 +21477,7 @@
   "id": "PAINTER_RAYNA_2",
   "name": "RAYNA",
   "class": "TRAINER_CLASS_PAINTER",
+  "class_display": "PAINTER",
   "pic": "TRAINER_PIC_PAINTER",
   "money_mult": 4,
   "party": [
@@ -20799,6 +21502,7 @@
   "id": "YOUNGSTER_DESTIN_2",
   "name": "DESTIN",
   "class": "TRAINER_CLASS_YOUNGSTER",
+  "class_display": "YOUNGSTER",
   "pic": "TRAINER_PIC_YOUNGSTER",
   "money_mult": 4,
   "party": [
@@ -20824,6 +21528,7 @@
   "id": "PKMN_BREEDER_ALIZE_2",
   "name": "ALIZE",
   "class": "TRAINER_CLASS_PKMN_BREEDER",
+  "class_display": "{PKMN} BREEDER",
   "pic": "TRAINER_PIC_POKEMON_BREEDER",
   "money_mult": 7,
   "party": [
@@ -20855,6 +21560,7 @@
   "id": "YOUNG_COUPLE_GIA_JES_2",
   "name": "GIA & JES",
   "class": "TRAINER_CLASS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_YOUNG_COUPLE",
   "money_mult": 7,
   "party": [
@@ -20880,6 +21586,7 @@
   "id": "YOUNG_COUPLE_GIA_JES_3",
   "name": "GIA & JES",
   "class": "TRAINER_CLASS_YOUNG_COUPLE",
+  "class_display": "YOUNG COUPLE",
   "pic": "TRAINER_PIC_YOUNG_COUPLE",
   "money_mult": 7,
   "party": [
@@ -20905,6 +21612,7 @@
   "id": "BIRD_KEEPER_MILO_2",
   "name": "MILO",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -20930,6 +21638,7 @@
   "id": "BIRD_KEEPER_CHAZ_2",
   "name": "CHAZ",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -20955,6 +21664,7 @@
   "id": "BIRD_KEEPER_HAROLD_2",
   "name": "HAROLD",
   "class": "TRAINER_CLASS_BIRD_KEEPER",
+  "class_display": "BIRD KEEPER",
   "pic": "TRAINER_PIC_BIRD_KEEPER",
   "money_mult": 6,
   "party": [
@@ -20980,6 +21690,7 @@
   "id": "SWIMMER_FEMALE_NICOLE_2",
   "name": "NICOLE",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -20999,6 +21710,7 @@
   "id": "PSYCHIC_JACLYN_2",
   "name": "JACLYN",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_F",
   "money_mult": 5,
   "party": [
@@ -21045,6 +21757,7 @@
   "id": "SWIMMER_MALE_SAMIR_2",
   "name": "SAMIR",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -21064,6 +21777,7 @@
   "id": "HIKER_EARL_2",
   "name": "EARL",
   "class": "TRAINER_CLASS_HIKER",
+  "class_display": "HIKER",
   "pic": "TRAINER_PIC_HIKER",
   "money_mult": 9,
   "party": [
@@ -21089,6 +21803,7 @@
   "id": "RUIN_MANIAC_LARRY_2",
   "name": "LARRY",
   "class": "TRAINER_CLASS_RUIN_MANIAC",
+  "class_display": "RUIN MANIAC",
   "pic": "TRAINER_PIC_RUIN_MANIAC",
   "money_mult": 12,
   "party": [
@@ -21114,6 +21829,7 @@
   "id": "POKEMANIAC_HECTOR_2",
   "name": "HECTOR",
   "class": "TRAINER_CLASS_POKEMANIAC",
+  "class_display": "POK\u00e9MANIAC",
   "pic": "TRAINER_PIC_POKEMANIAC",
   "money_mult": 12,
   "party": [
@@ -21139,6 +21855,7 @@
   "id": "PSYCHIC_DARIO_2",
   "name": "DARIO",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_M",
   "money_mult": 5,
   "party": [
@@ -21163,6 +21880,7 @@
   "id": "PSYCHIC_RODETTE_2",
   "name": "RODETTE",
   "class": "TRAINER_CLASS_PSYCHIC",
+  "class_display": "PSYCHIC",
   "pic": "TRAINER_PIC_PSYCHIC_F",
   "money_mult": 5,
   "party": [
@@ -21209,6 +21927,7 @@
   "id": "JUGGLER_MASON_2",
   "name": "MASON",
   "class": "TRAINER_CLASS_JUGGLER",
+  "class_display": "JUGGLER",
   "pic": "TRAINER_PIC_JUGGLER",
   "money_mult": 10,
   "party": [
@@ -21246,6 +21965,7 @@
   "id": "PKMN_RANGER_NICOLAS_2",
   "name": "NICOLAS",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_M",
   "money_mult": 9,
   "party": [
@@ -21283,6 +22003,7 @@
   "id": "PKMN_RANGER_MADELINE_2",
   "name": "MADELINE",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_F",
   "money_mult": 9,
   "party": [
@@ -21320,6 +22041,7 @@
   "id": "CRUSH_GIRL_CYNDY_2",
   "name": "CYNDY",
   "class": "TRAINER_CLASS_CRUSH_GIRL",
+  "class_display": "CRUSH GIRL",
   "pic": "TRAINER_PIC_CRUSH_GIRL",
   "money_mult": 6,
   "party": [
@@ -21351,6 +22073,7 @@
   "id": "TAMER_EVAN_2",
   "name": "EVAN",
   "class": "TRAINER_CLASS_TAMER",
+  "class_display": "TAMER",
   "pic": "TRAINER_PIC_TAMER",
   "money_mult": 10,
   "party": [
@@ -21382,6 +22105,7 @@
   "id": "PKMN_RANGER_JACKSON_2",
   "name": "JACKSON",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_M",
   "money_mult": 9,
   "party": [
@@ -21430,6 +22154,7 @@
   "id": "PKMN_RANGER_KATELYN_2",
   "name": "KATELYN",
   "class": "TRAINER_CLASS_PKMN_RANGER",
+  "class_display": "{PKMN} RANGER",
   "pic": "TRAINER_PIC_POKEMON_RANGER_F",
   "money_mult": 9,
   "party": [
@@ -21456,6 +22181,7 @@
   "id": "COOLTRAINER_LEROY_2",
   "name": "LEROY",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_M",
   "money_mult": 9,
   "party": [
@@ -21526,6 +22252,7 @@
   "id": "COOLTRAINER_MICHELLE_2",
   "name": "MICHELLE",
   "class": "TRAINER_CLASS_COOLTRAINER",
+  "class_display": "COOLTRAINER",
   "pic": "TRAINER_PIC_COOLTRAINER_F",
   "money_mult": 9,
   "party": [
@@ -21596,6 +22323,7 @@
   "id": "COOL_COUPLE_LEX_NYA_2",
   "name": "LEX & NYA",
   "class": "TRAINER_CLASS_COOL_COUPLE",
+  "class_display": "COOL COUPLE",
   "pic": "TRAINER_PIC_COOL_COUPLE",
   "money_mult": 6,
   "party": [
@@ -21634,6 +22362,7 @@
   "id": "BUG_CATCHER_COLTON_2",
   "name": "COLTON",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -21665,6 +22394,7 @@
   "id": "BUG_CATCHER_COLTON_3",
   "name": "COLTON",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -21696,6 +22426,7 @@
   "id": "BUG_CATCHER_COLTON_4",
   "name": "COLTON",
   "class": "TRAINER_CLASS_BUG_CATCHER",
+  "class_display": "BUG CATCHER",
   "pic": "TRAINER_PIC_BUG_CATCHER",
   "money_mult": 3,
   "party": [
@@ -21727,6 +22458,7 @@
   "id": "SWIMMER_MALE_MATTHEW_2",
   "name": "MATTHEW",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -21752,6 +22484,7 @@
   "id": "SWIMMER_MALE_TONY_2",
   "name": "TONY",
   "class": "TRAINER_CLASS_SWIMMER_M",
+  "class_display": "SWIMMER\u2642",
   "pic": "TRAINER_PIC_SWIMMER_M",
   "money_mult": 1,
   "party": [
@@ -21777,6 +22510,7 @@
   "id": "SWIMMER_FEMALE_MELISSA_2",
   "name": "MELISSA",
   "class": "TRAINER_CLASS_SWIMMER_F",
+  "class_display": "SWIMMER\u2640",
   "pic": "TRAINER_PIC_SWIMMER_F",
   "money_mult": 1,
   "party": [
@@ -21802,6 +22536,7 @@
   "id": "ELITE_FOUR_LORELEI_2",
   "name": "LORELEI",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_LORELEI",
   "money_mult": 25,
   "party": [
@@ -21873,6 +22608,7 @@
   "id": "ELITE_FOUR_BRUNO_2",
   "name": "BRUNO",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_BRUNO",
   "money_mult": 25,
   "party": [
@@ -21944,6 +22680,7 @@
   "id": "ELITE_FOUR_AGATHA_2",
   "name": "AGATHA",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_AGATHA",
   "money_mult": 25,
   "party": [
@@ -22015,6 +22752,7 @@
   "id": "ELITE_FOUR_LANCE_2",
   "name": "LANCE",
   "class": "TRAINER_CLASS_ELITE_FOUR",
+  "class_display": "ELITE FOUR",
   "pic": "TRAINER_PIC_ELITE_FOUR_LANCE",
   "money_mult": 25,
   "party": [
@@ -22086,6 +22824,7 @@
   "id": "CHAMPION_REMATCH_SQUIRTLE",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -22170,6 +22909,7 @@
   "id": "CHAMPION_REMATCH_BULBASAUR",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -22254,6 +22994,7 @@
   "id": "CHAMPION_REMATCH_CHARMANDER",
   "name": "TERRY",
   "class": "TRAINER_CLASS_CHAMPION",
+  "class_display": "CHAMPION",
   "pic": "TRAINER_PIC_CHAMPION_RIVAL",
   "money_mult": 25,
   "party": [
@@ -22338,6 +23079,7 @@
   "id": "CUE_BALL_PAXTON",
   "name": "PAXTON",
   "class": "TRAINER_CLASS_CUE_BALL",
+  "class_display": "CUE BALL",
   "pic": "TRAINER_PIC_CUE_BALL",
   "money_mult": 6,
   "party": [

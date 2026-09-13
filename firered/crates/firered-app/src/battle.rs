@@ -6789,6 +6789,32 @@ impl Battle {
         self.message.iter().map(|l| l.chars().count()).sum()
     }
 
+    /// Whether the message box sits on a press-wait — the printer has run out
+    /// of characters and the next A pages it away (text.c
+    /// `TextPrinterWaitWithDownArrow`, reached from `EXT_CTRL_CODE_PAUSE_UNTIL_PRESS`).
+    fn message_waits_for_a(&self) -> bool {
+        self.message_up()
+            && (!self.typing || self.typed_revealed() >= self.typed_total())
+            && matches!(
+                self.phase,
+                BattlePhase::Intro | BattlePhase::Resolving { .. }
+            )
+    }
+
+    /// The waiting cursor's vertical bob: the ROM redraws the arrow every
+    /// frame and walks `sDownArrowYCoords` (0, 16, 32, 16) — one pixel down,
+    /// two up — so a full cycle is four phases. Its first phase holds nine
+    /// frames (measured off the ROM's intro, docs/regression-m419); the clock
+    /// runs from the frame the printer finished the line.
+    fn arrow_dy(&self) -> i32 {
+        // The printer's own wait starts a few frames after the last glyph
+        // (its delay), and the ROM's phase clock starts with it: eight frames
+        // (measured).
+        let done = self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + 8;
+        let t = self.typed_frames.saturating_sub(done);
+        [0, -1, 0, 1][((t / 9) % 4) as usize]
+    }
+
     /// The player's-side bounce offset (DoBounceEffect: delta 7, amplitude 1).
     /// Both sprites ride `y2 = Sin(index, 1) + 1` — 0, 1 or 2 — and the art's
     /// calibrated position (docs/regression-m403) is the `y2 = 1` phase, so
@@ -7336,6 +7362,59 @@ impl Battle {
             };
             draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, &shown, msg_ink, msg_shadow, 0);
             budget = budget.saturating_sub(chars);
+        }
+        // The waiting cursor: while the printer sits on a press-wait the ROM
+        // redraws a 9x5 red triangle at the cursor position every frame,
+        // stepping it through sDownArrowYCoords (text.c TextPrinterDrawDownArrow)
+        // — four nine-frame phases, 0/-1/0/+1 px (measured off the intro,
+        // docs/regression-m419). The tile's arrow art starts three rows into
+        // its cell, one pixel right of the line's last glyph.
+        if self.message_waits_for_a() {
+            let line_idx = self.message.len().saturating_sub(1).min(1);
+            let line = self.message.get(line_idx).cloned().unwrap_or_default();
+            let mut pen_x = 10;
+            for ch in line.chars() {
+                if let Some(code) = LatinFont::code_char(ch) {
+                    pen_x += LatinFont::width(code) as i32;
+                } else {
+                    pen_x += 8;
+                }
+            }
+            let top = 122 + line_idx as i32 * 16 + 3 + self.arrow_dy();
+            // The art (graphics/fonts/down_arrows.png cell 0): a 9x5 triangle,
+            // one pixel narrower each row, with a one-pixel shadow outline
+            // down its left flank, two pixels on the right and the bottom row
+            // under the tip.
+            let mut put = |dx: i32, dy: i32, ink: bool| {
+                let px = pen_x + dx;
+                let py = top + dy;
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    // The outline rides the window frame's own colour, not
+                    // the text shadow's (measured: (41,49,49)).
+                    let c = if ink {
+                        Rgba::new(255, 0, 0, 255)
+                    } else {
+                        Rgba::new(41, 49, 49, 255)
+                    };
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
+            };
+            for r in 0..6i32 {
+                if r <= 4 {
+                    for dx in r..=(8 - r) {
+                        put(dx, r, true);
+                    }
+                }
+                if r >= 1 {
+                    put(r - 1, r, false);
+                }
+                put(9 - r, r, false);
+                if r >= 1 {
+                    // The top row's outline is a single pixel; the rows below
+                    // carry two (graphics/fonts/down_arrows.png cell 0).
+                    put(10 - r, r, false);
+                }
+            }
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu

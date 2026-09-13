@@ -134,10 +134,22 @@ def parse_ai_bits(path: Path):
     }
 
 
+def parse_class_names(path: Path):
+    """gTrainerClassNames -> {TRAINER_CLASS_*: battle-text string}.
+
+    The strings carry charmap tokens (`{PKMN}` = the font's PK+MN ligature
+    pair) verbatim; assets/trainers.json stores them the same way and the app
+    expands them at use time."""
+    return dict(
+        re.findall(r"\[(TRAINER_CLASS_\w+)\]\s*=\s*_\(\"([^\"]*)\"\)", path.read_text())
+    )
+
+
 def expected_roster(repo: Path):
     parties = parse_parties(repo / "src" / "data" / "trainer_parties.h")
     money = parse_money_table(repo / "src" / "battle_main.c")
     ai_bits = parse_ai_bits(repo / "include" / "constants" / "battle_ai.h")
+    class_names = parse_class_names(repo / "src" / "data" / "text" / "trainer_class_names.h")
 
     roster = []
     for symbol, body in parse_trainers(repo / "src" / "data" / "trainers.h"):
@@ -171,6 +183,7 @@ def expected_roster(repo: Path):
                 "id": symbol.removeprefix("TRAINER_"),
                 "name": name_m.group(1) if name_m else symbol,
                 "class": class_id,
+                "class_display": class_names.get(class_id, ""),
                 "money_mult": money.get(class_id, 0),
                 "party": party,
                 "items": re.findall(r"ITEM_(\w+)", items_m.group(1)) if items_m else [],
