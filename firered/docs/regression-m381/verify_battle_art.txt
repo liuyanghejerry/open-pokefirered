@@ -1,0 +1,4 @@
+shiny maps: 384 (384 checked against the baked fronts)
+terrains: 20  portraits: 148 (148 used by the roster)  interface elements: 10
+
+RESULT: 0 diffs — battle art matches the decompilation

@@ -200,6 +200,40 @@ def verify_interface(ref, diffs):
         diffs.append("textbox_pal.bin differs from textbox1+2.pal")
 
 
+def verify_mon_coords(ref, diffs):
+    """assets/mon_coords.json vs the decomp's MonCoords + elevation tables."""
+    data = json.loads((ASSETS / "mon_coords.json").read_text())
+    want = {}
+    for key, name in (("front", "front_pic_coordinates.h"), ("back", "back_pic_coordinates.h")):
+        text = (ref / "src" / "data" / "pokemon_graphics" / name).read_text()
+        for m in re.finditer(
+            r"\[SPECIES_(\w+)\]\s*=\s*\{\s*\.size\s*=\s*MON_COORDS_SIZE\((\d+),\s*(\d+)\),\s*"
+            r"\.y_offset\s*=\s*(\d+),",
+            text,
+        ):
+            e = want.setdefault(m.group(1), {})
+            e[f"{key}_w"] = int(m.group(2))
+            e[f"{key}_h"] = int(m.group(3))
+            e[f"{key}_y"] = int(m.group(4))
+    elev = (ref / "src" / "data" / "pokemon_graphics" / "enemy_mon_elevation.h").read_text()
+    want_elev = {m.group(1): int(m.group(2)) for m in re.finditer(r"\[SPECIES_(\w+)\]\s*=\s*(\d+)", elev)}
+    got = data["species"]
+    if set(got) != set(want):
+        diffs.append(
+            f"mon_coords species mismatch: missing {sorted(set(want) - set(got))[:5]}, "
+            f"extra {sorted(set(got) - set(want))[:5]}"
+        )
+    else:
+        for sp, w in want.items():
+            if got[sp] != w:
+                diffs.append(f"mon_coords[{sp}]: {got[sp]} != {w}")
+    if data["elevation"] != want_elev:
+        diffs.append(
+            f"mon_coords elevation differs: {len(data['elevation'])} vs {len(want_elev)} entries"
+        )
+    print(f"mon coords: {len(got)} species, {len(want_elev)} elevations")
+
+
 def verify_shiny(ref, diffs):
     """Every map entry must land on a colour of the species' shiny.pal, and the
     map must actually change the baked front sprite."""
@@ -317,6 +351,9 @@ def main():
 
     # ── shiny recolour map ──
     verify_shiny(ref, diffs)
+
+    # ── battler sprite placement tables ──
+    verify_mon_coords(ref, diffs)
 
     # ── battle interface chrome ──
     verify_interface(ref, diffs)
