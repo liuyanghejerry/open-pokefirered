@@ -200,7 +200,7 @@ M379/M380 之后战斗视觉的已知缺口：
 
 1. 开战前的**入场动画**（BG1 的 terrain anim 层 + 背景滑入，`DrawBattleEntryBackground`/`HandleIntroSlide`）未做，背景是静态的；
 2. ✅ **HP 框美术已接（M381）**：`healthbox_singles_{opponent,player}.png` 按原作位置贴（敌 (12,14) / 我 (126,72)，两个 OAM 精灵中心 (44,30)/(158,88) 减矢量 (-32,-16)），昵称/等级/HP 数字/状态徽章/血条全部按 `battle_interface.c` 的窗口槽位摆放。✅ EXP 条也已接（M381 附录：8 格元素条，按 `exp − expForLevel(level)` 比例填充）。⏳ 剩余：球数（safari / 双打球图标，含 safari 专用血条框 `healthbox_safari.png`）、HP 数字的加粗字体（`gInterfaceGfx_HPNumbers`，本项目用拉丁字体数字）；
-3. **战斗精灵锚点与原作有偏差**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调，本项目用左上角常量（敌 `(168,12)`、我 `(32,86)`）；敌人立绘沿用同一锚点；
+3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
 
@@ -223,7 +223,8 @@ M379/M380 之后战斗视觉的已知缺口：
 - 成绩是真的：`docs/regression-m358/report.json` —— bedroom **0.00%（0px）**、house_1f **0.00%（0px）**，偏移 [0,0]；标题静态带 0px（`docs/regression-m359/title-report.json`）。
 - **M377 扩展**：新增 **`pallet_outdoor`（室外场景）**——对照过程中修掉两个真 bug（Oak 在镇上的显隐、地图横幅相位）；覆盖现为 **2 室内 + 1 室外 + 1 标题帧**。
 - **M378**：**图块动画（tileset anims）按 `src/tileset_anims.c` 复刻**（general 三组 + 其余 5 个 tileset 全量入库；字段/周期/相位/帧数逐项对表），oracle 增加**相位对齐**机制（Rust 侧连拍一个动画周期，比对挑相位）——`pallet_outdoor` 由"排除花坛带"变为 **门禁 0px（含花坛，选定相位 8）**，即花坛动画与真机逐帧一致。
-- **边界**：**战斗、菜单、过场、招式动画、场景切换仍未与真机比过像素**；水面/瀑布等其余动画已按同一套表实现但**尚未逐帧对照**（室外场景只覆盖了花坛）。
+- **M381 战斗屏（P2#13「1 场战斗」）**：新增场景 **`battle_oaks_lab_rival`**（大木研究所对手战，双方同停在行动菜单）——**31.888%（12245px）**，偏移 [0,0]，bbox [8,14,240,160]，ROM 同 state 复拍稳定 0。同一帧里**背景（室内战斗背景含脚下平台）与两只战斗精灵 0 diffs**（敌正面图 (144,20)-(208,60)、我背面图 (36,52)-(100,108) 逐像素一致），差额 100% 落在 UI chrome：行动菜单框 98%、我方 HP 框 69%、敌方 HP 框 42%、消息框 19%。证据 `docs/regression-m381/visual_oracle/`。
+- **边界**：**菜单、过场、招式动画、场景切换仍未与真机比过像素**（战斗只对照了"行动菜单定格"这一帧，伤害/招式表等过程帧未对照）；水面/瀑布等其余动画已按同一套表实现但**尚未逐帧对照**（室外场景只覆盖了花坛）。
 - `scripts/move_animation_differential.py` 是 Rust↔Python **自洽**验证（项目 M365 已诚实标注"自洽≠保真"）；`assets/reference/` 是**死数据**（无任何代码/脚本引用）。
 
 ---
@@ -301,7 +302,7 @@ M379/M380 之后战斗视觉的已知缺口：
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、EXP 条、球数、入场动画。
 11. `fx_log` 接线（`monbg` 52% 招式）与 4 个辅助模板误判（77 招杂点）。
 12. 闪光调色板（调色板替换，数据 391 张在 decomp 现成）。
-13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／⏳ 1 场战斗／⏳ 1 个菜单。**tileset 动画已补（M378）**。
+13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／✅ **1 场战斗（M381）**：`battle_oaks_lab_rival`（研究所对手战，双方停在行动菜单），首次测量 31.888% → 血条框真美术接线后 **13.5469%（5202px）**，余量集中在 FONT_SMALL 字体与性别符号/菜单圆角；⏳ 1 个菜单（START/背包/队伍页）。**tileset 动画已补（M378）**。
 
 **P3 — 结构性（大工程）**
 

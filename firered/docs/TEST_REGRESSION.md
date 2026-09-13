@@ -138,12 +138,14 @@ Lua 状态快照、没有 SaveBlock 偏移表、没有双转录校验,这正是 
 # 一次性:构建无头驱动(需 homebrew libmgba)
 clang tools/mgba/headless.c -o /tmp/mgba-headless \
   -I$(brew --prefix)/include -L$(brew --prefix)/lib -lmgba
-# 全流程:setup(首次 ~40s)+ 双场景对照 + 校准,~8s
+# 全流程:setup(首次 ~90s,含驱到研究所对手战的链条)+ 四场景对照 + 校准,~21s
 python3 scripts/visual_oracle.py --output /tmp/vo-run
 ```
 
 - **场景**(稳定、无游走 NPC):`bedroom`(开场演出结束、出生点下一格)、
-  `house_1f`(1F 楼梯下方)。ROM 侧配方要点:新游戏 A 连打开场、台词清场
+  `house_1f`(1F 楼梯下方)、`pallet_outdoor`(自家门口 (6,8))、
+  `battle_oaks_lab_rival`(研究所对手战,行动菜单定格,见 §5.3)。
+  ROM 侧配方要点:新游戏 A 连打开场、台词清场
   (A 关闭后 B 防查看文本重开)、向下一步脱离 NES 朝向、下楼楼梯须从
   (11,2) **长按 LEFT** 进入(UP_LEFT_STAIR_WARP 的拖带机制,短按进格
   不触发)。
@@ -159,6 +161,10 @@ python3 scripts/visual_oracle.py --output /tmp/vo-run
 (0px)**,偏移 [0,0],校准 3/3 通过,全流程 8.2s。重制版渲染管线(图块、
 调色板、玩家精灵、相机)在与真机可比的场景内**像素级一致**。报告与合成图
 归档 `docs/regression-m358/`。
+
+**M381 覆盖为 4 场景**:前三者仍 0px;新增战斗场景 **31.888%**
+(needs_review,如实报告)——同帧里背景与两只战斗精灵 0 diffs,差额集中在
+HP 框 / 行动菜单框 / 消息框,详见 §5.3 与 `docs/regression-m381/`。
 
 ### 5.1 配方过程中的坑(防止复踩)
 
@@ -190,13 +196,45 @@ python3 scripts/visual_oracle.py --output /tmp/vo-run
 - 实测:`scripts/title_compare.py`——静态两带 **0px**,verdict pass;余烬
   带 2827px(密度相当,相位不同)。证据 `docs/regression-m359/`。
 
+### 5.3 战斗屏对照(M381,审计 P2#13"1 场战斗")
+
+第 4 个场景 **`battle_oaks_lab_rival`**:大木研究所首次对手战
+(`TRAINER_RIVAL_OAKS_LAB_SQUIRTLE`,我方 CHARMANDER Lv5),两边都停在
+**行动菜单**定格(`What will CHARMANDER do?` + `FIGHT/BAG/POKéMON/RUN`,
+两体满血、不引入伤害随机数)。
+
+- **为什么是这场**:FRLG 的 Route 1/Route 2 **没有训练家**
+  (`data/maps/Route1/scripts.inc` 无 `trainerbattle`),全游戏第一场训练家
+  战就是研究所对手战;它由实验室 8 行 (5/6/7,8) 的三个 coord 事件触发,
+  双方物种/等级固定,是到达成本最低且全确定的一场。
+- **ROM 侧配方**:一次性 setup 从新游戏一路驱到"大木拦截 → 研究所 →
+  御三家场景 → CHARMANDER → 昵称选 NO",存 `battle_oaks_lab_rival.ss1`
+  (实验室 (10,5) 自由态);场景脚本 `DOWN 32 → LEFT 64 → DOWN 16` 踩进
+  (6,8) 触发格,再以 88 帧间隔点 A **39 次**(第 39 次正好关掉大木最后一句
+  教程台词、菜单弹出;第 40 次就进 FIGHT 招式表)。
+- **Rust 侧配方**:文档化前置注入 `warp PalletTown_ProfessorOaksLab 5 5`
+  + `give_pokemon CHARMANDER 5` + `set_flag starter_chosen`(真实剧情链会置
+  的同一位),其余真实输入;断言 `battle.terrain == 8` 与 `phase == menu`。
+  **未新增任何 debug 命令**。
+- **防呆**:菜单帧后再拍一张(+30 帧)要求 ROM 自比
+  `rom_stability_diff_pixels == 0`——菜单不收输入不前进,驱动跑偏进动画
+  会立刻非 0。
+- **实测(engine 37b74bd + 工作树 battle.rs)**:`bedroom`/`house_1f`/
+  `pallet_outdoor` 仍 **0.00%(0px)**;`battle_oaks_lab_rival`
+  **31.888%(12245px)**,偏移 **[0,0]**,bbox **[8,14,240,160]**,verdict
+  needs_review(如实报告,不做排除、不为通过调门禁);校准 3/3,全流程
+  20.7s。差额分布:行动菜单框 98%、我方 HP 框 69%、敌方 HP 框 42%、
+  消息框 19%、**背景与两只精灵 0px**。证据 `docs/regression-m381/`
+  (`visual_oracle/summary.md` 有完整表与配方)。
+
 ## 6. 边界与后续
 
 - 内容场景是**带状态前置的局部 playtest**:不证明从真白镇步行可达(那是
   playthrough 基线的职责);满包边界未做(重制版背包无容量上限,GAP 已
   挂账"无容量上限"本身即偏差)。
-- 视觉 oracle(真 ROM 截图 vs 重制版截图、灰阶归一化、注入校准)未做;
-  mGBA headless(M351)已能取真机帧哈希,是它的天然延伸,另立项。
+- 视觉 oracle(真 ROM 截图 vs 重制版截图、灰阶归一化、注入校准)见 §5
+  (M358 起,现已 4 场景;战斗屏只是"行动菜单定格"一帧,菜单/过场/招式
+  动画/场景切换仍未与真机比过像素)。
 - 命名屏驱动配方(↓×4 →→ A 选 END,空输入确认默认 RED/BLUE)对
   intro 内嵌命名屏与 PC 盒命名通用,可复用到后续场景。
 
