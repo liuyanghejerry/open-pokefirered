@@ -7695,6 +7695,8 @@ impl StartMenu {
     /// Rows the window shows at once (`CreateStartMenuWindow` sizes it for the
     /// item count; the ROM frame shows five rows and scrolls the rest).
     pub const ROOT_ROWS: usize = 5;
+    /// Item rows the bag's list shows at once (item_menu.c's ListMenu window).
+    pub const BAG_ROWS: usize = 6;
     /// Frames the root draw takes: states 0-3 (4) + items 2/frame (4 for
     /// 8 items) + cursor (1) — DoDrawStartMenu via task50_startmenu.
     pub const ROOT_DRAW_FRAMES: u32 = 4 + (8 + 1) as u32 / 2 + 1;
@@ -8584,19 +8586,36 @@ impl StartMenu {
                         }
                     }
                 }
-                let tab = Self::POCKETS[self.bag_pocket];
-                draw_text(fb, 8, 8, &format!("BAG  {}", tab), ink);
+                // Text layout measured off the ROM frame (docs/regression-m397):
+                // the pocket name sits in the tab (FONT_SMALL, white on the
+                // 636363 shadow), the rows use FONT_NORMAL in 636363 with the
+                // field menus' D6D6CE shadow, and the bottom bar prints
+                // CLOSE BAG in the small font.
+                let white = Rgba::new(255, 255, 255, 255);
+                let dark = Rgba::new(99, 99, 99, 255);
+                let row_ink = Rgba::new(99, 99, 99, 255);
+                let row_shadow = Rgba::new(214, 214, 206, 255);
+                draw_text_shadow_ls(fb, 29, 9, Self::POCKETS[self.bag_pocket], white, dark, 0);
                 let list = Self::pocket_items(bag, items, self.bag_pocket);
-                for (i, (name, count)) in list.iter().enumerate().take(8) {
-                    let cy = 28 + i as i32 * 20;
-                    if i == self.cursor {
-                        draw_cursor(fb, 8, cy);
+                // The last row is always CANCEL (PrintItemDescriptionOnMessage
+                // Window prints gText_CloseBag for the past-the-end index).
+                let rows = list.len() + 1;
+                for i in 0..rows.min(Self::BAG_ROWS) {
+                    let cy = 10 + i as i32 * 16;
+                    let label = list
+                        .get(i)
+                        .map(|(name, _)| name.clone())
+                        .unwrap_or_else(|| "CANCEL".to_string());
+                    draw_text_shadow_ls(fb, 98, cy, &label, row_ink, row_shadow, 0);
+                    // Counts go in the small font at column 0x6e of the window.
+                    if let Some((_, count)) = list.get(i) {
+                        draw_text_small(fb, 150, cy, &format!("x{}", count), row_ink, row_shadow);
                     }
-                    draw_text(fb, 18, cy, name, ink);
-                    draw_text(fb, 150, cy, &format!("x{}", count), ink);
                 }
-                draw_text(fb, 8, 148, &self.message, ink);
-                draw_text(fb, 150, 8, "L/R:tab", Rgba::rgb(0x80, 0x80, 0x80));
+                // The row cursor is the field menus' ▶ (measured off the ROM
+                // frame at x 90, one row above its label).
+                draw_field_menu_cursor(fb, 90, 12 + self.cursor as i32 * 16, row_ink, row_shadow);
+                draw_text_shadow_ls(fb, 40, 115, "CLOSE BAG", white, dark, 0);
             }
             MenuState::Party => {
                 for py in 0..SCREEN_H {
