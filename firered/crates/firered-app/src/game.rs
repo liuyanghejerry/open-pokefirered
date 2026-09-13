@@ -2553,6 +2553,7 @@ impl FireRedGame {
                 // The send-out's clock (docs/regression-m420): null until the
                 // greeting is paged, then the frame count of its timeline.
                 "sendout": b.sendout_t,
+                "foe_sendout": b.foe_sendout_t,
             });
         }
         if let Some(i) = &self.intro {

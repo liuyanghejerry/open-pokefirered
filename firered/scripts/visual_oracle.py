@@ -607,16 +607,21 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(10)
             g.tap("a")               # fast-forward the typed greeting
             g.step(10)
-            g.tap("a")               # page the greeting -> the send-out runs
-            # The send-out (docs/regression-m420): "Go! CHARMANDER!" types out
-            # (16 characters at four frames each) and the ROM's script waits a
-            # beat (SEND_OUT_LEAD) before the throw's 147 frames — trainer slide
-            # out, ball, burst, materialise, fade. Presses are ignored until it
-            # is done, so the drive walks that out and only then opens the menu
-            # (a tap spends 13 frames, the first of them putting "Go!" up).
-            # "Go! CHARMANDER!" is fifteen characters at four frames each
-            # (sixty) plus the script's SEND_OUT_LEAD beat of eighteen: the
-            # throw starts sixty-six frames after this tap's last frame.
+            g.tap("a")               # page the greeting into the FOE's throw
+            # The send-out (docs/regression-m420/421) runs twice: "RIVAL
+            # AAAAAAA sent out SQUIRTLE!" types out and the rival throws, then
+            # "Go! CHARMANDER!" types out and the player throws. Each line is
+            # four frames a character plus the script's SEND_OUT_LEAD beat,
+            # then its 147-frame timeline — presses are ignored throughout, so
+            # the drive walks both out (a tap spends 13 frames).
+            # That tap pages the greeting into the FOE's line ("RIVAL
+            # AAAAAAA sent out SQUIRTLE!" — thirty-one characters at four
+            # frames each) plus the script's SEND_OUT_LEAD beat, then the foe's
+            # throw's 147 frames; the next tap puts "Go! CHARMANDER!" up (fifteen
+            # characters plus the same beat, then our throw).
+            g.step(130)
+            g.step(147)
+            g.tap("a")               # foe done -> "Go! CHARMANDER!"
             if "battle_sendout" in scenes:
                 # t=110 of the throw: the mon coloured, the boxes in, the fade
                 # still to come (docs/regression-m420's clean window).
