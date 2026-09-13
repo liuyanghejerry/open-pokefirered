@@ -203,6 +203,10 @@ pub struct DoubleBattle {
     /// The player's gym badges (ShouldGetStatBadgeBoost, pokemon.c:2381) —
     /// only his own side is boosted.
     pub badges: firered_data::BadgeBoosts,
+    /// Battle weather, shared by both sides exactly like the single engine:
+    /// 0 none / 1 rain / 2 sun / 3 sandstorm / 4 hail, five turns per use.
+    pub weather: u8,
+    pub weather_turns: u8,
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -259,6 +263,8 @@ impl DoubleBattle {
             bench_picking: false,
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
+            weather: 0,
+            weather_turns: 0,
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -673,7 +679,7 @@ impl DoubleBattle {
             }
         }
         if self.outcome.is_none() {
-            self.residual();
+            self.residual(dex);
             self.faint_pass();
             self.turn += 1;
             if !self.any_player_alive() {
@@ -909,6 +915,21 @@ impl DoubleBattle {
                 is_switch: false,
             };
             return self.execute_action_inner(dex, chart, &called_action, rebound);
+        }
+        // Weather moves: five turns of the chosen weather, battle-wide
+        // (battle_script_commands.c Cmd_setrain/setsunny/setsandstorm/
+        // sethail — the single engine's SetWeather path).
+        if let firered_data::battle::MoveEffect::SetWeather(w) = move_effect(mv) {
+            self.weather = w;
+            self.weather_turns = 5;
+            let text = match w {
+                1 => "Rain started to fall!",
+                2 => "The sunlight turned harsh!",
+                3 => "A sandstorm brewed!",
+                _ => "It started to hail!",
+            };
+            self.messages.push(text.into());
+            return;
         }
         // BIDE: starts the 2-turn biding lock (release handled in the
         // turn-order loop at phase 3).
@@ -1612,11 +1633,33 @@ impl DoubleBattle {
                 action.side != Side::Player,
                 self.badges,
             );
-            let (dmg, eff) = calc_damage_ctx(
+            let (dmg0, eff) = calc_damage_ctx(
                 dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
             );
-            let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
-            (dmg, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone())
+            // Weather damage modifiers (Gen3: rain ×1.5 water / ×0.5 fire,
+            // sun the reverse) — the single engine's table.
+            let dmg0 = match (self.weather, mv.move_type.as_str()) {
+                (1, "TYPE_WATER") => (dmg0 as u32 * 15 / 10).min(u16::MAX as u32) as u16,
+                (1, "TYPE_FIRE") => (dmg0 / 2).max(1),
+                (2, "TYPE_FIRE") => (dmg0 as u32 * 15 / 10).min(u16::MAX as u32) as u16,
+                (2, "TYPE_WATER") => (dmg0 / 2).max(1),
+                _ => dmg0,
+            };
+            let acc = {
+                let base = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
+                // THUNDER is perfect in rain and shaky in harsh sunlight
+                // (EFFECT_THUNDER, Gen3).
+                if mv.effect == "EFFECT_THUNDER" {
+                    match self.weather {
+                        1 => 100,
+                        2 => (base / 2).max(1),
+                        _ => base,
+                    }
+                } else {
+                    base
+                }
+            };
+            (dmg0, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone())
         };
         if eff == 0 {
             self.messages.push(format!("It doesn't affect {def_name}..."));
@@ -1858,7 +1901,50 @@ impl DoubleBattle {
 
     /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
     /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
-    fn residual(&mut self) {
+    fn residual(&mut self, dex: &Pokedex) {
+        // Weather: five turns per use; SANDSTORM/HAIL chip 1/16 max HP off
+        // every non-immune battler each turn (battle_script_commands.c
+        // Cmd_weatherdamage — the single engine's rule, applied to all four).
+        if self.weather_turns > 0 {
+            self.weather_turns -= 1;
+            if self.weather_turns == 0 {
+                self.weather = 0;
+                self.messages.push("The weather cleared out!".into());
+            } else if self.weather == 3 || self.weather == 4 {
+                let hail = self.weather == 4;
+                for side_ix in 0..4 {
+                    let (side, slot) = if side_ix < 2 {
+                        (Side::Player, side_ix)
+                    } else {
+                        (Side::Enemy, side_ix - 2)
+                    };
+                    let b = self.battler(side, slot);
+                    if !b.alive() {
+                        continue;
+                    }
+                    let immune = b.mon.type_ids.iter().any(|t| {
+                        let name = dex.type_name(*t);
+                        if hail {
+                            name == Some("TYPE_ICE")
+                        } else {
+                            matches!(name, Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
+                        }
+                    });
+                    if immune {
+                        continue;
+                    }
+                    let chip = (b.mon.max_hp / 16).max(1);
+                    let name = b.mon.species.clone();
+                    let b = self.battler_mut(side, slot);
+                    b.mon.hp = b.mon.hp.saturating_sub(chip);
+                    self.messages.push(format!(
+                        "{} is buffeted by the {}!",
+                        name,
+                        if hail { "hail" } else { "sandstorm" }
+                    ));
+                }
+            }
+        }
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
             // Volatile timers tick at the turn's end (decomp ENDTURN_TAUNT
             // plus the disable/encore timers in gDisableStructs); torment
@@ -3966,6 +4052,57 @@ mod tests354 {
             (b.player[0].stages.attack, b.player[0].stages.speed),
             (1, 1),
             "DRAGON_DANCE: Attack + Speed"
+        );
+    }
+
+    /// Weather in doubles (M406): RAIN_DANCE sets five turns of rain, the
+    /// SANDSTORM/HAIL chip 1/16 max HP off every non-immune battler each
+    /// turn, and the weather clears with the ROM's message.
+    #[test]
+    fn weather_applies_in_doubles() {
+        let d = dex();
+        let c = chart();
+        // RAIN_DANCE sets the weather and announces it.
+        let mut b = session(3, &["RAIN_DANCE"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "RAIN_DANCE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.weather, 1, "rain");
+        // The setting turn's own residual ticks one off (the single
+        // engine behaves the same way).
+        assert_eq!(b.weather_turns, 4, "five turns, one spent");
+        assert!(
+            b.messages.iter().any(|m| m.contains("Rain started to fall!")),
+            "{:?}",
+            b.messages
+        );
+
+        // SANDSTORM chips every non-immune battler on the very turn it is
+        // set (none of these species is Rock/Ground/Steel) ...
+        let mut b = session(4, &["SANDSTORM", "TACKLE"], "MEOWTH");
+        b.choose_action(&d, &c, 0, "SANDSTORM", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.weather, 3, "sandstorm");
+        let buffeted = b
+            .messages
+            .iter()
+            .filter(|m| m.contains("is buffeted by the sandstorm!"))
+            .count();
+        assert!(buffeted >= 2, "storm hits both sides: {:?}", b.messages);
+
+        // ... and the counter ticks one per turn: force it to its last turn
+        // and the next resolution clears the weather with the ROM's message.
+        b.weather_turns = 1;
+        // Page the previous turn's resolution out before choosing again.
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.weather, 0, "the storm expired");
+        assert!(
+            b.messages.iter().any(|m| m.contains("The weather cleared out!")),
+            "{:?}",
+            b.messages
         );
     }
 

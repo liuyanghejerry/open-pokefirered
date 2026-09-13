@@ -7007,3 +7007,27 @@ bag_open              0.0% (0px)
         就能推进。
   - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
         证据 docs/regression-m405/。
+
+## 里程碑（第四百零六轮：双打天气接上——审计 §1.4 的最后一块）
+
+审计里"双打追齐"那条的收尾项：**双打天气**（单打早就有，双打一点没有）。
+
+- [x] 406. 双打引擎的天气（对照单打与 decomp 逐项对齐）
+  - [x] **字段**：`DoubleBattle.weather / weather_turns`（0 无 / 1 雨 / 2 晴 /
+        3 沙暴 / 4 冰雹，每次 5 回合）——与单打同语义。
+  - [x] **招式**：`MoveEffect::SetWeather`（RAIN_DANCE / SUNNY_DAY / SANDSTORM /
+        HAIL，battle.rs 的 `move_effect` 已把这些 effect 映射好）在双打的
+        `execute_action_inner` 里落地，并推 ROM 的四句提示文本。
+  - [x] **回合末**：`residual()` 顶部处理天气——倒数到 0 时清除并播
+        "The weather cleared out!"；沙暴/冰雹每回合对**四个**非免疫单位各扣 1/16
+        最大 HP（沙暴免疫岩石/地面/钢，冰雹免疫冰；`battle_script_commands.c`
+        `Cmd_weatherdamage`）并逐条播 "{species} is buffeted by the sandstorm!"。
+        为此 `residual` 改成接收 `dex: &Pokedex`（原来若就地 `Pokedex::load()`
+        会每回合重新解析 283KB JSON）。
+  - [x] **伤害/命中**：`strike()` 里接上雨天水系 ×1.5 / 火系 ×0.5、晴天反之
+        （与单打同一张表），以及 THUNDER 在雨天必中 / 晴天减半。
+  - [x] 新增单测 `weather_applies_in_doubles`：设置天气 + 四条 buffeted 消息 +
+        计数递减 + 到 0 清除并播提示（跑通需要先 `page()` 掉上一回合的 Resolve 相位，
+        这点也与既有测试一致）。
+  - [x] 回归：cargo test 523+152（新增 1 个双打天气测试）；内容回归 11/11；
+        playthrough m01–m05；证据 docs/regression-m406/。

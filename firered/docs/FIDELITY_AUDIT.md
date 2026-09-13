@@ -312,7 +312,7 @@ M379/M380 之后战斗视觉的已知缺口：
 
 **P1 — 手工感最重**
 
-4. ✅ **已修（M372）· 双打追齐**：`parse_stat_effects` 认 `SPECIAL_ATTACK_*`/`SPECIAL_DEFENSE_*` 与 BULK_UP/CALM_MIND/龙舞（8 招复活）；双打接上伤害随机数（85..=100%）与徽章加成。⏳ 双打天气仍未接（下一块）。
+4. ✅ **已修（M372）· 双打追齐**：`parse_stat_effects` 认 `SPECIAL_ATTACK_*`/`SPECIAL_DEFENSE_*` 与 BULK_UP/CALM_MIND/龙舞（8 招复活）；双打接上伤害随机数（85..=100%）与徽章加成。✅ **双打天气已接（M406）**：`DoubleBattle` 有 weather/weather_turns，RAIN_DANCE/SUNNY_DAY/SANDSTORM/HAIL 落地，回合末倒数与清除、沙暴/冰雹对四个非免疫单位各扣 1/16、雨天/晴天的水火伤害修正与 THUNDER 命中，全部与单打同一张表（新增单测 `weather_applies_in_doubles`）。
 5. ✅ **已修（M371）· 状态异常属性免疫（火/冰/毒/钢）**：`status_immune` 吃类型（`type_ids`）+ 特性；TOXIC 打钢系的对照测试在案。
 6. ✅ **已修（M371）· 同速掷币 + 徽章 1.1× 能力加成**：`Random() & 1` 与 `ShouldGetStatBadgeBoost` 均已落地（只作用于玩家一侧）。
 7. ✅ **断链道具全部接通（M373/M375）**：园长家 HM04、Bill 海边小屋船票、宝可梦笛子与两只卡比兽。P1 五项至此全部完成。
