@@ -6800,3 +6800,28 @@ menu_start           0.0% (0px)
       `diff_stats` 的判定阈值本身（0 ≤ 0.5% 且 offset = [0,0]）。
 - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
       证据 docs/regression-m395/。
+
+## 里程碑（第三百九十六轮：新增背包页 oracle 场景——量出 97.93% 的背包缺口）
+
+- [x] 396. visual oracle 新增 `bag_open` 场景
+  - [x] ROM 侧：载入 bedroom 存档 → `hold START 4` → `hold A 4`（存档里 START 菜单
+        的光标本来就在 BAG 上）→ 抓图 + 30 帧后的稳定帧
+  - [x] 我方：warp 回卧室 (6,7) → START → 光标走到 BAG（先 UP 到顶再 DOWN×2）→ A → 抓图
+  - [x] 场景自持性（同 menu_start 的教训）：新增 `booted` 标记——前面的场景可能已经
+        把游戏带出卧室/还开着菜单/还在战斗里，`m01_boot` 又不可重入
+        （重复调用会报 "intro naming screens: 0"），所以只在真的没启动过时才跑 intro。
+  - [x] 首次测量：**97.9297%（37605px，best_offset=[0,-8]）**——我方还是占位面板，
+        原作是整屏背包界面：
+        | 区域 | 原作（量自 ROM 帧） |
+        |---|---|
+        | 列表窗 | 米色窗口 x≈64..236、y3..107；填充 `FFFFCE`、边框 `F7CE73`/`D6B552`、分隔线 `EFE7AD` |
+        | 左列 | 口袋标签（选中态橙色 `DE8C4A`）+ 背包美术（周围青绿 `42B5A5`/`6BCEC6`） |
+        | 底部条 | 蓝色 `007BC6`，y115..156，白字 "CLOSE BAG" + B 键图标 |
+        | 条目 | "▶ CANCEL" 在列表首行 |
+  - [x] **下一刀**的素材出处已确认：背包美术是 `graphics/interface/bag_{male,female}.png` +
+        `bag.pal`（`gBagMale_Gfx`/`gBagFemale_Gfx`，graphics.c:1084），与其它资产一样
+        可以由 converter 提取；口袋标签/背景走 `bag_swap.png` 一系。
+  - [x] 复测：其余五个场景仍 **0px**（`bedroom`/`house_1f`/`pallet_outdoor`/
+        `battle_oaks_lab_rival`/`menu_start`）。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        证据 docs/regression-m396/。
