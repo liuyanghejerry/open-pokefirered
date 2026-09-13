@@ -6690,11 +6690,13 @@ impl Battle {
         .unwrap_or_else(|| self.enemy.species.clone());
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
-        draw_text_small(fb, 20, 15, &foe_label, ink, ink_shadow);
-        // Level digits right-align in the art's baked "Lv" field (art 64..88
-        // -> 76..100; the window printer uses a 3-digit field there).
-        let lv = format!("{}", self.enemy.level);
-        draw_text_small(fb, 102 - lv.len() as i32 * 5, 15, &lv, ink, ink_shadow);
+        draw_text_small(fb, 20, 17, &foe_label, ink, ink_shadow);
+        // Level: the ROM prints "{LV_2}" + digits into a three-digit field at
+        // window x = 5*(3-digits) (UpdateLvlInHealthbox, battle_interface.c:
+        // 763-770); the field's slot is art 64..88 -> screen 76..100, and the
+        // ink starts at its left edge (ROM frame: x 86 for one digit).
+        let lv = format!("Lv{}", self.enemy.level);
+        draw_text_small(fb, 76 + 5 * (3 - lv.len() as i32), 17, &lv, ink, ink_shadow);
         if !self.enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
             draw_status_badge(fb, 20, 30, &self.enemy_status);
@@ -6759,9 +6761,10 @@ impl Battle {
             );
             // Nickname slot 142..198 (ink rows 77..85), level digits after the
             // baked "Lv" at 198..222.
-            draw_text_small(fb, 142, 73, &self.player.species, ink, ink_shadow);
-            let lv = format!("{}", self.player.level);
-            draw_text_small(fb, 224 - lv.len() as i32 * 5, 73, &lv, ink, ink_shadow);
+            draw_text_small(fb, 142, 76, &self.player.species, ink, ink_shadow);
+            // Same level field as the enemy (art 72..96 -> screen 198..222).
+            let lv = format!("Lv{}", self.player.level);
+            draw_text_small(fb, 198 + 5 * (3 - lv.len() as i32), 76, &lv, ink, ink_shadow);
             if !self.player_status.is_none() {
                 // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
                 draw_status_badge(fb, 142, 96, &self.player_status);
@@ -6777,9 +6780,11 @@ impl Battle {
             blit_element(fb, "hp_bar_hp_text", 158, 89);
             // HP numbers strip (player-only): current HP right-aligned against
             // the baked "/", max HP after it (art 56..96 -> 182..222).
+            // HP numbers strip: the ROM frame puts "cur/max" ink at rows
+            // 97..104, right-aligned against the baked "/" (x 191..219).
             let hp_text = format!("{}/{}", self.player.hp, self.player.max_hp);
             let hp_x = 224 - hp_text.len() as i32 * 5;
-            draw_text_small(fb, hp_x, 90, &hp_text, ink, ink_shadow);
+            draw_text_small(fb, hp_x, 94, &hp_text, ink, ink_shadow);
             // EXP bar: art rows 32..40 -> screen y 104, x 158..222 (64 px).
             // fill = (exp - expForLevel(level)) / (expForLevel(level+1) - ...)
             // (UpdateHealthboxAttribute, battle_interface.c:1806-1812).
@@ -6812,8 +6817,11 @@ impl Battle {
                 );
             }
         }
+        // The message window prints with FONT_NORMAL (sBattleTextColors
+        // [B_WIN_MSG].fontId) at window + (2, 2) = (10, 122), two 16-px lines
+        // 16 px apart (lineSpacing 2 + the font's own cell).
         for (i, line) in self.message.iter().take(2).enumerate() {
-            draw_text_small(fb, 8, SCREEN_H - 40 + i as i32 * 16, line, msg_ink, msg_shadow);
+            draw_text_shadow(fb, 10, 122 + i as i32 * 16, line, msg_ink, msg_shadow);
         }
 
         // Action menu: FIGHT / BAG / POKéMON / RUN as the ROM's 2x2 menu
@@ -6837,12 +6845,17 @@ impl Battle {
                 draw_cursor(fb, SCREEN_W - 90, cy);
             } else {
                 draw_battle_menu_window(fb);
+                // The action menu prints with FONT_NORMAL_COPY_1
+                // (sBattleTextColors[B_WIN_ACTION_MENU].fontId), i.e. the
+                // 16-px normal font, not FONT_SMALL; the ROM frame puts the
+                // first column's ink at x 135 and the second at 192, with the
+                // rows' ink at y 125 and 142.
                 for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
                     let col = (i % 2) as i32;
                     let row = (i / 2) as i32;
-                    draw_text_small(
+                    draw_text_shadow(
                         fb,
-                        131 + col * 62,
+                        135 + col * 57,
                         122 + row * 17,
                         label,
                         MENU_INK,
@@ -6850,7 +6863,7 @@ impl Battle {
                     );
                 }
                 let cy = 124 + (self.cursor as i32 / 2) * 17 + 1;
-                draw_cursor(fb, 119, cy);
+                draw_cursor(fb, 128, cy);
             }
         }
 

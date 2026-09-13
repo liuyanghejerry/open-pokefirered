@@ -459,6 +459,14 @@ def extract_font(ref: Path, out_root: Path) -> None:
     widths = bytes(int(x) for x in re.findall(r"\d+", seg))
     (fdir / "latin_widths.bin").write_bytes(widths)
 
+    # FONT_NORMAL_COPY_1: the same latin_normal glyphs with their own width
+    # table (the battle action menu prints with it, sBattleTextColors
+    # [B_WIN_ACTION_MENU].fontId).
+    seg = src.split("sFontNormalCopy1LatinGlyphWidths[] =")[1].split("};")[0]
+    (fdir / "latin_widths_copy1.bin").write_bytes(
+        bytes(int(x) for x in re.findall(r"\d+", seg))
+    )
+
     # FONT_SMALL (graphics/fonts/latin_small.png): the battle screens' font.
     # Its .latfont holds 512 codes x 32 bytes = an 8x16 glyph whose 16 rows are
     # split across the sheet cell's two 8-px columns (rows 0..7 = the left
@@ -895,6 +903,7 @@ def write_font_gen(gen_dir: Path, out_root: Path) -> None:
         "pub static CHAR_TO_CODE: &[(char, u16)] = &[",
         *pairs,
         "];",
+        f"pub const WIDTHS_COPY1: &[u8] = include_bytes!(\"{rel}/latin_widths_copy1.bin\");",
         f"pub const SMALL_GLYPHS: &[u8] = include_bytes!(\"{rel}/latin_small.bin\");",
         f"pub const SMALL_WIDTHS: &[u8] = include_bytes!(\"{rel}/small_widths.bin\");",
         "",
