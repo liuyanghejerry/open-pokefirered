@@ -6458,19 +6458,29 @@ impl Battle {
                 .and_then(firered_data::battle_bg::trainer_pic),
             _ => None,
         };
-        // Ground shadow under the enemy mon (enemy_mon_shadow.png, drawn
-        // before the mon so its feet sit on the ellipse).
-        if portrait.is_none() && mon_scale > 0.0 {
+        // The enemy picture is placed by the ROM's battler coordinate:
+        // centre (176, 40 + MonCoords.y_offset - gEnemyMonElevation).
+        let (enemy_ox, enemy_oy) = firered_data::battle_bg::enemy_pic_origin(&self.enemy.species);
+        let (player_ox, player_oy) = firered_data::battle_bg::player_pic_origin(&self.player.species);
+        // Ground shadow: the ROM's 32x8 sprite centred on (COORD_X, COORD_Y+29),
+        // shown only for species that float (gEnemyMonElevation != 0).
+        let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(&self.enemy.species);
+        if portrait.is_none() && mon_scale > 0.0 && enemy_elevation != 0 {
             let shadow = firered_data::battle_bg::enemy_mon_shadow();
-            for y in 0..8i32 {
-                for x in 0..32i32 {
+            let sx0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.0
+                - firered_data::battle_bg::ENEMY_SHADOW_W / 2;
+            let sy0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.1
+                + firered_data::battle_bg::ENEMY_SHADOW_CENTER_Y_OFFSET
+                - firered_data::battle_bg::ENEMY_SHADOW_H / 2;
+            for y in 0..firered_data::battle_bg::ENEMY_SHADOW_H {
+                for x in 0..firered_data::battle_bg::ENEMY_SHADOW_W {
                     let i = ((y * 32 + x) as usize) * 4;
                     if shadow[i + 3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
-                        (184 + x + enemy_dash_x + enemy_shake_x) as u32,
-                        (64 + y) as u32,
+                        (sx0 + x + enemy_dash_x + enemy_shake_x) as u32,
+                        (sy0 + y) as u32,
                         Rgba::new(shadow[i], shadow[i + 1], shadow[i + 2], 255),
                     );
                 }
@@ -6483,8 +6493,8 @@ impl Battle {
                     let px = &pic.pixels[i..i + 4];
                     if px[3] != 0 {
                         fb.set_pixel(
-                            (168 + x + enemy_dash_x + enemy_shake_x) as u32,
-                            (12 + y) as u32,
+                            (enemy_ox + x + enemy_dash_x + enemy_shake_x) as u32,
+                            (enemy_oy + y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -6494,8 +6504,8 @@ impl Battle {
             if let Some(front) = icons.front_for(&self.enemy.species, self.enemy.personality) {
                 // Nearest-neighbour resample 64×64 → scale×64.
                 let size = ((64.0 * mon_scale) as i32).max(1);
-                let ex = 168 + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
-                let ey = 12 + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
+                let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
+                let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
                 for y in 0..size {
                     let sy = (y as f32 / mon_scale) as usize;
                     for x in 0..size {
@@ -6524,8 +6534,8 @@ impl Battle {
                     let px = &back[i..i + 4];
                     if px[3] != 0 {
                         fb.set_pixel(
-                            (32 + x - player_dash_x) as u32,
-                            (86 + y) as u32,
+                            (player_ox + x - player_dash_x) as u32,
+                            (player_oy + y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -6539,8 +6549,8 @@ impl Battle {
                     let px = &icon[i..i + 4];
                     if px[3] != 0 {
                         fb.set_pixel(
-                            (24 + x - player_dash_x) as u32,
-                            (86 + y) as u32,
+                            (player_ox + 8 + x - player_dash_x) as u32,
+                            (player_oy + y) as u32,
                             Rgba::new(px[0], px[1], px[2], 255),
                         );
                     }
@@ -8095,19 +8105,20 @@ mod tests {
         };
         let mut fa = fb();
         b.draw(&mut fa);
-        // Enemy front region (168..232, 12..76) carries sprite pixels.
-        let front_px = (12..76usize)
-            .flat_map(|y| (168..232usize).map(move |x| (y, x)))
+        // Enemy front region (the ROM's battler coordinate) carries pixels.
+        let eo = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
+        let front_px = ((eo.1 as usize)..(eo.1 as usize + 64))
+            .flat_map(|y| ((eo.0 as usize)..(eo.0 as usize + 64)).map(move |x| (y, x)))
             .filter(|&(y, x)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
                 fa.data[i..i + 3] != bg_at(x, y)
             })
             .count();
         assert!(front_px > 200, "enemy front drawn ({front_px} px)");
-        // Player back region (32..96, 86..118 — above the message box)
-        // carries pixels too.
-        let back_px = (86..118usize)
-            .flat_map(|y| (32..96usize).map(move |x| (y, x)))
+        // Player back region (above the message box) carries pixels too.
+        let po = firered_data::battle_bg::player_pic_origin(&b.player.species);
+        let back_px = ((po.1 as usize)..118usize)
+            .flat_map(|y| ((po.0 as usize)..(po.0 as usize + 64)).map(move |x| (y, x)))
             .filter(|&(y, x)| {
                 let i = (y * SCREEN_W as usize + x) * 4;
                 fa.data[i..i + 3] != bg_at(x, y)
@@ -12719,8 +12730,10 @@ mod tests {
         };
         let mut f = fb();
         b.draw(&mut f);
-        // Every opaque portrait pixel lands in the enemy slot.
+        // Every opaque portrait pixel lands in the enemy slot (the ROM's
+        // battler coordinate for the opponent's picture).
         let pic = firered_data::battle_bg::trainer_pic("TRAINER_PIC_HIKER").unwrap();
+        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin(&b.enemy.species);
         let opaque = pic
             .pixels
             .chunks_exact(4)
@@ -12733,7 +12746,7 @@ mod tests {
                 if pic.pixels[i + 3] == 0 {
                     continue;
                 }
-                let o = ((12 + y) * 240 + 168 + x) * 4;
+                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
                 let want = &pic.pixels[i..i + 3];
                 if f.data[o..o + 3] == *want {
                     drawn += 1;
@@ -12754,7 +12767,7 @@ mod tests {
                 if pic.pixels[i + 3] == 0 {
                     continue;
                 }
-                let o = ((12 + y) * 240 + 168 + x) * 4;
+                let o = (((oy as usize + y) * 240) + ox as usize + x) * 4;
                 if f2.data[o..o + 3] == pic.pixels[i..i + 3] {
                     still += 1;
                 }

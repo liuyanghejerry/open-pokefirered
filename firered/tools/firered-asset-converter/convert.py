@@ -1759,6 +1759,23 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     (dest / "elements.json").write_text(json.dumps({"elements": index}, indent=1) + "\n")
     (dest / "elements.bin").write_bytes(bytes(blob))
 
+    # ── healthbox art ──
+    # healthbox.pal is the sprite palette both boxes are drawn with; index 0
+    # is transparent (the boxes are OAM sprites).
+    hpal = jasc_pal_all(src / "healthbox.pal")
+    for name, png in (
+        ("healthbox_opponent", "healthbox_singles_opponent.png"),
+        ("healthbox_player", "healthbox_singles_player.png"),
+    ):
+        img = Image.open(src / png)
+        if img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        blob = bytearray()
+        for pi in img.tobytes():
+            r, g, b = hpal[pi] if pi else (0, 0, 0)
+            blob += bytes((r, g, b, 255 if pi else 0))
+        (dest / f"{name}.bin").write_bytes(bytes(blob))
+
     # ── enemy shadow + palette ──
     shadow = Image.open(src / "enemy_mon_shadow.png")
     if shadow.mode != "P":
@@ -1774,6 +1791,35 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     (dest / "palette.bin").write_bytes(
         bytes(c for r, g, b in jasc_pal_all(src / "healthbox.pal") for c in (r, g, b, 255))
     )
+
+
+def extract_mon_coords(ref: Path, out_root: Path) -> None:
+    """Battle sprite sizes / y-offsets / elevations -> assets/mon_coords.json.
+
+    `gMon{Front,Back}PicCoords` (src/data/pokemon_graphics/*_pic_coordinates.h)
+    give each species' drawn size in tiles and the y-offset that drops it onto
+    the battler's ground line; `gEnemyMonElevation` lifts flyers/floaters.
+    `GetBattlerSpriteFinal_Y` combines them with the per-position battler
+    coordinates, so this is what places the sprites on screen.
+    """
+    import re as _re
+
+    out = {"species": {}, "forms": {}, "elevation": {}}
+    for key, name in (("front", "front_pic_coordinates.h"), ("back", "back_pic_coordinates.h")):
+        text = (ref / "src" / "data" / "pokemon_graphics" / name).read_text()
+        for m in _re.finditer(
+            r"\[SPECIES_(\w+)\]\s*=\s*\{\s*\.size\s*=\s*MON_COORDS_SIZE\((\d+),\s*(\d+)\),\s*"
+            r"\.y_offset\s*=\s*(\d+),",
+            text,
+        ):
+            entry = out["species"].setdefault(m.group(1), {})
+            entry[f"{key}_w"] = int(m.group(2))
+            entry[f"{key}_h"] = int(m.group(3))
+            entry[f"{key}_y"] = int(m.group(4))
+    elev = (ref / "src" / "data" / "pokemon_graphics" / "enemy_mon_elevation.h").read_text()
+    for m in _re.finditer(r"\[SPECIES_(\w+)\]\s*=\s*(\d+)", elev):
+        out["elevation"][m.group(1)] = int(m.group(2))
+    (out_root / "mon_coords.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
 def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
@@ -1851,6 +1897,8 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
         f"pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!(\"{rel}/battle_interface/shadow.bin\");",
         f"pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/palette.bin\");",
+        f"pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_opponent.bin\");",
+        f"pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!(\"{rel}/battle_interface/healthbox_player.bin\");",
         "",
         "pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[",
         *iface_entries,
@@ -2016,6 +2064,7 @@ def main() -> None:
     extract_battle_terrain(args.ref, args.out)
     extract_trainer_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
+    extract_mon_coords(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
     extract_door_anims(args.ref, args.out)
     extract_font(args.ref, args.out)

@@ -117,6 +117,88 @@ pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
     TRAINER_PIC_IMAGES.iter().find(|p| p.name == name)
 }
 
+// ── battler sprite placement ──
+
+/// One species' `MonCoords` (src/data/pokemon_graphics/*_pic_coordinates.h)
+/// plus its enemy-side elevation: the drawn size in pixels and the y-offset
+/// that drops the art onto the battler's ground line
+/// (`GetBattlerSpriteFinal_Y`).
+#[derive(serde::Deserialize, Debug, Clone, Copy, Default)]
+pub struct MonCoords {
+    pub front_w: u16,
+    pub front_h: u16,
+    pub front_y: u16,
+    pub back_w: u16,
+    pub back_h: u16,
+    pub back_y: u16,
+}
+
+#[derive(serde::Deserialize)]
+struct MonCoordsFile {
+    species: std::collections::BTreeMap<String, MonCoords>,
+    elevation: std::collections::BTreeMap<String, u8>,
+}
+
+/// `sBattlerCoords[IS_DOUBLE_BATTLE()][position]` (battle_anim_mons.c:31):
+/// the sprite CENTRE each battler's picture is drawn at, in a single battle.
+/// B_POSITION_PLAYER_LEFT = (72, 80), B_POSITION_OPPONENT_LEFT = (176, 40).
+pub const PLAYER_LEFT_CENTER: (i32, i32) = (72, 80);
+pub const OPPONENT_LEFT_CENTER: (i32, i32) = (176, 40);
+
+/// The mon art is a 64x64 canvas centred on the battler coordinate.
+pub const MON_CANVAS: i32 = 64;
+
+/// The enemy shadow sprite (`gSpriteTemplate_EnemyShadow`, 32x8) is created at
+/// (COORD_X, COORD_Y + 29) — a centre — and only shown for species with a
+/// non-zero `gEnemyMonElevation` (battle_gfx_sfx_util.c:897).
+pub const ENEMY_SHADOW_CENTER_Y_OFFSET: i32 = 29;
+pub const ENEMY_SHADOW_W: i32 = 32;
+pub const ENEMY_SHADOW_H: i32 = 8;
+
+/// A species' battle picture metrics; unknown names fall back to a 64x64
+/// picture with no offset.
+pub fn mon_coords(species: &str) -> (MonCoords, u8) {
+    static FILE: std::sync::OnceLock<MonCoordsFile> = std::sync::OnceLock::new();
+    let f = FILE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/mon_coords.json"))
+            .expect("mon_coords parse")
+    });
+    let key = species.to_uppercase();
+    let coords = f.species.get(&key).copied().unwrap_or(MonCoords {
+        front_w: 64,
+        front_h: 64,
+        front_y: 0,
+        back_w: 64,
+        back_h: 64,
+        back_y: 0,
+    });
+    (coords, f.elevation.get(&key).copied().unwrap_or(0))
+}
+
+/// `GetBattlerSpriteFinal_Y` for the enemy side: the battler's y plus the
+/// picture offset minus the elevation (floaters hover).
+pub fn enemy_pic_center_y(species: &str) -> i32 {
+    let (c, elevation) = mon_coords(species);
+    OPPONENT_LEFT_CENTER.1 + c.front_y as i32 - elevation as i32
+}
+
+/// The enemy front picture's top-left corner (the 64x64 art canvas).
+pub fn enemy_pic_origin(species: &str) -> (i32, i32) {
+    (
+        OPPONENT_LEFT_CENTER.0 - MON_CANVAS / 2,
+        enemy_pic_center_y(species) - MON_CANVAS / 2,
+    )
+}
+
+/// The player's back picture's top-left corner.
+pub fn player_pic_origin(species: &str) -> (i32, i32) {
+    let (c, _) = mon_coords(species);
+    (
+        PLAYER_LEFT_CENTER.0 - MON_CANVAS / 2,
+        PLAYER_LEFT_CENTER.1 + c.back_y as i32 - MON_CANVAS / 2,
+    )
+}
+
 // ── battle screen chrome (graphics/battle_interface/) ──
 
 /// BG0's message-box frame: 240x160 RGBA, transparent outside the box
@@ -159,6 +241,23 @@ pub fn element(name: &str) -> Option<BattleIfaceElement> {
             [e.offset..e.offset + e.tiles * 256],
     })
 }
+
+/// The opponent's single-battle healthbox art (128x32 RGBA,
+/// `healthbox_singles_opponent.png` drawn with `healthbox.pal`).
+pub fn healthbox_opponent() -> &'static [u8] {
+    crate::battle_gen::HEALTHBOX_OPPONENT
+}
+
+/// The player's single-battle healthbox art (128x64 RGBA,
+/// `healthbox_singles_player.png`: the name/level box plus the HP-number strip
+/// and the EXP bar row).
+pub fn healthbox_player() -> &'static [u8] {
+    crate::battle_gen::HEALTHBOX_PLAYER
+}
+
+pub const HEALTHBOX_W: usize = 128;
+pub const HEALTHBOX_OPPONENT_H: usize = 32;
+pub const HEALTHBOX_PLAYER_H: usize = 64;
 
 /// The healthbox sprite palette (`healthbox.pal`) as RGBA: the battle panels'
 /// cream fill and dark-green border come from here.
@@ -555,6 +654,30 @@ mod tests {
         }
         assert!(status_badge(&crate::battle::StatusCondition::None).is_none());
         assert!(status_badge(&crate::battle::StatusCondition::Confusion(2)).is_none());
+    }
+
+    /// M381: the battler sprite placement comes from the ROM's tables —
+    /// the battler coordinate (sBattlerCoords), each species' MonCoords
+    /// y-offset and its enemy elevation.
+    #[test]
+    fn mon_placement_follows_the_rom_tables() {
+        // Bulbasaur: 40x40 front, y_offset 16, no elevation -> centre (176, 56).
+        let (c, elev) = mon_coords("BULBASAUR");
+        assert_eq!((c.front_w, c.front_h, c.front_y, elev), (40, 40, 16, 0));
+        assert_eq!(enemy_pic_center_y("BULBASAUR"), 56);
+        assert_eq!(enemy_pic_origin("BULBASAUR"), (144, 24));
+        // Geodude floats (elevation 16), so its centre rises accordingly.
+        let (_, elev) = mon_coords("GEODUDE");
+        assert_eq!(elev, 16);
+        assert_eq!(enemy_pic_center_y("GEODUDE"), 40 + 18 - 16);
+        // Pidgeot: 64x64, y_offset 1, elevation 4.
+        assert_eq!(enemy_pic_center_y("PIDGEOT"), 37);
+        // The player's back picture uses gMonBackPicCoords (no elevation).
+        let (bc, _) = mon_coords("CHARMANDER");
+        assert_eq!((bc.back_w, bc.back_h, bc.back_y), (48, 48, 10));
+        assert_eq!(player_pic_origin("CHARMANDER"), (40, 80 + 10 - 32));
+        // Unknown species fall back to a plain 64x64 picture on the line.
+        assert_eq!(enemy_pic_center_y("NOT_A_SPECIES"), 40);
     }
 
     #[test]

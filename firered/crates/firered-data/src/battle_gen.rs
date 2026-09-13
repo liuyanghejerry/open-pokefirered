@@ -1041,6 +1041,8 @@ pub const TEXTBOX_FRAME: &[u8] = include_bytes!("../../../assets/battle_interfac
 pub const TEXTBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/textbox_pal.bin");
 pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!("../../../assets/battle_interface/shadow.bin");
 pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/palette.bin");
+pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_opponent.bin");
+pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_player.bin");
 
 pub static BATTLE_IFACE_ELEMENTS: &[BattleIfaceElement] = &[
     BattleIfaceElement {

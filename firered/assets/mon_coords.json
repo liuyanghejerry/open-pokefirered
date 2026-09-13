@@ -1,0 +1,3587 @@
+{
+ "species": {
+  "NONE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "BULBASAUR": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "IVYSAUR": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "VENUSAUR": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "CHARMANDER": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "CHARMELEON": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "CHARIZARD": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "SQUIRTLE": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "WARTORTLE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "BLASTOISE": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "CATERPIE": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "METAPOD": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 20,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "BUTTERFREE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "WEEDLE": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "KAKUNA": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "BEEDRILL": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "PIDGEY": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "PIDGEOTTO": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "PIDGEOT": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "RATTATA": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "RATICATE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "SPEAROW": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "FEAROW": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "EKANS": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "ARBOK": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "PIKACHU": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 9,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "RAICHU": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SANDSHREW": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "SANDSLASH": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "NIDORAN_F": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "NIDORINA": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "NIDOQUEEN": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "NIDORAN_M": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "NIDORINO": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "NIDOKING": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "CLEFAIRY": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "CLEFABLE": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "VULPIX": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "NINETALES": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "JIGGLYPUFF": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "WIGGLYTUFF": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 8,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "ZUBAT": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 13,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "GOLBAT": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "ODDISH": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "GLOOM": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "VILEPLUME": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "PARAS": {
+   "front_w": 48,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 48,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "PARASECT": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "VENONAT": {
+   "front_w": 40,
+   "front_h": 56,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "VENOMOTH": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "DIGLETT": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 40,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "DUGTRIO": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MEOWTH": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "PERSIAN": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "PSYDUCK": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "GOLDUCK": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "MANKEY": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "PRIMEAPE": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "GROWLITHE": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "ARCANINE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "POLIWAG": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 56,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "POLIWHIRL": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "POLIWRATH": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "ABRA": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "KADABRA": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "ALAKAZAM": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "MACHOP": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "MACHOKE": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "MACHAMP": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "BELLSPROUT": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "WEEPINBELL": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "VICTREEBEL": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "TENTACOOL": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "TENTACRUEL": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "GEODUDE": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "GRAVELER": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "GOLEM": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "PONYTA": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "RAPIDASH": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "SLOWPOKE": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "SLOWBRO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "MAGNEMITE": {
+   "front_w": 40,
+   "front_h": 24,
+   "front_y": 22,
+   "back_w": 32,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "MAGNETON": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "FARFETCHD": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "DODUO": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "DODRIO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "SEEL": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "DEWGONG": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "GRIMER": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "MUK": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "SHELLDER": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "CLOYSTER": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "GASTLY": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "HAUNTER": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "GENGAR": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "ONIX": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "DROWZEE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "HYPNO": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "KRABBY": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "KINGLER": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "VOLTORB": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "ELECTRODE": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "EXEGGCUTE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "EXEGGUTOR": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "CUBONE": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "MAROWAK": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "HITMONLEE": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "HITMONCHAN": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "LICKITUNG": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "KOFFING": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "WEEZING": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "RHYHORN": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "RHYDON": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "CHANSEY": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "TANGELA": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "KANGASKHAN": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "HORSEA": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "SEADRA": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "GOLDEEN": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SEAKING": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "STARYU": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 13,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "STARMIE": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "MR_MIME": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "SCYTHER": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "JYNX": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "ELECTABUZZ": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MAGMAR": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "PINSIR": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "TAUROS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "MAGIKARP": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "GYARADOS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "LAPRAS": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "DITTO": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 40,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "EEVEE": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "VAPOREON": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "JOLTEON": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "FLAREON": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "PORYGON": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "OMANYTE": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "OMASTAR": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "KABUTO": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 20,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "KABUTOPS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "AERODACTYL": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SNORLAX": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "ARTICUNO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "ZAPDOS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MOLTRES": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "DRATINI": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "DRAGONAIR": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "DRAGONITE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "MEWTWO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "MEW": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 13,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "CHIKORITA": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "BAYLEEF": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MEGANIUM": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "CYNDAQUIL": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "QUILAVA": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "TYPHLOSION": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "TOTODILE": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "CROCONAW": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "FERALIGATR": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "SENTRET": {
+   "front_w": 32,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "FURRET": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "HOOTHOOT": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "NOCTOWL": {
+   "front_w": 40,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 48,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "LEDYBA": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "LEDIAN": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "SPINARAK": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 56,
+   "back_h": 24,
+   "back_y": 21
+  },
+  "ARIADOS": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "CROBAT": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "CHINCHOU": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "LANTURN": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 11,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "PICHU": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "CLEFFA": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 20,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "IGGLYBUFF": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "TOGEPI": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 20,
+   "back_w": 40,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "TOGETIC": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "NATU": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 20,
+   "back_w": 40,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "XATU": {
+   "front_w": 32,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MAREEP": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "FLAAFFY": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "AMPHAROS": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "BELLOSSOM": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MARILL": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "AZUMARILL": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SUDOWOODO": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "POLITOED": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "HOPPIP": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "SKIPLOOM": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "JUMPLUFF": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "AIPOM": {
+   "front_w": 40,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "SUNKERN": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SUNFLORA": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "YANMA": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "WOOPER": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "QUAGSIRE": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "ESPEON": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "UMBREON": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "MURKROW": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "SLOWKING": {
+   "front_w": 40,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MISDREAVUS": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 24,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "WOBBUFFET": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "GIRAFARIG": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "PINECO": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "FORRETRESS": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "DUNSPARCE": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "GLIGAR": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "STEELIX": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "SNUBBULL": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "GRANBULL": {
+   "front_w": 40,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "QWILFISH": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "SCIZOR": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "SHUCKLE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "HERACROSS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "SNEASEL": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "TEDDIURSA": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "URSARING": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "SLUGMA": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MAGCARGO": {
+   "front_w": 40,
+   "front_h": 56,
+   "front_y": 13,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "SWINUB": {
+   "front_w": 32,
+   "front_h": 24,
+   "front_y": 20,
+   "back_w": 48,
+   "back_h": 24,
+   "back_y": 21
+  },
+  "PILOSWINE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "CORSOLA": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "REMORAID": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "OCTILLERY": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "DELIBIRD": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "MANTINE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "SKARMORY": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "HOUNDOUR": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "HOUNDOOM": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "KINGDRA": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "PHANPY": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "DONPHAN": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "PORYGON2": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "STANTLER": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "SMEARGLE": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "TYROGUE": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "HITMONTOP": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "SMOOCHUM": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "ELEKID": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MAGBY": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MILTANK": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "BLISSEY": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "RAIKOU": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "ENTEI": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "SUICUNE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "LARVITAR": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "PUPITAR": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "TYRANITAR": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "LUGIA": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "HO_OH": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "CELEBI": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "OLD_UNOWN_B": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_C": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_D": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_E": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_F": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_G": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_H": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_I": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_J": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_K": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_L": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_M": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_N": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_O": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_P": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_Q": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_R": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_S": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_T": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_U": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_V": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_W": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_X": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_Y": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "OLD_UNOWN_Z": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "TREECKO": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "GROVYLE": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SCEPTILE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "TORCHIC": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "COMBUSKEN": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "BLAZIKEN": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "MUDKIP": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "MARSHTOMP": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "SWAMPERT": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "POOCHYENA": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "MIGHTYENA": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "ZIGZAGOON": {
+   "front_w": 64,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "LINOONE": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "WURMPLE": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "SILCOON": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 17,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 21
+  },
+  "BEAUTIFLY": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "CASCOON": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 56,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "DUSTOX": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 15,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "LOTAD": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "LOMBRE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "LUDICOLO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SEEDOT": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "NUZLEAF": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SHIFTRY": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "NINCADA": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "NINJASK": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SHEDINJA": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "TAILLOW": {
+   "front_w": 48,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "SWELLOW": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SHROOMISH": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "BRELOOM": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "SPINDA": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "WINGULL": {
+   "front_w": 64,
+   "front_h": 32,
+   "front_y": 24,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "PELIPPER": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "SURSKIT": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MASQUERAIN": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "WAILMER": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 21
+  },
+  "WAILORD": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 22
+  },
+  "SKITTY": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "DELCATTY": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "KECLEON": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "BALTOY": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "CLAYDOL": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "NOSEPASS": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "TORKOAL": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SABLEYE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "BARBOACH": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "WHISCASH": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "LUVDISC": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 24,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "CORPHISH": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "CRAWDAUNT": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "FEEBAS": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 13,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "MILOTIC": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 48,
+   "back_h": 64,
+   "back_y": 2
+  },
+  "CARVANHA": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "SHARPEDO": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 2
+  },
+  "TRAPINCH": {
+   "front_w": 40,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 56,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "VIBRAVA": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "FLYGON": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 2
+  },
+  "MAKUHITA": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "HARIYAMA": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "ELECTRIKE": {
+   "front_w": 48,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "MANECTRIC": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "NUMEL": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "CAMERUPT": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 19
+  },
+  "SPHEAL": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 32,
+   "back_y": 18
+  },
+  "SEALEO": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "WALREIN": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "CACNEA": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "CACTURNE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "SNORUNT": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "GLALIE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "LUNATONE": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "SOLROCK": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "AZURILL": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SPOINK": {
+   "front_w": 32,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "GRUMPIG": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "PLUSLE": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MINUN": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "MAWILE": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "MEDITITE": {
+   "front_w": 48,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "MEDICHAM": {
+   "front_w": 48,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 48,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "SWABLU": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 17,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "ALTARIA": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "WYNAUT": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "DUSKULL": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 10,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "DUSCLOPS": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "ROSELIA": {
+   "front_w": 56,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SLAKOTH": {
+   "front_w": 56,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "VIGOROTH": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "SLAKING": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "GULPIN": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 18,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "SWALOT": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "TROPIUS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "WHISMUR": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "LOUDRED": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "EXPLOUD": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "CLAMPERL": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "HUNTAIL": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 48,
+   "back_h": 64,
+   "back_y": 2
+  },
+  "GOREBYSS": {
+   "front_w": 64,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "ABSOL": {
+   "front_w": 48,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "SHUPPET": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 14,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "BANETTE": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "SEVIPER": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "ZANGOOSE": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 5,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 1
+  },
+  "RELICANTH": {
+   "front_w": 56,
+   "front_h": 56,
+   "front_y": 11,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "ARON": {
+   "front_w": 32,
+   "front_h": 24,
+   "front_y": 20,
+   "back_w": 40,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "LAIRON": {
+   "front_w": 56,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 17
+  },
+  "AGGRON": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "CASTFORM": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 32,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "VOLBEAT": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 56,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "ILLUMISE": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "LILEEP": {
+   "front_w": 48,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "CRADILY": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "ANORITH": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 8,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 23
+  },
+  "ARMALDO": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "RALTS": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 32,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "KIRLIA": {
+   "front_w": 32,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 40,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "GARDEVOIR": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "BAGON": {
+   "front_w": 40,
+   "front_h": 48,
+   "front_y": 11,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "SHELGON": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 9,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "SALAMENCE": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 56,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "BELDUM": {
+   "front_w": 40,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "METANG": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 7,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 16
+  },
+  "METAGROSS": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 64,
+   "back_h": 24,
+   "back_y": 20
+  },
+  "REGIROCK": {
+   "front_w": 56,
+   "front_h": 64,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "REGICE": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "REGISTEEL": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 3,
+   "back_w": 64,
+   "back_h": 40,
+   "back_y": 14
+  },
+  "KYOGRE": {
+   "front_w": 64,
+   "front_h": 56,
+   "front_y": 4,
+   "back_w": 64,
+   "back_h": 32,
+   "back_y": 19
+  },
+  "GROUDON": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "RAYQUAZA": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 0,
+   "back_w": 56,
+   "back_h": 64,
+   "back_y": 0
+  },
+  "LATIAS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 2
+  },
+  "LATIOS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 2,
+   "back_w": 64,
+   "back_h": 64,
+   "back_y": 3
+  },
+  "JIRACHI": {
+   "front_w": 48,
+   "front_h": 48,
+   "front_y": 13,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "DEOXYS": {
+   "front_w": 64,
+   "front_h": 64,
+   "front_y": 1,
+   "back_w": 64,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "CHIMECHO": {
+   "front_w": 24,
+   "front_h": 56,
+   "front_y": 6,
+   "back_w": 32,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "EGG": {
+   "front_w": 24,
+   "front_h": 24,
+   "front_y": 20,
+   "back_w": 24,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_B": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "UNOWN_C": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "UNOWN_D": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "UNOWN_E": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_F": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_G": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 14,
+   "back_w": 40,
+   "back_h": 56,
+   "back_y": 5
+  },
+  "UNOWN_H": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "UNOWN_I": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 24,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "UNOWN_J": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 9
+  },
+  "UNOWN_K": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 40,
+   "back_h": 56,
+   "back_y": 7
+  },
+  "UNOWN_L": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_M": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "UNOWN_N": {
+   "front_w": 32,
+   "front_h": 24,
+   "front_y": 20,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "UNOWN_O": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 48,
+   "back_h": 48,
+   "back_y": 8
+  },
+  "UNOWN_P": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_Q": {
+   "front_w": 32,
+   "front_h": 24,
+   "front_y": 21,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "UNOWN_R": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 32,
+   "back_h": 40,
+   "back_y": 12
+  },
+  "UNOWN_S": {
+   "front_w": 32,
+   "front_h": 40,
+   "front_y": 12,
+   "back_w": 40,
+   "back_h": 56,
+   "back_y": 4
+  },
+  "UNOWN_T": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 32,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "UNOWN_U": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 48,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "UNOWN_V": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 18,
+   "back_w": 40,
+   "back_h": 48,
+   "back_y": 11
+  },
+  "UNOWN_W": {
+   "front_w": 32,
+   "front_h": 32,
+   "front_y": 19,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 13
+  },
+  "UNOWN_X": {
+   "front_w": 24,
+   "front_h": 24,
+   "front_y": 21,
+   "back_w": 40,
+   "back_h": 40,
+   "back_y": 15
+  },
+  "UNOWN_Y": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 17,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_Z": {
+   "front_w": 24,
+   "front_h": 32,
+   "front_y": 16,
+   "back_w": 32,
+   "back_h": 48,
+   "back_y": 10
+  },
+  "UNOWN_EMARK": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 15,
+   "back_w": 24,
+   "back_h": 56,
+   "back_y": 6
+  },
+  "UNOWN_QMARK": {
+   "front_w": 24,
+   "front_h": 40,
+   "front_y": 13,
+   "back_w": 32,
+   "back_h": 56,
+   "back_y": 6
+  }
+ },
+ "forms": {},
+ "elevation": {
+  "BUTTERFREE": 8,
+  "BEEDRILL": 8,
+  "PIDGEOT": 4,
+  "FEAROW": 6,
+  "ZUBAT": 8,
+  "GOLBAT": 8,
+  "VENOMOTH": 8,
+  "GEODUDE": 16,
+  "MAGNEMITE": 16,
+  "MAGNETON": 8,
+  "GASTLY": 4,
+  "HAUNTER": 4,
+  "VOLTORB": 10,
+  "ELECTRODE": 12,
+  "KOFFING": 8,
+  "WEEZING": 6,
+  "AERODACTYL": 7,
+  "ARTICUNO": 6,
+  "ZAPDOS": 8,
+  "MOLTRES": 5,
+  "DRAGONITE": 6,
+  "MEW": 8,
+  "LEDIAN": 8,
+  "CROBAT": 6,
+  "HOPPIP": 11,
+  "SKIPLOOM": 12,
+  "JUMPLUFF": 9,
+  "YANMA": 8,
+  "MISDREAVUS": 8,
+  "UNOWN": 8,
+  "GLIGAR": 6,
+  "LUGIA": 6,
+  "HO_OH": 6,
+  "CELEBI": 15,
+  "BEAUTIFLY": 8,
+  "DUSTOX": 10,
+  "NINJASK": 10,
+  "SHEDINJA": 8,
+  "WINGULL": 16,
+  "PELIPPER": 8,
+  "MASQUERAIN": 10,
+  "BALTOY": 4,
+  "CLAYDOL": 10,
+  "FLYGON": 7,
+  "GLALIE": 12,
+  "LUNATONE": 13,
+  "SOLROCK": 4,
+  "SWABLU": 12,
+  "ALTARIA": 8,
+  "DUSKULL": 9,
+  "SHUPPET": 12,
+  "BANETTE": 8,
+  "CASTFORM": 16,
+  "BELDUM": 8,
+  "RAYQUAZA": 6,
+  "LATIAS": 6,
+  "LATIOS": 6,
+  "JIRACHI": 12,
+  "DEOXYS": 8,
+  "CHIMECHO": 12
+ }
+}
