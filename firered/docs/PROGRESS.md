@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M416：战斗开场的原作还原 + visual oracle 八场景）**：
-346 个里程碑小节、416 轮迭代；本机测试 682 全绿（app 530 + data 152），
+**当前状态（M418：浮动相位的真锚点——battle_moves 353px → 4px）**：
+347 个里程碑小节、418 轮迭代；本机测试 682 全绿（app 530 + data 152），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle 八场景。
 
-最近十轮（M407–M416）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
+最近十轮（M407–M418）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
 1. 队伍球条（`CreatePartyStatusSummarySprites`：5px/帧托盘 + 10+7i 帧延迟的球、
    32 帧混合淡出）；
@@ -20,7 +20,10 @@
    `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入）；
 6. 开场文案与打字机（`sText_Trainer1WantsToBattle`，4 帧/字符 = OPTION 的 MID，
    第一次 A 快进、第二次翻页）；
-7. "先立绘、后球条/消息"的两段式开场（`INTRO_LEAD_FRAMES`）。
+7. "先立绘、后球条/消息"的两段式开场（`INTRO_LEAD_FRAMES`）；
+8. 浮动相位的逐帧定锚（M418）：ROM 的 `sSinIndex` 只在谱上取 {0,1,2}，本端口的
+   玩家精灵静止位（y2=1 那一帧）此前差 1px，驱动器采样相位也偏了 7 帧——修正后
+   招式列表场景 353px → **4px**。
 
 visual oracle（`scripts/visual_oracle.py`，独立于 cargo test 的像素级电池）：
 
@@ -28,7 +31,7 @@ visual oracle（`scripts/visual_oracle.py`，独立于 cargo test 的像素级�
 |---|---|
 | bedroom / house_1f / pallet_outdoor / battle_oaks_lab_rival / menu_start / bag_open | **0px** |
 | battle_intro（M416 新增，球条 age 120） | 628px（余量 = harness 的对手名字） |
-| battle_moves（FIGHT 招式列表） | 353px（余量 = 列表相位） |
+| battle_moves（FIGHT 招式列表） | **4px**（余量 = 空槽 PP 条末端一列） |
 
 历轮细节见文末各"## 里程碑（第…轮）"小节。
 
@@ -7369,3 +7372,30 @@ M407–M415 的开场成果此前只由一次性脚本验证（每轮都要重�
 - [x] 最近十轮（M407–M416）的七条开场成果摘要（球条/血条框入场/菜单浮动/Safari 框/
       背影图与立绘/文案与打字机/两段式序列）。
 - [x] 旧的 M364 文本整段保留为"## 里程碑（第三百六十四轮…）"，内容未改。
+
+## 里程碑（第四百一十八轮：浮动相位的真锚点——玩家精灵静止位 + 采样相位）
+
+`battle_moves` 从 M409 起固定差 353px，差值全在玩家精灵区且平移消不掉。本轮用
+"单次 ROM 运行 + 1 帧分辨率抓帧"把 `DoBounceEffect` 的相位表量到帧，找出两处错：
+
+1. **玩家精灵的静止位差 1px**：ROM 的精灵 y2=1 静止位在第 78 行（y2=0 时 77），
+   我们的美术原点把 y2=1 画在 77。M403 当天按"某帧像素"标定，而那帧 ROM 精灵正好
+   在 y2=0 相位，误差与相位错位互相抵消，所以行动菜单帧一直是 0px。
+   修法：`player_pic_origin` 的 y +1（注释写清 ROM 的
+   `oam.y = sprite->y + centerToCornerVecY(-32) + y2`，本端口按 `origin + (y2-1)` 画）。
+2. **采样相位**：ROM 的浮动从"菜单文字出现后 5 帧"起算（m35 文字 → m40 index=128），
+   我们的 `bounce_t = 0` 打在菜单出现那一帧；再叠加 oracle 驱动本身的帧数差
+   （tap 13 帧 vs `hold A 4`），采样帧的 index 差 49~52 单位（≈7 帧）。
+   修法：oracle 驱动 `g.step(48)` → 55、招式列表 `g.step(85)` → 81（两侧间隔都变成
+   ROM 的 94 帧），落点 index 85/231 对 ROM 的 88/234。
+
+量法（两个探针都避开精灵自身的待机动画）：血条框取 x140..220 首个 (255,255,222)
+行号（框是纯位移，交叉相关残差恒为 0）；玩家精灵取 x74..97 首个橙色像素行号
+（排除会抖的尾巴火焰列）。对 94 帧做 256 起点 × 6 种量化式 × 符号的全量拟合，
+唯一 94/94 命中的解是 `offset = -floor(sin)`（即 `y2 = Sin(index,1)+1 ∈ {0,1,2}`），
+且血条框 index=64 那一帧正好是唯一的下移单帧（79）。
+
+- [x] `battle_moves` 353px → **4px**（余量：空槽 PP 条末端多一列影色像素）。
+- [x] `battle_oaks_lab_rival` 保持 0px；其余六场景 0px / battle_intro 628px 不回归。
+- [x] 证据 `docs/regression-m418/`：notes、探针脚本、三联对照图与末端 4px 放大图、
+      oracle/content/playthrough 三份 report。

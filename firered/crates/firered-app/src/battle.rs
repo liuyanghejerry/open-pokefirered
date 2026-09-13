@@ -14399,8 +14399,11 @@ mod tests {
     /// HandleInputChooseAction calls `DoBounceEffect(..., BOUNCE_HEALTHBOX/
     /// BOUNCE_MON, 7, 1)` every frame, so the healthbox and the mon ride
     /// `y2 = Sin(index, 1) + 1` (the mon's index starts at 192, the box's at
-    /// 128, +7 per frame). The oracle's action-menu frame is 60 frames in:
-    /// both sit at the calibrated phase, which is why that scene matches.
+    /// 128, +7 per frame). The oracle's action-menu frame is 67 frames in —
+    /// index 85 on the box and 149 on the mon, where the ROM's own frame
+    /// carries 88 and 152, i.e. the same two phases (M418; the art's rest
+    /// place is the `y2 = 1` frame, so the mon's origin sits one pixel below
+    /// where M403 put it).
     #[test]
     fn player_side_bounce_follows_do_bounce_effect() {
         let d = dex();
