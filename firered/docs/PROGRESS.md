@@ -6895,3 +6895,26 @@ bag_open              0.0% (0px)
       出处（哪一轮、哪个帧）。
 - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
       证据 docs/regression-m399/。
+
+## 里程碑（第四百轮：新增战斗招式列表 oracle 场景——量出 54.21% 的 FIGHT 缺口）
+
+- [x] 400. visual oracle 新增 `battle_moves` 场景
+  - [x] ROM 侧：复用 `battle_oaks_lab_rival` 的驱动（走到行动菜单），**多按一次 A**
+        打开 FIGHT 列表后抓图（+30 帧稳定帧）。
+  - [x] 我方：同一个战斗块里多按一次 A（战斗块现在在 `battle_oaks_lab_rival` 或
+        `battle_moves` 任一被请求时都会跑，两个抓图各自按需产出）。
+  - [x] 首次测量：**54.2057%（20815px）** —— 原作是
+        | 区域 | 原作（量自 ROM 帧） |
+        |---|---|
+        | 招式窗 | 底部左侧 x0..157，**场地菜单那套蓝窗框**（K K A L L s / s L L X·K），白底 |
+        | 招式行 | 2×2 网格（本场只有 2 招：SCRATCH / GROWL），每行右侧显示剩余 PP |
+        | PP/属性窗 | 右下 x166..239，**另一套窗框**（`212121`/`DEDEDE` 一系，即战斗自己的窗口美术）|
+        | 文本 | "PP 35/35" + "TYPE/NORMAL" |
+        我方目前是右上角的自制面板（SCRATCH 35 / GROWL 40 + "PP B:back"），且消息框
+        还留在原位 → 版式完全不同。
+  - [x] **下一刀**：把 `BattlePhase::Menu` 的 FIGHT 分支重写成上面两块窗口——
+        招式窗可直接复用已经验证过 0px 的 `draw_field_window`（同样的角块与色带），
+        PP 窗那套框需要从 `battle_interface` 的窗口美术里找（或按帧量），
+        文本位置按 `battle_interface.c` 的窗口模板取。
+  - [x] 回归：cargo test 522+152；内容回归 11/11；playthrough m01–m05；
+        证据 docs/regression-m400/。其余六个场景仍 0px。
