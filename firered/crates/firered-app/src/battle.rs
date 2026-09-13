@@ -7458,8 +7458,50 @@ pub(crate) fn draw_menu_cursor_coloured(
     shadow: Rgba,
 ) {
     const RUNS: [i32; 9] = [2, 3, 4, 5, 5, 5, 4, 3, 2];
+    draw_cursor_runs(fb, x, y, arrow, shadow, &RUNS);
+}
+
+/// The field menus' ▶: a smaller symmetric triangle than the battle menu's,
+/// with the shadow running along its hypotenuse rather than a plain (+1, +1)
+/// copy — measured pixel-by-pixel off the ROM's START-menu frame
+/// (docs/regression-m394). `#` ink, `s` shadow, `.` background.
+pub(crate) fn draw_field_menu_cursor(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    arrow: Rgba,
+    shadow: Rgba,
+) {
+    const GLYPH: [&str; 10] = [
+        "#s....",
+        "##s...",
+        "###s..",
+        "####s.",
+        "#####s",
+        "####ss",
+        "###ss.",
+        "##ss..",
+        "#ss...",
+        "ss....",
+    ];
+    for (dy, row) in GLYPH.iter().enumerate() {
+        for (dx, ch) in row.bytes().enumerate() {
+            let c = match ch {
+                b'#' => arrow,
+                b's' => shadow,
+                _ => continue,
+            };
+            let (px, py) = (x + dx as i32, y + dy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
+fn draw_cursor_runs(fb: &mut FrameBuffer, x: i32, y: i32, arrow: Rgba, shadow: Rgba, runs: &[i32]) {
     for (dx, dy, c) in [(1, 1, shadow), (0, 0, arrow)] {
-        for (row, run) in RUNS.iter().enumerate() {
+        for (row, run) in runs.iter().enumerate() {
             for dxx in 0..*run {
                 let (px, py) = (x + dxx + dx, y + row as i32 + dy);
                 if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
@@ -8217,10 +8259,12 @@ impl StartMenu {
                         } else {
                             item
                         };
+                        // Ink rows land on the ROM's (11 + 15i): the glyph
+                        // cell sits four rows above its ink.
                         draw_text_shadow_ls(
                             fb,
                             bx0 + 15,
-                            by0 + 6 + row as i32 * 15,
+                            by0 + 7 + row as i32 * 15,
                             label,
                             ROOT_INK,
                             MENU_INK_SHADOW,
@@ -8255,7 +8299,7 @@ impl StartMenu {
                             draw_text_shadow_ls(
                                 fb,
                                 2,
-                                124 + i as i32 * 15,
+                                125 + i as i32 * 15,
                                 line,
                                 Rgba::new(255, 255, 255, 255),
                                 Rgba::new(99, 99, 99, 255),
@@ -8264,7 +8308,7 @@ impl StartMenu {
                         }
                     }
                     let row = (self.cursor as usize).saturating_sub(first);
-                    draw_menu_cursor_coloured(
+                    draw_field_menu_cursor(
                         fb,
                         bx0 + 8,
                         by0 + 9 + row as i32 * 15,
