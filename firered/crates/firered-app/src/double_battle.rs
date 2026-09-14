@@ -2529,30 +2529,36 @@ impl DoubleBattle {
         let line = |fb: &mut FrameBuffer, x: i32, y: i32, s: &str, c: Rgba| {
             crate::battle::draw_text(fb, x, y, s, c);
         };
-        for (i, b) in self.enemy.iter().enumerate() {
-            let tag = if b.alive() { "" } else { " (fainted)" };
-            line(
-                fb,
-                8,
-                8 + i as i32 * 16,
-                &format!(
-                    "{} L{} {}{tag}",
-                    b.mon.species, b.mon.level, b.mon.hp
-                ),
-                ink,
-            );
+        // The ROM's message box (BG0's frame graphic) replaces the ad-hoc
+        // black panel: the boxes already carry name/level/HP, so the text
+        // panel only needs the battle's own line. Its text prints at (10,122)
+        // like a single battle's (sBattleTextColors[B_WIN_MSG]).
+        let frame = firered_data::battle_bg::textbox_frame();
+        for py in 0..SCREEN_H as usize {
+            for px in 0..SCREEN_W as usize {
+                let i = (py * SCREEN_W as usize + px) * 4;
+                if frame[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
+                );
+            }
         }
-        for (i, b) in self.player.iter().enumerate() {
-            line(
-                fb,
-                8,
-                88 + i as i32 * 16,
-                &format!(
-                    "{} L{} {}/{}",
-                    b.mon.species, b.mon.level, b.mon.hp, b.mon.max_hp
-                ),
-                ink,
-            );
+        let msg_ink_c = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
+        let msg_shadow_c =
+            firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK_SHADOW);
+        let msg_ink = Rgba::new(msg_ink_c[0], msg_ink_c[1], msg_ink_c[2], 255);
+        let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
+        if let Some(text) = self.messages.last() {
+            let (head, tail) = match text.split_once('\n') {
+                Some((a, b)) => (a, b),
+                None => (text.as_str(), ""),
+            };
+            crate::battle::draw_text_shadow_ls(fb, 10, 122, head, msg_ink, msg_shadow, 0);
+            crate::battle::draw_text_shadow_ls(fb, 10, 138, tail, msg_ink, msg_shadow, 0);
         }
         let y = 136;
         match self.phase {
@@ -2900,6 +2906,34 @@ mod tests325 {
         assert_eq!(olx, 200 - 32);
         assert_eq!(prx, 90 - 32);
         assert_eq!(orx, 152 - 32);
+    }
+
+    /// M433: the doubles screen carries the ROM's message box (BG0's frame
+    /// graphic) and prints the battle's own line in it, like a single battle.
+    #[test]
+    fn message_box_uses_the_rom_frame() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut b = session();
+        for _ in 0..45 {
+            b.update_ui(&dex(), &chart(), &InputState::new());
+        }
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        // The frame's fill and border colours straight off the BG0 art: the
+        // box's interior at (120,130) is the textbox fill, and the box's top
+        // border row (y 114) is the frame's gold.
+        let px = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let fill = firered_data::battle_bg::textbox_color(15);
+        assert_eq!(px(120, 130), fill, "the message box's interior");
+        let gold = firered_data::battle_bg::textbox_color(14);
+        let header = (0..SCREEN_W as usize).filter(|x| px(*x, 115) == gold).count();
+        assert!(header > 100, "the box's gold border row ({header} px)");
     }
 
     /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115
