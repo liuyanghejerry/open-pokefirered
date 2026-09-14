@@ -9,6 +9,7 @@
 //! [`crate::vars`] for the variable side. Lookups take the first matching row,
 //! in table order.
 
+use crate::items::Bag;
 use crate::vars::VarStore;
 
 /// The state a branch condition tests, in this port's terms.
@@ -24,6 +25,9 @@ pub enum Cond {
     VarEq(&'static str, u16),
     /// `VarGet(var) >= n` (decomp `goto_if_ge VAR_x, n`).
     VarGe(&'static str, u16),
+    /// The bag holds this item id (decomp `checkitem`); the port keys a few
+    /// repeat lines on the item itself (HM01 after the captain, HM02/HM03 …).
+    HasItem(&'static str),
 }
 
 /// What a condition is evaluated against.
@@ -31,6 +35,7 @@ pub struct CondCtx<'a> {
     pub story_flags: &'a [String],
     pub defeated_trainers: &'a [String],
     pub vars: &'a VarStore,
+    pub bag: &'a Bag,
 }
 
 impl Cond {
@@ -41,6 +46,7 @@ impl Cond {
             Cond::FlagUnset(f) => !ctx.story_flags.iter().any(|s| s == f),
             Cond::VarEq(v, n) => ctx.vars.get(v) == n,
             Cond::VarGe(v, n) => ctx.vars.get(v) >= n,
+            Cond::HasItem(item) => ctx.bag.count(item) > 0,
         }
     }
 }
@@ -330,6 +336,180 @@ pub static BRANCHES: &[Branch] = &[
         label: "FuchsiaCity_SafariZone_Entrance_Text_SorryYoureARegularHere",
         text: "Sorry, you're a regular here!$",
     },
+    Branch {
+        script: "FuchsiaCity_WardensHouse_EventScript_Warden",
+        cond: Cond::FlagSet("got_hm04"),
+        label: "FuchsiaCity_WardensHouse_Text_ExplainStrength",
+        text: "WARDEN: Inside HM04 you'll find\\nSTRENGTH.\\pIt lets POKéMON move boulders when\\nyou're outside of battle.\\pOh yes, did you find the SECRET\\nHOUSE in the SAFARI ZONE?$",
+    },
+    Branch {
+        script: "PalletTown_PlayersHouse_1F_EventScript_Mom",
+        cond: Cond::FlagSet("beat_rival_in_oaks_lab"),
+        label: "PalletTown_PlayersHouse_1F_Text_YouShouldTakeQuickRest",
+        text: "MOM: {PLAYER}!\\nYou should take a quick rest.$",
+    },
+    Branch {
+        script: "PalletTown_EventScript_SignLady",
+        cond: Cond::VarEq("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 2),
+        label: "PalletTown_Text_RaisingMonsToo",
+        text: "I'm raising POKéMON, too.\\pWhen they get strong, they can\\nprotect me.$",
+    },
+    Branch {
+        script: "SilphCo_7F_EventScript_WorkerM2",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_7F_Text_WowYouChasedOffTeamRocket",
+        text: "Wow!\\pYou chased off TEAM ROCKET all by\\nyourself?$",
+    },
+    Branch {
+        script: "SilphCo_8F_EventScript_WorkerM",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_8F_Text_ThanksForSavingUs",
+        text: "Thanks for saving us!$",
+    },
+    Branch {
+        script: "SilphCo_9F_EventScript_HealWoman",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_9F_Text_ThankYouSoMuch",
+        text: "Thank you so much.$",
+    },
+    Branch {
+        script: "CeladonCity_Gym_EventScript_Erika",
+        cond: Cond::FlagSet("TM19"),
+        label: "CeladonCity_Gym_Text_ExplainRainbowBadgeTakeThis",
+        text: "The RAINBOWBADGE will make\\nPOKéMON up to Lv. 50 obey.\\pIt also allows POKéMON to use\\nSTRENGTH in and out of battle.\\pPlease also take this with you.$",
+    },
+    Branch {
+        script: "CeruleanCity_Gym_EventScript_Misty",
+        cond: Cond::FlagSet("TM03"),
+        label: "CeruleanCity_Gym_Text_ExplainCascadeBadge",
+        text: "The CASCADEBADGE makes all\\nPOKéMON up to Lv. 30 obey.\\pThat includes even outsiders you\\ngot in trades.\\pThere's more. You can now use CUT\\nanytime, even out of battle.\\pYou can CUT down small trees to\\nopen new pathways.\\pYou can also have my favorite TM.$",
+    },
+    Branch {
+        script: "CinnabarIsland_Gym_EventScript_Blaine",
+        cond: Cond::FlagSet("TM38"),
+        label: "CinnabarIsland_Gym_Text_ExplainVolcanoBadge",
+        text: "Hah!\\pThe VOLCANOBADGE heightens the\\nSPECIAL stats of your POKéMON.\\pHere, you can have this, too!$",
+    },
+    Branch {
+        script: "FuchsiaCity_Gym_EventScript_Koga",
+        cond: Cond::FlagSet("TM06"),
+        label: "FuchsiaCity_Gym_Text_KogaExplainSoulBadge",
+        text: "Now that you have the SOULBADGE,\\nthe DEFENSE of your POKéMON rises.\\pIt also lets you SURF outside of\\nbattle.\\pAh!\\nTake this, too!$",
+    },
+    Branch {
+        script: "SaffronCity_Gym_EventScript_Sabrina",
+        cond: Cond::FlagSet("TM04"),
+        label: "SaffronCity_Gym_Text_ExplainMarshBadgeTakeThis",
+        text: "The MARSHBADGE makes POKéMON up\\nto Lv. 70 obey you.\\pStronger POKéMON will become wild,\\nignoring your orders in battle.\\pJust don't raise your POKéMON too\\nmuch to avoid that problem.\\pWait, please take this TM with you.$",
+    },
+    Branch {
+        script: "VermilionCity_Gym_EventScript_LtSurge",
+        cond: Cond::FlagSet("TM34"),
+        label: "VermilionCity_Gym_Text_ExplainThunderBadgeTakeThis",
+        text: "The THUNDERBADGE cranks up your\\nPOKéMON's SPEED!\\pIt also lets your POKéMON FLY\\nlightning-quick anytime, kid!\\pYou're special, kid!\\nTake this!$",
+    },
+    Branch {
+        script: "SSAnne_CaptainsOffice_EventScript_Captain",
+        cond: Cond::HasItem("HM01"),
+        label: "SSAnne_CaptainsOffice_Text_SSAnneWillSetSailSoon",
+        text: "CAPTAIN: …Whew!\\pNow that I'm not sick anymore,\\nI guess it's time.\\pThe S.S. ANNE will set sail soon!\\pFarewell, until our return to\\nVERMILION CITY!$",
+    },
+    Branch {
+        script: "SafariZone_SecretHouse_EventScript_Attendant",
+        cond: Cond::HasItem("HM03"),
+        label: "SafariZone_SecretHouse_Text_ExplainSurf",
+        text: "HM03 is SURF.\\pPOKéMON will be able to ferry you\\nacross water using it.\\pAnd, this HM isn't disposable, so\\nyou can use it over and over.\\pYou're super lucky for winning this\\nfabulous prize!$",
+    },
+    Branch {
+        script: "Route16_House_EventScript_Woman",
+        cond: Cond::HasItem("HM02"),
+        label: "Route16_House_Text_ExplainHM02",
+        text: "HM02 is FLY.\\nIt's a wonderfully convenient move.\\pPlease, put it to good use.$",
+    },
+    Branch {
+        script: "VermilionCity_House1_EventScript_FishingGuru",
+        cond: Cond::FlagSet("rod_old"),
+        label: "VermilionCity_House1_Text_HowAreTheFishBiting",
+        text: "Hello there, {PLAYER}!\\pHow are the fish biting?$",
+    },
+    Branch {
+        script: "FuchsiaCity_House2_EventScript_FishingGurusBrother",
+        cond: Cond::FlagSet("rod_good"),
+        label: "FuchsiaCity_House2_Text_HowAreTheFishBiting",
+        text: "Hello there, {PLAYER}!\\pHow are the fish biting?$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_FishingGuruBrother",
+        cond: Cond::FlagSet("rod_super"),
+        label: "Route12_FishingHouse_Text_OhMagikarpAllowMeToSee",
+        text: "Oh? {PLAYER}?\\nWhy, if it isn't a MAGIKARP!\\pAllow me to see it, quick!$",
+    },
+    Branch {
+        script: "CeruleanCity_BikeShop_EventScript_Clerk",
+        cond: Cond::FlagSet("got_bicycle"),
+        label: "CeruleanCity_BikeShop_Text_HowDoYouLikeNewBicycle",
+        text: "How do you like your new BICYCLE?\\nDo you like how it rides?\\pYou can take it out on CYCLING\\nROAD and even into caves!$",
+    },
+    Branch {
+        script: "ViridianCity_Mart_EventScript_Clerk",
+        cond: Cond::FlagSet("parcel_delivered"),
+        label: "ViridianCity_Mart_Text_SayHiToOakForMe",
+        text: "Okay, thanks! Please say hi to\\nPROF. OAK for me, too.$",
+    },
+    Branch {
+        script: "CeladonCity_Condominiums_1F_EventScript_TeaWoman",
+        cond: Cond::FlagSet("got_tea"),
+        label: "CeladonCity_Condominiums_1F_Text_MyDearMonsKeepMeCompany",
+        text: "My dear POKéMON keep me company.\\nMEOWTH even brings money home!$",
+    },
+    Branch {
+        script: "MtMoon_B2F_EventScript_Miguel",
+        cond: Cond::FlagSet("got_fossil_from_mt_moon"),
+        label: "MtMoon_B2F_Text_LabOnCinnabarRegeneratesFossils",
+        text: "Far away, on CINNABAR ISLAND,\\nthere's a POKéMON LAB.\\pThey do research on regenerating\\nfossils.$",
+    },
+    Branch {
+        script: "SaffronCity_Dojo_EventScript_MasterKoichi",
+        cond: Cond::FlagSet("hitmon_dojo"),
+        label: "SaffronCity_Dojo_Text_StayAndTrainWithUs",
+        text: "Grunt!\\nStay and train at karate with us!$",
+    },
+    Branch {
+        script: "SaffronCity_Dojo_EventScript_HitmonleeBall",
+        cond: Cond::FlagSet("hitmon_dojo"),
+        label: "SaffronCity_Dojo_Text_BetterNotGetGreedy",
+        text: "Better not get greedy…$",
+    },
+    Branch {
+        script: "SaffronCity_Dojo_EventScript_HitmonchanBall",
+        cond: Cond::FlagSet("hitmon_dojo"),
+        label: "SaffronCity_Dojo_Text_BetterNotGetGreedy",
+        text: "Better not get greedy…$",
+    },
+    Branch {
+        script: "SaffronCity_EventScript_DoorGuardGrunt",
+        cond: Cond::FlagSet("marowak_calmed"),
+        label: "SaffronCity_Text_HesTakingASnooze",
+        text: "…\\nSnore…\\pHah! He's taking a snooze!$",
+    },
+    Branch {
+        script: "VermilionCity_PokemonFanClub_EventScript_Chairman",
+        cond: Cond::FlagSet("got_bike_voucher"),
+        label: "VermilionCity_PokemonFanClub_Text_DidntComeToSeeAboutMonsAgain",
+        text: "Hello, {PLAYER}!\\pDid you come see me about my\\nPOKéMON again?\\pNo?\\nToo bad!$",
+    },
+    Branch {
+        script: "CeladonCity_Restaurant_EventScript_CoinCaseMan",
+        cond: Cond::HasItem("COIN_CASE"),
+        label: "CeladonCity_Restaurant_Text_ThoughtIdWinItBack",
+        text: "I always thought I was going to\\nwin it back…$",
+    },
+    Branch {
+        script: "Route4_PokemonCenter_1F_EventScript_MagikarpSalesman",
+        cond: Cond::HasItem("MAGIKARP"),
+        label: "Route4_PokemonCenter_1F_Text_IDontGiveRefunds",
+        text: "MAN: Well, I don't give refunds.\\nYou knew what you were getting!$",
+    },
 ];
 
 /// Whether `script` is a `MSGBOX_YESNO` with two branch replies (its rows are
@@ -359,7 +539,9 @@ mod tests {
     use super::*;
 
     fn ctx<'a>(flags: &'a [String], defeated: &'a [String], vars: &'a VarStore) -> CondCtx<'a> {
-        CondCtx { story_flags: flags, defeated_trainers: defeated, vars }
+        static BAG: std::sync::OnceLock<Bag> = std::sync::OnceLock::new();
+        let bag = BAG.get_or_init(Bag::starter);
+        CondCtx { story_flags: flags, defeated_trainers: defeated, vars, bag }
     }
 
     /// Every gym guide flips to its post-victory line once that leader is down.
@@ -419,6 +601,33 @@ mod tests {
         }
         vars.set("VAR_FACING", 4); // DIR_EAST
         assert!(branch_text(script, &ctx(&none, &none, &vars)).is_none());
+    }
+
+    /// `HasItem` rows read the bag (the captain's HM01 repeat line and the
+    /// other HM-giver follow-ups).
+    #[test]
+    fn has_item_reads_the_bag() {
+        let vars = VarStore::new();
+        let none: Vec<String> = Vec::new();
+        let mut bag = Bag::starter();
+        let script = "SSAnne_CaptainsOffice_EventScript_Captain";
+        {
+            let ctx = CondCtx {
+                story_flags: &none,
+                defeated_trainers: &none,
+                vars: &vars,
+                bag: &bag,
+            };
+            assert!(branch_text(script, &ctx).is_none(), "no HM01 yet");
+        }
+        bag.add("HM01", 1);
+        let ctx = CondCtx {
+            story_flags: &none,
+            defeated_trainers: &none,
+            vars: &vars,
+            bag: &bag,
+        };
+        assert!(branch_text(script, &ctx).is_some(), "HM01 in the bag");
     }
 
     /// `FlagUnset` is the "hasn't happened yet" side (Viridian's woman before
