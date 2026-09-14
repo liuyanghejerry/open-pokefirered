@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M459：两条差分电池全绿——move-anim 356 招 + item-anim 467 帧）**：
-394 个里程碑小节、459 轮迭代；本机测试 725 全绿（app 561 + data 164），
+**当前状态（M460：队伍页等级改用 {LV_2} 连字，两场景零头减半）**：
+395 个里程碑小节、460 轮迭代；本机测试 725 全绿（app 561 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
 （**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
@@ -8325,3 +8325,23 @@ M458 修绿了 move-anim 差分，同时记档 item 差分仍红（`--ball-flow`
 - [ ] 未做：item 差分的 `--reference DIR`（ROM 侧逐帧参考）仍缺，画的是"自洽"而非
       "对 ROM 逐像素"；摘要页翻页动画与选招/遗忘模式。
 - [] 下一刀：给 item 差分补 ROM 侧逐帧参考（mGBA 配方），或回到摘要页的翻页动画。
+
+## 里程碑（第四百六十轮：队伍页的等级也用 {LV_2} 连字）
+
+差分电池修绿之后回到队伍页的两个零头（M453 记的 `field_party` 114px、菜单 89px）。
+
+- [x] **根因与摘要页同源**：`party_menu.c:2335` 印等级用的是 `gText_Lv`（`{LV_2}` =
+      一个字形），我们印的是字母 "Lv"；队伍页是 FONT_SMALL，所以用小字库的 **0x105**
+      字形（复用战斗血条框已有的 `battle::CHAR_LV_2`）；
+- [x] `party_menu.rs` 新增 `glyph_small_clipped`（按 code 画小字形 + 裁剪），等级改成
+      "0x105 字形 + 数字"；
+- [x] 结果：`field_party` **114 → 57px**、`field_party_menu` **89 → 32px**；
+- [x] **725 测试全绿**；十五场景全部 pass（两个场景数值下降）、校准 3/3、内容回归 11/11、
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m460/`（notes + 三份 report + 队伍页对照帧）。
+- [ ] 未做（下一轮）：剩下的零头集中在**窗口几何**——`field_party` 的 57px 是槽位框右下
+      缺口（x233..239 y138..146）与底部一条横带（y147..151，疑为
+      `sSinglePartyMenuWindowTemplate` 的 (12,1)/(12,4) 18x3 两块差几像素）；
+      `field_party_menu` 的 32px 同类。
+- [] 下一刀：量 `sSinglePartyMenuWindowTemplate` 的窗口矩形，把队伍页的窗框几何对平；
+      或摘要页翻页动画 / item 差分的 ROM 侧参考。

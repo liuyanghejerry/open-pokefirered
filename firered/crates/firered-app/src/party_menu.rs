@@ -114,6 +114,33 @@ fn text_small_clipped(
     }
 }
 
+/// One small-font glyph by code, clipped to a slot (`{LV_2}`'s ligature — the
+/// ROM prints `gText_Lv` before the level's digits, party_menu.c:2335).
+fn glyph_small_clipped(
+    fb: &mut FrameBuffer,
+    clip: Clip,
+    x: i32,
+    y: i32,
+    code: u16,
+    ink: Rgba,
+    shadow: Rgba,
+) {
+    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    for gy in 0..SMALL_GLYPH_H {
+        for gx in 0..SMALL_GLYPH_W {
+            let c = match SmallFont::shade(code, gx, gy) {
+                1 => ink,
+                2 => shadow,
+                _ => continue,
+            };
+            let (px, py) = (x + gx as i32, y + gy as i32);
+            if clip.has(px, py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
 /// The party background: the sheet's 32x32 u16 tilemap shown from its top-left
 /// 30x20 tiles, each entry picking the bank the tile's nibbles read from.
 fn draw_background(fb: &mut FrameBuffer) {
@@ -339,12 +366,21 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             ink,
             shadow,
         );
-        text_small_clipped(
+        glyph_small_clipped(
             fb,
             clip,
             ox + rects[1].0,
             oy + rects[1].1,
-            &format!("Lv{}", mon.level),
+            crate::battle::CHAR_LV_2,
+            ink,
+            shadow,
+        );
+        text_small_clipped(
+            fb,
+            clip,
+            ox + rects[1].0 + 8,
+            oy + rects[1].1,
+            &mon.level.to_string(),
             ink,
             shadow,
         );
