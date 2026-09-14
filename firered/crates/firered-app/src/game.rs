@@ -23369,33 +23369,43 @@ mod tests {
         assert!(b.trainer_items.is_empty());
     }
 
-    /// AI switch (ShouldSwitch simplified): a mon whose best move is
-    /// resisted swaps out for a bench mon with a super-effective one.
+    /// The switch AI (battle_ai_switch_items.c:302-356): once the player has
+    /// shown a move the bench mon shrugs off, the countered foe swaps its
+    /// active mon out for the super-effective counter.
     #[test]
     fn ai_switches_on_bad_matchup() {
         let d = Pokedex::load();
         let c = firered_data::TypeChart::load();
-        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
-        let mut b = crate::battle::Battle::new_trainer(
-            &d,
-            party,
-            vec![
-                // GRASS vs FIRE: resisted (5×10); the bench holds a SE counter.
-                Mon::new(&d, "ODDISH", 28, &["VINE_WHIP", "SLEEP_POWDER"]),
-                Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
-            ],
-            "TESTER".into(),
-            5,
-        );
-        b.ai_flags = 0b111;
-        let steps = b.plan_turn(&d, &c, "SCRATCH");
-        assert!(
-            steps.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("switch out"))),
-            "bad-matchup switch expected"
-        );
+        let mut switched = None;
+        for seed in 0..40u32 {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["EMBER"])];
+            let mut b = crate::battle::Battle::new_trainer(
+                &d,
+                party,
+                vec![
+                    // NORMAL hits are 1× here; the bench holds the counter.
+                    Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+                    Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+                ],
+                "TESTER".into(),
+                seed,
+            );
+            b.ai_flags = 0b111;
+            // The player's EMBER is 0.5× against the water counter.
+            b.debug_set_player_last_move("EMBER");
+            let steps = b.plan_turn(&d, &c, "EMBER");
+            if steps.iter().any(|s| {
+                matches!(s, crate::battle::Step::ShowText(t) if t.contains("switch out"))
+            }) {
+                switched = Some(b);
+                break;
+            }
+        }
+        let b = switched.expect("the countered foe swaps in");
         assert_eq!(b.enemy.species, "SQUIRTLE", "the SE counter came in");
-        assert_eq!(b.enemy_queue.len(), 1, "ODDISH returned to the bench");
+        assert_eq!(b.enemy_queue[0].species, "ODDISH", "ODDISH returned to the bench");
     }
+
 
     /// Teachy TV: the tutorial old man hands it over post-tutorial
     /// (decomp giveitem ITEM_TEACHY_TV); the key item teaches battle basics.

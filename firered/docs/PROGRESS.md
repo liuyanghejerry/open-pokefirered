@@ -3,13 +3,19 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M513：战斗 AI 的原作还原第一刀）**：
-448 个里程碑小节、513 轮迭代；本机测试 824 全绿（app 637 + data 187；开
-`--features audio` 时 app 642），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M514：战斗 AI 第二刀 —— 分数模型 / CV / 换人）**：
+449 个里程碑小节、514 轮迭代；本机测试 828 全绿（app 641 + data 187；开
+`--features audio` 时 app 646），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M513）动的是**最大的还原缺口之一：战斗 AI**。先测量再动手：
+最近一轮（M514）把 M513 差距清单里的三块一次做完：**分数模型换成原作的
+"100 基线 + 脚本 nudge + 最高分里随机抽"**（657 个只带 CHECK_BAD_MOVE 的训练家如今和
+原作一样"没被判坏的招同分抽签"）、**CHECK_BAD_MOVE 改成逐条 -5/-8/-10/-12**、
+**CV 从 3 条补到 38 个入口**、**换人 AI 走 `ShouldSwitch` 的门 + 五条链与
+`GetMostSuitableMonToSwitchInto` 的类型排序**。详见 `docs/regression-m514/notes.md`。
+
+上一轮（M513）动的是**最大的还原缺口之一：战斗 AI**。先测量再动手：
 `src/data/trainers.h` 的 742 行旗标**只有两种取值**——657 行 `CHECK_BAD_MOVE`、
 85 行 `CHECK_BAD_MOVE|TRY_TO_FAINT|CHECK_VIABILITY`，也就是说 `gBattleAI_ScriptsTable`
 九个脚本里有六个（`AI_HPAware`、`AI_Risky`、`AI_PreferStrongestMove`、
@@ -9952,3 +9958,59 @@ M511 把 SE 渲成了 wav 但没有输出端。这轮接上 **cpal**，做成"�
 - [] 下一刀：把分数模型换成原作的 100 基线 + 脚本 nudge（一次性把 657 人的随机性
       还原回来，代价是所有战斗测试的期望值要重估），或补 `AI_CheckViability` 的其余
       分支 + 换人/道具 AI，或回去推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百一十四轮：战斗 AI 第二刀）
+
+M513 的差距清单留了三条：①分数模型是本仓库的伤害启发式（原作是"每条招 100 基线 +
+各脚本加减 nudge"）；②`AI_CheckViability` 只落了 3/55 条；③换人 AI 还是"最好相性 ≤0.5
+就换"的简化。这一轮三块一起做，逐条标 decomp 行号。
+
+- **① 分数模型对齐原作**：`ai_score_moves`（`battle.rs:3718`）现在照
+  `battle_ai_script_commands.c` 走——每槽 100 分（:298-300）、`simulatedRNG[i] =
+  100 - Random()%16`（:305-311）、`CheckMoveLimitations` 掩掉的槽置 0（:302-311）、
+  旗标位 0/1/2 依次跑 CheckBadMove / CheckViability / TryToFaint（:371-381）、
+  每步 `Cmd_score` 把负数压回 0（:525-533）、最后在最高分集合里 `Random() % count`
+  抽一个（:389-408）。**CHECK_BAD_MOVE 改成逐条惩罚分**：51 个 `AI_CBM_*` 判据按脚本
+  自己的 -5/-8/-10/-12 计分（不再是 M513 的"有替代就丢弃"）；`AI_TryToFaint` 的 +4
+  （先制 +6）、自爆豁免（`data/battle_ai_scripts.s:2781`）、非最强招 -1（:2769-2770）
+  照抄。**行为后果**：657 个只带 CHECK_BAD_MOVE 的训练家和原作一样在"没被判坏的招"
+  里同分抽签，而 M513 之前本仓库固定挑伤害最高的招。
+- **② CV 从 3 条补到 38 个入口**（`:653-776` 的分派表）：能力升降与命中/闪避的全套
+  HP-等级分档、睡眠/麻痹/中毒/剧毒/混乱、治愈/休息/天气治愈、光墙与反射盾、剧毒与
+  寄生、佯攻/替身/自我暗示/黑雾、超音波系、高会心、灭亡歌/缠绕、自我暗示、放电…
+  RNG 抽取顺序与脚本的 `if_random_less_than` 一一对应（含短路）。**实测覆盖率**：
+  训练家 580 个非伤害招槽里，原作有 CV 入口的 512 个，本刀覆盖 **448（87.5%）**；
+  剩下 68 槽在原作里根本没有 CV 入口（如撒菱/鬼火/扎根/充电），64 槽有入口未做
+  （MUD_SPORT 10、RAIN_DANCE 7、ROAR 6、HAZE 4…）。
+- **③ 换人 AI 走原作流程**（`battle_ai_switch_items.c`）：`ShouldSwitch`(:302-356) 的
+  门（缠绕/黑眼/扎根/对方 SHADOW_TAG/ARENA_TRAP）+ 五条链，顺序照抄——灭亡歌最后一回合
+  (:17-30)、奇妙守护 (:32-80)、吸收对方招的特性 (:82-144)、自然回复 (:146-174)、
+  对方上一招被我方后备无效/不痛不痒 (:236-300)；中间夹着"我还有超效招（含原作 10% 的
+  `Random()%10` 漏洞）或能力等级 > +3 就不换"（:348-350）。换谁由
+  `GetMostSuitableMonToSwitchInto`(:428-544) 决定：先按对方属性打这只的倍率排序，选中的
+  那只必须带超效招，否则作废重挑，全不合格时退化为"谁打对方最疼"。**旗标门去掉了**
+  （原作对所有训练家生效，`AI_TrySwitchOrUseItem`:358-400）。
+- **测试**：`battle.rs` 的 10 个 AI 测试（M513 的 6 个按新模型改写 + 新增同分抽签与
+  3 个换人测试）+ `game.rs` 的 2 个。断言直接钉分数（90/92/95/97/99/100/103/104…），
+  旧模型（伤害启发式，分数是 30.59/16.6 这样的浮点）不可能通过；换人链测试用"扫种子
+  直到换人发生"的写法，然后断言换进来的是谁、换出去的去了哪。
+- **回归**：app **641 全绿**（基线 637 + 净增 4）、data **187 全绿**、
+  `--features audio` **646 全绿**；内容回归 **13/13**；visual oracle **十八场景全 pass**、
+  校准 3/3（`summary_flip` 仍 26px，四个战斗场景仍 0px —— AI 的 RNG 只在回合推进时消耗，
+  这些场景停在行动菜单之前，没有漂移）。
+
+- [x] **828 测试全绿**（app 641 + data 187；开 `--features audio` 时 app 646 全绿）；
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m514/notes.md`（三块的逐条 decomp 行号 + 测试映射 + 覆盖率）。
+- [ ] 未做：**`AI_CheckViability` 还有 52 个入口**（64 个槽位：保护、佯攻、扎根、吼叫、
+      雨天/晴天/冰雹、泥巴/水之运动、追击、抢夺、反击/镜面反射、连打…）；**道具 AI 仍是
+      名字表**（缺 `GetAI_ItemType` 的效果类型表与"剩余宝可梦数量"预算，
+      `battle_ai_switch_items.c:562-674`）；`AI_CBM_*` 的 **-12 分支不可达**
+      （`TypeChart::effectiveness` 把 VOLT/WATER_ABSORB 与 FLASH_FIRE 折进了相性 0，
+      要逐值还原得让图表只管属性）；**CLEAR_BODY/WHITE_SMOKE/KEEN_EYE/HYPER_CUTTER**
+      的能力下降阻挡（AI 与引擎都缺，必须一起做）；引擎的 IMPRISON 门过宽；
+      `if_has_move_with_effect AI_TARGET` 的"招式槽 × 历史槽"配对 quirk 未复刻；
+      `GetMostSuitableMonToSwitchInto` 的双打分支、PURSUIT 抓换人未做；双打 AI 未单独验证。
+- [] 下一刀：把 CV 余下 52 个入口补完（判据大多已在 CHECK_BAD_MOVE 侧实现，只差加分
+      半边），或做道具 AI（效果类型表 + 数量预算），或掉头去推进双打 / 剧情脚本覆盖率 /
+      音频曲目。

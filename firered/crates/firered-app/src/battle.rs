@@ -191,8 +191,14 @@ pub(crate) fn badge_boosted(
 
 /// Gen III physical type list (same as calc_damage_ctx).
 fn is_physical(mv: &firered_data::MoveData) -> bool {
+    is_physical_type(&mv.move_type)
+}
+
+/// The same list keyed by a bare type name (the AI scripts test a *type*, e.g.
+/// AI_CV_AttackDown's `PhysicalTypeList`).
+fn is_physical_type(type_name: &str) -> bool {
     matches!(
-        mv.move_type.as_str(),
+        type_name,
         "TYPE_NORMAL"
             | "TYPE_FIGHTING"
             | "TYPE_FLYING"
@@ -202,6 +208,26 @@ fn is_physical(mv: &firered_data::MoveData) -> bool {
             | "TYPE_GHOST"
             | "TYPE_POISON"
             | "TYPE_STEEL"
+    )
+}
+
+/// `sDiscouragedPowerfulMoveEffects` (battle_ai_script_commands.c:245-260):
+/// the moves `Cmd_get_how_powerful_move_is` refuses to rank.
+fn is_discouraged_effect(effect: &str) -> bool {
+    matches!(
+        effect,
+        "EFFECT_EXPLOSION"
+            | "EFFECT_DREAM_EATER"
+            | "EFFECT_RAZOR_WIND"
+            | "EFFECT_SKY_ATTACK"
+            | "EFFECT_RECHARGE"
+            | "EFFECT_SKULL_BASH"
+            | "EFFECT_SOLAR_BEAM"
+            | "EFFECT_SPIT_UP"
+            | "EFFECT_FOCUS_PUNCH"
+            | "EFFECT_SUPERPOWER"
+            | "EFFECT_ERUPTION"
+            | "EFFECT_OVERHEAT"
     )
 }
 
@@ -872,6 +898,11 @@ pub struct Battle {
     enemy_tormented: bool,
     player_last_move: Option<String>,
     enemy_last_move: Option<String>,
+    /// The player's used-move history (decomp BATTLE_HISTORY.usedMoves fed by
+    /// `RecordLastUsedMoveByTarget`, battle_ai_script_commands.c:458-470): the
+    /// AI's `if_has_move_with_effect AI_TARGET` tests read this list, not the
+    /// player's live moveset. Capped at 8 entries like the original.
+    player_used_moves: Vec<String>,
     /// CURSE flag per side (1/4 max night drain) + WISH countdown per side.
     player_cursed: bool,
     enemy_cursed: bool,
@@ -1269,6 +1300,7 @@ impl Battle {
             enemy_tormented: false,
             player_last_move: None,
             enemy_last_move: None,
+            player_used_moves: Vec::new(),
             player_cursed: false,
             enemy_cursed: false,
             player_wish: 0,
@@ -2513,427 +2545,1247 @@ impl Battle {
         false
     }
 
-    /// AI_CheckBadMove (data/battle_ai_scripts.s:52-602): the script's "this
-    /// move does nothing" branches, every one of which ends in Score_Minus5/8/
-    /// 10/12. Those penalties sit on the decomp's flat 100 base — i.e. "never,
-    /// as long as an alternative exists"; on this port's positive score scale
-    /// a discard is the matching verdict.
-    fn ai_check_bad_move(
+    /// The user's HP in whole percent (`100 * hp / maxHP`, the decomp's
+    /// `if_hp_less_than` arithmetic, battle_ai_script_commands.c:544).
+    fn ai_hp_pct(&self, is_player: bool) -> u32 {
+        let mon = if is_player { &self.player } else { &self.enemy };
+        100 * mon.hp as u32 / mon.max_hp.max(1) as u32
+    }
+
+    /// `if_target_faster` (the `if_would_go_first 1` macro) — the target's
+    /// effective Speed, stages and paralysis included (battle_main.c:3400).
+    fn ai_target_faster(&self) -> bool {
+        self.eff_speed(true) > self.eff_speed(false)
+    }
+
+    /// The considered move's damage estimate, `simulatedRNG` included
+    /// (`Cmd_if_can_faint`, battle_ai_script_commands.c:1475-1507).
+    fn ai_move_damage(&self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll: f64) -> f64 {
+        let target = badge_boosted(&self.player, true, self.badges);
+        let (dmg, _) = calc_damage_ctx(
+            pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
+            &target, &self.player_stages, mv,
+        );
+        (dmg as f64 * roll).max(1.0)
+    }
+
+    /// `Cmd_get_how_powerful_move_is` (battle_ai_script_commands.c:966-1010)
+    /// over `sDiscouragedPowerfulMoveEffects` (:245-260): is `mv` the hardest
+    /// hitting move the user owns? Discouraged effects are excluded from both
+    /// sides of the comparison, each move carries its own `simulatedRNG`
+    /// (`moveDmgs[i] = damage * simulatedRNG[i] / 100`, :1005), and a move of
+    /// power <= 1 reports MOVE_POWER_DISCOURAGED — which the TryToFaint arm
+    /// treats as "not reported", never as "not the most powerful".
+    fn ai_most_powerful(
         &self,
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
+        roll: f64,
+        rolls: &[f64],
     ) -> bool {
+        if mv.power <= 1 || is_discouraged_effect(&mv.effect) {
+            return true;
+        }
+        let mine = self.ai_move_damage(pokedex, chart, mv, roll);
+        for (i, (name, pp)) in self.enemy.moves.iter().enumerate() {
+            if *pp == 0 {
+                continue;
+            }
+            let Some(other) = pokedex.move_(name) else { continue };
+            if other.power <= 1 || is_discouraged_effect(&other.effect) {
+                continue;
+            }
+            let r = rolls.get(i).copied().unwrap_or(1.0);
+            if self.ai_move_damage(pokedex, chart, other, r) > mine {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// `if_has_move_with_effect AI_TARGET` (battle_ai_script_commands.c:1617)
+    /// reads BATTLE_HISTORY's per-side used-move list, fed by
+    /// `RecordLastUsedMoveByTarget` (:458-470) on every AI call — i.e. "has
+    /// the player used a move of this effect lately", not "does he know one".
+    /// The decomp pairs that history with the *user's* move slot in the same
+    /// index (a vanilla quirk); this port keeps the plain history test.
+    fn player_used_effect(&self, pokedex: &Pokedex, effect: &str) -> bool {
+        self.player_used_moves.iter().any(|n| {
+            pokedex.move_(n).is_some_and(|m| m.effect == effect)
+        })
+    }
+
+    /// `if_user_has_no_attacking_moves` (:892-900).
+    fn enemy_has_attacking_moves(&self, pokedex: &Pokedex) -> bool {
+        self.enemy
+            .moves
+            .iter()
+            .any(|(n, _)| pokedex.move_(n).is_some_and(|m| m.power != 0))
+    }
+
+    /// `if_has_move_with_effect AI_USER` (:1605-1616) — the user's own moveset.
+    fn enemy_has_effect(&self, pokedex: &Pokedex, effect: &str) -> bool {
+        self.enemy
+            .moves
+            .iter()
+            .any(|(n, _)| pokedex.move_(n).is_some_and(|m| m.effect == effect))
+    }
+
+    /// `get_last_used_move AI_TARGET` + `get_move_power_from_result`.
+    fn player_last_move_data<'a>(
+        &self,
+        pokedex: &'a Pokedex,
+    ) -> Option<&'a firered_data::MoveData> {
+        pokedex.move_(self.player_last_move.as_deref()?)
+    }
+
+    /// AI_CheckBadMove (data/battle_ai_scripts.s:52-602) as the script's own
+    /// `Score_MinusX` values on the decomp's flat 100 base
+    /// (battle_ai_script_commands.c:298-300). Each branch below names the
+    /// script label and its line range; a branch that does not fire returns 0.
+    fn ai_check_bad_move_penalty(
+        &self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+        mv: &firered_data::MoveData,
+    ) -> i32 {
         let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
-        // AI_CBM_CheckIfNegatesType (61-64): a move the target's types (or
-        // LEVITATE / FLASH_FIRE / the absorb abilities, which the chart folds
-        // in) are immune to.
+        // AI_CBM_CheckIfNegatesType (:58-59): a move the target's types (or
+        // LEVITATE / FLASH_FIRE / the absorb abilities, which this port's
+        // chart folds into the same 0) are immune to. The script's dedicated
+        // -12 arms (:68-81) are unreachable here because the chart already
+        // reports 0 — noted in docs/regression-m514/notes.md.
         if eff == 0 {
-            return true;
+            return -10;
         }
-        // CheckIfWonderGuardCancelsMove (86-88).
+        // CheckIfWonderGuardCancelsMove (:83-85).
         if firered_data::wonder_guard_blocks(pokedex, chart, mv, &self.player) {
-            return true;
+            return -10;
         }
-        // AI_CheckBadMove_CheckSoundproof (94-105).
+        // AI_CheckBadMove_CheckSoundproof (:91-102).
         if self.player.ability.as_deref() == Some("SOUNDPROOF") && is_sound_move(&mv.name) {
-            return true;
+            return -10;
         }
-        let hp_pct = 100 * self.enemy.hp as u32 / self.enemy.max_hp.max(1) as u32;
+        let hp_pct = self.ai_hp_pct(false);
         // Some effects share a variant with a differently-conditioned move;
         // the raw effect id separates them.
         if mv.effect == "EFFECT_SNORE" {
-            // AI_CBM_DamageDuringSleep (430-432).
-            return !matches!(self.enemy_status, StatusCondition::Sleep(_));
+            // AI_CBM_DamageDuringSleep (:430-432).
+            return if matches!(self.enemy_status, StatusCondition::Sleep(_)) { 0 } else { -8 };
         }
         if mv.effect == "EFFECT_DREAM_EATER" {
-            // AI_CBM_DreamEater (242-245).
-            return !matches!(self.player_status, StatusCondition::Sleep(_));
+            // AI_CBM_DreamEater (:242-245).
+            return if matches!(self.player_status, StatusCondition::Sleep(_)) { 0 } else { -8 };
         }
         let foe_bench = self.party.iter().skip(1).any(|m| m.hp > 0);
         match move_effect(mv) {
-            // AI_CBM_AttackUp / DefenseUp / ... (250-276): the user's stat is
+            // AI_CBM_AttackUp / DefenseUp / ... (:250-276): the user's stat is
             // already maxed ("if_stat_level_equal AI_USER, <stat>, 12"; the
             // decomp stores stages 0..12, this port -6..+6).
             MoveEffect::StatStage { stat, stages } if stages > 0 => {
-                stage_of(&self.enemy_stages, stat) >= 6
+                if stage_of(&self.enemy_stages, stat) >= 6 { -10 } else { 0 }
             }
-            // AI_CBM_AttackDown / DefenseDown / ... (278-310): the target's
+            // AI_CBM_AttackDown / DefenseDown / ... (:278-310): the target's
             // stat is already at the floor.
-            MoveEffect::StatStage { stat, .. } => stage_of(&self.player_stages, stat) <= -6,
-            // AI_CBM_Confuse (390-395): OWN_TEMPO never gets confused.
-            MoveEffect::InflictStatus(StatusCondition::Confusion(_)) => {
-                self.player.ability.as_deref() == Some("OWN_TEMPO")
-                    || matches!(self.player_status, StatusCondition::Confusion(_))
+            MoveEffect::StatStage { stat, .. } => {
+                if stage_of(&self.player_stages, stat) <= -6 { -10 } else { 0 }
             }
-            // AI_CBM_Sleep (216-222) / AI_CBM_Poison (344-355) /
-            // AI_CBM_Paralyze (401-407) / AI_CBM_WillOWisp (535-543): the
+            // AI_CBM_Confuse (:390-395): -5 when the target is already
+            // confused, -10 for OWN_TEMPO. SWAGGER and FLATTER take the same
+            // branch (:169, :193).
+            MoveEffect::InflictStatus(StatusCondition::Confusion(_)) | MoveEffect::Swagger => {
+                if matches!(self.player_status, StatusCondition::Confusion(_)) {
+                    -5
+                } else if self.player.ability.as_deref() == Some("OWN_TEMPO") {
+                    -10
+                } else {
+                    0
+                }
+            }
+            // AI_CBM_Sleep (:216-222) / AI_CBM_Poison (:344-355) /
+            // AI_CBM_Paralyze (:401-407) / AI_CBM_WillOWisp (:535-543): the
             // ability/type immunity table plus "already has a status".
             MoveEffect::InflictStatus(s) => {
-                firered_data::status_immune(
+                if firered_data::status_immune(
                     pokedex,
                     self.player.ability.as_deref(),
                     &self.player.type_ids,
                     s,
                 ) || !matches!(self.player_status, StatusCondition::None)
-            }
-            // AI_CBM_Explosion (224-235): only the losing trade is refused —
-            // the user on its last mon, the target with a bench behind it.
-            MoveEffect::Explosion => self.enemy_queue.is_empty() && foe_bench,
-            // AI_CBM_Nightmare (237-240): needs a sleeping, not-yet-nighted
-            // target.
-            MoveEffect::Nightmare => {
-                self.player_nightmare || !matches!(self.player_status, StatusCondition::Sleep(_))
-            }
-            // AI_CBM_BellyDrum (247-248).
-            MoveEffect::BellyDrum => hp_pct < 51,
-            // AI_CBM_Haze (317-335) / AI_CBM_PsychUp (same): nothing to reset.
-            MoveEffect::Haze | MoveEffect::PsychUp => {
-                (0..7).all(|k| stage_of(&self.enemy_stages, stat_kind(k)) == 0)
-                    && (0..7).all(|k| stage_of(&self.player_stages, stat_kind(k)) == 0)
-            }
-            // AI_CBM_Roar (337-342): a target with no bench can't be dragged
-            // out (Suction Cups is not modelled).
-            MoveEffect::Roar => !foe_bench,
-            // AI_CBM_LightScreen (357-359) / AI_CBM_Reflect (397-399).
-            MoveEffect::Screen { special } => {
-                if special {
-                    self.enemy_light_screen > 0
+                {
+                    -10
                 } else {
-                    self.enemy_reflect > 0
+                    0
                 }
             }
-            // AI_CBM_OneHitKO (361-366).
+            // AI_CBM_Explosion (:224-235): the losing trade — the user on its
+            // last mon while the target still has a bench — is -10, and the
+            // both-last case lands on Score_Minus1 (:232).
+            MoveEffect::Explosion => {
+                let own_bench = !self.enemy_queue.is_empty();
+                if !own_bench && foe_bench {
+                    -10
+                } else {
+                    -1
+                }
+            }
+            // AI_CBM_Nightmare (:237-240).
+            MoveEffect::Nightmare => {
+                if self.player_nightmare {
+                    -10
+                } else if matches!(self.player_status, StatusCondition::Sleep(_)) {
+                    0
+                } else {
+                    -8
+                }
+            }
+            // AI_CBM_BellyDrum (:247-248).
+            MoveEffect::BellyDrum => if hp_pct < 51 { -10 } else { 0 },
+            // AI_CBM_Haze (:317-335) / AI_CBM_PsychUp (:181, same label):
+            // nothing on either side to reset.
+            MoveEffect::Haze | MoveEffect::PsychUp => {
+                let flat = (0..7).all(|k| stage_of(&self.enemy_stages, stat_kind(k)) == 0)
+                    && (0..7).all(|k| stage_of(&self.player_stages, stat_kind(k)) == 0);
+                if flat { -10 } else { 0 }
+            }
+            // AI_CBM_Roar (:337-342): a target with no bench can't be dragged
+            // out (Suction Cups is not modelled).
+            MoveEffect::Roar => if foe_bench { 0 } else { -10 },
+            // AI_CBM_LightScreen (:357-359) / AI_CBM_Reflect (:397-399).
+            MoveEffect::Screen { special } => {
+                let up = if special { self.enemy_light_screen > 0 } else { self.enemy_reflect > 0 };
+                if up { -8 } else { 0 }
+            }
+            // AI_CBM_OneHitKO (:361-366).
             MoveEffect::Ohko => {
-                self.player.level > self.enemy.level
+                if self.player.level > self.enemy.level
                     || self.player.ability.as_deref() == Some("STURDY")
+                {
+                    -10
+                } else {
+                    0
+                }
             }
-            // AI_CBM_Mist (382-384).
-            MoveEffect::Mist => self.enemy_mist > 0,
-            // AI_CBM_FocusEnergy (386-388).
-            MoveEffect::FocusEnergy => self.enemy_focus,
-            // AI_CBM_Substitute (409-412).
-            MoveEffect::Substitute => self.enemy_sub > 0 || hp_pct < 26,
-            // AI_CBM_LeechSeed (414-420): an already-seeded or Grass target.
+            // AI_CBM_Mist (:382-384).
+            MoveEffect::Mist => if self.enemy_mist > 0 { -8 } else { 0 },
+            // AI_CBM_FocusEnergy (:386-388).
+            MoveEffect::FocusEnergy => if self.enemy_focus { -10 } else { 0 },
+            // AI_CBM_Substitute (:409-412).
+            MoveEffect::Substitute => {
+                if self.enemy_sub > 0 {
+                    -8
+                } else if hp_pct < 26 {
+                    -10
+                } else {
+                    0
+                }
+            }
+            // AI_CBM_LeechSeed (:414-420): an already-seeded or Grass target.
             MoveEffect::LeechSeed => {
-                self.player_seeded || self.player.type_ids.contains(&grass_id(pokedex))
+                if self.player_seeded || self.player.type_ids.contains(&grass_id(pokedex)) {
+                    -10
+                } else {
+                    0
+                }
             }
-            // AI_CBM_Disable (422-424) / AI_CBM_Encore (426-428).
-            MoveEffect::Disable => self.player_disabled.is_some(),
-            MoveEffect::Encore => self.player_encore.is_some(),
-            // AI_CBM_CantEscape (434-436) / AI_CBM_Foresight (447-449).
-            MoveEffect::MeanLook => self.player_locked,
-            MoveEffect::Foresight => self.foresight_enemy,
-            // AI_CBM_PerishSong (451-453).
-            MoveEffect::PerishSong => self.player_perish > 0,
-            // AI_CBM_Attract (460-480): same gender / genderless can't be
+            // AI_CBM_Disable (:422-424) / AI_CBM_Encore (:426-428).
+            MoveEffect::Disable => if self.player_disabled.is_some() { -8 } else { 0 },
+            MoveEffect::Encore => if self.player_encore.is_some() { -8 } else { 0 },
+            // AI_CBM_CantEscape (:434-436) / AI_CBM_Foresight (:447-449).
+            MoveEffect::MeanLook => if self.player_locked { -10 } else { 0 },
+            MoveEffect::Foresight => if self.foresight_enemy { -10 } else { 0 },
+            // AI_CBM_PerishSong (:451-453).
+            MoveEffect::PerishSong => if self.player_perish > 0 { -10 } else { 0 },
+            // AI_CBM_Attract (:460-480): same gender / genderless can't be
             // infatuated (the engine's own gate).
             MoveEffect::Attract => {
-                self.player_love > 0
+                let infatuated = self.player_love > 0
                     || self.player.ability.as_deref() == Some("OBLIVIOUS")
                     || !matches!(
                         (self.enemy.female, self.player.female),
                         (Some(a), Some(b)) if a != b
-                    )
+                    );
+                if infatuated { -10 } else { 0 }
             }
-            // AI_CBM_Memento (486-488).
-            MoveEffect::Memento => stage_of(&self.player_stages, StatKind::Attack) <= -6,
-            // AI_CBM_BatonPass (490-493): no bench to pass to.
-            MoveEffect::BatonPass => self.enemy_queue.is_empty(),
-            // AI_CBM_Stockpile (515-518) / AI_CBM_SpitUpAndSwallow (520-524).
-            MoveEffect::Stockpile => self.enemy_stockpile >= 3,
-            MoveEffect::SpitUp | MoveEffect::Swallow => self.enemy_stockpile == 0,
-            // AI_CBM_Torment (531-533).
-            MoveEffect::Torment => self.player_tormented,
-            // AI_CBM_Ingrain (554-556) / AI_CBM_Recycle (558-561).
-            MoveEffect::Ingrain => self.enemy_ingrain,
-            MoveEffect::Recycle => self.enemy_last_consumed.is_none(),
-            // AI_CBM_Imprison (563-565) / AI_CBM_Refresh (567-569).
-            MoveEffect::Imprison => self.enemy_imprison,
-            MoveEffect::Refresh => !matches!(self.enemy_status, StatusCondition::None),
-            // AI_CBM_MudSport (571-573) / AI_CBM_WaterSport (590-592): the
-            // move already holds on the user's own side.
-            MoveEffect::Sport { electric } => {
-                if electric {
-                    self.enemy_mud_sport > 0
+            // AI_CBM_Memento (:486-488).
+            MoveEffect::Memento => {
+                if stage_of(&self.player_stages, StatKind::Attack) <= -6 {
+                    -10
+                } else if stage_of(&self.player_stages, StatKind::SpAtk) <= -6 {
+                    -8
                 } else {
-                    self.enemy_water_sport > 0
+                    0
                 }
             }
-            // AI_CBM_RainDance (495-498) / SunnyDay (500-503) / Sandstorm
-            // (455-458) / Hail (526-529): the weather is already up.
-            MoveEffect::SetWeather(w) => self.weather == w && self.weather_turns > 0,
-            // AI_CBM_FakeOut (510-513): only the user's first turn.
-            MoveEffect::FakeOut => self.battle_turn > 1,
-            // EFFECT_TELEPORT is Score_Minus10 outright (ai_scripts.s:185).
-            MoveEffect::Teleport => true,
-            _ => false,
+            // AI_CBM_BatonPass (:490-493): no bench to pass to.
+            MoveEffect::BatonPass => if self.enemy_queue.is_empty() { -10 } else { 0 },
+            // AI_CBM_Stockpile (:515-518) / AI_CBM_SpitUpAndSwallow (:520-524).
+            MoveEffect::Stockpile => if self.enemy_stockpile >= 3 { -10 } else { 0 },
+            MoveEffect::SpitUp | MoveEffect::Swallow => {
+                if self.enemy_stockpile == 0 { -10 } else { 0 }
+            }
+            // AI_CBM_Torment (:531-533).
+            MoveEffect::Torment => if self.player_tormented { -10 } else { 0 },
+            // AI_CBM_Ingrain (:554-556) / AI_CBM_Recycle (:558-561).
+            MoveEffect::Ingrain => if self.enemy_ingrain { -10 } else { 0 },
+            MoveEffect::Recycle => if self.enemy_last_consumed.is_none() { -10 } else { 0 },
+            // AI_CBM_Imprison (:563-565) / AI_CBM_Refresh (:567-569).
+            MoveEffect::Imprison => if self.enemy_imprison { -10 } else { 0 },
+            MoveEffect::Refresh => {
+                if matches!(self.enemy_status, StatusCondition::None) { -10 } else { 0 }
+            }
+            // AI_CBM_MudSport (:571-573) / AI_CBM_WaterSport (:590-592).
+            MoveEffect::Sport { electric } => {
+                let up = if electric { self.enemy_mud_sport > 0 } else { self.enemy_water_sport > 0 };
+                if up { -10 } else { 0 }
+            }
+            // AI_CBM_RainDance (:495-498) / SunnyDay (:500-503) / Sandstorm
+            // (:455-458) / Hail (:526-529): the weather is already up.
+            MoveEffect::SetWeather(w) => {
+                if self.weather == w && self.weather_turns > 0 { -8 } else { 0 }
+            }
+            // AI_CBM_Sandstorm's neighbour: PSYCH_UP shares AI_CBM_Haze.
+            // AI_CBM_FakeOut (:510-513): only the user's first turn.
+            MoveEffect::FakeOut => if self.battle_turn > 1 { -10 } else { 0 },
+            // AI_CBM_FutureSight (:505-508): a shot is already in the air.
+            MoveEffect::FutureSight => if self.future_shot.is_some() { -10 } else { 0 },
+            // AI_CBM_Spikes (:443-445) / AI_CBM_Safeguard (:482-484).
+            MoveEffect::Spikes => if self.player_spikes > 0 { -10 } else { 0 },
+            MoveEffect::Safeguard => if self.enemy_safeguard > 0 { -8 } else { 0 },
+            // AI_CBM_TrickAndKnockOff (:549-552).
+            MoveEffect::Trick | MoveEffect::KnockOff => {
+                if self.player.ability.as_deref() == Some("STICKY_HOLD") { -10 } else { 0 }
+            }
+            // AI_CBM_Tickle (:575-578) / AI_CBM_Curse (:438-441) /
+            // AI_CBM_CosmicPower / BulkUp / CalmMind / DragonDance
+            // (:580-602): two-stat moves whose first stat is worth -10 and
+            // whose second is worth -8.
+            MoveEffect::MultiBoost { a, b } => {
+                if stage_of(&self.enemy_stages, a) >= 6 {
+                    -10
+                } else if stage_of(&self.enemy_stages, b) >= 6 {
+                    -8
+                } else {
+                    0
+                }
+            }
+            // EFFECT_TELEPORT is Score_Minus10 outright (:185).
+            MoveEffect::Teleport => -10,
+            // Everything else (the AI_CBM_HighRiskForDamage family among them)
+            // only ever fires on the type-immunity arms handled above.
+            _ => 0,
         }
     }
 
-    /// Trainer AI: score each usable move as expected damage x accuracy plus a
-    /// bonus for useful riders (status / stat stages), pick the best.
-    ///
-    /// The flow follows the decomp's `BattleAI_ChooseMoveOrAction`
-    /// (src/battle_ai_script_commands.c:363-409): the trainer's flags run the
-    /// matching AI scripts — logic id 0/1/2 of `gBattleAI_ScriptsTable`
-    /// (data/battle_ai_scripts.s:19-21) = CheckBadMove / CheckViability /
-    /// TryToFaint — which veto or nudge each move's score, and the
-    /// best-scoring moves break ties at random. FRLG trainers only ever carry
-    /// the low three bits (657 of 742 rows = CHECK_BAD_MOVE alone, the other
-    /// 85 = those three), so the other six scripts stay unimplemented.
+    /// The decomp's stat stage for one of the user's stats (0..12).
+    fn ai_stage(&self, s: StatKind) -> i32 {
+        stage_of(&self.enemy_stages, s) as i32 + 6
+    }
+
+    /// Same for the target's stats.
+    fn ai_foe_stage(&self, s: StatKind) -> i32 {
+        stage_of(&self.player_stages, s) as i32 + 6
+    }
+
+    /// `AI_CheckViability` (data/battle_ai_scripts.s:653-776 dispatch plus the
+    /// `AI_CV_*` bodies): the per-effect nudges on the same flat 100 base
+    /// (battle_ai_script_commands.c:298-300). Each arm names its script label
+    /// and line range; the RNG draws follow the script's
+    /// `if_random_less_than N` order and short-circuits, so the stream lines
+    /// up with the ROM's.
+    fn ai_check_viability_penalty(
+        &mut self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+        mv: &firered_data::MoveData,
+    ) -> i32 {
+        let hp = self.ai_hp_pct(false);
+        let foe_hp = self.ai_hp_pct(true);
+        let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
+        let faster = self.ai_target_faster();
+        match move_effect(mv) {
+            // AI_CV_Sleep (:778-788).
+            MoveEffect::InflictStatus(StatusCondition::Sleep(_)) => {
+                let likes_sleep = self.player_used_effect(pokedex, "EFFECT_DREAM_EATER")
+                    || self.player_used_effect(pokedex, "EFFECT_NIGHTMARE");
+                if likes_sleep && self.rng.next(256) >= 128 {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Absorb (:790-800).
+            MoveEffect::Absorb if mv.effect == "EFFECT_ABSORB" => {
+                if matches!(eff, 5 | 2) && self.rng.next(256) >= 50 {
+                    -3
+                } else {
+                    0
+                }
+            }
+            // AI_CV_DreamEater (:833-842).
+            MoveEffect::Absorb => {
+                if matches!(eff, 5 | 2) {
+                    -1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_SelfKO (:802-831).
+            MoveEffect::Explosion => {
+                let mut s = 0;
+                let mut encourage1 = true;
+                if self.ai_foe_stage(StatKind::Evasion) >= 7 {
+                    s -= 1;
+                    if self.ai_foe_stage(StatKind::Evasion) < 10 {
+                        encourage1 = true;
+                    } else if self.rng.next(256) < 128 {
+                        encourage1 = true;
+                    } else {
+                        s -= 1;
+                    }
+                }
+                if !encourage1 {
+                    return s;
+                }
+                if hp >= 80 && !faster {
+                    if self.rng.next(256) < 50 {
+                        return s;
+                    }
+                    return s - 3;
+                }
+                // AI_CV_SelfKO_Encourage2 (:815-818).
+                if hp > 50 {
+                    // AI_CV_SelfKO_Encourage4 (:826-828).
+                    if self.rng.next(256) < 50 {
+                        return s;
+                    }
+                    return s - 1;
+                }
+                if self.rng.next(256) < 128 {
+                    // AI_CV_SelfKO_Encourage3 (:820-824).
+                    if hp > 30 || self.rng.next(256) < 50 {
+                        return s;
+                    }
+                    return s + 1;
+                }
+                s += 1;
+                if hp > 30 || self.rng.next(256) < 50 {
+                    s
+                } else {
+                    s + 1
+                }
+            }
+            // AI_CV_AttackUp (:905-925) — ATTACK_UP and ATTACK_UP_2.
+            MoveEffect::StatStage { stat: StatKind::Attack, stages } if stages > 0 => {
+                let mut s = 0;
+                if self.ai_stage(StatKind::Attack) < 9 {
+                    if hp == 100 && self.rng.next(256) >= 128 {
+                        s += 2;
+                    }
+                } else if self.rng.next(256) >= 100 {
+                    s -= 1;
+                }
+                if hp > 70 {
+                    return s;
+                }
+                if hp < 40 || self.rng.next(256) >= 40 {
+                    return s - 2;
+                }
+                s
+            }
+            // AI_CV_DefenseUp (:927-959) — DEFENSE_UP, DEFENSE_UP_2,
+            // DEFENSE_CURL.
+            MoveEffect::StatStage { stat: StatKind::Defense, stages } if stages > 0 => {
+                let mut s = 0;
+                if self.ai_stage(StatKind::Defense) < 9 {
+                    if hp == 100 && self.rng.next(256) >= 128 {
+                        s += 2;
+                    }
+                } else if self.rng.next(256) >= 100 {
+                    s -= 1;
+                }
+                if hp < 70 {
+                    // AI_CV_DefenseUp4 (:942-950).
+                    if hp < 40 {
+                        return s - 2;
+                    }
+                    self.ai_defense_up4(pokedex, s)
+                } else if self.rng.next(256) < 200 {
+                    s
+                } else {
+                    self.ai_defense_up4(pokedex, s)
+                }
+            }
+            // AI_CV_SpeedUp (:973-983) — SPEED_UP and SPEED_UP_2.
+            MoveEffect::StatStage { stat: StatKind::Speed, stages } if stages > 0 => {
+                if !faster {
+                    -3
+                } else if self.rng.next(256) >= 70 {
+                    3
+                } else {
+                    0
+                }
+            }
+            // AI_CV_SpAtkUp (:985-1005).
+            MoveEffect::StatStage { stat: StatKind::SpAtk, stages } if stages > 0 => {
+                let mut s = 0;
+                if self.ai_stage(StatKind::SpAtk) < 9 {
+                    if hp == 100 && self.rng.next(256) >= 128 {
+                        s += 2;
+                    }
+                } else if self.rng.next(256) >= 100 {
+                    s -= 1;
+                }
+                if hp > 70 {
+                    return s;
+                }
+                if hp < 40 {
+                    return s - 2;
+                }
+                if self.rng.next(256) < 70 {
+                    s
+                } else {
+                    s - 2
+                }
+            }
+            // AI_CV_SpDefUp (:1007-1039) and CALM_MIND's arm (:774).
+            MoveEffect::StatStage { stat: StatKind::SpDef, stages } if stages > 0 => {
+                let mut s = 0;
+                if self.ai_stage(StatKind::SpDef) < 9 {
+                    if hp == 100 && self.rng.next(256) >= 128 {
+                        s += 2;
+                    }
+                } else if self.rng.next(256) >= 100 {
+                    s -= 1;
+                }
+                if hp < 70 {
+                    // AI_CV_SpDefUp4 (:1022-1030).
+                    if hp < 40 {
+                        return s - 2;
+                    }
+                    self.ai_spdef_up4(pokedex, s)
+                } else if self.rng.next(256) < 200 {
+                    s
+                } else {
+                    self.ai_spdef_up4(pokedex, s)
+                }
+            }
+            // AI_CV_AccuracyUp (:1053-1063).
+            MoveEffect::StatStage { stat: StatKind::Accuracy, stages } if stages > 0 => {
+                let to_acc2 = self.ai_stage(StatKind::Accuracy) < 9
+                    || self.rng.next(256) < 50;
+                if !to_acc2 {
+                    -2
+                } else if hp > 70 {
+                    0
+                } else {
+                    -2
+                }
+            }
+            // AI_CV_EvasionUp (:1065-1110) — MINIMIZE and DOUBLE_TEAM.
+            MoveEffect::StatStage { stat: StatKind::Evasion, stages } if stages > 0 => {
+                let mut s = 0;
+                if !(hp < 90 || self.rng.next(256) < 100) {
+                    s += 3;
+                }
+                if self.ai_stage(StatKind::Evasion) >= 9 && self.rng.next(256) >= 128 {
+                    s -= 1;
+                }
+                // AI_CV_EvasionUp3/4 (:1075-1082): the toxiced target's +3
+                // sits behind the 50%-HP gate and one more 50/50.
+                if self.player_toxic_turns > 0 {
+                    let to4 = hp > 50 || self.rng.next(256) < 80;
+                    if to4 && self.rng.next(256) >= 50 {
+                        s += 3;
+                    }
+                }
+                if self.player_seeded && self.rng.next(256) < 70 {
+                    s += 3;
+                }
+                if self.enemy_ingrain && self.rng.next(256) < 128 {
+                    s += 2;
+                }
+                if self.player_cursed && self.rng.next(256) < 70 {
+                    s += 3;
+                }
+                if hp > 70 {
+                    return s;
+                }
+                if self.ai_stage(StatKind::Evasion) == 6 {
+                    return s;
+                }
+                if hp < 40 || foe_hp < 40 {
+                    return s - 2;
+                }
+                if self.rng.next(256) < 70 {
+                    s
+                } else {
+                    s - 2
+                }
+            }
+            // AI_CV_AttackDown (:1129-1153) — GROWL, FEATHER_DANCE, CHARM.
+            MoveEffect::StatStage { stat: StatKind::Attack, .. } => {
+                let mut s = 0;
+                if self.ai_foe_stage(StatKind::Attack) != 6 {
+                    s -= 1;
+                    if hp <= 90 {
+                        s -= 1;
+                        // AI_CV_AttackDown2 (:1135-1138).
+                        if self.ai_foe_stage(StatKind::Attack) <= 3 && self.rng.next(256) >= 50 {
+                            s -= 2;
+                        }
+                    }
+                }
+                // AI_CV_AttackDown3 (:1140-1142).
+                if foe_hp <= 70 {
+                    s -= 2;
+                    // AI_CV_AttackDown4 (:1144-1150).
+                    if !self.player_is_physical_type(pokedex) && self.rng.next(256) >= 50 {
+                        s -= 2;
+                    }
+                }
+                s
+            }
+            // AI_CV_DefenseDown (:1165-1178) — LEER, TAIL_WHIP, SCREECH.
+            MoveEffect::StatStage { stat: StatKind::Defense, .. } => {
+                let mut s = 0;
+                if hp < 70 || self.ai_foe_stage(StatKind::Defense) <= 3 {
+                    if self.rng.next(256) >= 50 {
+                        s -= 2;
+                    }
+                }
+                if foe_hp <= 70 {
+                    s -= 2;
+                }
+                s
+            }
+            // AI_CV_SpeedDown (:1180-1196) — SCARY_FACE and the
+            // SPEED_DOWN_HIT riders (ICY_WIND/ROCK_TOMB/MUD_SHOT).
+            MoveEffect::StatStage { stat: StatKind::Speed, .. } => {
+                if !faster {
+                    -3
+                } else if self.rng.next(256) >= 70 {
+                    2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_SpAtkDown (:1198-1222). Note the vanilla bug: the first
+            // test reads the TARGET's Attack stage, not its Sp.Atk (:1199).
+            MoveEffect::StatStage { stat: StatKind::SpAtk, .. } => {
+                let mut s = 0;
+                if self.ai_foe_stage(StatKind::Attack) != 6 {
+                    s -= 1;
+                    if hp <= 90 {
+                        s -= 1;
+                        if self.ai_foe_stage(StatKind::SpAtk) <= 3 && self.rng.next(256) >= 50 {
+                            s -= 2;
+                        }
+                    }
+                }
+                if foe_hp <= 70 {
+                    s -= 2;
+                    if !self.player_is_special_type(pokedex) && self.rng.next(256) >= 50 {
+                        s -= 2;
+                    }
+                }
+                s
+            }
+            // AI_CV_SpDefDown (:1235-1248).
+            MoveEffect::StatStage { stat: StatKind::SpDef, .. } => {
+                let mut s = 0;
+                if hp < 70 || self.ai_foe_stage(StatKind::SpDef) <= 3 {
+                    if self.rng.next(256) >= 50 {
+                        s -= 2;
+                    }
+                }
+                if foe_hp <= 70 {
+                    s -= 2;
+                }
+                s
+            }
+            // AI_CV_AccuracyDown (:1250-1294) — SMOKESCREEN, SAND_ATTACK.
+            MoveEffect::StatStage { stat: StatKind::Accuracy, .. } => {
+                let mut s = 0;
+                // AI_CV_AccuracyDown2 (:1254-1256) only runs when the user is
+                // below 70% HP or the target is at or below 70% (the
+                // "target above 70%" arm jumps straight to AccuracyDown3
+                // without even drawing).
+                if (hp < 70 || foe_hp <= 70) && self.rng.next(256) >= 100 {
+                    s -= 1;
+                }
+                if !(self.ai_stage(StatKind::Accuracy) > 4 || self.rng.next(256) < 80) {
+                    s -= 2;
+                }
+                // AI_CV_AccuracyDown4-7 (:1263-1281): the +nudges only fire
+                // while the target carries the matching condition.
+                if self.player_toxic_turns > 0 && self.rng.next(256) >= 70 {
+                    s += 2;
+                }
+                if self.player_seeded && self.rng.next(256) >= 70 {
+                    s += 2;
+                }
+                if self.enemy_ingrain && self.rng.next(256) >= 128 {
+                    s += 1;
+                }
+                if self.player_cursed && self.rng.next(256) >= 70 {
+                    s += 2;
+                }
+                if hp > 70 {
+                    return s;
+                }
+                if self.ai_foe_stage(StatKind::Accuracy) == 6 {
+                    return s;
+                }
+                if hp < 40 || foe_hp < 40 {
+                    return s - 2;
+                }
+                if self.rng.next(256) < 70 {
+                    s
+                } else {
+                    s - 2
+                }
+            }
+            // AI_CV_EvasionDown (:1296-1309) — SWEET_SCENT.
+            MoveEffect::StatStage { stat: StatKind::Evasion, .. } => {
+                let mut s = 0;
+                if hp < 70 || self.ai_foe_stage(StatKind::Evasion) <= 3 {
+                    if self.rng.next(256) >= 50 {
+                        s -= 2;
+                    }
+                }
+                if foe_hp <= 70 {
+                    s -= 2;
+                }
+                s
+            }
+            // AI_CV_Poison (:1612-1620) — POISON_POWDER / POISON_GAS /
+            // SLUDGE-class riders stay off this arm (EFFECT_POISON only).
+            MoveEffect::InflictStatus(StatusCondition::Poison)
+                if mv.effect == "EFFECT_POISON" =>
+            {
+                if hp < 50 || foe_hp <= 50 { -1 } else { 0 }
+            }
+            // AI_CV_Toxic (:1428-1448): TOXIC and LEECH_SEED both land here
+            // (:679, :711).
+            MoveEffect::LeechSeed | MoveEffect::InflictStatus(StatusCondition::Poison) => {
+                let mut s = 0;
+                if self.enemy_has_attacking_moves(pokedex) {
+                    let to2 = hp > 50 || self.rng.next(256) < 50;
+                    if !to2 {
+                        s -= 3;
+                    }
+                    if foe_hp > 50 || self.rng.next(256) < 50 {
+                        // AI_CV_Toxic3
+                    } else {
+                        s -= 3;
+                    }
+                }
+                s + self.ai_cv_toxic_tail(pokedex)
+            }
+            // AI_CV_Paralyze (:1622-1633).
+            MoveEffect::InflictStatus(StatusCondition::Paralysis) => {
+                if faster {
+                    if self.rng.next(256) < 20 {
+                        0
+                    } else {
+                        3
+                    }
+                } else if hp > 70 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Confuse (:1557-1569), shared with AI_CV_Flatter
+            // (:1553-1555).
+            MoveEffect::InflictStatus(StatusCondition::Confusion(_)) | MoveEffect::Swagger => {
+                let mut s =
+                    if mv.effect == "EFFECT_FLATTER" && self.rng.next(256) >= 128 { 1 } else { 0 };
+                if foe_hp > 70 {
+                    return s;
+                }
+                if self.rng.next(256) < 128 {
+                    // AI_CV_Confuse2 (:1562-1566).
+                    if foe_hp > 50 {
+                        return s;
+                    }
+                    s -= 1;
+                    if foe_hp > 30 {
+                        return s;
+                    }
+                    return s - 1;
+                }
+                s -= 1;
+                if foe_hp > 50 {
+                    return s;
+                }
+                s -= 1;
+                if foe_hp > 30 {
+                    return s;
+                }
+                s - 1
+            }
+            // AI_CV_HealWeather (:1385-1393) → AI_CV_Heal (:1395-1426).
+            MoveEffect::WeatherHeal => {
+                if matches!(self.weather, 1 | 3 | 4) {
+                    -2
+                } else {
+                    self.ai_cv_heal(pokedex)
+                }
+            }
+            // AI_CV_Heal (:1395-1426) — RECOVER, SOFTBOILED, SWALLOW.
+            MoveEffect::HealHalf | MoveEffect::Swallow => self.ai_cv_heal(pokedex),
+            // AI_CV_Rest (:1476-1510).
+            MoveEffect::Rest => {
+                if !faster {
+                    if hp == 100 {
+                        -8
+                    } else if hp < 40 {
+                        self.ai_cv_rest6(pokedex)
+                    } else if hp > 50 {
+                        -3
+                    } else if self.rng.next(256) < 70 {
+                        self.ai_cv_rest6(pokedex)
+                    } else {
+                        -3
+                    }
+                } else if hp < 60 {
+                    self.ai_cv_rest6(pokedex)
+                } else if hp > 70 {
+                    -3
+                } else if self.rng.next(256) < 50 {
+                    self.ai_cv_rest6(pokedex)
+                } else {
+                    -3
+                }
+            }
+            // AI_CV_LightScreen (:1451-1463).
+            MoveEffect::Screen { special: true } => {
+                if hp < 50 || self.player_is_special_type(pokedex) {
+                    -2
+                } else if self.rng.next(256) < 50 {
+                    -2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Reflect (:1586-1598).
+            MoveEffect::Screen { special: false } => {
+                if hp < 50 || self.player_is_physical_type(pokedex) {
+                    -2
+                } else if self.rng.next(256) < 50 {
+                    -2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_OneHitKO (:1511-1512) is an empty script: no nudge.
+            MoveEffect::Ohko => 0,
+            // AI_CV_SuperFang (:1514-1519).
+            MoveEffect::HalfTargetHp => {
+                if foe_hp > 50 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Trap (:1521-1533) — WRAP/BIND and MEAN_LOOK.
+            MoveEffect::TrapHit { .. } | MoveEffect::MeanLook => {
+                let trapped = self.player_toxic_turns > 0
+                    || self.player_cursed
+                    || self.player_perish > 0
+                    || self.player_love > 0;
+                if trapped && self.rng.next(256) >= 128 {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Snore (:1894-1896).
+            MoveEffect::FlinchHit { .. } if mv.effect == "EFFECT_SNORE" => 2,
+            // AI_CV_HighCrit (:1535-1547): HIGH_CRITICAL / BLAZE_KICK /
+            // POISON_TAIL (the dispatch sends SKY_ATTACK to the charge-up
+            // arm instead, :707).
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. }
+                if matches!(
+                    mv.effect.as_str(),
+                    "EFFECT_HIGH_CRITICAL" | "EFFECT_BLAZE_KICK" | "EFFECT_POISON_TAIL"
+                ) =>
+            {
+                if matches!(eff, 5 | 2) {
+                    0
+                } else if matches!(eff, 20 | 40) {
+                    if self.rng.next(256) >= 128 {
+                        1
+                    } else {
+                        0
+                    }
+                } else if self.rng.next(256) >= 128 {
+                    0
+                } else if self.rng.next(256) >= 128 {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_HealBell (:1956-1962).
+            MoveEffect::HealBell => {
+                let party_status = self.party.iter().skip(1).any(|m| m.status.is_some());
+                if !matches!(self.player_status, StatusCondition::None) || party_status {
+                    0
+                } else {
+                    -5
+                }
+            }
+            // AI_CV_Disable (:1710-1723).
+            MoveEffect::Disable => {
+                if faster {
+                    0
+                } else if self.player_last_move_power(pokedex) > 0 {
+                    1
+                } else if self.rng.next(256) < 100 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Recharge (:1694-1708).
+            MoveEffect::Recharge => {
+                if matches!(eff, 2 | 5) {
+                    -1
+                } else if !faster {
+                    if hp < 60 {
+                        -1
+                    } else {
+                        0
+                    }
+                } else if hp > 40 {
+                    -1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_PainSplit (:1876-1892).
+            MoveEffect::PainSplit => {
+                if foe_hp < 80 {
+                    -1
+                } else if !faster {
+                    if hp > 40 {
+                        -1
+                    } else {
+                        1
+                    }
+                } else if hp > 60 {
+                    -1
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Substitute (:1648-1692).
+            MoveEffect::Substitute => {
+                if hp > 90 {
+                    self.ai_cv_sub4(pokedex, 0)
+                } else if hp > 70 {
+                    self.ai_cv_sub3(pokedex, 0)
+                } else if hp > 50 {
+                    self.ai_cv_sub2(pokedex, 0)
+                } else if self.rng.next(256) < 100 {
+                    self.ai_cv_sub2(pokedex, 0)
+                } else {
+                    self.ai_cv_sub2(pokedex, -1)
+                }
+            }
+            _ => 0,
+        }
+    }
+
+    /// AI_CV_DefenseUp4 (:942-950).
+    fn ai_defense_up4(&mut self, pokedex: &Pokedex, s: i32) -> i32 {
+        let power = self.player_last_move_power(pokedex);
+        let physical = power > 0
+            && self.player_last_move_data(pokedex).is_some_and(|m| is_physical(m));
+        if !physical && self.rng.next(256) >= 60 {
+            s
+        } else {
+            s - 2
+        }
+    }
+
+    /// AI_CV_SpDefUp4 (:1022-1030).
+    fn ai_spdef_up4(&mut self, pokedex: &Pokedex, s: i32) -> i32 {
+        let power = self.player_last_move_power(pokedex);
+        let special = power > 0
+            && self.player_last_move_data(pokedex).is_some_and(|m| !is_physical(m));
+        if !special && self.rng.next(256) >= 60 {
+            s
+        } else {
+            s - 2
+        }
+    }
+
+    /// AI_CV_Toxic3/4 (:1439-1446): +2 (60%) when the user also carries a
+    /// Sp.Def-up move or PROTECT.
+    fn ai_cv_toxic_tail(&mut self, pokedex: &Pokedex) -> i32 {
+        let setup = self.enemy_has_effect(pokedex, "EFFECT_SPECIAL_DEFENSE_UP")
+            || self.enemy_has_effect(pokedex, "EFFECT_PROTECT");
+        if setup && self.rng.next(256) >= 60 {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// AI_CV_Heal (:1395-1426) over AI_CV_Heal5/6.
+    fn ai_cv_heal(&mut self, pokedex: &Pokedex) -> i32 {
+        let hp = self.ai_hp_pct(false);
+        if hp == 100 {
+            return -3; // AI_CV_Heal3
+        }
+        if !self.ai_target_faster() {
+            return -8;
+        }
+        if hp >= 70 && self.rng.next(256) >= 30 {
+            return -3; // AI_CV_Heal4
+        }
+        // AI_CV_Heal5 (:1417-1423).
+        let snatch = self.player_used_effect(pokedex, "EFFECT_SNATCH");
+        if snatch && self.rng.next(256) < 100 {
+            return 0;
+        }
+        if self.rng.next(256) < 20 {
+            0
+        } else {
+            2
+        }
+    }
+
+    /// AI_CV_Rest6/7 (:1500-1506).
+    fn ai_cv_rest6(&mut self, pokedex: &Pokedex) -> i32 {
+        let snatch = self.player_used_effect(pokedex, "EFFECT_SNATCH");
+        if snatch && self.rng.next(256) < 50 {
+            return 0;
+        }
+        if self.rng.next(256) < 10 {
+            0
+        } else {
+            3
+        }
+    }
+
+    /// AI_CV_Substitute2 (:1655-1657).
+    fn ai_cv_sub2(&mut self, pokedex: &Pokedex, s: i32) -> i32 {
+        if self.rng.next(256) < 100 {
+            self.ai_cv_sub3(pokedex, s)
+        } else {
+            self.ai_cv_sub3(pokedex, s - 1)
+        }
+    }
+
+    /// AI_CV_Substitute3 (:1659-1661).
+    fn ai_cv_sub3(&mut self, pokedex: &Pokedex, s: i32) -> i32 {
+        if self.rng.next(256) < 100 {
+            self.ai_cv_sub4(pokedex, s)
+        } else {
+            self.ai_cv_sub4(pokedex, s - 1)
+        }
+    }
+
+    /// AI_CV_Substitute4-8 (:1663-1689): the doll is worth +1 (at 61%) when
+    /// the target's last move was a status the target does not carry yet.
+    fn ai_cv_sub4(&mut self, pokedex: &Pokedex, s: i32) -> i32 {
+        if self.ai_target_faster() {
+            return s;
+        }
+        let Some(last) = self.player_last_move_data(pokedex).map(|m| m.effect.clone()) else {
+            return s;
+        };
+        let s = match last.as_str() {
+            "EFFECT_SLEEP" | "EFFECT_TOXIC" | "EFFECT_POISON" | "EFFECT_PARALYZE"
+            | "EFFECT_WILL_O_WISP" => {
+                if !matches!(self.player_status, StatusCondition::None) {
+                    return s;
+                }
+                s
+            }
+            "EFFECT_CONFUSE" => {
+                if matches!(self.player_status, StatusCondition::Confusion(_)) {
+                    return s;
+                }
+                s
+            }
+            "EFFECT_LEECH_SEED" => {
+                if self.player_seeded {
+                    return s;
+                }
+                s
+            }
+            _ => return s,
+        };
+        if self.rng.next(256) < 100 {
+            s
+        } else {
+            s + 1
+        }
+    }
+
+    /// `get_last_used_move AI_TARGET` + `get_move_power_from_result`.
+    fn player_last_move_power(&self, pokedex: &Pokedex) -> u8 {
+        self.player_last_move_data(pokedex).map(|m| m.power).unwrap_or(0)
+    }
+
+    /// The target's own type list intersects the script's physical list
+    /// (AI_CV_AttackDown's `PhysicalTypeList`, :1156-1163).
+    fn player_is_physical_type(&self, pokedex: &Pokedex) -> bool {
+        self.player.type_ids.iter().any(|t| {
+            pokedex.type_name(*t).is_some_and(is_physical_type)
+        })
+    }
+
+    /// ... and the script's special list (AI_CV_LightScreen, :1465-1474).
+    fn player_is_special_type(&self, pokedex: &Pokedex) -> bool {
+        self.player.type_ids.iter().any(|t| {
+            pokedex.type_name(*t).is_some_and(|n| {
+                matches!(
+                    n,
+                    "TYPE_FIRE"
+                        | "TYPE_WATER"
+                        | "TYPE_GRASS"
+                        | "TYPE_ELECTRIC"
+                        | "TYPE_PSYCHIC"
+                        | "TYPE_ICE"
+                        | "TYPE_DRAGON"
+                        | "TYPE_DARK"
+                )
+            })
+        })
+    }
+
+    /// Trainer AI: `BattleAI_ChooseMoveOrAction` (src/battle_ai_script_commands
+    /// .c:363-409). Every legal move starts at the flat 100 the decomp seeds
+    /// (:298-300); the trainer's flags then run the matching AI scripts — logic
+    /// id 0/1/2 of `gBattleAI_ScriptsTable` (data/battle_ai_scripts.s:19-21) =
+    /// CheckBadMove / CheckViability / TryToFaint — each of which adds its own
+    /// Score_MinusX/Score_PlusX nudge (`Cmd_score`, :525-533, clamps at 0 after
+    /// every step), and one of the best-scoring moves is drawn at random
+    /// (:389-408). FRLG trainers only ever carry the low three bits (657 of 742
+    /// rows = CHECK_BAD_MOVE alone, the other 85 = those three), so the other
+    /// six scripts are moot for this game.
     pub fn pick_enemy_move(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> String {
+        let scored = self.ai_score_moves(pokedex, chart);
+        if scored.is_empty() || self.enemy.moves.iter().all(|(_, pp)| *pp == 0) {
+            // AreAllMovesUnusable: nothing to consider.
+            return "STRUGGLE".into();
+        }
+        // :389-408 — collect every best-scoring move and draw one.
+        let top = scored.iter().map(|(_, s)| *s).max().unwrap_or(0);
+        let winners: Vec<&str> =
+            scored.iter().filter(|(_, s)| *s == top).map(|(n, _)| n.as_str()).collect();
+        winners[self.rng.next(winners.len() as u32) as usize].to_string()
+    }
+
+    /// Test/debug: seed the AI's picture of the player's last move
+    /// (`gLastMoves`, which the switch chains and several CV scripts read).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn debug_set_player_last_move(&mut self, name: &str) {
+        self.player_last_move = Some(name.to_string());
+    }
+
+    /// The per-slot scores `pick_enemy_move` draws from — the AI's whole
+    /// opinion of the moveset. Exposed for the tests that pin individual
+    /// script penalties (the pick itself is random among the best).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn debug_ai_scores(
+        &mut self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+    ) -> Vec<(String, i32)> {
+        self.ai_score_moves(pokedex, chart)
+    }
+
+    /// `GetAiScriptPointer` + `BattleAI_ChooseMoveOrAction`'s scoring pass
+    /// (battle_ai_script_commands.c:296-381).
+    fn ai_score_moves(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Vec<(String, i32)> {
         let check_bad_move = self.ai_flags & 1 != 0;
         let check_viability = self.ai_flags & 2 != 0;
         let try_to_faint = self.ai_flags & 4 != 0;
+        // `RecordLastUsedMoveByTarget` (:458-470) feeds the per-side used-move
+        // history the `if_has_move_with_effect AI_TARGET` tests read.
+        if let Some(last) = self.player_last_move.clone() {
+            if self.player_used_moves.len() < 8 {
+                self.player_used_moves.push(last);
+            }
+        }
         let moves = self.enemy.moves.clone();
+        // simulatedRNG[] (:305-311): one 85..100% roll per move slot.
         let rolls = self.ai_damage_rolls(moves.len());
-        let mut scored: Vec<(String, f64)> = Vec::new();
+        let mut scored: Vec<(String, i32)> = Vec::new();
         for (i, (name, pp)) in moves.iter().enumerate() {
             let Some(mv) = pokedex.move_(name) else { continue };
-            if self.ai_move_limited(name, *pp, mv) {
-                continue;
-            }
-            if check_bad_move && self.ai_check_bad_move(pokedex, chart, mv) {
-                continue;
-            }
-            let roll = rolls[i];
-            let eff_mul = |eff: u16| match eff {
-                0 => 0.0,
-                5 => 0.5,
-                20 => 2.0,
-                _ => 1.0,
-            };
-            let damage_score = |mv: &firered_data::MoveData| -> f64 {
-                let power = mv.power.max(1) as f64;
-                let acc = mv.accuracy.max(1) as f64 / 100.0;
-                let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
-                power * acc * eff_mul(eff) * roll
-            };
-            let mut score = match move_effect(mv) {
-                MoveEffect::Hit => damage_score(mv),
-                MoveEffect::StatusHit { chance, .. } => damage_score(mv) + (chance as f64) * 0.3,
-                MoveEffect::StatDownHit { .. } => damage_score(mv) + 15.0,
-                MoveEffect::StatStage { .. } => 25.0,
-                MoveEffect::FocusEnergy => 20.0,
-                MoveEffect::InflictStatus(_) => 35.0,
-                MoveEffect::LeechSeed => 30.0,
-                MoveEffect::FlinchHit { chance } => damage_score(mv) + (chance as f64) * 0.5,
-                MoveEffect::Protect => 28.0,
-                MoveEffect::HealHalf => 25.0,
-                MoveEffect::Rest => 24.0,
-                MoveEffect::HealBell => 22.0,
-                MoveEffect::FixedDamage(v) => v as f64,
-                MoveEffect::LevelDamage => 30.0,
-                MoveEffect::HalfTargetHp => damage_score(mv) + 10.0,
-                MoveEffect::SetWeather(_) => 20.0,
-                MoveEffect::SolarBeam => damage_score(mv),
-                MoveEffect::WeatherHeal => 24.0,
-                MoveEffect::Swagger => 30.0,
-                MoveEffect::Attract => 28.0,
-                MoveEffect::StatUpHit { .. } | MoveEffect::AllStatUpHit => damage_score(mv) + 12.0,
-                MoveEffect::Explosion => damage_score(mv),
-                MoveEffect::Rollout => damage_score(mv),
-                MoveEffect::HpScaled => damage_score(mv),
-                MoveEffect::MeanLook => 30.0,
-                MoveEffect::Foresight => 24.0,
-                MoveEffect::FutureSight => 30.0,
-                MoveEffect::Counter => 28.0,
-                MoveEffect::MirrorCoat => 28.0,
-                MoveEffect::Bide => 26.0,
-                MoveEffect::Substitute => 30.0,
-                MoveEffect::Recharge => 26.0,
-                MoveEffect::TrapHit { chance } => damage_score(mv) + (chance as f64) * 0.2,
-                MoveEffect::Rampage => 27.0,
-                MoveEffect::Ohko => damage_score(mv) + 20.0,
-                MoveEffect::SemiInvul => 26.0,
-                MoveEffect::Endure => 26.0,
-                // Recoil costs 1/4 of the dealt damage; absorb heals half —
-                // both approximate to the raw damage score. Self-lowering
-                // hits (OVERHEAT/SUPERPOWER) are rated like plain hits.
-                MoveEffect::Recoil | MoveEffect::Absorb => damage_score(mv),
-                MoveEffect::SelfSpAtkDown2 | MoveEffect::SelfAtkDefDown => damage_score(mv),
-                MoveEffect::RecoilIfMiss => damage_score(mv),
-                MoveEffect::Splash => 0.0,
-                MoveEffect::BellyDrum => 18.0,
-                MoveEffect::PainSplit => 22.0,
-                MoveEffect::Spite => 8.0,
-                MoveEffect::LockOn => 20.0,
-                // FLAIL/REVERSAL: data power is 1; score it as ~60 power.
-                MoveEffect::Flail => damage_score(mv) + 59.0,
-                // LOW_KICK / RETURN / FRUSTRATION: score the real dynamic
-                // power against the actual target / actual friendship.
-                MoveEffect::LowKick => {
-                    let w = firered_data::pokedex_entries::DexEntries::load()
-                        .get(&self.player.species)
-                        .map(|e| e.weight)
-                        .unwrap_or(0);
-                    let mut mv2 = mv.clone();
-                    mv2.power = firered_data::battle::low_kick_power(w) as u8;
-                    damage_score(&mv2)
+            // CheckMoveLimitations (:302-311) zeroes the slot; the scripts
+            // still run on it (only a no-PP slot is skipped entirely, :422-425),
+            // so a masked move can pick up a bonus and come back.
+            let mut score = if self.ai_move_limited(name, *pp, mv) { 0 } else { 100 };
+            if *pp != 0 {
+                if check_bad_move {
+                    score = (score + self.ai_check_bad_move_penalty(pokedex, chart, mv)).max(0);
                 }
-                MoveEffect::FriendshipPower { frustration } => {
-                    let f = if frustration {
-                        255 - self.enemy.friendship
-                    } else {
-                        self.enemy.friendship
-                    };
-                    let mut mv2 = mv.clone();
-                    mv2.power =
-                        firered_data::battle::friendship_damage_power(f, false) as u8;
-                    damage_score(&mv2)
+                if check_viability {
+                    score =
+                        (score + self.ai_check_viability_penalty(pokedex, chart, mv)).max(0);
                 }
-                MoveEffect::Mimic => 24.0,
-                MoveEffect::RapidSpin => damage_score(mv) + 8.0,
-                MoveEffect::Mist => 18.0,
-                MoveEffect::Safeguard => 20.0,
-                MoveEffect::Taunt => 18.0,
-                MoveEffect::FuryCutter => damage_score(mv) + 5.0,
-                MoveEffect::Magnitude => damage_score(mv) + 25.0,
-                MoveEffect::Psywave => damage_score(mv) + 20.0,
-                MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } => {
-                    damage_score(mv) + 8.0
-                }
-                MoveEffect::Transform => 10.0,
-                MoveEffect::Conversion2 => 6.0,
-                MoveEffect::Camouflage => 6.0,
-                MoveEffect::Yawn => 26.0,
-                MoveEffect::Memento => 8.0,
-                MoveEffect::Stockpile => 12.0,
-                MoveEffect::FocusPunch => damage_score(mv) + 12.0,
-                MoveEffect::Recycle => 8.0,
-                MoveEffect::MultiBoost { .. } => 24.0,
-                MoveEffect::Thief => damage_score(mv) + 10.0,
-                MoveEffect::Present => damage_score(mv) + 4.0,
-                MoveEffect::Screen { .. } => 20.0,
-                MoveEffect::Disable => 18.0,
-                MoveEffect::Torment => 16.0,
-                MoveEffect::Curse => 20.0,
-                MoveEffect::Roar => 14.0,
-                MoveEffect::SkillSwap => 14.0,
-                MoveEffect::Metronome => damage_score(mv) + 10.0,
-                MoveEffect::Charge => 18.0,
-                MoveEffect::Refresh => 20.0,
-                MoveEffect::PerishSong => 24.0,
-                MoveEffect::Uproar => damage_score(mv) + 12.0,
-                MoveEffect::Trick => 14.0,
-                MoveEffect::Spikes => 18.0,
-                MoveEffect::MultiDrop { .. } => 18.0,
-                MoveEffect::WeatherBall => damage_score(mv) + 8.0,
-                MoveEffect::Snatch => 12.0,
-                MoveEffect::ChargeUp => damage_score(mv) + 6.0,
-                MoveEffect::BatonPass => 24.0,
-                MoveEffect::Imprison => 16.0,
-                MoveEffect::MirrorMove => 18.0,
-                MoveEffect::Conversion => 12.0,
-                MoveEffect::Sport { .. } => 14.0,
-                MoveEffect::BeatUp => damage_score(mv) + 20.0,
-                MoveEffect::BrickBreak => damage_score(mv) + 10.0,
-                MoveEffect::MagicCoat => 12.0,
-                MoveEffect::PayDay => damage_score(mv) + 3.0,
-                MoveEffect::HiddenPower => damage_score(mv) + 20.0,
-                MoveEffect::Rage => damage_score(mv) + 14.0,
-                MoveEffect::Ingrain => 16.0,
-                MoveEffect::SleepTalk => damage_score(mv) + 10.0,
-                MoveEffect::Revenge => damage_score(mv) + 12.0,
-                MoveEffect::FakeOut => damage_score(mv) + 10.0,
-                MoveEffect::RolePlay => 14.0,
-                MoveEffect::Wish => 22.0,
-                MoveEffect::Encore => 22.0,
-                MoveEffect::Nightmare => 22.0,
-                MoveEffect::Teleport => 12.0,
-                MoveEffect::KnockOff => damage_score(mv) + 10.0,
-                MoveEffect::Endeavor => 20.0,
-                MoveEffect::Haze => 18.0,
-                MoveEffect::PsychUp => 16.0,
-                MoveEffect::Grudge => 10.0,
-                MoveEffect::DestinyBond => 14.0,
-                MoveEffect::SpitUp => damage_score(mv) + 14.0,
-                MoveEffect::Swallow => 20.0,
-            };
-            // TRY_TO_FAINT (AI_TryToFaint, data/battle_ai_scripts.s:2767-2789
-            // over Cmd_if_can_faint, battle_ai_script_commands.c:1475-1507):
-            // a damaging move that KOs the target gets a decisive bonus. The
-            // script sends the self-KO moves straight past it (,2781: on
-            // EFFECT_EXPLOSION the bonus chain ends without a score), and the
-            // KO test runs on the same 85..100% damage roll as every other
-            // estimate (:310, :1500-1503). A priority strike is worth more
-            // still (2780-2786).
-            if try_to_faint && mv.power >= 2 && !matches!(move_effect(mv), MoveEffect::Explosion) {
-                let target = badge_boosted(&self.player, true, self.badges);
-                let (dmg, eff) = calc_damage_ctx(
-                    pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
-                    &target, &self.player_stages, mv,
-                );
-                if eff > 0 && (dmg as f64 * roll).max(1.0) >= self.player.hp as f64 {
-                    score += if mv.priority > 0 { 600.0 } else { 500.0 };
-                }
-            }
-            // CHECK_VIABILITY: prefer hitting the player's weaker defense
-            // and punish low-HP targets with high-power moves (the decomp
-            // viability compares damage with GetTotalDamage).
-            if check_viability {
-                let physical = is_physical(mv);
-                let def = if physical { self.player.defense } else { self.player.sp_def };
-                let atk = if physical { self.enemy.attack } else { self.enemy.sp_atk };
-                score = score * ((atk.max(1) as f64) / (atk.max(1) as f64 + def.max(1) as f64) * 2.0);
-                if self.player.hp as f64 * 2.0 <= self.player.max_hp as f64 {
-                    score += damage_score(mv) * 0.3; // finish-the-weak bias
-                }
-                // The CV scripts' two HP-threshold rules
-                // (data/battle_ai_scripts.s:653-776): AI_CV_Heal / AI_CV_Rest
-                // (:1395-1426, :1476-1510) discount a heal at full or high HP
-                // ("if_hp_equal AI_USER, 100, score -8" / "... more than 80,
-                // score -3"), AI_CV_SelfKO (:802-831) discounts blowing
-                // yourself up while healthy. The script's small ±1..3 sit on
-                // the decomp's flat 100 base; the score scale here is the
-                // damage heuristic, so the same verdicts are applied as
-                // factors rather than added points.
-                let hp_pct = 100 * self.enemy.hp as u32 / self.enemy.max_hp.max(1) as u32;
-                match move_effect(mv) {
-                    MoveEffect::HealHalf
-                    | MoveEffect::Rest
-                    | MoveEffect::WeatherHeal
-                    | MoveEffect::Swallow => {
-                        if hp_pct >= 100 {
-                            continue;
-                        }
-                        if hp_pct > 70 {
-                            score *= 0.4;
-                        }
-                    }
-                    MoveEffect::Explosion => {
-                        if hp_pct > 70 {
-                            score *= 0.5;
-                        } else if hp_pct <= 30 {
-                            score *= 1.3;
-                        }
-                    }
-                    _ => {}
+                if try_to_faint {
+                    score = (score
+                        + self.ai_try_to_faint(pokedex, chart, mv, rolls[i], &rolls))
+                        .max(0);
                 }
             }
             scored.push((name.clone(), score));
         }
-        if scored.is_empty() {
-            // Nothing usable left: STRUGGLE (AreAllMovesUnusable) — never a
-            // 0-PP move.
-            if self.enemy.moves.iter().all(|(_, pp)| *pp == 0) {
-                return "STRUGGLE".into();
+        scored
+    }
+
+    /// `Cmd_if_can_faint` (battle_ai_script_commands.c:1475-1507): a damaging
+    /// move whose `simulatedRNG`-scaled estimate reaches the target's HP.
+    /// Immune hits land on the decomp's "always at least 1" clamp.
+    fn ai_can_faint(
+        &self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+        mv: &firered_data::MoveData,
+        roll: f64,
+    ) -> bool {
+        mv.power >= 2 && self.ai_move_damage(pokedex, chart, mv, roll) >= self.player.hp as f64
+    }
+
+    /// AI_TryToFaint (data/battle_ai_scripts.s:2767-2789) over
+    /// `Cmd_if_can_faint` and `Cmd_get_how_powerful_move_is`.
+    fn ai_try_to_faint(
+        &self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+        mv: &firered_data::MoveData,
+        roll: f64,
+        rolls: &[f64],
+    ) -> i32 {
+        if self.ai_can_faint(pokedex, chart, mv, roll) {
+            // :2781 — the self-KO moves leave the bonus chain with no score at
+            // all ("if_effect EFFECT_EXPLOSION, AI_TryToFaint_End").
+            if matches!(move_effect(mv), MoveEffect::Explosion) {
+                return 0;
             }
-            return self
-                .enemy
-                .moves
-                .first()
-                .map(|(n, _)| n.clone())
-                .unwrap_or_else(|| "TACKLE".into());
+            // :2780-2786 — a priority strike banks +2 and then +4.
+            if mv.priority > 0 {
+                6
+            } else {
+                4
+            }
+        } else if !self.ai_most_powerful(pokedex, chart, mv, roll, rolls) {
+            -1 // :2769-2770
+        } else {
+            0
         }
-        // BattleAI_ChooseMoveOrAction (:389-408): every best-scoring move is
-        // collected and one is drawn at random ("break any ties that exist").
-        let top = scored.iter().fold(f64::MIN, |m, (_, s)| m.max(*s));
-        let winners: Vec<&str> =
-            scored.iter().filter(|(_, s)| *s == top).map(|(n, _)| n.as_str()).collect();
-        let pick = winners[self.rng.next(winners.len() as u32) as usize].to_string();
-        pick
     }
 
     /// ShouldUseItem (battle_ai_switch_items.c:562): the trainer drinks a
@@ -2981,58 +3833,276 @@ impl Battle {
         Some(Step::ShowText(step))
     }
 
-    /// ShouldSwitch (battle_ai_switch_items.c:302, simplified): in trainer
-    /// battles with CHECK_VIABILITY, if the active mon's best move is not
-    /// very effective (or ineffective) against the player while a benched
-    /// mon has a super-effective one, swap it with a queue mon — consuming
-    /// the turn ("X, switch out! Come back!" / "Go! Y!").
+    /// `AI_TrySwitchOrUseItem` (battle_ai_switch_items.c:358-400): a trainer
+    /// mon may spend the turn switching instead of attacking. `ShouldSwitch`
+    /// (:302-356) decides, `GetMostSuitableMonToSwitchInto` (:428-544) picks
+    /// who comes in. The returning index is a slot of the bench
+    /// (`enemy_queue`), i.e. the port's gEnemyParty minus the active mon.
     fn try_enemy_switch(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<Step> {
-        if !self.is_trainer
-            || self.ai_flags & 2 == 0
-            || self.enemy_queue.is_empty()
-            || self.enemy.hp == 0
-            || self.enemy_trapped > 0
-        {
+        if !self.is_trainer || self.enemy.hp == 0 {
             return None;
         }
-        let best_eff = self
-            .enemy
-            .moves
-            .iter()
-            .filter(|(_, pp)| *pp > 0)
-            .filter_map(|(n, _)| pokedex.move_(n))
-            .map(|mv| chart.effectiveness(pokedex, mv.type_id, &self.player))
-            .max()
-            .unwrap_or(10);
-        if best_eff > 5 {
-            return None; // current mon has a workable move
-        }
-        let mut best = None;
-        let mut best_eff2 = 10;
-        for (i, m) in self.enemy_queue.iter().enumerate() {
-            for (n, _) in &m.moves {
-                let Some(mv) = pokedex.move_(n) else { continue };
-                let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
-                if eff > best_eff2 {
-                    best_eff2 = eff;
-                    best = Some(i);
-                }
-            }
-        }
-        let i = best?;
-        if best_eff2 <= 10 {
-            return None;
-        }
-        let incoming = self.enemy_queue.remove(i);
+        let slot = self.ai_should_switch(pokedex, chart)?;
+        let incoming = self.enemy_queue.remove(slot);
         let outgoing = std::mem::replace(&mut self.enemy, incoming);
         self.enemy_queue.push(outgoing);
         self.enemy_transformed = false;
         self.enemy_stages = StatStages::default();
         self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
+        self.enemy_perish = 0;
+        self.enemy_ingrain = false;
+        self.enemy_seeded = false;
         Some(Step::ShowText(format!(
             "{}, switch out! Come back!\nGo, {}!",
             self.trainer_name, self.enemy.display_name()
         )))
+    }
+
+    /// `ShouldSwitch` (battle_ai_switch_items.c:302-356): the five triggering
+    /// chains in the script's order, wrapped in the trap/root gate and the
+    /// "I still have a super-effective move / my stats are up" vetoes.
+    fn ai_should_switch(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
+        // :307-318 — wrapped, escape-prevented, rooted, or pinned by the
+        // other side's SHADOW_TAG / ARENA_TRAP (MAGNET_PULL's steel check is
+        // skipped: this port has no MAGNET_PULL field effect).
+        if self.enemy_trapped > 0
+            || self.enemy_locked
+            || self.enemy_ingrain
+            || matches!(
+                self.player.ability.as_deref(),
+                Some("SHADOW_TAG") | Some("ARENA_TRAP")
+            )
+        {
+            return None;
+        }
+        if self.enemy_queue.is_empty() {
+            return None; // :330-336
+        }
+        // ShouldSwitchIfPerishSong (:17-30): the countdown's last turn.
+        if self.enemy_perish == 1 {
+            return self.ai_best_switch_in(pokedex, chart);
+        }
+        // ShouldSwitchIfWonderGuard (:32-80).
+        if self.player.ability.as_deref() == Some("WONDER_GUARD") {
+            if !self.ai_has_se_move(pokedex, chart, true) {
+                let bench = self.enemy_queue.clone();
+                for (i, m) in bench.iter().enumerate() {
+                    if self.ai_mon_has_se_move(pokedex, chart, m) && self.rng.next(3) < 2 {
+                        return Some(i);
+                    }
+                }
+            }
+        }
+        // FindMonThatAbsorbsOpponentsMove (:82-144).
+        if let Some(slot) = self.ai_switch_to_absorber(pokedex, chart) {
+            return Some(slot);
+        }
+        // ShouldSwitchIfNaturalCure (:146-174).
+        if let Some(slot) = self.ai_switch_if_natural_cure(pokedex, chart) {
+            return Some(slot);
+        }
+        // :348-350 — a super-effective move in hand (or a raised stat line)
+        // keeps the mon in.
+        if self.ai_has_se_move(pokedex, chart, false) || self.ai_stats_raised() {
+            return None;
+        }
+        // FindMonWithFlagsAndSuperEffective (:236-300): the player's last
+        // landed move is one this bench mon shrugs off.
+        if let Some(slot) = self.ai_switch_on_last_move(pokedex, chart, 0, 2) {
+            return Some(slot);
+        }
+        if let Some(slot) = self.ai_switch_on_last_move(pokedex, chart, 5, 3) {
+            return Some(slot);
+        }
+        None
+    }
+
+    /// `HasSuperEffectiveMoveAgainstOpponents` (:176-221) for the active mon.
+    /// `no_rng` is the TRUE call from FindMonThatAbsorbsOpponentsMove.
+    fn ai_has_se_move(&mut self, pokedex: &Pokedex, chart: &TypeChart, no_rng: bool) -> bool {
+        let moves = self.enemy.moves.clone();
+        for (name, pp) in moves {
+            if pp == 0 {
+                continue;
+            }
+            let Some(mv) = pokedex.move_(&name) else { continue };
+            if matches!(chart.effectiveness(pokedex, mv.type_id, &self.player), 20 | 40)
+                && (no_rng || self.rng.next(10) != 0)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Is one of this mon's moves super effective against the player's active?
+    fn ai_mon_has_se_move(&self, pokedex: &Pokedex, chart: &TypeChart, mon: &Mon) -> bool {
+        mon.moves.iter().any(|(n, _)| {
+            pokedex
+                .move_(n)
+                .is_some_and(|mv| matches!(chart.effectiveness(pokedex, mv.type_id, &self.player), 20 | 40))
+        })
+    }
+
+    /// `AreStatsRaised` (:223-234): more than three stages above neutral, the
+    /// decomp's stages being 0..12 with 6 neutral.
+    fn ai_stats_raised(&self) -> bool {
+        (0..7)
+            .map(|k| stage_of(&self.enemy_stages, stat_kind(k)) as i32)
+            .filter(|s| *s > 0)
+            .sum::<i32>()
+            > 3
+    }
+
+    /// `FindMonThatAbsorbsOpponentsMove` (:82-144): the player's last landed
+    /// move is Fire/Water/Electric and a bench mon absorbs that type.
+    fn ai_switch_to_absorber(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
+        // :88-89 — with a super-effective move in hand this is a 1-in-3 shot.
+        if self.ai_has_se_move(pokedex, chart, true) && self.rng.next(3) != 0 {
+            return None;
+        }
+        let Some(mv) = self.player_last_move_data(pokedex) else { return None };
+        if mv.power == 0 {
+            return None;
+        }
+        let ability = match mv.move_type.as_str() {
+            "TYPE_FIRE" => "FLASH_FIRE",
+            "TYPE_WATER" => "WATER_ABSORB",
+            "TYPE_ELECTRIC" => "VOLT_ABSORB",
+            _ => return None,
+        };
+        if self.enemy.ability.as_deref() == Some(ability) {
+            return None;
+        }
+        let bench = self.enemy_queue.clone();
+        for (i, m) in bench.iter().enumerate() {
+            if m.ability.as_deref() == Some(ability) && self.rng.next(2) == 1 {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// `ShouldSwitchIfNaturalCure` (:146-174).
+    fn ai_switch_if_natural_cure(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
+        if !matches!(self.enemy_status, StatusCondition::Sleep(_))
+            || self.enemy.ability.as_deref() != Some("NATURAL_CURE")
+            || self.enemy.hp < self.enemy.max_hp / 2
+        {
+            return None;
+        }
+        // :152-163 — the "nothing worth staying for" draws.
+        match self.player_last_move_data(pokedex) {
+            None => {
+                if self.rng.next(2) == 1 {
+                    return self.ai_best_switch_in(pokedex, chart);
+                }
+            }
+            Some(mv) if mv.power == 0 => {
+                if self.rng.next(2) == 1 {
+                    return self.ai_best_switch_in(pokedex, chart);
+                }
+            }
+            _ => {}
+        }
+        if let Some(slot) = self.ai_switch_on_last_move(pokedex, chart, 0, 1) {
+            return Some(slot);
+        }
+        if let Some(slot) = self.ai_switch_on_last_move(pokedex, chart, 5, 1) {
+            return Some(slot);
+        }
+        if self.rng.next(2) == 1 {
+            return self.ai_best_switch_in(pokedex, chart);
+        }
+        None
+    }
+
+    /// `FindMonWithFlagsAndSuperEffective` (:236-300): look for a bench mon
+    /// the player's last landed move can't hurt (`flags` = 0 for "doesn't
+    /// affect", 5 for "not very effective") that can hit back super
+    /// effectively — one draw of `Random() % modulo` per candidate move.
+    fn ai_switch_on_last_move(
+        &mut self,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+        flags: u16,
+        modulo: u32,
+    ) -> Option<usize> {
+        let Some(last) = self.player_last_move_data(pokedex) else { return None };
+        if last.power == 0 {
+            return None;
+        }
+        let type_id = last.type_id;
+        let bench = self.enemy_queue.clone();
+        for (i, m) in bench.iter().enumerate() {
+            if chart.effectiveness(pokedex, type_id, m) != flags {
+                continue;
+            }
+            for (n, _) in &m.moves {
+                let Some(mv) = pokedex.move_(n) else { continue };
+                let se = matches!(chart.effectiveness(pokedex, mv.type_id, &self.player), 20 | 40);
+                if se && self.rng.next(modulo) == 0 {
+                    return Some(i);
+                }
+            }
+        }
+        None
+    }
+
+    /// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544):
+    /// first by defensive typing (the player's types against each candidate),
+    /// requiring a super-effective move in return, then by raw damage.
+    fn ai_best_switch_in(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
+        let bench = self.enemy_queue.clone();
+        if bench.is_empty() {
+            return None;
+        }
+        let mut invalid = vec![false; bench.len()];
+        loop {
+            let mut best: Option<usize> = None;
+            let mut best_dmg = 0u32;
+            for (i, m) in bench.iter().enumerate() {
+                if invalid[i] {
+                    continue;
+                }
+                // ModulateByTypeEffectiveness (:404-427): the player's own two
+                // types, multiplied into a 10 base in integer steps.
+                let mut type_dmg = 10u32;
+                for t in &self.player.type_ids {
+                    type_dmg = type_dmg * chart.effectiveness(pokedex, *t, m) as u32 / 10;
+                }
+                if best_dmg < type_dmg {
+                    best_dmg = type_dmg;
+                    best = Some(i);
+                }
+            }
+            let Some(i) = best else { break };
+            if self.ai_mon_has_se_move(pokedex, chart, &bench[i]) {
+                return Some(i);
+            }
+            invalid[i] = true;
+        }
+        // The fallback (:520-540): whoever deals the most damage with any move.
+        let mut best: Option<usize> = None;
+        let mut best_dmg = 0u16;
+        for (i, m) in bench.iter().enumerate() {
+            for (n, _) in &m.moves {
+                let Some(mv) = pokedex.move_(n) else { continue };
+                if mv.power <= 1 {
+                    continue;
+                }
+                let (dmg, _) = calc_damage_ctx(
+                    pokedex, chart, m, &StatStages::default(),
+                    m.status.unwrap_or(StatusCondition::None), &self.player,
+                    &self.player_stages, mv,
+                );
+                if best_dmg < dmg {
+                    best_dmg = dmg;
+                    best = Some(i);
+                }
+            }
+        }
+        best
     }
 
     pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
@@ -13396,14 +14466,11 @@ mod tests {
 
     /// CheckMoveLimitations as the AI reads it (battle_util.c:361-400 →
     /// battle_ai_script_commands.c:302-311): DISABLE / TORMENT / TAUNT /
-    /// ENCORE take a move out of the running instead of letting the foe spend
-    /// its turn on a move the battle refuses.
+    /// ENCORE zero the move's score, so it loses to anything still at 100.
     #[test]
     fn ai_move_limitations_gate() {
         let d = dex();
         let c = chart();
-        // TACKLE (35 power × 0.95 acc ≈ 33) outscores GROWL's flat status
-        // score, so TACKLE is the pick until something masks it.
         let mk = |seed: u32| {
             let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
             let mut b = Battle::new(&d, party, "RATTATA", 28, seed);
@@ -13411,10 +14478,15 @@ mod tests {
             b.enemy.moves = vec![("TACKLE".into(), 35), ("GROWL".into(), 20)];
             b
         };
-        assert_eq!(mk(3).pick_enemy_move(&d, &c), "TACKLE", "control: the hit outscores the debuff");
+        // Both moves start at the decomp's flat 100.
+        let scores = mk(3).debug_ai_scores(&d, &c);
+        assert!(scores.iter().all(|(_, s)| *s == 100), "flat base ({scores:?})");
         let mut b = mk(3);
         b.enemy_disabled = Some(("TACKLE".into(), 2));
-        assert_eq!(b.pick_enemy_move(&d, &c), "GROWL", "a disabled move is never scored");
+        let scores = b.debug_ai_scores(&d, &c);
+        let tackle = scores.iter().find(|(n, _)| n == "TACKLE").unwrap().1;
+        assert_eq!(tackle, 0, "a disabled move scores 0 ({scores:?})");
+        assert_eq!(b.pick_enemy_move(&d, &c), "GROWL", "so the other move wins");
         let mut b = mk(3);
         b.enemy_tormented = true;
         b.enemy_last_move = Some("TACKLE".into());
@@ -13428,15 +14500,12 @@ mod tests {
     }
 
     /// AI_CheckBadMove's "already in effect" branches
-    /// (data/battle_ai_scripts.s:52-602): a stat drop at the floor, a screen
-    /// / weather / seed already up, a repeat DISABLE all end in Score_Minus8
-    /// /10 — the foe attacks rather than wasting the turn.
+    /// (data/battle_ai_scripts.s:52-602) as the script's own Score_MinusX on
+    /// the flat 100 base: the move is still available, it just falls behind.
     #[test]
     fn ai_check_bad_move_refuses_wasted_moves() {
         let d = dex();
         let c = chart();
-        // NORMAL hits are 0.5 against a Rock defender, so the flat status
-        // scores (25-30) beat a TACKLE (~16) until the rule fires.
         let mk = |moves: [&str; 2]| {
             let party = vec![Mon::new(&d, "GEODUDE", 25, &["TACKLE"])];
             let mut b = Battle::new(&d, party, "RATTATA", 28, 4);
@@ -13444,31 +14513,33 @@ mod tests {
             b.enemy.moves = vec![(moves[0].into(), 35), (moves[1].into(), 20)];
             b
         };
+        let score_of = |b: &mut Battle, name: &str| -> i32 {
+            b.debug_ai_scores(&d, &c)
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s)
+                .unwrap()
+        };
         // AI_CBM_AttackDown (:278-282): the target's Attack is already at the
-        // floor (the decomp's stage 0, this port's -6).
-        let mut b0 = mk(["TACKLE", "GROWL"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "GROWL", "control: the debuff outscores the half-resisted hit");
+        // floor (the decomp's stage 0, this port's -6) → -10.
+        let mut b = mk(["TACKLE", "GROWL"]);
+        assert_eq!(score_of(&mut b, "GROWL"), 100, "control: a fresh GROWL is unnudged");
         let mut b = mk(["TACKLE", "GROWL"]);
         b.player_stages.attack = -6;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "no point lowering a floored stat");
+        assert_eq!(score_of(&mut b, "GROWL"), 90, "a floored stat is -10");
+        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "…and loses to the hit");
         // AI_CBM_LightScreen (:357-359) / AI_CBM_RainDance (:495-498).
-        let mut b0 = mk(["TACKLE", "LIGHT_SCREEN"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "LIGHT_SCREEN", "control: the screen is up for grabs");
         let mut b = mk(["TACKLE", "LIGHT_SCREEN"]);
         b.enemy_light_screen = 3;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the screen is already up");
+        assert_eq!(score_of(&mut b, "LIGHT_SCREEN"), 92, "an up screen is -8");
         let mut b = mk(["TACKLE", "RAIN_DANCE"]);
         b.weather = 1;
         b.weather_turns = 3;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "it is already raining");
-        // AI_CBM_LeechSeed (:414-420): the target is already seeded.
-        let mut b0 = mk(["TACKLE", "LEECH_SEED"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "LEECH_SEED", "control: seeding a bare target");
+        assert_eq!(score_of(&mut b, "RAIN_DANCE"), 92, "the same weather is -8");
+        // AI_CBM_LeechSeed (:414-420).
         let mut b = mk(["TACKLE", "LEECH_SEED"]);
         b.player_seeded = true;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the target is already seeded");
-        // ... and a Grass target can never be seeded (SAND_ATTACK's flat 25
-        // loses to LEECH_SEED's 30 until the rule fires).
+        assert_eq!(score_of(&mut b, "LEECH_SEED"), 90, "already seeded -10");
         let seeded = |species: &str| {
             let party = vec![Mon::new(&d, species, 25, &["TACKLE"])];
             let mut b = Battle::new(&d, party, "RATTATA", 28, 4);
@@ -13476,122 +14547,465 @@ mod tests {
             b.enemy.moves = vec![("SAND_ATTACK".into(), 15), ("LEECH_SEED".into(), 10)];
             b
         };
-        assert_eq!(seeded("CHARMANDER").pick_enemy_move(&d, &c), "LEECH_SEED", "control: a seedable target");
-        assert_eq!(seeded("BULBASAUR").pick_enemy_move(&d, &c), "SAND_ATTACK", "Grass types cannot be seeded");
-        // AI_CBM_Disable (:422-424) / AI_CBM_Encore (:426-428) /
-        // AI_CBM_Torment (:531-533): the target already carries the state.
-        let mut b0 = mk(["TACKLE", "DISABLE"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "DISABLE", "control: a fresh DISABLE");
+        assert_eq!(score_of(&mut seeded("CHARMANDER"), "LEECH_SEED"), 100, "control");
+        assert_eq!(score_of(&mut seeded("BULBASAUR"), "LEECH_SEED"), 90, "Grass types -10");
+        // AI_CBM_Disable (:422-424) / Encore (:426-428) / Torment (:531-533).
         let mut b = mk(["TACKLE", "DISABLE"]);
         b.player_disabled = Some(("TACKLE".into(), 2));
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the target is already disabled");
+        assert_eq!(score_of(&mut b, "DISABLE"), 92, "already disabled -8");
         let mut b = mk(["TACKLE", "ENCORE"]);
         b.player_encore = Some(("TACKLE".into(), 2));
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the target is already encored");
+        assert_eq!(score_of(&mut b, "ENCORE"), 92, "already encored -8");
         let mut b = mk(["TACKLE", "TORMENT"]);
         b.player_tormented = true;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the target is already tormented");
-        // AI_CBM_Substitute (:409-412): a doll at 1/4 HP is a waste.
-        let mut b0 = mk(["TACKLE", "SUBSTITUTE"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "SUBSTITUTE", "control: plenty of HP for a doll");
+        assert_eq!(score_of(&mut b, "TORMENT"), 90, "already tormented -10");
+        // AI_CBM_Substitute (:409-412): the doll's two penalties.
+        let mut b = mk(["TACKLE", "SUBSTITUTE"]);
+        b.enemy_sub = 10;
+        assert_eq!(score_of(&mut b, "SUBSTITUTE"), 92, "a doll is already out -8");
         let mut b = mk(["TACKLE", "SUBSTITUTE"]);
         b.enemy.hp = b.enemy.max_hp / 5;
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "no substitute below 26% HP");
-        // AI_CBM_Confuse (:390-395): OWN_TEMPO never gets confused.
-        let mut b0 = mk(["TACKLE", "CONFUSE_RAY"]);
-        assert_eq!(b0.pick_enemy_move(&d, &c), "CONFUSE_RAY", "control: a confusable target");
+        assert_eq!(score_of(&mut b, "SUBSTITUTE"), 90, "below 26% HP -10");
+        // AI_CBM_Confuse (:390-395): OWN_TEMPO -10, already confused -5.
         let mut b = mk(["TACKLE", "CONFUSE_RAY"]);
         b.player.ability = Some("OWN_TEMPO".into());
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "OWN_TEMPO shrugs the confusion off");
-        // AI_CBM_Explosion (:224-235): exploding on the last mon into a foe
-        // that still has a bench.
-        let mk_explode = |queue: bool| {
-            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+        assert_eq!(score_of(&mut b, "CONFUSE_RAY"), 90, "OWN_TEMPO -10");
+        let mut b = mk(["TACKLE", "CONFUSE_RAY"]);
+        b.player_status = StatusCondition::Confusion(2);
+        assert_eq!(score_of(&mut b, "CONFUSE_RAY"), 95, "already confused -5");
+        // AI_CBM_Explosion (:224-235): the losing trade is -10, the both-last
+        // case only -1.
+        let mk_boom = |own_bench: bool, foe_bench: bool| {
+            let mut party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
+            if foe_bench {
+                party.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
+            }
             let mut b = Battle::new(&d, party, "RATTATA", 28, 4);
             b.ai_flags = 1;
             b.enemy.moves = vec![("TACKLE".into(), 35), ("SELF_DESTRUCT".into(), 5)];
-            if queue {
+            if own_bench {
                 b.enemy_queue.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
             }
             b
         };
-        assert_eq!(mk_explode(true).pick_enemy_move(&d, &c), "SELF_DESTRUCT", "control: a bench backs the boom");
-        // (The player's bench decides it: this battle's party is one mon, so
-        // the trade is even. Give the player a backup and the penalty lands.)
-        let mut b = mk_explode(false);
-        b.enemy_queue.clear();
-        b.party.push(Mon::new(&d, "PIDGEY", 20, &["GUST"]));
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "no boom on the last mon into a bench");
+        let mut b = mk_boom(false, true);
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 90, "last mon into a bench -10");
+        let mut b = mk_boom(false, false);
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 99, "both last -1");
+        let mut b = mk_boom(true, true);
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 99, "a bench backs it -1");
     }
 
-    /// TRY_TO_FAINT is a per-move bonus (AI_TryToFaint,
-    /// data/battle_ai_scripts.s:2767-2789 over battle_ai_script_commands.c:
-    /// 1475-1507), not a bypass of the other two scripts: a KO move the
-    /// limitations gate masks or CHECK_BAD_MOVE vetoes no longer wins, and
-    /// the self-KO moves are exempt from the bonus chain (,2781).
+    /// AI_TryToFaint (data/battle_ai_scripts.s:2767-2789) as a bonus on the
+    /// flat base: a KO move banks +4 (+2 more for a priority strike), the
+    /// self-KO moves bank nothing (:2781), and a move that neither KOs nor is
+    /// the strongest loses 1 (:2769-2770).
     #[test]
     fn ai_try_to_faint_bonus_respects_the_gates() {
         let d = dex();
         let c = chart();
-        let mk = |flags: u8, player_hp: u16| {
+        let mk = |flags: u8, player_hp: u16, moves: [&str; 2]| {
             let party = vec![
                 Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"]),
                 Mon::new(&d, "PIDGEY", 25, &["GUST"]),
             ];
             let mut b = Battle::new(&d, party, "RATTATA", 28, 8);
             b.ai_flags = flags;
-            b.enemy.moves = vec![("SELF_DESTRUCT".into(), 5), ("TACKLE".into(), 35)];
+            b.enemy.moves = vec![(moves[0].into(), 35), (moves[1].into(), 25)];
             b.player.hp = player_hp;
             b
         };
-        // Only the boom KOs (the plain hit is ~20): with the flag set and no
-        // CHECK_BAD_MOVE it is the pick.
-        assert_eq!(
-            mk(0b100, 40).pick_enemy_move(&d, &c),
-            "SELF_DESTRUCT",
-            "control: the boom is the only KO"
-        );
-        // + CHECK_BAD_MOVE: that is the last-mon trade into a foe with a
-        // bench, so it is vetoed and the plain hit is taken instead.
-        assert_eq!(mk(0b101, 40).pick_enemy_move(&d, &c), "TACKLE", "the vetoed boom is off the table");
-        // Both moves KO: the self-KO moves are exempt from the bonus chain
-        // (data/battle_ai_scripts.s:2781), so the plain hit wins — the old
-        // early-return took whichever KO move sat first in the moveset.
-        assert_eq!(mk(0b100, 1).pick_enemy_move(&d, &c), "TACKLE", "no KO bonus for the boom");
-        // The gate runs before the flags loop (battle_ai_script_commands.c:
-        // 302-311): a disabled move loses the KO race too.
-        let mut b = mk(0b100, 40);
-        b.enemy_disabled = Some(("SELF_DESTRUCT".into(), 2));
-        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "a disabled move is out of the running");
+        let score_of = |b: &mut Battle, name: &str| -> i32 {
+            b.debug_ai_scores(&d, &c)
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s)
+                .unwrap()
+        };
+        // Both moves KO the 1-HP target: the plain hit banks +4 while the
+        // self-KO move is exempt — the old early-return took whichever KO
+        // move sat first in the moveset.
+        let mut b = mk(0b100, 1, ["SELF_DESTRUCT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 104, "the KO bonus");
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 100, "no bonus for the boom");
+        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE");
+        // Without TRY_TO_FAINT the two tie at 100 — the flag decides.
+        let mut b = mk(0, 1, ["SELF_DESTRUCT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 100);
+        // A KO move with the flag beats a status move; without it they tie.
+        let mut b = mk(0b100, 1, ["TACKLE", "GROWL"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 104, "KO over setup");
+        assert_eq!(score_of(&mut b, "GROWL"), 100);
+        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE");
+        let mut b = mk(0, 1, ["TACKLE", "GROWL"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 100, "no flag, no bonus");
+        // Only SELF_DESTRUCT can KO: it is exempt from the bonus, so it stays
+        // at 100 and the plain hit is not penalised either (the boom is
+        // excluded from the "most powerful" ranking).
+        let mut b = mk(0b100, 40, ["SELF_DESTRUCT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 100);
+        assert_eq!(score_of(&mut b, "TACKLE"), 100, "the boom doesn't count as stronger");
+        // CHECK_BAD_MOVE's veto still reaches it: the last-mon trade is -10.
+        let mut b = mk(0b101, 40, ["SELF_DESTRUCT", "TACKLE"]);
+        b.enemy_queue.clear();
+        assert_eq!(score_of(&mut b, "SELF_DESTRUCT"), 90);
+        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "the vetoed boom loses");
+        // The "not the strongest" -1 (:2769-2770).
+        let mut b = mk(0b100, 400, ["TACKLE", "BODY_SLAM"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 99, "weakest non-KO move is -1");
+        assert_eq!(score_of(&mut b, "BODY_SLAM"), 100);
+        let mut b = mk(0, 400, ["TACKLE", "BODY_SLAM"]);
+        assert_eq!(score_of(&mut b, "TACKLE"), 100, "no flag, no -1");
     }
 
-    /// CHECK_VIABILITY's heal rules (AI_CV_Heal / AI_CV_Rest,
-    /// data/battle_ai_scripts.s:1395-1426, :1476-1510): a heal at full HP is
-    /// dropped and one above 70% is discounted — the foe attacks instead of
-    /// topping itself up at full health.
+    /// AI_CV_Heal (data/battle_ai_scripts.s:1395-1426) and AI_CV_SelfKO
+    /// (:802-831) on the flat base: a heal at full HP is -3, a heal from a
+    /// slower user is -8.
     #[test]
     fn ai_viability_drops_heals_at_high_hp() {
         let d = dex();
         let c = chart();
-        let mk = |hp_frac: u32| {
-            let party = vec![Mon::new(&d, "GEODUDE", 25, &["TACKLE"])];
-            let mut b = Battle::new(&d, party, "RATTATA", 28, 4);
+        // The player is faster (level 45 PIDGEY vs RATTATA 10) so AI_CV_Heal4
+        // runs instead of the -8 arm.
+        let mk = |hp_frac: u32, player_level: u8| {
+            let party = vec![Mon::new(&d, "PIDGEY", player_level, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 10, 4);
             b.ai_flags = 3; // CHECK_BAD_MOVE | CHECK_VIABILITY
             b.enemy.moves = vec![("TACKLE".into(), 35), ("RECOVER".into(), 20)];
             b.enemy.hp = (b.enemy.max_hp as u32 * hp_frac / 100).max(1) as u16;
             b
         };
-        assert_eq!(mk(100).pick_enemy_move(&d, &c), "TACKLE", "no heal at full HP");
-        assert_eq!(mk(80).pick_enemy_move(&d, &c), "TACKLE", "a 80% heal is discounted");
-        assert_eq!(mk(50).pick_enemy_move(&d, &c), "RECOVER", "at half HP the heal is worth it");
+        let score_of = |b: &mut Battle, name: &str| -> i32 {
+            b.debug_ai_scores(&d, &c)
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s)
+                .unwrap()
+        };
+        let mut b = mk(100, 45);
+        assert_eq!(score_of(&mut b, "RECOVER"), 97, "full HP -3");
+        assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "no heal at full HP");
+        let mut b = mk(50, 45);
+        assert!(score_of(&mut b, "RECOVER") >= 100, "half HP: +2");
+        assert_eq!(b.pick_enemy_move(&d, &c), "RECOVER");
+        // The slower user's heal is -8 whatever the HP (AI_CV_Heal5 never
+        // runs): the level-5 bird is slower than the level-40 RATTATA.
+        let mk_slow = |hp_frac: u32| {
+            let party = vec![Mon::new(&d, "PIDGEY", 5, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 40, 4);
+            b.ai_flags = 3;
+            b.enemy.moves = vec![("TACKLE".into(), 35), ("RECOVER".into(), 20)];
+            b.enemy.hp = (b.enemy.max_hp as u32 * hp_frac / 100).max(1) as u16;
+            b
+        };
+        let mut b = mk_slow(50);
+        assert!(!b.ai_target_faster(), "the level-5 bird is out-sped by RATTATA 40");
+        assert_eq!(score_of(&mut b, "RECOVER"), 92, "slower user's heal -8");
     }
 
-    /// Ties break at random (BattleAI_ChooseMoveOrAction,
-    /// battle_ai_script_commands.c:389-408): two equally-scored status moves
-    /// are both drawn across seeds (the old strict `>` always took the
-    /// first slot).
+    /// AI_CV_* — a batch of the per-effect nudges on the flat base, each read
+    /// off its own script label (the mapping is tabulated in
+    /// docs/regression-m514/notes.md). `fast` is the player-faster board
+    /// (PIDGEY 45 vs RATTATA 10), `slow` the player-slower one.
     #[test]
-    fn ai_breaks_score_ties_at_random() {
+    fn ai_viability_nudges_follow_the_scripts() {
+        let d = dex();
+        let c = chart();
+        let board = |player_level: u8, enemy_level: u8, moves: [&str; 2]| {
+            let party = vec![Mon::new(&d, "PIDGEY", player_level, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", enemy_level, 7);
+            b.ai_flags = 3; // CHECK_BAD_MOVE | CHECK_VIABILITY
+            b.enemy.moves = vec![(moves[0].into(), 35), (moves[1].into(), 20)];
+            b
+        };
+        let fast = |moves: [&str; 2]| board(45, 10, moves);
+        let slow = |moves: [&str; 2]| board(5, 40, moves);
+        let score_of = |b: &mut Battle, name: &str| -> i32 {
+            b.debug_ai_scores(&d, &c)
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s)
+                .unwrap()
+        };
+        assert!(fast(["TACKLE", "TACKLE"]).ai_target_faster());
+        assert!(!slow(["TACKLE", "TACKLE"]).ai_target_faster());
+        // AI_CV_SuperFang (:1514-1519): -1 once the target is at half HP.
+        let mut b = fast(["TACKLE", "SUPER_FANG"]);
+        assert_eq!(score_of(&mut b, "SUPER_FANG"), 100, "healthy target");
+        let mut b = fast(["TACKLE", "SUPER_FANG"]);
+        b.player.hp = b.player.max_hp / 2;
+        assert_eq!(score_of(&mut b, "SUPER_FANG"), 99, "half HP target -1");
+        // AI_CV_Paralyze (:1622-1633): +3 against a faster target — with the
+        // script's 8% `if_random_less_than 20` no-op showing up across seeds.
+        let mut paralysed = std::collections::BTreeSet::new();
+        for seed in 0..32u32 {
+            let party = vec![Mon::new(&d, "PIDGEY", 45, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 10, seed);
+            b.ai_flags = 3;
+            b.enemy.moves = vec![("TACKLE".into(), 35), ("THUNDER_WAVE".into(), 20)];
+            paralysed.insert(score_of(&mut b, "THUNDER_WAVE"));
+        }
+        assert_eq!(
+            paralysed,
+            std::collections::BTreeSet::from([100, 103]),
+            "faster target: +3, or 0 on the script's 8% branch"
+        );
+        let mut b = slow(["TACKLE", "THUNDER_WAVE"]);
+        assert_eq!(score_of(&mut b, "THUNDER_WAVE"), 100, "slower target above 70% HP");
+        let mut b = slow(["TACKLE", "THUNDER_WAVE"]);
+        b.enemy.hp = b.enemy.max_hp / 2;
+        assert_eq!(score_of(&mut b, "THUNDER_WAVE"), 99, "slower target below 70%: -1");
+        // AI_CV_SpeedUp (:973-983) and AI_CV_SpeedDown (:1186-1196).
+        let mut b = slow(["TACKLE", "AGILITY"]);
+        assert_eq!(score_of(&mut b, "AGILITY"), 97, "a slower user's agility -3");
+        // SCARY_FACE is the *target's* speed: a faster player is worth +2
+        // (73%), and the user already being faster is the -3 case.
+        let mut scary = std::collections::BTreeSet::new();
+        for seed in 0..32u32 {
+            let party = vec![Mon::new(&d, "PIDGEY", 45, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 10, seed);
+            b.ai_flags = 3;
+            b.enemy.moves = vec![("TACKLE".into(), 35), ("SCARY_FACE".into(), 20)];
+            scary.insert(score_of(&mut b, "SCARY_FACE"));
+        }
+        assert_eq!(
+            scary,
+            std::collections::BTreeSet::from([100, 102]),
+            "a faster target is worth +2"
+        );
+        let mut b = slow(["TACKLE", "SCARY_FACE"]);
+        assert_eq!(score_of(&mut b, "SCARY_FACE"), 97, "the user already leads: -3");
+        // AI_CV_Recharge (:1694-1708).
+        let mut b = slow(["TACKLE", "HYPER_BEAM"]);
+        assert_eq!(score_of(&mut b, "HYPER_BEAM"), 100, "slower user above 60% HP");
+        let mut b = fast(["TACKLE", "HYPER_BEAM"]);
+        assert_eq!(score_of(&mut b, "HYPER_BEAM"), 99, "faster user above 40% HP -1");
+        // AI_CV_Snore (:1894-1896).
+        let mut b = fast(["TACKLE", "SNORE"]);
+        b.enemy_status = StatusCondition::Sleep(2);
+        assert_eq!(score_of(&mut b, "SNORE"), 102, "+2 while asleep");
+        // AI_CV_HealBell (:1956-1962): -5 with nothing to cure.
+        let mut b = fast(["TACKLE", "HEAL_BELL"]);
+        assert_eq!(score_of(&mut b, "HEAL_BELL"), 95, "nothing to cure -5");
+        // AI_CV_Toxic (:1428-1448) — LEECH_SEED lands on the same script, and
+        // its 50/50 arms never push the score above the base.
+        let mut b = fast(["TACKLE", "LEECH_SEED"]);
+        assert!(score_of(&mut b, "LEECH_SEED") <= 100, "Toxic's -3 arms");
+        // AI_CV_HighCrit (:1535-1547): SLASH can bank +1, never a penalty.
+        let mut b = fast(["TACKLE", "SLASH"]);
+        assert!(score_of(&mut b, "SLASH") >= 100);
+        // AI_CV_OneHitKO (:1511-1512) is an empty script: with the CV pass
+        // alone FISSURE keeps the flat base.
+        let mut b = fast(["TACKLE", "FISSURE"]);
+        b.ai_flags = 2; // CHECK_VIABILITY alone
+        assert_eq!(score_of(&mut b, "FISSURE"), 100, "the CV pass adds nothing");
+        // AI_CV_EvasionDown (:1296-1309) — SWEET_SCENT, and the "wasted move"
+        // side of it: the target's evasion is already floored.
+        let mut b = fast(["TACKLE", "SWEET_SCENT"]);
+        assert!(score_of(&mut b, "SWEET_SCENT") <= 100);
+        b.player_stages.evasion = -6;
+        assert_eq!(score_of(&mut b, "SWEET_SCENT"), 90 - 2, "CBM's floor -10 then CV's -2");
+    }
+    /// M514: the trainer switch AI follows `ShouldSwitch`
+    /// (battle_ai_switch_items.c:302-356). Its chains fire in the script's
+    /// order — PERISH_SONG's last turn and WONDER_GUARD come *before* the
+    /// "I still have a super-effective move" veto (:348) — and
+    /// `FindMonWithFlagsAndSuperEffective` (:236-300) needs the player's last
+    /// landed move to be one the bench mon shrugs off.
+    #[test]
+    fn ai_switch_chains_fire() {
+        let d = dex();
+        let c = chart();
+        // A fresh battle per seed: a single board would faint the player and
+        // end the turn chain after a handful of iterations.
+        let switches = |mons: Vec<Mon>, setup: &dyn Fn(&mut Battle)| -> Option<Battle> {
+            for seed in 0..30u32 {
+                let party = vec![Mon::new(&d, "CHARMANDER", 30, &["EMBER"])];
+                let mut b = Battle::new_trainer(&d, party, mons.clone(), "TESTER".into(), seed);
+                b.ai_flags = 0b111;
+                setup(&mut b);
+                let steps = b.plan_turn(&d, &c, "EMBER");
+                if steps
+                    .iter()
+                    .any(|s| matches!(s, Step::ShowText(t) if t.contains("switch out")))
+                {
+                    return Some(b);
+                }
+            }
+            None
+        };
+        let plain = || {
+            vec![
+                Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+                Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+            ]
+        };
+        // ShouldSwitchIfPerishSong (:17-30): the countdown's last turn drags
+        // the mon out (the only chain that fires with no move history).
+        assert!(
+            switches(plain(), &|b: &mut Battle| b.enemy_perish = 1).is_some(),
+            "PERISH_SONG's last turn switches"
+        );
+        // ShouldSwitchIfWonderGuard (:32-80): the player walls the active mon,
+        // so the bench counter (2/3 per candidate) comes in.
+        assert!(
+            switches(plain(), &|b: &mut Battle| {
+                b.enemy.moves = vec![("ABSORB".into(), 20)];
+                b.player.ability = Some("WONDER_GUARD".into());
+            })
+            .is_some(),
+            "WONDER_GUARD drags a counter in"
+        );
+        // FindMonThatAbsorbsOpponentsMove (:82-144): the player's last landed
+        // move was Fire and a bench mon carries FLASH_FIRE.
+        assert!(
+            switches(
+                vec![
+                    Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+                    Mon::new(&d, "VULPIX", 28, &["QUICK_ATTACK"]),
+                ],
+                &|b: &mut Battle| {
+                    b.enemy_queue[0].ability = Some("FLASH_FIRE".into());
+                    b.player_last_move = Some("EMBER".into());
+                }
+            )
+            .is_some(),
+            "the Flash Fire absorber comes in"
+        );
+        // FindMonWithFlagsAndSuperEffective (:236-300, modulo 3): the player's
+        // last move is 0.5× against the bench mon, which answers super
+        // effectively (WATER_GUN vs the Fire player).
+        let b = switches(plain(), &|b: &mut Battle| {
+            b.player_last_move = Some("EMBER".into());
+        })
+        .expect("a resisted last move invites the counter");
+        assert_eq!(b.enemy.species, "SQUIRTLE", "the water counter came in");
+        assert_eq!(b.enemy_queue[0].species, "ODDISH", "and the active mon benched");
+    }
+
+    /// The gates (battle_ai_switch_items.c:307-318, :348-350): a rooted,
+    /// wrapped or pinned mon stays put, and a mon with the answer in hand (or
+    /// a raised stat line) does not switch either.
+    #[test]
+    fn ai_switch_gates_hold() {
+        let d = dex();
+        let c = chart();
+        let fires = |setup: &dyn Fn(&mut Battle)| -> bool {
+            (0..30u32).any(|seed| {
+                let party = vec![Mon::new(&d, "CHARMANDER", 30, &["EMBER"])];
+                let mut b = Battle::new_trainer(
+                    &d,
+                    party,
+                    vec![
+                        Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+                        Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+                    ],
+                    "TESTER".into(),
+                    seed,
+                );
+                b.ai_flags = 0b111;
+                // The FindMonWithFlags chain fires on this board...
+                b.player_last_move = Some("EMBER".into());
+                setup(&mut b);
+                let steps = b.plan_turn(&d, &c, "EMBER");
+                steps
+                    .iter()
+                    .any(|s| matches!(s, Step::ShowText(t) if t.contains("switch out")))
+            })
+        };
+        assert!(fires(&|_| {}), "control: the resisted last move invites a switch");
+        // :310 — ROOTED (INGRAIN) blocks it.
+        assert!(!fires(&|b: &mut Battle| b.enemy_ingrain = true), "a rooted mon cannot leave");
+        // :307 — WRAPPED blocks it.
+        assert!(!fires(&|b: &mut Battle| b.enemy_trapped = 2), "a wrapped mon cannot leave");
+        // :309 — SHADOW_TAG on the other side pins it.
+        assert!(
+            !fires(&|b: &mut Battle| b.player.ability = Some("SHADOW_TAG".into())),
+            "SHADOW_TAG pins the foe"
+        );
+        // :348 — a super-effective move in hand keeps it in, modulo the
+        // script's own 10% escape hatch (`if (noRng || (Random() % 10))`).
+        let mut stayed = 0;
+        for seed in 0..30u32 {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["EMBER"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![
+                    Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+                    Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+                ],
+                "TESTER".into(),
+                seed,
+            );
+            b.ai_flags = 0b111;
+            b.player_last_move = Some("EMBER".into());
+            b.enemy.moves = vec![("WATER_GUN".into(), 20)]; // SE vs the Fire player
+            if b.ai_should_switch(&d, &c).is_none() {
+                stayed += 1;
+            }
+        }
+        assert!(stayed >= 25, "the SE veto holds ({stayed}/30)");
+        // :349 — AreStatsRaised (:223-234): more than three stages above
+        // neutral (the decomp's stage 6) is enough to sit still.
+        assert!(
+            !fires(&|b: &mut Battle| {
+                b.enemy.moves = vec![("TACKLE".into(), 35)];
+                b.enemy_stages.attack = 4; // +4
+            }),
+            "a set-up mon stays"
+        );
+    }
+    /// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544):
+    /// the typing pass picks the bench mon the player's types hurt most, then
+    /// *rejects* it when it has no super-effective move and retries — so the
+    /// water counter comes in even though the Normal-type is the better
+    /// defensive match on paper.
+    #[test]
+    fn ai_switch_picks_the_counter() {
+        let d = dex();
+        let c = chart();
+        let mk = |seed: u32| {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["EMBER"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "ODDISH", 28, &["TACKLE"])],
+                "TESTER".into(),
+                seed,
+            );
+            b.ai_flags = 0b111;
+            b.enemy = Mon::new(&d, "ODDISH", 28, &["TACKLE"]);
+            b.enemy_queue = vec![
+                Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+                Mon::new(&d, "RATTATA", 28, &["TACKLE"]),
+            ];
+            b.player_last_move = Some("EMBER".into());
+            b
+        };
+        let mut picked = std::collections::BTreeSet::new();
+        for seed in 0..40u32 {
+            let mut b = mk(seed);
+            let steps = b.plan_turn(&d, &c, "EMBER");
+            if steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("switch out")))
+            {
+                picked.insert(b.enemy.species.clone());
+            }
+        }
+        assert_eq!(
+            picked,
+            std::collections::BTreeSet::from(["SQUIRTLE".to_string()]),
+            "only the water counter qualifies"
+        );
+    }
+
+    /// A soft A/B for the flat-model rewrite: with CHECK_BAD_MOVE alone the
+    /// un-penalised moves all sit at 100, so the pick is a draw; the script's
+    /// penalties are what steers it.
+    #[test]
+    fn ai_picks_randomly_among_the_unpenalised() {
         let d = dex();
         let c = chart();
         let mut seen = std::collections::BTreeSet::new();
@@ -13599,38 +15013,43 @@ mod tests {
             let party = vec![Mon::new(&d, "GEODUDE", 25, &["TACKLE"])];
             let mut b = Battle::new(&d, party, "RATTATA", 28, seed);
             b.ai_flags = 1;
-            // GROWL (ATTACK -1) and TAIL_WHIP (DEFENSE -1) both score 25.
             b.enemy.moves = vec![("GROWL".into(), 20), ("TAIL_WHIP".into(), 30)];
             seen.insert(b.pick_enemy_move(&d, &c));
         }
         assert!(
             seen.contains("GROWL") && seen.contains("TAIL_WHIP"),
-            "both tie winners get drawn ({seen:?})"
+            "the flat 100 base makes every un-penalised move equally likely ({seen:?})"
         );
     }
 
     /// The AI's damage estimates carry the 85..100% `simulatedRNG` roll
-    /// (battle_ai_script_commands.c:305-311): two near-equal moves trade
-    /// places across seeds instead of one always winning.
+    /// (battle_ai_script_commands.c:305-311) — it decides the TryToFaint arms,
+    /// so the same board can flip across seeds.
     #[test]
     fn ai_damage_estimates_roll() {
         let d = dex();
         let c = chart();
         let mut seen = std::collections::BTreeSet::new();
-        for seed in 0..48u32 {
-            let party = vec![Mon::new(&d, "CHARMANDER", 25, &["SCRATCH"])];
+        for seed in 0..64u32 {
+            let party = vec![Mon::new(&d, "CHARMANDER", 30, &["SCRATCH"])];
             let mut b = Battle::new(&d, party, "RATTATA", 28, seed);
-            b.ai_flags = 0; // raw scoring, no scripts
-            // PECK (35 × 1.00) vs TACKLE (35 × 0.95): inside the roll band.
-            b.enemy.moves = vec![("PECK".into(), 25), ("TACKLE".into(), 25)];
+            b.ai_flags = 0b100; // TRY_TO_FAINT alone
+            b.enemy.moves = vec![("TACKLE".into(), 25), ("GROWL".into(), 20)];
+            // Park the target's HP inside the roll's band: the KO (+4) lands
+            // only on the high draws of `simulatedRNG`
+            // (battle_ai_script_commands.c:1500-1503).
+            let mv = d.move_("TACKLE").unwrap().clone();
+            let target = badge_boosted(&b.player, true, b.badges);
+            let (dmg, _) = firered_data::battle::calc_damage_ctx(
+                &d, &c, &b.enemy, &b.enemy_stages, b.enemy_status, &target,
+                &b.player_stages, &mv,
+            );
+            b.player.hp = (dmg as f64 * 0.92) as u16;
             seen.insert(b.pick_enemy_move(&d, &c));
         }
-        assert!(
-            seen.contains("PECK") && seen.contains("TACKLE"),
-            "the roll flips near-equal estimates ({seen:?})"
-        );
+        assert!(seen.contains("TACKLE"), "the high rolls KO ({seen:?})");
+        assert!(seen.contains("GROWL"), "the low rolls tie instead ({seen:?})");
     }
-
     /// Species-specific hold items (decomp CalculateBaseDamage):
     /// THICK_CLUB ×2 attack, LIGHT_BALL/DEEP_SEA_TOOTH ×2 spAtk, SOUL_DEW
     /// ×1.5 for the Lati twins; DEEP_SEA_SCALE halves the incoming hit.
