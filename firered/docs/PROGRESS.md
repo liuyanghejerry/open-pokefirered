@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M501：浆果袋（BERRY POUCH）整屏）**：
-436 个里程碑小节、501 轮迭代；本机测试 767 全绿（app 591 + data 176），
+**当前状态（M502：浆果袋的 A 菜单与投弃链）**：
+437 个里程碑小节、502 轮迭代；本机测试 769 全绿（app 593 + data 176），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9354,3 +9354,35 @@ CB2_BagMenuFromStartMenu, 0)` —— 退出回调是**背包**，因此袋子收
       用果子之后的文案仍是本端口自己的句子（原作 `GetMedicineItemEffectMessage`）；
       袋子没有 ROM 侧 oracle 帧（要真玩到才有）；音效整类缺失。
 - [] 下一刀：给商店/PC/兑奖台/学招界面/浆果袋补 ROM 侧参考帧，或音效（整类没有）。
+
+## 里程碑（第五百零二轮：浆果袋的 A 菜单（USE / GIVE / TOSS / EXIT）与投弃链）
+
+M501 记档里的头号缺口。A 现在按原作开上下文菜单，而不是直接使用：
+
+1. **菜单**（`CreateNormalContextMenu`）：`sOptions_UseGiveTossExit` 四项
+   USE/GIVE/TOSS/EXIT，窗口是 `sWindowTemplates_Variable[13]` = (176,88) 56x64（玩家框
+   type 1），▶ 在窗口 x 0、标签在 x 8、行距 16；`Menu_ProcessInputNoWrapAround` 不环绕，
+   B 等于 EXIT；"«row» is selected." 印在窗口 6 = (48,120) 112x32（标准框）；
+2. **文案里的 `{STR_VAR_1}` 是整条列表行**（`CopySelectedListMenuItemName` 复制的是
+   `{FONT_SMALL}{NO}{CLEAR 0x01}NN {FONT_NORMAL}名字` 那串），所以句子中间会出现小字
+   "No.NN"；只有 "Throw away {N} of this item?" 用数量。本端口用
+   `PouchMessage` 的 `PouchPiece::{Text,Label}` 逐段拼；
+3. **TOSS**（`Task_BerryPouch_Toss` 起）：单颗直接问 "Throw away 1 of this item?"（窗口 7 +
+   窗口 3 的 YES/NO），成堆先开数量选择（窗口 8 + 窗口 0 的 `×NNN` + (204,112)/(204,144)
+   箭头），D-pad 走 `AdjustQuantityAccordingToDPadInput`（±1 回绕、±10 截断）；
+   YES 先印 "Threw away {N} «row»(s)."（窗口 9），再按一次才真的扣、重排口袋、光标收边；
+4. **GIVE**（`Task_BerryPouch_Give`）：空队印 "There is no POKéMON."，否则走队伍页的给道具
+   （`PartyPick::BerryGive`），完成后照 `CB2_ReturnToBerryPouchMenu` 回袋子；
+5. **窗框抽公共件**：`battle::draw_std_window`（原 `party_menu::draw_message_window`，
+   docs/regression-m461 量得）与 `battle::draw_user_window`（原 `draw_action_window` 的框，
+   docs/regression-m452/462/463 逐像素量得）；`party_menu` 改为调用，输出不变。
+
+- [x] **769 测试全绿**（app 593 + data 176；`--features debug-server` 下 app 594；新增
+      `berry_pouch_toss_walks_the_quantity_flow`、`berry_pouch_give_hands_the_berry_over`，
+      改写 `berry_pouch_screen_lists_uses_and_closes`（A 现在开菜单））；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m502/`（notes + 九张截图：菜单 / TOSS / 数量 / 询问 / 投弃后 /
+      GIVE / 队伍页 / 给完回袋子）。
+- [ ] 未做：背包自己的 A 菜单（bag_menu.c 那一套）仍未做；袋子精灵的摇摆 affine；
+      袋子没有 ROM 侧 oracle 帧；音效整类缺失。
+- [] 下一刀：背包 A 菜单（TOSS/GIVE）或给袋子/商店等补 ROM 侧参考帧，或音效（整类没有）。

@@ -2963,8 +2963,8 @@ fn draw_coins_box(fb: &mut FrameBuffer, y: i32, coins: u32) {
     crate::battle::draw_text_small(fb, 71 - width, y + 12, &amount, ink, ink);
 }
 
-/// The BERRY POUCH screen's state (`InitBerryPouch`): the list's cursor and the
-/// arrows' own sine clock.
+/// The BERRY POUCH screen's state (`InitBerryPouch`): the list's cursor, the
+/// arrows' own sine clock and which of the screen's flows is up.
 pub(crate) struct PouchMenu {
     pub(crate) cursor: usize,
     frame: u32,
@@ -2972,6 +2972,23 @@ pub(crate) struct PouchMenu {
     /// press — the party menu's message box, which the use leaves behind before
     /// `CB2_ReturnToBerryPouchMenu` reopens the pouch.
     notice: Option<String>,
+    stage: PouchStage,
+}
+
+/// The flows the pouch's own task walks (`sBerryPouchContextMenuTasks` and the
+/// toss chain behind it).
+enum PouchStage {
+    /// The list itself (`Task_BerryPouchMain`).
+    List,
+    /// The A menu (`CreateNormalContextMenu`): its own row.
+    Menu { row: usize },
+    /// `Task_Toss_SelectMultiple`: the berry's row and the amount picked so far.
+    TossHowMany { row: usize, qty: u8 },
+    /// `Task_AskTossMultiple`: the YES/NO behind it.
+    TossConfirm { row: usize, qty: u8, yes: bool },
+    /// `Task_TossYes` → `Task_WaitButtonThenTossBerries`: the "Threw away" line,
+    /// one press away from the berries going.
+    TossDone { row: usize, qty: u8 },
 }
 
 impl PouchMenu {
@@ -2993,7 +3010,7 @@ impl PouchMenu {
     /// back inside the list (`selectedRow = r2 - 1`), the CLOSE row included.
     fn reopen(row: usize, bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Self {
         let last = Self::rows(bag, items).len();
-        Self { cursor: row.min(last), frame: 0, notice: None }
+        Self { cursor: row.min(last), frame: 0, notice: None, stage: PouchStage::List }
     }
 
     /// The same, with the item use's own line still up.
@@ -3004,6 +3021,25 @@ impl PouchMenu {
         notice: String,
     ) -> Self {
         Self { notice: Some(notice), ..Self::reopen(row, bag, items) }
+    }
+
+    /// The item message the screen is showing, if any (the tests read it).
+    #[cfg(test)]
+    fn notice_text(&self) -> Option<String> {
+        self.notice.clone()
+    }
+
+    /// Which flow is up (the tests read it; the drawing code takes the pieces
+    /// it needs).
+    #[cfg(test)]
+    fn stage_name(&self) -> &'static str {
+        match self.stage {
+            PouchStage::List => "list",
+            PouchStage::Menu { .. } => "menu",
+            PouchStage::TossHowMany { .. } => "toss-how-many",
+            PouchStage::TossConfirm { .. } => "toss-confirm",
+            PouchStage::TossDone { .. } => "toss-done",
+        }
     }
 
     /// Returns false when the player puts the pouch away (B or the CLOSE row).
@@ -3019,6 +3055,103 @@ impl PouchMenu {
             }
             return true;
         }
+        // The menu, the toss screens and the yes/no each own the input while
+        // they are up (`Task_NormalContextMenu_HandleInput` and friends swap
+        // the task's own function).
+        let handled: Option<bool> = match self.stage {
+            PouchStage::List => None,
+            PouchStage::Menu { row } => {
+                let row = if input.is_just_pressed(GbButton::Up) && row > 0 {
+                    row - 1
+                } else if input.is_just_pressed(GbButton::Down)
+                    && row + 1 < crate::berry_pouch::MENU_ROWS.len()
+                {
+                    row + 1
+                } else {
+                    row
+                };
+                self.stage = PouchStage::Menu { row };
+                if input.is_just_pressed(GbButton::B) {
+                    // `Menu_ProcessInputNoWrapAround`'s -1: the EXIT row's own
+                    // task, which puts the list back.
+                    self.stage = PouchStage::List;
+                    Some(true)
+                } else if input.is_just_pressed(GbButton::A) {
+                    Some(self.menu_action(row, &rows, game))
+                } else {
+                    Some(true)
+                }
+            }
+            PouchStage::TossHowMany { row, qty } => {
+                let count = rows.get(row).map(|(_, c)| *c).unwrap_or(1).max(1);
+                let mut qty = qty;
+                for (dir, button) in [
+                    (Direction::Up, GbButton::Up),
+                    (Direction::Down, GbButton::Down),
+                    (Direction::Right, GbButton::Right),
+                    (Direction::Left, GbButton::Left),
+                ] {
+                    if input.is_just_pressed(button) {
+                        qty = adjust_quantity(qty, count, dir);
+                    }
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    // `Task_Toss_SelectMultiple`'s B: back to the list.
+                    self.stage = PouchStage::List;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.stage = PouchStage::TossConfirm { row, qty, yes: true };
+                } else {
+                    self.stage = PouchStage::TossHowMany { row, qty };
+                }
+                Some(true)
+            }
+            PouchStage::TossConfirm { row, qty, yes } => {
+                let yes = if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    !yes
+                } else {
+                    yes
+                };
+                if input.is_just_pressed(GbButton::B) {
+                    // NO: `Task_TossNo` puts the list back.
+                    self.stage = PouchStage::List;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.stage = if yes {
+                        // `Task_TossYes` → the "Threw away" line, which the
+                        // next press replaces with the berries going.
+                        PouchStage::TossDone { row, qty }
+                    } else {
+                        PouchStage::List
+                    };
+                } else {
+                    self.stage = PouchStage::TossConfirm { row, qty, yes };
+                }
+                Some(true)
+            }
+            PouchStage::TossDone { row, qty } => {
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    // `Task_WaitButtonThenTossBerries`: the berries go, the list
+                    // is sorted again and the cursor sanitized.
+                    if let Some((name, _)) = rows.get(row) {
+                        for _ in 0..qty {
+                            game.bag.take(name);
+                        }
+                    }
+                    game.bag.sort_pocket(&game.items, "BERRY_POUCH");
+                    let last = Self::rows(&game.bag, &game.items).len();
+                    self.cursor = self.cursor.min(last);
+                    self.stage = PouchStage::List;
+                }
+                Some(true)
+            }
+        };
+        if let Some(keep) = handled {
+            return keep;
+        }
+        // The list itself (`Task_BerryPouchMain`).
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
         }
@@ -3033,30 +3166,118 @@ impl PouchMenu {
                 // The CLOSE row (`Task_BerryPouch_Exit`).
                 return false;
             }
-            if let Some((name, _)) = rows.get(self.cursor).cloned() {
-                // `Task_BerryPouch_Use`: a berry goes through the field's own
-                // use — `FieldUseFunc_Medicine` → `ItemUseCB_Medicine`, the
-                // party menu picking the member.
-                let item = game.items.get(&name).cloned();
-                if let Some(item) = item {
-                    if crate::bag_use::classify_bag_use(&item)
-                        == crate::bag_use::BagUseKind::OnPokemon
-                    {
-                        // The party menu picks the member (`ItemUseCB_Medicine`
-                        // runs on `gPartyMenu.slotId`).
-                        game.open_party_pick(
-                            crate::battle::PartyPick::BerryUse(name, self.cursor),
-                            "Use on which POKéMON?",
-                        );
-                    } else {
-                        game.use_bag_item_on_mon(&name, 0);
-                    }
-                    // The use takes the screen (the party page or the field).
-                    return false;
-                }
-            }
+            // A on a berry opens the A menu (`Task_BerryPouchMain`'s default
+            // branch → the context menu task).
+            self.stage = PouchStage::Menu { row: 0 };
         }
         true
+    }
+
+    /// One A on the menu's `row` (`sContextMenuActions` through
+    /// `sOptions_UseGiveTossExit`). Returns true while the pouch stays up.
+    fn menu_action(
+        &mut self,
+        row: usize,
+        rows: &[(String, u8)],
+        game: &mut FireRedGame,
+    ) -> bool {
+        let Some((name, count)) = rows.get(self.cursor).cloned() else {
+            self.stage = PouchStage::List;
+            return true;
+        };
+        match crate::berry_pouch::MENU_ROWS.get(row).copied().unwrap_or("EXIT") {
+            "USE" => {
+                // `Task_BerryPouch_Use`: the berry goes through the field's own
+                // use — `FieldUseFunc_Medicine` → `ItemUseCB_Medicine`, the
+                // party menu picking the member.
+                if game.items.get(&name).is_some()
+                    && crate::bag_use::classify_bag_use(&game.items.get(&name).unwrap())
+                        == crate::bag_use::BagUseKind::OnPokemon
+                {
+                    game.open_party_pick(
+                        crate::battle::PartyPick::BerryUse(name, self.cursor),
+                        "Use on which POKéMON?",
+                    );
+                } else {
+                    game.use_bag_item_on_mon(&name, 0);
+                }
+                // The use takes the screen (the party page or the field).
+                false
+            }
+            "GIVE" => {
+                // `Task_BerryPouch_Give`: no party, an item message; otherwise
+                // the party page in give mode (`CB2_ChooseMonToGiveItem`).
+                if game.party.is_empty() {
+                    self.notice = Some("There is no\nPOKéMON.".into());
+                    self.stage = PouchStage::List;
+                    return true;
+                }
+                game.open_party_pick(
+                    crate::battle::PartyPick::BerryGive(name, self.cursor),
+                    "Give to which POKéMON?",
+                );
+                false
+            }
+            "TOSS" => {
+                // `Task_BerryPouch_Toss`: a single berry goes straight to the
+                // question, a stack opens the quantity picker.
+                self.stage = if count > 1 {
+                    PouchStage::TossHowMany { row: self.cursor, qty: 1 }
+                } else {
+                    PouchStage::TossConfirm { row: self.cursor, qty: 1, yes: true }
+                };
+                true
+            }
+            // EXIT (and anything the tables don't name): `Task_BerryPouch_Exit`.
+            _ => {
+                self.stage = PouchStage::List;
+                true
+            }
+        }
+    }
+
+    /// The line the current stage's own message window prints, if any
+    /// (`sTextColors[1]`'s `BerryPouchPrint` calls).
+    fn message(&self) -> Option<crate::berry_pouch::PouchMessage> {
+        use crate::berry_pouch::{PouchMessage, PouchPiece};
+        let label = || PouchPiece::Label;
+        let (window, lines) = match self.stage {
+            // `CreateNormalContextMenu`'s "{row} is\nselected." (window 6).
+            PouchStage::Menu { .. } => (
+                6,
+                [
+                    vec![label(), PouchMessage::text(" is")],
+                    vec![PouchMessage::text("selected.")],
+                ],
+            ),
+            // `InitTossQuantitySelectUI`: "Toss out how many\n{row}(s)?" (8).
+            PouchStage::TossHowMany { .. } => (
+                8,
+                [
+                    vec![PouchMessage::text("Toss out how many")],
+                    vec![label(), PouchMessage::text("(s)?")],
+                ],
+            ),
+            // `Task_AskTossMultiple`: "Throw away {N} of\nthis item?" (7) —
+            // this one names the amount, not the row.
+            PouchStage::TossConfirm { qty, .. } => (
+                7,
+                [
+                    vec![PouchMessage::text(&format!("Throw away {} of", qty))],
+                    vec![PouchMessage::text("this item?")],
+                ],
+            ),
+            // `Task_TossYes`: "Threw away {N}\n{row}(s)." (9).
+            PouchStage::TossDone { qty, .. } => (
+                9,
+                [
+                    vec![PouchMessage::text(&format!("Threw away {}", qty))],
+                    vec![label(), PouchMessage::text("(s).")],
+                ],
+            ),
+            PouchStage::List => return None,
+        };
+        Some(PouchMessage { window, lines })
     }
 
     fn draw(&self, fb: &mut FrameBuffer, game: &FireRedGame) {
@@ -3075,6 +3296,19 @@ impl PouchMenu {
                 rows: &rows,
                 cursor: self.cursor,
                 description: &description,
+                menu: match self.stage {
+                    PouchStage::Menu { row } => Some(row),
+                    _ => None,
+                },
+                message: self.message(),
+                quantity: match self.stage {
+                    PouchStage::TossHowMany { qty, .. } => Some(qty),
+                    _ => None,
+                },
+                yes_no: match self.stage {
+                    PouchStage::TossConfirm { yes, .. } => Some(yes),
+                    _ => None,
+                },
             },
             self.frame,
         );
@@ -17728,6 +17962,20 @@ mod tests {
         assert_eq!(shop.debug_scroll(4), (0, 5, 0));
     }
 
+    /// Walk the bag into the BERRY POUCH's own screen (START → BAG → the KEY
+    /// ITEMS tab → use the pouch).
+    fn open_pouch(g: &mut FireRedGame) {
+        press(g, GbButton::Start);
+        pump_menu(g);
+        menu_cursor_to(g, "BAG");
+        press(g, GbButton::A);
+        // KEY ITEMS is the last pocket tab.
+        for _ in 0..4 {
+            press(g, GbButton::Right);
+        }
+        press(g, GbButton::A); // use the BERRY POUCH
+    }
+
     /// The BERRY POUCH key item's field use opens its own screen
     /// (`FieldUseFunc_BerryPouch` → `InitBerryPouch`): the pouch pocket's
     /// berries in its own list, a trailing CLOSE row that puts it away, and A
@@ -17740,15 +17988,7 @@ mod tests {
         g.bag.add("CHERI_BERRY", 1);
         g.party[0].hp = 1;
         g.party[0].status = Some(firered_data::StatusCondition::Paralysis);
-        press(&mut g, GbButton::Start);
-        pump_menu(&mut g);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        // KEY ITEMS is the last pocket tab.
-        for _ in 0..4 {
-            press(&mut g, GbButton::Right);
-        }
-        press(&mut g, GbButton::A); // use the BERRY POUCH
+        open_pouch(&mut g);
         assert!(g.pouch.is_some(), "the pouch screen opens");
         assert_eq!(g.pouch.as_ref().unwrap().cursor, 0);
         assert_eq!(
@@ -17782,8 +18022,15 @@ mod tests {
         assert_eq!(fb.data[gap..gap + 4], bg[gap..gap + 4]);
         let centre = ((76 + 32) * SCREEN_W as usize + 40 + 32) * 4;
         assert_eq!(fb.data[centre..centre + 4], art[((32 * 64) + 32) * 4..][..4]);
-        // A on the first (sorted) berry asks which POKéMON eats it.
+        // A on the first (sorted) berry opens the A menu
+        // (`CreateNormalContextMenu`); USE is its first row.
         press(&mut g, GbButton::A);
+        assert_eq!(
+            g.pouch.as_ref().map(|p| p.stage_name()),
+            Some("menu"),
+            "A opens the context menu, not the use"
+        );
+        press(&mut g, GbButton::A); // USE
         assert!(g.pouch.is_none(), "the pouch steps aside for the party page");
         let m = g.menu.as_ref().expect("the party page");
         assert_eq!(
@@ -17803,7 +18050,8 @@ mod tests {
         assert_eq!(m.party_pick, None);
         press(&mut g, GbButton::A); // the line waits for a press
         // Cancel the chooser (B) and the pouch comes back the same way.
-        press(&mut g, GbButton::A); // ORAN BERRY (the row the CHERI one left)
+        press(&mut g, GbButton::A); // the A menu on ORAN BERRY
+        press(&mut g, GbButton::A); // USE
         assert!(g.pouch.is_none(), "…into the chooser again");
         press(&mut g, GbButton::B);
         assert!(g.pouch.is_some(), "B in the chooser returns to the pouch");
@@ -17815,6 +18063,94 @@ mod tests {
         assert!(
             g.menu.is_some(),
             "…and the bag it was opened from is back (CB2_BagMenuFromStartMenu)"
+        );
+    }
+
+    /// The A menu's own rows (`sContextMenuActions` through
+    /// `sOptions_UseGiveTossExit`: USE / GIVE / TOSS / EXIT): TOSS on a stack
+    /// opens the quantity picker (`Task_Toss_SelectMultiple`, its D-pad steps),
+    /// A asks "Throw away N of this item?", YES prints the "Threw away" line and
+    /// the next press takes the berries (`Task_WaitButtonThenTossBerries`); NO
+    /// leaves the stack alone.
+    #[test]
+    fn berry_pouch_toss_walks_the_quantity_flow() {
+        let mut g = game_on("Route1", 12, 6);
+        g.bag.add("BERRY_POUCH", 1);
+        g.bag.add("ORAN_BERRY", 5);
+        g.bag.add("CHERI_BERRY", 3);
+        open_pouch(&mut g);
+        // The list comes out sorted by berry number: CHERI first.
+        press(&mut g, GbButton::Down); // ORAN BERRY
+        press(&mut g, GbButton::A); // the A menu
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("menu"));
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::Down); // TOSS
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("toss-how-many"));
+        // Up steps +1, right +10 clamped to the stack, down wraps past 1 to the
+        // stack's own size again (`AdjustQuantityAccordingToDPadInput`).
+        press(&mut g, GbButton::Right); // 1 -> 5 (clamped)
+        press(&mut g, GbButton::Up); // 5 -> 1 (wrapped)
+        press(&mut g, GbButton::Down); // 1 -> 5 (wrapped the other way)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("toss-confirm"));
+        assert_eq!(g.bag.count("ORAN_BERRY"), 5, "nothing goes before the answer");
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("toss-done"));
+        assert_eq!(g.bag.count("ORAN_BERRY"), 5, "the line comes first");
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("list"));
+        assert_eq!(g.bag.count("ORAN_BERRY"), 0, "the whole stack went");
+        assert_eq!(g.bag.count("CHERI_BERRY"), 3, "the other berry stayed");
+        assert!(g.pouch.is_some(), "the pouch stays on the list");
+        // …and NO leaves the stack alone: CHERI is one row up (the cursor sits
+        // on the CLOSE row the toss left it on).
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down); // TOSS
+        press(&mut g, GbButton::A); // the quantity picker (CHERI has three)
+        press(&mut g, GbButton::A); // "Throw away 1 of this item?"
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("CHERI_BERRY"), 3, "NO keeps the berry");
+        assert_eq!(g.pouch.as_ref().map(|p| p.stage_name()), Some("list"));
+    }
+
+    /// GIVE (`Task_BerryPouch_Give` → `CB2_ChooseMonToGiveItem`): the chosen
+    /// member is handed the berry and the pouch comes back; an empty party gets
+    /// the item's own message instead.
+    #[test]
+    fn berry_pouch_give_hands_the_berry_over() {
+        let mut g = game_on("Route1", 12, 6);
+        g.bag.add("BERRY_POUCH", 1);
+        g.bag.add("ORAN_BERRY", 2);
+        open_pouch(&mut g);
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::A);
+        assert!(g.pouch.is_none(), "the party page takes over");
+        assert_eq!(
+            g.menu.as_ref().unwrap().party_pick,
+            Some(crate::battle::PartyPick::BerryGive("ORAN_BERRY".to_string(), 0))
+        );
+        press(&mut g, GbButton::A); // the lead gets it
+        assert_eq!(g.party[0].held_item.as_deref(), Some("ORAN_BERRY"));
+        assert_eq!(g.bag.count("ORAN_BERRY"), 1, "one left the bag");
+        assert!(g.pouch.is_some(), "…and the pouch is back");
+        // An empty party never reaches the chooser.
+        let mut g = game_on("Route1", 12, 6);
+        g.party.clear();
+        g.bag.add("BERRY_POUCH", 1);
+        g.bag.add("ORAN_BERRY", 1);
+        open_pouch(&mut g);
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::A);
+        assert!(g.pouch.is_some(), "the pouch keeps the screen");
+        assert_eq!(
+            g.pouch.as_ref().unwrap().notice_text().as_deref(),
+            Some("There is no\nPOKéMON.")
         );
     }
 
@@ -23505,6 +23841,40 @@ impl GameLoop for FireRedGame {
                                 crate::battle::PartyPick::NameRater => self.rater_picked(mon),
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
+                                }
+                                crate::battle::PartyPick::BerryGive(name, row) => {
+                                    if mon != usize::MAX {
+                                        // `Task_BerryPouch_Give` hands the berry
+                                        // to the member (`CB2_ChooseMonToGiveItem`
+                                        // → the party menu's give), then the pouch
+                                        // comes back the same way a use does.
+                                        if let Some(slot) = self
+                                            .bag
+                                            .slots
+                                            .iter()
+                                            .position(|(n, _)| *n == name)
+                                        {
+                                            let msg = self.give_held_item(mon, slot);
+                                            self.pouch = Some(PouchMenu::reopen_with_notice(
+                                                row,
+                                                &self.bag,
+                                                &self.items,
+                                                msg,
+                                            ));
+                                        }
+                                    } else {
+                                        self.pouch = Some(PouchMenu::reopen(
+                                            row,
+                                            &self.bag,
+                                            &self.items,
+                                        ));
+                                    }
+                                    if let Some(m) = self.menu.as_mut() {
+                                        m.state = crate::battle::MenuState::Bag;
+                                        m.party_pick = None;
+                                        m.message = String::new();
+                                    }
+                                    None
                                 }
                                 crate::battle::PartyPick::BerryUse(name, row) => {
                                     if mon != usize::MAX {

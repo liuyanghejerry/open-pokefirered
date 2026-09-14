@@ -9001,6 +9001,105 @@ pub(crate) fn draw_menu_cursor_coloured(
 /// with the shadow running along its hypotenuse rather than a plain (+1, +1)
 /// copy — measured pixel-by-pixel off the ROM's START-menu frame
 /// (docs/regression-m394). `#` ink, `s` shadow, `.` background.
+/// A standard message window's frame (`DrawStdFrameWithCustomTileAndPalette`
+/// over the std tiles, `src/text_window/std.png`): two dark rings, one light
+/// ring, then the white field — the port's measured colours. `(x0, y0)` ..
+/// `(x1, y1)` are the frame's own outer bounds, whose four corner pixels are
+/// cut (`docs/regression-m461`). The caller draws the window's text itself.
+pub(crate) fn draw_std_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
+    const DARK: [u8; 3] = [99, 115, 123];
+    const LIGHT: [u8; 3] = [206, 214, 214];
+    const FILL: [u8; 3] = [255, 255, 255];
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if (x == x0 || x == x1) && (y == y0 || y == y1) {
+                continue; // the frame's four rounded corners
+            }
+            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+            let c = if d <= 1 {
+                DARK
+            } else if d == 2 {
+                LIGHT
+            } else {
+                FILL
+            };
+            if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+                fb.set_pixel(x as u32, y as u32, Rgba::new(c[0], c[1], c[2], 255));
+            }
+        }
+    }
+}
+
+/// The player's own window frame (frame type 1, `gUserFrames[0]`): the
+/// purple-grey box the ROM draws around the party page's action window and
+/// every other user-framed window — a dark outline, a highlight along the
+/// top/left and a shadow along the bottom/right, two dark rings, one light
+/// ring, then the white field (measured pixel by pixel off the ROM's own
+/// frames, docs/regression-m452/462/463). `(cx, cy, cw, ch)` is the window's
+/// *content* rect; the frame wraps it (its field runs two pixels past it on
+/// every side).
+pub(crate) fn draw_user_window(fb: &mut FrameBuffer, cx: i32, cy: i32, cw: i32, ch: i32) {
+    const OUTLINE: [u8; 3] = [41, 49, 49];
+    const HIGHLIGHT: [u8; 3] = [140, 140, 206];
+    const SHADOW: [u8; 3] = [74, 74, 107];
+    const DARK: [u8; 3] = [115, 107, 132];
+    const LIGHT: [u8; 3] = [222, 214, 222];
+    const FILL: [u8; 3] = [255, 255, 255];
+    /// The light ring's diagonal corner pixels (docs/regression-m462).
+    const MIDDLE: [u8; 3] = [168, 184, 168];
+    let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if (x == x0 || x == x1) && (y == y0 || y == y1) {
+                // The frame's four corners are cut, like the message window's.
+                continue;
+            }
+            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+            let c = match d {
+                0 => OUTLINE,
+                1 => {
+                    let corner = (x == x0 + 1 && y == y0 + 1)
+                        || (x == x1 - 1 && y == y0 + 1)
+                        || (x == x0 + 1 && y == y1 - 1)
+                        || (x == x1 - 1 && y == y1 - 1);
+                    // The two stepped ring pixels step into the dark ring.
+                    let stepped = (x == x1 - 1 && y == y0 + 2)
+                        || (x == x0 + 1 && y == y1 - 2);
+                    let bottom = y == y1 - 1 && (x == x0 + 1 || x == x1 - 1);
+                    if bottom {
+                        OUTLINE
+                    } else if stepped {
+                        DARK
+                    } else if corner {
+                        SHADOW
+                    } else if x == x0 + 1 || y == y0 + 1 {
+                        HIGHLIGHT
+                    } else {
+                        SHADOW
+                    }
+                }
+                2 | 3 => DARK,
+                4 => {
+                    let diagonal = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
+                        || (x == x0 + 5 || x == x1 - 5) && (y == y0 + 4 || y == y1 - 4);
+                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 4 || y == y1 - 4);
+                    if diagonal {
+                        MIDDLE
+                    } else if corner {
+                        DARK
+                    } else {
+                        LIGHT
+                    }
+                }
+                _ => FILL,
+            };
+            if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+                fb.set_pixel(x as u32, y as u32, Rgba::new(c[0], c[1], c[2], 255));
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_field_menu_cursor(
     fb: &mut FrameBuffer,
     x: i32,
@@ -9209,6 +9308,9 @@ pub(crate) enum PartyPick {
     /// chosen member eats the named berry, and the pouch's own row rides along
     /// so the screen can come back to it (`CB2_ReturnToBerryPouchMenu`).
     BerryUse(String, usize),
+    /// …and its GIVE (`Task_BerryPouch_Give` → `CB2_ChooseMonToGiveItem`): the
+    /// chosen member is handed the berry instead.
+    BerryGive(String, usize),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
