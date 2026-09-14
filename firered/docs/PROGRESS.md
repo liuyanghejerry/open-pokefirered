@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M475：蛋的摘要页——No data / CANCEL / 孵化提示 / 来历 / 蛋图 / 不可翻页）**：
-410 个里程碑小节、475 轮迭代；本机测试 736 全绿（app 572 + data 164），
+**当前状态（M476：调试端口能造蛋，蛋页自测截图归档）**：
+411 个里程碑小节、476 轮迭代；本机测试 736 全绿（app 572 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8654,3 +8654,19 @@ M473 只测了正常路径。这轮补齐脚本里另外三种走法（蛋 / 只
       MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考。
 - [] 下一刀：孵化演出（蛋壳裂开 + 孵出消息）或 `sEggOriginTexts` 其余来源，也可以回头收
       摘要页/战斗界面的零头。
+
+## 里程碑（第四百七十六轮：调试端口能造蛋）
+
+M475 的蛋页没法自测（harness 里没有造蛋手段）。这轮给 `give_pokemon` 加了 `egg` /
+`egg_cycles_left` 两个字段（`MonMeta` 同步扩展），并用 debug server 驱动抓下蛋页：
+
+- 板子 `POKéMON INFO` + 只画 `⊗CANCEL`；等级行 `No data`；立绘是通用蛋图；
+- 右栏三行孵化提示（剩 3 周期 → ≤5 档）；底部 DAY-CARE 来历；按 RIGHT 画面不变。
+
+- [x] **736 测试全绿**（含 wire-JSON 新用例）；**十六场景全部 pass**、校准 3/3；
+- [x] 证据 `docs/regression-m476/`（notes + 两张蛋页截图）。
+- [ ] 未做：蛋页的 ROM 侧 oracle 帧；孵化演出（蛋壳裂开/碎片/孵出消息）；`sEggOriginTexts`
+      其余六档；前进第 9 帧 26px；EXP 条右半晚一帧；MOVES_INFO 翻页分支；item 差分 ROM 侧
+      逐帧参考。
+- [] 下一刀：孵化演出（可先用 `egg_cycles_left=1` 造蛋 + 走一步触发），把蛋壳裂开四帧、碎片、
+      孵出消息按 decomp 的 `SpriteCB_Egg_*` 时间线做出来。

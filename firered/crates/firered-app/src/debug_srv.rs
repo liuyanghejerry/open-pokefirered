@@ -74,6 +74,14 @@ pub enum GameDebugCommand {
         /// the level's own band start.
         #[serde(default)]
         exp: Option<u32>,
+        /// Mint an unhatched EGG (`MON_DATA_IS_EGG`) instead of a live mon:
+        /// the summary shows its own page and it hatches after
+        /// `MON_DATA_EGG_CYCLE_COUNTER` steps. `cycles_left` seeds that
+        /// counter (the species' eggCycles by default).
+        #[serde(default)]
+        egg: Option<bool>,
+        #[serde(default)]
+        egg_cycles_left: Option<u16>,
     },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
@@ -339,6 +347,8 @@ impl FireRedGame {
                 met_level,
                 ot_id,
                 exp,
+                egg,
+                egg_cycles_left,
             }) => {
                 let meta = firered_data::pokedex::MonMeta {
                     ot_name,
@@ -346,6 +356,8 @@ impl FireRedGame {
                     met_level,
                     ot_id,
                     exp,
+                    egg: egg.unwrap_or(false),
+                    egg_cycles_left,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
@@ -462,6 +474,18 @@ mod tests {
         assert!(matches!(
             cmd,
             DebugCommand::Game(GameDebugCommand::GivePokemon { level: 5, .. })
+        ));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"give_pokemon","species":"TOGEPI","level":5,"egg":true,"egg_cycles_left":3}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::GivePokemon {
+                egg: Some(true),
+                egg_cycles_left: Some(3),
+                ..
+            })
         ));
         let cmd: DebugCommand =
             serde_json::from_str(r#"{"cmd":"step_frames","count":40}"#).unwrap();
