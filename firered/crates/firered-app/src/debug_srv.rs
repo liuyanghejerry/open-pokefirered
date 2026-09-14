@@ -65,6 +65,9 @@ pub enum GameDebugCommand {
     },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
+    /// Empty the party (the visual oracle's scene isolation: a scene that
+    /// hands out mons must not leak them into the next one).
+    ResetParty,
     /// Drop the credits roll (a champion win starts it — SetWarpsToRollCredits
     /// — and the scenario harness needs to stand in the Hall of Fame room
     /// instead of watching the roll).
@@ -323,6 +326,10 @@ impl FireRedGame {
             DebugCommand::Game(GameDebugCommand::HealParty) => {
                 self.debug_heal_party();
                 DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::ResetParty) => {
+                self.debug_reset_party();
+                DebugResponse::ok_with_data(self.debug_server_state())
             }
             DebugCommand::Game(GameDebugCommand::SkipCredits) => {
                 self.credits = None;

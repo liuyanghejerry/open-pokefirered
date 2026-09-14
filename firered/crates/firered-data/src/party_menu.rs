@@ -312,16 +312,18 @@ pub fn cancel_button_tiles() -> &'static [u8] {
     include_bytes!("../../../assets/party_menu/cancel_button.bin")
 }
 
-/// The HP bar's colours: the filled part's top row and its two rows below
-/// (`sHPBarPalOffsets {9, 10}` filled from `sHPBar*PalIds`), then the empty
-/// part's two rows (palette offsets 0x0D and 0x02 of the box bank).
+/// The HP bar's three rows (`DisplayPartyPokemonHPBar`): the filled part's
+/// *single top row* takes the second id of the pair (palette offset 10) and
+/// the two rows under it the first (offset 9) — so the top row is the darker
+/// shade; the empty part is palette offset 0x0D on top and 0x02 below. The
+/// returned tuple is (top, lower, empty top, empty lower).
 pub fn hp_bar_colours(hp: u16, max_hp: u16) -> ([u8; 3], [u8; 3], [u8; 3], [u8; 3]) {
     let frac = if max_hp == 0 {
         0.0
     } else {
         hp as f32 / max_hp as f32
     };
-    let (fill_lo, fill_hi) = if frac > 0.5 {
+    let (lower, top) = if frac > 0.5 {
         (colour(57), colour(58)) // green
     } else if frac > 0.2 {
         (colour(73), colour(74)) // yellow
@@ -330,7 +332,7 @@ pub fn hp_bar_colours(hp: u16, max_hp: u16) -> ([u8; 3], [u8; 3], [u8; 3], [u8; 
     };
     let empty_top = colour(BOX_BANK as usize * 16 + 13);
     let empty_lo = colour(BOX_BANK as usize * 16 + 2);
-    (fill_lo, fill_hi, empty_top, empty_lo)
+    (top, lower, empty_top, empty_lo)
 }
 
 /// The box text's colours: `sFontColorTable[0]` = {transparent, LIGHT_GRAY,
@@ -380,15 +382,15 @@ mod tests {
         let (ink, shadow) = box_ink();
         assert_eq!(ink, [255, 255, 255]);
         assert_eq!(shadow, [115, 115, 115]);
-        let (lo, hi, empty_top, empty_lo) = hp_bar_colours(50, 50);
-        assert_eq!(lo, [115, 255, 172], "green bar's top row");
-        assert_eq!(hi, [90, 213, 131], "green bar's lower rows");
+        let (top, lower, empty_top, empty_lo) = hp_bar_colours(50, 50);
+        assert_eq!(top, [90, 213, 131], "green bar's darker top row");
+        assert_eq!(lower, [115, 255, 172], "green bar's bright lower rows");
         assert_eq!(empty_top, [82, 82, 82], "the empty bar's top row");
         assert_eq!(empty_lo, [115, 115, 115], "the empty bar's lower rows");
-        let (lo, hi, ..) = hp_bar_colours(15, 50);
-        assert_eq!((lo, hi), ([255, 230, 57], [205, 172, 8]), "yellow");
-        let (lo, hi, ..) = hp_bar_colours(5, 50);
-        assert_eq!((lo, hi), ([255, 115, 49], [197, 57, 0]), "red");
+        let (top, lower, ..) = hp_bar_colours(15, 50);
+        assert_eq!((top, lower), ([205, 172, 8], [255, 230, 57]), "yellow");
+        let (top, lower, ..) = hp_bar_colours(5, 50);
+        assert_eq!((top, lower), ([197, 57, 0], [255, 115, 49]), "red");
     }
 
     #[test]

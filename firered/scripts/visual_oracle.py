@@ -55,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -381,6 +381,30 @@ def rom_moves_scene_lines(state, png, png_stability):
     return lines[:-4] + ["hold A 4", "wait 90"] + lines[-4:]
 
 
+def rom_field_party_scene_lines(state, png, png_stability):
+    """Field party screen: from the battle savestate, walk into the rival
+    battle, page the tutorial through, play it out (Oak stops it after the
+    starter has had its turn), then START -> POKéMON (the menu's cursor opens
+    on POKéMON in this state — the player has no dex yet). The screen is a
+    settled menu, so the second shot must be identical."""
+    lines = ["load " + str(state), "wait 30",
+             "hold DOWN 32", "wait 30",   # (10,5) -> (10,7)
+             "hold LEFT 64", "wait 30",   # -> (6,7)
+             "hold DOWN 16", "wait 90"]   # -> (6,8): the battle trigger
+    for _ in range(39):
+        lines += ["hold A 4", "wait 84"]
+    # FIGHT + the first move, then page the battle out.
+    for _ in range(90):
+        lines += ["hold A 4", "wait 70"]
+    lines += ["wait 60",
+              "hold START 4", "wait 90",
+              "hold A 4", "wait 240",
+              "shot " + str(png),
+              "wait 30",
+              "shot " + str(png_stability)]
+    return lines
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
@@ -391,6 +415,10 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "bag_open":
         run_rom_script(work, rom_bag_scene_lines(
             work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "field_party":
+        run_rom_script(work, rom_field_party_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "menu_start":
         # The menu opens on the bedroom savestate (no extra setup state).
@@ -516,6 +544,39 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("pallet_outdoor", png)
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
                 g.step(1)
+        if "field_party" in scenes:
+            # The field POKéMON page: the ROM's own party here is the starter
+            # at level 6 with 22/22 HP (31 IVs, male, no status/item), so the
+            # engine's side is given exactly that; the menu opens on POKéDEX
+            # (ours has the entry) and one DOWN reaches POKéMON.
+            # Scene isolation: the earlier scenes left mons (and a menu)
+            # behind, so the party is emptied and the page rolled back before
+            # the lab is warped in — and emptied again at the end, so the
+            # battle scenes that follow hand out their own starter alone.
+            for _ in range(4):
+                g.tap("b")
+            g.step(30)
+            g.wait("control_ready", 300)
+            g.cmd(cmd="reset_party")
+            g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
+                  ivs=[31, 31, 31, 31, 31, 31])
+            g.step(20)
+            g.wait("control_ready", 300)
+            g.tap("start")
+            g.step(90)
+            g.tap("down")
+            g.step(20)
+            g.tap("a")
+            g.step(180)
+            png = shots / "ours_field_party.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["field_party"] = png
+            for _ in range(4):
+                g.tap("b")          # close the menu again
+            g.step(30)
+            g.cmd(cmd="reset_party")
+
         if "menu_start" in scenes:
             # The ROM side reloads the bedroom savestate, so ours has to stand
             # on the same tile whatever the earlier scenes left behind (the
