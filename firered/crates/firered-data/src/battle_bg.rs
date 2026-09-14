@@ -351,6 +351,13 @@ pub fn bag_swap(cell: usize) -> &'static [u8] {
     &crate::battle_gen::BAG_SWAP[cell * 16 * 16 * 4..(cell + 1) * 16 * 16 * 4]
 }
 
+/// The list menus' red-arrow cursor (`red_arrow.png` + `red_arrow.pal`, one
+/// 16x16 RGBA frame): the `LISTFIELD_CURSORKIND` 1 cursor the item PC's move
+/// mode draws on its row (`ListMenuAddRedArrowCursorObject`).
+pub fn red_arrow() -> &'static [u8] {
+    crate::battle_gen::RED_ARROW
+}
+
 pub fn scroll_arrow(anim: usize) -> &'static [u8] {
     let anim = anim.min(3);
     &crate::battle_gen::SCROLL_ARROWS[anim * 16 * 16 * 4..(anim + 1) * 16 * 16 * 4]

@@ -1257,7 +1257,9 @@ impl PcMenu {
                     rows.iter().enumerate().skip(start).take(VISIBLE)
                 {
                     let y = 10 + (j - start) as i32 * 16;
-                    if j == self.cursor {
+                    // …the cursor row shows the red arrow instead once an item
+                    // is held (`cursorKind` 1 prints no ▶).
+                    if j == self.cursor && self.move_mode.is_none() {
                         crate::battle::draw_cursor(fb, 57, y);
                     }
                     let label = if *from_bag {
@@ -1307,6 +1309,25 @@ impl PcMenu {
                     for i in 0..9i32 {
                         let cell = if i == 0 || i == 8 { 0 } else { 1 };
                         blit_swap_line(fb, cell, i == 8, 56 + i * 16, row_y - 1);
+                    }
+                }
+                // The move mode's own cursors (`ItemPc_MoveItemModeRun` with
+                // `LISTFIELD_CURSORKIND` 1): the red arrow sprite sits on the
+                // cursor's row (`ListMenuAddRedArrowCursorObject`, its 16x16
+                // cell at the window's x 1 / the row's y) and the row the item
+                // came from keeps a light-gray ▶ (`ItemPc_ItemPrintFunc`'s
+                // `ItemPc_PrintOrRemoveCursorAt(y, 2)`).
+                if let Some(from) = self.move_mode {
+                    let row_y = 10 + (self.cursor.saturating_sub(start)) as i32 * 16;
+                    blit_red_arrow(fb, 57, row_y);
+                    if from >= start && from < start + VISIBLE {
+                        let origin_y = 10 + (from - start) as i32 * 16;
+                        crate::battle::draw_cursor_colored(
+                            fb,
+                            57,
+                            origin_y,
+                            Rgba::rgb(0xA8, 0xA8, 0xA8),
+                        );
                     }
                 }
                 // The description window: the cursor row's own text, a TM/HM
@@ -2811,6 +2832,23 @@ impl MultichoiceMenu {
                 // escape's byte, and it only moves the pen forward.
                 let tail_x = label_x + label_w.max(row.clear_to);
                 crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
+            }
+        }
+    }
+}
+
+/// The red-arrow cursor sprite (`red_arrow.png`) with its top-left at (x, y).
+fn blit_red_arrow(fb: &mut FrameBuffer, x: i32, y: i32) {
+    let art = firered_data::battle_bg::red_arrow();
+    for gy in 0..16usize {
+        for gx in 0..16usize {
+            let o = (gy * 16 + gx) * 4;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (x + gx as i32, y + gy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
             }
         }
     }
