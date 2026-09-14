@@ -179,8 +179,8 @@ fn draw_page_name(fb: &mut FrameBuffer) {
         // The ROM's own arrangement for this plate: the letters' bodies are
         // the dark grey and their drop shadow the white (its frame reads
         // (99,99,99) 227 px against white 200, docs/regression-m453).
-        Rgba::new(99, 99, 99, 255),
         Rgba::new(255, 255, 255, 255),
+        Rgba::new(99, 99, 99, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
