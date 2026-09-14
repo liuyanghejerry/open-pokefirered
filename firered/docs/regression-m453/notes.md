@@ -266,3 +266,19 @@ header 1185（控制条箭头/按钮字形 + 牌上的字形细节）、左半�
 **x=113**（比窗口宽 10px）；controls 蓝条的蓝从 **x=150** 起（比窗口内容左 2px）。改掉后
 3.83% → **3.51%（1346px）**。仍差：控制条的两个箭头字形（ROM 是 "◀▶PAGE"，我们只有
 "▶PAGE"）、Lv 等级值、备忘 nature 值。
+
+## 又一轮：controls 的文案纠正 + 按键字形素材；场景 3.51% → 3.50%
+
+按 decomp 找到摘要页 INFO 的控制条文案是 `gText_PokeSum_Controls_PageDetail` =
+**"{DPAD_LEFT}PAGE {A_BUTTON}DETAIL"**（不是我之前猜的 ▶PAGE/CANCEL ✗）——键位图标来自
+`gKeypadIconTiles`（`graphics/fonts/keypad_icons.png`，每个 8x12，`sKeypadIcons` 的 tile
+偏移）。本轮：
+
+- `extract_summary` 多抽 `assets/summary/keypad_icons.bin`（A/B/LEFT/RIGHT/UPDOWN/
+  LEFTRIGHT 六个 8x12 RGBA）；数据层 `summary::keypad_icon`；
+- 控制条改画 "◀PAGE ⒶDETAIL"（图标 + 文字）；
+- **但场景几乎没动**（1346→1343px）：逐行对拍显示 ROM 的 "PAGE" 从 x≈167 起、我们的从
+  ≈176 起，且我们图标那 8px 的颜色与 ROM 不符（ROM 的箭头是白/灰，我们抽出来带红）。
+  即图标**取色**还要再对（keypad 图标的调色板：文本窗口用的那套 vs 表自带的那套）。
+
+（文案本身这次是**纠正**：之前画的 "CANCEL" 是错的。）

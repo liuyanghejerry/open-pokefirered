@@ -2409,6 +2409,11 @@ TYPE_ICON_OFFSETS = [
 ]
 
 
+# `sKeypadIcons`' tile offsets (src/text.c:81) for the buttons the summary's
+# controls string uses, in the order KEYPAD_ICONS lists them.
+KEYPAD_ICON_OFFSETS = [0x0, 0x1, 0xE, 0xF, 0x20, 0x21]  # A, B, LEFT, RIGHT, UPDOWN, LEFTRIGHT
+
+
 def extract_summary(ref: Path, out_root: Path) -> None:
     """The summary screen -> assets/summary/.
 
@@ -2497,6 +2502,27 @@ def extract_summary(ref: Path, out_root: Path) -> None:
                 else:
                     icons += bytes(4)
     (dest / "type_icons.bin").write_bytes(bytes(icons))
+
+    # The keypad icons the controls strip prints (`gKeypadIconTiles`,
+    # graphics/fonts/keypad_icons.png): 8x12 per button, cut by the tile
+    # offsets `sKeypadIcons` names (src/text.c:81).
+    pad = Image.open(ref / "graphics" / "fonts" / "keypad_icons.png")
+    if pad.mode != "P":
+        raise ValueError("keypad_icons.png: expected indexed PNG")
+    ppal = pad.getpalette() or []
+    ppx = pad.load()
+    icons = bytearray()
+    for off in KEYPAD_ICON_OFFSETS:
+        ox, oy = (off % 16) * 8, (off // 16) * 8
+        for y in range(12):
+            for x in range(8):
+                pi = ppx[ox + x, oy + y]
+                if pi:
+                    o = pi * 3
+                    icons += bytes((gba8(ppal[o]), gba8(ppal[o + 1]), gba8(ppal[o + 2]), 255))
+                else:
+                    icons += bytes(4)
+    (dest / "keypad_icons.bin").write_bytes(bytes(icons))
 
     bar_pal = Image.open(src / "exp_bar.png").getpalette() or []
     (dest / "hp_bar.bin").write_bytes(strip("hp_bar.png", bar_pal))

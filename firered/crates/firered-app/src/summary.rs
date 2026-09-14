@@ -231,8 +231,27 @@ fn draw_controls(fb: &mut FrameBuffer) {
         }
     }
     let white = Rgba::new(255, 255, 255, 255);
-    crate::battle::draw_text_shadow_ls(fb, 167, 1, "▶PAGE", white, crate::battle::ROOT_INK, 0);
-    crate::battle::draw_text_shadow_ls(fb, 203, 1, "CANCEL", white, crate::battle::ROOT_INK, 0);
+    // The INFO page's own string (`gText_PokeSum_Controls_PageDetail`:
+    // "{DPAD_LEFT}PAGE {A_BUTTON}DETAIL") with its keypad icons — the ROM
+    // draws the tokens as 8x12 button glyphs (docs/regression-m453).
+    draw_keypad(fb, firered_data::summary::KEYPAD_LEFT, 167, 2);
+    crate::battle::draw_text_shadow_ls(fb, 176, 1, "PAGE", white, crate::battle::ROOT_INK, 0);
+    draw_keypad(fb, firered_data::summary::KEYPAD_A, 196, 2);
+    crate::battle::draw_text_shadow_ls(fb, 205, 1, "DETAIL", white, crate::battle::ROOT_INK, 0);
+}
+
+/// One keypad icon at (x, y).
+fn draw_keypad(fb: &mut FrameBuffer, index: usize, x: i32, y: i32) {
+    let art = firered_data::summary::keypad_icon(index);
+    for dy in 0..firered_data::summary::KEYPAD_ICON_H as i32 {
+        for dx in 0..firered_data::summary::KEYPAD_ICON_W as i32 {
+            let k = ((dy as usize * firered_data::summary::KEYPAD_ICON_W) + dx as usize) * 4;
+            if art[k + 3] == 0 {
+                continue;
+            }
+            put(fb, x + dx, y + dy, [art[k], art[k + 1], art[k + 2]]);
+        }
+    }
 }
 
 /// The page indicator between the two header plates: a cyan bar with its
