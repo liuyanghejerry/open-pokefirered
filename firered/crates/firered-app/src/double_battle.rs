@@ -182,6 +182,10 @@ pub struct DoubleBattle {
     pub trainer_id: Option<String>,
     pub money_mult: u8,
     pub turn: u32,
+    /// Frames since the battle's screen came up: drives the four healthboxes'
+    /// entry slide (StartHealthboxSlideIn — 115 px at 5 px a frame, the
+    /// player's right box starting 20 frames late, pokeball.c:1230-1249).
+    pub box_entry_t: u32,
     pub phase: DPhase,
     pub messages: Vec<String>,
     pub outcome: Option<BattleOutcome>,
@@ -250,6 +254,7 @@ impl DoubleBattle {
             trainer_id: Some(trainer_id.to_string()),
             money_mult,
             turn: 0,
+            box_entry_t: 0,
             phase: DPhase::Choose { slot: 0 },
             messages,
             outcome: None,
@@ -2246,6 +2251,7 @@ impl DoubleBattle {
     /// One frame of menu/resolution input. Returns false when the session
     /// is Done and the game layer should close it out.
     pub fn update_ui(&mut self, dex: &Pokedex, chart: &TypeChart, input: &InputState) -> bool {
+        self.box_entry_t = self.box_entry_t.saturating_add(1);
         let a = input.is_just_pressed(GbButton::A);
         let b = input.is_just_pressed(GbButton::B);
         match self.phase {
@@ -2370,6 +2376,23 @@ impl DoubleBattle {
     }
 
 
+    /// A healthbox's entry offset (StartHealthboxSlideIn): the player's boxes
+    /// start 115 px to the right and the foe's 115 px to the left, closing at
+    /// 5 px a frame; the player's RIGHT box waits 20 frames
+    /// (SpriteCB_HealthboxSlideInDelayed). Slots follow
+    /// HEALTHBOX_CENTERS_DOUBLES' order: player left, opponent left, player
+    /// right, opponent right.
+    pub fn box_slide_dx(&self, slot: usize, is_opponent: bool) -> i32 {
+        let delay = if slot == 2 { 20 } else { 0 };
+        let t = self.box_entry_t.saturating_sub(delay);
+        let remaining = (115 - 5 * t.min(23) as i32).max(0);
+        if is_opponent {
+            -remaining
+        } else {
+            remaining
+        }
+    }
+
     /// The double battle's field: the same terrain art as a single battle and
     /// the four battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` — player left
     /// (32,80), opponent left (200,40), player right (90,88), opponent right
@@ -2422,7 +2445,7 @@ impl DoubleBattle {
         // Slots: player left, opponent left, player right, opponent right.
         let ink = crate::battle::MENU_INK;
         let shadow = crate::battle::MENU_INK_SHADOW;
-        for (art, center, is_foe, mon) in [
+        for (slot, (art, center, is_foe, mon)) in [
             (
                 firered_data::battle_bg::healthbox_doubles_player(),
                 centers[0],
@@ -2447,8 +2470,12 @@ impl DoubleBattle {
                 true,
                 &self.enemy[1].mon,
             ),
-        ] {
-            let (ox, oy) = firered_data::battle_bg::healthbox_origin(center);
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (ox0, oy) = firered_data::battle_bg::healthbox_origin(center);
+            let ox = ox0 + self.box_slide_dx(slot, is_foe);
             blit_sprite(
                 fb,
                 art,
@@ -2758,7 +2785,12 @@ mod tests325 {
     #[test]
     fn field_draws_four_battlers_at_the_doubles_coordinates() {
         use dotzuki_engine::render_config::RenderConfig;
-        let b = session();
+        let mut b = session();
+        // Walk the boxes' entry slide out (115 px at 5 px a frame, the
+        // player's right box 20 frames late) so they sit at their slots.
+        for _ in 0..45 {
+            b.update_ui(&dex(), &chart(), &InputState::new());
+        }
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
@@ -2868,6 +2900,30 @@ mod tests325 {
         assert_eq!(olx, 200 - 32);
         assert_eq!(prx, 90 - 32);
         assert_eq!(orx, 152 - 32);
+    }
+
+    /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115
+    /// px at 5 px a frame, the player's right box 20 frames late.
+    #[test]
+    fn boxes_slide_in_with_the_rom_timing() {
+        let mut b = session();
+        let dx = |b: &DoubleBattle, slot: usize, foe: bool| b.box_slide_dx(slot, foe);
+        assert_eq!(dx(&b, 0, false), 115, "the player's left box starts off-screen");
+        assert_eq!(dx(&b, 1, true), -115, "the foe's boxes too");
+        assert_eq!(dx(&b, 3, true), -115);
+        assert_eq!(dx(&b, 2, false), 115, "the right box waits with the others");
+        for _ in 0..20 {
+            b.update_ui(&dex(), &chart(), &InputState::new());
+        }
+        assert_eq!(dx(&b, 2, false), 115, "the right box is still parked at 20 frames");
+        // After the delay it walks in at the same 5 px a frame ...
+        b.update_ui(&dex(), &chart(), &InputState::new());
+        assert_eq!(dx(&b, 2, false), 110);
+        assert_eq!(dx(&b, 0, false), 10, "the others are 21 frames in (115 - 5*21)");
+        for _ in 0..22 {
+            b.update_ui(&dex(), &chart(), &InputState::new());
+        }
+        assert_eq!(dx(&b, 2, false), 0, "the delayed box lands 20 frames later");
     }
 
     fn dex() -> Pokedex {
