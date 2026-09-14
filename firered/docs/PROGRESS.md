@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M441：换人屏标记与 CANCEL 高亮）**：
-371 个里程碑小节、441 轮迭代；本机测试 709 全绿（app 551 + data 158），
+**当前状态（M442：双打分页开场）**：
+372 个里程碑小节、442 轮迭代；本机测试 710 全绿（app 552 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7813,3 +7813,20 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [ ] 未做：选中槽的图标弹跳与调色板动画；病毒/濒死帧；正式 oracle 场景仍缺
       （这帧来自教程战，底部被 Oak 对白占着）。
 - [] 下一刀：列表屏的正式 oracle 场景（需要对齐队伍的 savestate），或双打分页开场。
+
+## 里程碑（第四百四十二轮：双打·分页开场）
+
+补上 M436 记的余量：双打原本不分页（只挂 `messages.last()`，首轮结算还会把它当页重放）。
+新增 `DPhase::Intro`——送出文案一页一页过（每页 `INTRO_PAGE_FRAMES = 60` 自动翻，A 跳过），
+**四框等文案过完才开始滑入**（`box_entry_t` 在 Intro 期间不计数），过完后最后一页留在
+`intro_last`（ROM 里滑入期间框上仍是送出最后一句）、送出自己的几行从队列丢弃（不再重放）、
+进场特性在它们之后入队的行留给首轮结算。10 个测试构造器加 `settle_intro()`，game.rs 三个
+流程测试与 Trainer Tower 各补 4 次 A。
+
+- [x] 710 测试全绿（app 552 + data 158，另 4 ignored；新增
+      `the_send_out_pages_before_the_menu`）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11（含 twins）；playthrough m01–m05。
+- [x] 证据 `docs/regression-m442/`（`screens/sendout_page.png` 已肉眼核对）。
+- [ ] 未做：球的抛出/宝可梦入场动画（单打有 SEND_OUT_LEN 那套，双打仍开战即在场）；
+      每页 60 帧是整数拍子（无双打 savestate 可量）。
+- [] 下一刀：双打的送出动画（照单打链路），或列表屏的正式 oracle 场景。
