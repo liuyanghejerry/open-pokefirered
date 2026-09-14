@@ -7425,6 +7425,26 @@ impl Battle {
                 match sp.kind {
                     crate::move_anim::SpriteKind::HitSplat
                     | crate::move_anim::SpriteKind::Particle => {
+                        // Templates with no graphics of their own: the palette
+                        // blends run on the hardware registers (setalpha /
+                        // BlendBattleAnimPal) and the mon movers drive the
+                        // battler's own sprite (MoveAnim::mon_sprite_offsets).
+                        // Painting a placeholder mote for them speckled four of
+                        // them through 77 moves (audit §4.2).
+                        const GFX_LESS: &[&str] = &[
+                            "gSimplePaletteBlendSpriteTemplate",
+                            "gComplexPaletteBlendSpriteTemplate",
+                            "gSlideMonToOriginalPosSpriteTemplate",
+                            "gSlideMonToOffsetSpriteTemplate",
+                            "gSlideMonToOffsetAndBackSpriteTemplate",
+                            "gHorizontalLungeSpriteTemplate",
+                            "gVerticalDipSpriteTemplate",
+                            "gBowMonSpriteTemplate",
+                            "gShakeMonOrTerrainSpriteTemplate",
+                        ];
+                        if GFX_LESS.contains(&sp.template.as_str()) {
+                            continue;
+                        }
                         if !draw_anim_sprite_blended(fb, gfx, sp, x, y, ma.alpha_blend()) {
                             let c = move_anim_tag_color(sp.tag);
                             for dy in -1i32..=1 {
@@ -14844,6 +14864,36 @@ mod tests {
             b.update(&d, &c, &idle);
         }
         assert!(b.party_tray.is_none(), "the tray is dropped after the fade");
+    }
+
+    /// M426: the templates the renderer skips (blend utilities and mon movers)
+    /// really have no graphics sheet, and the scripts do use them — so the
+    /// skip is the fix for the 5px speck the audit measured in 77 moves, not a
+    /// silent loss of art.
+    #[test]
+    fn gfx_less_templates_are_utilities() {
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        let db = firered_data::move_anims::MoveAnimsDb::shared();
+        for name in [
+            "gSimplePaletteBlendSpriteTemplate",
+            "gComplexPaletteBlendSpriteTemplate",
+            "gSlideMonToOriginalPosSpriteTemplate",
+            "gSlideMonToOffsetSpriteTemplate",
+            "gSlideMonToOffsetAndBackSpriteTemplate",
+            "gHorizontalLungeSpriteTemplate",
+            "gVerticalDipSpriteTemplate",
+            "gBowMonSpriteTemplate",
+            "gShakeMonOrTerrainSpriteTemplate",
+        ] {
+            assert!(gfx.template(name).is_none(), "{name} must have no sheet");
+            let used = db.labels.values().any(|cmds| {
+                cmds.iter().any(|c| {
+                    c.op() == "createsprite"
+                        && c.args().first().and_then(|o| o.sym()) == Some(name)
+                })
+            });
+            assert!(used, "{name} is not used by any script");
+        }
     }
 
     /// M410: the player's side bounces while a menu is up — the ROM's

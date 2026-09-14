@@ -955,8 +955,21 @@ impl<'a> MoveAnim<'a> {
                     self.fx(FxKind::RestoreBg);
                     self.bg = None;
                 } else {
-                    self.fx(FxKind::FadeToBg(cmd.arg(0)));
-                    self.bg = Some(cmd.arg(0) as u8);
+                    // fadetobgfromset carries three ids and picks by the
+                    // target's side: bg2 when the target is the player, bg1
+                    // otherwise (src/battle_anim.c Cmd_fadetobgfromset; the
+                    // third id is for the contest variant).
+                    let id = if cmd.op() == "fadetobgfromset" {
+                        if self.target_is_player {
+                            cmd.arg(1)
+                        } else {
+                            cmd.arg(0)
+                        }
+                    } else {
+                        cmd.arg(0)
+                    };
+                    self.fx(FxKind::FadeToBg(id));
+                    self.bg = Some(id as u8);
                 }
                 // Task_FadeToBg: 16-unit hardware fade out, the bg swap,
                 // 16-unit fade back (1 unit per frame + finishing/state
@@ -1461,6 +1474,20 @@ mod tests {
         let mut b = MoveAnim::new(&d2, "TEST", true, false, 0).unwrap();
         b.tick();
         assert_eq!(b.bg_state(), (Some(5), 0));
+    }
+
+    /// `fadetobgfromset a, b, c` picks the background by the target's side:
+    /// the player's side gets `b`, the other side `a` (the contest variant
+    /// uses `c`).
+    #[test]
+    fn fadetobgfromset_picks_by_target_side() {
+        let d = db(r#"{"E":[["fadetobgfromset",1,2,3],["delay",2],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, true, 0).unwrap();
+        a.tick();
+        assert_eq!(a.bg_state().0, Some(2), "the player's side takes bg2");
+        let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        b.tick();
+        assert_eq!(b.bg_state().0, Some(1), "the other side takes bg1");
     }
 
     #[test]
