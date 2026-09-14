@@ -428,7 +428,9 @@ def rom_summary_info_scene_lines(state, png, png_stability):
     """The selected mon's summary page, INFO side: the field party drive, an A
     to open the action window and another to take its first row (SUMMARY).
     The page slides in, so the shot waits it out."""
-    return rom_field_party_menu_scene_lines(state, png, png_stability)[:-4] + [
+    # field_party_menu's drive minus its three shot lines: the action window
+    # is up and settled, and the A below takes its first row (SUMMARY).
+    return rom_field_party_menu_scene_lines(state, png, png_stability)[:-3] + [
         "hold A 4",
         "wait 150",
         "shot " + str(png),
