@@ -1727,6 +1727,11 @@ enum ChoiceAction {
     /// The player answers "use the POKé FLUTE?" at a sleeping SNORLAX
     /// (Route12/Route16 EventScript_Snorlax).
     Snorlax,
+    /// Fuchsia's MOVE DELETER asks whether to make a POKéMON forget a move
+    /// (`FuchsiaCity_House3_EventScript_MoveDeleter`).
+    MoveDeleter,
+    /// …and its "that move should be forgotten?" confirmation.
+    MoveDeleterConfirm,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -2045,6 +2050,9 @@ pub struct FireRedGame {
     /// FOUND_FIRST_SWITCH (FLAG_TEMP_1): the first electric lock was found
     /// this visit, so the beams show half-on and only SWITCH2 opens them.
     vermilion_first_switch: bool,
+    /// The MOVE DELETER's pending confirmation: (member, slot) whose move is
+    /// about to be forgotten.
+    pending_delete: Option<(usize, usize)>,
     /// What a live YES/NO row is asking about (decomp `msgbox …, MSGBOX_YESNO`):
     /// the Cinnabar Gym quiz doors, or the item-chain conversations.
     pending_choice: Option<ChoiceAction>,
@@ -2296,6 +2304,7 @@ impl FireRedGame {
             vermilion_switches: (1, 2),
             vermilion_first_switch: false,
             pending_choice: None,
+            pending_delete: None,
             pending_trainer_after_dialogue: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
@@ -3651,6 +3660,7 @@ impl FireRedGame {
                         target: mon,
                         name: move_name,
                         item: Some(item),
+                        purpose: crate::battle::MovePurpose::Bag,
                     });
                     m.summary_cursor_row = 0;
                     m.summary_page = crate::summary::Page::MovesInfo;
@@ -3889,6 +3899,8 @@ impl FireRedGame {
             Some(ChoiceAction::WardenTeeth) => self.warden_answer(yes),
             Some(ChoiceAction::BillHelp) => self.bill_answer(yes),
             Some(ChoiceAction::Snorlax) => self.snorlax_answer(yes),
+            Some(ChoiceAction::MoveDeleter) => self.move_deleter_answer(yes),
+            Some(ChoiceAction::MoveDeleterConfirm) => self.move_deleter_confirm_answer(yes),
             None => {}
         }
     }
@@ -4011,6 +4023,134 @@ impl FireRedGame {
                 "No!?\nNow don't be so cold!\\pCome on, you gotta help a guy in\ndeep, deep trouble!\\pWhat do you say, chief?\nPlease?\\lOkay?\\lAll right!",
             ));
         }
+    }
+
+    /// Fuchsia's MOVE DELETER (`FuchsiaCity_House3_EventScript_MoveDeleter`):
+    /// the greeting asks whether to make one POKéMON forget a move; YES opens
+    /// the party page for its "which POKéMON?" step.
+    fn move_deleter_interact(&mut self) {
+        self.pending_choice = Some(ChoiceAction::MoveDeleter);
+        self.dialogue = Some(Dialogue::with_choice(
+            "Uh…\nOh, yes, I'm the MOVE DELETER.\\pI can make POKéMON forget their\nmoves.\\pWould you like me to do that?",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// Its answer: YES asks which member, NO sees the player off.
+    fn move_deleter_answer(&mut self, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new(
+                "Come again if there are other\nmoves to be forgotten.",
+            ));
+            return;
+        }
+        self.open_move_deleter_party();
+    }
+
+    /// "Which POKéMON should forget a move?" — the party page, from which
+    /// [`Self::deleter_picked`] takes over.
+    fn open_move_deleter_party(&mut self) {
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
+        if let Some(m) = self.menu.as_mut() {
+            m.state = crate::battle::MenuState::Party;
+            m.deleter_pick = true;
+            m.party_cursor = 0;
+        }
+    }
+
+    /// The chosen member: an EGG or a one-move mon is refused the way the
+    /// script does; otherwise the summary opens in `PSS_MODE_FORGET_MOVE`.
+    fn deleter_picked(&mut self, mon: usize) -> Option<String> {
+        if mon == usize::MAX {
+            self.menu = None;
+            return Some("Come again if there are other\nmoves to be forgotten.".into());
+        }
+        let Some(m) = self.party.get(mon) else {
+            self.menu = None;
+            return None;
+        };
+        let species = m.species.clone();
+        if m.is_egg {
+            self.menu = None;
+            return Some("What?\nNo EGG should know any moves.".into());
+        }
+        if m.moves.len() <= 1 {
+            self.menu = None;
+            return Some(format!(
+                "{species} seems to know only one\nmove…"
+            ));
+        }
+        // WHICH MOVE: the summary's picked-move page, no fifth slot, and its
+        // answer comes back as `DeleteMovePick` (`PSS_MODE_FORGET_MOVE`).
+        if let Some(menu) = self.menu.as_mut() {
+            menu.party_cursor = mon;
+            menu.move_ctx = None;
+            menu.move_select = Some(crate::battle::MoveSelect {
+                target: mon,
+                name: String::new(),
+                item: None,
+                purpose: crate::battle::MovePurpose::Forget,
+            });
+            menu.summary_cursor_row = 0;
+            menu.summary_page = crate::summary::Page::MovesInfo;
+            menu.state = crate::battle::MenuState::Summary;
+        }
+        None
+    }
+
+    /// The summary's answer: a slot asks for confirmation, backing out goes
+    /// back to the party step.
+    fn deleter_answered(&mut self, slot: Option<usize>) -> Option<String> {
+        let Some(slot) = slot else {
+            self.menu = None;
+            self.open_move_deleter_party();
+            return None;
+        };
+        let Some(menu) = self.menu.as_ref() else { return None };
+        let mon = menu.party_cursor;
+        self.menu = None;
+        let Some(m) = self.party.get(mon) else {
+            return None;
+        };
+        let name = m.moves.get(slot).map(|(n, _)| n.clone()).unwrap_or_default();
+        self.pending_delete = Some((mon, slot));
+        self.pending_choice = Some(ChoiceAction::MoveDeleterConfirm);
+        self.dialogue = Some(Dialogue::with_choice(
+            &format!("Hm! {species}'s {name}?\nThat move should be forgotten?", species = m.species),
+            &["YES", "NO"],
+        ));
+        None
+    }
+
+    /// The confirmation's answer: YES deletes the move (the fanfare line
+    /// included), NO just sees the player off.
+    fn move_deleter_confirm_answer(&mut self, yes: bool) {
+        let Some((mon, slot)) = self.pending_delete.take() else {
+            return;
+        };
+        if !yes {
+            self.dialogue = Some(Dialogue::new(
+                "Come again if there are other\nmoves to be forgotten.",
+            ));
+            return;
+        }
+        let Some(m) = self.party.get_mut(mon) else { return };
+        if slot >= m.moves.len() {
+            return;
+        }
+        let (name, _) = m.moves.remove(slot);
+        if !m.known_moves.iter().any(|k| k == &name) {
+            m.known_moves.push(name.clone());
+        }
+        let species = m.species.clone();
+        self.dialogue = Some(Dialogue::new(&format!(
+            "It worked to perfection!\\p{species} has forgotten\n{name} completely."
+        )));
     }
 
     /// A sleeping SNORLAX (Route12/Route16 EventScript_Snorlax): without the
@@ -5039,6 +5179,7 @@ impl FireRedGame {
                 target,
                 name,
                 item: None,
+                purpose: crate::battle::MovePurpose::Learn,
             });
             m.summary_cursor_row = 0;
             m.summary_page = crate::summary::Page::MovesInfo;
@@ -8657,6 +8798,57 @@ mod tests {
         let mut evo = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 16, &["SCRATCH"]);
         let evolved = gr.evolve(&mut evo, &g.pokedex);
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
+    }
+
+    /// M473: Fuchsia's MOVE DELETER walks the script's own steps — the
+    /// YES/NO greeting, the party step, the summary in `PSS_MODE_FORGET_MOVE`,
+    /// the confirmation — and the chosen move is gone.
+    #[test]
+    fn the_move_deleter_forgets_a_move() {
+        let mut g = game_on("FuchsiaCity_House3", 3, 4);
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            20,
+            &["SCRATCH", "GROWL", "EMBER"],
+        );
+        mon.hp = mon.max_hp;
+        g.party[0] = mon;
+        g.party.push(firered_data::Mon::new(
+            &g.pokedex,
+            "PIDGEY",
+            5,
+            &["TACKLE"],
+        ));
+        // Talk to him (he stands at (4,4) facing right): face him and press A.
+        step(&mut g, GbButton::Right, 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        // The greeting's last page is the YES/NO row; A on YES asks which mon.
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_some(), "the party step opens the menu");
+        assert!(g.menu.as_ref().unwrap().deleter_pick, "the deleter's party step");
+        // Pick the lead: the summary opens in PSS_MODE_FORGET_MOVE.
+        press(&mut g, GbButton::A);
+        {
+            let m = g.menu.as_ref().expect("the summary stays up");
+            assert!(matches!(m.state, crate::battle::MenuState::Summary));
+            assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
+            let sel = m.move_select.as_ref().expect("select-move state");
+            assert_eq!(sel.purpose, crate::battle::MovePurpose::Forget);
+            assert!(sel.item.is_none());
+        }
+        // A takes slot 0 (SCRATCH): the confirmation asks, A answers YES.
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "the summary closes for the confirmation");
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        assert!(!g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"), "SCRATCH forgotten");
+        assert_eq!(g.party[0].moves.len(), 2);
+        assert!(
+            g.party[0].known_moves.iter().any(|k| k == "SCRATCH"),
+            "the forgotten move is remembered for the MANIAC"
+        );
     }
 
     /// M472: the picked-move page swaps two slots (`SwapMonMoveSlots`): A
@@ -18812,6 +19004,8 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::LearnMove(_, _)
                             | crate::battle::MenuAction::SkipLearn(_)
                             | crate::battle::MenuAction::SwapMoves(_, _, _)
+                            | crate::battle::MenuAction::DeleteMoveChoose(_)
+                            | crate::battle::MenuAction::DeleteMovePick(_)
                             | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
@@ -18836,6 +19030,12 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
+                        }
+                        Some(crate::battle::MenuAction::DeleteMoveChoose(mon)) => {
+                            self.deleter_picked(mon)
+                        }
+                        Some(crate::battle::MenuAction::DeleteMovePick(slot)) => {
+                            self.deleter_answered(slot)
                         }
                         Some(crate::battle::MenuAction::SwapMoves(mon, a, b)) => {
                             if let Some(m) = self.party.get_mut(mon) {
@@ -20293,6 +20493,18 @@ impl GameLoop for FireRedGame {
                         self.notice =
                             Some("There's no forgotten move to relearn...".into());
                     }
+                    return;
+                }
+                // Fuchsia's MOVE DELETER: the greeting asks whether to make
+                // one POKéMON forget a move, then the party page and the
+                // summary in `PSS_MODE_FORGET_MOVE` pick the move
+                // (FuchsiaCity_House3_EventScript_MoveDeleter).
+                if self.npcs[i].script == "FuchsiaCity_House3_EventScript_MoveDeleter" {
+                    if self.party.is_empty() {
+                        self.notice = Some("You have no POKéMON!".into());
+                        return;
+                    }
+                    self.move_deleter_interact();
                     return;
                 }
                 // Route 24 mystery trainer: NUGGET first, then the fight
