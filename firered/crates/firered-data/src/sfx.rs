@@ -597,6 +597,11 @@ mod tests {
             (MUS_VICTORY_GYM_LEADER, "MUS_VICTORY_GYM_LEADER"),
             (MUS_CAUGHT, "MUS_CAUGHT"),
             (MUS_HALL_OF_FAME, "MUS_HALL_OF_FAME"),
+            (MUS_CREDITS, "MUS_CREDITS"),
+            (MUS_TITLE, "MUS_TITLE"),
+            (MUS_PALLET, "MUS_PALLET"),
+            (MUS_POKE_CENTER, "MUS_POKE_CENTER"),
+            (MUS_ROUTE1, "MUS_ROUTE1"),
             (MUS_DUMMY, "MUS_DUMMY"),
         ] {
             assert_eq!(name_of(id), name, "id {id} is {name}");

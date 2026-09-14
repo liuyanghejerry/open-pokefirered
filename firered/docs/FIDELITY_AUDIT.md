@@ -4,11 +4,11 @@
 > 被审对象：本仓库 `firered/`（Rust 重制版，M367 工作树）
 > 日期：2026-09-13
 > 方法：**独立复核**——全表数据逐项 diff、关键断路手工验算（碰撞 BFS / 数据解码 / 代码级对照），**不采信项目自述文档**；与 `GAP_ANALYSIS.md`（M292 自审）结论冲突处见 §6。
-> 已复核项：`cargo test` 619 全绿；PalletTown/两座道馆碰撞数据逐格解码；trainers.json 全表；原作 `trainers.h` / `battle_script_commands.c` 对照。
+> 已复核项：`cargo test` 619 全绿（M528 时点 1004）；PalletTown/两座道馆碰撞数据逐格解码；trainers.json 全表；原作 `trainers.h` / `battle_script_commands.c` 对照。
 
 ## 0. 结论速览
 
-**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成，音频为零；八徽章链条已解锁（M368/M369），终局链未做端到端跑通验证。**
+**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成，音频从零起（M510–M528：7 个音效 + 4 首 BGM 循环已渲染并可播，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链未做端到端跑通验证。**
 
 | 层 | 还原度 | 一句话依据 |
 |---|---|---|
@@ -20,7 +20,7 @@
 | AI | **~75%**（估算，依据见 §3.3） | 分数模型已是原作的"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 个判据、CV 38/90 个入口（有 CV 入口的非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链；道具 AI 与 CV 余项仍简化 |
 | 剧情脚本 | **~34%**（M519-M523 五刀；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **454** 条；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 80 行 / 74 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）。口径与差距清单见 `regression-m519/notes.md` … `regression-m522/notes.md` |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
-| 音频 | **0%** | 依赖树中无任何音频 crate |
+| 音频 | **起步（M510–M512/M528）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ 7 个 SE 与 4 首 BGM 循环离线渲染；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
 
 **三条最重要结论**
 
@@ -312,12 +312,31 @@ M379/M380 之后战斗视觉的已知缺口：
   battler 与 BG 层的滚动耦合（跟背景一起晃的招式）。
 - 时长：**227/356 招（64%）的动画时长 >50% 由模型常量决定**（项目自己的 `docs/audits/2026-09-12/.../model_sensitivity.json`），即"待真机校准清单"。
 
-### 4.3 音频：0%
+### 4.3 音频：起步（M510–M512 音效 + M528 BGM）——**默认构建仍然不发声**
 
-- `Cargo.lock` 中无任何音频 crate（`dotzuki-app` 自身也不带）；`firered-app/Cargo.toml` 只依赖 data/engine/renderer/app + log/env_logger/clap/serde。
-- 原作 `sound/` = **92 首歌 + 255 个音效 + 90 个直录音采样**，**一件都没抽取进 `assets/`**。
-- 代码里的 "SFX" 只是逻辑账本（`ball_anim.rs:110-137`、`move_anim.rs:469`、`bag_use.rs:77`），供 JSON 导出/差分用，从不发声。
-- 注：音频是项目早期明写的"范围外"（`PROGRESS.md:284`），此处只作事实记录，不作为缺陷。
+- **数据**：`include/constants/songs.h` 的 347 个 id（256 SE + 91 音乐）已抽成
+  `assets/sfx/songs.json`（含常量名、`gSongTable` 标签、RS 期旧名、player 槽、
+  `midi.cfg` 的 `-P/-V/-R/-G`、每首序列长度、`gMPlayTable` 与 `sFanfares`），
+  由 `firered_data::sfx` 暴露。
+- **事件总线**：`firered-app/src/sfx.rs` 的 `SfxBus` 记下每一处 `PlaySE`/`PlayBGM`/
+  `PlayFanfare` 请求（`SfxEvent{frame,id,name,pan,volume,source,started}`，进
+  `debug_server_state()` 的 `sfx`），并建模 `MPlayStart` 的优先级门/忙窗口/
+  `MUS_NONE`/`gDisableMusic`。
+- **渲染**：`tools/firered-asset-converter/convert.py` 的 `extract_sfx_wavs` /
+  `extract_bgm_wavs` 从 decomp 自己的 MIDI + voicegroup + 采样离线渲出
+  **7 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz）与 **4 首 BGM 循环**
+  （`assets/bgm/`，立体声 8000 Hz；全部 multi-track + CC7/CC10 + keysplit +
+  programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
+- **出声**：`audio` feature（**默认关**）用 cpal 打开默认输出设备，把 SE/循环
+  混音播出（音量/声像/循环/淡出）。默认构建的依赖树里**没有**音频 crate
+  （`Cargo.lock` 只在开 feature 时用到 cpal），回归脚本与截图路径也从不打开设备。
+- **覆盖**：SE 7/255（`SE_SELECT`/`SE_WALL_HIT`/`SE_BALL_THROW`/`SE_BAG_CURSOR`/
+  `SE_DOOR`/`SE_EXP`/`SE_FAINT`）、BGM 4/92（`MUS_PALLET`/`MUS_POKE_CENTER`/
+  `MUS_ROUTE1`/`MUS_VS_WILD`）；**叫声（`PlayCry`）与其余 88 首曲子、248 个音效
+  都还没有渲染**（请求会进总线日志，但不出声）。
+- **听感未验证**：设备能开、流能起（本机实测 `cpal default device @ 48000 Hz`），
+  但没有耳朵验收；渲染器对 m4a 的逐通道混音/8 位输出级/混响/调制轮也是近似
+  （详见 `docs/regression-m512/notes.md` 与 `docs/regression-m528/notes.md`）。
 
 ### 4.4 视觉 oracle 的真实覆盖
 
@@ -449,7 +468,9 @@ M522 notes 的记法作废）；`MB_SLIDE_*`（0x44-0x47）在火红**全库 0 �
 
 **P2 — 表现层**
 
-9. 音频（明确范围外，做则需先立音频后端）。
+9. ✅ **音频起步（M510–M512 音效 / M528 BGM）**：名表 + 事件总线 + 7 个 SE 与
+   4 首 BGM 循环的离线渲染，`audio` feature（默认关）用 cpal 出声；叫声与其余
+   曲目未渲染，听感未验证（§4.3）。
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。✅ **队伍球条（M407）**：开局双方 6 颗球的滑入/淡出与托盘几何按 `CreatePartyStatusSummarySprites` 实现，美术从 `healthbox_elements.png` tile 66..69 与 `party_summary_bar.png` 提取（mGBA 逐帧反解，docs/regression-m407/）。✅ **血条框入场滑入（M408）**：`StartHealthboxSlideIn` 的 115px / 5px 每帧（23 帧）落地，框在开场消息期间不在屏上——开场帧因此与 ROM 同构（球条 + 立绘 + 消息框，无血条框），球条也回到框后（原作 OAM 顺序），docs/regression-m408/。✅ **玩家背影图（M412）与敌方位立绘（M413）的入场已接**：`PlayerHandleDrawTrainerPic` / `OpponentHandleDrawTrainerPic` 各自的 battler 坐标（(48,48) / (144,8)）与 `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入，逐像素对 ROM 开场帧校验（整帧 2103 → 1050px，余量是开场文案与抓帧年龄）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、开场的其余动画（BG 滑入 `DrawBattleEntryBackground`、宝可梦/精灵球的送出 `Task_DoPokeballSendOutAnim`、双打的两个框）。✅ **开场文案与打字机（M414）**：开场改用 `sText_Trainer1WantsToBattle` 原文（"{class} {name}\nwould like to battle!"）并逐字打印（实测 4 帧/字符 = OPTION 的 MID；第一次按 A 快进、第二次翻页）；同龄整帧比对 2103 → **465px**，余量是 harness 的对手名字（ROM 的驱动把 AAAAAAA 打进了对手命名界面）。✅ **开场序列（M415）**：原作先让两侧立绘滑入 120 帧、之后才出球条/血条框/消息，我们此前全从 frame 0 开始——已按此分两段（我方帧号 = ROM 的 tray age + 120），同龄整帧从 ~2000px 降到 **37~183px**（球条逐颗到位那一段是 ±1 帧）。
 11. ✅ **`fx_log` 接线（M424–M426）**：`setalpha`/`invisible`/`visible`/`fadetobg`/
     `changebg`/`restorebg` 全部接进渲染器 + 27 张特效背景素材；9 个无图工具模板不再画杂点。
@@ -509,7 +530,7 @@ PY
 
 ## 9. 审计边界（置信度声明）
 
-- **已手工验算**（最高置信）：`cargo test` 结果、`ai_flags` 分布、PalletTown elevation 数据（水面 12 格可走）、两座道馆 BFS 与对象表（无开关对象）、徽章门源码、`parse_stat_effect` 命名不匹配、`status_immune` 无属性项、无音频依赖、`fx_log` 无读取方、HM04/SS_TICKET 断链、Route1 跳台 collision（61 格 `0x3B`）、`MB_IMPASSABLE_*` 常量表、Brock TM39 对照、`OKéMON` 掉字。
+- **已手工验算**（最高置信）：`cargo test` 结果、`ai_flags` 分布、PalletTown elevation 数据（水面 12 格可走）、两座道馆 BFS 与对象表（无开关对象）、徽章门源码、`parse_stat_effect` 命名不匹配、`status_immune` 无属性项、`fx_log` 无读取方、HM04/SS_TICKET 断链、Route1 跳台 collision（61 格 `0x3B`）、`MB_IMPASSABLE_*` 常量表、Brock TM39 对照、`OKéMON` 掉字。
 - **由全表 diff / 结构化统计得出**（高置信，方法见 §2）：各数据域计数与字段吻合、文本覆盖率、图形资产计数、对象级交互覆盖率、双打空操作招数（按分派表启发式，约 104 招；项目自审记为 85 招，口径不同）。
 - **未覆盖**：本审计**未**逐招复算 355 个招式效果的实际结算路径，也**未**对每个 UI 状态与每次画面输出做真机对比；§3.1 的公式偏差来自 6 项抽样，不排除还有同类整数顺序/边界差异。
 - 本文只记录**事实与证据**，不替代 `GAP_ANALYSIS.md`（那是项目自审的分域缺口表）；两者冲突处以本文 §6 为准。
