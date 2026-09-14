@@ -10350,6 +10350,7 @@ impl StartMenu {
                                 .join("/")
                         })
                         .unwrap_or_default(),
+                    type_ids: mon.map(|m| m.type_ids.clone()).unwrap_or_default(),
                     ot_name: String::new(),
                     nature: mon
                         .map(|m| {

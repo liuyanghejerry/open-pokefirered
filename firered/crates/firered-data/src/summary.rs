@@ -33,6 +33,18 @@ pub fn bar_pal() -> &'static [u8] {
     include_bytes!("../../../assets/summary/bar_pal.bin")
 }
 
+/// The type chips (`BlitMenuInfoIcon` over `gMenuInfoElements_Gfx` and its
+/// `pokemon_types.pal`): one 32x12 icon per TYPE_* id, NORMAL first.
+pub fn type_icon(index: usize) -> &'static [u8] {
+    let art = include_bytes!("../../../assets/summary/type_icons.bin");
+    let n = art.len() / (TYPE_ICON_W * TYPE_ICON_H * 4);
+    let start = index.min(n - 1) * TYPE_ICON_W * TYPE_ICON_H * 4;
+    &art[start..start + TYPE_ICON_W * TYPE_ICON_H * 4]
+}
+
+pub const TYPE_ICON_W: usize = 32;
+pub const TYPE_ICON_H: usize = 12;
+
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
 /// 32 wide).
 pub const MAP_W: usize = 32;
