@@ -244,6 +244,7 @@ mod tests {
             facing: FACING_RIGHT,
             party,
             vars: Vec::new(),
+            start_menu_opened: false,
             bag,
             defeated_trainers: vec!["BUG_CATCHER_SAMMY".into()],
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],

@@ -3,11 +3,32 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M520：变量层与坐标触发器 —— 剧情脚本第二刀）**：
-455 个里程碑小节、520 轮迭代；本机测试 917 全绿（app 710 + data 207；开
-`--features audio` 时 app 715），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M521：坐标触发器与分支台词 —— 剧情脚本第三刀）**：
+456 个里程碑小节、521 轮迭代；本机测试 924 全绿（app 717 + data 207；开
+`--features audio` 时 app 722），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3）。
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（44 行台词 0 diff、
+注入故障校准 3/3）。
+
+最近一轮（M521）接着 M520 的"层"继续消费：**可达坐标触发器从 132/161 认领到
+155/161**（余 6 条 = TradeCenter 联机 2 + 胜利之路地板开关 4，后者由推石压板处理），
+**分支台词表从 24 行加到 44 行**。触发器侧新增/迁移：**招牌小姐的路口过场**
+（`PalletTown/scripts.inc:419-433`，OnTransition 在 `FLAG_OPENED_START_MENU` 之后
+把她挪到 (12,2) 并武装）、**狩猎区柜台三格**（`FuchsiaCity_SafariZone_Entrance/
+scripts.inc:82-130`，¥500 改在柜台问，钱不够/拒绝都推回）、**宝可梦塔 5F 净化区
+17 格**与**四座萨芬关卡 12 格**改成标签派发（前者删掉 `purified_zone_armed` 布尔，
+后者共享 `VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES`）、**塔 6F 幽灵玛莉露**
+（`PokemonTower_6F/scripts.inc:4-30`）、**枯叶码头验票**（`VermilionCity/scripts.inc:
+174-216`）、**深灰市两条走道**（向导跑完把 `VAR_MAP_SCENE_PEWTER_CITY` 推到 1，
+助手那排正好被武装——`PewterCity/scripts.inc:256-282`/`:662-681`）、
+**常磐市三条街区行**（道馆门/私人土地/教学）、**真新镇大木拦截**、**华蓝伏击**、
+**博物馆三格**、**双子岛逆行潮**、以及**船/塔 2F/希鲁夫 7F·11F 的对手 walk-on 九格**
+（与对话触发同一场战斗）。台词侧新增：**希鲁夫 11 名职员**在 `VAR_MAP_SCENE_SILPH_CO_11F
+>= 1` 后改口、**实验室右手招牌**在图鉴变量 ≥ 6 后换文案、**4 名 `MSGBOX_YESNO` 型 NPC**
+的是/否两答（新增 `Cond::VarGe` 与 `is_question` 机制，答案写进 `VAR_RESULT`）。
+口径：可达图覆盖 **68.2% → 70.9%**、带逻辑的缺口引用 **487 → 454**、源码点名标签
+**79 → 96**；剧情脚本行按实估 **~33%**。9 条新测试 / 2 条改写，逐条可证伪。
+详见 `docs/regression-m521/notes.md`。
 
 最近一轮（M519）啃审计里"剧情脚本 ~30%"这块大项，照例**先测量再动手**：拿本仓库
 warp/connection **可达的 255 张地图**（坎特大陆全部）与 decomp 的
@@ -10507,3 +10528,72 @@ M519 差距清单里最大的两块（118 条可达坐标触发器 + 57 条按�
 - [ ] 未做：可达坐标触发器仍有大批（本刀只做了 7 类）；分支台词表 24 行（M519 记的 57 条只覆盖一部分）；
       仍无字节码解释器，全部手写。
 - [] 下一刀：继续剧情（坐标触发器与分支台词），或双打收尾（48 个空转状态招 / 双打受击钩子），或 BGM 渲染。
+
+## 里程碑（第五百二十一轮：坐标触发器与分支台词）
+
+**目标**：按 M519 的差距清单继续消费坐标触发器与"按旗标改台词"。承接 M520 建好的层
+（`firered-data::vars` 变量层、`coord_events` 派发、`story_text.rs` 台词表），本刀把
+**可达坐标触发器的认领率从 132/161 提到 155/161**、**台词表从 24 行加到 44 行**。
+
+**口径**（同 M519/M520，见 `docs/regression-m519/notes.md` §1）：可达图 = 从卧室按
+warp/connection BFS 的 255 张图；引用 = `objects`/`coord_events`/`bg_events` 的脚本标签
+（可达图内 1688 条）；触发器 = 可达图内的 161 条 `coord_events`；"认领" = 该标签被
+`run_coord_script` / `badge_guard_tier` 的分派规则（`script == / starts_with / contains /
+ends_with`）覆盖。
+
+| 指标 | M519 后 | M520 后 | **M521 后** |
+|---|---:|---:|---:|
+| 可达坐标触发器被派发规则认领 | 43 / 161 | 132 / 161 | **155 / 161** |
+| 分支台词表行数（`verify_story_text.py` 校验 0 diff） | 24 | 24 | **44** |
+| 可达图引用分类 `GAP`（带逻辑、未实现） | 487 | 483 | **454** |
+| 可达图覆盖（把"只读第一条台词"也算上） | 68.2% | 68.2% | **70.9%** |
+| 源码点名的脚本标签（资产 1741） | 79 | 79 | **96** |
+
+**本刀触发器侧**（逐条 decomp 行号见 `docs/regression-m521/notes.md` §1）：
+
+- **招牌小姐**（`PalletTown/scripts.inc:10-35` OnTransition + `:419-433` 场景）：新增
+  `start_menu_opened`（decomp `FLAG_OPENED_START_MENU` 0x2BE，**不进** `story_flags`——
+  `debug_proto` 的黄金轨迹会快照 `st.flags`）；开过菜单后她移到 (12,2)，踩 (13,2)
+  走"照抄 TRAINER TIPS"过场，一次性。
+- **狩猎区柜台三格**（`FuchsiaCity_SafariZone_Entrance/scripts.inc:82-130`）：¥500 的问句
+  改在柜台（原来只在传送门静默扣钱），YES 付款/NO 与钱不够都推回，已付费时传送门不再收费。
+- **宝可梦塔 5F 净化区（17 格）+ 四座萨芬关卡（12 格）**改走标签派发：前者靠
+  `VAR_TEMP_1`（进图清空 = 自动武装）替掉 `purified_zone_armed` 布尔；后者共享
+  `VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES`，给茶置 1 后四关一起失效。
+- **塔 6F 幽灵玛莉露**（`PokemonTower_6F/scripts.inc:4-30`）、**枯叶码头验票**
+  （`VermilionCity/scripts.inc:174-216`）、**深灰两条走道**
+  （`PewterCity/scripts.inc:256-282` 向导 / `:662-681` 助手，靠 `VAR_MAP_SCENE_PEWTER_CITY`
+  0→1 依次武装）、**常磐三条街区行**（道馆门/私人土地/教学）、**真新镇大木拦截**
+  （`PalletTown/scripts.inc:169-183`）、**华蓝伏击**、**博物馆三格**、
+  **双子岛逆行潮**（`SeafoamIslands_B4F/scripts.inc:143-149`）全部改成坐标事件的标签派发，
+  **写死坐标的分支已删**。
+- **船 2F / 塔 2F / 希鲁夫 7F·11F 的对手 walk-on 九格**：走到伏击行即开同一场战斗
+  （`story_rival_walk_on`），不必再按 A 对话。
+- `push_player_back` 从"固定往下"改成**带方向**（实验室南排与塔 6F 要往上，其余场景
+  从下方来则往下），方向照各自的 movement 脚本。
+
+**本刀台词侧**：
+
+- **希鲁夫 11 名职员**：`goto_if_ge VAR_MAP_SCENE_SILPH_CO_11F, 1` 之后的第二条台词
+  （3F/4F/5F/6F×3/7F×2/10F），火箭队撤离后改口。
+- **实验室右手招牌**：图鉴交付（`VAR_MAP_SCENE_..._OAKS_LAB >= 6`）后换文案。
+- **4 名 `MSGBOX_YESNO` 型 NPC**（深灰虫迷 / 紫苑小女孩 / 常磐少年 / 狩猎区前台）：
+  新增 `Cond::VarGe` 与 `story_text::is_question`，引擎先弹问句、答案写进 `VAR_RESULT`
+  （1=YES / 2=NO，0=未答），再查表出回复。
+- `scripts/verify_story_text.py` 支持"一问两答"并登记全部新行：**44 行 0 diff**、
+  注入故障校准 **3/3**。
+
+- [x] **924 测试全绿**（app 717 + data 207；开 `--features audio` 时 app 722）；
+      内容回归 13/13；playthrough m01–m05；visual oracle 十八场景全 pass、校准 3/3；
+      `scripts/verify_story_text.py` 44 行 0 diff。证据 `docs/regression-m521/notes.md`
+      （触发器/台词清单 + 逐条行号 + 测试映射 + 新统计 + 提交列表）。
+- [ ] 未做：**TradeCenter 的 2 条坐标触发器**（联机地图，范围外）；**胜利之路 4 条地板开关**
+      （原作是"石头落进开关"的触发器，本端口推石压板已覆盖效果，玩家踩上去的路径没有）；
+      **`text_fallback` 里仍按旗标变词的一批**（希鲁夫之外：华蓝 2 号民宅、
+      Route 11 东门 2F 的双筒望远镜、Route 12 钓鱼屋的巨鲤记录牌——后者需要"体型记录"
+      系统才有第二句）；**Seafoam B3F/B4F 的 `VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F` 复位**
+      仍用故事旗标近似；**没有字节码解释器**（`setvar`/`compare`/`goto_if_*` 只实现了
+      本端口用得到的语义）。
+- [] 下一刀：按性价比可选——**继续剧情**（把 `text_fallback` 里按旗标改词的那批接完，
+  再补道馆机关与金银游戏中心老虎机）、**双打收尾**（48 个空转状态招 / 双打受击钩子）、
+  **AI 的 CV 余项**、或 **BGM 渲染**（音频后端）。
