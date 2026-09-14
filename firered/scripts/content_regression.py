@@ -185,8 +185,10 @@ def route2_ether(s):
 @case("mart-buy-potion-and-insufficient-funds")
 def mart_purchase(s):
     """Viridian City Mart (pokemart ViridianCity_Mart_Items): POTION at
-    the pinned decomp price 300 — buying decrements money and stacks the
-    bag; under the price the clerk refuses with no state change."""
+    the pinned decomp price 300 — A asks "How many would you like?" (the
+    ceiling is `money / price`), the amount takes a YES/NO "…Okay?" and only
+    then do money and the bag move; the receipt waits for A/B; under the price
+    the clerk refuses outright with no state change."""
     s.g.cmd(cmd="warp", map="ViridianCity_Mart", x=2, y=4)
     s.g.step(20)
     s.g.wait("control_ready", 300)
@@ -197,24 +199,57 @@ def mart_purchase(s):
     stock = s.g.st().get("shop", {}).get("stock")
     require(stock == ["POKE_BALL", "POTION", "ANTIDOTE", "PARALYZE_HEAL"],
             f"unexpected stock: {stock}")
-    # cursor sits on POKE_BALL; step down to POTION (300) and buy one
+    # cursor sits on POKE_BALL; step down to POTION (300) and ask to buy one
     s.g.d.press("down")
     s.g.step(4)
+    s.g.d.press("a")
+    s.g.step(6)
+    shop = s.g.st()["shop"]
+    prompt = shop.get("prompt")
+    require(prompt is not None, "A did not open the how-many dialogue")
+    # ¥3000 / 300 = 10 is the ceiling `maxQuantity`.
+    require((prompt["item"], prompt["qty"], prompt["max"], prompt["confirm"])
+            == ("POTION", 1, 10, False), f"prompt: {prompt}")
+    require(s.g.st()["money"] == 3000, "the dialogue moved money already")
+    # down walks 1 -> 10 (below 1 wraps to the ceiling), up goes back to 1
+    s.g.d.press("down")
+    s.g.step(4)
+    require(s.g.st()["shop"]["prompt"]["qty"] == 10,
+            f"down: {s.g.st()['shop']['prompt']}")
+    s.g.d.press("up")
+    s.g.step(4)
+    require(s.g.st()["shop"]["prompt"]["qty"] == 1, "up: back to 1")
+    # A takes the amount, the YES row buys it
+    s.g.d.press("a")
+    s.g.step(4)
+    shop = s.g.st()["shop"]
+    require(shop["prompt"]["confirm"] is True, f"no confirm row: {shop}")
+    require(shop["message"] == "", "the confirm step printed the receipt early")
     s.g.d.press("a")
     s.g.step(6)
     st = s.g.st()
     require(st["money"] == 3000 - 300, f"money after buy: {st['money']}")
     require(s.qty("POTION") == 1, f"bag after buy: {st['bag']}")
+    require(st["shop"]["message"] == "Here you are!\nThank you!",
+            f"receipt: {st['shop']['message']!r}")
+    require(st["shop"]["await_ack"] is True, "the receipt does not hold the screen")
+    # A dismisses the receipt and hands the list back
+    s.g.d.press("a")
+    s.g.step(4)
+    require(s.g.st()["shop"]["await_ack"] is False, "receipt still up")
     # drain the wallet below the price; the same real input must refuse
     s.g.cmd(cmd="set_money", amount=100)
     s.g.d.press("a")
     s.g.step(6)
     st = s.g.st()
-    require(st.get("shop", {}).get("message") == "Not enough money!",
+    require(st.get("shop", {}).get("message") == "You don't have enough money.",
             f"expected refusal message, got {st.get('shop', {}).get('message')!r}")
+    require(st.get("shop", {}).get("prompt") is None, "refusal opened the dialogue")
     require(st["money"] == 100, "refusal changed money")
     require(s.qty("POTION") == 1, "refusal granted an item")
-    # leave the shop through B
+    # leave the shop through B (once to dismiss the clerk's line)
+    s.g.d.press("a")
+    s.g.step(4)
     for _ in range(6):
         s.g.d.press("b")
         s.g.step(4)
