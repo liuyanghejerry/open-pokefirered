@@ -62,21 +62,13 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
             } else if d == 2 {
                 LILAC
             } else if d == 3 {
-                // The inner bevel's own shade (measured off the ROM's frame).
                 [181, 140, 214]
             } else if y <= 31 {
-                // The level/nickname window's own field is the header
-                // palette's lilac (measured off the ROM's frame).
                 LILAC
+            } else if y % 4 == 0 {
+                FILL
             } else {
-                // Below it the page paints its scanline field: three rows of
-                // the light grey and a white one, every four rows (measured
-                // off the ROM's frame, docs/regression-m453).
-                if y % 4 == 0 {
-                    FILL
-                } else {
-                    SCANLINE
-                }
+                SCANLINE
             };
             put(fb, x, y, c);
         }
@@ -212,8 +204,8 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         4,
         18,
         &format!("Lv.{}", text.level),
-        crate::battle::ROOT_INK,
         Rgba::new(255, 255, 255, 255),
+        Rgba::new(99, 99, 99, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -222,8 +214,8 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         40,
         18,
         text.name,
-        crate::battle::ROOT_INK,
         Rgba::new(255, 255, 255, 255),
+        Rgba::new(99, 99, 99, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -262,8 +254,8 @@ fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
         8,
         115,
         &format!("{} nature.", text.nature),
-        crate::battle::ROOT_INK,
         Rgba::new(255, 255, 255, 255),
+        Rgba::new(99, 99, 99, 255),
         0,
     );
 }
