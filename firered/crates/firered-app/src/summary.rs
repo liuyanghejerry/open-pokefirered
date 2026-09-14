@@ -1057,8 +1057,9 @@ pub fn draw_flip(
     from: Page,
     to: Page,
     back: bool,
-    phase: FlipPhase,
+    frame: u8,
 ) {
+    let phase = flip_phase(frame);
     fb.clear(Rgba::new(255, 0, 255, 255));
     match phase {
         FlipPhase::HoldOld | FlipPhase::NewPlate | FlipPhase::NewHead => {
@@ -1122,6 +1123,14 @@ pub fn draw_flip(
                 }
             }
         }
+    }
+    // A backward flip into the INFO page still shows the outgoing SKILLS
+    // page's bars for the press frame and the one after it
+    // (`ShowOrHideHpBarObjs(FALSE)` runs in the flip's first case) — they are
+    // sprites, so they sit over the outgoing page's art.
+    if back && from == Page::Skills && frame <= 2 {
+        draw_skills_hp_bar(fb, text, 9);
+        draw_skills_exp_bar(fb, text);
     }
     let show_level = to != Page::MovesInfo;
     match phase {
@@ -1266,13 +1275,20 @@ mod tests {
         }
     }
 
+    /// A flip frame count that names `phase` (the tests work in phases).
+    fn flip_frame_of(phase: FlipPhase) -> u8 {
+        (0..FLIP_FRAMES)
+            .find(|f| flip_phase(*f) == phase)
+            .unwrap_or(FLIP_FRAMES - 1)
+    }
+
     fn flip_frame(from: Page, to: Page, back: bool, phase: FlipPhase) -> FrameBuffer {
         let text = page_text();
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
         );
-        draw_flip(&mut fb, "CHARMANDER", 0, &text, from, to, back, phase);
+        draw_flip(&mut fb, "CHARMANDER", 0, &text, from, to, back, flip_frame_of(phase));
         fb
     }
 
