@@ -7247,6 +7247,28 @@ impl FireRedGame {
     /// `removemoney 500` + 30 balls the warp runs (safari_zone.c
     /// `EnterSafariMode`), a NO is the script's "Okay. Please come again!"
     /// and walks the player back out (`…_EventScript_ForcePlayerBack`).
+    /// `PewterCity_EventScript_AideGiveRunningShoes` (`scripts.inc:683-720`):
+    /// the aide catches up, hands the shoes over and leaves. Shared by his own
+    /// object script and the three walk-on tiles on his lane.
+    fn running_shoes_aide_scene(&mut self) -> bool {
+        if self.running_shoes {
+            self.dialogue = Some(Dialogue::new(
+                "Press the B Button to run.\\nBut only where there's room to run!",
+            ));
+            return true;
+        }
+        self.running_shoes = true;
+        self.story_flags
+            .push("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY".into());
+        self.dialogue = Some(Dialogue::new(&format!(
+            "Oh, {P}!\\nI'm glad I caught up to you.\\nI'm PROF. OAK's AIDE.\\pI've been asked to deliver this,\\nso here you go.\\p{P} received the\\nRUNNING SHOES from the AIDE.\\pPress the B Button to run.\\nBut only where there's room to run!\\pWell, I must be going back to\\nthe LAB.\\nBye-bye!\\pThere's a letter attached...\\pDear {P},\\pHere is a pair of RUNNING SHOES\\nfor my beloved challenger.\\pRemember, I'll always cheer for\\nyou! Don't ever give up!\\pFrom Mom",
+            P = self.player_name,
+        )));
+        self.npcs
+            .retain(|n| n.script != "PewterCity_EventScript_RunningShoesAide");
+        true
+    }
+
     fn safari_entry_answer(&mut self, yes: bool) {
         if !yes {
             self.dialogue = Some(Dialogue::new("Okay.\nPlease come again!"));
@@ -7336,6 +7358,76 @@ impl FireRedGame {
         }
         if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_RivalBattleTrigger") {
             return self.lab_rival_walk_on();
+        }
+        // Pokémon Tower 6F: the ghost Marowak bars the stairway until the
+        // SILPH SCOPE unveils it (`PokemonTower_6F/scripts.inc:4-30`); the
+        // fight sets VAR_MAP_SCENE_POKEMON_TOWER_6F = 1 (`:29`).
+        if script == "PokemonTower_6F_EventScript_MarowakGhost" {
+            if !self.story_flags.iter().any(|f| f == "marowak_calmed") {
+                if self.bag.count("SILPH_SCOPE") >= 1 {
+                    self.dex_see("MAROWAK");
+                    self.dialogue =
+                        Some(Dialogue::new("The restless spirit of a\nPOKéMON appeared!"));
+                    self.pending_encounter = Some(("MAROWAK".to_string(), 30));
+                    self.story_battle = Some("marowak_calmed");
+                    self.vars.set("VAR_MAP_SCENE_POKEMON_TOWER_6F", 1);
+                } else {
+                    self.dialogue = Some(Dialogue::new(
+                        "A ghostly figure blocks the way!\\pThe SILPH SCOPE would reveal it...",
+                    ));
+                    // `…_Movement_ForcePlayerUp`: the stairway is entered from
+                    // above, so the block walks the player back up.
+                    self.push_player_back(Direction::Down);
+                }
+            }
+            return true;
+        }
+        // S.S. ANNE gangway ticket check (`VermilionCity/scripts.inc:174-216`):
+        // the sailor asks for the ticket, flashing it lets you aboard; the row
+        // below re-arms the check (`VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER`).
+        if script.starts_with("VermilionCity_EventScript_CheckTicket") {
+            if self.story_flags.iter().any(|f| f == "ss_ticket_checked") {
+                return false;
+            }
+            self.vars.set("VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER", 1);
+            if self.bag.count("SS_TICKET") > 0 {
+                self.story_flags.push("ss_ticket_checked".into());
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} flashed the S.S. TICKET!\\pGreat!\\nWelcome to the S.S. ANNE!",
+                    P = self.player_name,
+                )));
+            } else {
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} doesn't have the needed\\nS.S. TICKET.\\pSorry!\\pYou need a ticket to get aboard.",
+                    P = self.player_name,
+                )));
+                self.push_player_back(Direction::Up);
+            }
+            return true;
+        }
+        if script == "VermilionCity_EventScript_ExitedTicketCheck" {
+            self.vars.set("VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER", 0);
+            return false;
+        }
+        // Pewter City's gym guide walks you to the gym the first time you pass
+        // (`PewterCity/scripts.inc:256-282`, armed on
+        // VAR_MAP_SCENE_PEWTER_CITY == 0) and the running-shoes aide's row
+        // fires once that scene has run (`:662-681`, armed on == 1).
+        if script.starts_with("PewterCity_EventScript_GymGuideTrigger") {
+            self.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 1);
+            if !self.story_flags.iter().any(|f| f == "pewter_gym_guide_done")
+                && !self.defeated_trainers.iter().any(|t| t == "LEADER_BROCK")
+            {
+                self.story_flags.push("pewter_gym_guide_done".into());
+                self.dialogue = Some(Dialogue::new(
+                    "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!\\pIf you have the right stuff,\\ngo take on BROCK!",
+                ));
+                return true;
+            }
+            return false;
+        }
+        if script.starts_with("PewterCity_EventScript_RunningShoesAideTrigger") {
+            return self.running_shoes_aide_scene();
         }
         // Pokémon Tower 5F's purified zone (scripts.inc:8-24): the zone
         // heals once, its exit ring re-arms it. Both are coord triggers whose
@@ -10969,24 +11061,6 @@ impl FireRedGame {
             }
         }
 
-        // Pokemon Tower 6F ghost Marowak (FRLG): the SILPH SCOPE unveils it —
-        // a scripted wild battle; without the scope it blocks the stairway.
-        if self.map.name() == "PokemonTower_6F"
-            && matches!((x, y), (11, 15) | (12, 16))
-            && !self.story_flags.iter().any(|f| f == "marowak_calmed")
-        {
-            if self.bag.count("SILPH_SCOPE") >= 1 {
-                self.dex_see("MAROWAK");
-                self.pending_encounter = Some(("MAROWAK".to_string(), 30));
-                self.story_battle = Some("marowak_calmed");
-            } else {
-                self.notice = Some(
-                    "A ghostly figure blocks the way!\nThe SILPH SCOPE would reveal it...".into(),
-                );
-            }
-            return;
-        }
-
         // Oak's grass intercept (FRLG PalletTown_EventScript_OakTrigger*):
         // heading for the tall-grass north exit with no POKéMON of your own,
         // Oak stops you and leads you to the lab. The reference walks Oak in
@@ -11060,20 +11134,6 @@ impl FireRedGame {
             }
         }
 
-        // Pewter City gym-guide triggers (FRLG GymGuideTrigger*): walking
-        // the gym approach lanes pulls the guide's follow-me intro once.
-        if self.map.name() == "PewterCity"
-            && matches!((x, y), (42, 21) | (42, 22) | (42, 23))
-            && !self.story_flags.iter().any(|f| f == "pewter_gym_guide_done")
-            && !self.defeated_trainers.iter().any(|t| t == "LEADER_BROCK")
-        {
-            self.story_flags.push("pewter_gym_guide_done".into());
-            self.dialogue = Some(Dialogue::new(
-                "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!\\pIf you have the right stuff,\\ngo take on BROCK!",
-            ));
-            return;
-        }
-
         // Cerulean City rival ambush (FRLG RivalTrigger*, (22..24,6)): the
         // rival stops the player north of the gym square, battles, and
         // leaves the FAME CHECKER behind.
@@ -11111,32 +11171,6 @@ impl FireRedGame {
                 "Hey! Stay out!\\nIt's not your yard!\\p...Huh?\\nMe?\\pI'm an innocent bystander!\\nDon't you believe me?",
             ));
             self.pending_cerulean_grunt = true;
-            return;
-        }
-
-        // Vermilion S.S. ANNE ticket check (FRLG CheckTicket*, (22..23,33)):
-        // the sailor asks for the ticket — flashing it lets you pass.
-        if self.map.name() == "VermilionCity"
-            && y == 33
-            && (22..=23).contains(&x)
-            && !self.story_flags.iter().any(|f| f == "ss_ticket_checked")
-            && !self.party.is_empty()
-        {
-            if self.bag.count("SS_TICKET") > 0 {
-                self.story_flags.push("ss_ticket_checked".into());
-                self.dialogue = Some(Dialogue::new(&format!(
-                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} flashed the S.S. TICKET!\\pGreat!\\nWelcome to the S.S. ANNE!",
-                    P = self.player_name,
-                )));
-            } else {
-                self.dialogue = Some(Dialogue::new(&format!(
-                    "Welcome to the S.S. ANNE!\\pExcuse me, do you have a ticket?\\p{P} doesn't have the needed\\nS.S. TICKET.\\pSorry!\\pYou need a ticket to get aboard.",
-                    P = self.player_name,
-                )));
-                // Push back one tile south (the sailor blocks the gangway).
-                self.actor.place(x, y + 1, Direction::Up);
-                self.center_camera();
-            }
             return;
         }
 
@@ -16495,11 +16529,11 @@ mod tests {
         let mut g = game_on("PokemonTower_6F", 12, 15);
         step(&mut g, GbButton::Down, STEP);
         assert!(g.battle.is_none(), "no battle without the Silph Scope");
-        assert!(
-            g.notice.as_deref().unwrap_or("").contains("SILPH SCOPE"),
-            "hint about the scope: {:?}",
-            g.notice
-        );
+        // The block is the (now coord-trigger-driven) ghost's own box
+        // (`PokemonTower_6F_Text_BeGoneIntruders` scene, scripts.inc:4-30).
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("SILPH SCOPE"), "hint about the scope: {text:?}");
+        assert_eq!(g.actor.tile(), (12, 15), "the ghost pushes the player back");
         assert!(!g.story_flags.iter().any(|f| f == "marowak_calmed"));
         // With the scope: scripted wild battle vs Marowak Lv30.
         let mut g2 = game_on("PokemonTower_6F", 12, 15);
@@ -22391,6 +22425,32 @@ mod tests {
 
 
 
+    /// Pewter City's two walk-on lanes share VAR_MAP_SCENE_PEWTER_CITY: the
+    /// gym guide's row runs at 0 and moves it to 1
+    /// (`PewterCity/scripts.inc:256-282`), which is exactly what arms the
+    /// running-shoes aide's row (`:662-681`).
+    #[test]
+    fn pewter_guide_then_aide_arm_each_other() {
+        let mut g = game_on("PewterCity", 42, 24);
+        step(&mut g, GbButton::Up, STEP); // onto (42,23) — the guide's row
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("BROCK's looking for new"), "{text}");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 1, "scene moves on");
+        // The aide's row is on the same lane one column east.
+        let mut g2 = game_on("PewterCity", 46, 24);
+        g2.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 1);
+        step(&mut g2, GbButton::Up, STEP); // onto (46,23)
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("RUNNING SHOES"), "{text}");
+        assert!(g2.running_shoes, "the shoes are handed over");
+        assert!(!g2.npcs.iter().any(|n| n.script.contains("RunningShoesAide")));
+        // …and without the guide's scene the aide's row is not armed.
+        let mut g3 = game_on("PewterCity", 46, 24);
+        step(&mut g3, GbButton::Up, STEP);
+        assert!(g3.dialogue.is_none(), "aide row waits for VAR == 1");
+        assert!(!g3.running_shoes);
+    }
+
     /// The sign lady's lesson (PalletTown/scripts.inc:419-433): she only
     /// stands by the route entrance once the START menu has been opened
     /// (OnTransition, `:10-35`), and walking onto her tile runs the scene once.
@@ -28245,20 +28305,7 @@ impl GameLoop for FireRedGame {
                 // Pewter City aide: hands over the RUNNING SHOES (FRLG
                 // EventScript_AideGiveRunningShoes full text chain).
                 if self.npcs[i].script == "PewterCity_EventScript_RunningShoesAide" {
-                    if self.running_shoes {
-                        self.dialogue = Some(Dialogue::new(
-                            "Press the B Button to run.\\nBut only where there's room to run!",
-                        ));
-                    } else {
-                        self.running_shoes = true;
-                        self.story_flags
-                            .push("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY".into());
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "Oh, {P}!\\nI'm glad I caught up to you.\\nI'm PROF. OAK's AIDE.\\pI've been asked to deliver this,\\nso here you go.\\p{P} received the\\nRUNNING SHOES from the AIDE.\\pPress the B Button to run.\\nBut only where there's room to run!\\pWell, I must be going back to\\nthe LAB.\\nBye-bye!\\pThere's a letter attached...\\pDear {P},\\pHere is a pair of RUNNING SHOES\\nfor my beloved challenger.\\pRemember, I'll always cheer for\\nyou! Don't ever give up!\\pFrom Mom",
-                            P = self.player_name,
-                        )));
-                        self.npcs.remove(i);
-                    }
+                    self.running_shoes_aide_scene();
                     return;
                 }
                 // Trainer Tower roof master: one-time prize (random
