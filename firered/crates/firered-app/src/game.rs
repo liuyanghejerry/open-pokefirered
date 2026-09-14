@@ -2053,6 +2053,9 @@ pub(crate) struct ShopMenu {
     /// A/B takes the clerk back to the list
     /// (`Task_ReturnToItemListAfterItemPurchase`).
     await_ack: bool,
+    /// Frames since the menu opened — the scroll arrows' sine clock
+    /// (`SpriteCallback_ScrollIndicatorArrow`).
+    frame: u32,
 }
 
 /// One mart quantity dialogue.
@@ -2067,6 +2070,9 @@ struct ShopPrompt {
     /// The "…Okay?" confirm step is up (YES/NO).
     confirm: bool,
     yes: bool,
+    /// Frames since the amount dialogue opened (`BuyQuantityAddScrollIndicatorArrows`
+    /// makes its own arrow pair, so its sine starts over).
+    frame: u32,
 }
 
 impl ShopMenu {
@@ -2078,6 +2084,25 @@ impl ShopMenu {
     #[cfg(test)]
     pub fn debug_cursor(&self) -> usize {
         self.cursor
+    }
+
+    /// The list's visible window: the top row, how many rows fit and the
+    /// bottom row's scroll offset (`BuyMenuAddScrollIndicatorArrows`'
+    /// `(itemCount - itemsShowed) + 1`).
+    fn scroll_window(&self, list_len: usize) -> (usize, usize, usize) {
+        const SHOP_ROWS: usize = 6;
+        let start = self.cursor.saturating_sub(SHOP_ROWS - 1);
+        let items_showed = (list_len + 1).min(SHOP_ROWS);
+        // `(itemCount - itemsShowed) + 1` in the ROM's signed arithmetic: a
+        // list that already fits gets 0 (both arrows hidden).
+        let fully_down = (list_len as i32 - items_showed as i32 + 1).max(0) as usize;
+        (start, items_showed, fully_down)
+    }
+
+    #[cfg(test)]
+    /// The list's scroll window as (top row, rows shown, last offset).
+    pub fn debug_scroll(&self, list_len: usize) -> (usize, usize, usize) {
+        self.scroll_window(list_len)
     }
 
     #[cfg(test)]
@@ -2114,6 +2139,7 @@ impl ShopMenu {
             message: "Welcome!".into(),
             prompt: None,
             await_ack: false,
+            frame: 0,
             items: firered_data::ItemDb::load(),
             sell: false,
         }
@@ -2121,6 +2147,10 @@ impl ShopMenu {
 
     /// Returns false when the player leaves (B).
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
+        self.frame = self.frame.wrapping_add(1);
+        if let Some(p) = self.prompt.as_mut() {
+            p.frame = p.frame.wrapping_add(1);
+        }
         // The quantity dialogue owns input while it is up
         // (`Task_BuyHowManyDialogueHandleInput` / `Task_SellMenu`): the D-pad
         // walks the amount, A steps to the "…Okay?" confirm, which asks
@@ -2207,10 +2237,12 @@ impl ShopMenu {
         } else {
             Vec::new()
         };
+        // The list's own rows: the goods, then the trailing CANCEL the ROM's
+        // build appends (`gFameCheckerText_Cancel`, index -2).
         let total = if self.sell {
-            sell_list.len()
+            sell_list.len() + 1
         } else {
-            self.stock.len()
+            self.stock.len() + 1
         };
         // Moving the cursor reprints the window's line: the ROM's own flow
         // clears the greeting/prompt and prints the highlighted item's
@@ -2228,11 +2260,18 @@ impl ShopMenu {
             return false;
         }
         if input.is_just_pressed(GbButton::A) {
+            // The trailing row is the way out (`case LIST_CANCEL:
+            // ExitBuyMenu`).
+            if self.cursor + 1 == total && !self.sell {
+                return false;
+            }
             if self.sell {
                 // "{ITEM}?\nHow many would you like to sell?" with the quantity
                 // box (`Task_SellMenu`).
                 if sell_list.is_empty() {
                     self.message = "Nothing to sell!".into();
+                } else if self.cursor + 1 == total {
+                    return false;
                 } else if let Some((name, count)) = sell_list.get(self.cursor).cloned() {
                     let price: u32 = self
                         .items
@@ -2248,6 +2287,7 @@ impl ShopMenu {
                         sell: true,
                         confirm: false,
                         yes: true,
+                        frame: 0,
                     });
                 }
                 return true;
@@ -2276,6 +2316,7 @@ impl ShopMenu {
                     sell: false,
                     confirm: false,
                     yes: true,
+                    frame: 0,
                 });
                 return true;
             }
@@ -2319,20 +2360,56 @@ impl ShopMenu {
             crate::battle::draw_text(fb, 13, 40, "BUY", red);
             crate::battle::draw_text(fb, 13, 52, "SELL", ink);
         }
-        // The list (window 4): seven rows, the ▶ at the window's x 1.
+        // The list (window 4): `maxShowed` 6 rows (v = 6 for a normal mart),
+        // each row `FONT_NORMAL`'s maxLetterHeight (14) + `itemVerticalPadding`
+        // (2) = 16 px apart from the window's `upText_Y` (2) — the name at
+        // `item_X` 9 (letterSpacing 0, `ListMenuPrintEntries`) and the price in
+        // the small font at the window's x 0x69 (`BuyMenuPrintPriceInList`).
         crate::battle::draw_panel(fb, 88, 8, 136, 96, panel, border);
-        const SHOP_ROWS: usize = 7;
+        const SHOP_ROWS: usize = 6;
         let start = self.cursor.saturating_sub(SHOP_ROWS - 1);
         for (j, (name, price)) in list.iter().enumerate().skip(start).take(SHOP_ROWS) {
-            let y = 12 + (j - start) as i32 * 14;
+            let y = 10 + (j - start) as i32 * 16;
             if j == self.cursor {
                 crate::battle::draw_cursor(fb, 89, y);
             }
-            crate::battle::draw_text(fb, 96, y, &self.items.display_name(name), ink);
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                97,
+                y,
+                &self.items.display_name(name),
+                ink,
+                ink,
+                0,
+            );
             // The price prints in the small font at the window's x 0x69, the
             // four digits right-aligned after the ¥ (`BuyMenuPrintPriceInList`).
             let price_str = format!("¥{:>4}", price);
             crate::battle::draw_text_small(fb, 193, y, &price_str, ink, ink);
+        }
+        // …and the trailing CANCEL row the ROM's build appends (no price).
+        let cancel_y = 10 + (list.len().saturating_sub(start)) as i32 * 16;
+        if list.len() >= start && list.len() < start + SHOP_ROWS {
+            if self.cursor == list.len() {
+                crate::battle::draw_cursor(fb, 89, cancel_y);
+            }
+            crate::battle::draw_text_shadow_ls(fb, 97, cancel_y, "CANCEL", ink, ink, 0);
+        }
+        // The scroll arrows (`BuyMenuAddScrollIndicatorArrows`: a 16x16 pair
+        // whose centre rides x 160 at y 8 / 104 — the art at (152, 0) and
+        // (152, 96) — hidden at the list's head and its end, and bobbing on the
+        // ROM's own sine (`SpriteCallback_ScrollIndicatorArrow`, ±2 px, 8 sine
+        // units per frame, the two arrows in antiphase).
+        // …and they are put away while the amount dialogue owns the screen
+        // (`BuyMenuRemoveScrollIndicatorArrows` in `Task_BuyMenu`, brought back
+        // by `BuyMenuReturnToItemList`).
+        let (_, _, fully_down) = self.scroll_window(list.len());
+        let arrows = self.prompt.is_none();
+        if arrows && start > 0 {
+            draw_scroll_arrow(fb, 152, 0, 2, self.frame, 1);
+        }
+        if arrows && start < fully_down {
+            draw_scroll_arrow(fb, 152, 96, 3, self.frame, -1);
         }
         // The flow's own line takes the screen while it is up
         // (`BuyMenuDisplayMessage`): the ROM clears the description window's
@@ -2396,6 +2473,14 @@ impl ShopMenu {
                     ink,
                 );
             }
+            // The amount dialogue's own arrows
+            // (`BuyQuantityAddScrollIndicatorArrows`, added whenever the
+            // ceiling is not 1): a pair centred x 152 at y 72 / 104, i.e. the
+            // art at (144, 64) and (144, 96), both riding the same bob.
+            if p.max != 1 {
+                draw_scroll_arrow(fb, 144, 64, 2, p.frame, 1);
+                draw_scroll_arrow(fb, 144, 96, 3, p.frame, -1);
+            }
             crate::battle::draw_panel(fb, 136, 72, 96, 32, panel, border);
             let money_x = if p.sell { 56 } else { 54 };
             crate::battle::draw_text(fb, 136 + money_x, 82, &format!("¥{}", total), ink);
@@ -2438,7 +2523,13 @@ impl ShopMenu {
         for (i, line) in desc.split('\n').take(3).enumerate() {
             crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
         }
-        if let Some(icon) = highlighted.as_deref().and_then(|n| self.items.icon(n)) {
+        // The cursor row's own picture — the CANCEL row shows the return
+        // arrow (`CreateItemMenuIcon(ITEMS_COUNT, …)`).
+        let icon = highlighted
+            .as_deref()
+            .and_then(|n| self.items.icon(n))
+            .or_else(|| self.items.cancel_icon());
+        if let Some(icon) = icon {
             crate::battle::draw_item_icon(
                 fb,
                 &icon,
@@ -2586,6 +2677,30 @@ impl MultichoiceMenu {
                 // escape's byte, and it only moves the pen forward.
                 let tail_x = label_x + label_w.max(row.clear_to);
                 crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
+            }
+        }
+    }
+}
+
+/// One 16x16 scroll arrow at `(x, y)` — the pair the list menus show at their
+/// edge. `anim` is the ROM's anim index (2 up / 3 down); `sign` is the
+/// `frequency` its sine rides (±8 units a frame) and the sprite's `y2` is
+/// `(sin * 2) / 256` (`SpriteCallback_ScrollIndicatorArrow`), i.e. a ±2 px bob.
+fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usize, frame: u32, sign: i32) {
+    let sine = frame.wrapping_mul(8) as u8;
+    let sine = if sign < 0 { sine.wrapping_neg() } else { sine };
+    let bob = crate::battle::sin_scaled(sine, 2) as i32;
+    let art = firered_data::battle_bg::scroll_arrow(anim);
+    for gy in 0..16usize {
+        for gx in 0..16usize {
+            let o = (gy * 16 + gx) * 4;
+            let (r, g, b, a) = (art[o], art[o + 1], art[o + 2], art[o + 3]);
+            if a == 0 {
+                continue;
+            }
+            let (px, py) = (x + gx as i32, y + gy as i32 + bob);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::new(r, g, b, a));
             }
         }
     }
@@ -12440,6 +12555,46 @@ mod tests {
         assert_eq!(g.money, money_before - 600, "three at 200");
         assert_eq!(g.bag.count("POKE_BALL"), 8);
         assert_eq!(g.shop.as_ref().unwrap().message, "Here you are!\nThank you!");
+    }
+
+    /// A big mart's list is the ROM's own six-row window
+    /// (`BuyMenuBuildListMenuTemplate`: maxShowed 6, rows 16 px apart) with the
+    /// trailing CANCEL row its build appends, and the scroll arrows'
+    /// thresholds follow `BuyMenuAddScrollIndicatorArrows`.
+    #[test]
+    fn mart_list_rows_match_the_rom_window() {
+        // Celadon Dept Store 2F: nine items, so the list scrolls.
+        let mut g = game_on("CeladonCity_DepartmentStore_2F", 1, 9);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let shop = g.shop.as_ref().expect("shop opens on the clerk");
+        assert_eq!(shop.debug_stock().len(), 9, "the tower… the store's stock");
+        assert_eq!(shop.debug_cursor(), 0);
+        // Six rows fit, so the list scrolls over five positions.
+        assert_eq!(shop.debug_scroll(9), (0, 6, 4));
+        // The list only starts scrolling once the cursor passes the sixth
+        // row (`ListMenu`'s own window).
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(g.shop.as_ref().unwrap().debug_scroll(9), (0, 6, 4));
+        // …and the ninth row (the trailing CANCEL) is where the cursor can
+        // reach: A leaves the shop (`case LIST_CANCEL: ExitBuyMenu`).
+        for _ in 0..5 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(g.shop.as_ref().unwrap().debug_cursor(), 9);
+        assert_eq!(g.shop.as_ref().unwrap().debug_scroll(9), (4, 6, 4));
+        press(&mut g, GbButton::A);
+        assert!(g.shop.is_none(), "CANCEL leaves the buy menu");
+        // A list that already fits shows no arrows at all: `(itemCount -
+        // itemsShowed) + 1` is negative and clamps to 0.
+        let mut v = game_on("ViridianCity_Mart", 2, 4);
+        press(&mut v, GbButton::Up);
+        press(&mut v, GbButton::A);
+        let shop = v.shop.as_ref().expect("the Viridian mart opens");
+        assert_eq!(shop.debug_stock().len(), 4);
+        assert_eq!(shop.debug_scroll(4), (0, 5, 0));
     }
 
     /// Mart warp chain: city door in, exit back out.
