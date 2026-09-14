@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M497：换位模式的两支光标：红箭头 + 来源行的灰 ▶）**：
-432 个里程碑小节、497 轮迭代；本机测试 760 全绿（app 586 + data 174），
+**当前状态（M498：TM/HM 商店自己的买菜单布局）**：
+433 个里程碑小节、498 轮迭代；本机测试 761 全绿（app 587 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9241,3 +9241,27 @@ M496 记的缺口"换位时光标没换成 `LISTFIELD_CURSORKIND` 1 那一档"�
 - [ ] 未做：红箭头没按原作的 `Task_RedArrowCursor` 逐帧同步（本端口绘制时直接定位）；
       音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头的走位动画。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头走位动画。
+
+## 里程碑（第四百九十八轮：TM/HM 商店自己的买菜单布局）
+
+M484/M493 记的缺口"TM/HM 商店的 5 行与 TM 名那一列仍是引擎画法"，这轮照原作分档：
+
+1. **类型判定**（`GetMartTypeFromItemList`）：库存里有 TM_CASE 口袋的道具 → `MART_TYPE_TMHM`；
+2. **窗口表**（`sShopBuyMenuWindowTemplatesTM`）：列表 17x**10** = (88,8) 136x80（**5 行**）、
+   说明窗 (12,12) 18x8 = **(96,96) 144x64**（文本在 (2,3)、14px 行距）、
+   招名框 (1,14) 10x4 = **(8,112) 80x32**；滚动箭头的下锚点 y 88（普通档 104）；
+3. **招名框**（`LoadTmHmNameInMart`）：小字 "No.{N}"（`gText_NumberClear01` +
+   `ConvertIntToDecimalStringN(…, item - ITEM_DEVON_SCOPE, LEFT_ALIGN, 2)`，TM05 → "No.5"）
+   + 普通字体印招式名（TM05 → ROAR）；CANCEL 行印 "---" / "-------"；**不画道具图标**；
+4. **顺带去掉 "Welcome!" 欢迎语**：原作进买菜单就直接印第一件道具的说明，本端口 M484 起
+   自造的欢迎语还会压住 TM 商店的招名框——整条去掉，BUY/SELL 切换时也不再印字。
+
+- [x] **761 测试全绿**（app 587 + data 174；新增 `a_tm_mart_uses_its_own_window`）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m498/`（notes + report + 四张截图：五行列表 + 招名框 /
+      第二行 / 滚动 / CANCEL 行的破折号）；`docs/regression-m484`（4 张）、`m489`（12 张）、
+      `m493`（5 张）的商店截图按"没有欢迎语"重拍。
+- [ ] 未做：TM 商店的销售侧（原作那侧是背包菜单）沿用了同一张列表；招名框的 `{NO}` 字形
+      直接用 ASCII "No."；音效整类缺失；商店没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头走位动画。
