@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M486：PC 道具柜页面按原作重画）**：
-421 个里程碑小节、486 轮迭代；本机测试 752 全绿（app 579 + data 173），
+**当前状态（M487：PC 道具柜拆成 WITHDRAW / DEPOSIT 两条流程）**：
+422 个里程碑小节、487 轮迭代；本机测试 752 全绿（app 579 + data 173），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8926,3 +8926,27 @@ M481/M484 接完 bag 与商店的图标/说明后，PC 的 ITEM STORAGE 页还�
 - [ ] 未做：原作的 DEPOSIT/TOSS/移动子菜单（`sSubwindowTemplates`）与"移动道具"模式；
       该页面没有 ROM 侧 oracle 帧；bag 列表行首是否带图标未核。
 - [] 下一刀：PC 道具柜的子菜单流程，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
+
+## 里程碑（第四百八十七轮：PC 道具柜的两条流程）
+
+M486 画好了 PC 道具柜的**页面**，交互还是合并列表。这轮照原作
+（`player_pc.c` 的 `sMenuActions_ItemPc` + `item_pc.c`）拆成两条流程：
+
+1. **page 2 = ITEM STORAGE 子菜单**：WITHDRAW ITEM / DEPOSIT ITEM（各带一行说明，
+   文案照 `gText_TakeOutItemsFromThePC` / `gText_StoreItemsInThePC`）。
+2. **page 3 = 取物界面**：只列 PC 里的道具（M486 的窗口布局 + 说明 + 图标）；
+   A 弹 `sItemPcSubmenuOptions` = **WITHDRAW / GIVE / CANCEL**。
+3. **page 4 = 存物界面**：列背包里的道具，A 存进 PC。
+4. **page 5 = GIVE 的队伍页**："Give X to which POKéMON?"，A 交给该只（顶掉原持物、
+   退回背包）。
+5. 简化（记档）：原作会先问数量（`…MultipleInitWindow`），本端口整栈搬运；
+   GIVE 的队伍页是引擎面板（原作 `InitPartyMenu` 布局另做）。
+
+- [x] **752 测试全绿**（`pokemon_center_pc_storage` 改成新流程：子菜单 → 存整栈 →
+      取整栈 → GIVE 交给队长 → 三层 B 退出 → 存档往返）；
+      **十六场景全部 pass**、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m487/`（notes + report + 六张截图：子菜单 / 存物列表 /
+      取物列表 / WITHDRAW·GIVE·CANCEL 子菜单 / GIVE 队伍页）。
+- [ ] 未做：数量询问窗口；GIVE 的队伍页布局；该页面没有 ROM 侧 oracle 帧；
+      bag 列表行首是否带图标未核。
+- [] 下一刀：数量询问窗口，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
