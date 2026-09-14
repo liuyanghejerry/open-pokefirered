@@ -2200,6 +2200,11 @@ pub(crate) struct ShopMenu {
     /// SELL mode (FRLG mart BUY/SELL): list the bag's sellable items at
     /// half price.
     sell: bool,
+    /// `MART_TYPE_TMHM` (`GetMartTypeFromItemList`: every stock item sits in
+    /// the TM CASE): the buy menu then uses `sShopBuyMenuWindowTemplatesTM` —
+    /// five rows, a numbered move-name box instead of the item icon and the
+    /// description in its own window.
+    tm_mart: bool,
     /// The buy/sell quantity dialogue with its confirm step
     /// (`Task_BuyHowManyDialogueInit` / `Task_SellMenu`): the item, how many,
     /// the stack size and whether the "Okay?" prompt is up.
@@ -2245,9 +2250,11 @@ impl ShopMenu {
     /// bottom row's scroll offset (`BuyMenuAddScrollIndicatorArrows`'
     /// `(itemCount - itemsShowed) + 1`).
     fn scroll_window(&self, list_len: usize) -> (usize, usize, usize) {
-        const SHOP_ROWS: usize = 6;
-        let start = self.cursor.saturating_sub(SHOP_ROWS - 1);
-        let items_showed = (list_len + 1).min(SHOP_ROWS);
+        // `BuyMenuBuildListMenuTemplate`'s v: five rows for a TM/HM mart, six
+        // otherwise.
+        let shop_rows = if self.tm_mart { 5 } else { 6 };
+        let start = self.cursor.saturating_sub(shop_rows - 1);
+        let items_showed = (list_len + 1).min(shop_rows);
         // `(itemCount - itemsShowed) + 1` in the ROM's signed arithmetic: a
         // list that already fits gets 0 (both arrows hidden).
         let fully_down = (list_len as i32 - items_showed as i32 + 1).max(0) as usize;
@@ -2288,15 +2295,24 @@ impl ShopMenu {
     }
 
     fn new(stock: Vec<String>) -> Self {
+        let items = firered_data::ItemDb::load();
+        let tm_mart = stock.iter().any(|n| {
+            items.get(n).and_then(|d| d.pocket.clone()).as_deref() == Some("TM_CASE")
+        });
         Self {
             stock,
             cursor: 0,
-            message: "Welcome!".into(),
+            // No greeting: the ROM's buy menu opens straight onto the first
+            // item's description (`BuyMenuPrintItemDescriptionAndShowItemIcon`
+            // runs as the list is built), and the message window belongs to the
+            // flow's own lines only.
+            message: String::new(),
             prompt: None,
             await_ack: false,
             frame: 0,
-            items: firered_data::ItemDb::load(),
+            items,
             sell: false,
+            tm_mart,
         }
     }
 
@@ -2385,7 +2401,9 @@ impl ShopMenu {
         if input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right) {
             self.sell = !self.sell;
             self.cursor = 0;
-            self.message = if self.sell { "What would you sell?" } else { "Welcome!" }.into();
+            // The BUY/SELL switch just reprints the list: the description
+            // window follows the new cursor row.
+            self.message.clear();
         }
         let sell_list = if self.sell {
             Self::sellable(&game.bag, &self.items)
@@ -2515,15 +2533,17 @@ impl ShopMenu {
             crate::battle::draw_text(fb, 13, 40, "BUY", red);
             crate::battle::draw_text(fb, 13, 52, "SELL", ink);
         }
-        // The list (window 4): `maxShowed` 6 rows (v = 6 for a normal mart),
+        // The list (window 4): `maxShowed` rows — six for a normal mart, five
+        // for a TM/HM one (whose window is only 17x10 tiles, `(88,8) 136x80`) —
         // each row `FONT_NORMAL`'s maxLetterHeight (14) + `itemVerticalPadding`
         // (2) = 16 px apart from the window's `upText_Y` (2) — the name at
         // `item_X` 9 (letterSpacing 0, `ListMenuPrintEntries`) and the price in
         // the small font at the window's x 0x69 (`BuyMenuPrintPriceInList`).
-        crate::battle::draw_panel(fb, 88, 8, 136, 96, panel, border);
-        const SHOP_ROWS: usize = 6;
-        let start = self.cursor.saturating_sub(SHOP_ROWS - 1);
-        for (j, (name, price)) in list.iter().enumerate().skip(start).take(SHOP_ROWS) {
+        let shop_rows: usize = if self.tm_mart { 5 } else { 6 };
+        let list_h = if self.tm_mart { 80 } else { 96 };
+        crate::battle::draw_panel(fb, 88, 8, 136, list_h, panel, border);
+        let start = self.cursor.saturating_sub(shop_rows - 1);
+        for (j, (name, price)) in list.iter().enumerate().skip(start).take(shop_rows) {
             let y = 10 + (j - start) as i32 * 16;
             if j == self.cursor {
                 crate::battle::draw_cursor(fb, 89, y);
@@ -2544,7 +2564,7 @@ impl ShopMenu {
         }
         // …and the trailing CANCEL row the ROM's build appends (no price).
         let cancel_y = 10 + (list.len().saturating_sub(start)) as i32 * 16;
-        if list.len() >= start && list.len() < start + SHOP_ROWS {
+        if list.len() >= start && list.len() < start + shop_rows {
             if self.cursor == list.len() {
                 crate::battle::draw_cursor(fb, 89, cancel_y);
             }
@@ -2564,7 +2584,42 @@ impl ShopMenu {
             draw_scroll_arrow(fb, 152, 0, 2, self.frame, 1);
         }
         if arrows && start < fully_down {
-            draw_scroll_arrow(fb, 152, 96, 3, self.frame, -1);
+            // The pair's own second anchor: y 104 for a mart, 88 for the TM/HM
+            // one (`BuyMenuAddScrollIndicatorArrows`) — the art 8 px lower.
+            let down_y = if self.tm_mart { 80 } else { 96 };
+            draw_scroll_arrow(fb, 152, down_y, 3, self.frame, -1);
+        }
+        // The TM/HM mart's name box (window 6 at (1,14) 10x4 = (8,112) 80x32,
+        // `LoadTmHmNameInMart`): "No.{NN}" in the small font on its first line
+        // and the move the machine teaches in the normal font on its second
+        // (the CANCEL row shows `gText_ThreeHyphens` / `gText_SevenHyphens`).
+        if self.tm_mart {
+            use crate::battle::{draw_panel as panel_at, draw_text, draw_text_small};
+            panel_at(fb, 8, 112, 80, 32, panel, border);
+            let (number, name) = match list.get(self.cursor).map(|(n, _)| n) {
+                Some(n) => {
+                    let no = self
+                        .items
+                        .get(n)
+                        .and_then(|d| d.teach.clone())
+                        .map(|_| {
+                            n.chars()
+                                .filter(|c| c.is_ascii_digit())
+                                .collect::<String>()
+                        })
+                        .unwrap_or_default();
+                    let mv = self
+                        .items
+                        .get(n)
+                        .and_then(|d| d.teach.clone())
+                        .unwrap_or_default()
+                        .replace('_', " ");
+                    (format!("No.{}", no.trim_start_matches('0')), mv)
+                }
+                None => ("---".to_string(), "-------".to_string()),
+            };
+            draw_text_small(fb, 8, 112, &number, ink, ink);
+            draw_text(fb, 8, 128, &name, ink);
         }
         // The flow's own line takes the screen while it is up
         // (`BuyMenuDisplayMessage`): the ROM clears the description window's
@@ -2666,24 +2721,40 @@ impl ShopMenu {
             }
             return;
         }
-        // Description window (window 5): its text at the window's (0,3) on
-        // 15-px lines, with the item's own icon to the left.
-        crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
+        // Description window: window 5 at (5,14) 25x6 = (40,112) 200x48 for a
+        // mart (its text at the window's (0,3) on 15-px lines, the item's own
+        // icon to the left) — or, for a TM/HM mart, the smaller (12,12) 18x8 =
+        // (96,96) 144x64 with the text at its (2,3) on 14-px lines and no icon
+        // (`sShopBuyMenuWindowTemplatesTM` + `BuyMenuPrintItemDescriptionAndShowItemIcon`).
+        if self.tm_mart {
+            crate::battle::draw_panel(fb, 96, 96, 144, 64, panel, border);
+        } else {
+            crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
+        }
         let highlighted = list.get(self.cursor).map(|(n, _)| n.clone());
         let desc = highlighted
             .as_deref()
             .and_then(|n| self.items.description(n))
             .unwrap_or("Quit shopping.")
             .to_string();
-        for (i, line) in desc.split('\n').take(3).enumerate() {
-            crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
+        let (desc_x, desc_y, desc_step) = if self.tm_mart {
+            (98, 99, 14)
+        } else {
+            (40, 115, 15)
+        };
+        for (i, line) in desc.split('\n').take(if self.tm_mart { 4 } else { 3 }).enumerate() {
+            crate::battle::draw_text(fb, desc_x, desc_y + i as i32 * desc_step, line, ink);
         }
         // The cursor row's own picture — the CANCEL row shows the return
         // arrow (`CreateItemMenuIcon(ITEMS_COUNT, …)`).
-        let icon = highlighted
-            .as_deref()
-            .and_then(|n| self.items.icon(n))
-            .or_else(|| self.items.cancel_icon());
+        let icon = if self.tm_mart {
+            None
+        } else {
+            highlighted
+                .as_deref()
+                .and_then(|n| self.items.icon(n))
+                .or_else(|| self.items.cancel_icon())
+        };
         if let Some(icon) = icon {
             crate::battle::draw_item_icon(
                 fb,
@@ -17201,6 +17272,33 @@ mod tests {
         press(&mut g, GbButton::Select);
         assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, None, "CANCEL cannot move");
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 3, "…and it is still the list");
+    }
+
+    /// A TM/HM mart is its own layout (`GetMartTypeFromItemList` →
+    /// `MART_TYPE_TMHM`, `sShopBuyMenuWindowTemplatesTM`): five rows instead of
+    /// six and the numbered move-name box where a mart shows the item icon.
+    #[test]
+    fn a_tm_mart_uses_its_own_window() {
+        // Celadon Dept Store 2F's TM clerk.
+        let mut g = game_on("CeladonCity_DepartmentStore_2F", 1, 7);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let shop = g.shop.as_ref().expect("the TM clerk's shop opens");
+        assert!(shop.tm_mart, "TM05 … is the TM/HM mart");
+        assert_eq!(shop.debug_stock().len(), 6);
+        // Five rows fit, so the list scrolls over two positions.
+        assert_eq!(shop.debug_scroll(6), (0, 5, 2));
+        for _ in 0..5 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(g.shop.as_ref().unwrap().debug_scroll(6), (1, 5, 2));
+        // A plain mart keeps the six-row list.
+        let mut v = game_on("ViridianCity_Mart", 2, 4);
+        press(&mut v, GbButton::Up);
+        press(&mut v, GbButton::A);
+        let shop = v.shop.as_ref().expect("the Viridian mart opens");
+        assert!(!shop.tm_mart);
+        assert_eq!(shop.debug_scroll(4), (0, 5, 0));
     }
 
     /// M349: the box-naming keyboard — pre-filled with the current name,
