@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M499：MOVE MANIAC 的教招确认链）**：
-434 个里程碑小节、499 轮迭代；本机测试 762 全绿（app 588 + data 174），
+**当前状态（M500：学招的收尾（1-2-3-Poof）与 CANCEL 循环）**：
+435 个里程碑小节、500 轮迭代；本机测试 762 全绿（app 588 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9291,4 +9291,23 @@ M482 起记的简化"换招确认流程（state 8/18/20 的 yes/no）走的是�
       回到 Delete / Which move / 总结页）。
 - [ ] 未做：学会与忘招的 1-2-3-Poof 演出与双重奏仍是本端口自己的文案；音效整类缺失；
       学招界面没有 ROM 侧 oracle 帧。
-- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或 1-2-3-Poof 的演出。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或音效（整类没有）。
+
+## 里程碑（第五百轮：学招收尾的两处）
+
+M499 记的缺口里还有两条，同轮补齐：
+
+1. **学会/忘招的收尾文案**：原作两句——先 `gText_1_2_and_Poof`（"1, 2, and ‥ ‥ ‥
+   Poof!"，带 {PAUSE}/{PLAY_SE}）再 `gText_MonForgotOldMoveAndMonLearnedNewMove`
+   （"{MON} forgot {OLD}.\pAnd…\p{MON}\nlearned {NEW}."）；本端口原先揉成自造的一行，
+   现在照原作的句子与分页（{PAUSE}/{PLAY_SE} 的节拍没有建模）；
+2. **总结页的 CANCEL 行**：`MENU_STATE_TRY_OVERWRITE_MOVE` 里 `selectedMoveSlot == 4`
+   时回到 "Which move should be forgotten?" 再开一次那一页；本端口原先退到
+   "Which POKéMON needs tutoring?"，现在照原作循环。
+
+- [x] 762 测试全绿（app 588 + data 174；`move_maniac_full_moveset_asks_before_forgetting`
+      扩了收尾文案的断言）；**十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据：`docs/regression-m499/` 补两张截图（`ours-maniac-8-forgot`、
+      `ours-maniac-9-poof`）与 notes 的"补记（M500）"。
+- [ ] 未做：{PAUSE}/{PLAY_SE} 的节拍；音效整类缺失；学招界面没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或音效。

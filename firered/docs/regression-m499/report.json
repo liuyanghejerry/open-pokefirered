@@ -17,13 +17,13 @@
     "summary_moves_info",
     "summary_flip"
   ],
-  "started": "2026-09-14 19:46:38",
+  "started": "2026-09-14 19:52:12",
   "setup": {
     "stability_diff_pixels": 0,
     "log_tail": [
       "f=20207 wait 300",
-      "f=20208 shot /tmp/m499-vo/shots/setup_battle_oaks_lab_rival.png",
-      "f=20208 save /tmp/m499-vo/states/battle_oaks_lab_rival.ss1"
+      "f=20208 shot /tmp/m500-vo/shots/setup_battle_oaks_lab_rival.png",
+      "f=20208 save /tmp/m500-vo/states/battle_oaks_lab_rival.ss1"
     ]
   },
   "comparisons": {

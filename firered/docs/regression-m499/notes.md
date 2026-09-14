@@ -66,3 +66,18 @@ YES/NO 用 `sMoveRelearnerYesNoMenuTemplate` = (21,8) 6x4 = **(168,64) 48×32**
 - 学会/忘招后的 1-2-3-Poof 与双重奏（`MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE`）仍走本端口
   自己的文案（"1, 2 and... poof! …"）；音效整类缺失；
 - 学招界面仍没有 ROM 侧 oracle 帧。
+
+## 补记（M500）：收尾的两处
+
+M499 记的缺口里还有两条，同轮补齐：
+
+1. **学会/忘招的收尾文案**：原作是两句——先 `gText_1_2_and_Poof`
+   （"1, 2, and ‥ ‥ ‥ Poof!"，带 {PAUSE}/{PLAY_SE}）再
+   `gText_MonForgotOldMoveAndMonLearnedNewMove`（"{MON} forgot {OLD}.\pAnd…\p{MON}\n
+   learned {NEW}."）。本端口原先把两句揉成自造的一行，现在照原作的句子与分页；
+   {PAUSE}/{PLAY_SE} 的节拍没有建模（记档）。
+2. **总结页的 CANCEL 行**：`MENU_STATE_TRY_OVERWRITE_MOVE` 里 `selectedMoveSlot == 4`
+   时回到 "Which move should be forgotten?" 再开一次那一页——本端口原先退到
+   "Which POKéMON needs tutoring?"（另一条路），现在照原作循环。
+
+截图加了 `ours-maniac-8-forgot`、`ours-maniac-9-poof`。

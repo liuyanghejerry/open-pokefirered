@@ -6842,10 +6842,13 @@ impl FireRedGame {
             return;
         };
         let Some(slot) = slot else {
-            // Backed out: the script returns to ChooseMonToTutor.
+            // The summary's CANCEL row (`selectedMoveSlot == 4`): back to the
+            // "Which move should be forgotten?" box, which re-opens the page
+            // (`MENU_STATE_TRY_OVERWRITE_MOVE` -> `MENU_STATE_PRINT_WHICH_MOVE_PROMPT`).
+            self.pending_maniac = Some((mon, mv));
             self.menu = None;
-            self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
-            self.dialogue = Some(Dialogue::new("Which POKéMON needs tutoring?"));
+            self.pending_maniac_summary = true;
+            self.dialogue = Some(Dialogue::new("Which move should be forgotten?"));
             return;
         };
         let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
@@ -6860,8 +6863,11 @@ impl FireRedGame {
             mon_ref.moves[slot] = (mv.clone(), pp);
         }
         let name = mon_ref.display_name().to_string();
+        // `gText_1_2_and_Poof` then `gText_MonForgotOldMoveAndMonLearnedNewMove`
+        // ("{MON} forgot {OLD}.\pAnd…\p{MON}\nlearned {NEW}."); the ROM's own
+        // {PAUSE} and {PLAY_SE} beats are not modelled.
         let text = format!(
-            "1, 2 and... poof!\\n{name} forgot {old}...\\nand learned {mv}!"
+            "1, 2, and ‥ ‥ ‥ Poof!\\p{name} forgot {old}.\\pAnd…\\p{name}\\nlearned {mv}."
         );
         self.maniac_learned = Some((mon, mv));
         let _ = menu;
@@ -15964,6 +15970,11 @@ mod tests {
             g.party[0].moves
         );
         assert!(!g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"));
+        // `gText_1_2_and_Poof` then `gText_MonForgotOldMoveAndMonLearnedNewMove`.
+        let told = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(told.contains("Poof!"), "{told}");
+        assert!(told.contains("forgot SCRATCH"), "{told}");
+        assert!(told.contains("learned EMBER"), "{told}");
     }
 
     /// The MOVE MANIAC's own refusals: an EGG and a mon with nothing left to
