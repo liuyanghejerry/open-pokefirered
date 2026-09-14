@@ -815,6 +815,97 @@ def game_corner_prizes(s):
     s.observe("prize counters")
 
 
+@case("game-corner-coin-counter")
+def game_corner_coin_counter(s):
+    """The Game Corner's coin counter (`…_EventScript_CoinsClerk`): the money
+    box and the coin case come up, the clerk offers his own three-row
+    multichoice (50 COINS ¥1,000 / 500 COINS ¥10,000 / EXIT) and the script's
+    `checkcoins` / `checkmoney` gates answer; EXIT and B say goodbye."""
+    g = s.g
+
+    def st():
+        return g.st()
+
+    def dtext():
+        return " ".join(" ".join(st().get("dtext") or []).split())
+
+    def stage():
+        return (st().get("coin_counter") or {}).get("stage")
+
+    def page_greeting():
+        for _ in range(10):
+            if stage() == "choose":
+                return
+            g.tap("a")
+            g.step(20)
+        raise AssertionError("the greeting never handed over to the list")
+
+    g.cmd(cmd="set_name", who="player", value="RED")
+    g.cmd(cmd="set_money", amount=12000)
+    g.cmd(cmd="set_coins", amount=200)
+    g.cmd(cmd="give_item", item="COIN_CASE", qty=1)
+    g.step(4)
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner", x=6, y=3)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.tap("a")
+    g.step(8)
+    cc = st().get("coin_counter")
+    require(cc is not None, "the coin counter did not open")
+    require(cc["stage"] == "greeting", f"stage: {cc['stage']}")
+    require("ROCKET GAME CORNER" in dtext(), f"the welcome: {dtext()!r}")
+    page_greeting()
+    cc = st()["coin_counter"]
+    require(cc["stage"] == "choose", f"stage: {cc['stage']}")
+    require("Would you like to buy some?" in dtext(), f"the list's line: {dtext()!r}")
+    require([r["label"] for r in cc["rows"]] == [" 50 COINS", "500 COINS", "EXIT"],
+            f"rows: {cc['rows']}")
+    require([r["tail"] for r in cc["rows"]] == ["¥1,000", "¥10,000", ""],
+            f"tails: {cc['rows']}")
+    # Row 1: 500 coins for ¥10,000.
+    coins, money = st()["coins"], st()["money"]
+    g.tap("down")
+    g.step(6)
+    require(st()["coin_counter"]["cursor"] == 1, "the cursor did not walk")
+    g.tap("a")
+    g.step(10)
+    state = st()
+    require(state["coins"] == coins + 500, f"coins: {state['coins']}")
+    require(state["money"] == money - 10000, f"money: {state['money']}")
+    require("Here are your COINS!" in dtext(), f"the receipt: {dtext()!r}")
+    g.interact()
+    require(st().get("coin_counter") is None, "the boxes stayed up")
+    # A full case (`(MAX_COINS + 1) - 50` = 9,950) is refused outright.
+    g.cmd(cmd="set_coins", amount=9990)
+    g.cmd(cmd="set_money", amount=20000)
+    g.step(4)
+    g.tap("a")
+    g.step(8)
+    page_greeting()
+    coins, money = st()["coins"], st()["money"]
+    g.tap("a")
+    g.step(10)
+    require("COIN CASE is full" in dtext(), f"the full-case line: {dtext()!r}")
+    require(st()["coins"] == coins and st()["money"] == money, "the refusal moved state")
+    g.interact()
+    # EXIT (row 2) ends the visit with the clerk's goodbye.
+    g.tap("a")
+    g.step(8)
+    page_greeting()
+    g.tap("down")
+    g.step(6)
+    g.tap("down")
+    g.step(6)
+    require(st()["coin_counter"]["cursor"] == 2, "the cursor did not reach EXIT")
+    g.tap("a")
+    g.step(10)
+    require("Please come play sometime" in dtext(), f"the goodbye: {dtext()!r}")
+    g.interact()
+    require(st().get("coin_counter") is None, "EXIT left the boxes up")
+    s.observe("coin counter")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

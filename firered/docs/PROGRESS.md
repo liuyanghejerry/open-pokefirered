@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M490：金币屋兑奖台的三张多选清单）**：
-425 个里程碑小节、490 轮迭代；本机测试 754 全绿（app 580 + data 174），
-另有三个电池：内容回归 12/12、playthrough m01–m05、visual oracle **十六**场景
+**当前状态（M491：金币购买台的三档多选 + 多选窗抽成共用件）**：
+426 个里程碑小节、491 轮迭代；本机测试 754 全绿（app 580 + data 174），
+另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
@@ -9042,3 +9042,33 @@ M489 记的缺口——兑奖台原先是本端口自己的"金币商店"（一�
 - [ ] 未做：`givemon` 之后的改名询问；队伍/盒子满的分支（本端口没有盒子）；
       金币购买台的三档多选（50 枚/500 枚/EXIT）；该页面没有 ROM 侧 oracle 帧。
 - [] 下一刀：bag 列表行首图标，或金币购买台的三档多选，或给商店/PC/兑奖台补 ROM 侧参考帧。
+- [] 下一刀：bag 列表行首图标，或金币购买台的三档多选，或给商店/PC/兑奖台补 ROM 侧参考帧。
+
+## 里程碑（第四百九十一轮：金币购买台的三档多选 + 多选窗抽成共用件）
+
+两条线：M490 记的缺口（大厅的金币购买台仍是简化交互），以及做它时发现的 M490 位置 bug。
+
+1. **抽共用件**：`PrizeMenu` 里的多选窗代码抽成 `MultichoiceRow` / `MultichoiceMenu`
+   （窗口宽度 = 最宽行像素 → `(w + 9) / 8 + 1` tile、`GetMCWindowHeight(count)` 定高、
+   行在窗口 (8,2) 行距 14、▶ 在窗口 x 0），`PrizeMenu` 与新的 `CoinCounter` 共用；
+2. **修 M490 的 8px 偏**：`{CLEAR_TO}` 的目标是 `打印起点 x(8) + 转义字节`
+   （`widthHelper = *currentChar + printerTemplate.x`），M490 写成
+   `max(8 + 正文宽, 列号)`——正文比列短时会左偏 8px；现在写 `8 + max(正文宽, 列号)`，
+   兑奖台三张清单的价格列各右移 8px，`docs/regression-m490/` 的截图已重拍；
+3. **金币购买台**（`…_EventScript_CoinsClerk`）：金钱框 (8,8) 64x24 + 金币框 (8,48) 64x24、
+   欢迎语两页、`multichoice 13, 0` 三档（` 50 COINS{CLEAR_TO 0x45}¥1,000` /
+   `500 COINS{CLEAR_TO 0x40}¥10,000` / `EXIT`），成交按原作的顺序查
+   `FLAG_GOT_COIN_CASE` → `checkcoins`（`(MAX_COINS + 1) - 50/500` 满盒）→ `checkmoney`
+   → `addcoins`/`removemoney` → "Thank you.\nHere are your COINS!"；EXIT 与 B 走
+   "No?\nPlease come play sometime!"，收尾收起两个框；
+4. 删掉旧的 "¥1000 → 50 枚" notice 交互。
+
+- [x] **754 测试全绿**（app 580 + data 174；`game_corner_coins_and_prizes` 补上购买台整条：
+      两页欢迎语 → 三档清单 → 50 枚成交 → 买不起 500 枚 → 金币盒满 → EXIT 收摊）；
+      **十六场景全部 pass**、校准 3/3；内容回归 **13/13**（新增 `game-corner-coin-counter`）；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m491/`（notes + report + 九张截图）；`docs/regression-m490/`
+      的十一张截图按修正后的价格列重拍。
+- [ ] 未做：购买台的 `playse` 与金钱滚动（`updatemoneybox` 的动画）；兑奖台 `givemon` 之后的
+      改名询问、队伍/盒子满的后续；这三处（商店/PC/兑奖台/购买台）没有 ROM 侧 oracle 帧。
+- [] 下一刀：bag 列表行首图标，或给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画。
