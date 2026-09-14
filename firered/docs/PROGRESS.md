@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M491：金币购买台的三档多选 + 多选窗抽成共用件）**：
-426 个里程碑小节、491 轮迭代；本机测试 754 全绿（app 580 + data 174），
+**当前状态（M492：道具图标槽位核清 + item_pc 的 7px 修正）**：
+427 个里程碑小节、492 轮迭代；本机测试 755 全绿（app 581 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9072,3 +9072,33 @@ M489 记的缺口——兑奖台原先是本端口自己的"金币商店"（一�
 - [ ] 未做：购买台的 `playse` 与金钱滚动（`updatemoneybox` 的动画）；兑奖台 `givemon` 之后的
       改名询问、队伍/盒子满的后续；这三处（商店/PC/兑奖台/购买台）没有 ROM 侧 oracle 帧。
 - [] 下一刀：bag 列表行首图标，或给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画。
+- [] 下一刀：bag 列表行首图标，或给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画。
+
+## 里程碑（第四百九十二轮：道具图标槽位核清 + item_pc 的 7px 修正）
+
+长期记档里挂着"`bag` 列表行首是否也带图标未核"，这轮核清并顺带修掉一处 7px 偏：
+
+1. **bag 的行首没有图标**：`BagListMenuMoveCursorFunc` 在光标移动时
+   `DestroyItemMenuIcon(^1)` → `CreateItemMenuIcon(道具, slot)`（双缓冲）+ 同一支函数里
+   `PrintItemDescriptionOnMessageWindow`——图标属于**说明窗**，不属于列表行；
+   `BagListMenuItemPrintFunc` 只印名字。本端口早就照这个画（`battle.rs` 的 bag 页），
+   所以行首不用补；
+2. **图标槽位 = (8, 124)**：`CreateItemMenuIcon` 把 32x32 的 OAM 精灵建在 (0,0) 后设
+   `x2 = 24 / y2 = 140`，而 32x32 的 centre-to-corner vector 是 (-16, -16)
+   （`sCenterToCornerVecTable[0][2]`，OAM 装配为 `x + x2 + centerToCornerVecX`），
+   所以 24x24 图案左上角落在 (8, 124)；
+3. **修正**：`item_pc.c` 用的是普通 `CreateItemMenuIcon`（`y2 = 147` 是浆果袋的
+   `CreateBerryPouchItemIcon`，对应 (8, 131)），本端口 item_pc 原先画在 (8, 131)——
+   改用浆果袋的槽位；现在三处绘制（bag / mart / item_pc）统一成
+   `battle::draw_item_icon` + `ITEM_MENU_ICON` / `BERRY_POUCH_ICON`；
+4. **新增定锚测试** `item_pc_icon_rides_the_item_menu_slot`：把 PC 道具页画进
+   `FrameBuffer`，逐像素要求图案落在**字面量** (8, 124) 上（不引用常量，避免常量一动
+   测试跟着动）；校准过——常量改成 (8, 131) 时该测试失败。
+
+- [x] **755 测试全绿**（app 581 + data 174；新增上述定锚测试）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m492/`（notes + report）；`docs/regression-m488/` 的九张
+      PC 截图按新槽位重拍（图案上移 7px）。
+- [ ] 未做：浆果袋本身（`BERRY_POUCH_ICON` 目前只是有出处的常量）；商店/PC/兑奖台没有
+      ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画，或浆果袋。

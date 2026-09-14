@@ -1166,8 +1166,8 @@ impl PcMenu {
                 // window 1 (25x6 at (5,14) = (40,112)) prints at its (0,3) on
                 // 15-px lines — with a TM/HM's *move name* in place of its
                 // description (`ItemPc_MoveCursorFunc`). The item's icon rides
-                // `CreateItemMenuIcon`'s item_pc slot ((8, 131): the same 32x32
-                // sprite at y2 = 147).
+                // `CreateItemMenuIcon`'s own slot at (8, 124) — `item_pc.c`
+                // uses the plain icon helper, not the Berry Pouch's.
                 let db = firered_data::ItemDb::shared();
                 crate::battle::draw_panel(fb, 56, 8, 152, 96, panel, border);
                 // Page 3 lists the PC's items (withdraw), page 4 the bag's
@@ -1272,17 +1272,12 @@ impl PcMenu {
                     }
                 }
                 if let Some(icon) = icon_name.as_deref().and_then(|n| db.icon(n)) {
-                    for y in 0..24usize {
-                        for x in 0..24usize {
-                            if let Some(px) = icon.pixel(x, y) {
-                                fb.set_pixel(
-                                    (8 + x) as u32,
-                                    (131 + y) as u32,
-                                    Rgba::new(px[0], px[1], px[2], 255),
-                                );
-                            }
-                        }
-                    }
+                    crate::battle::draw_item_icon(
+                        fb,
+                        &icon,
+                        crate::battle::ITEM_MENU_ICON.0,
+                        crate::battle::ITEM_MENU_ICON.1,
+                    );
                 }
             }
             _ => {}
@@ -2444,17 +2439,12 @@ impl ShopMenu {
             crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
         }
         if let Some(icon) = highlighted.as_deref().and_then(|n| self.items.icon(n)) {
-            for y in 0..24usize {
-                for x in 0..24usize {
-                    if let Some(px) = icon.pixel(x, y) {
-                        fb.set_pixel(
-                            (8 + x) as u32,
-                            (124 + y) as u32,
-                            Rgba::new(px[0], px[1], px[2], 255),
-                        );
-                    }
-                }
-            }
+            crate::battle::draw_item_icon(
+                fb,
+                &icon,
+                crate::battle::ITEM_MENU_ICON.0,
+                crate::battle::ITEM_MENU_ICON.1,
+            );
         }
     }
 }
@@ -16648,6 +16638,65 @@ mod tests {
             })
             .count();
         assert!(non_panel < 144, "summary panel covers the wallpaper");
+    }
+
+    /// The item icon of every list (bag, mart, item PC) rides
+    /// `CreateItemMenuIcon`'s own slot: its 32x32 OAM cell sits at x2 = 24 /
+    /// y2 = 140 and the cell's centre-to-corner vector is (-16, -16), so the
+    /// 24x24 picture's top-left lands at screen (8, 124). The Berry Pouch's
+    /// `y2 = 147` (screen (8, 131)) is a different menu — `item_pc.c` calls the
+    /// plain helper, so its icon has to sit at (8, 124) too.
+    #[test]
+    fn item_pc_icon_rides_the_item_menu_slot() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        g.bag.add("POTION", 3);
+        press(&mut g, GbButton::Down); // ITEM STORAGE
+        press(&mut g, GbButton::A); // -> WITHDRAW ITEM / DEPOSIT ITEM
+        press(&mut g, GbButton::Down); // DEPOSIT ITEM
+        press(&mut g, GbButton::A); // -> the bag's list
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 4, "the deposit screen");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        // The cursor row's own picture, pixel for pixel, at the ROM's slot.
+        let name = g
+            .bag
+            .slots
+            .first()
+            .map(|(n, _)| n.clone())
+            .expect("a bag item to show");
+        let icon = firered_data::ItemDb::shared()
+            .icon(&name)
+            .expect("the item's own picture");
+        // The slot written out: x2 24 and y2 140 minus the 32x32 cell's
+        // centre-to-corner (-16, -16).
+        let (slot_x, slot_y) = (8i32, 124i32);
+        let mut checked = 0;
+        for y in 0..24usize {
+            for x in 0..24usize {
+                let Some(px) = icon.pixel(x, y) else {
+                    continue;
+                };
+                checked += 1;
+                let i = ((slot_y + y as i32) as usize * SCREEN_W as usize
+                    + (slot_x + x as i32) as usize)
+                    * 4;
+                assert_eq!(
+                    fb.data[i..i + 3],
+                    px[..3],
+                    "{name}'s picture pixel ({x},{y}) is not at the slot"
+                );
+            }
+        }
+        assert!(checked > 40, "the picture has pixels to check ({checked})");
     }
 
     /// M349: the box-naming keyboard — pre-filled with the current name,
