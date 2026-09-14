@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M442：双打分页开场）**：
-372 个里程碑小节、442 轮迭代；本机测试 710 全绿（app 552 + data 158），
+**当前状态（M443：双打送出动画）**：
+373 个里程碑小节、443 轮迭代；本机测试 711 全绿（app 553 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7830,3 +7830,22 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [ ] 未做：球的抛出/宝可梦入场动画（单打有 SEND_OUT_LEN 那套，双打仍开战即在场）；
       每页 60 帧是整数拍子（无双打 savestate 可量）。
 - [] 下一刀：双打的送出动画（照单打链路），或列表屏的正式 oracle 场景。
+
+## 里程碑（第四百四十三轮：双打·送出动画）
+
+每侧一个送出时钟（`sendout: [Option<u32>; 2]`）：玩家侧在 "Go! <两只>!" 那页起步、
+对手侧在它们的第一句 come on 起步——同侧两只的球**一起扔**（原作
+`PlayerHandleIntroTrainerBallThrow` 的双打分支）。球从宝可梦中心上方 51px（玩家侧偏
+−8px）沿单打从 ROM 帧标定的加速下落飞到中心，用 `ball_anim::draw_ball_sprite` 画；
+宝可梦在球飞行与爆闪期间不画，过了 `SEND_OUT_MATERIALIZE` 按同一条 10 帧曲线从粉色
+剪影混回本色（`mix_silhouette`/`SEND_OUT_PINK` 提为 `pub(crate)`）；任一侧爆闪的六帧
+整场上白（保留地形角像素色，与单打同判据）。
+
+- [x] 711 测试全绿（app 553 + data 158，另 4 ignored；新增
+      `the_send_out_throws_and_materialises`）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11（含 twins）；playthrough m01–m05。
+- [x] 证据 `docs/regression-m443/`（`sendout_ball.png` 两球在空中、
+      `sendout_materialise.png` 玩家两只粉色剪影，均已肉眼核对）。
+- [ ] 未做/待核：球的手部起点是单打相对量的沿用（原作玩家侧固定 (48,70)、对手侧
+      "宝可梦坐标 + 24"，无双打 savestate 可逐帧核对）；开球粒子、球种。
+- [] 下一刀：列表屏的正式 oracle 场景，或换人屏的选中槽动画。
