@@ -14,6 +14,19 @@ INFO 页）这条线，先把**素材与场景**立起来，渲染只做到"页�
   格（tile 索引 + h/v 翻转 + bank）铺出来；`draw` 现在只有背景。
 - **场景**：第 12 个 `summary_info`（ROM 驱动 = `field_party_menu` 的 + 一次 A；Rust 同样）。
 
+## 诊断（本轮抓帧后补）
+
+我们的背景帧确实画出了**右半页**（No./NAME/TYPE/OT/IDNo/ITEM 六行的面板与标签）和
+左下角的 "TRAINER MEMO" 框，说明 `page_info_map` 的 tile/bank 解释基本对；差的是：
+
+1. **左半页（宝可梦立绘那格）在 ROM 里不是这张 map 画的**——我们这里是空白（洋红＝
+   调色板 0），ROM 里是灰紫面板 + 立绘。该面板应来自另一层 BG（摘要屏是四层 BG，
+   翻页靠 `BG1HOFS/2HOFS` 平移 240px，`PokeSum_InitBgCoordsBeforePageFlips`）或精灵；
+2. **面板底色不对**：我们的面板是橙/奶白，ROM 是灰紫——说明同一 tile 的 **bank**
+   取得不对（map 里 bank 只有 {0, 2}，而 ROM 的各层调的 bank 不同：调色板要按
+   *层*选，不能只看 entry 的 bank 位）；
+3. 立绘、六行数值、Lv/名字/HP、页签都还没画（精灵层）。
+
 ## 现状
 
 ROM 抓拍（`screens/rom_summary_info.png`）里 INFO 页是：顶部 "POKéMON INFO" 头 + 右侧
