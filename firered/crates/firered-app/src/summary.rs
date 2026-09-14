@@ -572,8 +572,9 @@ fn draw_ability_line(fb: &mut FrameBuffer, text: &PageText) {
 /// the six in between are fill levels, all full at full HP and otherwise six
 /// points per tile with the remainder as a partial frame (`UpdateHpBarObjs`).
 /// `GetHPBarLevel` picks the palette: over half green, over a fifth yellow,
-/// else red.
-fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText) {
+/// else red. `pieces` is how many of the nine to draw — the page flip's first
+/// frame reads the left two before the rest arrive (docs/regression-m466).
+fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText, pieces: usize) {
     let shade = if text.max_hp == 0 {
         0
     } else if text.hp * 5 <= text.max_hp {
@@ -603,7 +604,7 @@ fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText) {
     tiles[0] = 9;
     tiles[1] = 10;
     tiles[8] = 11;
-    for (i, tile) in tiles.iter().enumerate() {
+    for (i, tile) in tiles.iter().enumerate().take(pieces) {
         blit_bar_tile(fb, firered_data::summary::hp_bar(), shade, *tile, 168 + i as i32 * 8, 32);
     }
 }
@@ -946,7 +947,7 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             draw_skills_values(fb, text);
             draw_skills_exp_labels(fb);
             draw_ability_line(fb, text);
-            draw_skills_hp_bar(fb, text);
+            draw_skills_hp_bar(fb, text, 9);
             draw_skills_exp_bar(fb, text);
         }
         Page::Moves => draw_moves_page(fb, text),
@@ -1105,14 +1106,19 @@ pub fn draw_flip(
             // The HP/EXP bars are sprites as well: a forward flip into the
             // SKILLS page slides them in from the right, 60 pixels a frame
             // from x + 240 (`PokeSum_FlipPages_SlideHpExpBarsIn`). The ROM's
-            // own frames read the HP bar whole from the slide's second frame
-            // on and the EXP bar a frame later (its fill's right half lands on
-            // the fourth — the harness reports that band without gating it,
-            // docs/regression-m465).
-            if to == Page::Skills && !back && k >= 2 {
-                draw_skills_hp_bar(fb, text);
-                if k >= 3 {
-                    draw_skills_exp_bar(fb, text);
+            // own frames read the HP bar's left two pieces on the slide's
+            // first frame, the whole bar on the second, and the EXP bar a
+            // frame later still (its fill's right half lands one frame on —
+            // the harness reports that band without gating it,
+            // docs/regression-m466).
+            if to == Page::Skills && !back {
+                if k == 1 {
+                    draw_skills_hp_bar(fb, text, 2);
+                } else if k >= 2 {
+                    draw_skills_hp_bar(fb, text, 9);
+                    if k >= 3 {
+                        draw_skills_exp_bar(fb, text);
+                    }
                 }
             }
         }
