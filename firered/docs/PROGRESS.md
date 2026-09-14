@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M456：摘要页「选中招式」页 + 第 15 个场景）**：
-391 个里程碑小节、456 轮迭代；本机测试 723 全绿（app 559 + data 164），
+**当前状态（M457：引擎自身流程补上 mon 的出身数据）**：
+392 个里程碑小节、457 轮迭代；本机测试 724 全绿（app 560 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
 （**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
@@ -8257,3 +8257,24 @@ M455 把 KNOWN MOVES 页做完之后，本轮做**在那一页按 A 进去的"�
 - [ ] 未做：翻页动画（BG hofs 平移）；选招模式（第 5 个招式槽、A 拿起/B 交换/遗忘、
       `SwapMonMoveSlots`）与 `page_egg.bin`；左半打底的两层背景仍按帧铺常量。
 - [] 下一刀：摘要页的翻页动画，或选招/遗忘模式的流程。
+
+## 里程碑（第四百五十七轮：引擎自身流程补上 mon 的"出身"）
+
+M453–M456 把摘要页四个页面做完，但页面要显示的 `ot_name`/`met_place`/`met_level`
+之前**只有调试通道能填**（notes 里连记了三轮"记档"）。本轮按 `CreateBoxMon`
+（`src/pokemon.c:1770`）把这条数据链补进引擎自己的流程：
+
+- [x] `Game::stamp_mon_origin`：OT 名/OT 词取存档（`playerName`/`playerTrainerId`）、
+      遇见地取**当前地图的 region map 区名**（`GetCurrentRegionMapSectionId`，摘要备忘
+      印的就是这个名）、遇见等级取造它时的等级；
+- [x] 挂到造怪点：赠予/购买（`roll_gift_personality`，ROM 里本来就和 personality 同一处写）、
+      **收服**（野生怪进队时按 CreateBoxMon 补齐）、Shedinja、以及 `give_pokemon`
+      调试通道（先按引擎规则填、显式参数再覆盖）；
+- [x] 测试 `mons_made_by_the_engine_carry_their_origin`：赠予 → "RED"/0x12345678/
+      "PALLET TOWN"/Lv5；瞬移常磐市后 → "VIRIDIAN CITY"；调试显式值优先；
+- [x] **724 测试全绿**（app 560 + data 164）；十五场景全部 pass（数值未变）、校准 3/3、
+      内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m457/`（notes + 三份 report + 摘要页对照帧）。
+- [ ] 未做：蛋的遇见数据（METLOC_SPECIAL_EGG / 孵化地）；`met_place` 存的是区**显示名**
+      而非区 id（显示等价，做区相关逻辑时要再补表）；摘要页翻页动画与选招/遗忘模式。
+- [] 下一刀：摘要页翻页动画（BG hofs 平移），或选招/遗忘模式（第 5 槽 + 交换/遗忘）。

@@ -2786,6 +2786,12 @@ impl FireRedGame {
                     &refs,
                     [v[0], v[1], v[2], v[3], v[4], v[5]],
                 );
+                if let Some(exp) = meta.exp {
+                    mon.exp = exp;
+                }
+                // The engine's own minting rules, like every other mon the
+                // game makes; the harness's explicit values win over them.
+                self.stamp_mon_origin(&mut mon);
                 if let Some(name) = meta.ot_name {
                     mon.ot_name = name;
                 }
@@ -2798,12 +2804,13 @@ impl FireRedGame {
                 if let Some(id) = meta.ot_id {
                     mon.ot_id = id;
                 }
-                if let Some(exp) = meta.exp {
-                    mon.exp = exp;
-                }
                 mon
             }
-            _ => Mon::new(&self.pokedex, species, level, &refs),
+            _ => {
+                let mut mon = Mon::new(&self.pokedex, species, level, &refs);
+                self.stamp_mon_origin(&mut mon);
+                mon
+            }
         };
         self.party.push(mon);
         Ok(())
@@ -4246,6 +4253,21 @@ impl FireRedGame {
         mon.apply_personality(personality, &self.pokedex);
         mon.ot_id = self.trainer_id;
         mon.shiny = mon.shiny_value() < 8;
+        self.stamp_mon_origin(mon);
+    }
+
+    /// The bookkeeping `CreateBoxMon` does for every mon the game builds
+    /// (pokemon.c:1770): the OT word and name come from the save, and the met
+    /// fields from where it was made — the current map's own region-map
+    /// section (`GetCurrentRegionMapSectionId`) and the mon's level. The
+    /// summary screen prints all four.
+    fn stamp_mon_origin(&self, mon: &mut firered_data::Mon) {
+        mon.ot_name = self.player_name.clone();
+        mon.ot_id = self.trainer_id;
+        mon.met_place = firered_data::region_map::section_of_map(self.map.name())
+            .map(|s| s.name.to_string())
+            .unwrap_or_default();
+        mon.met_level = mon.level;
     }
 
     /// Record a species as caught (captures and hatches).
@@ -7964,6 +7986,45 @@ mod tests {
         let mut g2 = FireRedGame::new("Route1").unwrap();
         g2.load_save(&save);
         assert!(g2.repel_steps > 0, "counter survives save/load");
+    }
+
+    /// Every mon the engine's own flows make carries the bookkeeping
+    /// `CreateBoxMon` writes (pokemon.c:1770): the OT word/name from the save,
+    /// the met place from the map it was made on, and the met level.
+    #[test]
+    fn mons_made_by_the_engine_carry_their_origin() {
+        let mut g = FireRedGame::new("PalletTown_PlayersHouse_2F").unwrap();
+        g.player_name = "RED".into();
+        g.trainer_id = 0x1234_5678;
+        let mut gifted = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        g.roll_gift_personality(&mut gifted);
+        assert_eq!(gifted.ot_name, "RED");
+        assert_eq!(gifted.ot_id, 0x1234_5678);
+        assert_eq!(gifted.met_place, "PALLET TOWN", "the house's own section");
+        assert_eq!(gifted.met_level, 5);
+
+        // A mon caught on the road records where it was caught, and a mon the
+        // debug channel hands out follows the same rules unless it overrides
+        // them (the visual oracle pins the ROM's own values).
+        g.debug_warp_to("ViridianCity", 20, 20).unwrap();
+        let mut caught = firered_data::Mon::new(&g.pokedex, "PIDGEY", 4, &["TACKLE"]);
+        g.stamp_mon_origin(&mut caught);
+        assert_eq!(caught.met_place, "VIRIDIAN CITY");
+
+        let meta = firered_data::pokedex::MonMeta {
+            ot_name: Some("AAAAAAA".into()),
+            met_place: Some("PALLET TOWN".into()),
+            met_level: Some(5),
+            ot_id: Some(11291),
+            exp: None,
+        };
+        let ivs = Some(vec![22, 13, 14, 20, 6, 22]);
+        g.debug_give_pokemon("CHARMANDER", 6, None, ivs, meta)
+            .expect("handed out");
+        let given = g.party.last().expect("the new mon");
+        assert_eq!(given.ot_name, "AAAAAAA", "the harness's own values win");
+        assert_eq!(given.ot_id, 11291);
+        assert_eq!(given.met_place, "PALLET TOWN");
     }
 
     #[test]
@@ -18134,7 +18195,16 @@ impl GameLoop for FireRedGame {
                 let caught_species = b.caught.as_ref().map(|c| c.species.clone());
                 let foes = b.fainted_enemies.clone();
                 let is_trainer = b.trainer_id.is_some();
+                let before = self.party.len();
                 b.finish(&mut self.party, &mut self.bag);
+                // A caught mon joins the party with the same bookkeeping as
+                // any other mon the game makes (CreateBoxMon): the wild mon
+                // itself was built without it.
+                if self.party.len() > before {
+                    let mut caught = self.party.pop().expect("just grew");
+                    self.stamp_mon_origin(&mut caught);
+                    self.party.push(caught);
+                }
                 // UpdateRoamerHPStatus + SetRoamerInactive: a roamer battle
                 // syncs the beast's HP/status, relocates it, and deactivates
                 // it on a win or a catch. Runs before the whiteout return —
