@@ -531,6 +531,9 @@ pub(crate) struct PcMenu {
     /// Frames since the screen opened — the scroll arrows' sine clock
     /// (`SpriteCallback_ScrollIndicatorArrow`).
     frame: u32,
+    /// The item held in the SELECT move mode (`ItemPc_MoveItemModeInit`'s
+    /// `data[1]`): the slot it came from, while the swap line is up.
+    move_mode: Option<usize>,
 }
 
 impl PcMenu {
@@ -545,7 +548,21 @@ impl PcMenu {
             quantity: None,
             renaming: None,
             frame: 0,
+            move_mode: None,
         }
+    }
+
+    /// `MoveItemSlotInList` (item_menu.c:967): lift `from` and insert it at
+    /// `to`, shifting the rest — moving *down* lands the item one slot above
+    /// the target (`to--`), which is why dropping it on the slot below its own
+    /// is a no-op the caller already guards.
+    fn move_slot(list: &mut firered_data::Bag, from: usize, to: usize) {
+        if from == to || from >= list.slots.len() || to >= list.slots.len() {
+            return;
+        }
+        let item = list.slots.remove(from);
+        let at = if to > from { to - 1 } else { to };
+        list.slots.insert(at.min(list.slots.len()), item);
     }
 
     fn clamp_cursor(&mut self, rows: usize) {
@@ -864,6 +881,38 @@ impl PcMenu {
                     }
                     return true;
                 }
+                // The SELECT move mode (`Task_ItemPcMoveItemModeRun`): the
+                // cursor walks the list with the swap line under it, A drops
+                // the item at the new slot and B puts it back.
+                if let Some(from) = self.move_mode {
+                    if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                        self.cursor -= 1;
+                    }
+                    if input.is_just_pressed(GbButton::Down) && self.cursor < rows.len() {
+                        self.cursor += 1;
+                    }
+                    if input.is_just_pressed(GbButton::A)
+                        || input.is_just_pressed(GbButton::Select)
+                    {
+                        // `ItemPc_InsertItemIntoNewSlot`: dropping the item on
+                        // its own slot (or the one below) just puts it back.
+                        let to = self.cursor;
+                        self.move_mode = None;
+                        if to != from && to + 1 != from {
+                            if from_pc {
+                                Self::move_slot(&mut game.pc_items, from, to);
+                            } else {
+                                Self::move_slot(&mut game.bag, from, to);
+                            }
+                        }
+                        self.message.clear();
+                    } else if input.is_just_pressed(GbButton::B) {
+                        // `ItemPc_MoveItemModeCancel`.
+                        self.move_mode = None;
+                        self.message.clear();
+                    }
+                    return true;
+                }
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
                     self.message.clear();
@@ -872,6 +921,12 @@ impl PcMenu {
                 // `case -2`).
                 if input.is_just_pressed(GbButton::Down) && self.cursor < rows.len() {
                     self.cursor += 1;
+                    self.message.clear();
+                }
+                // SELECT on a real row picks it up (`if (scroll + row !=
+                // nItems)` — the CANCEL row has nothing to move).
+                if input.is_just_pressed(GbButton::Select) && self.cursor < rows.len() {
+                    self.move_mode = Some(self.cursor);
                     self.message.clear();
                 }
                 if input.is_just_pressed(GbButton::B) {
@@ -1241,10 +1296,43 @@ impl PcMenu {
                 if start < fully_down {
                     draw_scroll_arrow(fb, 120, 96, 3, self.frame, -1);
                 }
+                // The swap line (`CreateSwapLine` / `UpdateSwapLinePos`): nine
+                // 16x16 cells at x 56, each 16 px apart, the ends the cap
+                // (h-flipped for the right end) and the rest the plain middle
+                // segment, on the cursor row's own line (`y + 7` with the
+                // 16x16 cell's (-8,-8) corner vector — one pixel above the
+                // row's text).
+                if let Some(_) = self.move_mode {
+                    let row_y = 10 + (self.cursor.saturating_sub(start)) as i32 * 16;
+                    for i in 0..9i32 {
+                        let cell = if i == 0 || i == 8 { 0 } else { 1 };
+                        blit_swap_line(fb, cell, i == 8, 56 + i * 16, row_y - 1);
+                    }
+                }
                 // The description window: the cursor row's own text, a TM/HM
-                // showing the move it teaches.
+                // showing the move it teaches — or, while an item is held, the
+                // ROM's own "Where should the {ITEM} be placed?" (`ItemPc_
+                // MoveItemModeInit` prints it once and the cursor function
+                // leaves it alone while `moveModeOrigPos` is set).
                 crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
                 let mut icon_name = None;
+                if let Some(from) = self.move_mode {
+                    let name = rows
+                        .get(from)
+                        .map(|(n, _, _)| db.display_name(n))
+                        .unwrap_or_default();
+                    let held = format!("Where should the {name}\nbe placed?");
+                    for (i, line) in held.split('\n').take(2).enumerate() {
+                        crate::battle::draw_text(
+                            fb,
+                            40,
+                            115 + i as i32 * 15,
+                            line,
+                            ink,
+                        );
+                    }
+                    return;
+                }
                 let desc = match rows.get(self.cursor) {
                     // The CANCEL row's own line (`gText_ReturnToPC`).
                     None => "Return to the PC.".to_string(),
@@ -2723,6 +2811,25 @@ impl MultichoiceMenu {
                 // escape's byte, and it only moves the pen forward.
                 let tail_x = label_x + label_w.max(row.clear_to);
                 crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
+            }
+        }
+    }
+}
+
+/// One cell of the item menus' swap line: `cell` 0 is the left cap (drawn
+/// h-flipped when `flip`), 1 the plain middle segment (`bag_swap.png`).
+fn blit_swap_line(fb: &mut FrameBuffer, cell: usize, flip: bool, x: i32, y: i32) {
+    let art = firered_data::battle_bg::bag_swap(cell);
+    for gy in 0..16usize {
+        for gx in 0..16usize {
+            let sx = if flip { 15 - gx } else { gx };
+            let o = (gy * 16 + sx) * 4;
+            if art[o + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (x + gx as i32, y + gy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
             }
         }
     }
@@ -17003,6 +17110,61 @@ mod tests {
         assert_eq!((pc.page, pc.cursor), (2, 1), "back at DEPOSIT ITEM");
     }
 
+    /// The item PC's SELECT move mode (`Task_ItemPcMoveItemModeRun`): SELECT
+    /// lifts the cursor row, the cursor walks with the swap line under it, A
+    /// drops the item at the new slot (`MoveItemSlotInList`) and B, or dropping
+    /// it on its own slot (or the one below), just puts it back.
+    #[test]
+    fn item_pc_select_reorders_the_list() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        press(&mut g, GbButton::Down); // ITEM STORAGE
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // WITHDRAW ITEM -> the PC's list
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 3);
+        g.pc_items.add("POTION", 3);
+        g.pc_items.add("ANTIDOTE", 1);
+        g.pc_items.add("REPEL", 2);
+        press(&mut g, GbButton::Select); // lift POTION (slot 0)
+        assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, Some(0));
+        press(&mut g, GbButton::Down); // walk to ANTIDOTE
+        press(&mut g, GbButton::Down); // …and past it
+        press(&mut g, GbButton::A); // drop: MoveItemSlotInList(0, 2)
+        assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, None);
+        let order: Vec<&str> = g.pc_items.slots.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(order, vec!["ANTIDOTE", "POTION", "REPEL"], "POTION moved down");
+        // B puts a held item back where it was.
+        press(&mut g, GbButton::Select);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::B);
+        assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, None);
+        let order: Vec<&str> = g.pc_items.slots.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(order, vec!["ANTIDOTE", "POTION", "REPEL"], "B left the order alone");
+        // Dropping the item on its own slot (or the one below) changes nothing.
+        press(&mut g, GbButton::Up); // back onto a real row
+        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 2);
+        press(&mut g, GbButton::Select);
+        press(&mut g, GbButton::Down); // one below its own slot
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, None);
+        let order: Vec<&str> = g.pc_items.slots.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(order, vec!["ANTIDOTE", "POTION", "REPEL"], "same-slot drop");
+        // The trailing CANCEL row has nothing to lift.
+        for _ in 0..6 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().cursor,
+            g.pc_items.slots.len(),
+            "the CANCEL row"
+        );
+        press(&mut g, GbButton::Select);
+        assert_eq!(g.pc_menu.as_ref().unwrap().move_mode, None, "CANCEL cannot move");
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 3, "…and it is still the list");
+    }
+
     /// M349: the box-naming keyboard — pre-filled with the current name,
     /// capped at 8 chars, DEL pops, and END/empty confirms nothing.
     #[test]
@@ -25246,5 +25408,6 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
 
 

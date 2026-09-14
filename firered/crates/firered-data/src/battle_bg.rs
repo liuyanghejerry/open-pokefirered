@@ -343,6 +343,14 @@ pub fn bag_bg() -> &'static [u8] {
 /// `sSpriteAnimTable_ScrollArrowIndicator` uses: 0 the right-pointing triangle
 /// (`SCROLL_ARROW_LEFT`), 1 its mirror (`SCROLL_ARROW_RIGHT`), 2 the barbed up
 /// arrow (`SCROLL_ARROW_UP`), 3 its mirror (`SCROLL_ARROW_DOWN`).
+/// One of the item menus' two swap-line cells (`bag_swap.png`): 0 the left
+/// cap (`ANIM_SWAP_LINE_START`, drawn h-flipped for the right end) and 1 the
+/// plain middle segment (`ANIM_SWAP_LINE_MID`), each 16x16 RGBA.
+pub fn bag_swap(cell: usize) -> &'static [u8] {
+    let cell = cell.min(1);
+    &crate::battle_gen::BAG_SWAP[cell * 16 * 16 * 4..(cell + 1) * 16 * 16 * 4]
+}
+
 pub fn scroll_arrow(anim: usize) -> &'static [u8] {
     let anim = anim.min(3);
     &crate::battle_gen::SCROLL_ARROWS[anim * 16 * 16 * 4..(anim + 1) * 16 * 16 * 4]
