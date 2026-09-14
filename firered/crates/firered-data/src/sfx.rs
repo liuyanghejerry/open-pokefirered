@@ -292,6 +292,11 @@ pub const MUS_VICTORY_TRAINER: u16 = 310;
 pub const MUS_VICTORY_GYM_LEADER: u16 = 312;
 pub const MUS_CAUGHT: u16 = 322;
 pub const MUS_HALL_OF_FAME: u16 = 286;
+pub const MUS_CREDITS: u16 = 290;
+pub const MUS_TITLE: u16 = 278;
+pub const MUS_PALLET: u16 = 300;
+pub const MUS_POKE_CENTER: u16 = 303;
+pub const MUS_ROUTE1: u16 = 291;
 pub const MUS_DUMMY: u16 = 0;
 
 // ── the offline-rendered SEs (M511) ────────────────────────────────
