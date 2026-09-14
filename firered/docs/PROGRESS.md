@@ -3,13 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M514：战斗 AI 第二刀 —— 分数模型 / CV / 换人）**：
-449 个里程碑小节、514 轮迭代；本机测试 828 全绿（app 641 + data 187；开
-`--features audio` 时 app 646），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M515：双打第一刀 —— 目标选择 / 扩散伤害 / 仇恨规则）**：
+450 个里程碑小节、515 轮迭代；本机测试 837 全绿（app 650 + data 187；开
+`--features audio` 时 app 655），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M514）把 M513 差距清单里的三块一次做完：**分数模型换成原作的
+最近一轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
+`HandleAction_UseMove` 的目标段、扩散招循环与 `CalculateBaseDamage` 逐条读完，与
+`double_battle.rs` 对照出一份差距清单（`docs/regression-m515/notes.md`），然后落地
+六条：**`MOVE_TARGET_BOTH` 的 `/2`**（守方两只都活着时，且逐目标现读——第一只倒下后
+第二只吃全额）、**EARTHQUAKE 类友军吃全额 + 横扫按 battler id 的顺序**、
+**FOLLOW_ME 的仇恨转移**（回合内有效、只吸对面）、**LIGHTNING_ROD 的电系招重定向与播报**
+（三代只重定向不免疫）、**`MOVE_TARGET_RANDOM` 的二选一掷币**、
+**双打 AI 目标改为原作的 `Random() & BIT_FLANK` 掷币**（此前评分算了目标却丢掉、
+一律打 foe slot 0），另搭车修正 TEETER_DANCE 漏掉友军。9 个新测试逐个能证伪旧行为
+（把机制改回 M514 前的样子：8 个 FAILED；只把 `/2` 改成"一律减半"：另一个 FAILED）。
+另有三个既有双打测试按新规则改写（旧断言建立在"AI 固定打 slot 0"之上）。
+详见 `docs/regression-m515/notes.md`。
+
+上一轮（M514）把 M513 差距清单里的三块一次做完：**分数模型换成原作的
 "100 基线 + 脚本 nudge + 最高分里随机抽"**（657 个只带 CHECK_BAD_MOVE 的训练家如今和
 原作一样"没被判坏的招同分抽签"）、**CHECK_BAD_MOVE 改成逐条 -5/-8/-10/-12**、
 **CV 从 3 条补到 38 个入口**、**换人 AI 走 `ShouldSwitch` 的门 + 五条链与
@@ -10014,3 +10027,75 @@ M513 的差距清单留了三条：①分数模型是本仓库的伤害启发式
 - [] 下一刀：把 CV 余下 52 个入口补完（判据大多已在 CHECK_BAD_MOVE 侧实现，只差加分
       半边），或做道具 AI（效果类型表 + 数量预算），或掉头去推进双打 / 剧情脚本覆盖率 /
       音频曲目。
+
+## 里程碑（第五百一十五轮：双打第一刀）
+
+`FIDELITY_AUDIT.md` 里"双打 ~45%"是仅次于 AI 的大项，但本轮先测量：把
+`src/battle_util.c` 的 `GetMoveTarget`、`battle_main.c:4026-4115` 的目标段、
+`battle_script_commands.c` 的扩散招循环（`MOVEEND_NEXT_TARGET`、`selectfirstvalidtarget`/
+`jumpifnexttargetvalid`）与 `pokemon.c` 的 `CalculateBaseDamage` 逐条读完，和
+`crates/firered-app/src/double_battle.rs` 对照出一份差距清单（7 条主缺口 + 已对上的 6 条），
+再挑影响最大的六条实现。逐条 decomp 行号、测试映射与剩余清单在
+`firered/docs/regression-m515/notes.md`。
+
+- **① `MOVE_TARGET_BOTH` 的 `/2`**（22 招：SURF / BLIZZARD / ROCK_SLIDE / HEAT_WAVE /
+  ERUPTION / WATER_SPOUT / MUDDY_WATER / SWIFT / RAZOR_LEAF / TWISTER / ICY_WIND /
+  POWDER_SNOW / BUBBLE / ACID / RAZOR_WIND + 5 个纯降能力招）。原作把 `/2` 写在
+  `CalculateBaseDamage` 内部（`pokemon.c:2552-2554` 物理、`2603-2605` 特殊），条件是
+  **双打且守方一侧两只都活着**；位置在天气修正之前、会心与 85-100% 随机之前——本仓库
+  照这个位置放（`spread_half`，`strike` :1963-1966）。**并且逐目标现读存活数**：ROM 对第二个
+  目标是重跑整段命中脚本（`battle_script_commands.c:4306-4330`），所以"第一只被打死后
+  第二只吃全额"是原作行为，不是一个 bug。此前本仓库给全额，这 17 个伤害招在双打里多打一倍。
+- **② `MOVE_TARGET_FOES_AND_ALLY`（EARTHQUAKE / SELF_DESTRUCT / EXPLOSION / MAGNITUDE /
+  TEETER_DANCE）两处对齐**：友军吃**全额**（原作的 `/2` 只写在 `MOVE_TARGET_BOTH` 上，
+  三代没有"打友军减半"这条），以及横扫顺序改为**按 battler id 升序跳过攻击者**
+  （`battle_script_commands.c:8532-8542` 的 `selectfirstvalidtarget` + `6307-6330` 的
+  `jumpifnexttargetvalid`）——玩家左位是"敌左 → 我方右（友军）→ 敌右"，敌左位是
+  "我左 → 我右 → 自己的友军（最后）"。这个顺序会移动每目标的命中/伤害/会心 RNG 位置，
+  所以既有测试里凡依赖它的都重写过了。
+- **③ FOLLOW_ME 的仇恨转移**（`battle_script_commands.c:8702-8706` 的
+  `Cmd_setforcedtarget` + `battle_main.c:4027-4033` / `battle_util.c:3067-3071、3098-3099`
+  的重定向 + `battle_main.c:3653-3654` 的回合末清除）：使用者成为该侧这一回合的诱饵，
+  **只吸对面**（原作两边比 `GetBattlerSide`），本体倒下即失效，回合末清空。
+- **④ LIGHTNING_ROD 的电系招重定向**（`battle_main.c:4035-4085` + `battle_script_commands.c:888-895`
+  的 `BattleScript_TookAttack`）：电系招改打持有者并播报 "{X}'s LIGHTNING ROD took the
+  attack!"；**三代只重定向、不免疫**（`TookAttack` 末条是 `return`，招式照打），所以
+  伤害照落在持有者身上。已选目标本身就是持有者时不重定向（原作的
+  `moveTarget.ability != ABILITY_LIGHTNING_ROD` 条件）。
+- **⑤ `MOVE_TARGET_RANDOM` 的二选一**（THRASH / PETAL_DANCE / OUTRAGE / UPROAR）：
+  原作在双打里用 `Random() & 1` 掷币（`battle_main.c:4095-4115`），玩家根本不选目标
+  （`battle_controller_player.c:472` 已排除，本仓库 UI 也已排除），此前本仓库沿用菜单
+  传来的 slot 0。
+- **⑥ 双打 AI 的目标**：`BattleAI_SetupAIData`（`battle_ai_script_commands.c:316-323`）在
+  双打用 `gBattlerTarget = Random() & BIT_FLANK`（0/2，缺席时翻边）掷一只，AI 就是
+  **对着这一只评分**，而 `battle_controller_opponent.c:1377-1382` 把同一只发出去。
+  本仓库此前逐目标算分却把结果丢掉、一律打 foe slot 0 —— 现在掷币选目标、只对它评分、
+  并把它发出去。**连带**：三个既有双打测试的断言原先是建立在"AI 固定打 slot 0"上的
+  （友军不会挨打 / 队长一定会挨打），按新规则改写而不是放宽（友军换幽灵系、队长手工掉血）。
+- **搭车**：TEETER_DANCE 遍历全场混乱（`data/battle_scripts_1.s:2566-2589`），此前只
+  混乱一只、漏掉友军。
+- **测试**：`double_battle.rs` 新增 `mod tests515` 的 **9 个**，每个都用"新行为才有"的
+  可观测量（伤害落在 85-100% 带内的哪一半、播报次序、多 seed 下两个槽都被打过、
+  同 seed 对照局）；**证伪实验**：把六条机制全部还原成 M514 前的样子 → **8 FAILED /
+  1 passed**（唯一通过的那个本来就只在"从不减半"下成立）；只把 `/2` 改成"BOTH 一律
+  减半" → 另一个 FAILED。`firered-data` 侧补了 `TARGET_RANDOM` 常量。
+- **回归**：app **650 全绿**（基线 641 + 9）、data **187 全绿**、
+  `--features audio` **655 全绿**；内容回归 **13/13**；visual oracle **十八场景全 pass**、
+  校准 3/3 —— 双打改动只在双打回合推进时消耗 RNG（新增的两处掷币都在双打路径内），
+  四个战斗场景停在行动菜单之前，**没有漂移**（`summary_flip` 仍是既有的 26px）。
+
+- [x] **837 测试全绿**（app 650 + data 187；开 `--features audio` 时 app 655），
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m515/notes.md`（差距清单 + 六条子集 + 测试映射 + 证伪实验）。
+- [ ] 未做：**双打仍空转的状态招约 104 个**（PROTECT/DETECT、替身、寄生种子、
+      光墙/反射盾、鬼火、四个天气招、催眠/剧毒…）；**光墙/反射盾的双打档**
+      （`pokemon.c:2546`/`2597` 是 `2 * (damage / 3)` 而非 `/2`，本仓库双打没有这两面墙）；
+      **Pressure 的逐目标 PP**（`battle_script_commands.c:1130-1141`：`FOES_AND_ALLY`
+      数全场、`BOTH` 数对面，本仓库一律 -1）；**COUNTER/MIRROR_COAT 的双打目标**
+      （`:7567-7585` 打"最后打我的人"并可被 FOLLOW_ME 改写）；**特性只有
+      LEVITATE/INTIMIDATE/LIGHTNING_ROD 三个**；**双打画面仍是黑底文字屏**（四个血条框的
+      滑入已接）；`MOVE_TARGET_DEPENDS`（9 招）与 `OPPONENTS_FIELD`（SPIKES）的双打档未分。
+- [] 下一刀：继续双打，先挑"最影响体感的三个"——PROTECT/DETECT + 光墙/反射盾
+      （两个都能复用单打已有的状态机，只需按双打分派接上目标），或补 Pressure 的
+      逐目标 PP 与 COUNTER/MIRROR_COAT 的双打目标；也可以掉头把双打画面（§4 的工作单）
+      做掉，或回到 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
