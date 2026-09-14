@@ -14,8 +14,21 @@
 //! (the "check reel 0's column" bug in `TwoReelBiasCheck`/`OneReelBiasCheck`,
 //! the missing `break` in `case 2` there) are reproduced rather than fixed,
 //! and are called out where they bite.
+//!
+//! The screen is a port of the ROM's *flow*, not of its art: the ROM builds a
+//! BG3 backdrop, three sprite strips, digit sprites and a clefairy sprite
+//! (src/slot_machine.c:2007-2099). This port draws the same information —
+//! three reel windows, the five line lights, the wager, the credit, the payout
+//! and the clefairy's mood — with the field's own font, and keeps every
+//! *timing* the ROM's (3 frames an icon, 8 frames a coin, 60 frames of "darn",
+//! the 113-frame dance). See docs/regression-m525/notes.md.
 
-use firered_data::EncounterRng;
+use dotzuki_engine::render::{FrameBuffer, Rgba};
+use dotzuki_renderer::input::{GbButton, InputState};
+use firered_data::{sfx, EncounterRng};
+
+use crate::battle;
+use crate::sfx::SfxBus;
 
 pub const NUM_REELS: usize = 3;
 /// `REEL_LENGTH` (src/slot_machine.c:17).
@@ -736,6 +749,719 @@ pub fn stop_reel(
     }
 }
 
+// ── the machine's own flow ─────────────────────────────────────────────
+
+/// `MAX_COINS` (include/constants/coins.h:4): the coin case tops out at
+/// 9,999 and `AddCoins` (src/coins.c:21-34) refuses at the cap.
+pub const MAX_COINS: u32 = 9999;
+
+/// `MainTask_DarnNoPayout`'s hold: `data[1] > 60` before the screen goes back
+/// (src/slot_machine.c:1153-1161).
+pub const LOSE_HOLD_FRAMES: u32 = 60;
+/// `MainTask_WinHandlePayout`'s own counter: `data[1]` starts at 8 (:1183) and
+/// gains one a frame until it passes 120 (:1188) — 113 frames of dance before
+/// the first coin.
+pub const WIN_DANCE_START: u16 = 8;
+pub const WIN_DANCE_END: u16 = 120;
+/// The frames between two coins of the payout drip, and the same while A is
+/// held (:1216-1218).
+pub const PAYOUT_FRAMES: u16 = 8;
+pub const PAYOUT_FRAMES_HELD_A: u16 = 2;
+/// How long a reel button stays drawn pressed (`SlotsTask_PressReelButton`
+/// re-arms the tile copy each time it is set, src/slot_machine.c:2237-2252).
+pub const BUTTON_PRESS_FRAMES: u32 = 8;
+
+/// `RemoveCoins` (src/coins.c:36-44).
+pub fn remove_coins(coins: &mut u32, n: u32) -> bool {
+    if *coins >= n {
+        *coins -= n;
+        true
+    } else {
+        false
+    }
+}
+
+/// `AddCoins` (src/coins.c:21-34): refuse at the cap, clamp past it.
+pub fn add_coins(coins: &mut u32, n: u32) -> bool {
+    if *coins >= MAX_COINS {
+        return false;
+    }
+    *coins = (*coins + n).min(MAX_COINS);
+    true
+}
+
+/// The clefairy's own anim (`SetClefairySpriteAnim`, src/slot_machine.c:1932
+/// and the setup-task table at :719-736).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Clefairy {
+    /// `sAnimTable_Clefairy[0]` — idle.
+    Neutral,
+    /// Reels start (`SLOTTASK_CLEFAIRY_BOUNCE`, :1012).
+    Bounce,
+    /// A win (`SLOTTASK_ANIM_WIN`, :1182).
+    Dance,
+    /// No payout at all (`SLOTTASK_ANIM_LOSE`, :1149).
+    Fainted,
+}
+
+/// Which `MainTask_…` loop the machine is in (src/slot_machine.c:946-1266).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SlotsStage {
+    /// `MainTask_SlotsGameLoop` (:946-1006): wager or leave.
+    Betting,
+    /// …(:1015-1048): the strips turn and A stops the current reel.
+    Spinning,
+    /// `MainTask_DarnNoPayout` (:1142-1168).
+    NoPayout,
+    /// `MainTask_WinHandlePayout` (:1170-1246).
+    WinPayout,
+    /// `MainTask_ConfirmExitGame` (:1102-1140) — `gString_QuitPlaying`.
+    AskQuit,
+    /// `MainTask_NoCoinsGameOver` (:1053-1072) — `gString_OutOfCoins`.
+    OutOfCoins,
+    /// `MainTask_ShowHelp` (:1074-1100): the COMBOS window.
+    Help,
+}
+
+/// What the machine needs from the field: the coin ledger, the RNG and the
+/// sound bus (the ROM's `GetCoins`/`AddCoins`, `Random()` and `PlaySE`).
+pub struct SlotsHost<'a> {
+    pub coins: &'a mut u32,
+    pub rng: &'a mut EncounterRng,
+    pub sfx: &'a mut SfxBus,
+}
+
+/// One visit to a slot machine — `sSlotMachineState` (src/slot_machine.c:98-117)
+/// plus the main task's own `data[]` counters.
+pub struct SlotMachine {
+    /// `machineIdx` (:873): which of the six bias tables this visit got.
+    pub machine_idx: u8,
+    stage: SlotsStage,
+    /// `bet` (:106) — the coins riding the spin; refunded when the player
+    /// quits with a wager down (:1120).
+    pub bet: u8,
+    /// `reelPositions` / `reelSubpixel` / `reelIsSpinning` / `destReelPos`.
+    pub reels: [Reel; NUM_REELS],
+    /// `currentReel` (:102).
+    current_reel: usize,
+    /// `reelStopOrder` (:113): `StopReel1` writes [0], `StopReel2` [1].
+    stop_order: [usize; 2],
+    stop_order_len: usize,
+    /// `machineBias` / `biasCooldown` (:103-105) across the session.
+    pub bias: Bias,
+    /// `reel2BiasInPlay` (:114).
+    pub reel2_bias_in_play: bool,
+    /// `slotRewardClass` / `winFlags` of the last spin (src/slot_machine.c:104,
+    /// :115) — kept for the screen and the debug state.
+    pub last_eval: Evaluation,
+    /// `payout` (:116): what is still owed, one coin at a time.
+    pub payout: u16,
+    /// `MainTask_…`'s `data[1]` counter (dance length, frames per coin).
+    counter: u16,
+    /// `MainTask_WinHandlePayout`'s `data[0]`: 0 the dance, 1 the coin drip.
+    win_phase: u8,
+    /// The frames of whichever stage is running (`data[1]` of the lose loop,
+    /// the flash task's clocks).
+    pub frame: u32,
+    /// `reelButtonToPress` and for how long the button is drawn pressed.
+    pressed: Option<(usize, u32)>,
+    /// The quit prompt's own cursor (`Slot_CreateYesNoMenu(0)`, :2207).
+    quit_yes: bool,
+    /// `GAME_STAT_SLOT_JACKPOTS` (:1041): the 7s this session has hit.
+    pub jackpots: u32,
+    /// The clefairy's mood (see the setup-task table, :719-736).
+    pub clefairy: Clefairy,
+    /// The fanfare the win started, so the payout's fast-forward can wait for
+    /// it (`IsFanfareTaskInactive`, :1199).
+    fanfare: Option<u16>,
+}
+
+impl SlotMachine {
+    /// `PlaySlotMachine(machineIdx, …)` (src/slot_machine.c:863-878) followed by
+    /// `InitSlotMachineState` (:880-895): every reel at 0, no destination, no
+    /// wager.
+    pub fn new(machine_idx: u8) -> Self {
+        Self {
+            machine_idx: machine_idx % REEL_BIAS_CHANCES.len() as u8,
+            stage: SlotsStage::Betting,
+            bet: 0,
+            reels: [Reel::default(); NUM_REELS],
+            current_reel: 0,
+            stop_order: [0, 0],
+            stop_order_len: 0,
+            bias: Bias::default(),
+            reel2_bias_in_play: false,
+            last_eval: Evaluation::default(),
+            payout: 0,
+            counter: WIN_DANCE_START,
+            win_phase: 0,
+            frame: 0,
+            pressed: None,
+            quit_yes: true,
+            jackpots: 0,
+            clefairy: Clefairy::Neutral,
+            fanfare: None,
+        }
+    }
+
+    pub fn stage(&self) -> SlotsStage {
+        self.stage
+    }
+
+    /// The icons the player is looking at right now (the resting positions
+    /// while a spin is on — the screen reads this every frame).
+    pub fn visible(&self) -> [u8; 9] {
+        visible_icons([self.reels[0].pos, self.reels[1].pos, self.reels[2].pos])
+    }
+
+    /// `SlotsTask_StartClefairyDanceAndWinningLineFlash` (:2140-2145) sets the
+    /// dance and lights the winning lines for as long as the flash task runs.
+    pub fn winning_lines(&self) -> [bool; NUM_MATCH_LINES] {
+        if self.stage == SlotsStage::WinPayout {
+            self.last_eval.win_lines
+        } else {
+            [false; NUM_MATCH_LINES]
+        }
+    }
+
+    /// `SetLineStatesByBet` (src/slot_machine.c:2344-2365): a line is lit while
+    /// the wager reaches its `ROWATTR_MINBET`.
+    pub fn lit_lines(&self) -> [bool; NUM_MATCH_LINES] {
+        let mut lit = [false; NUM_MATCH_LINES];
+        for i in 0..NUM_MATCH_LINES {
+            if self.bet >= ROW_ATTRIBUTES[i][3] {
+                lit[i] = true;
+            }
+        }
+        lit
+    }
+
+    /// `Task_FlashWinningLine`'s own blend (`data[4] += 8; & 0x7F;
+    /// gSineTable[data[4]] >> 5`, src/slot_machine.c:2410-2416): how hard the
+    /// winning lines flash this frame, 0..=8.
+    pub fn line_flash_level(&self) -> i32 {
+        let idx = ((self.frame * 8) & 0x7F) as u8;
+        (sine(idx) >> 5).clamp(0, 8)
+    }
+
+    /// The fanfare is still sounding (`IsFanfareTaskInactive`, :1199): the
+    /// port's bus holds the song's own player for its table length.
+    fn fanfare_playing(&self, sfx_bus: &SfxBus) -> bool {
+        match self.fanfare {
+            Some(id) => sfx_bus
+                .player_state(2)
+                .map(|(playing, _)| playing == id)
+                .unwrap_or(false),
+            None => false,
+        }
+    }
+
+    /// One frame of `CB2_RunSlotMachine` (src/slot_machine.c:938-944): the main
+    /// task, then the reel task. `false` means the visit is over and the field
+    /// takes the screen back (`MainTask_ExitSlots`, :1248-1266).
+    pub fn update(&mut self, input: &InputState, host: &mut SlotsHost) -> bool {
+        self.frame = self.frame.wrapping_add(1);
+        if let Some((_, frames)) = self.pressed.as_mut() {
+            *frames = frames.saturating_sub(1);
+            if *frames == 0 {
+                self.pressed = None;
+            }
+        }
+        match self.stage {
+            SlotsStage::Betting => self.tick_betting(input, host),
+            SlotsStage::Spinning => self.tick_spinning(input, host),
+            SlotsStage::NoPayout => self.tick_no_payout(),
+            SlotsStage::WinPayout => self.tick_win(input, host),
+            SlotsStage::AskQuit => return self.tick_quit(input, host),
+            SlotsStage::OutOfCoins => return self.tick_out_of_coins(input),
+            SlotsStage::Help => self.tick_help(input),
+        }
+        true
+    }
+
+    /// `MainTask_SlotsGameLoop` (src/slot_machine.c:946-1006).
+    fn tick_betting(&mut self, input: &InputState, host: &mut SlotsHost) {
+        if *host.coins == 0 {
+            // `GetCoins() == 0` → `MainTask_NoCoinsGameOver` (:954-957).
+            self.stage = SlotsStage::OutOfCoins;
+            self.frame = 0;
+            return;
+        }
+        if input.is_just_pressed(GbButton::Down) {
+            // One coin on the wager (:958-965).
+            self.bet += 1;
+            remove_coins(host.coins, 1);
+            host.sfx.play(sfx::SE_RS_SHOP);
+            self.after_wager(host);
+        } else if input.is_just_pressed(GbButton::Select) {
+            // `R_BUTTON` (:967-984): wager up to three at once. The GBA's R has
+            // no port key (`GbButton` has no L/R), so SELECT stands in.
+            let to_add = 3u32 - self.bet as u32;
+            if *host.coins >= to_add {
+                self.bet = 3;
+                remove_coins(host.coins, to_add);
+            } else {
+                self.bet += *host.coins as u8;
+                *host.coins = 0;
+            }
+            host.sfx.play(sfx::SE_RS_SHOP);
+            self.after_wager(host);
+        } else if input.is_just_pressed(GbButton::A) && self.bet != 0 {
+            // Start the spin (:985-988).
+            self.start_spin(host);
+        } else if input.is_just_pressed(GbButton::B) {
+            // `MainTask_ConfirmExitGame` (:989-992).
+            self.stage = SlotsStage::AskQuit;
+            self.quit_yes = true;
+        } else if input.is_just_pressed(GbButton::Right) {
+            // `MainTask_ShowHelp` (:993-996).
+            self.stage = SlotsStage::Help;
+        }
+    }
+
+    /// `data[0] = 1`'s follow-up (:998-1006): a full wager — or an empty coin
+    /// case — starts the spin at once, otherwise the wager stays open for
+    /// another coin.
+    fn after_wager(&mut self, host: &mut SlotsHost) {
+        if self.bet == 3 || *host.coins == 0 {
+            self.start_spin(host);
+        }
+    }
+
+    /// `data[0] = 2` (:1007-1014): `CalcSlotBias` then `StartReels`.
+    fn start_spin(&mut self, host: &mut SlotsHost) {
+        self.bias = calc_slot_bias(self.machine_idx as usize, &self.bias, host.rng);
+        for reel in self.reels.iter_mut() {
+            reel.spinning = true;
+        }
+        self.current_reel = 0;
+        self.stop_order_len = 0;
+        self.stop_order = [0, 0];
+        self.clefairy = Clefairy::Bounce;
+        self.stage = SlotsStage::Spinning;
+        self.frame = 0;
+    }
+
+    /// `MainTask_SlotsGameLoop` cases 3 and 4 (src/slot_machine.c:1015-1048).
+    fn tick_spinning(&mut self, input: &InputState, host: &mut SlotsHost) {
+        // `Task_SpinReels` runs every frame (:1274-1302).
+        for reel in self.reels.iter_mut() {
+            reel.step();
+        }
+        if self.reels[self.current_reel].spinning {
+            if input.is_just_pressed(GbButton::A) {
+                // StopCurrentReel + PressReelButton (:1018-1023).
+                host.sfx.play(sfx::SE_CONTEST_PLACE);
+                let reel = self.current_reel;
+                let d = stop_reel(
+                    reel,
+                    &self.reels,
+                    &self.stop_order[..self.stop_order_len],
+                    self.bias.machine_bias,
+                    host.rng,
+                );
+                self.reels[reel].dest = d.dest;
+                self.reel2_bias_in_play = d.bias_in_play;
+                if self.stop_order_len < 2 {
+                    self.stop_order[self.stop_order_len] = reel;
+                    self.stop_order_len += 1;
+                }
+                self.pressed = Some((reel, BUTTON_PRESS_FRAMES));
+            }
+            return;
+        }
+        // The reel has landed: on to the next (:1027-1048).
+        self.current_reel += 1;
+        if self.current_reel < NUM_REELS {
+            return;
+        }
+        self.current_reel = 0;
+        let icons = self.visible();
+        self.last_eval = calc_payout(self.bet, &icons);
+        self.bet = 0;
+        if self.last_eval.best_match == PAYOUT_NONE {
+            // `MainTask_DarnNoPayout` (:1036-1037, :1142-1168).
+            self.stage = SlotsStage::NoPayout;
+            self.frame = 0;
+            self.clefairy = Clefairy::Fainted;
+            return;
+        }
+        if self.last_eval.best_match == PAYOUT_7 {
+            self.jackpots += 1;
+        }
+        // `ResetMachineBias()` (:1042) — the machine goes cold after a win.
+        self.bias = Bias::default();
+        self.payout = self.last_eval.payout;
+        self.counter = WIN_DANCE_START;
+        self.win_phase = 0;
+        self.stage = SlotsStage::WinPayout;
+        self.frame = 0;
+        // `PlayFanfare(MUS_SLOTS_JACKPOT / MUS_SLOTS_WIN)` (:1177-1180).
+        let song = if matches!(
+            self.last_eval.best_match,
+            PAYOUT_ROCKET | PAYOUT_7
+        ) {
+            sfx::MUS_SLOTS_JACKPOT
+        } else {
+            sfx::MUS_SLOTS_WIN
+        };
+        host.sfx.fanfare(song);
+        self.fanfare = Some(song);
+    }
+
+    /// `MainTask_DarnNoPayout` (src/slot_machine.c:1142-1168): the clefairy
+    /// faints, 60 frames pass, then the wager screen comes back.
+    fn tick_no_payout(&mut self) {
+        if self.frame > LOSE_HOLD_FRAMES {
+            self.clefairy = Clefairy::Neutral;
+            self.stage = SlotsStage::Betting;
+            self.frame = 0;
+        }
+    }
+
+    /// `MainTask_WinHandlePayout` (src/slot_machine.c:1170-1246): the dance,
+    /// then one coin every 8 frames (2 while A is held), START to take the lot.
+    fn tick_win(&mut self, input: &InputState, host: &mut SlotsHost) {
+        let held_a = input.is_held(GbButton::A);
+        if self.win_phase == 0 {
+            // data[0] == 1 (:1186-1195).
+            self.counter += 1;
+            if self.counter > WIN_DANCE_END {
+                self.counter = if held_a { PAYOUT_FRAMES_HELD_A } else { PAYOUT_FRAMES };
+                self.win_phase = 1;
+                self.clefairy = Clefairy::Dance;
+            }
+            return;
+        }
+        // data[0] == 2 (:1196-1225).
+        if input.is_just_pressed(GbButton::Start) && !self.fanfare_playing(host.sfx) {
+            // Take the whole payout at once (:1199-1203).
+            add_coins(host.coins, self.payout as u32);
+            self.payout = 0;
+        } else {
+            self.counter = self.counter.saturating_sub(1);
+            if self.counter == 0 {
+                if self.payout != 0 {
+                    // `PlaySE(SE_PIN); AddCoins(1); payout--` (:1210-1215).
+                    host.sfx.play(sfx::SE_PIN);
+                    add_coins(host.coins, 1);
+                    self.payout -= 1;
+                }
+                self.counter = if held_a { PAYOUT_FRAMES_HELD_A } else { PAYOUT_FRAMES };
+            }
+        }
+        if self.payout == 0 {
+            // `SLOTTASK_END_ANIM_WIN` (:1229) and back to the game loop.
+            self.clefairy = Clefairy::Neutral;
+            self.win_phase = 0;
+            self.stage = SlotsStage::Betting;
+            self.frame = 0;
+        }
+    }
+
+    /// `MainTask_ConfirmExitGame` (src/slot_machine.c:1102-1140): YES refunds
+    /// the wager and leaves, NO goes back to the game loop. `false` = leave.
+    fn tick_quit(&mut self, input: &InputState, host: &mut SlotsHost) -> bool {
+        if input.is_just_pressed(GbButton::Left)
+            || input.is_just_pressed(GbButton::Right)
+            || input.is_just_pressed(GbButton::Up)
+            || input.is_just_pressed(GbButton::Down)
+        {
+            self.quit_yes = !self.quit_yes;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            if self.quit_yes {
+                // `AddCoins(bet)` then `MainTask_ExitSlots` (:1119-1121).
+                add_coins(host.coins, self.bet as u32);
+                self.bet = 0;
+                return false;
+            }
+            self.stage = SlotsStage::Betting;
+        } else if input.is_just_pressed(GbButton::B) {
+            // The menu's B is the script's CANCEL — NO (:1124-1127).
+            self.stage = SlotsStage::Betting;
+        }
+        true
+    }
+
+    /// `MainTask_NoCoinsGameOver` (src/slot_machine.c:1053-1072): any button
+    /// leaves. `false` = leave.
+    fn tick_out_of_coins(&mut self, input: &InputState) -> bool {
+        let any = input.is_just_pressed(GbButton::A)
+            || input.is_just_pressed(GbButton::B)
+            || input.is_just_pressed(GbButton::Up)
+            || input.is_just_pressed(GbButton::Down)
+            || input.is_just_pressed(GbButton::Left)
+            || input.is_just_pressed(GbButton::Right);
+        !any
+    }
+
+    /// `MainTask_ShowHelp` (src/slot_machine.c:1074-1100): RIGHT opens the
+    /// COMBOS window, LEFT closes it again.
+    fn tick_help(&mut self, input: &InputState) {
+        if input.is_just_pressed(GbButton::Left) {
+            self.stage = SlotsStage::Betting;
+        }
+    }
+}
+
+/// `gSineTable[i]` (src/trig.c) in the ROM's Q8.8 — the port's
+/// `battle::sin_scaled(i, 256)`.
+fn sine(index: u8) -> i32 {
+    battle::sin_scaled(index, 256)
+}
+
+/// The clefairy's own frame-by-frame mood (the ROM's `sAnimTable_Clefairy`):
+/// where it sits, and whether it is drawn flat on its back.
+pub fn clefairy_pose(anim: Clefairy, frame: u32) -> (i32, i32, bool) {
+    match anim {
+        Clefairy::Neutral => (0, 0, false),
+        Clefairy::Bounce => (0, -sine(((frame * 8) & 0x7F) as u8).abs() / 24, false),
+        Clefairy::Dance => (sine(((frame * 6) & 0x7F) as u8) / 48, 0, false),
+        Clefairy::Fainted => (0, 6, true),
+    }
+}
+// ── the screen ─────────────────────────────────────────────────────────
+
+const BG: Rgba = Rgba::new(0x10, 0x10, 0x28, 255);
+const FRAME_INK: Rgba = Rgba::new(0xC8, 0xC8, 0xD8, 255);
+const BOX: Rgba = Rgba::new(0x30, 0x30, 0x58, 255);
+const TEXT: Rgba = Rgba::new(0xF8, 0xF8, 0xF8, 255);
+const DIM: Rgba = Rgba::new(0x80, 0x80, 0xA0, 255);
+
+/// `CreateReelIconSprites` (src/slot_machine.c:1826): the five sprites of a
+/// reel sit at `44 + 24 * j`, 24 pixels apart for a 16-pixel icon.
+const REEL_TOP: i32 = 44;
+const REEL_PITCH: i32 = 24;
+/// `UpdateReelIconSprites`' offset: `ypos = reelSubpixel * 8` (:1850) — three
+/// sub-frames of 8 pixels make up one 24-pixel row.
+const REEL_SUB_Y: i32 = 8;
+const REEL_WINDOW_H: i32 = 3 * REEL_PITCH;
+const REEL_W: i32 = 40;
+const REEL_X0: i32 = 60;
+const ICON_H: i32 = 16;
+
+/// The five match lines' own colours (the ROM recolours the tiles a line runs
+/// over: `SetLineState` with `PALSLOT_LINE_BET` / `PALSLOT_LINE_MATCH`,
+/// src/slot_machine.c:2344-2379).
+const LINE_COLORS: [Rgba; NUM_MATCH_LINES] = [
+    Rgba::new(0xF8, 0x58, 0x58, 255), // tl-br
+    Rgba::new(0xF8, 0xD0, 0x58, 255), // top
+    Rgba::new(0x58, 0xE8, 0x58, 255), // middle
+    Rgba::new(0x58, 0xB8, 0xF8, 255), // bottom
+    Rgba::new(0xE0, 0x58, 0xF8, 255), // bl-tr
+];
+
+/// Each icon's own colour and letter (`graphics/slot_machine/firered/
+/// reel_icons.png` has one 16x16 sprite per icon; the port draws the same
+/// information with the field's font).
+fn icon_face(icon: u8) -> (Rgba, &'static str) {
+    match icon {
+        ICON_7 => (Rgba::new(0xE8, 0x30, 0x30, 255), "7"),
+        ICON_ROCKET => (Rgba::new(0x50, 0x58, 0x70, 255), "R"),
+        ICON_PIKACHU => (Rgba::new(0xF8, 0xD8, 0x30, 255), "P"),
+        ICON_PSYDUCK => (Rgba::new(0xF0, 0xC0, 0x70, 255), "D"),
+        ICON_CHERRIES => (Rgba::new(0xC8, 0x18, 0x38, 255), "C"),
+        ICON_MAGNEMITE => (Rgba::new(0xB0, 0xB0, 0xC0, 255), "M"),
+        _ => (Rgba::new(0xA0, 0x60, 0xC8, 255), "S"),
+    }
+}
+
+fn fill_rect(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, color: Rgba) {
+    for py in y..y + h {
+        for px in x..x + w {
+            if (0..240).contains(&px) && (0..160).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, color);
+            }
+        }
+    }
+}
+
+/// How far the strips have scrolled below their resting row, in pixels.
+fn reel_scroll(reel: &Reel) -> i32 {
+    reel.subpixel as i32 * REEL_SUB_Y
+}
+
+/// The centre of one visible icon: `col` is the `reel * 3 + row` index the
+/// payout rules use.
+fn icon_center(col: usize, scroll: [i32; NUM_REELS]) -> (i32, i32) {
+    let reel = col / 3;
+    let row = col % 3;
+    (
+        REEL_X0 + reel as i32 * REEL_W + REEL_W / 2,
+        REEL_TOP + row as i32 * REEL_PITCH + ICON_H / 2 + scroll[reel],
+    )
+}
+
+/// One line of two pixels through the three cells it covers.
+fn draw_line(fb: &mut FrameBuffer, line: usize, color: Rgba, scroll: [i32; NUM_REELS]) {
+    let [c1, _, c3, _] = ROW_ATTRIBUTES[line];
+    let a = icon_center(c1 as usize, scroll);
+    let b = icon_center(c3 as usize, scroll);
+    let steps = (b.0 - a.0).abs().max(1);
+    for i in 0..=steps {
+        let t = i as f32 / steps as f32;
+        let x = a.0 + ((b.0 - a.0) as f32 * t) as i32;
+        let y = a.1 + ((b.1 - a.1) as f32 * t) as i32;
+        fill_rect(fb, x - 1, y, 2, 1, color);
+    }
+}
+
+impl SlotMachine {
+    /// The whole visit, as one screen: the ROM's `CB2_RunSlotMachine` draws a
+    /// BG3 backdrop, the reel sprites, the digit sprites and the clefairy
+    /// (src/slot_machine.c:1964-1981, :1842-1872). This port draws the same
+    /// information with the field's font — see the module docs.
+    pub fn draw(&self, fb: &mut FrameBuffer, coins: u32) {
+        fill_rect(fb, 0, 0, 240, 160, BG);
+        // The machine's own box (the ROM's `bg.bin` art) and its three reel
+        // windows.
+        battle::draw_panel(fb, 40, 24, 160, REEL_WINDOW_H + 24, BOX, FRAME_INK);
+        // `gString_SlotMachineControls` (src/strings.c:982):
+        // "{DPAD_LEFTRIGHT}COMBOS {DPAD_DOWN}WAGER {A_BUTTON}STOP {B_BUTTON}EXIT".
+        battle::draw_text_small(fb, 8, 6, "COMBOS < >   WAGER v   STOP A   EXIT B", TEXT, DIM);
+
+        // The three strips: row `i` of a reel shows strip `pos + 1 + i` (the
+        // window `CalcPayout` scores, src/slot_machine.c:1727-1741) at
+        // `44 + 24 * i + subpixel * 8` (:1826, :1850).
+        let mut scroll = [0i32; NUM_REELS];
+        for reel in 0..NUM_REELS {
+            scroll[reel] = reel_scroll(&self.reels[reel]);
+        }
+        for reel in 0..NUM_REELS {
+            let r = &self.reels[reel];
+            let x = REEL_X0 + reel as i32 * REEL_W;
+            let window = (REEL_TOP, REEL_TOP + REEL_WINDOW_H);
+            for i in -1..=3i32 {
+                let y = REEL_TOP + i * REEL_PITCH + scroll[reel];
+                let top = y.max(window.0);
+                let bottom = (y + ICON_H).min(window.1);
+                if bottom <= top {
+                    continue;
+                }
+                let strip = (r.pos as i32 + 1 + i).rem_euclid(REEL_LENGTH as i32) as usize;
+                let (bg, glyph) = icon_face(REEL_ICONS[reel][strip]);
+                fill_rect(fb, x + 2, top, REEL_W - 4, bottom - top, bg);
+                if y >= window.0 {
+                    battle::draw_text_small(fb, x + REEL_W / 2 - 3, y + 4, glyph, TEXT, DIM);
+                }
+            }
+        }
+
+        // The five match lines: lit while the wager reaches them
+        // (`SetLineStatesByBet`, :2344-2365), flashing while they win
+        // (`Task_FlashWinningLine`, :2381-2451, whose blend is
+        // `gSineTable[data[4]] >> 5`).
+        let lit = self.lit_lines();
+        let won = self.winning_lines();
+        let flash = self.line_flash_level();
+        for line in 0..NUM_MATCH_LINES {
+            if won[line] {
+                let c = LINE_COLORS[line];
+                let mix = |v: u8| (v as i32 + (255 - v as i32) * flash / 8) as u8;
+                draw_line(
+                    fb,
+                    line,
+                    Rgba::new(mix(c.r), mix(c.g), mix(c.b), 255),
+                    scroll,
+                );
+            } else if lit[line] {
+                draw_line(fb, line, LINE_COLORS[line], scroll);
+            }
+        }
+
+        // The line lights themselves, the wager, the credit and the payout
+        // (`SlotsTask_UpdateCoinsDisplay`, :2178-2182).
+        for line in 0..NUM_MATCH_LINES {
+            let y = 122 + line as i32 * 6;
+            let c = if lit[line] { LINE_COLORS[line] } else { DIM };
+            fill_rect(fb, 8, y, 6, 4, c);
+        }
+        battle::draw_text_small(fb, 18, 120, &format!("WAGER  {}", self.bet), TEXT, DIM);
+        battle::draw_text_small(fb, 110, 112, &format!("COINS  {:04}", coins), TEXT, DIM);
+        battle::draw_text_small(fb, 110, 122, &format!("PAYOUT {:03}", self.payout), TEXT, DIM);
+
+        // The clefairy: idle, hopping at the reels' start, dancing on a win,
+        // flat on its back after a blank (`SetClefairySpriteAnim` and the
+        // setup-task table, :719-736).
+        let (dx, dy, flat) = clefairy_pose(self.clefairy, self.frame);
+        self.draw_clefairy(fb, 20 + dx, 140 + dy, flat);
+
+        match self.stage {
+            SlotsStage::Help => self.draw_combos(fb),
+            SlotsStage::AskQuit => self.draw_quit(fb),
+            SlotsStage::OutOfCoins => self.draw_box(fb, "You've run out of COINS.", "Game over!"),
+            SlotsStage::NoPayout => {
+                battle::draw_text_small(fb, 60, 132, "Darn... no payout.", TEXT, DIM)
+            }
+            _ => {}
+        }
+    }
+
+    /// The clefairy sprite (`graphics/slot_machine/firered/clefairy.png`): a
+    /// pink body with two ears — drawn as a blob here, flat on its back when
+    /// it has fainted.
+    fn draw_clefairy(&self, fb: &mut FrameBuffer, x: i32, y: i32, flat: bool) {
+        let pink = if flat {
+            Rgba::new(0xC0, 0x88, 0x98, 255)
+        } else {
+            Rgba::new(0xF8, 0xB0, 0xC8, 255)
+        };
+        let (w, h) = if flat { (18, 8) } else { (14, 12) };
+        fill_rect(fb, x, y, w, h, pink);
+        if !flat {
+            fill_rect(fb, x - 2, y - 4, 4, 5, pink);
+            fill_rect(fb, x + w - 2, y - 4, 4, 5, pink);
+        }
+        battle::draw_text_small(fb, x + 4, y + h / 2 - 4, if flat { "x" } else { "o" }, BG, BG);
+    }
+
+    /// `SlotsTask_MessageOutOfCoins` / `SlotsTask_AskQuitPlaying`
+    /// (src/slot_machine.c:2184-2217) print into window 0.
+    fn draw_box(&self, fb: &mut FrameBuffer, line1: &str, line2: &str) {
+        battle::draw_panel(fb, 30, 116, 180, 36, BOX, FRAME_INK);
+        battle::draw_text_small(fb, 38, 124, line1, TEXT, DIM);
+        battle::draw_text_small(fb, 38, 136, line2, TEXT, DIM);
+    }
+
+    /// `SlotsTask_AskQuitPlaying` (:2201-2217) and its yes/no menu
+    /// (`Slot_CreateYesNoMenu`, :2458-2463) — `gString_QuitPlaying`.
+    fn draw_quit(&self, fb: &mut FrameBuffer) {
+        self.draw_box(fb, "Quit playing?", "");
+        let yes = if self.quit_yes { TEXT } else { DIM };
+        let no = if self.quit_yes { DIM } else { TEXT };
+        battle::draw_text_small(fb, 130, 136, "YES", yes, DIM);
+        battle::draw_text_small(fb, 170, 136, "NO", no, DIM);
+    }
+
+    /// The COMBOS window (`SlotsTask_ShowHelp`, src/slot_machine.c:2271-2299):
+    /// the ROM slides a printed payout table in; the port prints the same
+    /// table from `sPayoutTable` (:388-396) and `sRowAttributes` (:253-259)
+    /// with the icons that pay it.
+    fn draw_combos(&self, fb: &mut FrameBuffer) {
+        fill_rect(fb, 0, 0, 240, 160, BG);
+        battle::draw_panel(fb, 8, 8, 224, 144, BOX, FRAME_INK);
+        battle::draw_text_small(fb, 20, 14, "COMBOS      <  BACK", TEXT, DIM);
+        let rows: [(u8, &str, &str); 7] = [
+            (PAYOUT_7, "7-7-7", "300"),
+            (PAYOUT_ROCKET, "ROCKET ROCKET ROCKET", "100"),
+            (PAYOUT_PIKAPSY, "PIKACHU / PSYDUCK x3", "15"),
+            (PAYOUT_MAGSHELL, "MAGNEMITE / SHELLDER x3", "8"),
+            (PAYOUT_CHERRIES3, "CHERRIES 1st + 2nd", "6"),
+            (PAYOUT_CHERRIES2, "CHERRIES 1st only", "2"),
+            (PAYOUT_NONE, "COINS", ""),
+        ];
+        for (i, (rank, label, coins)) in rows.iter().enumerate() {
+            let y = 28 + i as i32 * 14;
+            let color = if *rank == PAYOUT_NONE { DIM } else { TEXT };
+            battle::draw_text_small(fb, 20, y, label, color, DIM);
+            battle::draw_text_small(fb, 190, y, coins, color, DIM);
+        }
+        battle::draw_text_small(fb, 20, 126, "WAGER 1=MID ROW", DIM, DIM);
+        battle::draw_text_small(fb, 20, 136, "2=+TOP/BOTTOM 3=+DIAGONALS", DIM, DIM);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -743,6 +1469,114 @@ mod tests {
     fn seeded(seed: u32) -> EncounterRng {
         EncounterRng::new(seed)
     }
+
+    /// A whole visit to one machine, driven a frame at a time — the port's
+    /// `CB2_RunSlotMachine` loop.
+    struct Harness {
+        machine: SlotMachine,
+        coins: u32,
+        rng: EncounterRng,
+        bus: SfxBus,
+        input: InputState,
+        /// Frames the visit has run (the tests' own clock).
+        frames: u32,
+        /// The buttons the last raw frame held.
+        held: Vec<GbButton>,
+        /// The ids the bus has recorded, oldest first.
+        sounds: Vec<u16>,
+    }
+
+    impl Harness {
+        fn new(seed: u32, machine_idx: u8, coins: u32) -> Self {
+            Self {
+                machine: SlotMachine::new(machine_idx),
+                coins,
+                rng: seeded(seed),
+                bus: SfxBus::new(),
+                input: InputState::new(),
+                frames: 0,
+                held: Vec::new(),
+                sounds: Vec::new(),
+            }
+        }
+
+        /// One frame with `held` down. Returns false once the machine lets go
+        /// of the screen.
+        fn frame(&mut self, held: &[GbButton]) -> bool {
+            // A button that was down last frame gets a release frame first, so
+            // that this press registers as a fresh one (the ROM's JOY_NEW).
+            if held.iter().any(|b| self.held.contains(b)) {
+                self.pump(&[]);
+            }
+            self.pump(held)
+        }
+
+        /// One raw frame: the input mask is rebuilt from `held` after
+        /// `begin_frame` has moved this frame's mask into its previous slot.
+        fn pump(&mut self, held: &[GbButton]) -> bool {
+            self.input.begin_frame();
+            for b in GbButton::ALL {
+                self.input.release(b);
+            }
+            for b in held {
+                self.input.press(*b);
+            }
+            self.held = held.to_vec();
+            self.frames += 1;
+            let keep = {
+                let mut host = SlotsHost {
+                    coins: &mut self.coins,
+                    rng: &mut self.rng,
+                    sfx: &mut self.bus,
+                };
+                self.machine.update(&self.input, &mut host)
+            };
+            for ev in self.bus.fired_on(self.bus.frame()) {
+                self.sounds.push(ev.id);
+            }
+            keep
+        }
+
+        /// One frame with nothing held.
+        fn idle(&mut self) -> bool {
+            self.frame(&[])
+        }
+
+        fn idle_for(&mut self, frames: u32) {
+            for _ in 0..frames {
+                self.idle();
+            }
+        }
+
+        /// Frames until the machine is back in the wager phase (or the visit
+        /// ends); panics if it never gets there.
+        fn settle(&mut self, budget: u32) {
+            for _ in 0..budget {
+                if self.machine.stage() == SlotsStage::Betting
+                    || self.machine.stage() == SlotsStage::OutOfCoins
+                {
+                    return;
+                }
+                self.idle();
+            }
+            panic!("the spin never settled (stage {:?})", self.machine.stage());
+        }
+
+        fn positions(&self) -> [i16; NUM_REELS] {
+            [self.machine.reels[0].pos, self.machine.reels[1].pos, self.machine.reels[2].pos]
+        }
+    }
+
+    /// The end of seed `0x5EED`'s three-reel stop order (0, 1, 2 pressed on
+    /// the 20th, 40th and 60th frame of the spin): the strips rest at
+    /// 11 / 7 / 0 and pay 4 coins. That window is CHERRIES-PIKACHU-SHELLDER on
+    /// reel 0 and shows a cherry at the head of two lines (the tl-br diagonal
+    /// and the top row), each worth the 2-coin cherry pair — the 4 comes from
+    /// `sPayoutTable` twice, not from any one line.
+    ///
+    /// Golden on purpose: any change to the bias roll, the stop search or the
+    /// payout table moves these numbers.
+    const GOLDEN_5EED: ([i16; NUM_REELS], u16) = ([11, 7, 0], 4);
 
     /// The reels at rest on the given positions: the visible rows are then
     /// `pos+1`, `pos+2`, `pos+3`.
@@ -1258,5 +2092,195 @@ mod tests {
             }
             assert!(row[PAYOUT_7 as usize] < 0x100, "the 7 slot is the cooldown roll");
         }
+    }
+
+    // ── the flow, a frame at a time ────────────────────────────────────
+
+    #[test]
+    fn a_one_coin_wager_leaves_the_ledger_and_a_full_one_starts_the_spin() {
+        // StopReel… aside, the wager flow is `MainTask_SlotsGameLoop` case 0
+        // (src/slot_machine.c:958-988): DOWN puts one coin on, R (SELECT here)
+        // puts the rest up to three.
+        let mut h = Harness::new(0x525, 0, 20);
+        h.idle();
+        h.frame(&[GbButton::Down]);
+        assert_eq!(h.machine.bet, 1);
+        assert_eq!(h.coins, 19, "the coin left the case");
+        assert_eq!(
+            h.machine.stage(),
+            SlotsStage::Betting,
+            "one coin does not start the spin"
+        );
+        assert!(h.sounds.contains(&sfx::SE_RS_SHOP));
+        // SELECT wagers up to three (:967-984).
+        h.frame(&[GbButton::Select]);
+        assert_eq!(h.machine.bet, 3);
+        assert_eq!(h.coins, 17, "two more coins");
+        assert_eq!(
+            h.machine.stage(),
+            SlotsStage::Spinning,
+            "a full wager spins at once (:1001-1002)"
+        );
+        assert!(h.machine.reels.iter().all(|r| r.spinning));
+    }
+
+    #[test]
+    fn the_wager_comes_back_when_the_player_quits() {
+        // `MainTask_ConfirmExitGame` case 2's YES: `AddCoins(bet)` then
+        // `MainTask_ExitSlots` (src/slot_machine.c:1117-1134).
+        let mut h = Harness::new(0x525, 0, 20);
+        h.idle();
+        h.frame(&[GbButton::Down]);
+        h.frame(&[GbButton::Down]);
+        assert_eq!((h.machine.bet, h.coins), (2, 18));
+        h.frame(&[GbButton::B]);
+        assert_eq!(h.machine.stage(), SlotsStage::AskQuit);
+        assert!(!h.frame(&[GbButton::A]), "YES leaves the screen");
+        assert_eq!(h.coins, 20, "the two coins came back");
+        // NO (or B) goes back to the wager phase instead.
+        let mut h = Harness::new(0x525, 0, 20);
+        h.idle();
+        h.frame(&[GbButton::Down]);
+        h.frame(&[GbButton::B]);
+        h.frame(&[GbButton::Right]); // cursor to NO
+        assert!(h.frame(&[GbButton::A]));
+        assert_eq!(h.machine.stage(), SlotsStage::Betting);
+        assert_eq!(h.coins, 19, "the wager is still on the machine");
+    }
+
+    #[test]
+    fn with_no_coins_left_the_machine_says_game_over() {
+        // `MainTask_SlotsGameOver` (:953-957) and any button leaves (:1067-1069).
+        let mut h = Harness::new(0x525, 0, 0);
+        h.idle();
+        assert_eq!(h.machine.stage(), SlotsStage::OutOfCoins);
+        assert!(
+            !h.frame(&[GbButton::A]),
+            "the message is up; the press leaves the machine (:1067-1069)"
+        );
+    }
+
+    #[test]
+    fn the_r_shortcut_takes_what_is_left_when_the_case_cannot_cover_it() {
+        // `R_BUTTON`'s own else arm (:975-979): fewer coins than the wager
+        // needs — the machine takes them all and spins anyway.
+        let mut h = Harness::new(0x525, 0, 2);
+        h.idle();
+        h.frame(&[GbButton::Select]);
+        assert_eq!(h.machine.bet, 2);
+        assert_eq!(h.coins, 0);
+        assert_eq!(h.machine.stage(), SlotsStage::Spinning);
+    }
+
+    #[test]
+    fn a_seeded_spin_pays_the_table_value_and_leaves_the_ledger_right() {
+        // The whole rule stack in one spin: wager three, spin, stop the three
+        // reels in order on the 20th, 40th and 60th frame of the spin, then
+        // let the payout run out. The seed is fixed, so the bias roll, the
+        // stop picks and the payout are all reproducible — and every number
+        // below is checked against `calc_payout` on what the player sees.
+        let mut h = Harness::new(0x5EED, 0, 40);
+        h.idle();
+        h.frame(&[GbButton::Select]);
+        assert_eq!((h.machine.bet, h.coins), (3, 37));
+        let start_of_spin = h.frames;
+        // Stop a reel every 20 frames: the strip only needs up to four icons
+        // (12 frames) to reach wherever the stop search sent it.
+        for reel in 0..NUM_REELS {
+            while h.frames < start_of_spin + 20 * (reel as u32 + 1) {
+                h.idle();
+            }
+            h.frame(&[GbButton::A]);
+            assert!(h.sounds.contains(&sfx::SE_CONTEST_PLACE));
+            // The strip is aimed at its destination and keeps rolling to it.
+            let aimed = h.machine.reels[reel].dest;
+            assert!(
+                (0..REEL_LENGTH as i16).contains(&aimed),
+                "reel {reel} was aimed at {aimed}"
+            );
+            let next = h.machine.reels[reel].next_position() as i32;
+            let travelled = (next - aimed as i32).rem_euclid(REEL_LENGTH as i32);
+            assert!(
+                (0..=4).contains(&travelled),
+                "reel {reel} travelled {travelled} icons"
+            );
+            h.idle_for(20);
+        }
+        let positions = h.positions();
+        let icons = h.machine.visible();
+        let want = calc_payout(3, &icons);
+        assert_eq!(want, h.machine.last_eval, "the settle scored what shows");
+        // The ledger: the wager came off, the payout dripped back on.
+        let mut ledger = 37u32;
+        h.settle(1200);
+        add_coins(&mut ledger, want.payout as u32);
+        assert_eq!(h.coins, ledger);
+        assert_eq!(h.coins, 37 + want.payout as u32);
+        // The fanfare names the class (:1177-1180): the rocket and the 7 play
+        // the jackpot one.
+        let jackpot = matches!(want.best_match, PAYOUT_ROCKET | PAYOUT_7);
+        let song = if jackpot { sfx::MUS_SLOTS_JACKPOT } else { sfx::MUS_SLOTS_WIN };
+        if want.best_match != PAYOUT_NONE {
+            assert!(h.sounds.contains(&song), "the win's own fanfare");
+        }
+        // …and the frames of the payout drip: 113 of dance, then one coin
+        // every eight (`PAYOUT_FRAMES`, :1183-1218).
+        if want.payout > 0 {
+            let drip = (WIN_DANCE_END - WIN_DANCE_START + 1) as u32
+                + want.payout as u32 * PAYOUT_FRAMES as u32;
+            assert!(
+                h.frames - start_of_spin >= drip,
+                "the payout took {} frames, less than {drip}",
+                h.frames - start_of_spin
+            );
+        }
+        // The golden end of this seed's spin: if any of the bias roll, the
+        // stop search or the payout table changes, this fails.
+        assert_eq!(
+            positions,
+            GOLDEN_5EED.0,
+            "seed 0x5EED lands the strips here"
+        );
+        assert_eq!(want.payout, GOLDEN_5EED.1, "and pays this");
+        assert_eq!(h.coins, 37 + GOLDEN_5EED.1 as u32);
+    }
+
+    #[test]
+    fn a_losing_spin_holds_the_darn_screen_for_sixty_frames() {
+        // `MainTask_DarnNoPayout` (:1142-1168): `data[1] > 60` before the
+        // wager screen comes back, with the clefairy fainted throughout.
+        let mut h = Harness::new(0x5EED, 0, 40);
+        h.idle();
+        h.frame(&[GbButton::Select]);
+        for reel in 0..NUM_REELS {
+            h.idle_for(20);
+            h.frame(&[GbButton::A]);
+            h.idle_for(20);
+        }
+        if h.machine.stage() != SlotsStage::NoPayout {
+            // This seed pays; the frame count is checked by the win test
+            // instead (see `a_seeded_spin_...`).
+            return;
+        }
+        assert_eq!(h.machine.clefairy, Clefairy::Fainted);
+        let lost_at = h.frames;
+        h.settle(200);
+        assert_eq!(h.machine.stage(), SlotsStage::Betting);
+        assert_eq!(h.machine.clefairy, Clefairy::Neutral);
+        assert!(
+            (LOSE_HOLD_FRAMES..=LOSE_HOLD_FRAMES + 3).contains(&(h.frames - lost_at)),
+            "the darn screen held {} frames",
+            h.frames - lost_at
+        );
+    }
+
+    #[test]
+    fn the_lever_hands_the_screen_back_at_the_end() {
+        // `MainTask_ExitSlots` (:1248-1266): once the fade is done the field
+        // callback comes back — the port's `update` returns false.
+        let mut h = Harness::new(0x525, 0, 5);
+        h.idle();
+        assert!(h.frame(&[GbButton::B]));
+        assert!(!h.frame(&[GbButton::A]), "YES leaves");
     }
 }

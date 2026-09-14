@@ -3904,6 +3904,18 @@ fn counter_stage_name(stage: CounterStage) -> &'static str {
         CounterStage::Result => "result",
     }
 }
+
+/// The Game Corner slot machines' own signs: `CeladonCity_GameCorner_
+/// EventScript_SlotMachine0` … `…21` (data/maps/CeladonCity_GameCorner/
+/// scripts.inc:233-387). The three `…UnusableSlotMachineN` signs are not
+/// machines — they print their own text — and neither is
+/// `…SlotMachineNoCoinCase`.
+fn is_slot_machine_script(script: &str) -> bool {
+    let Some(n) = script.strip_prefix("CeladonCity_GameCorner_EventScript_SlotMachine") else {
+        return false;
+    };
+    !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())
+}
 fn opposite(d: Direction) -> Direction {
     match d {
         Direction::Down => Direction::Up,
@@ -3944,6 +3956,9 @@ enum ChoiceAction {
     MoveManiacPay,
     /// The Game Corner prize counter's "So, you want the …?" yes/no.
     PrizeConfirm,
+    /// The Game Corner slot machine's "A slot machine! Want to play?" — YES
+    /// rolls the machine id and opens the screen (M525).
+    PlaySlots,
     /// The MOVE MANIAC's "Teach {MOVE}?" (`gText_TeachMoveQues`).
     ManiacTeach,
     /// …its "…can't learn more than four moves. Delete an older move to make
@@ -4345,6 +4360,9 @@ pub struct FireRedGame {
     pub prize_menu: Option<PrizeMenu>,
     /// Open Game Corner coin counter, if any (`…_EventScript_CoinsClerk`).
     pub coin_counter: Option<CoinCounter>,
+    /// The slot machine the player is sitting at, if any
+    /// (`playslotmachine`, src/slot_machine.c; M525).
+    pub slots: Option<crate::slot_machine::SlotMachine>,
     /// The BERRY POUCH screen, if it is up (`InitBerryPouch`).
     pub pouch: Option<PouchMenu>,
     /// The MAIL read view, if it is up (`ReadMail`).
@@ -4627,6 +4645,7 @@ impl FireRedGame {
             pc_menu: None,
             prize_menu: None,
             coin_counter: None,
+            slots: None,
             pouch: None,
             mail_view: None,
             easy_chat: None,
@@ -4761,6 +4780,9 @@ impl FireRedGame {
             "mail"
         } else if self.pouch.is_some() {
             "pouch"
+        } else if self.slots.is_some() {
+            // The slot machine screen (`playslotmachine`, M525).
+            "slots"
         } else if self.shop.is_some() {
             "shop"
         } else if self.menu.is_some() {
@@ -7042,6 +7064,14 @@ impl FireRedGame {
                 if let Some(mut pm) = self.prize_menu.take() {
                     pm.answer_confirm(yes, self);
                     self.prize_menu = Some(pm);
+                }
+            }
+            // YES to a slot machine rolls which one (the script's
+            // `specialvar VAR_RESULT, GetRandomSlotMachineId`, M525).
+            Some(ChoiceAction::PlaySlots) => {
+                if yes {
+                    let idx = crate::slot_machine::roll_machine_idx(&mut self.rng);
+                    self.slots = Some(crate::slot_machine::SlotMachine::new(idx));
                 }
             }
             None => {}
@@ -12852,6 +12882,15 @@ mod tests {
         }
         for _ in 0..idx {
             press(g, GbButton::Down);
+        }
+    }
+
+    /// Run `n` frames with nothing held (the slot machine's own clock, M525).
+    fn idle_frames(g: &mut FireRedGame, n: u32) {
+        let mut input = InputState::new();
+        for _ in 0..n {
+            input.begin_frame();
+            g.update(&input);
         }
     }
 
@@ -22228,6 +22267,118 @@ mod tests {
         assert_eq!(g4.bag.count("TM13"), 1);
     }
 
+    /// The Game Corner's slot machines (M525): the sign asks "A slot machine!
+    /// Want to play?" (`…_EventScript_SlotMachine`, scripts.inc:243-261), YES
+    /// rolls a machine id and hands the screen to `playslotmachine`, and the
+    /// whole visit runs on the field's own coin ledger.
+    #[test]
+    fn game_corner_slot_machine() {
+        // The machine at (5,6): stand at (4,6) and face east to read it.
+        let mut g = game_on("CeladonCity_GameCorner", 4, 6);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        // Without the COIN CASE the script stops at `…_SlotMachineNoCoinCase`
+        // (`goto_if_unset FLAG_GOT_COIN_CASE`, scripts.inc:244).
+        assert!(g.slots.is_none(), "no machine without the CASE");
+        assert!(
+            g.dialogue.as_ref().unwrap().text().contains("COIN CASE"),
+            "{}",
+            g.dialogue.as_ref().unwrap().text()
+        );
+        close_box(&mut g);
+
+        // With the case the machine asks, and NO leaves it alone.
+        g.bag.add("COIN_CASE", 1);
+        g.coins = 20;
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .unwrap()
+                .text()
+                .contains("A slot machine!"),
+            "{}",
+            g.dialogue.as_ref().unwrap().text()
+        );
+        assert!(g.dialogue.as_ref().unwrap().text().contains("Want to play?"));
+        press(&mut g, GbButton::Down); // cursor to NO
+        press(&mut g, GbButton::A);
+        assert!(g.slots.is_none(), "NO does not sit down");
+        assert_eq!(g.coins, 20, "and nothing was spent");
+
+        // YES opens the machine: the screen is the machine's own and the
+        // field is frozen (`CB2_RunSlotMachine`, src/slot_machine.c:938-944).
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        assert!(g.slots.is_some(), "YES hands the screen over");
+        assert_eq!(g.debug_server_state()["mode"], "slots");
+        // The field does not move while the machine is up.
+        let start = g.actor.tile();
+        step(&mut g, GbButton::Left, 16);
+        assert_eq!(g.actor.tile(), start, "the player is sitting down");
+
+        // Wager one coin and spin (`MainTask_SlotsGameLoop` case 0, :985-988).
+        let before = g.coins;
+        press(&mut g, GbButton::Down);
+        assert_eq!(g.coins, before - 1, "the wager left the case");
+        assert_eq!(g.slots.as_ref().unwrap().bet, 1);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.slots.as_ref().unwrap().stage(),
+            crate::slot_machine::SlotsStage::Spinning
+        );
+        // Stop the three reels, one every 20 frames.
+        for _ in 0..3 {
+            idle_frames(&mut g, 20);
+            press(&mut g, GbButton::A);
+            idle_frames(&mut g, 20);
+        }
+        // What the player sees is what the table pays (`CalcPayout`), and the
+        // ledger gets exactly that.
+        let icons = g.slots.as_ref().unwrap().visible();
+        let want = crate::slot_machine::calc_payout(1, &icons);
+        assert_eq!(g.slots.as_ref().unwrap().last_eval, want);
+        for _ in 0..600 {
+            if g.slots.as_ref().unwrap().stage() == crate::slot_machine::SlotsStage::Betting {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert_eq!(
+            g.slots.as_ref().unwrap().stage(),
+            crate::slot_machine::SlotsStage::Betting,
+            "the spin settled"
+        );
+        assert_eq!(
+            g.coins,
+            before - 1 + want.payout as u32,
+            "the wager came off and {want:?} paid back"
+        );
+        // A 2-coin win drips one coin at a time (`AddCoins(1)`, :1211-1215):
+        // the payout started at the table value and is now spent.
+        assert_eq!(g.slots.as_ref().unwrap().payout, 0);
+
+        // B asks to quit; YES hands the wager back and gives the field its
+        // screen again (`MainTask_ConfirmExitGame` case 2, :1117-1134).
+        press(&mut g, GbButton::Down);
+        let wagered = g.coins;
+        assert_eq!(g.slots.as_ref().unwrap().bet, 1);
+        press(&mut g, GbButton::B);
+        assert_eq!(
+            g.slots.as_ref().unwrap().stage(),
+            crate::slot_machine::SlotsStage::AskQuit
+        );
+        press(&mut g, GbButton::A); // YES
+        assert!(g.slots.is_none(), "the machine lets the field go");
+        assert_eq!(g.coins, wagered + 1, "the wager came back");
+        assert_eq!(g.debug_server_state()["mode"], "overworld");
+        // …and the field walks again (the machine at (5,6) still blocks east).
+        step(&mut g, GbButton::Left, 16);
+        assert_ne!(g.actor.tile(), start, "the player stands up");
+    }
+
     /// Badge gates: the Viridian Gym refuses without seven other badges, and
     /// the Route 22 gatehouse runs the league checkpoint chain — the guard
     /// there wants the BOULDER BADGE only, and recognizing it arms Route 23's
@@ -26940,6 +27091,23 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // The slot machine owns the screen while the player is sitting at one
+        // (`playslotmachine` → `CB2_RunSlotMachine`, src/slot_machine.c:938-944;
+        // M525). The field is frozen: no walking, no menus.
+        if self.slots.is_some() {
+            let mut machine = self.slots.take().unwrap();
+            let keep = {
+                let mut host = crate::slot_machine::SlotsHost {
+                    coins: &mut self.coins,
+                    rng: &mut self.rng,
+                    sfx: &mut self.sfx,
+                };
+                machine.update(input, &mut host)
+            };
+            self.slots = if keep { Some(machine) } else { None };
+            return;
+        }
+
         // Region banner fades out over ~2.5 seconds.
         if let Some((_, f)) = &mut self.map_banner {
             *f += 1;
@@ -29864,6 +30032,27 @@ impl GameLoop for FireRedGame {
                     return;
                 }
             }
+            // Game Corner slot machines (`…_EventScript_SlotMachine`): the
+            // script shows "A slot machine! Want to play?" and, on YES, runs
+            // `specialvar VAR_RESULT, GetRandomSlotMachineId` +
+            // `playslotmachine VAR_RESULT` (data/maps/CeladonCity_GameCorner/
+            // scripts.inc:243-261) — the machine id is a random one, so which
+            // sign was read does not matter. Without the COIN CASE the script
+            // stops at `…_SlotMachineNoCoinCase` (:244, :389-392).
+            if let Some(sign) = self.events.bg_at(fx, fy) {
+                if is_slot_machine_script(&sign.script) {
+                    if self.bag.count("COIN_CASE") > 0 {
+                        self.pending_choice = Some(ChoiceAction::PlaySlots);
+                        self.dialogue = Some(Dialogue::with_choice(
+                            "A slot machine!\\nWant to play?",
+                            &["YES", "NO"],
+                        ));
+                    } else {
+                        self.dialogue = Some(Dialogue::new("A COIN CASE is required…"));
+                    }
+                    return;
+                }
+            }
             // Route signs / trainer tips (bg events): read the text.
             let sign = self
                 .events
@@ -30336,6 +30525,12 @@ impl GameLoop for FireRedGame {
         }
         if let Some(cc) = &self.coin_counter {
             cc.draw(fb, self.money, self.coins);
+        }
+
+        // The slot machine screen (M525): the ROM's CB2 owns the whole screen,
+        // so it paints over the field and under the dialogue.
+        if let Some(slots) = &self.slots {
+            slots.draw(fb, self.coins);
         }
 
         // Dialogue box on top of everything.
