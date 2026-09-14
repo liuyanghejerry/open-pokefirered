@@ -18,7 +18,7 @@
 use crate::battle::BattleOutcome;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_high_crit,
-    move_hits, secondary_triggers, StatKind, StatStages, StatusCondition,
+    move_hits, secondary_triggers, MoveEffect, StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
@@ -117,6 +117,25 @@ pub struct DoubleBattler {
     /// The type of the last move that landed on this battler (feeds
     /// CONVERSION_2, decomp gLastHitByType).
     pub last_hit_type: Option<u8>,
+    /// PROTECT/DETECT shield up for this turn (gProtectStructs.protected,
+    /// battle_script_commands.c:6235; cleared by TurnValuesCleanUp(TRUE),
+    /// battle_main.c:3632-3633). It covers this battler only — the ally and
+    /// the spread-move partner still take the hit.
+    pub protected: bool,
+    /// ENDURE braced this turn: a lethal hit leaves 1 HP
+    /// (gProtectStructs.endured, battle_script_commands.c:6240).
+    pub endured: bool,
+    /// Consecutive PROTECT-family uses (gDisableStructs.protectUses):
+    /// sProtectSuccessRates {100%, 50%, 25%, 12.5%}
+    /// (battle_script_commands.c:701, 6220-6253).
+    pub protect_uses: u8,
+    /// SUBSTITUTE decoy HP (gDisableStructs.substituteHP, 0 = none);
+    /// the doll soaks the whole hit even when it breaks
+    /// (Cmd_datahpupdate, battle_script_commands.c:1715-1780).
+    pub sub_hp: u16,
+    /// FOCUS_ENERGY: +2 crit stage for the rest of the battle
+    /// (STATUS2_FOCUS_ENERGY).
+    pub focus_energy: bool,
 }
 
 impl DoubleBattler {
@@ -153,6 +172,11 @@ impl DoubleBattler {
             magic_coat: false,
             transformed: false,
             last_hit_type: None,
+            protected: false,
+            endured: false,
+            protect_uses: 0,
+            sub_hp: 0,
+            focus_energy: false,
         }
     }
 
@@ -270,6 +294,20 @@ pub struct DoubleBattle {
     /// (battle_script_commands.c:8702-8706). Cleared at the turn's end by
     /// TurnValuesCleanUp (battle_main.c:3653-3654).
     pub followme: [Option<usize>; 2],
+    /// Side conditions, 5 turns each, indexed by side (`gSideTimers[side]`
+    /// .reflectTimer/.lightscreenTimer/.mistTimer/.safeguardTimer — set at
+    /// battle_script_commands.c:6426/7092/7375/8276, ticked by the field
+    /// end-turn chain at battle_util.c:505-590). They cover *both* actives
+    /// of the side in a double battle.
+    pub reflect: [u8; 2],
+    pub light_screen: [u8; 2],
+    pub mist: [u8; 2],
+    pub safeguard: [u8; 2],
+    /// Where the resolving action sits in this turn's order and whether it
+    /// is the last scheduled action — PROTECT fails for that one
+    /// (gCurrentTurnActionNumber, battle_script_commands.c:6228).
+    pub turn_pos: usize,
+    pub turn_last: bool,
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -340,6 +378,12 @@ impl DoubleBattle {
             weather: 0,
             weather_turns: 0,
             followme: [None, None],
+            reflect: [0, 0],
+            light_screen: [0, 0],
+            mist: [0, 0],
+            safeguard: [0, 0],
+            turn_pos: 0,
+            turn_last: false,
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -720,10 +764,21 @@ impl DoubleBattle {
             b.magic_coat = false;
             b.took_phys = 0;
             b.took_spec = 0;
+            // TurnValuesCleanUp(TRUE) clears the PROTECT/ENDURE flags at the
+            // turn's end (battle_main.c:3630-3633); clearing them here, as
+            // the turn opens, is the same thing from the action's point of
+            // view and matches the single engine's phase clear.
+            b.protected = false;
+            b.endured = false;
         }
 
-        for &i in &order {
+        // gCurrentTurnActionNumber == gBattlersCount - 1: the battler that
+        // moves last in the turn can never raise PROTECT
+        // (battle_script_commands.c:6228-6229).
+        for (turn_pos, &i) in order.iter().enumerate() {
             let mut action = actions[i].clone();
+            self.turn_pos = turn_pos;
+            self.turn_last = turn_pos == order.len() - 1;
             // ENCORE forces the locked move while the encore lasts.
             if let Some((mv_name, _turns)) =
                 self.battler(action.side, action.slot).encored.clone()
@@ -1194,6 +1249,143 @@ impl DoubleBattle {
             return;
         }
 
+        // PROTECT / DETECT / ENDURE (Cmd_setprotectlike,
+        // battle_script_commands.c:6220-6253): the shield lasts this turn,
+        // the odds decay across consecutive PROTECT-family uses
+        // (sProtectSuccessRates = 100/50/25/12.5%, :701), any other move
+        // resets the streak, and the turn's last battler may never raise it
+        // (:6228-6229).
+        if let MoveEffect::Protect | MoveEffect::Endure = move_effect(mv) {
+            let (last, uses) = {
+                let b = self.battler(action.side, action.slot);
+                (b.last_move.clone(), b.protect_uses)
+            };
+            let same_family = matches!(
+                last.as_deref(),
+                Some("PROTECT") | Some("DETECT") | Some("ENDURE")
+            );
+            let uses = if same_family { uses } else { 0 };
+            let rate: u32 = match uses {
+                0 => u16::MAX as u32, // USHRT_MAX
+                1 => u16::MAX as u32 / 2,
+                2 => u16::MAX as u32 / 4,
+                _ => u16::MAX as u32 / 8,
+            };
+            let roll = self.rng.next(u16::MAX as u32 + 1);
+            if roll <= rate && !self.turn_last {
+                let b = self.battler_mut(action.side, action.slot);
+                b.protect_uses = uses + 1;
+                if move_effect(mv) == MoveEffect::Endure {
+                    b.endured = true;
+                    self.messages
+                        .push(format!("{actor_name} braced itself!"));
+                } else {
+                    b.protected = true;
+                    self.messages
+                        .push(format!("{actor_name} protected itself!"));
+                }
+            } else {
+                let b = self.battler_mut(action.side, action.slot);
+                b.protect_uses = 0;
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+
+        // REFLECT / LIGHT_SCREEN (Cmd_setreflect :6415-6433,
+        // Cmd_setlightscreen :7084-7101): five turns for the user's side,
+        // re-arming fails; in a double battle with both actives up the ROM
+        // announces the team-wide version (B_MSG_SET_REFLECT_DOUBLE /
+        // B_MSG_SET_LIGHTSCREEN_DOUBLE).
+        if let MoveEffect::Screen { special } = move_effect(mv) {
+            let side = side_index(action.side);
+            let timer = if special {
+                &mut self.light_screen[side]
+            } else {
+                &mut self.reflect[side]
+            };
+            if *timer > 0 {
+                self.messages.push("But it failed!".into());
+            } else {
+                *timer = 5;
+                let team = self.alive_on(action.side) == 2;
+                self.messages.push(match (special, team) {
+                    (true, true) => "The team became shrouded in a light screen!".into(),
+                    (true, false) => format!("{actor_name} raised SP. DEF!"),
+                    (false, true) => "The team became protected by a REFLECT!".into(),
+                    (false, false) => format!("{actor_name} raised DEFENSE!"),
+                });
+            }
+            return;
+        }
+
+        // SAFEGUARD (Cmd_setsafeguard, battle_script_commands.c:8266-8283):
+        // five turns of status protection for the whole side (both actives),
+        // re-arming fails.
+        if let MoveEffect::Safeguard = move_effect(mv) {
+            let side = side_index(action.side);
+            if self.safeguard[side] > 0 {
+                self.messages.push("But it failed!".into());
+            } else {
+                self.safeguard[side] = 5;
+                self.messages
+                    .push("The team became covered by a veil!".into());
+            }
+            return;
+        }
+
+        // MIST (Cmd_setmist, battle_script_commands.c:7367-7383): five
+        // turns of stat-drop protection for the whole side.
+        if let MoveEffect::Mist = move_effect(mv) {
+            let side = side_index(action.side);
+            if self.mist[side] > 0 {
+                self.messages.push("But it failed!".into());
+            } else {
+                self.mist[side] = 5;
+                self.messages
+                    .push(format!("{actor_name} shrouded itself in MIST!"));
+            }
+            return;
+        }
+
+        // HEAL_BELL / AROMATHERAPY (Cmd_healpartystatus,
+        // battle_script_commands.c:7995-8100): clears the status of the
+        // user, its partner (doubles) and every benched party member of the
+        // side. HEAL_BELL is stopped by SOUNDPROOF — the ability slot is
+        // unwired here, so only the message differs.
+        if let MoveEffect::HealBell = move_effect(mv) {
+            let aroma = action.move_name == "AROMATHERAPY";
+            self.heal_party_status(action.side);
+            self.messages.push(if aroma {
+                "A soothing aroma wafted through the area!".into()
+            } else {
+                "A bell chimed!".into()
+            });
+            return;
+        }
+
+        // SUBSTITUTE (Cmd_setsubstitute, battle_script_commands.c:7442-7467):
+        // a quarter of max HP buys a doll that soaks hits, status and stat
+        // drops; it can't be raised when the user is at or below the cost.
+        if let MoveEffect::Substitute = move_effect(mv) {
+            let (hp, max) = {
+                let b = self.battler(action.side, action.slot);
+                (b.mon.hp, b.mon.max_hp)
+            };
+            let cost = (max / 4).max(1);
+            if hp <= cost || self.battler(action.side, action.slot).sub_hp > 0 {
+                self.messages
+                    .push("It failed to make a substitute!".into());
+            } else {
+                let b = self.battler_mut(action.side, action.slot);
+                b.mon.hp = hp - cost;
+                b.sub_hp = cost;
+                b.bound = 0;
+                self.messages.push("It put in a substitute!".into());
+            }
+            return;
+        }
+
         // Spread faces (MOVE_TARGET_* bits): BOTH sweeps both foes
         // (SURF, BLIZZARD, ...) at half while both of them are up; the
         // FOES_AND_ALLY class (EARTHQUAKE / SELF_DESTRUCT / EXPLOSION /
@@ -1231,8 +1423,10 @@ impl DoubleBattle {
         // Self-targeting boosts, resolved through the generic effect
         // table (EFFECT_<STAT>[_2]_UP).
         if mv.target_user {
-            // EFFECT_RESTORE_HP (Recover / Softboiled in battle).
-            if mv.effect == "EFFECT_RESTORE_HP" {
+            // HealHalf (RECOVER / SOFT_BOILED / MILK_DRINK — the effect id
+            // covers all three, battle_script_commands.c
+            // Cmd_tryhealhalfhealth).
+            if let MoveEffect::HealHalf = move_effect(mv) {
                 let b = self.battler_mut(action.side, action.slot);
                 if b.mon.hp == b.mon.max_hp {
                     self.messages.push("But it failed!".into());
@@ -1316,14 +1510,55 @@ impl DoubleBattle {
                             self.apply_stage(action.side, action.slot, kind, delta);
                         }
                     }
-                    None => self.messages.push(format!(
-                        "{actor_name} used {}! But nothing happened!",
-                        action.move_name
-                    )),
+                    // Effect-id self-boosts (MINIMIZE / DEFENSE_CURL raise a
+                    // stage through their own effect, and the multi-stat
+                    // family lands here too), plus FOCUS_ENERGY's crit flag
+                    // (Cmd_setfocusenergy, battle_script_commands.c:7385).
+                    None => match move_effect(mv) {
+                        MoveEffect::StatStage { stat, stages } => {
+                            self.apply_stage(action.side, action.slot, stat, stages);
+                        }
+                        MoveEffect::MultiBoost { a, b } => {
+                            self.apply_stage(action.side, action.slot, a, 1);
+                            self.apply_stage(action.side, action.slot, b, 1);
+                        }
+                        // HAZE (Cmd_normalisebuffs): every battler on the
+                        // field loses its stages — the doubles reading is
+                        // "all four", the user and its ally included.
+                        MoveEffect::Haze => {
+                            for (side, slot) in [
+                                (Side::Player, 0),
+                                (Side::Player, 1),
+                                (Side::Enemy, 0),
+                                (Side::Enemy, 1),
+                            ] {
+                                let b = self.battler_mut(side, slot);
+                                b.stages = StatStages::default();
+                            }
+                            self.messages
+                                .push("All stat changes were eliminated!".into());
+                        }
+                        MoveEffect::FocusEnergy => {
+                            let b = self.battler_mut(action.side, action.slot);
+                            if b.focus_energy {
+                                self.messages.push("But it failed!".into());
+                            } else {
+                                b.focus_energy = true;
+                                self.messages.push(format!(
+                                    "{actor_name} is getting pumped!"
+                                ));
+                            }
+                        }
+                        _ => self.messages.push(format!(
+                            "{actor_name} used {}! But nothing happened!",
+                            action.move_name
+                        )),
+                    },
                 },
             }
             return;
         }
+
 
         // A different move breaks the ROLLOUT / FURY_CUTTER streaks.
         if !matches!(
@@ -1449,59 +1684,148 @@ impl DoubleBattle {
             return;
         }
 
-        // Status move subset (100%-chance single statuses).
-        let new_status = match action.move_name.as_str() {
-            "THUNDER_WAVE" | "STUN_SPORE" => Some(StatusCondition::Paralysis),
-            "SLEEP_POWDER" | "HYPNOSIS" => {
-                Some(StatusCondition::Sleep(self.rng.next(3) as u8 + 1))
-            }
-            "POISONPOWDER" | "TOXIC" => Some(StatusCondition::Poison),
-            _ => None,
-        };
-        if let Some(st) = new_status {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+        // Status-infliction moves, driven by the move's *effect* rather than
+        // its name (EFFECT_SLEEP / PARALYZE / POISON / TOXIC / BURN /
+        // CONFUSE): SING, LOVELY_KISS, GRASS_WHISTLE, GLARE, WILL_O_WISP,
+        // POISON_GAS, SPORE … all fall in with the ones that already worked.
+        // The doubles reading of the *targeting* comes from the move's
+        // MOVE_TARGET_* class (below): the plain status moves are
+        // MOVE_TARGET_SELECTED — exactly one foe, and the menu hides nothing
+        // extra (battle_controller_player.c:470-472) — while TEETER_DANCE
+        // sweeps. The per-target gates are the ROM's, in this order:
+        //   1. the move's own accuracy roll (the action's `accuracycheck`
+        //      runs before `seteffectprimary` — SING is 55%, HYPNOSIS 60,
+        //      WILL_O_WISP 75, TOXIC 85);
+        //   2. type/ability immunity (CanSleepType/CanPoisonType/CanBurnType/
+        //      CanParalyzeType — `status_immune`, plus powder-vs-Grass);
+        //   3. SAFEGUARD on the *target's side* (both actives are covered:
+        //      `jumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD`, e.g.
+        //      battle_scripts_1.s:296);
+        //   4. a SUBSTITUTE doll (SetMoveEffect,
+        //      battle_script_commands.c:2145).
+        if let MoveEffect::InflictStatus(st) = move_effect(mv) {
+            // Which battlers the move reaches: TEETER_DANCE and friends are
+            // MOVE_TARGET_FOES_AND_ALLY (the ROM loops `gBattlerTarget = 0 ..
+            // gBattlersCount` skipping the user, battle_scripts_1.s:2570-2589),
+            // GROWL-class is MOVE_TARGET_BOTH (both foes), everything else
+            // here is MOVE_TARGET_SELECTED — one pick.
+            use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY};
+            let reach: Vec<(Side, usize)> = if mv.target & TARGET_FOES_AND_ALLY != 0 {
+                self.sweep_targets(action.side, action.slot)
+            } else if mv.target & TARGET_BOTH != 0 {
+                let foe_side = action.side.other();
+                self.alive_foes(action.side)
+                    .into_iter()
+                    .map(|s| (foe_side, s))
+                    .collect()
+            } else {
+                match self.pick_target(action, mv) {
+                    Some(t) => vec![(action.side.other(), t)],
+                    None => Vec::new(),
+                }
+            };
+            if reach.is_empty() {
                 self.messages.push("But nothing happened!".into());
                 return;
-            };
-            let def = self.battler(foe_side, target);
-            // Type immunities: the move's own type chart (THUNDER_WAVE's
-            // ELECTRIC vs GROUND) plus the powder and poison special
-            // rules (Grass shrugs off powder; Steel/Poison can't be
-            // poisoned — battle_util.c CanParalyzeType/CanPoisonType).
-            let type_immune = chart.effectiveness(dex, mv.type_id, &def.mon) == 0;
-            let powder = matches!(
-                action.move_name.as_str(),
-                "SLEEP_POWDER" | "STUN_SPORE" | "POISONPOWDER" | "SPORE"
-            );
-            let is_grass = def
-                .mon
-                .type_ids
-                .iter()
-                .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
-            let poison_block = mv.effect == "EFFECT_POISON"
-                && def.mon.type_ids.iter().any(|&t| {
-                    matches!(
-                        dex.type_name(t),
-                        Some("TYPE_STEEL") | Some("TYPE_POISON")
-                    )
-                });
-            let def_name = def.mon.display_name().to_string();
-            if type_immune || (powder && is_grass) || poison_block {
-                self.messages
-                    .push(format!("It doesn't affect {def_name}..."));
-                return;
             }
-            let foe_name = self.battler(foe_side, target).mon.display_name().to_string();
-            let b = self.battler_mut(foe_side, target);
-            if !matches!(b.status, StatusCondition::None) {
+            for (foe_side, target) in reach {
+                let def_name = self
+                    .battler(foe_side, target)
+                    .mon
+                    .display_name()
+                    .to_string();
+                if !self.battler(foe_side, target).alive() {
+                    continue;
+                }
+                // SAFEGUARD covers the whole target side (both actives).
+                if self.safeguarded(foe_side) {
+                    self.messages
+                        .push(format!("{def_name}'s party is protected by SAFEGUARD!"));
+                    continue;
+                }
+                if self.has_sub(foe_side, target) {
+                    self.messages
+                        .push(format!("{def_name}'s SUBSTITUTE blocked the status!"));
+                    continue;
+                }
+                // The move's own accuracy roll, per target (the ROM re-runs
+                // the whole effect script for each one — TEETER_DANCE's
+                // `accuracycheck` sits inside the loop, :2578).
+                {
+                    let a = self.battler(action.side, action.slot);
+                    let d = self.battler(foe_side, target);
+                    let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
+                    if !move_hits(acc, self.rng.next(100)) {
+                        self.messages
+                            .push(format!("{actor_name}'s attack missed!"));
+                        continue;
+                    }
+                }
+                let (immune, powder_block, statused) = {
+                    let d = self.battler(foe_side, target);
+                    let powder = matches!(
+                        action.move_name.as_str(),
+                        "SLEEP_POWDER" | "STUN_SPORE" | "POISONPOWDER" | "SPORE"
+                    );
+                    let is_grass = d
+                        .mon
+                        .type_ids
+                        .iter()
+                        .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
+                    let immune = firered_data::battle::status_immune(
+                        dex,
+                        d.mon.ability.as_deref(),
+                        &d.mon.type_ids,
+                        st.clone(),
+                    );
+                    // THUNDER_WAVE is the one status move whose own type row
+                    // still gates it (ELECTRIC vs GROUND); CONFUSE_RAY is
+                    // GHOST-vs-NORMAL on the chart yet lands in the ROM.
+                    let chart_zero = mv.move_type == "TYPE_ELECTRIC"
+                        && chart.effectiveness(dex, mv.type_id, &d.mon) == 0;
+                    // Confusion is this engine's volatile counter
+                    // (gBattleMons.status2 & STATUS2_CONFUSION); the other
+                    // statuses live on `status`.
+                    let statused = if matches!(st, StatusCondition::Confusion(_)) {
+                        d.confusion > 0
+                    } else {
+                        !matches!(d.status, StatusCondition::None)
+                    };
+                    (immune || chart_zero, powder && is_grass, statused)
+                };
+                if immune || powder_block {
+                    self.messages
+                        .push(format!("It doesn't affect {def_name}..."));
+                    continue;
+                }
+                if statused {
+                    self.messages
+                        .push(format!("But it failed! {def_name} is already statused!"));
+                    continue;
+                }
+                let st = match st {
+                    // The confusion effect id rolls its 2..5 turns at inflict.
+                    StatusCondition::Confusion(_) => {
+                        StatusCondition::Confusion((2 + self.rng.next(4)) as u8)
+                    }
+                    // A non-damaging sleep move rolls its length here too.
+                    StatusCondition::Sleep(_) => {
+                        StatusCondition::Sleep(self.rng.next(3) as u8 + 1)
+                    }
+                    other => other,
+                };
+                if let StatusCondition::Confusion(turns) = st {
+                    let b = self.battler_mut(foe_side, target);
+                    b.confusion = turns;
+                    self.messages
+                        .push(format!("{def_name} became confused!"));
+                    continue;
+                }
+                let b = self.battler_mut(foe_side, target);
+                b.status = st.clone();
                 self.messages
-                    .push(format!("But it failed! {foe_name} is already statused!"));
-                return;
+                    .push(format!("{def_name} {}", status_verb(&st)));
             }
-            b.status = st.clone();
-            self.messages
-                .push(format!("{foe_name} {}", status_verb(&st)));
             return;
         }
 
@@ -1595,38 +1919,9 @@ impl DoubleBattle {
             return;
         }
 
-        // TEETER_DANCE (MOVE_TARGET_FOES_AND_ALLY): the ROM's loop confuses
-        // every other battler on the field — both foes *and* the ally
-        // (BattleScript_EffectTeeterDance, battle_scripts_1.s:2566-2589).
-        if action.move_name == "TEETER_DANCE" {
-            for (side, slot) in self.sweep_targets(action.side, action.slot) {
-                let turns = (2 + self.rng.next(4)) as u8;
-                let d = self.battler_mut(side, slot);
-                d.confusion = turns;
-                let dname = d.mon.display_name().to_string();
-                self.messages.push(format!("{dname} became confused!"));
-            }
-            return;
-        }
-
-        // Confusion infliction (CONFUSE_RAY / SUPERSONIC / SWEET_KISS):
-        // volatile 2..5 turn confusion.
-        if matches!(
-            action.move_name.as_str(),
-            "CONFUSE_RAY" | "SUPERSONIC" | "SWEET_KISS"
-        ) {
-            let Some(target) = self.pick_target(action, mv) else {
-                self.messages.push("But nothing happened!".into());
-                return;
-            };
-            let turns = (2 + self.rng.next(4)) as u8;
-            let d = self.battler_mut(action.side.other(), target);
-            d.confusion = turns;
-            let dname = d.mon.display_name().to_string();
-            self.messages
-                .push(format!("{dname} became confused!"));
-            return;
-        }
+        // CONFUSE_RAY / SUPERSONIC / SWEET_KISS / TEETER_DANCE all report
+        // EFFECT_CONFUSE / EFFECT_TEETER_DANCE as InflictStatus and are
+        // handled by the status block above, per-target accuracy included.
 
         // Trapping damage moves (WRAP/BIND class): on a hit the target is
         // bound for 2..5 turns (1/16 chip per turn end).
@@ -1651,7 +1946,12 @@ impl DoubleBattle {
             return;
         }
 
-        // Stat-lowering families (EFFECT_<STAT>[_2]_DOWN).
+        // Stat-lowering families (EFFECT_<STAT>[_2]_DOWN). GROWL / LEER /
+        // TAIL_WHIP are MOVE_TARGET_BOTH, so they reach *both* foes — the
+        // doubles grade of those moves (the ROM re-runs the effect script per
+        // target via MOVEEND_NEXT_TARGET). Each hit still passes the side's
+        // MIST and the target's SUBSTITUTE gate (Cmd_statbuffchange,
+        // battle_script_commands.c:6680-6690).
         if let Some(changes) = parse_stat_effects(&mv.effect) {
             if changes.iter().all(|(_, delta)| *delta < 0) {
                 let targets: Vec<usize> =
@@ -1666,7 +1966,7 @@ impl DoubleBattle {
                 }
                 for target in targets {
                     for (kind, delta) in &changes {
-                        self.apply_stage(action.side.other(), target, *kind, *delta);
+                        self.lower_stage(action.side.other(), target, *kind, *delta);
                     }
                 }
                 return;
@@ -1783,6 +2083,68 @@ impl DoubleBattle {
         (0..2).filter(|&s| self.battler(side, s).alive()).count()
     }
 
+    /// Whether this battler carries a SUBSTITUTE doll (STATUS2_SUBSTITUTE +
+    /// a non-zero substituteHP, battle_script_commands.c:1717).
+    fn has_sub(&self, side: Side, slot: usize) -> bool {
+        self.battler(side, slot).sub_hp > 0
+    }
+
+    /// Cmd_healpartystatus (battle_script_commands.c:7995-8100): the whole
+    /// party's status is cleared — both actives on the field and every
+    /// benched member that can still fight.
+    fn heal_party_status(&mut self, side: Side) {
+        for slot in 0..2 {
+            let b = self.battler_mut(side, slot);
+            b.status = StatusCondition::None;
+        }
+        match side {
+            Side::Player => {
+                for mon in self.player_party.iter_mut() {
+                    mon.status = Some(StatusCondition::None);
+                }
+            }
+            Side::Enemy => {
+                for mon in self.enemy_bench.iter_mut() {
+                    mon.status = Some(StatusCondition::None);
+                }
+            }
+        }
+    }
+
+    /// The side's PROTECT-family-free stat drop (Cmd_statbuffchange's
+    /// mistTimer gate, battle_script_commands.c:6680-6690): MIST blocks
+    /// decreases on the shielded side, a SUBSTITUTE doll blocks them on the
+    /// battler itself (SetMoveEffect, :2145).
+    fn lower_stage(
+        &mut self,
+        side: Side,
+        slot: usize,
+        kind: StatKind,
+        delta: i8,
+    ) -> bool {
+        if self.mist[side_index(side)] > 0 {
+            let name = self.battler(side, slot).mon.display_name().to_string();
+            self.messages
+                .push(format!("{name} is protected by MIST!"));
+            return false;
+        }
+        if self.has_sub(side, slot) {
+            let name = self.battler(side, slot).mon.display_name().to_string();
+            self.messages
+                .push(format!("{name}'s SUBSTITUTE blocked the stat drop!"));
+            return false;
+        }
+        self.apply_stage(side, slot, kind, delta);
+        true
+    }
+
+    /// SAFEGUARD covers the whole side (SIDE_STATUS_SAFEGUARD is read with
+    /// GET_BATTLER_SIDE, battle_script_commands.c:2136 and the status
+    /// scripts' `jumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD`).
+    fn safeguarded(&self, side: Side) -> bool {
+        self.safeguard[side_index(side)] > 0
+    }
+
     /// The opposing slot an action resolves against, in the decomp's order
     /// (HandleAction_UseMove, battle_main.c:4026-4115):
     ///
@@ -1884,6 +2246,20 @@ impl DoubleBattle {
         use firered_data::battle::{MoveEffect, move_effect};
         let effect = move_effect(mv);
         let foe_side = def_side;
+        // PROTECT / DETECT (Cmd_attackcanceler, battle_script_commands.c:896-905):
+        // a shield up on *this* battler swallows the move before the accuracy
+        // roll — it protects its bearer only, so a sweep still reaches the
+        // unprotected partner (the ROM re-runs the whole hit script per
+        // target and each one checks its own shield).
+        if self.battler(foe_side, target_slot).protected && mv.protect_affected {
+            let dname = self
+                .battler(foe_side, target_slot)
+                .mon
+                .display_name()
+                .to_string();
+            self.messages.push(format!("{dname} protected itself!"));
+            return false;
+        }
         // Streak-adjusted base power: ROLLOUT doubles per consecutive use
         // (×4 cap), FURY_CUTTER doubles per consecutive use (power cap
         // 255), FLAIL scales with the attacker's remaining HP
@@ -2025,18 +2401,63 @@ impl DoubleBattle {
             a.charge = false;
         }
         // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8).
-        let stage = crit_stage(false, move_high_crit(&mv.effect));
+        let stage = crit_stage(
+            self.battler(action.side, action.slot).focus_energy,
+            move_high_crit(&mv.effect),
+        );
         let crit = crit_rolls(stage, self.rng.next(65536));
         if crit {
             dmg *= 2;
             self.messages.push("A critical hit!".into());
+        }
+        // REFLECT / LIGHT_SCREEN (physical branch pokemon.c:2543-2548,
+        // special :2594-2599) — skipped on a crit, exactly like the ROM's
+        // `gCritMultiplier == 1` guard, and read per hit so a first target
+        // that falls lifts the doubles grade off the second. With two
+        // battlers up on the defending side the shield is worth
+        // `2 * (damage / 3)` instead of `/2`: the double-battle grade.
+        if !crit {
+            let screened = if is_physical_type(mv) {
+                self.reflect[side_index(foe_side)] > 0
+            } else {
+                self.light_screen[side_index(foe_side)] > 0
+            };
+            if screened {
+                dmg = if self.alive_on(foe_side) == 2 {
+                    2 * (dmg / 3)
+                } else {
+                    (dmg / 2).max(1)
+                };
+            }
         }
         if hh {
             dmg = dmg * 15 / 10;
         }
         let dmg = dmg * rollout_mult;
         let dmg = dmg.max(1);
-        let ko;
+        // A SUBSTITUTE doll soaks the entire hit — the doll loses the HP and
+        // the bearer takes nothing, even when the blow exceeds the doll
+        // (Cmd_datahpupdate, battle_script_commands.c:1715-1785).
+        let sub_dmg = {
+            let d = self.battler(foe_side, target_slot);
+            (d.sub_hp, d.sub_hp > 0)
+        };
+        if sub_dmg.1 {
+            let broke = sub_dmg.0 <= dmg as u16;
+            {
+                let d = self.battler_mut(foe_side, target_slot);
+                d.sub_hp = d.sub_hp.saturating_sub(dmg as u16);
+            }
+            self.messages
+                .push(format!("The SUBSTITUTE took damage for {def_name}!"));
+            if broke {
+                self.battler_mut(foe_side, target_slot).sub_hp = 0;
+                self.messages
+                    .push(format!("{def_name}'s SUBSTITUTE faded!"));
+            }
+            return true;
+        }
+        let mut ko;
         let class_phys = is_physical_type(mv);
         {
             let d = self.battler_mut(foe_side, target_slot);
@@ -2052,6 +2473,15 @@ impl DoubleBattle {
                 d.bide_stored = d.bide_stored.saturating_add(dmg as u32);
             }
             ko = d.mon.hp == 0;
+        }
+        // ENDURE (Cmd_setprotectlike's B_MSG_BRACED_ITSELF): the braced
+        // battler keeps 1 HP instead of going down.
+        if ko && self.battler(foe_side, target_slot).endured {
+            let d = self.battler_mut(foe_side, target_slot);
+            d.mon.hp = 1;
+            self.messages
+                .push(format!("{def_name} endured the hit!"));
+            ko = false;
         }
         if eff >= 20 {
             self.messages.push("It's super effective!".into());
@@ -2234,6 +2664,41 @@ impl DoubleBattle {
     /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
     /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
     fn residual(&mut self, dex: &Pokedex) {
+        // Side conditions tick once per turn and announce their expiry — the
+        // field end-turn chain (DoFieldEndTurnEffects,
+        // battle_util.c:505-590) walks REFLECT → LIGHT SCREEN → MIST →
+        // SAFEGUARD and clears the SIDE_STATUS bit on the turn the timer
+        // hits zero (BattleScript_SideStatusWoreOff).
+        for side in 0..2 {
+            let whose = if side == 0 { "Your team" } else { "The foe's team" };
+            if self.reflect[side] > 0 {
+                self.reflect[side] -= 1;
+                if self.reflect[side] == 0 {
+                    self.messages
+                        .push(format!("{whose} REFLECT wore off!"));
+                }
+            }
+            if self.light_screen[side] > 0 {
+                self.light_screen[side] -= 1;
+                if self.light_screen[side] == 0 {
+                    self.messages
+                        .push(format!("{whose} LIGHT SCREEN wore off!"));
+                }
+            }
+            if self.mist[side] > 0 {
+                self.mist[side] -= 1;
+                if self.mist[side] == 0 {
+                    self.messages.push(format!("{whose} MIST wore off!"));
+                }
+            }
+            if self.safeguard[side] > 0 {
+                self.safeguard[side] -= 1;
+                if self.safeguard[side] == 0 {
+                    self.messages
+                        .push(format!("{whose} SAFEGUARD wore off!"));
+                }
+            }
+        }
         // Weather: five turns per use; SANDSTORM/HAIL chip 1/16 max HP off
         // every non-immune battler each turn (battle_script_commands.c
         // Cmd_weatherdamage — the single engine's rule, applied to all four).
@@ -6446,5 +6911,363 @@ mod tests515 {
         assert!(b.enemy[0].confusion > 0 && b.enemy[1].confusion > 0, "both foes dance");
         assert!(b.player[1].confusion > 0, "the ally is caught as well");
         assert_eq!(b.player[0].confusion, 0, "the user is not");
+    }
+}
+
+/// M516 — the doubles status-move batch: PROTECT/DETECT/ENDURE, the two
+/// screens (with their double-battle grade), SAFEGUARD, MIST, HEAL_BELL /
+/// AROMATHERAPY, SUBSTITUTE and the effect-driven status family
+/// (WILL_O_WISP / SING / GLARE / …), plus the effect-id self boosts and
+/// HAZE. Each test fails against the pre-M516 build, where all of these
+/// were no-ops in doubles.
+#[cfg(test)]
+mod tests516 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    /// Player slot 0 acts first and carries the move under test; the foes
+    /// carry `foe_moves`. Set the other slots' movesets with `set_moves`.
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SWORDS_DANCE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", foe_moves, 10),
+                strong("RATTATA", foe_moves, 20),
+            ],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn set_moves(b: &mut DoubleBattle, slot: usize, moves: &[&str]) {
+        b.player[slot].mon.moves = moves.iter().map(|m| (m.to_string(), 20u8)).collect();
+    }
+
+    fn crit(b: &DoubleBattle) -> bool {
+        b.messages.iter().any(|m| m.contains("critical hit"))
+    }
+
+    /// PROTECT shields its bearer only: the foe's SURF (MOVE_TARGET_BOTH)
+    /// sweeps both player slots, and the shielded one comes out untouched
+    /// while the other still eats the wave — the double-battle reading of
+    /// the shield (Cmd_attackcanceler, battle_script_commands.c:896-905).
+    #[test]
+    fn protect_shields_only_its_bearer() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(5, &["SWORDS_DANCE"], &["SURF"]);
+        set_moves(&mut b, 1, &["PROTECT"]);
+        b.choose_action(&d, &c, 0, "SWORDS_DANCE", 0);
+        b.choose_action(&d, &c, 1, "PROTECT", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("protected itself")),
+            "the shield line shows: {:?}",
+            b.messages
+        );
+        assert_eq!(b.player[1].mon.hp, 400, "the shielded partner is untouched");
+        assert!(
+            b.player[0].mon.hp < 400,
+            "the unprotected ally still takes the sweep"
+        );
+    }
+
+    /// The odds decay across consecutive PROTECT-family uses
+    /// (sProtectSuccessRates = 100/50/25/12.5%, battle_script_commands.c:701):
+    /// a second PROTECT in a row lands sometimes and fails sometimes —
+    /// never "always" (the pre-M516 no-op) and never "always works".
+    #[test]
+    fn protect_decays_across_consecutive_uses() {
+        let d = dex();
+        let c = chart();
+        let (mut ok, mut failed) = (0, 0);
+        for seed in 0..24u32 {
+            let mut b = session(seed * 7 + 1, &["PROTECT"], &["SPLASH"]);
+            b.player[0].mon.moves = vec![("PROTECT".to_string(), 20)];
+            b.choose_action(&d, &c, 0, "PROTECT", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            assert!(b.player[0].protected, "the first PROTECT works (seed {seed})");
+            b.phase = DPhase::Choose { slot: 0 };
+            while matches!(b.phase, DPhase::Resolve) {
+                b.page();
+            }
+            b.messages.clear();
+            b.choose_action(&d, &c, 0, "PROTECT", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if b.player[0].protected {
+                ok += 1;
+            } else {
+                failed += 1;
+            }
+        }
+        assert!(ok > 0, "the second PROTECT still lands sometimes");
+        assert!(failed > 0, "…and fails the other half of the time");
+    }
+
+    /// LIGHT_SCREEN softens special hits by the *doubles* grade
+    /// `2 * (damage / 3)` — not the singles `/2` — and leaves physical hits
+    /// alone (physical branch pokemon.c:2543-2548, special :2594-2599, both
+    /// gated on the defending side still having two battlers).
+    #[test]
+    fn light_screen_softens_special_hits_only() {
+        let d = dex();
+        let c = chart();
+        // Special (WATER GUN) and physical (TACKLE) runs, shield up.
+        for special in [true, false] {
+            let foe_move = if special { "WATER_GUN" } else { "TACKLE" };
+            let mut clean = None;
+            for seed in 0..40u32 {
+                let mut b = session(seed * 13 + 3, &["LIGHT_SCREEN"], &[foe_move]);
+                let before = b.player[0].mon.hp;
+                b.choose_action(&d, &c, 0, "LIGHT_SCREEN", 0);
+                b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+                if crit(&b) {
+                    continue;
+                }
+                let hit = (before - b.player[0].mon.hp) as u32;
+                let mv = d.move_(foe_move).unwrap();
+                let (base, _) = calc_damage_ctx(
+                    &d, &c, &b.enemy[0].mon, &b.enemy[0].stages, StatusCondition::None,
+                    &b.player[0].mon, &b.player[0].stages, mv,
+                );
+                let want = if special { 2 * (base as u32 / 3) } else { base as u32 };
+                assert_within_spread(hit, want, foe_move);
+                assert_eq!(b.light_screen[0], 4, "the screen was raised for five turns");
+                clean = Some(hit);
+                break;
+            }
+            assert!(clean.is_some(), "no crit-free {foe_move} in 40 seeds");
+        }
+    }
+
+    /// SAFEGUARD covers the *whole* side: with it up on the player's side
+    /// neither active can be statused
+    /// (`jumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD`,
+    /// battle_scripts_1.s:296), and the block announces itself.
+    #[test]
+    fn safeguard_covers_the_whole_side() {
+        let d = dex();
+        let c = chart();
+        for seed in 0..12u32 {
+            let mut b = session(seed * 11 + 2, &["SPLASH"], &["THUNDER_WAVE"]);
+            set_moves(&mut b, 1, &["SAFEGUARD"]);
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SAFEGUARD", 0);
+            assert!(
+                b.messages.iter().any(|m| m.contains("protected by SAFEGUARD")),
+                "the veil line shows (seed {seed}): {:?}",
+                b.messages
+            );
+            assert!(
+                !matches!(b.player[0].status, StatusCondition::Paralysis)
+                    && !matches!(b.player[1].status, StatusCondition::Paralysis),
+                "no paralysis sneaks through the veil (seed {seed})"
+            );
+        }
+    }
+
+    /// MIST guards both actives against stat drops
+    /// (Cmd_statbuffchange's mistTimer gate,
+    /// battle_script_commands.c:6680-6690): the foes' GROWL (a
+    /// MOVE_TARGET_BOTH move) reaches both player slots and lowers neither.
+    #[test]
+    fn mist_blocks_side_stat_drops() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(4, &["MIST"], &["GROWL"]);
+        set_moves(&mut b, 1, &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "MIST", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].stages.attack, 0, "the user's ATTACK holds");
+        assert_eq!(b.player[1].stages.attack, 0, "so does the ally's");
+        assert!(
+            b.messages.iter().filter(|m| m.contains("protected by MIST")).count() >= 1,
+            "the mist line shows: {:?}",
+            b.messages
+        );
+        assert_eq!(b.mist[0], 4, "MIST lasts five turns");
+    }
+
+    /// SUBSTITUTE: a quarter of max HP buys a doll that soaks the entire hit
+    /// (Cmd_datahpupdate, battle_script_commands.c:1715-1785) — the bearer's
+    /// HP doesn't move until the doll breaks.
+    #[test]
+    fn substitute_soaks_hits_then_breaks() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(6, &["SUBSTITUTE"], &["TACKLE"]);
+        b.choose_action(&d, &c, 0, "SUBSTITUTE", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert_eq!(b.player[0].sub_hp, 100, "a quarter of 400 HP");
+        assert_eq!(b.player[0].mon.hp, 300, "…paid for out of pocket");
+        let mut turns = 0;
+        while b.player[0].sub_hp > 0 && turns < 8 {
+            turns += 1;
+            b.phase = DPhase::Choose { slot: 0 };
+            while matches!(b.phase, DPhase::Resolve) {
+                b.page();
+            }
+            b.choose_action(&d, &c, 0, "SUBSTITUTE", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        }
+        assert!(
+            b.messages.iter().any(|m| m.contains("SUBSTITUTE faded")),
+            "the doll breaks: {:?}",
+            b.messages
+        );
+        assert_eq!(b.player[0].mon.hp, 300, "the bearer took no hits meanwhile");
+    }
+
+    /// Status infliction is now effect-driven: WILL_O_WISP burns (and Fire
+    /// types shrug it off), SING sleeps on its own 55% accuracy roll, both
+    /// missing from the old name-based list.
+    #[test]
+    fn status_family_is_effect_driven() {
+        let d = dex();
+        let c = chart();
+        // WILL_O_WISP lands on a Normal foe.
+        let mut burned = false;
+        for seed in 0..40u32 {
+            let mut b = session(seed * 5 + 1, &["WILL_O_WISP"], &["SPLASH"]);
+            b.choose_action(&d, &c, 0, "WILL_O_WISP", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if matches!(b.enemy[0].status, StatusCondition::Burn)
+                || matches!(b.enemy[1].status, StatusCondition::Burn)
+            {
+                burned = true;
+                assert!(
+                    b.messages.iter().any(|m| m.contains("was burned")),
+                    "the burn line shows: {:?}",
+                    b.messages
+                );
+                break;
+            }
+        }
+        assert!(burned, "WILL_O_WISP burns at least once in 40 seeds");
+        // A Fire-type target is immune.
+        let mut b = session(3, &["WILL_O_WISP"], &["SPLASH"]);
+        let fire = d.type_id("TYPE_FIRE").unwrap();
+        b.enemy[0].mon.type_ids = vec![fire];
+        b.enemy[1].mon.type_ids = vec![fire];
+        b.choose_action(&d, &c, 0, "WILL_O_WISP", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert!(matches!(b.enemy[0].status, StatusCondition::None)
+            && matches!(b.enemy[1].status, StatusCondition::None), "Fire is immune");
+        assert!(b.messages.iter().any(|m| m.contains("doesn't affect")));
+    }
+
+    /// SING carries its own 55% accuracy in the status path (the action's
+    /// `accuracycheck` runs before `seteffectprimary`): across seeds it both
+    /// puts a foe to sleep and misses.
+    #[test]
+    fn sing_rolls_its_own_accuracy() {
+        let d = dex();
+        let c = chart();
+        let (mut slept, mut missed) = (0, 0);
+        for seed in 0..20u32 {
+            let mut b = session(seed * 23 + 5, &["SING"], &["SPLASH"]);
+            b.choose_action(&d, &c, 0, "SING", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if matches!(b.enemy[0].status, StatusCondition::Sleep(_))
+                || matches!(b.enemy[1].status, StatusCondition::Sleep(_))
+            {
+                slept += 1;
+            }
+            if b.messages.iter().any(|m| m.contains("attack missed")) {
+                missed += 1;
+            }
+        }
+        assert!(slept > 0, "SING connects sometimes ({slept}/20)");
+        assert!(missed > 0, "and misses sometimes ({missed}/20)");
+    }
+
+    /// HAZE (Cmd_normalisebuffs) wipes every battler's stat stages — all
+    /// four of them, the user's side included.
+    #[test]
+    fn haze_clears_the_whole_field() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(8, &["HAZE"], &["SPLASH"]);
+        for slot in 0..2 {
+            b.player[slot].stages.attack = 3;
+            b.enemy[slot].stages.defense = -2;
+        }
+        set_moves(&mut b, 1, &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "HAZE", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        for slot in 0..2 {
+            assert_eq!(b.player[slot].stages.attack, 0, "player {slot} reset");
+            assert_eq!(b.enemy[slot].stages.defense, 0, "foe {slot} reset");
+        }
+    }
+
+    /// HEAL_BELL (Cmd_healpartystatus, battle_script_commands.c:7995-8100)
+    /// clears the status of both actives *and* the bench.
+    #[test]
+    fn heal_bell_cures_the_whole_side() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(9, &["HEAL_BELL"], &["SPLASH"]);
+        b.player_party
+            .push(Mon::new(&d, "PIDGEY", 20, &["TACKLE"]));
+        b.player[0].status = StatusCondition::Poison;
+        b.player[1].status = StatusCondition::Burn;
+        b.player_party[2].status = Some(StatusCondition::Poison);
+        b.choose_action(&d, &c, 0, "HEAL_BELL", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert!(matches!(b.player[0].status, StatusCondition::None), "user cured");
+        assert!(matches!(b.player[1].status, StatusCondition::None), "ally cured");
+        assert!(
+            matches!(b.player_party[2].status, Some(StatusCondition::None)),
+            "the bench is cured too"
+        );
+        assert!(b.messages.iter().any(|m| m.contains("A bell chimed")));
+    }
+
+    /// The effect-id self boosts: DEFENSE_CURL (EFFECT_DEFENSE_CURL →
+    /// StatStage) and COSMIC_POWER (EFFECT_COSMIC_POWER → MultiBoost) used
+    /// to fall through the name-based stat parser and do nothing.
+    #[test]
+    fn effect_id_self_boosts_apply() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(2, &["DEFENSE_CURL"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "DEFENSE_CURL", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert_eq!(b.player[0].stages.defense, 1, "DEFENSE_CURL raises DEFENSE");
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.player[0].mon.moves = vec![("COSMIC_POWER".to_string(), 20)];
+        b.choose_action(&d, &c, 0, "COSMIC_POWER", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert_eq!(b.player[0].stages.defense, 2, "COSMIC_POWER stacks on DEFENSE");
+        assert_eq!(b.player[0].stages.sp_def, 1, "…and lifts SP. DEF");
     }
 }

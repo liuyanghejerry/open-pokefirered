@@ -3,13 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M515：双打第一刀 —— 目标选择 / 扩散伤害 / 仇恨规则）**：
-450 个里程碑小节、515 轮迭代；本机测试 837 全绿（app 650 + data 187；开
-`--features audio` 时 app 655），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M516：双打状态招 —— 护盾 / 屏幕 / 守护 / 替身 / 异常族）**：
+451 个里程碑小节、516 轮迭代；本机测试 848 全绿（app 661 + data 187；开
+`--features audio` 时 app 666），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
+最近一轮（M516）啃 M515 清单里最大的一块——**双打里空转的状态招**。先把口径量成可
+复核的数字：`power == 0` 的 138 个状态招里 **68 个空转**（占训练家状态招槽的 27%），
+再按使用频率挑 7 组做掉：**PROTECT/DETECT/ENDURE**（连开递减 100/50/25/12.5%、
+本回合末位必失败、**护盾只护自己**——横扫照样打到没开盾的那只）、
+**REFLECT/LIGHT_SCREEN**（整侧 5 回合，伤害档是**双打的 `2 * (damage / 3)`**、
+会心不吃）、**SAFEGUARD/MIST**（整侧挡异常 / 挡能力下降，双打里盟友一起受益）、
+**HEAL_BELL/AROMATHERAPY**（双打比单打多治一个在场者 + 全体后备）、
+**SUBSTITUTE**（1/4 HP 买娃娃，整击记在它身上、异常与降能力也挡）、
+**异常族改成按效果分派**（SING / LOVELY_KISS / GRASS_WHISTLE / GLARE / WILL_O_WISP /
+POISON_GAS / SPORE / CONFUSE 系 / TEETER_DANCE 全部接上，并补上**状态招自己的命中
+判定**与逐目标重掷），另搭车 **效果 id 自强化**（DEFENSE_CURL / COSMIC_POWER /
+FOCUS_ENERGY）、**HAZE**、**SOFT_BOILED / MILK_DRINK**。空转从 68/138 降到
+**48/138**（训练家状态招槽 161/580 → 75/580）。11 个新测试逐个能证伪旧行为
+（把 7 组逐一还原成 M516 前的空转：**11 FAILED / 0 passed**）。详见
+`docs/regression-m516/notes.md`。
+
+上一轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
 `HandleAction_UseMove` 的目标段、扩散招循环与 `CalculateBaseDamage` 逐条读完，与
 `double_battle.rs` 对照出一份差距清单（`docs/regression-m515/notes.md`），然后落地
 六条：**`MOVE_TARGET_BOTH` 的 `/2`**（守方两只都活着时，且逐目标现读——第一只倒下后
@@ -10099,3 +10115,74 @@ M513 的差距清单留了三条：①分数模型是本仓库的伤害启发式
       （两个都能复用单打已有的状态机，只需按双打分派接上目标），或补 Pressure 的
       逐目标 PP 与 COUNTER/MIRROR_COAT 的双打目标；也可以掉头把双打画面（§4 的工作单）
       做掉，或回到 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百一十六轮：双打状态招）
+
+M515 的差距清单把"状态类招式在双打里空转"列为剩下最大的一块。本轮先把它量成可复核
+的数字，再按使用频率挑一批做掉。逐条 decomp 行号、测试映射与剩余清单见
+`firered/docs/regression-m516/notes.md`。
+
+- **量化**：`power == 0` 的 138 个状态招里，M516 前有 **68 个**在双打不产生任何效果
+  （判据：招式名/效果名、`EFFECT_<STAT>_UP|DOWN` 家族、或 `move_effect()` 映射出的
+  `MoveEffect` 变体是否被双打引擎 match）；按 742 个训练家的显式 moveset 加权，
+  580 个状态招槽里有 **161 个（27%）**落在这 68 个招上。M515 notes 里沿用的"约 104 招"
+  是更早更宽的口径，两个数字都留档。
+- **① PROTECT / DETECT / ENDURE**（`battle_script_commands.c:6220-6253`、`:701`）：
+  连开递减 100/50/25/12.5%、其它招重置连击数、**本回合最后一个行动者必定失败**
+  （`gCurrentTurnActionNumber == gBattlersCount - 1`）、回合末清标志
+  （`TurnValuesCleanUp(TRUE)`，`battle_main.c:3630-3633`）。**双打专属核对**：格挡点写在
+  逐目标的 `strike` 里，护盾只护自己——SURF/EARTHQUAKE 这类横扫照样打到没开盾的那只
+  （原作对每个目标重跑整段命中脚本，各查各的 `gProtectStructs`）。ENDURE 致命一击留 1 HP。
+- **② REFLECT / LIGHT_SCREEN**（`Cmd_setreflect` `:6415-6433`、`Cmd_setlightscreen`
+  `:7084-7101`）：**整侧** 5 回合、重复使用失败、双打且有两只在场时播报团队版文案；
+  伤害档取 **双打 `2 * (damage / 3)`**（物理 `pokemon.c:2543-2548`、特殊 `:2594-2599`，
+  条件也是守方还有两只）、单打才是 `/2`，**会心不吃屏幕**（`gCritMultiplier == 1`）。
+  到期在回合末逐侧倒数并播报（`DoFieldEndTurnEffects`，`battle_util.c:505-547`）。
+- **③ SAFEGUARD / MIST**（`:8266-8283`、`:7367-7383`）：整侧 5 回合；前者在异常施加
+  处按**目标所在侧**判定（`jumpifsideaffecting … SIDE_STATUS_SAFEGUARD`，
+  `data/battle_scripts_1.s:296`），后者照 `Cmd_statbuffchange` 的 mistTimer 门
+  （`:6680-6690`）**只挡下降**——双打里两个在场都受保护，对手的 GROWL（BOTH 招）
+  打到两只都无效。
+- **④ HEAL_BELL / AROMATHERAPY**（`Cmd_healpartystatus`，`:7995-8100`）：两个在场 +
+  全体后备一起清状态（双打比单打多治一只，这是本轮特意核对的点）。
+- **⑤ SUBSTITUTE**（`Cmd_setsubstitute` `:7442-7467` + `Cmd_datahpupdate`
+  `:1715-1785`）：花 1/4 最大 HP（至少 1），HP 不足或已有替身则失败；**整击都记在
+  替身上，超出部分不会溢出到本体**，归零即 faded；异常（`:2145`）与能力下降也被它挡下。
+- **⑥ 异常族改成按效果分派**（原先按招式名白名单）：SING / LOVELY_KISS /
+  GRASS_WHISTLE / GLARE / WILL_O_WISP / POISON_GAS / SPORE / CONFUSE_RAY /
+  SUPERSONIC / SWEET_KISS / TEETER_DANCE 全部接上，并顺带对齐三条原作规则：
+  **状态招自己的命中判定**（`accuracycheck` 在 `seteffectprimary` 之前，SING 55%、
+  鬼火 75%；**逐目标重掷**——TEETER_DANCE 的 accuracycheck 写在循环里）、
+  **打击范围按目标类别**（`FOES_AND_ALLY` 走 battler-id 全场横扫、`BOTH` 打两只）、
+  **免疫表用 `status_immune`** 再叠粉末对草系与 THUNDER_WAVE 的电系属性行
+  （CONFUSE_RAY 是幽灵属性、对普通系在属性表上是 0 倍但仍命中——这条是测量时踩到的坑）。
+- **⑦ 搭车**：效果 id 自强化（`MoveEffect::StatStage` / `MultiBoost` / `FocusEnergy`，
+  DEFENSE_CURL / COSMIC_POWER / FOCUS_ENERGY）、HAZE（全场能力等级清零，
+  `Cmd_normalisebuffs`）、SOFT_BOILED / MILK_DRINK（HealHalf，`Cmd_tryhealhalfhealth`）。
+- **测试**：`double_battle.rs` 新增 `mod tests516` 的 **11 个**，每个都钉一条双打专属
+  读数（横扫不会被单点护盾整体挡下、屏幕是 2/3 档且只对物理/特殊之一生效、守护与迷雾
+  覆盖整侧、替身吃满整击不溢出、状态招会 miss、HEAL_BELL 连后备一起治）。
+  **证伪实验**：把 7 组逐一还原成 M516 前的行为 → `double_battle::tests516`
+  **11 FAILED / 0 passed**；恢复后 11 全绿。
+- **回归**：app **661 全绿**（基线 650 + 11）、data **187 全绿**、`--features audio`
+  **666 全绿**；内容回归 **13/13**；visual oracle **十八场景全 pass**、校准 3/3
+  （17 个场景 0px、`summary_flip` 仍 26px）。本轮给状态招加了命中判定，会移动双打路径的
+  RNG 流，但四个 oracle 场景都停在行动菜单之前，**没有漂移**。
+
+- [x] **848 测试全绿**（app 661 + data 187；开 `--features audio` 时 app 666），
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m516/notes.md`（量化口径 + 7 组逐条 decomp 行号 + 11 个
+      测试映射 + 证伪实验）。
+- [ ] 未做：**双打仍空转 48 个状态招**（训练家状态招槽的 12%）——MUD_SPORT/WATER_SPORT
+      （10 槽，5 回合场地减半）、ROAR/WHIRLWIND（10 槽，双打换人目标）、
+      SPIKES（4 槽，`OPPONENTS_FIELD`）、MOONLIGHT/MORNING_SUN/SYNTHESIS（7 槽，
+      `WeatherHeal` 映射已在）、WISH/INGRAIN/PSYCH_UP/FORESIGHT/ODOR_SLEUTH/YAWN/
+      GRUDGE/ROLE_PLAY/BATON_PASS 等；**TOXIC 仍是普通中毒**（`StatusCondition` 没有
+      剧毒变体，要动数据层与单打引擎）；**三代"电系不能麻痹"（CanParalyzeType）**没进
+      `status_immune`；Safeguard 挡混乱、SHIELD_DUST 挡附带效果等次级门未逐条实现；
+      **特性只有 LEVITATE/INTIMIDATE/LIGHTNING_ROD 三个**；Pressure 的逐目标 PP、
+      COUNTER/MIRROR_COAT 的双打目标；**双打画面仍是黑底文字屏**。
+- [] 下一刀：继续双打状态招的第二批——先做 **LEECH_SEED + WISH + INGRAIN + YAWN**
+      （都是"回合末/下场时结算"的一族，共用一套 per-battler 计时），或
+      **MUD_SPORT/WATER_SPORT + SPIKES**（场地/入场效果），或回头做**双打画面**
+      （§4 的工作单），或掉头去推进 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
