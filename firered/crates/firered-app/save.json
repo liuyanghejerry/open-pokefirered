@@ -117,8 +117,10 @@
     "pika_intro_seen",
     "starter_chosen"
   ],
+  "vars": [],
   "repel_steps": 0,
   "running_shoes": false,
+  "start_menu_opened": true,
   "flash_active": false,
   "text_speed": 1,
   "battle_anim": true,

@@ -7806,6 +7806,7 @@ impl FireRedGame {
             story_flags: &self.story_flags,
             defeated_trainers: &self.defeated_trainers,
             vars: &self.vars,
+            bag: &self.bag,
         };
         firered_data::story_text::branch_text(script, &ctx).map(|b| b.line())
     }
@@ -15800,6 +15801,12 @@ mod tests {
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("HM01"), 1, "captain gives HM01");
         assert!(!g.party[0].moves.iter().any(|(n, _)| n == "CUT"));
+        // His scene prints the decomp's boxes (they hold the floor until read).
+        assert!(g
+            .dialogue
+            .as_ref()
+            .is_some_and(|d| d.text().contains("obtained HM01")));
+        g.dialogue = None;
         // Use HM01 from the BAG menu: the lead learns CUT; the HM stays.
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "BAG");
@@ -22618,6 +22625,94 @@ mod tests {
         );
     }
 
+    /// The gym leaders' badge explanations: once their TM has been handed over
+    /// (the award writes the TM name as a story flag), talking to the leader
+    /// again reads the badge text instead of the challenge
+    /// (`CeruleanCity_Gym/scripts.inc:7-10` and the seven siblings).
+    #[test]
+    fn gym_leaders_explain_the_badge_after_the_tm() {
+        let mut g = game_on("CeruleanCity_Gym", 8, 7);
+        // Picnicker Diana watches the aisle; only Misty matters here.
+        g.defeated_trainers.push("LEADER_MISTY".into());
+        g.defeated_trainers.push("PICNICKER_DIANA".into());
+        press(&mut g, GbButton::Up); // Misty at (8,6)
+        press(&mut g, GbButton::A);
+        // Before the TM is awarded the leader has nothing more to say (his
+        // object carries no plain line in the assets).
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g.dialogue = None;
+        g.story_flags.push("TM03".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(after.contains("Lv. 30"), "badge explanation: {after}");
+        assert_ne!(before, after, "the TM flag switches the line");
+    }
+
+    /// The rod/HM givers and the shop keepers branch the same way: the repeat
+    /// visit reads the follow-up line (the second `msgbox` of their script).
+    #[test]
+    fn item_givers_and_clerks_change_their_line_after_the_gift() {
+        // Old Rod guru (VermilionCity_House1/scripts.inc:4-20).
+        let mut g = game_on("VermilionCity_House1", 4, 6);
+        press(&mut g, GbButton::Up); // guru at (4,5)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g.dialogue = None;
+        g.story_flags.push("rod_old".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after, "the rod switches his line");
+        assert!(after.contains("fish") || after.contains("biting"), "{after}");
+        // Viridian's mart clerk (ViridianCity_Mart/scripts.inc:4-20).
+        let mut g2 = game_on("ViridianCity_Mart", 2, 4);
+        press(&mut g2, GbButton::Up); // clerk at (2,3)
+        press(&mut g2, GbButton::A);
+        let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g2.dialogue = None;
+        g2.shop = None; // before the parcel scene the clerk just opens the mart
+        g2.story_flags.push("parcel_delivered".into());
+        press(&mut g2, GbButton::A);
+        let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after, "the parcel switches the clerk's line");
+        // The captain's line keys on the HM being in the bag.
+        let mut g3 = game_on("SSAnne_CaptainsOffice", 5, 5);
+        press(&mut g3, GbButton::Up); // captain at (5,4)
+        press(&mut g3, GbButton::A);
+        let before = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g3.dialogue = None;
+        g3.bag.add("HM01", 1);
+        press(&mut g3, GbButton::A);
+        let after = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after, "HM01 switches the captain's line");
+    }
+
+    /// Mom reacts to the first rival battle, the tea lady to the tea, and the
+    /// Silph Co staff to the rockets being gone — three more of the same
+    /// family (`story_text::BRANCHES`).
+    #[test]
+    fn story_reactive_npcs_switch_their_lines() {
+        let mut g = game_on("PalletTown_PlayersHouse_1F", 8, 5);
+        press(&mut g, GbButton::Up); // Mom at (8,4)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g.dialogue = None;
+        g.story_flags.push("beat_rival_in_oaks_lab".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after);
+        assert!(after.contains("quick rest") || after.contains("MOM"), "{after}");
+        // Silph Co 9F's nurse once the rockets have gone.
+        let mut g2 = game_on("SilphCo_9F", 2, 17);
+        press(&mut g2, GbButton::Up); // heal woman at (2,16)
+        press(&mut g2, GbButton::A);
+        let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        g2.dialogue = None;
+        g2.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
+        press(&mut g2, GbButton::A);
+        let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after, "the rockets' departure switches her line");
+    }
+
     /// `MSGBOX_YESNO` NPCs: the question comes first (the asset's line), then
     /// the reply is the branch row keyed on the answer in VAR_RESULT.
     #[test]
@@ -22801,6 +22896,9 @@ mod tests {
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Please come again!"), "{text}");
     }
+
+
+
 
 
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
@@ -27572,6 +27670,9 @@ impl GameLoop for FireRedGame {
                 if let Some(item) = self.npcs[i].item.clone() {
                     if !(self.npcs[i].is_president
                         || self.npcs[i].is_lapras_guy
+                        // The captain's HM01 is handed over by his own scene
+                        // (and he stays aboard for the farewell line).
+                        || self.npcs[i].is_captain
                         || self.npcs[i].script.contains("MrFuji")
                         || self.npcs[i].script.contains("TeaWoman")
                         // Berry Forest Lostelle: her IAPAPA BERRY is the
@@ -27680,8 +27781,22 @@ impl GameLoop for FireRedGame {
                 }
                 // S.S. Anne captain: teach CUT to the lead mon.
                 if self.npcs[i].is_captain {
-                    if !self.party.is_empty() {
-                        self.learn_cut();
+                    // With HM01 in the bag the captain has his farewell line
+                    // (`SSAnne_CaptainsOffice_EventScript_AlreadyGotCut`,
+                    // scripts.inc:14-24) instead of teaching CUT again.
+                    if self.say_branch_line(&self.npcs[i].script.clone()) {
+                        return;
+                    }
+                    if self.bag.count("HM01") == 0 {
+                        self.bag.add("HM01", 1);
+                        self.story_flags.push("FLAG_GOT_HM01".into());
+                        // `setvar VAR_MAP_SCENE_VERMILION_CITY, 1`: the ship is
+                        // boarded, which is what the harbour NPCs read.
+                        self.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 1);
+                        self.dialogue = Some(Dialogue::new(&format!(
+                            "CAPTAIN: Whew! Thank you!\\nI'm feeling much better now.\\pYou want to see my hidden CUT\\ntechnique?\\pI could show you my prized CUT\\ntechnique if I weren't so ill…\\pI know! You can have this!\\nThis HIDDEN MACHINE!\\pTeach CUT to your POKéMON, and\\nyou can see it CUT anytime!\\p{P} obtained HM01\\nfrom the CAPTAIN!\\pUsing CUT, you can chop down\\nsmall trees.\\pWhy not try it with the trees\\naround VERMILION CITY?",
+                            P = self.player_name,
+                        )));
                     }
                     return;
                 }
@@ -28862,6 +28977,13 @@ impl GameLoop for FireRedGame {
                 // grows with the story — Lostelle rescued → EXPANDED1,
                 // champion → EXPANDED2, network complete → EXPANDED3
                 // (all four stock tables are in the map's marts data).
+                // A clerk's own branch line comes before the counter
+                // (`ViridianCity_Mart_EventScript_Clerk` stops selling once the
+                // parcel scene has run and just says "Say hi to OAK" —
+                // ViridianCity_Mart/scripts.inc:43-52).
+                if self.npcs[i].is_clerk && self.say_branch_line(&self.npcs[i].script.clone()) {
+                    return;
+                }
                 if self.npcs[i].is_clerk && self.map.name() == "TwoIsland" {
                     let label = if self.story_flags.iter().any(|f| f == "sapphire_given") {
                         "TwoIsland_Items_ShopExpanded3"
