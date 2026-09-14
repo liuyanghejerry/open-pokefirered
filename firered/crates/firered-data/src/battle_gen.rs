@@ -1047,6 +1047,8 @@ pub const ENEMY_MON_SHADOW: &[u8] = include_bytes!("../../../assets/battle_inter
 pub const HEALTHBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/palette.bin");
 pub const HEALTHBOX_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_opponent.bin");
 pub const HEALTHBOX_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_player.bin");
+pub const HEALTHBOX_DOUBLES_PLAYER: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_doubles_player.bin");
+pub const HEALTHBOX_DOUBLES_OPPONENT: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_doubles_opponent.bin");
 pub const HEALTHBOX_SAFARI: &[u8] = include_bytes!("../../../assets/battle_interface/healthbox_safari.bin");
 pub const PARTY_SUMMARY_BAR: &[u8] = include_bytes!("../../../assets/battle_interface/party_summary_bar.bin");
 
