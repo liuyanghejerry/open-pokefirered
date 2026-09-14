@@ -153,6 +153,13 @@ pub struct DoubleBattler {
     /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
     /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
     pub seeded: bool,
+    /// TOXIC's stage (`STATUS1_TOXIC_COUNTER`, ENDTURN_BAD_POISON
+    /// battle_util.c:817-828): 0 = ordinary poison, n = `maxHP * n / 16` at
+    /// the turn's end, +1 each turn, capped at 15. A switch-in builds a fresh
+    /// battler, so the counter resets with it — exactly what the ROM's
+    /// switch-out clear does (`&= ~(STATUS1_PSN_ANY | STATUS1_TOXIC_COUNTER)`,
+    /// battle_util.c:2736/2879).
+    pub toxic: u8,
     /// TRUANT's odd/even counter (`gDisableStructs.truantCounter`,
     /// battle_script_commands.c:5002-5005 sets it on switch-in and
     /// battle_util.c:1868-1870 toggles it each turn): 1 = this turn is spent
@@ -215,6 +222,7 @@ impl DoubleBattler {
             leech_target: None,
             seeded: false,
             foresight: false,
+            toxic: 0,
             truant_slack: false,
             yawn: 0,
             flash_fire: false,
@@ -2436,6 +2444,10 @@ impl DoubleBattle {
                 }
                 let b = self.battler_mut(foe_side, target);
                 b.status = st.clone();
+                if mv.effect == "EFFECT_TOXIC" {
+                    // TOXIC plants stage 1; the chip grows every turn end.
+                    b.toxic = 1;
+                }
                 self.messages
                     .push(format!("{def_name} {}", status_verb(&st)));
                 if st.clone() != StatusCondition::Confusion(0) {
@@ -2851,6 +2863,7 @@ impl DoubleBattle {
         for slot in 0..2 {
             let b = self.battler_mut(side, slot);
             b.status = StatusCondition::None;
+            b.toxic = 0;
         }
         match side {
             Side::Player => {
@@ -3346,6 +3359,43 @@ impl DoubleBattle {
                 ) / 100
             };
             (dmg0, eff, acc, a.helping_hand, a.mon.display_name().to_string(), d.mon.display_name().to_string())
+        };
+        // FORESIGHT's type half (the `TYPE_FORESIGHT` marker row of
+        // sTypeEffectiveness, battle_main.c:422, breaks the table look-up at
+        // battle_script_commands.c:1305-1313 *before* the NORMAL→GHOST and
+        // FIGHTING→GHOST rows): a marked Ghost can be hit by those two types.
+        let eff = if eff == 0
+            && self.battler(foe_side, target_slot).foresight
+            && matches!(mv.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
+            && {
+                let ghost = dex.type_id("TYPE_GHOST");
+                self.battler(foe_side, target_slot)
+                    .mon
+                    .type_ids
+                    .iter()
+                    .any(|t| Some(*t) == ghost)
+            }
+        {
+            let mut bare = self.battler(foe_side, target_slot).mon.clone();
+            let ghost = dex.type_id("TYPE_GHOST");
+            bare.type_ids.retain(|t| Some(*t) != ghost);
+            let (dmg_bare, eff_bare) = calc_damage_ctx(
+                dex,
+                chart,
+                &{
+                    let a = self.battler(action.side, action.slot);
+                    crate::battle::badge_boosted(&a.mon, action.side == Side::Player, self.badges)
+                },
+                &self.battler(action.side, action.slot).stages,
+                self.battler(action.side, action.slot).status.clone(),
+                &bare,
+                &self.battler(foe_side, target_slot).stages,
+                &mv_use,
+            );
+            let _ = dmg_bare;
+            eff_bare
+        } else {
+            eff
         };
         if eff == 0 {
             self.messages.push(format!("It doesn't affect {def_name}..."));
@@ -3896,6 +3946,7 @@ impl DoubleBattle {
                 && self.rng.next(3) == 0
             {
                 b.status = StatusCondition::None;
+                b.toxic = 0;
                 self.messages.push(format!(
                     "{} shed its skin!",
                     b.mon.display_name()
@@ -3923,7 +3974,20 @@ impl DoubleBattle {
                         .push(format!("{} fell asleep!", b.mon.display_name()));
                 }
             }
-            if matches!(b.status, StatusCondition::Poison | StatusCondition::Burn) {
+            if matches!(b.status, StatusCondition::Poison) {
+                // BAD_POISON (battle_util.c:817-828): `maxHP/16 * stage`,
+                // stage stepping up each turn to 15.
+                let chip = if b.toxic > 0 {
+                    let stage = b.toxic.min(15) as u32;
+                    if (b.toxic as u32) < 15 {
+                        b.toxic += 1;
+                    }
+                    ((b.mon.max_hp as u32 / 16).max(1) * stage) as u16
+                } else {
+                    (b.mon.max_hp / 8).max(1)
+                };
+                b.mon.hp = b.mon.hp.saturating_sub(chip);
+            } else if matches!(b.status, StatusCondition::Burn) {
                 let chip = (b.mon.max_hp / 8).max(1);
                 b.mon.hp = b.mon.hp.saturating_sub(chip);
             }
@@ -9675,5 +9739,181 @@ mod tests527 {
             b.messages
         );
         assert!(b.player[0].mon.hp > before, "the striker got some back");
+    }
+}
+
+/// M527 — FORESIGHT's type half and TOXIC's growing counter.
+#[cfg(test)]
+mod tests527b {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn pass(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart, mv: &str) {
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.messages.clear();
+        b.player[0].mon.moves = vec![(mv.to_string(), 20)];
+        b.player[1].mon.moves = vec![("SPLASH".to_string(), 20)];
+        b.choose_action(d, c, 0, mv, 0);
+        b.choose_action(d, c, 1, "SPLASH", 0);
+    }
+
+    /// FORESIGHT lets Normal moves hit a Ghost: without the mark SCRATCH
+    /// bounces off, with it the damage lands (the `TYPE_FORESIGHT` marker row
+    /// cuts the table before NORMAL→GHOST, battle_main.c:422 +
+    /// battle_script_commands.c:1305-1313).
+    #[test]
+    fn foresight_lets_normal_moves_hit_ghosts() {
+        let d = dex();
+        let c = chart();
+        let ghost = d.type_id("TYPE_GHOST").unwrap();
+        let mut plain = session(1, &["SCRATCH"], &["SPLASH"]);
+        for e in plain.enemy.iter_mut() {
+            e.mon.type_ids = vec![ghost];
+        }
+        let before = [plain.enemy[0].mon.hp, plain.enemy[1].mon.hp];
+        plain.choose_action(&d, &c, 0, "SCRATCH", 0);
+        plain.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            plain.messages.iter().any(|m| m.contains("doesn't affect")),
+            "with no mark the scratch bounces: {:?}",
+            plain.messages
+        );
+        assert_eq!(
+            [plain.enemy[0].mon.hp, plain.enemy[1].mon.hp],
+            before,
+            "and no damage lands"
+        );
+        let mut marked = session(1, &["SCRATCH"], &["SPLASH"]);
+        for e in marked.enemy.iter_mut() {
+            e.mon.type_ids = vec![ghost];
+            e.foresight = true;
+        }
+        let before = [marked.enemy[0].mon.hp, marked.enemy[1].mon.hp];
+        marked.choose_action(&d, &c, 0, "SCRATCH", 0);
+        marked.choose_action(&d, &c, 1, "SPLASH", 0);
+        let hit = (before[0] - marked.enemy[0].mon.hp) as u32
+            + (before[1] - marked.enemy[1].mon.hp) as u32;
+        assert!(hit > 0, "the marked ghost takes the hit: {:?}", marked.messages);
+        // Fighting behaves the same way; a Fire move against a Ghost is
+        // already neutral, so the mark must not change it.
+        let mut fire = session(1, &["EMBER"], &["SPLASH"]);
+        for e in fire.enemy.iter_mut() {
+            e.mon.type_ids = vec![ghost];
+        }
+        let before = [fire.enemy[0].mon.hp, fire.enemy[1].mon.hp];
+        fire.choose_action(&d, &c, 0, "EMBER", 0);
+        fire.choose_action(&d, &c, 1, "SPLASH", 0);
+        let hit = (before[0] - fire.enemy[0].mon.hp) as u32
+            + (before[1] - fire.enemy[1].mon.hp) as u32;
+        assert!(hit > 0, "fire was never blocked by Ghost");
+    }
+
+    /// TOXIC climbs: 1/16 on the turn it lands, 2/16 after one turn end,
+    /// 3/16 after two (battle_util.c:817-828), and a switch-in resets it.
+    #[test]
+    fn toxic_damage_climbs_and_resets_on_switch() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(2, &["SPLASH"], &["SPLASH"]);
+        b.player[0].status = StatusCondition::Poison;
+        b.player[0].toxic = 1;
+        let mut chips = Vec::new();
+        for _ in 0..3 {
+            let before = b.player[0].mon.hp;
+            pass(&mut b, &d, &c, "SPLASH");
+            chips.push(before as u32 - b.player[0].mon.hp as u32);
+        }
+        assert_eq!(chips, vec![25, 50, 75], "1/16, 2/16, 3/16 of 400");
+        // Ordinary poison keeps the flat 1/8.
+        let mut plain = session(2, &["SPLASH"], &["SPLASH"]);
+        plain.player[0].status = StatusCondition::Poison;
+        let before = plain.player[0].mon.hp;
+        pass(&mut plain, &d, &c, "SPLASH");
+        assert_eq!(before as u32 - plain.player[0].mon.hp as u32, 50, "plain poison is 1/8");
+        // A switch-in rebuilds the battler, so the stage goes back to zero.
+        let mut switched = session(2, &["SPLASH"], &["SPLASH"]);
+        switched.player[0].status = StatusCondition::Poison;
+        switched.player[0].toxic = 5;
+        switched.player[0].mon.hp = 0;
+        switched.player_party.push(strong("PIDGEY", &["SPLASH"], 50));
+        pass(&mut switched, &d, &c, "SPLASH");
+        assert_eq!(switched.player[0].toxic, 0, "the stage reset with the switch");
+    }
+
+    /// SYNCHRONIZE downgrades the toxic it bounces (`synchronizeMoveEffect ==
+    /// MOVE_EFFECT_TOXIC → MOVE_EFFECT_POISON`, battle_util.c:2191/2207).
+    #[test]
+    fn synchronize_downgrades_toxic() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SPLASH"], &["TOXIC"]);
+        for p in b.player.iter_mut() {
+            p.mon.ability = Some("SYNCHRONIZE".to_string());
+        }
+        for _ in 0..20 {
+            b.phase = DPhase::Choose { slot: 0 };
+            while matches!(b.phase, DPhase::Resolve) {
+                b.page();
+            }
+            b.messages.clear();
+            b.player[0].status = StatusCondition::None;
+            b.player[0].toxic = 0;
+            b.player[1].status = StatusCondition::None;
+            b.player[1].toxic = 0;
+            for e in b.enemy.iter_mut() {
+                e.status = StatusCondition::None;
+                e.toxic = 0;
+            }
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            if b.player.iter().any(|p| matches!(p.status, StatusCondition::Poison)) {
+                break;
+            }
+        }
+        assert!(
+            b.messages.iter().any(|m| m.contains("SYNCHRONIZE")),
+            "the reflect fired: {:?}",
+            b.messages
+        );
+        let source_toxic = b.enemy.iter().map(|e| e.toxic).max().unwrap_or(0);
+        assert_eq!(source_toxic, 0, "the bounced poison is the plain kind");
     }
 }
