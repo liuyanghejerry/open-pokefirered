@@ -283,12 +283,12 @@ pub fn clefairy_pose(anim: Clefairy, frame: u32) -> (dx, dy, flat);  // :1932-19
 |---|---|
 | `cargo test -p firered-app` | **762 passed / 0 failed**（731 + 31） |
 | `cargo test -p firered-data` | **208 passed / 0 failed** |
-| `cargo test -p firered-app --features audio` | 见下（app 767） |
+| `cargo test -p firered-app --features audio` | **767 passed / 0 failed** |
 | `scripts/content_regression.py --output /tmp/m525-content` | **13/13 pass** |
 | `scripts/playthrough_frlg.py --output /tmp/m525-play` | **m01–m05 全到** |
-| `scripts/visual_oracle.py --output /tmp/m525-vo` | **18 场景全 pass**，校准 **3/3** |
+| `scripts/visual_oracle.py --output /tmp/m525-vo` | **18 场景全 pass**（17 个 0px + `summary_flip` 26px = 0.0677%，与本刀之前逐像素相同 → **无漂移**），校准 **3/3**（注入 64px 被抓到） |
 
-截图（`docs/regression-m525/`，脚本 `/tmp/m525_slots_shots.py`）：
+截图（`docs/regression-m525/`，脚本同目录 `shots.py`，即 `/tmp/m525_slots_shots.py` 的副本）：
 
 | 文件 | 内容 |
 |---|---|
@@ -305,5 +305,6 @@ pub fn clefairy_pose(anim: Clefairy, frame: u32) -> (dx, dy, flat);  // :1932-19
 |---|---|
 | `6fa17e9` | 第一块：纯规则（转盘表 / 赔付表 / 中奖判定 / 带偏停盘）+ 23 条测试 |
 | `ce0bcde` | 第二块：流程与入场（下注 / 转盘 / 停盘 / 结算 / 退出）+ sfx 常量 + 8 条测试 |
-| 第三块 | 屏幕绘制 + 截图证据（本目录） |
-| 最后一笔 | 文档（本文件 + PROGRESS + FIDELITY_AUDIT） |
+| `63e3693` | 第三块：屏幕绘制 + 截图证据（本目录） |
+| `b2424f0` | 收尾：文档（本文件 + PROGRESS + FIDELITY_AUDIT） |
+| `503c4d3` | 补：停盘键按下的盘下标记（`SetReelButtonPressed`） |
