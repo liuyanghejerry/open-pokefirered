@@ -9564,10 +9564,19 @@ impl StartMenu {
                     self.message = "No items here...".into();
                 } else if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
-                } else if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < list.len() {
+                } else if input.is_just_pressed(GbButton::Down) && self.cursor < list.len() {
+                    // The list carries the pocket's items and the past-the-end
+                    // CANCEL row (`INDEX_CANCEL`), so the cursor goes one row
+                    // further than the items do.
                     self.cursor += 1;
                 }
-                if input.is_just_pressed(GbButton::A) && self.cursor < list.len() {
+                if input.is_just_pressed(GbButton::A) {
+                    // A on the CANCEL row leaves the bag (the ROM's
+                    // INDEX_CANCEL branch).
+                    if self.cursor >= list.len() {
+                        self.state = MenuState::Root;
+                        return true;
+                    }
                     let real =
                         Self::real_slot_index(bag, items, self.bag_pocket, self.cursor);
                     // Mon-targeted items open the party chooser (FRLG
@@ -10429,6 +10438,28 @@ impl StartMenu {
                 for (i, line) in desc.split('\n').take(3).enumerate() {
                     draw_text_shadow_ls(fb, 40, 115 + i as i32 * 14, line, white, dark, 0);
                 }
+                // The cursor item's own icon (`CreateItemMenuIcon`): a 32x32
+                // OAM sprite whose centre rides x2 = 24, y2 = 140, with the
+                // 24x24 picture in its top-left — screen (8, 124). The
+                // past-the-end CANCEL row shows `sItemIconTable[ITEMS_COUNT]`,
+                // the ROM's return-to-field arrow.
+                let icon = list
+                    .get(self.cursor)
+                    .and_then(|(name, _)| items.icon(name))
+                    .or_else(|| items.cancel_icon());
+                if let Some(icon) = icon {
+                    for y in 0..24usize {
+                        for x in 0..24usize {
+                            if let Some(px) = icon.pixel(x, y) {
+                                fb.set_pixel(
+                                    (8 + x) as u32,
+                                    (124 + y) as u32,
+                                    Rgba::new(px[0], px[1], px[2], 255),
+                                );
+                            }
+                        }
+                    }
+                }
                 // The pocket scroll arrow to the right of the bag (orange
                 // triangle + dark outline, plus the window's edge column at
                 // x 80..81), encoded off the ROM frame like the badge.
@@ -10463,46 +10494,6 @@ impl StartMenu {
                             _ => continue,
                         };
                         let (px, py) = (70 + dx as i32, 62 + dy as i32);
-                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                            fb.set_pixel(px as u32, py as u32, c);
-                        }
-                    }
-                }
-                // The B/back badge next to it: the art has no extractable
-                // source (not in menu_message.png nor the bg tilemap), so the
-                // 20x20 icon is encoded from the ROM frame
-                // (docs/regression-m398): three shades of the bag's grey-blue.
-                const BADGE: [&str; 20] = [
-                    "...........222222222",
-                    "...........233333332",
-                    "...........23.....32",
-                    "...........23.....32",
-                    "...........23.....32",
-                    "......231..23.....32",
-                    ".....2331..23.....32",
-                    "....23131..23.....32",
-                    "...231.322223.....32",
-                    "..231..233332.....32",
-                    ".231..............32",
-                    "231...............32",
-                    "23................32",
-                    "231...............32",
-                    ".231..............32",
-                    "..231..2333333333332",
-                    "...231.3222222222221",
-                    "....23131...........",
-                    ".....2331...........",
-                    "......231...........",
-                ];
-                for (dy, row) in BADGE.iter().enumerate() {
-                    for (dx, ch) in row.bytes().enumerate() {
-                        let c = match ch {
-                            b'1' => Rgba::new(206, 206, 222, 255),
-                            b'2' => Rgba::new(173, 173, 189, 255),
-                            b'3' => Rgba::new(132, 132, 156, 255),
-                            _ => continue,
-                        };
-                        let (px, py) = (10 + dx as i32, 126 + dy as i32);
                         if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                             fb.set_pixel(px as u32, py as u32, c);
                         }

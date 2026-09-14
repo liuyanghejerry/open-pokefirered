@@ -1,0 +1,1242 @@
+{
+ "icons": {
+  "question_mark": {
+   "tiles": 0,
+   "pal": 288
+  },
+  "master_ball": {
+   "tiles": 352,
+   "pal": 640
+  },
+  "ultra_ball": {
+   "tiles": 704,
+   "pal": 992
+  },
+  "great_ball": {
+   "tiles": 1056,
+   "pal": 1344
+  },
+  "poke_ball": {
+   "tiles": 1408,
+   "pal": 1696
+  },
+  "safari_ball": {
+   "tiles": 1760,
+   "pal": 2048
+  },
+  "net_ball": {
+   "tiles": 2112,
+   "pal": 2400
+  },
+  "dive_ball": {
+   "tiles": 2464,
+   "pal": 2752
+  },
+  "nest_ball": {
+   "tiles": 2816,
+   "pal": 3104
+  },
+  "repeat_ball": {
+   "tiles": 3168,
+   "pal": 3456
+  },
+  "timer_ball": {
+   "tiles": 3520,
+   "pal": 3808
+  },
+  "luxury_ball": {
+   "tiles": 3872,
+   "pal": 4160
+  },
+  "premier_ball": {
+   "tiles": 4224,
+   "pal": 4512
+  },
+  "potion": {
+   "tiles": 4576,
+   "pal": 4864
+  },
+  "antidote": {
+   "tiles": 4928,
+   "pal": 5216
+  },
+  "status_heal": {
+   "tiles": 5280,
+   "pal": 5568
+  },
+  "large_potion": {
+   "tiles": 5632,
+   "pal": 5920
+  },
+  "full_heal": {
+   "tiles": 5984,
+   "pal": 6272
+  },
+  "revive": {
+   "tiles": 6336,
+   "pal": 6624
+  },
+  "max_revive": {
+   "tiles": 6688,
+   "pal": 6976
+  },
+  "fresh_water": {
+   "tiles": 7040,
+   "pal": 7328
+  },
+  "soda_pop": {
+   "tiles": 7392,
+   "pal": 7680
+  },
+  "lemonade": {
+   "tiles": 7744,
+   "pal": 8032
+  },
+  "moomoo_milk": {
+   "tiles": 8096,
+   "pal": 8384
+  },
+  "powder": {
+   "tiles": 8448,
+   "pal": 8736
+  },
+  "energy_root": {
+   "tiles": 8800,
+   "pal": 9088
+  },
+  "revival_herb": {
+   "tiles": 9152,
+   "pal": 9440
+  },
+  "ether": {
+   "tiles": 9504,
+   "pal": 9792
+  },
+  "lava_cookie": {
+   "tiles": 9856,
+   "pal": 10144
+  },
+  "flute": {
+   "tiles": 10208,
+   "pal": 10496
+  },
+  "berry_juice": {
+   "tiles": 10560,
+   "pal": 10848
+  },
+  "sacred_ash": {
+   "tiles": 10912,
+   "pal": 11200
+  },
+  "shoal_shell": {
+   "tiles": 11264,
+   "pal": 11552
+  },
+  "shard": {
+   "tiles": 11616,
+   "pal": 11904
+  },
+  "hp_up": {
+   "tiles": 11968,
+   "pal": 12256
+  },
+  "vitamin": {
+   "tiles": 12320,
+   "pal": 12608
+  },
+  "rare_candy": {
+   "tiles": 12672,
+   "pal": 12960
+  },
+  "pp_up": {
+   "tiles": 13024,
+   "pal": 13312
+  },
+  "pp_max": {
+   "tiles": 13376,
+   "pal": 13664
+  },
+  "battle_stat_item": {
+   "tiles": 13728,
+   "pal": 14016
+  },
+  "poke_doll": {
+   "tiles": 14080,
+   "pal": 14368
+  },
+  "fluffy_tail": {
+   "tiles": 14432,
+   "pal": 14720
+  },
+  "repel": {
+   "tiles": 14784,
+   "pal": 15072
+  },
+  "escape_rope": {
+   "tiles": 15136,
+   "pal": 15424
+  },
+  "sun_stone": {
+   "tiles": 15488,
+   "pal": 15776
+  },
+  "moon_stone": {
+   "tiles": 15840,
+   "pal": 16128
+  },
+  "fire_stone": {
+   "tiles": 16192,
+   "pal": 16480
+  },
+  "thunder_stone": {
+   "tiles": 16544,
+   "pal": 16832
+  },
+  "water_stone": {
+   "tiles": 16896,
+   "pal": 17184
+  },
+  "leaf_stone": {
+   "tiles": 17248,
+   "pal": 17536
+  },
+  "tiny_mushroom": {
+   "tiles": 17600,
+   "pal": 17888
+  },
+  "big_mushroom": {
+   "tiles": 17952,
+   "pal": 18240
+  },
+  "pearl": {
+   "tiles": 18304,
+   "pal": 18592
+  },
+  "big_pearl": {
+   "tiles": 18656,
+   "pal": 18944
+  },
+  "stardust": {
+   "tiles": 19008,
+   "pal": 19296
+  },
+  "star_piece": {
+   "tiles": 19360,
+   "pal": 19648
+  },
+  "nugget": {
+   "tiles": 19712,
+   "pal": 20000
+  },
+  "heart_scale": {
+   "tiles": 20064,
+   "pal": 20352
+  },
+  "orange_mail": {
+   "tiles": 20416,
+   "pal": 20704
+  },
+  "harbor_mail": {
+   "tiles": 20768,
+   "pal": 21056
+  },
+  "glitter_mail": {
+   "tiles": 21120,
+   "pal": 21408
+  },
+  "mech_mail": {
+   "tiles": 21472,
+   "pal": 21760
+  },
+  "wood_mail": {
+   "tiles": 21824,
+   "pal": 22112
+  },
+  "wave_mail": {
+   "tiles": 22176,
+   "pal": 22464
+  },
+  "bead_mail": {
+   "tiles": 22528,
+   "pal": 22816
+  },
+  "shadow_mail": {
+   "tiles": 22880,
+   "pal": 23168
+  },
+  "tropic_mail": {
+   "tiles": 23232,
+   "pal": 23520
+  },
+  "dream_mail": {
+   "tiles": 23584,
+   "pal": 23872
+  },
+  "fab_mail": {
+   "tiles": 23936,
+   "pal": 24224
+  },
+  "retro_mail": {
+   "tiles": 24288,
+   "pal": 24576
+  },
+  "cheri_berry": {
+   "tiles": 24640,
+   "pal": 24928
+  },
+  "chesto_berry": {
+   "tiles": 24992,
+   "pal": 25280
+  },
+  "pecha_berry": {
+   "tiles": 25344,
+   "pal": 25632
+  },
+  "rawst_berry": {
+   "tiles": 25696,
+   "pal": 25984
+  },
+  "aspear_berry": {
+   "tiles": 26048,
+   "pal": 26336
+  },
+  "leppa_berry": {
+   "tiles": 26400,
+   "pal": 26688
+  },
+  "oran_berry": {
+   "tiles": 26752,
+   "pal": 27040
+  },
+  "persim_berry": {
+   "tiles": 27104,
+   "pal": 27392
+  },
+  "lum_berry": {
+   "tiles": 27456,
+   "pal": 27744
+  },
+  "sitrus_berry": {
+   "tiles": 27808,
+   "pal": 28096
+  },
+  "figy_berry": {
+   "tiles": 28160,
+   "pal": 28448
+  },
+  "wiki_berry": {
+   "tiles": 28512,
+   "pal": 28800
+  },
+  "mago_berry": {
+   "tiles": 28864,
+   "pal": 29152
+  },
+  "aguav_berry": {
+   "tiles": 29216,
+   "pal": 29504
+  },
+  "iapapa_berry": {
+   "tiles": 29568,
+   "pal": 29856
+  },
+  "razz_berry": {
+   "tiles": 29920,
+   "pal": 30208
+  },
+  "bluk_berry": {
+   "tiles": 30272,
+   "pal": 30560
+  },
+  "nanab_berry": {
+   "tiles": 30624,
+   "pal": 30912
+  },
+  "wepear_berry": {
+   "tiles": 30976,
+   "pal": 31264
+  },
+  "pinap_berry": {
+   "tiles": 31328,
+   "pal": 31616
+  },
+  "pomeg_berry": {
+   "tiles": 31680,
+   "pal": 31968
+  },
+  "kelpsy_berry": {
+   "tiles": 32032,
+   "pal": 32320
+  },
+  "qualot_berry": {
+   "tiles": 32384,
+   "pal": 32672
+  },
+  "hondew_berry": {
+   "tiles": 32736,
+   "pal": 33024
+  },
+  "grepa_berry": {
+   "tiles": 33088,
+   "pal": 33376
+  },
+  "tamato_berry": {
+   "tiles": 33440,
+   "pal": 33728
+  },
+  "cornn_berry": {
+   "tiles": 33792,
+   "pal": 34080
+  },
+  "magost_berry": {
+   "tiles": 34144,
+   "pal": 34432
+  },
+  "rabuta_berry": {
+   "tiles": 34496,
+   "pal": 34784
+  },
+  "nomel_berry": {
+   "tiles": 34848,
+   "pal": 35136
+  },
+  "spelon_berry": {
+   "tiles": 35200,
+   "pal": 35488
+  },
+  "pamtre_berry": {
+   "tiles": 35552,
+   "pal": 35840
+  },
+  "watmel_berry": {
+   "tiles": 35904,
+   "pal": 36192
+  },
+  "durin_berry": {
+   "tiles": 36256,
+   "pal": 36544
+  },
+  "belue_berry": {
+   "tiles": 36608,
+   "pal": 36896
+  },
+  "liechi_berry": {
+   "tiles": 36960,
+   "pal": 37248
+  },
+  "ganlon_berry": {
+   "tiles": 37312,
+   "pal": 37600
+  },
+  "salac_berry": {
+   "tiles": 37664,
+   "pal": 37952
+  },
+  "petaya_berry": {
+   "tiles": 38016,
+   "pal": 38304
+  },
+  "apicot_berry": {
+   "tiles": 38368,
+   "pal": 38656
+  },
+  "lansat_berry": {
+   "tiles": 38720,
+   "pal": 39008
+  },
+  "starf_berry": {
+   "tiles": 39072,
+   "pal": 39360
+  },
+  "enigma_berry": {
+   "tiles": 39424,
+   "pal": 39712
+  },
+  "bright_powder": {
+   "tiles": 39776,
+   "pal": 40064
+  },
+  "in_battle_herb": {
+   "tiles": 40128,
+   "pal": 40416
+  },
+  "macho_brace": {
+   "tiles": 40480,
+   "pal": 40768
+  },
+  "exp_share": {
+   "tiles": 40832,
+   "pal": 41120
+  },
+  "quick_claw": {
+   "tiles": 41184,
+   "pal": 41472
+  },
+  "soothe_bell": {
+   "tiles": 41536,
+   "pal": 41824
+  },
+  "choice_band": {
+   "tiles": 41888,
+   "pal": 42176
+  },
+  "kings_rock": {
+   "tiles": 42240,
+   "pal": 42528
+  },
+  "silver_powder": {
+   "tiles": 42592,
+   "pal": 42880
+  },
+  "amulet_coin": {
+   "tiles": 42944,
+   "pal": 43232
+  },
+  "cleanse_tag": {
+   "tiles": 43296,
+   "pal": 43584
+  },
+  "soul_dew": {
+   "tiles": 43648,
+   "pal": 43936
+  },
+  "deep_sea_tooth": {
+   "tiles": 44000,
+   "pal": 44288
+  },
+  "deep_sea_scale": {
+   "tiles": 44352,
+   "pal": 44640
+  },
+  "smoke_ball": {
+   "tiles": 44704,
+   "pal": 44992
+  },
+  "everstone": {
+   "tiles": 45056,
+   "pal": 45344
+  },
+  "focus_band": {
+   "tiles": 45408,
+   "pal": 45696
+  },
+  "lucky_egg": {
+   "tiles": 45760,
+   "pal": 46048
+  },
+  "scope_lens": {
+   "tiles": 46112,
+   "pal": 46400
+  },
+  "metal_coat": {
+   "tiles": 46464,
+   "pal": 46752
+  },
+  "leftovers": {
+   "tiles": 46816,
+   "pal": 47104
+  },
+  "dragon_scale": {
+   "tiles": 47168,
+   "pal": 47456
+  },
+  "light_ball": {
+   "tiles": 47520,
+   "pal": 47808
+  },
+  "soft_sand": {
+   "tiles": 47872,
+   "pal": 48160
+  },
+  "hard_stone": {
+   "tiles": 48224,
+   "pal": 48512
+  },
+  "miracle_seed": {
+   "tiles": 48576,
+   "pal": 48864
+  },
+  "black_glasses": {
+   "tiles": 48928,
+   "pal": 49216
+  },
+  "black_belt": {
+   "tiles": 49280,
+   "pal": 49568
+  },
+  "magnet": {
+   "tiles": 49632,
+   "pal": 49920
+  },
+  "mystic_water": {
+   "tiles": 49984,
+   "pal": 50272
+  },
+  "sharp_beak": {
+   "tiles": 50336,
+   "pal": 50624
+  },
+  "poison_barb": {
+   "tiles": 50688,
+   "pal": 50976
+  },
+  "never_melt_ice": {
+   "tiles": 51040,
+   "pal": 51328
+  },
+  "spell_tag": {
+   "tiles": 51392,
+   "pal": 51680
+  },
+  "twisted_spoon": {
+   "tiles": 51744,
+   "pal": 52032
+  },
+  "charcoal": {
+   "tiles": 52096,
+   "pal": 52384
+  },
+  "dragon_fang": {
+   "tiles": 52448,
+   "pal": 52736
+  },
+  "silk_scarf": {
+   "tiles": 52800,
+   "pal": 53088
+  },
+  "up_grade": {
+   "tiles": 53152,
+   "pal": 53440
+  },
+  "shell_bell": {
+   "tiles": 53504,
+   "pal": 53792
+  },
+  "sea_incense": {
+   "tiles": 53856,
+   "pal": 54144
+  },
+  "lax_incense": {
+   "tiles": 54208,
+   "pal": 54496
+  },
+  "lucky_punch": {
+   "tiles": 54560,
+   "pal": 54848
+  },
+  "metal_powder": {
+   "tiles": 54912,
+   "pal": 55200
+  },
+  "thick_club": {
+   "tiles": 55264,
+   "pal": 55552
+  },
+  "stick": {
+   "tiles": 55616,
+   "pal": 55904
+  },
+  "scarf": {
+   "tiles": 55968,
+   "pal": 56256
+  },
+  "mach_bike": {
+   "tiles": 56320,
+   "pal": 56608
+  },
+  "coin_case": {
+   "tiles": 56672,
+   "pal": 56960
+  },
+  "itemfinder": {
+   "tiles": 57024,
+   "pal": 57312
+  },
+  "old_rod": {
+   "tiles": 57376,
+   "pal": 57664
+  },
+  "good_rod": {
+   "tiles": 57728,
+   "pal": 58016
+  },
+  "super_rod": {
+   "tiles": 58080,
+   "pal": 58368
+  },
+  "ss_ticket": {
+   "tiles": 58432,
+   "pal": 58720
+  },
+  "contest_pass": {
+   "tiles": 58784,
+   "pal": 59072
+  },
+  "wailmer_pail": {
+   "tiles": 59136,
+   "pal": 59424
+  },
+  "devon_goods": {
+   "tiles": 59488,
+   "pal": 59776
+  },
+  "soot_sack": {
+   "tiles": 59840,
+   "pal": 60128
+  },
+  "basement_key": {
+   "tiles": 60192,
+   "pal": 60480
+  },
+  "acro_bike": {
+   "tiles": 60544,
+   "pal": 60832
+  },
+  "pokeblock_case": {
+   "tiles": 60896,
+   "pal": 61184
+  },
+  "letter": {
+   "tiles": 61248,
+   "pal": 61536
+  },
+  "eon_ticket": {
+   "tiles": 61600,
+   "pal": 61888
+  },
+  "orb": {
+   "tiles": 61952,
+   "pal": 62240
+  },
+  "scanner": {
+   "tiles": 62304,
+   "pal": 62592
+  },
+  "go_goggles": {
+   "tiles": 62656,
+   "pal": 62944
+  },
+  "meteorite": {
+   "tiles": 63008,
+   "pal": 63296
+  },
+  "room1_key": {
+   "tiles": 63360,
+   "pal": 63648
+  },
+  "room2_key": {
+   "tiles": 63712,
+   "pal": 64000
+  },
+  "room4_key": {
+   "tiles": 64064,
+   "pal": 64352
+  },
+  "room6_key": {
+   "tiles": 64416,
+   "pal": 64704
+  },
+  "storage_key": {
+   "tiles": 64768,
+   "pal": 65056
+  },
+  "root_fossil": {
+   "tiles": 65120,
+   "pal": 65408
+  },
+  "claw_fossil": {
+   "tiles": 65472,
+   "pal": 65760
+  },
+  "devon_scope": {
+   "tiles": 65824,
+   "pal": 66112
+  },
+  "tm_hm": {
+   "tiles": 66176,
+   "pal": 66464
+  },
+  "oaks_parcel": {
+   "tiles": 66528,
+   "pal": 66816
+  },
+  "poke_flute": {
+   "tiles": 66880,
+   "pal": 67168
+  },
+  "secret_key": {
+   "tiles": 67232,
+   "pal": 67520
+  },
+  "bike_voucher": {
+   "tiles": 67584,
+   "pal": 67872
+  },
+  "gold_teeth": {
+   "tiles": 67936,
+   "pal": 68224
+  },
+  "old_amber": {
+   "tiles": 68288,
+   "pal": 68576
+  },
+  "card_key": {
+   "tiles": 68640,
+   "pal": 68928
+  },
+  "lift_key": {
+   "tiles": 68992,
+   "pal": 69280
+  },
+  "helix_fossil": {
+   "tiles": 69344,
+   "pal": 69632
+  },
+  "dome_fossil": {
+   "tiles": 69696,
+   "pal": 69984
+  },
+  "silph_scope": {
+   "tiles": 70048,
+   "pal": 70336
+  },
+  "bicycle": {
+   "tiles": 70400,
+   "pal": 70688
+  },
+  "town_map": {
+   "tiles": 70752,
+   "pal": 71040
+  },
+  "vs_seeker": {
+   "tiles": 71104,
+   "pal": 71392
+  },
+  "fame_checker": {
+   "tiles": 71456,
+   "pal": 71744
+  },
+  "tm_case": {
+   "tiles": 71808,
+   "pal": 72096
+  },
+  "berry_pouch": {
+   "tiles": 72160,
+   "pal": 72448
+  },
+  "teachy_tv": {
+   "tiles": 72512,
+   "pal": 72800
+  },
+  "tri_pass": {
+   "tiles": 72864,
+   "pal": 73152
+  },
+  "rainbow_pass": {
+   "tiles": 73216,
+   "pal": 73504
+  },
+  "tea": {
+   "tiles": 73568,
+   "pal": 73856
+  },
+  "mystic_ticket": {
+   "tiles": 73920,
+   "pal": 74208
+  },
+  "aurora_ticket": {
+   "tiles": 74272,
+   "pal": 74560
+  },
+  "powder_jar": {
+   "tiles": 74624,
+   "pal": 74912
+  },
+  "gem": {
+   "tiles": 74976,
+   "pal": 75264
+  },
+  "return_to_field_arrow": {
+   "tiles": 75328,
+   "pal": 75616
+  }
+ },
+ "items": {
+  "NONE": "question_mark",
+  "MASTER_BALL": "master_ball",
+  "ULTRA_BALL": "ultra_ball",
+  "GREAT_BALL": "great_ball",
+  "POKE_BALL": "poke_ball",
+  "SAFARI_BALL": "safari_ball",
+  "NET_BALL": "net_ball",
+  "DIVE_BALL": "dive_ball",
+  "NEST_BALL": "nest_ball",
+  "REPEAT_BALL": "repeat_ball",
+  "TIMER_BALL": "timer_ball",
+  "LUXURY_BALL": "luxury_ball",
+  "PREMIER_BALL": "premier_ball",
+  "POTION": "potion",
+  "ANTIDOTE": "antidote",
+  "BURN_HEAL": "status_heal",
+  "ICE_HEAL": "status_heal",
+  "AWAKENING": "status_heal",
+  "PARALYZE_HEAL": "status_heal",
+  "FULL_RESTORE": "large_potion",
+  "MAX_POTION": "large_potion",
+  "HYPER_POTION": "potion",
+  "SUPER_POTION": "potion",
+  "FULL_HEAL": "full_heal",
+  "REVIVE": "revive",
+  "MAX_REVIVE": "max_revive",
+  "FRESH_WATER": "fresh_water",
+  "SODA_POP": "soda_pop",
+  "LEMONADE": "lemonade",
+  "MOOMOO_MILK": "moomoo_milk",
+  "ENERGY_POWDER": "powder",
+  "ENERGY_ROOT": "energy_root",
+  "HEAL_POWDER": "powder",
+  "REVIVAL_HERB": "revival_herb",
+  "ETHER": "ether",
+  "MAX_ETHER": "ether",
+  "ELIXIR": "ether",
+  "MAX_ELIXIR": "ether",
+  "LAVA_COOKIE": "lava_cookie",
+  "BLUE_FLUTE": "flute",
+  "YELLOW_FLUTE": "flute",
+  "RED_FLUTE": "flute",
+  "BLACK_FLUTE": "flute",
+  "WHITE_FLUTE": "flute",
+  "BERRY_JUICE": "berry_juice",
+  "SACRED_ASH": "sacred_ash",
+  "SHOAL_SALT": "powder",
+  "SHOAL_SHELL": "shoal_shell",
+  "RED_SHARD": "shard",
+  "BLUE_SHARD": "shard",
+  "YELLOW_SHARD": "shard",
+  "GREEN_SHARD": "shard",
+  "034": "question_mark",
+  "035": "question_mark",
+  "036": "question_mark",
+  "037": "question_mark",
+  "038": "question_mark",
+  "039": "question_mark",
+  "03A": "question_mark",
+  "03B": "question_mark",
+  "03C": "question_mark",
+  "03D": "question_mark",
+  "03E": "question_mark",
+  "HP_UP": "hp_up",
+  "PROTEIN": "vitamin",
+  "IRON": "vitamin",
+  "CARBOS": "vitamin",
+  "CALCIUM": "vitamin",
+  "RARE_CANDY": "rare_candy",
+  "PP_UP": "pp_up",
+  "ZINC": "vitamin",
+  "PP_MAX": "pp_max",
+  "048": "question_mark",
+  "GUARD_SPEC": "battle_stat_item",
+  "DIRE_HIT": "battle_stat_item",
+  "X_ATTACK": "battle_stat_item",
+  "X_DEFEND": "battle_stat_item",
+  "X_SPEED": "battle_stat_item",
+  "X_ACCURACY": "battle_stat_item",
+  "X_SPECIAL": "battle_stat_item",
+  "POKE_DOLL": "poke_doll",
+  "FLUFFY_TAIL": "fluffy_tail",
+  "052": "question_mark",
+  "SUPER_REPEL": "repel",
+  "MAX_REPEL": "repel",
+  "ESCAPE_ROPE": "escape_rope",
+  "REPEL": "repel",
+  "057": "question_mark",
+  "058": "question_mark",
+  "059": "question_mark",
+  "05A": "question_mark",
+  "05B": "question_mark",
+  "05C": "question_mark",
+  "SUN_STONE": "sun_stone",
+  "MOON_STONE": "moon_stone",
+  "FIRE_STONE": "fire_stone",
+  "THUNDER_STONE": "thunder_stone",
+  "WATER_STONE": "water_stone",
+  "LEAF_STONE": "leaf_stone",
+  "063": "question_mark",
+  "064": "question_mark",
+  "065": "question_mark",
+  "066": "question_mark",
+  "TINY_MUSHROOM": "tiny_mushroom",
+  "BIG_MUSHROOM": "big_mushroom",
+  "069": "question_mark",
+  "PEARL": "pearl",
+  "BIG_PEARL": "big_pearl",
+  "STARDUST": "stardust",
+  "STAR_PIECE": "star_piece",
+  "NUGGET": "nugget",
+  "HEART_SCALE": "heart_scale",
+  "070": "question_mark",
+  "071": "question_mark",
+  "072": "question_mark",
+  "073": "question_mark",
+  "074": "question_mark",
+  "075": "question_mark",
+  "076": "question_mark",
+  "077": "question_mark",
+  "078": "question_mark",
+  "ORANGE_MAIL": "orange_mail",
+  "HARBOR_MAIL": "harbor_mail",
+  "GLITTER_MAIL": "glitter_mail",
+  "MECH_MAIL": "mech_mail",
+  "WOOD_MAIL": "wood_mail",
+  "WAVE_MAIL": "wave_mail",
+  "BEAD_MAIL": "bead_mail",
+  "SHADOW_MAIL": "shadow_mail",
+  "TROPIC_MAIL": "tropic_mail",
+  "DREAM_MAIL": "dream_mail",
+  "FAB_MAIL": "fab_mail",
+  "RETRO_MAIL": "retro_mail",
+  "CHERI_BERRY": "cheri_berry",
+  "CHESTO_BERRY": "chesto_berry",
+  "PECHA_BERRY": "pecha_berry",
+  "RAWST_BERRY": "rawst_berry",
+  "ASPEAR_BERRY": "aspear_berry",
+  "LEPPA_BERRY": "leppa_berry",
+  "ORAN_BERRY": "oran_berry",
+  "PERSIM_BERRY": "persim_berry",
+  "LUM_BERRY": "lum_berry",
+  "SITRUS_BERRY": "sitrus_berry",
+  "FIGY_BERRY": "figy_berry",
+  "WIKI_BERRY": "wiki_berry",
+  "MAGO_BERRY": "mago_berry",
+  "AGUAV_BERRY": "aguav_berry",
+  "IAPAPA_BERRY": "iapapa_berry",
+  "RAZZ_BERRY": "razz_berry",
+  "BLUK_BERRY": "bluk_berry",
+  "NANAB_BERRY": "nanab_berry",
+  "WEPEAR_BERRY": "wepear_berry",
+  "PINAP_BERRY": "pinap_berry",
+  "POMEG_BERRY": "pomeg_berry",
+  "KELPSY_BERRY": "kelpsy_berry",
+  "QUALOT_BERRY": "qualot_berry",
+  "HONDEW_BERRY": "hondew_berry",
+  "GREPA_BERRY": "grepa_berry",
+  "TAMATO_BERRY": "tamato_berry",
+  "CORNN_BERRY": "cornn_berry",
+  "MAGOST_BERRY": "magost_berry",
+  "RABUTA_BERRY": "rabuta_berry",
+  "NOMEL_BERRY": "nomel_berry",
+  "SPELON_BERRY": "spelon_berry",
+  "PAMTRE_BERRY": "pamtre_berry",
+  "WATMEL_BERRY": "watmel_berry",
+  "DURIN_BERRY": "durin_berry",
+  "BELUE_BERRY": "belue_berry",
+  "LIECHI_BERRY": "liechi_berry",
+  "GANLON_BERRY": "ganlon_berry",
+  "SALAC_BERRY": "salac_berry",
+  "PETAYA_BERRY": "petaya_berry",
+  "APICOT_BERRY": "apicot_berry",
+  "LANSAT_BERRY": "lansat_berry",
+  "STARF_BERRY": "starf_berry",
+  "ENIGMA_BERRY": "enigma_berry",
+  "UNUSED_BERRY_1": "question_mark",
+  "UNUSED_BERRY_2": "question_mark",
+  "UNUSED_BERRY_3": "question_mark",
+  "BRIGHT_POWDER": "bright_powder",
+  "WHITE_HERB": "in_battle_herb",
+  "MACHO_BRACE": "macho_brace",
+  "EXP_SHARE": "exp_share",
+  "QUICK_CLAW": "quick_claw",
+  "SOOTHE_BELL": "soothe_bell",
+  "MENTAL_HERB": "in_battle_herb",
+  "CHOICE_BAND": "choice_band",
+  "KINGS_ROCK": "kings_rock",
+  "SILVER_POWDER": "silver_powder",
+  "AMULET_COIN": "amulet_coin",
+  "CLEANSE_TAG": "cleanse_tag",
+  "SOUL_DEW": "soul_dew",
+  "DEEP_SEA_TOOTH": "deep_sea_tooth",
+  "DEEP_SEA_SCALE": "deep_sea_scale",
+  "SMOKE_BALL": "smoke_ball",
+  "EVERSTONE": "everstone",
+  "FOCUS_BAND": "focus_band",
+  "LUCKY_EGG": "lucky_egg",
+  "SCOPE_LENS": "scope_lens",
+  "METAL_COAT": "metal_coat",
+  "LEFTOVERS": "leftovers",
+  "DRAGON_SCALE": "dragon_scale",
+  "LIGHT_BALL": "light_ball",
+  "SOFT_SAND": "soft_sand",
+  "HARD_STONE": "hard_stone",
+  "MIRACLE_SEED": "miracle_seed",
+  "BLACK_GLASSES": "black_glasses",
+  "BLACK_BELT": "black_belt",
+  "MAGNET": "magnet",
+  "MYSTIC_WATER": "mystic_water",
+  "SHARP_BEAK": "sharp_beak",
+  "POISON_BARB": "poison_barb",
+  "NEVER_MELT_ICE": "never_melt_ice",
+  "SPELL_TAG": "spell_tag",
+  "TWISTED_SPOON": "twisted_spoon",
+  "CHARCOAL": "charcoal",
+  "DRAGON_FANG": "dragon_fang",
+  "SILK_SCARF": "silk_scarf",
+  "UP_GRADE": "up_grade",
+  "SHELL_BELL": "shell_bell",
+  "SEA_INCENSE": "sea_incense",
+  "LAX_INCENSE": "lax_incense",
+  "LUCKY_PUNCH": "lucky_punch",
+  "METAL_POWDER": "metal_powder",
+  "THICK_CLUB": "thick_club",
+  "STICK": "stick",
+  "0E2": "question_mark",
+  "0E3": "question_mark",
+  "0E4": "question_mark",
+  "0E5": "question_mark",
+  "0E6": "question_mark",
+  "0E7": "question_mark",
+  "0E8": "question_mark",
+  "0E9": "question_mark",
+  "0EA": "question_mark",
+  "0EB": "question_mark",
+  "0EC": "question_mark",
+  "0ED": "question_mark",
+  "0EE": "question_mark",
+  "0EF": "question_mark",
+  "0F0": "question_mark",
+  "0F1": "question_mark",
+  "0F2": "question_mark",
+  "0F3": "question_mark",
+  "0F4": "question_mark",
+  "0F5": "question_mark",
+  "0F6": "question_mark",
+  "0F7": "question_mark",
+  "0F8": "question_mark",
+  "0F9": "question_mark",
+  "0FA": "question_mark",
+  "0FB": "question_mark",
+  "0FC": "question_mark",
+  "0FD": "question_mark",
+  "RED_SCARF": "scarf",
+  "BLUE_SCARF": "scarf",
+  "PINK_SCARF": "scarf",
+  "GREEN_SCARF": "scarf",
+  "YELLOW_SCARF": "scarf",
+  "MACH_BIKE": "mach_bike",
+  "COIN_CASE": "coin_case",
+  "ITEMFINDER": "itemfinder",
+  "OLD_ROD": "old_rod",
+  "GOOD_ROD": "good_rod",
+  "SUPER_ROD": "super_rod",
+  "SS_TICKET": "ss_ticket",
+  "CONTEST_PASS": "contest_pass",
+  "10B": "question_mark",
+  "WAILMER_PAIL": "wailmer_pail",
+  "DEVON_GOODS": "devon_goods",
+  "SOOT_SACK": "soot_sack",
+  "BASEMENT_KEY": "basement_key",
+  "ACRO_BIKE": "acro_bike",
+  "POKEBLOCK_CASE": "pokeblock_case",
+  "LETTER": "letter",
+  "EON_TICKET": "eon_ticket",
+  "RED_ORB": "orb",
+  "BLUE_ORB": "orb",
+  "SCANNER": "scanner",
+  "GO_GOGGLES": "go_goggles",
+  "METEORITE": "meteorite",
+  "ROOM_1_KEY": "room1_key",
+  "ROOM_2_KEY": "room2_key",
+  "ROOM_4_KEY": "room4_key",
+  "ROOM_6_KEY": "room6_key",
+  "STORAGE_KEY": "storage_key",
+  "ROOT_FOSSIL": "root_fossil",
+  "CLAW_FOSSIL": "claw_fossil",
+  "DEVON_SCOPE": "devon_scope",
+  "TM01": "tm_hm",
+  "TM02": "tm_hm",
+  "TM03": "tm_hm",
+  "TM04": "tm_hm",
+  "TM05": "tm_hm",
+  "TM06": "tm_hm",
+  "TM07": "tm_hm",
+  "TM08": "tm_hm",
+  "TM09": "tm_hm",
+  "TM10": "tm_hm",
+  "TM11": "tm_hm",
+  "TM12": "tm_hm",
+  "TM13": "tm_hm",
+  "TM14": "tm_hm",
+  "TM15": "tm_hm",
+  "TM16": "tm_hm",
+  "TM17": "tm_hm",
+  "TM18": "tm_hm",
+  "TM19": "tm_hm",
+  "TM20": "tm_hm",
+  "TM21": "tm_hm",
+  "TM22": "tm_hm",
+  "TM23": "tm_hm",
+  "TM24": "tm_hm",
+  "TM25": "tm_hm",
+  "TM26": "tm_hm",
+  "TM27": "tm_hm",
+  "TM28": "tm_hm",
+  "TM29": "tm_hm",
+  "TM30": "tm_hm",
+  "TM31": "tm_hm",
+  "TM32": "tm_hm",
+  "TM33": "tm_hm",
+  "TM34": "tm_hm",
+  "TM35": "tm_hm",
+  "TM36": "tm_hm",
+  "TM37": "tm_hm",
+  "TM38": "tm_hm",
+  "TM39": "tm_hm",
+  "TM40": "tm_hm",
+  "TM41": "tm_hm",
+  "TM42": "tm_hm",
+  "TM43": "tm_hm",
+  "TM44": "tm_hm",
+  "TM45": "tm_hm",
+  "TM46": "tm_hm",
+  "TM47": "tm_hm",
+  "TM48": "tm_hm",
+  "TM49": "tm_hm",
+  "TM50": "tm_hm",
+  "HM01": "tm_hm",
+  "HM02": "tm_hm",
+  "HM03": "tm_hm",
+  "HM04": "tm_hm",
+  "HM05": "tm_hm",
+  "HM06": "tm_hm",
+  "HM07": "tm_hm",
+  "HM08": "tm_hm",
+  "15B": "question_mark",
+  "15C": "question_mark",
+  "OAKS_PARCEL": "oaks_parcel",
+  "POKE_FLUTE": "poke_flute",
+  "SECRET_KEY": "secret_key",
+  "BIKE_VOUCHER": "bike_voucher",
+  "GOLD_TEETH": "gold_teeth",
+  "OLD_AMBER": "old_amber",
+  "CARD_KEY": "card_key",
+  "LIFT_KEY": "lift_key",
+  "HELIX_FOSSIL": "helix_fossil",
+  "DOME_FOSSIL": "dome_fossil",
+  "SILPH_SCOPE": "silph_scope",
+  "BICYCLE": "bicycle",
+  "TOWN_MAP": "town_map",
+  "VS_SEEKER": "vs_seeker",
+  "FAME_CHECKER": "fame_checker",
+  "TM_CASE": "tm_case",
+  "BERRY_POUCH": "berry_pouch",
+  "TEACHY_TV": "teachy_tv",
+  "TRI_PASS": "tri_pass",
+  "RAINBOW_PASS": "rainbow_pass",
+  "TEA": "tea",
+  "MYSTIC_TICKET": "mystic_ticket",
+  "AURORA_TICKET": "aurora_ticket",
+  "POWDER_JAR": "powder_jar",
+  "RUBY": "gem",
+  "SAPPHIRE": "gem",
+  "__RETURN__": "return_to_field_arrow"
+ }
+}

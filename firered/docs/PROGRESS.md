@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M480：道具说明——bag 消息窗印 `ItemId_GetDescription`）**：
-415 个里程碑小节、480 轮迭代；本机测试 748 全绿（app 578 + data 170），
+**当前状态（M481：bag 的道具图标——`CreateItemMenuIcon` 的真美术）**：
+416 个里程碑小节、481 轮迭代；本机测试 749 全绿（app 578 + data 171），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8784,3 +8784,31 @@ FIDELITY_AUDIT 里"道具说明 0/375"是 M367 时代的账。这轮把 375 条�
       长道具名与 `xN` 计数列的重叠（原作同列，未逐帧核过）。
 - [] 下一刀：商店/PC 道具柜的说明，或者回头收摘要页/战斗界面的零头（翻页第 9 帧 26px、
       EXP 条右半晚一帧、MOVES_INFO 翻页分支），也可以给 MOVE DELETER 补那条 msgbox。
+
+## 里程碑（第四百八十一轮：bag 的道具图标）
+
+M480 接道具说明时，icon 槽画的还是 docs/regression-m398 手抄的 20×20 "B 徽章" ASCII。
+这轮看原作 `item_icon_table.h` 才发现：那个槽位在"过尾 CANCEL 行"该显示
+`sItemIconTable[ITEMS_COUNT]` 的 **return-to-field 箭头**（手抄那份其实就是它），
+选中道具时则显示该道具自己的 24×24 图。
+
+1. **抽取**：新脚本 `scripts/gen_item_icons.py` → `assets/item_icons.bin`（每张 288 字节 4bpp +
+   64 字节 RGBA 调色板）+ `item_icons.json`（215 张图覆盖全部 375 个物品栏位，含 ITEM_NONE 的问号）。
+2. **数据层**：`ItemIcon { tiles, palette }` + `pixel(x,y)`（0 号透明）、`ItemDb::icon`、
+   `ItemDb::cancel_icon`。
+3. **bag 画面**：icon 槽按原作摆放（32×32 OAM 精灵中心 (24,140) → 左上 (8,124)，
+   24×24 图在精灵左上角）画真美术，删掉手抄 ASCII。
+4. **顺手修的 bug**：bag 光标原来到不了 CANCEL 行（`cursor + 1 < len`），现在能（`cursor < len`），
+   A 在 CANCEL 行 = 退出（`INDEX_CANCEL`）——原作列表含过尾那一行。
+
+- [x] **749 测试全绿**（app 578 + data 171，新增 `item_icons_are_the_decomps_own_art`）；
+      **十六场景全部 pass**——`bag_open`（空包、光标在 CANCEL）**仍是 0px**：decomp 抽出来的
+      箭头美术与那份手抄 ASCII 在 ROM 帧上完全一致（等于交叉验证了两次），校准 3/3；
+      内容回归 11/11、playthrough m01–m05；
+- [x] 逐像素复核：三张截图在 (8,124) 的 24×24 区域与 `.bin` 重画结果 **239/267/264 个不透明像素
+      全部一致**（0 处不符）；
+- [x] 证据 `docs/regression-m481/`（notes + report + 四张截图）。
+- [ ] 未做：商店与 PC 道具柜的图标（原作同样调 `CreateItemMenuIcon`）；bag 列表行首是否也带图标
+      未核；商店 UI 本身仍是引擎的简化面板（要有 ROM 侧参考帧才好做）。
+- [] 下一刀：把图标接进商店/PC 道具柜，或者给商店做 ROM 侧参考帧（harness 现在能给本端口
+      `give_item`，ROM 侧得真买）；也可以回头收摘要页/战斗界面的零头。
