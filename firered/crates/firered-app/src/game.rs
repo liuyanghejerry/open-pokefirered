@@ -801,7 +801,7 @@ impl PcMenu {
                         None
                     };
                     if let Some(d) = dir {
-                        self.quantity = Some((name, max, adjust_quantity(qty, max, d)));
+                        self.quantity = Some((name, max, crate::battle::adjust_quantity(qty, max, d)));
                     } else if input.is_just_pressed(GbButton::B) {
                         self.quantity = None;
                     } else if input.is_just_pressed(GbButton::A) {
@@ -2340,7 +2340,7 @@ impl ShopMenu {
             };
             if !p.confirm {
                 if let Some(d) = dir {
-                    p.qty = adjust_quantity(p.qty, p.max, d);
+                    p.qty = crate::battle::adjust_quantity(p.qty, p.max, d);
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.message.clear();
@@ -3092,7 +3092,7 @@ impl PouchMenu {
                     (Direction::Left, GbButton::Left),
                 ] {
                     if input.is_just_pressed(button) {
-                        qty = adjust_quantity(qty, count, dir);
+                        qty = crate::battle::adjust_quantity(qty, count, dir);
                     }
                 }
                 if input.is_just_pressed(GbButton::B) {
@@ -3686,23 +3686,6 @@ fn opposite(d: Direction) -> Direction {
     }
 }
 
-/// `AdjustQuantityAccordingToDPadInput` (src/menu_helpers.c:169): up +1
-/// (wrapping to 1 past the cap), down -1 (wrapping to the cap at 0), right
-/// +10 and left -10 clamped into [1, max].
-fn adjust_quantity(qty: u8, max: u8, dir: Direction) -> u8 {
-    match dir {
-        Direction::Up => {
-            let v = qty + 1;
-            if v > max { 1 } else { v }
-        }
-        Direction::Down => {
-            if qty <= 1 { max } else { qty - 1 }
-        }
-        Direction::Right => (qty + 10).min(max),
-        Direction::Left => qty.saturating_sub(10).max(1),
-    }
-}
-
 /// What a live YES/NO row will act on when answered (the decomp keeps the
 /// answer in VAR_RESULT and branches per script; this is the same idea with
 /// one variant per conversation).
@@ -4228,6 +4211,9 @@ pub struct FireRedGame {
     prizes: firered_data::PrizeTables,
     last_frame: Instant,
     show_debug: bool,
+    /// The KEY ITEMS pocket's registered item (`gSaveBlock1Ptr->registeredItem`):
+    /// SELECT uses it in the field.
+    registered_item: Option<String>,
     /// When false, skip pass 3 (top layers over the player) — debug aid for
     /// verifying the walk-behind compositing.
     pub overlay_top: bool,
@@ -4415,6 +4401,7 @@ impl FireRedGame {
             prizes: firered_data::PrizeTables::load(),
             last_frame: Instant::now(),
             show_debug: false,
+            registered_item: None,
             overlay_top: true,
             intro: None,
             debug_inputs: Vec::new(),
@@ -14127,8 +14114,9 @@ mod tests {
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the bag's A menu
+        press(&mut g, GbButton::A); // USE
+        press(&mut g, GbButton::A); // the party chooser's lead
         assert!(
             g.party[0].moves.iter().any(|(m, _)| m == "STRENGTH"),
             "HM04 taught STRENGTH: {:?}",
@@ -14430,7 +14418,8 @@ mod tests {
         // HM01 lives in the TMs tab (ITEMS -> BALLS -> TMs): switch twice.
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the bag's A menu
+        press(&mut g, GbButton::A); // USE
         press(&mut g, GbButton::A); // target the lead in the party chooser
         // Four slots are full: the summary opens on its move page in
         // PSS_MODE_SELECT_MOVE (`ShowSelectMovePokemonSummaryScreen`), with
@@ -14849,7 +14838,8 @@ mod tests {
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the bag's A menu
+        press(&mut g, GbButton::A); // USE
         press(&mut g, GbButton::A); // target the lead in the party chooser
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "SURF"), "SURF learned");
         // Surf down to Route19 (water).
@@ -17973,7 +17963,8 @@ mod tests {
         for _ in 0..4 {
             press(g, GbButton::Right);
         }
-        press(g, GbButton::A); // use the BERRY POUCH
+        press(g, GbButton::A); // the bag's A menu on BERRY POUCH
+        press(g, GbButton::A); // USE (OPEN)
     }
 
     /// The BERRY POUCH key item's field use opens its own screen
@@ -18152,6 +18143,70 @@ mod tests {
             g.pouch.as_ref().unwrap().notice_text().as_deref(),
             Some("There is no\nPOKéMON.")
         );
+    }
+
+    /// The bag page's own A menu (`OpenContextMenu`, src/item_menu.c): A opens
+    /// it over the bar, TOSS walks the amount flow and the stack goes, the KEY
+    /// ITEMS pocket registers and deselects, CANCEL drops the menu.
+    #[test]
+    fn bag_context_menu_tosses_and_registers() {
+        let mut g = game_on("Route1", 12, 6);
+        g.bag.add("POTION", 5);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A); // the bag page (ITEMS is its first tab)
+        // The starter bag's own POTION sits on the first row.
+        assert_eq!(g.menu.as_ref().unwrap().cursor, 0);
+        press(&mut g, GbButton::A); // the A menu
+        assert_eq!(
+            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
+            Some("menu"),
+            "A opens the bag's context menu"
+        );
+        assert_eq!(g.bag.count("POTION"), 8, "five more on top of the starter three");
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::Down); // TOSS
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
+            Some("toss-how-many")
+        );
+        press(&mut g, GbButton::Right); // +10 clamps to the stack's eight
+        press(&mut g, GbButton::A); // "Throw away 8 of this item?"
+        assert_eq!(
+            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
+            Some("toss-confirm")
+        );
+        assert_eq!(g.bag.count("POTION"), 8, "nothing goes before the answer");
+        press(&mut g, GbButton::A); // YES
+        press(&mut g, GbButton::A); // the stack goes
+        assert_eq!(g.bag.count("POTION"), 0, "the whole stack went");
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_none(), "the menu closed");
+        assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
+        // The KEY ITEMS pocket: REGISTER then DESELECT.
+        g.bag.add("BERRY_POUCH", 1);
+        for _ in 0..4 {
+            press(&mut g, GbButton::Right);
+        }
+        assert_eq!(g.menu.as_ref().unwrap().bag_pocket, 4, "KEY ITEMS");
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::Down); // REGISTER
+        press(&mut g, GbButton::A);
+        assert_eq!(g.registered_item.as_deref(), Some("BERRY_POUCH"));
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
+        // …and back in, the row reads DESELECT and clears it.
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.registered_item, None);
+        // CANCEL drops the menu without acting.
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down); // CANCEL
+        press(&mut g, GbButton::A);
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
+        assert!(g.bag.count("BERRY_POUCH") == 1, "the pouch stayed put");
     }
 
     /// M349: the box-naming keyboard — pre-filled with the current name,
@@ -21527,9 +21582,11 @@ mod tests {
         let list = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0);
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].0, "POTION");
-        // Down -> second item (REPEL), A applies it via the remapped index.
+        // Down -> second item (REPEL); A opens the A menu and USE applies it
+        // via the remapped index.
         press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::A); // USE
         assert_eq!(g.repel_steps, 100, "REPEL consumed through pocket cursor");
         assert_eq!(g.bag.count("POTION"), 3, "POTION untouched");
         // Right -> POKE_BALLS tab.
@@ -21539,11 +21596,15 @@ mod tests {
         let balls = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 1);
         assert_eq!(balls.len(), 1);
         assert_eq!(balls[0].0, "POKE_BALL");
-        // A on the ball: refused outside battle, count intact.
-        press(&mut g, GbButton::A);
+        // A on the ball opens the A menu; USE is refused outside battle and
+        // the count stays: the POKé BALLS pocket's own table has no USE row
+        // (`sContextMenuItems_Field[2]`: GIVE / TOSS / CANCEL), so A opens the
+        // menu and B drops it again.
+        press(&mut g, GbButton::A); // the A menu
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
+        press(&mut g, GbButton::B);
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_none(), "B drops the menu");
         assert_eq!(g.bag.count("POKE_BALL"), 5);
-        let msg = g.menu.as_ref().map(|m| m.message.clone()).unwrap_or_default();
-        assert!(msg.contains("isn't the time"), "{msg}");
         // Left wraps backward to KEY_ITEMS.
         press(&mut g, GbButton::Left);
         press(&mut g, GbButton::Left);
@@ -21887,8 +21948,10 @@ mod tests {
         let st = g.menu.as_ref().unwrap();
         assert_eq!(st.cursor, 0, "BAG page opens at the first slot");
         // First slot is POTION (x3): use it on the lead (hp was max-12).
-        // Mon-targeted items open the party chooser; A confirms the target.
-        press(&mut g, GbButton::A);
+        // A opens the bag's own A menu, USE takes the potion, and the
+        // mon-targeted item opens the party chooser.
+        press(&mut g, GbButton::A); // the A menu
+        press(&mut g, GbButton::A); // USE
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Party
@@ -21906,13 +21969,13 @@ mod tests {
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
         press(&mut g, GbButton::A);
-        // POKE_BALL lives in the BALLS tab (cursor 0 now): switch and try.
+        // POKE_BALL lives in the BALLS tab (cursor 0 now): switch, open the
+        // menu and USE it.
         press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the A menu (GIVE / TOSS / CANCEL: no USE)
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
+        press(&mut g, GbButton::B);
         assert_eq!(g.bag.count("POKE_BALL"), 5, "ball not consumed");
-        if let Some(m) = &g.menu {
-            assert!(m.message.contains("isn't the time"), "{}", m.message);
-        }
         // B goes back to root; B again closes.
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
@@ -21979,8 +22042,9 @@ mod tests {
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
         menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // POTION -> party chooser
+        press(&mut g, GbButton::A); // the BAG row
+        press(&mut g, GbButton::A); // the bag's A menu
+        press(&mut g, GbButton::A); // USE
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::Party
@@ -23663,7 +23727,35 @@ impl GameLoop for FireRedGame {
         }
 
         if input.is_just_pressed(GbButton::Select) {
-            self.show_debug = !self.show_debug;
+            match self.registered_item.clone() {
+                // The ROM's SELECT uses the registered item
+                // (`UseRegisteredItem` → the item's own field use).
+                Some(name) => {
+                    if let Some(slot) = self.bag.slots.iter().position(|(n, _)| *n == name) {
+                        let needs_target = crate::battle::StartMenu::item_needs_target(
+                            &self.items,
+                            &name,
+                        );
+                        if needs_target {
+                            self.open_party_pick(
+                                crate::battle::PartyPick::RegisteredUse(name, slot),
+                                "Use on which POKéMON?",
+                            );
+                        } else {
+                            let msg = self.use_bag_item_on(slot, 0);
+                            if !msg.is_empty() {
+                                self.notice = Some(msg);
+                            }
+                        }
+                    } else {
+                        // The item left the bag: the registration goes with it.
+                        self.registered_item = None;
+                    }
+                }
+                // …and with nothing registered the press is the port's own
+                // debug overlay toggle.
+                None => self.show_debug = !self.show_debug,
+            }
         }
 
         // Shop takes input while open (below battle priority).
@@ -23754,6 +23846,7 @@ impl GameLoop for FireRedGame {
                     self.party.len(),
                     &party_held,
                     &party_refs,
+                    self.registered_item.as_deref(),
                 );
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.
@@ -23788,6 +23881,10 @@ impl GameLoop for FireRedGame {
                             }
                             crate::battle::MenuAction::BagUse(_)
                             | crate::battle::MenuAction::BagUseOn(_, _)
+                            | crate::battle::MenuAction::BagToss(_, _)
+                            | crate::battle::MenuAction::BagGive(_)
+                            | crate::battle::MenuAction::BagRegister(_, _)
+                            | crate::battle::MenuAction::BagGive(_)
                             | crate::battle::MenuAction::PartyTakeItem(_)
                             | crate::battle::MenuAction::PartyGiveItem(_, _)
                             | crate::battle::MenuAction::MoveChosen(_, _)
@@ -23822,7 +23919,56 @@ impl GameLoop for FireRedGame {
                     // menu's message line while the page stays open.
                     let msg = match request {
                         Some(crate::battle::MenuAction::BagUse(i)) => {
-                            Some(self.use_bag_item_on(i, 0))
+                            // IteM TYPE_PARTY_MENU opens the mon chooser; every
+                            // other item acts right away (`ItemUseCB_*`).
+                            let needs_target = self
+                                .bag
+                                .slots
+                                .get(i)
+                                .map(|(n, _)| {
+                                    crate::battle::StartMenu::item_needs_target(&self.items, n)
+                                })
+                                .unwrap_or(false);
+                            if needs_target {
+                                if let Some(m) = self.menu.as_mut() {
+                                    m.target_bag_slot = Some(i);
+                                    m.party_cursor = 0;
+                                    m.state = crate::battle::MenuState::Party;
+                                }
+                                None
+                            } else {
+                                Some(self.use_bag_item_on(i, 0))
+                            }
+                        }
+                        Some(crate::battle::MenuAction::BagToss(slot, qty)) => {
+                            // `Task_WaitAB_RedrawAndReturnToBag`: the stack goes
+                            // and the line clears.
+                            if let Some((name, _)) = self.bag.slots.get(slot).cloned() {
+                                for _ in 0..qty {
+                                    self.bag.take(&name);
+                                }
+                            }
+                            Some(String::new())
+                        }
+                        Some(crate::battle::MenuAction::BagRegister(slot, deselect)) => {
+                            // `gSaveBlock1Ptr->registeredItem`.
+                            self.registered_item = if deselect {
+                                None
+                            } else {
+                                self.bag.slots.get(slot).map(|(n, _)| n.clone())
+                            };
+                            Some(String::new())
+                        }
+                        Some(crate::battle::MenuAction::BagGive(slot)) => {
+                            // `ITEMMENUACTION_GIVE` → the party page's own give.
+                            let name = self.bag.slots.get(slot).map(|(n, _)| n.clone());
+                            if let Some(name) = name {
+                                self.open_party_pick(
+                                    crate::battle::PartyPick::BagGive(name, slot),
+                                    "Give to which POKéMON?",
+                                );
+                            }
+                            None
                         }
                         Some(crate::battle::MenuAction::BagUseOn(i, mon)) => {
                             Some(self.use_bag_item_on(i, mon))
@@ -23841,6 +23987,30 @@ impl GameLoop for FireRedGame {
                                 crate::battle::PartyPick::NameRater => self.rater_picked(mon),
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
+                                }
+                                crate::battle::PartyPick::RegisteredUse(name, _slot) => {
+                                    if mon != usize::MAX {
+                                        let msg = self.use_bag_item_on_mon(&name, mon);
+                                        if !msg.is_empty() {
+                                            self.notice = Some(msg);
+                                        }
+                                    }
+                                    self.menu = None;
+                                    None
+                                }
+                                crate::battle::PartyPick::BagGive(name, slot) => {
+                                    if mon != usize::MAX {
+                                        let msg = self.give_held_item(mon, slot);
+                                        self.menu.as_mut().map(|m| m.set_message(msg));
+                                    }
+                                    // The bag page is where the give started, so
+                                    // it is where the player lands (`Task_ItemContext_
+                                    // FieldGive` → the party menu's exit callback).
+                                    if let Some(m) = self.menu.as_mut() {
+                                        m.state = crate::battle::MenuState::Bag;
+                                        m.party_pick = None;
+                                    }
+                                    None
                                 }
                                 crate::battle::PartyPick::BerryGive(name, row) => {
                                     if mon != usize::MAX {
