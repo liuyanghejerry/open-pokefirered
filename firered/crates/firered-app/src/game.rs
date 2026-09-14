@@ -54,6 +54,12 @@ const MB_SPIN_UP: u16 = 0x56;
 const MB_SPIN_DOWN: u16 = 0x57;
 const MB_STOP_SPINNING: u16 = 0x58;
 
+/// Cycling Road's downhill tiles (`MB_CYCLING_ROAD_PULL_DOWN` /
+/// `_GRASS`, constants/metatile_behaviors.h:129-130): the bike rolls south on
+/// its own (Route 17 is 2041 + 66 of them).
+const MB_CYCLING_ROAD_PULL_DOWN: u16 = 0xD0;
+const MB_CYCLING_ROAD_PULL_DOWN_GRASS: u16 = 0xD1;
+
 /// `MetatileBehavior_IsSpinTile` (src/metatile_behavior.c:795-805).
 fn spin_direction(behavior: u16) -> Option<Direction> {
     match behavior {
@@ -22698,6 +22704,41 @@ mod tests {
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
     }
 
+    /// Cycling Road's downhill pull (`src/bike.c:56-88`): on Route 17's slope
+    /// tiles the bike rolls south with no input, holding Up climbs, and
+    /// walking (or standing still off the bike) does nothing.
+    #[test]
+    fn cycling_road_pulls_the_bike_downhill() {
+        // On the bike: idle input still rolls south, one tile per step.
+        let mut g = game_on("Route17", 2, 40);
+        g.got_bike = true;
+        g.bike_riding = true;
+        pump_frames(&mut g, 40);
+        let rolled = g.actor.tile().1 - 40;
+        assert!(rolled >= 3, "the slope carries the bike south ({rolled} tiles)");
+        assert_eq!(g.actor.tile().0, 2, "the pull is straight south");
+        // Holding Up climbs back against the slope.
+        let before = g.actor.tile().1;
+        step(&mut g, GbButton::Up, STEP);
+        assert!(g.actor.tile().1 < before, "holding Up climbs");
+        // Off the bike the tiles are plain floor.
+        let mut g2 = game_on("Route17", 2, 40);
+        g2.got_bike = true;
+        g2.bike_riding = false;
+        pump_frames(&mut g2, 40);
+        assert_eq!(g2.actor.tile(), (2, 40), "walking is not pulled");
+        // …and a plain tile never pulls, bike or not.
+        let mut g3 = game_on("Route17", 2, 150);
+        g3.got_bike = true;
+        g3.bike_riding = true;
+        let (tx, ty) = g3.actor.tile();
+        let beh = g3.map.behavior_at(tx, ty);
+        if beh != 0xD0 && beh != 0xD1 {
+            pump_frames(&mut g3, 40);
+            assert_eq!(g3.actor.tile(), (tx, ty), "off-slope tiles do not pull");
+        }
+    }
+
     /// The spin arrows (Viridian Gym's 12, the Rocket Hideout's and Five
     /// Island's warehouse): stepping on one forces a step in its direction,
     /// and the chain keeps running while the player lands on more spin tiles
@@ -29524,6 +29565,23 @@ impl GameLoop for FireRedGame {
         // Drive the player through the generic overworld actor. A completed step
         // reports its arrival tile — check standing warps / map edges there.
         let held = Self::held_direction(input);
+        // Cycling Road's downhill pull (`MetatileBehavior_IsCyclingRoadPullDownTile`,
+        // src/metatile_behavior.c:668-681): riding the bike over Route 17's
+        // slope tiles the bike rolls south on its own, and only holding Up
+        // climbs (`BikeInputHandler_Normal/Slope` → BIKE_TRANS_DOWNHILL /
+        // BIKE_TRANS_UPHILL, src/bike.c:56-88, :105-140). Walking: no pull
+        // (`MovePlayerNotOnBike`).
+        if self.bike_riding {
+            let (tx, ty) = self.actor.tile();
+            if matches!(self.map.behavior_at(tx, ty), MB_CYCLING_ROAD_PULL_DOWN | MB_CYCLING_ROAD_PULL_DOWN_GRASS)
+            {
+                self.current_push = if held == Some(Direction::Up) {
+                    None
+                } else {
+                    Some(Direction::Down)
+                };
+            }
+        }
         // Northward current (ForcedMovement_Current) overrides held input;
         // ice sliding (ForcedMovement_Slip) only fills idle frames.
         let dir = match self.current_push {
