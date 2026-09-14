@@ -17,7 +17,7 @@
 | 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
 | 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
 | 双打 | **~45%** | 状态类招式约 104 招在双打中不产生效果 |
-| AI | **~25%** | 3 旗标替代原作脚本，且 643/742 训练家的旗标数据丢失 |
+| AI | **~55%**（估算，依据见 §3.3） | 3 个**可达**旗标脚本已落地（移动限制门、CHECK_BAD_MOVE 覆盖 86.9% 的非伤害招槽、TRY_TO_FAINT 加分语义、同分随机、simulatedRNG）；换人/道具 AI 与 CV 脚本仍是简化 |
 | 剧情脚本 | **~30%**（主线关键场景 ~85%） | 无字节码解释器，全手写；67 个脚本标签 vs 资产 1611 个 |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
 | 音频 | **0%** | 依赖树中无任何音频 crate |
@@ -138,9 +138,41 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - ✅ **伤害随机数与徽章加成已接（M372）**：`damage_spread`（85..=100%）位置与单打一致（命中后、会心前），逐击消耗一次 RNG；`DoubleBattle.badges` + 伤害点/AI 估算共用 `badge_boosted`。
 - **仍未接**：双打天气（四个天气招 + 伤害/命中修正；单打已有 5 回合天气机器）、特性只有 LEVITATE/INTIMIDATE 两个；战斗画面是黑底文字（§4）。
 
-### 3.3 AI（~25%）
+### 3.3 AI（~25% → **~55%**，M513 第一刀）
 
-原作是 1970 行脚本解释器 + 3259 行 AI 脚本、9 个旗标；本仓库是 `battle.rs:1629-1873` 的 245 行打分启发式，只读 3 个旗标，且这 3 个旗标的数据是坏的（§2.2）。选招用严格 `>` 比较，同分永远取下标最小者；原作是 `Random()%numOfBestMoves` 随机打破。
+原作是 1970 行脚本解释器 + 3259 行 AI 脚本、9 个旗标；本仓库是
+`battle.rs:2481-2938`（`ai_damage_rolls` / `ai_move_limited` / `ai_check_bad_move` /
+`pick_enemy_move`）的打分启发式。
+**M513 前的实偏差**（均已复核）：选招用严格 `>` 比较，同分永远取下标最小者（原作
+`Random()%numOfBestMoves`）；AI 完全不消耗 RNG（原作每招抽 `simulatedRNG = 100 - Random()%16`）；
+`TRY_TO_FAINT` 是提前 `return`，绕过移动限制与 CHECK_BAD_MOVE；CHECK_BAD_MOVE 只有 4 条判断；
+被定身/折磨/挑拨的招照挑（引擎随后判失败）。
+
+**M513 已修**（`firered/docs/regression-m513/notes.md` 有逐条 decomp 行号与测试映射）：
+
+- **旗标可达性实测**：`src/data/trainers.h` 742 行只有两种旗标值——657 行
+  `CHECK_BAD_MOVE`、85 行 `CHECK_BAD_MOVE|TRY_TO_FAINT|CHECK_VIABILITY`；
+  bit3..bit9（SETUP_FIRST_TURN / RISKY / PREFER_STRONGEST_MOVE / PREFER_BATON_PASS /
+  DOUBLE_BATTLE / HP_AWARE / UNKNOWN）**在火红永不触发**，实现即死代码。
+- **移动限制门**（`battle_util.c:361-400` ← `battle_ai_script_commands.c:302-311`）：
+  无 PP / 定身 / 折磨 / 挑拨 / 封印 / 鼓掌锁的招不再进入评分（原先 AI 会白送回合）。
+- **CHECK_BAD_MOVE 高频子集**（`data/battle_ai_scripts.s:52-602`）：能力等级触底/顶格、
+  异常与状态的重复、天气/屏幕/寄生/替身/集气/扎根/蓄力/佯攻/自爆交易/一击必杀/特性阻挡
+  （WONDER_GUARD、SOUNDPROOF）等约 45 个效果族。**覆盖率实测：非伤害招槽 504/580 = 86.9%**
+  （原先只看 4 条）。判决形式是"丢弃"而非原作的 -8/-10（本端口的分数量纲不同，见 notes §4.2）。
+- **TRY_TO_FAINT 改加分制**（`ai_scripts.s:2767-2789`）：KO 给该招 +500（先制 +600），
+  自爆类豁免加分；KO 估算带 85..100% 抖动。被前两条否掉的招不会再靠"能 KO"翻盘。
+- **CHECK_VIABILITY 的 3 条 HP 规则**（`AI_CV_Heal`/`Rest`/`SelfKO`，`ai_scripts.s:1395-1426,
+  1476-1510, 802-831`）：满血治疗丢弃、>70% 治疗 ×0.4、自爆按血量调权。
+- **同分随机 + simulatedRNG**（`battle_ai_script_commands.c:305-311, 389-408`）。
+
+**仍未接**：分数模型仍是伤害启发式而非"100 基线 + 脚本 ±nudge"（657 个只跑
+CHECK_BAD_MOVE 的训练家在原作里其实是"没被判坏的招里均匀随机"）；`AI_CheckViability`
+53/55 条分支；换人 AI 五条链与逐项打分（`battle_ai_switch_items.c:17-357`）；道具 AI 的
+效果类型表与数量预算（:562-674）；CLEAR_BODY/WHITE_SMOKE/KEEN_EYE/HYPER_CUTTER 的阻挡
+（AI 与引擎都缺，需同步）；引擎的 IMPRISON 门过宽。**量化方式**：可达旗标脚本 3/3 有落地、
+非伤害招覆盖 86.9%、CV 与换人/道具仍简化 → 取 ~55%（估算；差距清单在
+`docs/regression-m513/notes.md` §3/§5）。
 
 ### 3.4 移动/碰撞（结构性缺口）
 

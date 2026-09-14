@@ -23088,13 +23088,22 @@ mod tests {
         b.player = Mon::new(&d, "PIDGEY", 30, &["TACKLE"]); // FLYING: ground-immune
         let pick = b.pick_enemy_move(&d, &c);
         assert_eq!(pick, "BODY_SLAM", "immune move refused (got {pick})");
-        // Plain scoring without flags: immune EARTHQUAKE can be chosen.
-        let mut b = mk(7);
-        b.ai_flags = 0;
-        b.player = Mon::new(&d, "PIDGEY", 30, &["TACKLE"]);
-        b.enemy.moves = vec![("EARTHQUAKE".into(), 10), ("SPLASH".into(), 40)];
-        let pick = b.pick_enemy_move(&d, &c);
-        assert_eq!(pick, "EARTHQUAKE", "no flags: raw scoring may pick it");
+        // Plain scoring without flags: the immune EARTHQUAKE and the
+        // zero-damage SPLASH both score 0, so the pick is a coin flip
+        // (BattleAI_ChooseMoveOrAction:389-408 breaks ties at random) and
+        // the immune move can come up.
+        let mut picks: Vec<String> = Vec::new();
+        for seed in 0..24u32 {
+            let mut b = mk(seed);
+            b.ai_flags = 0;
+            b.player = Mon::new(&d, "PIDGEY", 30, &["TACKLE"]);
+            b.enemy.moves = vec![("EARTHQUAKE".into(), 10), ("SPLASH".into(), 40)];
+            picks.push(b.pick_enemy_move(&d, &c));
+        }
+        assert!(
+            picks.iter().any(|p| p == "EARTHQUAKE"),
+            "no flags: raw scoring may pick the immune move ({picks:?})"
+        );
     }
 
     /// WATERFALL (EventScript_Waterfall): facing a waterfall wall with a
