@@ -199,6 +199,11 @@ pub struct DoubleBattle {
     /// The send-out's last line, kept in the box while the four boxes walk
     /// in (the ROM leaves it up behind the slide-in).
     pub intro_last: Option<String>,
+    /// Each side's send-out clock (frames since its balls left the hand):
+    /// the player's starts on the "Go! ..." page, the foes' on their
+    /// "come on!" line (the ROM throws each active's ball together —
+    /// PlayerHandleIntroTrainerBallThrow's double branch).
+    pub sendout: [Option<u32>; 2],
     pub phase: DPhase,
     pub messages: Vec<String>,
     pub outcome: Option<BattleOutcome>,
@@ -285,6 +290,7 @@ impl DoubleBattle {
             intro_pages,
             intro_t: 0,
             intro_last: None,
+            sendout: [None, None],
             phase: DPhase::Intro,
             messages,
             outcome: None,
@@ -2373,6 +2379,30 @@ fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
     blit_sprite(fb, art, size, art.len() as i32 / 4 / size, ox, oy)
 }
 
+/// The same blit with the send-out's silhouette mix: `blend` 16 is the art's
+/// own colours, below that it is mixed toward the pink a mon materialises
+/// out of (the single battle's `mix_silhouette`).
+fn blit_mon_blend(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32, blend: u32) {
+    for y in 0..size {
+        for x in 0..size {
+            let i = ((y * size + x) as usize) * 4;
+            let px = &art[i..i + 4];
+            if px[3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (ox + x, oy + y);
+            if !(0..SCREEN_W).contains(&dx) || !(0..SCREEN_H).contains(&dy) {
+                continue;
+            }
+            fb.set_pixel(
+                dx as u32,
+                dy as u32,
+                crate::battle::mix_silhouette(px, blend),
+            );
+        }
+    }
+}
+
 /// The general form: `w` by `h` pixels of RGBA art.
 fn blit_sprite(fb: &mut FrameBuffer, art: &[u8], w: i32, h: i32, ox: i32, oy: i32) {
     for y in 0..h {
@@ -2404,6 +2434,11 @@ impl DoubleBattle {
         if self.picking_target {
             self.target_t = self.target_t.saturating_add(1);
         }
+        for t in self.sendout.iter_mut() {
+            if let Some(v) = t {
+                *t = Some(v.saturating_add(1));
+            }
+        }
         let a = input.is_just_pressed(GbButton::A);
         let b = input.is_just_pressed(GbButton::B);
         match self.phase {
@@ -2414,6 +2449,13 @@ impl DoubleBattle {
                 if self.intro_t >= INTRO_PAGE_FRAMES || a {
                     self.intro_t = 0;
                     self.intro_page += 1;
+                    // Page 1 is "Go! <mon> ..." (the player's balls) and page
+                    // 2 the foes' first line (theirs).
+                    if self.intro_page == 1 {
+                        self.sendout[0] = Some(0);
+                    } else if self.intro_page == 2 {
+                        self.sendout[1] = Some(0);
+                    }
                     if self.intro_page >= self.intro_pages {
                         // The send-out's own lines leave the queue (the last
                         // one stays in the box while the four boxes walk in);
@@ -2644,6 +2686,55 @@ impl DoubleBattle {
         }
     }
 
+    /// A side's send-out state for its actives: `None` keeps them inside
+    /// their balls (dark), `Some(blend)` draws them — 16 is their own
+    /// colours, below that the pink silhouette they materialise out of
+    /// (`SEND_OUT_MATERIALIZE`, the same 10-frame blend a single battle uses).
+    fn sendout_blend(&self, side: usize) -> Option<u32> {
+        match self.sendout[side] {
+            None => {
+                if matches!(self.phase, DPhase::Intro) {
+                    None
+                } else {
+                    Some(16)
+                }
+            }
+            Some(t) if t >= crate::battle::SEND_OUT_MATERIALIZE => Some(
+                ((t - crate::battle::SEND_OUT_MATERIALIZE) * 16
+                    / crate::battle::SEND_OUT_MATERIALIZE_LEN)
+                    .min(16),
+            ),
+            Some(_) => None,
+        }
+    }
+
+    /// The ball one of a side's send-outs is flying: it leaves the trainer's
+    /// hand 51 px above the mon (8 px to the side) and falls onto its spot
+    /// with the accelerating drop the single battle's frames read off the ROM
+    /// (docs/regression-m420); both actives' balls fly together
+    /// (`PlayerHandleIntroTrainerBallThrow`'s double branch).
+    fn draw_sendout_balls(&self, fb: &mut FrameBuffer, side: usize, art_origins: [(i32, i32); 2]) {
+        let Some(t) = self.sendout[side] else { return };
+        if !(crate::battle::SEND_OUT_BALL_START..crate::battle::SEND_OUT_BALL_END).contains(&t) {
+            return;
+        }
+        let p = (t - crate::battle::SEND_OUT_BALL_START) as f32
+            / (crate::battle::SEND_OUT_BALL_END - crate::battle::SEND_OUT_BALL_START) as f32;
+        let dx = if side == 0 { -8.0 } else { 8.0 };
+        for (ox, oy) in art_origins {
+            let (ex, ey) = (ox as f32 + 32.0, oy as f32 + 32.0);
+            let bx = ex + dx * (1.0 - p);
+            let by = ey - 51.0 * (1.0 - p * p);
+            crate::ball_anim::draw_ball_sprite(
+                fb,
+                bx as i32,
+                by as i32,
+                crate::ball_anim::BallKind::Poke,
+                false,
+            );
+        }
+    }
+
     /// The double battle's field: the same terrain art as a single battle and
     /// the four battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` — player left
     /// (32,80), opponent left (200,40), player right (90,88), opponent right
@@ -2667,17 +2758,30 @@ impl DoubleBattle {
         }
         let icons = firered_data::icons::IconDb::shared();
         // Player's two backs (bottom-left pair), then the foes' two fronts.
+        // The send-out: each side's two balls fly together and their mons
+        // stay inside until the burst (`sendout_blend`).
+        let player_blend = self.sendout_blend(0);
+        let mut player_origins = [(0, 0); 2];
         for (i, b) in self.player.iter().enumerate() {
             let right = i == 1;
             let (ox, oy) =
                 firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
+            player_origins[i] = (ox, oy);
             let art = icons.back_for(&b.mon.species, b.mon.personality);
+            let Some(blend) = player_blend else { continue };
             if let Some(art) = art {
-                blit_mon(fb, art, 64, ox, oy);
+                if blend >= 16 {
+                    blit_mon(fb, art, 64, ox, oy);
+                } else {
+                    blit_mon_blend(fb, art, 64, ox, oy, blend);
+                }
             } else if let Some(icon) = icons.icon_for(&b.mon.species, b.mon.personality) {
                 blit_mon(fb, icon, 32, ox + 8, oy);
             }
         }
+        self.draw_sendout_balls(fb, 0, player_origins);
+        let foe_blend = self.sendout_blend(1);
+        let mut foe_origins = [(0, 0); 2];
         for (i, b) in self.enemy.iter().enumerate() {
             // The target cursor blinks the chosen battler off (the ROM hides
             // the sprite every other 8 frames while a target is picked).
@@ -2689,8 +2793,33 @@ impl DoubleBattle {
                 &b.mon.species,
                 right,
             );
+            foe_origins[i] = (ox, oy);
+            let Some(blend) = foe_blend else { continue };
             if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
-                blit_mon(fb, art, 64, ox, oy);
+                if blend >= 16 {
+                    blit_mon(fb, art, 64, ox, oy);
+                } else {
+                    blit_mon_blend(fb, art, 64, ox, oy, blend);
+                }
+            }
+        }
+        self.draw_sendout_balls(fb, 1, foe_origins);
+        // The burst: six frames of white wash over the field, the terrain's
+        // own corner colour left alone (the single battle's frame reading).
+        if self.sendout.iter().flatten().any(|t| {
+            (crate::battle::SEND_OUT_FLASH..crate::battle::SEND_OUT_FLASH + crate::battle::SEND_OUT_FLASH_LEN)
+                .contains(&t)
+        }) {
+            let key = terrain.image().map(|img| (img.pixels[0], img.pixels[1], img.pixels[2]));
+            for y in 0..112u32 {
+                for x in 0..SCREEN_W as u32 {
+                    let is_frame = key.is_some_and(|(r, g, b)| {
+                        fb.get_pixel(x, y).is_some_and(|c| c.r == r && c.g == g && c.b == b)
+                    });
+                    if !is_frame {
+                        fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
+                    }
+                }
             }
         }
         // The four healthboxes: both sides use the doubles sheet (two 64x32
@@ -3447,6 +3576,11 @@ mod tests325 {
         assert_eq!(b.target_cursor, 1, "down/right walks on");
         tap(&mut b, GbButton::Up);
         assert_eq!(b.target_cursor, 0, "up/left walks back");
+        // Let the send-out's materialise finish: from here the frames differ
+        // only by the blink.
+        for _ in 0..crate::battle::SEND_OUT_MATERIALIZE + crate::battle::SEND_OUT_MATERIALIZE_LEN {
+            b.update_ui(&d, &c, &InputState::new());
+        }
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
@@ -3506,6 +3640,115 @@ mod tests325 {
         assert_eq!(b.default_target(), 1);
         b.enemy[0].mon.hp = 10;
         assert_eq!(b.default_target(), 0);
+    }
+
+    /// M443: the send-out itself — each side's two balls fly together, its
+    /// mons stay in the ball until the burst and then materialise out of the
+    /// pink silhouette; the other side waits for its own line.
+    #[test]
+    fn the_send_out_throws_and_materialises() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let (d, c) = (dex(), chart());
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                strong("CHARMANDER", &["SCRATCH"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            9,
+        );
+        let terrain = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        // The message box covers the field's bottom: probe above it.
+        let drawn = |fb: &FrameBuffer, x0: i32, y0: i32| {
+            let mut n = 0;
+            for y in 0..64 {
+                for x in 0..64 {
+                    let (tx, ty) = ((x0 + x) as usize, (y0 + y) as usize);
+                    if ty >= 100 {
+                        continue;
+                    }
+                    let ti = ((ty.min(terrain.height - 1) * terrain.width
+                        + tx.min(terrain.width - 1))
+                        * 4) as usize;
+                    let o = (ty * SCREEN_W as usize + tx) * 4;
+                    if terrain.pixels[ti + 3] == 0 {
+                        continue;
+                    }
+                    if fb.data[o] != terrain.pixels[ti]
+                        || fb.data[o + 1] != terrain.pixels[ti + 1]
+                        || fb.data[o + 2] != terrain.pixels[ti + 2]
+                    {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        // The opening line: no ball has been thrown, nobody is out yet.
+        b.draw(&mut fb);
+        let (plx, ply) = firered_data::battle_bg::player_pic_origin_doubles(
+            &b.player[0].mon.species,
+            false,
+        );
+        let (olx, oly) = firered_data::battle_bg::enemy_pic_origin_doubles(
+            &b.enemy[0].mon.species,
+            false,
+        );
+        assert!(drawn(&fb, plx, ply) < 40, "the player's mon is still in its ball");
+        assert!(drawn(&fb, olx, oly) < 40, "the foe's too");
+        // Page to "Go! ...": the player's two balls leave the hand together.
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update_ui(&d, &c, &a);
+        assert!(b.sendout[0].is_some() && b.sendout[1].is_none(), "only the player's");
+        while b.sendout[0].unwrap_or(0) < crate::battle::SEND_OUT_BALL_START + 4 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        b.draw(&mut fb);
+        // The ball is somewhere on its arc: the two actives' balls leave the
+        // hand together, so probe around the spot the first one is at.
+        let t = b.sendout[0].unwrap();
+        let p = (t - crate::battle::SEND_OUT_BALL_START) as f32
+            / (crate::battle::SEND_OUT_BALL_END - crate::battle::SEND_OUT_BALL_START) as f32;
+        let (ex, ey) = (plx as f32 + 32.0, ply as f32 + 32.0);
+        let (bx, by) = (ex - 8.0 * (1.0 - p), ey - 51.0 * (1.0 - p * p));
+        let ball_px = (by as i32 - 6..by as i32 + 6)
+            .flat_map(|y| (bx as i32 - 6..bx as i32 + 6).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                let (tx, ty) = ((*x).max(0) as usize, (*y).max(0) as usize);
+                let ti = ((ty.min(terrain.height - 1) * terrain.width
+                    + tx.min(terrain.width - 1))
+                    * 4) as usize;
+                let o = ((ty * SCREEN_W as usize + tx) * 4) as usize;
+                fb.data[o] != terrain.pixels[ti]
+                    || fb.data[o + 1] != terrain.pixels[ti + 1]
+                    || fb.data[o + 2] != terrain.pixels[ti + 2]
+            })
+            .count();
+        assert!(ball_px > 20, "a ball is in the air ({ball_px} px)");
+        assert!(drawn(&fb, plx, ply) < 40, "the player's mon is still inside");
+        // Past the burst the player's mons materialise; the foes keep waiting
+        // for their own line.
+        while b.sendout[0].unwrap_or(0)
+            < crate::battle::SEND_OUT_MATERIALIZE + crate::battle::SEND_OUT_MATERIALIZE_LEN + 2
+        {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        b.draw(&mut fb);
+        assert!(drawn(&fb, plx, ply) > 200, "the player's mon came out");
+        assert!(drawn(&fb, olx, oly) < 40, "the foe's line has not come yet");
     }
 
     /// M442: the double battle opens with its send-out — the battle's own
@@ -3711,6 +3954,36 @@ mod tests325 {
             9,
         );
         shot(&fresh, "sendout_page");
+        // The ball in flight, then a mon materialising out of the burst.
+        let mut flying = DoubleBattle::new_trainer(
+            &d,
+            &[
+                strong("CHARMANDER", &["SCRATCH"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            9,
+        );
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        flying.update_ui(&d, &c, &a);
+        while flying.sendout[0].unwrap_or(0) < crate::battle::SEND_OUT_BALL_START + 12 {
+            flying.update_ui(&d, &c, &InputState::new());
+        }
+        shot(&flying, "sendout_ball");
+        while flying.sendout[0].unwrap_or(0)
+            < crate::battle::SEND_OUT_MATERIALIZE + 4
+        {
+            flying.update_ui(&d, &c, &InputState::new());
+        }
+        shot(&flying, "sendout_materialise");
         for _ in 0..10 {
             b.update_ui(&d, &c, &InputState::new());
         }

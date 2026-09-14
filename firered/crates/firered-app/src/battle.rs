@@ -422,15 +422,15 @@ const TRAY_FADE_FRAMES: u32 = 32;
 /// that blends into its own colours over ten frames — and the intro fades to
 /// the dark stage one step every six frames.
 const SEND_OUT_TRAINER_OUT: u32 = 32;
-const SEND_OUT_BALL_START: u32 = 34;
-const SEND_OUT_BALL_END: u32 = 63;
-const SEND_OUT_FLASH: u32 = 81;
-const SEND_OUT_FLASH_LEN: u32 = 6;
+pub(crate) const SEND_OUT_BALL_START: u32 = 34;
+pub(crate) const SEND_OUT_BALL_END: u32 = 63;
+pub(crate) const SEND_OUT_FLASH: u32 = 81;
+pub(crate) const SEND_OUT_FLASH_LEN: u32 = 6;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
 const SEND_OUT_BOX_IN: u32 = 84;
-const SEND_OUT_MATERIALIZE: u32 = 91;
-const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
+pub(crate) const SEND_OUT_MATERIALIZE: u32 = 91;
+pub(crate) const SEND_OUT_MATERIALIZE_LEN: u32 = 10;
 const SEND_OUT_DARK_START: u32 = 117;
 const SEND_OUT_DARK_STEP: u32 = 6;
 const SEND_OUT_DARK_STEPS: u32 = 5;
@@ -443,7 +443,7 @@ pub(crate) const SEND_OUT_LEAD: u32 = 18;
 
 /// The silhouette colour the mon blends out of (the ROM's frames read
 /// (255,173,206) at the start of the materialise).
-const SEND_OUT_PINK: (u8, u8, u8) = (255, 173, 206);
+pub(crate) const SEND_OUT_PINK: (u8, u8, u8) = (255, 173, 206);
 
 impl PartyTray {
     fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
@@ -7925,7 +7925,7 @@ impl Battle {
 
 /// Blend one mon pixel out of the send-out's pink silhouette: `a` runs 0
 /// (fully the silhouette colour) to 16 (the art's own colours).
-fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
+pub(crate) fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
     let mix = |art: u8, pink: u8| {
         ((art as u32 * a + pink as u32 * (16 - a)) / 16) as u8
     };
