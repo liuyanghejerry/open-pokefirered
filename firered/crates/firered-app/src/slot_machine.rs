@@ -1522,6 +1522,9 @@ mod tests {
             }
             self.held = held.to_vec();
             self.frames += 1;
+            // The field's own clock is what the bus stamps its events with
+            // (`game.update`'s `sfx.frame_tick()`).
+            self.bus.frame_tick();
             let keep = {
                 let mut host = SlotsHost {
                     coins: &mut self.coins,
