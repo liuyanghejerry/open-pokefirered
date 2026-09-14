@@ -1510,14 +1510,14 @@ impl Battle {
         {
             self.enemy_stages.attack = -1;
             self.message
-                .push(format!("{} intimidates the foe!", self.player.species));
+                .push(format!("{} intimidates the foe!", self.player.display_name()));
         }
         if self.enemy.ability.as_deref() == Some("INTIMIDATE")
             && self.player_stages.attack == 0
         {
             self.player_stages.attack = -1;
             self.message
-                .push(format!("The foe's {} intimidates!", self.enemy.species));
+                .push(format!("The foe's {} intimidates!", self.enemy.display_name()));
         }
     }
 
@@ -1701,7 +1701,7 @@ impl Battle {
                     {
                         self.message = vec![
                             format!("{} sent", self.trainer_name),
-                            format!("out {}!", self.enemy.species),
+                            format!("out {}!", self.enemy.display_name()),
                         ];
                         self.typing = true;
                         self.typed_frames = 0;
@@ -1710,7 +1710,7 @@ impl Battle {
                     }
                     if self.sendout_t.is_none() && !self.sendout_pending {
                         self.message =
-                            vec![format!("Go! {}!", self.player.species), String::new()];
+                            vec![format!("Go! {}!", self.player.display_name()), String::new()];
                         self.typing = true;
                         self.typed_frames = 0;
                         self.sendout_pending = true;
@@ -1857,7 +1857,7 @@ impl Battle {
                                 return;
                             }
                             self.message = vec![
-                                format!("{} used\n{}!", self.player.species, item),
+                                format!("{} used\n{}!", self.player.display_name(), item),
                                 message,
                             ];
                             self.item_turn_to_enemy();
@@ -1977,7 +1977,7 @@ impl Battle {
                         return;
                     }
                     if let Some(mon) = self.party.get(self.switch_cursor) {
-                        let name = mon.species.clone();
+                        let name = mon.display_name().to_string();
                         // TrySwitchInPokemon's own refusals, in its order.
                         if mon.hp == 0 {
                             self.switch_msg =
@@ -2037,7 +2037,7 @@ impl Battle {
     }
 
     fn prompt(&mut self) {
-        self.message = vec!["What will".into(), format!("{} do?", self.player.species)];
+        self.message = vec!["What will".into(), format!("{} do?", self.player.display_name())];
     }
 
     /// Text for the current script step (message box content).
@@ -2047,9 +2047,9 @@ impl Battle {
         }
         let who = |is_player: bool, b: &Battle| {
             if is_player {
-                b.player.species.clone()
+                b.player.display_name().to_string()
             } else {
-                format!("Wild {}", b.enemy.species)
+                format!("Wild {}", b.enemy.display_name())
             }
         };
         let step = self.script[self.script_pos].clone();
@@ -2076,9 +2076,9 @@ impl Battle {
                     }
                 }
                 let name = if *attacker_is_player {
-                    self.player.species.clone()
+                    self.player.display_name().to_string()
                 } else {
-                    self.enemy.species.clone()
+                    self.enemy.display_name().to_string()
                 };
                 if *missed {
                     self.message = vec![format!("{}'s", name), "attack missed!".into()];
@@ -2156,7 +2156,7 @@ impl Battle {
                     self.player_status = self.player.status.unwrap_or(StatusCondition::None);
                     self.player_focus = false;
                     self.player_transformed = false;
-                    self.message = vec![format!("Go, {}!", self.player.species), String::new()];
+                    self.message = vec![format!("Go, {}!", self.player.display_name()), String::new()];
                 }
             }
             Step::ShowText(text) => {
@@ -2701,7 +2701,7 @@ impl Battle {
         self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
         Some(Step::ShowText(format!(
             "{}, switch out! Come back!\nGo, {}!",
-            self.trainer_name, self.enemy.species
+            self.trainer_name, self.enemy.display_name()
         )))
     }
 
@@ -2757,7 +2757,7 @@ impl Battle {
             } else if let Some(i) = self.party.iter().skip(1).position(|m| m.hp > 0).map(|k| k + 1) {
                 let _ = self.try_switch_with(i, false);
             }
-            out.push(Step::ShowText(format!("Go, {}!", self.player.species)));
+            out.push(Step::ShowText(format!("Go, {}!", self.player.display_name())));
             return out;
         }
         // RAMPAGE lock: the raging user is forced into its rampage move.
@@ -2962,7 +2962,7 @@ impl Battle {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
                     steps.push(Step::ShowText(format!(
                         "{} is in love!",
-                        if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
+                        if attacker_is_player { b.player.display_name().to_string() } else { b.enemy.display_name().to_string() }
                     )));
                     return;
                 }
@@ -2978,7 +2978,7 @@ impl Battle {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
                     steps.push(Step::ShowText(format!(
                         "{} flinched!",
-                        if attacker_is_player { b.player.species.clone() } else { b.enemy.species.clone() }
+                        if attacker_is_player { b.player.display_name().to_string() } else { b.enemy.display_name().to_string() }
                     )));
                     return;
                 }
@@ -3095,9 +3095,9 @@ impl Battle {
                 // runs on the rebound channel (no gates, PP or last-move).
                 if mv.snatch {
                     let (armed, thief, user) = if attacker_is_player {
-                        (b.enemy_snatch, b.enemy.species.clone(), b.player.species.clone())
+                        (b.enemy_snatch, b.enemy.display_name().to_string(), b.player.display_name().to_string())
                     } else {
-                        (b.player_snatch, b.player.species.clone(), b.enemy.species.clone())
+                        (b.player_snatch, b.player.display_name().to_string(), b.enemy.display_name().to_string())
                     };
                     if armed {
                         if attacker_is_player {
@@ -3126,9 +3126,9 @@ impl Battle {
                 // rebound channel.
                 if mv.magic_coat {
                     let (coated, user) = if attacker_is_player {
-                        (b.enemy_magic_coat, b.player.species.clone())
+                        (b.enemy_magic_coat, b.player.display_name().to_string())
                     } else {
-                        (b.player_magic_coat, b.enemy.species.clone())
+                        (b.player_magic_coat, b.enemy.display_name().to_string())
                     };
                     if coated {
                         if attacker_is_player {
@@ -3379,7 +3379,7 @@ impl Battle {
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
                     let next = b.enemy_queue.remove(0);
-                    let name = next.species.clone();
+                    let name = next.display_name().to_string();
                     b.enemy = next;
                     b.enemy_transformed = false;
                     b.enemy_stages = StatStages::default();
@@ -4059,9 +4059,11 @@ impl Battle {
             // fails when HP is too low or Attack is already at max.
             if matches!(move_effect(&mv), MoveEffect::BellyDrum) {
                 let (hp, max_hp, stages, name) = if attacker_is_player {
-                    (&mut b.player.hp, b.player.max_hp, &mut b.player_stages, b.player.species.clone())
+                    let name = b.player.display_name().to_string();
+                    (&mut b.player.hp, b.player.max_hp, &mut b.player_stages, name)
                 } else {
-                    (&mut b.enemy.hp, b.enemy.max_hp, &mut b.enemy_stages, b.enemy.species.clone())
+                    let name = b.enemy.display_name().to_string();
+                    (&mut b.enemy.hp, b.enemy.max_hp, &mut b.enemy_stages, name)
                 };
                 let half = (max_hp / 2).max(1);
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
@@ -4109,9 +4111,9 @@ impl Battle {
                 let target_hidden =
                     !attacker_is_player && invuln_active_for(b) && b.invuln_phase == 0;
                 let target_name = if attacker_is_player {
-                    b.enemy.species.clone()
+                    b.enemy.display_name().to_string()
                 } else {
-                    b.player.species.clone()
+                    b.player.display_name().to_string()
                 };
                 if target_transformed || target_hidden {
                     steps.push(Step::ShowText("But it failed!".into()));
@@ -4127,9 +4129,9 @@ impl Battle {
                     b.enemy_disabled = None;
                 }
                 let actor = if attacker_is_player {
-                    b.player.species.clone()
+                    b.player.display_name().to_string()
                 } else {
-                    b.enemy.species.clone()
+                    b.enemy.display_name().to_string()
                 };
                 steps.push(Step::ShowText(format!("{actor} transformed into {target_name}!")));
                 return;
@@ -4153,9 +4155,9 @@ impl Battle {
                         b.enemy.type_ids = vec![t];
                     }
                     let actor = if attacker_is_player {
-                        b.player.species.clone()
+                        b.player.display_name().to_string()
                     } else {
-                        b.enemy.species.clone()
+                        b.enemy.display_name().to_string()
                     };
                     steps.push(Step::ShowText(format!("{actor} changed its type!")));
                 }
@@ -4187,9 +4189,9 @@ impl Battle {
                         b.enemy.type_ids = vec![t];
                     }
                     let actor = if attacker_is_player {
-                        b.player.species.clone()
+                        b.player.display_name().to_string()
                     } else {
-                        b.enemy.species.clone()
+                        b.enemy.display_name().to_string()
                     };
                     steps.push(Step::ShowText(format!("{actor} changed its type!")));
                 }
@@ -4728,7 +4730,7 @@ impl Battle {
                         if firered_data::wonder_guard_blocks(pokedex, chart, &mv, def_mon) {
                             steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
                             steps.push(Step::ShowText(
-                                format!("{} can only be hit\nby super effective moves!", def_mon.species),
+                                format!("{} can only be hit\nby super effective moves!", def_mon.display_name()),
                             ));
                             return;
                         }
@@ -4763,9 +4765,11 @@ impl Battle {
                         if absorbed {
                             steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false });
                             let (d_hp, d_max, d_name) = if attacker_is_player {
-                                (&mut b.enemy.hp, b.enemy.max_hp, b.enemy.species.clone())
+                                let name = b.enemy.display_name().to_string();
+                                (&mut b.enemy.hp, b.enemy.max_hp, name)
                             } else {
-                                (&mut b.player.hp, b.player.max_hp, b.player.species.clone())
+                                let name = b.player.display_name().to_string();
+                                (&mut b.player.hp, b.player.max_hp, name)
                             };
                             let heal = (d_max / 4).max(1);
                             *d_hp = (*d_hp + heal).min(d_max);
@@ -5210,6 +5214,11 @@ impl Battle {
                     // ROUGH_SKIN: every contact hit costs the attacker
                     // 1/8 max HP (battle ability slot, no rng).
                     if defender_ability == Some("ROUGH_SKIN") {
+                        let name = if attacker_is_player {
+                            b.player.display_name().to_string()
+                        } else {
+                            b.enemy.display_name().to_string()
+                        };
                         let (a_hp, a_max) = if attacker_is_player {
                             (&mut b.player.hp, b.player.max_hp)
                         } else {
@@ -5218,11 +5227,7 @@ impl Battle {
                         let recoil = (a_max / 8).max(1);
                         *a_hp = a_hp.saturating_sub(recoil);
                         riders.push(Step::ShowText(
-                            format!("{} was hurt by the rough skin!", if attacker_is_player {
-                                b.player.species.clone()
-                            } else {
-                                b.enemy.species.clone()
-                            }),
+                            format!("{name} was hurt by the rough skin!"),
                         ));
                         if *a_hp == 0 {
                             riders.push(Step::Faint { enemy_fainted: !attacker_is_player });
@@ -5578,7 +5583,7 @@ impl Battle {
                         steps.push(Step::Faint { enemy_fainted: true });
                         if b.is_trainer && !b.enemy_queue.is_empty() {
                             let next = b.enemy_queue.remove(0);
-                            let name = next.species.clone();
+                            let name = next.display_name().to_string();
                             b.enemy = next;
                             b.enemy_transformed = false;
                             b.enemy_stages = StatStages::default();
@@ -5781,9 +5786,9 @@ impl Battle {
                         }
                     }
                     let name = if attacker_is_player {
-                        b.player.species.clone()
+                        b.player.display_name().to_string()
                     } else {
-                        b.enemy.species.clone()
+                        b.enemy.display_name().to_string()
                     };
                     steps.push(Step::ShowText(format!(
                         "{} is hit by recoil!",
@@ -5798,9 +5803,9 @@ impl Battle {
                         b.enemy.hp = (b.enemy.hp + heal).min(b.enemy.max_hp);
                     }
                     let name = if attacker_is_player {
-                        b.player.species.clone()
+                        b.player.display_name().to_string()
                     } else {
-                        b.enemy.species.clone()
+                        b.enemy.display_name().to_string()
                     };
                     steps.push(Step::ShowText(format!(
                         "{} drained energy!",
@@ -6147,7 +6152,7 @@ impl Battle {
                         steps.push(Step::Faint { enemy_fainted: true });
                         if self.is_trainer && !self.enemy_queue.is_empty() {
                             let next = self.enemy_queue.remove(0);
-                            let name = next.species.clone();
+                            let name = next.display_name().to_string();
                             self.enemy = next;
                             self.enemy_transformed = false;
                             self.enemy_stages = StatStages::default();
@@ -6242,9 +6247,9 @@ impl Battle {
                     self.enemy_status = StatusCondition::None;
                 }
                 let name = if is_player {
-                    self.player.species.clone()
+                    self.player.display_name().to_string()
                 } else {
-                    self.enemy.species.clone()
+                    self.enemy.display_name().to_string()
                 };
                 steps.push(Step::ShowText(format!("{} sheds its skin!", name)));
             }
@@ -6254,9 +6259,9 @@ impl Battle {
             let status = if is_player { self.player_status } else { self.enemy_status };
             if let StatusCondition::Confusion(n) = status {
                 let name = if is_player {
-                    self.player.species.clone()
+                    self.player.display_name().to_string()
                 } else {
-                    self.enemy.species.clone()
+                    self.enemy.display_name().to_string()
                 };
                 if n <= 1 {
                     if is_player {
@@ -6432,7 +6437,7 @@ impl Battle {
             }
             self.player_mist = 5;
             self.message = vec![
-                format!("{} used\n{}!", self.player.species, name),
+                format!("{} used\n{}!", self.player.display_name(), name),
                 "The team shrouded\nitself in MIST!".into(),
             ];
             self.item_turn_to_enemy();
@@ -6450,12 +6455,12 @@ impl Battle {
                 self.player_status = StatusCondition::None;
                 self.player.status = None;
                 self.message = vec![
-                    format!("{} played the POKE FLUTE!", self.player.species),
+                    format!("{} played the POKE FLUTE!", self.player.display_name()),
                     "The POKéMON hearing the FLUTE awoke!".into(),
                 ];
             } else {
                 self.message = vec![
-                    format!("{} played the POKE FLUTE!", self.player.species),
+                    format!("{} played the POKE FLUTE!", self.player.display_name()),
                     "Now, that's a catchy tune!".into(),
                 ];
             }
@@ -6503,7 +6508,7 @@ impl Battle {
                 _ => "rose!",
             };
             self.message = vec![
-                format!("{} used\n{}!", self.player.species, name),
+                format!("{} used\n{}!", self.player.display_name(), name),
                 stat_line.into(),
             ];
             self.item_turn_to_enemy();
@@ -6519,7 +6524,7 @@ impl Battle {
             }
             self.player_focus = true;
             self.message = vec![
-                format!("{} used\n{}!", self.player.species, name),
+                format!("{} used\n{}!", self.player.display_name(), name),
                 // gText_PkmnUsedXToGetPumped ("to hustle!").
                 "to hustle!".into(),
             ];
@@ -6551,8 +6556,8 @@ impl Battle {
             };
             self.party[i].status = None;
             self.message = vec![
-                format!("{} used\n{}!", self.player.species, name),
-                format!("{} is revitalized!", self.party[i].species),
+                format!("{} used\n{}!", self.player.display_name(), name),
+                format!("{} is revitalized!", self.party[i].display_name()),
             ];
             self.item_turn_to_enemy();
             return;
@@ -6577,7 +6582,7 @@ impl Battle {
                 self.player_status = self.player.status.clone().unwrap_or(StatusCondition::None);
                 let sfx = sfx.unwrap_or(crate::bag_use::ItemUseSfx::UseItem);
                 self.message = vec![
-                    format!("{} used\n{}!", self.player.species, name),
+                    format!("{} used\n{}!", self.player.display_name(), name),
                     message,
                 ];
                 // HP scroll: the bar crawls from the old value to the new
@@ -6679,7 +6684,7 @@ impl Battle {
                 crate::ball_anim::BallOutcome::BrokeFree
             },
         ));
-        self.message = vec![format!("{} used\n{}!", self.player.species, ball)];
+        self.message = vec![format!("{} used\n{}!", self.player.display_name(), ball)];
         self.pending_ball = Some(PendingBall { outcome, ball, safari });
         // Hold the script until the animation finishes (update() gates the
         // Resolving timer on ball_anim).
@@ -6703,7 +6708,7 @@ impl Battle {
                     self.script = vec![
                         Step::ShowText(format!(
                             "Gotcha!\n{} was caught!",
-                            self.enemy.species
+                            self.enemy.display_name()
                         )),
                         Step::End(BattleOutcome::Won),
                     ];
@@ -6711,7 +6716,7 @@ impl Battle {
                     self.script = vec![
                         Step::ShowText(format!(
                             "Gotcha!\n{} was caught!",
-                            self.enemy.species
+                            self.enemy.display_name()
                         )),
                         Step::End(BattleOutcome::Won),
                     ];
@@ -6802,7 +6807,7 @@ impl Battle {
             firered_data::CatchOutcome::Caught => {
                 self.caught = Some(self.enemy.clone());
                 self.script = vec![
-                    Step::ShowText(format!("Gotcha! {} was caught!", self.enemy.species)),
+                    Step::ShowText(format!("Gotcha! {} was caught!", self.enemy.display_name())),
                     Step::End(BattleOutcome::Won),
                 ];
                 self.script_pos = 0;
@@ -7736,8 +7741,8 @@ impl Battle {
             &self.enemy.species,
             self.enemy.personality,
         )
-        .map(|suffix| format!("{}{suffix}", self.enemy.species))
-        .unwrap_or_else(|| self.enemy.species.clone());
+        .map(|suffix| format!("{}{suffix}", self.enemy.display_name()))
+        .unwrap_or_else(|| self.enemy.display_name().to_string());
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
         draw_text_small(fb, 20 + enemy_dx, 17, &foe_label, ink, ink_shadow);
@@ -7805,9 +7810,9 @@ impl Battle {
             let dy = player_box_y - PLAYER_BOX.1;
             // Nickname slot starts at 142 with the gender symbol appended to
             // the same run, both on the ink row at y 76.
-            draw_text_small(fb, 142 + player_dx, 76 + dy, &self.player.species, ink, ink_shadow);
+            draw_text_small(fb, 142 + player_dx, 76 + dy, self.player.display_name(), ink, ink_shadow);
             if let Some(code) = gender_symbol(&self.player) {
-                let w = firered_data::SmallFont::text_width(&self.player.species);
+                let w = firered_data::SmallFont::text_width(self.player.display_name());
                 draw_glyph_small(fb, 142 + player_dx + w, 76 + dy, code, gender_ink(code), ink_shadow);
             }
             // Same level field as the enemy (art 72..96 -> screen 198..222).
@@ -10669,7 +10674,7 @@ impl StartMenu {
                 // The page shows the mon the action window was opened on.
                 let mon = party.get(self.party_cursor);
                 let text = crate::summary::PageText {
-                    name: mon.map(|m| m.species.as_str()).unwrap_or(""),
+                    name: mon.map(|m| m.display_name()).unwrap_or(""),
                     level: mon.map(|m| m.level).unwrap_or(0),
                     female: mon.and_then(|m| m.female),
                     dex_no: mon
@@ -10982,6 +10987,24 @@ mod tests {
         let d = dex();
         let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
         Battle::new(&d, party, "PIDGEOT", 28, seed)
+    }
+
+    /// M478: every battle message that names a mon prints its nickname
+    /// (`GetMonNickname`, pokemon.c) — the action prompt is the simplest
+    /// wired site: "What will X do?".
+    #[test]
+    fn battle_messages_print_the_nickname() {
+        let mut b = test_battle(42);
+        b.player.nickname = "SPARKY".into();
+        b.prompt();
+        assert_eq!(b.message, vec!["What will".to_string(), "SPARKY do?".to_string()]);
+        // Nameless mons keep printing the species (the pre-M478 behaviour).
+        b.player.nickname.clear();
+        b.prompt();
+        assert_eq!(
+            b.message,
+            vec!["What will".to_string(), "CHARMELEON do?".to_string()]
+        );
     }
 
     /// LEFTOVERS: 1/16 max HP recovered at every turn end (HOLD_EFFECT).

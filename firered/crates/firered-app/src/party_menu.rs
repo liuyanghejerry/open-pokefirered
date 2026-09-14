@@ -367,7 +367,7 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             clip,
             ox + rects[0].0,
             oy + rects[0].1,
-            &mon.species,
+            mon.display_name(),
             ink,
             shadow,
         );

@@ -215,6 +215,14 @@ pub struct EggHatchScene {
     /// the egg's callback chain, while the mon's emerge affine anim and its
     /// ten-pixel rise keep running.
     pub mon_t: u32,
+    /// Characters of the nickname prompt the printer has revealed (state 8
+    /// prints it at speed 1).
+    pub prompt_chars: u8,
+    /// The YES/NO row's cursor (0 = YES, 1 = NO).
+    pub choice_cursor: usize,
+    /// The nickname keyboard while its screen is up (state 10's
+    /// `DoNamingScreen`), pre-filled with the mon's current name.
+    pub name_entry: Option<NameEntry>,
     /// `gMonFrontPicCoords[species].y_offset`, loaded at the `Egg_2`
     /// hand-over.
     pub mon_y2: i32,
@@ -225,6 +233,67 @@ pub struct EggHatchScene {
 const EGG_HATCH_CRY_FRAMES: u32 = 60;
 /// The MUS_EVOLVED fanfare the message box waits on (`IsFanfareTaskInactive`).
 const EGG_HATCH_FANFARE_FRAMES: u32 = 150;
+/// The printer's speed-1 reveal rate for the nickname prompt — the same
+/// frames-per-character the battle message box uses for the ROM's speed 1
+/// (`battle::TYPED_FRAMES_PER_CHAR`).
+const EGG_HATCH_PROMPT_FRAMES: u32 = 4;
+/// How long the fully printed prompt waits before the YES/NO window opens
+/// (`IsTextPrinterActive` plus the menu's own fade-in).
+const EGG_HATCH_PROMPT_HOLD: u32 = 30;
+/// The hatch message window's own width in pixels (sWinTemplates_EggHatch:
+/// 26 tiles at tilemapLeft 2) — the printer clips every glyph at it.
+const EGG_HATCH_WINDOW_W: i32 = 26 * 8;
+
+/// `gText_NickHatchPrompt` (strings.c:979) with the mon's name in
+/// `{STR_VAR_1}`.
+fn hatch_nick_prompt(name: &str) -> String {
+    format!("Would you like to nickname the newly\nhatched {name}?")
+}
+
+/// Cut a window line where the window's own width runs out: the ROM's
+/// `CopyGlyphToWindow` clips each glyph at `window.width * 8` pixels (the
+/// pen keeps advancing, so nothing past the edge is drawn — the nickname
+/// prompt's first line is longer than the hatch window's 26 tiles and shows
+/// up cut exactly here).
+fn clip_to_window_line(text: &str, width_px: i32) -> &str {
+    let mut pen = 0i32;
+    for (i, ch) in text.char_indices() {
+        let Some(code) = LatinFont::code(ch as u8) else {
+            continue;
+        };
+        pen += LatinFont::width(code) as i32 + 1;
+        if pen > width_px {
+            return &text[..i];
+        }
+    }
+    text
+}
+
+/// The standard 6x4-tile YES/NO window (decomp `DisplayYesNoMenuDefaultYes`,
+/// the same `sYesNoWinTemplate` `CreateYesNoMenu` draws): 48x32 px at
+/// (168, 72), `gText_YesNo` ("YES\nNO") on 14-px rows with the menu cursor
+/// left of the picked one.
+fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
+    let bg = Rgba::rgb(0xF8, 0xF8, 0xF8);
+    let border = Rgba::rgb(0x60, 0x60, 0x60);
+    let (wx, wy, ww, wh) = (168i32, 72i32, 48i32, 32i32);
+    for y in wy..wy + wh {
+        for x in wx..wx + ww {
+            let edge = y == wy || y == wy + wh - 1 || x == wx || x == wx + ww - 1;
+            fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
+        }
+    }
+    for (i, label) in labels.iter().enumerate() {
+        draw_latin_text(fb, label, wx + 12, wy + 2 + i as i32 * 14);
+    }
+    let cy = wy + 6 + cursor as i32 * 14;
+    for row in 0..7i32 {
+        let half = (3 - (row - 3).abs()).max(0);
+        for dx in 0..half {
+            fb.set_pixel((wx + 5 + dx) as u32, (cy + row) as u32, Rgba::rgb(0x20, 0x20, 0x20));
+        }
+    }
+}
 
 /// A pixel onto the cutscene's screen, clipped to it.
 fn hatch_put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
@@ -546,8 +615,9 @@ impl PcMenu {
                             < game.pc_boxes[game.pc_box_cursor].mons.len()
                     {
                         let idx = self.cursor - party_len;
-                        let species =
-                            game.pc_boxes[game.pc_box_cursor].mons[idx].species.clone();
+                        let species = game.pc_boxes[game.pc_box_cursor].mons[idx]
+                            .display_name()
+                            .to_string();
                         game.pc_boxes[game.pc_box_cursor].mons.remove(idx);
                         self.message =
                             format!("{species} was released!\nBye-bye, {species}!");
@@ -628,7 +698,7 @@ impl PcMenu {
                             );
                         } else {
                             let mon = game.party.remove(self.cursor);
-                            self.message = format!("Deposited {}!", mon.species);
+                            self.message = format!("Deposited {}!", mon.display_name());
                             game.pc_boxes[game.pc_box_cursor].mons.push(mon);
                         }
                     } else {
@@ -640,7 +710,7 @@ impl PcMenu {
                                 let mon = game.pc_boxes[game.pc_box_cursor]
                                     .mons
                                     .remove(idx);
-                                self.message = format!("Withdrawn {}!", mon.species);
+                                self.message = format!("Withdrawn {}!", mon.display_name());
                                 game.party.push(mon);
                             }
                         } else if game.party.len() <= 1 {
@@ -649,7 +719,7 @@ impl PcMenu {
                             // Empty slot: the box storage is compact, so
                             // the mon takes the next free spot.
                             let mon = game.party.remove(0);
-                            self.message = format!("Deposited {}!", mon.species);
+                            self.message = format!("Deposited {}!", mon.display_name());
                             game.pc_boxes[game.pc_box_cursor].mons.push(mon);
                         }
                     }
@@ -1443,6 +1513,19 @@ impl NameEntry {
         e.title = "BOX NAME?".into();
         e.max = 8;
         e.name = initial.chars().take(8).collect();
+        e
+    }
+
+    /// The mon-nickname keyboard (decomp NAMING_SCREEN_NICKNAME): the title
+    /// is the mon's own name plus `gText_PkmnsNickname` ("'s nickname?"),
+    /// the cap is POKEMON_NAME_LENGTH (10), and the box starts with the name
+    /// the mon already has — the screen is called with the current nickname
+    /// in its buffer (docs/regression-m478).
+    pub(crate) fn new_nickname(current: &str) -> Self {
+        let mut e = Self::new(false);
+        e.title = format!("{current}'s nickname?");
+        e.max = 10;
+        e.name = current.chars().take(10).collect();
         e
     }
 
@@ -2758,6 +2841,8 @@ impl FireRedGame {
                 "phase": h.phase, "species": h.species,
                 "egg_cb": h.egg.cb, "shards": h.shards.len(),
                 "mon": h.mon_visible, "fade": h.fade,
+                "prompt": h.prompt_chars, "choice": h.choice_cursor,
+                "naming": h.name_entry.is_some(),
             });
         }
         v
@@ -4003,6 +4088,9 @@ impl FireRedGame {
             mon_visible: false,
             mon_t: 0,
             mon_y2: 0,
+            prompt_chars: 0,
+            choice_cursor: 0,
+            name_entry: None,
         });
     }
 
@@ -4066,12 +4154,58 @@ impl FireRedGame {
                     sc.t = 0;
                 }
             }
-            // The ROM holds here for the nickname prompt (states 8-10) and
-            // runs the naming screen. The engine has no nickname model yet,
-            // so the box waits for A and the scene fades out.
+            // state 8/9: the nickname prompt prints at speed 1, then the
+            // YES/NO window opens.
             6 => {
-                if input.is_just_pressed(GbButton::A) || sc.t > 600 {
+                let len = hatch_nick_prompt(&sc.species).chars().count() as u8;
+                if sc.prompt_chars < len {
+                    if sc.t % EGG_HATCH_PROMPT_FRAMES == 0 {
+                        sc.prompt_chars += 1;
+                    }
+                } else if sc.t > EGG_HATCH_PROMPT_HOLD {
                     sc.phase = 7;
+                    sc.t = 0;
+                }
+            }
+            // state 10: Menu_ProcessInputNoWrapClearOnChoose — A picks the
+            // row under the cursor, B backs out (the -1 case = no nickname).
+            7 => {
+                if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                {
+                    sc.choice_cursor ^= 1;
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    sc.phase = 9;
+                    sc.t = 0;
+                } else if input.is_just_pressed(GbButton::A) {
+                    if sc.choice_cursor == 0 {
+                        // DoNamingScreen(NAMING_SCREEN_NICKNAME, …, species,
+                        // gender, personality, EggHatchSetMonNickname).
+                        sc.name_entry = Some(NameEntry::new_nickname(&sc.species));
+                        sc.phase = 8;
+                    } else {
+                        sc.phase = 9;
+                    }
+                    sc.t = 0;
+                }
+            }
+            // The naming screen is modal; END takes the typed name (state
+            // 10's callback writes it through SetMonData(MON_DATA_NICKNAME)).
+            8 => {
+                let Some(entry) = sc.name_entry.as_mut() else {
+                    sc.phase = 9;
+                    sc.t = 0;
+                    self.egg_hatch = Some(sc);
+                    return true;
+                };
+                if entry.update(input).is_some() {
+                    let typed = entry.name().trim().to_string();
+                    if let Some(mon) = self.party.get_mut(sc.idx) {
+                        mon.nickname = typed;
+                    }
+                    sc.name_entry = None;
+                    sc.phase = 9;
                     sc.t = 0;
                 }
             }
@@ -4282,21 +4416,56 @@ impl FireRedGame {
         // The window: FillWindowPixelBuffer(0xFF) then the ROM's own colour
         // array (bg 0, fg 5, shadow 6) — white letters on the palette's
         // black cells, over the box's index-15 fill.
-        if sc.phase >= 4 {
-            let ink = firered_data::battle_bg::textbox_color(5);
-            let bg = firered_data::battle_bg::textbox_color(0);
-            let shadow = firered_data::battle_bg::textbox_color(6);
+        let ink = firered_data::battle_bg::textbox_color(5);
+        let bg = firered_data::battle_bg::textbox_color(0);
+        let shadow = firered_data::battle_bg::textbox_color(6);
+        // state 5: "X hatched from the EGG!" at the window's (0, 3) — the
+        // print's x and y are window-relative PIXELS (so (16, 123) on
+        // screen), printed instantly (speed 0xFF). State 8's
+        // `EggHatchPrintMessage` refills the window first, which is what
+        // erases this line for the nickname prompt.
+        if (4..6).contains(&sc.phase) {
             let msg = format!("{} hatched from the EGG!", sc.species);
             crate::battle::draw_text_filled(
                 fb,
                 16,
-                144,
-                &msg,
+                123,
+                clip_to_window_line(&msg, EGG_HATCH_WINDOW_W),
                 Rgba::rgb(ink[0], ink[1], ink[2]),
                 Rgba::rgb(shadow[0], shadow[1], shadow[2]),
                 1,
                 Some(Rgba::rgb(bg[0], bg[1], bg[2])),
             );
+        }
+        // state 8/9: `gText_NickHatchPrompt` at the window's (0, 2), printed
+        // one character at a time, then the standard YES/NO window.
+        if sc.phase >= 6 && sc.phase != 8 {
+            let fill = firered_data::battle_bg::textbox_color(15);
+            fb.fill_rect(16, 120, 208, 32, Rgba::rgb(fill[0], fill[1], fill[2]));
+            let prompt = hatch_nick_prompt(&sc.species);
+            let mut budget = sc.prompt_chars as usize;
+            for (i, line) in prompt.split('\n').enumerate() {
+                let shown: String = line.chars().take(budget).collect();
+                budget = budget.saturating_sub(line.chars().count());
+                crate::battle::draw_text_filled(
+                    fb,
+                    16,
+                    122 + i as i32 * 15,
+                    clip_to_window_line(&shown, EGG_HATCH_WINDOW_W),
+                    Rgba::rgb(ink[0], ink[1], ink[2]),
+                    Rgba::rgb(shadow[0], shadow[1], shadow[2]),
+                    1,
+                    Some(Rgba::rgb(bg[0], bg[1], bg[2])),
+                );
+            }
+        }
+        if sc.phase == 7 {
+            draw_yes_no_window(fb, &["YES", "NO"], sc.choice_cursor);
+        }
+        // state 10: the naming screen replaces the scene.
+        if let Some(entry) = &sc.name_entry {
+            entry.draw(fb);
+            return;
         }
         // The palette fade the scene runs on (BeginNormalPaletteFade): black
         // at the edges, white through Egg_4/Egg_5's flash.
@@ -4641,7 +4810,7 @@ impl FireRedGame {
         self.pending_delete = Some((mon, slot));
         self.pending_choice = Some(ChoiceAction::MoveDeleterConfirm);
         self.dialogue = Some(Dialogue::with_choice(
-            &format!("Hm! {species}'s {name}?\nThat move should be forgotten?", species = m.species),
+            &format!("Hm! {species}'s {name}?\nThat move should be forgotten?", species = m.display_name()),
             &["YES", "NO"],
         ));
         None
@@ -5722,7 +5891,7 @@ impl FireRedGame {
                         m.known_moves.push(old_name);
                     }
                     m.moves[slot] = (name.clone(), pp);
-                    message = Some(format!("{} learned {}!", m.species, name));
+                    message = Some(format!("{} learned {}!", m.display_name(), name));
                 }
             }
         }
@@ -8198,28 +8367,11 @@ impl FireRedGame {
         }
 
         // YES/NO prompt (decomp DisplayYesNoMenuDefaultYes): the option row
-        // lives in the 6x4-tile window at tilemap (21,9) — 48x32 px at
-        // (168,72) — with gText_YesNo ("YES\nNO") on FONT_NORMAL's 14px
-        // lines and the menu cursor left of the picked row.
+        // lives in the 6x4-tile window at tilemap (21,9).
         if let Some(choice) = &d.choice {
             if d.awaiting_choice() {
-                let (wx, wy, ww, wh) = (168i32, 72i32, 48i32, 32i32);
-                for y in wy..wy + wh {
-                    for x in wx..wx + ww {
-                        let edge = y == wy || y == wy + wh - 1 || x == wx || x == wx + ww - 1;
-                        fb.set_pixel(x as u32, y as u32, if edge { border } else { bg });
-                    }
-                }
-                for (i, label) in choice.iter().enumerate() {
-                    draw_latin_text(fb, label, wx + 12, wy + 2 + i as i32 * 14);
-                }
-                let cy = wy + 6 + d.cursor as i32 * 14;
-                for row in 0..7i32 {
-                    let half = (3 - (row - 3).abs()).max(0);
-                    for dx in 0..half {
-                        fb.set_pixel((wx + 5 + dx) as u32, (cy + row) as u32, Rgba::rgb(0x20, 0x20, 0x20));
-                    }
-                }
+                let labels: Vec<&str> = choice.iter().map(|s| s.as_str()).collect();
+                draw_yes_no_window(fb, &labels, d.cursor);
             }
         }
     }
@@ -13573,9 +13725,19 @@ mod tests {
         panic!("evolution scene did not finish");
     }
 
+    /// One frame of the hatch cutscene with `buttons` pressed.
+    fn hatch_frame(g: &mut FireRedGame, buttons: &[GbButton]) {
+        let mut input = InputState::new();
+        input.begin_frame();
+        for b in buttons {
+            input.press(*b);
+        }
+        g.tick_egg_hatch(&input);
+    }
+
     /// Drive the egg-hatch cutscene frame by frame (no buttons) and return
-    /// the peak shard count it reached; the scene stops before its A-wait
-    /// (phase 6).
+    /// the peak shard count it reached; the scene stops once the message is
+    /// up and the nickname prompt starts (phase 6).
     fn run_egg_hatch_to_message(g: &mut FireRedGame) -> usize {
         let input = InputState::new();
         let mut peak = 0usize;
@@ -13643,12 +13805,24 @@ mod tests {
         assert!(sc.mon_visible, "the hatched mon is on screen");
         assert_eq!(sc.egg.cb, 6, "the egg sprite is gone");
         assert_eq!(sc.fade, 0, "the flash has faded back out");
-        // Phase 6 waits for A; the fade-out then returns the field.
-        let mut press = InputState::new();
-        press.begin_frame();
-        press.press(GbButton::A);
-        g.tick_egg_hatch(&press);
-        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 7, "A ends the hold");
+        // The nickname prompt types itself out, then the YES/NO window opens
+        // and B backs out of it (Menu_ProcessInputNoWrapClearOnChoose's -1).
+        for _ in 0..(hatch_nick_prompt("RATTATA").chars().count() as u32
+            * EGG_HATCH_PROMPT_FRAMES
+            + EGG_HATCH_PROMPT_HOLD
+            + 2)
+        {
+            g.tick_egg_hatch(&InputState::new());
+        }
+        let sc = g.egg_hatch.as_ref().unwrap();
+        assert_eq!(sc.phase, 7, "the YES/NO window is up");
+        assert_eq!(
+            sc.prompt_chars as usize,
+            hatch_nick_prompt("RATTATA").chars().count(),
+            "the whole prompt printed"
+        );
+        hatch_frame(&mut g, &[GbButton::B]);
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 9, "B declines");
         for _ in 0..40 {
             if g.egg_hatch.is_none() {
                 break;
@@ -13658,6 +13832,72 @@ mod tests {
         assert!(g.egg_hatch.is_none(), "the scene hands the field back");
         assert!(!g.party[egg_idx].is_egg);
         assert_eq!(g.party[egg_idx].species, "RATTATA");
+        assert!(g.party[egg_idx].nickname.is_empty(), "declined: no nickname");
+        assert_eq!(g.party[egg_idx].display_name(), "RATTATA");
+    }
+
+    /// M478: the hatch cutscene's naming branch (CB2_EggHatch_1 state 10's
+    /// `DoNamingScreen(NAMING_SCREEN_NICKNAME, …, EggHatchSetMonNickname)`).
+    /// YES opens the keyboard pre-filled with the mon's own name; END writes
+    /// the typed name through `SetMonData(MON_DATA_NICKNAME)`, and every
+    /// screen that names the mon prints the nickname from then on.
+    #[test]
+    fn the_hatch_offers_to_name_the_newborn() {
+        let mut g = game_on("FourIsland_PokemonDayCare", 6, 6);
+        let mut egg = firered_data::Mon::new(&g.pokedex, "TOGEPI", 5, &["POUND"]);
+        egg.is_egg = true;
+        egg.egg_steps = 1;
+        g.party.push(egg);
+        let egg_idx = g.party.len() - 1;
+        for _ in 0..255 {
+            g.daycare_step_tick();
+        }
+        assert!(g.egg_hatch.is_some());
+        run_egg_hatch_to_message(&mut g);
+        let prompt_len = hatch_nick_prompt("TOGEPI").chars().count() as u32;
+        for _ in 0..(prompt_len * EGG_HATCH_PROMPT_FRAMES + EGG_HATCH_PROMPT_HOLD + 2) {
+            g.tick_egg_hatch(&InputState::new());
+        }
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 7);
+        // The cursor starts on YES; A takes it.
+        hatch_frame(&mut g, &[GbButton::A]);
+        let sc = g.egg_hatch.as_ref().unwrap();
+        assert_eq!(sc.phase, 8, "the naming screen is up");
+        let entry = sc.name_entry.as_ref().expect("keyboard");
+        assert_eq!(entry.name(), "TOGEPI", "the screen starts on the mon's name");
+        // Down to the PAGE/DEL/END row, DEL four times (TOGEPI -> TO), then
+        // END on the third button.
+        for _ in 0..4 {
+            hatch_frame(&mut g, &[GbButton::Down]);
+        }
+        hatch_frame(&mut g, &[GbButton::Right]);
+        for _ in 0..4 {
+            hatch_frame(&mut g, &[GbButton::A]);
+        }
+        assert_eq!(
+            g.egg_hatch
+                .as_ref()
+                .unwrap()
+                .name_entry
+                .as_ref()
+                .unwrap()
+                .name(),
+            "TO",
+            "DEL four times leaves TO"
+        );
+        hatch_frame(&mut g, &[GbButton::Right]); // END
+        hatch_frame(&mut g, &[GbButton::A]); // END
+        assert_eq!(g.party[egg_idx].nickname, "TO");
+        assert_eq!(g.party[egg_idx].display_name(), "TO");
+        assert_eq!(g.party[egg_idx].species, "TOGEPI", "the species is untouched");
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 9, "then the fade-out");
+        for _ in 0..40 {
+            if g.egg_hatch.is_none() {
+                break;
+            }
+            g.tick_egg_hatch(&InputState::new());
+        }
+        assert!(g.egg_hatch.is_none(), "the scene hands the field back");
     }
 
     /// Evolution stones: using THUNDERSTONE on a PIKACHU evolves it and
@@ -20586,7 +20826,7 @@ impl GameLoop for FireRedGame {
                             .party
                             .iter()
                             .max_by_key(|m| m.level)
-                            .map(|m| format!("{} L{}", m.species, m.level))
+                            .map(|m| format!("{} L{}", m.display_name(), m.level))
                             .unwrap_or_else(|| "nothing".into());
                         self.dialogue = Some(Dialogue::new(&format!(
                             "I polish this memorial...\\pYour strongest partner is\\n{S}, hm? Raise it with care.",

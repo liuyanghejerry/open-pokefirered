@@ -354,6 +354,12 @@ pub struct Mon {
     /// (docs/regression-m453).
     #[serde(default)]
     pub ot_name: String,
+    /// Nickname (decomp MON_DATA_NICKNAME): the game prints it instead of the
+    /// species name everywhere a mon is named (`GetMonNickname`). Empty means
+    /// "call it by its species name" — old saves load as empty, and the
+    /// constructor builds leave it that way.
+    #[serde(default)]
+    pub nickname: String,
     /// Where the mon was met (decomp MON_DATA_MET_LOCATION) — the summary's
     /// trainer memo prints it as a place name plus the level met
     /// (MON_DATA_MET_LEVEL). Empty/0 on constructor builds.
@@ -399,6 +405,18 @@ impl Mon {
     /// personality's low byte decides.
     pub fn gender(&self) -> Gender {
         gender_of(&self.species, self.personality)
+    }
+
+    /// The name the game prints (`GetMonNickname`, pokemon.c): the nickname
+    /// when the mon has one, else the species name. Every message that names
+    /// a mon ("Go! X!", "X used …", the summary's name row) goes through
+    /// this.
+    pub fn display_name(&self) -> &str {
+        if self.nickname.is_empty() {
+            &self.species
+        } else {
+            &self.nickname
+        }
     }
 
     /// [`Self::gender`] against an already-loaded table (kept for callers
@@ -457,6 +475,7 @@ impl Mon {
         };
         Self {
             ot_name: String::new(),
+            nickname: String::new(),
             met_place: String::new(),
             met_level: 0,
             species: s.name.clone(),
@@ -684,6 +703,18 @@ mod tests {
         assert_eq!(m.attack, 7);
         assert_eq!(m.hp, m.max_hp);
         assert_eq!(m.type_ids, vec![0, 2]);
+    }
+
+    /// [`Mon::display_name`]: an empty nickname falls back to the species
+    /// name, a set one wins (`GetMonNickname`, party_menu.c:1511).
+    #[test]
+    fn display_name_prefers_the_nickname() {
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "PIKACHU", 5, &["THUNDERBOLT"]);
+        assert!(m.nickname.is_empty(), "the constructor leaves it unnamed");
+        assert_eq!(m.display_name(), "PIKACHU", "empty nickname -> species");
+        m.nickname = "SPARKY".to_string();
+        assert_eq!(m.display_name(), "SPARKY", "nickname wins");
     }
 }
 
