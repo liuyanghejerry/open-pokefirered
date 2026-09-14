@@ -10310,10 +10310,16 @@ impl StartMenu {
             MenuState::Summary => {
                 // The page shows the mon the action window was opened on.
                 let mon = party.get(self.party_cursor);
+                let text = crate::summary::PageText {
+                    name: mon.map(|m| m.species.as_str()).unwrap_or(""),
+                    level: mon.map(|m| m.level).unwrap_or(0),
+                    female: mon.and_then(|m| m.female),
+                };
                 crate::summary::draw(
                     fb,
                     mon.map(|m| m.species.as_str()).unwrap_or(""),
                     mon.map(|m| m.personality).unwrap_or(0),
+                    &text,
                 );
             }
             MenuState::PartyItem => {

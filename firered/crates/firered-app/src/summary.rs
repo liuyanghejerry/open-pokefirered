@@ -58,8 +58,11 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
             let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
             let c = if d <= 1 {
                 DARK
-            } else if d <= 3 {
+            } else if d == 2 {
                 LILAC
+            } else if d == 3 {
+                // The inner bevel's own shade (measured off the ROM's frame).
+                [181, 140, 214]
             } else {
                 FILL
             };
@@ -86,11 +89,90 @@ fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
     }
 }
 
+/// The page's own texts (`POKESUM_WIN_*`, src/pokemon_summary_screen.c:715):
+/// the header plate and the level/nickname line.
+pub struct PageText<'a> {
+    pub name: &'a str,
+    pub level: u8,
+    /// Some(true) = female, Some(false) = male, None = genderless.
+    pub female: Option<bool>,
+}
+
+/// The "POKéMON INFO" plate (`POKESUM_WIN_PAGE_NAME`: (0, 0), 13x2 tiles, the
+/// header palette): a khaki field with its darker bottom row, the label at
+/// (4, 1) and the page's name.
+fn draw_page_name(fb: &mut FrameBuffer) {
+    // The ROM frames this window in the header palette — a khaki border
+    // (its last row darker) around a white field — and prints the label into
+    // the field at (4, 1) (docs/regression-m453).
+    const KHAKI: [u8; 3] = [231, 222, 156];
+    const EDGE: [u8; 3] = [198, 189, 115];
+    for y in 0..16 {
+        for x in 0..104 {
+            let _ = y.min(15 - y);
+            let c = if y == 15 { EDGE } else { KHAKI };
+            put(fb, x, y, c);
+        }
+    }
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        4,
+        1,
+        "POKéMON INFO",
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
+    );
+}
+
+/// The level/nickname line (`POKESUM_WIN_LVL_NICK`: (0, 16), 15x2 tiles):
+/// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
+/// symbol after it (measured off the ROM's frame, docs/regression-m453).
+fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        4,
+        18,
+        &format!("Lv.{}", text.level),
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
+    );
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        40,
+        18,
+        text.name,
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
+    );
+    if let Some(female) = text.female {
+        let mark = if female { "♀" } else { "♂" };
+        crate::battle::draw_text_shadow_ls(
+            fb,
+            40 + firered_data::font::LatinFont::expand_codes(text.name)
+                .iter()
+                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+                .sum::<i32>()
+                + 1,
+            18,
+            mark,
+            crate::battle::ROOT_INK,
+            crate::battle::MENU_INK_SHADOW,
+            0,
+        );
+    }
+}
+
 /// The whole INFO page as it stands: the tilemap screen, the mon's picture
-/// pane and its art — the values, the header and the bars are the next slice
-/// (docs/regression-m453).
-pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32) {
+/// pane with its art, the header plate and the level/nickname line — the
+/// right pane's values, the trainer memo, the controls and the bars are the
+/// next slice (docs/regression-m453).
+pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText) {
     draw_background(fb);
     draw_left_pane(fb);
     draw_mon_pic(fb, species, personality);
+    draw_page_name(fb);
+    draw_lvl_nick(fb, text);
 }
