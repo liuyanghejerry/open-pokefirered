@@ -132,7 +132,8 @@ warp/connection BFS 的 255 张图；引用 = `objects`/`coord_events`/`bg_event
 | `77b4981` | 分支台词表 24 → 36 行（希鲁夫职员 + 实验室招牌，`Cond::VarGe`） |
 | `8aae122` | YES/NO 型 NPC 的两个分支回复（台词表 36 → 44 行，`is_question`） |
 | `35c0ee3` | 再消费 23 条坐标触发器（街区拦截 / 伏击 / 潮水 / 对手 walk-on） |
-| 最后一笔 | 文档（本文件 + FIDELITY_AUDIT 剧情行 + PROGRESS M521 小节） |
+| `bcff5dc` | 文档（本文件 + FIDELITY_AUDIT 剧情行 + PROGRESS M521 小节）+ `save.rs` 夹具补字段 |
+| `033cee7` | 还原测试产物 `crates/firered-app/save.json`（跑测试会重写它，按约定不入库） |
 
 ---
 
