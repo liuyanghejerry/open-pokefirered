@@ -165,6 +165,9 @@ struct Action {
 /// through the resolution messages.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DPhase {
+    /// The send-out: the battle's own lines page through the box (A
+    /// fast-forwards) before the four boxes slide in and the menu opens.
+    Intro,
     Choose { slot: usize },
     Resolve,
     Done,
@@ -186,6 +189,16 @@ pub struct DoubleBattle {
     /// entry slide (StartHealthboxSlideIn — 115 px at 5 px a frame, the
     /// player's right box starting 20 frames late, pokeball.c:1230-1249).
     pub box_entry_t: u32,
+    /// The intro's page and the frames the current page has been up.
+    /// `intro_pages` is how many of the queued lines belong to the send-out
+    /// (the lines past it — entry abilities' announcements — stay queued for
+    /// the first turn's pages).
+    pub intro_page: usize,
+    pub intro_pages: usize,
+    pub intro_t: u32,
+    /// The send-out's last line, kept in the box while the four boxes walk
+    /// in (the ROM leaves it up behind the slide-in).
+    pub intro_last: Option<String>,
     pub phase: DPhase,
     pub messages: Vec<String>,
     pub outcome: Option<BattleOutcome>,
@@ -253,6 +266,7 @@ impl DoubleBattle {
         for m in &enemy_party {
             messages.push(format!("{}, come on!", m.species));
         }
+        let intro_pages = messages.len();
         let mut b = Self {
             player: [DoubleBattler::new(p0), DoubleBattler::new(p1)],
             enemy: [
@@ -267,7 +281,11 @@ impl DoubleBattle {
             money_mult,
             turn: 0,
             box_entry_t: 0,
-            phase: DPhase::Choose { slot: 0 },
+            intro_page: 0,
+            intro_pages,
+            intro_t: 0,
+            intro_last: None,
+            phase: DPhase::Intro,
             messages,
             outcome: None,
             fainted_foes: Vec::new(),
@@ -613,13 +631,6 @@ impl DoubleBattle {
     // ── turn resolution ──────────────────────────────────────────────────
 
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
-        // The send-out's lines (new_trainer) belong to the entry slide — the
-        // box shows them while the four boxes walk in. This engine runs that
-        // send-out unpaged, so drop them here rather than replaying them as
-        // the first turn's pages.
-        if self.turn == 0 {
-            self.messages.clear();
-        }
         let enemy0 = self.enemy_action(dex, chart, 0);
         let enemy1 = self.enemy_action(dex, chart, 1);
         let p0 = self.pending[0].take().expect("slot 0 action");
@@ -2181,7 +2192,7 @@ mod tests {
             battler(&d, "CHARMANDER", 30, &["SCRATCH", "EARTHQUAKE", "HELPING_HAND", "GROWL"], 999),
             battler(&d, "SQUIRTLE", 30, &["TACKLE", "BUBBLE", "TAIL_WHIP", "SWORDS_DANCE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -2192,7 +2203,10 @@ mod tests {
                 battler(&d, "RATTATA", 24, &["SCRATCH"], 20),
             ],
             42,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// Turn order: priority then speed across ALL four actions — the
@@ -2344,6 +2358,11 @@ const SCREEN_H: i32 = 160;
 /// the send-out — its message box carries the send-out lines and no menu.
 pub(crate) const BOX_ENTRY_FRAMES: u32 = 43;
 
+/// How long one of the send-out's lines stays up before the next (the ROM's
+/// intro pages wait on the printed text plus a beat; this engine's send-out
+/// has no typewriter, so the page is a flat hold — an A press skips it).
+pub(crate) const INTRO_PAGE_FRAMES: u32 = 60;
+
 /// The party screen's cursor slot for the CANCEL button (`SLOT_CANCEL`,
 /// party_menu.c:87 — the slots above it are the party).
 const BENCH_CANCEL: usize = 6;
@@ -2375,7 +2394,11 @@ impl DoubleBattle {
     /// One frame of menu/resolution input. Returns false when the session
     /// is Done and the game layer should close it out.
     pub fn update_ui(&mut self, dex: &Pokedex, chart: &TypeChart, input: &InputState) -> bool {
-        self.box_entry_t = self.box_entry_t.saturating_add(1);
+        // The four boxes only start walking in once the send-out's lines are
+        // through (the ROM's StartHealthboxSlideIn runs behind them).
+        if !matches!(self.phase, DPhase::Intro) {
+            self.box_entry_t = self.box_entry_t.saturating_add(1);
+        }
         // The target cursor's blink runs while it is up (SpriteCB_BlinkVisible
         // toggles the sprite every 8 frames).
         if self.picking_target {
@@ -2384,6 +2407,28 @@ impl DoubleBattle {
         let a = input.is_just_pressed(GbButton::A);
         let b = input.is_just_pressed(GbButton::B);
         match self.phase {
+            DPhase::Intro => {
+                // The send-out pages itself (INTRO_PAGE_FRAMES a page); A
+                // fast-forwards the box like a single battle's intro.
+                self.intro_t += 1;
+                if self.intro_t >= INTRO_PAGE_FRAMES || a {
+                    self.intro_t = 0;
+                    self.intro_page += 1;
+                    if self.intro_page >= self.intro_pages {
+                        // The send-out's own lines leave the queue (the last
+                        // one stays in the box while the four boxes walk in);
+                        // anything an entry ability queued behind them stays
+                        // for the first turn's pages.
+                        self.intro_last = self
+                            .messages
+                            .get(self.intro_pages.saturating_sub(1))
+                            .cloned();
+                        self.messages.drain(0..self.intro_pages.min(self.messages.len()));
+                        self.phase = DPhase::Choose { slot: 0 };
+                    }
+                }
+                true
+            }
             DPhase::Done => {
                 if a || b {
                     return false;
@@ -2589,6 +2634,8 @@ impl DoubleBattle {
     /// - done: the battle's last line, as the ROM leaves it up.
     pub fn box_text(&self) -> Option<String> {
         match self.phase {
+            DPhase::Intro => self.messages.get(self.intro_page).cloned(),
+            DPhase::Choose { .. } if !self.entry_done() => self.intro_last.clone(),
             DPhase::Choose { slot } if self.entry_done() => {
                 Some(format!("What will\n{} do?", self.player[slot].mon.species))
             }
@@ -2828,11 +2875,26 @@ impl DoubleBattle {
                     );
                 }
             }
-            // Before the four boxes land the send-out still owns the box and
-            // the ROM opens no menu yet — the prompt is already the box text.
-            DPhase::Choose { .. } => {}
+            // The send-out and the boxes' slide-in draw no windows: the box
+            // carries the intro's own line, then the prompt.
+            DPhase::Intro | DPhase::Choose { .. } => {}
             DPhase::Resolve | DPhase::Done => {}
         }
+    }
+}
+
+/// Test helper: page the send-out through (A skips a line) and let the four
+/// boxes slide in, so a fresh battle sits on its action menu — what every
+/// UI test wants and what the ROM reaches after its own intro.
+#[cfg(test)]
+fn settle_intro(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart) {
+    let mut taps = 0;
+    while matches!(b.phase, DPhase::Intro) && taps < 16 {
+        let mut i = InputState::new();
+        i.begin_frame();
+        i.press(GbButton::A);
+        b.update_ui(dex, chart, &i);
+        taps += 1;
     }
 }
 
@@ -2862,7 +2924,7 @@ mod tests320 {
             strong("CHARMANDER", &["SCRATCH", "SURF"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -2873,7 +2935,10 @@ mod tests320 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             7,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// TARGET_BOTH (SURF): both foes take the hit, the ally stays clean —
@@ -2979,6 +3044,8 @@ mod tests320 {
                 ],
                 seed,
             );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
             let before = b.enemy[0].mon.hp;
             b.choose_action(&d, &c, 0, "SLASH", 0);
             b.choose_action(&d, &c, 1, "TACKLE", 1);
@@ -3441,6 +3508,59 @@ mod tests325 {
         assert_eq!(b.default_target(), 0);
     }
 
+    /// M442: the double battle opens with its send-out — the battle's own
+    /// lines page through the box (one every INTRO_PAGE_FRAMES, A skips one),
+    /// the four boxes stay parked until they are through, and the menu comes
+    /// up only then. The last line stays in the box behind the slide-in.
+    #[test]
+    fn the_send_out_pages_before_the_menu() {
+        let (d, c) = (dex(), chart());
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                strong("CHARMANDER", &["SCRATCH"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            9,
+        );
+        assert!(matches!(b.phase, DPhase::Intro), "the battle opens on the send-out");
+        assert_eq!(b.intro_pages, 4, "want to battle / Go! / two come-ons");
+        assert_eq!(b.box_text().unwrap(), "GIA & JES want to battle!");
+        // The page turns itself over after INTRO_PAGE_FRAMES.
+        for _ in 0..INTRO_PAGE_FRAMES {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert_eq!(b.box_text().unwrap(), "Go! CHARMANDER SQUIRTLE!");
+        assert_eq!(b.box_slide_dx(0, false), 115, "the boxes have not moved");
+        // A skips the rest of the send-out; the menu comes up on the last one.
+        for _ in 0..3 {
+            let mut a = InputState::new();
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update_ui(&d, &c, &a);
+        }
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }));
+        assert_eq!(b.box_text().unwrap(), "RATTATA, come on!", "the last line stays");
+        assert!(
+            !b.messages.iter().any(|m| m.contains("come on!")),
+            "the send-out's lines are not resolution pages"
+        );
+        // The boxes then walk in; the prompt replaces the line once they land.
+        for _ in 0..BOX_ENTRY_FRAMES + 2 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(b.entry_done());
+        assert_eq!(b.box_text().unwrap(), "What will\nCHARMANDER do?");
+        assert_eq!(b.box_slide_dx(0, false), 0, "the boxes landed");
+    }
+
     /// M439: switching opens the battle's party screen (a double battle uses
     /// PARTY_LAYOUT_DOUBLE): the cursor walks the six screen slots and the
     /// CANCEL button, the actives are refused ("is already in battle!"), a
@@ -3573,6 +3693,24 @@ mod tests325 {
             b.draw(&mut fb);
             fb.save_png(&dir.join(format!("{name}.png"))).unwrap();
         };
+        // A fresh battle opens on the send-out: the box carries its first
+        // line and no box has moved yet.
+        let fresh = DoubleBattle::new_trainer(
+            &d,
+            &[
+                strong("CHARMANDER", &["SCRATCH"], 200),
+                strong("SQUIRTLE", &["TACKLE"], 90),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            9,
+        );
+        shot(&fresh, "sendout_page");
         for _ in 0..10 {
             b.update_ui(&d, &c, &InputState::new());
         }
@@ -3661,7 +3799,7 @@ mod tests325 {
             strong("CHARMANDER", &["SCRATCH", "EARTHQUAKE"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -3672,7 +3810,10 @@ mod tests325 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             9,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// LEFTOVERS heals 1/16 at turn end; crisis berries (SITRUS 30 at
@@ -3734,6 +3875,8 @@ mod tests325 {
             vec![strong("MEOWTH", &["TACKLE"], 10), strong("RATTATA", &["TACKLE"], 20)],
             3,
         );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
         assert_eq!(b.enemy[0].stages.attack, -1);
         assert_eq!(b.enemy[1].stages.attack, -1);
         assert!(b.messages.iter().any(|m| m.contains("intimidates")));
@@ -3764,6 +3907,8 @@ mod tests325 {
         let mut b = DoubleBattle::new_trainer(
             &d, &player, "TOWER_KNOCKOUT", "KNOCKOUT", 20, team.clone(), 5,
         );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
         // Wipe both actives: the bench feeds the gauntlet.
         for e in b.enemy.iter_mut() {
             e.mon.hp = 1;
@@ -3856,7 +4001,7 @@ mod tests327 {
             strong("CHARMANDER", &["GROWL", "SCARY_FACE"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -3867,7 +4012,10 @@ mod tests327 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             13,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// Stat-stage effect families resolve instead of fizzling: GROWL
@@ -3947,7 +4095,7 @@ mod tests328 {
             strong("CHARMANDER", &["SCRATCH", "GROWL"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -3958,7 +4106,10 @@ mod tests328 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             17,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// CONFUSE_RAY sets 2..5 turn confusion; a confused mon's turn is
@@ -4070,7 +4221,7 @@ mod tests329 {
             ),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4081,7 +4232,10 @@ mod tests329 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             23,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// CHARGE: consumed by the next electric move — its damage doubles.
@@ -4195,7 +4349,7 @@ mod tests330 {
             strong("CHARMANDER", &["SCRATCH", "SKULL_BASH", "COUNTER", "OUTRAGE"], 200),
             strong("SQUIRTLE", &["TACKLE", "MIRROR_COAT"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4206,7 +4360,10 @@ mod tests330 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             29,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// ChargeUp two-turn lock: the first SKULL_BASH only prepares
@@ -4347,7 +4504,7 @@ mod tests343 {
             strong("CHARMANDER", &["ENCORE", "TAUNT", "TORMENT", "DISABLE"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4358,7 +4515,10 @@ mod tests343 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             37,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// ENCORE: the target is forced to repeat its last move.
@@ -4463,7 +4623,7 @@ mod tests344 {
             strong("CHARMANDER", &["IMPRISON", "SNATCH", "MAGIC_COAT"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4474,7 +4634,10 @@ mod tests344 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             41,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// IMPRISON: a move shared with the imprisoner's moveset is barred
@@ -4688,7 +4851,7 @@ mod tests331 {
             strong("CHARMANDER", &["ROLLOUT", "FURY_CUTTER", "FLAIL"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4699,7 +4862,10 @@ mod tests331 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             31,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// ROLLOUT streak: consecutive uses double the damage (×1 → ×2 → ×4)
@@ -4724,6 +4890,8 @@ mod tests331 {
                 vec![strong("MEOWTH", &["TACKLE"], 10), strong("RATTATA", &["TACKLE"], 20)],
                 seed,
             );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
             let mut deltas: Vec<u16> = Vec::new();
             for _ in 0..3 {
                 b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
@@ -4830,7 +4998,7 @@ mod tests333 {
             strong("CHARMANDER", &["BIDE", "TACKLE"], 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4841,7 +5009,10 @@ mod tests333 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             41,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// BIDE (MoveEffect::Bide): two biding turns absorb the foes' damage,
@@ -4919,7 +5090,7 @@ mod tests354 {
             strong("CHARMANDER", player_moves, 200),
             strong("SQUIRTLE", &["TACKLE"], 90),
         ];
-        DoubleBattle::new_trainer(
+        let mut b = DoubleBattle::new_trainer(
             &d,
             &player,
             "YOUNG_COUPLE_GIA_JES",
@@ -4930,7 +5101,10 @@ mod tests354 {
                 strong("RATTATA", &["TACKLE"], 20),
             ],
             seed,
-        )
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
     }
 
     /// M354: TRANSFORM copies the target's species, stats (except HP),

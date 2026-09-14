@@ -14414,7 +14414,20 @@ mod tests {
         assert_eq!(db.trainer_id.as_deref(), Some("YOUNG_COUPLE_GIA_JES"));
         assert_eq!(db.enemy[0].mon.species, "NIDORAN_M");
         assert_eq!(db.enemy[1].mon.species, "NIDORAN_F");
-        assert!(matches!(db.phase, crate::double_battle::DPhase::Choose { slot: 0 }));
+        // The send-out pages through first (A skips a line).
+        assert!(matches!(db.phase, crate::double_battle::DPhase::Intro));
+        for _ in 0..4 {
+            press(&mut g, GbButton::A);
+        }
+        let db = g.double_battle.as_ref().unwrap();
+        assert!(
+            matches!(db.phase, crate::double_battle::DPhase::Choose { slot: 0 }),
+            "phase {:?} page {}/{} messages {:?}",
+            db.phase,
+            db.intro_page,
+            db.intro_pages,
+            db.messages
+        );
     }
 
     /// M319: a full doubles session — headless action picks through a win,
@@ -14433,6 +14446,9 @@ mod tests {
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert!(g.double_battle.is_some());
+        for _ in 0..4 {
+            press(&mut g, GbButton::A); // the send-out's pages
+        }
         let money_before = g.money;
         let exp_before = g.party[0].exp;
         // Both foes at 1 HP: any two hits end it.
@@ -14483,6 +14499,9 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        for _ in 0..4 {
+            press(&mut g, GbButton::A); // the send-out's pages
+        }
         // Slot 0: A picks FIGHT from the action list, then A on the first
         // move opens the target picker.
         press(&mut g, GbButton::A);
@@ -14744,7 +14763,10 @@ mod tests {
         assert_eq!(
             db.enemy[1].mon.species, set.trainers[0].mons[1].species
         );
-        // Win headlessly and settle.
+        // Page the send-out through (A skips a line), then win headlessly.
+        for _ in 0..4 {
+            press(&mut g, GbButton::A);
+        }
         {
             let db = g.double_battle.as_mut().unwrap();
             // Actives at 1 HP (die to the strikes); the bench emptied so
