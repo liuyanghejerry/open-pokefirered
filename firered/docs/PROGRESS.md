@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M476：调试端口能造蛋，蛋页自测截图归档）**：
-411 个里程碑小节、476 轮迭代；本机测试 736 全绿（app 572 + data 164），
+**当前状态（M477：孵化演出——蛋裂/碎片/白闪/孵出消息）**：
+412 个里程碑小节、477 轮迭代；本机测试 741 全绿（app 573 + data 168），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8670,3 +8670,36 @@ M475 的蛋页没法自测（harness 里没有造蛋手段）。这轮给 `give_
       逐帧参考。
 - [] 下一刀：孵化演出（可先用 `egg_cycles_left=1` 造蛋 + 走一步触发），把蛋壳裂开四帧、碎片、
       孵出消息按 decomp 的 `SpriteCB_Egg_*` 时间线做出来。
+
+## 里程碑（第四百七十七轮：孵化演出）
+
+M476 能造蛋之后，这轮把原作 `src/daycare.c` 的孵化演出做出来：蛋在轨迹线桌面上抖裂、
+撒蛋壳碎片、白闪、孵出的怪淡入，最后是「X hatched from the EGG!」消息框。
+
+1. **素材与数据**：`convert.py::extract_hatch`（蛋 4 帧 32×32、碎片 4 tile、蛋调色板、
+   轨迹线桌面 gba 图/调色板/影子图）→ `assets/hatch/`；新模块
+   `firered-data::hatch`（`egg_frame`/`egg_colour`/`shard_tile`/`trade_tile`/`trade_colour`/
+   `trade_map_entry`）。**纠错**：`shadow_map.bin` 是 64×32 的 512×256 BG 原始
+   screen-block 内存（不是 32×32），按 64 宽算才拼得出那个 14×4 tile 的影子椭圆。
+2. **场景**：`EggHatchScene` + `EggSprite`（`SpriteCB_Egg_0..5` 逐帧照抄：20 帧
+   `Sin(…,1)` 抖动第 15 帧裂 + 1 块碎片 → 静置 31 帧 + 20 帧 `Sin(…,2)` → 静置 + 39 帧
+   第 15 帧 2 块碎片 → 51 帧 → 渐白 4 帧 × 4 块 → 蛋消失、怪 `StartSpriteAffineAnim(mon,1)`
+   长成 + 抬高 10px）、`SpriteCB_EggShard` 的 Q8.8 速度表（19 行刚好用完）；
+   触发接在 `daycare_step_tick` 的 `hatch_tick` 上，`update`/`draw` 在进化演出之前接管。
+3. **三条字节级细节**：`AddTextPrinterParameterized4` 的颜色数组是 {bg, fg, shadow}
+   （`{0,5,6}` → 白字黑底）；`sAffineAnim_Battler_Emerge` 首帧 duration 0 是**绝对**置
+   scale 0x28；蛋 sheet 是逐 tile 行主序（按 `art[y*32+x]` 读会把蛋读成一道横扫色带）。
+4. **调试端口**：`daycare_step {count}`（蛋要 255 步才走完周期，脚本里靠走格子不现实）。
+
+- [x] **741 测试全绿**（app 573 + data 168，新增 `the_egg_hatch_cutscene_runs_through_to_the_message`；
+      `--features debug-server` 的 wire-JSON 加了 `daycare_step` 用例）；
+      **十六场景全部 pass**（15×0px + flip 0.068%）、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m477/`（notes + report + 六张演出帧：蛋/裂纹/碎片/白闪/淡入/消息）。
+- [ ] 未做：孵出后的**取名提示**（原作 state 8/9 的 `gText_NickHatchPrompt` + YES/NO +
+      `DoNamingScreen`；本端口 `Mon` 还没有 nickname 字段，要做就得连摘要页/队伍/战斗的名字显示
+      与存档一起改）；这一整场没有 ROM 侧 oracle 帧（存档里没有蛋，只有 decomp 参数 + 本端口截图，
+      不是逐像素对照）；叫声/号角无音频用帧数代替、淡入淡出用线性插值近似、怪的长成用最近邻缩放；
+      `sEggOriginTexts` 其余六档；前进第 9 帧 26px；EXP 条右半晚一帧；MOVES_INFO 翻页分支；
+      item 差分 ROM 侧逐帧参考。
+- [] 下一刀：昵称流程（`Mon::nickname` + 摘要页/队伍/战斗的名字显示 + 孵化后的 YES/NO →
+      命名画面），或者 `sEggOriginTexts` 其余来源；也可以回头收摘要页/战斗界面的零头。

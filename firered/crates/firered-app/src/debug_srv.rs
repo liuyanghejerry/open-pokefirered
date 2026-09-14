@@ -108,6 +108,11 @@ pub enum GameDebugCommand {
     /// gates read `defeated_trainers`, so a driver needs a way to stand in
     /// for the seven badges the Viridian Gym door asks for.
     DefeatTrainer { trainer_id: String },
+    /// Tick the Day-Care step counter `count` times without walking
+    /// (harness only): an egg's 255-step cadence takes minutes of tile
+    /// stepping otherwise, and the egg-hatch cutscene needs to be reachable
+    /// from a scripted run (docs/regression-m477).
+    DaycareStep { count: u32 },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -402,6 +407,12 @@ impl FireRedGame {
                     Err(e) => DebugResponse::err(e),
                 }
             }
+            DebugCommand::Game(GameDebugCommand::DaycareStep { count }) => {
+                for _ in 0..count {
+                    self.daycare_step_tick();
+                }
+                DebugResponse::ok_with_data(self.debug_server_state())
+            }
         }
     }
 }
@@ -486,6 +497,12 @@ mod tests {
                 egg_cycles_left: Some(3),
                 ..
             })
+        ));
+        let cmd: DebugCommand =
+            serde_json::from_str(r#"{"cmd":"daycare_step","count":255}"#).unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::DaycareStep { count: 255 })
         ));
         let cmd: DebugCommand =
             serde_json::from_str(r#"{"cmd":"step_frames","count":40}"#).unwrap();

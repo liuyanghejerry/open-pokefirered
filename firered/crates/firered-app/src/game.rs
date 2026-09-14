@@ -129,6 +129,177 @@ pub struct EvolutionScene {
     pub t: u32,
 }
 
+/// One egg-shell shard in flight (decomp `SpriteCB_EggShard`): the sprite's
+/// s16 `data[1..3]` hold the Q8.8 velocities (`data[3]` the per-frame
+/// gravity), `data[4..5]` accumulate the offsets the shard is drawn at.
+pub struct EggShard {
+    vx: i32,
+    vy: i32,
+    gravity: i32,
+    px: i32,
+    py: i32,
+    /// `StartSpriteAnim`'s tile index (`Random() % 4`).
+    anim: usize,
+}
+
+/// `sEggShardVelocities` (daycare.c:329): 19 Q8.8 (x, y) rows handed out in
+/// order by `CreateRandomEggShardSprite`. The scene spawns exactly 19 — one
+/// at the first crack, two at the second, four on each of the flash's four
+/// frames — so the table never wraps.
+const EGG_SHARD_VELOCITIES: [(i32, i32); 19] = [
+    (-384, -960),
+    (-1280, -768),
+    (896, -768),
+    (-1024, -960),
+    (512, -384),
+    (-128, -1728),
+    (1280, -576),
+    (-384, -960),
+    (1152, -384),
+    (-256, -1728),
+    (1024, -576),
+    (-896, -960),
+    (256, -384),
+    (-900, -1728),
+    (1152, -576),
+    (-128, -1920),
+    (256, -1152),
+    (-640, -576),
+    (640, -1920),
+];
+
+/// The egg sprite's own callback chain (`SpriteCB_Egg_0..5`): each callback
+/// is a small counter driving the shake, the crack, the shatter and the
+/// hand-over to the reveal.
+pub struct EggSprite {
+    /// Which `SpriteCB_Egg_N` runs; 6 is the dummy callback that ends it.
+    cb: u8,
+    /// `data[0]`: the callback's own frame counter.
+    data0: u8,
+    /// `data[1]`: the shake phase fed to `Sin` (stepped 20 a frame).
+    data1: u8,
+    /// `data[2]`: the settle counter `Egg_1`/`Egg_2` wait out first.
+    data2: u8,
+    /// `x2`: this frame's jitter.
+    x2: i32,
+    /// The frame `StartSpriteAnim` selected (the four 16-tile eggs).
+    anim: u8,
+}
+
+/// The egg-hatch cutscene (decomp `CB2_EggHatch_0`/`CB2_EggHatch_1`): the
+/// egg shakes itself apart over the shrouded trade-cable backdrop, the
+/// white flash scatters its shell, and the hatched mon fades in above the
+/// message box.
+pub struct EggHatchScene {
+    /// Party index of the egg that hatched.
+    pub idx: usize,
+    /// The hatched species (the message's `{STR_VAR_1}`).
+    pub species: String,
+    /// `CB2_EggHatch_1`'s state: 0 fade in, 1 settle, 2 egg chain, 3 cry,
+    /// 4 message, 5 fanfare hold, 6 the box waits for A, 7 fade out.
+    pub phase: u8,
+    /// Frames spent in the current phase.
+    pub t: u32,
+    /// The palette fade: 0 = clear, 16 = fully covered (black, or white
+    /// through `Egg_4`/`Egg_5`'s flash).
+    pub fade: u8,
+    /// The fade's target colour is white instead of black.
+    pub fade_white: bool,
+    pub egg: EggSprite,
+    pub shards: Vec<EggShard>,
+    /// `sEggHatchData->eggShardVelocityID`.
+    pub shard_vel: usize,
+    /// The mon's sprite is shown (set when the flash completes).
+    pub mon_visible: bool,
+    /// Frames since the mon's reveal — `Egg_5`'s own `data[0]` ends with
+    /// the egg's callback chain, while the mon's emerge affine anim and its
+    /// ten-pixel rise keep running.
+    pub mon_t: u32,
+    /// `gMonFrontPicCoords[species].y_offset`, loaded at the `Egg_2`
+    /// hand-over.
+    pub mon_y2: i32,
+}
+
+/// The cry `PlayCry_Normal`/`IsCryFinished` waits out before the message —
+/// a frame-count stand-in: the engine has no audio (docs/regression-m477).
+const EGG_HATCH_CRY_FRAMES: u32 = 60;
+/// The MUS_EVOLVED fanfare the message box waits on (`IsFanfareTaskInactive`).
+const EGG_HATCH_FANFARE_FRAMES: u32 = 150;
+
+/// A pixel onto the cutscene's screen, clipped to it.
+fn hatch_put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
+    if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+        fb.set_pixel(x as u32, y as u32, Rgba::rgb(c[0], c[1], c[2]));
+    }
+}
+
+/// `BeginNormalPaletteFade(PALETTES_ALL, …, target)`: the frame blended
+/// `fade`/16 of the way to the target colour (black, or white through the
+/// shatter flash).
+fn hatch_fade(fb: &mut FrameBuffer, fade: u8, white: bool) {
+    if fade == 0 {
+        return;
+    }
+    let t: i32 = if white { 0xFF } else { 0 };
+    for y in 0..SCREEN_H as u32 {
+        for x in 0..SCREEN_W as u32 {
+            let Some(c) = fb.get_pixel(x, y) else {
+                continue;
+            };
+            let mix = |v: u8| (v as i32 + (t - v as i32) * fade as i32 / 16).clamp(0, 255) as u8;
+            fb.set_pixel(x, y, Rgba::rgb(mix(c.r), mix(c.g), mix(c.b)));
+        }
+    }
+}
+
+/// Blit a 64x64 mon sprite scaled about its centre (`scale` in 1/256 units —
+/// `sAffineAnim_Battler_Emerge`'s grow-in: +0x28, then +0x12 a frame).
+fn blit_hatch_mon(fb: &mut FrameBuffer, art: &[u8], cx: i32, cy: i32, scale: i32) {
+    if scale <= 0 || art.len() < 64 * 64 * 4 {
+        return;
+    }
+    let half = (32 * scale + 255) / 256;
+    for dy in -half..half {
+        let sy = dy * 256 / scale + 32;
+        if !(0..64).contains(&sy) {
+            continue;
+        }
+        for dx in -half..half {
+            let sx = dx * 256 / scale + 32;
+            if !(0..64).contains(&sx) {
+                continue;
+            }
+            let i = ((sy * 64 + sx) * 4) as usize;
+            if art[i + 3] == 0 {
+                continue;
+            }
+            hatch_put(fb, cx + dx, cy + dy, [art[i], art[i + 1], art[i + 2]]);
+        }
+    }
+}
+
+/// `CreateRandomEggShardSprite` (daycare.c:2098): the next velocity row at
+/// (120, 60) with `Random() % 4` picking the shard's tile.
+fn spawn_egg_shard(sc: &mut EggHatchScene, rng: &mut EncounterRng) {
+    let (vx, vy) = EGG_SHARD_VELOCITIES[sc.shard_vel.min(EGG_SHARD_VELOCITIES.len() - 1)];
+    if sc.shard_vel < EGG_SHARD_VELOCITIES.len() {
+        sc.shard_vel += 1;
+    }
+    let anim = rng.next(4) as usize;
+    sc.shards.push(EggShard { vx, vy, gravity: 100, px: 0, py: 0, anim });
+}
+
+/// `SpriteCB_EggShard`: the Q8.8 velocities integrate, gravity pulls, and a
+/// shard 20 pixels below its spawn line is destroyed.
+fn step_egg_shards(sc: &mut EggHatchScene) {
+    for s in sc.shards.iter_mut() {
+        s.px += s.vx;
+        s.py += s.vy;
+        s.vy += s.gravity;
+    }
+    sc.shards.retain(|s| !(s.py / 256 > 20 && s.vy > 0));
+}
+
 struct Npc {
     sprite_name: String,
     px: f32,
@@ -2097,6 +2268,9 @@ pub struct FireRedGame {
     /// evolution_scene.c): pending stone/Rare-Candy evolution with its
     /// cancel window. Transient.
     pub evolution_scene: Option<EvolutionScene>,
+    /// Egg-hatch cutscene in progress (decomp daycare.c's CB2_EggHatch_1):
+    /// a party egg's last step starts it from the Day-Care tick. Transient.
+    pub egg_hatch: Option<EggHatchScene>,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE; B toggles riding).
     pub got_bike: bool,
     /// Currently riding the bike (not persisted; resets to walking).
@@ -2319,6 +2493,7 @@ impl FireRedGame {
             pc_box_cursor: 0,
             pc_items: firered_data::Bag::default(),
             evolution_scene: None,
+            egg_hatch: None,
             pc_menu: None,
             credits: None,
             double_battle: None,
@@ -2422,7 +2597,9 @@ impl FireRedGame {
         flags.sort();
 
         // UI priority mirrors update(): the screen that owns input this frame.
-        let mode = if self.sight_anim.is_some() {
+        let mode = if self.egg_hatch.is_some() {
+            "hatch"
+        } else if self.sight_anim.is_some() {
             "sight"
         } else if self.encounter_intro.is_some() {
             "encounter"
@@ -2574,6 +2751,13 @@ impl FireRedGame {
             v["intro"] = json!({
                 "page": i.page, "shown": i.revealed,
                 "naming": i.name_entry.is_some(),
+            });
+        }
+        if let Some(h) = &self.egg_hatch {
+            v["hatch"] = json!({
+                "phase": h.phase, "species": h.species,
+                "egg_cb": h.egg.cb, "shards": h.shards.len(),
+                "mon": h.mon_visible, "fade": h.fade,
             });
         }
         v
@@ -3797,6 +3981,328 @@ impl FireRedGame {
         }
     }
 
+    /// Start the egg-hatch cutscene for party slot `idx` (decomp `EggHatch`
+    /// → `CB2_EggHatch_0`: the field locks, the palettes fade from black and
+    /// the egg sprite is created at (120, 75)).
+    fn start_egg_hatch(&mut self, idx: usize) {
+        let species = self
+            .party
+            .get(idx)
+            .map(|m| m.species.clone())
+            .unwrap_or_default();
+        self.egg_hatch = Some(EggHatchScene {
+            idx,
+            species,
+            phase: 0,
+            t: 0,
+            fade: 16,
+            fade_white: false,
+            egg: EggSprite { cb: 0, data0: 0, data1: 0, data2: 0, x2: 0, anim: 0 },
+            shards: Vec::new(),
+            shard_vel: 0,
+            mon_visible: false,
+            mon_t: 0,
+            mon_y2: 0,
+        });
+    }
+
+    /// Advance the egg-hatch cutscene a frame. Returns true while the scene
+    /// owns the screen (the caller must not run the world).
+    fn tick_egg_hatch(&mut self, input: &InputState) -> bool {
+        let Some(mut sc) = self.egg_hatch.take() else {
+            return false;
+        };
+        sc.t += 1;
+        match sc.phase {
+            // CB2_EggHatch_1 state 0/1: the scene fades up from black, then
+            // the egg sits under a 30-frame countdown.
+            0 => {
+                sc.fade = sc.fade.saturating_sub(1);
+                if sc.fade == 0 {
+                    sc.phase = 1;
+                    sc.t = 0;
+                }
+            }
+            1 => {
+                if sc.t > 30 {
+                    sc.phase = 2;
+                    sc.t = 0;
+                    sc.egg.cb = 0;
+                }
+            }
+            // state 2/3: the egg cracks itself apart; the scene waits for
+            // the chain's dummy callback to end it.
+            2 => {
+                // The mon's own reveal clock runs on past the egg's
+                // callback chain (its emerge anim + rise outlive Egg_5).
+                if sc.mon_visible {
+                    sc.mon_t += 1;
+                }
+                self.step_egg_sprite(&mut sc);
+                step_egg_shards(&mut sc);
+                if sc.egg.cb == 6 {
+                    sc.phase = 3;
+                    sc.t = 0;
+                }
+            }
+            // state 3/4: PlayCry_Normal then IsCryFinished. The engine has
+            // no audio, so the cry's own length stands in as a frame count.
+            3 => {
+                if sc.t > EGG_HATCH_CRY_FRAMES {
+                    sc.phase = 4;
+                    sc.t = 0;
+                }
+            }
+            // state 5: the message prints instantly (speed 0xFF) and the
+            // MUS_EVOLVED fanfare starts.
+            4 => {
+                sc.phase = 5;
+                sc.t = 0;
+            }
+            // state 6/7: the fanfare task runs; the box stays up.
+            5 => {
+                if sc.t > EGG_HATCH_FANFARE_FRAMES {
+                    sc.phase = 6;
+                    sc.t = 0;
+                }
+            }
+            // The ROM holds here for the nickname prompt (states 8-10) and
+            // runs the naming screen. The engine has no nickname model yet,
+            // so the box waits for A and the scene fades out.
+            6 => {
+                if input.is_just_pressed(GbButton::A) || sc.t > 600 {
+                    sc.phase = 7;
+                    sc.t = 0;
+                }
+            }
+            // state 11/12: fade out, then CB2_ReturnToField.
+            _ => {
+                sc.fade_white = false;
+                sc.fade = (sc.fade + 1).min(16);
+                if sc.fade == 16 {
+                    return false;
+                }
+            }
+        }
+        self.egg_hatch = Some(sc);
+        true
+    }
+
+    /// One frame of the egg sprite's callback chain (daycare.c's
+    /// `SpriteCB_Egg_0..5`), including the shards each crack throws.
+    fn step_egg_sprite(&mut self, sc: &mut EggHatchScene) {
+        match sc.egg.cb {
+            // SpriteCB_Egg_0: 20 frames of a 1-px shake; the 15th cracks the
+            // shell (anim 1) and throws the first shard.
+            0 => {
+                sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                if sc.egg.data0 > 20 {
+                    sc.egg.cb = 1;
+                    sc.egg.data0 = 0;
+                } else {
+                    sc.egg.data1 = sc.egg.data1.wrapping_add(20);
+                    sc.egg.x2 = crate::battle::sin_scaled(sc.egg.data1, 1);
+                    if sc.egg.data0 == 15 {
+                        sc.egg.anim = 1;
+                        spawn_egg_shard(sc, &mut self.rng);
+                    }
+                }
+            }
+            // SpriteCB_Egg_1: a 31-frame settle, then the same shake two
+            // pixels wide (anim 2) — no shards.
+            1 => {
+                sc.egg.data2 = sc.egg.data2.wrapping_add(1);
+                if sc.egg.data2 > 30 {
+                    sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                    if sc.egg.data0 > 20 {
+                        sc.egg.cb = 2;
+                        sc.egg.data0 = 0;
+                        sc.egg.data2 = 0;
+                    } else {
+                        sc.egg.data1 = sc.egg.data1.wrapping_add(20);
+                        sc.egg.x2 = crate::battle::sin_scaled(sc.egg.data1, 2);
+                        if sc.egg.data0 == 15 {
+                            sc.egg.anim = 2;
+                        }
+                    }
+                }
+            }
+            // SpriteCB_Egg_2: settle, then 39 frames of shaking with two
+            // shards at the 15th frame. The hand-over drops the mon sprite
+            // onto its front-pic y offset.
+            2 => {
+                sc.egg.data2 = sc.egg.data2.wrapping_add(1);
+                if sc.egg.data2 > 30 {
+                    sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                    if sc.egg.data0 > 38 {
+                        sc.egg.cb = 3;
+                        sc.egg.data0 = 0;
+                        sc.mon_y2 =
+                            firered_data::battle_bg::mon_coords(&sc.species).0.front_y as i32;
+                    } else {
+                        sc.egg.data1 = sc.egg.data1.wrapping_add(20);
+                        sc.egg.x2 = crate::battle::sin_scaled(sc.egg.data1, 2);
+                        if sc.egg.data0 == 15 {
+                            sc.egg.anim = 2;
+                            spawn_egg_shard(sc, &mut self.rng);
+                            spawn_egg_shard(sc, &mut self.rng);
+                        }
+                    }
+                }
+            }
+            // SpriteCB_Egg_3: the egg holds still for 51 frames.
+            3 => {
+                sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                if sc.egg.data0 > 50 {
+                    sc.egg.cb = 4;
+                    sc.egg.data0 = 0;
+                }
+            }
+            // SpriteCB_Egg_4: the white flash — sixteen shards over four
+            // frames; once the palette is fully white the egg vanishes.
+            4 => {
+                if sc.egg.data0 < 4 {
+                    for _ in 0..4 {
+                        spawn_egg_shard(sc, &mut self.rng);
+                    }
+                }
+                sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                sc.fade_white = true;
+                sc.fade = (sc.fade + 1).min(16);
+                if sc.fade == 16 {
+                    sc.egg.cb = 5;
+                    sc.egg.data0 = 0;
+                    sc.mon_visible = true;
+                }
+            }
+            // SpriteCB_Egg_5: the mon is revealed under the still-white
+            // palette (invisible=FALSE + the emerge affine anim at frame 0)
+            // and rises ten pixels while the flash fades back out from
+            // frame 8 on.
+            5 => {
+                let f = sc.egg.data0;
+                if f >= 8 {
+                    sc.fade = sc.fade.saturating_sub(1);
+                }
+                sc.egg.data0 = sc.egg.data0.wrapping_add(1);
+                if sc.egg.data0 > 40 {
+                    sc.egg.cb = 6;
+                    sc.egg.data0 = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Render the egg-hatch cutscene: BG1's trade backdrop, BG0's message
+    /// box, the shards/egg/mon sprites, the hatched message and the scene's
+    /// palette fade.
+    fn draw_egg_hatch(&self, fb: &mut FrameBuffer, sc: &EggHatchScene) {
+        // BG1: gTradeGba_Gfx over gTradeOrHatchMonShadowTilemap. The
+        // tilemap's entries pick a palette bank — 0 is the message box
+        // palette the scene loads first, 3 the trade palette's third bank.
+        for ty in 0..20usize {
+            for tx in 0..30usize {
+                let entry = firered_data::hatch::trade_map_entry(tx, ty);
+                let idx = (entry & 0x3FF) as usize;
+                let bank = ((entry >> 12) & 0xF) as usize;
+                let Some(tile) = firered_data::hatch::trade_tile(idx) else {
+                    continue;
+                };
+                for y in 0..8usize {
+                    for x in 0..8usize {
+                        let nibble = tile[y * 8 + x] as usize;
+                        let c = if bank == 0 {
+                            firered_data::battle_bg::textbox_color(nibble)
+                        } else {
+                            firered_data::hatch::trade_colour(bank, nibble).unwrap_or([0, 0, 0])
+                        };
+                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
+                    }
+                }
+            }
+        }
+        // BG0: the message box (the battle textbox art covers the screen's
+        // bottom, transparent elsewhere).
+        let frame = firered_data::battle_bg::textbox_frame();
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                if frame[i + 3] == 0 {
+                    continue;
+                }
+                hatch_put(fb, x as i32, y as i32, [frame[i], frame[i + 1], frame[i + 2]]);
+            }
+        }
+        // The shell shards (8x8 sprites centred on the egg's lower half).
+        for s in &sc.shards {
+            let tile = firered_data::hatch::shard_tile(s.anim);
+            let (ox, oy) = (116 + s.px / 256, 56 + s.py / 256);
+            for y in 0..8usize {
+                for x in 0..8usize {
+                    let nibble = tile[y * 8 + x] as usize;
+                    if nibble == 0 {
+                        continue;
+                    }
+                    hatch_put(fb, ox + x as i32, oy + y as i32, firered_data::hatch::egg_colour(nibble));
+                }
+            }
+        }
+        // The egg itself: a 32x32 sprite centred on (120, 75), gone once
+        // the flash has swallowed it. The sheet is 16 8x8 tiles a frame in
+        // a 4x4 grid, so the frame's pixels come back tile by tile.
+        if sc.egg.cb < 5 {
+            let art = firered_data::hatch::egg_frame(sc.egg.anim as usize);
+            for y in 0..32usize {
+                for x in 0..32usize {
+                    let nibble = art[((y / 8) * 4 + x / 8) * 64 + (y % 8) * 8 + x % 8] as usize;
+                    if nibble == 0 {
+                        continue;
+                    }
+                    hatch_put(
+                        fb,
+                        104 + sc.egg.x2 + x as i32,
+                        59 + y as i32,
+                        firered_data::hatch::egg_colour(nibble),
+                    );
+                }
+            }
+        }
+        // The hatched mon: a 64x64 sprite centred on (120, 70), dropped by
+        // its front-pic y offset, rising ten pixels and scaling up under
+        // the emerge affine anim.
+        if sc.mon_visible {
+            let pid = self.party.get(sc.idx).map(|m| m.personality).unwrap_or(0);
+            if let Some(art) = firered_data::icons::IconDb::shared().front_for(&sc.species, pid) {
+                let rise = sc.mon_t.min(9) as i32 + 1;
+                let scale = 40 + 18 * sc.mon_t.min(12) as i32;
+                blit_hatch_mon(fb, art, 120, 70 - rise + sc.mon_y2, scale);
+            }
+        }
+        // The window: FillWindowPixelBuffer(0xFF) then the ROM's own colour
+        // array (bg 0, fg 5, shadow 6) — white letters on the palette's
+        // black cells, over the box's index-15 fill.
+        if sc.phase >= 4 {
+            let ink = firered_data::battle_bg::textbox_color(5);
+            let bg = firered_data::battle_bg::textbox_color(0);
+            let shadow = firered_data::battle_bg::textbox_color(6);
+            let msg = format!("{} hatched from the EGG!", sc.species);
+            crate::battle::draw_text_filled(
+                fb,
+                16,
+                144,
+                &msg,
+                Rgba::rgb(ink[0], ink[1], ink[2]),
+                Rgba::rgb(shadow[0], shadow[1], shadow[2]),
+                1,
+                Some(Rgba::rgb(bg[0], bg[1], bg[2])),
+            );
+        }
+        // The palette fade the scene runs on (BeginNormalPaletteFade): black
+        // at the edges, white through Egg_4/Egg_5's flash.
+        hatch_fade(fb, sc.fade, sc.fade_white);
+    }
+
 
     /// Any party mon knows SURF (deep water becomes walkable).
     fn has_surf(&self) -> bool {
@@ -4346,7 +4852,7 @@ impl FireRedGame {
     /// steps; with both slots filled every 256th step rolls the
     /// compatibility score for an egg (TryProduceOrHatchEgg); party eggs
     /// tick a 255-step counter toward hatching (ShouldEggHatch).
-    fn daycare_step_tick(&mut self) {
+    pub(crate) fn daycare_step_tick(&mut self) {
         if let Some(slot) = self.daycare.as_mut() {
             slot.steps = slot.steps.saturating_add(1);
         }
@@ -4382,14 +4888,16 @@ impl FireRedGame {
             self.egg_step_counter = self.egg_step_counter.wrapping_add(1);
             if self.egg_step_counter == 255 {
                 self.egg_step_counter = 0;
-                let mut hatched: Vec<String> = Vec::new();
-                for m in &mut self.party {
-                    if firered_data::daycare::hatch_tick(m) {
-                        hatched.push(m.species.clone());
+                let mut hatched: Option<usize> = None;
+                for (i, m) in self.party.iter_mut().enumerate() {
+                    if firered_data::daycare::hatch_tick(m) && hatched.is_none() {
+                        hatched = Some(i);
                     }
                 }
-                if let Some(first) = hatched.first() {
-                    self.notice = Some(format!("{} hatched!", first));
+                // The ROM's field script runs `special EggHatch`, which
+                // hands the screen to the cutscene (daycare.c:1749).
+                if let Some(idx) = hatched {
+                    self.start_egg_hatch(idx);
                 }
             }
         } else {
@@ -13065,6 +13573,93 @@ mod tests {
         panic!("evolution scene did not finish");
     }
 
+    /// Drive the egg-hatch cutscene frame by frame (no buttons) and return
+    /// the peak shard count it reached; the scene stops before its A-wait
+    /// (phase 6).
+    fn run_egg_hatch_to_message(g: &mut FireRedGame) -> usize {
+        let input = InputState::new();
+        let mut peak = 0usize;
+        for _ in 0..2000 {
+            let Some(sc) = g.egg_hatch.as_ref() else {
+                panic!("scene ended early");
+            };
+            if sc.phase == 6 {
+                return peak;
+            }
+            peak = peak.max(sc.shards.len());
+            g.tick_egg_hatch(&input);
+        }
+        panic!("egg-hatch scene did not reach the message hold");
+    }
+
+    /// M477: the egg-hatch cutscene (daycare.c's CB2_EggHatch_1). A party
+    /// egg's last step hands the screen to the scene: the palette fades up,
+    /// the egg shakes through SpriteCB_Egg_0..5 throwing shell shards,
+    /// the white flash reveals the hatched mon and the message box prints
+    /// "X hatched from the EGG!" before the fade-out returns the field.
+    #[test]
+    fn the_egg_hatch_cutscene_runs_through_to_the_message() {
+        let mut g = game_on("FourIsland_PokemonDayCare", 6, 6);
+        let mut egg = firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]);
+        egg.is_egg = true;
+        egg.egg_steps = 1;
+        g.party.push(egg);
+        let egg_idx = g.party.len() - 1;
+        for _ in 0..255 {
+            g.daycare_step_tick();
+        }
+        let sc = g.egg_hatch.as_ref().expect("the last step starts the scene");
+        assert_eq!(sc.species, "RATTATA");
+        assert_eq!(sc.idx, egg_idx);
+        assert_eq!(sc.phase, 0, "the scene fades up from black first");
+        assert_eq!(sc.fade, 16);
+        assert!(!g.party[egg_idx].is_egg, "the shell is already off the mon");
+        // The 16-frame fade-in, then the 30-frame countdown before the egg's
+        // own callback chain starts (CB2_EggHatch_1 states 0..2).
+        let input = InputState::new();
+        for _ in 0..16 {
+            g.tick_egg_hatch(&input);
+        }
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 1);
+        assert_eq!(g.egg_hatch.as_ref().unwrap().fade, 0);
+        for _ in 0..31 {
+            g.tick_egg_hatch(&input);
+        }
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 2, "the egg chain runs");
+        // SpriteCB_Egg_0: the crack lands on the 15th shaken frame and
+        // throws the first shell shard.
+        for _ in 0..15 {
+            g.tick_egg_hatch(&input);
+        }
+        let sc = g.egg_hatch.as_ref().unwrap();
+        assert_eq!(sc.egg.cb, 0);
+        assert_eq!(sc.egg.anim, 1, "the shell's first crack");
+        assert_eq!(sc.shards.len(), 1, "one shard at the first crack");
+        let peak = run_egg_hatch_to_message(&mut g);
+        let sc = g.egg_hatch.as_ref().unwrap();
+        assert_eq!(sc.phase, 6, "the message box holds for the fanfare");
+        assert_eq!(sc.shard_vel, 19, "sEggShardVelocities is spent exactly");
+        assert!(peak >= 16, "the flash throws four shards a frame ({peak})");
+        assert!(sc.mon_visible, "the hatched mon is on screen");
+        assert_eq!(sc.egg.cb, 6, "the egg sprite is gone");
+        assert_eq!(sc.fade, 0, "the flash has faded back out");
+        // Phase 6 waits for A; the fade-out then returns the field.
+        let mut press = InputState::new();
+        press.begin_frame();
+        press.press(GbButton::A);
+        g.tick_egg_hatch(&press);
+        assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 7, "A ends the hold");
+        for _ in 0..40 {
+            if g.egg_hatch.is_none() {
+                break;
+            }
+            g.tick_egg_hatch(&InputState::new());
+        }
+        assert!(g.egg_hatch.is_none(), "the scene hands the field back");
+        assert!(!g.party[egg_idx].is_egg);
+        assert_eq!(g.party[egg_idx].species, "RATTATA");
+    }
+
     /// Evolution stones: using THUNDERSTONE on a PIKACHU evolves it and
     /// consumes the stone (EVO_ITEM path).
     #[test]
@@ -15283,14 +15878,17 @@ mod tests {
         }
         assert_eq!(eggs, 1, "egg produced into the party");
         assert_eq!(g.party.last().unwrap().species, "RATTATA");
-        // Hatch: set the counter to its last tick.
+        // Hatch: set the counter to its last tick — the step tick starts the
+        // hatch cutscene and drops the shell (M477).
         let last = g.party.last_mut().unwrap();
         last.egg_steps = 1;
         for _ in 0..255 {
             g.daycare_step_tick();
         }
         assert!(!g.party.last().unwrap().is_egg, "hatched");
-        assert!(g.notice.as_deref().unwrap_or("").contains("hatched"));
+        let sc = g.egg_hatch.as_ref().expect("the hatch cutscene is up");
+        assert_eq!(sc.species, "RATTATA");
+        assert_eq!(sc.idx, g.party.len() - 1, "the scene knows which egg hatched");
     }
 
     /// Incompatible parents never produce: same-gender RATTATA (score 0)
@@ -18627,6 +19225,11 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // Egg-hatch cutscene owns the frame (daycare.c's CB2_EggHatch_1).
+        if self.egg_hatch.is_some() && self.tick_egg_hatch(input) {
+            return;
+        }
+
         // Evolution cutscene owns the frame (evolution_scene.c).
         if self.evolution_scene.is_some() && self.tick_evolution(input) {
             return;
@@ -21135,6 +21738,11 @@ impl GameLoop for FireRedGame {
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
+        // Egg-hatch cutscene replaces the world screen.
+        if let Some(sc) = &self.egg_hatch {
+            self.draw_egg_hatch(fb, sc);
+            return;
+        }
         // Evolution cutscene replaces the world screen.
         if let Some(ev) = &self.evolution_scene {
             self.draw_evolution(fb, ev);

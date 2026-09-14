@@ -18,6 +18,7 @@ pub mod events;
 pub mod fame_checker;
 pub mod font;
 pub mod growth;
+pub mod hatch;
 pub mod hidden_items;
 pub mod items;
 pub mod maps;
