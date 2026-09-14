@@ -1139,8 +1139,17 @@ pub fn draw_flip(
         // the name and controls strings together, and the progress tiles —
         // whose block carries the plate's own rounded end — swap a group of
         // frames later, so the old page's marker still shows over the new
-        // plate).
-        FlipPhase::HoldOld => draw_head(fb, from),
+        // plate). A backward flip prints the name a frame before the controls
+        // follow it (docs/regression-m468).
+        FlipPhase::HoldOld => {
+            draw_head(fb, from);
+            if back && frame == 5 {
+                // …and the outgoing progress block (its left ten columns carry
+                // the plate's rounded end) stays over the new name.
+                draw_page_name(fb, to);
+                draw_page_tabs(fb, from);
+            }
+        }
         FlipPhase::NewPlate => {
             draw_page_name(fb, to);
             draw_page_tabs(fb, from);
