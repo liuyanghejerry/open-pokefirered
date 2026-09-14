@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M452：野外 POKéMON 页的动作窗 + 第 11 个场景）**：
-382 个里程碑小节、452 轮迭代；本机测试 722 全绿（app 559 + data 163），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十一**场景
-（**十一场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px、
-`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
+**当前状态（M453：宝可梦摘要页 INFO 页 + 第 12 个场景）**：
+388 个里程碑小节、453 轮迭代；本机测试 723 全绿（app 559 + data 164），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十二**场景
+（**十二场景全部 pass**：十个 0px 或 battle_moves 的 4px 与 `summary_info` 的 1px，
+`field_party` 114px、`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -8130,3 +8130,42 @@ ITEM → CANCEL）、`DisplaySelectionWindow` 的 (19, 19-2n) 10x2n 窗口（▶
 - [ ] 未做：SUMMARY 行与野外招式行只有渲染没有动作（摘要页/野外招式流程未建）、MAIL 行
       暂走 ITEM 的取放、野外招式行的蓝色墨与 SWITCH 行的渲染没有可对帧的场景。
 - [] 下一刀：SUMMARY 摘要页，或选中槽的调色板动画 / 给双打补 oracle 场景。
+
+## 里程碑（第四百五十三轮：摘要页 INFO 页 + 第 12 个场景）
+
+动作窗的 SUMMARY 行原先只是占位。本轮把**宝可梦摘要页的 INFO 页**做完（`src/pokemon_summary_screen.c`），
+并加第 12 个 oracle 场景 `summary_info` 钉住它。摘要屏是四层 BG + 三块常驻窗口 + 精灵，
+所以这轮的主要工作是"哪一层画了什么"：页面底图（`page_info.bin` 的 32x20 tilemap /
+`bg.png` 的 bank 位）+ 左半页立绘框 + 两块 header 牌 + 控制条 + 页进度条 + Lv/名字/性别 +
+右栏六行 + 训练家备忘，逐块在 ROM 帧上量、逐块换掉。
+
+- [x] **抽图** `extract_summary` → `assets/summary/`：`bg_tiles.bin`、`bg_pal.bin`（7 bank）、
+      `page_info_map.bin`、`hp_bar/exp_bar/bar_pal`、`type_icons.bin`（18 种属性彩片）、
+      `keypad_icons.bin`（按键字形）、`page_progress.bin`（BG3 的 48x16 页进度条块）；
+- [x] **第 12 个场景** `summary_info`（ROM 驱动 = `field_party_menu` 的 + 一次 A）；
+- [x] **页面底图**：`page_info_map` 的 tile 索引 + h/v 翻转 + **bank 位**逐层解释，
+      30x20 铺满（左半页立绘框、右栏面板、备忘框都在这一层）；
+- [x] **左半页**立绘框（深色两行 + 淡紫两行 + 白色扫描线场 + 斜角）、立绘精灵
+      （`PokeSum_CreateMonPicSprite` 的中心 (60,65) 与水平翻转）、球标；
+- [x] **两块 header 牌**：左牌 khaki 铺到 x113、文字 "POKéMON INFO" 在窗口 (4,1)；
+      页进度条是 **BG3** 的 `PokeSum_DrawPageProgressTiles`（块内列序 17,16,18,20,18,21）；
+- [x] **控制条**：INFO 页印 `gText_PokeSum_Controls_PageCancel`
+      ("{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL")，**右对齐**到窗口 x 0x54、**FONT_SMALL** 字宽，
+      按键图标走 `sKeypadIcons` 的 8x12 字形；
+- [x] **Lv/名字/性别**：`gText_Lv` = `{LV_2}` = 字体里的 **"Lv" 连字字形（0x105，宽 10）**
+      （新增 `font::LV_GLYPH` + `battle::draw_glyph_run` 走显式 code 表），性别符号在窗口固定
+      x105 且用 `sLevelNickTextColors[2]/[3]` 的蓝/红；
+- [x] **右栏六行**（No./NAME/属性彩片/OT/IDNo 五位补零/ITEM，窗口 y 5/19/49/64/79）与
+      **训练家备忘**（"<性格> nature." + "Met in <地点> at {LV_2} <n>."，结尾有句点）；
+- [x] **数据**：`Mon` 增 `ot_name`/`met_place`/`met_level`（`serde(default)`）与 `MonMeta`，
+      调试通道 `give_pokemon` 可注入（引擎自身的赠予/收服流程还没写这三个字段，记档）；
+- [x] `MenuState::Summary`（B/START 退回队伍页），动作窗 SUMMARY 行进入它；
+- [x] **723 测试全绿**（app 559 + data 164，另 4 ignored）；
+- [x] **十二场景全部 pass**（0/0/0/0/0/4/0/0/0/114/89/**1**px；summary_info 从 7.03% 一路
+      降到 0.0026%）；校准 3/3；内容回归 11/11；playthrough m01–m05；
+- [x] 证据 `docs/regression-m453/`（notes + ROM/我们/热力三张对照帧 + 三份 report）。
+- [ ] 未做：`summary_info` 剩 1px（(0,159) 的底色像素，见 notes）；SKILLS/MOVES 两页没做；
+      摘要页只能看不能翻页（左右切页、招式选择、`PSS_MODE_*` 都没建）；引擎自身流程仍不写
+      `ot_name`/`met_place`/`met_level`（赠予/收服的 MON_DATA_* 落库）。
+- [] 下一刀：摘要页的**翻页**（BG1/BG2 的 hofs 平移动画 + SKILLS/MOVES 两页），或把
+      `ot_name`/`met_place`/`met_level` 接到赠予/收服流程上。

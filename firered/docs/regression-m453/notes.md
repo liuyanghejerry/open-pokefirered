@@ -282,3 +282,71 @@ header 1185（控制条箭头/按钮字形 + 牌上的字形细节）、左半�
   即图标**取色**还要再对（keypad 图标的调色板：文本窗口用的那套 vs 表自带的那套）。
 
 （文案本身这次是**纠正**：之前画的 "CANCEL" 是错的。）
+
+## 收尾：控制条真文案 + 页进度条图块 + Lv 连字 + 性别色；场景 3.50% → 0.0026%（1px）
+
+把 INFO 页最后四块按 `src/pokemon_summary_screen.c` 逐条对完（这一轮的驱动改动：
+oracle 的 `give_pokemon` 用 IV `[31,0,0,0,0,9]` 让 `personality_from` 落在 RASH =
+ROM 那只的性格，HP IV 仍是 31 所以队伍页 22 HP 不动）。
+
+### 1. 控制条（1343 → 584px）
+
+`PokeSum_PrintPageHeaderText` 的 `PSS_PAGE_INFO` 分支印的是
+**`gText_PokeSum_Controls_PageCancel` = "{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL"**（不是
+`…PageDetail` — 那是 MOVES 页的，之前用错了）。`PokeSum_PrintControlsString` 又：
+
+- 用 **FONT_SMALL**（不是页面名的 FONT_NORMAL）：`sFontSmallLatinGlyphWidths` 里
+  字母与空格都是 5、按键图标按 `sKeypadIcons` 的宽（8）；
+- **右对齐**到窗口 x `0x54 = 84`，即屏上 152 + 84 = 236。字符串宽 8+20+5+8+30 = 71
+  → 起点 165（量 ROM 帧：图标 165..172、PAGE 173..192、Ⓐ 198..205、CANCEL 206..235 ✓）。
+
+于是改成：`KEYPAD_RIGHT` 图标 @165（INFO 页的 token 是 DPAD_RIGHT，红色标记在横杠
+右端——之前用 LEFT 所以红点在左边）、小字体 "PAGE" @173、`KEYPAD_A` @198、
+小字体 "CANCEL" @206。新常量 `summary::KEYPAD_RIGHT`。
+
+### 2. 页进度条（584 → 342px）
+
+之前是手搓的青条 + 两个深蓝药丸，一直对不上。decomp 里是
+**`PokeSum_DrawPageProgressTiles`**：往 **BG3** 的瓦片列 13..18 写
+`PAGE_PROGRESS_BASE_TILE_NUM (345) + 16 + c`（上行）/ `+ 32 + c`（下行）。`bg.png`
+是 128x256（每行 16 块）所以块的列序是 **17,16,18,20,18,21**（下行 33,32,34,36,34,37）
+——不是顺序的 16..21。抽成 `assets/summary/page_progress.bin`（48x16 RGBA，index 0
+透明）画在屏上 (104,0)。逐点核对：704 个不透明像素全中，64 个透明像素底下是牌面
+khaki / 蓝底 ✓。
+
+### 3. Lv 行（藏着的 2px 位移）
+
+ROM 的 `levelStrBuf` = `gText_Lv` + 数字，而 `gText_Lv` = **`{LV_2}`**（charmap 的
+`F9 05`）= 字体里的 **"Lv" 连字字形**（code **0x105**，宽 **10**），不是两个字母
+（逐字排 "Lv" 是 6+4=10 但字形墨迹分布不同，且 ROM 用的是一个字形）。新增
+`font::LV_GLYPH` 与 `battle::draw_glyph_run`（走显式 code 表），Lv 行与备忘行都改用它。
+
+### 4. 性别符号（84px）
+
+`PrintMonLevelNickOnWindow2` 把性别符号印在窗口**固定 x105**（不是名字后面），颜色取
+`sLevelNickTextColors[2]`（公）/ `[3]`（母）= palette 7 的 **index 9 浅蓝 + index 8 深蓝**
+/ **index 5 土黄 + index 4 红**——之前用的是通用墨色，形状对、色不对、位置差 4px。
+
+### 5. 右栏首行与备忘句点
+
+- `PrintInfoPage` 的六行是窗口 y **5**/19/49/64/79（屏上 21/35/65/80/95），我们把
+  dex 那行画在 20，差 1px（其余行本来就对）；
+- 备忘 `gText_PokeSum_Met` 的 "... at {LV_2} {…}." **结尾有句点**，之前漏了。
+
+### 结果（`/tmp/m453-vo`）
+
+| 场景 | diff |
+|---|---|
+| bedroom / house_1f / pallet_outdoor / battle_intro / battle_oaks_lab_rival / battle_sendout / menu_start / bag_open | **0px** |
+| battle_moves | 4px |
+| field_party | 114px |
+| field_party_menu | 89px |
+| **summary_info** | **1px（0.0026%）→ pass** |
+
+校准 `calibration_ok: true`（3/3）✓；内容回归 **11/11** ✓；playthrough **m01–m05** ✓；
+`cargo test` **723 全绿**（app 559 + data 164，另 4 ignored）。
+
+**剩下 1px**：`(0,159)` 在 ROM 是 lilac、我们是洋红（本渲染器未上色的清屏色）。BG0 的
+(0,19) 瓦片（index 143 / bank 2）在该像素的 nibble 是 0（透明），ROM 却显示 lilac——不是
+backdrop（别的场景同一像素是别的颜色），应来自某层的、我们还没建模的写入。1px 不影响
+0.5% 门槛，记档待查。
