@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M439：换人屏接进双打）**：
-369 个里程碑小节、439 轮迭代；本机测试 706 全绿（app 548 + data 158），
+**当前状态（M440：换人屏接进单打）**：
+370 个里程碑小节、440 轮迭代；本机测试 708 全绿（app 550 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7772,3 +7772,22 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [ ] 未做：单打 `SwitchMenu` 仍黑底文字；性别/状态/持有物/球标记、选中槽调色板
       动画、CANCEL 高亮。
 - [] 下一刀：单打 `SwitchMenu` 换用同一块屏（PARTY_LAYOUT_SINGLE + 同样三条话术）。
+
+## 里程碑（第四百四十轮：换人屏·接进单打）
+
+单打 `BattlePhase::SwitchMenu` 也换成宝可梦列表屏（单打用 `PARTY_LAYOUT_SINGLE`，
+屏幕序 = 队伍序、出战槽 0——引擎换人时 `party.swap(0, i)`，与原作
+`SwitchPartyMonSlots` 同构）。光标照 `UpdatePartySelectionSingleLayout`：上下沿
+0..len-1、末端到 CANCEL、CANCEL 两端回首/末槽；左右在当前宝可梦的大框与
+`lastSelectedSlot`（新字段 `switch_last_slot`）之间跳。确认照 `TrySwitchInPokemon`：
+倒下 → "has no energy left to battle!"、槽 0 → "is already in battle!"、可用则照旧
+把换人延后进 plan_turn（PURSUIT 先打退场者）。旧的"只列替补 + Can't switch out!"
+被取代；单打换人屏现在整屏替换战斗画面。
+
+- [x] 708 测试全绿（app 550 + data 158，另 4 ignored；更新
+      `menu_switch_replaces_active`，新增 `switch_menu_cursor_walks_the_single_layout`
+      与 `switch_menu_draws_the_party_screen`）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m440/`（`screens/` 含单列/双列/拒绝话术三张）。
+- [ ] 未做：性别/状态/持有物/球标记、选中槽调色板动画、CANCEL 高亮。
+- [] 下一刀：补性别/状态/持有物/球标记与选中槽动画；之后回双打分页开场或双打 oracle。

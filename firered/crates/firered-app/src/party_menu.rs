@@ -522,10 +522,32 @@ mod tests {
             m.hp = m.max_hp;
             party.push(m);
         }
-        let mut fb = frame();
         let refs: Vec<&Mon> = party.iter().collect();
+        // The single layout (a single battle's switch picker): six rows.
+        let mut fb = frame();
         let screen = screen(&refs, Some(0));
         draw(&mut fb, pm::Layout::Single, &screen);
-        fb.save_png(&dir.join("party.png")).unwrap();
+        fb.save_png(&dir.join("party_single.png")).unwrap();
+        // The double layout (a double battle's picker): the two actives'
+        // boxes stacked left, the bench rows right, the cursor on slot 0.
+        let mut fb = frame();
+        let screen = PartyScreen {
+            party: &refs,
+            slot_id: Some(0),
+            on_field: &[0, 1],
+            message: "Choose a POKéMON.",
+        };
+        draw(&mut fb, pm::Layout::Double, &screen);
+        fb.save_png(&dir.join("party_double.png")).unwrap();
+        // A refusal line in the message window.
+        let mut fb = frame();
+        let screen = PartyScreen {
+            party: &refs,
+            slot_id: Some(2),
+            on_field: &[0, 1],
+            message: "PIKACHU has no energy\nleft to battle!",
+        };
+        draw(&mut fb, pm::Layout::Double, &screen);
+        fb.save_png(&dir.join("party_double_msg.png")).unwrap();
     }
 }
