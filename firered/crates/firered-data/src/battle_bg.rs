@@ -400,6 +400,20 @@ pub fn healthbox_doubles_opponent() -> &'static [u8] {
     crate::battle_gen::HEALTHBOX_DOUBLES_OPPONENT
 }
 
+/// Where `InitBattlerHealthboxCoords` (battle_interface.c:726) puts each box:
+/// the sprite's centre, so with the 64x32 corner vector (-32, -16) the art's
+/// top-left is the centre less (32, 16). Single battles: opponent (44,30),
+/// player (158,88). Double battles: player left (159,75), player right
+/// (171,100), opponent left (44,19), opponent right (32,44).
+pub const HEALTHBOX_CENTERS_SINGLES: [(i32, i32); 2] = [(158, 88), (44, 30)];
+pub const HEALTHBOX_CENTERS_DOUBLES: [(i32, i32); 4] =
+    [(159, 75), (44, 19), (171, 100), (32, 44)];
+
+/// The top-left corner of a healthbox at a centre (the 64x32 art).
+pub fn healthbox_origin(center: (i32, i32)) -> (i32, i32) {
+    (center.0 - 32, center.1 - 16)
+}
+
 pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;

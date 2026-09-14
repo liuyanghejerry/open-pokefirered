@@ -2219,12 +2219,17 @@ use dotzuki_renderer::input::{GbButton, InputState};
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 
-/// Blit a square RGBA mon sprite's opaque pixels at (ox, oy) — the field's
-/// four battlers, sharing the single battle's art lookup.
+/// Blit an RGBA sprite's opaque pixels at (ox, oy). `size` is the source's
+/// row width in pixels (the mon art is square; the healthboxes are 128 wide).
 fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
-    for y in 0..size {
-        for x in 0..size {
-            let i = ((y * size + x) as usize) * 4;
+    blit_sprite(fb, art, size, art.len() as i32 / 4 / size, ox, oy)
+}
+
+/// The general form: `w` by `h` pixels of RGBA art.
+fn blit_sprite(fb: &mut FrameBuffer, art: &[u8], w: i32, h: i32, ox: i32, oy: i32) {
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((y * w + x) as usize) * 4;
             let px = &art[i..i + 4];
             if px[3] == 0 {
                 continue;
@@ -2408,6 +2413,28 @@ impl DoubleBattle {
             if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
                 blit_mon(fb, art, 64, ox, oy);
             }
+        }
+        // The four healthboxes: both sides use the doubles sheet (two 64x32
+        // sprites side by side, i.e. 128x32 at the box's corner).
+        // InitBattlerHealthboxCoords' doubles centres, less the 64x32 corner
+        // vector (32, 16).
+        let centers = firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES;
+        // Slots: player left, opponent left, player right, opponent right.
+        for (art, center) in [
+            (firered_data::battle_bg::healthbox_doubles_player(), centers[0]),
+            (firered_data::battle_bg::healthbox_doubles_opponent(), centers[1]),
+            (firered_data::battle_bg::healthbox_doubles_player(), centers[2]),
+            (firered_data::battle_bg::healthbox_doubles_opponent(), centers[3]),
+        ] {
+            let (ox, oy) = firered_data::battle_bg::healthbox_origin(center);
+            blit_sprite(
+                fb,
+                art,
+                firered_data::battle_bg::HEALTHBOX_W as i32,
+                firered_data::battle_bg::HEALTHBOX_DOUBLES_H as i32,
+                ox,
+                oy,
+            );
         }
     }
 
@@ -2710,6 +2737,21 @@ mod tests325 {
             n
         };
         let icons = firered_data::icons::IconDb::shared();
+        let _ = icons;
+        // The four doubles boxes sit at InitBattlerHealthboxCoords' centres
+        // less the 64x32 corner vector: (127,59), (12,3), (139,84), (0,28).
+        for (name, center, expect) in [
+            ("player left", (159, 75), (127, 59)),
+            ("opponent left", (44, 19), (12, 3)),
+            ("player right", (171, 100), (139, 84)),
+            ("opponent right", (32, 44), (0, 28)),
+        ] {
+            assert_eq!(
+                firered_data::battle_bg::healthbox_origin(center),
+                expect,
+                "{name} box corner"
+            );
+        }
         let (plx, ply) = firered_data::battle_bg::player_pic_origin_doubles(
             &b.player[0].mon.species,
             false,
