@@ -152,7 +152,7 @@ pub struct MoveRow {
 /// Which of the summary's pages is up (`curPageIndex`, PSS_PAGE_*): the
 /// tilemap, the plate's name, the controls string and the progress bar's block
 /// all follow it.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Page {
     Info,
     Skills,
@@ -224,6 +224,11 @@ pub struct PageText<'a> {
     /// and maximum PP, and the move's type id (255 for an empty slot, whose
     /// name is the ROM's "-" and whose PP is not printed).
     pub moves: Vec<MoveRow>,
+    /// The fifth slot of `PSS_MODE_SELECT_MOVE` (`moveIds[4]`, the move being
+    /// learned): the picked-move page prints it in place of the CANCEL row
+    /// and the cursor can reach it (`PokeSum_PrintMoveName(4)` prints the
+    /// move's own base PP).
+    pub extra_move: Option<MoveRow>,
     /// Which row the picked-move page's cursor sits on (`sMoveSelectionCursorPos`).
     pub move_cursor_row: usize,
 }
@@ -689,13 +694,22 @@ fn draw_field(fb: &mut FrameBuffer) {
 /// slash at 218 and the maximum right-aligned to 224 — all on the row's own
 /// 28-pixel band. `sPrintMoveTextColors` picks the pair off the mon's PP:
 /// grey normally, yellow at half, orange at a quarter, red at zero.
+fn move_row<'a>(text: &'a PageText<'_>, i: usize) -> Option<&'a MoveRow> {
+    if i < 4 {
+        text.moves.get(i)
+    } else {
+        text.extra_move.as_ref()
+    }
+}
+
 fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
     // Palette 8 (`text_moves.pal`): 7/8 grey, 1/2 yellow, 3/4 orange, 5/6 red.
     const GREY: ([u8; 3], [u8; 3]) = ([32, 32, 32], [222, 222, 222]);
     const YELLOW: ([u8; 3], [u8; 3]) = ([238, 222, 0], [255, 246, 139]);
     const ORANGE: ([u8; 3], [u8; 3]) = ([255, 148, 0], [255, 238, 115]);
     const RED: ([u8; 3], [u8; 3]) = ([238, 0, 0], [246, 222, 156]);
-    for (i, row) in text.moves.iter().take(4).enumerate() {
+    for i in 0..5usize {
+        let Some(row) = move_row(text, i) else { continue };
         let y = 21 + 28 * i as i32;
         let (ink, shadow) = if row.max_pp == 0 || row.cur_pp == row.max_pp {
             GREY
@@ -798,22 +812,26 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
         }
     }
     // `PrintMovesPage`'s fifth row prints the way out when no move is being
-    // picked (`gFameCheckerText_Cancel`).
-    crate::battle::draw_text_filled(
-        fb,
-        163,
-        133,
-        "CANCEL",
-        Rgba::new(32, 32, 32, 255),
-        Rgba::new(222, 222, 222, 255),
-        0,
-        None,
-    );
+    // picked (`gFameCheckerText_Cancel`); in `PSS_MODE_SELECT_MOVE` it is the
+    // move being learned instead (`PokeSum_PrintMoveName(4)`, already drawn
+    // with the four slots above).
+    if text.extra_move.is_none() {
+        crate::battle::draw_text_filled(
+            fb,
+            163,
+            133,
+            "CANCEL",
+            Rgba::new(32, 32, 32, 255),
+            Rgba::new(222, 222, 222, 255),
+            0,
+            None,
+        );
+    }
     // The box's own values (`PrintSelectedMoveStats`): the window sits at
     // (0, 56), so its (57, 1) / (57, 15) / (7, 42) land on screen rows 57,
     // 71 and 98 — the power and accuracy as three-character fields, the
     // description with the game's own line breaks (14 pixels apart).
-    match text.moves.get(text.move_cursor_row) {
+    match move_row(text, text.move_cursor_row) {
         Some(row) if row.max_pp > 0 => {
             crate::battle::draw_text_filled(
                 fb,
@@ -1228,6 +1246,7 @@ mod tests {
                     desc: String::new(),
                 },
             ],
+            extra_move: None,
             move_cursor_row: 0,
         }
     }
@@ -1315,6 +1334,47 @@ mod tests {
         assert_eq!(flip_phase(13), FlipPhase::Slide(4), "the outgoing page is off");
         assert_eq!(flip_phase(20), FlipPhase::Slide(4));
         assert_eq!(FLIP_FRAMES, 21, "the windows print on the 22nd frame");
+    }
+
+    /// M470: `PSS_MODE_SELECT_MOVE` prints the move being learned in the
+    /// fifth slot (the CANCEL row's place, `PokeSum_PrintMoveName(4)`) and
+    /// the picked-move cursor can reach it.
+    #[test]
+    fn the_select_move_page_carries_its_fifth_slot() {
+        let render = |extra: bool, row: usize| {
+            let mut text = page_text();
+            if extra {
+                text.extra_move = Some(MoveRow {
+                    name: "CUT".into(),
+                    cur_pp: 30,
+                    max_pp: 30,
+                    type_id: 0,
+                    power: 50,
+                    accuracy: 95,
+                    desc: "Cuts the foe.".into(),
+                });
+            }
+            text.move_cursor_row = row;
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            draw(&mut fb, "CHARMANDER", 0, &text, Page::MovesInfo);
+            fb
+        };
+        let plain = render(false, 0);
+        let fifth = render(true, 4);
+        // The fifth row's own type chip sits at (123, 133) — the CANCEL row
+        // carries none.
+        assert_ne!(px(&fifth, 124, 134), px(&plain, 124, 134), "the fifth chip");
+        // …and the cursor's frame follows onto that row (its halves are the
+        // 64x32 pieces at y 18 + 28*row).
+        let on_third = render(true, 3);
+        // (the cursor's halves are hollow 64x32 frames: the third row's top
+        // edge sits at y 102, the fifth's at 130, so this pixel is on the
+        // fifth's own border.)
+        let framed = |fb: &FrameBuffer| px(fb, 132, 131);
+        assert_ne!(framed(&on_third), framed(&fifth), "the cursor moved");
     }
 
     /// M465: a page flip slides one page's background over the other's — the
