@@ -22425,6 +22425,52 @@ mod tests {
 
 
 
+    /// Silph Co's staff branch on VAR_MAP_SCENE_SILPH_CO_11F: while the
+    /// takeover runs they panic, once Giovanni falls (the var moves to 1) they
+    /// relax — the second `msgbox` of each worker's script.
+    #[test]
+    fn silph_staff_change_lines_after_the_rockets_leave() {
+        let mut g = game_on("SilphCo_10F", 10, 18);
+        press(&mut g, GbButton::Up); // worker at (10,17)
+        press(&mut g, GbButton::A);
+        let scared = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(scared.contains("I'm scared!"), "{scared}");
+        g.dialogue = None;
+        g.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
+        press(&mut g, GbButton::A);
+        let calm = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(calm.contains("keep it a secret"), "{calm}");
+        assert_ne!(scared, calm);
+        // The same switch on another floor (SilphCo 6F's worker).
+        let mut g2 = game_on("SilphCo_6F", 23, 10);
+        press(&mut g2, GbButton::Up); // worker at (23,9)
+        press(&mut g2, GbButton::A);
+        let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("Help me, please!"), "{before}");
+        g2.dialogue = None;
+        g2.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
+        press(&mut g2, GbButton::A);
+        let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after);
+    }
+
+    /// The lab's right-hand sign switches once the Pokédex has been delivered
+    /// (`PalletTown_ProfessorOaksLab_EventScript_RightSign`,
+    /// scripts.inc:1291-1296, armed on VAR_MAP_SCENE_..._OAKS_LAB >= 6).
+    #[test]
+    fn lab_sign_switches_on_the_lab_scene_var() {
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 7, 2);
+        press(&mut g, GbButton::Up); // the sign on the north wall (7,1)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("SAVE"), "{before}");
+        g.dialogue = None;
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6);
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert_ne!(before, after, "the sign's second line wins");
+    }
+
     /// Pewter City's two walk-on lanes share VAR_MAP_SCENE_PEWTER_CITY: the
     /// gym guide's row runs at 0 and moves it to 1
     /// (`PewterCity/scripts.inc:256-282`), which is exactly what arms the
@@ -22526,6 +22572,7 @@ mod tests {
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Please come again!"), "{text}");
     }
+
 
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
     /// picks it up once; picked_items persists it across save/load.

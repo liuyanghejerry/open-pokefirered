@@ -51,6 +51,18 @@ BRANCH_OF = {
     "Route11_EastEntrance_2F_EventScript_LeftBinoculars": ("FLAG_WOKE_UP_ROUTE_12_SNORLAX", "Route11_EastEntrance_2F_EventScript_LeftBinocularsSnorlaxGone"),
     "SaffronCity_PokemonCenter_1F_EventScript_Youngster": ("VAR_MAP_SCENE_SILPH_CO_11F", "SaffronCity_PokemonCenter_1F_EventScript_YoungsterRocketsGone"),
     "PewterCity_Museum_1F_EventScript_Scientist1": ("VAR_FACING", "PewterCity_Museum_1F_EventScript_Scientist1BehindCounter"),
+    "PalletTown_ProfessorOaksLab_EventScript_RightSign": ("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", "PalletTown_ProfessorOaksLab_EventScript_RightSignAlt", "goto_if_ge"),
+    "SilphCo_3F_EventScript_WorkerM": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_3F_EventScript_WorkerMRocketsGone", "goto_if_ge"),
+    "SilphCo_4F_EventScript_WorkerM": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_4F_EventScript_WorkerMRocketsGone", "goto_if_ge"),
+    "SilphCo_5F_EventScript_WorkerM": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_5F_EventScript_WorkerMRocketsGone", "goto_if_ge"),
+    "SilphCo_6F_EventScript_WorkerM1": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_6F_EventScript_WorkerM1RocketsGone", "goto_if_ge"),
+    "SilphCo_6F_EventScript_WorkerM2": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_6F_EventScript_WorkerM2RocketsGone", "goto_if_ge"),
+    "SilphCo_6F_EventScript_WorkerM3": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_6F_EventScript_WorkerM3RocketsGone", "goto_if_ge"),
+    "SilphCo_6F_EventScript_WorkerF1": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_6F_EventScript_WorkerF1RocketsGone", "goto_if_ge"),
+    "SilphCo_6F_EventScript_WorkerF2": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_6F_EventScript_WorkerF2RocketsGone", "goto_if_ge"),
+    "SilphCo_7F_EventScript_WorkerM1": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_7F_EventScript_WorkerM1RocketsGone", "goto_if_ge"),
+    "SilphCo_7F_EventScript_WorkerF": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_7F_EventScript_WorkerFRocketsGone", "goto_if_ge"),
+    "SilphCo_10F_EventScript_WorkerF": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_10F_EventScript_WorkerFRocketsGone", "goto_if_ge"),
 }
 
 
@@ -83,6 +95,18 @@ RUST_COND = {
     "PewterCity_Museum_1F_EventScript_Scientist1": (
         'Cond::VarEq("VAR_FACING", 1)', 'Cond::VarEq("VAR_FACING", 2)',
         'Cond::VarEq("VAR_FACING", 3)'),
+    "PalletTown_ProfessorOaksLab_EventScript_RightSign": 'Cond::VarGe("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6)',
+    "SilphCo_3F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_4F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_5F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_6F_EventScript_WorkerM1": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_6F_EventScript_WorkerM2": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_6F_EventScript_WorkerM3": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_6F_EventScript_WorkerF1": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_6F_EventScript_WorkerF2": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_7F_EventScript_WorkerM1": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_7F_EventScript_WorkerF": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+    "SilphCo_10F_EventScript_WorkerF": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
 }
 
 SCRIPT_RE = re.compile(r'script:\s*"(?P<script>[^"]+)",')
@@ -176,7 +200,10 @@ def check(decomp, rows=None):
         if script not in scripts:
             diffs.append((script, "script not found in %s/scripts.inc" % mapname))
             continue
-        cond, target = BRANCH_OF.get(script, (None, None))
+        entry = BRANCH_OF.get(script, (None, None))
+        cond, target = entry[0], entry[1]
+        # the optional third entry names the decomp's own branch opcode
+        # (default: goto_if_set / goto_if_eq both just jump to the target).
         if cond is None:
             diffs.append((script, "no branch mapping recorded"))
             continue
