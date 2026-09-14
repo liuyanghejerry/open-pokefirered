@@ -192,3 +192,16 @@ header 1900px 左右（字形渲染的细节 + 箭头/按钮字形缺失）、�
 
 header 1185（控制条箭头/按钮字形 + 牌上的字形细节）、左半页 1118（框厚 + Lv 数字）、
 右半页 1146（TYPE 彩片 / OT / IDNo / ITEM）、备忘 1166（第二行缺数据 + nature 值不同）。
+
+## 又一轮：属性彩片（TYPE chip）落地；场景 10.3% → 8.7%
+
+按 decomp 找到彩片的来路：`PokeSum_PrintMonTypeIcons` 用 `BlitMenuInfoIcon` 在右半页
+窗口的 (47,35)/(83,35)（= 屏上 (167,51)/(203,51)）贴 **32x12 的属性图标**，图标来自
+`graphics/interface/menu_info.png`（按 `sMenuInfoIcons` 的 tile 偏移切）而颜色走
+**`graphics/interface/pokemon_types.pal`**（不是 PNG 自带调色板——PNG 那张是"火"色系，
+照它画就错了）。
+
+- `extract_summary` 多抽 `assets/summary/type_icons.bin`（18 种 32x12 RGBA，索引经
+  pokemon_types.pal 还原）；数据层 `summary::type_icon`；
+- `draw_type_chips` 按 `mon.type_ids` 贴片（同属性只贴一片）→ 10.3% → **8.7%（3349px）**；
+- TYPE 行原来的纯文字已换成彩片。723 测试全绿。

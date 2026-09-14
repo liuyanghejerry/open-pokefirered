@@ -2385,6 +2385,30 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
     (dest / "particles.bin").write_bytes(bytes(out))
 
 
+# `sMenuInfoIcons`' type rows (src/list_menu.c:52) in TYPE_* order
+# (NORMAL = 0): each chip is a 32x12 icon at this tile offset in the sheet.
+TYPE_ICON_OFFSETS = [
+    0x20,  # NORMAL
+    0x64,  # FIGHTING
+    0x60,  # FLYING
+    0x80,  # POISON
+    0x48,  # GROUND
+    0x44,  # ROCK
+    0x6C,  # BUG
+    0x68,  # GHOST
+    0x88,  # STEEL
+    0xA4,  # MYSTERY (unused type)
+    0x24,  # FIRE
+    0x28,  # WATER
+    0x2C,  # GRASS
+    0x40,  # ELECTRIC
+    0x84,  # PSYCHIC
+    0x4C,  # ICE
+    0xA0,  # DRAGON
+    0x8C,  # DARK
+]
+
+
 def extract_summary(ref: Path, out_root: Path) -> None:
     """The summary screen -> assets/summary/.
 
@@ -2447,6 +2471,32 @@ def extract_summary(ref: Path, out_root: Path) -> None:
                 else:
                     out += bytes(4)
         return bytes(out)
+
+    # The type chips (`BlitMenuInfoIcon` over `gMenuInfoElements_Gfx` with
+    # `gMenuInfoElements2_Pal`): a 32x12 icon per type, cut out of
+    # graphics/interface/menu_info.png by the tile offsets sMenuInfoIcons
+    # names, their pixel indices read through pokemon_types.pal rather than
+    # the sheet's own embedded palette (the ROM loads that .pal over it).
+    menu = Image.open(ref / "graphics" / "interface" / "menu_info.png")
+    if menu.mode != "P":
+        raise ValueError("menu_info.png: expected indexed PNG")
+    type_pal = []
+    for line in (ref / "graphics" / "interface" / "pokemon_types.pal").read_text().splitlines()[3:]:
+        r, g, b = (int(v) for v in line.split()[:3])
+        type_pal.append((gba8(r), gba8(g), gba8(b)))
+    mpx = menu.load()
+    icons = bytearray()
+    for off in TYPE_ICON_OFFSETS:
+        ox, oy = (off % 16) * 8, (off // 16) * 8
+        for y in range(12):
+            for x in range(32):
+                pi = mpx[(ox + x) % menu.width, oy + y]
+                if pi:
+                    r, g, b = type_pal[pi % len(type_pal)]
+                    icons += bytes((r, g, b, 255))
+                else:
+                    icons += bytes(4)
+    (dest / "type_icons.bin").write_bytes(bytes(icons))
 
     bar_pal = Image.open(src / "exp_bar.png").getpalette() or []
     (dest / "hp_bar.bin").write_bytes(strip("hp_bar.png", bar_pal))

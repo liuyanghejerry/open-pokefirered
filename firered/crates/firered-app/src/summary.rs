@@ -114,6 +114,8 @@ pub struct PageText<'a> {
     /// (or "NONE"). `ot_name` is empty when the engine has none for the mon.
     pub dex_no: String,
     pub types: String,
+    /// The mon's type ids (TYPE_* order) for the right pane's chips.
+    pub type_ids: Vec<u8>,
     pub ot_name: String,
     /// The TRAINER MEMO's first line (`PrintTrainerMemo`): "<NATURE> nature."
     /// — the "Met in <place> at Lv <n>." line needs met data this engine does
@@ -137,6 +139,28 @@ fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
+}
+
+/// The mon's type chips (`PokeSum_PrintMonTypeIcons`: `BlitMenuInfoIcon` at
+/// the right pane's (47, 35) and, for a second type, (83, 35) — the screen's
+/// (167, 51) and (203, 51), measured off the ROM's frame).
+fn draw_type_chips(fb: &mut FrameBuffer, ids: &[u8]) {
+    for (i, id) in ids.iter().take(2).enumerate() {
+        if i == 1 && ids[0] == *id {
+            continue; // a mon with two of the same type shows one chip
+        }
+        let art = firered_data::summary::type_icon(*id as usize);
+        let ox = 167 + i as i32 * 36;
+        for y in 0..firered_data::summary::TYPE_ICON_H as i32 {
+            for x in 0..firered_data::summary::TYPE_ICON_W as i32 {
+                let k = ((y as usize * firered_data::summary::TYPE_ICON_W) + x as usize) * 4;
+                if art[k + 3] == 0 {
+                    continue;
+                }
+                put(fb, ox + x, 51 + y, [art[k], art[k + 1], art[k + 2]]);
+            }
+        }
+    }
 }
 
 /// The mon's ball mark at the pane's bottom-right (100, 82)..(111, 93): the
@@ -281,7 +305,7 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_ball_mark(fb);
     draw_value(fb, 0, &text.dex_no);
     draw_value(fb, 1, text.name);
-    draw_value(fb, 2, &text.types);
+    draw_type_chips(fb, &text.type_ids);
     draw_value(fb, 3, &text.ot_name);
     draw_value(fb, 4, &text.ot_id.to_string());
     draw_value(fb, 5, &text.item);
