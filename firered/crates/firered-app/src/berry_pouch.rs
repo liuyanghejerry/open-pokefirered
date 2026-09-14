@@ -137,7 +137,22 @@ fn fill_rect(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, fill: Rgba) {
     }
 }
 
-pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32) {
+/// `sSpriteAffineAnim_Wobble`'s own angle, in 1/256 turns: -2 for two frames,
+/// +2 for four, -2 for four and +2 for two. The anim's first command *sets* the
+/// angle and every later one accumulates it (src/sprite.c:1276/1298), so the
+/// twelve frames read -2, 0, -2, 0 — the sprite has come back to rest by frame
+/// twelve (docs/GAP_ANALYSIS.md).
+pub(crate) fn wobble_angle(frame: u32) -> i32 {
+    match frame {
+        0 | 1 => -2,
+        2..=5 => 0,
+        6..=9 => -2,
+        10 | 11 => 0,
+        _ => 0,
+    }
+}
+
+pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32, wobble: u32) {
     let db = firered_data::ItemDb::shared();
     // BG1: the screen's own art (`gBerryPouchBgGfx` + `gBerryPouchBg1Tilemap`),
     // which already carries the three windows' frames.
@@ -242,10 +257,32 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32) {
     }
     // The pouch sprite (`CreateBerryPouchSprite` at (40, 76); its 64x64 has
     // index 0 transparent) rides the OAM layer, so it covers the windows.
+    // `StartBerryPouchSpriteWobbleAnim` turns it around its own centre on every
+    // cursor move, so the blit samples the art back through that rotation.
     let pouch = firered_data::berry_pouch::pouch();
+    let angle = wobble_angle(wobble);
+    let (sin, cos) = if angle == 0 {
+        (0.0f32, 1.0f32)
+    } else {
+        let rad = angle as f32 * (std::f32::consts::TAU / 256.0);
+        (rad.sin(), rad.cos())
+    };
+    const C: f32 = 32.0;
     for y in 0..64usize {
         for x in 0..64usize {
-            let o = (y * 64 + x) * 4;
+            let (sx, sy) = if angle == 0 {
+                (x as i32, y as i32)
+            } else {
+                let (dx, dy) = (x as f32 - C, y as f32 - C);
+                (
+                    (dx * cos + dy * sin + C).round() as i32,
+                    (-dx * sin + dy * cos + C).round() as i32,
+                )
+            };
+            if !(0..64).contains(&sx) || !(0..64).contains(&sy) {
+                continue;
+            }
+            let o = (sy as usize * 64 + sx as usize) * 4;
             if pouch[o + 3] == 0 {
                 continue;
             }
@@ -398,15 +435,52 @@ mod tests {
         assert_eq!(short.scroll_window(), (0, 4));
         // The bottom arrow only shows while the list can still scroll.
         let (mut a, mut b) = (frame(), frame());
-        draw(&mut a, &head, 0);
+        draw(&mut a, &head, 0, 0);
         // Frame 8 puts the sine at index 64 (its peak), a 2-px bob.
-        draw(&mut b, &head, 8);
+        draw(&mut b, &head, 8, 0);
         assert!(ink_diff(&a, &b, 152, 112) > 0, "the bottom arrow is up");
         assert_eq!(ink_diff(&a, &b, 152, 0), 0, "no top arrow at the head");
         let (mut c, mut d) = (frame(), frame());
-        draw(&mut c, &short, 0);
-        draw(&mut d, &short, 8);
+        draw(&mut c, &short, 0, 0);
+        draw(&mut d, &short, 8, 0);
         assert_eq!(ink_diff(&c, &d, 152, 112), 0, "no arrow on a short list");
+    }
+
+    /// The wobble's own twelve frames (`sSpriteAffineAnim_Wobble`'s set-then-
+    /// accumulate angles, docs/GAP_ANALYSIS.md).
+    #[test]
+    fn the_pouch_wobble_follows_the_roms_affine_table() {
+        let want: Vec<i32> = (0..12).map(wobble_angle).collect();
+        assert_eq!(want, vec![-2, -2, 0, 0, 0, 0, -2, -2, -2, -2, 0, 0]);
+        assert_eq!(wobble_angle(12), 0, "the anim ends where it started");
+        assert_eq!(wobble_angle(400), 0, "a finished wobble stays at rest");
+    }
+
+    /// A wobbling frame is what the screen blits (the sprite's own art moved).
+    #[test]
+    fn the_wobble_turns_the_sprite() {
+        let few = rows(2);
+        let short = PouchScreen::plain(&few, 0);
+        let sprite_diff = |a: &FrameBuffer, b: &FrameBuffer| {
+            let mut n = 0;
+            for y in 76..140 {
+                for x in 40..104 {
+                    let i = (y * 240 + x) * 4;
+                    if a.data[i..i + 4] != b.data[i..i + 4] {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let (mut a, mut b) = (frame(), frame());
+        draw(&mut a, &short, 0, 2); // the wobble's own rest frame
+        draw(&mut b, &short, 0, 1); // …and its tilted one
+        assert!(sprite_diff(&a, &b) > 0, "the wobbling frame turns the sprite");
+        let (mut c, mut d) = (frame(), frame());
+        draw(&mut c, &short, 0, 12); // past the anim: at rest
+        draw(&mut d, &short, 0, 2); // the anim's own rest frames
+        assert_eq!(sprite_diff(&c, &d), 0, "settled again");
     }
 
     /// The three windows fill with `gStandardMenuPalette`'s entry 0 and the
@@ -417,7 +491,7 @@ mod tests {
         let many = rows(8);
         let head = PouchScreen::plain(&many, 0);
         let mut fb = frame();
-        draw(&mut fb, &head, 0);
+        draw(&mut fb, &head, 0, 0);
         let px = |x: usize, y: usize| {
             let i = (y * 240 + x) * 4;
             [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
