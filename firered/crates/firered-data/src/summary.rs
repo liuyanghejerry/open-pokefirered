@@ -45,6 +45,23 @@ pub fn type_icon(index: usize) -> &'static [u8] {
 pub const TYPE_ICON_W: usize = 32;
 pub const TYPE_ICON_H: usize = 12;
 
+/// The keypad icons the controls strip prints (`gKeypadIconTiles`,
+/// `sKeypadIcons`): 8x12 per button, in the order the extractor wrote them —
+/// A, B, LEFT, RIGHT, UPDOWN, LEFTRIGHT.
+pub fn keypad_icon(index: usize) -> &'static [u8] {
+    let art = include_bytes!("../../../assets/summary/keypad_icons.bin");
+    let stride = KEYPAD_ICON_W * KEYPAD_ICON_H * 4;
+    let n = art.len() / stride;
+    let start = index.min(n - 1) * stride;
+    &art[start..start + stride]
+}
+
+pub const KEYPAD_ICON_W: usize = 8;
+pub const KEYPAD_ICON_H: usize = 12;
+/// Index of each icon in the extracted sheet.
+pub const KEYPAD_A: usize = 0;
+pub const KEYPAD_LEFT: usize = 2;
+
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
 /// 32 wide).
 pub const MAP_W: usize = 32;
