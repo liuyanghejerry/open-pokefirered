@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M426：招式动画的两处边角修正）**：
-355 个里程碑小节、426 轮迭代；本机测试 689 全绿（app 535 + data 154），
+**当前状态（M427：审计校准 + 双打工作单）**：
+356 个里程碑小节、427 轮迭代；本机测试 689 全绿（app 535 + data 154），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7558,3 +7558,19 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
 - [x] 689 测试全绿（app 535 + data 154）；九场景 0/0/0/0/0/4/0/0/0 无回归；
       内容回归 11/11；playthrough m01–m05。
 - [x] 证据 `docs/regression-m426/`。
+
+## 里程碑（第四百二十七轮：审计校准 + 双打工作单）
+
+`docs/FIDELITY_AUDIT.md` 里有几行已被 M418–M426 追平，本轮按事实校准，并把双打
+（P2 里最大的可见缺口）的**工作单量好写进 §4.1**，让下一刀可以直接开工：
+
+- §4.2 招式动画：`setalpha`/`invisible`/`fadetobg`/`changebg`/`restorebg` 与 27 张
+  特效背景已接线（M424–M426），9 个无图工具模板的 77 招杂点已消；只余 `monbg` 的
+  BG 滚动耦合。
+- P2 #11 标记完成；P2 #12（闪光调色板）核实为**已完成**——`shiny_map.json` 覆盖
+  384 物种、全部来自 decomp 的 `shiny.pal`（`"source": "pal"`）。
+- §4.1 #5 双打：写清四个 battler 的坐标（`sBattlerCoords[double]`：(32,80)/(200,40)/
+  (90,88)/(152,32)）、doubles 专用血条框美术（两份 PNG，尚未抽取）、四个框的模板槽位
+  与 `UpdateHpTextInHealthboxInDoubles` 的数值路径。
+
+- [x] 无代码改动（纯文档）；689 测试与九场景电池维持上一轮结果。
