@@ -57,6 +57,15 @@ const MB_STOP_SPINNING: u16 = 0x58;
 /// Cycling Road's downhill tiles (`MB_CYCLING_ROAD_PULL_DOWN` /
 /// `_GRASS`, constants/metatile_behaviors.h:129-130): the bike rolls south on
 /// its own (Route 17 is 2041 + 66 of them).
+const MB_UP_ESCALATOR: u16 = 0x6A;
+const MB_DOWN_ESCALATOR: u16 = 0x6B;
+/// The four directional stair warps (0x6C-0x6F): a left/right staircase fires
+/// only for the matching sideways direction (see `try_interactive_warp`).
+const MB_UP_RIGHT_STAIR_WARP: u16 = 0x6C;
+const MB_UP_LEFT_STAIR_WARP: u16 = 0x6D;
+const MB_DOWN_RIGHT_STAIR_WARP: u16 = 0x6E;
+const MB_DOWN_LEFT_STAIR_WARP: u16 = 0x6F;
+
 const MB_CYCLING_ROAD_PULL_DOWN: u16 = 0xD0;
 const MB_CYCLING_ROAD_PULL_DOWN_GRASS: u16 = 0xD1;
 
@@ -11716,6 +11725,28 @@ impl FireRedGame {
             Direction::Right => (1, 0),
         };
         let (fx, fy) = (tx + dx, ty + dy);
+        // Escalators and directional stairs (`IsWarpMetatileBehavior` +
+        // `TryArrowWarp`, src/field_control_avatar.c:812-856, :900-925): the
+        // player faces the step and holds the direction. Escalators ride
+        // either way; a directional stair only answers the two sideways
+        // directions of its name (`IsDirectionalStairWarpMetatileBehavior`,
+        // :1056-1076 — up-left/down-left on DIR_WEST, up-right/down-right on
+        // DIR_EAST).
+        {
+            let beh = self.map.behavior_at(fx, fy);
+            let fires = match beh {
+                MB_UP_ESCALATOR | MB_DOWN_ESCALATOR => true,
+                MB_UP_RIGHT_STAIR_WARP | MB_DOWN_RIGHT_STAIR_WARP => dir == Direction::Right,
+                MB_UP_LEFT_STAIR_WARP | MB_DOWN_LEFT_STAIR_WARP => dir == Direction::Left,
+                _ => false,
+            };
+            if fires {
+                if let Some(warp) = self.events.warp_at(fx, fy).cloned() {
+                    self.start_fade_warp(&warp);
+                    return;
+                }
+            }
+        }
         if self.map.is_blocked(fx, fy)
             && self.map.behavior_at(fx, fy) == 0
             && self.events.warp_at(fx, fy).is_some()
@@ -22704,6 +22735,56 @@ mod tests {
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
     }
 
+    /// Escalators (`MB_UP_ESCALATOR`/`MB_DOWN_ESCALATOR`, 0x6A/0x6B — one per
+    /// Pokémon Center 1F/2F) ride the usual warp path
+    /// (`MetatileBehavior_IsEscalator`, src/metatile_behavior.c; the
+    /// `DoEscalatorWarp` slide is visual-only here).
+    #[test]
+    fn pokemon_center_escalators_ride_between_floors() {
+        // The warp sits at (1,6) on 1F; riding it is the usual standing-warp
+        // step (the escalator slide itself is visual-only here).
+        let mut g = game_on("CeladonCity_PokemonCenter_1F", 1, 7);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_2F", "1F → 2F");
+        // …and back down the same shaft.
+        let mut g2 = game_on("CeladonCity_PokemonCenter_2F", 1, 7);
+        step(&mut g2, GbButton::Up, STEP);
+        assert_eq!(g2.map.name(), "CeladonCity_PokemonCenter_1F", "2F → 1F");
+        // A directional staircase (the department store's 1F (4,2) is 0x6D
+        // up-left) rides the usual standing-warp path when walked onto.
+        let mut g3 = game_on("CeladonCity_DepartmentStore_1F", 5, 2);
+        step(&mut g3, GbButton::Left, STEP);
+        assert_eq!(g3.map.name(), "CeladonCity_DepartmentStore_2F", "0x6D stair");
+        // …and back down the 2F's 0x6F (down-left) stair.
+        let mut g4 = game_on("CeladonCity_DepartmentStore_2F", 4, 2);
+        step(&mut g4, GbButton::Left, STEP);
+        assert_eq!(g4.map.name(), "CeladonCity_DepartmentStore_1F", "0x6F stair");
+    }
+
+    /// Saffron's Gym is a teleport-pad maze: its 30 `MB_REGULAR_WARP` tiles are
+    /// ordinary warp events that pair up inside the map (map.json's
+    /// `warp_events`, e.g. (0,4) → the pad at (20,7)), and
+    /// `IsWarpMetatileBehavior` (src/field_control_avatar.c:900-925) sends the
+    /// player through the usual `DoWarp` path.
+    #[test]
+    fn saffron_gym_teleport_pads_pair_up() {
+        let mut g = game_on("SaffronCity_Gym", 1, 4);
+        assert_eq!(g.map.name(), "SaffronCity_Gym");
+        step(&mut g, GbButton::Left, STEP); // onto the pad at (0,4)
+        assert_eq!(g.map.name(), "SaffronCity_Gym", "the pads stay in the gym");
+        assert_eq!(g.actor.tile(), (20, 7), "the paired pad");
+        // A second hop lands somewhere else entirely: (20,7) is not itself a
+        // pad, so walk to the one at (28,7) and take it.
+        g.teleport(27, 7);
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.map.name(), "SaffronCity_Gym");
+        assert_ne!(g.actor.tile(), (28, 7), "the pad fired");
+        // The exit mat at (14,23) still leaves the building.
+        g.teleport(14, 22);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "SaffronCity", "the exit mat works");
+    }
+
     /// Cycling Road's downhill pull (`src/bike.c:56-88`): on Route 17's slope
     /// tiles the bike rolls south with no input, holding Up climbs, and
     /// walking (or standing still off the bike) does nothing.
@@ -23092,6 +23173,8 @@ mod tests {
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Please come again!"), "{text}");
     }
+
+
 
 
 
