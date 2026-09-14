@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M492：道具图标槽位核清 + item_pc 的 7px 修正）**：
-427 个里程碑小节、492 轮迭代；本机测试 755 全绿（app 581 + data 174），
+**当前状态（M493：商店列表按原作重排：6 行 16px + CANCEL 行 + 滚动箭头）**：
+428 个里程碑小节、493 轮迭代；本机测试 756 全绿（app 582 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9102,3 +9102,34 @@ M489 记的缺口——兑奖台原先是本端口自己的"金币商店"（一�
 - [ ] 未做：浆果袋本身（`BERRY_POUCH_ICON` 目前只是有出处的常量）；商店/PC/兑奖台没有
       ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画，或浆果袋。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或购买台/兑奖台的音效与金钱动画，或浆果袋。
+
+## 里程碑（第四百九十三轮：商店列表按原作重排）
+
+M484 摆的商店列表这轮按 `src/shop.c` + `src/list_menu.c` 重核，改掉三处（都有代码出处）：
+
+1. **行数/行距 6 × 16px**（原来 7 × 14）：`BuyMenuBuildListMenuTemplate` 的
+   `maxShowed = min(itemCount + 1, 6)`（TM/HM 商店是 5），行距是 `FONT_NORMAL` 的
+   `maxLetterHeight`(14) + `itemVerticalPadding`(2) = 16，行在窗口 (9,2) 起 ——
+   96px 高的窗口正好 6 行；行首文字从窗口 x 8 挪到 `item_X` 9、`lettersSpacing` 0；
+2. **CANCEL 行**：`sShopMenuListMenu[itemCount]` = `gFameCheckerText_Cancel`（index -2），
+   `case LIST_CANCEL: ExitBuyMenu`；说明窗印 `gText_QuitShopping`（"Quit shopping."）
+   并显示返回箭头图标（`CreateItemMenuIcon(ITEMS_COUNT, …)`）；
+3. **滚动箭头**（`BuyMenuAddScrollIndicatorArrows`）：16×16 一对，中心 x 160 / y 8 与 104
+   （图案 (152,0)/(152,96)），阈值 `(itemCount - itemsShowed) + 1` 按 s32 算
+   （装得下就是 0 → 两个都不显示），摆动 `y2 = sin(sinePos) * 2 / 256`、上 +8 下 −8 每帧；
+   进数量询问时收起（`BuyMenuRemoveScrollIndicatorArrows`），询问窗自己挂一对
+   （中心 (152,72)/(152,104)，`maxQuantity != 1` 时）。图案用新增的
+   `convert.py::extract_scroll_arrows` 从 `red_arrow_other.png` 取真图
+   （`assets/interface/scroll_arrows.bin`，四帧 RGBA，按 anim 序）。
+
+- [x] **756 测试全绿**（app 582 + data 174；新增 `mart_list_rows_match_the_rom_window`：
+      9 件列表的滚动窗 `(0,6,4)`、光标到底在 CANCEL 且 A 退出、4 件列表 `(0,5,0)`）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m493/`（notes + report + 五张截图：百货 2F 的列表/第二行 /
+      CANCEL 行 / 数量询问的两对箭头 / 常磐小店无箭头）；`docs/regression-m489/`（12 张）与
+      `docs/regression-m484/`（4 张）的商店截图按新排版重拍。
+- [ ] 未做：TM/HM 商店的 5 行与 TM 名那一列；SELL 侧沿用同一张列表（原作是背包菜单）；
+      音效（`SE_SELECT`/`SE_BAG_CURSOR`/`SE_SHOP`）整类没有（本端口无音频子系统）；
+      商店仍无 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或音效与金钱动画，或浆果袋。

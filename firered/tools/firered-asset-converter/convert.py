@@ -1756,6 +1756,50 @@ def extract_bag_screen(ref: Path, out_root: Path) -> None:
     (dest / "bag_male.bin").write_bytes(bytes(sprite))
 
 
+def extract_scroll_arrows(ref: Path, out_root: Path) -> None:
+    """The list menus' scroll arrows (graphics/interface/red_arrow_other.png
+    + red_arrow.pal): the sheet is two 16x16 cells — the top one the
+    right-pointing triangle and the bottom one the barbed up arrow, each
+    mirrored for the opposite direction by the anim's h/v flip
+    (`sSpriteAnimTable_ScrollArrowIndicator`). -> assets/interface/
+    scroll_arrows.bin, four 16x16 RGBA frames in anim order:
+    left (tile 0), right (tile 0 h-flipped), up (tile 4), down (tile 4
+    v-flipped)."""
+    from PIL import Image
+
+    def jasc(path):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                out.append(tuple(int(x) for x in parts))
+        return out
+
+    pal = jasc(ref / "graphics" / "interface" / "red_arrow.pal")
+    img = Image.open(ref / "graphics" / "interface" / "red_arrow_other.png")
+    if img.mode != "P":
+        raise ValueError("red_arrow_other.png: expected indexed PNG")
+    px = img.load()
+    dest = out_root / "interface"
+    dest.mkdir(parents=True, exist_ok=True)
+    blob = bytearray()
+    for cell, hf, vf in ((0, False, False), (0, True, False), (16, False, False), (16, False, True)):
+        frame = bytearray(16 * 16 * 4)
+        for y in range(16):
+            for x in range(16):
+                sx = 15 - x if hf else x
+                sy = 15 - y if vf else y
+                pi = px[sx, cell + sy] & 15
+                if pi == 0:
+                    continue
+                r, g, b = pal[pi]
+                o = (y * 16 + x) * 4
+                frame[o : o + 4] = bytes((r, g, b, 255))
+        blob += frame
+    (dest / "scroll_arrows.bin").write_bytes(bytes(blob))
+    print(f"scroll_arrows: {len(blob)} bytes")
+
+
 def extract_menu_descs(ref: Path, out_root: Path) -> None:
     """The START menu's help-bar descriptions (src/strings.c): the bar shows
     `sStartMenuDescPointers[sStartMenuOrder[cursor]]` in the bottom help
@@ -2959,6 +3003,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const TEXTBOX_FRAME: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_frame.bin\");",
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
+        f"pub const SCROLL_ARROWS: &[u8] = include_bytes!(\"{rel}/interface/scroll_arrows.bin\");",
         f"pub const TRAINER_BACK_PIC_RED: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/red_back_pic.bin\");",
         f"pub const TRAINER_BACK_PIC_LEAF: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/leaf_back_pic.bin\");",
         f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
@@ -3129,6 +3174,7 @@ def main() -> None:
     extract_items(args.ref, args.out)
     extract_growth(args.ref, args.out)
     extract_menu_descs(args.ref, args.out)
+    extract_scroll_arrows(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)

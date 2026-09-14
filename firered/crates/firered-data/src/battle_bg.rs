@@ -338,6 +338,16 @@ pub fn bag_bg() -> &'static [u8] {
     crate::battle_gen::BAG_BG
 }
 
+/// One of the list menus' four 16x16 scroll-arrow frames (`red_arrow_other.png`
+/// + `red_arrow.pal`), in the anim order the ROM's
+/// `sSpriteAnimTable_ScrollArrowIndicator` uses: 0 the right-pointing triangle
+/// (`SCROLL_ARROW_LEFT`), 1 its mirror (`SCROLL_ARROW_RIGHT`), 2 the barbed up
+/// arrow (`SCROLL_ARROW_UP`), 3 its mirror (`SCROLL_ARROW_DOWN`).
+pub fn scroll_arrow(anim: usize) -> &'static [u8] {
+    let anim = anim.min(3);
+    &crate::battle_gen::SCROLL_ARROWS[anim * 16 * 16 * 4..(anim + 1) * 16 * 16 * 4]
+}
+
 pub fn textbox_frame() -> &'static [u8] {
     crate::battle_gen::TEXTBOX_FRAME
 }
