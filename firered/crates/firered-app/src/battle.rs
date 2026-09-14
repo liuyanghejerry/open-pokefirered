@@ -6956,7 +6956,8 @@ impl Battle {
                         }
                     }
                     // ROUGH_SKIN: every contact hit costs the attacker
-                    // 1/8 max HP (battle ability slot, no rng).
+                    // maxHP/16, min 1 (src/battle_util.c:1982-1996 — M526
+                    // 勘误：此前按 1/8 计）。
                     if defender_ability == Some("ROUGH_SKIN") {
                         let name = if attacker_is_player {
                             b.player.display_name().to_string()
@@ -6968,7 +6969,7 @@ impl Battle {
                         } else {
                             (&mut b.enemy.hp, b.enemy.max_hp)
                         };
-                        let recoil = (a_max / 8).max(1);
+                        let recoil = abilities::rough_skin_damage(a_max);
                         *a_hp = a_hp.saturating_sub(recoil);
                         riders.push(Step::ShowText(
                             format!("{name} was hurt by the rough skin!"),
@@ -13974,7 +13975,7 @@ mod tests {
         assert_eq!(pp, pp_before - 2, "PRESSURE doubles the cost");
     }
 
-    /// ROUGH_SKIN: every contact hit costs the attacker 1/8 max HP.
+    /// ROUGH_SKIN: every contact hit costs the attacker maxHP/16 (min 1).
     #[test]
     fn rough_skin_hurts_contact_attackers() {
         let d = dex();

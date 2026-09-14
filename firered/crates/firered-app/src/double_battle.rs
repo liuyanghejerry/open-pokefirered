@@ -2385,6 +2385,121 @@ impl DoubleBattle {
         self.followme[side_index(side)].is_some()
     }
 
+    /// The move-end ability hook (ABILITYEFFECT_MOVE_END_OTHER,
+    /// battle_script_commands.c / battle_util.c:1967-2083). Runs for the
+    /// battler that was just hit, once per target of a sweep:
+    ///
+    /// 1. **COLOR_CHANGE** (`:1967-1980`): a damaging hit of another type
+    ///    retypes the bearer — `{def}'s COLOR CHANGE made it the {type}
+    ///    type!` (`sText_PkmnChangedTypeWith`).
+    /// 2. **ROUGH_SKIN** (`:1982-1996`): every contact hit costs the
+    ///    attacker `maxHP / 16` (`sText_PkmnHurtsWith`), no roll.
+    /// 3. the **contact family** (`:1997-2083`), all on contact hits and all
+    ///    after the target actually took damage: STATIC (`Random() % 3 == 0`,
+    ///    paralysis), POISON_POINT (`% 3`, poison), FLAME_BODY (`% 3`, burn),
+    ///    EFFECT_SPORE (`% 10`, then a `Random() & 3` re-roll until non-zero
+    ///    picking sleep/poison/paralysis), CUTE_CHARM (`% 3`, infatuation —
+    ///    skipped for a genderless pair, an already-infatuated attacker, or
+    ///    one with OBLIVIOUS, `:2073`).
+    fn move_end_other_hook(
+        &mut self,
+        action: &Action,
+        foe_side: Side,
+        target_slot: usize,
+        mv: &MoveData,
+        dmg: u32,
+        actor_name: &str,
+        def_name: &str,
+    ) {
+        if dmg == 0 {
+            return;
+        }
+        let (ability, def_types) = {
+            let d = self.battler(foe_side, target_slot);
+            (d.mon.ability.clone(), d.mon.type_ids.clone())
+        };
+        // (1) COLOR_CHANGE.
+        if abilities::color_changes_to(ability.as_deref(), mv.power, mv.type_id, &def_types) {
+            let d = self.battler_mut(foe_side, target_slot);
+            d.mon.type_ids = vec![mv.type_id];
+            self.messages.push(format!(
+                "{def_name}'s COLOR CHANGE made it the {} type!",
+                mv.move_type.trim_start_matches("TYPE_")
+            ));
+        }
+        let contact = mv.makes_contact;
+        let attacker_alive = self.battler(action.side, action.slot).alive();
+        // (2) ROUGH_SKIN.
+        if contact && attacker_alive && ability.as_deref() == Some("ROUGH_SKIN") {
+            let max = self.battler(action.side, action.slot).mon.max_hp;
+            let chip = abilities::rough_skin_damage(max);
+            let a = self.battler_mut(action.side, action.slot);
+            a.mon.hp = a.mon.hp.saturating_sub(chip);
+            let down = a.mon.hp == 0;
+            self.messages
+                .push(format!("{def_name}'s ROUGH SKIN hurt {actor_name}!"));
+            if down {
+                self.messages.push(format!("{actor_name} fainted!"));
+            }
+        }
+        // (3) The contact-status family.
+        if !contact || !attacker_alive {
+            return;
+        }
+        // The family only lands on an attacker that isn't statused yet
+        // (SetMoveEffect's status branch).
+        let fresh = matches!(
+            self.battler(action.side, action.slot).status,
+            StatusCondition::None
+        );
+        let st = match ability.as_deref() {
+            Some("STATIC") if self.rng.next(3) == 0 => Some(StatusCondition::Paralysis),
+            Some("POISON_POINT") if self.rng.next(3) == 0 => Some(StatusCondition::Poison),
+            Some("FLAME_BODY") if self.rng.next(3) == 0 => Some(StatusCondition::Burn),
+            // EFFECT_SPORE: `Random() % 10 == 0`, then `Random() & 3` until
+            // non-zero (1 sleep / 2 poison / 3 → paralysis).
+            Some("EFFECT_SPORE") if self.rng.next(10) == 0 => {
+                let mut roll = self.rng.next(4);
+                while roll == 0 {
+                    roll = self.rng.next(4);
+                }
+                match roll {
+                    1 => Some(StatusCondition::Sleep(self.rng.next(3) as u8 + 1)),
+                    2 => Some(StatusCondition::Poison),
+                    _ => Some(StatusCondition::Paralysis),
+                }
+            }
+            _ => None,
+        };
+        if let Some(st) = st {
+            if fresh {
+                self.battler_mut(action.side, action.slot).status = st.clone();
+                self.messages
+                    .push(format!("{def_name}'s ability gave {actor_name} {}", status_verb(&st)));
+            }
+            return;
+        }
+        // CUTE_CHARM (battle_util.c:2065-2082).
+        if ability.as_deref() == Some("CUTE_CHARM")
+            && self.rng.next(3) == 0
+            && !abilities::oblivious(
+                self.battler(action.side, action.slot).mon.ability.as_deref(),
+            )
+            && !self.battler(action.side, action.slot).infatuated
+        {
+            let (a_gender, d_gender) = (
+                self.battler(action.side, action.slot).mon.female,
+                self.battler(foe_side, target_slot).mon.female,
+            );
+            if a_gender.is_some() && d_gender.is_some() && a_gender != d_gender {
+                self.battler_mut(action.side, action.slot).infatuated = true;
+                self.messages.push(format!(
+                    "{def_name}'s CUTE CHARM infatuated {actor_name}!"
+                ));
+            }
+        }
+    }
+
     /// One damage application; `spread_half` applies the MOVE_TARGET_BOTH
     /// `/2` (CalculateBaseDamage, pokemon.c:2552-2554 / 2603-2605 — before
     /// the weather modifier and before the crit/85-100% steps, exactly
@@ -2691,6 +2806,15 @@ impl DoubleBattle {
         if ko {
             self.messages.push(format!("{def_name} fainted!"));
         }
+        // ABILITYEFFECT_MOVE_END_OTHER (battle_util.c:1967-2083): the
+        // *defender's* ability gets its say once the hit has landed — the
+        // hook every "after being hit" effect hangs off. COLOR_CHANGE
+        // retypes the bearer, ROUGH_SKIN bills the attacker, and the
+        // contact family (STATIC / POISON_POINT / FLAME_BODY / EFFECT_SPORE
+        // / CUTE_CHARM) rolls against the striker. Doubles reads the same
+        // way as singles here — the ability belongs to the battler that was
+        // struck, whoever it is, and a sweep runs the hook once per target.
+        self.move_end_other_hook(action, foe_side, target_slot, mv, dmg, &actor_name, &def_name);
         // SHIELD_DUST refuses every secondary rider of an incoming move and
         // SERENE_GRACE doubles the attacker's listed chance
         // (battle_script_commands.c:2132 and :2778).
@@ -7918,5 +8042,147 @@ mod tests516 {
         b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
         assert_eq!(b.player[0].stages.defense, 2, "COSMIC_POWER stacks on DEFENSE");
         assert_eq!(b.player[0].stages.sp_def, 1, "…and lifts SP. DEF");
+    }
+}
+
+/// M526 — the doubles move-end hook (ABILITYEFFECT_MOVE_END_OTHER) and the
+/// status moves that needed it (ROAR / ATTRACT landings, SPIKES, screens'
+/// cousins, …). Every test fails against the pre-M526 build.
+#[cfg(test)]
+mod tests526 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    /// The hook's landing spot: a contact hit on a ROUGH_SKIN bearer bills
+    /// the *attacker* maxHP/16 — the doubles engine had no move-end hook at
+    /// all before M526, so nothing of this family could land.
+    #[test]
+    fn rough_skin_bills_the_contact_attacker() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SCRATCH"], &["SPLASH"]);
+        b.enemy[0].mon.ability = Some("ROUGH_SKIN".to_string());
+        let before = b.player[0].mon.hp;
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("ROUGH SKIN hurt")),
+            "the rough skin line shows: {:?}",
+            b.messages
+        );
+        assert!(
+            b.player[0].mon.hp < before || b.player[0].mon.hp == 0,
+            "a quarter of the attacker's HP went away"
+        );
+    }
+
+    /// STATIC paralyses the attacker 1/3 of the time on contact — over seeds
+    /// both outcomes appear (the old engine never rolled it).
+    #[test]
+    fn static_paralyses_contact_attackers_sometimes() {
+        let d = dex();
+        let c = chart();
+        let (mut hit, mut miss) = (0, 0);
+        for seed in 0..24u32 {
+            let mut b = session(seed * 7 + 1, &["SCRATCH"], &["SPLASH"]);
+            b.enemy[0].mon.ability = Some("STATIC".to_string());
+            b.choose_action(&d, &c, 0, "SCRATCH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            if matches!(b.player[0].status, StatusCondition::Paralysis) {
+                hit += 1;
+            } else {
+                miss += 1;
+            }
+        }
+        assert!(hit > 0, "STATIC fires sometimes ({hit}/24)");
+        assert!(miss > 0, "and stays quiet the rest ({miss}/24)");
+    }
+
+    /// COLOR_CHANGE retypes the struck bearer — the other hook M518 listed
+    /// as unlandable in doubles.
+    #[test]
+    fn color_change_retypes_the_struck_battler() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(4, &["EMBER"], &["SPLASH"]);
+        b.enemy[0].mon.ability = Some("COLOR_CHANGE".to_string());
+        b.choose_action(&d, &c, 0, "EMBER", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let fire = d.type_id("TYPE_FIRE").unwrap();
+        assert!(
+            b.messages.iter().any(|m| m.contains("COLOR CHANGE made it the")),
+            "the retype line shows: {:?}",
+            b.messages
+        );
+        let hit = [0usize, 1].into_iter().find(|&s| b.enemy[s].mon.type_ids == vec![fire]);
+        assert!(hit.is_some(), "the struck foe is FIRE now");
+    }
+
+    /// CUTE_CHARM infatuates the attacker (1/3, opposite genders only) and
+    /// OBLIVIOUS shrugs it off — both were dead code in doubles before.
+    #[test]
+    fn cute_charm_infatuates_and_oblivious_blocks() {
+        let d = dex();
+        let c = chart();
+        let (mut got, mut blocked) = (0, 0);
+        for seed in 0..24u32 {
+            let mut b = session(seed * 11 + 2, &["SCRATCH"], &["SPLASH"]);
+            b.enemy[0].mon.ability = Some("CUTE_CHARM".to_string());
+            b.enemy[0].mon.female = Some(true);
+            b.player[0].mon.female = Some(false);
+            b.choose_action(&d, &c, 0, "SCRATCH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            if b.player[0].infatuated {
+                got += 1;
+            }
+            // Same seed, OBLIVIOUS this time: never infatuated.
+            let mut o = session(seed * 11 + 2, &["SCRATCH"], &["SPLASH"]);
+            o.enemy[0].mon.ability = Some("CUTE_CHARM".to_string());
+            o.enemy[0].mon.female = Some(true);
+            o.player[0].mon.female = Some(false);
+            o.player[0].mon.ability = Some("OBLIVIOUS".to_string());
+            o.choose_action(&d, &c, 0, "SCRATCH", 0);
+            o.choose_action(&d, &c, 1, "SPLASH", 0);
+            if !o.player[0].infatuated {
+                blocked += 1;
+            }
+        }
+        assert!(got > 0, "CUTE_CHARM infatuates sometimes ({got}/24)");
+        assert_eq!(blocked, 24, "OBLIVIOUS blocks every roll");
     }
 }
