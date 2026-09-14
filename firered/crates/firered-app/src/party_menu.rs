@@ -396,12 +396,14 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
     let (cx, cy) = (cw * TILE, ch * TILE);
     let cancel_w = cww * TILE;
+    // The label prints in the window (not the art): FONT_SMALL at the
+    // window's own (3 + centring, 1) — `CreateCancelConfirmWindows`.
     let label = "CANCEL";
     text_small_clipped(
         fb,
         Clip(cx, cy, cx + cancel_w, cy + chh * TILE),
-        cx + (cancel_w - text_width(label)) / 2,
-        cy + 4,
+        cx + 3 + (cancel_w - text_width(label)) / 2,
+        cy + 1,
         label,
         ink,
         shadow,
@@ -445,7 +447,10 @@ fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32)
 fn blit_cancel_button(fb: &mut FrameBuffer, highlighted: bool) {
     let map = pm::cancel_button_tiles();
     let tiles = pm::bg_tiles();
-    let (ox, oy) = (23 * TILE, 18 * TILE);
+    // The ROM copies the button to BG1's map at tile (23, 18); the party
+    // screen's BG1 carries an 8-px scroll, so it lands at (184, 136) on
+    // screen (measured off the ROM's own field party frame, M446/M447).
+    let (ox, oy) = (23 * TILE, 17 * TILE);
     let bank = if highlighted { 2 } else { 1 };
     for ty in 0..2i32 {
         for tx in 0..7i32 {
