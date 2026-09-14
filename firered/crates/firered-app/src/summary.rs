@@ -17,13 +17,18 @@ fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
 
 /// The page's tilemap screen: every cell of the 30x20 window, its 4bpp tile
 /// from the sheet and the palette bank the map's entry names. Each page ships
-/// its own map (`gSummaryScreen_Page{Info,Skills}_Tilemap`).
+/// its own map (`gSummaryScreen_Page{Info,Skills,Moves}_Tilemap`).
 pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
     let map = match page {
         Page::Info => sm::page_info_map(),
         Page::Skills => sm::page_skills_map(),
-        Page::Moves => sm::page_moves_map(),
+        Page::Moves | Page::MovesInfo => sm::page_moves_map(),
     };
+    blit_map(fb, map);
+}
+
+/// One page's tilemap, cell by cell (colour 0 of a BG tile is transparent).
+fn blit_map(fb: &mut FrameBuffer, map: &[u8]) {
     let tiles = sm::bg_tiles();
     let pal = sm::bg_pal();
     for ty in 0..sm::SCREEN_TILES_H {
@@ -58,7 +63,7 @@ pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
 /// header palette — two dark rows, two lilac ones and a white field, the
 /// outer box measured off the ROM's own frame at (0, 16)..(120, 99)
 /// (docs/regression-m453).
-fn draw_left_pane(fb: &mut FrameBuffer) {
+fn draw_left_pane(fb: &mut FrameBuffer, lilac_field: bool) {
     const DARK: [u8; 3] = [99, 107, 123];
     const LILAC: [u8; 3] = [206, 173, 239];
     const FILL: [u8; 3] = [255, 255, 255];
@@ -71,12 +76,16 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
                 DARK
             } else if d == 2 {
                 LILAC
-            } else if d == 3 && (32..=95).contains(&y) {
+            } else if d == 3 && !lilac_field && (32..=95).contains(&y) {
                 // The inner bevel runs along the mon's pane only: the
                 // level/nickname window and the bottom frame stay lilac
                 // (measured off the ROM's frame, docs/regression-m453).
                 [181, 140, 214]
             } else if y <= 31 || y >= 96 {
+                LILAC
+            } else if lilac_field {
+                // The picked-move page hides the big picture, so the pane's
+                // own field is flat lilac (measured, docs/regression-m456).
                 LILAC
             } else if y == 32 || y == 95 {
                 // The pane's own field is fenced by the header palette's
@@ -121,6 +130,13 @@ pub struct MoveRow {
     pub cur_pp: u8,
     pub max_pp: u8,
     pub type_id: u8,
+    /// The move's power and accuracy (`movePowerStrBufs` /
+    /// `moveAccuracyStrBufs`: three-character fields).
+    pub power: u16,
+    pub accuracy: u16,
+    /// Its description (`gMoveDescriptionPointers`), with the game's own line
+    /// breaks.
+    pub desc: String,
 }
 
 /// Which of the summary's pages is up (`curPageIndex`, PSS_PAGE_*): the
@@ -131,6 +147,29 @@ pub enum Page {
     Info,
     Skills,
     Moves,
+    /// The KNOWN MOVES page with one move picked (PSS_PAGE_MOVES_INFO): the
+    /// page's own tilemap, the move-selection cursor and the bottom-left box
+    /// with the move's power, accuracy and description.
+    MovesInfo,
+}
+
+/// The mon's small icon (`PokeSum_CreateMonIconSprite`: `CreateMonIcon` with
+/// its centre at (24, 32) — so the 32x32 art covers (8, 16) — h-flipped for
+/// the species that face the other way, like the big picture).
+fn draw_mon_icon(fb: &mut FrameBuffer, species: &str, personality: u32) {
+    let icons = firered_data::IconDb::shared();
+    let Some(art) = icons.icon_for(species, personality) else { return };
+    for y in 0..32i32 {
+        for x in 0..32i32 {
+            let sx = 31 - x; // hFlip
+            let i = ((y * 32 + sx) as usize) * 4;
+            let px = &art[i..i + 4];
+            if px[3] == 0 {
+                continue;
+            }
+            put(fb, 8 + x, 16 + y, [px[0], px[1], px[2]]);
+        }
+    }
 }
 
 /// The page's own texts (`POKESUM_WIN_*`, src/pokemon_summary_screen.c:715):
@@ -175,6 +214,8 @@ pub struct PageText<'a> {
     /// and maximum PP, and the move's type id (255 for an empty slot, whose
     /// name is the ROM's "-" and whose PP is not printed).
     pub moves: Vec<MoveRow>,
+    /// Which row the picked-move page's cursor sits on (`sMoveSelectionCursorPos`).
+    pub move_cursor_row: usize,
 }
 
 /// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field, whose
@@ -261,7 +302,7 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
     let name = match page {
         Page::Info => "POKéMON INFO",
         Page::Skills => "POKéMON SKILLS",
-        Page::Moves => "KNOWN MOVES",
+        Page::Moves | Page::MovesInfo => "KNOWN MOVES",
     };
     crate::battle::draw_text_filled(
         fb,
@@ -319,6 +360,15 @@ fn draw_controls(fb: &mut FrameBuffer, page: Page) {
             draw_keypad(fb, firered_data::summary::KEYPAD_A, 200, 0);
             crate::battle::draw_text_small(fb, 208, 0, "DETAIL", white, crate::battle::ROOT_INK);
         }
+        // "{DPAD_UPDOWN}PICK {A_BUTTON}SWITCH" on the picked-move page
+        // (`gText_PokeSum_Controls_PickSwitch`): 8 + PICK(19) + space(5) +
+        // 8 + SWITCH(28) = 68 pixels, so the string starts at 152 + 84 - 68 = 168.
+        Page::MovesInfo => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_UPDOWN, 168, 0);
+            crate::battle::draw_text_small(fb, 176, 0, "PICK", white, crate::battle::ROOT_INK);
+            draw_keypad(fb, firered_data::summary::KEYPAD_A, 200, 0);
+            crate::battle::draw_text_small(fb, 208, 0, "SWITCH", white, crate::battle::ROOT_INK);
+        }
     }
 }
 
@@ -345,6 +395,7 @@ fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
         Page::Info => firered_data::summary::page_progress(),
         Page::Skills => firered_data::summary::page_progress_skills(),
         Page::Moves => firered_data::summary::page_progress_moves(),
+        Page::MovesInfo => firered_data::summary::page_progress_moves_info(),
     };
     for dy in 0..firered_data::summary::PAGE_PROGRESS_H as i32 {
         for dx in 0..firered_data::summary::PAGE_PROGRESS_W as i32 {
@@ -360,24 +411,27 @@ fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
 /// The level/nickname line (`POKESUM_WIN_LVL_NICK`: (0, 16), 15x2 tiles):
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
-fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
+fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
     // The ROM prints `levelStrBuf` = gText_Lv ("{LV_2}", one 10-pixel
     // ligature glyph) followed by the level's digits (BufferMonInfo,
-    // PrintMonLevelNickOnWindow2), so the number starts at 4 + 10.
-    let mut codes = vec![firered_data::font::LV_GLYPH];
-    codes.extend(firered_data::font::LatinFont::expand_codes(
-        &text.level.to_string(),
-    ));
-    crate::battle::draw_glyph_run(
-        fb,
-        4,
-        18,
-        &codes,
-        Rgba::new(255, 255, 255, 255),
-        Rgba::new(99, 99, 99, 255),
-        0,
-        None, // the cell fill is not our art's shade 3 (see the notes)
-    );
+    // PrintMonLevelNickOnWindow2) — except on the picked-move page, which
+    // leaves the level off and keeps the nickname.
+    if show_level {
+        let mut codes = vec![firered_data::font::LV_GLYPH];
+        codes.extend(firered_data::font::LatinFont::expand_codes(
+            &text.level.to_string(),
+        ));
+        crate::battle::draw_glyph_run(
+            fb,
+            4,
+            18,
+            &codes,
+            Rgba::new(255, 255, 255, 255),
+            Rgba::new(99, 99, 99, 255),
+            0,
+            None, // the cell fill is not our art's shade 3 (see the notes)
+        );
+    }
     crate::battle::draw_text_filled(
         fb,
         40,
@@ -704,6 +758,70 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
     }
 }
 
+/// The picked-move page's own field (`PokeSum_PrintSelectedMoveStats` over
+/// the page's tilemap): the cursor on the picked row, the fifth row's label
+/// and the bottom-left box (power, accuracy, effect, description).
+fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
+    draw_move_rows(fb, text);
+    // The cursor marks the picked row (`CreateMoveSelectionCursorObjs`: the
+    // two 64x32 halves centred at (152, pos*28+34) and (216, ...)).
+    let y = 18 + text.move_cursor_row as i32 * 28;
+    for (left, x) in [(true, 120), (false, 184)] {
+        let art = firered_data::summary::move_cursor(left);
+        for py in 0..32i32 {
+            for px in 0..64i32 {
+                let k = ((py as usize * 64) + px as usize) * 4;
+                if art[k + 3] == 0 {
+                    continue;
+                }
+                put(fb, x + px, y + py, [art[k], art[k + 1], art[k + 2]]);
+            }
+        }
+    }
+    // `PrintMovesPage`'s fifth row prints the way out when no move is being
+    // picked (`gFameCheckerText_Cancel`).
+    crate::battle::draw_text_filled(
+        fb,
+        163,
+        133,
+        "CANCEL",
+        Rgba::new(32, 32, 32, 255),
+        Rgba::new(222, 222, 222, 255),
+        0,
+        None,
+    );
+    // The box's own values (`PrintSelectedMoveStats`): the window sits at
+    // (0, 56), so its (57, 1) / (57, 15) / (7, 42) land on screen rows 57,
+    // 71 and 98 — the power and accuracy as three-character fields, the
+    // description with the game's own line breaks (14 pixels apart).
+    match text.moves.get(text.move_cursor_row) {
+        Some(row) if row.max_pp > 0 => {
+            crate::battle::draw_text_filled(
+                fb,
+                57,
+                57,
+                &format!("{:>3}", row.power),
+                INK,
+                SHADOW,
+                0,
+                None,
+            );
+            crate::battle::draw_text_filled(
+                fb,
+                57,
+                71,
+                &format!("{:>3}", row.accuracy),
+                INK,
+                SHADOW,
+                0,
+                None,
+            );
+            crate::battle::draw_text_lines(fb, 7, 98, &row.desc, INK, SHADOW, 14);
+        }
+        _ => {}
+    }
+}
+
 /// The whole page: the tilemap screen, the mon's picture pane with its art,
 /// the header plate and the level/nickname line, then the page's own field
 /// (docs/regression-m453/454/455).
@@ -714,14 +832,37 @@ pub fn draw(
     text: &PageText,
     page: Page,
 ) {
+    // The screen is composed from scratch: the GBA shows its backdrop
+    // wherever no layer draws, and the summary's own backdrop is palette 0's
+    // colour 0 — the magenta the sheet marks transparent.
+    fb.clear(Rgba::new(255, 0, 255, 255));
     draw_background(fb, page);
-    draw_left_pane(fb);
-    draw_mon_pic(fb, species, personality);
+    draw_left_pane(fb, page == Page::MovesInfo);
+    if page == Page::MovesInfo {
+        // The picked-move page's own box (its tilemap) sits over the pane.
+        blit_map(fb, firered_data::summary::page_moves_info_map());
+    }
+    // The picked-move page swaps the big picture for the mon's own icon and
+    // prints its type chip under the nickname (PokeSum_ShowOrHideMonPicSprite
+    // / PokeSum_CreateMonIconSprite).
+    match page {
+        Page::MovesInfo => {
+            draw_mon_icon(fb, species, personality);
+            if let Some(&id) = text.type_ids.first() {
+                draw_type_chip(fb, id, 48, 35);
+            }
+        }
+        _ => {
+            draw_mon_pic(fb, species, personality);
+        }
+    }
     draw_page_name(fb, page);
     draw_page_tabs(fb, page);
     draw_controls(fb, page);
-    draw_lvl_nick(fb, text);
-    draw_ball_mark(fb);
+    draw_lvl_nick(fb, text, page != Page::MovesInfo);
+    if page != Page::MovesInfo {
+        draw_ball_mark(fb);
+    }
     match page {
         Page::Info => {
             draw_value(fb, 0, &text.dex_no);
@@ -740,5 +881,6 @@ pub fn draw(
             draw_skills_exp_bar(fb, text);
         }
         Page::Moves => draw_moves_page(fb, text),
+        Page::MovesInfo => draw_moves_info_page(fb, text),
     }
 }

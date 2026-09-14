@@ -28,6 +28,33 @@ pub fn page_moves_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_moves_map.bin")
 }
 
+/// The same page with one move picked (`gSummaryScreen_PageMovesInfo_Tilemap`).
+pub fn page_moves_info_map() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_moves_info_map.bin")
+}
+
+/// The move-selection cursor's 64x32 red frame (`sMoveSelectionCursorTiles_Left`
+/// / `_Right`, frame 0 of each sheet), drawn at (120, y) and (184, y).
+pub fn move_cursor(left: bool) -> &'static [u8] {
+    if left {
+        include_bytes!("../../../assets/summary/move_cursor_left.bin")
+    } else {
+        include_bytes!("../../../assets/summary/move_cursor_right.bin")
+    }
+}
+
+/// A move's own description (`gMoveDescriptionPointers`, keyed by the MOVE_*
+/// name the move tables use). The text keeps the game's `\n` line breaks.
+pub fn move_text(name: &str) -> Option<&'static str> {
+    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+        std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/summary/move_text.json"))
+            .unwrap_or_default()
+    });
+    table.get(name).map(String::as_str)
+}
+
 /// The ability line's text (`gAbilityNames` / `gAbilityDescriptionPointers`):
 /// the description sentence for an ability's run-together upper-case name
 /// ("BLAZE" -> "Ups FIRE moves in a pinch.").
@@ -91,6 +118,7 @@ pub const KEYPAD_ICON_H: usize = 12;
 pub const KEYPAD_A: usize = 0;
 pub const KEYPAD_LEFT: usize = 2;
 pub const KEYPAD_RIGHT: usize = 3;
+pub const KEYPAD_UPDOWN: usize = 4;
 pub const KEYPAD_LEFTRIGHT: usize = 5;
 
 /// The page-progress bar (`PokeSum_DrawPageProgressTiles`): 48x16 RGBA, index
@@ -111,6 +139,11 @@ pub fn page_progress_skills() -> &'static [u8] {
 /// …and with the KNOWN MOVES page selected.
 pub fn page_progress_moves() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_progress_moves.bin")
+}
+
+/// …and with a move picked (`PSS_PAGE_MOVES_INFO`).
+pub fn page_progress_moves_info() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_progress_moves_info.bin")
 }
 
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
@@ -141,17 +174,23 @@ mod tests {
     /// cells carry tile/palette data rather than blanks.
     #[test]
     fn page_info_map_is_a_screen() {
-        for map in [page_info_map(), page_skills_map(), page_moves_map()] {
+        // Each page's map is a screen or more of entries, and carries the
+        // tiles it owns: the INFO and SKILLS pages draw both halves, the KNOWN
+        // MOVES page only the right one and the picked-move page only its
+        // lower-left box (the rest is the layer below).
+        for (map, least) in [
+            (page_info_map(), 350),
+            (page_skills_map(), 350),
+            (page_moves_map(), 250),
+            (page_moves_info_map(), 200),
+        ] {
             assert_eq!(map.len() % (MAP_W * 2), 0);
             assert!(map.len() >= MAP_W * MAP_H * 2);
-            // A drawn page: most of the screen's cells carry tiles (the INFO
-            // and SKILLS pages draw both halves, the KNOWN MOVES page only the
-            // right one — its left half is the layer below).
             let drawn = (0..SCREEN_TILES_H)
                 .flat_map(|ty| (0..SCREEN_TILES_W).map(move |tx| (tx, ty)))
                 .filter(|&(tx, ty)| entry(map, tx, ty).0 > 0)
                 .count();
-            assert!(drawn > 250, "the page's tiles ({drawn} of 600 cells)");
+            assert!(drawn > least, "the page's tiles ({drawn} of 600 cells)");
         }
         assert!(bg_tiles().len() >= 16 * 32 * 64 / 4 * 4, "a 4bpp sheet");
         assert!(bg_pal().len() >= 7 * 16 * 4, "the tilemap's banks");
@@ -167,5 +206,12 @@ mod tests {
             "the ability line's text"
         );
         assert_eq!(ability_text("NOT_AN_ABILITY"), None);
+        assert_eq!(move_cursor(true).len(), 64 * 32 * 4);
+        assert_eq!(move_cursor(false).len(), 64 * 32 * 4);
+        assert_eq!(
+            move_text("SCRATCH"),
+            Some("Hard, pointed, and\nsharp claws rake\nthe foe."),
+            "a move's own description"
+        );
     }
 }

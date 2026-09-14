@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M455：宝可梦摘要页 KNOWN MOVES 页 + 第 14 个场景）**：
-390 个里程碑小节、455 轮迭代；本机测试 723 全绿（app 559 + data 164），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十四**场景
-（**十四场景全部 pass**：十二场景 0/1/2/4/12px 的零头，`field_party` 114px、
+**当前状态（M456：摘要页「选中招式」页 + 第 15 个场景）**：
+391 个里程碑小节、456 轮迭代；本机测试 723 全绿（app 559 + data 164），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
+（**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
@@ -8228,3 +8228,32 @@ INFO/SKILLS/MOVES 三页现在都能按 LEFT/RIGHT 走；新场景 `summary_move
       `page_moves_info.bin`）与 `page_egg.bin`；左半打底的两层背景还没按层建模；
       空槽 "--" 的字形差 5px（ROM 的 '-' 比字库 0xAE 宽 1px）。
 - [] 下一刀：摘要页的翻页动画（BG hofs），或 MOVES_INFO 的招式选择/详情。
+
+## 里程碑（第四百五十六轮：摘要页「选中招式」页 + 第 15 个场景）
+
+M455 把 KNOWN MOVES 页做完之后，本轮做**在那一页按 A 进去的"选中招式"页**
+（`PSS_PAGE_MOVES_INFO`），摘要屏四个页面（INFO/SKILLS/MOVES/MOVES_INFO）都能走；
+新场景 `summary_moves_info` 从 32795px 对到 10px。
+
+- [x] 底图是**两张叠着**：右半沿用 KNOWN MOVES 的 tilemap（ROM 把它留在另一层），
+      左下 `page_moves_info` 的 POWER/ACCURACY/EFFECT 盒子画在立绘面板**之上**；
+- [x] 页进度条的 `PSS_PAGE_MOVES_INFO` 列名（后两列 50/48、66/64）；
+- [x] 控制条 `gText_PokeSum_Controls_PickSwitch` = "{DPAD_UPDOWN}PICK {A_BUTTON}SWITCH"
+      （68px → 起点 168）；
+- [x] 左半页换**精灵小图标**（(8,16) 的 32x32）、平底淡紫（没扫描线/内斜角）、**不印 Lv**、
+      (48,35) 的属性彩片；
+- [x] **招式光标**（64x32 红框两块，图在 (120, pos*28+18)/(184, …)）、第五行 CANCEL
+      （招式那套灰）、盒子的威力/命中（3 字符字段）与**带换行的描述**（新增
+      `battle::draw_text_lines`，按 FONT_NORMAL 的 14px 行距）；
+- [x] 输入：MOVES 页 A ↔ MOVES_INFO，UP/DOWN 在非空槽之间移动光标；
+- [x] **素材**：`page_moves_info_map.bin`、`move_cursor_{left,right}.bin`、
+      `move_text.json`（354 条招式描述，C 源的 `\n` 转真换行）、`page_progress_moves_info.bin`；
+- [x] **修掉一个真 bug**：`summary::draw` 先清屏（M455 把 `draw_background` 改成跳过
+      颜色 0 之后，透明处会留着上一帧的内容）；
+- [x] **723 测试全绿**（app 559 + data 164）；**十五场景全部 pass**
+      （0/0/0/0/0/4/0/0/0/114/89/1/2/12/**10**px）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m456/`（notes + ROM/我们/热力对照帧 + 三份 report）。
+- [ ] 未做：翻页动画（BG hofs 平移）；选招模式（第 5 个招式槽、A 拿起/B 交换/遗忘、
+      `SwapMonMoveSlots`）与 `page_egg.bin`；左半打底的两层背景仍按帧铺常量。
+- [] 下一刀：摘要页的翻页动画，或选招/遗忘模式的流程。
