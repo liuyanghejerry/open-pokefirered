@@ -520,6 +520,11 @@ pub(crate) struct PcMenu {
     summary: bool,
     /// Active free-text naming keyboard (SELECT on the storage page).
     renaming: Option<NameEntry>,
+    /// The item screen's WITHDRAW / GIVE / CANCEL submenu
+    /// (`sItemPcSubmenuOptions`), when it is up.
+    submenu: Option<u8>,
+    /// The item a GIVE is carrying to the party page.
+    give_item: Option<String>,
 }
 
 impl PcMenu {
@@ -529,6 +534,8 @@ impl PcMenu {
             cursor: 0,
             message: "Welcome to the POKéMON PC!".into(),
             summary: false,
+            submenu: None,
+            give_item: None,
             renaming: None,
         }
     }
@@ -729,36 +736,138 @@ impl PcMenu {
                 }
             }
             2 => {
-                let rows = game.bag.slots.len() + game.pc_items.slots.len();
-                // Moving the cursor reprints the window's line: the note gives
-                // way to the highlighted item's own text (`ItemPc_MoveCursor
-                // Func` runs on every move).
+                // The ROM's ITEM STORAGE submenu (`sMenuActions_ItemPc`):
+                // WITHDRAW ITEM / DEPOSIT ITEM, each with its own one-line
+                // description (`Task_PlayerPcItemStorage`).
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
-                    self.message.clear();
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows {
+                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < 2 {
                     self.cursor += 1;
-                    self.message.clear();
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.page = 0;
                     self.cursor = 0;
                 }
                 if input.is_just_pressed(GbButton::A) {
-                    if self.cursor < game.bag.slots.len() {
-                        let name = game.bag.slots[self.cursor].0.clone();
-                        game.bag.take(&name);
-                        game.pc_items.add(&name, 1);
-                        self.message = format!("Deposited {}!", name);
-                    } else {
-                        let name =
-                            game.pc_items.slots[self.cursor - game.bag.slots.len()].0.clone();
-                        game.pc_items.take(&name);
-                        game.bag.add(&name, 1);
-                        self.message = format!("Withdrawn {}!", name);
+                    self.page = if self.cursor == 0 { 3 } else { 4 };
+                    self.cursor = 0;
+                    self.message.clear();
+                }
+            }
+            3 | 4 => {
+                // The item screens: page 3 withdraws from the PC (and hands the
+                // item to a party member), page 4 stores bag items in the PC.
+                let from_pc = self.page == 3;
+                let rows = if from_pc {
+                    game.pc_items.slots.clone()
+                } else {
+                    game.bag.slots.clone()
+                };
+                if self.submenu.is_some() {
+                    // The WITHDRAW / GIVE / CANCEL submenu (`sItemPcSubmenu
+                    // Options`) rides over the list.
+                    let pick = self.cursor;
+                    if input.is_just_pressed(GbButton::Up) {
+                        self.submenu = Some((self.submenu.unwrap() + 2) % 3);
                     }
-                    self.clamp_cursor(game.bag.slots.len() + game.pc_items.slots.len());
+                    if input.is_just_pressed(GbButton::Down) {
+                        self.submenu = Some((self.submenu.unwrap() + 1) % 3);
+                    }
+                    if input.is_just_pressed(GbButton::B) {
+                        self.submenu = None;
+                    }
+                    if input.is_just_pressed(GbButton::A) {
+                        match self.submenu.unwrap() {
+                            0 => {
+                                // WITHDRAW: the PC's stack moves to the bag
+                                // (the ROM asks a quantity first —
+                                // `ItemPc_WithdrawMultipleInitWindow`; the
+                                // engine moves the whole stack, m487).
+                                if let Some((name, count)) = rows.get(pick).cloned() {
+                                    for _ in 0..count {
+                                        game.pc_items.take(&name);
+                                    }
+                                    game.bag.add(&name, count);
+                                    let shown =
+                                        firered_data::ItemDb::shared().display_name(&name);
+                                    self.message = format!("Withdrawn {shown}!");
+                                }
+                                self.submenu = None;
+                            }
+                            1 => {
+                                // GIVE: the item goes to a party member (the
+                                // engine's own party page then carries it).
+                                if let Some((name, _)) = rows.get(pick).cloned() {
+                                    self.submenu = None;
+                                    self.give_item = Some(name);
+                                    self.page = 5;
+                                    self.cursor = 0;
+                                }
+                            }
+                            _ => self.submenu = None,
+                        }
+                    }
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                    self.cursor -= 1;
+                    self.message.clear();
+                }
+                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows.len() {
+                    self.cursor += 1;
+                    self.message.clear();
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    self.page = 2;
+                    self.cursor = if from_pc { 0 } else { 1 };
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    if from_pc {
+                        if !rows.is_empty() {
+                            self.submenu = Some(0);
+                        }
+                    } else if let Some((name, count)) = rows.get(self.cursor).cloned() {
+                        // The whole bag stack goes to the PC (the ROM asks a
+                        // quantity; the engine moves all of it).
+                        for _ in 0..count {
+                            game.bag.take(&name);
+                        }
+                        game.pc_items.add(&name, count);
+                        let shown = firered_data::ItemDb::shared().display_name(&name);
+                        self.message = format!("Stored {shown} in the PC.");
+                    }
+                }
+            }
+            5 => {
+                // GIVE's party page: A hands the held item to the cursor's
+                // member (`Task_ItemPcGive` → the party menu).
+                let party_len = game.party.len();
+                if input.is_just_pressed(GbButton::B) {
+                    self.page = 3;
+                    self.give_item = None;
+                    self.cursor = 0;
+                }
+                if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                    self.cursor -= 1;
+                }
+                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < party_len {
+                    self.cursor += 1;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    if let Some(name) = self.give_item.clone() {
+                        let mon = &mut game.party[self.cursor.min(party_len - 1)];
+                        if let Some(old) = mon.held_item.take() {
+                            game.bag.add(&old, 1);
+                        }
+                        mon.held_item = Some(name.clone());
+                        game.pc_items.take(&name);
+                        let shown = firered_data::ItemDb::shared().display_name(&name);
+                        self.message = format!("Gave {shown} to {}.", mon.display_name());
+                        self.give_item = None;
+                        self.page = 3;
+                        self.cursor = 0;
+                    }
                 }
             }
             _ => {}
@@ -947,7 +1056,58 @@ impl PcMenu {
                 crate::battle::draw_text(fb, 16, 140, &self.message, Rgba::rgb(0xF8, 0xF8, 0xF8));
             }
             2 => {
-                // The PC's item storage (`sWindowTemplates`, src/item_pc.c):
+                // The ROM's ITEM STORAGE submenu (`sMenuActions_ItemPc`): the
+                // two options with their own descriptions under the cursor.
+                crate::battle::draw_panel(fb, 40, 32, 160, 48, panel, border);
+                let options = ["WITHDRAW ITEM", "DEPOSIT ITEM"];
+                for (i, label) in options.iter().enumerate() {
+                    let y = 40 + i as i32 * 20;
+                    if self.cursor == i {
+                        crate::battle::draw_cursor(fb, 46, y);
+                    }
+                    crate::battle::draw_text(fb, 58, y, label, ink);
+                }
+                let desc = if self.cursor == 0 {
+                    "Take out items from the PC."
+                } else {
+                    "Store items in the PC."
+                };
+                crate::battle::draw_panel(fb, 40, 112, 200, 32, panel, border);
+                crate::battle::draw_text(fb, 46, 120, desc, ink);
+            }
+            3 | 4 | 5 if self.page == 5 => {
+                // GIVE's party page (`Task_ItemPcGive` → the party menu).
+                crate::battle::draw_panel(fb, 8, 24, 224, 96, panel, border);
+                crate::battle::draw_text(
+                    fb,
+                    16,
+                    32,
+                    &format!(
+                        "Give {} to which POKéMON?",
+                        self.give_item
+                            .as_deref()
+                            .map(|n| firered_data::ItemDb::shared().display_name(n))
+                            .unwrap_or_default()
+                    ),
+                    ink,
+                );
+                for (i, m) in party.iter().enumerate() {
+                    let y = 48 + i as i32 * 16;
+                    if self.cursor == i {
+                        crate::battle::draw_cursor(fb, 14, y);
+                    }
+                    crate::battle::draw_text(fb, 26, y, m.display_name(), ink);
+                    if let Some(item) = &m.held_item {
+                        let shown = firered_data::ItemDb::shared().display_name(item);
+                        crate::battle::draw_text_small(fb, 140, y, &shown, ink, ink);
+                    }
+                }
+            }
+            3 | 4 => {
+                // The item screens (`src/item_pc.c`): the list is window 0
+                // (19x12 tiles at (7,1) = (56,8) 152x96) whose rows ride
+                // `item_X = 9` / `cursor_X = 1` / `upText_Y = 2` at 16-px
+                // steps, the quantities print in the small font at the
                 // the list is window 0 (19x12 tiles at (7,1) = (56,8) 152x96)
                 // whose rows ride `item_X = 9` / `cursor_X = 1` / `upText_Y = 2`
                 // at 16-px steps, the quantities print in the small font at the
@@ -959,19 +1119,20 @@ impl PcMenu {
                 // sprite at y2 = 147).
                 let db = firered_data::ItemDb::shared();
                 crate::battle::draw_panel(fb, 56, 8, 152, 96, panel, border);
-                // The engine's own page keeps the bag's rows on top of the PC's
-                // (the ROM's DEPOSIT flow lives in a submenu), each tagged B.
-                let mut rows: Vec<(String, u8, bool)> = bag
-                    .slots
-                    .iter()
-                    .map(|(n, c)| (n.clone(), *c, true))
-                    .collect();
-                rows.extend(
+                // Page 3 lists the PC's items (withdraw), page 4 the bag's
+                // (deposit) — the ROM's two screens.
+                let rows: Vec<(String, u8, bool)> = if self.page == 3 {
                     pc_items
                         .slots
                         .iter()
-                        .map(|(n, c)| (n.clone(), *c, false)),
-                );
+                        .map(|(n, c)| (n.clone(), *c, false))
+                        .collect()
+                } else {
+                    bag.slots
+                        .iter()
+                        .map(|(n, c)| (n.clone(), *c, true))
+                        .collect()
+                };
                 const VISIBLE: usize = 6;
                 let start = self.cursor.saturating_sub(VISIBLE - 1);
                 for (j, (name, count, from_bag)) in
@@ -1022,6 +1183,18 @@ impl PcMenu {
                     }
                 } else {
                     crate::battle::draw_text(fb, 44, 120, &self.message, ink);
+                }
+                // The WITHDRAW / GIVE / CANCEL submenu rides at the ROM's
+                // subwindow spot, over the window's own row.
+                if let Some(sel) = self.submenu {
+                    crate::battle::draw_panel(fb, 48, 120, 96, 32, panel, border);
+                    for (i, label) in ["WITHDRAW", "GIVE", "CANCEL"].iter().enumerate() {
+                        let y = 122 + i as i32 * 10;
+                        if sel as usize == i {
+                            crate::battle::draw_cursor(fb, 52, y);
+                        }
+                        crate::battle::draw_text_small(fb, 62, y, label, ink, ink);
+                    }
                 }
                 if let Some(icon) = icon_name.as_deref().and_then(|n| db.icon(n)) {
                     for y in 0..24usize {
@@ -15262,21 +15435,43 @@ mod tests {
         press(&mut g, GbButton::A);
         assert!(g.pc_boxes[0].mons.is_empty());
         assert!(g.party.iter().any(|m| m.species == "PIDGEY"), "PIDGEY back");
-        // Root -> ITEM STORAGE: deposit a POTION, then take it back.
+        // Root -> ITEM STORAGE: the ROM's two-entry submenu (WITHDRAW ITEM /
+        // DEPOSIT ITEM, `sMenuActions_ItemPc`) then its own screen.
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the item submenu");
+        press(&mut g, GbButton::Down); // DEPOSIT ITEM
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 4, "the deposit screen");
         press(&mut g, GbButton::A); // first bag slot = POTION
-        assert!(g.pc_items.count("POTION") == 1);
-        assert!(g.bag.count("POTION") == 2, "one potion moved out");
-        // The box row is the first row after the (4) bag slots.
-        for _ in 0..4 {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A); // withdraw the potion from the box
+        assert!(g.pc_items.count("POTION") == 3, "the whole stack moved");
+        assert!(g.bag.count("POTION") == 0, "the bag's stack moved out");
+        // Back to the submenu, then WITHDRAW ITEM -> the PC's list.
+        press(&mut g, GbButton::B);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 3, "the withdraw screen");
+        press(&mut g, GbButton::A); // the WITHDRAW/GIVE/CANCEL submenu
+        assert!(g.pc_menu.as_ref().unwrap().submenu.is_some());
+        press(&mut g, GbButton::A); // WITHDRAW
         assert!(g.pc_items.count("POTION") == 0);
-        assert!(g.bag.count("POTION") == 3, "potion back");
-        // Close, then verify storage persists.
+        assert!(g.bag.count("POTION") == 3, "the stack came back");
+        // The GIVE branch hands a stored item to a party member
+        // (`Task_ItemPcGive`): store one again and give it to the lead.
+        g.bag.take("POTION");
+        g.pc_items.add("POTION", 1);
+        press(&mut g, GbButton::A); // the submenu again
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 5, "the party page");
+        press(&mut g, GbButton::A); // the lead takes it
+        assert_eq!(g.party[0].held_item.as_deref(), Some("POTION"));
+        assert!(g.pc_items.count("POTION") == 0, "the PC's stack moved");
+        // Close (item screen -> submenu -> root -> out), then verify storage
+        // persists.
+        press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
         press(&mut g, GbButton::B);
         assert!(g.pc_menu.is_none());
