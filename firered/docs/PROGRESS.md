@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M489：商店的买/卖数量询问窗）**：
-424 个里程碑小节、489 轮迭代；本机测试 753 全绿（app 580 + data 173），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
+**当前状态（M490：金币屋兑奖台的三张多选清单）**：
+425 个里程碑小节、490 轮迭代；本机测试 754 全绿（app 580 + data 174），
+另有三个电池：内容回归 12/12、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
@@ -9010,3 +9010,35 @@ M488 在 PC 道具柜上做了原作的询问窗，这轮把同一条流程接�
       商店进入时的 "Welcome!" 仍是本端口自己的文案；商店的 BUY/SELL 标签、
       滚动箭头、按住方向的重复加速；该页面没有 ROM 侧 oracle 帧；bag 行首图标未核。
 - [] 下一刀：bag 列表行首图标，或金币屋的多选兑奖流程，或给商店/PC 补 ROM 侧参考帧。
+- [] 下一刀：bag 列表行首图标，或金币屋的多选兑奖流程，或给商店/PC 补 ROM 侧参考帧。
+
+## 里程碑（第四百九十轮：金币屋兑奖台的三张多选清单）
+
+M489 记的缺口——兑奖台原先是本端口自己的"金币商店"（一张合并列表、直接成交），
+原作（`…_EventScript_PrizeClerkMons/TMs/Items`）是**三个店员、三张 `multichoice`、
+一次 YES/NO**：
+
+1. **缺 `FLAG_GOT_COIN_CASE`** → "A COIN CASE is required…"（本端口没有那个 flag，
+   用背包里有 COIN CASE 代替）；
+2. **金币框**照 `showcoinsbox 0, 0` 画在 (8,8) 64x24（"COINS" + 右对齐小字 "{N} COINS"）；
+3. **三张清单**的行与价格照 `strings.c`（`{CLEAR_TO}` 分列 + 小字价格），
+   窗口宽度 = `(最宽行像素 + 9) / 8 + 1` tile、六档高 11 tile、行距 14、▶ 在窗口 x 0；
+   `CLEAR_TO` 只向前推笔，所以正文顶着价格印；
+4. **确认**："So, you want the {PRIZE}?"（怪兽/道具）/"Okay, a TM of {MOVE}\nis what you
+   want?"（TM）；YES 后 `checkcoins`：不够 → "Sorry, you'll need more COINS than that."，
+   够 → 扣币交货，随后 "{PLAYER} obtained …!"；
+5. **提取器重写**：脚本先按 `.ifdef FIRERED` 归约再分类（`SPECIES_*` / `ITEM_TM*` /
+   其余 `ITEM_*`），怪兽带上自己 `givemon` 的等级——LeafGreen 的 PINSIR 不再混进表里，
+   旧版正则会把它也收进来；
+6. `ShopMenu` 的金币分支（`coin` / `coin_prices` / `mons` / `new_coin`）整块删掉，
+   新增 `PrizeMenu`（四阶段 Greeting/Choose/Confirm/Result）与 `set_coins`、`prize` 调试口。
+
+- [x] **754 测试全绿**（app 580 + data 174；`game_corner_coins_and_prizes` 整条重写，
+      data 侧新增 `prize_room_lists_are_the_firered_ones`）；
+      **十六场景全部 pass**、校准 3/3；内容回归 **12/12**（新增
+      `game-corner-prize-counters`：三张清单的行、光标上下、YES 成交、B 当 NO）；playthrough m01–m05；
+- [x] 证据 `docs/regression-m490/`（notes + report + 十一张截图：缺 CASE / 三张清单 /
+      两处确认 / 两次交货 / NO THANKS 退出）。
+- [ ] 未做：`givemon` 之后的改名询问；队伍/盒子满的分支（本端口没有盒子）；
+      金币购买台的三档多选（50 枚/500 枚/EXIT）；该页面没有 ROM 侧 oracle 帧。
+- [] 下一刀：bag 列表行首图标，或金币购买台的三档多选，或给商店/PC/兑奖台补 ROM 侧参考帧。

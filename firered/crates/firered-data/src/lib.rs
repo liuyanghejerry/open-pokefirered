@@ -65,7 +65,7 @@ pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
 pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;
 pub use pokedex::{gender_of, gender_ratio, Gender, Mon, MoveData, Pokedex, SpeciesData};
-pub use prizes::{PrizeEntry, PrizeTables};
+pub use prizes::{PrizeEntry, PrizeMon, PrizeTables};
 pub use pokedex_entries::{DexEntries, DexEntryText};
 pub use footprints::{Footprints, FOOTPRINT_BYTES, FOOTPRINT_H, FOOTPRINT_W};
 pub use icons::{IconDb, ICON_BYTES, ICON_H, ICON_W};

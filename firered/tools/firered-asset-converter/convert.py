@@ -812,10 +812,46 @@ def extract_pokedex_entries(ref: Path, out_root: Path) -> None:
     (out_root / "pokedex_entries.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def _firered_lines(blob: str) -> list[str]:
+    """The script's lines with the conditional assembly already resolved for
+    the FireRed branch (`.ifdef FIRERED` taken, `.ifdef LEAFGREEN` dropped) —
+    the prize room lists both revisions side by side."""
+    out = []
+    stack = []  # each entry: True while the enclosing branch is live
+
+    def live() -> bool:
+        return all(stack)
+
+    for line in blob.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(".ifdef "):
+            cond = stripped.split(None, 1)[1].strip()
+            stack.append(live() and cond == "FIRERED")
+            continue
+        if stripped.startswith(".ifndef "):
+            cond = stripped.split(None, 1)[1].strip()
+            stack.append(live() and cond != "FIRERED")
+            continue
+        if stripped == ".else":
+            if stack:
+                stack[-1] = not stack[-1]
+            continue
+        if stripped == ".endif":
+            if stack:
+                stack.pop()
+            continue
+        if live():
+            out.append(line)
+    return out
+
+
 def extract_prizes(ref: Path, out_root: Path, metas: list[dict]) -> None:
-    """Game Corner prize list: the PrizeRoom script's `setvar VAR_TEMP_1,
-    ITEM_X` / `setvar VAR_TEMP_2, <coins>` pairs, plus the monster prizes
-    (SPECIES_X with 2500/6500 coin tiers). -> assets/prizes.json."""
+    """Game Corner prize counters: each clerk's `setvar VAR_TEMP_1, ITEM_X /
+    SPECIES_X` + `setvar VAR_TEMP_2, <coins>` pair on the FireRed branch, split
+    by what the id names — SPECIES_* are the monster prizes (their level comes
+    from the `givemon VAR_TEMP_1, <level>` in the counter's own Give block),
+    ITEM_TM* the five TMs and every other ITEM_* the battle-item counter.
+    -> assets/prizes.json."""
     import re as _re
 
     out = {}
@@ -824,24 +860,59 @@ def extract_prizes(ref: Path, out_root: Path, metas: list[dict]) -> None:
         scripts_inc = ref / "data" / "maps" / map_name / "scripts.inc"
         if not scripts_inc.is_file():
             continue
-        blob = scripts_inc.read_text()
-        items = {}
-        mons = {}
+        lines = _firered_lines(scripts_inc.read_text())
+        blob = "\n".join(lines)
+
+        # `label::` -> body, so a prize can find its own Give block.
+        blocks: dict[str, str] = {}
+        label = None
+        body: list[str] = []
+        for line in lines:
+            m = _re.match(r"\s*([A-Za-z0-9_]+)::\s*$", line)
+            if m:
+                if label:
+                    blocks[label] = "\n".join(body)
+                label, body = m.group(1), []
+            elif label:
+                body.append(line)
+        if label:
+            blocks[label] = "\n".join(body)
+
+        level_of: dict[str, int] = {}
+        for name, text in blocks.items():
+            gv = _re.search(r"givemon VAR_TEMP_1,\s*(\d+)", text)
+            if gv:
+                # `…_EventScript_GiveAbra` -> "GiveAbra".
+                level_of[name.rsplit("_", 1)[-1]] = int(gv.group(1))
+
+        tms: dict[str, int] = {}
+        items: dict[str, int] = {}
+        mons: dict[str, dict] = {}
         for m in _re.finditer(
-            r"([A-Za-z0-9_]+)::{1}\s*\n\s*setvar VAR_TEMP_1,\s*(ITEM_\w+)\s*\n\s*setvar VAR_TEMP_2,\s*(\d+)",
+            r"([A-Za-z0-9_]+)::{1}\s*\n((?:\s*setvar VAR_TEMP_1,\s*(\w+)\s*\n\s*setvar VAR_TEMP_2,\s*(\d+)\s*\n)+)",
             blob,
         ):
-            items[m.group(2).removeprefix("ITEM_")] = int(m.group(3))
-        # monster prizes: `<label>::\n setvar VAR_TEMP_1, SPECIES_X`
-        # immediately followed by the coin tier (which one of the two runs
-        # depends on the game revision — take the first pair per species).
-        for m in _re.finditer(
-            r"setvar VAR_TEMP_1,\s*SPECIES_(\w+)\s*\n\s*setvar VAR_TEMP_2,\s*(\d+)",
-            blob,
-        ):
-            mons.setdefault(m.group(1), int(m.group(2)))
-        if items or mons:
-            out[map_name] = {"items": items, "mons": mons}
+            name, value, coins = m.group(1), m.group(3), int(m.group(4))
+            if value.startswith("SPECIES_"):
+                species = value.removeprefix("SPECIES_")
+                # `…_EventScript_DratiniPinsir` still finds its
+                # `…_EventScript_GiveDratini`.
+                named = species[0] + species[1:].lower()
+                level = next(
+                    (
+                        lv
+                        for key, lv in level_of.items()
+                        if key.startswith("Give") and named in key
+                    ),
+                    5,
+                )
+                mons.setdefault(species, {"coins": coins, "level": level})
+            elif value.startswith("ITEM_TM"):
+                tms.setdefault(value.removeprefix("ITEM_"), coins)
+            else:
+                items.setdefault(value.removeprefix("ITEM_"), coins)
+        if items or tms or mons:
+            out[map_name] = {"mons": mons, "tms": tms, "items": items}
     if out:
         (out_root / "prizes.json").write_text(json.dumps(out, indent=1) + "\n")
 

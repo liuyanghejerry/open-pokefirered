@@ -98,6 +98,8 @@ pub enum GameDebugCommand {
     NewGame,
     /// Overwrite the wallet (scenario setup only).
     SetMoney { amount: u32 },
+    /// Overwrite the Game Corner coin balance (the prize counters' own setup).
+    SetCoins { amount: u32 },
     /// Overwrite the player's or the rival's name (scenario setup only). The
     /// rival's name is not just cosmetics: the battle greeting prints it in
     /// place of the roster's `.trainerName` for the rival classes
@@ -388,6 +390,10 @@ impl FireRedGame {
             }
             DebugCommand::Game(GameDebugCommand::SetMoney { amount }) => {
                 self.money = amount;
+                DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::SetCoins { amount }) => {
+                self.coins = amount;
                 DebugResponse::ok()
             }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
