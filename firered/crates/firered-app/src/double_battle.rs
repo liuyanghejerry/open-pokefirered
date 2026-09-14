@@ -153,6 +153,26 @@ pub struct DoubleBattler {
     /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
     /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
     pub seeded: bool,
+    /// NIGHTMARE (STATUS2_NIGHTMARE): a quarter of max HP each turn end
+    /// while the victim sleeps (ENDTURN_NIGHTMARES).
+    pub nightmare: bool,
+    /// CURSE's mark (STATUS2_CURSED, ENDTURN_CURSE battle_util.c:730):
+    /// a quarter of max HP each turn end.
+    pub cursed: bool,
+    /// GRUDGE (STATUS3_GRUDGE, Cmd_trysetgrudge
+    /// battle_script_commands.c:9061-9072): when this battler goes down to a
+    /// move, that move's PP is emptied (:2894-2910).
+    pub grudge: bool,
+    /// DESTINY_BOND (STATUS2_DESTINY_BOND): the attacker that takes this
+    /// battler down goes with it (:2879-2889).
+    pub destiny_bond: bool,
+    /// STOCKPILE's counter 1..3 (gDisableStructs.stockpileCounter);
+    /// SPIT_UP deals `base × count` and SWALLOW heals
+    /// `maxHP / (1 << (3 - count))`, both draining it to zero
+    /// (battle_script_commands.c:6586-6640).
+    pub stockpile: u8,
+    /// LOCK_ON / MIND_READER (STATUS3_ALWAYS_HITS): the next strike can't miss.
+    pub always_hit: bool,
     /// TOXIC's stage (`STATUS1_TOXIC_COUNTER`, ENDTURN_BAD_POISON
     /// battle_util.c:817-828): 0 = ordinary poison, n = `maxHP * n / 16` at
     /// the turn's end, +1 each turn, capped at 15. A switch-in builds a fresh
@@ -222,6 +242,12 @@ impl DoubleBattler {
             leech_target: None,
             seeded: false,
             foresight: false,
+            nightmare: false,
+            cursed: false,
+            grudge: false,
+            destiny_bond: false,
+            stockpile: 0,
+            always_hit: false,
             toxic: 0,
             truant_slack: false,
             yawn: 0,
@@ -1985,6 +2011,300 @@ impl DoubleBattle {
             return;
         }
 
+        // NIGHTMARE (BattleScript_EffectNightmare): only a sleeping victim
+        // can be haunted, and it then loses a quarter of its max HP at each
+        // turn end (ENDTURN_NIGHTMARES, battle_util.c). Doubles plays it as
+        // any other single-target status move.
+        if let MoveEffect::Nightmare = move_effect(mv) {
+            let foe_side = action.side.other();
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            let d = self.battler_mut(foe_side, target);
+            if !matches!(d.status, StatusCondition::Sleep(_)) || d.nightmare {
+                self.messages.push(format!("But it failed!"));
+            } else {
+                d.nightmare = true;
+                self.messages
+                    .push(format!("{dname} began having a nightmare!"));
+            }
+            return;
+        }
+
+        // CURSE (BattleScript_EffectCurse, battle_scripts_1.s:1478-1505): a
+        // Ghost pays half its HP to curse the target (a quarter of the
+        // target's max HP at each turn end, ENDTURN_CURSE) — anyone else
+        // spends the same half HP on SPEED down / ATTACK and DEFENSE up on
+        // itself (`maxattackhalvehp`, Cmd_cursetarget :8093-8108).
+        if let MoveEffect::Curse = move_effect(mv) {
+            let ghost = dex.type_id("TYPE_GHOST");
+            let user_is_ghost = self
+                .battler(action.side, action.slot)
+                .mon
+                .type_ids
+                .iter()
+                .any(|t| Some(*t) == ghost);
+            if user_is_ghost {
+                let Some(target) = self.pick_target(action, mv) else {
+                    self.messages.push("But it failed!".into());
+                    return;
+                };
+                let foe_side = action.side.other();
+                if self.battler(foe_side, target).cursed {
+                    self.messages.push("But it failed!".into());
+                    return;
+                }
+                let dname = self.battler(foe_side, target).mon.display_name().to_string();
+                self.battler_mut(foe_side, target).cursed = true;
+                let b = self.battler_mut(action.side, action.slot);
+                let cost = (b.mon.max_hp / 2).max(1);
+                b.mon.hp = b.mon.hp.saturating_sub(cost);
+                self.messages.push(format!("{actor_name} cut its own HP and laid a curse on {dname}!"));
+                return;
+            }
+            let (hp, max) = {
+                let b = self.battler(action.side, action.slot);
+                (b.mon.hp, b.mon.max_hp)
+            };
+            if hp <= max / 2 {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            self.lower_stage(action.side, action.slot, StatKind::Speed, -1);
+            self.apply_stage(action.side, action.slot, StatKind::Attack, 1);
+            self.apply_stage(action.side, action.slot, StatKind::Defense, 1);
+            let b = self.battler_mut(action.side, action.slot);
+            b.mon.hp = b.mon.hp.saturating_sub((max / 2).max(1));
+            self.messages.push(format!("{actor_name} cut its own HP!"));
+            return;
+        }
+
+        // GRUDGE (Cmd_trysetgrudge, battle_script_commands.c:9061-9072): the
+        // user swears revenge — whoever knocks it out loses every PP of the
+        // move that did it (:2894-2910, STRUGGLE exempt).
+        if let MoveEffect::Grudge = move_effect(mv) {
+            let b = self.battler_mut(action.side, action.slot);
+            if b.grudge {
+                self.messages.push("But it failed!".into());
+            } else {
+                b.grudge = true;
+                self.messages
+                    .push(format!("{actor_name} wants the foe to bear a GRUDGE!"));
+            }
+            return;
+        }
+
+        // DESTINY_BOND (BattleScript_EffectDestinyBond): the user and the
+        // battler that takes it down leave together
+        // (battle_script_commands.c:2879-2889).
+        if let MoveEffect::DestinyBond = move_effect(mv) {
+            let b = self.battler_mut(action.side, action.slot);
+            b.destiny_bond = true;
+            self.messages
+                .push(format!("{actor_name} is hoping to take its attacker down with it!"));
+            return;
+        }
+
+        // LOCK_ON / MIND_READER (Cmd_setalwayshitflag): the next strike is
+        // sure to land (STATUS3_ALWAYS_HITS).
+        if let MoveEffect::LockOn = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let dname = self
+                .battler(action.side.other(), target)
+                .mon
+                .display_name()
+                .to_string();
+            self.battler_mut(action.side, action.slot).always_hit = true;
+            self.messages
+                .push(format!("{actor_name} took aim at {dname}!"));
+            return;
+        }
+
+        // MEAN_LOOK / SPIDER_WEB / BLOCK (Cmd_setsemiinvulnerablebit's
+        // sibling, EFFECT_MEAN_LOOK): the target can't leave — in a trainer
+        // battle that shows up as "can't be switched out".
+        if let MoveEffect::MeanLook = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let dname = self
+                .battler(action.side.other(), target)
+                .mon
+                .display_name()
+                .to_string();
+            self.battler_mut(action.side.other(), target).trapped = true;
+            self.messages
+                .push(format!("{dname} can no longer escape!"));
+            return;
+        }
+
+        // CONVERSION (Cmd_tryconversiontypechange): the user takes the type
+        // of its first move.
+        if let MoveEffect::Conversion = move_effect(mv) {
+            let first = self.battler(action.side, action.slot).mon.moves.first().cloned();
+            let Some((name, _)) = first else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let Some(type_id) = dex.move_(&name).map(|m| m.type_id) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let b = self.battler_mut(action.side, action.slot);
+            b.mon.type_ids = vec![type_id];
+            self.messages
+                .push(format!("{actor_name}'s type changed to {name}'s type!"));
+            return;
+        }
+
+        // MIRROR_MOVE (Cmd_mirrormove): the user repeats the target's last
+        // move — a straight re-run of the move pipeline, like NATURE_POWER.
+        if let MoveEffect::MirrorMove = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let last = self.battler(action.side.other(), target).last_move.clone();
+            let Some(last) = last else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            self.messages.push(format!("{actor_name} used {last}!"));
+            let echoed = Action {
+                side: action.side,
+                slot: action.slot,
+                move_name: last,
+                target: action.target,
+                is_switch: false,
+            };
+            self.execute_action_inner(dex, chart, &echoed, true);
+            return;
+        }
+
+        // TRICK (Cmd_tryswapitems): the two battlers trade held items.
+        if let MoveEffect::Trick = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            let (mine, theirs) = {
+                let a = self.battler(action.side, action.slot);
+                let d = self.battler(foe_side, target);
+                (a.mon.held_item.clone(), d.mon.held_item.clone())
+            };
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            self.battler_mut(action.side, action.slot).mon.held_item = theirs;
+            self.battler_mut(foe_side, target).mon.held_item = mine;
+            self.messages
+                .push(format!("{actor_name} switched items with {dname}!"));
+            return;
+        }
+
+        // BELLY_DRUM (Cmd_maxattackhalvehp): half the HP buys a maximised
+        // ATTACK stage, and it fails at or below half HP.
+        if let MoveEffect::BellyDrum = move_effect(mv) {
+            let (hp, max) = {
+                let b = self.battler(action.side, action.slot);
+                (b.mon.hp, b.mon.max_hp)
+            };
+            if hp <= max / 2 {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let b = self.battler_mut(action.side, action.slot);
+            b.mon.hp -= (max / 2).max(1);
+            b.stages.attack = 6;
+            self.messages
+                .push(format!("{actor_name} cut its own HP and maximized its ATTACK!"));
+            return;
+        }
+
+        // PAIN_SPLIT (Cmd_painsplitdmgcalc): both battlers end up at the
+        // average of their HP.
+        if let MoveEffect::PainSplit = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            let (a_hp, d_hp) = {
+                let a = self.battler(action.side, action.slot);
+                let d = self.battler(foe_side, target);
+                (a.mon.hp as u32, d.mon.hp as u32)
+            };
+            let avg = ((a_hp + d_hp) / 2) as u16;
+            let (a_max, d_max) = {
+                let a = self.battler(action.side, action.slot);
+                let d = self.battler(foe_side, target);
+                (a.mon.max_hp, d.mon.max_hp)
+            };
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            self.battler_mut(action.side, action.slot).mon.hp = avg.min(a_max);
+            self.battler_mut(foe_side, target).mon.hp = avg.min(d_max);
+            self.messages
+                .push(format!("The battlers shared their pain with {dname}!"));
+            return;
+        }
+
+        // STOCKPILE / SPIT_UP / SWALLOW (battle_script_commands.c:6560-6645).
+        if let MoveEffect::Stockpile = move_effect(mv) {
+            let b = self.battler_mut(action.side, action.slot);
+            if b.stockpile >= 3 {
+                self.messages.push("But it failed!".into());
+            } else {
+                b.stockpile += 1;
+                let n = b.stockpile;
+                b.stages.defense = (b.stages.defense + 1).min(6);
+                b.stages.sp_def = (b.stages.sp_def + 1).min(6);
+                self.messages
+                    .push(format!("{actor_name} stockpiled {n}!"));
+            }
+            return;
+        }
+        if let MoveEffect::Swallow = move_effect(mv) {
+            let (count, hp, max) = {
+                let b = self.battler(action.side, action.slot);
+                (b.stockpile, b.mon.hp, b.mon.max_hp)
+            };
+            if count == 0 || hp == max {
+                self.battler_mut(action.side, action.slot).stockpile = 0;
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let heal = (max / (1 << (3 - count.min(3)))).max(1);
+            let b = self.battler_mut(action.side, action.slot);
+            b.stockpile = 0;
+            b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+            self.messages
+                .push(format!("{actor_name} regained health!"));
+            return;
+        }
+
+        // BATON_PASS (Cmd_batonpass / BattleScript_EffectBatonPass): the
+        // user hands its stat stages to whoever replaces it. The ROM opens
+        // the party screen for the choice; the skeleton picks the first
+        // battler that can still fight.
+        if let MoveEffect::BatonPass = move_effect(mv) {
+            let stages = self.battler(action.side, action.slot).stages.clone();
+            let side = action.side;
+            let passed = self.baton_pass_switch(side, action.slot);
+            if passed {
+                let b = self.battler_mut(side, action.slot);
+                b.stages = stages;
+                self.messages.push("The baton was passed!".into());
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+
         // SUBSTITUTE (Cmd_setsubstitute, battle_script_commands.c:7442-7467):
         // a quarter of max HP buys a doll that soaks hits, status and stat
         // drops; it can't be raised when the user is at or below the cost.
@@ -2775,6 +3095,48 @@ impl DoubleBattle {
         }
     }
 
+    /// BATON_PASS's hand-off (Cmd_batonpass): the user steps aside for the
+    /// next battler that can still fight on its side — the caller copies the
+    /// stat stages over, which is the whole point of the move (the ROM lets
+    /// the player pick the receiver; the skeleton takes the first one).
+    fn baton_pass_switch(&mut self, side: Side, slot: usize) -> bool {
+        match side {
+            Side::Player => {
+                let taken = self.slot_party_index;
+                let Some(i) = (0..self.player_party.len())
+                    .find(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                else {
+                    return false;
+                };
+                let mon = self.player_party[i].clone();
+                let name = mon.display_name().to_string();
+                self.slot_party_index[slot] = i;
+                self.player[slot] = DoubleBattler::new(mon);
+                self.messages.push(format!("Go, {name}!"));
+                self.spikes_bill(Side::Player, slot);
+                self.entry_abilities(Side::Player, slot);
+                self.entry_intimidate(Side::Player, slot);
+                true
+            }
+            Side::Enemy => {
+                let Some(i) = (0..self.enemy_bench.len()).find(|&i| self.enemy_bench[i].hp > 0)
+                else {
+                    return false;
+                };
+                let mon = self.enemy_bench.remove(i);
+                let name = mon.display_name().to_string();
+                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
+                self.enemy_bench.push(out.mon);
+                self.messages
+                    .push(format!("{} sent out {name}!", self.trainer_name));
+                self.spikes_bill(Side::Enemy, slot);
+                self.entry_abilities(Side::Enemy, slot);
+                self.entry_intimidate(Side::Enemy, slot);
+                true
+            }
+        }
+    }
+
     /// The switch-in SPIKES bill (battle_script_commands.c:4984-4990):
     /// `maxHP / ((5 - layers) * 2)` — 1/8, 1/6, 1/4 for one, two, three
     /// layers — charged to every battler that lands on that side.
@@ -3202,7 +3564,18 @@ impl DoubleBattle {
         // (×4 cap), FURY_CUTTER doubles per consecutive use (power cap
         // 255), FLAIL scales with the attacker's remaining HP
         // (remaininghptopower: 48 fractions → 200/150/100/80/40/20).
+        // SPIT_UP's power is `stockpile × count` (Cmd_stockpiletobasedamage,
+        // battle_script_commands.c:6586-6610): the counter drains on release.
         let mut mv_use = mv.clone();
+        if let MoveEffect::SpitUp = effect {
+            let count = self.battler(action.side, action.slot).stockpile;
+            if count == 0 {
+                self.messages.push("But it failed!".into());
+                return false;
+            }
+            mv_use.power = (mv_use.power.saturating_mul(count)).min(255);
+            self.battler_mut(action.side, action.slot).stockpile = 0;
+        }
         let rollout_mult: u32 = match effect {
             MoveEffect::Rollout => {
                 let n = self
@@ -3401,8 +3774,10 @@ impl DoubleBattle {
             self.messages.push(format!("It doesn't affect {def_name}..."));
             return false;
         }
-        // Always-hit class (SWIFT family) skips the accuracy roll.
-        let always = mv.effect == "EFFECT_ALWAYS_HIT";
+        // Always-hit class (SWIFT family) skips the accuracy roll, and so
+        // does a LOCK_ON / MIND_READER mark (STATUS3_ALWAYS_HITS).
+        let always = mv.effect == "EFFECT_ALWAYS_HIT"
+            || self.battler(action.side, action.slot).always_hit;
         if !always && !move_hits(acc, self.rng.next(100)) {
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
@@ -3412,6 +3787,9 @@ impl DoubleBattle {
                 a.fury_count = 0;
             }
             return false;
+        }
+        if self.battler(action.side, action.slot).always_hit {
+            self.battler_mut(action.side, action.slot).always_hit = false;
         }
         let mut dmg = dmg as u32;
         // Damage spread (battle_script_commands.c Cmd_damagecalc: the
@@ -3521,6 +3899,30 @@ impl DoubleBattle {
         }
         if ko {
             self.messages.push(format!("{def_name} fainted!"));
+            // GRUDGE (battle_script_commands.c:2894-2910): the move that
+            // finished a grudged battler loses every PP it had.
+            if self.battler(foe_side, target_slot).grudge
+                && action.move_name != "STRUGGLE"
+                && self.battler(action.side, action.slot).alive()
+            {
+                let name = action.move_name.clone();
+                let a = self.battler_mut(action.side, action.slot);
+                if let Some((_, pp)) = a.mon.moves.iter_mut().find(|(n, _)| *n == name) {
+                    *pp = 0;
+                }
+                self.messages.push(format!(
+                    "{actor_name}'s {name} lost all of its PP!"
+                ));
+            }
+            // DESTINY_BOND (:2879-2889): the attacker follows it down.
+            if self.battler(foe_side, target_slot).destiny_bond
+                && self.battler(action.side, action.slot).alive()
+            {
+                let a = self.battler_mut(action.side, action.slot);
+                a.mon.hp = 0;
+                self.messages
+                    .push(format!("{actor_name} took its attacker down with it!"));
+            }
         }
         // ABILITYEFFECT_MOVE_END_OTHER (battle_util.c:1967-2083): the
         // *defender's* ability gets its say once the hit has landed — the
@@ -3938,6 +4340,17 @@ impl DoubleBattle {
             }
             if !b.alive() {
                 continue;
+            }
+            // NIGHTMARE (ENDTURN_NIGHTMARES) and CURSE (ENDTURN_CURSE,
+            // battle_util.c:730): a quarter of max HP each turn end, the
+            // nightmare only while the victim still sleeps.
+            if b.cursed || (b.nightmare && matches!(b.status, StatusCondition::Sleep(_))) {
+                let chip = (b.mon.max_hp / 4).max(1);
+                b.mon.hp = b.mon.hp.saturating_sub(chip);
+                self.messages.push(format!(
+                    "{} is tormented!",
+                    b.mon.display_name()
+                ));
             }
             // SHED_SKIN (battle_util.c:1835-1856): a third of the time the
             // holder sheds whatever status it carries at the turn's end.
@@ -9915,5 +10328,269 @@ mod tests527b {
         );
         let source_toxic = b.enemy.iter().map(|e| e.toxic).max().unwrap_or(0);
         assert_eq!(source_toxic, 0, "the bounced poison is the plain kind");
+    }
+}
+
+/// M527 — the tail of the status list: NIGHTMARE / CURSE / GRUDGE /
+/// DESTINY_BOND, the locks (LOCK_ON, MEAN_LOOK), the swap pair (TRICK,
+/// BATON_PASS), the self-cost moves (BELLY_DRUM, PAIN_SPLIT), STOCKPILE's
+/// family and the echo moves (CONVERSION, MIRROR_MOVE).
+#[cfg(test)]
+mod tests527c {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn pass(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart, mv: &str) {
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.messages.clear();
+        b.player[0].mon.moves = vec![(mv.to_string(), 20)];
+        b.player[1].mon.moves = vec![("SPLASH".to_string(), 20)];
+        b.choose_action(d, c, 0, mv, 0);
+        b.choose_action(d, c, 1, "SPLASH", 0);
+    }
+
+    /// NIGHTMARE needs a sleeping victim and then takes a quarter of its max
+    /// HP at every turn end (ENDTURN_NIGHTMARES).
+    #[test]
+    fn nightmare_haunts_only_the_sleeping() {
+        let d = dex();
+        let c = chart();
+        // Awake target: the move fails.
+        let mut awake = session(1, &["NIGHTMARE"], &["SPLASH"]);
+        awake.choose_action(&d, &c, 0, "NIGHTMARE", 0);
+        awake.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            awake.messages.iter().any(|m| m.contains("But it failed!")),
+            "an awake foe can't be haunted: {:?}",
+            awake.messages
+        );
+        assert!(awake.enemy.iter().all(|e| !e.nightmare));
+        // Asleep target: the nightmare lands and chips 1/4 each turn end.
+        let mut b = session(1, &["NIGHTMARE"], &["SPLASH"]);
+        b.enemy[0].status = StatusCondition::Sleep(5);
+        let before = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "NIGHTMARE", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(b.enemy[0].nightmare, "the nightmare took hold");
+        assert!(
+            before as u32 - b.enemy[0].mon.hp as u32 >= 100,
+            "a quarter of 400 came off"
+        );
+    }
+
+    /// CURSE splits on the user's typing: a Ghost pays half its HP to curse
+    /// the target (a quarter per turn end), anyone else pays the same half HP
+    /// for SPEED down / ATTACK and DEFENSE up.
+    #[test]
+    fn curse_ghost_and_mundane_paths() {
+        let d = dex();
+        let c = chart();
+        let ghost = d.type_id("TYPE_GHOST").unwrap();
+        let mut g = session(2, &["CURSE"], &["SPLASH"]);
+        g.player[0].mon.type_ids = vec![ghost];
+        g.choose_action(&d, &c, 0, "CURSE", 0);
+        g.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(g.player[0].mon.hp, 200, "the ghost paid half its HP");
+        assert!(g.enemy.iter().any(|e| e.cursed), "and laid the curse");
+        let before = g.enemy.iter().map(|e| e.mon.hp).sum::<u16>();
+        pass(&mut g, &d, &c, "SPLASH");
+        let after = g.enemy.iter().map(|e| e.mon.hp).sum::<u16>();
+        assert!(before - after >= 100, "the curse chips a quarter ({})", before - after);
+        // A non-Ghost pays the same HP for the stat line, no curse placed.
+        let mut m = session(2, &["CURSE"], &["SPLASH"]);
+        m.choose_action(&d, &c, 0, "CURSE", 0);
+        m.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(m.player[0].mon.hp, 200, "same half HP cost");
+        assert_eq!(m.player[0].stages.attack, 1, "ATTACK up");
+        assert_eq!(m.player[0].stages.defense, 1, "DEFENSE up");
+        assert_eq!(m.player[0].stages.speed, -1, "SPEED down");
+        assert!(m.enemy.iter().all(|e| !e.cursed), "nobody got cursed");
+    }
+
+    /// GRUDGE empties the PP of the move that finishes its bearer;
+    /// DESTINY_BOND takes the attacker down with it.
+    #[test]
+    fn grudge_and_destiny_bond() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SCRATCH"], &["SPLASH"]);
+        b.enemy[0].mon.hp = 1;
+        b.enemy[0].grudge = true;
+        b.enemy_bench.clear();
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let pp = b.player[0]
+            .mon
+            .moves
+            .iter()
+            .find(|(n, _)| n == "SCRATCH")
+            .map(|(_, pp)| *pp)
+            .unwrap();
+        assert_eq!(pp, 0, "the grudged move lost its PP: {:?}", b.messages);
+        assert!(
+            b.messages.iter().any(|m| m.contains("lost all of its PP")),
+            "the grudge line shows"
+        );
+        let mut db = session(4, &["SCRATCH"], &["SPLASH"]);
+        db.enemy[0].mon.hp = 1;
+        db.enemy[0].destiny_bond = true;
+        db.enemy_bench.clear();
+        db.choose_action(&d, &c, 0, "SCRATCH", 0);
+        db.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(
+            db.player[0].mon.hp, 0,
+            "the bond took the attacker with it: {:?}",
+            db.messages
+        );
+    }
+
+    /// LOCK_ON makes the next strike hit through any evasion, MEAN_LOOK pins
+    /// the target down (no manual switch), TRICK swaps items and BATON_PASS
+    /// hands the stat stages to the replacement.
+    #[test]
+    fn locks_swaps_and_the_baton() {
+        let d = dex();
+        let c = chart();
+        // LOCK_ON: a wildly evasive foe is still struck next turn.
+        let mut l = session(5, &["LOCK_ON"], &["SPLASH"]);
+        for e in l.enemy.iter_mut() {
+            e.stages.evasion = 6;
+        }
+        l.choose_action(&d, &c, 0, "LOCK_ON", 0);
+        l.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            l.messages.iter().any(|m| m.contains("took aim")),
+            "the aim line shows: {:?}",
+            l.messages
+        );
+        let before = [l.enemy[0].mon.hp, l.enemy[1].mon.hp];
+        pass(&mut l, &d, &c, "SCRATCH");
+        let hit = (before[0] - l.enemy[0].mon.hp) as u32 + (before[1] - l.enemy[1].mon.hp) as u32;
+        assert!(hit > 0, "the marked strike can't miss: {:?}", l.messages);
+        // MEAN_LOOK: the target can't be switched out by hand.
+        let mut ml = session(6, &["MEAN_LOOK"], &["SPLASH"]);
+        ml.choose_action(&d, &c, 0, "MEAN_LOOK", 0);
+        ml.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(ml.enemy.iter().any(|e| e.trapped), "the foe is pinned");
+        // TRICK: the items trade places.
+        let mut t = session(7, &["TRICK"], &["SPLASH"]);
+        t.player[0].mon.held_item = Some("LEFTOVERS".to_string());
+        t.enemy[0].mon.held_item = Some("SITRUS_BERRY".to_string());
+        t.enemy[1].mon.held_item = None;
+        t.choose_action(&d, &c, 0, "TRICK", 0);
+        t.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(
+            t.player[0].mon.held_item.as_deref(),
+            Some("SITRUS_BERRY"),
+            "the leftovers went the other way: {:?}",
+            t.messages
+        );
+        // BATON_PASS: the stat stages ride along with the replacement.
+        let mut bp = session(8, &["BATON_PASS"], &["SPLASH"]);
+        bp.player_party.push(strong("PIDGEY", &["SPLASH"], 50));
+        bp.player[0].stages.attack = 4;
+        bp.player[0].stages.speed = 2;
+        bp.choose_action(&d, &c, 0, "BATON_PASS", 0);
+        bp.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(bp.player[0].mon.species, "PIDGEY", "the replacement stepped in");
+        assert_eq!(bp.player[0].stages.attack, 4, "and kept the ATTACK stages");
+        assert_eq!(bp.player[0].stages.speed, 2, "and the SPEED ones");
+        assert!(
+            bp.messages.iter().any(|m| m.contains("baton was passed")),
+            "the baton line shows: {:?}",
+            bp.messages
+        );
+    }
+
+    /// BELLY_DRUM, PAIN_SPLIT, CONVERSION, MIRROR_MOVE and the STOCKPILE
+    /// family each do their one thing.
+    #[test]
+    fn belly_drum_pain_split_stockpile_and_echoes() {
+        let d = dex();
+        let c = chart();
+        let mut bd = session(9, &["BELLY_DRUM"], &["SPLASH"]);
+        bd.choose_action(&d, &c, 0, "BELLY_DRUM", 0);
+        bd.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(bd.player[0].mon.hp, 200, "half the HP went");
+        assert_eq!(bd.player[0].stages.attack, 6, "maxed ATTACK");
+        // PAIN_SPLIT averages the two HP pools.
+        let mut ps = session(10, &["PAIN_SPLIT"], &["SPLASH"]);
+        ps.player[0].mon.hp = 100;
+        for e in ps.enemy.iter_mut() {
+            e.mon.hp = 300;
+        }
+        ps.choose_action(&d, &c, 0, "PAIN_SPLIT", 0);
+        ps.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(ps.player[0].mon.hp, 200, "the average");
+        // CONVERSION takes the user's first move's type.
+        let mut cv = session(11, &["EMBER", "CONVERSION"], &["SPLASH"]);
+        cv.player[0].mon.moves = vec![
+            ("EMBER".to_string(), 20),
+            ("CONVERSION".to_string(), 20),
+        ];
+        cv.choose_action(&d, &c, 0, "CONVERSION", 0);
+        cv.choose_action(&d, &c, 1, "SPLASH", 0);
+        let fire = d.type_id("TYPE_FIRE").unwrap();
+        assert_eq!(cv.player[0].mon.type_ids, vec![fire], "typed like its own move");
+        // MIRROR_MOVE repeats what the target did last.
+        let mut mm = session(12, &["MIRROR_MOVE"], &["SCRATCH"]);
+        for e in mm.enemy.iter_mut() {
+            e.last_move = Some("SCRATCH".to_string());
+        }
+        let before = [mm.enemy[0].mon.hp, mm.enemy[1].mon.hp];
+        mm.choose_action(&d, &c, 0, "MIRROR_MOVE", 0);
+        mm.choose_action(&d, &c, 1, "SPLASH", 0);
+        let echoed = (before[0] - mm.enemy[0].mon.hp) as u32
+            + (before[1] - mm.enemy[1].mon.hp) as u32;
+        assert!(echoed > 0, "the echoed scratch landed: {:?}", mm.messages);
+        // STOCKPILE / SWALLOW: three stockpiles buy a bigger heal.
+        let mut st = session(13, &["STOCKPILE"], &["SPLASH"]);
+        for _ in 0..3 {
+            pass(&mut st, &d, &c, "STOCKPILE");
+        }
+        assert_eq!(st.player[0].stockpile, 3, "three stockpiles banked");
+        assert_eq!(st.player[0].stages.defense, 3, "each one lifted DEFENSE");
+        st.player[0].mon.hp = 100;
+        pass(&mut st, &d, &c, "SWALLOW");
+        assert_eq!(st.player[0].mon.hp, 500.min(400), "a full heal at three");
+        assert_eq!(st.player[0].stockpile, 0, "and the bank is empty");
     }
 }
