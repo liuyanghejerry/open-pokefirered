@@ -14,6 +14,8 @@ mod game;
 mod learn_move;
 mod mail_view;
 mod sfx;
+// The Game Corner's slot machine (`src/slot_machine.c`, M525).
+mod slot_machine;
 #[cfg(feature = "audio")]
 mod audio;
 
