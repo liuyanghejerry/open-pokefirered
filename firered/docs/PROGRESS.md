@@ -3,13 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M512：音频输出后端 —— 默认关的 `audio` feature）**：
-447 个里程碑小节、512 轮迭代；本机测试 818 全绿（app 631 + data 187；开
-`--features audio` 时 app 636），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M513：战斗 AI 的原作还原第一刀）**：
+448 个里程碑小节、513 轮迭代；本机测试 824 全绿（app 637 + data 187；开
+`--features audio` 时 app 642），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M512）给 M511 渲好的 SE 接上**输出后端**：`crates/firered-app` 新增
+最近一轮（M513）动的是**最大的还原缺口之一：战斗 AI**。先测量再动手：
+`src/data/trainers.h` 的 742 行旗标**只有两种取值**——657 行 `CHECK_BAD_MOVE`、
+85 行 `CHECK_BAD_MOVE|TRY_TO_FAINT|CHECK_VIABILITY`，也就是说 `gBattleAI_ScriptsTable`
+九个脚本里有六个（`AI_HPAware`、`AI_Risky`、`AI_PreferStrongestMove`、
+`AI_PreferBatonPass`、`AI_SetupFirstTurn`、`AI_DoubleBattle`）**在火红永不触发**；
+而 657 个训练家的决策只由 `AI_CheckBadMove` 的否决 + 同分随机决定。于是本刀把火力
+全投给真正在跑的三条脚本，落地 5 条规则（移动限制门、CHECK_BAD_MOVE 高频子集、
+TRY_TO_FAINT 改加分制、CV 的 3 条 HP 规则、同分随机 + simulatedRNG），逐条标了
+decomp 行号、配了 6 个能证明"决策确实变了"的测试（把机制改回旧行为时全部 FAILED）。
+详见 `docs/regression-m513/notes.md`。
+
+上一轮（M512）给 M511 渲好的 SE 接上**输出后端**：`crates/firered-app` 新增
 默认关闭的 `audio` feature（`audio = ["dep:cpal"]`），开启时才编译
 `src/audio.rs`——cpal 的默认输出设备 + 一个纯 `Mixer`（游戏线程只做 O(1) 的
 `play`，声音卡回调线程从同一把锁里取混合结果；13379 Hz → 设备率的线性重采样、
@@ -9871,3 +9882,73 @@ M511 把 SE 渲成了 wav 但没有输出端。这轮接上 **cpal**，做成"�
 - [] 下一刀：把更多常用 SE 渲出来（`SE_WIN_OPEN`、`SE_SAVE`、`SE_SHOP`、球的
       bounce/click 一族），或做音乐（`MUS_*` 的序列渲染，工作量大得多），或给
       后端加限幅/设备热插拔，或回去推进邮件/场景线。
+
+## 里程碑（第五百一十三轮：战斗 AI 第一刀）
+
+`FIDELITY_AUDIT.md` 里"AI ~25%"是本仓库最大的还原缺口之一。这一轮**先测量再动手**：
+把 decomp 的 AI 决策流程（解释器 + 脚本数据 + 换人/道具）与本端口的 `pick_enemy_move`
+逐条对照，列出差距清单，再从清单里挑 5 条影响最大的落地。
+
+- **测量（三条关键结论，全部实测）**：
+  1. `src/data/trainers.h` 742 行的 `.aiFlags` **只有两种值**：657 行
+     `AI_SCRIPT_CHECK_BAD_MOVE`、85 行 `AI_SCRIPT_CHECK_BAD_MOVE|AI_SCRIPT_TRY_TO_FAINT|
+     AI_SCRIPT_CHECK_VIABILITY`。`data/battle_ai_scripts.s:18-50` 的九个脚本里，
+     bit3..bit9（`AI_HPAware`/`AI_Risky`/`AI_PreferStrongestMove`/`AI_PreferBatonPass`/
+     `AI_SetupFirstTurn`/`AI_DoubleBattle`）**没有任何一行训练家用**——"残血时优先进攻
+     而非变化招"这类规则在火红里永不可达，实现即死代码。
+  2. 657/742 训练家只跑 `AI_CheckBadMove`，加上同分随机 —— **CHECK_BAD_MOVE 是
+     火红 AI 的主干**。
+  3. 训练家 1619 个招式槽里 **580 槽（36%）是非伤害招**，前几名是
+     SMOKESCREEN 49 / SCREECH 33 / DISABLE 26 / SLEEP_POWDER 22 / STUN_SPORE 22 /
+     SCARY_FACE 21 / MINIMIZE 19 / CONFUSE_RAY 15 / SAND_ATTACK 14 / GROWL 13 ——
+     "能力等级触底"与"异常/状态重复"两族占了非伤害招的一半以上，投入产出比最高。
+- **本刀实现的 5 条规则**（`crates/firered-app/src/battle.rs`，逐条 decomp 行号见 notes）：
+  1. **移动限制门**（`battle_util.c:361-400` ← `battle_ai_script_commands.c:302-311`）：
+     无 PP / 定身 / 折磨 / 挑拨 / 封印 / 鼓掌锁的招不再进入评分 —— 原先 AI 会挑必失败
+     的招白送一回合。
+  2. **`AI_CheckBadMove` 高频子集**（`data/battle_ai_scripts.s:52-602`，约 45 个效果族）：
+     相性 0、WONDER_GUARD、SOUNDPROOF 声音招表、能力升降触底/顶格、睡眠/毒/麻痹/鬼火/
+     混乱的免疫与重复、自爆的亏本交易、噩梦/食梦、腹鼓、黑雾、吼叫、反射盾/光墙、
+     一击必杀、雾气、集气、替身（含 <26% 血）、寄生种子（含草属性）、定身/鼓掌/折磨、
+     黑眼/心眼、灭亡歌、迷人（含 OBLIVIOUS 与同性）、临别礼物、接棒、蓄力/喷出/吞下、
+     扎根/回收/禁止通行/刷新、泥巴/水之运动、四个天气、佯攻、瞬间移动。
+     **覆盖率实测：非伤害招槽 504/580 = 86.9%**（原先只看 4 条）。
+  3. **`AI_TryToFaint` 从"提前 return"改成加分**（`ai_scripts.s:2767-2789`）：KO 给
+     该招 +500（先制招 +600），**自爆类豁免加分**（,2781），KO 估算带 85..100% 抖动 ——
+     被前两条否掉的招不会再靠"能 KO"翻盘。
+  4. **`AI_CheckViability` 的 3 条 HP 规则**（`AI_CV_Heal` :1395-1426 / `AI_CV_Rest`
+     :1476-1510 / `AI_CV_SelfKO` :802-831）：满血治疗丢弃、>70% 治疗 ×0.4、
+     自爆按血量调权。
+  5. **同分随机 + `simulatedRNG`**（`battle_ai_script_commands.c:305-311, 389-408`）：
+     每招抽一次 `100 - Random()%16` 乘进伤害估计，最高分并列时随机取一个（原先严格
+     `>` 永远取下标最小、AI 完全不消耗 RNG）。
+- **测试怎么证明"决策变了"**：新增 6 个测试（`ai_move_limitations_gate`、
+  `ai_check_bad_move_refuses_wasted_moves`、`ai_try_to_faint_bonus_respects_the_gates`、
+  `ai_viability_drops_heals_at_high_hp`、`ai_breaks_score_ties_at_random`、
+  `ai_damage_estimates_roll`），每条规则都配了"控制组"（规则不触发时仍选原招）。
+  把这 5 条机制临时改回旧行为再跑，对应 6 个测试**全部 FAILED**
+  （`left: "RECOVER" right: "TACKLE"`、`left: "SELF_DESTRUCT" right: "TACKLE"` 等），
+  证明它们钉的是"决策变了"而不是记账。
+- **RNG 流有意改变**：原作 AI 每次选招要从全局 RNG 抽 4 次 `simulatedRNG` + 1 次同分
+  随机，本端口此前一次都不抽。接入后 3 个既有测试的期望按事实修正
+  （`held_type_boost_moves` 的整数等式放宽到 ±1、`multi_strike_family` 的
+  TRIPLE_KICK 改扫种子取一次命中、`ai_flags_drive_move_choice` 末段改成"同分随机下
+  免疫招会出现在某些种子里"）。
+- **回归**：`cargo test -p firered-app` **637 全绿**（基线 631 + 6）、`-p firered-data`
+  **187 全绿**、`--features audio` **642 全绿**；内容回归 **13/13**；visual oracle
+  **十八场景全 pass**（两个战斗场景仍 0px，AI 改动不影响入场的静态帧）、校准 3/3。
+
+- [x] **824 测试全绿**（app 637 + data 187；开 `--features audio` 时 app 642 全绿）；
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m513/notes.md`（差距清单 + 逐条 decomp 行号 + 测试映射）。
+- [ ] 未做：**分数模型仍是本仓库的伤害启发式**，不是原作的"100 基线 + 脚本 ±nudge"
+      （657 个只跑 CHECK_BAD_MOVE 的训练家在原作里其实是在"没被判坏的招里均匀随机"，
+      本端口仍优先挑高伤害招）；`AI_CheckViability` 55 条分支只落了 3 条；
+      换人 AI（`battle_ai_switch_items.c:17-357` 的五条链 + 逐项打分）与道具 AI
+      （:562-674 的效果类型表 + 数量预算）仍是简化；CLEAR_BODY/WHITE_SMOKE/KEEN_EYE/
+      HYPER_CUTTER 的阻挡能力下降 **AI 与引擎都缺**（要一起做）；引擎的 IMPRISON
+      门过宽（封了己方所有招），AI 已按现状对齐；约 13% 的非伤害招槽（`CALM_MIND`/
+      `CHARGE`/`SPIKES`/`WISH`/`PROTECT` 等）还没有对应规则；双打未动。
+- [] 下一刀：把分数模型换成原作的 100 基线 + 脚本 nudge（一次性把 657 人的随机性
+      还原回来，代价是所有战斗测试的期望值要重估），或补 `AI_CheckViability` 的其余
+      分支 + 换人/道具 AI，或回去推进剧情脚本覆盖率 / 音频曲目。
