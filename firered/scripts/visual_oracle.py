@@ -601,8 +601,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.wait("control_ready", 300)
             g.cmd(cmd="reset_party")
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
+            # HP keeps its 31 IV (the party page's 22/22), and the other IVs
+            # spell the ROM mon's RASH nature through the engine's deterministic
+            # personality stand-in (31 ^ 9<<25 = 0x1200001F, % 25 = 19).
             g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
-                  ivs=[31, 31, 31, 31, 31, 31],
+                  ivs=[31, 0, 0, 0, 0, 9],
                   # The ROM's own mon carries its OT name, id and met data;
                   # the engine's own flows never set them, so the harness
                   # supplies what the summary's INFO page prints (it is the

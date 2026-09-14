@@ -61,6 +61,16 @@ pub const KEYPAD_ICON_H: usize = 12;
 /// Index of each icon in the extracted sheet.
 pub const KEYPAD_A: usize = 0;
 pub const KEYPAD_LEFT: usize = 2;
+pub const KEYPAD_RIGHT: usize = 3;
+
+/// The page-progress bar (`PokeSum_DrawPageProgressTiles`): 48x16 RGBA, index
+/// 0 transparent, drawn at screen (104, 0).
+pub fn page_progress() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_progress.bin")
+}
+
+pub const PAGE_PROGRESS_W: usize = 48;
+pub const PAGE_PROGRESS_H: usize = 16;
 
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
 /// 32 wide).

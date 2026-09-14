@@ -8344,12 +8344,37 @@ pub(crate) fn draw_text_filled(
     letter_spacing: i32,
     fill: Option<Rgba>,
 ) {
+    // {PKMN} draws the charmap's own ligature glyphs (the ROM prints them for
+    // the token, docs/regression-m452).
+    draw_glyph_run(
+        fb,
+        x,
+        y,
+        &firered_data::font::LatinFont::expand_codes(s),
+        ink,
+        shadow,
+        letter_spacing,
+        fill,
+    );
+}
+
+/// The same pass over an explicit glyph-code list: the charmap's two-byte
+/// escapes (`{LV_2}` = F9 05 → glyph 0x105) name glyphs no plain string can
+/// spell (docs/regression-m453).
+pub(crate) fn draw_glyph_run(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    codes: &[u16],
+    ink: Rgba,
+    shadow: Rgba,
+    letter_spacing: i32,
+    fill: Option<Rgba>,
+) {
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
-    // {PKMN} draws the charmap's own ligature glyphs (the ROM prints them for
-    // the token, docs/regression-m452).
-    for code in firered_data::font::LatinFont::expand_codes(s) {
+    for &code in codes {
         for gy in 0..GH {
             for gx in 0..GW {
                 let shade = LatinFont::shade(code, gx, gy);
