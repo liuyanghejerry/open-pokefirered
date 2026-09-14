@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M437：双打目标选择）**：
-366 个里程碑小节、437 轮迭代；本机测试 698 全绿（app 543 + data 155），
+**当前状态（M438：宝可梦列表屏资产与布局）**：
+368 个里程碑小节、438 轮迭代；本机测试 703 全绿（app 545 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7733,3 +7733,21 @@ D-pad 上/左、下/右在对手间走。顺带查清：进目标态**不改 BG0
 - [] 下一刀：双打换人（bench）——原作走战斗中的宝可梦列表屏（party_menu.c 美术 +
   图标 + 血条），单打同样缺，属独立大件（含素材抽取），单独一轮；之后给双打补
   第 10 个 oracle 场景（ROM 侧双打 savestate，路由 14 twins 最近）。
+
+## 里程碑（第四百三十八轮：宝可梦列表屏·资产与布局）
+
+换人屏按"资产+布局+渲染"与"接流程"两刀做，本轮是前半：`convert.py::extract_party_menu`
+抽出 `assets/party_menu/`（62 张 8x8 图块 + 176 色 11-bank 调色板 + 32x32 tilemap +
+五种槽位 tilemap），`firered-data/party_menu.rs` 抄下 `src/data/party_menu.h` 的布局表
+（`sSinglePartyMenuWindowTemplate` 的七窗、`sPartyBoxInfoRects` 的六项信息矩形、
+`sPartyMenuSpriteCoords[SINGLE]` 的四组精灵坐标、默认盒 bank 3 与三档血条色、
+白字灰影的 `sFontColorTable[0]` 映射），`firered-app/party_menu.rs` 渲染整屏：
+背景 + 六盒 + 图标/昵称/等级/HP 数字/48px 血条。图标按硬件规则以坐标为中心、作为
+精灵层压在窗口之上；窗口内文字与血条裁剪到窗口矩形。
+
+- [x] 703 测试全绿（app 545 + data 158，另 4 ignored；data 三条 + app 两条新测试）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m438/`（`screens/party_screen.png` 已肉眼核对）。
+- [ ] 未接流程：双打 `bench_picking` 与单打 `SwitchMenu` 仍黑底文字；性别/状态/持有物/
+      球标记、CANCEL 按钮窗、选中槽调色板动画未做。
+- [] 下一刀：把该屏接进双打换人选择（光标走活槽、A 确认 B 取消）与单打 `SwitchMenu`。
