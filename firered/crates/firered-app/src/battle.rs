@@ -919,6 +919,11 @@ pub struct Battle {
     bag_cursor: usize,
     /// Cursor in the switch list.
     switch_cursor: usize,
+    /// The party screen's CANCEL-side cursor memory: the row the cursor came
+    /// from when it jumped to the current mon's box (`lastSelectedSlot`).
+    switch_last_slot: usize,
+    /// The party screen's refusal line ("X is already in battle!").
+    switch_msg: Option<String>,
     /// Caught mon, handed to the caller on finish.
     pub caught: Option<Mon>,
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
@@ -1105,6 +1110,8 @@ impl Battle {
             bag: firered_data::Bag::starter(),
             bag_cursor: 0,
             switch_cursor: 0,
+            switch_last_slot: 0,
+            switch_msg: None,
             caught: None,
             steel_type_id: 255,
             player,
@@ -1392,6 +1399,18 @@ impl Battle {
     #[cfg(test)]
     pub fn debug_party_count(&self) -> usize {
         self.party.len()
+    }
+
+    /// Test helper: the party screen's cursor slot (`SLOT_CANCEL` is 6).
+    #[cfg(test)]
+    pub fn debug_switch_cursor(&self) -> usize {
+        self.switch_cursor
+    }
+
+    /// Test helper: the party screen's refusal line, if any.
+    #[cfg(test)]
+    pub fn debug_switch_msg(&self) -> Option<&str> {
+        self.switch_msg.as_deref()
     }
 
     /// Test helper: drop every enemy (active + every queue refill) to `hp`
@@ -1842,33 +1861,83 @@ impl Battle {
                 }
             }
             BattlePhase::SwitchMenu => {
-                let len = self.party.len();
-                // Only party members 1.. show (the active one is index 0).
-                let choices = len.saturating_sub(1);
-                if input.is_just_pressed(GbButton::Up) && self.switch_cursor > 0 {
-                    self.switch_cursor -= 1;
+                // The party screen's cursor (UpdatePartySelectionSingle
+                // Layout, party_menu.c): up/down walk the screen slots, the
+                // ends reach the CANCEL button, and left/right jump between
+                // the current mon's big box and the row the cursor came from.
+                let len = self.party.len().min(6);
+                let (up, down) = (
+                    input.is_just_pressed(GbButton::Up),
+                    input.is_just_pressed(GbButton::Down),
+                );
+                let (left, right) = (
+                    input.is_just_pressed(GbButton::Left),
+                    input.is_just_pressed(GbButton::Right),
+                );
+                const CANCEL: usize = 6;
+                if up || down || left || right {
+                    self.switch_msg = None;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.switch_cursor + 1 < choices {
-                    self.switch_cursor += 1;
+                if up {
+                    if self.switch_cursor == 0 {
+                        self.switch_cursor = CANCEL;
+                    } else if self.switch_cursor == CANCEL {
+                        self.switch_cursor = len.saturating_sub(1);
+                    } else {
+                        self.switch_cursor -= 1;
+                    }
+                }
+                if down {
+                    if self.switch_cursor == CANCEL {
+                        self.switch_cursor = 0;
+                    } else if self.switch_cursor + 1 < len {
+                        self.switch_cursor += 1;
+                    } else {
+                        self.switch_cursor = CANCEL;
+                    }
+                }
+                if right && len > 1 && self.switch_cursor == 0 {
+                    self.switch_cursor = if self.switch_last_slot > 0 {
+                        self.switch_last_slot.min(len - 1)
+                    } else {
+                        1
+                    };
+                }
+                if left && self.switch_cursor != 0 && self.switch_cursor != CANCEL {
+                    self.switch_last_slot = self.switch_cursor;
+                    self.switch_cursor = 0;
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.phase = BattlePhase::Menu;
+                    self.switch_msg = None;
                     return;
                 }
-                if input.is_just_pressed(GbButton::A) && choices > 0 {
-                    let target = self.switch_cursor + 1;
-                    // The switch is deferred into plan_turn so the foe's
-                    // PURSUIT can strike the outgoing mon first (FRLG
-                    // HandleAction_Switch + PURSUIT order).
-                    if target >= self.party.len() || self.party[target].hp == 0 {
-                        self.message = vec!["Can't switch out!".into(), String::new()];
+                if input.is_just_pressed(GbButton::A) {
+                    if self.switch_cursor == CANCEL {
+                        self.phase = BattlePhase::Menu;
+                        self.switch_msg = None;
                         return;
                     }
-                    self.pending_switch = Some(target);
-                    self.phase = BattlePhase::Resolving { t: 0 };
-                    self.script = self.plan_turn(pokedex, chart, "STRUGGLE");
-                    self.script_pos = 0;
-                    self.apply_step_text();
+                    if let Some(mon) = self.party.get(self.switch_cursor) {
+                        let name = mon.species.clone();
+                        // TrySwitchInPokemon's own refusals, in its order.
+                        if mon.hp == 0 {
+                            self.switch_msg =
+                                Some(format!("{name} has no energy\nleft to battle!"));
+                        } else if self.switch_cursor == 0 {
+                            self.switch_msg = Some(format!("{name} is already\nin battle!"));
+                        } else {
+                            // The switch is deferred into plan_turn so the
+                            // foe's PURSUIT can strike the outgoing mon first
+                            // (FRLG HandleAction_Switch + PURSUIT order).
+                            self.switch_msg = None;
+                            self.pending_switch = Some(self.switch_cursor);
+                            self.phase = BattlePhase::Resolving { t: 0 };
+                            self.script = self.plan_turn(pokedex, chart, "STRUGGLE");
+                            self.script_pos = 0;
+                            self.apply_step_text();
+                        }
+                    }
                 }
             }
             BattlePhase::BagMenu => {
@@ -6972,6 +7041,31 @@ impl Battle {
     /// FRLG-style battle screen: enemy top-left / player bottom-right panels,
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        // The switch picker is the battle's party screen (a single battle uses
+        // PARTY_LAYOUT_SINGLE): it replaces the whole battle screen.
+        if matches!(self.phase, BattlePhase::SwitchMenu) {
+            let party: Vec<&firered_data::pokedex::Mon> = self.party.iter().take(6).collect();
+            let msg = self
+                .switch_msg
+                .clone()
+                .unwrap_or_else(|| "Choose a POKéMON.".to_string());
+            crate::party_menu::draw(
+                fb,
+                firered_data::party_menu::Layout::Single,
+                &crate::party_menu::PartyScreen {
+                    party: &party,
+                    slot_id: if self.switch_cursor == 6 {
+                        None
+                    } else {
+                        Some(self.switch_cursor)
+                    },
+                    // The lead is the mon in battle; the rest are the bench.
+                    on_field: &[0],
+                    message: &msg,
+                },
+            );
+            return;
+        }
         let bg = Rgba::rgb(0x28, 0x50, 0x88);
         // Panel colours come from the ROM's healthbox palette (cream fill,
         // dark-green border); the text ink stays the battle font's own ink.
@@ -10594,13 +10688,108 @@ mod tests {
         a.begin_frame();
         a.press(GbButton::A);
         b.update(&d, &c, &a);
-        // SwitchMenu with one backup: A confirms it.
+        // The party screen's cursor opens on the current mon's box: A there
+        // is refused ("is already in battle!"), Down reaches the bench.
+        assert!(matches!(b.phase, BattlePhase::SwitchMenu));
+        assert_eq!(b.debug_switch_cursor(), 0, "the cursor opens on the lead");
         let mut a2 = InputState::new();
         a2.begin_frame();
         a2.press(GbButton::A);
         b.update(&d, &c, &a2);
+        assert!(
+            b.debug_switch_msg()
+                .is_some_and(|m| m.contains("is already")),
+            "the lead is refused: {:?}",
+            b.debug_switch_msg()
+        );
+        assert_eq!(b.debug_player_species(), "CHARMELEON", "still the lead");
+        let mut down2 = InputState::new();
+        down2.begin_frame();
+        down2.press(GbButton::Down);
+        b.update(&d, &c, &down2);
+        assert_eq!(b.debug_switch_cursor(), 1);
+        let mut a3 = InputState::new();
+        a3.begin_frame();
+        a3.press(GbButton::A);
+        b.update(&d, &c, &a3);
         assert_eq!(b.debug_player_species(), "PIDGEOT", "backup switched in");
         assert_eq!(b.debug_party_count(), 2);
+    }
+
+    /// M440: the switch picker is the party screen (PARTY_LAYOUT_SINGLE) —
+    /// it replaces the battle view, and the cursor's box carries the ROM's
+    /// "current selection" bank.
+    #[test]
+    fn switch_menu_draws_the_party_screen() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let party = vec![
+            Mon::new(&d, "CHARMELEON", 30, &["SLASH"]),
+            Mon::new(&d, "PIDGEOT", 28, &["GUST"]),
+        ];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        b.phase = BattlePhase::SwitchMenu;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        let px = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // Slot 0's box is the left column's (8, 24); the selection bank's
+        // nibble-5 colour marks the cursor.
+        let sel = firered_data::party_menu::colour(7 * 16 + 5);
+        let cursor_px = (24..80)
+            .flat_map(|y| (8..88).map(move |x| (x, y)))
+            .filter(|(x, y)| px(*x, *y) == sel)
+            .count();
+        assert!(cursor_px > 500, "the party screen drew ({cursor_px} px)");
+        // The bench row (96, 8) keeps the default bank.
+        let base = firered_data::party_menu::colour(3 * 16 + 5);
+        let row_px = (8..32)
+            .flat_map(|y| (96..240).map(move |x| (x, y)))
+            .filter(|(x, y)| px(*x, *y) == base)
+            .count();
+        assert!(row_px > 500, "the bench row kept bank 3 ({row_px} px)");
+    }
+
+    /// M440: the party screen's cursor follows the single layout's rules:
+    /// down walks slot 0..5 and then the CANCEL button, up walks back, and
+    /// left/right jump between the current mon's box (slot 0) and the row the
+    /// cursor came from (UpdatePartySelectionSingleLayout).
+    #[test]
+    fn switch_menu_cursor_walks_the_single_layout() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "CHARMELEON", 30, &["SLASH"]),
+            Mon::new(&d, "PIDGEOT", 28, &["GUST"]),
+            Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            Mon::new(&d, "ODDISH", 18, &["ABSORB"]),
+        ];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
+        b.phase = BattlePhase::SwitchMenu;
+        let tap = |b: &mut Battle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.debug_switch_cursor(), 1);
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.debug_switch_cursor(), 3, "slot 3 is the last mon");
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.debug_switch_cursor(), 6, "the CANCEL button ends the walk");
+        tap(&mut b, GbButton::Up);
+        assert_eq!(b.debug_switch_cursor(), 3, "up returns to the last slot");
+        tap(&mut b, GbButton::Left);
+        assert_eq!(b.debug_switch_cursor(), 0, "left jumps to the lead's box");
+        tap(&mut b, GbButton::Right);
+        assert_eq!(b.debug_switch_cursor(), 3, "right returns to the last row");
     }
 
     /// Conditional ball bonuses reproduce Cmd_handleballthrow's ball
