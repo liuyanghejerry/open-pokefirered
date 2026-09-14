@@ -9087,13 +9087,26 @@ pub enum MenuAction {
     /// The picked-move page swapped two of party member `mon`'s slots
     /// (`SwapMonMoveSlots`).
     SwapMoves(usize, usize, usize),
-    /// The MOVE DELETER's "which POKéMON?" step answered: the chosen slot,
-    /// or `usize::MAX` when the player backed out (the script's own
+    /// A script's "which POKéMON?" step answered (`ChoosePartyMon`): the
+    /// purpose the party page was opened for and the chosen slot — or
+    /// `usize::MAX` when the player backed out (the script's own
     /// `gSpecialVar_0x8004 >= PARTY_SIZE` cancel).
-    DeleteMoveChoose(usize),
-    /// Its summary answered: `Some(slot)` is the move to forget, `None` the
-    /// player backing out of the summary (back to the party step).
+    PartyPickChosen(PartyPick, usize),
+    /// The MOVE DELETER's summary answered: `Some(slot)` is the move to
+    /// forget, `None` the player backing out of the summary (back to the
+    /// party step).
     DeleteMovePick(Option<usize>),
+}
+
+/// Which script's `ChoosePartyMon` step the field party page is serving
+/// (`ChooseMonForMoveDeleter` / `ChooseMonForNameRater`): the page is the
+/// ROM's own `ChoosePartyMon`, one routine for every caller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PartyPick {
+    /// Fuchsia's MOVE DELETER (FuchsiaCity_House3_EventScript_MoveDeleter).
+    MoveDeleter,
+    /// Lavender's NAME RATER (LavenderTown_House2_EventScript_NameRater).
+    NameRater,
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9152,9 +9165,9 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
-    /// The MOVE DELETER is waiting for a party member (its own "which
-    /// POKéMON?" step, `ChooseMonForMoveDeleter`): A picks the cursor's mon.
-    pub(crate) deleter_pick: bool,
+    /// A script is waiting for a party member (its own "which POKéMON?"
+    /// step, `ChoosePartyMon`): A picks the cursor's mon, B backs out.
+    pub(crate) party_pick: Option<PartyPick>,
     /// The move the player has picked up on the picked-move page
     /// (`isSwappingMoves` + `sMoveSwapCursorPos`): A on another slot swaps
     /// them, B or A on the same slot drops the pick.
@@ -9337,7 +9350,7 @@ impl StartMenu {
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
             summary_flip: None,
-            deleter_pick: false,
+            party_pick: None,
             summary_swap: None,
             summary_blink: 0,
             move_select: None,
@@ -9579,14 +9592,14 @@ impl StartMenu {
                 }
             }
             MenuState::Party => {
-                // The MOVE DELETER's "which POKéMON?" step: A hands the
-                // cursor's mon to the script, B backs out.
-                if self.deleter_pick {
+                // A script's "which POKéMON?" step (`ChoosePartyMon`): A
+                // hands the cursor's mon to the script, B backs out.
+                if let Some(kind) = self.party_pick {
                     if input.is_just_pressed(GbButton::B)
                         || input.is_just_pressed(GbButton::Start)
                     {
-                        self.deleter_pick = false;
-                        self.request = Some(MenuAction::DeleteMoveChoose(usize::MAX));
+                        self.party_pick = None;
+                        self.request = Some(MenuAction::PartyPickChosen(kind, usize::MAX));
                         return true;
                     }
                     let last = party_len.saturating_sub(1);
@@ -9597,8 +9610,9 @@ impl StartMenu {
                         self.party_cursor += 1;
                     }
                     if input.is_just_pressed(GbButton::A) {
-                        self.deleter_pick = false;
-                        self.request = Some(MenuAction::DeleteMoveChoose(self.party_cursor));
+                        self.party_pick = None;
+                        self.request =
+                            Some(MenuAction::PartyPickChosen(kind, self.party_cursor));
                     }
                     return true;
                 }

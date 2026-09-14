@@ -1986,6 +1986,12 @@ enum ChoiceAction {
     MoveDeleter,
     /// …and its "that move should be forgotten?" confirmation.
     MoveDeleterConfirm,
+    /// Lavender's NAME RATER asks whether to rate the party's nicknames
+    /// (`LavenderTown_House2_EventScript_NameRater`).
+    NameRater,
+    /// …and its "would you like me to give it a nicer name?" ask for party
+    /// member `usize`.
+    NameRaterRename(usize),
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -2314,6 +2320,9 @@ pub struct FireRedGame {
     /// Cinnabar quiz answer hands over the room's trainer, decomp
     /// QuizNIncorrect → Battle…).
     pending_trainer_after_dialogue: Option<String>,
+    /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
+    /// page opens once the box is closed (the NAME RATER's step, m479).
+    pending_party_pick: Option<crate::battle::PartyPick>,
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
     pending_snorlax_aftermath: bool,
@@ -2360,6 +2369,10 @@ pub struct FireRedGame {
     pub bike_riding: bool,
     /// Open name-entry overlay (FRLG naming screen), if any.
     pub name_entry: Option<NameEntry>,
+    /// The NAME RATER's in-flight rename (`ChangePokemonNickname`): the party
+    /// index being named plus the name it had, so the script can tell the
+    /// two epilogues apart (`NameRaterWasNicknameChanged`).
+    pub nickname_target: Option<(usize, String)>,
     /// New-game cut-scene (controls guide + Pikachu pages + Oak speech +
     /// naming), drawn instead of the world until it finishes.
     pub intro: Option<IntroScene>,
@@ -2563,6 +2576,7 @@ impl FireRedGame {
             pending_choice: None,
             pending_delete: None,
             pending_trainer_after_dialogue: None,
+            pending_party_pick: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
             tileset_anim_counters: (0, 0),
@@ -2589,6 +2603,7 @@ impl FireRedGame {
             got_bike: false,
             bike_riding: false,
             name_entry: None,
+            nickname_target: None,
             notice: None,
             map_banner: None,
             warp_anim: None,
@@ -2912,6 +2927,13 @@ impl FireRedGame {
             if let Some(ne) = &i.name_entry {
                 obj.insert("name".into(), json!({ "name": ne.name, "rival": ne.rival }));
             }
+        }
+        // The NAME RATER's keyboard is the game-level one (docs/regression-m479).
+        if let Some(ne) = &self.name_entry {
+            obj.insert(
+                "name".into(),
+                json!({ "name": ne.name, "rival": ne.is_rival(), "renaming": self.nickname_target.is_some() }),
+            );
         }
         if let Some(n) = &self.notice {
             obj.insert("notice".into(), json!(n));
@@ -4583,6 +4605,8 @@ impl FireRedGame {
             Some(ChoiceAction::Snorlax) => self.snorlax_answer(yes),
             Some(ChoiceAction::MoveDeleter) => self.move_deleter_answer(yes),
             Some(ChoiceAction::MoveDeleterConfirm) => self.move_deleter_confirm_answer(yes),
+            Some(ChoiceAction::NameRater) => self.name_rater_answer(yes),
+            Some(ChoiceAction::NameRaterRename(mon)) => self.name_rater_rename_answer(mon, yes),
             None => {}
         }
     }
@@ -4732,6 +4756,16 @@ impl FireRedGame {
     /// "Which POKéMON should forget a move?" — the party page, from which
     /// [`Self::deleter_picked`] takes over.
     fn open_move_deleter_party(&mut self) {
+        self.open_party_pick(
+            crate::battle::PartyPick::MoveDeleter,
+            "",
+        );
+    }
+
+    /// A script's "which POKéMON?" step (`ChoosePartyMon`): the field party
+    /// page opened for `kind`, its window printing `message` (empty = the
+    /// page's own "Choose a POKéMON.").
+    fn open_party_pick(&mut self, kind: crate::battle::PartyPick, message: &str) {
         if self.menu.is_none() {
             self.menu = Some(crate::battle::StartMenu::new(
                 self.text_speed,
@@ -4740,7 +4774,8 @@ impl FireRedGame {
         }
         if let Some(m) = self.menu.as_mut() {
             m.state = crate::battle::MenuState::Party;
-            m.deleter_pick = true;
+            m.party_pick = Some(kind);
+            m.message = message.to_string();
             m.party_cursor = 0;
         }
     }
@@ -4840,6 +4875,81 @@ impl FireRedGame {
         self.dialogue = Some(Dialogue::new(&format!(
             "It worked to perfection!\\p{species} has forgotten\n{name} completely."
         )));
+    }
+
+    /// Lavender's NAME RATER (`LavenderTown_House2_EventScript_NameRater`):
+    /// "Want me to rate the nicknames of your POKéMON?" → YES asks which one
+    /// (the party page's own `ChoosePartyMon` step), NO sees the player off.
+    fn name_rater_interact(&mut self) {
+        self.pending_choice = Some(ChoiceAction::NameRater);
+        self.dialogue = Some(Dialogue::with_choice(
+            "Hello, hello!\nI am the official NAME RATER!\\pWant me to rate the nicknames of\nyour POKéMON?",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// Its answer: YES asks which one (the script's own `msgbox` before the
+    /// party page's `ChoosePartyMon` step), NO sees the player off.
+    fn name_rater_answer(&mut self, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new("I see.\nDo come visit again."));
+            return;
+        }
+        self.pending_party_pick = Some(crate::battle::PartyPick::NameRater);
+        self.dialogue = Some(Dialogue::new(
+            "Which POKéMON's nickname should\nI critique?",
+        ));
+    }
+
+    /// The party page's answer (`CheckCanRateMon`): backing out sees the
+    /// player off, an EGG and a traded mon are refused outright, anything
+    /// else gets the "would you like me to give it a nicer name?" ask.
+    fn rater_picked(&mut self, mon: usize) -> Option<String> {
+        self.menu = None;
+        if mon == usize::MAX {
+            self.dialogue = Some(Dialogue::new("I see.\nDo come visit again."));
+            return None;
+        }
+        let Some(m) = self.party.get(mon) else {
+            return None;
+        };
+        let name = m.display_name().to_string();
+        if m.is_egg {
+            self.dialogue = Some(Dialogue::new("Now, now.\nThat is merely an EGG!"));
+            return None;
+        }
+        // IsMonOTIDNotPlayers / IsMonOTNameNotPlayers: the OT word and name
+        // are what the script compares, not the traded flag.
+        if m.ot_id != self.trainer_id || m.ot_name != self.player_name {
+            self.dialogue = Some(Dialogue::new(&format!(
+                "{name}, is it?\\nThat is a truly impeccable name!\\pTake good care of {name}!"
+            )));
+            return None;
+        }
+        self.pending_choice = Some(ChoiceAction::NameRaterRename(mon));
+        self.dialogue = Some(Dialogue::with_choice(
+            &format!(
+                "{name}, is it?\\nThat is a decent nickname!\\pBut, would you like me to give it\\na nicer name?\\pHow about it?"
+            ),
+            &["YES", "NO"],
+        ));
+        None
+    }
+
+    /// The "nicer name?" answer: YES opens the nickname keyboard
+    /// (`ChangePokemonNickname`), NO sees the player off.
+    fn name_rater_rename_answer(&mut self, mon: usize, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new("I see.\nDo come visit again."));
+            return;
+        }
+        let current = self
+            .party
+            .get(mon)
+            .map(|m| m.display_name().to_string())
+            .unwrap_or_default();
+        self.nickname_target = Some((mon, current.clone()));
+        self.name_entry = Some(NameEntry::new_nickname(&current));
     }
 
     /// A sleeping SNORLAX (Route12/Route16 EventScript_Snorlax): without the
@@ -9521,6 +9631,212 @@ mod tests {
         assert_ne!(at(45, 22), [0, 0, 0], "the No data line");
     }
 
+    /// M479: Lavender's NAME RATER (`LavenderTown_House2_EventScript_NameRater`)
+    /// walks the script's own steps — the YES/NO greeting, the party page's
+    /// "which POKéMON?" step, the "nicer name?" ask, the nickname keyboard —
+    /// and the mon comes out renamed with the script's epilogue.
+    #[test]
+    fn the_name_rater_renames_a_party_mon() {
+        let mut g = game_on("LavenderTown_House2", 3, 4);
+        // The starter is the player's own OT (only those can be rated).
+        g.party[0].ot_id = g.trainer_id;
+        g.party[0].ot_name = g.player_name.clone();
+        let species = g.party[0].species.clone();
+        // He stands at (4,4) facing down: face him and press A.
+        step(&mut g, GbButton::Right, 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(
+            g.dialogue.as_ref().unwrap().choice.is_some(),
+            "the greeting ends on the YES/NO row"
+        );
+        // A on YES prints the script's "which POKéMON?" box; closing it
+        // opens the party page's own ChoosePartyMon step.
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the which-POKéMON box");
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let m = g.menu.as_ref().expect("the party step opens the menu");
+        assert_eq!(m.party_pick, Some(crate::battle::PartyPick::NameRater));
+        assert!(
+            m.message.contains("Which POKéMON's nickname"),
+            "the page prints the script's line ({})",
+            m.message
+        );
+        // Pick the lead: the evaluator asks whether to give it a nicer name.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        let pages = g.dialogue.as_ref().unwrap().pages.clone();
+        let text = pages.iter().flatten().cloned().collect::<Vec<_>>().join(" ");
+        assert!(text.contains("is it?"), "the nickname is buffered ({text})");
+        assert!(text.contains("a nicer name?"), "the ask ({text})");
+        // YES opens the nickname keyboard on the mon's own name.
+        press(&mut g, GbButton::A);
+        assert!(g.name_entry.is_some(), "the nickname keyboard is up");
+        assert_eq!(
+            g.party[0].display_name(),
+            species,
+            "nothing renamed yet"
+        );
+        // DEL the pre-filled name away, type the letters page's H, then END.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down); // row 0 -> the PAGE/DEL/END row
+        }
+        press(&mut g, GbButton::Right); // DEL
+        for _ in 0..species.chars().count() {
+            press(&mut g, GbButton::A);
+        }
+        for _ in 0..3 {
+            press(&mut g, GbButton::Up); // back up to the letters (row 1)
+        }
+        press(&mut g, GbButton::A); // 'H'
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::Right); // END
+        press(&mut g, GbButton::A); // END
+        assert_eq!(g.party[0].nickname, "H");
+        assert_eq!(g.party[0].display_name(), "H");
+        assert_eq!(g.party[0].species, species, "the species is untouched");
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.contains("shall be known as H!"),
+            "the changed-name epilogue ({text})"
+        );
+    }
+
+    /// The NAME RATER's refusals: an EGG and a mon whose OT is not the
+    /// player's are turned away without the keyboard
+    /// (`CheckCanRateMon`'s two branches), and backing out of the party page
+    /// sees the player off.
+    #[test]
+    fn the_name_rater_refuses_eggs_and_other_trainers_mons() {
+        let mut g = game_on("LavenderTown_House2", 4, 5);
+        g.party[0].ot_id = g.trainer_id;
+        g.party[0].ot_name = g.player_name.clone();
+        // A traded mon: the OT word is somebody else's.
+        let mut traded = firered_data::Mon::new(&g.pokedex, "PSYDUCK", 10, &["SCRATCH"]);
+        traded.ot_id = g.trainer_id ^ 0xFFFF;
+        g.party.push(traded);
+        // An EGG.
+        let mut egg = firered_data::Mon::new(&g.pokedex, "TOGEPI", 5, &["POUND"]);
+        egg.is_egg = true;
+        egg.ot_id = g.trainer_id;
+        egg.ot_name = g.player_name.clone();
+        g.party.push(egg);
+        g.name_rater_interact();
+        g.name_rater_answer(true);
+        // The traded mon is told its name is impeccable.
+        g.rater_picked(1);
+        assert!(g.name_entry.is_none());
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("truly impeccable name!"), "{text}");
+        // The EGG is merely an egg.
+        g.rater_picked(2);
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("merely an EGG!"), "{text}");
+        // Backing out of the party page says goodbye.
+        g.rater_picked(usize::MAX);
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("Do come visit again."), "{text}");
+        assert_eq!(g.party[1].display_name(), "PSYDUCK", "nothing renamed");
+    }
+
+    /// M479: the NAME RATER's "nicer name?" can be answered NO, and the
+    /// keyboard can be confirmed without changing anything — the script's
+    /// other epilogue ("this is vastly superior!") comes out.
+    #[test]
+    fn the_name_rater_keeps_the_same_name_too() {
+        let mut g = game_on("LavenderTown_House2", 4, 5);
+        g.party[0].ot_id = g.trainer_id;
+        g.party[0].ot_name = g.player_name.clone();
+        g.party[0].nickname = "SPARKY".into();
+        g.name_rater_interact();
+        g.name_rater_answer(true);
+        g.rater_picked(0);
+        // Backing out of the "nicer name?" ask renames nothing.
+        g.name_rater_rename_answer(0, false);
+        assert!(g.name_entry.is_none());
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("Do come visit again."), "{text}");
+        assert_eq!(g.party[0].nickname, "SPARKY");
+        // Taking the ask and confirming the same name is its own epilogue.
+        g.rater_picked(0);
+        g.name_rater_rename_answer(0, true);
+        assert_eq!(
+            g.name_entry.as_ref().unwrap().name(),
+            "SPARKY",
+            "the keyboard starts on the current nickname"
+        );
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down); // the PAGE/DEL/END row
+        }
+        press(&mut g, GbButton::Right); // PAGE -> DEL
+        press(&mut g, GbButton::Right); // DEL -> END
+        press(&mut g, GbButton::A); // END keeps the name as typed
+        assert_eq!(g.party[0].nickname, "SPARKY");
+        let text = g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .pages
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("shall be known as SPARKY!"), "{text}");
+    }
+
     /// M473: Fuchsia's MOVE DELETER walks the script's own steps — the
     /// YES/NO greeting, the party step, the summary in `PSS_MODE_FORGET_MOVE`,
     /// the confirmation — and the chosen move is gone.
@@ -9548,7 +9864,11 @@ mod tests {
         // The greeting's last page is the YES/NO row; A on YES asks which mon.
         press(&mut g, GbButton::A);
         assert!(g.menu.is_some(), "the party step opens the menu");
-        assert!(g.menu.as_ref().unwrap().deleter_pick, "the deleter's party step");
+        assert_eq!(
+            g.menu.as_ref().unwrap().party_pick,
+            Some(crate::battle::PartyPick::MoveDeleter),
+            "the deleter's party step"
+        );
         // Pick the lead: the summary opens in PSS_MODE_FORGET_MOVE.
         press(&mut g, GbButton::A);
         {
@@ -9639,7 +9959,10 @@ mod tests {
         assert!(g
             .menu
             .as_ref()
-            .map(|m| m.deleter_pick && matches!(m.state, crate::battle::MenuState::Party))
+            .map(|m| {
+                m.party_pick == Some(crate::battle::PartyPick::MoveDeleter)
+                    && matches!(m.state, crate::battle::MenuState::Party)
+            })
             .unwrap_or(false), "back to the party step");
     }
 
@@ -19979,7 +20302,7 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::LearnMove(_, _)
                             | crate::battle::MenuAction::SkipLearn(_)
                             | crate::battle::MenuAction::SwapMoves(_, _, _)
-                            | crate::battle::MenuAction::DeleteMoveChoose(_)
+                            | crate::battle::MenuAction::PartyPickChosen(_, _)
                             | crate::battle::MenuAction::DeleteMovePick(_)
                             | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
@@ -20006,8 +20329,13 @@ impl GameLoop for FireRedGame {
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
                         }
-                        Some(crate::battle::MenuAction::DeleteMoveChoose(mon)) => {
-                            self.deleter_picked(mon)
+                        Some(crate::battle::MenuAction::PartyPickChosen(kind, mon)) => {
+                            match kind {
+                                crate::battle::PartyPick::MoveDeleter => {
+                                    self.deleter_picked(mon)
+                                }
+                                crate::battle::PartyPick::NameRater => self.rater_picked(mon),
+                            }
                         }
                         Some(crate::battle::MenuAction::DeleteMovePick(slot)) => {
                             self.deleter_answered(slot)
@@ -20121,10 +20449,32 @@ impl GameLoop for FireRedGame {
         // by NEW GAME; see IntroScene. It no longer triggers from a map.)
 
         // Name-entry overlay takes over input while open (the in-game
-        // renaming contexts, e.g. the Name Rater, reuse this screen).
+        // renaming contexts reuse this screen): the NAME RATER's rename
+        // writes through `ChangePokemonNickname_CB`'s SetMonData, while the
+        // intro's own screens take the player/rival names.
         if let Some(entry) = self.name_entry.as_mut() {
             if entry.update(input).is_some() {
                 let typed = entry.name().trim().to_string();
+                if let Some((mon, old)) = self.nickname_target.take() {
+                    if let Some(m) = self.party.get_mut(mon) {
+                        m.nickname = typed.clone();
+                    }
+                    let name = if typed.is_empty() { old.clone() } else { typed };
+                    // The script's two epilogues: the name changed or it did
+                    // not (NameRaterWasNicknameChanged).
+                    let text = if name == old {
+                        format!(
+                            "Done! From now on, this POKéMON\nshall be known as {name}!\\pIt looks no different from before,\nand yet, this is vastly superior!\\pHow fortunate for you!"
+                        )
+                    } else {
+                        format!(
+                            "Done! From now on, this POKéMON\nshall be known as {name}!\\pIt is a better name than before!\nHow fortunate for you!"
+                        )
+                    };
+                    self.dialogue = Some(Dialogue::new(&text));
+                    self.name_entry = None;
+                    return;
+                }
                 let final_name =
                     if typed.is_empty() { entry.default_name().to_string() } else { typed };
                 if entry.is_rival() {
@@ -20205,6 +20555,16 @@ impl GameLoop for FireRedGame {
                     // the battle (decomp QuizNIncorrect → Battle<Name>).
                     else if let Some(tid) = self.pending_trainer_after_dialogue.take() {
                         self.start_trainer_battle(&tid);
+                    }
+                    // A `msgbox` that runs `special ChoosePartyMon` next
+                    // (the NAME RATER's "which POKéMON?" step and friends).
+                    else if let Some(kind) = self.pending_party_pick.take() {
+                        let message = if kind == crate::battle::PartyPick::NameRater {
+                            "Which POKéMON's nickname should\nI critique?"
+                        } else {
+                            ""
+                        };
+                        self.open_party_pick(kind, message);
                     }
                 }
             } else if let Some(d) = self.dialogue.as_mut() {
@@ -21480,6 +21840,18 @@ impl GameLoop for FireRedGame {
                         return;
                     }
                     self.move_deleter_interact();
+                    return;
+                }
+                // Lavender's NAME RATER: the greeting asks whether to rate
+                // the party's nicknames, then the party page's own
+                // "which POKéMON?" step and the nickname keyboard
+                // (LavenderTown_House2_EventScript_NameRater).
+                if self.npcs[i].script == "LavenderTown_House2_EventScript_NameRater" {
+                    if self.party.is_empty() {
+                        self.notice = Some("You have no POKéMON!".into());
+                        return;
+                    }
+                    self.name_rater_interact();
                     return;
                 }
                 // Route 24 mystery trainer: NUGGET first, then the fight
