@@ -1,0 +1,282 @@
+//! The BERRY POUCH screen (`src/berry_pouch.c`): the basket background, the
+//! pouch sprite and the berry list with its description window — what
+//! `FieldUseFunc_BerryPouch` opens from the KEY ITEMS pocket.
+//!
+//! Geometry from the ROM's `sWindowTemplates_Main` and
+//! `SetUpListMenuTemplate`: the list is window 0 at (11,1) 18x14 = (88, 8)
+//! 144x112 whose rows ride `item_X` 9 / `cursor_X` 1 / `upText_Y` 2 with
+//! `itemVerticalPadding` 2 (so FONT_NORMAL's 14-px letters step 16) and
+//! `maxShowed` `min(numItems + 1, 7)`; the description window 1 is (5,16) 25x4
+//! = (40, 128) 200x32 with its text at (0,2); the header "BERRY POUCH" sits
+//! centered in window 2 at (1,1) 9x2 = (8, 8) 72x16; the pouch sprite
+//! (`CreateBerryPouchSprite`) is a 64x64 at (40, 76). The rows carry
+//! `GetBerryNameAndIndexForMenu`'s own "{NO}{CLEAR 0x01}{NN} " in the small
+//! font before the name (NN = the item's table index minus FIRST_BERRY_INDEX
+//! plus one) and the quantity in the small font at window x 110
+//! (`BerryPouchItemPrintFunc`, "×" over three right-aligned digits). Row
+//! `numItems` is the trailing CLOSE (`gText_Close`).
+//!
+//! Every window carries `paletteNum` 15 — `gStandardMenuPalette`, whose entry
+//! 0 is white — and `BerryPouchInitWindows` fills each of them with
+//! `PIXEL_FILL(0)`, so the windows paint white over the art's own boxes and
+//! only the frames the art draws *around* the window rects stay visible. The
+//! backgrounds' priorities (`sBgTemplates`: BG2 0, BG0 1, BG1 2) put the
+//! header window in front of the list window, and both in front of the art.
+
+use crate::battle;
+use dotzuki_engine::render::{FrameBuffer, Rgba};
+
+/// What the screen shows: the pocket's berries in its own order, the cursor and
+/// the selected row's description.
+pub struct PouchScreen<'a> {
+    /// (item name, quantity) of every berry the pouch holds.
+    pub rows: &'a [(String, u8)],
+    pub cursor: usize,
+    /// The selected berry's description, or the CLOSE row's own line.
+    pub description: &'a str,
+}
+
+impl PouchScreen<'_> {
+    /// `SortAndCountBerries`: `maxShowed = min(numItems + 1, 7)`.
+    fn max_showed(&self) -> usize {
+        (self.rows.len() + 1).min(7)
+    }
+
+    /// The list's own window: `maxShowed` rows, the last one CLOSE.
+    fn scroll_window(&self) -> (usize, usize) {
+        let rows = self.max_showed();
+        (self.cursor.saturating_sub(rows - 1), rows)
+    }
+}
+
+/// `gStandardMenuPalette` (graphics/interface/std_menu.pal): entry 0 is the
+/// windows' own fill, 2 their text and 3 its shadow.
+const FILL: Rgba = Rgba::new(0xFF, 0xFF, 0xFF, 255);
+const INK: Rgba = Rgba::new(98, 98, 98, 255);
+const SHADOW: Rgba = Rgba::new(213, 213, 205, 255);
+
+/// A window's own fill (`FillWindowPixelBuffer(w, PIXEL_FILL(0))`).
+fn fill_rect(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, fill: Rgba) {
+    for py in y..y + h {
+        for px in x..x + w {
+            if (0..240).contains(&px) && (0..160).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, fill);
+            }
+        }
+    }
+}
+
+pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32) {
+    let db = firered_data::ItemDb::shared();
+    // BG1: the screen's own art (`gBerryPouchBgGfx` + `gBerryPouchBg1Tilemap`),
+    // which already carries the three windows' frames.
+    let bg = firered_data::berry_pouch::bg();
+    for y in 0..160usize {
+        for x in 0..240usize {
+            let o = (y * 240 + x) * 4;
+            fb.set_pixel(
+                x as u32,
+                y as u32,
+                Rgba::new(bg[o], bg[o + 1], bg[o + 2], bg[o + 3]),
+            );
+        }
+    }
+    // The header's window (window 2 at (1,1) 9x2) and the list's (window 0 at
+    // (11,1) 18x14), then the description's (window 1 at (5,16) 25x4).
+    fill_rect(fb, 8, 8, 72, 16, FILL);
+    fill_rect(fb, 88, 8, 144, 112, FILL);
+    fill_rect(fb, 40, 128, 200, 32, FILL);
+    // The header: `PrintBerryPouchHeaderCentered` prints it at `slack / 2`
+    // (`slack = 72 - GetStringWidth(FONT_NORMAL_COPY_1, …)`) and y 1.
+    let title = "BERRY POUCH";
+    let width: i32 = firered_data::font::LatinFont::expand_codes(title)
+        .iter()
+        .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+        .sum();
+    battle::draw_text_shadow_ls(fb, 8 + (72 - width) / 2, 9, title, INK, SHADOW, 0);
+    // The list (window 0 at (11,1) 18x14).
+    let (start, rows) = screen.scroll_window();
+    for (i, (name, count)) in screen.rows.iter().enumerate().skip(start).take(rows) {
+        let y = 10 + (i - start) as i32 * 16;
+        if i == screen.cursor {
+            // `ListMenuDrawCursor` case 0: `gText_SelectorArrow2` (the font's
+            // own ▶, code 0xEF) at `cursor_X` 1 with the row's own y.
+            battle::draw_text_shadow_ls(fb, 89, y, "▶", INK, SHADOW, 0);
+        }
+        draw_row(fb, db, name, y);
+        // `BerryPouchItemPrintFunc` prints "×{STR_VAR_1}" (the amount right
+        // aligned over three digits) in the small font at window x 110.
+        battle::draw_text_small(fb, 198, y, &format!("×{:>3}", count), INK, SHADOW);
+    }
+    // …and the trailing CLOSE row (`gText_Close`), the list's own last label.
+    let close_row = screen.rows.len();
+    if close_row >= start && close_row < start + rows {
+        let y = 10 + (close_row - start) as i32 * 16;
+        if screen.cursor == close_row {
+            battle::draw_text_shadow_ls(fb, 89, y, "▶", INK, SHADOW, 0);
+        }
+        battle::draw_text_shadow_ls(fb, 97, y, "CLOSE", INK, SHADOW, 0);
+    }
+    // The scroll arrows (`CreateScrollIndicatorArrows_BerryPouchList`: a 16x16
+    // pair centred x 160 at y 8 / 120 — the art at (152, 0) and (152, 112) —
+    // hidden at the list's head and its end, bobbing on the ROM's own sine).
+    // `numItems - maxShowed + 1` in the ROM's signed arithmetic: a pouch that
+    // already fits gets 0 (both arrows hidden, their offsets equal).
+    let fully_down =
+        (screen.rows.len() as i32 - screen.max_showed() as i32 + 1).max(0) as usize;
+    if start > 0 {
+        battle::draw_scroll_arrow(fb, 152, 0, 2, frame, 1);
+    }
+    if start < fully_down {
+        battle::draw_scroll_arrow(fb, 152, 112, 3, frame, -1);
+    }
+    // The description window (window 1 at (5,16) 25x4), its text at (0,2) on
+    // the printer's own letterSpacing 2.
+    for (i, line) in screen.description.split('\n').take(2).enumerate() {
+        battle::draw_text_shadow_ls(fb, 40, 130 + i as i32 * 14, line, INK, SHADOW, 2);
+    }
+    // The pouch sprite (`CreateBerryPouchSprite` at (40, 76); its 64x64 has
+    // index 0 transparent) rides the OAM layer, so it covers the windows.
+    let pouch = firered_data::berry_pouch::pouch();
+    for y in 0..64usize {
+        for x in 0..64usize {
+            let o = (y * 64 + x) * 4;
+            if pouch[o + 3] == 0 {
+                continue;
+            }
+            fb.set_pixel(
+                (40 + x) as u32,
+                (76 + y) as u32,
+                Rgba::new(pouch[o], pouch[o + 1], pouch[o + 2], 255),
+            );
+        }
+    }
+}
+
+/// One row's label, `GetBerryNameAndIndexForMenu`'s own composite string:
+/// `{FONT_SMALL}{NO}{CLEAR 0x01}` then the two-digit berry number, a space and
+/// the name in `{FONT_NORMAL}` — every break the printer makes is a pen
+/// advance, so each piece is drawn at the x the previous one ended on.
+fn draw_row(fb: &mut FrameBuffer, db: &firered_data::ItemDb, name: &str, y: i32) {
+    use firered_data::{SmallFont, NO_GLYPH};
+    let mut pen = 97;
+    battle::draw_glyph_small(fb, pen, y, NO_GLYPH, INK, SHADOW);
+    pen += SmallFont::width(NO_GLYPH) as i32 + 1; // {CLEAR 0x01}'s single pixel
+    let number = db
+        .index_of(name)
+        .map(|id| format!("{:02}", id.saturating_sub(133) + 1))
+        .unwrap_or_default();
+    battle::draw_text_small(fb, pen, y, &number, INK, SHADOW);
+    pen += number
+        .chars()
+        .filter_map(SmallFont::code_char)
+        .map(|c| SmallFont::width(c) as i32)
+        .sum::<i32>();
+    pen += SmallFont::width(SmallFont::code_char(' ').unwrap_or(0)) as i32;
+    battle::draw_text_shadow_ls(fb, pen, y, &db.display_name(name), INK, SHADOW, 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(n: usize) -> Vec<(String, u8)> {
+        (0..n)
+            .map(|i| (format!("BERRY{i}"), (i + 1) as u8))
+            .collect()
+    }
+
+    fn frame() -> FrameBuffer {
+        FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(240, 160),
+            Rgba::new(0, 0, 0, 255),
+        )
+    }
+
+    fn ink_diff(a: &FrameBuffer, b: &FrameBuffer, x: usize, y: usize) -> usize {
+        let mut n = 0;
+        for dy in 0..10 {
+            for dx in 0..16 {
+                let i = ((y + dy) * 240 + x + dx) * 4;
+                if a.data[i..i + 4] != b.data[i..i + 4] {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    /// The list's own window (`SortAndCountBerries`' `min(numItems + 1, 7)`) and
+    /// its two arrow slots, told apart by comparing frames whose sine clock
+    /// differs (the background and the rows do not move).
+    #[test]
+    fn the_list_window_and_arrows_follow_the_decomp() {
+        let many = rows(8);
+        let head = PouchScreen { rows: &many, cursor: 0, description: "" };
+        assert_eq!(head.max_showed(), 7);
+        assert_eq!(head.scroll_window(), (0, 7));
+        let scrolled = PouchScreen { rows: &many, cursor: 8, description: "" };
+        assert_eq!(scrolled.scroll_window(), (2, 7));
+        let few = rows(3);
+        let short = PouchScreen { rows: &few, cursor: 0, description: "" };
+        assert_eq!(short.max_showed(), 4, "numItems + 1 when under seven");
+        assert_eq!(short.scroll_window(), (0, 4));
+        // The bottom arrow only shows while the list can still scroll.
+        let (mut a, mut b) = (frame(), frame());
+        draw(&mut a, &head, 0);
+        // Frame 8 puts the sine at index 64 (its peak), a 2-px bob.
+        draw(&mut b, &head, 8);
+        assert!(ink_diff(&a, &b, 152, 112) > 0, "the bottom arrow is up");
+        assert_eq!(ink_diff(&a, &b, 152, 0), 0, "no top arrow at the head");
+        let (mut c, mut d) = (frame(), frame());
+        draw(&mut c, &short, 0);
+        draw(&mut d, &short, 8);
+        assert_eq!(ink_diff(&c, &d, 152, 112), 0, "no arrow on a short list");
+    }
+
+    /// The three windows fill with `gStandardMenuPalette`'s entry 0 and the
+    /// rows lay out the way the composite string's own pen advances do — the
+    /// {NO} ligature keeps the name clear of the quantity's column at 198.
+    #[test]
+    fn the_windows_fill_and_the_rows_advance_like_the_printer() {
+        let many = rows(8);
+        let head = PouchScreen { rows: &many, cursor: 0, description: "" };
+        let mut fb = frame();
+        draw(&mut fb, &head, 0);
+        let px = |x: usize, y: usize| {
+            let i = (y * 240 + x) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        assert_eq!(px(120, 60), [0xFF, 0xFF, 0xFF], "the list window's fill");
+        assert_eq!(px(40, 140), [0xFF, 0xFF, 0xFF], "the description window's fill");
+        assert_eq!(px(40, 10), [0xFF, 0xFF, 0xFF], "the header window's fill");
+        // The art's own frames stay outside the windows: the list's box border
+        // at x 86..87 and the header's at y 4..7.
+        assert_ne!(px(87, 60), [0xFF, 0xFF, 0xFF], "the frame is not painted over");
+        assert_ne!(px(40, 5), [0xFF, 0xFF, 0xFF]);
+        // The rows start at 97 ({NO} = the small font's 8-px ligature + the
+        // clear's single pixel) and the longest berry name still ends clear of
+        // the quantity's own column at 198 (`PERSIM BERRY` is the widest).
+        let digits = 2 * firered_data::SmallFont::width(
+            firered_data::SmallFont::code_char('0').unwrap(),
+        );
+        let name_x = 97 + firered_data::SmallFont::width(firered_data::NO_GLYPH) as i32 + 1
+            + digits as i32
+            + firered_data::SmallFont::width(firered_data::SmallFont::code_char(' ').unwrap())
+                as i32;
+        assert_eq!(name_x, 97 + 8 + 1 + 10 + 5, "the name column");
+        let widest: i32 = firered_data::LatinFont::expand_codes("PERSIM BERRY")
+            .iter()
+            .map(|c| firered_data::LatinFont::width(*c) as i32)
+            .sum();
+        assert!(name_x + widest < 198, "the name clears the quantity column");
+        // The literal "No." the small font spells out is wider than the
+        // ligature, which is why the row prints the escape.
+        let literal: i32 = "No."
+            .chars()
+            .filter_map(firered_data::SmallFont::code_char)
+            .map(|c| firered_data::SmallFont::width(c) as i32)
+            .sum();
+        assert!(literal > firered_data::SmallFont::width(firered_data::NO_GLYPH) as i32);
+    }
+}

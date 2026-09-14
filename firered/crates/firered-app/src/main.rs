@@ -3,6 +3,7 @@ mod move_anim;
 mod party_menu;
 mod summary;
 mod bag_use;
+mod berry_pouch;
 mod battle;
 mod double_battle;
 mod debug_proto;

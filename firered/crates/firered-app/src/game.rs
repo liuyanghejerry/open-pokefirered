@@ -1293,10 +1293,10 @@ impl PcMenu {
                 let items_showed = (rows.len() + 1).min(VISIBLE);
                 let fully_down = (rows.len() as i32 - items_showed as i32 + 1).max(0) as usize;
                 if start > 0 {
-                    draw_scroll_arrow(fb, 120, 0, 2, self.frame, 1);
+                    crate::battle::draw_scroll_arrow(fb, 120, 0, 2, self.frame, 1);
                 }
                 if start < fully_down {
-                    draw_scroll_arrow(fb, 120, 96, 3, self.frame, -1);
+                    crate::battle::draw_scroll_arrow(fb, 120, 96, 3, self.frame, -1);
                 }
                 // The swap line (`CreateSwapLine` / `UpdateSwapLinePos`): nine
                 // 16x16 cells at x 56, each 16 px apart, the ends the cap
@@ -1404,8 +1404,8 @@ impl PcMenu {
                     // (`ItemPc_PlaceWithdrawQuantityScrollIndicatorArrows`:
                     // centred x 212 at y 120 / 152, i.e. the art at (204, 112)
                     // and (204, 144), both always up).
-                    draw_scroll_arrow(fb, 204, 112, 2, self.frame, 1);
-                    draw_scroll_arrow(fb, 204, 144, 3, self.frame, -1);
+                    crate::battle::draw_scroll_arrow(fb, 204, 112, 2, self.frame, 1);
+                    crate::battle::draw_scroll_arrow(fb, 204, 144, 3, self.frame, -1);
                     return;
                 }
                 // The WITHDRAW / GIVE / CANCEL submenu rides at the ROM's
@@ -2581,13 +2581,13 @@ impl ShopMenu {
         let (_, _, fully_down) = self.scroll_window(list.len());
         let arrows = self.prompt.is_none();
         if arrows && start > 0 {
-            draw_scroll_arrow(fb, 152, 0, 2, self.frame, 1);
+            crate::battle::draw_scroll_arrow(fb, 152, 0, 2, self.frame, 1);
         }
         if arrows && start < fully_down {
             // The pair's own second anchor: y 104 for a mart, 88 for the TM/HM
             // one (`BuyMenuAddScrollIndicatorArrows`) — the art 8 px lower.
             let down_y = if self.tm_mart { 80 } else { 96 };
-            draw_scroll_arrow(fb, 152, down_y, 3, self.frame, -1);
+            crate::battle::draw_scroll_arrow(fb, 152, down_y, 3, self.frame, -1);
         }
         // The TM/HM mart's name box (window 6 at (1,14) 10x4 = (8,112) 80x32,
         // `LoadTmHmNameInMart`): "No.{NN}" in the small font on its first line
@@ -2688,8 +2688,8 @@ impl ShopMenu {
             // ceiling is not 1): a pair centred x 152 at y 72 / 104, i.e. the
             // art at (144, 64) and (144, 96), both riding the same bob.
             if p.max != 1 {
-                draw_scroll_arrow(fb, 144, 64, 2, p.frame, 1);
-                draw_scroll_arrow(fb, 144, 96, 3, p.frame, -1);
+                crate::battle::draw_scroll_arrow(fb, 144, 64, 2, p.frame, 1);
+                crate::battle::draw_scroll_arrow(fb, 144, 96, 3, p.frame, -1);
             }
             crate::battle::draw_panel(fb, 136, 72, 96, 32, panel, border);
             let money_x = if p.sell { 56 } else { 54 };
@@ -2944,30 +2944,6 @@ fn blit_swap_line(fb: &mut FrameBuffer, cell: usize, flip: bool, x: i32, y: i32)
     }
 }
 
-/// One 16x16 scroll arrow at `(x, y)` — the pair the list menus show at their
-/// edge. `anim` is the ROM's anim index (2 up / 3 down); `sign` is the
-/// `frequency` its sine rides (±8 units a frame) and the sprite's `y2` is
-/// `(sin * 2) / 256` (`SpriteCallback_ScrollIndicatorArrow`), i.e. a ±2 px bob.
-fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usize, frame: u32, sign: i32) {
-    let sine = frame.wrapping_mul(8) as u8;
-    let sine = if sign < 0 { sine.wrapping_neg() } else { sine };
-    let bob = crate::battle::sin_scaled(sine, 2) as i32;
-    let art = firered_data::battle_bg::scroll_arrow(anim);
-    for gy in 0..16usize {
-        for gx in 0..16usize {
-            let o = (gy * 16 + gx) * 4;
-            let (r, g, b, a) = (art[o], art[o + 1], art[o + 2], art[o + 3]);
-            if a == 0 {
-                continue;
-            }
-            let (px, py) = (x + gx as i32, y + gy as i32 + bob);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, Rgba::new(r, g, b, a));
-            }
-        }
-    }
-}
-
 /// The Coins Case's own box (`ShowCoinsWindow(coins, x, y)`: the window
 /// template is `(x + 1, y + 1)` 8x3 tiles, so the prize counter's
 /// `showcoinsbox 0, 0` rides at (8,8) and the coin counter's
@@ -2985,6 +2961,135 @@ fn draw_coins_box(fb: &mut FrameBuffer, y: i32, coins: u32) {
         .map(|c| firered_data::font::SmallFont::width(*c) as i32)
         .sum();
     crate::battle::draw_text_small(fb, 71 - width, y + 12, &amount, ink, ink);
+}
+
+/// The BERRY POUCH screen's state (`InitBerryPouch`): the list's cursor and the
+/// arrows' own sine clock.
+pub(crate) struct PouchMenu {
+    pub(crate) cursor: usize,
+    frame: u32,
+    /// The item use's own line ("{MON}'s HP was restored."), up until the next
+    /// press — the party menu's message box, which the use leaves behind before
+    /// `CB2_ReturnToBerryPouchMenu` reopens the pouch.
+    notice: Option<String>,
+}
+
+impl PouchMenu {
+    /// The pocket's berries in the order the pouch lists them: the pocket was
+    /// just sorted by `SortAndCountBerries`' own `SortAndCompactBagPocket`, so
+    /// its slots already stand in item order.
+    fn rows(bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Vec<(String, u8)> {
+        bag.slots
+            .iter()
+            .filter(|(n, _)| {
+                items.get(n).and_then(|d| d.pocket.clone()).as_deref() == Some("BERRY_POUCH")
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Reopening the pouch (`InitBerryPouch(BERRYPOUCH_NA, NULL, 0xFF)`) keeps
+    /// the row it was left on — `SanitizeListMenuSelectionParams` then pulls it
+    /// back inside the list (`selectedRow = r2 - 1`), the CLOSE row included.
+    fn reopen(row: usize, bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Self {
+        let last = Self::rows(bag, items).len();
+        Self { cursor: row.min(last), frame: 0, notice: None }
+    }
+
+    /// The same, with the item use's own line still up.
+    fn reopen_with_notice(
+        row: usize,
+        bag: &firered_data::Bag,
+        items: &firered_data::ItemDb,
+        notice: String,
+    ) -> Self {
+        Self { notice: Some(notice), ..Self::reopen(row, bag, items) }
+    }
+
+    /// Returns false when the player puts the pouch away (B or the CLOSE row).
+    fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
+        self.frame = self.frame.wrapping_add(1);
+        let rows = Self::rows(&game.bag, &game.items);
+        let close = rows.len();
+        // The use's own line waits for a press, like the party menu's message
+        // box did (`DisplayPartyMenuMessage(…, TRUE)` + A).
+        if self.notice.is_some() {
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                self.notice = None;
+            }
+            return true;
+        }
+        if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+            self.cursor -= 1;
+        }
+        if input.is_just_pressed(GbButton::Down) && self.cursor < close {
+            self.cursor += 1;
+        }
+        if input.is_just_pressed(GbButton::B) {
+            return false;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            if self.cursor == close {
+                // The CLOSE row (`Task_BerryPouch_Exit`).
+                return false;
+            }
+            if let Some((name, _)) = rows.get(self.cursor).cloned() {
+                // `Task_BerryPouch_Use`: a berry goes through the field's own
+                // use — `FieldUseFunc_Medicine` → `ItemUseCB_Medicine`, the
+                // party menu picking the member.
+                let item = game.items.get(&name).cloned();
+                if let Some(item) = item {
+                    if crate::bag_use::classify_bag_use(&item)
+                        == crate::bag_use::BagUseKind::OnPokemon
+                    {
+                        // The party menu picks the member (`ItemUseCB_Medicine`
+                        // runs on `gPartyMenu.slotId`).
+                        game.open_party_pick(
+                            crate::battle::PartyPick::BerryUse(name, self.cursor),
+                            "Use on which POKéMON?",
+                        );
+                    } else {
+                        game.use_bag_item_on_mon(&name, 0);
+                    }
+                    // The use takes the screen (the party page or the field).
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer, game: &FireRedGame) {
+        let rows = Self::rows(&game.bag, &game.items);
+        let close = rows.len();
+        let description = match rows.get(self.cursor) {
+            Some((name, _)) => game.items.description(name).unwrap_or("").to_string(),
+            None if self.cursor == close => {
+                "The BERRY POUCH will be\nput away.".to_string()
+            }
+            None => String::new(),
+        };
+        crate::berry_pouch::draw(
+            fb,
+            &crate::berry_pouch::PouchScreen {
+                rows: &rows,
+                cursor: self.cursor,
+                description: &description,
+            },
+            self.frame,
+        );
+        // The use's own line rides the field's notice banner (the ROM prints it
+        // in the party menu's message box just before handing the screen back).
+        if let Some(note) = &self.notice {
+            let panel = Rgba::rgb(0x28, 0x28, 0x38);
+            for y in 0..14 {
+                for x in 0..SCREEN_W {
+                    fb.set_pixel(x as u32, y as u32, panel);
+                }
+            }
+            crate::battle::draw_text(fb, 6, 1, note, Rgba::rgb(0xF8, 0xF8, 0xF8));
+        }
+    }
 }
 
 /// The small font's glyph codes for a string (the port's `SmallFont` has no
@@ -3767,6 +3872,8 @@ pub struct FireRedGame {
     pub prize_menu: Option<PrizeMenu>,
     /// Open Game Corner coin counter, if any (`…_EventScript_CoinsClerk`).
     pub coin_counter: Option<CoinCounter>,
+    /// The BERRY POUCH screen, if it is up (`InitBerryPouch`).
+    pub pouch: Option<PouchMenu>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
@@ -4028,6 +4135,7 @@ impl FireRedGame {
             pc_menu: None,
             prize_menu: None,
             coin_counter: None,
+            pouch: None,
             credits: None,
             double_battle: None,
             tower: None,
@@ -4149,6 +4257,8 @@ impl FireRedGame {
             "pc"
         } else if self.elevator_menu.is_some() {
             "elevator"
+        } else if self.pouch.is_some() {
+            "pouch"
         } else if self.shop.is_some() {
             "shop"
         } else if self.menu.is_some() {
@@ -4251,7 +4361,20 @@ impl FireRedGame {
             v["warp"] = json!({ "kind": kind, "stage": w.stage, "frame": w.frame });
         }
         if let Some(m) = &self.menu {
-            v["menu"] = json!({ "age": m.root_age(), "locked": m.root_locked() });
+            v["menu"] = json!({
+                "age": m.root_age(),
+                "locked": m.root_locked(),
+                // The bag page's own tab and cursor (the harness drives the
+                // BERRY POUCH through it).
+                "pocket": m.bag_pocket,
+                "state": match m.state {
+                    crate::battle::MenuState::Root => "root",
+                    crate::battle::MenuState::Bag => "bag",
+                    crate::battle::MenuState::Party => "party",
+                    crate::battle::MenuState::Summary => "summary",
+                    _ => "other",
+                },
+            });
         }
         if let Some((_, f)) = &self.map_banner {
             v["banner"] = json!({ "frame": f });
@@ -4349,6 +4472,12 @@ impl FireRedGame {
         }
         if let Some(p) = &self.pc_menu {
             obj.insert("pc_page".into(), json!(p.page));
+        }
+        if let Some(pouch) = &self.pouch {
+            obj.insert(
+                "pouch".into(),
+                json!({ "cursor": pouch.cursor, "rows": PouchMenu::rows(&self.bag, &self.items).len() }),
+            );
         }
         if let Some(cc) = &self.coin_counter {
             obj.insert(
@@ -4531,6 +4660,7 @@ impl FireRedGame {
         self.shop = None;
         self.prize_menu = None;
         self.coin_counter = None;
+        self.pouch = None;
         self.warp_anim = None;
         self.encounter_intro = None;
         self.sight_anim = None;
@@ -5020,6 +5150,18 @@ impl FireRedGame {
     }
 
     fn use_bag_item_on(&mut self, index: usize, mon: usize) -> String {
+        // BERRY POUCH (FieldUseFunc_BerryPouch -> `InitBerryPouchFromBag`): the
+        // pouch gets its own screen over the field. It opens with an empty
+        // party too, so this sits ahead of the party check.
+        if let Some((name, _)) = self.bag.slots.get(index) {
+            if name == "BERRY_POUCH" {
+                // `SortAndCountBerries` sorts the pocket before the list is
+                // built (`SortAndCompactBagPocket`: item order).
+                self.bag.sort_pocket(&self.items, "BERRY_POUCH");
+                self.pouch = Some(PouchMenu::reopen(0, &self.bag, &self.items));
+                return String::new();
+            }
+        }
         if self.party.is_empty() {
             return "You have no POKéMON!".into();
         }
@@ -10392,6 +10534,20 @@ impl FireRedGame {
                 let step = if npc.walk_parity { walk_b } else { walk_a };
                 ((dist >= MT as f32 / 2.0).then_some(step).unwrap_or(idle), hflip)
             }
+        }
+    }
+
+    /// The one-line result banner (level-up / learn / evolve, and the item
+    /// use that lands back in the pouch).
+    fn draw_notice(&self, fb: &mut FrameBuffer) {
+        if let Some(note) = &self.notice {
+            let panel = Rgba::rgb(0x28, 0x28, 0x38);
+            for y in 0..14 {
+                for x in 0..SCREEN_W {
+                    fb.set_pixel(x as u32, y as u32, panel);
+                }
+            }
+            crate::battle::draw_text(fb, 6, 1, note, Rgba::rgb(0xF8, 0xF8, 0xF8));
         }
     }
 
@@ -17572,6 +17728,96 @@ mod tests {
         assert_eq!(shop.debug_scroll(4), (0, 5, 0));
     }
 
+    /// The BERRY POUCH key item's field use opens its own screen
+    /// (`FieldUseFunc_BerryPouch` → `InitBerryPouch`): the pouch pocket's
+    /// berries in its own list, a trailing CLOSE row that puts it away, and A
+    /// on a berry routing through the party page (`Task_BerryPouch_Use`).
+    #[test]
+    fn berry_pouch_screen_lists_uses_and_closes() {
+        let mut g = game_on("Route1", 12, 6);
+        g.bag.add("BERRY_POUCH", 1);
+        g.bag.add("ORAN_BERRY", 2);
+        g.bag.add("CHERI_BERRY", 1);
+        g.party[0].hp = 1;
+        g.party[0].status = Some(firered_data::StatusCondition::Paralysis);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A);
+        // KEY ITEMS is the last pocket tab.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Right);
+        }
+        press(&mut g, GbButton::A); // use the BERRY POUCH
+        assert!(g.pouch.is_some(), "the pouch screen opens");
+        assert_eq!(g.pouch.as_ref().unwrap().cursor, 0);
+        assert_eq!(
+            g.bag.slots
+                .iter()
+                .filter(|(n, _)| n.ends_with("_BERRY"))
+                .map(|(n, _)| n.as_str())
+                .collect::<Vec<_>>(),
+            vec!["CHERI_BERRY", "ORAN_BERRY"],
+            "`SortAndCountBerries` sorted the pocket by item id"
+        );
+        assert!(
+            g.menu.is_some(),
+            "the bag it came from stays behind it (the close hands back to it)"
+        );
+        // …and the pouch is what the frame shows: its own background reaches
+        // the screen's corners and its sprite sits at the ROM's own (40, 76).
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let bg = firered_data::berry_pouch::bg();
+        let art = firered_data::berry_pouch::pouch();
+        assert_eq!(&fb.data[0..4], &bg[0..4], "the pouch's background is up");
+        // A point clear of every window (between the list and the description).
+        let gap = (124 * SCREEN_W as usize + 120) * 4;
+        assert_eq!(fb.data[gap..gap + 4], bg[gap..gap + 4]);
+        let centre = ((76 + 32) * SCREEN_W as usize + 40 + 32) * 4;
+        assert_eq!(fb.data[centre..centre + 4], art[((32 * 64) + 32) * 4..][..4]);
+        // A on the first (sorted) berry asks which POKéMON eats it.
+        press(&mut g, GbButton::A);
+        assert!(g.pouch.is_none(), "the pouch steps aside for the party page");
+        let m = g.menu.as_ref().expect("the party page");
+        assert_eq!(
+            m.party_pick,
+            Some(crate::battle::PartyPick::BerryUse("CHERI_BERRY".to_string(), 0))
+        );
+        assert_eq!(m.message, "Use on which POKéMON?");
+        press(&mut g, GbButton::A); // the lead eats it
+        assert_eq!(g.bag.count("CHERI_BERRY"), 0, "one berry eaten");
+        assert_eq!(g.party[0].status, None, "CHERI BERRY lifted the paralysis");
+        // `CB2_ReturnToBerryPouchMenu` puts the player back in the pouch, on
+        // the row the party page was opened from, with the use's own line up.
+        assert!(g.pouch.is_some(), "…and the pouch is back");
+        assert_eq!(g.pouch.as_ref().unwrap().cursor, 0);
+        let m = g.menu.as_ref().expect("the bag page waits behind it");
+        assert_eq!(m.state, crate::battle::MenuState::Bag);
+        assert_eq!(m.party_pick, None);
+        press(&mut g, GbButton::A); // the line waits for a press
+        // Cancel the chooser (B) and the pouch comes back the same way.
+        press(&mut g, GbButton::A); // ORAN BERRY (the row the CHERI one left)
+        assert!(g.pouch.is_none(), "…into the chooser again");
+        press(&mut g, GbButton::B);
+        assert!(g.pouch.is_some(), "B in the chooser returns to the pouch");
+        assert_eq!(g.pouch.as_ref().unwrap().cursor, 0);
+        // …and the pouch's trailing CLOSE row puts it away.
+        press(&mut g, GbButton::Down); // CLOSE (one berry left)
+        press(&mut g, GbButton::A); // CLOSE
+        assert!(g.pouch.is_none(), "CLOSE puts the pouch away");
+        assert!(
+            g.menu.is_some(),
+            "…and the bag it was opened from is back (CB2_BagMenuFromStartMenu)"
+        );
+    }
+
     /// M349: the box-naming keyboard — pre-filled with the current name,
     /// capped at 8 chars, DEL pops, and END/empty confirms nothing.
     #[test]
@@ -23117,6 +23363,13 @@ impl GameLoop for FireRedGame {
             }
             return;
         }
+        // The BERRY POUCH screen takes input while it is up.
+        if self.pouch.is_some() {
+            let mut pouch = self.pouch.take().unwrap();
+            let keep = pouch.update(input, self);
+            self.pouch = if keep { Some(pouch) } else { None };
+            return;
+        }
         if self
             .coin_counter
             .as_ref()
@@ -23252,6 +23505,38 @@ impl GameLoop for FireRedGame {
                                 crate::battle::PartyPick::NameRater => self.rater_picked(mon),
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
+                                }
+                                crate::battle::PartyPick::BerryUse(name, row) => {
+                                    if mon != usize::MAX {
+                                        let msg = self.use_bag_item_on_mon(&name, mon);
+                                        // `CB2_ReturnToBerryPouchMenu` →
+                                        // `InitBerryPouch(BERRYPOUCH_NA, NULL, 0xFF)`:
+                                        // back in the pouch, on the row it was left
+                                        // on, with the use's line still up (and the
+                                        // bag page waiting behind it, where the
+                                        // pouch's own close hands the player).
+                                        self.pouch = Some(PouchMenu::reopen_with_notice(
+                                            row,
+                                            &self.bag,
+                                            &self.items,
+                                            msg,
+                                        ));
+                                    } else {
+                                        // B in the chooser (`Task_HandleChooseMonInput`'s
+                                        // cancel) lands back in the pouch the same way.
+                                        self.pouch = Some(PouchMenu::reopen(
+                                            row,
+                                            &self.bag,
+                                            &self.items,
+                                        ));
+                                    }
+                                    // The party page folds back into the bag.
+                                    if let Some(m) = self.menu.as_mut() {
+                                        m.state = crate::battle::MenuState::Bag;
+                                        m.party_pick = None;
+                                        m.message = String::new();
+                                    }
+                                    None
                                 }
                             }
                         }
@@ -25463,6 +25748,15 @@ impl GameLoop for FireRedGame {
             }
         }
 
+        // The BERRY POUCH's own screen takes the bag's place: opened from the
+        // KEY ITEMS pocket (`FieldUseFunc_BerryPouch` → `InitBerryPouchFromBag`),
+        // it draws over everything and, since the ROM hands the close back to
+        // `CB2_BagMenuFromStartMenu`, stepping aside reveals the bag again.
+        if let Some(pouch) = &self.pouch {
+            pouch.draw(fb, self);
+            return;
+        }
+
         // Start menu: a window over the world (the ROM draws the field
         // first and the menu window on top, so this must not return early).
         if let Some(menu) = &self.menu {
@@ -25499,15 +25793,7 @@ impl GameLoop for FireRedGame {
             return;
         }
         // Growth banner after battles (level-up / learn / evolve).
-        if let Some(note) = &self.notice {
-            let panel = Rgba::rgb(0x28, 0x28, 0x38);
-            for y in 0..14 {
-                for x in 0..SCREEN_W {
-                    fb.set_pixel(x as u32, y as u32, panel);
-                }
-            }
-            crate::battle::draw_text(fb, 6, 1, note, Rgba::rgb(0xF8, 0xF8, 0xF8));
-        }
+        self.draw_notice(fb);
 
         // Safari Zone step counter (right edge while a visit is active).
         if self.safari_active && self.safari_steps > 0 {
