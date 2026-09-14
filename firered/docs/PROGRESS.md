@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M483：MOVE DELETER 的两条 msgbox + 翻页 26px 定位）**：
-418 个里程碑小节、483 轮迭代；本机测试 750 全绿（app 579 + data 171），
+**当前状态（M484：商店改成原作布局 + 道具名数据修正）**：
+419 个里程碑小节、484 轮迭代；本机测试 751 全绿（app 579 + data 172），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8860,3 +8860,22 @@ M477–M481 收完孵化/昵称/道具那条线后回头看 Two Island 的 MOVE 
       商店 / PC 道具柜的图标与说明（M481 遗留）。
 - [] 下一刀：`learn_move.c` 的整屏界面（可同时服务 MOVE MANIAC 与其他回忆入口），或者把
       M481 的图标接进商店/PC 道具柜。
+
+## 里程碑（第四百八十四轮：商店的原作布局 + 道具名数据修正）
+
+1. **数据修正（真 bug）**：`items.json` 原来用 ROM 显示名当键（`PARLYZ HEAL`/`THUNDERSTONE`/
+   `OAK'S PARCEL`…），而引擎全用 decomp 常量名（`PARALYZE_HEAL`/`THUNDER_STONE`…）——
+   20 件道具查表全落空：商店里 ¥0、买下是幽灵名道具、没有回血/治愈/说明/图标。
+   改成常量名 + 新增 `display`（ROM 显示串），效果字段改为从 decomp 表重新推导
+   （顺带修回丢掉的一处 `cures`），`teach` 照 `battle_moves.h` 归一化；
+   `ItemDb::get` 加下划线/大小写无关兜底，屏幕改用 `display_name`。
+2. **商店 buy menu 按原作窗口布局重画**：道具列表 (88,8) 136×96（7 行 14px、价格 FONT_SMALL
+   右对齐）、金钱框 (8,8) 64×24、说明窗 (40,112) 200×48（文本 (40,115)、行距 15px）
+   + `CreateItemMenuIcon` 的图标槽 (8,124)；光标一动就重印说明（原作行为）。
+
+- [x] **751 测试全绿**（app 579 + data 172，新增道具名/显示名/data 一致性用例）；
+      **十六场景全部 pass**、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m484/`（notes + report + 四张截图；`PARLYZ HEAL` 行从 ¥0 → ¥200）。
+- [ ] 未做：PC 道具柜的图标/说明；商店的 BUY/SELL 标签与数量列（原作是 BG 美术）；
+      商店没有 ROM 侧 oracle 帧；`learn_move.c` 的专用整屏界面（M482 遗留）。
+- [] 下一刀：PC 道具柜接图标/说明，或 `learn_move.c` 整屏界面，或给商店补 ROM 侧参考帧。

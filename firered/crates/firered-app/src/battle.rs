@@ -10441,7 +10441,7 @@ impl StartMenu {
                     let cy = 10 + i as i32 * 16;
                     let label = list
                         .get(i)
-                        .map(|(name, _)| name.clone())
+                        .map(|(name, _)| items.display_name(name))
                         .unwrap_or_else(|| "CANCEL".to_string());
                     draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);
                     // Counts go in the small font at column 0x6e of the window.

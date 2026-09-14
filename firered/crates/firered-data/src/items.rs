@@ -19,7 +19,15 @@ const ITEM_ICONS_JSON: &str = include_str!("../../../assets/item_icons.json");
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ItemData {
+    /// The runtime's own item name (the decomp's ITEM_* constant minus the
+    /// prefix): what the bag, the map data and every lookup speaks.
     pub name: String,
+    /// The ROM's own display string (`src/data/items.json`'s `english`), which
+    /// differs from the constant's spelling for twenty items ("PARLYZ HEAL",
+    /// "OAK'S PARCEL", "THUNDERSTONE", "{POKEBLOCK} CASE"): the screens print
+    /// this one (`CopyItemName`).
+    #[serde(default)]
+    pub display: String,
     #[serde(default)]
     pub price: u16,
     /// 0 = unusable, 1 = usable on a party mon, 2 = usable in battle
@@ -63,6 +71,15 @@ pub struct ItemData {
 
 pub struct ItemDb {
     items: Vec<ItemData>,
+}
+
+/// Item names for comparison: upper-case, without underscores or spaces
+/// ("THUNDERSTONE" == "THUNDER_STONE").
+fn normalize_item_name(name: &str) -> String {
+    name.chars()
+        .filter(|c| *c != '_' && *c != ' ' && *c != '\'')
+        .flat_map(|c| c.to_uppercase())
+        .collect()
 }
 
 /// One item's icon picture: 24x24 4bpp tiles (`tiles`, nine 8x8 tiles) and
@@ -110,8 +127,17 @@ impl ItemDb {
         Self { items }
     }
 
+    /// An item by name. The engine's own tables spell a handful of items
+    /// differently from the constants they came from ("THUNDERSTONE" vs
+    /// THUNDER_STONE, the ROM's own "PARLYZ HEAL" vs PARALYZE_HEAL), so the
+    /// lookup falls back to an underscore/case-insensitive comparison
+    /// (docs/regression-m484).
     pub fn get(&self, name: &str) -> Option<&ItemData> {
-        self.items.iter().find(|i| i.name == name)
+        if let Some(hit) = self.items.iter().find(|i| i.name == name) {
+            return Some(hit);
+        }
+        let key = normalize_item_name(name);
+        self.items.iter().find(|i| normalize_item_name(&i.name) == key)
     }
 
     /// Every item row (classification audits iterate the full table).
@@ -127,6 +153,15 @@ impl ItemDb {
             .and_then(|i| i.pocket.as_deref())
             .map(|p| p == "POKE_BALLS")
             .unwrap_or(false)
+    }
+
+    /// The name the screens print (`CopyItemName`): the ROM's own display
+    /// string, or the constant's spelling when the table has none.
+    pub fn display_name(&self, name: &str) -> String {
+        match self.get(name) {
+            Some(i) if !i.display.is_empty() => i.display.clone(),
+            _ => name.replace('_', " "),
+        }
     }
 
     /// The bag message window's line for `name` (`ItemId_GetDescription`).
@@ -337,6 +372,29 @@ mod tests {
         assert_ne!(arrow.tiles, potion.tiles);
         // Every icon we ship is 288 + 64 bytes in the .bin.
         assert!(db.icon("NONE").is_some(), "ITEM_NONE's question mark");
+    }
+
+    /// M484: the table is keyed by the runtime's own (constant-derived) item
+    /// names, and carries the ROM's display string beside it — twenty items
+    /// spelled the two differently, and keying by the display name left their
+    /// price/heal/description/icon lookups empty.
+    #[test]
+    fn item_names_are_the_constants_and_display_is_the_roms() {
+        let db = ItemDb::load();
+        let heal = db.get("PARALYZE_HEAL").expect("the constant's spelling");
+        assert_eq!(heal.price, 200);
+        assert_eq!(heal.cures.as_deref(), Some("PARALYSIS"));
+        assert_eq!(db.display_name("PARALYZE_HEAL"), "PARLYZ HEAL");
+        let stone = db.get("THUNDER_STONE").expect("stone");
+        assert_eq!(stone.price, 2100);
+        assert_eq!(db.display_name("THUNDER_STONE"), "THUNDERSTONE");
+        assert_eq!(db.display_name("OAKS_PARCEL"), "OAK'S PARCEL");
+        // The ordinary case keeps the name.
+        assert_eq!(db.display_name("POTION"), "POTION");
+        // Every item the tables name resolves with a price where it has one.
+        for name in ["POKE_BALL", "POTION", "TINY_MUSHROOM", "KINGS_ROCK", "NEVER_MELT_ICE"] {
+            assert!(db.get(name).is_some(), "{name} resolves");
+        }
     }
 
     #[test]
