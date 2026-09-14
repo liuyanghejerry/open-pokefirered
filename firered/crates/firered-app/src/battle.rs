@@ -9061,6 +9061,8 @@ pub struct StartMenu {
     pub(crate) party_grab: Option<usize>,
     /// Sub-list cursor (MonMenu action list / PartyItem chooser).
     pub(crate) sub_cursor: usize,
+    /// The summary screen's current page (`curPageIndex`): INFO or SKILLS.
+    pub(crate) summary_page: crate::summary::Page,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9229,6 +9231,7 @@ impl StartMenu {
             party_cursor: 0,
             party_grab: None,
             sub_cursor: 0,
+            summary_page: crate::summary::Page::Info,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9648,12 +9651,20 @@ impl StartMenu {
                 }
             }
             MenuState::Summary => {
-                // B leaves for the party page; A would page the summary on
-                // (the other pages are still to build, docs/regression-m453).
+                // B leaves for the party page; LEFT/RIGHT walk the pages
+                // (PSS_PAGE_*, PokeSum_FlipPages). The ROM slides the outgoing
+                // page off in 240-pixel BG hofs steps; this port swaps the
+                // page outright (docs/regression-m454).
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
                     self.state = MenuState::Party;
+                }
+                if input.is_just_pressed(GbButton::Right) {
+                    self.summary_page = crate::summary::Page::Skills;
+                }
+                if input.is_just_pressed(GbButton::Left) {
+                    self.summary_page = crate::summary::Page::Info;
                 }
             }
             MenuState::PartyItem => {
@@ -10393,12 +10404,55 @@ impl StartMenu {
                         .and_then(|m| m.held_item.as_deref())
                         .map(|id| id.replace('_', " "))
                         .unwrap_or_else(|| "NONE".to_string()),
+                    // The SKILLS page's numbers (`BufferMonSkills`): the HP
+                    // pair, the five stats, the EXP total, the points left to
+                    // the next level and the ability line. The mon's EXP sits
+                    // at its level's band start unless something moved it.
+                    hp: mon.map(|m| m.hp).unwrap_or(0),
+                    max_hp: mon.map(|m| m.max_hp).unwrap_or(0),
+                    stats: mon
+                        .map(|m| [m.attack, m.defense, m.sp_atk, m.sp_def, m.speed])
+                        .unwrap_or([0; 5]),
+                    exp: mon.map(|m| m.exp).unwrap_or(0),
+                    exp_to_next: mon
+                        .map(|m| {
+                            let growth = firered_data::Growth::load();
+                            growth
+                                .exp_for_level(&m.species, m.level.saturating_add(1))
+                                .saturating_sub(m.exp)
+                        })
+                        .unwrap_or(0),
+                    exp_in_level: mon
+                        .map(|m| {
+                            let growth = firered_data::Growth::load();
+                            m.exp
+                                .saturating_sub(growth.exp_for_level(&m.species, m.level))
+                        })
+                        .unwrap_or(0),
+                    exp_band: mon
+                        .map(|m| {
+                            let growth = firered_data::Growth::load();
+                            growth
+                                .exp_for_level(&m.species, m.level.saturating_add(1))
+                                .saturating_sub(growth.exp_for_level(&m.species, m.level))
+                        })
+                        .unwrap_or(0),
+                    ability: mon
+                        .and_then(|m| m.ability.clone())
+                        .map(|a| a.replace('_', " "))
+                        .unwrap_or_default(),
+                    ability_desc: mon
+                        .and_then(|m| m.ability.as_deref())
+                        .and_then(firered_data::summary::ability_text)
+                        .unwrap_or("")
+                        .to_string(),
                 };
                 crate::summary::draw(
                     fb,
                     mon.map(|m| m.species.as_str()).unwrap_or(""),
                     mon.map(|m| m.personality).unwrap_or(0),
                     &text,
+                    self.summary_page,
                 );
             }
             MenuState::PartyItem => {

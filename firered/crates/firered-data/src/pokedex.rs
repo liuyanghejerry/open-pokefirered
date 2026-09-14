@@ -273,6 +273,9 @@ pub struct MonMeta {
     pub met_place: Option<String>,
     pub met_level: Option<u8>,
     pub ot_id: Option<u32>,
+    /// The mon's experience (BufferMonSkills' "EXP. POINTS"); None leaves the
+    /// level's own band start (what CreateMon hands a fresh mon).
+    pub exp: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

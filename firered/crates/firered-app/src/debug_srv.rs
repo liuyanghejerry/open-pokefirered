@@ -70,6 +70,10 @@ pub enum GameDebugCommand {
         met_level: Option<u8>,
         #[serde(default)]
         ot_id: Option<u32>,
+        /// The mon's experience (BufferMonSkills' "EXP. POINTS"): defaults to
+        /// the level's own band start.
+        #[serde(default)]
+        exp: Option<u32>,
     },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
@@ -334,12 +338,14 @@ impl FireRedGame {
                 met_place,
                 met_level,
                 ot_id,
+                exp,
             }) => {
                 let meta = firered_data::pokedex::MonMeta {
                     ot_name,
                     met_place,
                     met_level,
                     ot_id,
+                    exp,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),

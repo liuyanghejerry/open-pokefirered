@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M453：宝可梦摘要页 INFO 页 + 第 12 个场景）**：
-388 个里程碑小节、453 轮迭代；本机测试 723 全绿（app 559 + data 164），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十二**场景
-（**十二场景全部 pass**：十个 0px 或 battle_moves 的 4px 与 `summary_info` 的 1px，
-`field_party` 114px、`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
+**当前状态（M454：宝可梦摘要页 SKILLS 页 + 第 13 个场景）**：
+389 个里程碑小节、454 轮迭代；本机测试 723 全绿（app 559 + data 164），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十三**场景
+（**十三场景全部 pass**：十一场景 0/1/2/4px 的零头，`field_party` 114px、
+`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -8169,3 +8169,36 @@ ITEM → CANCEL）、`DisplaySelectionWindow` 的 (19, 19-2n) 10x2n 窗口（▶
       `ot_name`/`met_place`/`met_level`（赠予/收服的 MON_DATA_* 落库）。
 - [] 下一刀：摘要页的**翻页**（BG1/BG2 的 hofs 平移动画 + SKILLS/MOVES 两页），或把
       `ot_name`/`met_place`/`met_level` 接到赠予/收服流程上。
+
+## 里程碑（第四百五十四轮：摘要页 SKILLS 页 + 第 13 个场景）
+
+M453 做完摘要页的 INFO 页之后，本轮把**第二页 SKILLS** 按 `src/pokemon_summary_screen.c`
+补齐，并开第 13 个 oracle 场景 `summary_skills`（ROM 驱动 = INFO 的 + 一次 RIGHT）。
+摘要页从"只能看 INFO"变成"能按 LEFT/RIGHT 在两页之间走"。
+
+- [x] **页面底图**换 `gSummaryScreen_PageSkills_Tilemap`（`page_skills_map.bin`）；页名牌的
+      名字换 "POKéMON SKILLS"；控制条换成 `gText_PokeSum_Controls_Page`
+      ("{DPAD_LEFTRIGHT}PAGE"，右对齐后起点 208)；页进度条用 PSS_PAGE_SKILLS 的另一组
+      图块列（`page_progress_skills.bin`）；
+- [x] **右栏数值**（`PrintSkillsPage`）：HP "22/22"、五项能力、EXP. POINTS、NEXT LV.，
+      按 `GetNumberRightAlign63/27` 右对齐；底部 "EXP. POINTS"/"NEXT LV." 两个标签；
+- [x] **能力行**（`PokeSum_PrintAbilityNameAndDesc`）：名字 + 说明，说明文本新增
+      `ability_text.json`（`gAbilityDescriptionPointers`，78 条）；
+- [x] **两条 bar**（`CreateHpBarObjs`/`CreateExpBarObjs` + Update 们）：HP 条 9 块
+      （两块是 "HP" 标签、六块填充、一块右缘，按 HP 选绿/黄/红三档调色板）、EXP 条 11 块
+      （两块左端 + 八块按**等级段内**经验填充 + 一块右端）；素材改成**索引条**并新增
+      `bar_shades.bin`（三档调色板），修掉了上一版"行主序 vs tile 序"的错位；
+- [x] **翻页输入**：`MenuState::Summary` 带 `summary_page`，LEFT/RIGHT 切页
+      （ROM 的 240px BG hofs 平移动画未做，记档）；
+- [x] 对帧 **1123 → 2px**：抽图改 tile 序（→350）、按 ROM 显示的六项能力值反解出
+      一组 IV `[22,13,14,20,6,22]`（仍满足 RASH/非闪光/公）并把 ROM 那只的 EXP **205**
+      经新加的 `give_pokemon{exp}` 注入（→35）、EXP 条改用等级段内经验（→2）；
+- [x] **723 测试全绿**（app 559 + data 164，另 4 ignored；摘要页的素材测试扩到两张底图、
+      索引条、三档调色板与能力文本）；
+- [x] **十三场景全部 pass**（0/0/0/0/0/4/0/0/0/114/89/1/**2**px）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m454/`（notes + 两页的 ROM/我们/热力对照帧 + 三份 report）。
+- [ ] 未做：翻页动画（BG hofs 平移 + 层优先级调整）；MOVES 页与 `page_moves_info`/`page_egg`
+      两张底图；招式选择/交换/遗忘三种模式；引擎自身流程仍不写 `ot_name`/`met_place`/
+      `met_level`/`exp`（目前由调试通道注入）。
+- [] 下一刀：MOVES 页（4 个招式槽 + PP + 选中招式的威力/命中/描述），或摘要页的翻页动画。
