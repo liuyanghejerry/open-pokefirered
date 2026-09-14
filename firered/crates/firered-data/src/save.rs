@@ -106,6 +106,11 @@ pub struct SaveState {
     /// One-time story flags ("master_ball", "lapras_given", ...).
     #[serde(default)]
     pub story_flags: Vec<String>,
+    /// Script variables (`gSaveBlock1Ptr->vars`, `src/event_data.c:201`): the
+    /// save-block half only — the `VAR_TEMP_*` block and the `gSpecialVars`
+    /// scratch are deliberate non-save state (see `crate::vars`).
+    #[serde(default)]
+    pub vars: Vec<(String, u16)>,
     /// Repel steps remaining (decomp VAR_REPEL_STEP_COUNT; 0 = inactive).
     #[serde(default)]
     pub repel_steps: u32,
@@ -234,6 +239,7 @@ mod tests {
             y: 6,
             facing: FACING_RIGHT,
             party,
+            vars: Vec::new(),
             bag,
             defeated_trainers: vec!["BUG_CATCHER_SAMMY".into()],
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
