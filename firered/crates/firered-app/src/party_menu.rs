@@ -524,77 +524,8 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
 /// inner line, a highlight along the top/left and a shadow along the
 /// bottom/right (measured off the ROM's own frame, docs/regression-m452).
 fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
-    const OUTLINE: [u8; 3] = [41, 49, 49];
-    const HIGHLIGHT: [u8; 3] = [140, 140, 206];
-    const SHADOW: [u8; 3] = [74, 74, 107];
-    const DARK: [u8; 3] = [115, 107, 132];
-    const LIGHT: [u8; 3] = [222, 214, 222];
-    const FILL: [u8; 3] = [255, 255, 255];
-    /// The light ring's diagonal corner pixels (measured off the ROM's frame,
-    /// docs/regression-m462).
-    const MIDDLE: [u8; 3] = [168, 184, 168];
     let (cx, cy, cw, ch) = pm::action_window_rect(menu.items.len());
-    // The ROM's box (measured pixel-by-pixel, docs/regression-m452): a
-    // one-pixel dark outline, a highlight along the top/left and a shadow
-    // along the bottom/right, two dark rings, one light ring, then the white
-    // field — which runs two pixels past the content rect on every side.
-    let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            if (x == x0 || x == x1) && (y == y0 || y == y1) {
-                // The frame's four corners are cut, like the message window's
-                // (measured, docs/regression-m462).
-                continue;
-            }
-            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
-            let c = match d {
-                0 => OUTLINE,
-                1 => {
-                    // The highlight runs along the top and left edges; the cut
-                    // corners' own ring pixels and the two stepped ones are the
-                    // frame art's own (measured pixel by pixel off the ROM,
-                    // docs/regression-m462/463).
-                    let corner = (x == x0 + 1 && y == y0 + 1)
-                        || (x == x1 - 1 && y == y0 + 1)
-                        || (x == x0 + 1 && y == y1 - 1)
-                        || (x == x1 - 1 && y == y1 - 1);
-                    // The two stepped ring pixels ((x1-1, y0+2) at the top and
-                    // (x0+1, y1-2) at the bottom) step into the dark ring —
-                    // both are the frame art's own.
-                    let stepped = (x == x1 - 1 && y == y0 + 2)
-                        || (x == x0 + 1 && y == y1 - 2);
-                    let bottom = y == y1 - 1 && (x == x0 + 1 || x == x1 - 1);
-                    if bottom {
-                        OUTLINE
-                    } else if stepped {
-                        DARK
-                    } else if corner {
-                        SHADOW
-                    } else if x == x0 + 1 || y == y0 + 1 {
-                        HIGHLIGHT
-                    } else {
-                        SHADOW
-                    }
-                }
-                2 | 3 => DARK,
-                4 => {
-                    // The light ring's four corners step one pixel in.
-                    let diagonal = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
-                        || (x == x0 + 5 || x == x1 - 5) && (y == y0 + 4 || y == y1 - 4);
-                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 4 || y == y1 - 4);
-                    if diagonal {
-                        MIDDLE
-                    } else if corner {
-                        DARK
-                    } else {
-                        LIGHT
-                    }
-                }
-                _ => FILL,
-            };
-            put(fb, x, y, c);
-        }
-    }
+    crate::battle::draw_user_window(fb, cx, cy, cw, ch);
     for (i, label) in menu.items.iter().enumerate() {
         let row = cy + i as i32 * 16;
         crate::battle::draw_text_shadow_ls(
@@ -622,18 +553,7 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
 /// AndPalette`: two dark rows, one light row, then the white field, with the
 /// corners cut — measured off the ROM's own frame, docs/regression-m461).
 fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
-    const DARK: [u8; 3] = [99, 115, 123];
-    const LIGHT: [u8; 3] = [206, 214, 214];
-    const FILL: [u8; 3] = [255, 255, 255];
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            if (x == x0 || x == x1) && (y == y0 || y == y1) {
-                continue; // the frame's four rounded corners (docs/regression-m461)
-            }
-            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
-            put(fb, x, y, if d <= 1 { DARK } else if d == 2 { LIGHT } else { FILL });
-        }
-    }
+    crate::battle::draw_std_window(fb, x0, y0, x1, y1);
 }
 
 /// The CANCEL button's art: the 7x2 tilemap `DrawCancelConfirmButtons` sticks

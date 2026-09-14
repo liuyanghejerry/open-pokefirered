@@ -27,16 +27,87 @@ use crate::battle;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 
 /// What the screen shows: the pocket's berries in its own order, the cursor and
-/// the selected row's description.
+/// the selected row's description — plus the A menu (`CreateNormalContextMenu`)
+/// and the toss flow's own windows, when they are up.
 pub struct PouchScreen<'a> {
     /// (item name, quantity) of every berry the pouch holds.
     pub rows: &'a [(String, u8)],
     pub cursor: usize,
     /// The selected berry's description, or the CLOSE row's own line.
     pub description: &'a str,
+    /// The A menu's own row (window 13, `sOptions_UseGiveTossExit`), when it is
+    /// up.
+    pub menu: Option<usize>,
+    /// The line one of the flow's message windows prints, when one is up.
+    pub message: Option<PouchMessage>,
+    /// The toss flow's own `×NNN` strip (window 0), when it is up.
+    pub quantity: Option<u8>,
+    /// The toss flow's YES/NO window (window 3) and its cursor.
+    pub yes_no: Option<bool>,
 }
 
-impl PouchScreen<'_> {
+/// One piece of a message window's line.
+pub enum PouchPiece {
+    /// Plain text in the normal font.
+    Text(String),
+    /// The row's own label: the small font's "No.NN" and the name — the ROM
+    /// copies the *list row* itself into `{STR_VAR_1}`
+    /// (`CopySelectedListMenuItemName`), control codes and all.
+    Label,
+}
+
+/// A message window's own two lines, in pen order.
+pub struct PouchMessage {
+    /// The `sWindowTemplates_Variable` index (6..9 — all std-framed).
+    pub window: usize,
+    pub lines: [Vec<PouchPiece>; 2],
+}
+
+impl PouchMessage {
+    /// A plain line of text.
+    pub fn text(s: &str) -> PouchPiece {
+        PouchPiece::Text(s.to_string())
+    }
+}
+
+/// `sWindowTemplates_Variable`: (x, y, width, height) in pixels for every
+/// window index the screen's flows use.
+const VARIABLE_WINDOWS: [(i32, i32, i32, i32); 14] = [
+    (192, 120, 40, 32),
+    (136, 72, 96, 32),
+    (8, 8, 64, 24),
+    (184, 120, 48, 32),
+    (168, 72, 48, 32),
+    (16, 120, 208, 32),
+    (48, 120, 112, 32),
+    (48, 120, 120, 32),
+    (48, 120, 128, 32),
+    (48, 120, 184, 32),
+    (176, 136, 56, 16),
+    (176, 120, 56, 32),
+    (176, 104, 56, 48),
+    (176, 88, 56, 64),
+];
+
+/// `GetOrCreateVariableWindow`: windows 2 and 6..9 draw the standard frame
+/// (`DrawStdFrameWithCustomTileAndPalette(…, 0x00A, 12)`), every other one the
+/// player's own (`…, 0x001, 14` — frame type 1).
+fn draw_variable_window(fb: &mut FrameBuffer, idx: usize) {
+    let (x, y, w, h) = VARIABLE_WINDOWS[idx];
+    if matches!(idx, 2 | 6 | 7 | 8 | 9) {
+        // The std frame's own six pixels: two dark rings, one light, three fill.
+        battle::draw_std_window(fb, x - 6, y - 6, x + w + 5, y + h + 5);
+    } else {
+        battle::draw_user_window(fb, x, y, w, h);
+    }
+}
+
+impl<'a> PouchScreen<'a> {
+    /// The plain list screen (the module's own tests build it directly).
+    fn plain(rows: &'a [(String, u8)], cursor: usize) -> Self {
+        Self { rows, cursor, description: "", menu: None, message: None, quantity: None, yes_no: None }
+    }
+
     /// `SortAndCountBerries`: `maxShowed = min(numItems + 1, 7)`.
     fn max_showed(&self) -> usize {
         (self.rows.len() + 1).min(7)
@@ -135,6 +206,40 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32) {
     for (i, line) in screen.description.split('\n').take(2).enumerate() {
         battle::draw_text_shadow_ls(fb, 40, 130 + i as i32 * 14, line, INK, SHADOW, 2);
     }
+    // The A menu, the toss flow's own windows and the item messages sit over
+    // the list (BG2, whose priority 0 keeps them in front of everything).
+    if let Some(row) = screen.menu {
+        draw_menu(fb, row);
+    }
+    if let Some(msg) = &screen.message {
+        if let Some((name, _)) = screen.rows.get(screen.cursor) {
+            draw_message(fb, db, msg, name);
+        }
+    }
+    if let Some(qty) = screen.quantity {
+        // `InitTossQuantitySelectUI` + `PrintxQuantityOnWindow(0, qty, 3)`: the
+        // amount in the small font at the window's (4, 10), leading zeros over
+        // three digits.
+        draw_variable_window(fb, 0);
+        let (x, y, ..) = VARIABLE_WINDOWS[0];
+        battle::draw_text_small(fb, x + 4, y + 10, &format!("×{:03}", qty), INK, SHADOW);
+        // `CreateScrollIndicatorArrows_TossQuantity`: a pair centred x 212 at
+        // y 120 / 152 — the art at (204, 112) and (204, 144), both bobbing on
+        // the same clock.
+        battle::draw_scroll_arrow(fb, 204, 112, 2, frame, 1);
+        battle::draw_scroll_arrow(fb, 204, 144, 3, frame, -1);
+    }
+    if let Some(yes) = screen.yes_no {
+        // `sWindowTemplates_Variable[3]`: the toss YES/NO in the user frame.
+        draw_variable_window(fb, 3);
+        let (x, y, ..) = VARIABLE_WINDOWS[3];
+        let labels = ["YES", "NO"];
+        for (i, label) in labels.iter().enumerate() {
+            battle::draw_text_shadow_ls(fb, x + 12, y + 2 + i as i32 * 16, label, INK, SHADOW, 0);
+        }
+        let row = y + 2 + if yes { 0 } else { 16 };
+        battle::draw_text_shadow_ls(fb, x + 1, row, "▶", INK, SHADOW, 0);
+    }
     // The pouch sprite (`CreateBerryPouchSprite` at (40, 76); its 64x64 has
     // index 0 transparent) rides the OAM layer, so it covers the windows.
     let pouch = firered_data::berry_pouch::pouch();
@@ -158,8 +263,21 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32) {
 /// the name in `{FONT_NORMAL}` — every break the printer makes is a pen
 /// advance, so each piece is drawn at the x the previous one ended on.
 fn draw_row(fb: &mut FrameBuffer, db: &firered_data::ItemDb, name: &str, y: i32) {
+    let pen = draw_row_label(fb, db, name, 97, y);
+    let _ = pen;
+}
+
+/// The same label from a given pen position: returns the x it ended on (the
+/// message windows paste the whole row into their own sentences).
+fn draw_row_label(
+    fb: &mut FrameBuffer,
+    db: &firered_data::ItemDb,
+    name: &str,
+    x: i32,
+    y: i32,
+) -> i32 {
     use firered_data::{SmallFont, NO_GLYPH};
-    let mut pen = 97;
+    let mut pen = x;
     battle::draw_glyph_small(fb, pen, y, NO_GLYPH, INK, SHADOW);
     pen += SmallFont::width(NO_GLYPH) as i32 + 1; // {CLEAR 0x01}'s single pixel
     let number = db
@@ -173,7 +291,64 @@ fn draw_row(fb: &mut FrameBuffer, db: &firered_data::ItemDb, name: &str, y: i32)
         .map(|c| SmallFont::width(c) as i32)
         .sum::<i32>();
     pen += SmallFont::width(SmallFont::code_char(' ').unwrap_or(0)) as i32;
-    battle::draw_text_shadow_ls(fb, pen, y, &db.display_name(name), INK, SHADOW, 0);
+    let name = db.display_name(name);
+    battle::draw_text_shadow_ls(fb, pen, y, &name, INK, SHADOW, 0);
+    pen + firered_data::font::LatinFont::expand_codes(&name)
+        .iter()
+        .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+        .sum::<i32>()
+}
+
+/// The A menu's four rows (`sContextMenuActions` through
+/// `sOptions_UseGiveTossExit`), the ▶ at the window's (0, 2) and the labels at
+/// its (8, 2) — sixteen pixels a row (`AddItemMenuActionTextPrinters` +
+/// `Menu_InitCursor`).
+pub(crate) const MENU_ROWS: [&str; 4] = ["USE", "GIVE", "TOSS", "EXIT"];
+
+/// The menu window (`sWindowTemplates_Variable[13]`, the user frame).
+fn draw_menu(fb: &mut FrameBuffer, cursor: usize) {
+    draw_variable_window(fb, 13);
+    let (x, y, ..) = VARIABLE_WINDOWS[13];
+    for (i, label) in MENU_ROWS.iter().enumerate() {
+        let row = y + 2 + i as i32 * 16;
+        battle::draw_text_shadow_ls(fb, x + 8, row, label, INK, SHADOW, 0);
+        if i == cursor {
+            // The cursor is the font's own ▶ at the window's x 0.
+            battle::draw_text_shadow_ls(fb, x, row, "▶", INK, SHADOW, 0);
+        }
+    }
+}
+
+/// One of the flow's message windows with its own lines.
+fn draw_message(fb: &mut FrameBuffer, db: &firered_data::ItemDb, msg: &PouchMessage, name: &str) {
+    draw_variable_window(fb, msg.window);
+    let (x, y, ..) = VARIABLE_WINDOWS[msg.window];
+    // `BerryPouchPrint(…, 0, 2, 1, 2, …)`: the text sits at the window's (0, 2)
+    // on the printer's own letterSpacing 1 and this screen's lineSpacing 2, so
+    // the second line lands 16 px down.
+    for (i, line) in msg.lines.iter().enumerate() {
+        let row = y + 2 + i as i32 * 16;
+        let mut pen = x;
+        for piece in line {
+            match piece {
+                PouchPiece::Text(t) => {
+                    battle::draw_text_shadow_ls(fb, pen, row, t, INK, SHADOW, 1);
+                    pen += text_width(t, 1);
+                }
+                PouchPiece::Label => pen = draw_row_label(fb, db, name, pen, row),
+            }
+        }
+    }
+}
+
+/// A run's own advance in the normal font at `spacing` (`GetStringWidth`).
+fn text_width(s: &str, spacing: i32) -> i32 {
+    let n = firered_data::font::LatinFont::expand_codes(s).len() as i32;
+    firered_data::font::LatinFont::expand_codes(s)
+        .iter()
+        .map(|c| firered_data::font::LatinFont::width(*c) as i32)
+        .sum::<i32>()
+        + spacing * n
 }
 
 #[cfg(test)]
@@ -212,13 +387,13 @@ mod tests {
     #[test]
     fn the_list_window_and_arrows_follow_the_decomp() {
         let many = rows(8);
-        let head = PouchScreen { rows: &many, cursor: 0, description: "" };
+        let head = PouchScreen::plain(&many, 0);
         assert_eq!(head.max_showed(), 7);
         assert_eq!(head.scroll_window(), (0, 7));
-        let scrolled = PouchScreen { rows: &many, cursor: 8, description: "" };
+        let scrolled = PouchScreen::plain(&many, 8);
         assert_eq!(scrolled.scroll_window(), (2, 7));
         let few = rows(3);
-        let short = PouchScreen { rows: &few, cursor: 0, description: "" };
+        let short = PouchScreen::plain(&few, 0);
         assert_eq!(short.max_showed(), 4, "numItems + 1 when under seven");
         assert_eq!(short.scroll_window(), (0, 4));
         // The bottom arrow only shows while the list can still scroll.
@@ -240,7 +415,7 @@ mod tests {
     #[test]
     fn the_windows_fill_and_the_rows_advance_like_the_printer() {
         let many = rows(8);
-        let head = PouchScreen { rows: &many, cursor: 0, description: "" };
+        let head = PouchScreen::plain(&many, 0);
         let mut fb = frame();
         draw(&mut fb, &head, 0);
         let px = |x: usize, y: usize| {
