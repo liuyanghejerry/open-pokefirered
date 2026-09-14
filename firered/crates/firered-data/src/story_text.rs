@@ -22,6 +22,8 @@ pub enum Cond {
     FlagUnset(&'static str),
     /// `VarGet(var) == n` (decomp `goto_if_eq VAR_x, n`).
     VarEq(&'static str, u16),
+    /// `VarGet(var) >= n` (decomp `goto_if_ge VAR_x, n`).
+    VarGe(&'static str, u16),
 }
 
 /// What a condition is evaluated against.
@@ -38,6 +40,7 @@ impl Cond {
             Cond::FlagSet(f) => ctx.story_flags.iter().any(|s| s == f),
             Cond::FlagUnset(f) => !ctx.story_flags.iter().any(|s| s == f),
             Cond::VarEq(v, n) => ctx.vars.get(v) == n,
+            Cond::VarGe(v, n) => ctx.vars.get(v) >= n,
         }
     }
 }
@@ -206,6 +209,78 @@ pub static BRANCHES: &[Branch] = &[
         cond: Cond::VarEq("VAR_FACING", 2),
         label: "PewterCity_Museum_1F_Text_DoYouKnowWhatAmberIs",
         text: "You can't sneak in the back way!\\nNice try, kid, but no.\\pOh, whatever!\\nDo you know what AMBER is?$",
+    },
+    Branch {
+        script: "PalletTown_ProfessorOaksLab_EventScript_RightSign",
+        cond: Cond::VarGe("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6),
+        label: "PalletTown_ProfessorOaksLab_Text_AllMonTypesHaveStrongAndWeakPoints",
+        text: "All POKéMON types have strong and\\nweak points against others.$",
+    },
+    Branch {
+        script: "SilphCo_3F_EventScript_WorkerM",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_3F_Text_YouAndYourMonsSavedUs",
+        text: "{PLAYER}!\\nYou and your POKéMON saved us!$",
+    },
+    Branch {
+        script: "SilphCo_4F_EventScript_WorkerM",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_4F_Text_TeamRocketIsGone",
+        text: "Huh?\\nTEAM ROCKET is gone?$",
+    },
+    Branch {
+        script: "SilphCo_5F_EventScript_WorkerM",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_5F_Text_YoureOurHeroThankYou",
+        text: "TEAM ROCKET took off!\\nYou're our hero! Thank you!$",
+    },
+    Branch {
+        script: "SilphCo_6F_EventScript_WorkerM1",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_6F_Text_WeGotEngaged",
+        text: "We got engaged.\\nHeheh!$",
+    },
+    Branch {
+        script: "SilphCo_6F_EventScript_WorkerM2",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_6F_Text_ComeWorkForSilphWhenYoureOlder",
+        text: "Come work for SILPH when you\\nget older.$",
+    },
+    Branch {
+        script: "SilphCo_6F_EventScript_WorkerM3",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_6F_Text_BetterGetBackToWork",
+        text: "Well, better get back to work.$",
+    },
+    Branch {
+        script: "SilphCo_6F_EventScript_WorkerF1",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_6F_Text_NeedsMeToLookAfterHim",
+        text: "He's so helpless, he needed\\nsomeone like me to look after him.$",
+    },
+    Branch {
+        script: "SilphCo_6F_EventScript_WorkerF2",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_6F_Text_RocketsRanAwayBecauseOfYou",
+        text: "TEAM ROCKET ran away, and it's all\\nbecause of you!$",
+    },
+    Branch {
+        script: "SilphCo_7F_EventScript_WorkerM1",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_7F_Text_CanceledMasterBallProject",
+        text: "We canceled the MASTER BALL\\nproject because of TEAM ROCKET.$",
+    },
+    Branch {
+        script: "SilphCo_7F_EventScript_WorkerF",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_7F_Text_ThankYouSoMuch",
+        text: "Thank you so much!$",
+    },
+    Branch {
+        script: "SilphCo_10F_EventScript_WorkerF",
+        cond: Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1),
+        label: "SilphCo_10F_Text_KeepMeCryingASecret",
+        text: "About me crying…\\nPlease keep it a secret.$",
     },
 ];
 
