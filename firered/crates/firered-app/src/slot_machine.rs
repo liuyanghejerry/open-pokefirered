@@ -1346,6 +1346,11 @@ impl SlotMachine {
                     battle::draw_text_small(fb, x + REEL_W / 2 - 3, y + 4, glyph, TEXT, DIM);
                 }
             }
+            // The reel's own button, drawn down for `BUTTON_PRESS_FRAMES` after
+            // a stop press (`SetReelButtonPressed`, :2492-2505).
+            if self.pressed.map(|(pressed, _)| pressed) == Some(reel) {
+                fill_rect(fb, x + 2, window.1 + 2, REEL_W - 4, 2, FRAME_INK);
+            }
         }
 
         // The five match lines: lit while the wager reaches them
