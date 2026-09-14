@@ -767,14 +767,19 @@ impl PcMenu {
                 // (`AdjustQuantityAccordingToDPadInput`: up/down ±1 with
                 // wrap-around, right +10, left -10).
                 if let Some((name, max, qty)) = self.quantity.clone() {
-                    if input.is_just_pressed(GbButton::Up) {
-                        self.quantity = Some((name, max, if qty + 1 > max { 1 } else { qty + 1 }));
+                    let dir = if input.is_just_pressed(GbButton::Up) {
+                        Some(Direction::Up)
                     } else if input.is_just_pressed(GbButton::Down) {
-                        self.quantity = Some((name, max, if qty <= 1 { max } else { qty - 1 }));
+                        Some(Direction::Down)
                     } else if input.is_just_pressed(GbButton::Right) {
-                        self.quantity = Some((name, max, (qty + 10).min(max)));
+                        Some(Direction::Right)
                     } else if input.is_just_pressed(GbButton::Left) {
-                        self.quantity = Some((name, max, qty.saturating_sub(10).max(1)));
+                        Some(Direction::Left)
+                    } else {
+                        None
+                    };
+                    if let Some(d) = dir {
+                        self.quantity = Some((name, max, adjust_quantity(qty, max, d)));
                     } else if input.is_just_pressed(GbButton::B) {
                         self.quantity = None;
                     } else if input.is_just_pressed(GbButton::A) {
@@ -2050,6 +2055,28 @@ pub(crate) struct ShopMenu {
     /// SELL mode (FRLG mart BUY/SELL): list the bag's sellable items at
     /// half price. Coin shops never sell.
     sell: bool,
+    /// The buy/sell quantity dialogue with its confirm step
+    /// (`Task_BuyHowManyDialogueInit` / `Task_SellMenu`): the item, how many,
+    /// the stack size and whether the "Okay?" prompt is up.
+    prompt: Option<ShopPrompt>,
+    /// A receipt ("Here you are!") is up and swallows the buttons until
+    /// A/B takes the clerk back to the list
+    /// (`Task_ReturnToItemListAfterItemPurchase`).
+    await_ack: bool,
+}
+
+/// One mart quantity dialogue.
+struct ShopPrompt {
+    item: String,
+    qty: u8,
+    max: u8,
+    /// The item's unit price (coins for the Game Corner).
+    price: u32,
+    /// SELL side (the price is the half-value payout).
+    sell: bool,
+    /// The "…Okay?" confirm step is up (YES/NO).
+    confirm: bool,
+    yes: bool,
 }
 
 impl ShopMenu {
@@ -2061,6 +2088,14 @@ impl ShopMenu {
     #[cfg(test)]
     pub fn debug_cursor(&self) -> usize {
         self.cursor
+    }
+
+    #[cfg(test)]
+    /// The live amount dialogue as (item, how many, ceiling, sell side).
+    pub fn debug_prompt(&self) -> Option<(String, u8, u8, bool)> {
+        self.prompt
+            .as_ref()
+            .map(|p| (p.item.clone(), p.qty, p.max, p.sell))
     }
 }
 
@@ -2087,6 +2122,8 @@ impl ShopMenu {
             stock,
             cursor: 0,
             message: "Welcome!".into(),
+            prompt: None,
+            await_ack: false,
             items: firered_data::ItemDb::load(),
             coin: false,
             coin_prices: Vec::new(),
@@ -2110,6 +2147,8 @@ impl ShopMenu {
             stock,
             cursor: 0,
             message: "Welcome! Try the prizes!".into(),
+            prompt: None,
+            await_ack: false,
             items: firered_data::ItemDb::load(),
             coin: true,
             coin_prices: prices,
@@ -2120,6 +2159,81 @@ impl ShopMenu {
 
     /// Returns false when the player leaves (B).
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
+        // The quantity dialogue owns input while it is up
+        // (`Task_BuyHowManyDialogueHandleInput` / `Task_SellMenu`): the D-pad
+        // walks the amount, A steps to the "…Okay?" confirm, which asks
+        // YES/NO with up/down and A.
+        if let Some(mut p) = self.prompt.take() {
+            let dir = if input.is_just_pressed(GbButton::Up) {
+                Some(Direction::Up)
+            } else if input.is_just_pressed(GbButton::Down) {
+                Some(Direction::Down)
+            } else if input.is_just_pressed(GbButton::Left) {
+                Some(Direction::Left)
+            } else if input.is_just_pressed(GbButton::Right) {
+                Some(Direction::Right)
+            } else {
+                None
+            };
+            if !p.confirm {
+                if let Some(d) = dir {
+                    p.qty = adjust_quantity(p.qty, p.max, d);
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    self.message.clear();
+                    return true;
+                }
+                if input.is_just_pressed(GbButton::A) {
+                    p.confirm = true;
+                    p.yes = true;
+                }
+            } else {
+                if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Down) {
+                    p.yes = !p.yes;
+                }
+                if input.is_just_pressed(GbButton::B) || (input.is_just_pressed(GbButton::A) && !p.yes)
+                {
+                    p.confirm = false;
+                } else if input.is_just_pressed(GbButton::A) {
+                    // Answered YES: the goods and the money move
+                    // (`Task_SellItem_Yes` / `BuyMenuTryMakePurchase` +
+                    // `BuyMenuSubtractMoney`).
+                    let total = p.price * p.qty as u32;
+                    if p.sell {
+                        for _ in 0..p.qty {
+                            game.bag.take(&p.item);
+                        }
+                        // The seller's price already is the half-value payout
+                        // (`ItemId_GetPrice(...) / 2 * quantity`).
+                        game.money += total;
+                        self.message = format!(
+                            // "Turned over the {ITEM}(s)\nworth ¥{N}."
+                            "Turned over the {}(s)\nworth ¥{}.",
+                            self.items.display_name(&p.item),
+                            total
+                        );
+                    } else {
+                        game.money -= total;
+                        game.bag.add(&p.item, p.qty);
+                        self.message = "Here you are!\nThank you!".into();
+                    }
+                    // The receipt sits until A/B takes the clerk back to the
+                    // list (`Task_ReturnToItemListAfterItemPurchase`).
+                    self.await_ack = true;
+                    self.prompt = None;
+                    return true;
+                }
+            }
+            self.prompt = Some(p);
+            return true;
+        }
+        if self.await_ack {
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                self.await_ack = false;
+                self.message.clear();
+            }
+            return true;
+        }
         // BUY <-> SELL (marts only; prize rooms never take goods back).
         if !self.coin
             && (input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right))
@@ -2155,19 +2269,26 @@ impl ShopMenu {
         }
         if input.is_just_pressed(GbButton::A) {
             if self.sell {
+                // "{ITEM}?\nHow many would you like to sell?" with the quantity
+                // box (`Task_SellMenu`).
                 if sell_list.is_empty() {
                     self.message = "Nothing to sell!".into();
-                } else if let Some((name, _)) = sell_list.get(self.cursor) {
-                    let name = name.clone();
+                } else if let Some((name, count)) = sell_list.get(self.cursor).cloned() {
                     let price: u32 = self
                         .items
-                        .get(&name)
+                        .get(name)
                         .map(|d| (d.price as u32) / 2)
                         .unwrap_or(0);
-                    if game.bag.take(&name) {
-                        game.money += price;
-                        self.message = format!("Sold {} for ¥{}!", name, price);
-                    }
+                    self.prompt = Some(ShopPrompt {
+                        item: name.to_string(),
+                        qty: 1,
+                        // The sale amount never runs past 99 (`Task_ItemContext_Sell`).
+                        max: (*count).min(99),
+                        price,
+                        sell: true,
+                        confirm: false,
+                        yes: true,
+                    });
                 }
                 return true;
             }
@@ -2178,23 +2299,42 @@ impl ShopMenu {
                 } else {
                     self.items.get(&name).map(|d| d.price as u32).unwrap_or(0)
                 };
-                let (coins, money) = (game.coins, game.money);
-                if (self.coin && coins >= price) || (!self.coin && money >= price) {
-                    if self.coin {
+                // The Game Corner's prize counter never asks an amount: its
+                // clerk takes a multichoice row and then one YES/NO
+                // (`CeladonCity_GameCorner_PrizeRoom_EventScript_ConfirmPrizeMon`).
+                if self.coin {
+                    if game.coins >= price {
                         game.coins -= price;
+                        game.bag.add(&name, 1);
+                        self.message = format!("Got {}!", self.items.display_name(&name));
                     } else {
-                        game.money -= price;
+                        self.message = "Not enough coins!".into();
                     }
-                    game.bag.add(&name, 1);
-                    self.message =
-                        format!("Bought {}!", self.items.display_name(&name));
-                } else {
-                    self.message = if self.coin {
-                        "Not enough coins!".into()
-                    } else {
-                        "Not enough money!".into()
-                    };
+                    return true;
                 }
+                // "{ITEM}? Certainly.\nHow many would you like?" — the item's
+                // own price gates it first (`Task_BuyMenu`), and the ceiling is
+                // what the purse affords (`maxQuantity = money / price`, 99 max).
+                if price > game.money {
+                    self.message = "You don't have enough money.".into();
+                    self.await_ack = true;
+                    return true;
+                }
+                let max = if price == 0 {
+                    99
+                } else {
+                    (game.money / price).min(99).max(1)
+                } as u8;
+                self.prompt = Some(ShopPrompt {
+                    item: name,
+                    qty: 1,
+                    max,
+                    price,
+                    sell: false,
+                    confirm: false,
+                    yes: true,
+                });
+                return true;
             } else if let Some((species, price)) = self
                 .mons
                 .get(self.cursor - self.stock.len())
@@ -2287,13 +2427,101 @@ impl ShopMenu {
             let price_str = format!("¥{:>4}", price);
             crate::battle::draw_text_small(fb, 193, y, &price_str, ink, ink);
         }
-        // Description window (window 5) — or the flow's own message when it
-        // has something to say (`BuyMenuDisplayMessage`'s row).
-        crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
-        if !self.message.is_empty() {
-            crate::battle::draw_text(fb, 46, 120, &self.message.to_uppercase(), ink);
+        // The flow's own line takes the screen while it is up
+        // (`BuyMenuDisplayMessage`): the ROM clears the description window's
+        // tilemap first (`Task_BuyMenu`'s `ClearWindowTilemap(5)`) and brings it
+        // back when the item list takes over again, so the description window
+        // is simply absent behind the dialogue.
+        let dialog = match self.prompt.as_ref() {
+            // "{ITEM}?\nHow many would you like to sell?" (`Task_SellMenu`).
+            Some(p) if !p.confirm && p.sell => format!(
+                "{}?\nHow many would you like to sell?",
+                self.items.display_name(&p.item)
+            ),
+            // "{ITEM}? Certainly.\nHow many would you like?" (`Task_BuyMenu`).
+            Some(p) if !p.confirm => format!(
+                "{}? Certainly.\nHow many would you like?",
+                self.items.display_name(&p.item)
+            ),
+            // "I can pay ¥{N}.\nWould that be okay?" (`Task_PrintSaleConfirmationText`).
+            Some(p) if p.sell => format!(
+                "I can pay ¥{}.\nWould that be okay?",
+                p.price * p.qty as u32
+            ),
+            // "{ITEM}, and you want {N}.\nThat will be ¥{T}. Okay?"
+            // (`Task_BuyHowManyDialogueHandleInput`).
+            Some(p) => format!(
+                "{}, and you want {}.\nThat will be ¥{}. Okay?",
+                self.items.display_name(&p.item),
+                p.qty,
+                p.price * p.qty as u32
+            ),
+            None => self.message.clone(),
+        };
+        if let Some(p) = self.prompt.as_ref().filter(|p| !p.confirm) {
+            // The buying clerk's two boxes (`Task_BuyHowManyDialogueInit`):
+            // the thin-bordered "IN BAG: n" strip at window 1 ((1,11) 13x2 =
+            // (8,88) 104x16) and the amount's own box at window 3 ((17,9) 12x4
+            // = (136,72) 96x32) — the money the lot costs at its (0x36,0xA) and
+            // `×nn` in the small font at its (2,0xA). The seller's box is the
+            // bag menu's own window 0 at the same slot, printing the money the
+            // lot fetches at (0x38,0xA) and `×nn` at (4,0xA)
+            // (`Task_InitSaleQuantitySelectInterface`).
+            let total = p.price * p.qty as u32;
+            if !p.sell {
+                crate::battle::draw_panel(fb, 8, 88, 104, 16, panel, border);
+                crate::battle::draw_text(fb, 8, 90, "IN BAG:", ink);
+                // "IN BAG:{FONT_SMALL} {STR_VAR_1}" on the field printer's own
+                // 1-px letter spacing, the amount right-aligned over three
+                // digits (`STR_CONV_MODE_RIGHT_ALIGN`, so small stacks lead
+                // with blanks).
+                let mut pen = 8;
+                for code in firered_data::font::LatinFont::expand_codes("IN BAG:") {
+                    pen += firered_data::font::LatinFont::width(code) as i32 + 1;
+                }
+                pen += firered_data::font::SmallFont::width(0) as i32;
+                crate::battle::draw_text_small(
+                    fb,
+                    pen,
+                    90,
+                    &format!("{:>3}", bag.count(&p.item)),
+                    ink,
+                    ink,
+                );
+            }
+            crate::battle::draw_panel(fb, 136, 72, 96, 32, panel, border);
+            let money_x = if p.sell { 56 } else { 54 };
+            crate::battle::draw_text(fb, 136 + money_x, 82, &format!("¥{}", total), ink);
+            let qty_x = if p.sell { 4 } else { 2 };
+            crate::battle::draw_text_small(
+                fb,
+                136 + qty_x,
+                82,
+                &format!("×{:02}", p.qty),
+                ink,
+                ink,
+            );
+        }
+        if !dialog.is_empty() {
+            // The message window sits on top of the description window
+            // (`DisplayMessageAndContinueTask` draws its own frame): two 14-px
+            // lines at the box's left margin.
+            crate::battle::draw_panel(fb, 16, 120, 208, 32, panel, border);
+            for (i, line) in dialog.split('\n').take(2).enumerate() {
+                crate::battle::draw_text(fb, 20, 122 + i as i32 * 14, line, ink);
+            }
+            // The YES/NO row rides its own window ((21,9) 6x4 = (168,72) 48x32,
+            // `sShopBuyMenuYesNoWindowTemplate` / `sWindowTemplates[4]`).
+            let prompt_confirm = self.prompt.as_ref().is_some_and(|p| p.confirm);
+            if prompt_confirm {
+                let cursor = usize::from(!self.prompt.as_ref().is_some_and(|p| p.yes));
+                draw_yes_no_window(fb, &["YES", "NO"], cursor);
+            }
             return;
         }
+        // Description window (window 5): its text at the window's (0,3) on
+        // 15-px lines, with the item's own icon to the left.
+        crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
         let highlighted = list.get(self.cursor).map(|(n, _)| n.clone());
         let desc = highlighted
             .as_deref()
@@ -2325,6 +2553,23 @@ fn opposite(d: Direction) -> Direction {
         Direction::Up => Direction::Down,
         Direction::Left => Direction::Right,
         Direction::Right => Direction::Left,
+    }
+}
+
+/// `AdjustQuantityAccordingToDPadInput` (src/menu_helpers.c:169): up +1
+/// (wrapping to 1 past the cap), down -1 (wrapping to the cap at 0), right
+/// +10 and left -10 clamped into [1, max].
+fn adjust_quantity(qty: u8, max: u8, dir: Direction) -> u8 {
+    match dir {
+        Direction::Up => {
+            let v = qty + 1;
+            if v > max { 1 } else { v }
+        }
+        Direction::Down => {
+            if qty <= 1 { max } else { qty - 1 }
+        }
+        Direction::Right => (qty + 10).min(max),
+        Direction::Left => qty.saturating_sub(10).max(1),
     }
 }
 
@@ -3304,6 +3549,16 @@ impl FireRedGame {
                     "message": s.message,
                     "coin": s.coin,
                     "sell": s.sell,
+                    // The live amount dialogue, if any: item, how many, the
+                    // ceiling, and whether the "…Okay?" row is up.
+                    "prompt": s.prompt.as_ref().map(|p| json!({
+                        "item": p.item,
+                        "qty": p.qty,
+                        "max": p.max,
+                        "confirm": p.confirm,
+                        "yes": p.yes,
+                    })),
+                    "await_ack": s.await_ack,
                 }),
             );
         }
@@ -11516,25 +11771,43 @@ mod tests {
         assert_eq!(save.money, g.money);
     }
 
-    /// Mart: clerk opens the shop; buying deducts money and adds the item;
-    /// insufficient funds are rejected; B closes.
+    /// Mart: clerk opens the shop; buying asks how many
+    /// (`Task_BuyHowManyDialogueInit`) and then confirms ("…Okay?" YES/NO)
+    /// before the money and the goods move; insufficient funds are rejected;
+    /// the receipt waits for A/B; B closes.
     #[test]
     fn mart_buying_works() {
         let mut g = game_on("CeruleanCity_Mart", 2, 4);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert!(g.shop.is_some(), "shop opens on the clerk");
-        // Cursor starts on POKE_BALL (200). Buy one: 3000 -> 2800.
+        // Cursor starts on POKE_BALL (200). A asks how many: the offered
+        // amount is 1 and the purse caps the rest (3000 / 200 = 15).
         let money_before = g.money;
+        press(&mut g, GbButton::A);
+        let prompt = g.shop.as_ref().unwrap().debug_prompt();
+        assert!(prompt.is_some(), "the how-many dialogue is up");
+        // A takes the amount, the YES on the "…Okay?" row buys it.
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::A);
         assert_eq!(g.money, money_before - 200, "POKE_BALL costs 200");
         assert_eq!(g.bag.count("POKE_BALL"), 6, "starter bag had 5");
-        // Move cursor down to SUPER_POTION? cursor 1; not tested — spend it all
-        // and try an expensive buy: drain money, then attempted purchase fails.
+        let msg = g.shop.as_ref().unwrap().message.clone();
+        assert_eq!(msg, "Here you are!\nThank you!");
+        // The receipt holds the screen until A/B (`Task_ReturnToItemList…`).
+        press(&mut g, GbButton::B);
+        assert_eq!(g.shop.as_ref().unwrap().message, "", "receipt dismissed");
+        // Drain the purse: an unaffordable item never reaches the dialogue.
         g.money = 100;
         press(&mut g, GbButton::A); // POKE_BALL 200 > 100: rejected
         assert_eq!(g.money, 100, "no purchase without funds");
         assert_eq!(g.bag.count("POKE_BALL"), 6);
+        assert!(g.shop.as_ref().unwrap().debug_prompt().is_none());
+        assert_eq!(
+            g.shop.as_ref().unwrap().message,
+            "You don't have enough money."
+        );
+        press(&mut g, GbButton::A); // acknowledge the clerk's line
         // B closes the shop.
         press(&mut g, GbButton::B);
         assert!(g.shop.is_none(), "B closes the shop");
@@ -11552,9 +11825,20 @@ mod tests {
         // no — but the bag lacks it; slot checks below).
         let sellable = ShopMenu::sellable(&g.bag, &firered_data::ItemDb::load());
         assert!(sellable.iter().any(|(n, _)| n == "POTION"));
-        // Toggle into SELL and sell one POTION: 300/2 = 150.
+        // Toggle into SELL and sell one POTION: 300/2 = 150. A opens the
+        // "How many would you like to sell?" dialogue, the second A takes the
+        // amount and the third answers YES to "I can pay ¥150."
         let money_before = g.money;
         press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        let (item, qty, max, sell) = g.shop.as_ref().unwrap().debug_prompt().unwrap();
+        assert_eq!((item.as_str(), qty, max, sell), ("POTION", 1, 3, true));
+        press(&mut g, GbButton::Up); // ceiling is the stack (3), +1 wraps to 1..3
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 2);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.money, money_before, "the amount step asks before it pays");
+        assert_eq!(g.bag.count("POTION"), 3, "nothing sold yet");
         press(&mut g, GbButton::A);
         assert_eq!(g.money, money_before + 150, "half price paid");
         assert_eq!(g.bag.count("POTION"), 2, "one sold");
@@ -11563,7 +11847,9 @@ mod tests {
             .as_ref()
             .map(|s| s.message.clone())
             .unwrap_or_default();
-        assert!(msg.contains("POTION"), "{msg}");
+        assert_eq!(msg, "Turned over the POTION(s)\nworth ¥150.");
+        press(&mut g, GbButton::A); // the receipt waits for A/B
+        assert_eq!(g.shop.as_ref().unwrap().message, "");
         // KEY ITEMS are never sellable.
         g.bag.add("MACH_BIKE", 1);
         g.bag.add("HM01", 1);
@@ -11572,10 +11858,67 @@ mod tests {
             !sellable2.iter().any(|(n, _)| n == "MACH_BIKE" || n == "HM01"),
             "key items and HM01 not sellable"
         );
-        // Toggle back to BUY with the same key.
+        // Toggle back to BUY with the same key: the POKE_BALL buy asks its own
+        // amount and takes the "…Okay?" YES.
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("POKE_BALL"), 6, "buy still works");
+    }
+
+    /// The amount dialogue's own rules: `AdjustQuantityAccordingToDPadInput`
+    /// (up +1, past the ceiling back to 1; down −1, below 1 to the ceiling;
+    /// right +10 clamped; left −10 clamped at 1), the ceiling the purse
+    /// affords (`maxQuantity = money / price`, never past 99), B backs out to
+    /// the list, NO walks back from the confirm row, and a confirmed amount
+    /// moves that many goods and their money.
+    #[test]
+    fn mart_quantity_dialogue_rules() {
+        let mut g = game_on("CeruleanCity_Mart", 2, 4);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        // POKE_BALL 200 with ¥3000 in the purse: 3000 / 200 = 15.
+        press(&mut g, GbButton::A);
+        let (item, qty, max, sell) = g.shop.as_ref().unwrap().debug_prompt().unwrap();
+        assert_eq!((item.as_str(), qty, max, sell), ("POKE_BALL", 1, 15, false));
+        press(&mut g, GbButton::Down); // 1 − 1 → the ceiling
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 15);
+        press(&mut g, GbButton::Up); // past the ceiling → 1
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 1);
+        press(&mut g, GbButton::Right); // +10
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 11);
+        press(&mut g, GbButton::Left); // −10
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 1);
+        press(&mut g, GbButton::Left); // clamped at 1
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().1, 1);
+        // B backs out with nothing bought.
+        press(&mut g, GbButton::B);
+        assert!(g.shop.as_ref().unwrap().debug_prompt().is_none());
+        assert_eq!(g.bag.count("POKE_BALL"), 5);
+        // A thinner purse lowers the ceiling (800 / 200 = 4), and the 99 cap
+        // holds a fat one down.
+        g.money = 800;
+        press(&mut g, GbButton::A);
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().2, 4);
+        press(&mut g, GbButton::B);
+        g.money = 100_000;
+        press(&mut g, GbButton::A);
+        assert_eq!(g.shop.as_ref().unwrap().debug_prompt().unwrap().2, 99);
+        // NO on the confirm row walks back to the amount, YES then buys the
+        // amount on offer.
+        press(&mut g, GbButton::A); // → confirm
+        press(&mut g, GbButton::Up); // flip to NO
+        press(&mut g, GbButton::A);
+        assert!(g.shop.as_ref().unwrap().debug_prompt().is_some());
+        press(&mut g, GbButton::Up); // 3 × 200
+        press(&mut g, GbButton::Up);
+        let money_before = g.money;
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.money, money_before - 600, "three at 200");
+        assert_eq!(g.bag.count("POKE_BALL"), 8);
+        assert_eq!(g.shop.as_ref().unwrap().message, "Here you are!\nThank you!");
     }
 
     /// Mart warp chain: city door in, exit back out.
@@ -11608,13 +11951,23 @@ mod tests {
             Some("ULTRA_BALL"),
             "tower stock list"
         );
-        // Stock is the tower list (first slot ULTRA_BALL 1200).
+        // Stock is the tower list (first slot ULTRA_BALL 1200). Buying takes
+        // the amount dialogue and its YES ([A] [A] [A]), and each receipt has
+        // to be dismissed before the list takes input again.
         assert_eq!(g.shop.as_ref().unwrap().debug_cursor(), 0, "cursor starts at 0");
         press(&mut g, GbButton::A);
+        let (item, qty, max, sell) = g.shop.as_ref().unwrap().debug_prompt().unwrap();
+        assert_eq!((item.as_str(), qty, max, sell), ("ULTRA_BALL", 1, 2, false));
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
         assert_eq!(g.money, money_before - 1200, "ULTRA costs 1200");
+        press(&mut g, GbButton::A); // dismiss "Here you are!"
         press(&mut g, GbButton::Down); // GREAT_BALL at cursor 1
         press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
         assert_eq!(g.money, money_before - 1200 - 600, "two buys");
+        press(&mut g, GbButton::A);
         press(&mut g, GbButton::B);
         assert!(g.shop.is_none());
         let mut g2 = game_on("TrainerTower_Lobby", 11, 8);

@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M488：PC 道具柜的数量询问窗口）**：
-423 个里程碑小节、488 轮迭代；本机测试 752 全绿（app 579 + data 173），
+**当前状态（M489：商店的买/卖数量询问窗）**：
+424 个里程碑小节、489 轮迭代；本机测试 753 全绿（app 580 + data 173），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8970,3 +8970,43 @@ M487 的两条流程整栈搬运，这轮补上原作的询问窗（`src/item_pc
 - [ ] 未做：询问窗的滚动箭头与按住方向的重复加速；商店买/卖复用同一询问窗；
       该页面没有 ROM 侧 oracle 帧；bag 行首图标未核。
 - [] 下一刀：商店买/卖接数量询问窗，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
+- [] 下一刀：商店买/卖接数量询问窗，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
+
+## 里程碑（第四百八十九轮：商店的买/卖数量询问窗）
+
+M488 在 PC 道具柜上做了原作的询问窗，这轮把同一条流程接到商店
+（`src/shop.c` 的 `Task_BuyMenu` / `Task_BuyHowManyDialogueInit`，卖侧走
+`src/item_menu.c` 的 `Task_SellMenu` / `Task_SelectQuantityToSell`）：
+
+1. **买**：A 选中道具 → 钱不够只印 "You don't have enough money."；够则
+   "{ITEM}? Certainly.\nHow many would you like?" + **两个窗口**：细边框的
+   "IN BAG:{小字} {数量}"（(8,88) 104×16）与总量框（(136,72) 96×32 里
+   `¥总额` 于窗口 (0x36,0xA)、`×nn` 小字于 (2,0xA)）；
+2. **卖**："{ITEM}?\nHow many would you like to sell?" + 同一格的
+   `×nn` / `¥这一把能卖的钱`（背包窗口 0 的 (4,0xA)/(0x38,0xA)）；
+3. **上限**：买侧 `maxQuantity = money / price` 且**封顶 99**；卖侧是栈大小、同样封顶 99；
+4. **A → "…Okay?" 的 YES/NO**（(168,72) 48×32）：买侧
+   "{ITEM}, and you want {N}.\nThat will be ¥{T}. Okay?"、卖侧
+   "I can pay ¥{N}.\nWould that be okay?"；NO 退回数量步；
+5. **YES 成交**：买印 "Here you are!\nThank you!"、卖印
+   "Turned over the {ITEM}(s)\nworth ¥{N}."（单价先除 2 再乘数量）；
+   **收据要 A/B 才放回列表**（`Task_ReturnToItemListAfterItemPurchase` /
+   `Task_WaitPressAB_AfterSell`）；
+6. **键位**照 `AdjustQuantityAccordingToDPadInput`（上 +1 超上限回 1、下 −1 回上限、
+   右 +10 夹、左 −10 夹 1）；`adjust_quantity` 提成自由函数，PC 柜那条窗口改用它；
+7. **Game Corner 兑奖台不接询问窗**——原作那里是多选一 + 一次 `MSGBOX_YESNO`
+   （`…_EventScript_ConfirmPrizeMon`），金币屋保持原样；
+8. 绘制：对话期间说明窗**不画**（原作 `ClearWindowTilemap(5)`），对话走消息窗
+   (16,120) 208×32 两行 14px。
+
+- [x] **753 测试全绿**（新增 `mart_quantity_dialogue_rules`：四条方向键规则、
+      上限随钱变、99 封顶、B 退出、NO 退回、YES 按数量成交；`mart_buying_works` /
+      `mart_selling_works` / `trainer_tower_lobby_mart_and_receptionist` 改到新交互）；
+      **十六场景全部 pass**、校准 3/3；内容回归 11/11（商店那条全程改走真实按键 +
+      断言 `prompt`/`await_ack`）；playthrough m01–m05；
+- [x] 证据 `docs/regression-m489/`（notes + report + 十二张截图：列表 / 询问窗 /
+      上限 / +10 / Okay 的 YES 与 NO / 收据 / 卖侧四态）。
+- [ ] 未做：金币屋的多选兑奖流程；背包 99 上限（"no more room" 分支本端口走不到）；
+      商店进入时的 "Welcome!" 仍是本端口自己的文案；商店的 BUY/SELL 标签、
+      滚动箭头、按住方向的重复加速；该页面没有 ROM 侧 oracle 帧；bag 行首图标未核。
+- [] 下一刀：bag 列表行首图标，或金币屋的多选兑奖流程，或给商店/PC 补 ROM 侧参考帧。
