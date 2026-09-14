@@ -16,7 +16,7 @@
 | 地图/世界结构 | **100%** | 425 图全嵌入，warp/object/bg/coord 事件数量与内容全对 |
 | 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
 | 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
-| 双打 | **~45% → ~55%**（M515 第一刀） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；仍剩状态类招式约 104 招空转、特性只有 3 个、无战斗画面 |
+| 双打 | **~45% → ~55% → ~65%**（M515 第一刀 + M516 状态招） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **48/138**（占训练家状态招槽 27% → 12%）；特性只有 3 个、无战斗画面 |
 | AI | **~75%**（估算，依据见 §3.3） | 分数模型已是原作的"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 个判据、CV 38/90 个入口（有 CV 入口的非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链；道具 AI 与 CV 余项仍简化 |
 | 剧情脚本 | **~30%**（主线关键场景 ~85%） | 无字节码解释器，全手写；67 个脚本标签 vs 资产 1611 个 |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
@@ -131,9 +131,17 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - Hidden Power 固定 60；Spikes 不判飞行/浮游；`wonder_guard_blocks` 连 0 威力变化招也挡（原作 `&& power` 门槛）。
 - ✅ **PROTECT/ENDURE 连开衰减已修（M376）**：`sProtectSuccessRates`（100/50/25/12.5%）+ 非保护招重置计数 + 回合最后行动者必失败；**全招式 PP 耗尽转 STRUGGLE**（`AreAllMovesUnusable`）也已补（原先卡在 "No PP left"）。
 
-### 3.2 双打（~45% → **~55%**，M515 第一刀）
+### 3.2 双打（~45% → **~55%**（M515 第一刀）→ **~65%**（M516 状态招））
 
-- **状态类招式约 104/355 在双打中不产生任何效果**（按双打分派表 + 名称表统计）：PROTECT/DETECT、替身、寄生种子、光墙/反射盾、鬼火、四个天气招、催眠/剧毒等。**这是双打剩下的最大一块**。
+- **状态类招式空转：68/138 → 48/138（M516 已量到 12%）**。口径：`power == 0` 的 138 个状态招，逐招判定双打引擎是否认它（招式名/效果名、`EFFECT_<STAT>_UP|DOWN` 家族、或 `move_effect()` 映射出的 `MoveEffect` 变体被 match）；训练家显式招式槽里的状态招从 161/580 空转降到 **75/580**。
+- ✅ **状态招第一批已接（M516）**（逐条 decomp 行号与测试映射见 `regression-m516/notes.md`）：
+  - **PROTECT / DETECT / ENDURE**（`Cmd_setprotectlike`，`battle_script_commands.c:6220-6253`）：连开递减 100/50/25/12.5%（`:701`）、本回合末位行动者必失败（`:6228`）、回合末清；**护盾只护自己**——SURF/EARTHQUAKE 横扫照样打到没开盾的那只（`Cmd_attackcanceler`，`:896-905`）。
+  - **REFLECT / LIGHT_SCREEN**（`Cmd_setreflect` `:6415-6433`、`Cmd_setlightscreen` `:7084-7101`）：整侧 5 回合、重复失败、双打播报团队版；伤害档是 **双打 `2 * (damage / 3)`**（`pokemon.c:2543-2548`/`2594-2599`，条件同样是守方还有两只），**会心不吃**。
+  - **SAFEGUARD / MIST**（`:8266-8283`、`:7367-7383`）：整侧 5 回合，前者挡全部异常（`jumpifsideaffecting … SIDE_STATUS_SAFEGUARD`），后者挡能力下降（`Cmd_statbuffchange` 的 mistTimer 门，`:6680-6690`）——双打里盟友一起受益。
+  - **HEAL_BELL / AROMATHERAPY**（`Cmd_healpartystatus`，`:7995-8100`）：双打比单打多治一个在场者 + 全体后备。
+  - **SUBSTITUTE**（`Cmd_setsubstitute` `:7442-7467` + `Cmd_datahpupdate` `:1715-1785`）：1/4 HP 买娃娃，**整击都记在它身上**（不会溢出到本体），异常与能力下降也被它挡下。
+  - **异常族改为按效果分派**（之前是按招式名的白名单）：SING / LOVELY_KISS / GRASS_WHISTLE / GLARE / WILL_O_WISP / POISON_GAS / SPORE / CONFUSE_RAY / SUPERSONIC / SWEET_KISS / TEETER_DANCE 全部接上，并补上**状态招自己的命中判定**（逐目标重掷，SING 55%、鬼火 75%）、按目标类别决定打击范围（`FOES_AND_ALLY` 走全场横扫）、以及 `status_immune` + 粉末/电系属性行的免疫表。
+  - 搭车：**效果 id 自强化**（DEFENSE_CURL / COSMIC_POWER / FOCUS_ENERGY）、**HAZE**（全场能力等级清零）、**SOFT_BOILED / MILK_DRINK**（HealHalf）。
 - ✅ **命名不匹配已修（M372）**：`parse_stat_effect` → `parse_stat_effects`，除短名外接受 decomp 的 `SPECIAL_ATTACK` / `SPECIAL_DEFENSE`，并补上 `EFFECT_BULK_UP` / `EFFECT_CALM_MIND` / `EFFECT_DRAGON_DANCE` 多段效果——AMNESIA/FAKE_TEARS/GROWTH/METAL_SOUND/TAIL_GLOW + BULK_UP/CALM_MIND/龙舞 全部复活（用例在案）。
 - ✅ **伤害随机数与徽章加成已接（M372）**：`damage_spread`（85..=100%）位置与单打一致（命中后、会心前），逐击消耗一次 RNG；`DoubleBattle.badges` + 伤害点/AI 估算共用 `badge_boosted`。
 - ✅ **目标 / 伤害 / 仇恨规则已按原作对齐（M515）**，差距清单与逐条 decomp 行号见 `regression-m515/notes.md`：
@@ -142,7 +150,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
   - **FOLLOW_ME** 落地（`battle_script_commands.c:8702-8706` + `battle_main.c:4027-4033`）：对面这一回合的 SELECTED/RANDOM 攻击全部改打诱饵，回合末清除；**LIGHTNING_ROD** 落地（`battle_main.c:4035-4085`）：电系招改打持有者并播报 "{X}'s LIGHTNING ROD took the attack!"，三代**只重定向不免疫**，伤害照落。
   - **`MOVE_TARGET_RANDOM`**（THRASH/PETAL_DANCE/OUTRAGE/UPROAR）不再沿用菜单选择，改为原作的 `Random() & 1` 二选一；**TEETER_DANCE** 遍历全场连友军一起混乱。
   - **双打 AI 目标**改为原作的掷币（`battle_ai_script_commands.c:316-323` 的 `gBattlerTarget = Random() & BIT_FLANK`，缺席翻边），并把评分用的那一只发出去（`battle_controller_opponent.c:1377-1382`）——此前评分算了目标却丢掉、一律打 foe slot 0。
-- **仍未接**：特性只有 LEVITATE / INTIMIDATE / LIGHTNING_ROD 三个；光墙/反射盾的双打 `2 * (damage / 3)` 档（`pokemon.c:2546`/`2597`）、Pressure 的逐目标 PP（`battle_script_commands.c:1130-1141`）、COUNTER/MIRROR_COAT 的双打目标（`:7567-7585`）；战斗画面仍是黑底文字（§4）。
+- **仍未接**：特性只有 LEVITATE / INTIMIDATE / LIGHTNING_ROD 三个；剩下的 48 个空转状态招以 MUD_SPORT（10 槽）、ROAR/WHIRLWIND（10 槽）、SPIKES（4）、MOONLIGHT/SYNTHESIS/MORNING_SUN（7）、WISH/INGRAIN/PSYCH_UP/FORESIGHT/LEECH_SEED/YAWN 等为主；Pressure 的逐目标 PP（`battle_script_commands.c:1130-1141`）、COUNTER/MIRROR_COAT 的双打目标（`:7567-7585`）、TOXIC 的剧毒计（`StatusCondition` 无该变体）；战斗画面仍是黑底文字（§4）。
 
 ### 3.3 AI（~25% → **~75%**，M513 第一刀 + M514 第二刀）
 
