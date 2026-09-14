@@ -142,6 +142,26 @@ pub struct BgEvent {
     pub underfoot: bool,
 }
 
+/// A coordinate (trigger) event: stepping on the tile runs `script`, but only
+/// while the map's `var` reads `var_value` — the decomp's
+/// `TryRunCoordEventScript` (`field_control_avatar.c:1025`:
+/// `VarGet(coordEvent->trigger) == coordEvent->index`).
+#[derive(Deserialize, Debug, Clone)]
+pub struct CoordEvent {
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    pub x: i32,
+    pub y: i32,
+    #[serde(default)]
+    pub elevation: i32,
+    #[serde(default)]
+    pub var: String,
+    #[serde(default)]
+    pub var_value: String,
+    #[serde(default)]
+    pub script: Option<String>,
+}
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct MapEvents {
     #[serde(default)]
@@ -149,7 +169,7 @@ pub struct MapEvents {
     #[serde(default)]
     pub objects: Vec<ObjectEvent>,
     #[serde(default)]
-    pub coord_events: Vec<serde_json::Value>,
+    pub coord_events: Vec<CoordEvent>,
     #[serde(default)]
     pub bg_events: Vec<BgEvent>,
     #[serde(default)]
@@ -188,6 +208,11 @@ impl MapEvents {
     /// A bg event (sign / tips) at `(x, y)`, if any.
     pub fn bg_at(&self, x: i32, y: i32) -> Option<&BgEvent> {
         self.bg_events.iter().find(|b| b.x == x && b.y == y)
+    }
+
+    /// A coordinate (trigger) event at `(x, y)`, if any.
+    pub fn coord_at(&self, x: i32, y: i32) -> Option<&CoordEvent> {
+        self.coord_events.iter().find(|c| c.x == x && c.y == y)
     }
 
     pub fn connection(&self, dir: ConnectDir) -> Option<&Connection> {
