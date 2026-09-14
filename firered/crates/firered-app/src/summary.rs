@@ -178,6 +178,23 @@ fn draw_page_name(fb: &mut FrameBuffer) {
     );
 }
 
+/// The page controls strip (`POKESUM_WIN_CONTROLS`: (152, 0), 11x2 tiles):
+/// a blue field carrying the page-flip hint and the way out, printed in white
+/// with the menu's grey shadow (measured off the ROM's frame,
+/// docs/regression-m453). The ROM's left/right arrows and its Ⓑ button glyph
+/// have no charmap entry in this port, so only the ▶ and the words are drawn.
+fn draw_controls(fb: &mut FrameBuffer) {
+    const BLUE: [u8; 3] = [0, 123, 198];
+    for y in 0..16 {
+        for x in 152..240 {
+            put(fb, x, y, BLUE);
+        }
+    }
+    let white = Rgba::new(255, 255, 255, 255);
+    crate::battle::draw_text_shadow_ls(fb, 167, 1, "▶PAGE", white, crate::battle::ROOT_INK, 0);
+    crate::battle::draw_text_shadow_ls(fb, 203, 1, "CANCEL", white, crate::battle::ROOT_INK, 0);
+}
+
 /// The level/nickname line (`POKESUM_WIN_LVL_NICK`: (0, 16), 15x2 tiles):
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
@@ -230,6 +247,7 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_left_pane(fb);
     draw_mon_pic(fb, species, personality);
     draw_page_name(fb);
+    draw_controls(fb);
     draw_lvl_nick(fb, text);
     draw_ball_mark(fb);
     draw_value(fb, 0, &text.dex_no);
