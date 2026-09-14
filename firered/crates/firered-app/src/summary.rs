@@ -65,8 +65,9 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
                 // The inner bevel's own shade (measured off the ROM's frame).
                 [181, 140, 214]
             } else if y <= 31 {
-                // The level/nickname window's own field is plain white.
-                FILL
+                // The level/nickname window's own field is the header
+                // palette's lilac (measured off the ROM's frame).
+                LILAC
             } else {
                 // Below it the page paints its scanline field: three rows of
                 // the light grey and a white one, every four rows (measured
@@ -132,8 +133,8 @@ fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
         167,
         20 + row as i32 * 15,
         text,
-        crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
+        INK,
+        SHADOW,
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -175,8 +176,11 @@ fn draw_page_name(fb: &mut FrameBuffer) {
         4,
         1,
         "POKéMON INFO",
-        crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
+        // The ROM's own arrangement for this plate: the letters' bodies are
+        // the dark grey and their drop shadow the white (its frame reads
+        // (99,99,99) 227 px against white 200, docs/regression-m453).
+        Rgba::new(99, 99, 99, 255),
+        Rgba::new(255, 255, 255, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -209,7 +213,7 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         18,
         &format!("Lv.{}", text.level),
         crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
+        Rgba::new(255, 255, 255, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -219,7 +223,7 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         18,
         text.name,
         crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
+        Rgba::new(255, 255, 255, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -234,13 +238,20 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
                 + 1,
             18,
             mark,
-            crate::battle::ROOT_INK,
-            crate::battle::MENU_INK_SHADOW,
+            INK,
+            SHADOW,
             0,
             None, // the cell fill is not our art's shade 3 (see the notes)
         );
     }
 }
+
+/// The summary's own text colours (the ROM's `TEXT_COLOR_DARK_GRAY` and
+/// `TEXT_COLOR_LIGHT_GRAY`): the pane's values, the memo and the level line
+/// print with these, two shades apart from the party screen's menu ink
+/// (docs/regression-m453).
+const INK: Rgba = Rgba::new(66, 66, 66, 255);
+const SHADOW: Rgba = Rgba::new(222, 222, 198, 255);
 
 /// The TRAINER MEMO box's own line (`POKESUM_WIN_INFO_4`: (8, 112), 28x6
 /// tiles): the nature at the window's (0, 3) — the ink rows 118..126 measured
@@ -252,7 +263,7 @@ fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
         115,
         &format!("{} nature.", text.nature),
         crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
+        Rgba::new(255, 255, 255, 255),
         0,
     );
 }
