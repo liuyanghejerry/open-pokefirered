@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M484：商店改成原作布局 + 道具名数据修正）**：
-419 个里程碑小节、484 轮迭代；本机测试 751 全绿（app 579 + data 172），
+**当前状态（M485：learn_move.c 整屏界面接进 MOVE MANIAC）**：
+420 个里程碑小节、485 轮迭代；本机测试 752 全绿（app 579 + data 173），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8879,3 +8879,29 @@ M477–M481 收完孵化/昵称/道具那条线后回头看 Two Island 的 MOVE 
 - [ ] 未做：PC 道具柜的图标/说明；商店的 BUY/SELL 标签与数量列（原作是 BG 美术）；
       商店没有 ROM 侧 oracle 帧；`learn_move.c` 的专用整屏界面（M482 遗留）。
 - [] 下一刀：PC 道具柜接图标/说明，或 `learn_move.c` 整屏界面，或给商店补 ROM 侧参考帧。
+
+## 里程碑（第四百八十五轮：`learn_move.c` 的整屏界面）
+
+M482 把 MOVE MANIAC 的流程做通时，"教哪一招"还是引擎自己的选招面板。这轮补上原作的
+`src/learn_move.c` 整屏界面：
+
+1. **素材**：`convert.py::extract_menu_info` 抽出 `gMenuInfoElements_Gfx`（`menu_info.png`
+   的 256 个 8×8 tile）+ 两套调色板；`firered-data::learn_move` 提供 BG（tile/pal/tilemap）
+   与芯片的取用接口 + 资产自检用例。
+2. **界面**（新模块 `firered-app/src/learn_move.rs`）：BG tilemap 逐格绘制（含翻转位）；
+   类型图与 POWER/ACCURACY/PP/EFFECT 四个标签按 `sMenuInfoIcons` 的 tile 偏移与像素尺寸
+   贴，坐标照 `LoadMoveInfoUI`/`PrintMoveInfo`（类型图 (1,4)、PP 标 (1,19)、EFFECT (1,34)、
+   POWER (80,4)、ACCURACY (80,19)；威力 (121,4)、命中 (121,18)、PP (42,18)）；
+   芯片用窗口 0–2 的 13 号调色板（= `ListMenuLoadStdPalAt(…, 1)` 的第二套）；说明在
+   (17,48) 起、列表在 (152,8) 7 行 14px、消息框 (16,120)。
+3. **接线**：`MoveChoice` 里"有自己列表"（MOVE MANIAC 那条）时改画这个界面，
+   Ether/PP-Up 的选招仍走引擎面板，输入与流程不变。
+
+- [x] **752 测试全绿**（app 579 + data 173，新增界面资产自检）；
+      **十六场景全部 pass**、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m485/`（notes + report + 七张截图，其中 `ours-maniac-3-list`
+      是整屏界面：FIRE 类型图 / POWER 40 / ACCURACY 100 / PP 25 / EFFECT / 三行说明 /
+      右侧列表 / 底部消息）。
+- [ ] 未做：列表的滚动箭头（原作 `SpawnListMenuScrollIndicatorSprites`）；该界面只在
+      MOVE MANIAC 入口用；没有 ROM 侧 oracle 帧；PC 道具柜的图标/说明（M481 遗留）。
+- [] 下一刀：PC 道具柜接图标/说明，或把列表滚动箭头补上，或给商店/该界面补 ROM 侧参考帧。

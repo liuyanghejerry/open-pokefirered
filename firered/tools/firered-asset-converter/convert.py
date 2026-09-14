@@ -2049,6 +2049,39 @@ def extract_learn_move(ref: Path, out_root: Path) -> None:
     shutil.copyfile(src / "learn_move.bin", dest / "bg_map.bin")
 
 
+def extract_menu_info(ref: Path, out_root: Path) -> None:
+    """The list menus' info chips -> assets/menu_info/.
+
+      tiles.bin      graphics/interface/menu_info.png as row-major nibbles
+                     (128x128 = 256 8x8 tiles; `gMenuInfoElements_Gfx`)
+      pal1.bin       dex_caught_pokeball.pal as RGBA (`gMenuInfoElements1_Pal`)
+      pal2.bin       pokemon_types.pal as RGBA (`gMenuInfoElements2_Pal`)
+
+    `sMenuInfoIcons` (src/list_menu.c:52) gives each chip's offset in TILE_SIZE_
+    4BPP units and its pixel size: the type chips are 32x12, the TYPE / POWER /
+    ACCURACY / PP / EFFECT labels 40x12, the caught ball 12x12.
+    """
+    src = ref / "graphics" / "interface"
+    dest = out_root / "menu_info"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src / "menu_info.png")
+    if img.mode != "P":
+        raise ValueError("menu_info.png: expected indexed PNG")
+    pixels = img.load()
+    tiles = bytearray()
+    for ty in range(img.height // TILE):
+        for tx in range(img.width // TILE):
+            for y in range(TILE):
+                for x in range(TILE):
+                    tiles.append(pixels[tx * TILE + x, ty * TILE + y] & 0xF)
+    (dest / "tiles.bin").write_bytes(bytes(tiles))
+    for name, out in (("dex_caught_pokeball.pal", "pal1.bin"), ("pokemon_types.pal", "pal2.bin")):
+        (dest / out).write_bytes(
+            bytes(c for r, g, b in jasc_pal_all(src / name) for c in (r, g, b, 255))
+        )
+
+
 def extract_party_menu(ref: Path, out_root: Path) -> None:
     """The party screen (graphics/party_menu) -> assets/party_menu/.
 
@@ -3036,6 +3069,7 @@ def main() -> None:
     extract_summary(args.ref, args.out)
     extract_party_menu(args.ref, args.out)
     extract_learn_move(args.ref, args.out)
+    extract_menu_info(args.ref, args.out)
     extract_hatch(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)

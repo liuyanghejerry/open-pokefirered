@@ -9,6 +9,7 @@ mod debug_proto;
 #[cfg(feature = "debug-server")]
 mod debug_srv;
 mod game;
+mod learn_move;
 
 use std::path::PathBuf;
 

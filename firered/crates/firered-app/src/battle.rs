@@ -10659,10 +10659,37 @@ impl StartMenu {
                 draw_text(fb, 84, 150, "B:back", ink);
             }
             MenuState::MoveChoice => {
+                // The MOVE MANIAC's own list draws the ROM's
+                // `learn_move.c` screen (plate background, info chips,
+                // description and the list) instead of the engine panel.
+                if !self.move_choice_list.is_empty() {
+                    let mon = self.move_choice_mon.and_then(|i| party.get(i));
+                    let move_name = self.move_choice_list.get(self.sub_cursor).cloned();
+                    let mv = move_name.as_deref().and_then(|n| mon.map(|_| n)).and_then(|n| {
+                        Pokedex::shared().move_(n)
+                    });
+                    crate::learn_move::draw(
+                        fb,
+                        &crate::learn_move::LearnMoveScreen {
+                            rows: &self.move_choice_list,
+                            cursor: self.sub_cursor,
+                            move_name: move_name.as_deref(),
+                            type_id: mv.map(|m| m.type_id).unwrap_or(255),
+                            power: mv.map(|m| m.power as u16).unwrap_or(0),
+                            accuracy: mv.map(|m| m.accuracy as u16).unwrap_or(0),
+                            pp: mv.map(|m| m.pp as u16).unwrap_or(0),
+                            description: move_name
+                                .as_deref()
+                                .and_then(firered_data::summary::move_text)
+                                .unwrap_or(""),
+                            message: &self.message,
+                        },
+                    );
+                    return;
+                }
                 // Move chooser list (Ether/PP-Up slot pick or the TM/HM
                 // forget flow): the four slots of the targeted member with
-                // their PP — or, for the MOVE MANIAC, its own relearnable
-                // list (`GetMoveRelearnerMoves`).
+                // their PP.
                 let rows = if self.move_choice_list.is_empty() {
                     4
                 } else {
