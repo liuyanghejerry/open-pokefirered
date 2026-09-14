@@ -1564,16 +1564,18 @@ impl Battle {
             self.sfx_log.extend(sfx.iter().map(|e| (f, *e)));
             // The same cues in the game's event shape (M511): the throw is
             // `PlaySE12WithPanning(SE_BALL_THROW, 0)`, the rest plain
-            // `PlaySE`s, and the catch's jingle is `MUS_CAUGHT`.
+            // `PlaySE`s, and the catch's jingle is `MUS_CAUGHT`. The SE cues
+            // carry the choreography as their source (the same way the move
+            // animation's cues carry `MoveAnim`), the pan field says which
+            // call it was.
             for cue in &sfx {
                 let req = match (cue.is_music(), cue.pan()) {
                     (true, _) => crate::sfx::SfxRequest::bgm(cue.se_id()),
-                    (false, Some(pan)) => crate::sfx::SfxRequest::panned(
-                        cue.se_id(),
+                    (false, pan) => crate::sfx::SfxRequest {
+                        id: cue.se_id(),
                         pan,
-                        crate::sfx::SfxSource::PannedSe,
-                    ),
-                    (false, None) => crate::sfx::SfxRequest::se(cue.se_id()),
+                        source: crate::sfx::SfxSource::BallAnim,
+                    },
                 };
                 self.pending_sfx.push(req);
             }
@@ -17783,10 +17785,8 @@ mod tests {
             .find(|r| r.id == firered_data::sfx::SE_BALL_THROW)
             .unwrap();
         assert_eq!(throw_.pan, Some(0), "PlaySE12WithPanning(SE_BALL_THROW, 0)");
-        assert_eq!(throw_.source, crate::sfx::SfxSource::PannedSe);
-        assert!(reqs
-            .iter()
-            .any(|r| r.source == crate::sfx::SfxSource::PlaySe && r.pan.is_none()));
+        assert_eq!(throw_.source, crate::sfx::SfxSource::BallAnim);
+        assert!(reqs.iter().any(|r| r.pan.is_none()), "…and the plain PlaySEs");
         assert!(b.take_sfx_requests().is_empty(), "the drain takes them all");
     }
 }

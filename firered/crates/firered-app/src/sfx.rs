@@ -93,12 +93,6 @@ impl SfxSource {
             SfxSource::Battle => "battle",
         }
     }
-
-    /// Whether this call was music rather than a sound effect (the debug
-    /// state and the tests split the two).
-    pub fn is_music(self) -> bool {
-        matches!(self, SfxSource::PlayBgm | SfxSource::PlayFanfare)
-    }
 }
 
 /// One sound request, in the decomp's terms: an id, the pan the call passed
@@ -155,6 +149,7 @@ pub struct SfxEvent {
 impl SfxEvent {
     /// The `gMPlayTable` player the id runs on (0 BGM, 1 SE1, 2 SE2, 3 SE3),
     /// from the song table; `None` for an id the table does not carry.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn starting_player(&self) -> Option<u8> {
         sfx::lookup(self.id).map(|s| s.player)
     }
@@ -194,6 +189,11 @@ pub struct SfxBus {
     /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
     /// instead of the song while set.
     music_disabled: bool,
+    /// The output backend (M512). `None` in every build without the `audio`
+    /// feature, and until [`Self::enable_audio`] opens a device — the bus
+    /// itself works identically either way.
+    #[cfg(feature = "audio")]
+    audio: Option<crate::audio::AudioOut>,
 }
 
 // Only `request` / `frame_tick` / `json` and the themed helpers are used by
@@ -272,6 +272,27 @@ impl SfxBus {
         self.music_disabled
     }
 
+    /// Open the default output device and play the rendered SEs from now on
+    /// (M512, `audio` feature only). Never fails: a machine without a device
+    /// gets a silent backend whose [`Self::audio_status`] says why.
+    ///
+    /// Only the windowed run calls this — tests, the regression harness and
+    /// the `--screenshot`/`--script` paths never open a device.
+    #[cfg(feature = "audio")]
+    pub fn enable_audio(&mut self) -> String {
+        let out = crate::audio::AudioOut::open();
+        let status = out.status().to_string();
+        self.audio = Some(out);
+        status
+    }
+
+    /// What the backend is doing, or `None` when audio was never enabled
+    /// (the default build always answers `None`).
+    #[cfg(feature = "audio")]
+    pub fn audio_status(&self) -> Option<&str> {
+        self.audio.as_ref().map(|a| a.status())
+    }
+
     /// The single funnel: apply `MPlayStart`'s gate, then log the event.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
         let song = sfx::lookup(req.id);
@@ -289,17 +310,26 @@ impl SfxBus {
         } else {
             song.map(|s| s.frames).unwrap_or(0)
         };
+        let pan = req.pan.unwrap_or(0);
         let started = self.gate(player, priority);
         if started {
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
             slot.free_at = self.frame.saturating_add(hold);
+            // The output backend (M512) hears exactly what the gate let
+            // through, with the song's own `VOL` scale and the request's pan.
+            // Ids without a rendered WAV stay silent (only the seven
+            // `assets/sfx/*.wav` ids can sound).
+            #[cfg(feature = "audio")]
+            if let Some(audio) = &self.audio {
+                audio.play_id(req.id, volume, pan);
+            }
         }
         let event = SfxEvent {
             frame: self.frame,
             id: req.id,
             name: sfx::name_of(req.id),
-            pan: req.pan.unwrap_or(0),
+            pan,
             volume,
             source: req.source,
             started,

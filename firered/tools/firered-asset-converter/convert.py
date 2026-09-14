@@ -3710,9 +3710,9 @@ def write_door_gen(gen_dir: Path, out_root: Path) -> None:
     (gen_dir / "doors_gen.rs").write_text("\n".join(lines))
 
 
-# ── offline SE rendering (M511) ────────────────────────────────────────
+# ── offline SE rendering (M511, more voices in M512) ───────────────────
 #
-# The port has no audio backend, but an SE can still be rendered to a plain
+# The port renders SEs to a plain
 # 16-bit PCM WAV *here*, offline, straight from the decomp's own data:
 # the MIDI sequence (`sound/songs/midi/<label>.mid`), the voicegroup that
 # sequence plays (`midi.cfg`'s `-G`, `sound/voice_groups.inc`) and, for
@@ -3727,13 +3727,18 @@ def write_door_gen(gen_dir: Path, out_root: Path) -> None:
 #             note→pitch mapping (equal temperament, m4a's own
 #             `gScaleTable`/`gFreqTable` conversion is the same curve), the
 #             decomp samples themselves, the song's own `VOL` scale (`-V`).
-#   simplified the envelope: the GB hardware's 15-step envelope clocked at
-#             1/64 s per period unit is applied linearly (attack ramp, decay
-#             to the sustain level, release at the note's end); m4a's
-#             per-channel mixing, its 8-bit output stage, the reverb setting
-#             (`-R`), pan and the `sFanfares`/BGM ducking are not modelled.
-#   unsupported  noise / programmable-wave / keysplit voices and the
-#             compatible-sound sweep beyond a constant rate.
+#   modelled  square (duty 0-3) with ch1's sweep register, noise (15/7-bit
+#             LFSR clocked off the note) and direct-sound samples; the
+#             envelope is the GB hardware's 15-step one clocked at 1/64 s per
+#             period unit, applied linearly (attack ramp, decay to the
+#             sustain level, release at the note's end).
+#   simplified for direct-sound voices the envelope is "the level approaches
+#             its target by `param/256` a sample" (255 instant, 0 hold) and
+#             the release is a fade at the note's end; m4a's per-channel
+#             mixing, its 8-bit output stage, the reverb setting (`-R`), pan
+#             and the `sFanfares`/BGM ducking are not modelled.
+#   unsupported  programmable-wave and keysplit voices (the renderer raises
+#             instead of pretending they are silent).
 
 SE_WAV_RATE = 13379
 
@@ -3890,20 +3895,56 @@ def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
         dur = max(ticks_to_samples(start + length) - off, 1)
         amp = 0.30 * master * vel
         if kind.startswith("voice_square"):
-            base_key = int(args[0])
-            duty = int(args[3]) if kind.startswith("voice_square_1") else int(args[2])
-            at, de, su, re_ = (int(args[4]), int(args[5]), int(args[6]), int(args[7])) if kind.startswith(
-                "voice_square_1"
-            ) else (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+            # `voice_square_1[_alt] key, pan, sweep, duty, a, d, s, r` — the
+            # 4th byte is `pan_sweep`, which ToneData's own comment calls
+            # "pan or sweep (compatible sound ch. 1)": ch1's sweep register.
+            # `voice_square_2[_alt] key, pan, duty, a, d, s, r` has no sweep.
+            square1 = kind.startswith("voice_square_1")
+            duty = int(args[3]) if square1 else int(args[2])
+            sweep = int(args[2]) & 0x7F if square1 else 0
+            at, de, su, re_ = (
+                (int(args[4]), int(args[5]), int(args[6]), int(args[7]))
+                if square1
+                else (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+            )
             freq = 440.0 * 2 ** ((key - 69) / 12)
             env = _adsr(at, de, su, re_, dur, SE_WAV_RATE)
+            # The GB sweep register: every `time/128` s the frequency moves by
+            # `freq >> shift`, up unless bit 3 is set (time 0 = off).
+            sw_time, sw_shift = (sweep >> 4) & 7, sweep & 7
+            sw_period = int(sw_time / 128.0 * SE_WAV_RATE)
             phase = 0.0
-            step = freq / SE_WAV_RATE
             for n, e in enumerate(env):
                 if off + n >= total:
                     break
-                phase = (phase + step) % 1.0
+                if sw_time and sw_shift and sw_period and n and n % sw_period == 0:
+                    delta = freq / (1 << sw_shift)
+                    freq = max(freq - delta if sweep & 0x08 else freq + delta, 20.0)
+                phase = (phase + freq / SE_WAV_RATE) % 1.0
                 mix[off + n] += (1.0 if phase < (0.125, 0.25, 0.5, 0.75)[duty & 3] else -1.0) * amp * e
+        elif kind.startswith("voice_noise"):
+            # `voice_noise[_alt] key, pan, period, a, d, s, r` — the period
+            # byte keeps only its low bit (7-bit vs 15-bit LFSR). The LFSR is
+            # clocked at the note's own frequency (m4a drives the noise
+            # channel off the same key table the squares use).
+            short = int(args[2]) & 1
+            at, de, su, re_ = (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+            env = _adsr(at, de, su, re_, dur, SE_WAV_RATE)
+            taps, mask = (6, 0x7F) if short else (14, 0x7FFF)
+            freq = 440.0 * 2 ** ((key - 69) / 12)
+            lfsr = mask
+            acc = 0.0
+            val = 1.0
+            for n, e in enumerate(env):
+                if off + n >= total:
+                    break
+                acc += freq / SE_WAV_RATE
+                while acc >= 1.0:
+                    acc -= 1.0
+                    bit = (lfsr ^ (lfsr >> 1)) & 1
+                    lfsr = (lfsr >> 1) | (bit << taps)
+                    val = 1.0 if lfsr & 1 else -1.0
+                mix[off + n] += val * amp * e
         elif kind.startswith("voice_directsound"):
             base_key = int(args[0])
             sample = args[2].replace("DirectSoundWaveData_", "")
@@ -3963,7 +4004,10 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
     dest.mkdir(parents=True, exist_ok=True)
     songs = json.loads((dest / "songs.json").read_text())["entries"]
     by_label = {s["label"]: s for s in songs}
-    for label in labels or ["se_select", "se_wall_hit", "se_ball_throw"]:
+    for label in labels or [
+        "se_select", "se_wall_hit", "se_ball_throw",
+        "se_bag_cursor", "se_door", "se_exp", "se_faint",
+    ]:
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
