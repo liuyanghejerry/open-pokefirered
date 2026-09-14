@@ -348,6 +348,84 @@ pub struct Wav {
     pub pcm: &'static [u8],
 }
 
+// ── the offline-rendered music (M528) ──────────────────────────────
+//
+// `convert.py::extract_bgm_wavs` renders one loop of a few BGMs: all the
+// MIDI's tracks mixed with their own CC7 volume / CC10 pan, the loop taken
+// from track 0's `[`/`]` markers, and the tail wrapped into the head so the
+// file can be looped as-is. Stereo 16-bit PCM at `index.json`'s rate (8000 Hz
+// — see this module's `music_loops` docs and the notes for why the rate is
+// below the GBA's own 13379).
+
+const RENDERED_MUSIC: [(&str, &[u8]); 4] = [
+    ("mus_pallet", include_bytes!("../../../assets/bgm/mus_pallet.wav")),
+    ("mus_poke_center", include_bytes!("../../../assets/bgm/mus_poke_center.wav")),
+    ("mus_route1", include_bytes!("../../../assets/bgm/mus_route1.wav")),
+    ("mus_vs_wild", include_bytes!("../../../assets/bgm/mus_vs_wild.wav")),
+];
+
+/// One rendered loop's metadata (`assets/bgm/index.json`), written by the
+/// converter next to the WAV.
+#[derive(Deserialize, Debug, Clone)]
+pub struct MusicLoop {
+    /// The `gSongTable` label (`mus_pallet`).
+    pub label: String,
+    /// The `MUS_*` constant and the id `PlayBGM` takes.
+    pub name: String,
+    pub id: u16,
+    pub rate: u32,
+    pub channels: u16,
+    /// Frames in the WAV: this *is* the loop length (the file holds exactly
+    /// one loop, tail wrapped).
+    pub frames: u32,
+    pub seconds: f32,
+    pub loop_start_tick: u32,
+    pub loop_end_tick: u32,
+    pub loop_seconds: f32,
+    pub tracks: u32,
+    pub notes: u32,
+    pub voicegroup: u16,
+    pub volume: u8,
+    pub bytes: u32,
+}
+
+fn music_index() -> &'static Vec<MusicLoop> {
+    #[derive(Deserialize)]
+    struct File {
+        songs: Vec<MusicLoop>,
+    }
+    static INDEX: OnceLock<Vec<MusicLoop>> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        serde_json::from_str::<File>(include_str!("../../../assets/bgm/index.json"))
+            .expect("assets/bgm/index.json is generated")
+            .songs
+    })
+}
+
+/// Every rendered music loop, in converter order.
+pub fn music_loops() -> &'static [MusicLoop] {
+    music_index()
+}
+
+/// The loop whose `MUS_*` id is `id` — what a `PlayBGM` request can sound.
+pub fn music_for(id: u16) -> Option<&'static MusicLoop> {
+    music_loops().iter().find(|m| m.id == id)
+}
+
+pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
+    music_loops().iter().find(|m| m.label == label)
+}
+
+/// One rendered loop's WAV bytes.
+pub fn music_wav(label: &str) -> Option<&'static [u8]> {
+    RENDERED_MUSIC.iter().find(|(l, _)| *l == label).map(|(_, b)| *b)
+}
+
+pub fn rendered_music_labels() -> &'static [&'static str] {
+    static LABELS: [&str; 4] = ["mus_pallet", "mus_poke_center", "mus_route1", "mus_vs_wild"];
+    &LABELS
+}
+
 impl Wav {
     /// The `data` payload as little-endian samples (16-bit mono here).
     pub fn i16_samples(&self) -> Vec<i16> {
@@ -388,11 +466,13 @@ pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
     }
     let (channels, sample_rate, bits) = fmt?;
     let pcm = data?;
+    // `samples` counts *frames* (one frame = one sample per channel).
+    let frames = pcm.len() / 2 / channels.max(1) as usize;
     Some(Wav {
         channels,
         bits,
         sample_rate,
-        samples: (pcm.len() / 2).min(u32::MAX as usize) as u32,
+        samples: frames.min(u32::MAX as usize) as u32,
         pcm,
     })
 }
@@ -601,5 +681,62 @@ mod tests {
             assert!(lookup(id).is_some());
         }
         assert!(wav("se_missing").is_none());
+    }
+
+    #[test]
+    fn the_rendered_music_is_one_real_loop_each() {
+        // M528: every BGM render is one loop — stereo 16-bit at the index's
+        // rate, as long as `loop_seconds`, audibly non-silent and actually
+        // panned (the two channels differ).
+        assert_eq!(music_loops().len(), 4);
+        for m in music_loops() {
+            let bytes = music_wav(&m.label)
+                .unwrap_or_else(|| panic!("{} wav is embedded", m.label));
+            assert_eq!(bytes.len() as u32, m.bytes, "{}: index bytes", m.label);
+            let w = parse_wav(bytes).unwrap_or_else(|| panic!("{} parses", m.label));
+            assert_eq!(w.channels, m.channels, "{} channels", m.label);
+            assert_eq!(w.channels, 2, "{} is stereo", m.label);
+            assert_eq!(w.bits, 16, "{} bits", m.label);
+            assert_eq!(w.sample_rate, m.rate, "{} rate", m.label);
+            assert_eq!(w.samples, m.frames, "{}: the file is the loop", m.label);
+            // The length is the loop's own length: `frames / rate` is the
+            // `loop_seconds` the converter measured between `[` and `]`.
+            let secs = w.samples as f32 / w.sample_rate as f32;
+            assert!(
+                (secs - m.loop_seconds).abs() < 0.02,
+                "{}: {secs} s vs loop {} s",
+                m.label,
+                m.loop_seconds
+            );
+            assert!(m.loop_start_tick < m.loop_end_tick, "{} loop ticks", m.label);
+
+            let pcm = w.i16_samples();
+            let left: Vec<i16> = pcm.iter().step_by(2).copied().collect();
+            let right: Vec<i16> = pcm.iter().skip(1).step_by(2).copied().collect();
+            let peak = left
+                .iter()
+                .chain(right.iter())
+                .map(|s| s.unsigned_abs())
+                .max()
+                .unwrap_or(0);
+            assert!(peak > 4000, "{}: peak {peak}", m.label);
+            let stereo: i64 = left
+                .iter()
+                .zip(right.iter())
+                .map(|(l, r)| (*l as i64 - *r as i64).abs())
+                .sum();
+            assert!(stereo / (left.len() as i64).max(1) > 50, "{}: panned", m.label);
+            // Music, not an SE, and a track the port can request by id.
+            assert!(m.id >= SE_COUNT, "{} is music (id {})", m.label, m.id);
+            assert_eq!(name_of(m.id), m.name);
+            assert!(m.tracks >= 6, "{}: {} tracks", m.label, m.tracks);
+            assert!(m.notes > 200, "{}: {} notes", m.label, m.notes);
+            assert!(music_for(m.id).is_some());
+        }
+        assert!(music_for(SE_SELECT).is_none(), "an SE id is not a loop");
+        assert!(music_loop_of("mus_missing").is_none());
+        // What the port's own map/battle music constants resolve to.
+        assert_eq!(music_for(id_of("MUS_PALLET").unwrap()).unwrap().label, "mus_pallet");
+        assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");
     }
 }
