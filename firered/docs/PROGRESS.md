@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M502：浆果袋的 A 菜单与投弃链）**：
-437 个里程碑小节、502 轮迭代；本机测试 769 全绿（app 593 + data 176），
+**当前状态（M503：背包自己的 A 菜单）**：
+438 个里程碑小节、503 轮迭代；本机测试 770 全绿（app 594 + data 176），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9386,3 +9386,26 @@ M501 记档里的头号缺口。A 现在按原作开上下文菜单，而不是�
 - [ ] 未做：背包自己的 A 菜单（bag_menu.c 那一套）仍未做；袋子精灵的摇摆 affine；
       袋子没有 ROM 侧 oracle 帧；音效整类缺失。
 - [] 下一刀：背包 A 菜单（TOSS/GIVE）或给袋子/商店等补 ROM 侧参考帧，或音效（整类没有）。
+
+## 里程碑（第五百零三轮：背包自己的 A 菜单）
+
+M502 做完浆果袋的 A 菜单后，背包页仍是"按 A 直接用"。这轮照 `OpenContextMenu`
+（src/item_menu.c:1338）补齐：
+
+1. **菜单**：`ShowBagWindow(10, 选项数 - 1)` 用与浆果袋共用的窗口表（4 项 (176,88) 56x64 /
+   3 项 (176,104) / 2 项 (176,120) / 1 项 (176,136)），行距 16、▶ 在 x 0、标签 x 8；
+   "«item» is selected." 在窗口 6 = (48,120) 112x32；选项表照 `sContextMenuItems_Field`：
+   ITEMS = USE/GIVE/TOSS/CANCEL、POKé BALLS = GIVE/TOSS/CANCEL、KEY ITEMS（含本端口的
+   TM CASE / BERRY POUCH 页签）= [OPEN|USE]/[REGISTER|DESELECT]/CANCEL；
+2. **TOSS 链**与浆果袋同构（数量选择 + YES/NO + "Threw away …" 之后再扣），数量条是窗口 0 +
+   (204,112)/(204,144) 箭头，开跑时收起选项窗（`HideBagWindow(10)`）；
+3. **REGISTER/DESELECT** 写 `registered_item`（存档带默认值），野外的 SELECT 用它
+   （`UseRegisteredItem`）；没有注册道具时 SELECT 仍是端口的调试叠加层（ROM 里那次按键是空的）。
+
+- [x] **770 测试全绿**（app 594 + data 176；新增 `bag_context_menu_tosses_and_registers`，
+      另有六条既有用例改成"两次 A"、一条改到 POKé BALLS 口袋没有 USE 行的新行为上）；
+- [x] 证据 `docs/regression-m503/`（notes + 三张截图：菜单 / 投弃数量 / 投弃询问）。
+- [ ] 未做：引擎虚拟手柄没有 L/R，SELECT 兼职注册道具与调试叠加层；MAIL 的
+      CHECK 表 / BICYCLE 的 WALK 行 / TM CASE 的独立 OPEN 行未单独建模；背包与浆果袋都还没有
+      ROM 侧 oracle 帧；音效整类缺失。
+- [] 下一刀：给商店/背包/浆果袋等补 ROM 侧参考帧，或音效（整类没有）。

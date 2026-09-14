@@ -15,6 +15,7 @@ use firered_data::battle::{
 };
 use firered_data::pokedex::{Mon, Pokedex};
 use firered_data::LatinFont;
+use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
 
@@ -9259,6 +9260,13 @@ pub enum MenuAction {
     BagUse(usize),
     /// Use a bag slot on the CHOSEN party member (the FRLG mon chooser).
     BagUseOn(usize, usize),
+    /// TOSS the bag slot's own stack (`Task_TossItem_Yes` → the item goes).
+    BagToss(usize, u8),
+    /// The bag page's GIVE (`ITEMMENUACTION_GIVE` → `CB2_ChooseMonToGiveItem`):
+    /// the party page picks the member to hand the slot's item to.
+    BagGive(usize),
+    /// The KEY ITEMS pocket's REGISTER / DESELECT (`ITEMMENUACTION_REGISTER`).
+    BagRegister(usize, bool),
     /// Take the member's held item back into the bag.
     PartyTakeItem(usize),
     /// Give the bag item at `bag_slot` to the member (swapping any held one).
@@ -9311,6 +9319,12 @@ pub(crate) enum PartyPick {
     /// …and its GIVE (`Task_BerryPouch_Give` → `CB2_ChooseMonToGiveItem`): the
     /// chosen member is handed the berry instead.
     BerryGive(String, usize),
+    /// The bag page's GIVE (`ITEMMENUACTION_GIVE` → the same party give): the
+    /// chosen member is handed the bag slot's item, and the bag stays open.
+    BagGive(String, usize),
+    /// The field's SELECT on a registered item that targets a member
+    /// (`UseRegisteredItem` → the item's own `PARTY_MENU` use).
+    RegisteredUse(String, usize),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9352,6 +9366,227 @@ pub(crate) struct SummaryFlip {
     /// Frames since the key press; 0 is the press' own frame (the ROM's task
     /// starts on the next one, so its frame 1 is this 0).
     pub frame: u8,
+}
+
+/// The bag page's own A menu (`OpenContextMenu`, src/item_menu.c) and the toss
+/// chain behind it.
+pub struct BagMenu {
+    /// `sContextMenuItems_Field` and friends: the rows this pocket's item gets.
+    rows: &'static [&'static str],
+    cursor: usize,
+    /// `Task_TossItem_SelectMultiple` and the screens behind it.
+    toss: Option<TossStep>,
+}
+
+/// The toss chain's own steps (they print into the bag's message window, so
+/// they live in the menu's state rather than the field's).
+enum TossStep {
+    /// The amount picker (`AdjustQuantityAccordingToDPadInput`).
+    HowMany { qty: u8 },
+    /// `Task_TossItem_Confirm`: the YES/NO.
+    Confirm { qty: u8, yes: bool },
+    /// `Task_TossItem_Yes`: the "Threw away …" line, one press from the toss.
+    Done { qty: u8 },
+}
+
+/// `sContextMenuItems_Field[0]` — the ITEMS pocket's own four rows.
+const BAG_MENU_ITEMS: [&str; 4] = ["USE", "GIVE", "TOSS", "CANCEL"];
+/// `sContextMenuItems_Field[2]` — the POKé BALLS pocket's three.
+const BAG_MENU_BALLS: [&str; 3] = ["GIVE", "TOSS", "CANCEL"];
+/// The KEY ITEMS pocket's own (`OPEN_BAG_KEYITEMS`): row 0 opens or uses, row 1
+/// is REGISTER (or DESELECT on the registered item).
+const BAG_MENU_KEY: [&str; 3] = ["USE", "REGISTER", "CANCEL"];
+
+/// `sWindowTemplates` (src/bag.c — the table the pouch shares): the menu windows
+/// at 10..13 by item count and the "…is selected." line at 6.
+const BAG_WINDOWS: [(i32, i32, i32, i32); 5] = [
+    (176, 136, 56, 16),
+    (176, 120, 56, 32),
+    (176, 104, 56, 48),
+    (176, 88, 56, 64),
+    (48, 120, 112, 32),
+];
+
+/// `AdjustQuantityAccordingToDPadInput` (src/menu_helpers.c:169): up +1
+/// (wrapping to 1 past the cap), down -1 (wrapping to the cap at 0), right +10
+/// and left -10 clamped into [1, max].
+pub(crate) fn adjust_quantity(qty: u8, max: u8, dir: Direction) -> u8 {
+    match dir {
+        Direction::Up => {
+            let v = qty + 1;
+            if v > max { 1 } else { v }
+        }
+        Direction::Down => {
+            if qty <= 1 { max } else { qty - 1 }
+        }
+        Direction::Right => (qty + 10).min(max),
+        Direction::Left => qty.saturating_sub(10).max(1),
+    }
+}
+
+impl BagMenu {
+    /// What this pocket's item gets on A (`OpenContextMenu`'s own switch).
+    fn rows_for(pocket: usize, registered: bool) -> &'static [&'static str] {
+        // The port's own tab order (`StartMenu::POCKETS`): 0 ITEMS, 1 POKé
+        // BALLS, 2 TM CASE, 3 BERRY POUCH, 4 KEY ITEMS — the last three are the
+        // ROM's KEY ITEMS pocket, so they get its table (row 0 opens or uses).
+        match pocket {
+            1 => &BAG_MENU_BALLS,
+            2 | 3 | 4 => {
+                if registered {
+                    &["USE", "DESELECT", "CANCEL"]
+                } else {
+                    &BAG_MENU_KEY
+                }
+            }
+            _ => &BAG_MENU_ITEMS,
+        }
+    }
+
+    /// One frame of the menu and the toss chain. Returns (keep it up, the one
+    /// request the frame produced).
+    fn update(
+        &mut self,
+        input: &InputState,
+        count: u8,
+        slot: usize,
+    ) -> (bool, Option<MenuAction>) {
+        if let Some(step) = self.toss.as_mut() {
+            return match step {
+                TossStep::HowMany { qty } => {
+                    let mut q = *qty;
+                    for (dir, button) in [
+                        (Direction::Up, GbButton::Up),
+                        (Direction::Down, GbButton::Down),
+                        (Direction::Right, GbButton::Right),
+                        (Direction::Left, GbButton::Left),
+                    ] {
+                        if input.is_just_pressed(button) {
+                            q = adjust_quantity(q, count.max(1), dir);
+                        }
+                    }
+                    if input.is_just_pressed(GbButton::B) {
+                        self.toss = None;
+                    } else if input.is_just_pressed(GbButton::A) {
+                        self.toss = Some(TossStep::Confirm { qty: q, yes: true });
+                    } else {
+                        self.toss = Some(TossStep::HowMany { qty: q });
+                    }
+                    (true, None)
+                }
+                TossStep::Confirm { qty, yes } => {
+                    let yes = if input.is_just_pressed(GbButton::Up)
+                        || input.is_just_pressed(GbButton::Down)
+                        || input.is_just_pressed(GbButton::Left)
+                        || input.is_just_pressed(GbButton::Right)
+                    {
+                        !*yes
+                    } else {
+                        *yes
+                    };
+                    if input.is_just_pressed(GbButton::B) {
+                        self.toss = None;
+                    } else if input.is_just_pressed(GbButton::A) {
+                        self.toss = if yes {
+                            Some(TossStep::Done { qty: *qty })
+                        } else {
+                            None
+                        };
+                    } else {
+                        self.toss = Some(TossStep::Confirm { qty: *qty, yes });
+                    }
+                    (true, None)
+                }
+                TossStep::Done { qty } => {
+                    if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                        // `Task_WaitAB_RedrawAndReturnToBag`: the item goes and
+                        // the menu closes.
+                        let qty = *qty;
+                        self.toss = None;
+                        return (false, Some(MenuAction::BagToss(slot, qty)));
+                    }
+                    (true, None)
+                }
+            };
+        }
+        // The option list itself (`Menu_ProcessInputNoWrapAround`).
+        if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+            self.cursor -= 1;
+        }
+        if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < self.rows.len() {
+            self.cursor += 1;
+        }
+        if input.is_just_pressed(GbButton::B) {
+            return (false, None);
+        }
+        if !input.is_just_pressed(GbButton::A) {
+            return (true, None);
+        }
+        match self.rows[self.cursor] {
+            "USE" => {
+                // The caller's own use (the party chooser for mon-targeted
+                // items, the field use otherwise): hand it the slot.
+                (false, Some(MenuAction::BagUse(slot)))
+            }
+            "GIVE" => {
+                // The party page's give (`CB2_ChooseMonToGiveItem`).
+                (false, Some(MenuAction::BagGive(slot)))
+            }
+            "TOSS" if count > 1 => {
+                self.toss = Some(TossStep::HowMany { qty: 1 });
+                (true, None)
+            }
+            "TOSS" => {
+                self.toss = Some(TossStep::Confirm { qty: 1, yes: true });
+                (true, None)
+            }
+            "REGISTER" => (false, Some(MenuAction::BagRegister(slot, false))),
+            "DESELECT" => (false, Some(MenuAction::BagRegister(slot, true))),
+            // CANCEL.
+            _ => (false, None),
+        }
+    }
+
+    /// The message line the toss chain is showing, if any.
+    fn message(&self, name: &str) -> Option<String> {
+        match self.toss {
+            Some(TossStep::HowMany { .. }) => Some(format!("Toss out how many\n{}?", name)),
+            Some(TossStep::Confirm { qty, .. }) => {
+                Some(format!("Throw away {} of\nthis item?", qty))
+            }
+            Some(TossStep::Done { qty }) => Some(format!("Threw away {}\n{}(s).", qty, name)),
+            None => None,
+        }
+    }
+
+    /// The own `×NNN` strip while the amount is being picked (`Task_TossItem_
+    /// SelectMultiple`'s window 0 at the bag's (24,15) 5x4).
+    fn quantity(&self) -> Option<u8> {
+        match self.toss {
+            Some(TossStep::HowMany { qty }) => Some(qty),
+            _ => None,
+        }
+    }
+
+    /// The YES/NO window's own cursor, while it is up.
+    fn yes_no(&self) -> Option<bool> {
+        match self.toss {
+            Some(TossStep::Confirm { yes, .. }) => Some(yes),
+            _ => None,
+        }
+    }
+
+    /// A test's eye on the flow (`menu` / `toss-how-many` / `toss-confirm` /
+    /// `toss-done`).
+    #[cfg(test)]
+    pub(crate) fn stage_name(&self) -> &'static str {
+        match self.toss {
+            Some(TossStep::HowMany { .. }) => "toss-how-many",
+            Some(TossStep::Confirm { .. }) => "toss-confirm",
+            Some(TossStep::Done { .. }) => "toss-done",
+            None => "menu",
+        }
+    }
 }
 
 pub struct StartMenu {
@@ -9399,6 +9634,8 @@ pub struct StartMenu {
     /// Active bag pocket tab (0..4: ITEMS/POKE_BALLS/TM_CASE/
     /// BERRY_POUCH/KEY_ITEMS — decomp POCKET_* order).
     pub bag_pocket: usize,
+    /// The bag page's A menu (`OpenContextMenu`) and its toss chain.
+    pub(crate) bag_menu: Option<BagMenu>,
     pub pending: Option<MenuAction>,
     /// A one-shot action consumed while the menu stays open (BagUse).
     pub request: Option<MenuAction>,
@@ -9542,7 +9779,7 @@ impl StartMenu {
     /// revives, evolution stones, TMs/HMs): the bag routes them through the
     /// party chooser. Field items (flute, itemfinder, repels, rods) act at
     /// once.
-    fn item_needs_target(items: &firered_data::ItemDb, name: &str) -> bool {
+    pub(crate) fn item_needs_target(items: &firered_data::ItemDb, name: &str) -> bool {
         // ITEM_TYPE_PARTY_MENU opens the mon chooser (decomp struct Item.type).
         items
             .get(name)
@@ -9574,6 +9811,7 @@ impl StartMenu {
             fame_cursor: 0,
             fame_page: 0,
             bag_pocket: 0,
+            bag_menu: None,
             pending: None,
             request: None,
             move_ctx: None,
@@ -9606,6 +9844,8 @@ impl StartMenu {
         party_len: usize,
         party_held: &[bool],
         party: &[&firered_data::pokedex::Mon],
+        registered: Option<&str>,
+
     ) -> bool {
         self.frame = self.frame.wrapping_add(1);
         // Progressive open (DoDrawStartMenu, one state per frame): the
@@ -9767,6 +10007,25 @@ impl StartMenu {
                 }
             }
 
+            MenuState::Bag if self.bag_menu.is_some() => {
+                // The A menu (`OpenContextMenu`) owns the input while it is up:
+                // its own rows, then the toss chain behind TOSS.
+                let list = Self::pocket_items(bag, items, self.bag_pocket);
+                let slot = Self::real_slot_index(
+                    bag,
+                    items,
+                    self.bag_pocket,
+                    self.cursor.min(list.len().saturating_sub(1)),
+                );
+                let count = bag.slots.get(slot).map(|(_, c)| *c).unwrap_or(0);
+                let mut menu = self.bag_menu.take().unwrap();
+                let (keep, request) = menu.update(input, count, slot);
+                self.bag_menu = if keep { Some(menu) } else { None };
+                if request.is_some() {
+                    self.request = request;
+                }
+                return true;
+            }
             MenuState::Bag => {
                 // L/R flips the pocket tab (decomp bag cursor at
                 // gSaveBlock1Ptr->bagPocket); the in-list cursor resets.
@@ -9793,22 +10052,19 @@ impl StartMenu {
                         self.state = MenuState::Root;
                         return true;
                     }
+                    // …and A on an item opens the A menu (`OpenContextMenu`),
+                    // whose USE runs the item's own use.
                     let real =
                         Self::real_slot_index(bag, items, self.bag_pocket, self.cursor);
-                    // Mon-targeted items open the party chooser (FRLG
-                    // ItemUse opens a mon select); field items act at once.
-                    let needs_target = bag
-                        .slots
-                        .get(real)
-                        .map(|(n, _)| Self::item_needs_target(items, n))
-                        .unwrap_or(false);
-                    if needs_target {
-                        self.target_bag_slot = Some(real);
-                        self.party_cursor = 0;
-                        self.state = MenuState::Party;
-                    } else {
-                        self.request = Some(MenuAction::BagUse(real));
-                    }
+                    let is_registered = matches!(
+                        bag.slots.get(real),
+                        Some((n, _)) if Some(n.as_str()) == registered
+                    );
+                    self.bag_menu = Some(BagMenu {
+                        rows: BagMenu::rows_for(self.bag_pocket, is_registered),
+                        cursor: 0,
+                        toss: None,
+                    });
                 }
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
@@ -10725,6 +10981,95 @@ impl StartMenu {
                         let (px, py) = (70 + dx as i32, 62 + dy as i32);
                         if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                             fb.set_pixel(px as u32, py as u32, c);
+                        }
+                    }
+                }
+                // The A menu (`OpenContextMenu`): the option window at
+                // `sWindowTemplates[10 + n - 1]` (the bag's own user frame) and
+                // the "«item» is selected." line in window 6 (the std frame),
+                // both over the bottom bar.
+                if let Some(menu) = self.bag_menu.as_ref() {
+                    // The toss chain hides the option window while it runs
+                    // (`HideBagWindow(10)` in `Task_TossItem_SelectMultiple`).
+                    let n = menu.rows.len();
+                    let (x, y, w, h) = BAG_WINDOWS[n - 1];
+                    if menu.toss.is_none() {
+                    draw_user_window(fb, x, y, w, h);
+                    for (i, label) in menu.rows.iter().enumerate() {
+                        let row = y + 2 + i as i32 * 16;
+                        draw_text_shadow_ls(fb, x + 8, row, label, row_ink, row_shadow, 0);
+                        if i == menu.cursor {
+                            draw_text_shadow_ls(fb, x, row, "▶", row_ink, row_shadow, 0);
+                        }
+                    }
+                    }
+                    // The toss chain's own screens: the amount strip (window 0
+                    // at (24,15) 5x4) with its arrows, the YES/NO (window 3),
+                    // and the "…is selected." line otherwise.
+                    let name = list
+                        .get(self.cursor)
+                        .map(|(n, _)| items.display_name(n))
+                        .unwrap_or_default();
+                    let (x6, y6, w6, h6) = BAG_WINDOWS[4];
+                    match menu.toss.as_ref() {
+                        None => {
+                            draw_std_window(fb, x6 - 6, y6 - 6, x6 + w6 + 5, y6 + h6 + 5);
+                            draw_text_shadow_ls(fb, x6, y6 + 2, &name, row_ink, row_shadow, 1);
+                            draw_text_shadow_ls(
+                                fb,
+                                x6,
+                                y6 + 18,
+                                "is selected.",
+                                row_ink,
+                                row_shadow,
+                                1,
+                            );
+                        }
+                        Some(_) => {
+                            draw_std_window(fb, x6 - 6, y6 - 6, x6 + w6 + 5, y6 + h6 + 5);
+                            let msg = menu.message(&name).unwrap_or_default();
+                            for (i, l) in msg.split('\n').take(2).enumerate() {
+                                draw_text_shadow_ls(
+                                    fb,
+                                    x6,
+                                    y6 + 2 + i as i32 * 16,
+                                    l,
+                                    row_ink,
+                                    row_shadow,
+                                    1,
+                                );
+                            }
+                            if let Some(qty) = menu.quantity() {
+                                let (sx, sy) = (24 * 8, 15 * 8);
+                                draw_user_window(fb, sx, sy, 40, 32);
+                                draw_text_small(
+                                    fb,
+                                    sx + 4,
+                                    sy + 10,
+                                    &format!("×{:03}", qty),
+                                    row_ink,
+                                    row_shadow,
+                                );
+                                crate::battle::draw_scroll_arrow(fb, 204, 112, 2, self.frame, 1);
+                                crate::battle::draw_scroll_arrow(fb, 204, 144, 3, self.frame, -1);
+                            }
+                            if let Some(yes) = menu.yes_no() {
+                                let (yx, yy) = (23 * 8, 15 * 8);
+                                draw_user_window(fb, yx, yy, 48, 32);
+                                for (i, label) in ["YES", "NO"].iter().enumerate() {
+                                    draw_text_shadow_ls(
+                                        fb,
+                                        yx + 12,
+                                        yy + 2 + i as i32 * 16,
+                                        label,
+                                        row_ink,
+                                        row_shadow,
+                                        0,
+                                    );
+                                }
+                                let row = yy + 2 + if yes { 0 } else { 16 };
+                                draw_text_shadow_ls(fb, yx + 1, row, "▶", row_ink, row_shadow, 0);
+                            }
                         }
                     }
                 }
