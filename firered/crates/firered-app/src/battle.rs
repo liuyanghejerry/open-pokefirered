@@ -10604,7 +10604,7 @@ impl StartMenu {
                         flip.from,
                         self.summary_page,
                         flip.back,
-                        crate::summary::flip_phase(flip.frame),
+                        flip.frame,
                     ),
                     None => crate::summary::draw(fb, species, personality, &text, self.summary_page),
                 }

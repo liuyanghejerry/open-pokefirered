@@ -489,16 +489,24 @@ def rom_summary_moves_info_scene_lines(state, png, png_stability):
 
 
 def rom_summary_flip_scene_lines(state, shots, frames=SEQUENCE_FRAMES):
-    """The INFO page's drive, then one RIGHT press and a shot per frame: the
-    page flip (`PokeSum_FlipPages`) runs its twelve frames and the incoming
-    page settles on the thirteenth (docs/regression-m465)."""
+    """The INFO page's drive, then one RIGHT press and a shot per frame — the
+    page flip (`PokeSum_FlipPages`) runs its own frames and the incoming page
+    settles — then the same backwards: a LEFT press and the second half of the
+    frames. `frames` counts both halves (docs/regression-m465/466)."""
     lines = rom_summary_info_scene_lines(
         state, shots / "rom_summary_flip_settled.png",
         shots / "rom_summary_flip_stability.png")[:-3]
-    lines += ["press RIGHT"]
-    for i in range(frames):
-        lines.append("shot " + str(shots / f"rom_summary_flip_f{i:02d}.png"))
-    lines += ["release RIGHT"]
+    half = frames // 2
+    for press, first in (("RIGHT", 0), ("LEFT", half)):
+        if first:
+            # Let the forward flip's task finish and its windows print before
+            # the backward press (a press landing while the task still runs is
+            # swallowed, docs/regression-m468).
+            lines.append("wait 60")
+        lines.append(f"press {press}")
+        for i in range(first, first + half):
+            lines.append("shot " + str(shots / f"rom_summary_flip_f{i:02d}.png"))
+        lines.append(f"release {press}")
     return lines
 
 
@@ -736,21 +744,26 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if "summary_flip" in scenes:
                     # The page flip (`PokeSum_FlipPages`): one held frame, then
                     # one capture per frame — the same frames the ROM's own
-                    # script shots (docs/regression-m465).
-                    g.d.drive(["right"], frames=1)
-                    for i in range(SEQUENCE_FRAMES):
-                        png = shots / f"ours_summary_flip_f{i:02d}.png"
-                        g.cmd(cmd="capture_frame", path=str(png))
-                        pngs[f"summary_flip_f{i:02d}"] = png
-                        g.d.step(1)
+                    # script shots — first forwards (RIGHT) and then, from the
+                    # settled SKILLS page, backwards (LEFT)
+                    # (docs/regression-m465/466).
+                    half = SEQUENCE_FRAMES // 2
+                    for press, first in (("right", 0), ("left", half)):
+                        if first:
+                            g.step(60)
+                        g.d.drive([press], frames=1)
+                        for i in range(first, first + half):
+                            png = shots / f"ours_summary_flip_f{i:02d}.png"
+                            g.cmd(cmd="capture_frame", path=str(png))
+                            pngs[f"summary_flip_f{i:02d}"] = png
+                            g.d.step(1)
                     g.step(60)
                 if ("summary_skills" in scenes or "summary_moves" in scenes
                         or "summary_moves_info" in scenes):
                     # RIGHT walks to the SKILLS page (docs/regression-m454) —
-                    # unless the flip scene already walked there and left the
-                    # page settled on it.
-                    if "summary_flip" not in scenes:
-                        g.tap("right")
+                    # the flip scene leaves the page back on INFO (its second
+                    # half flips backwards), so the walk is always needed.
+                    g.tap("right")
                     g.step(100)
                     if "summary_skills" in scenes:
                         png = shots / "ours_summary_skills.png"
