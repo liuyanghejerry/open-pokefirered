@@ -15,10 +15,14 @@ fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
     }
 }
 
-/// The INFO page's tilemap screen: every cell of the 30x20 window, its
-/// 4bpp tile from the sheet and the palette bank the map's entry names.
-pub fn draw_background(fb: &mut FrameBuffer) {
-    let map = sm::page_info_map();
+/// The page's tilemap screen: every cell of the 30x20 window, its 4bpp tile
+/// from the sheet and the palette bank the map's entry names. Each page ships
+/// its own map (`gSummaryScreen_Page{Info,Skills}_Tilemap`).
+pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
+    let map = match page {
+        Page::Info => sm::page_info_map(),
+        Page::Skills => sm::page_skills_map(),
+    };
     let tiles = sm::bg_tiles();
     let pal = sm::bg_pal();
     for ty in 0..sm::SCREEN_TILES_H {
@@ -105,6 +109,15 @@ fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
     }
 }
 
+/// Which of the summary's pages is up (`curPageIndex`, PSS_PAGE_*): the
+/// tilemap, the plate's name, the controls string and the progress bar's block
+/// all follow it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Info,
+    Skills,
+}
+
 /// The page's own texts (`POKESUM_WIN_*`, src/pokemon_summary_screen.c:715):
 /// the header plate and the level/nickname line.
 pub struct PageText<'a> {
@@ -128,6 +141,21 @@ pub struct PageText<'a> {
     pub met_level: u8,
     pub ot_id: u32,
     pub item: String,
+    /// The SKILLS page's numbers (`PrintSkillsPage` over `BufferMonSkills`):
+    /// the HP pair, the five stats, the two EXP figures and the ability line.
+    pub hp: u16,
+    pub max_hp: u16,
+    /// ATK, DEF, SP. ATK, SP. DEF, SPEED (PSS_STAT_* order).
+    pub stats: [u16; 5],
+    pub exp: u32,
+    pub exp_to_next: u32,
+    /// The level's own experience band (`UpdateExpBarObjs`'s
+    /// `curExpToNextLevel` / `totalExpToNextLevel`): the bar fills over these,
+    /// not over the raw totals.
+    pub exp_in_level: u32,
+    pub exp_band: u32,
+    pub ability: String,
+    pub ability_desc: String,
 }
 
 /// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field, whose
@@ -189,10 +217,10 @@ fn draw_ball_mark(fb: &mut FrameBuffer) {
     }
 }
 
-/// The "POKéMON INFO" plate (`POKESUM_WIN_PAGE_NAME`: (0, 0), 13x2 tiles, the
-/// header palette): a khaki field with its darker bottom row, the label at
-/// (4, 1) and the page's name.
-fn draw_page_name(fb: &mut FrameBuffer) {
+/// The plate (`POKESUM_WIN_PAGE_NAME`: (0, 0), 13x2 tiles, the header
+/// palette): a khaki field with its darker bottom row, the label at (4, 1)
+/// and the page's own name (`PokeSum_PrintPageName`).
+fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
     // The ROM frames this window in the header palette — a khaki border
     // (its last row darker) around a white field — and prints the label into
     // the field at (4, 1) (docs/regression-m453).
@@ -207,11 +235,15 @@ fn draw_page_name(fb: &mut FrameBuffer) {
             put(fb, x, y, c);
         }
     }
+    let name = match page {
+        Page::Info => "POKéMON INFO",
+        Page::Skills => "POKéMON SKILLS",
+    };
     crate::battle::draw_text_filled(
         fb,
         4,
         1,
-        "POKéMON INFO",
+        name,
         // The ROM's own arrangement for this plate: the letters' bodies are
         // the dark grey and their drop shadow the white (its frame reads
         // (99,99,99) 227 px against white 200, docs/regression-m453).
@@ -226,7 +258,7 @@ fn draw_page_name(fb: &mut FrameBuffer) {
 /// a blue field carrying the page-flip hint and the way out, printed in white
 /// with the menu's grey shadow (measured off the ROM's frame,
 /// docs/regression-m453).
-fn draw_controls(fb: &mut FrameBuffer) {
+fn draw_controls(fb: &mut FrameBuffer, page: Page) {
     const BLUE: [u8; 3] = [0, 123, 198];
     // The ROM's own frame carries the blue two pixels left of the window's
     // content (measured), so the strip starts at 150.
@@ -236,17 +268,25 @@ fn draw_controls(fb: &mut FrameBuffer) {
         }
     }
     let white = Rgba::new(255, 255, 255, 255);
-    // The INFO page prints `gText_PokeSum_Controls_PageCancel`
-    // ("{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL", PokeSum_PrintPageHeaderText's
-    // PSS_PAGE_INFO arm), right-aligned to window x 0x54 with FONT_SMALL
-    // advances (`PokeSum_PrintControlsString`): the 71-pixel string starts at
-    // screen 152 + 84 - 71 = 165, and each token advances by its icon's own
-    // 8 pixels. The keypad icons are 8x12 button glyphs whose ink lands on
-    // rows 4..11 of the cell (src/text.c:81, measured).
-    draw_keypad(fb, firered_data::summary::KEYPAD_RIGHT, 165, 0);
-    crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, crate::battle::ROOT_INK);
-    draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
-    crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
+    // Each page prints its own `gText_PokeSum_Controls_*` string, right-aligned
+    // to window x 0x54 with FONT_SMALL advances (`PokeSum_PrintControlsString`).
+    // The keypad icons are 8x12 button glyphs whose ink lands on rows 4..11 of
+    // the cell (src/text.c:81, measured).
+    match page {
+        // "{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL" = 8+20+5+8+30 = 71 px, so the
+        // string starts at screen 152 + 84 - 71 = 165.
+        Page::Info => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_RIGHT, 165, 0);
+            crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, crate::battle::ROOT_INK);
+            draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
+            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
+        }
+        // "{DPAD_LEFTRIGHT}PAGE" = 8+20 = 28 px -> starts at 152 + 84 - 28 = 208.
+        Page::Skills => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_LEFTRIGHT, 208, 0);
+            crate::battle::draw_text_small(fb, 216, 0, "PAGE", white, crate::battle::ROOT_INK);
+        }
+    }
 }
 
 /// One keypad icon at (x, y).
@@ -264,11 +304,14 @@ fn draw_keypad(fb: &mut FrameBuffer, index: usize, x: i32, y: i32) {
 }
 
 /// The page-progress bar (`PokeSum_DrawPageProgressTiles`, BG3 tile columns
-/// 13..18 for the INFO page): the plate's right end, the white marker for the
-/// current page and the track with the two remaining pages' pills, all in the
-/// sheet's own 48x16 block (docs/regression-m453).
-fn draw_page_tabs(fb: &mut FrameBuffer) {
-    let art = firered_data::summary::page_progress();
+/// 13..18): the plate's right end, the white marker for the current page and
+/// the track with the two remaining pages' pills. Each page ships its own
+/// 48x16 block (docs/regression-m453).
+fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
+    let art = match page {
+        Page::Info => firered_data::summary::page_progress(),
+        Page::Skills => firered_data::summary::page_progress_skills(),
+    };
     for dy in 0..firered_data::summary::PAGE_PROGRESS_H as i32 {
         for dx in 0..firered_data::summary::PAGE_PROGRESS_W as i32 {
             let k = ((dy as usize * firered_data::summary::PAGE_PROGRESS_W) + dx as usize) * 4;
@@ -365,24 +408,194 @@ fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
     }
 }
 
-/// The whole INFO page as it stands: the tilemap screen, the mon's picture
-/// pane with its art, the header plate and the level/nickname line — the
-/// right pane's values, the trainer memo, the controls and the bars are the
-/// next slice (docs/regression-m453).
-pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText) {
-    draw_background(fb);
+/// The SKILLS page's field (`PrintSkillsPage`, the right pane's own window at
+/// (160, 16)): HP as "<cur>/<max>", the five stats, the EXP total and the
+/// points to the next level, each right-aligned the way
+/// `GetNumberRightAlign63`/`27` put them (63 or 27 minus six pixels a
+/// character).
+fn draw_skills_values(fb: &mut FrameBuffer, text: &PageText) {
+    let right63 = |s: &str| 63 - s.chars().count() as i32 * 6;
+    let right27 = |s: &str| 27 - s.chars().count() as i32 * 6;
+    let hp = format!("{}/{}", text.hp, text.max_hp);
+    crate::battle::draw_text_filled(fb, 160 + 14 + right63(&hp), 20, &hp, INK, SHADOW, 0, None);
+    let rows = [22, 35, 48, 61, 74];
+    for (i, y) in rows.iter().enumerate() {
+        let s = text.stats[i].to_string();
+        crate::battle::draw_text_filled(
+            fb,
+            160 + 50 + right27(&s),
+            16 + y,
+            &s,
+            INK,
+            SHADOW,
+            0,
+            None,
+        );
+    }
+    let exp = text.exp.to_string();
+    crate::battle::draw_text_filled(fb, 160 + 15 + right63(&exp), 103, &exp, INK, SHADOW, 0, None);
+    let next = text.exp_to_next.to_string();
+    crate::battle::draw_text_filled(
+        fb,
+        160 + 15 + right63(&next),
+        116,
+        &next,
+        INK,
+        SHADOW,
+        0,
+        None,
+    );
+}
+
+/// The "EXP. POINTS" box (`POKESUM_WIN_TRAINER_MEMO` on this page: (48, 96),
+/// 14x4 tiles): its two labels at the window's (26, 7) and (26, 20)
+/// (`PokeSum_PrintExpPoints_NextLv`).
+fn draw_skills_exp_labels(fb: &mut FrameBuffer) {
+    crate::battle::draw_text_filled(fb, 74, 103, "EXP. POINTS", INK, SHADOW, 0, None);
+    crate::battle::draw_text_filled(fb, 74, 116, "NEXT LV.", INK, SHADOW, 0, None);
+}
+
+/// The ability line (`POKESUM_WIN_SKILLS_5`: (8, 128), 29x4 tiles,
+/// `PokeSum_PrintAbilityNameAndDesc`): the name at the window's (66, 1) and
+/// the description at (2, 15).
+fn draw_ability_line(fb: &mut FrameBuffer, text: &PageText) {
+    // The name prints in a highlighted colour, the description in the plain
+    // one (`sLevelNickTextColors[0]` vs the ability's own pair) — measured off
+    // the ROM's frame (docs/regression-m454).
+    crate::battle::draw_text_filled(fb, 74, 129, &text.ability, INK, SHADOW, 0, None);
+    if !text.ability_desc.is_empty() {
+        crate::battle::draw_text_filled(fb, 10, 143, &text.ability_desc, INK, SHADOW, 0, None);
+    }
+}
+
+/// The HP bar (`CreateHpBarObjs`): nine 8x8 pieces whose sprite centres run
+/// 172, 180, ... 236 at y 36 — i.e. the art covers (168, 32)..(239, 39). The
+/// first two pieces are the left cap and its shoulder, the last the right cap;
+/// the six in between are fill levels, all full at full HP and otherwise six
+/// points per tile with the remainder as a partial frame (`UpdateHpBarObjs`).
+/// `GetHPBarLevel` picks the palette: over half green, over a fifth yellow,
+/// else red.
+fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText) {
+    let shade = if text.max_hp == 0 {
+        0
+    } else if text.hp * 5 <= text.max_hp {
+        2
+    } else if text.hp * 2 <= text.max_hp {
+        1
+    } else {
+        0
+    };
+    let mut tiles = [8usize; 9];
+    if text.hp < text.max_hp && text.max_hp > 0 {
+        let points_per_tile = (text.max_hp as u32 * 4) / 6;
+        let mut total = text.hp as u32 * 4;
+        let mut whole = 0usize;
+        while total > points_per_tile {
+            total -= points_per_tile;
+            whole += 1;
+        }
+        whole += 2;
+        for tile in tiles.iter_mut().take(8).skip(whole) {
+            *tile = 0;
+        }
+        if whole < 8 && points_per_tile > 0 {
+            tiles[whole] = ((total * 6) / points_per_tile) as usize;
+        }
+    }
+    tiles[0] = 9;
+    tiles[1] = 10;
+    tiles[8] = 11;
+    for (i, tile) in tiles.iter().enumerate() {
+        blit_bar_tile(fb, firered_data::summary::hp_bar(), shade, *tile, 168 + i as i32 * 8, 32);
+    }
+}
+
+/// The EXP bar (`CreateExpBarObjs`): eleven pieces whose sprite centres run
+/// 156, 164, ... 236 at y 132 — the art covers (152, 128)..(239, 135). Two
+/// caps, then the fill: `UpdateExpBarObjs` spreads the level's own experience
+/// band over eight tiles (`(toNextLevel << 2) / 8` points each) with a
+/// partial frame for the remainder.
+fn draw_skills_exp_bar(fb: &mut FrameBuffer, text: &PageText) {
+    let mut tiles = [0usize; 11];
+    if text.exp_band > 0 {
+        let points_per_tile = (text.exp_band * 4) / 8;
+        let mut total = text.exp_in_level * 4;
+        let mut whole = 0usize;
+        while total > points_per_tile && whole < 8 {
+            total -= points_per_tile;
+            whole += 1;
+        }
+        whole += 2;
+        for tile in tiles.iter_mut().take(10).skip(2).take(whole.saturating_sub(2)) {
+            *tile = 8;
+        }
+        if whole < 10 && points_per_tile > 0 {
+            tiles[whole] = ((total * 8) / points_per_tile) as usize;
+        }
+    }
+    tiles[0] = 9;
+    tiles[1] = 10;
+    tiles[10] = 11;
+    for (i, tile) in tiles.iter().enumerate() {
+        blit_bar_tile(fb, firered_data::summary::exp_bar(), 0, *tile, 152 + i as i32 * 8, 128);
+    }
+}
+
+/// One 8x8 piece of a bar strip: tile `index` of the 96x8 index strip, painted
+/// through the `shade`-th palette of `bar_shades` (index 0 is transparent).
+fn blit_bar_tile(fb: &mut FrameBuffer, art: &[u8], shade: usize, index: usize, x: i32, y: i32) {
+    let pal = firered_data::summary::bar_shades();
+    for py in 0..8i32 {
+        for px in 0..8i32 {
+            let Some(&nib) = art.get(index * 64 + (py * 8 + px) as usize) else {
+                continue;
+            };
+            if nib == 0 {
+                continue;
+            }
+            let o = (shade * 16 + nib as usize) * 4;
+            if o + 3 >= pal.len() {
+                continue;
+            }
+            put(fb, x + px, y + py, [pal[o], pal[o + 1], pal[o + 2]]);
+        }
+    }
+}
+
+/// The whole page: the tilemap screen, the mon's picture pane with its art,
+/// the header plate and the level/nickname line, then the page's own field
+/// (docs/regression-m453/454).
+pub fn draw(
+    fb: &mut FrameBuffer,
+    species: &str,
+    personality: u32,
+    text: &PageText,
+    page: Page,
+) {
+    draw_background(fb, page);
     draw_left_pane(fb);
     draw_mon_pic(fb, species, personality);
-    draw_page_name(fb);
-    draw_page_tabs(fb);
-    draw_controls(fb);
+    draw_page_name(fb, page);
+    draw_page_tabs(fb, page);
+    draw_controls(fb, page);
     draw_lvl_nick(fb, text);
     draw_ball_mark(fb);
-    draw_value(fb, 0, &text.dex_no);
-    draw_value(fb, 1, text.name);
-    draw_type_chips(fb, &text.type_ids);
-    draw_value(fb, 3, &text.ot_name);
-    draw_value(fb, 4, &format!("{:05}", text.ot_id));
-    draw_value(fb, 5, &text.item);
-    draw_memo(fb, text);
+    match page {
+        Page::Info => {
+            draw_value(fb, 0, &text.dex_no);
+            draw_value(fb, 1, text.name);
+            draw_type_chips(fb, &text.type_ids);
+            draw_value(fb, 3, &text.ot_name);
+            draw_value(fb, 4, &format!("{:05}", text.ot_id));
+            draw_value(fb, 5, &text.item);
+            draw_memo(fb, text);
+        }
+        Page::Skills => {
+            draw_skills_values(fb, text);
+            draw_skills_exp_labels(fb);
+            draw_ability_line(fb, text);
+            draw_skills_hp_bar(fb, text);
+            draw_skills_exp_bar(fb, text);
+        }
+    }
 }

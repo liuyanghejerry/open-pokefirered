@@ -2798,6 +2798,9 @@ impl FireRedGame {
                 if let Some(id) = meta.ot_id {
                     mon.ot_id = id;
                 }
+                if let Some(exp) = meta.exp {
+                    mon.exp = exp;
+                }
                 mon
             }
             _ => Mon::new(&self.pokedex, species, level, &refs),

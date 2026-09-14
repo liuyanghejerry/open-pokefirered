@@ -2459,44 +2459,54 @@ def extract_summary(ref: Path, out_root: Path) -> None:
             out += bytes((0, 0, 0, 255))
     (dest / "bg_pal.bin").write_bytes(bytes(out))
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
+    shutil.copyfile(src / "page_skills.bin", dest / "page_skills_map.bin")
 
     # The page-progress bar (`PokeSum_DrawPageProgressTiles`): BG3 tiles
     # `PAGE_PROGRESS_BASE_TILE_NUM + 16 + c` (row 0) / `+ 32 + c` (row 1) laid
     # into the six tile columns 13..18 — the khaki plate's right end with the
-    # white page marker, the cyan track and its dark pills. The block's tiles
-    # are named one by one (the sheet is 16 tiles per row, so the block's own
-    # rows sit 16 apart and the columns are not in order). Palette 0 (the
-    # sheet's own bank 0), index 0 transparent.
-    prog = bytearray()
-    for cols in ([17, 16, 18, 20, 18, 21], [33, 32, 34, 36, 34, 37]):
-        for y in range(TILE):
-            for c in cols:
-                ox, oy = ((345 + c) % 16) * TILE, ((345 + c) // 16) * TILE
-                for x in range(TILE):
-                    pi = px[ox + x, oy + y]
-                    if pi:
-                        o = pi * 3
-                        prog += bytes((pal[o], pal[o + 1], pal[o + 2], 255))
-                    else:
-                        prog += bytes(4)
-    (dest / "page_progress.bin").write_bytes(bytes(prog))
+    # white page marker, the cyan track and its dark pills. Each page names its
+    # own six tiles (the sheet is 16 tiles per row, so the block's own rows sit
+    # 16 apart and the columns are not in order). Palette 0 (the sheet's own
+    # bank 0), index 0 transparent.
+    def progress(top: list, bottom: list) -> bytes:
+        out = bytearray()
+        for cols in (top, bottom):
+            for y in range(TILE):
+                for c in cols:
+                    ox, oy = ((345 + c) % 16) * TILE, ((345 + c) // 16) * TILE
+                    for x in range(TILE):
+                        pi = px[ox + x, oy + y]
+                        if pi:
+                            o = pi * 3
+                            out += bytes((pal[o], pal[o + 1], pal[o + 2], 255))
+                        else:
+                            out += bytes(4)
+        return bytes(out)
 
-    def strip(name: str, pal: list) -> bytes:
+    (dest / "page_progress.bin").write_bytes(
+        progress([17, 16, 18, 20, 18, 21], [33, 32, 34, 36, 34, 37]))
+    (dest / "page_progress_skills.bin").write_bytes(
+        progress([49, 1, 17, 16, 18, 21], [65, 19, 33, 32, 34, 37]))
+
+    # The two bar strips ship their *pixel indices* as an 8x8-tile sheet (the
+    # HP bar is drawn in one of three palettes, so no colour can be baked in).
+    def strip_indices(name: str) -> bytes:
         im = Image.open(src / name)
         if im.mode != "P":
             raise ValueError(f"{name}: expected indexed PNG")
+        px = im.load()
         out = bytearray()
-        for y in range(im.height):
-            for x in range(im.width):
-                pi = im.getpixel((x, y))
-                if pi:
-                    o = pi * 3
-                    out += bytes(
-                        (gba8(pal[o]), gba8(pal[o + 1]), gba8(pal[o + 2]), 255)
-                    )
-                else:
-                    out += bytes(4)
+        for ty in range(im.height // TILE):
+            for tx in range(im.width // TILE):
+                for y in range(TILE):
+                    for x in range(TILE):
+                        out.append(px[tx * TILE + x, ty * TILE + y])
         return bytes(out)
+
+    hp_bar_indices = strip_indices("hp_bar.png")
+    exp_bar_indices = strip_indices("exp_bar.png")
+    (dest / "hp_bar.bin").write_bytes(hp_bar_indices)
+    (dest / "exp_bar.bin").write_bytes(exp_bar_indices)
 
     # The type chips (`BlitMenuInfoIcon` over `gMenuInfoElements_Gfx` with
     # `gMenuInfoElements2_Pal`): a 32x12 icon per type, cut out of
@@ -2546,12 +2556,34 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     (dest / "keypad_icons.bin").write_bytes(bytes(icons))
 
     bar_pal = Image.open(src / "exp_bar.png").getpalette() or []
-    (dest / "hp_bar.bin").write_bytes(strip("hp_bar.png", bar_pal))
-    (dest / "exp_bar.bin").write_bytes(strip("exp_bar.png", bar_pal))
     (dest / "bar_pal.bin").write_bytes(bytes(
         c for i in range(16)
         for c in (gba8(bar_pal[i * 3]), gba8(bar_pal[i * 3 + 1]), gba8(bar_pal[i * 3 + 2]), 255)
     ))
+    # The SKILLS page draws the HP bar in one of three palette shades
+    # (`sHpBarPals` = exp_bar.gbapal plus sPokeSummary_HpBarPalYellow/Red,
+    # hp_bar_yellow.gbapal / hp_bar_red.gbapal): one file as
+    # [normal, yellow, red] x 16 colours.
+    shades = bytearray()
+    for i in range(16):
+        shades += bytes((bar_pal[i * 3], bar_pal[i * 3 + 1], bar_pal[i * 3 + 2], 255))
+    for name in ("hp_bar_yellow.pal", "hp_bar_red.pal"):
+        lines = (src / name).read_text().splitlines()[3:]
+        for line in lines[:16]:
+            r, g, b = (int(v) for v in line.split()[:3])
+            shades += bytes((gba8(r), gba8(g), gba8(b), 255))
+    (dest / "bar_shades.bin").write_bytes(bytes(shades))
+
+    # The ability line's text: `gAbilityNames` / `gAbilityDescriptionPointers`
+    # (src/data/text/abilities.h) — the description each ability id points at,
+    # keyed by the same run-together upper-case name `pokedex.json` stores
+    # (`[ABILITY_BLAZE] = sBlazeDescription` -> "BLAZE" -> its sentence).
+    ab = (ref / "src" / "data" / "text" / "abilities.h").read_text()
+    descr = dict(re.findall(r'static const u8 (\w+)\[\] = _\("([^"]*)"\);', ab))
+    table = dict(re.findall(r"\[ABILITY_(\w+)\] = (\w+),", ab))
+    (dest / "ability_text.json").write_text(
+        json.dumps({k: descr[v] for k, v in table.items() if v in descr},
+                   indent=1, ensure_ascii=False) + "\n")
 
 
 def extract_mon_coords(ref: Path, out_root: Path) -> None:

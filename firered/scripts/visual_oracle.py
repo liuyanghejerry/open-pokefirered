@@ -55,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -439,6 +439,18 @@ def rom_summary_info_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_summary_skills_scene_lines(state, png, png_stability):
+    """The same drive as the INFO page plus one RIGHT: `PokeSum_FlipPages`
+    walks to the SKILLS page, whose own tilemap and field come up."""
+    return rom_summary_info_scene_lines(state, png, png_stability)[:-2] + [
+        "hold RIGHT 4",
+        "wait 150",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
@@ -452,6 +464,10 @@ def rom_scene(work, shots, scene, mgba):
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_info":
         run_rom_script(work, rom_summary_info_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "summary_skills":
+        run_rom_script(work, rom_summary_skills_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "field_party_menu":
@@ -586,7 +602,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault("pallet_outdoor", png)
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
                 g.step(1)
-        if "field_party" in scenes or "field_party_menu" in scenes or "summary_info" in scenes:
+        if ("field_party" in scenes or "field_party_menu" in scenes
+                or "summary_info" in scenes or "summary_skills" in scenes):
             # The field POKéMON page: the ROM's own party here is the starter
             # at level 6 with 22/22 HP (31 IVs, male, no status/item), so the
             # engine's side is given exactly that; the menu opens on POKéDEX
@@ -601,11 +618,16 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.wait("control_ready", 300)
             g.cmd(cmd="reset_party")
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
-            # HP keeps its 31 IV (the party page's 22/22), and the other IVs
-            # spell the ROM mon's RASH nature through the engine's deterministic
-            # personality stand-in (31 ^ 9<<25 = 0x1200001F, % 25 = 19).
+            # The ROM's savestate mon is Lv6 with 22/22 HP and the stats the
+            # SKILLS page prints (12/11/13/10/14 under RASH); the IVs below are
+            # one of the many sets that produce exactly those numbers through
+            # the engine's deterministic personality stand-in (RASH = 19,
+            # non-shiny against OT 11291, male for Charmander's ratio), and its
+            # own EXP is 205 — the level's band starts at 179, the rest is the
+            # tutorial battle's (docs/regression-m454).
             g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
-                  ivs=[31, 0, 0, 0, 0, 9],
+                  ivs=[22, 13, 14, 20, 6, 22],
+                  exp=205,
                   # The ROM's own mon carries its OT name, id and met data;
                   # the engine's own flows never set them, so the harness
                   # supplies what the summary's INFO page prints (it is the
@@ -623,7 +645,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_field_party.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["field_party"] = png
-            if "field_party_menu" in scenes or "summary_info" in scenes:
+            if ("field_party_menu" in scenes or "summary_info" in scenes
+                    or "summary_skills" in scenes):
                 # The mon's action window (`DisplaySelectionWindow`): A opens
                 # it and the page's message becomes the window's own line.
                 g.tap("a")
@@ -632,14 +655,22 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_field_party_menu.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["field_party_menu"] = png
-            if "summary_info" in scenes:
+            if "summary_info" in scenes or "summary_skills" in scenes:
                 # A on the window's first row (SUMMARY) opens the summary's
                 # INFO page (docs/regression-m453).
                 g.tap("a")
                 g.step(100)
-                png = shots / "ours_summary_info.png"
-                g.cmd(cmd="capture_frame", path=str(png))
-                pngs["summary_info"] = png
+                if "summary_info" in scenes:
+                    png = shots / "ours_summary_info.png"
+                    g.cmd(cmd="capture_frame", path=str(png))
+                    pngs["summary_info"] = png
+                if "summary_skills" in scenes:
+                    # RIGHT walks to the SKILLS page (docs/regression-m454).
+                    g.tap("right")
+                    g.step(100)
+                    png = shots / "ours_summary_skills.png"
+                    g.cmd(cmd="capture_frame", path=str(png))
+                    pngs["summary_skills"] = png
                 for _ in range(2):
                     g.tap("b")
                 g.step(30)
