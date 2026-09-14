@@ -2973,6 +2973,9 @@ pub(crate) struct PouchMenu {
     /// `CB2_ReturnToBerryPouchMenu` reopens the pouch.
     notice: Option<String>,
     stage: PouchStage,
+    /// `StartBerryPouchSpriteWobbleAnim`'s own clock: restarted on every cursor
+    /// move and by the screen's own open.
+    wobble: u32,
 }
 
 /// The flows the pouch's own task walks (`sBerryPouchContextMenuTasks` and the
@@ -3010,7 +3013,7 @@ impl PouchMenu {
     /// back inside the list (`selectedRow = r2 - 1`), the CLOSE row included.
     fn reopen(row: usize, bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Self {
         let last = Self::rows(bag, items).len();
-        Self { cursor: row.min(last), frame: 0, notice: None, stage: PouchStage::List }
+        Self { cursor: row.min(last), frame: 0, notice: None, stage: PouchStage::List, wobble: 0 }
     }
 
     /// The same, with the item use's own line still up.
@@ -3045,6 +3048,7 @@ impl PouchMenu {
     /// Returns false when the player puts the pouch away (B or the CLOSE row).
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        self.wobble = self.wobble.wrapping_add(1);
         let rows = Self::rows(&game.bag, &game.items);
         let close = rows.len();
         // The use's own line waits for a press, like the party menu's message
@@ -3154,9 +3158,11 @@ impl PouchMenu {
         // The list itself (`Task_BerryPouchMain`).
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
+            self.wobble = 0; // BerryPouchMoveCursorFunc's own wobble restart
         }
         if input.is_just_pressed(GbButton::Down) && self.cursor < close {
             self.cursor += 1;
+            self.wobble = 0;
         }
         if input.is_just_pressed(GbButton::B) {
             return false;
@@ -3311,6 +3317,7 @@ impl PouchMenu {
                 },
             },
             self.frame,
+            self.wobble,
         );
         // The use's own line rides the field's notice banner (the ROM prints it
         // in the party menu's message box just before handing the screen back).

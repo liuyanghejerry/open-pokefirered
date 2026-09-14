@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M503：背包自己的 A 菜单）**：
-438 个里程碑小节、503 轮迭代；本机测试 770 全绿（app 594 + data 176），
+**当前状态（M504：袋子精灵的摇摆 affine）**：
+439 个里程碑小节、504 轮迭代；本机测试 772 全绿（app 596 + data 176），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9409,3 +9409,22 @@ M502 做完浆果袋的 A 菜单后，背包页仍是"按 A 直接用"。这轮�
       CHECK 表 / BICYCLE 的 WALK 行 / TM CASE 的独立 OPEN 行未单独建模；背包与浆果袋都还没有
       ROM 侧 oracle 帧；音效整类缺失。
 - [] 下一刀：给商店/背包/浆果袋等补 ROM 侧参考帧，或音效（整类没有）。
+
+## 里程碑（第五百零四轮：袋子精灵的摇摆 affine）
+
+`StartBerryPouchSpriteWobbleAnim`：光标每动一次，袋子精灵就摇一次
+（`sSpriteAffineAnim_Wobble` = -2/2 帧、+2/4、-2/4、+2/2，共 12 帧）。
+`sprite.c` 的语义（1276/1298）是**首帧设定、其后累加**，所以 12 帧的角度是
+-2、-2、0、0、0、0、-2、-2、-2、-2、0、0（1/256 转，≈1.4°/单位）——
+这段记在 `docs/GAP_ANALYSIS.md`，本轮照它落地：
+
+- `berry_pouch::wobble_angle(frame)`：上表，12 帧之后恒为 0（停住）；
+- 绘制按该角度把 64x64 的精灵绕自身中心做小角度旋转（逆向取样，最近邻）；
+- `PouchMenu` 添 `wobble` 计数器：开屏与每次列表光标移动都从 0 重开，
+  每帧 +1（对齐 `BerryPouchMoveCursorFunc` 的重开点）。
+
+- [x] **772 测试全绿**（app 596 + data 176；新增
+      `the_pouch_wobble_follows_the_roms_affine_table`（12 帧角度表 + 停住）与
+      `the_wobble_turns_the_sprite`（摆动帧与静止帧的像素差、12 帧后回到静止））。
+- [ ] 未做：袋子仍没有 ROM 侧 oracle 帧（摇摆只有角度表可核，像素不可核）；音效整类缺失。
+- [] 下一刀：背包细项（MAIL 的 CHECK 表 / BICYCLE 的 WALK 行 / TM CASE 的 OPEN 行），或音效，或补 ROM 侧参考帧。
