@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M469：后退翻页页名早一帧——flip 172 → 26px）**：
-404 个里程碑小节、469 轮迭代；本机测试 729 全绿（app 565 + data 164），
+**当前状态（M470：摘要页的选招/遗忘模式——TM/HM 教招走摘要页而不是自制列表）**：
+405 个里程碑小节、470 轮迭代；本机测试 730 全绿（app 566 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8534,3 +8534,25 @@ M468 之后 flip 场景最大的零头是后退翻页第 24 帧的 172px：ROM �
       进/出 MOVES_INFO 的翻页分支；选招/遗忘模式；item 差分 ROM 侧逐帧参考；蛋页。
 - [] 下一刀：转去补**选招/遗忘模式**（`PSS_MODE_SELECT_MOVE`/`FORGET_MOVE`，目前完全未实现），
       或把 item 差分接上 ROM 侧逐帧参考。
+
+## 里程碑（第四百七十轮：摘要页的选招/遗忘模式）
+
+摘要页最后一块没做的交互：TM/HM 教招时若对方四招已满，ROM 把**摘要页本身**开在
+`PSS_MODE_SELECT_MOVE`（直接落在 KNOWN MOVES 详情页），新招占第五行、光标能走到它、
+A 选槽 B 退回背包；本端口此前弹的是自制的四行列表。
+
+1. `PageText.extra_move`：第五行的 `MoveRow`（类型/威力/命中/PP 取 `Pokedex::move_`，
+   描述取 `summary::move_text`；PP 用招式基础值——ROM 的 `i >= 4` 分支两份都印基础 PP）；
+   `draw_moves_info_page` 在该行存在时不印 CANCEL、详情框跟着光标读第五行；
+2. 流程改走摘要页：`NeedsMoveReplace` → `state = Summary` + `summary_page = MovesInfo` +
+   `move_replace_name`；摘要页在选招模式下 Up/Down 走"非空槽 + 第五槽"、A 取槽
+   （既有 `MenuAction::MoveChosen` → `finish_move_choice`）、第五槽或 B 退回背包；
+3. 测试：新加第五行渲染测试；HM01 遗忘流程测试改断言摘要页状态，A 后招式已换。
+
+- [x] **730 测试全绿**（app 566 + data 164）；**十六场景全部 pass**（15×0px + flip 0.068%）、
+      校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m470/`（notes + report + 自测截图两张）。
+- [ ] 未做：这个界面的 ROM 侧 oracle 帧；同族交换模式（`PSS_MODE_FORGET_MOVE` 的 A 拿 B 换 +
+      `SwapMonMoveSlots`）与升级学招/教学/回忆三条入口；前进第 9 帧 26px；EXP 条右半晚一帧；
+      MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考；蛋页。
+- [] 下一刀：给选招界面补 ROM 侧 oracle 场景，或做交换模式（`isSwappingMoves`）。

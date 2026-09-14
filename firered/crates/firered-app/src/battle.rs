@@ -9106,6 +9106,10 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
+    /// The move a `PSS_MODE_SELECT_MOVE` summary is offering
+    /// (`ShowSelectMovePokemonSummaryScreen`'s `moveIds[4]`): the TM/HM
+    /// forget flow opens the picked-move page with it in the CANCEL row.
+    pub(crate) move_replace_name: Option<String>,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9277,6 +9281,7 @@ impl StartMenu {
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
             summary_flip: None,
+            move_replace_name: None,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9706,6 +9711,53 @@ impl StartMenu {
                     flip.frame += 1;
                     if flip.frame >= crate::summary::FLIP_FRAMES {
                         self.summary_flip = None;
+                    }
+                    return true;
+                }
+                // The TM/HM forget flow opens this screen in
+                // `PSS_MODE_SELECT_MOVE`: the fifth slot is the move being
+                // learned, A takes the highlighted slot (the fifth backs out)
+                // and B leaves for the bag again
+                // (`Task_InputHandler_SelectOrForgetMove`'s select-move half).
+                if self.move_replace_name.is_some() {
+                    if input.is_just_pressed(GbButton::B)
+                        || input.is_just_pressed(GbButton::Start)
+                    {
+                        self.move_replace_name = None;
+                        self.move_ctx = None;
+                        self.state = MenuState::Bag;
+                        self.message = String::new();
+                        return true;
+                    }
+                    let mut slots: Vec<usize> = party
+                        .get(self.party_cursor)
+                        .map(|m| (0..4).filter(|i| m.moves.get(*i).is_some()).collect())
+                        .unwrap_or_default();
+                    slots.push(4);
+                    if input.is_just_pressed(GbButton::Up) {
+                        if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
+                            self.summary_cursor_row = slots[i.saturating_sub(1)];
+                        }
+                    }
+                    if input.is_just_pressed(GbButton::Down) {
+                        if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
+                            self.summary_cursor_row = slots[(i + 1).min(slots.len() - 1)];
+                        }
+                    }
+                    if input.is_just_pressed(GbButton::A) {
+                        if self.summary_cursor_row < 4 {
+                            if let Some((_, target)) = self.move_ctx.clone() {
+                                self.request = Some(MenuAction::MoveChosen(
+                                    target,
+                                    self.summary_cursor_row,
+                                ));
+                            }
+                        } else {
+                            self.move_replace_name = None;
+                            self.move_ctx = None;
+                            self.state = MenuState::Bag;
+                            self.message = String::new();
+                        }
                     }
                     return true;
                 }
@@ -10587,6 +10639,23 @@ impl StartMenu {
                             },
                         })
                         .collect(),
+                    // `PSS_MODE_SELECT_MOVE`: the move being learned rides in
+                    // the fifth slot, its own base PP for both figures
+                    // (`BufferMonMoveI`'s `i >= 4` branch).
+                    extra_move: self.move_replace_name.as_deref().map(|name| {
+                        let mv = Pokedex::shared().move_(name);
+                        crate::summary::MoveRow {
+                            name: name.to_string(),
+                            cur_pp: mv.map(|mv| mv.pp).unwrap_or(0),
+                            max_pp: mv.map(|mv| mv.pp).unwrap_or(0),
+                            type_id: mv.map(|mv| mv.type_id).unwrap_or(255),
+                            power: mv.map(|mv| mv.power as u16).unwrap_or(0),
+                            accuracy: mv.map(|mv| mv.accuracy as u16).unwrap_or(0),
+                            desc: firered_data::summary::move_text(name)
+                                .unwrap_or("")
+                                .to_string(),
+                        }
+                    }),
                     // The cursor sits where the player left it
                     // (`sMoveSelectionCursorPos`).
                     move_cursor_row: self.summary_cursor_row,

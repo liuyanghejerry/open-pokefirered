@@ -3636,18 +3636,16 @@ impl FireRedGame {
                 String::new()
             }
             crate::bag_use::ItemApplyOutcome::NeedsMoveReplace { item, move_name } => {
-                let who = self
-                    .party
-                    .get(mon)
-                    .map(|m| m.species.clone())
-                    .unwrap_or_default();
+                // The ROM runs this choice on the summary screen itself
+                // (`ShowSelectMovePokemonSummaryScreen`): the picked-move page
+                // with the incoming move in its fifth slot.
                 if let Some(m) = self.menu.as_mut() {
                     m.sub_cursor = 0;
                     m.move_ctx = Some((item, mon));
-                    m.state = crate::battle::MenuState::MoveChoice;
-                    m.set_message(format!(
-                        "{who} knows four moves.\nWhich one should be\nforgotten for {move_name}?"
-                    ));
+                    m.move_replace_name = Some(move_name);
+                    m.summary_cursor_row = 0;
+                    m.summary_page = crate::summary::Page::MovesInfo;
+                    m.state = crate::battle::MenuState::Summary;
                 }
                 String::new()
             }
@@ -10305,12 +10303,16 @@ mod tests {
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         press(&mut g, GbButton::A); // target the lead in the party chooser
-        // Four slots are full: the forget-a-move chooser opens
-        // (GetMoveSlotToReplace); A confirms forgetting the highlighted slot.
-        assert!(matches!(
-            g.menu.as_ref().unwrap().state,
-            crate::battle::MenuState::MoveChoice
-        ), "a full moveset opens the forget chooser");
+        // Four slots are full: the summary opens on its move page in
+        // PSS_MODE_SELECT_MOVE (`ShowSelectMovePokemonSummaryScreen`), with
+        // CUT in the fifth slot. A takes the highlighted slot.
+        {
+            let m = g.menu.as_ref().unwrap();
+            assert!(matches!(m.state, crate::battle::MenuState::Summary),
+                    "a full moveset opens the summary's select-move mode");
+            assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
+            assert_eq!(m.move_replace_name.as_deref(), Some("CUT"));
+        }
         press(&mut g, GbButton::A);
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "CUT"), "HM01 taught CUT");
         assert_eq!(g.bag.count("HM01"), 1, "HM is never consumed");
@@ -18632,6 +18634,7 @@ impl GameLoop for FireRedGame {
                                     // The chooser closes back into the bag page.
                                     if let Some(menu) = self.menu.as_mut() {
                                         menu.move_ctx = None;
+                                        menu.move_replace_name = None;
                                         menu.state = crate::battle::MenuState::Bag;
                                     }
                                     Some(msg)
