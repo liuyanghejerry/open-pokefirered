@@ -3915,6 +3915,15 @@ enum ChoiceAction {
     ManiacDelete,
     /// …and its "Stop learning {MOVE}?" (`gText_StopLearningMove`).
     ManiacStop,
+    /// Mt. Moon's fossil pair: `true` when the DOME FOSSIL was asked about
+    /// (`MtMoon_B2F_EventScript_DomeFossil` / `…HelixFossil`).
+    MtMoonFossil(bool),
+    /// Oak's AIDE offering the reward at [`FireRedGame::OAKS_AIDES`] index `n`
+    /// (`Route10_PokemonCenter_1F_EventScript_Aide` and its three siblings).
+    OaksAide(usize),
+    /// The Pewter Museum ticket counter
+    /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`).
+    MuseumTicket,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -6954,6 +6963,9 @@ impl FireRedGame {
             Some(ChoiceAction::ManiacTeach) => self.maniac_teach(yes),
             Some(ChoiceAction::ManiacDelete) => self.maniac_delete(yes),
             Some(ChoiceAction::ManiacStop) => self.maniac_stop(yes),
+            Some(ChoiceAction::MtMoonFossil(dome)) => self.mtmoon_fossil_answer(dome, yes),
+            Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
+            Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -7083,6 +7095,256 @@ impl FireRedGame {
                 "No!?\nNow don't be so cold!\\pCome on, you gotta help a guy in\ndeep, deep trouble!\\pWhat do you say, chief?\nPlease?\\lOkay?\\lAll right!",
             ));
         }
+    }
+
+    /// Mt. Moon's fossil pair (`MtMoon_B2F/scripts.inc:53-110`): each fossil
+    /// asks `MSG_BOX_YESNO` first. Taking one removes BOTH — the other is
+    /// MIGUEL's ("All right. Then this fossil is mine!"), which is what makes
+    /// the pair a choice instead of two ground pickups.
+    fn mtmoon_fossil_ask(&mut self, dome: bool) {
+        self.pending_choice = Some(ChoiceAction::MtMoonFossil(dome));
+        self.dialogue = Some(Dialogue::with_choice(
+            if dome {
+                "Do you want the DOME FOSSIL?"
+            } else {
+                "Do you want the HELIX FOSSIL?"
+            },
+            &["YES", "NO"],
+        ));
+    }
+
+    /// The fossil answer. NO is the script's `DontTakeFossil` (release; the
+    /// fossils stay); YES takes the one asked about and hands the other over.
+    fn mtmoon_fossil_answer(&mut self, dome: bool, yes: bool) {
+        if !yes {
+            return;
+        }
+        let (item, obtained, taken, miguels) = if dome {
+            (
+                "DOME_FOSSIL",
+                "Obtained the DOME FOSSIL!",
+                "MtMoon_B2F_EventScript_DomeFossil",
+                "MtMoon_B2F_EventScript_HelixFossil",
+            )
+        } else {
+            (
+                "HELIX_FOSSIL",
+                "Obtained the HELIX FOSSIL!",
+                "MtMoon_B2F_EventScript_HelixFossil",
+                "MtMoon_B2F_EventScript_DomeFossil",
+            )
+        };
+        self.bag.add(item, 1);
+        // The decomp sets the taken fossil's flag plus GOT_FOSSIL_FROM_MT_MOON;
+        // the picked list is what keeps both off the map on re-entry.
+        self.story_flags.push("got_fossil_from_mt_moon".into());
+        self.story_flags.push(format!("FLAG_GOT_{item}"));
+        self.picked_items.push(taken.to_string());
+        self.picked_items.push(miguels.to_string());
+        self.npcs.retain(|n| n.script != taken && n.script != miguels);
+        self.dialogue = Some(Dialogue::new(&format!(
+            "{obtained}\\pMIGUEL: All right.\nThen this fossil is mine!",
+        )));
+    }
+
+    /// Oak's AIDE (one of [`FireRedGame::OAKS_AIDES`]): the script's
+    /// YES/NO ask, then a POKéDEX-count check ("Let's see… Uh-oh!" when the
+    /// count is short). Asking again after the reward just re-reads the
+    /// EXPLAIN text (`…_EventScript_AlreadyGot…`).
+    fn oaks_aide_interact(&mut self, idx: usize, ask: Option<String>) {
+        let (_, need, item, flag, explain) = Self::OAKS_AIDES[idx];
+        if self.story_flags.iter().any(|f| f == flag) {
+            self.dialogue = Some(Dialogue::new(explain));
+            return;
+        }
+        let ask = ask.unwrap_or_default();
+        let ask = ask
+            .replace("{STR_VAR_1}", &need.to_string())
+            .replace("{STR_VAR_2}", &item.replace('_', " "))
+            .replace("{PLAYER}", &self.player_name);
+        self.pending_choice = Some(ChoiceAction::OaksAide(idx));
+        self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+    }
+
+    /// The AIDE's answer: YES runs the `GetPokedexCount` comparison and hands
+    /// the reward over (or the "you need N kinds" line); NO is
+    /// `Aide_EventScript_DeclineCheckMons` — the ask simply ends.
+    fn oaks_aide_answer(&mut self, idx: usize, yes: bool) {
+        if !yes {
+            return;
+        }
+        let (_, need, item, flag, explain) = Self::OAKS_AIDES[idx];
+        let owned = self.dex_caught.len();
+        if owned < need {
+            self.dialogue = Some(Dialogue::new(&format!(
+                "Let's see…\nUh-oh! You have caught only\n{owned} kinds of POKéMON!\\pYou need {need} kinds\nif you want the {shown}.",
+                shown = item.replace('_', " "),
+            )));
+            return;
+        }
+        self.bag.add(item, 1);
+        self.story_flags.push(flag.to_string());
+        self.notice = Some(format!(
+            "{P} received the {shown}\nfrom the AIDE.",
+            P = self.player_name,
+            shown = item.replace('_', " "),
+        ));
+        self.dialogue = Some(Dialogue::new(&format!(
+            "Great! You have caught or owned\n{owned} kinds of POKéMON!\\pCongratulations!\nHere you go!\\p{explain}",
+        )));
+    }
+
+    /// The Pewter Museum ticket counter (`PewterCity_Museum_1F/scripts.inc:
+    /// 58-90`): ¥50 a child, `checkmoney` decides whether the door opens. A
+    /// refusal (or an empty wallet) walks the player back out.
+    fn museum_ticket_ask(&mut self) {
+        self.pending_choice = Some(ChoiceAction::MuseumTicket);
+        self.dialogue = Some(Dialogue::with_choice(
+            "Yes, yes.\nIt's ¥50 for a child's ticket.\\pWould you like to come in?",
+            &["YES", "NO"],
+        ));
+    }
+
+    /// The ticket answer: money short of ¥50 is the decomp's
+    /// `…_Text_DontHaveEnoughMoney`, a NO is `…_Text_ComeAgain`; both push the
+    /// player one tile back down (`…_Movement_ForcePlayerExit`).
+    fn museum_ticket_answer(&mut self, yes: bool) {
+        let price = 50u32;
+        if !yes {
+            self.dialogue = Some(Dialogue::new("Come again!"));
+            self.push_player_back();
+            return;
+        }
+        if self.money < price {
+            self.dialogue = Some(Dialogue::new("You don't have enough money."));
+            self.push_player_back();
+            return;
+        }
+        self.money -= price;
+        self.story_flags.push(Self::MUSEUM_TICKET_FLAG.into());
+        self.dialogue = Some(Dialogue::new("Right, ¥50!\nThank you!"));
+    }
+
+    /// `…_Movement_ForcePlayerExit`: one step back from the counter, so the
+    /// trigger tile isn't re-entered with the box still up.
+    fn push_player_back(&mut self) {
+        let (x, y) = self.actor.tile();
+        self.actor.place(x, y + 1, Direction::Up);
+        self.center_camera();
+    }
+
+    /// The checkpoint tier a guard or trigger script belongs to, or `None` for
+    /// everything else. Route 23's own guards run tiers 2..8
+    /// (`Route23_EventScript_<X>BadgeGuard{,Trigger}`), the Route 22 gatehouse
+    /// guard is tier 1 (`Route22_NorthEntrance/scripts.inc:4-17`).
+    fn badge_guard_tier(script: &str) -> Option<usize> {
+        const NAMES: [&str; 7] = [
+            "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth",
+        ];
+        let body = script.strip_suffix("Trigger").unwrap_or(script);
+        if let Some(rest) = body.strip_suffix("BadgeGuard") {
+            for (i, name) in NAMES.iter().enumerate() {
+                if rest.ends_with(name) {
+                    return Some(i + 2);
+                }
+            }
+        }
+        // The gatehouse guard shares the Boulder Badge's own label.
+        if script.starts_with("Route22_NorthEntrance_EventScript_BoulderBadgeGuard") {
+            return Some(1);
+        }
+        None
+    }
+
+    /// `VAR_MAP_SCENE_ROUTE23`: the highest tier the guards have recognized
+    /// (0 before the Route 22 gatehouse).
+    fn route23_scene(&self) -> usize {
+        (1..=Self::BADGE_CHECKPOINTS.len())
+            .filter(|t| {
+                self.story_flags
+                    .iter()
+                    .any(|f| *f == format!("route23_recognized_{t}"))
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` — the guards remember the
+    /// tier they have already waved through.
+    fn recognize_badge(&mut self, tier: usize) {
+        let flag = format!("route23_recognized_{tier}");
+        if !self.story_flags.iter().any(|f| *f == flag) {
+            self.story_flags.push(flag);
+        }
+    }
+
+    /// The missing-badge line. Tier 1 is the odd one out: the BOULDER gate has
+    /// its own pair of boxes (`Route23_EventScript_MissingBoulderBadge{,Trigger}`,
+    /// data/scripts/route23.inc:1-7 / :173-180), while tiers 2..8 all share
+    /// `Text_OnlyPassWithBadgeDontHaveYet` (`data/text/route23.inc:20-27`).
+    fn badge_refusal(tier: usize) -> String {
+        let (name, _) = FireRedGame::BADGE_CHECKPOINTS[tier - 1];
+        if tier == 1 {
+            format!(
+                "Only truly skilled TRAINERS are\nallowed through.\\pYou don't have the {name}\nyet!\\pRules are rules.\nI can't let you pass."
+            )
+        } else {
+            format!(
+                "You can pass here only if you have\nthe {name}.\\pYou don't have the {name}\nyet.\\pYou have to have it to get to\nthe POKéMON LEAGUE."
+            )
+        }
+    }
+
+    /// And the recognition line, which splits the same way: Boulder's is
+    /// `Text_OhThatsBadgeGoRightAhead` with the level-up fanfare
+    /// (`Route23_EventScript_RecognizeBoulderBadge{,Trigger}`), the rest read
+    /// out `Text_OnlyPassWithBadgeOhGoAhead` (`:109-114`, `:187-192`).
+    fn badge_recognized_line(tier: usize) -> String {
+        let (name, _) = FireRedGame::BADGE_CHECKPOINTS[tier - 1];
+        if tier == 1 {
+            format!("Oh! That is the {name}!\nGo right ahead.")
+        } else {
+            format!(
+                "You can pass here only if you have\nthe {name}.\\pOh! That is the {name}!\\pOkay, then.\nPlease, go right ahead."
+            )
+        }
+    }
+
+    /// A badge guard's on-demand check (`Route23_EventScript_BadgeGuard` and
+    /// the gatehouse's own copy): the decomp's
+    /// `goto_if_ge VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` shortcut first, then the
+    /// badge test for this tier's `FLAG_BADGE0N_GET`.
+    fn badge_guard_talk(&mut self, tier: usize) {
+        let (_, leader) = Self::BADGE_CHECKPOINTS[tier - 1];
+        if self.route23_scene() >= tier {
+            self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
+            return;
+        }
+        if !self.defeated_trainers.iter().any(|t| t == leader) {
+            self.dialogue = Some(Dialogue::new(&Self::badge_refusal(tier)));
+            return;
+        }
+        self.recognize_badge(tier);
+        self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
+    }
+
+    /// A checkpoint trigger (`Route23_EventScript_<X>BadgeGuardTrigger`,
+    /// data/scripts/route23.inc:115-198): it only runs once the previous tier
+    /// has been recognized (the coord event's `VAR_MAP_SCENE_ROUTE23` index),
+    /// turns the guard around, and either recognizes the badge or refuses and
+    /// walks the player one step back down.
+    fn badge_guard_trigger(&mut self, tier: usize, armed: bool) {
+        if !armed {
+            return;
+        }
+        let (_, leader) = Self::BADGE_CHECKPOINTS[tier - 1];
+        if self.defeated_trainers.iter().any(|t| t == leader) {
+            self.recognize_badge(tier);
+            self.dialogue = Some(Dialogue::new(&Self::badge_recognized_line(tier)));
+            return;
+        }
+        self.dialogue = Some(Dialogue::new(&Self::badge_refusal(tier)));
+        self.push_player_back();
     }
 
     /// Fuchsia's MOVE DELETER (`FuchsiaCity_House3_EventScript_MoveDeleter`):
@@ -8037,19 +8299,9 @@ impl FireRedGame {
             .iter()
             .filter(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
             .count();
-        let all = self
-            .defeated_trainers
-            .iter()
-            .filter(|t| t.starts_with("LEADER_"))
-            .count();
         if map_name == "ViridianCity" && tx == 36 && ty == 10 && others < 7 {
             return Some(
                 "The gym is locked!\nDefeat the other seven leaders first.".into(),
-            );
-        }
-        if map_name == "Route22_NorthEntrance" && tx == 7 && ty == 1 && all < 7 {
-            return Some(
-                "The guard bars the way.\nCollect all eight badges!".into(),
             );
         }
         // Mt. Ember Ruby cave (FRLG RubyPath): the two digging rockets bar
@@ -9284,16 +9536,89 @@ impl FireRedGame {
     /// clearflag FLAG_HIDE_SAFFRON_CIVILIANS).
     const SAFFRON_ROCKETS_GONE: &str = "saffron_rockets_gone";
 
+    /// `setvar VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F, 1` — the flag that both
+    /// records the paid ticket and turns the entrance triggers off.
+    const MUSEUM_TICKET_FLAG: &str = "pewter_museum_ticket";
+
+    /// The eight badge gates on the way to the POKéMON LEAGUE
+    /// (`data/scripts/route23.inc`): the guard's badge and the leader whose
+    /// defeat earns it. Tier 1 (BOULDER) is the Route 22 gatehouse guard
+    /// (`Route22_NorthEntrance_EventScript_BadgeGuard`), tiers 2..8 are Route
+    /// 23's own checkpoints (`Route23_EventScript_<X>BadgeGuard`); the badge
+    /// names are the decomp's `STDSTRING_*` (`data/text/route23.inc`).
+    const BADGE_CHECKPOINTS: &[(&str, &str)] = &[
+        ("BOULDER BADGE", "LEADER_BROCK"),
+        ("CASCADE BADGE", "LEADER_MISTY"),
+        ("THUNDER BADGE", "LEADER_LT_SURGE"),
+        ("RAINBOW BADGE", "LEADER_ERIKA"),
+        ("SOUL BADGE", "LEADER_KOGA"),
+        ("MARSH BADGE", "LEADER_SABRINA"),
+        ("VOLCANO BADGE", "LEADER_BLAINE"),
+        ("EARTH BADGE", "LEADER_GIOVANNI"),
+    ];
+
+    /// Gym statue plaques: the board lists the winning trainers once the
+    /// leader has fallen (`…_EventScript_GymStatuePostVictory` →
+    /// `…_Text_GymStatuePlayerWon`, one board per gym). Before that the map's
+    /// own sign text is read (the `{RIVAL}`-only board).
+    const GYM_STATUES: &[(&str, &str, &str)] = &[
+        ("PewterCity_Gym", "LEADER_BROCK",
+         "PEWTER POKéMON GYM\nLEADER: BROCK\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("CeruleanCity_Gym", "LEADER_MISTY",
+         "CERULEAN POKéMON GYM\nLEADER: MISTY\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("VermilionCity_Gym", "LEADER_LT_SURGE",
+         "VERMILION POKéMON GYM\nLEADER: LT. SURGE\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("CeladonCity_Gym", "LEADER_ERIKA",
+         "CELADON POKéMON GYM\nLEADER: ERIKA\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("FuchsiaCity_Gym", "LEADER_KOGA",
+         "FUCHSIA POKéMON GYM\nLEADER: KOGA\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("SaffronCity_Gym", "LEADER_SABRINA",
+         "SAFFRON POKéMON GYM\nLEADER: SABRINA\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("CinnabarIsland_Gym", "LEADER_BLAINE",
+         "CINNABAR POKéMON GYM\nLEADER: BLAINE\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+        ("ViridianCity_Gym", "LEADER_GIOVANNI",
+         "VIRIDIAN POKéMON GYM\nLEADER: GIOVANNI\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+    ];
+
+    /// Oak's AIDES hand a reward over once the POKéDEX holds enough species:
+    /// (script, required owned, item, the decomp's FLAG_GOT_* marker, the
+    /// EXPLAIN text printed on repeat visits). `REQUIRED_SEEN_MONS` is 10 at
+    /// Route 2's east building (HM05), `REQUIRED_OWNED_MONS` 20 at Route 10
+    /// (EVERSTONE) and `REQUIRED_CAUGHT_MONS` 30/40/50 at Routes 11/16/15
+    /// (each map's scripts.inc:1).
+    const OAKS_AIDES: &[(&str, usize, &str, &str, &str)] = &[
+        ("Route2_EastBuilding_EventScript_Aide", 10, "HM05", "FLAG_GOT_HM05",
+         "HM05 contains the hidden move\nFLASH.\\pFLASH lights up even the darkest\nof caves and dungeons."),
+        ("Route10_PokemonCenter_1F_EventScript_Aide", 20, "EVERSTONE",
+         "FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE",
+         "Making POKéMON evolve certainly\ncan add to the POKéDEX.\\pHowever, at times, you may not\nwant a certain POKéMON to evolve.\\pIn that case, give the EVERSTONE\nto that POKéMON.\\pIt will prevent evolution according\nto the PROFESSOR."),
+        ("Route11_EastEntrance_2F_EventScript_Aide", 30, "ITEMFINDER",
+         "FLAG_GOT_ITEMFINDER",
+         "There are items on the ground that\nmay be hidden from view.\\pUse the ITEMFINDER to detect any\nhidden items close to you.\\pThe machine is a bit limited.\nIt can't pinpoint item locations.\\pWhat it does is show the direction\nwhere the item is.\\pUse it to get your bearings, then\nsearch the suspect area by hand."),
+        ("Route16_NorthEntrance_2F_EventScript_Aide", 40, "AMULET_COIN",
+         "FLAG_GOT_AMULET_COIN_FROM_OAKS_AIDE",
+         "An AMULET COIN is an item to be\nheld by a POKéMON.\\pIf the POKéMON appears in a winning\nbattle, you will earn more money."),
+        ("Route15_WestEntrance_2F_EventScript_Aide", 50, "EXP_SHARE",
+         "FLAG_GOT_EXP_SHARE_FROM_OAKS_AIDE",
+         "EXP. SHARE is an item to be held\nby a POKéMON.\\pThe POKéMON will receive a share\nof the EXP. Points without having\\lto battle."),
+    ];
+
     /// Gym leader defeat -> awarded TM (decomp FLAG_GOT_TM* per gym script;
-    /// Giovanni grants no TM).
-    const LEADER_TMS: &[(&str, &str)] = &[
-        ("LEADER_BROCK", "TM01"),
-        ("LEADER_MISTY", "TM03"),
-        ("LEADER_LT_SURGE", "TM34"),
-        ("LEADER_ERIKA", "TM19"),
-        ("LEADER_KOGA", "TM06"),
-        ("LEADER_SABRINA", "TM04"),
-        ("LEADER_BLAINE", "TM38"),
+    /// Giovanni grants no TM). The TM ids are the ones each gym's
+    /// `…_EventScript_GiveTM<N>` hands over — Brock's is TM39, not TM01
+    /// (PewterCity_Gym/scripts.inc:25-28) — with the leader's display name and
+    /// the box printed just before the hand-over ("Wait! Take this with you."
+    /// is Brock's alone, PewterCity_Gym/text.inc:34), then the received line
+    /// `{PLAYER} received TM<N>\nfrom <LEADER>.` (PewterCity_Gym/text.inc:40,
+    /// one per gym).
+    const LEADER_TMS: &[(&str, &str, &str, &str)] = &[
+        ("LEADER_BROCK", "TM39", "BROCK", "Wait!\nTake this with you.\\p"),
+        ("LEADER_MISTY", "TM03", "MISTY", ""),
+        ("LEADER_LT_SURGE", "TM34", "LT. SURGE", ""),
+        ("LEADER_ERIKA", "TM19", "ERIKA", ""),
+        ("LEADER_KOGA", "TM06", "KOGA", ""),
+        ("LEADER_SABRINA", "TM04", "SABRINA", ""),
+        ("LEADER_BLAINE", "TM38", "BLAINE", ""),
     ];
 
     /// Lorelei's four-island doll collection: flag -> required Hall-of-Fame
@@ -9509,6 +9834,14 @@ impl FireRedGame {
                     if helped {
                         continue;
                     }
+                }
+                // Vermilion's Oak AIDE only shows up once LT. SURGE has
+                // fallen (VermilionCity_Gym/scripts.inc:225
+                // `clearflag FLAG_HIDE_VERMILION_CITY_OAKS_AIDE`).
+                if flag == "FLAG_HIDE_VERMILION_CITY_OAKS_AIDE"
+                    && !defeated.iter().any(|d| d == "LEADER_LT_SURGE")
+                {
+                    continue;
                 }
             }
             let mut name = o.sprite_name();
@@ -10196,6 +10529,50 @@ impl FireRedGame {
                 self.enter_map(&name, nx, ny);
             }
             return;
+        }
+
+        // The Pewter Museum ticket counter (PewterCity_Museum_1F/scripts.inc:
+        // 34-90): the three entrance tiles ask for the ¥50 ticket while
+        // VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F is still 0.
+        if self.map.name() == "PewterCity_Museum_1F"
+            && (12..=14).contains(&x)
+            && y == 5
+            && !self
+                .story_flags
+                .iter()
+                .any(|f| f == Self::MUSEUM_TICKET_FLAG)
+        {
+            self.museum_ticket_ask();
+            return;
+        }
+
+        // Route 23's badge checkpoints (data/scripts/route23.inc:115-143):
+        // the trigger tile only runs once the previous tier was recognized
+        // (the coord event's `VAR_MAP_SCENE_ROUTE23` index), and either
+        // recognizes this badge — which arms the next checkpoint — or refuses
+        // and pushes the player back down.
+        if let Some(tier) = self
+            .events
+            .coord_at(x, y)
+            .and_then(|ce| ce.script.as_deref())
+            .and_then(Self::badge_guard_tier)
+        {
+            // TryRunCoordEventScript: the trigger runs only while
+            // VAR_MAP_SCENE_ROUTE23 reads the event's own index — the tier
+            // recognized just before this one.
+            let armed = self
+                .events
+                .coord_at(x, y)
+                .map(|ce| {
+                    ce.var == "VAR_MAP_SCENE_ROUTE23"
+                        && ce.var_value.parse::<usize>().ok() == Some(tier - 1)
+                })
+                .unwrap_or(false)
+                && self.route23_scene() == tier - 1;
+            self.badge_guard_trigger(tier, armed);
+            if self.dialogue.is_some() {
+                return;
+            }
         }
 
         // Pokémon Tower 5F purified zone (FRLG coord triggers, VAR_TEMP_1):
@@ -13665,9 +14042,12 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Misty battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_MISTY"));
-        // Misty awards TM03 (decomp FLAG_GOT_TM03 in the gym script).
+        // Misty awards TM03 (decomp FLAG_GOT_TM03 in the gym script) and the
+        // hand-over box holds the floor until it is read out.
         assert!(g.bag.count("TM03") == 1, "TM03 awarded");
         assert!(g.story_flags.iter().any(|f| f == "TM03"), "tm flag set");
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.text().contains("received TM03")));
+        g.dialogue = None;
         // Exit: stand on the south-arrow mat (8,18) and hold Down.
         g.teleport(8, 18);
         step(&mut g, GbButton::Down, STEP);
@@ -14426,7 +14806,10 @@ mod tests {
     }
 
     fn until_choice(g: &mut FireRedGame) {
-        for _ in 0..16 {
+        // Each A both finishes the typing page and turns to the next, so the
+        // bound has to clear the longest ask in the game (Oak's aides run to
+        // ten pages before their YES/NO row).
+        for _ in 0..48 {
             if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
                 return;
             }
@@ -21095,9 +21478,10 @@ mod tests {
         assert_eq!(g4.bag.count("TM13"), 1);
     }
 
-    /// Badge gates: the Viridian Gym refuses without seven other badges,
-    /// and the victory-road gatehouse refuses without seven total; after
-    /// filling the roster both open.
+    /// Badge gates: the Viridian Gym refuses without seven other badges, and
+    /// the Route 22 gatehouse runs the league checkpoint chain — the guard
+    /// there wants the BOULDER BADGE only, and recognizing it arms Route 23's
+    /// CASCADE checkpoint (data/scripts/route23.inc).
     #[test]
     fn badge_gates_lock_and_open() {
         // Locked: fresh game.
@@ -21105,20 +21489,325 @@ mod tests {
         press(&mut g, GbButton::Up);
         assert_eq!(g.map.name(), "ViridianCity", "gym locked");
         assert!(g.notice.as_deref().unwrap_or("").contains("locked"));
-        let mut g2 = game_on("Route22_NorthEntrance", 7, 2);
+        // The gatehouse guard's checkpoint sits on (7,2): walking onto it
+        // without the BOULDER BADGE is refused and pushed back down.
+        let mut g2 = game_on("Route22_NorthEntrance", 7, 3);
         step(&mut g2, GbButton::Up, STEP);
-        assert_eq!(g2.map.name(), "Route22_NorthEntrance", "guard blocks");
-        assert!(g2.notice.as_deref().unwrap_or("").contains("badges"));
+        assert_eq!(g2.actor.tile(), (7, 3), "guard pushes the player back");
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("BOULDER BADGE"), "{text}");
+        assert!(
+            !g2.story_flags.iter().any(|f| f == "route23_recognized_1"),
+            "no recognition without the badge"
+        );
         // Fill the badge roster (other seven + Giovanni) — gates open.
         let others = ["LEADER_BROCK","LEADER_MISTY","LEADER_SURGE","LEADER_KOGA",
                       "LEADER_ERIKA","LEADER_SABRINA","LEADER_BLAINE","LEADER_GIOVANNI"];
         g.defeated_trainers = others.iter().map(|s| s.to_string()).collect();
         press(&mut g, GbButton::Up);
         assert_eq!(g.map.name(), "ViridianCity_Gym", "gym opens with all badges");
-        g2.defeated_trainers = others.iter().map(|s| s.to_string()).collect();
-        g2.teleport(7, 2); // step off the pad first — the gate is live again
+        // With BROCK down the same tile recognizes the badge, arms the next
+        // checkpoint and lets the walk to the door through.
+        g2.defeated_trainers = vec!["LEADER_BROCK".into()];
+        g2.dialogue = None; // close the refusal box
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.story_flags.iter().any(|f| f == "route23_recognized_1"));
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
+        g2.dialogue = None;
         step(&mut g2, GbButton::Up, STEP);
         assert_eq!(g2.map.name(), "Route23", "victory road guard lets through");
+        // Talking to the guard runs the same check on demand
+        // (`Route22_NorthEntrance_EventScript_BoulderBadgeGuard`).
+        let mut g3 = game_on("Route22_NorthEntrance", 7, 2);
+        press(&mut g3, GbButton::Right); // face the guard at (8,2)
+        press(&mut g3, GbButton::A);
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("BOULDER BADGE"), "{text}");
+        g3.dialogue = None;
+        g3.defeated_trainers.push("LEADER_BROCK".into());
+        press(&mut g3, GbButton::A);
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
+        assert!(g3.story_flags.iter().any(|f| f == "route23_recognized_1"));
+    }
+
+    /// League checkpoint chain, Route 23 half (`data/scripts/route23.inc:
+    /// 115-143`): the CASCADE trigger only fires once tier 1 was recognized at
+    /// the gatehouse; a missing badge is refused and pushed back, a held one is
+    /// recognized and arms THUNDER.
+    #[test]
+    fn route23_badge_checkpoints_chain() {
+        // Tier 1 already recognized: the CASCADE trigger (13,149) is armed.
+        let mut g = game_on("Route23", 13, 150);
+        g.story_flags.push("route23_recognized_1".into());
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.actor.tile(), (13, 150), "no CASCADE badge: pushed back");
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("CASCADE BADGE"), "{text}");
+        assert!(!g.story_flags.iter().any(|f| f == "route23_recognized_2"));
+        // With MISTY down the same tile recognizes CASCADE and arms THUNDER.
+        g.defeated_trainers.push("LEADER_MISTY".into());
+        g.dialogue = None; // close the refusal box
+        step(&mut g, GbButton::Up, STEP);
+        assert!(g.story_flags.iter().any(|f| f == "route23_recognized_2"));
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Oh! That is the CASCADE BADGE!"), "{text}");
+        // Unarmed tiers stay silent: without tier 2 recognized the THUNDER
+        // trigger (7,140) does not fire at all.
+        let mut g2 = game_on("Route23", 7, 141);
+        g2.story_flags.push("route23_recognized_1".into());
+        g2.dialogue = None;
+        step(&mut g2, GbButton::Up, STEP);
+        assert!(g2.dialogue.is_none(), "THUNDER checkpoint not armed yet");
+        // …and the guard himself still answers on demand.
+        let mut g3 = game_on("Route23", 15, 150);
+        press(&mut g3, GbButton::Up); // face the guard at (15,149)
+        press(&mut g3, GbButton::A);
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("CASCADE BADGE"), "{text}");
+        g3.dialogue = None; // close the refusal box
+        g3.defeated_trainers.push("LEADER_MISTY".into());
+        press(&mut g3, GbButton::A);
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Oh! That is the CASCADE BADGE!"), "{text}");
+    }
+
+    /// Brock's gym reward: `PewterCity_Gym_EventScript_GiveTM39` hands over
+    /// TM39 (`PewterCity_Gym/scripts.inc:23-28`), never TM01.
+    #[test]
+    fn brock_awards_tm39() {
+        let mut g = game_on("PewterCity_Gym", 6, 10);
+        // Camper Liam's patrol crosses the aisle; only Brock matters here.
+        g.defeated_trainers.push("CAMPER_LIAM".into());
+        g.teleport(6, 6);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.battle.as_ref().and_then(|b| b.trainer_id.clone()),
+            Some("LEADER_BROCK".into()),
+            "Brock battle must start"
+        );
+        win_current_battle(&mut g);
+        assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_BROCK"));
+        assert_eq!(g.bag.count("TM39"), 1, "Brock hands over TM39");
+        assert_eq!(g.bag.count("TM01"), 0, "and not TM01");
+        assert!(g.story_flags.iter().any(|f| f == "TM39"), "tm flag set");
+        // The hand-over is a pair of message boxes (TakeThisWithYou →
+        // ReceivedTM39FromBrock), not a floating notice.
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Take this with you."), "{text}");
+        assert!(text.contains("RED received TM39\nfrom BROCK."), "{text}");
+    }
+
+    /// Mt. Moon's fossils are a one-of-two choice, not two ground pickups
+    /// (`MtMoon_B2F_EventScript_DomeFossil`/`…HelixFossil`, scripts.inc:
+    /// 53-110): the ask is YES/NO, taking one clears BOTH from the floor and
+    /// MIGUEL claims the other.
+    #[test]
+    fn mt_moon_fossil_is_one_of_two() {
+        let mut g = game_on("MtMoon_B2F", 13, 8);
+        press(&mut g, GbButton::Up); // face the DOME FOSSIL at (13,7)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("DOME_FOSSIL"), 0, "the ask comes first");
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.bag.count("DOME_FOSSIL"), 1, "the dome fossil is ours");
+        assert_eq!(g.bag.count("HELIX_FOSSIL"), 0, "and not both");
+        assert!(
+            !g.npcs.iter().any(|n| n.script.contains("EventScript_HelixFossil")),
+            "MIGUEL takes the helix fossil"
+        );
+        assert!(!g.npcs.iter().any(|n| n.script.contains("EventScript_DomeFossil")));
+        assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_DOME_FOSSIL"));
+        assert!(g.story_flags.iter().any(|f| f == "got_fossil_from_mt_moon"));
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Then this fossil is mine!"), "{text}");
+        // Both stay gone on re-entry (picked_items, the decomp's
+        // FLAG_GOT_FOSSIL_FROM_MT_MOON).
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("MtMoon_B2F").unwrap();
+        g2.load_save(&save);
+        assert!(!g2.npcs.iter().any(|n| n.script.contains("Fossil")));
+        // A NO leaves the pair alone (EventScript_DontTakeFossil).
+        let mut g3 = game_on("MtMoon_B2F", 14, 8);
+        press(&mut g3, GbButton::Up); // face the HELIX FOSSIL at (14,7)
+        press(&mut g3, GbButton::A);
+        until_choice(&mut g3);
+        press(&mut g3, GbButton::Down);
+        press(&mut g3, GbButton::A); // NO
+        assert_eq!(g3.bag.count("HELIX_FOSSIL"), 0);
+        assert!(g3.npcs.iter().any(|n| n.script.contains("EventScript_HelixFossil")));
+    }
+
+    /// Gym statues carry two boards: the plain one from the map's sign text,
+    /// and the winning-trainer board once the leader has fallen
+    /// (`…_EventScript_GymStatue` → `…_Text_GymStatuePlayerWon`).
+    #[test]
+    fn gym_statue_lists_winners_after_the_badge() {
+        let mut g = game_on("PewterCity_Gym", 4, 13);
+        press(&mut g, GbButton::Up); // face the statue at (4,12)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("WINNING TRAINERS"), "{before}");
+        assert!(!before.contains("RED"), "no player on the board yet: {before}");
+        g.dialogue = None;
+        g.defeated_trainers.push("LEADER_BROCK".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(after.contains("WINNING TRAINERS:\nBLUE, RED"), "{after}");
+        // Eight gyms, eight boards (the Viridian one names GIOVANNI only
+        // once he is beaten; before that it reads "LEADER: ?").
+        let mut g2 = game_on("ViridianCity_Gym", 15, 21);
+        press(&mut g2, GbButton::Up); // statue at (15,20)
+        press(&mut g2, GbButton::A);
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("LEADER: ?"), "{text}");
+        g2.dialogue = None;
+        g2.defeated_trainers.push("LEADER_GIOVANNI".into());
+        press(&mut g2, GbButton::A);
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("LEADER: GIOVANNI"), "{text}");
+    }
+
+    /// Oak's four AIDES hand their reward over only once the POKéDEX holds
+    /// enough species — 20 EVERSTONE / 30 ITEMFINDER / 40 AMULET COIN /
+    /// 50 EXP. SHARE (`Route10_PokemonCenter_1F/scripts.inc:1,34-51` and the
+    /// three siblings); the ask is the script's own YES/NO box.
+    #[test]
+    fn oaks_aides_hand_over_dex_rewards() {
+        let aides: [(&str, i32, i32, usize, &str, &str); 5] = [
+            ("Route2_EastBuilding", 4, 7, 10, "HM05", "FLAG_GOT_HM05"),
+            ("Route10_PokemonCenter_1F", 12, 6, 20, "EVERSTONE",
+             "FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE"),
+            ("Route11_EastEntrance_2F", 2, 7, 30, "ITEMFINDER", "FLAG_GOT_ITEMFINDER"),
+            ("Route16_NorthEntrance_2F", 10, 7, 40, "AMULET_COIN",
+             "FLAG_GOT_AMULET_COIN_FROM_OAKS_AIDE"),
+            ("Route15_WestEntrance_2F", 5, 6, 50, "EXP_SHARE",
+             "FLAG_GOT_EXP_SHARE_FROM_OAKS_AIDE"),
+        ];
+        for (map, x, y, need, item, flag) in aides {
+            // Short of the count: the "Uh-oh, you caught only N" branch.
+            let mut g = game_on(map, x, y);
+            press(&mut g, GbButton::Up);
+            press(&mut g, GbButton::A);
+            until_choice(&mut g);
+            press(&mut g, GbButton::A); // YES
+            assert_eq!(g.bag.count(item), 0, "{map}: no reward yet");
+            let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+            assert!(text.contains(&format!("You need {need} kinds")), "{text}");
+            // Enough species: the item lands and the flag sticks.
+            let mut g2 = game_on(map, x, y);
+            for i in 0..need {
+                g2.dex_caught.push(format!("FILLER{i}"));
+            }
+            press(&mut g2, GbButton::Up);
+            press(&mut g2, GbButton::A);
+            until_choice(&mut g2);
+            press(&mut g2, GbButton::A); // YES
+            assert_eq!(g2.bag.count(item), 1, "{map}: {item} handed over");
+            assert!(g2.story_flags.iter().any(|f| f == flag), "{map}: {flag}");
+            // HM05 is the one that matters mechanically: it is the machine
+            // that teaches FLASH (items.json `teach`), and before this
+            // milestone nothing in the game ever handed it over.
+            if item == "HM05" {
+                let growth = firered_data::Growth::load();
+                let dex = firered_data::Pokedex::load();
+                // The starter CHARMANDER cannot take FLASH (the decomp's
+                // tmhm_learnsets.h has HM01/HM04/HM06 for it and no HM05);
+                // ABRA can.
+                let mut mon = firered_data::Mon::new(&dex, "ABRA", 20, &[]);
+                let outcome =
+                    crate::bag_use::apply_item_to_pokemon("HM05", &mut mon, &growth, &dex);
+                assert!(
+                    matches!(outcome, crate::bag_use::ItemApplyOutcome::Used { .. }),
+                    "HM05 is a working machine: {outcome:?}"
+                );
+                assert!(mon.moves.iter().any(|(n, _)| n == "FLASH"));
+            }
+            // A repeat visit re-reads the EXPLAIN text instead.
+            g2.dialogue = None;
+            press(&mut g2, GbButton::A);
+            assert_eq!(g2.bag.count(item), 1, "{map}: no second copy");
+            assert!(
+                g2.dialogue.as_ref().is_some_and(|d| !d.awaiting_choice()),
+                "{map}: explain text, not another ask"
+            );
+        }
+        // …and the move that machine carries is what lights Rock Tunnel —
+        // before this the HM was a dead item, so every cave stayed dark.
+        let mut g = game_on("RockTunnel_1F", 12, 33);
+        assert!(g.darkness_active(), "rock tunnel is dark without FLASH");
+        g.party[0].moves.push(("FLASH".to_string(), 20));
+        assert_eq!(g.use_bag_item_on_mon("FLASH", 0), "");
+        assert!(!g.darkness_active(), "HM05's move lit the cave");
+    }
+
+    /// The Pewter Museum charges ¥50 at the door
+    /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`, scripts.inc:58-90):
+    /// YES pays and records the ticket, a NO or an empty wallet walks the
+    /// player back out the way they came.
+    #[test]
+    fn pewter_museum_ticket_gate() {
+        let mut g = game_on("PewterCity_Museum_1F", 13, 6);
+        step(&mut g, GbButton::Up, STEP);
+        until_choice(&mut g);
+        let money = g.money;
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.money, money - 50, "the ticket costs ¥50");
+        assert!(g.story_flags.iter().any(|f| f == "pewter_museum_ticket"));
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Right, ¥50!"), "{text}");
+        // Paid once: walking the tile again is free and silent.
+        let mut g2 = game_on("PewterCity_Museum_1F", 13, 6);
+        g2.money = 10;
+        step(&mut g2, GbButton::Up, STEP);
+        until_choice(&mut g2);
+        press(&mut g2, GbButton::A); // YES, but the wallet is short
+        assert_eq!(g2.money, 10, "no money taken");
+        assert!(g2.actor.tile() == (13, 6), "pushed back out");
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("You don't have enough money"), "{text}");
+        // A refusal is `…_Text_ComeAgain`.
+        let mut g3 = game_on("PewterCity_Museum_1F", 14, 6);
+        step(&mut g3, GbButton::Up, STEP);
+        until_choice(&mut g3);
+        press(&mut g3, GbButton::Down);
+        press(&mut g3, GbButton::A); // NO
+        assert!(g3.actor.tile() == (14, 6), "pushed back out");
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Come again!"), "{text}");
+    }
+
+    /// Vermilion's Oak AIDE only shows up after LT. SURGE falls
+    /// (`VermilionCity_Gym/scripts.inc:225` clears its hide flag) and points
+    /// the player at the ROUTE 2 package once
+    /// (`VermilionCity/scripts.inc:222-227`).
+    #[test]
+    fn vermilion_oaks_aide_points_at_route2() {
+        let mut g = game_on("VermilionCity", 25, 8);
+        assert!(
+            !g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
+            "no AIDE before the badge"
+        );
+        g.defeated_trainers.push("LEADER_LT_SURGE".into());
+        let map = g.map.name().to_string();
+        g.enter_map(&map, 25, 8);
+        assert!(
+            g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
+            "the AIDE turns up once SURGE is beaten"
+        );
+        press(&mut g, GbButton::Up); // face him at (25,7)
+        press(&mut g, GbButton::A);
+        assert!(g
+            .story_flags
+            .iter()
+            .any(|f| f == "FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION"));
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("ROUTE 2"), "{text}");
+        // …and he leaves for good.
+        g.enter_map(&map, 25, 8);
+        assert!(!g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"));
     }
 
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
@@ -24934,15 +25623,20 @@ impl GameLoop for FireRedGame {
                     }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
-                    if let Some(tm) = Self::LEADER_TMS
+                    if let Some((tm, who, lead)) = Self::LEADER_TMS
                         .iter()
-                        .find(|(l, _)| *l == tid)
-                        .map(|(_, tm)| *tm)
+                        .find(|(l, ..)| *l == tid)
+                        .map(|(_, tm, who, lead)| (*tm, *who, *lead))
                     {
                         if !self.story_flags.iter().any(|f| f == tm) {
                             self.bag.add(tm, 1);
                             self.story_flags.push(tm.to_string());
-                            self.notice = Some(format!("You received {}!", tm));
+                            // …_EventScript_GiveTM<N> runs as message boxes
+                            // straight after the battle.
+                            self.dialogue = Some(Dialogue::new(&format!(
+                                "{lead}{P} received {tm}\nfrom {who}.",
+                                P = self.player_name,
+                            )));
                         }
                     }
                     // Story trainers leave the map after their defeat (the
@@ -25788,6 +26482,57 @@ impl GameLoop for FireRedGame {
                     if !self.story_flags.iter().any(|f| *f == flag) {
                         self.story_flags.push(flag);
                     }
+                }
+                // Mt. Moon's fossil pair is not a pair of ground picks: each
+                // one asks first and taking it sends the other off with
+                // MIGUEL (MtMoon_B2F_EventScript_DomeFossil/…HelixFossil).
+                if let Some(dome) = match self.npcs[i].script.as_str() {
+                    "MtMoon_B2F_EventScript_DomeFossil" => Some(true),
+                    "MtMoon_B2F_EventScript_HelixFossil" => Some(false),
+                    _ => None,
+                } {
+                    self.mtmoon_fossil_ask(dome);
+                    return;
+                }
+                // Oak's four AIDES (one per gate house): the POKéDEX-count
+                // reward, asked with the script's own first line.
+                if let Some(idx) = Self::OAKS_AIDES
+                    .iter()
+                    .position(|(s, ..)| *s == self.npcs[i].script)
+                {
+                    let ask = self.npcs[i].text.clone();
+                    self.oaks_aide_interact(idx, ask);
+                    return;
+                }
+                // Route 23's badge guards (`Route23_EventScript_BadgeGuard`):
+                // the same check the checkpoint triggers run, on demand.
+                if let Some(tier) = Self::badge_guard_tier(&self.npcs[i].script) {
+                    self.badge_guard_talk(tier);
+                    return;
+                }
+                // Vermilion's Oak AIDE points you at the ROUTE 2 package and
+                // then leaves for good (`VermilionCity/scripts.inc:222-227`
+                // setflag FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION; the map's
+                // OnTransition hides him from then on).
+                if self.npcs[i].script == "VermilionCity_EventScript_OaksAide" {
+                    if !self
+                        .story_flags
+                        .iter()
+                        .any(|f| f == "FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION")
+                    {
+                        self.story_flags
+                            .push("FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION".into());
+                        self.story_flags
+                            .push("hidden:FLAG_HIDE_VERMILION_CITY_OAKS_AIDE".into());
+                    }
+                    if let Some(text) = self.npcs[i].text.clone() {
+                        self.dialogue = Some(Dialogue::with_names(
+                            &text,
+                            &self.player_name,
+                            &self.rival_name,
+                        ));
+                    }
+                    return;
                 }
                 // Ground item (item ball / fossil): pick it up directly.
                 // Story givers also carry a scripted giveitem — their gift is
@@ -27370,6 +28115,26 @@ impl GameLoop for FireRedGame {
                     let flag = format!("fame_{}_{}", key, page);
                     if !self.story_flags.iter().any(|f| *f == flag) {
                         self.story_flags.push(flag);
+                    }
+                }
+                // Gym statue plaques: once the leader has fallen the board
+                // adds the player to its winning-trainer list
+                // (`…_EventScript_GymStatuePostVictory`; the plain board is
+                // the map's own sign text).
+                if sign.script.ends_with("_EventScript_GymStatue") {
+                    if let Some((_, leader, won)) = Self::GYM_STATUES
+                        .iter()
+                        .find(|(m, ..)| *m == self.map.name())
+                    {
+                        if self.defeated_trainers.iter().any(|t| t == leader) {
+                            let text = won.to_string();
+                            self.dialogue = Some(Dialogue::with_names(
+                                &text,
+                                &self.player_name,
+                                &self.rival_name,
+                            ));
+                            return;
+                        }
                     }
                 }
                 if let Some(text) = sign.text.clone() {

@@ -366,6 +366,15 @@ def league_endgame(s):
     # 3) The Route 22 gatehouse: eight badges let the player through.
     g.cmd(cmd="warp", map="Route22_NorthEntrance", x=7, y=3)
     g.step(10)
+    # The guard's BOULDER-badge checkpoint sits on the doorway tile
+    # (Route22_NorthEntrance/scripts.inc:12-19 -> data/scripts/route23.inc):
+    # it recognizes the badge in a message box that has to be read out before
+    # the walk continues.
+    g.d.press("up")
+    g.step(20)
+    require(g.st().get("mode") == "dialog", "gatehouse checkpoint did not fire")
+    checkpoint = g.interact()
+    require("BOULDER BADGE" in checkpoint, f"checkpoint text: {checkpoint!r}")
     require(walk_into("up", "Route23"),
             f"league gatehouse blocked: {g.st().get('map')}")
     s.observe("league gate open")

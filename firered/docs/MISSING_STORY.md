@@ -257,8 +257,14 @@ CORNER`0x2FB、`FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE`0x2FA +
   （0x2DE–0x2E0，仅御三家最终形态+亲密度条件——教学特调待细挖，
   房屋脚本无明文常量，走 special）。
 - **§4.10 零散**：Joyful Game Corner 月石=scene4 小游戏奖励线
-  （attendant→minigame，0x2FB）；Oak 助手 Everstone（0x2FA，
-  Vermilion 具体发放点待定位）；Ember Spa（一岛 Kindle Road）=
+  （attendant→minigame，0x2FB）；**Oak 助手五处发放点已定案（M519）**——
+  Route 2 东楼（图鉴 10 种 → **HM05**，0x…FLAG_GOT_HM05）、Route 10 宝可梦
+  中心 1F（20 种 → **EVERSTONE**，0x2FA）、Route 11 东门 2F（30 种 →
+  **ITEMFINDER**，0x252）、Route 16 北门 2F（40 种 → **AMULET COIN**，
+  0x2FD）、Route 15 西门 2F（50 种 → **EXP. SHARE**，0x256）；引子是
+  枯叶市宝可梦中心门口的助手（0x2F9，击败马志士后出现，
+  `VermilionCity_Gym/scripts.inc:225` clearflag 他的隐藏旗）；
+  Ember Spa（一岛 Kindle Road）=
   **HM06 Rock Smash 发放点**（0x2EF）+ 温泉治疗 + Bruno 客串文本 ✓。
 - **§4.11 Trainer Tower（七岛）**：12 张图（Lobby+1F..5F+Harbor 等）
   ——竞速挑战系统（计时+随机对战塔），**引擎需求大**（独立子系统），
@@ -400,6 +406,22 @@ Wireless 迷你游戏——需要 GBA 连接环境（PROGRESS ⑥ 归档）。�
 | §4.12 Trainer Hill | 证伪删除 |
 | §6 联机 | 仅清单 |
 | §9 实施映射 | 定稿 |
+
+## 10. 坎特大陆早期区的差距复测（M519）
+
+本文档此前只覆盖**七岛/票务传说**；M519 起把"本仓库走得到的坎特大陆"也纳入测量
+（255 张 warp/connection 可达图 / 1688 条脚本引用），差距清单与口径见
+`regression-m519/notes.md`。本轮出土并实现的主大陆缺口：
+
+| 缺口 | 依据 | 状态 |
+|---|---|---|
+| **联盟八大徽章哨卡**：Route 22 闸口（BOULDER）+ Route 23 七档（CASCADE…EARTH），42 个坐标触发器按 `VAR_MAP_SCENE_ROUTE23` 逐档武装 | `data/scripts/route23.inc:1-193`、`Route23/scripts.inc:14-125`、`Route22_NorthEntrance/scripts.inc:4-19` | **已实现（M519）**；原实现把 Route 22 闸口错写成"集齐 7 枚" |
+| **Oak 助手五处**（HM05/不变之石/道具探测器/护身金币/学习装置） | 见 §4.10 勘误行 | **已实现（M519）**；HM05 此前是死道具 |
+| **Brock 的 TM** | `PewterCity_Gym/scripts.inc:23-32`（TM39） | **已修正（M519）**，原发 TM01 |
+| **月见山化石二选一** | `MtMoon_B2F/scripts.inc:53-111` | **已实现（M519）**，原可两块全拿 |
+| **八馆雕像的胜利板** | 八对 `…_EventScript_GymStatue{,PostVictory}` | **已实现（M519）** |
+| **深灰博物馆门票 ¥50** | `PewterCity_Museum_1F/scripts.inc:34-111` | **已实现（M519）** |
+| 余项：118 条可达坐标触发器（对手伏击/关卡）、57 条按旗标改台词、金银游戏中心老虎机、希鲁夫各层 | `regression-m519/notes.md` §2/§6 | 未做 |
 
 ## 9. 结论与实施映射（调研收官）
 

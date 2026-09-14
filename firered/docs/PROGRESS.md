@@ -3,13 +3,37 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M518：特性系统第二刀 —— 天气族 / 挡招反伤族 / 每目标 PP）**：
-453 个里程碑小节、518 轮迭代；本机测试 895 全绿（app 696 + data 199；开
-`--features audio` 时 app 701），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M519：剧情脚本的原作还原第一刀 —— 联盟徽章哨卡 / Oak 助手 / 化石二选一）**：
+454 个里程碑小节、519 轮迭代；本机测试 902 全绿（app 703 + data 199；开
+`--features audio` 时 app 708），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M518）接着 M517 的剩余清单啃**特性第二刀**，按清单优先级落地 8 组
+最近一轮（M519）啃审计里"剧情脚本 ~30%"这块大项，照例**先测量再动手**：拿本仓库
+warp/connection **可达的 255 张地图**（坎特大陆全部）与 decomp 的
+`data/maps/*/scripts.inc` + `data/scripts/*.inc` 逐引用对照，得到一份差距清单
+（口径：1688 条脚本引用分 `trainer` 351 / `itemball` 149 / `mart` 14 / `cut_tree` 33 /
+逐条实现 40 / 只读第一条台词 510 / **带逻辑但没实现 542**），再挑影响最大的 7 条做掉（另修一处测试脚手架）：
+**①联盟八大徽章哨卡链**（`data/scripts/route23.inc:1-193` + `Route23/scripts.inc:14-125`
+——42 个坐标触发器按 `VAR_MAP_SCENE_ROUTE23` 逐档武装，Route 22 闸口只要 BOULDER
+徽章，**原实现错写成"集齐 7 枚"**；顺手把 `coord_events` 从裸 JSON 变成有类型
+`CoordEvent`，这是本仓库第一个通用触发器派发）、
+**②Oak 的五个助手**（Route 2 东楼图鉴 10 种给 **HM05**、Route 10 中心 20 种给不变之石、
+Route 11/16/15 的 30/40/50 种给道具探测器/护身金币/学习装置——**HM05 此前是死道具**，
+全库无发放点，所以岩山隧道等需闪光的洞穴永远是黑的）、
+**③Brock 的奖励从 TM01 改成原作 TM39**（审计 §5 记的数据级偏差）+ 补上
+"Take this with you." / "received TM39 from BROCK." 两句台词（顺便发现旧的发放
+写进了会被覆盖的 notice 里，屏幕上看不见）、
+**④月见山化石二选一**（YES/NO → 拿一块、另一块归 MIGUEL，原实现两块都能拿）、
+**⑤八馆雕像的胜利板**（胜利后 "WINNING TRAINERS: {RIVAL}, {PLAYER}"，Viridian 还会
+把 "LEADER: ?" 换成 GIOVANNI）、**⑥深灰博物馆 ¥50 门票**（够钱开门 / 不够推回 /
+NO 走 "Come again!"）。
+测量上：源码点名的脚本标签 70 → **79**（资产 1741）、可达图覆盖 65.0% → **68.2%**、
+带逻辑的缺口引用 542 → **487**、可达坐标触发器 **0/161 → 43/161**；
+剧情脚本行由 ~30% 提到 **~32%**。7 个新测试 + 1 个改写测试逐条能证伪
+（8 个撤销实验全部 FAILED）。详见 `docs/regression-m519/notes.md`。
+
+上一轮（M518）接着 M517 的剩余清单啃**特性第二刀**，按清单优先级落地 8 组
 （另搭车 3 条）：**入场天气 DRIZZLE / SAND_STREAM / DROUGHT**（`battle_util.c:1748-1774`，
 `B_WEATHER_*_PERMANENT` 永不计时，双打四只逐只结算、补位再触发）、
 **CLOUD_NINE / AIR_LOCK 的天空压制**（`include/battle_util.h:49` 的 `WEATHER_HAS_EFFECT`，
@@ -10384,3 +10408,76 @@ STURDY 只是名字"）。本轮先测量再动手，挑影响最大的 10 组�
       顺手给双打补上 ROAR/ATTRACT 就能把本轮三条"无落点"的特性一次激活）、
       **PLUS/MINUS + TRACE 重逢触发**（都是判据级）、**双打画面**（§4 的工作单），
       或掉头做 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百一十九轮：剧情脚本第一刀）
+
+**目标**：审计里"剧情脚本 ~30%"是剩下的大项之一。本轮**先测量再动手**，产出一份按
+"玩家会不会碰到 × 影响面"排序的差距清单，再挑影响最大的 8 条补齐、逐条加能证伪的测试。
+
+**测量口径**（`docs/regression-m519/notes.md` §1 可复现）：从卧室出发按 `warps` +
+`connections` 做 BFS → **255 / 425 图可达**（坎特大陆全部；七岛/票面岛走渡轮特例不在图内）；
+每图取 `objects[].script` + `coord_events[].script` + `bg_events[].script` →
+全库 **1741 个标签 / 2331 条引用**，可达图内 **1688 条引用**；每条按
+"训练家 / 道具球 / 商店 / 砍树 / 源码点名 / 只读第一条台词 / 带逻辑但没实现"分类。
+
+| 指标 | M518 前 | M519 后 |
+|---|---:|---:|
+| 源码点名的脚本标签（资产 1741） | 70 | **79** |
+| 可达图覆盖（含只读第一条台词） | 65.0% | **68.2%** |
+| 带逻辑的缺口引用（GAP） | 542 | **487** |
+| 可达坐标触发器被消费 | **0 / 161** | **43 / 161** |
+
+**本刀 7 条**（逐条 decomp 行号与测试映射见 `regression-m519/notes.md` §3/§4）：
+
+- **①联盟八大徽章哨卡链**：`data/scripts/route23.inc:1-193` 的守卫/触发器 +
+  `Route23/scripts.inc:14-125`。每个哨卡 = 一个对象 + 一排坐标触发器，触发器只在
+  `VarGet(VAR_MAP_SCENE_ROUTE23)` 等于自己的 index 时运行（`field_control_avatar.c:1025`），
+  index 就是**前一档的编号**——于是 Route 22 闸口（BOULDER）认出徽章写下 1，
+  Route 23 的 CASCADE 触发器才解锁，一路串到 EARTH。**原实现是错的**：闸口按
+  "集齐 7 枚"硬拦、Route 23 的 42 个触发器一个都没消费（`coord_events` 一直是裸 JSON）。
+  本刀把 `coord_events` 换成有类型 `CoordEvent` + `coord_at()`，写下第一个通用触发器
+  派发（`badge_guard_trigger` / `badge_guard_talk` / `route23_scene`），并在 `on_arrive` 里接线。
+- **②Oak 的五个助手**：Route 2 东楼（图鉴 10 种 → **HM05**）、Route 10 宝可梦中心
+  （20 → 不变之石）、Route 11 东门 2F（30 → 道具探测器）、Route 16 北门 2F
+  （40 → 护身金币）、Route 15 西门 2F（50 → 学习装置），问句直接用资产里那条
+  `text`（带 `{STR_VAR_1}`/`{STR_VAR_2}`，按 `bufferstdstring` 语义替换），答 YES 后比
+  `GetPokedexCount`；**HM05 此前是死道具**（`items.json` 里 `HM05.teach = FLASH`，
+  全库无发放点 → 岩山隧道等需闪光的洞穴永远是黑的），测试里走完
+  "助手给 → 教 FLASH → 洞穴点亮"。枯叶市那张引子助手（击败马志士后出现、对话后消失）
+  也一并落地。
+- **③Brock 的 TM**：`PewterCity_Gym/scripts.inc:23-32` 给的是 **TM39**，本仓库发 TM01
+  （审计 §5 记的偏差）；同时补上 "Wait! Take this with you." 与
+  "{PLAYER} received TM39\nfrom BROCK." 两句台词——顺手发现旧的发放写进了
+  紧随其后会被 "Defeated X!" 覆盖的 `notice`，屏幕上看不见。
+- **④月见山化石二选一**：`MtMoon_B2F/scripts.inc:53-111`——YES/NO 之后拿一块、
+  **另一块随 MIGUEL 退场**（"All right. Then this fossil is mine!"），两块都进
+  `picked_items` 保证重进不复活；原实现走通用道具球分支，**两块都能拿**。
+- **⑤八馆雕像的胜利板**：`…_EventScript_GymStatue` 胜利后列
+  "WINNING TRAINERS: {RIVAL}, {PLAYER}"（Viridian 还把 "LEADER: ?" 换成 GIOVANNI）。
+- **⑥深灰博物馆 ¥50 门票**：三个入口触发器 + `checkmoney`，够钱开门、
+  不够/NO 都被 `…_Movement_ForcePlayerExit` 推回。
+- **⑦枯叶 Oak 助手指路**：`VermilionCity/scripts.inc:222-229` + OnTransition 的隐藏
+  （`VermilionCity_Gym/scripts.inc:225` clearflag 他的隐藏旗），三条都落地。
+- **搭车｜脚手架的容量修正**：`until_choice` 的按键上限 16 → 48（助手问句有 6 页、每页两下 A）。
+
+**测试**：7 条新测试 + 1 条改写（`badge_gates_lock_and_open` 编码的是旧错行为：
+Route 22 闸口本来只要 BOULDER 徽章），全部真实按键
+（`game_on` + `press`/`step` + 断言旗标/道具/对白/坐标）。
+**证伪实验**：逐条把判据改成"永远不生效 / 改回旧行为"再跑对应测试——
+`brock-tm39` / `fossil-choice` / `gym-statue` / `oaks-aides` / `museum-ticket` /
+`vermilion-aide` / `route23-chain` / `route22-guard-talk` **8/8 FAILED**。
+
+- [x] **902 测试全绿**（app 703 + data 199；开 `--features audio` 时 app 708），
+      内容回归 13/13；playthrough m01–m05；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m519/notes.md`（口径 + 差距清单 + 8 条逐条 decomp 行号 +
+      测试映射 + 8 个撤销实验 + 剩余差距）。
+- [ ] 未做：**触发器还没通网**——可达的 161 条坐标触发器里仍有 **118 条**没人消费
+      （Route 22/华蓝/希鲁夫的对手伏击、宝可梦塔各层、岩山隧道、Route 16/18 的关卡），
+      要下一刀补 `setvar`/`VAR_TEMP_*` 的最小变量层；**`text_fallback` 里 57 条会按旗标
+      改台词**（`goto_if_set` 的第二条 `msgbox`，资产里没有第二条文本的抽取通道）；
+      道馆机关只剩水晶洞窟的冰面；**金银游戏中心老虎机**（24 条引用）与
+      **训练家粉丝俱乐部**（10 条）仍是纯壳；**希鲁夫公司**各层 96 条引用里的大半；
+      分类器本身也待修（前缀/后缀剥离式实现要靠手工 `shape()` 才能认出来）。
+- [] 下一刀：按性价比可选——**触发器通用派发 + 最小变量层**（一次把 118 条伏击/关卡类
+      触发器做掉，也是离脚本解释器最近的一步）、**旗标分支台词通道**（最便宜的一大块，
+      数据已在资产里）、双打状态招第二批、AI 的 CV 余项、或音频曲目。
