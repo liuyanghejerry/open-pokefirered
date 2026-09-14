@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M474：MOVE DELETER 拒绝分支与退回的测试补齐）**：
-409 个里程碑小节、474 轮迭代；本机测试 734 全绿（app 570 + data 164），
+**当前状态（M475：蛋的摘要页——No data / CANCEL / 孵化提示 / 来历 / 蛋图 / 不可翻页）**：
+410 个里程碑小节、475 轮迭代；本机测试 736 全绿（app 572 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8635,3 +8635,22 @@ M473 只测了正常路径。这轮补齐脚本里另外三种走法（蛋 / 只
       分支；item 差分 ROM 侧逐帧参考（要同一场野生战斗）；蛋页。
 - [] 下一刀：换个方向挖——把摘要页/战斗界面里还差的那几像素（26px、EXP 条半帧）或
       MOVES_INFO 的进出翻页做掉，或者开始做蛋页（`page_egg.bin` 与蛋的遇见数据）。
+
+## 里程碑（第四百七十五轮：蛋的摘要页）
+
+原作对未孵化的蛋有一整套自己的呈现：等级行 `No data`、操作条只有 `{A_BUTTON}CANCEL`、
+右栏按剩余孵化周期分四档的提示、底部蛋的来历文本、立绘用**通用蛋图**、左右都不可翻页。
+这轮全部接上：
+
+1. `PageText.is_egg` + `egg_cycles_left`（本端口用 `Mon::egg_steps`）；
+2. `draw_lvl_nick`/`draw_controls`/`draw_values` 各自的蛋分支（文本照原作 strings.c 抄）；
+3. 蛋的立绘走 `front_for("EGG", …)`；`MenuState::Summary` 里蛋的 LEFT/RIGHT 直接忽略。
+
+- [x] **736 测试全绿**（app 572 + data 164，新增蛋页渲染测试与"蛋的摘要只有一页"测试）；
+      **十六场景全部 pass**（15×0px + flip 0.068%）、校准 3/3；
+- [x] 证据 `docs/regression-m475/`（notes + report）。
+- [ ] 未做：蛋页的 ROM 侧 oracle 帧；`sEggOriginTexts` 另外六档来源（交换/旅人/SPA）；
+      蛋的 `METLOC_SPECIAL_EGG` 出身数据；孵化演出；前进第 9 帧 26px；EXP 条右半晚一帧；
+      MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考。
+- [] 下一刀：孵化演出（蛋壳裂开 + 孵出消息）或 `sEggOriginTexts` 其余来源，也可以回头收
+      摘要页/战斗界面的零头。
