@@ -3924,6 +3924,9 @@ enum ChoiceAction {
     /// The Pewter Museum ticket counter
     /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`).
     MuseumTicket,
+    /// The Safari Zone counter's "play for ¥500?"
+    /// (`FuchsiaCity_SafariZone_Entrance_EventScript_AskEnterSafariZone`).
+    SafariEntry,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -4214,6 +4217,10 @@ pub struct FireRedGame {
     pub repel_steps: u32,
     /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
     pub running_shoes: bool,
+    /// FLAG_OPENED_START_MENU (0x2BE): set the first time the START menu
+    /// opens. PalletTown's sign lady arms her scene off it
+    /// (PalletTown/scripts.inc:16 `goto_if_unset FLAG_OPENED_START_MENU`).
+    pub start_menu_opened: bool,
     /// FLASH lit the cave chain (FLAG_SYS_FLASH_ACTIVE): requires_flash
     /// maps render dark until this is set.
     pub flash_active: bool,
@@ -4536,6 +4543,7 @@ impl FireRedGame {
             vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
             running_shoes: false,
+            start_menu_opened: false,
             flash_active: false,
             text_speed: 1,
             battle_anim: true,
@@ -5309,6 +5317,7 @@ impl FireRedGame {
             vars: self.vars.saved_pairs(),
             repel_steps: self.repel_steps,
             running_shoes: self.running_shoes,
+            start_menu_opened: self.start_menu_opened,
             flash_active: self.flash_active,
             text_speed: self.text_speed,
             battle_anim: self.battle_anim,
@@ -5350,6 +5359,7 @@ impl FireRedGame {
         self.vars = firered_data::vars::VarStore::from_saved_pairs(&s.vars);
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
+        self.start_menu_opened = s.start_menu_opened;
         self.flash_active = s.flash_active;
         self.text_speed = s.text_speed;
         self.battle_anim = s.battle_anim;
@@ -6975,6 +6985,7 @@ impl FireRedGame {
             Some(ChoiceAction::MtMoonFossil(dome)) => self.mtmoon_fossil_answer(dome, yes),
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
+            Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -7234,6 +7245,26 @@ impl FireRedGame {
         self.dialogue = Some(Dialogue::new("Right, ¥50!\nThank you!"));
     }
 
+    /// The Safari counter's answer: YES runs the same `checkmoney 500` +
+    /// `removemoney 500` + 30 balls the warp runs (safari_zone.c
+    /// `EnterSafariMode`), a NO is the script's "Okay. Please come again!"
+    /// and walks the player back out (`…_EventScript_ForcePlayerBack`).
+    fn safari_entry_answer(&mut self, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new("Okay.\nPlease come again!"));
+            self.push_player_back(Direction::Up);
+            return;
+        }
+        if !self.try_enter_safari() {
+            self.dialogue = Some(Dialogue::new("Oops!\nNot enough money!"));
+            self.push_player_back(Direction::Up);
+            return;
+        }
+        self.dialogue = Some(Dialogue::new(
+            "That'll be ¥500, please!\\pWe only use a special kind of \nPOKé BALLS here.\\p{P} received 30 SAFARI BALLS\nfrom the attendant.",
+        ));
+    }
+
     /// `…_Movement_ForcePlayerExit` / `…_Movement_WalkDown`: one step back off
     /// the trigger tile, the way the scene's own movement script walks the
     /// player (`Route23_Movement_WalkDown` steps south, the lab's
@@ -7307,6 +7338,33 @@ impl FireRedGame {
         }
         if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_RivalBattleTrigger") {
             return self.lab_rival_walk_on();
+        }
+        // The sign lady's scene on the route-entrance tile
+        // (PalletTown/scripts.inc:419-433): she copies the TRAINER TIPS sign
+        // out loud — the game's first "press START" lesson.
+        if script == "PalletTown_EventScript_SignLadyTrigger" {
+            self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 1);
+            self.story_flags.push("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN".into());
+            self.dialogue = Some(Dialogue::new(
+                "Look, look!\\pI copied what it said on one of\nthose TRAINER TIPS signs!\\pTRAINER TIPS!\\pPress START to open the MENU!",
+            ));
+            return true;
+        }
+        // The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
+        // scripts.inc:82-130` AskEnterSafariZone): ¥500 buys the 600-step,
+        // 30-ball visit. The warp above the counter only carries the player in
+        // and no-ops while a visit is already paid for, so the fee is asked
+        // here — where the decomp asks it.
+        if script.starts_with("FuchsiaCity_SafariZone_Entrance_EventScript_EntryTrigger") {
+            if self.safari_active {
+                return false;
+            }
+            self.pending_choice = Some(ChoiceAction::SafariEntry);
+            self.dialogue = Some(Dialogue::with_choice(
+                "Welcome to the SAFARI ZONE!\\pFor just ¥500, you can play the\nSAFARI GAME.\\pYou can roam the wide-open safari\nand catch what you like.\\pWould you like to play?",
+                &["YES", "NO"],
+            ));
+            return true;
         }
         // The robbed yard's grunt steps out and challenges
         // (`CeruleanCity/scripts.inc:197-224`).
@@ -10247,6 +10305,16 @@ impl FireRedGame {
         {
             self.vars.set("VAR_TEMP_1", 1);
         }
+        // PalletTown's OnTransition: once the START menu has been opened (and
+        // her scene hasn't run) the sign lady walks over to the route entrance
+        // and her trigger tile is armed — `SIGN_LADY_READY` is VAR_TEMP_2,
+        // which the map load just wiped (PalletTown/scripts.inc:10-35).
+        if map_name == "PalletTown"
+            && self.start_menu_opened
+            && self.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY") == 0
+        {
+            self.vars.set("VAR_TEMP_2", 1);
+        }
         self.current_push = None;
         self.purified_zone_armed = true;
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
@@ -10301,6 +10369,21 @@ impl FireRedGame {
         );
         self.sprites = sprites;
         self.npcs = npcs;
+        // `setobjectxyperm LOCALID_PALLET_SIGN_LADY, 12, 2` — with her trigger
+        // armed the sign lady stands by the route entrance facing down
+        // (PalletTown/scripts.inc:31-35).
+        if map_name == "PalletTown" && self.vars.get("VAR_TEMP_2") == 1 {
+            for n in self.npcs.iter_mut() {
+                if n.script == "PalletTown_EventScript_SignLady" {
+                    n.px = (12 * MT) as f32;
+                    n.py = (2 * MT) as f32;
+                    n.home = (12, 2);
+                    n.facing = Direction::Down;
+                    // She stands still while waiting (MOVEMENT_TYPE_FACE_DOWN).
+                    n.movement = NpcMovement::Fixed;
+                }
+            }
+        }
         self.apply_tower_floor_npcs();
         self.dialogue = None;
         // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
@@ -16001,6 +16084,7 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            start_menu_opened: false,
             vars: Vec::new(),
             player_female: false,
             vs_seeker_steps: 0,
@@ -22330,6 +22414,82 @@ mod tests {
 
 
 
+    /// The sign lady's lesson (PalletTown/scripts.inc:419-433): she only
+    /// stands by the route entrance once the START menu has been opened
+    /// (OnTransition, `:10-35`), and walking onto her tile runs the scene once.
+    #[test]
+    fn sign_lady_arms_after_the_start_menu() {
+        // Fresh save, no START menu yet: her trigger is not armed.
+        let mut g = game_on("PalletTown", 13, 3);
+        step(&mut g, GbButton::Up, STEP); // onto (13,2)
+        assert!(g.dialogue.is_none(), "no scene before the menu was opened");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY"), 0);
+        // Open the START menu, then leave and come back: she moves to (12,2).
+        press(&mut g, GbButton::Start);
+        assert!(g.start_menu_opened);
+        press(&mut g, GbButton::B);
+        g.enter_map("PalletTown", 13, 3);
+        let lady = g
+            .npcs
+            .iter()
+            .find(|n| n.script == "PalletTown_EventScript_SignLady")
+            .map(|n| n.tile());
+        assert_eq!(lady, Some((12, 2)), "she waits by the route entrance");
+        step(&mut g, GbButton::Up, STEP);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("I copied what it said"), "{text}");
+        assert!(text.contains("Press START to open the MENU!"), "{text}");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY"), 1);
+        // Once shown the tile stays quiet.
+        g.dialogue = None;
+        g.enter_map("PalletTown", 13, 3);
+        step(&mut g, GbButton::Up, STEP);
+        assert!(g.dialogue.is_none(), "the scene runs once");
+    }
+
+    /// The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
+    /// scripts.inc:82-130`): ¥500 + 30 SAFARI BALLs + 600 steps, asked on the
+    /// counter tiles; a NO (or an empty wallet) walks the player back out.
+    #[test]
+    fn safari_counter_row_asks_for_the_fee() {
+        let mut g = game_on("FuchsiaCity_SafariZone_Entrance", 4, 4);
+        step(&mut g, GbButton::Up, STEP); // onto the counter row (4,3)
+        until_choice(&mut g);
+        let money = g.money;
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.money, money - 500, "the fee is paid");
+        assert_eq!(g.bag.count("SAFARI_BALL"), 30);
+        assert!(g.safari_active && g.safari_steps == 600);
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "the row's arm is untouched");
+        // Walking up through the doorway no longer charges a second time.
+        let money = g.money;
+        g.dialogue = None; // the receipt box holds the floor otherwise
+        g.teleport(4, 2);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "SafariZone_Center", "the doorway still works");
+        assert_eq!(g.money, money, "no double charge");
+        // Too poor: the script's "Oops! Not enough money!" and a push back.
+        let mut g2 = game_on("FuchsiaCity_SafariZone_Entrance", 5, 4);
+        g2.money = 100;
+        step(&mut g2, GbButton::Up, STEP);
+        until_choice(&mut g2);
+        press(&mut g2, GbButton::A); // YES
+        assert_eq!(g2.money, 100);
+        assert!(!g2.safari_active);
+        assert_eq!(g2.actor.tile(), (5, 4), "pushed back off the counter");
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Not enough money!"), "{text}");
+        // A NO is the script's "Okay.\nPlease come again!".
+        let mut g3 = game_on("FuchsiaCity_SafariZone_Entrance", 3, 4);
+        step(&mut g3, GbButton::Up, STEP);
+        until_choice(&mut g3);
+        press(&mut g3, GbButton::Down);
+        press(&mut g3, GbButton::A); // NO
+        assert_eq!(g3.actor.tile(), (3, 4), "pushed back out");
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Please come again!"), "{text}");
+    }
+
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
     /// picks it up once; picked_items persists it across save/load.
     #[test]
@@ -26783,6 +26943,9 @@ impl GameLoop for FireRedGame {
                     self.text_speed,
                     self.battle_anim,
                 ));
+                // FLAG_OPENED_START_MENU: PalletTown's OnTransition arms the
+                // sign lady's scene off this flag (PalletTown/scripts.inc:15-19).
+                self.start_menu_opened = true;
                 return;
             }
         }

@@ -117,6 +117,10 @@ pub struct SaveState {
     /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
     #[serde(default)]
     pub running_shoes: bool,
+    /// FLAG_OPENED_START_MENU (0x2BE): the PalletTown sign lady's scene waits
+    /// on this one.
+    #[serde(default)]
+    pub start_menu_opened: bool,
     /// FLASH lit the current cave chain (decomp FLAG_SYS_FLASH_ACTIVE):
     /// requires_flash maps render dark until set; cleared on arriving
     /// outdoors / teleport / dig / whiteout (overworld.c clears).
