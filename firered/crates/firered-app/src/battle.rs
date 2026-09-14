@@ -9079,6 +9079,9 @@ pub enum MenuAction {
     LearnMove(usize, usize),
     /// …or the player backed out of it: that move is not learned at all.
     SkipLearn(usize),
+    /// The picked-move page swapped two of party member `mon`'s slots
+    /// (`SwapMonMoveSlots`).
+    SwapMoves(usize, usize, usize),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9122,6 +9125,13 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
+    /// The move the player has picked up on the picked-move page
+    /// (`isSwappingMoves` + `sMoveSwapCursorPos`): A on another slot swaps
+    /// them, B or A on the same slot drops the pick.
+    pub(crate) summary_swap: Option<usize>,
+    /// Frames since the pick: the cursor blinks while a move is held
+    /// (`SpriteCB_MoveSelectionCursor`'s 60-frame toggle).
+    pub(crate) summary_blink: u8,
     /// The summary opened in `PSS_MODE_SELECT_MOVE` (`moveIds[4]`), if any:
     /// the TM/HM forget flow and a level-up learn with four moves full both
     /// put the incoming move in the picked-move page's CANCEL row.
@@ -9297,6 +9307,8 @@ impl StartMenu {
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
             summary_flip: None,
+            summary_swap: None,
+            summary_blink: 0,
             move_select: None,
             target_bag_slot: None,
             fly_cursor: 0,
@@ -9795,15 +9807,45 @@ impl StartMenu {
                 {
                     self.state = MenuState::Party;
                 }
-                // A picks a move on the KNOWN MOVES page (PSS_PAGE_MOVES_INFO)
-                // and leaves that page again; the mon's own slots are the
-                // cursor's stops (`Task_InputHandler_SelectOrForgetMove`).
+                // A opens the picked-move page (PSS_PAGE_MOVES_INFO) from the
+                // KNOWN MOVES page; there it picks a move up and A on another
+                // slot swaps the two (`Task_InputHandler_SelectOrForgetMove`'s
+                // normal half, allowed outside battle). The fifth row (CANCEL)
+                // leaves the page again.
                 if input.is_just_pressed(GbButton::A) {
-                    self.summary_page = match self.summary_page {
-                        crate::summary::Page::Moves => crate::summary::Page::MovesInfo,
-                        crate::summary::Page::MovesInfo => crate::summary::Page::Moves,
-                        other => other,
-                    };
+                    match self.summary_page {
+                        crate::summary::Page::Moves => {
+                            self.summary_page = crate::summary::Page::MovesInfo;
+                            self.summary_swap = None;
+                        }
+                        crate::summary::Page::MovesInfo => {
+                            if self.summary_cursor_row == 4 {
+                                self.summary_swap = None;
+                                self.summary_page = crate::summary::Page::Moves;
+                            } else if let Some(from) = self.summary_swap {
+                                if from != self.summary_cursor_row {
+                                    self.request = Some(MenuAction::SwapMoves(
+                                        self.party_cursor,
+                                        from,
+                                        self.summary_cursor_row,
+                                    ));
+                                }
+                                self.summary_swap = None;
+                            } else {
+                                self.summary_swap = Some(self.summary_cursor_row);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if input.is_just_pressed(GbButton::B) {
+                    // B drops the pick before it leaves the page.
+                    self.summary_swap = None;
+                }
+                if self.summary_swap.is_some() {
+                    self.summary_blink = self.summary_blink.wrapping_add(1);
+                } else {
+                    self.summary_blink = 0;
                 }
                 if self.summary_page == crate::summary::Page::MovesInfo {
                     let slots: Vec<usize> = party
@@ -10686,7 +10728,10 @@ impl StartMenu {
                         }
                     }),
                     // The cursor sits where the player left it
-                    // (`sMoveSelectionCursorPos`).
+                    // (`sMoveSelectionCursorPos`) and blinks while a move is
+                    // held (`SpriteCB_MoveSelectionCursor`'s 60-frame toggle).
+                    move_cursor_visible: self.summary_swap.is_none()
+                        || (self.summary_blink / 60) % 2 == 0,
                     move_cursor_row: self.summary_cursor_row,
                 };
                 let species = mon.map(|m| m.species.as_str()).unwrap_or("");
