@@ -3395,6 +3395,13 @@ enum ChoiceAction {
     MoveManiacPay,
     /// The Game Corner prize counter's "So, you want the …?" yes/no.
     PrizeConfirm,
+    /// The MOVE MANIAC's "Teach {MOVE}?" (`gText_TeachMoveQues`).
+    ManiacTeach,
+    /// …its "…can't learn more than four moves. Delete an older move to make
+    /// room?" (`gText_MonIsTryingToLearnMove`).
+    ManiacDelete,
+    /// …and its "Stop learning {MOVE}?" (`gText_StopLearningMove`).
+    ManiacStop,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -3736,6 +3743,9 @@ pub struct FireRedGame {
     /// The move the MOVE MANIAC is about to teach (`TeachMoveRelearnerMove`),
     /// and the one it just taught (the payment follows the learn).
     pending_maniac: Option<(usize, String)>,
+    /// The maniac's "Which move should be forgotten?" line is up: its dismissal
+    /// opens the summary's forget page (`MENU_STATE_PRINT_WHICH_MOVE_PROMPT`).
+    pending_maniac_summary: bool,
     maniac_learned: Option<(usize, String)>,
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
@@ -3999,6 +4009,7 @@ impl FireRedGame {
             maniac_pick: None,
             maniac_list: Vec::new(),
             pending_maniac: None,
+            pending_maniac_summary: false,
             maniac_learned: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
@@ -6143,6 +6154,9 @@ impl FireRedGame {
             Some(ChoiceAction::NameRaterRename(mon)) => self.name_rater_rename_answer(mon, yes),
             Some(ChoiceAction::MoveManiac) => self.move_maniac_answer(yes),
             Some(ChoiceAction::MoveManiacPay) => self.move_maniac_pay(pick),
+            Some(ChoiceAction::ManiacTeach) => self.maniac_teach(yes),
+            Some(ChoiceAction::ManiacDelete) => self.maniac_delete(yes),
+            Some(ChoiceAction::ManiacStop) => self.maniac_stop(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -6646,8 +6660,113 @@ impl FireRedGame {
         let Some(mv) = self.maniac_list.get(row).cloned() else {
             return None;
         };
-        let pending = self.maniac_pick.take();
-        self.pending_maniac = Some((mon, mv.clone()));
+        // `MoveRelearnerMenuHandleInput` asks "Teach {MOVE}?" first
+        // (`MENU_STATE_PRINT_TEACH_MOVE_PROMPT`).
+        self.pending_maniac = Some((mon, mv));
+        self.maniac_teach_ask();
+        None
+    }
+
+    /// "Teach {MOVE}?" (`gText_TeachMoveQues`): the box rides over the list
+    /// (the dialogue owns input while it is up, so the list just waits).
+    fn maniac_teach_ask(&mut self) {
+        let Some((_, mv)) = self.pending_maniac.clone() else {
+            return;
+        };
+        self.pending_choice = Some(ChoiceAction::ManiacTeach);
+        self.dialogue = Some(Dialogue::with_choice(&format!("Teach {mv}?"), &["YES", "NO"]));
+    }
+
+    /// The answer to "Teach {MOVE}?": a mon with room learns it straight away
+    /// (`GiveMoveToMon` succeeds → `gText_MonLearnedMove`), a full one gets the
+    /// "…can't learn more than four moves" prompt instead.
+    fn maniac_teach(&mut self, yes: bool) {
+        if !yes {
+            self.maniac_back_to_list();
+            return;
+        }
+        let Some((mon, mv)) = self.pending_maniac.clone() else {
+            return;
+        };
+        let has_room = self.party.get(mon).map(|m| m.moves.len() < 4).unwrap_or(false);
+        if !has_room {
+            self.maniac_delete_ask();
+            return;
+        }
+        let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
+        let name = match self.party.get_mut(mon) {
+            Some(m) => {
+                m.moves.push((mv.clone(), pp));
+                m.display_name().to_string()
+            }
+            None => return,
+        };
+        self.pending_maniac = None;
+        let text = format!("{name} learned\\n{mv}.");
+        self.maniac_finish(mon, mv, text);
+    }
+
+    /// "{MON} is trying to learn {MOVE}. But … can't learn more than four
+    /// moves. Delete an older move to make room for {MOVE}?"
+    /// (`gText_MonIsTryingToLearnMove`).
+    fn maniac_delete_ask(&mut self) {
+        let Some((mon, mv)) = self.pending_maniac.clone() else {
+            return;
+        };
+        let name = self
+            .party
+            .get(mon)
+            .map(|m| m.display_name().to_string())
+            .unwrap_or_default();
+        self.pending_choice = Some(ChoiceAction::ManiacDelete);
+        self.dialogue = Some(Dialogue::with_choice(
+            &format!(
+                "{name} is trying to learn\\n{mv}.\\pBut {name} can't learn more\\nthan four moves.\\pDelete an older move to make\\nroom for {mv}?"
+            ),
+            &["YES", "NO"],
+        ));
+    }
+
+    /// …and its answer: YES prints "Which move should be forgotten?" and opens
+    /// the summary's forget page (`MENU_STATE_PRINT_WHICH_MOVE_PROMPT` →
+    /// `SHOW_MOVE_SUMMARY_SCREEN`), NO asks "Stop learning {MOVE}?".
+    fn maniac_delete(&mut self, yes: bool) {
+        if yes {
+            self.pending_maniac_summary = true;
+            self.dialogue = Some(Dialogue::new("Which move should be forgotten?"));
+        } else {
+            let Some((_, mv)) = self.pending_maniac.clone() else {
+                return;
+            };
+            self.pending_choice = Some(ChoiceAction::ManiacStop);
+            self.dialogue =
+                Some(Dialogue::with_choice(&format!("Stop learning {mv}?"), &["YES", "NO"]));
+        }
+    }
+
+    /// "Stop learning {MOVE}?" (`gText_StopLearningMove`): YES drops the whole
+    /// attempt and returns to the list (`MENU_STATE_CHOOSE_SETUP_STATE`), NO
+    /// goes back to the delete prompt.
+    fn maniac_stop(&mut self, yes: bool) {
+        if yes {
+            self.maniac_back_to_list();
+        } else {
+            self.maniac_delete_ask();
+        }
+    }
+
+    /// The summary's forget page for the move being taught
+    /// (`MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN`).
+    fn open_maniac_summary(&mut self) {
+        let Some((mon, mv)) = self.pending_maniac.clone() else {
+            return;
+        };
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
         if let Some(menu) = self.menu.as_mut() {
             menu.move_choice_list.clear();
             menu.move_select = Some(crate::battle::MoveSelect {
@@ -6660,8 +6779,56 @@ impl FireRedGame {
             menu.summary_page = crate::summary::Page::MovesInfo;
             menu.state = crate::battle::MenuState::Summary;
         }
-        let _ = pending;
-        None
+    }
+
+    /// Back to the relearnable list (`MENU_STATE_CHOOSE_SETUP_STATE` →
+    /// `SETUP_BATTLE_MODE`): the mon stays "picked" and the list is rebuilt.
+    fn maniac_back_to_list(&mut self) {
+        let list = self.maniac_list.clone();
+        let mon = self.maniac_pick;
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
+        if let Some(menu) = self.menu.as_mut() {
+            menu.state = crate::battle::MenuState::MoveChoice;
+            menu.move_choice_list = list;
+            menu.move_choice_mon = mon;
+            menu.sub_cursor = 0;
+        }
+        self.pending_maniac = None;
+    }
+
+    /// The learn's own tail: the message, then the script's mushroom payment.
+    fn maniac_finish(&mut self, mon: usize, mv: String, text: String) {
+        self.maniac_learned = Some((mon, mv));
+        self.pending_maniac = None;
+        self.menu = None;
+        let both = self.bag.count("BIG_MUSHROOM") >= 1
+            && self.bag.count("TINY_MUSHROOM") >= 2;
+        if both {
+            self.pending_choice = Some(ChoiceAction::MoveManiacPay);
+            self.dialogue = Some(Dialogue::with_choice(
+                &format!(
+                    "{text}\\pThen, I'll need a MUSHROOM or two.\\nWhat are you going to give me?"
+                ),
+                &["2 TINYMUSHROOMS", "1 BIG MUSHROOM"],
+            ));
+        } else {
+            let follow = if self.bag.count("BIG_MUSHROOM") >= 1 {
+                self.bag.take("BIG_MUSHROOM");
+                r"\p{PLAYER} handed over one\nBIG MUSHROOM in exchange."
+            } else {
+                self.bag.take("TINY_MUSHROOM");
+                self.bag.take("TINY_MUSHROOM");
+                r"\p{PLAYER} handed over two\nTINYMUSHROOMS in exchange."
+            };
+            let name = self.player_name.clone();
+            let full = format!("{text}{follow}").replace("{PLAYER}", &name);
+            self.dialogue = Some(Dialogue::new(&full));
+        }
     }
 
     /// The summary's answer for the MOVE MANIAC: a slot overwrites that move
@@ -15622,21 +15789,32 @@ mod tests {
         for _ in 0..row {
             press(&mut g, GbButton::Down);
         }
+        // A asks "Teach EMBER?" (`gText_TeachMoveQues`) before anything
+        // happens; this CHARMANDER has room, so YES teaches it right away
+        // (`GiveMoveToMon` succeeds → `gText_MonLearnedMove`).
         press(&mut g, GbButton::A);
-        assert!(
-            matches!(
-                g.menu.as_ref().expect("the summary").state,
-                crate::battle::MenuState::Summary
-            ),
-            "ShowSelectMovePokemonSummaryScreen"
+        until_choice(&mut g);
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "Teach EMBER?",
+            "the teach prompt"
         );
-        // A on slot 0 replaces SCRATCH with EMBER.
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // YES
         assert!(
             g.party[0].moves.iter().any(|(n, _)| n == "EMBER"),
             "EMBER was taught: {:?}",
             g.party[0].moves
         );
+        assert!(g.menu.is_none(), "the list is done with");
+        let taught = g
+            .dialogue
+            .as_ref()
+            .map(|d| d.text())
+            .unwrap_or_default();
+        assert!(taught.contains("learned EMBER"), "{taught}");
+        // …and the mushroom went with it.
+        assert_eq!(g.bag.count("BIG_MUSHROOM"), 0, "the mushroom was handed over");
+        let _ = row;
         assert!(g.bag.count("BIG_MUSHROOM") == 0, "the mushroom was handed over");
         // Without mushrooms the visit is only the need-text.
         g.menu = None;
@@ -15704,6 +15882,88 @@ mod tests {
             "{}",
             g.dialogue.as_ref().unwrap().text()
         );
+    }
+
+    /// A mon whose four slots are already full takes the ROM's longer road
+    /// (`MoveRelearnerMenuHandleInput` and the states it drives): "Teach X?"
+    /// → "…can't learn more than four moves. Delete an older move…?" → "Which
+    /// move should be forgotten?" → the summary's forget page. NO at the delete
+    /// prompt asks "Stop learning X?" — NO there returns to the delete prompt,
+    /// YES drops the attempt and hands the list back.
+    #[test]
+    fn move_maniac_full_moveset_asks_before_forgetting() {
+        let mut g = game_on("TwoIsland_House", 7, 6);
+        g.party[0].level = 20;
+        g.party[0].moves = vec![
+            ("SCRATCH".to_string(), 35),
+            ("GROWL".to_string(), 40),
+            ("LEER".to_string(), 30),
+            ("RAGE".to_string(), 20),
+        ];
+        g.bag.add("BIG_MUSHROOM", 1);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        for _ in 0..8 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A); // pick the lead: the relearnable list
+        let rows = g.menu.as_ref().expect("the chooser").move_choice_list.clone();
+        let row = rows.iter().position(|n| n == "EMBER").expect("EMBER");
+        for _ in 0..row {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A); // "Teach EMBER?"
+        until_choice(&mut g);
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "Teach EMBER?");
+        press(&mut g, GbButton::A); // YES
+        until_choice(&mut g);
+        let prompt = g.dialogue.as_ref().unwrap().text();
+        assert!(
+            prompt.contains("can't learn more than four moves"),
+            "{prompt}"
+        );
+        // NO → "Stop learning EMBER?" → NO → back to the delete prompt.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "Stop learning EMBER?");
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A); // NO
+        assert!(
+            g.dialogue
+                .as_ref()
+                .unwrap()
+                .text()
+                .contains("can't learn more than four moves"),
+            "back at the delete prompt"
+        );
+        // …and YES takes the summary road: "Which move should be forgotten?"
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "Which move should be forgotten?"
+        );
+        close_box(&mut g); // the box closes onto the forget page
+        assert!(
+            matches!(
+                g.menu.as_ref().expect("the summary").state,
+                crate::battle::MenuState::Summary
+            ),
+            "ShowSelectMovePokemonSummaryScreen"
+        );
+        press(&mut g, GbButton::A); // slot 0 = SCRATCH is forgotten
+        assert!(
+            g.party[0].moves.iter().any(|(n, _)| n == "EMBER"),
+            "EMBER was taught: {:?}",
+            g.party[0].moves
+        );
+        assert!(!g.party[0].moves.iter().any(|(n, _)| n == "SCRATCH"));
     }
 
     /// The MOVE MANIAC's own refusals: an EGG and a mon with nothing left to
@@ -22876,8 +23136,9 @@ impl GameLoop for FireRedGame {
             return;
         }
 
-        // Start menu takes input while open (below battle priority).
-        if self.battle.is_none() {
+        // Start menu takes input while open (below battle priority) — and only
+        // while no message box is up: the ROM's boxes block menu input.
+        if self.battle.is_none() && self.dialogue.is_none() {
             let party_refs: Vec<&firered_data::pokedex::Mon> = self.party.iter().collect();
             if let Some(menu) = self.menu.as_mut() {
                 let party_held: Vec<bool> =
@@ -23231,6 +23492,12 @@ impl GameLoop for FireRedGame {
                     // the battle (decomp QuizNIncorrect → Battle<Name>).
                     else if let Some(tid) = self.pending_trainer_after_dialogue.take() {
                         self.start_trainer_battle(&tid);
+                    }
+                    // The MOVE MANIAC's own "Which move should be forgotten?"
+                    // box closes onto the summary's forget page.
+                    else if self.pending_maniac_summary {
+                        self.pending_maniac_summary = false;
+                        self.open_maniac_summary();
                     }
                     // The MOVE DELETER's "Which move should be forgotten?"
                     // box closes onto the summary's forget page.
@@ -25189,6 +25456,16 @@ impl GameLoop for FireRedGame {
         // first and the menu window on top, so this must not return early).
         if let Some(menu) = &self.menu {
             let party = std::mem::take(&mut self.party);
+            // A live box prints over the menu's own window 7 (the learn-move
+            // screen's message line).
+            let overlay: Option<String> = self
+                .dialogue
+                .as_ref()
+                .map(|d| d.current().join("\n"));
+            let overlay_choice: Option<(Vec<String>, usize)> = self
+                .dialogue
+                .as_ref()
+                .and_then(|d| d.choice.clone().map(|c| (c, d.cursor)));
             menu.draw(
                 fb,
                 &party,
@@ -25204,6 +25481,8 @@ impl GameLoop for FireRedGame {
                 &self.defeated_trainers,
                 firered_data::region_map::section_of_map(self.map.name()),
                 &self.story_flags,
+                overlay.as_deref(),
+                overlay_choice.as_ref(),
             );
             self.party = party;
             return;

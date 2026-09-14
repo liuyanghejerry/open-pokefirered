@@ -87,6 +87,9 @@ pub struct LearnMoveScreen<'a> {
     /// `data[1]`, whose sine advances ten units a frame) — the scroll
     /// indicators bob on it.
     pub phase: u8,
+    /// A live YES/NO row over the screen (`sMoveRelearnerYesNoMenuTemplate` at
+    /// (21,8) = (168,64) 48x32): the options and the cursor's row.
+    pub choice: Option<(Vec<String>, usize)>,
 }
 
 pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
@@ -214,6 +217,12 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
     for (i, line) in screen.message.split('\n').take(2).enumerate() {
         battle::draw_text(fb, 16, 122 + i as i32 * 14, line, ink);
     }
+    // …and the YES/NO row the flow may be asking for, at this screen's own
+    // window (21,8).
+    if let Some((choices, cursor)) = &screen.choice {
+        let labels: Vec<&str> = choices.iter().map(|s| s.as_str()).collect();
+        battle::draw_yes_no_at(fb, 168, 64, &labels, *cursor);
+    }
 }
 
 impl LearnMoveScreen<'_> {
@@ -251,6 +260,7 @@ mod tests {
             description: "",
             message: "",
             phase,
+            choice: None,
         }
     }
 

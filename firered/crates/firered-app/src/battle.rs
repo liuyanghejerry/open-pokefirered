@@ -8237,6 +8237,39 @@ pub(crate) fn draw_glyph_small(
     }
 }
 
+/// A YES/NO box (`CreateYesNoMenu` + `Menu_InitCursor`): the frame, the rows at
+/// the window's (12,2) on 14-px steps and the ▶ six pixels below the row's top.
+/// The callers place it on the ROM's own window — (168,72) for the field's
+/// `DisplayYesNoMenuDefaultYes`, (168,64) for the learn-move screen's own
+/// `sMoveRelearnerYesNoMenuTemplate` at (21,8).
+pub(crate) fn draw_yes_no_at(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    labels: &[&str],
+    cursor: usize,
+) {
+    let bg = Rgba::new(0xF8, 0xF8, 0xF8, 255);
+    let border = Rgba::new(0x60, 0x60, 0x60, 255);
+    let (ww, wh) = (48i32, 32i32);
+    for py in y..y + wh {
+        for px in x..x + ww {
+            let edge = py == y || py == y + wh - 1 || px == x || px == x + ww - 1;
+            fb.set_pixel(px as u32, py as u32, if edge { border } else { bg });
+        }
+    }
+    for (i, label) in labels.iter().enumerate() {
+        draw_text_shadow_ls(fb, x + 12, y + 2 + i as i32 * 14, label, MENU_INK, MENU_INK, 0);
+    }
+    let cy = y + 6 + cursor as i32 * 14;
+    for row in 0..7i32 {
+        let half = (3 - (row - 3).abs()).max(0);
+        for dx in 0..half {
+            fb.set_pixel((x + 5 + dx) as u32, (cy + row) as u32, Rgba::new(0x20, 0x20, 0x20, 255));
+        }
+    }
+}
+
 /// `CreateItemMenuIcon`'s slot: the icon is a 32x32 OAM sprite created at
 /// (0, 0) whose centre then rides `x2 = 24, y2 = 140` (item_menu_icons.c:396) —
 /// minus the 32x32 cell's centre-to-corner vector (-16, -16)
@@ -10102,6 +10135,11 @@ impl StartMenu {
         defeated: &[String],
         current_section: Option<&firered_data::region_map::MapSection>,
         fame_met_flags: &[String],
+        // A live field message box on top of the menu (`self.dialogue`): the
+        // screens that draw their own window 7 (the learn-move screen) print
+        // this instead of their own line, exactly like the ROM's boxes.
+        overlay: Option<&str>,
+        overlay_choice: Option<&(Vec<String>, usize)>,
     ) {
         let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let border = Rgba::rgb(0x40, 0x40, 0x40);
@@ -10715,8 +10753,9 @@ impl StartMenu {
                                 .as_deref()
                                 .and_then(firered_data::summary::move_text)
                                 .unwrap_or(""),
-                            message: &self.message,
+                            message: overlay.unwrap_or(&self.message),
                             phase: (self.frame.wrapping_mul(10) & 0xFF) as u8,
+                            choice: overlay_choice.cloned(),
                         },
                     );
                     return;
