@@ -1,0 +1,6 @@
+ "mode": "selftest (render vs choreography vs decomp SFX ids)",
+ "passed": 467,
+ "failed": 0,
+ "failures": [],
+ "verdict": "PASS"
+}

@@ -7546,13 +7546,6 @@ impl Battle {
             }
         }
 
-        // The thrown ball itself (SpriteCB_ThrowBall_* positions).
-        if let Some(ba) = &self.ball_anim {
-            let f = ba.frame();
-            if let Some((bx, by)) = f.ball {
-                crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
-            }
-        }
         // The foe's send-out is the ROM's other path (SpriteCB_OpponentMonSendOut,
         // src/pokeball.c): nothing is thrown — its ball simply sits on the
         // mon's spot, `BATTLER_COORD_Y + 24`, closed for sixteen frames and
@@ -7863,6 +7856,14 @@ impl Battle {
                     let filled = (64.0 * frac).round().clamp(0.0, 64.0) as i32;
                     draw_exp_bar(fb, 158 + player_dx, 105 + dy, 64, filled);
                 }
+            }
+        }
+
+        // The thrown ball itself (SpriteCB_ThrowBall_* positions).
+        if let Some(ba) = &self.ball_anim {
+            let f = ba.frame();
+            if let Some((bx, by)) = f.ball {
+                crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
             }
         }
 

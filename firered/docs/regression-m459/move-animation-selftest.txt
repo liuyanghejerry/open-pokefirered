@@ -1,0 +1,5 @@
+LAYER1 cross-check PASS: 356 moves, frames + SFX identical
+LAYER2 decomp fidelity PASS: 30 sampled moves match the .s source
+LAYER3 SFX sanity PASS: all song ids defined (347 ids in songs.h)
+
+ALL PASS

@@ -1038,17 +1038,39 @@ fn screenshot(
         // Only a ball in the bag, so the first slot is the throw.
         game.bag.slots = vec![("POKE_BALL".into(), 5)];
         game.pending_encounter = Some(("RATTATA".to_string(), 2));
-        // The encounter blink runs 33 frames before the battle builds
-        // (battle_transition.c Task_Intro); pump past it.
+        // The encounter blink (33 frames) builds the battle; its intro — the
+        // ball tray, the healthbox slide-in — runs on its own for a while and
+        // then takes A presses to page through to the action menu (the same
+        // drive the visual oracle uses).
         let idle = InputState::new();
+        for _ in 0..900 {
+            game.update(&idle);
+            if game.battle.is_some() {
+                break;
+            }
+        }
+        let phase = |g: &crate::game::FireRedGame| {
+            g.battle.as_ref().map(|b| b.debug_phase()).unwrap_or("none")
+        };
         for _ in 0..40 {
             game.update(&idle);
+            if phase(&game) == "menu" {
+                break;
+            }
         }
-        input.begin_frame();
-        input.press(GbButton::A);
-        game.update(&input); // intro -> menu
-        input.release(GbButton::A);
-        // BAG menu.
+        for _ in 0..40 {
+            if phase(&game) == "menu" {
+                break;
+            }
+            input.begin_frame();
+            input.press(GbButton::A);
+            game.update(&input);
+            input.release(GbButton::A);
+            for _ in 0..10 {
+                game.update(&idle);
+            }
+        }
+        // BAG menu, then throw the first POKE_BALL.
         input.begin_frame();
         input.press(GbButton::Down);
         game.update(&input);
