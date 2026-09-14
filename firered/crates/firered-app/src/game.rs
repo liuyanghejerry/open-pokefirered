@@ -43,6 +43,27 @@ const MB_STRENGTH_BUTTON: u16 = 0x20;
 /// Northward water current (Seafoam B4F): sweeps the surfer one tile north
 /// per step while the current runs (ForcedMovement_Current).
 const MB_NORTHWARD_CURRENT: u16 = 0x52;
+
+/// The four spin arrows (constants/metatile_behaviors.h:64-68). Stepping on
+/// one forces a step in its direction and keeps forcing it while the player
+/// lands on more spin tiles; `MB_STOP_SPINNING` (0x58) ends the chain
+/// (`TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:198-217).
+const MB_SPIN_RIGHT: u16 = 0x54;
+const MB_SPIN_LEFT: u16 = 0x55;
+const MB_SPIN_UP: u16 = 0x56;
+const MB_SPIN_DOWN: u16 = 0x57;
+const MB_STOP_SPINNING: u16 = 0x58;
+
+/// `MetatileBehavior_IsSpinTile` (src/metatile_behavior.c:795-805).
+fn spin_direction(behavior: u16) -> Option<Direction> {
+    match behavior {
+        MB_SPIN_RIGHT => Some(Direction::Right),
+        MB_SPIN_LEFT => Some(Direction::Left),
+        MB_SPIN_UP => Some(Direction::Up),
+        MB_SPIN_DOWN => Some(Direction::Down),
+        _ => None,
+    }
+}
 /// Hole in a cave floor: a pushed boulder drops through to the floor below
 /// (HandleBoulderFallThroughHole) and is removed from this floor.
 const MB_FALL_WARP: u16 = 0x66;
@@ -11570,7 +11591,16 @@ impl FireRedGame {
         // Seafoam B4F northward current (ForcedMovement_Current): while the
         // current runs, every tile of it sweeps the surfer one more tile
         // north; land or calm water ends the ride.
-        self.current_push =
+        // Spin arrows (Viridian Gym, Rocket Hideout B2F/B3F, Five Island's
+        // warehouse): the forced step chains while the player keeps landing on
+        // spin tiles and stops on MB_STOP_SPINNING (`ForcedMovement_Spin*` +
+        // `TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:198-217,
+        // :355-377 — each forced step plays SE_M_RAZOR_WIND2).
+        let spin = spin_direction(self.map.behavior_at(x, y));
+        if spin.is_some() {
+            self.sfx.play(firered_data::sfx::SE_M_RAZOR_WIND2);
+        }
+        self.current_push = spin.or_else(|| {
             if self.map.name() == "SeafoamIslands_B4F"
                 && !self
                     .story_flags
@@ -11581,7 +11611,9 @@ impl FireRedGame {
                 Some(Direction::Up)
             } else {
                 None
-            };
+            }
+        });
+        let _ = MB_STOP_SPINNING; // the chain's end tile (no push of its own)
     }
 
     /// Direction-key warps checked every frame while stationary (the decomp's
@@ -22664,6 +22696,48 @@ mod tests {
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
+    }
+
+    /// The spin arrows (Viridian Gym's 12, the Rocket Hideout's and Five
+    /// Island's warehouse): stepping on one forces a step in its direction,
+    /// and the chain keeps running while the player lands on more spin tiles
+    /// (`ForcedMovement_Spin*`, src/field_player_avatar.c:355-377, chained by
+    /// `TryUpdatePlayerSpinDirection`, :198-217).
+    #[test]
+    fn spin_arrows_push_the_player_along_the_chain() {
+        // Viridian Gym, (13,21) is MB_SPIN_LEFT and (13,22) MB_STOP_SPINNING:
+        // stepping in from the east at (14,21) pushes west to (12,21)…
+        let mut g = game_on("ViridianCity_Gym", 14, 21);
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.actor.tile(), (13, 21), "first the tile is entered");
+        // …then the arrow carries the player on west without further input.
+        pump_frames(&mut g, 40);
+        assert_eq!(g.actor.tile(), (12, 21), "the arrow forces the step west");
+        // (11,21) is plain floor: the chain ends there.
+        pump_frames(&mut g, 40);
+        assert_eq!(g.actor.tile(), (12, 21), "the chain stops on plain floor");
+    }
+
+    /// `MB_STOP_SPINNING` (0x58) ends a chain even though the tile next to it
+    /// would push again; and the player keeps control everywhere else.
+    #[test]
+    fn spin_chain_ends_on_the_stop_tile() {
+        // (11,2) is MB_STOP_SPINNING (the tile the arrow at (11,3) slings the
+        // player towards): landing on it from the west must not push.
+        let mut g = game_on("ViridianCity_Gym", 10, 2);
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (11, 2));
+        pump_frames(&mut g, 40);
+        assert_eq!(g.actor.tile(), (11, 2), "the stop tile holds the player");
+        // Stepping south from it onto the arrow at (11,3) does push (east).
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.actor.tile(), (11, 3));
+        pump_frames(&mut g, 40);
+        assert_ne!(g.actor.tile(), (11, 3), "the arrow below still pushes");
+        // A plain tile never pushes either.
+        let mut g2 = game_on("ViridianCity_Gym", 6, 20);
+        pump_frames(&mut g2, 40);
+        assert_eq!(g2.actor.tile(), (6, 20), "no arrow, no push");
     }
 
     /// The Victory Road floor buttons keep their state in the decomp's own var
