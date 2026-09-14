@@ -77,6 +77,12 @@ pub fn suction_cups(ability: Option<&str>) -> bool {
     ability == Some("SUCTION_CUPS")
 }
 
+/// ROUGH_SKIN's bill (src/battle_util.c:1982-1996): `maxHP / 16`, at least
+/// 1, charged to whoever made contact.
+pub fn rough_skin_damage(max_hp: u16) -> u16 {
+    (max_hp / 16).max(1)
+}
+
 /// OBLIVIOUS (src/battle_script_commands.c:7297-7302 for ATTRACT, :2073 for
 /// the CUTE_CHARM contact roll): the bearer can never be infatuated.
 pub fn oblivious(ability: Option<&str>) -> bool {
