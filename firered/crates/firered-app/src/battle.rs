@@ -9076,6 +9076,21 @@ pub enum MenuAction {
     MoveChosen(usize, usize),
 }
 
+/// A page flip in flight (`PokeSum_FlipPages`): the summary screen's two page
+/// layers slide over each other for twelve frames, then the incoming page's
+/// windows are printed and the flip is over.
+#[derive(Clone, Copy)]
+pub(crate) struct SummaryFlip {
+    /// The page the flip left.
+    pub from: crate::summary::Page,
+    /// True for a backward (LEFT) flip: its incoming page slides in from the
+    /// right, where a forward one slides the outgoing page off to the right.
+    pub back: bool,
+    /// Frames since the key press; 0 is the press' own frame (the ROM's task
+    /// starts on the next one, so its frame 1 is this 0).
+    pub frame: u8,
+}
+
 pub struct StartMenu {
     pub state: MenuState,
     pub(crate) cursor: usize,
@@ -9089,6 +9104,8 @@ pub struct StartMenu {
     pub(crate) summary_page: crate::summary::Page,
     /// The picked-move page's cursor row (`sMoveSelectionCursorPos`).
     pub(crate) summary_cursor_row: usize,
+    /// A page flip in flight (`PokeSum_FlipPages`).
+    pub(crate) summary_flip: Option<SummaryFlip>,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9259,6 +9276,7 @@ impl StartMenu {
             sub_cursor: 0,
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
+            summary_flip: None,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9679,9 +9697,18 @@ impl StartMenu {
             }
             MenuState::Summary => {
                 // B leaves for the party page; LEFT/RIGHT walk the pages
-                // (PSS_PAGE_*, PokeSum_FlipPages). The ROM slides the outgoing
-                // page off in 240-pixel BG hofs steps; this port swaps the
-                // page outright (docs/regression-m454).
+                // (PSS_PAGE_*, PokeSum_FlipPages). The ROM's flip task runs
+                // its own 12 frames and locks page input while it does
+                // (`inhibitPageFlipInput`); the animation itself is drawn by
+                // `summary::draw_flip` off this frame count.
+                if self.summary_flip.is_some() {
+                    let flip = self.summary_flip.as_mut().unwrap();
+                    flip.frame += 1;
+                    if flip.frame >= crate::summary::FLIP_FRAMES {
+                        self.summary_flip = None;
+                    }
+                    return true;
+                }
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
@@ -9717,18 +9744,38 @@ impl StartMenu {
                         }
                     }
                 }
-                // LEFT/RIGHT walk PSS_PAGE_INFO -> SKILLS -> MOVES.
+                // LEFT/RIGHT walk PSS_PAGE_INFO -> SKILLS -> MOVES, each
+                // through the flip animation: the page index changes at once
+                // (the incoming page's name is printed before the body moves).
                 if input.is_just_pressed(GbButton::Right) {
-                    self.summary_page = match self.summary_page {
+                    let to = match self.summary_page {
                         crate::summary::Page::Info => crate::summary::Page::Skills,
                         _ => crate::summary::Page::Moves,
                     };
+                    if to != self.summary_page {
+                        // Count 0 is the press' own frame (the ROM's task
+                        // starts on the next one, so its frame 1 is this 0).
+                        self.summary_flip = Some(SummaryFlip {
+                            from: self.summary_page,
+                            back: false,
+                            frame: 0,
+                        });
+                        self.summary_page = to;
+                    }
                 }
                 if input.is_just_pressed(GbButton::Left) {
-                    self.summary_page = match self.summary_page {
+                    let to = match self.summary_page {
                         crate::summary::Page::Moves => crate::summary::Page::Skills,
                         _ => crate::summary::Page::Info,
                     };
+                    if to != self.summary_page {
+                        self.summary_flip = Some(SummaryFlip {
+                            from: self.summary_page,
+                            back: true,
+                            frame: 0,
+                        });
+                        self.summary_page = to;
+                    }
                 }
             }
             MenuState::PartyItem => {
@@ -10544,13 +10591,23 @@ impl StartMenu {
                     // (`sMoveSelectionCursorPos`).
                     move_cursor_row: self.summary_cursor_row,
                 };
-                crate::summary::draw(
-                    fb,
-                    mon.map(|m| m.species.as_str()).unwrap_or(""),
-                    mon.map(|m| m.personality).unwrap_or(0),
-                    &text,
-                    self.summary_page,
-                );
+                let species = mon.map(|m| m.species.as_str()).unwrap_or("");
+                let personality = mon.map(|m| m.personality).unwrap_or(0);
+                match self.summary_flip {
+                    // Mid-flip: the incoming page's art and header strip over
+                    // the outgoing page's (`PokeSum_FlipPages`).
+                    Some(flip) => crate::summary::draw_flip(
+                        fb,
+                        species,
+                        personality,
+                        &text,
+                        flip.from,
+                        self.summary_page,
+                        flip.back,
+                        crate::summary::flip_phase(flip.frame),
+                    ),
+                    None => crate::summary::draw(fb, species, personality, &text, self.summary_page),
+                }
             }
             MenuState::PartyItem => {
                 // Holdable items (ITEMS pocket) for the selected member.
