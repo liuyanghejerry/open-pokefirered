@@ -4237,7 +4237,6 @@ pub struct FireRedGame {
     current_push: Option<Direction>,
     /// Pokémon Tower 5F purified zone (VAR_TEMP_1): the 3x3 zone heals the
     /// party once per crossing; the exit ring re-arms it.
-    purified_zone_armed: bool,
     /// Dynamic warp origin (decomp gSaveBlock1Ptr->dynamicWarp): set when
     /// entering a MAP_DYNAMIC warp map (elevators); the elevator's return
     /// warp goes back here. Persisted so save/load mid-elevator works.
@@ -4549,7 +4548,6 @@ impl FireRedGame {
             battle_anim: true,
             sliding_dir: None,
             current_push: None,
-            purified_zone_armed: true,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
             smashed_rocks: Vec::new(),
@@ -7338,6 +7336,52 @@ impl FireRedGame {
         }
         if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_RivalBattleTrigger") {
             return self.lab_rival_walk_on();
+        }
+        // Pokémon Tower 5F's purified zone (scripts.inc:8-24): the zone
+        // heals once, its exit ring re-arms it. Both are coord triggers whose
+        // VAR_TEMP_1 arm the map load clears for us.
+        if script == "PokemonTower_5F_EventScript_PurifiedZone" {
+            self.heal_party();
+            self.vars.set("VAR_TEMP_1", 1);
+            self.dialogue = Some(Dialogue::new(&format!(
+                "Entered the purified and protected\\nzone.\\p{P}'s POKéMON were fully\\nhealed.",
+                P = self.player_name,
+            )));
+            return true;
+        }
+        if script == "PokemonTower_5F_EventScript_ExitPurifiedZone" {
+            self.vars.set("VAR_TEMP_1", 0);
+            return false; // the ring only re-arms; the step itself is silent
+        }
+        // The four Saffron gate houses share one scene
+        // (`…_EventScript_GuardTrigger{,Left,Mid,Right}`,
+        // Route5_SouthEntrance/scripts.inc:8-47 and its three siblings): the
+        // guard is thirsty, TEA opens every gate (they share
+        // VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES).
+        if script.contains("_EventScript_GuardTrigger")
+            && matches!(
+                self.map.name(),
+                "Route5_SouthEntrance"
+                    | "Route6_NorthEntrance"
+                    | "Route7_EastEntrance"
+                    | "Route8_WestEntrance"
+            )
+        {
+            if self.bag.count("TEA") > 0 {
+                self.bag.take("TEA");
+                self.story_flags.push("guards_given_tea".into());
+                self.vars
+                    .set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
+                self.dialogue = Some(Dialogue::new(
+                    "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
+                ));
+            } else {
+                self.dialogue = Some(Dialogue::new(
+                    "I'm on guard duty.\\nGee, I'm thirsty, though!\\pOh, wait there, the road's closed.",
+                ));
+                self.push_player_back(Direction::Up);
+            }
+            return true;
         }
         // The sign lady's scene on the route-entrance tile
         // (PalletTown/scripts.inc:419-433): she copies the TRAINER TIPS sign
@@ -10316,7 +10360,6 @@ impl FireRedGame {
             self.vars.set("VAR_TEMP_2", 1);
         }
         self.current_push = None;
-        self.purified_zone_armed = true;
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
         // Tileset animations restart with the map (InitTilesetAnim_*).
@@ -10926,27 +10969,6 @@ impl FireRedGame {
             }
         }
 
-        // Pokémon Tower 5F purified zone (FRLG coord triggers, VAR_TEMP_1):
-        // stepping into the 3x3 zone heals the party once; the exit ring
-        // re-arms it, so every crossing heals again (fade-to-white flash
-        // is audio/visual-only and approximated away).
-        if self.map.name() == "PokemonTower_5F" {
-            let in_zone = (10..=12).contains(&x) && (8..=10).contains(&y);
-            let in_ring = (9..=13).contains(&x) && (8..=11).contains(&y);
-            if in_zone && self.purified_zone_armed {
-                self.purified_zone_armed = false;
-                self.heal_party();
-                self.dialogue = Some(Dialogue::new(&format!(
-                    "Entered the purified and protected\\nzone.\\p{P}'s POKéMON were fully\\nhealed.",
-                    P = self.player_name,
-                )));
-                return;
-            }
-            if in_ring && !self.purified_zone_armed {
-                self.purified_zone_armed = true;
-            }
-        }
-
         // Pokemon Tower 6F ghost Marowak (FRLG): the SILPH SCOPE unveils it —
         // a scripted wild battle; without the scope it blocks the stairway.
         if self.map.name() == "PokemonTower_6F"
@@ -11128,62 +11150,6 @@ impl FireRedGame {
             self.dialogue = Some(Dialogue::new("The door is locked..."));
             self.actor.place(x, y + 1, Direction::Up);
             self.center_camera();
-            return;
-        }
-
-        // Saffron gate houses (FRLG Route7/8 GuardTrigger, (6,4..6)): the
-        // thirsty guard blocks the pass without TEA; handing it over opens
-        // every gate (FLAG_GOT_TEA + ThanksIllShareTeaWithGuards).
-        if matches!(self.map.name(), "Route8_WestEntrance" | "Route7_EastEntrance")
-            && x == 6
-            && (4..=6).contains(&y)
-            && !self.story_flags.iter().any(|f| f == "guards_given_tea")
-        {
-            if self.bag.count("TEA") > 0 {
-                self.bag.take("TEA");
-                self.story_flags.push("guards_given_tea".into());
-                // VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES = 1: the four
-                // Saffron gates share one var (`data/maps/Route5_SouthEntrance/
-                // scripts.inc:47`).
-                self.vars.set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
-                self.dialogue = Some(Dialogue::new(
-                    "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
-                ));
-            } else {
-                self.dialogue = Some(Dialogue::new(
-                    "I'm on guard duty.\\nGee, I'm thirsty, though!\\pOh, wait there, the road's closed.",
-                ));
-                // Push back below the guard line.
-                self.actor.place(x, 7, Direction::Up);
-                self.center_camera();
-            }
-            return;
-        }
-
-        // Route 5/6 Saffron gate guards (FRLG same TEA chain as Route 7/8):
-        // the trigger tiles sit at the north side of the gate house.
-        if matches!(self.map.name(), "Route5_SouthEntrance" | "Route6_NorthEntrance")
-            && y == 5
-            && (3..=5).contains(&x)
-            && !self.story_flags.iter().any(|f| f == "guards_given_tea")
-        {
-            if self.bag.count("TEA") > 0 {
-                self.bag.take("TEA");
-                self.story_flags.push("guards_given_tea".into());
-                // VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES = 1: the four
-                // Saffron gates share one var (`data/maps/Route5_SouthEntrance/
-                // scripts.inc:47`).
-                self.vars.set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
-                self.dialogue = Some(Dialogue::new(
-                    "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
-                ));
-            } else {
-                self.dialogue = Some(Dialogue::new(
-                    "I'm on guard duty.\\nGee, I'm thirsty, though!\\pOh, wait there, the road's closed.",
-                ));
-                self.actor.place(x, 6, Direction::Up);
-                self.center_camera();
-            }
             return;
         }
 
@@ -17272,6 +17238,17 @@ mod tests {
             .contains("You can go on through"));
         assert_eq!(g3.bag.count("TEA"), 0, "tea consumed");
         assert!(g3.story_flags.iter().any(|f| f == "guards_given_tea"));
+        // The four gates share VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES,
+        // which is what disarms the other three houses' rows.
+        assert_eq!(
+            g3.vars.get("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES"),
+            1
+        );
+        // Route 5's row (the same script family) is quiet on the next gate.
+        let mut g5 = game_on("Route5_SouthEntrance", 4, 6);
+        g5.vars.set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
+        step(&mut g5, GbButton::Up, STEP);
+        assert!(g5.dialogue.is_none(), "the shared var disarms every gate");
         for _ in 0..30 {
             if g3.dialogue.is_none() {
                 break;
