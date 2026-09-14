@@ -964,38 +964,47 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
 
 /// One frame of the page flip (`PokeSum_FlipPages`'s task cases): the frame
 /// count since the key press picks what the screen shows. Measured off the
-/// ROM's own frames (docs/regression-m465).
+/// ROM's own frames (docs/regression-m465): the plate and the controls swap
+/// three frames before the progress bar does, and the body starts moving on
+/// the very frame the bar follows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FlipPhase {
-    /// Counts 0..=4 (the ROM's task cases 0..5): the outgoing page with its
+    /// Counts 0..=5 (the ROM's task cases 0..3): the outgoing page with its
     /// own header strip, its window texts already cleared.
     HoldOld,
-    /// Counts 5..=7: the incoming page's name printed over the outgoing page,
-    /// whose controls window has gone (the band shows where it was).
+    /// Counts 6..=8: the incoming page's name and controls printed over the
+    /// outgoing page, whose progress bar still shows its own dots.
     NewPlate,
-    /// Count 8: the incoming page's whole header strip, the outgoing body.
+    /// Count 9: the incoming page's whole header strip (the progress bar
+    /// follows the plate), the outgoing body still in place.
     NewHead,
-    /// Counts 9..=11: the outgoing body slides right 60 px per frame over the
-    /// incoming page (1..=3 = 60/120/180 pixels).
+    /// Counts 10..=20: the outgoing body slides right 60 px per frame over
+    /// the incoming one (1..=3 = 60/120/180 pixels); at 4 (240) it is off
+    /// screen and the incoming page shows alone, its windows still unprinted
+    /// — the ROM's task prints them a few cases after the slide
+    /// (`FLIP_FRAMES` ends the flip).
     Slide(u8),
 }
 
-/// How many frames a flip runs before the incoming page is settled (the
-/// ROM's task reaches its print-and-finish cases at its frame 13, which is
-/// this count's frame 12 — the press frame itself is count 0).
-pub const FLIP_FRAMES: u8 = 12;
+/// How many frames a flip runs before the incoming page is settled (the ROM's
+/// task reaches its print-and-finish cases at its frame 20, which is this
+/// count's frame 21 — the press frame itself is count 0 and the capture
+/// harness reads a frame behind — its windows are printed four cases after
+/// the slide and only reach VRAM a few frames on).
+pub const FLIP_FRAMES: u8 = 21;
 
 /// The phase a flip's own frame count names. `frame` counts from 0, the frame
 /// the key press lands on: the ROM's task runs its first case on the next
 /// frame, so its frame 1 is this count's frame 0 (docs/regression-m465).
 pub fn flip_phase(frame: u8) -> FlipPhase {
     match frame {
-        0..=4 => FlipPhase::HoldOld,
-        5..=7 => FlipPhase::NewPlate,
-        8 => FlipPhase::NewHead,
-        // 9..=11: the slide; 12 and up are settled (the caller drops the flip
-        // and draws the page outright).
-        n => FlipPhase::Slide((n - 8).min(3)),
+        0..=5 => FlipPhase::HoldOld,
+        6..=8 => FlipPhase::NewPlate,
+        9 => FlipPhase::NewHead,
+        // 10..=13: the slide's four steps (60/120/180/240); from 240 on the
+        // outgoing page is off screen and the incoming one shows alone — the
+        // page is in place, its windows still waiting (`FLIP_FRAMES`).
+        n => FlipPhase::Slide((n - 9).min(4)),
     }
 }
 
@@ -1093,6 +1102,19 @@ pub fn draw_flip(
             // The pane's own box: rows 16..99 up to its right ring at 120.
             blit_rect(fb, &incoming, 0, 16, 121, 84, 0, None);
             draw_art_sprites(fb, species, personality, to);
+            // The HP/EXP bars are sprites as well: a forward flip into the
+            // SKILLS page slides them in from the right, 60 pixels a frame
+            // from x + 240 (`PokeSum_FlipPages_SlideHpExpBarsIn`). The ROM's
+            // own frames read the HP bar whole from the slide's second frame
+            // on and the EXP bar a frame later (its fill's right half lands on
+            // the fourth — the harness reports that band without gating it,
+            // docs/regression-m465).
+            if to == Page::Skills && !back && k >= 2 {
+                draw_skills_hp_bar(fb, text);
+                if k >= 3 {
+                    draw_skills_exp_bar(fb, text);
+                }
+            }
         }
     }
     let show_level = to != Page::MovesInfo;
@@ -1253,13 +1275,15 @@ mod tests {
     #[test]
     fn the_flip_phases_follow_the_roms_frame_count() {
         assert_eq!(flip_phase(0), FlipPhase::HoldOld);
-        assert_eq!(flip_phase(4), FlipPhase::HoldOld);
-        assert_eq!(flip_phase(5), FlipPhase::NewPlate);
-        assert_eq!(flip_phase(7), FlipPhase::NewPlate);
-        assert_eq!(flip_phase(8), FlipPhase::NewHead);
-        assert_eq!(flip_phase(9), FlipPhase::Slide(1));
-        assert_eq!(flip_phase(11), FlipPhase::Slide(3));
-        assert_eq!(FLIP_FRAMES, 12, "the flip settles on its 13th frame");
+        assert_eq!(flip_phase(5), FlipPhase::HoldOld);
+        assert_eq!(flip_phase(6), FlipPhase::NewPlate);
+        assert_eq!(flip_phase(8), FlipPhase::NewPlate);
+        assert_eq!(flip_phase(9), FlipPhase::NewHead);
+        assert_eq!(flip_phase(10), FlipPhase::Slide(1));
+        assert_eq!(flip_phase(12), FlipPhase::Slide(3));
+        assert_eq!(flip_phase(13), FlipPhase::Slide(4), "the outgoing page is off");
+        assert_eq!(flip_phase(20), FlipPhase::Slide(4));
+        assert_eq!(FLIP_FRAMES, 21, "the windows print on the 22nd frame");
     }
 
     /// M465: a page flip slides one page's background over the other's — the

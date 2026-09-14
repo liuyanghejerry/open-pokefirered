@@ -55,18 +55,30 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
 SCENE_EXCLUDE = {"pallet_outdoor": [
     # the wandering NPC's box (its frame is RNG-driven on both sides)
     (32, 96, 112, 160),
+], "summary_flip": [
+    # The EXP bar's own band while it slides in: the ROM lands its fill's
+    # right half one frame after the bar's caps (docs/regression-m465), which
+    # the port draws whole — reported, not gated.
+    (150, 126, 240, 138),
 ]}
 # Scenes whose tiles animate: the Rust side captures one frame per animation
 # phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
 # phase, so the animated tiles are compared like the rest of the scene.
 ANIMATED_SCENES = {"pallet_outdoor"}
+# Scenes captured as a per-frame sequence (the page flip's own frames): each
+# frame i is compared against the ROM's frame i in order, and the worst frame
+# is what gates — the animation must line up frame by frame, not just end up
+# in the right place.
+SEQUENCE_SCENES = {"summary_flip"}
+# How many frames a sequence scene captures (the page flip's own frames).
+SEQUENCE_FRAMES = 40
 SETTLE_FRAMES = 30
 # battle_bg.c: gym/lab interiors share the TERRAIN_INDOOR background.
 BATTLE_TERRAIN_INDOOR = 8
@@ -476,6 +488,20 @@ def rom_summary_moves_info_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_summary_flip_scene_lines(state, shots, frames=SEQUENCE_FRAMES):
+    """The INFO page's drive, then one RIGHT press and a shot per frame: the
+    page flip (`PokeSum_FlipPages`) runs its twelve frames and the incoming
+    page settles on the thirteenth (docs/regression-m465)."""
+    lines = rom_summary_info_scene_lines(
+        state, shots / "rom_summary_flip_settled.png",
+        shots / "rom_summary_flip_stability.png")[:-3]
+    lines += ["press RIGHT"]
+    for i in range(frames):
+        lines.append("shot " + str(shots / f"rom_summary_flip_f{i:02d}.png"))
+    lines += ["release RIGHT"]
+    return lines
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
@@ -503,6 +529,11 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_summary_moves_info_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "summary_flip":
+        run_rom_script(work, rom_summary_flip_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", shots),
+            f"rom_{scene}", mgba)
+        png = shots / "rom_summary_flip_f15.png"
     elif scene == "field_party_menu":
         run_rom_script(work, rom_field_party_menu_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
@@ -637,7 +668,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.step(1)
         if ("field_party" in scenes or "field_party_menu" in scenes
                 or "summary_info" in scenes or "summary_skills" in scenes
-                or "summary_moves" in scenes or "summary_moves_info" in scenes):
+                or "summary_moves" in scenes or "summary_moves_info" in scenes
+                or "summary_flip" in scenes):
             # The field POKéMON page: the ROM's own party here is the starter
             # at level 6 with 22/22 HP (31 IVs, male, no status/item), so the
             # engine's side is given exactly that; the menu opens on POKéDEX
@@ -681,7 +713,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             pngs["field_party"] = png
             if ("field_party_menu" in scenes or "summary_info" in scenes
                     or "summary_skills" in scenes or "summary_moves" in scenes
-                    or "summary_moves_info" in scenes):
+                    or "summary_moves_info" in scenes or "summary_flip" in scenes):
                 # The mon's action window (`DisplaySelectionWindow`): A opens
                 # it and the page's message becomes the window's own line.
                 g.tap("a")
@@ -691,7 +723,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["field_party_menu"] = png
             if ("summary_info" in scenes or "summary_skills" in scenes
-                    or "summary_moves" in scenes or "summary_moves_info" in scenes):
+                    or "summary_moves" in scenes or "summary_moves_info" in scenes
+                    or "summary_flip" in scenes):
                 # A on the window's first row (SUMMARY) opens the summary's
                 # INFO page (docs/regression-m453).
                 g.tap("a")
@@ -700,10 +733,24 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_summary_info.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["summary_info"] = png
+                if "summary_flip" in scenes:
+                    # The page flip (`PokeSum_FlipPages`): one held frame, then
+                    # one capture per frame — the same frames the ROM's own
+                    # script shots (docs/regression-m465).
+                    g.d.drive(["right"], frames=1)
+                    for i in range(SEQUENCE_FRAMES):
+                        png = shots / f"ours_summary_flip_f{i:02d}.png"
+                        g.cmd(cmd="capture_frame", path=str(png))
+                        pngs[f"summary_flip_f{i:02d}"] = png
+                        g.d.step(1)
+                    g.step(60)
                 if ("summary_skills" in scenes or "summary_moves" in scenes
                         or "summary_moves_info" in scenes):
-                    # RIGHT walks to the SKILLS page (docs/regression-m454).
-                    g.tap("right")
+                    # RIGHT walks to the SKILLS page (docs/regression-m454) —
+                    # unless the flip scene already walked there and left the
+                    # page settled on it.
+                    if "summary_flip" not in scenes:
+                        g.tap("right")
                     g.step(100)
                     if "summary_skills" in scenes:
                         png = shots / "ours_summary_skills.png"
@@ -988,7 +1035,27 @@ def main():
 
     report["comparisons"] = {}
     for s in scenes:
-        if s in ANIMATED_SCENES:
+        if s in SEQUENCE_SCENES:
+            # A per-frame sequence: the ROM's frame i against ours, in order.
+            seq = []
+            worst = None
+            for i in range(SEQUENCE_FRAMES):
+                rom_p = shots / f"rom_{s}_f{i:02d}.png"
+                our_p = ours_pngs.get(f"{s}_f{i:02d}")
+                require(rom_p.exists() and our_p is not None,
+                        f"{s}: frame {i} missing (rom={rom_p.exists()})")
+                frame_st = diff_stats(load(rom_p), load(our_p),
+                                      exclude=SCENE_EXCLUDE.get(s))
+                seq.append({"frame": i, "diff_pixels": frame_st["diff_pixels"],
+                            "diff_pct": frame_st["diff_pct"],
+                            "bbox": frame_st["bbox"]})
+                if worst is None or frame_st["diff_pixels"] > worst[1]["diff_pixels"]:
+                    worst = (i, frame_st, rom_p, our_p)
+            require(worst is not None, f"{s}: no frames captured")
+            worst_i, st, rom_pngs[s], ours_pngs[s] = worst
+            st["worst_frame"] = worst_i
+            st["frames"] = seq
+        elif s in ANIMATED_SCENES:
             best = None
             for i in range(16):
                 cand = ours_pngs.get(f"{s}_f{i:02d}")
