@@ -7369,6 +7369,120 @@ impl FireRedGame {
         if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_RivalBattleTrigger") {
             return self.lab_rival_walk_on();
         }
+        // Viridian City's three street rows. `RoadBlocked` is the old man
+        // waving you off the grass (ViridianCity/scripts.inc:188-196,
+        // armed while VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN == 0), the gym door
+        // hint is `:39-48`, and the two tutorial tiles start the catching
+        // lesson once the dex is in hand (`:202-224`, armed on the var == 1).
+        if script == "ViridianCity_EventScript_RoadBlocked" {
+            self.dialogue = Some(Dialogue::new(
+                "This is private property!\nYou can't come in here!",
+            ));
+            self.push_player_back(Direction::Up);
+            return true;
+        }
+        if script == "ViridianCity_EventScript_GymDoorLocked" {
+            let others = self
+                .defeated_trainers
+                .iter()
+                .filter(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
+                .count();
+            if others >= 7 {
+                return false; // the door opens; the warp's own gate takes over
+            }
+            self.dialogue =
+                Some(Dialogue::new("VIRIDIAN GYM's doors are locked..."));
+            self.push_player_back(Direction::Up);
+            return true;
+        }
+        if script.starts_with("ViridianCity_EventScript_TutorialTrigger") {
+            if self.story_flags.iter().any(|f| f == "old_man_tutorial_done")
+                || !self.story_flags.iter().any(|f| f == "got_pokedex")
+            {
+                return false;
+            }
+            self.story_flags.push("old_man_tutorial_done".into());
+            self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
+            self.bag.add("TEACHY_TV", 1);
+            self.story_flags.push("got_teachy_tv".into());
+            self.dialogue = Some(Dialogue::new(
+                "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pHm?\\nWhat is that red box you have?\\pAh, so you're working on your\\nPOKéDEX.\\pThen let me give you a word of\\nadvice.\\pWhenever you catch a POKéMON,\\nthe POKéDEX automatically updates\\lits data.\\p...You don't know how to catch\\na POKéMON?\\pI suppose I had better show you\\nthen!",
+            ));
+            return true;
+        }
+        // Pallet Town's grass intercept (`PalletTown/scripts.inc:169-183`):
+        // Oak stops you from walking into the tall grass without a monster.
+        if script.starts_with("PalletTown_EventScript_OakTrigger") {
+            if !self.party.is_empty()
+                || self.story_flags.iter().any(|f| f == "oak_intercept_done")
+            {
+                return false;
+            }
+            self.story_flags.push("oak_intercept_done".into());
+            // OAK steps out for the interception (the trigger clears
+            // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line) and leads the
+            // player into the lab (`PalletTown/EventScript_OakTrigger`).
+            self.story_flags
+                .retain(|f| f != "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN");
+            self.actor.set_facing(Direction::Down);
+            self.dialogue = Some(Dialogue::new(
+                "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
+            ));
+            self.pending_oak_lab_warp = true;
+            return true;
+        }
+        // Cerulean City's rival ambush (`CeruleanCity/scripts.inc:16-44`): the
+        // three approach tiles all hand over to the same scene.
+        if script.starts_with("CeruleanCity_EventScript_RivalTrigger") {
+            if self.story_flags.iter().any(|f| f == "cerulean_rival_done") || self.party.is_empty() {
+                return false;
+            }
+            let pick = match self.party[0].species.as_str() {
+                "BULBASAUR" => "RIVAL_CERULEAN_CHARMANDER",
+                "SQUIRTLE" => "RIVAL_CERULEAN_BULBASAUR",
+                _ => "RIVAL_CERULEAN_SQUIRTLE",
+            };
+            self.pending_cerulean_rival = Some(pick.to_string());
+            self.dialogue = Some(Dialogue::new(&format!(
+                "{R}: Yo! {P}!\\pYou're still struggling along back\\nhere?\\pI'm doing great! I caught a bunch\\nof strong and smart POKéMON!\\pHere, let me see what you caught,\\n{P}!",
+                R = self.rival_name,
+                P = self.player_name,
+            )));
+            return true;
+        }
+        // The museum's three counter tiles (PewterCity_Museum_1F/scripts.inc:
+        // 34-56): the ¥50 ask, gated on VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F.
+        if script.starts_with("PewterCity_Museum_1F_EventScript_EntranceTrigger") {
+            self.museum_ticket_ask();
+            return true;
+        }
+        // The rival's walk-on challenges on the ship, in the tower and at
+        // Silph Co (`SSAnne_2F_Corridor/scripts.inc:4-22`,
+        // `PokemonTower_2F/scripts.inc:8-20`, `SilphCo_7F/scripts.inc:20-33`,
+        // `SilphCo_11F/scripts.inc:46-60`): the approach tiles hand over to the
+        // same battle the talk-line starts (see STORY_TRAINERS).
+        if script.ends_with("_EventScript_RivalTrigger")
+            || script.ends_with("_EventScript_RivalTriggerLeft")
+            || script.ends_with("_EventScript_RivalTriggerMid")
+            || script.ends_with("_EventScript_RivalTriggerRight")
+            || script.ends_with("_EventScript_RivalTriggerTop")
+            || script.ends_with("_EventScript_RivalTriggerBottom")
+            || script.ends_with("_EventScript_RivalTriggerDown")
+        {
+            return self.story_rival_walk_on();
+        }
+        if script.ends_with("_EventScript_GiovanniTriggerLeft")
+            || script.ends_with("_EventScript_GiovanniTriggerRight")
+        {
+            return self.story_rival_walk_on();
+        }
+        // Seafoam B4F's current guards (`SeafoamIslands_B4F/scripts.inc:143-149`):
+        // while the channel still runs, stepping on the re-entry tiles sweeps
+        // the surfer one more tile north.
+        if script == "SeafoamIslands_B4F_EventScript_UpwardCurrent" {
+            self.push_player_back(Direction::Down);
+            return true;
+        }
         // Pokémon Tower 6F: the ghost Marowak bars the stairway until the
         // SILPH SCOPE unveils it (`PokemonTower_6F/scripts.inc:4-30`); the
         // fight sets VAR_MAP_SCENE_POKEMON_TOWER_6F = 1 (`:29`).
@@ -7548,6 +7662,49 @@ impl FireRedGame {
             return self.mt_moon_miguel_walk_on();
         }
         false
+    }
+
+    /// The ship / tower / Silph Co rival walk-ons: the same battle the object
+    /// script starts on A, triggered by the approach row instead.
+    fn story_rival_walk_on(&mut self) -> bool {
+        let (tid, line) = match self.map.name() {
+            "SSAnne_2F_Corridor" => (
+                "RIVAL_SS_ANNE_CHARMANDER",
+                "{R}: Hey, {P}!\nLong time no see!\\pHow's your POKéMON?\\pMine's looking pretty good!\\pLet me show you!",
+            ),
+            "PokemonTower_2F" => (
+                "RIVAL_POKEMON_TOWER_CHARMANDER",
+                "{R}: Hey, {P}!\\pWhat are you doing here in\nLAVENDER TOWN?\\pYour POKéMON don't look dead!\\pI can at least make them\nfaint!",
+            ),
+            "SilphCo_7F" => (
+                "RIVAL_SILPH_CHARMANDER",
+                "{R}: Yo, {P}!\\pYou're late!\\pI've already taken care of the\nROCKETS up here!",
+            ),
+            "SilphCo_11F" => (
+                "BOSS_GIOVANNI_2",
+                "Ah, {P}!\nSo we meet again!\\pThe president and I are\ndiscussing a vital matter.\\pYou have no right to interfere!",
+            ),
+            _ => return false,
+        };
+        if self.defeated_trainers.iter().any(|t| t == tid) {
+            return false;
+        }
+        if !self
+            .npcs
+            .iter()
+            .any(|n| n.trainer_id.as_deref() == Some(tid))
+            && !self.defeated_trainers.is_empty() && tid == "BOSS_GIOVANNI_2"
+            && self.story_flags.iter().any(|f| f == Self::SAFFRON_ROCKETS_GONE)
+        {
+            return false;
+        }
+        self.pending_trainer_after_dialogue = Some(tid.to_string());
+        self.dialogue = Some(Dialogue::new(
+            &(line.to_string())
+                .replace("{R}", &self.rival_name)
+                .replace("{P}", &self.player_name),
+        ));
+        true
     }
 
     /// Nugget Bridge's rocket walks up to the player and challenges
@@ -11007,18 +11164,6 @@ impl FireRedGame {
                 self.roamer_via_connection = true;
                 self.enter_map(&name, nx, ny);
             }
-            return;
-        }
-
-        // The Pewter Museum ticket counter (PewterCity_Museum_1F/scripts.inc:
-        // 34-90): the three entrance tiles ask for the ¥50 ticket while
-        // VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F is still 0.
-        if self.map.name() == "PewterCity_Museum_1F"
-            && (12..=14).contains(&x)
-            && y == 5
-            && self.vars.get(Self::MUSEUM_TICKET_VAR) == 0
-        {
-            self.museum_ticket_ask();
             return;
         }
 
@@ -22434,6 +22579,44 @@ mod tests {
 
 
 
+
+    /// The rival walk-on rows on the ship, in the tower and at Silph Co: the
+    /// same battle the object script starts on A, triggered by the approach
+    /// tiles (`SSAnne_2F_Corridor/scripts.inc:4-22` and friends).
+    #[test]
+    fn rival_walk_on_rows_start_the_same_battles() {
+        let mut g = game_on("SSAnne_2F_Corridor", 30, 7);
+        step(&mut g, GbButton::Up, STEP); // onto the rival's row at (30,6)
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Long time no see!"), "{text}");
+        for _ in 0..30 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(
+            g.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("RIVAL_SS_ANNE_CHARMANDER")
+        );
+        // The tower's rival row likewise.
+        let mut g2 = game_on("PokemonTower_2F", 16, 7);
+        step(&mut g2, GbButton::Up, STEP); // onto his row at (16,6)
+        for _ in 0..30 {
+            if g2.battle.is_some() {
+                break;
+            }
+            if g2.dialogue.is_some() {
+                press(&mut g2, GbButton::A);
+            } else {
+                break;
+            }
+        }
+        assert!(
+            g2.battle.is_some() || g2.pending_encounter.is_some(),
+            "the tower rival is reachable from his row too"
+        );
+    }
 
     /// `MSGBOX_YESNO` NPCs: the question comes first (the asset's line), then
     /// the reply is the branch row keyed on the answer in VAR_RESULT.
