@@ -2085,6 +2085,51 @@ def extract_party_menu(ref: Path, out_root: Path) -> None:
     )
 
 
+def extract_hatch(ref: Path, out_root: Path) -> None:
+    """The egg-hatch cutscene (src/daycare.c CB2_EggHatch_0/1) -> assets/hatch/.
+
+      egg.bin           egg_hatch.png's four 32x32 frames (64 8x8 tiles,
+                        row-major, one palette index per pixel): the cracking
+                        egg, one 1024-byte frame per the sprite's tile offsets
+                        0/16/32/48
+      egg_pal.bin       graphics/pokemon/egg/normal.pal as 16 RGBA colours
+                        (the egg sheet's own palette)
+      shard.bin         egg_shard.png's four 8x8 shell tiles (256 bytes)
+      trade_tiles.bin   gba.png's 160 8x8 tiles — the shrouded trade cable the
+                        scene borrows (LoadBgTiles(1, gTradeGba_Gfx, 0x1420, 0)
+                        loads the sheet's first 160 tiles)
+      trade_pal.bin     graphics/trade/gba_pal2.pal as 48 RGBA colours (BG
+                        palette banks 1..3)
+      trade_map.bin     graphics/trade/shadow_map.bin verbatim: the 64x32-tile
+                        map (512x256, two 32x32 screen blocks back to back)
+                        copied into the tilemap buffer
+                        (CopyToTilemapBuffer(1, gTradeOrHatchMonShadowTilemap,
+                        0x1000, 0))
+    """
+    src = ref / "graphics"
+    dest = out_root / "hatch"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    (dest / "egg.bin").write_bytes(png_tiles(src / "misc" / "egg_hatch.png", 64))
+    (dest / "egg_pal.bin").write_bytes(
+        bytes(
+            c
+            for r, g, b in jasc_pal_all(src / "pokemon" / "egg" / "normal.pal")
+            for c in (r, g, b, 255)
+        )
+    )
+    (dest / "shard.bin").write_bytes(png_tiles(src / "misc" / "egg_shard.png", 4))
+    (dest / "trade_tiles.bin").write_bytes(png_tiles(src / "trade" / "gba.png", 160))
+    (dest / "trade_pal.bin").write_bytes(
+        bytes(
+            c
+            for r, g, b in jasc_pal_all(src / "trade" / "gba_pal2.pal")
+            for c in (r, g, b, 255)
+        )
+    )
+    shutil.copyfile(src / "trade" / "shadow_map.bin", dest / "trade_map.bin")
+
+
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
 
@@ -2956,6 +3001,7 @@ def main() -> None:
     extract_battle_balls(args.ref, args.out)
     extract_summary(args.ref, args.out)
     extract_party_menu(args.ref, args.out)
+    extract_hatch(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
