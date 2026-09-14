@@ -265,6 +265,16 @@ pub enum Gender {
 }
 
 /// A battle-ready Pokémon: species + level + computed stats + moves.
+/// The met/OT data a debug or capture path can hand a new mon (the fields
+/// the summary's INFO page prints but the engine's own flows never set).
+#[derive(Debug, Default, Clone)]
+pub struct MonMeta {
+    pub ot_name: Option<String>,
+    pub met_place: Option<String>,
+    pub met_level: Option<u8>,
+    pub ot_id: Option<u32>,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mon {
     pub species: String,
@@ -331,6 +341,19 @@ pub struct Mon {
     /// as 0.
     #[serde(default)]
     pub ot_id: u32,
+    /// Original trainer's name (decomp MON_DATA_OT_NAME): the summary's OT
+    /// row and nothing else reads it. Empty on constructor builds — the
+    /// engine has no naming flow for it yet, so the debug harness supplies it
+    /// (docs/regression-m453).
+    #[serde(default)]
+    pub ot_name: String,
+    /// Where the mon was met (decomp MON_DATA_MET_LOCATION) — the summary's
+    /// trainer memo prints it as a place name plus the level met
+    /// (MON_DATA_MET_LEVEL). Empty/0 on constructor builds.
+    #[serde(default)]
+    pub met_place: String,
+    #[serde(default)]
+    pub met_level: u8,
     /// Contest BEAUTY 0..255 (decomp MON_DATA_BEAUTY). FRLG has no contests
     /// so nothing raises it — Feebas needs 170 to become Milotic, kept for
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
@@ -426,6 +449,9 @@ impl Mon {
             crate::growth::stat_hp_full(bs_hp, level, iv_hp, 0)
         };
         Self {
+            ot_name: String::new(),
+            met_place: String::new(),
+            met_level: 0,
             species: s.name.clone(),
             level,
             max_hp,

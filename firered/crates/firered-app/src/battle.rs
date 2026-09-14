@@ -10351,7 +10351,9 @@ impl StartMenu {
                         })
                         .unwrap_or_default(),
                     type_ids: mon.map(|m| m.type_ids.clone()).unwrap_or_default(),
-                    ot_name: String::new(),
+                    ot_name: mon.map(|m| m.ot_name.clone()).unwrap_or_default(),
+                    met_place: mon.map(|m| m.met_place.clone()).unwrap_or_default(),
+                    met_level: mon.map(|m| m.met_level).unwrap_or(0),
                     nature: mon
                         .map(|m| {
                             firered_data::growth::NATURE_NAMES

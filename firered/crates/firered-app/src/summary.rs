@@ -121,9 +121,11 @@ pub struct PageText<'a> {
     pub type_ids: Vec<u8>,
     pub ot_name: String,
     /// The TRAINER MEMO's first line (`PrintTrainerMemo`): "<NATURE> nature."
-    /// — the "Met in <place> at Lv <n>." line needs met data this engine does
-    /// not carry yet (docs/regression-m453).
     pub nature: String,
+    /// Its second line ("Met in <place> at Lv <n>."): empty met data leaves
+    /// the line blank, as a mon the engine handed out itself has none.
+    pub met_place: String,
+    pub met_level: u8,
     pub ot_id: u32,
     pub item: String,
 }
@@ -268,7 +270,9 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         fb,
         4,
         18,
-        &format!("Lv.{}", text.level),
+        // The ROM prints "Lv" and the number with no period between
+        // (measured off its frame's glyph columns, docs/regression-m453).
+        &format!("Lv{}", text.level),
         Rgba::new(255, 255, 255, 255),
         Rgba::new(99, 99, 99, 255),
         0,
@@ -314,15 +318,18 @@ const SHADOW: Rgba = Rgba::new(222, 222, 198, 255);
 /// tiles): the nature at the window's (0, 3) — the ink rows 118..126 measured
 /// off the ROM's frame, thirteen pixels between the two lines.
 fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
-    crate::battle::draw_text_shadow_ls(
-        fb,
-        8,
-        115,
-        &format!("{} nature.", text.nature),
-        Rgba::new(255, 255, 255, 255),
-        Rgba::new(99, 99, 99, 255),
-        0,
-    );
+    crate::battle::draw_text_shadow_ls(fb, 8, 115, &format!("{} nature.", text.nature), INK, SHADOW, 0);
+    if !text.met_place.is_empty() {
+        crate::battle::draw_text_shadow_ls(
+            fb,
+            8,
+            128,
+            &format!("Met in {} at Lv {}.", text.met_place, text.met_level),
+            INK,
+            SHADOW,
+            0,
+        );
+    }
 }
 
 /// The whole INFO page as it stands: the tilemap screen, the mon's picture
@@ -342,7 +349,7 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_value(fb, 1, text.name);
     draw_type_chips(fb, &text.type_ids);
     draw_value(fb, 3, &text.ot_name);
-    draw_value(fb, 4, &text.ot_id.to_string());
+    draw_value(fb, 4, &format!("{:05}", text.ot_id));
     draw_value(fb, 5, &text.item);
     draw_memo(fb, text);
 }

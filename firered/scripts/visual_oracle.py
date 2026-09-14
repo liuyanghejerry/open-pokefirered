@@ -602,7 +602,13 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="reset_party")
             g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=5, y=5)
             g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
-                  ivs=[31, 31, 31, 31, 31, 31])
+                  ivs=[31, 31, 31, 31, 31, 31],
+                  # The ROM's own mon carries its OT name, id and met data;
+                  # the engine's own flows never set them, so the harness
+                  # supplies what the summary's INFO page prints (it is the
+                  # page under test, docs/regression-m453).
+                  ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
+                  ot_id=11291)
             g.step(20)
             g.wait("control_ready", 300)
             g.tap("start")

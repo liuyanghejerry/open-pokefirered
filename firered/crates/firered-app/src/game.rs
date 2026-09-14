@@ -2755,6 +2755,7 @@ impl FireRedGame {
         level: u8,
         moves: Option<Vec<String>>,
         ivs: Option<Vec<u8>>,
+        meta: firered_data::pokedex::MonMeta,
     ) -> Result<(), String> {
         if self.pokedex.national_no(species).is_none() {
             return Err(format!("unknown species '{species}'"));
@@ -2777,13 +2778,28 @@ impl FireRedGame {
         }
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
         let mon = match ivs {
-            Some(v) if v.len() == 6 => Mon::new_with_ivs(
-                &self.pokedex,
-                species,
-                level,
-                &refs,
-                [v[0], v[1], v[2], v[3], v[4], v[5]],
-            ),
+            Some(v) if v.len() == 6 => {
+                let mut mon = Mon::new_with_ivs(
+                    &self.pokedex,
+                    species,
+                    level,
+                    &refs,
+                    [v[0], v[1], v[2], v[3], v[4], v[5]],
+                );
+                if let Some(name) = meta.ot_name {
+                    mon.ot_name = name;
+                }
+                if let Some(place) = meta.met_place {
+                    mon.met_place = place;
+                }
+                if let Some(met) = meta.met_level {
+                    mon.met_level = met;
+                }
+                if let Some(id) = meta.ot_id {
+                    mon.ot_id = id;
+                }
+                mon
+            }
             _ => Mon::new(&self.pokedex, species, level, &refs),
         };
         self.party.push(mon);
