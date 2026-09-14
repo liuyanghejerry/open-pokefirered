@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M487：PC 道具柜拆成 WITHDRAW / DEPOSIT 两条流程）**：
-422 个里程碑小节、487 轮迭代；本机测试 752 全绿（app 579 + data 173），
+**当前状态（M488：PC 道具柜的数量询问窗口）**：
+423 个里程碑小节、488 轮迭代；本机测试 752 全绿（app 579 + data 173），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8950,3 +8950,23 @@ M486 画好了 PC 道具柜的**页面**，交互还是合并列表。这轮照�
 - [ ] 未做：数量询问窗口；GIVE 的队伍页布局；该页面没有 ROM 侧 oracle 帧；
       bag 列表行首是否带图标未核。
 - [] 下一刀：数量询问窗口，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
+
+## 里程碑（第四百八十八轮：PC 道具柜的数量询问窗口）
+
+M487 的两条流程整栈搬运，这轮补上原作的询问窗（`src/item_pc.c`）：
+
+1. **取物/存物**：栈 ≤ 1 直接搬；否则弹询问窗（`ItemPc_WithdrawMultipleInitWindow` 的几何：
+   提示窗 (48,120) 128×32、数量框 (192,120) 40×32 里 "x{:03}" 于 (200,130)，文本照
+   `gText_WithdrawHowMany` / `gText_DepositHowManyStrVars1`）。
+2. **D-pad 规则照 `AdjustQuantityAccordingToDPadInput`**：上 +1（超上限回 1）、下 −1
+   （≤0 回上限）、右 +10（夹上限）、左 −10（夹 1）；A 确认、B 取消。
+3. **GIVE 空队伍** → "There is no\nPOKéMON."（`Task_ItemPcGive`）。
+
+- [x] **752 测试全绿**（`pokemon_center_pc_storage` 扩了询问窗路径：存 3 个时按右（+10 夹到
+      栈大小）、取 3 个时按下（1 → 回上限））；**十六场景全部 pass**、校准 3/3；
+      内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m488/`（notes + report + 三张新截图：存物询问 x001/x003、
+      取物询问 x001）。
+- [ ] 未做：询问窗的滚动箭头与按住方向的重复加速；商店买/卖复用同一询问窗；
+      该页面没有 ROM 侧 oracle 帧；bag 行首图标未核。
+- [] 下一刀：商店买/卖接数量询问窗，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。
