@@ -3,10 +3,21 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M509：带文面邮件进 oracle）**：
-444 个里程碑小节、509 轮迭代；本机测试 790 全绿（app 610 + data 180），
+**当前状态（M510：音效第一刀 —— SE 名表 + 事件总线）**：
+445 个里程碑小节、510 轮迭代；本机测试 803 全绿（app 619 + data 184），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十八**场景
 （十七场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+
+最近一轮（M510）开**音频**这块空地：`include/constants/songs.h` 的 347 个 id
+（256 SE + 91 音乐，与 `sound/song_table.inc` 双向交叉校验）抽成
+`assets/sfx/songs.json` → `firered-data::sfx`；app 侧建 `sfx::SfxBus`
+（`play(id)` / `frame_tick()`，帧号与 debug trace 的 `f` 同一个时钟），
+照 decomp 的 `PlaySE(SE_*)` 把 **55 个**调用点接到已实现界面上（开始菜单光标
+SE_SELECT、背包列表 SE_BAG_CURSOR、换口袋 SE_BAG_POCKET、门 SE_DOOR、楼梯
+SE_EXIT、商店成交 SE_SHOP、存档 SE_SAVE、电脑 SE_PC_LOGIN/OFF…），
+`debug_server_state()` 多一个 `sfx` 键。**仍然没有声音**：这份 decomp 里 SE 是
+MIDI + voicegroup 而非采样，端口/引擎也没有音频后端与 m4a 渲染器——缺口与
+"要真出声还差什么"写在 `docs/regression-m510/notes.md`。
 
 最近一轮（M509）把 M508 的写信屏与 M506/M507 的读信屏合起来：第 18 个场景
 `mail_read_text` —— 一封**真写过文面**的邮件，ROM 侧在 setup 里用原版自己的
@@ -9611,3 +9622,64 @@ M507 场景只覆盖 `messageExists` FALSE 的读信屏（只有信纸），M508
       框展开与滚动动画；`bag_item` + 真写信这段 setup 值得抽成可复用步骤。
 - [] 下一刀：读信屏的其余信纸/图标场景（含 BEAD/DREAM 持有者），或 TAKE 的
       PC 邮件格 / MAILBOX 屏，或写信屏的键盘模式与精灵补齐。
+
+## 里程碑（第五百一十轮：音效第一刀 —— SE 名表 + 事件总线，仍无声）
+
+到 M509 为止这个端口**一点音频都没有**：`PlaySE`/`PlayBGM`、m4a 的 voicegroup、
+SE 序列全都不存在。这轮做"能出声之前必须先有的那层"——把"谁在什么时候要哪个音"
+变成数据 + 事件，声音本身如实留到下一刀。
+
+- **数据**：`convert.py::extract_song_names` 抽 `include/constants/songs.h` 的
+  347 个 id（0..=255 SE bank / 256+ 音乐 bank）为 `assets/sfx/songs.json`，每条带
+  FRLG 常量（`SE_SELECT`）、`gSongTable` 标签（`se_select`）、RS 期名字
+  （`SE_KAIFUKU`、`SE_BAG1`…）与 `gMPlayTable` 的 player 槽（0 BGM / 1 SE1 /
+  2 SE2 / 3 SE3）。抽的时候与 `sound/song_table.inc` **交叉校验**（条数、id 连续、
+  label == 常量小写、两个 player 字段一致），不符即抛错。→ `firered-data::sfx`
+  （`songs()`/`lookup`/`name_of`/`id_of`/`is_se` + 19 个 id 常量）。
+- **总线**（`crates/firered-app/src/sfx.rs`）：`SfxBus { frame, total, recent }`，
+  `frame_tick()` 在 `GameLoop::update` 最开头（帧号与 debug trace 的 `f` 同一个
+  时钟）、`play(id)` 就是 `PlaySE`，窗口留最近 64 条；`debug_server_state()` 顶层
+  多一个 `sfx` 键 `{frame,total,recent:[{frame,id,name}…]}`（trace 的
+  `debug_state` schema 不动）。
+- **55 个调用点**（game.rs 28 + battle.rs 27），全部照 decomp 的 `PlaySE(SE_*)`，
+  每处代码里都留了函数名 + 行号：开始菜单光标/A（start_menu.c:410-432）、关闭
+  （1003-1006）、存档 SE_SAVE/SE_BOO（817-842）、对话框翻页 SE_SELECT
+  （text.c:551-585）、YES/NO 光标（menu.c:374-394）、背包列表 **SE_BAG_CURSOR**
+  （item_menu.c:678-683）、换口袋 **SE_BAG_POCKET**（1130-1143）、A 菜单、
+  队伍页/招式窗（party_menu.c:1238-1246、3083-3097）、摘要翻页
+  （pokemon_summary_screen.c:1130-1140、3511-3532）、浆果袋（berry_pouch.c:703-708、
+  938-963）、门 **SE_DOOR**（field_fadetransition.c:743-753 + field_door.c:510-515）、
+  楼梯/箭头 **SE_EXIT**（812、541）、商店成交 **SE_SHOP**（shop.c:995-1000、
+  item_menu.c:1927-1933）、电脑 SE_SELECT/SE_PC_LOGIN/SE_PC_OFF
+  （player_pc.c:288-316、pokemon_storage_system_tasks.c:611-617、1960-1968）、
+  电梯与兑换处楼层/奖品行（menu.c:343-372）。
+- **测试**：data 4 条（347 条表、bank 分界、RS 名字与 player 槽、19 个常量对表），
+  `sfx.rs` 4 条（帧戳、未登记 id、窗口上限/总数、json 形状），game 5 条端到端
+  "某操作在该帧发出某 SE"（开始菜单光标 → SE_SELECT；背包 → SE_BAG_CURSOR /
+  SE_BAG_POCKET / SE_SELECT；对话框两次 A → SE_SELECT；门口 → SE_DOOR；调试状态里
+  能读到 `sfx.recent` 的 id/name/frame）。
+- **仍然不出声**（本轮明确不做第二步）：这份 decomp 里 SE 是 **MIDI 序列 +
+  voicegroup 音色**（`sound/songs/midi/se_select.mid` + `voice_groups.inc` 指向
+  `direct_sound_samples/*.wav` / `programmable_wave_samples/*.pcm`），没有"一段
+  SE 采样"可抽；端口与 vendored 引擎都没有 m4a 那层（`cpal`/`rodio` 零命中，
+  引擎里 `TeleportSpinSfx`/`ElevatorShakeSfx` 等音效枚举**没有消费者**，因为对应
+  过场动画还没做）；无头环境也验证不了听感。硬做要么引依赖而只能声称"应该响了"，
+  要么自编方波合成把 MIDI 渲成 WAV——那不是 ROM 的音色。要真出声的缺口写在
+  `docs/regression-m510/notes.md` 第五节（① m4a voicegroup 渲染器或离线
+  `se_*.wav` 表 ② feature 后面的 cpal 输出 ③ 把 `SfxBus::play` 喂给它）。
+
+- [x] **803 测试全绿**（app 619 = 610 + 9，data 184 = 180 + 4）。
+- [x] visual oracle **十八场景**全 pass（十七 0px + `summary_flip` 26px = 0.0677%）、
+      校准 3/3；内容回归 13/13。证据 `docs/regression-m510/`（notes + 两份
+      report.json）。本轮没动渲染路径，跑视觉电池是为了确认 55 处 `PlaySE` 没有
+      顺带改变任何一帧。
+- [ ] 未做：**没有任何声音**（上面第五节的缺口）；战斗侧 SFX 仍留在
+      `Battle::sfx_log`（BallSfx）与 `MoveAnim::sfx_log`（招式动画 `playsound`
+      帧表）两处各自为政，没有汇进总线；野外脚步声、精灵球摇晃、战斗命中/效果音、
+      `PlaySE1/2WithPanning` 的声像、`PlaySE` 的两道原作门槛（`gDisableMapMusic
+      ChangeOnMapLoad` / quest-log）、BGM（`MUS_*` 表已抽但无调用点）都没接；
+      引擎那几个音效枚举仍无消费者。
+- [] 下一刀：把战斗侧两处 SFX 日志映射成 id 汇进总线（顺手就能让 ball/move 的
+      SFX 出现在 `sfx` 键里），或按 `docs/regression-m510` 第五节的顺序做真出声
+      （先离线渲染 `se_select` 一两条、再 feature 后面的 cpal 输出），或继续邮件/
+      场景线。

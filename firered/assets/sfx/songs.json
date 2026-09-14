@@ -1,0 +1,2435 @@
+{
+ "se_count": 256,
+ "source": "include/constants/songs.h + sound/song_table.inc",
+ "entries": [
+  {
+   "id": 0,
+   "name": "MUS_DUMMY",
+   "label": "mus_dummy",
+   "rs_name": "MUS_DUMMY",
+   "player": 0
+  },
+  {
+   "id": 1,
+   "name": "SE_USE_ITEM",
+   "label": "se_use_item",
+   "rs_name": "SE_KAIFUKU",
+   "player": 1
+  },
+  {
+   "id": 2,
+   "name": "SE_PC_LOGIN",
+   "label": "se_pc_login",
+   "rs_name": "SE_PC_LOGIN",
+   "player": 1
+  },
+  {
+   "id": 3,
+   "name": "SE_PC_OFF",
+   "label": "se_pc_off",
+   "rs_name": "SE_PC_OFF",
+   "player": 1
+  },
+  {
+   "id": 4,
+   "name": "SE_PC_ON",
+   "label": "se_pc_on",
+   "rs_name": "SE_PC_ON",
+   "player": 1
+  },
+  {
+   "id": 5,
+   "name": "SE_SELECT",
+   "label": "se_select",
+   "rs_name": "SE_SELECT",
+   "player": 2
+  },
+  {
+   "id": 6,
+   "name": "SE_WIN_OPEN",
+   "label": "se_win_open",
+   "rs_name": "SE_WIN_OPEN",
+   "player": 1
+  },
+  {
+   "id": 7,
+   "name": "SE_WALL_HIT",
+   "label": "se_wall_hit",
+   "rs_name": "SE_WALL_HIT",
+   "player": 2
+  },
+  {
+   "id": 8,
+   "name": "SE_RS_DOOR",
+   "label": "se_rs_door",
+   "rs_name": "SE_DOOR",
+   "player": 1
+  },
+  {
+   "id": 9,
+   "name": "SE_EXIT",
+   "label": "se_exit",
+   "rs_name": "SE_KAIDAN",
+   "player": 1
+  },
+  {
+   "id": 10,
+   "name": "SE_LEDGE",
+   "label": "se_ledge",
+   "rs_name": "SE_DANSA",
+   "player": 1
+  },
+  {
+   "id": 11,
+   "name": "SE_BIKE_BELL",
+   "label": "se_bike_bell",
+   "rs_name": "SE_JITENSYA",
+   "player": 1
+  },
+  {
+   "id": 12,
+   "name": "SE_NOT_EFFECTIVE",
+   "label": "se_not_effective",
+   "rs_name": "SE_KOUKA_L",
+   "player": 1
+  },
+  {
+   "id": 13,
+   "name": "SE_EFFECTIVE",
+   "label": "se_effective",
+   "rs_name": "SE_KOUKA_M",
+   "player": 1
+  },
+  {
+   "id": 14,
+   "name": "SE_SUPER_EFFECTIVE",
+   "label": "se_super_effective",
+   "rs_name": "SE_KOUKA_H",
+   "player": 1
+  },
+  {
+   "id": 15,
+   "name": "SE_BALL_OPEN",
+   "label": "se_ball_open",
+   "rs_name": "SE_BOWA2",
+   "player": 1
+  },
+  {
+   "id": 16,
+   "name": "SE_FAINT",
+   "label": "se_faint",
+   "rs_name": "SE_POKE_DEAD",
+   "player": 1
+  },
+  {
+   "id": 17,
+   "name": "SE_FLEE",
+   "label": "se_flee",
+   "rs_name": "SE_NIGERU",
+   "player": 1
+  },
+  {
+   "id": 18,
+   "name": "SE_SLIDING_DOOR",
+   "label": "se_sliding_door",
+   "rs_name": "SE_JIDO_DOA",
+   "player": 1
+  },
+  {
+   "id": 19,
+   "name": "SE_SHIP",
+   "label": "se_ship",
+   "rs_name": "SE_NAMINORI",
+   "player": 1
+  },
+  {
+   "id": 20,
+   "name": "SE_BANG",
+   "label": "se_bang",
+   "rs_name": "SE_BAN",
+   "player": 1
+  },
+  {
+   "id": 21,
+   "name": "SE_PIN",
+   "label": "se_pin",
+   "rs_name": "SE_PIN",
+   "player": 1
+  },
+  {
+   "id": 22,
+   "name": "SE_BOO",
+   "label": "se_boo",
+   "rs_name": "SE_BOO",
+   "player": 1
+  },
+  {
+   "id": 23,
+   "name": "SE_BALL",
+   "label": "se_ball",
+   "rs_name": "SE_BOWA",
+   "player": 1
+  },
+  {
+   "id": 24,
+   "name": "SE_CONTEST_PLACE",
+   "label": "se_contest_place",
+   "rs_name": "SE_JYUNI",
+   "player": 2
+  },
+  {
+   "id": 25,
+   "name": "SE_SUCCESS",
+   "label": "se_success",
+   "rs_name": "SE_SEIKAI",
+   "player": 1
+  },
+  {
+   "id": 26,
+   "name": "SE_FAILURE",
+   "label": "se_failure",
+   "rs_name": "SE_HAZURE",
+   "player": 1
+  },
+  {
+   "id": 27,
+   "name": "SE_EXP",
+   "label": "se_exp",
+   "rs_name": "SE_EXP",
+   "player": 1
+  },
+  {
+   "id": 28,
+   "name": "SE_BIKE_HOP",
+   "label": "se_bike_hop",
+   "rs_name": "SE_JITE_PYOKO",
+   "player": 1
+  },
+  {
+   "id": 29,
+   "name": "SE_SWITCH",
+   "label": "se_switch",
+   "rs_name": "SE_MU_PACHI",
+   "player": 1
+  },
+  {
+   "id": 30,
+   "name": "SE_CLICK",
+   "label": "se_click",
+   "rs_name": "SE_TK_KASYA",
+   "player": 1
+  },
+  {
+   "id": 31,
+   "name": "SE_FU_ZAKU",
+   "label": "se_fu_zaku",
+   "rs_name": "SE_FU_ZAKU",
+   "player": 1
+  },
+  {
+   "id": 32,
+   "name": "SE_CONTEST_CONDITION_LOSE",
+   "label": "se_contest_condition_lose",
+   "rs_name": "SE_FU_ZAKU2",
+   "player": 1
+  },
+  {
+   "id": 33,
+   "name": "SE_LAVARIDGE_FALL_WARP",
+   "label": "se_lavaridge_fall_warp",
+   "rs_name": "SE_FU_ZUZUZU",
+   "player": 1
+  },
+  {
+   "id": 34,
+   "name": "SE_ICE_STAIRS",
+   "label": "se_ice_stairs",
+   "rs_name": "SE_RU_GASHIN",
+   "player": 1
+  },
+  {
+   "id": 35,
+   "name": "SE_ICE_BREAK",
+   "label": "se_ice_break",
+   "rs_name": "SE_RU_GASYAN",
+   "player": 1
+  },
+  {
+   "id": 36,
+   "name": "SE_ICE_CRACK",
+   "label": "se_ice_crack",
+   "rs_name": "SE_RU_BARI",
+   "player": 1
+  },
+  {
+   "id": 37,
+   "name": "SE_FALL",
+   "label": "se_fall",
+   "rs_name": "SE_RU_HYUU",
+   "player": 1
+  },
+  {
+   "id": 38,
+   "name": "SE_UNLOCK",
+   "label": "se_unlock",
+   "rs_name": "SE_KI_GASYAN",
+   "player": 2
+  },
+  {
+   "id": 39,
+   "name": "SE_WARP_IN",
+   "label": "se_warp_in",
+   "rs_name": "SE_TK_WARPIN",
+   "player": 1
+  },
+  {
+   "id": 40,
+   "name": "SE_WARP_OUT",
+   "label": "se_warp_out",
+   "rs_name": "SE_TK_WARPOUT",
+   "player": 1
+  },
+  {
+   "id": 41,
+   "name": "SE_REPEL",
+   "label": "se_repel",
+   "rs_name": "SE_TU_SAA",
+   "player": 1
+  },
+  {
+   "id": 42,
+   "name": "SE_ROTATING_GATE",
+   "label": "se_rotating_gate",
+   "rs_name": "SE_HI_TURUN",
+   "player": 1
+  },
+  {
+   "id": 43,
+   "name": "SE_TRUCK_MOVE",
+   "label": "se_truck_move",
+   "rs_name": "SE_TRACK_MOVE",
+   "player": 1
+  },
+  {
+   "id": 44,
+   "name": "SE_TRUCK_STOP",
+   "label": "se_truck_stop",
+   "rs_name": "SE_TRACK_STOP",
+   "player": 1
+  },
+  {
+   "id": 45,
+   "name": "SE_TRUCK_UNLOAD",
+   "label": "se_truck_unload",
+   "rs_name": "SE_TRACK_HAIKI",
+   "player": 2
+  },
+  {
+   "id": 46,
+   "name": "SE_TRUCK_DOOR",
+   "label": "se_truck_door",
+   "rs_name": "SE_TRACK_DOOR",
+   "player": 1
+  },
+  {
+   "id": 47,
+   "name": "SE_BERRY_BLENDER",
+   "label": "se_berry_blender",
+   "rs_name": "SE_MOTER",
+   "player": 2
+  },
+  {
+   "id": 48,
+   "name": "SE_SAVE",
+   "label": "se_save",
+   "rs_name": "SE_SAVE",
+   "player": 1
+  },
+  {
+   "id": 49,
+   "name": "SE_BALL_BOUNCE_1",
+   "label": "se_ball_bounce_1",
+   "rs_name": "SE_KON",
+   "player": 1
+  },
+  {
+   "id": 50,
+   "name": "SE_BALL_BOUNCE_2",
+   "label": "se_ball_bounce_2",
+   "rs_name": "SE_KON2",
+   "player": 1
+  },
+  {
+   "id": 51,
+   "name": "SE_BALL_BOUNCE_3",
+   "label": "se_ball_bounce_3",
+   "rs_name": "SE_KON3",
+   "player": 1
+  },
+  {
+   "id": 52,
+   "name": "SE_BALL_BOUNCE_4",
+   "label": "se_ball_bounce_4",
+   "rs_name": "SE_KON4",
+   "player": 1
+  },
+  {
+   "id": 53,
+   "name": "SE_BALL_TRADE",
+   "label": "se_ball_trade",
+   "rs_name": "SE_SUIKOMU",
+   "player": 2
+  },
+  {
+   "id": 54,
+   "name": "SE_BALL_THROW",
+   "label": "se_ball_throw",
+   "rs_name": "SE_NAGERU",
+   "player": 1
+  },
+  {
+   "id": 55,
+   "name": "SE_NOTE_C",
+   "label": "se_note_c",
+   "rs_name": "SE_TOY_C",
+   "player": 2
+  },
+  {
+   "id": 56,
+   "name": "SE_NOTE_D",
+   "label": "se_note_d",
+   "rs_name": "SE_TOY_D",
+   "player": 2
+  },
+  {
+   "id": 57,
+   "name": "SE_NOTE_E",
+   "label": "se_note_e",
+   "rs_name": "SE_TOY_E",
+   "player": 2
+  },
+  {
+   "id": 58,
+   "name": "SE_NOTE_F",
+   "label": "se_note_f",
+   "rs_name": "SE_TOY_F",
+   "player": 2
+  },
+  {
+   "id": 59,
+   "name": "SE_NOTE_G",
+   "label": "se_note_g",
+   "rs_name": "SE_TOY_G",
+   "player": 2
+  },
+  {
+   "id": 60,
+   "name": "SE_NOTE_A",
+   "label": "se_note_a",
+   "rs_name": "SE_TOY_A",
+   "player": 2
+  },
+  {
+   "id": 61,
+   "name": "SE_NOTE_B",
+   "label": "se_note_b",
+   "rs_name": "SE_TOY_B",
+   "player": 2
+  },
+  {
+   "id": 62,
+   "name": "SE_NOTE_C_HIGH",
+   "label": "se_note_c_high",
+   "rs_name": "SE_TOY_C1",
+   "player": 2
+  },
+  {
+   "id": 63,
+   "name": "SE_PUDDLE",
+   "label": "se_puddle",
+   "rs_name": "SE_MIZU",
+   "player": 2
+  },
+  {
+   "id": 64,
+   "name": "SE_BRIDGE_WALK",
+   "label": "se_bridge_walk",
+   "rs_name": "SE_HASHI",
+   "player": 2
+  },
+  {
+   "id": 65,
+   "name": "SE_ITEMFINDER",
+   "label": "se_itemfinder",
+   "rs_name": "SE_DAUGI",
+   "player": 1
+  },
+  {
+   "id": 66,
+   "name": "SE_DING_DONG",
+   "label": "se_ding_dong",
+   "rs_name": "SE_PINPON",
+   "player": 1
+  },
+  {
+   "id": 67,
+   "name": "SE_BALLOON_RED",
+   "label": "se_balloon_red",
+   "rs_name": "SE_FUUSEN1",
+   "player": 2
+  },
+  {
+   "id": 68,
+   "name": "SE_BALLOON_BLUE",
+   "label": "se_balloon_blue",
+   "rs_name": "SE_FUUSEN2",
+   "player": 2
+  },
+  {
+   "id": 69,
+   "name": "SE_BALLOON_YELLOW",
+   "label": "se_balloon_yellow",
+   "rs_name": "SE_FUUSEN3",
+   "player": 2
+  },
+  {
+   "id": 70,
+   "name": "SE_BREAKABLE_DOOR",
+   "label": "se_breakable_door",
+   "rs_name": "SE_TOY_KABE",
+   "player": 2
+  },
+  {
+   "id": 71,
+   "name": "SE_MUD_BALL",
+   "label": "se_mud_ball",
+   "rs_name": "SE_TOY_DANGO",
+   "player": 2
+  },
+  {
+   "id": 72,
+   "name": "SE_FIELD_POISON",
+   "label": "se_field_poison",
+   "rs_name": "SE_DOKU",
+   "player": 1
+  },
+  {
+   "id": 73,
+   "name": "SE_ESCALATOR",
+   "label": "se_escalator",
+   "rs_name": "SE_ESUKA",
+   "player": 1
+  },
+  {
+   "id": 74,
+   "name": "SE_THUNDERSTORM",
+   "label": "se_thunderstorm",
+   "rs_name": "SE_T_AME",
+   "player": 3
+  },
+  {
+   "id": 75,
+   "name": "SE_THUNDERSTORM_STOP",
+   "label": "se_thunderstorm_stop",
+   "rs_name": "SE_T_AME_E",
+   "player": 3
+  },
+  {
+   "id": 76,
+   "name": "SE_DOWNPOUR",
+   "label": "se_downpour",
+   "rs_name": "SE_T_OOAME",
+   "player": 3
+  },
+  {
+   "id": 77,
+   "name": "SE_DOWNPOUR_STOP",
+   "label": "se_downpour_stop",
+   "rs_name": "SE_T_OOAME_E",
+   "player": 3
+  },
+  {
+   "id": 78,
+   "name": "SE_RAIN",
+   "label": "se_rain",
+   "rs_name": "SE_T_KOAME",
+   "player": 3
+  },
+  {
+   "id": 79,
+   "name": "SE_RAIN_STOP",
+   "label": "se_rain_stop",
+   "rs_name": "SE_T_KOAME_E",
+   "player": 3
+  },
+  {
+   "id": 80,
+   "name": "SE_THUNDER",
+   "label": "se_thunder",
+   "rs_name": "SE_T_KAMI",
+   "player": 1
+  },
+  {
+   "id": 81,
+   "name": "SE_THUNDER2",
+   "label": "se_thunder2",
+   "rs_name": "SE_T_KAMI2",
+   "player": 1
+  },
+  {
+   "id": 82,
+   "name": "SE_ELEVATOR",
+   "label": "se_elevator",
+   "rs_name": "SE_ELEBETA",
+   "player": 1
+  },
+  {
+   "id": 83,
+   "name": "SE_LOW_HEALTH",
+   "label": "se_low_health",
+   "rs_name": "SE_HINSI",
+   "player": 3
+  },
+  {
+   "id": 84,
+   "name": "SE_EXP_MAX",
+   "label": "se_exp_max",
+   "rs_name": "SE_EXPMAX",
+   "player": 1
+  },
+  {
+   "id": 85,
+   "name": "SE_ROULETTE_BALL",
+   "label": "se_roulette_ball",
+   "rs_name": "SE_TAMAKORO",
+   "player": 2
+  },
+  {
+   "id": 86,
+   "name": "SE_ROULETTE_BALL2",
+   "label": "se_roulette_ball2",
+   "rs_name": "SE_TAMAKORO_E",
+   "player": 2
+  },
+  {
+   "id": 87,
+   "name": "SE_TAILLOW_WING_FLAP",
+   "label": "se_taillow_wing_flap",
+   "rs_name": "SE_BASABASA",
+   "player": 1
+  },
+  {
+   "id": 88,
+   "name": "SE_RS_SHOP",
+   "label": "se_rs_shop",
+   "rs_name": "SE_REGI",
+   "player": 1
+  },
+  {
+   "id": 89,
+   "name": "SE_CONTEST_HEART",
+   "label": "se_contest_heart",
+   "rs_name": "SE_C_GAJI",
+   "player": 1
+  },
+  {
+   "id": 90,
+   "name": "SE_CONTEST_CURTAIN_RISE",
+   "label": "se_contest_curtain_rise",
+   "rs_name": "SE_C_MAKU_U",
+   "player": 1
+  },
+  {
+   "id": 91,
+   "name": "SE_CONTEST_CURTAIN_FALL",
+   "label": "se_contest_curtain_fall",
+   "rs_name": "SE_C_MAKU_D",
+   "player": 1
+  },
+  {
+   "id": 92,
+   "name": "SE_CONTEST_ICON_CHANGE",
+   "label": "se_contest_icon_change",
+   "rs_name": "SE_C_PASI",
+   "player": 1
+  },
+  {
+   "id": 93,
+   "name": "SE_CONTEST_ICON_CLEAR",
+   "label": "se_contest_icon_clear",
+   "rs_name": "SE_C_SYU",
+   "player": 1
+  },
+  {
+   "id": 94,
+   "name": "SE_CONTEST_MONS_TURN",
+   "label": "se_contest_mons_turn",
+   "rs_name": "SE_C_PIKON",
+   "player": 1
+  },
+  {
+   "id": 95,
+   "name": "SE_SHINY",
+   "label": "se_shiny",
+   "rs_name": "SE_REAPOKE",
+   "player": 1
+  },
+  {
+   "id": 96,
+   "name": "SE_INTRO_BLAST",
+   "label": "se_intro_blast",
+   "rs_name": "SE_OP_BASYU",
+   "player": 1
+  },
+  {
+   "id": 97,
+   "name": "SE_MUGSHOT",
+   "label": "se_mugshot",
+   "rs_name": "SE_BT_START",
+   "player": 1
+  },
+  {
+   "id": 98,
+   "name": "SE_APPLAUSE",
+   "label": "se_applause",
+   "rs_name": "SE_DENDOU",
+   "player": 1
+  },
+  {
+   "id": 99,
+   "name": "SE_VEND",
+   "label": "se_vend",
+   "rs_name": "SE_JIHANKI",
+   "player": 1
+  },
+  {
+   "id": 100,
+   "name": "SE_ORB",
+   "label": "se_orb",
+   "rs_name": "SE_TAMA",
+   "player": 1
+  },
+  {
+   "id": 101,
+   "name": "SE_DEX_SCROLL",
+   "label": "se_dex_scroll",
+   "rs_name": "SE_Z_SCROLL",
+   "player": 1
+  },
+  {
+   "id": 102,
+   "name": "SE_DEX_PAGE",
+   "label": "se_dex_page",
+   "rs_name": "SE_Z_PAGE",
+   "player": 1
+  },
+  {
+   "id": 103,
+   "name": "SE_POKENAV_ON",
+   "label": "se_pokenav_on",
+   "rs_name": "SE_PN_ON",
+   "player": 1
+  },
+  {
+   "id": 104,
+   "name": "SE_POKENAV_OFF",
+   "label": "se_pokenav_off",
+   "rs_name": "SE_PN_OFF",
+   "player": 1
+  },
+  {
+   "id": 105,
+   "name": "SE_DEX_SEARCH",
+   "label": "se_dex_search",
+   "rs_name": "SE_Z_SEARCH",
+   "player": 1
+  },
+  {
+   "id": 106,
+   "name": "SE_EGG_HATCH",
+   "label": "se_egg_hatch",
+   "rs_name": "SE_TAMAGO",
+   "player": 1
+  },
+  {
+   "id": 107,
+   "name": "SE_BALL_TRAY_ENTER",
+   "label": "se_ball_tray_enter",
+   "rs_name": "SE_TB_START",
+   "player": 1
+  },
+  {
+   "id": 108,
+   "name": "SE_BALL_TRAY_BALL",
+   "label": "se_ball_tray_ball",
+   "rs_name": "SE_TB_KON",
+   "player": 1
+  },
+  {
+   "id": 109,
+   "name": "SE_BALL_TRAY_EXIT",
+   "label": "se_ball_tray_exit",
+   "rs_name": "SE_TB_KARA",
+   "player": 2
+  },
+  {
+   "id": 110,
+   "name": "SE_GLASS_FLUTE",
+   "label": "se_glass_flute",
+   "rs_name": "SE_BIDORO",
+   "player": 1
+  },
+  {
+   "id": 111,
+   "name": "SE_M_THUNDERBOLT",
+   "label": "se_m_thunderbolt",
+   "rs_name": "SE_W085",
+   "player": 2
+  },
+  {
+   "id": 112,
+   "name": "SE_M_THUNDERBOLT2",
+   "label": "se_m_thunderbolt2",
+   "rs_name": "SE_W085B",
+   "player": 1
+  },
+  {
+   "id": 113,
+   "name": "SE_M_HARDEN",
+   "label": "se_m_harden",
+   "rs_name": "SE_W231",
+   "player": 1
+  },
+  {
+   "id": 114,
+   "name": "SE_M_NIGHTMARE",
+   "label": "se_m_nightmare",
+   "rs_name": "SE_W171",
+   "player": 1
+  },
+  {
+   "id": 115,
+   "name": "SE_M_VITAL_THROW",
+   "label": "se_m_vital_throw",
+   "rs_name": "SE_W233",
+   "player": 1
+  },
+  {
+   "id": 116,
+   "name": "SE_M_VITAL_THROW2",
+   "label": "se_m_vital_throw2",
+   "rs_name": "SE_W233B",
+   "player": 1
+  },
+  {
+   "id": 117,
+   "name": "SE_M_BUBBLE",
+   "label": "se_m_bubble",
+   "rs_name": "SE_W145",
+   "player": 1
+  },
+  {
+   "id": 118,
+   "name": "SE_M_BUBBLE2",
+   "label": "se_m_bubble2",
+   "rs_name": "SE_W145B",
+   "player": 1
+  },
+  {
+   "id": 119,
+   "name": "SE_M_BUBBLE3",
+   "label": "se_m_bubble3",
+   "rs_name": "SE_W145C",
+   "player": 1
+  },
+  {
+   "id": 120,
+   "name": "SE_M_RAIN_DANCE",
+   "label": "se_m_rain_dance",
+   "rs_name": "SE_W240",
+   "player": 1
+  },
+  {
+   "id": 121,
+   "name": "SE_M_CUT",
+   "label": "se_m_cut",
+   "rs_name": "SE_W015",
+   "player": 1
+  },
+  {
+   "id": 122,
+   "name": "SE_M_STRING_SHOT",
+   "label": "se_m_string_shot",
+   "rs_name": "SE_W081",
+   "player": 1
+  },
+  {
+   "id": 123,
+   "name": "SE_M_STRING_SHOT2",
+   "label": "se_m_string_shot2",
+   "rs_name": "SE_W081B",
+   "player": 1
+  },
+  {
+   "id": 124,
+   "name": "SE_M_ROCK_THROW",
+   "label": "se_m_rock_throw",
+   "rs_name": "SE_W088",
+   "player": 1
+  },
+  {
+   "id": 125,
+   "name": "SE_M_GUST",
+   "label": "se_m_gust",
+   "rs_name": "SE_W016",
+   "player": 2
+  },
+  {
+   "id": 126,
+   "name": "SE_M_GUST2",
+   "label": "se_m_gust2",
+   "rs_name": "SE_W016B",
+   "player": 2
+  },
+  {
+   "id": 127,
+   "name": "SE_M_DOUBLE_SLAP",
+   "label": "se_m_double_slap",
+   "rs_name": "SE_W003",
+   "player": 1
+  },
+  {
+   "id": 128,
+   "name": "SE_M_DOUBLE_TEAM",
+   "label": "se_m_double_team",
+   "rs_name": "SE_W104",
+   "player": 1
+  },
+  {
+   "id": 129,
+   "name": "SE_M_RAZOR_WIND",
+   "label": "se_m_razor_wind",
+   "rs_name": "SE_W013",
+   "player": 1
+  },
+  {
+   "id": 130,
+   "name": "SE_M_ICY_WIND",
+   "label": "se_m_icy_wind",
+   "rs_name": "SE_W196",
+   "player": 1
+  },
+  {
+   "id": 131,
+   "name": "SE_M_THUNDER_WAVE",
+   "label": "se_m_thunder_wave",
+   "rs_name": "SE_W086",
+   "player": 1
+  },
+  {
+   "id": 132,
+   "name": "SE_M_COMET_PUNCH",
+   "label": "se_m_comet_punch",
+   "rs_name": "SE_W004",
+   "player": 1
+  },
+  {
+   "id": 133,
+   "name": "SE_M_MEGA_KICK",
+   "label": "se_m_mega_kick",
+   "rs_name": "SE_W025",
+   "player": 1
+  },
+  {
+   "id": 134,
+   "name": "SE_M_MEGA_KICK2",
+   "label": "se_m_mega_kick2",
+   "rs_name": "SE_W025B",
+   "player": 1
+  },
+  {
+   "id": 135,
+   "name": "SE_M_CRABHAMMER",
+   "label": "se_m_crabhammer",
+   "rs_name": "SE_W152",
+   "player": 1
+  },
+  {
+   "id": 136,
+   "name": "SE_M_JUMP_KICK",
+   "label": "se_m_jump_kick",
+   "rs_name": "SE_W026",
+   "player": 1
+  },
+  {
+   "id": 137,
+   "name": "SE_M_FLAME_WHEEL",
+   "label": "se_m_flame_wheel",
+   "rs_name": "SE_W172",
+   "player": 1
+  },
+  {
+   "id": 138,
+   "name": "SE_M_FLAME_WHEEL2",
+   "label": "se_m_flame_wheel2",
+   "rs_name": "SE_W172B",
+   "player": 1
+  },
+  {
+   "id": 139,
+   "name": "SE_M_FLAMETHROWER",
+   "label": "se_m_flamethrower",
+   "rs_name": "SE_W053",
+   "player": 1
+  },
+  {
+   "id": 140,
+   "name": "SE_M_FIRE_PUNCH",
+   "label": "se_m_fire_punch",
+   "rs_name": "SE_W007",
+   "player": 1
+  },
+  {
+   "id": 141,
+   "name": "SE_M_TOXIC",
+   "label": "se_m_toxic",
+   "rs_name": "SE_W092",
+   "player": 1
+  },
+  {
+   "id": 142,
+   "name": "SE_M_SACRED_FIRE",
+   "label": "se_m_sacred_fire",
+   "rs_name": "SE_W221",
+   "player": 1
+  },
+  {
+   "id": 143,
+   "name": "SE_M_SACRED_FIRE2",
+   "label": "se_m_sacred_fire2",
+   "rs_name": "SE_W221B",
+   "player": 2
+  },
+  {
+   "id": 144,
+   "name": "SE_M_EMBER",
+   "label": "se_m_ember",
+   "rs_name": "SE_W052",
+   "player": 1
+  },
+  {
+   "id": 145,
+   "name": "SE_M_TAKE_DOWN",
+   "label": "se_m_take_down",
+   "rs_name": "SE_W036",
+   "player": 2
+  },
+  {
+   "id": 146,
+   "name": "SE_M_BLIZZARD",
+   "label": "se_m_blizzard",
+   "rs_name": "SE_W059",
+   "player": 1
+  },
+  {
+   "id": 147,
+   "name": "SE_M_BLIZZARD2",
+   "label": "se_m_blizzard2",
+   "rs_name": "SE_W059B",
+   "player": 1
+  },
+  {
+   "id": 148,
+   "name": "SE_M_SCRATCH",
+   "label": "se_m_scratch",
+   "rs_name": "SE_W010",
+   "player": 1
+  },
+  {
+   "id": 149,
+   "name": "SE_M_VICEGRIP",
+   "label": "se_m_vicegrip",
+   "rs_name": "SE_W011",
+   "player": 1
+  },
+  {
+   "id": 150,
+   "name": "SE_M_WING_ATTACK",
+   "label": "se_m_wing_attack",
+   "rs_name": "SE_W017",
+   "player": 1
+  },
+  {
+   "id": 151,
+   "name": "SE_M_FLY",
+   "label": "se_m_fly",
+   "rs_name": "SE_W019",
+   "player": 1
+  },
+  {
+   "id": 152,
+   "name": "SE_M_SAND_ATTACK",
+   "label": "se_m_sand_attack",
+   "rs_name": "SE_W028",
+   "player": 1
+  },
+  {
+   "id": 153,
+   "name": "SE_M_RAZOR_WIND2",
+   "label": "se_m_razor_wind2",
+   "rs_name": "SE_W013B",
+   "player": 1
+  },
+  {
+   "id": 154,
+   "name": "SE_M_BITE",
+   "label": "se_m_bite",
+   "rs_name": "SE_W044",
+   "player": 1
+  },
+  {
+   "id": 155,
+   "name": "SE_M_HEADBUTT",
+   "label": "se_m_headbutt",
+   "rs_name": "SE_W029",
+   "player": 1
+  },
+  {
+   "id": 156,
+   "name": "SE_M_SURF",
+   "label": "se_m_surf",
+   "rs_name": "SE_W057",
+   "player": 1
+  },
+  {
+   "id": 157,
+   "name": "SE_M_HYDRO_PUMP",
+   "label": "se_m_hydro_pump",
+   "rs_name": "SE_W056",
+   "player": 1
+  },
+  {
+   "id": 158,
+   "name": "SE_M_WHIRLPOOL",
+   "label": "se_m_whirlpool",
+   "rs_name": "SE_W250",
+   "player": 1
+  },
+  {
+   "id": 159,
+   "name": "SE_M_HORN_ATTACK",
+   "label": "se_m_horn_attack",
+   "rs_name": "SE_W030",
+   "player": 1
+  },
+  {
+   "id": 160,
+   "name": "SE_M_TAIL_WHIP",
+   "label": "se_m_tail_whip",
+   "rs_name": "SE_W039",
+   "player": 2
+  },
+  {
+   "id": 161,
+   "name": "SE_M_MIST",
+   "label": "se_m_mist",
+   "rs_name": "SE_W054",
+   "player": 1
+  },
+  {
+   "id": 162,
+   "name": "SE_M_POISON_POWDER",
+   "label": "se_m_poison_powder",
+   "rs_name": "SE_W077",
+   "player": 1
+  },
+  {
+   "id": 163,
+   "name": "SE_M_BIND",
+   "label": "se_m_bind",
+   "rs_name": "SE_W020",
+   "player": 2
+  },
+  {
+   "id": 164,
+   "name": "SE_M_DRAGON_RAGE",
+   "label": "se_m_dragon_rage",
+   "rs_name": "SE_W082",
+   "player": 1
+  },
+  {
+   "id": 165,
+   "name": "SE_M_SING",
+   "label": "se_m_sing",
+   "rs_name": "SE_W047",
+   "player": 1
+  },
+  {
+   "id": 166,
+   "name": "SE_M_PERISH_SONG",
+   "label": "se_m_perish_song",
+   "rs_name": "SE_W195",
+   "player": 1
+  },
+  {
+   "id": 167,
+   "name": "SE_M_PAY_DAY",
+   "label": "se_m_pay_day",
+   "rs_name": "SE_W006",
+   "player": 1
+  },
+  {
+   "id": 168,
+   "name": "SE_M_DIG",
+   "label": "se_m_dig",
+   "rs_name": "SE_W091",
+   "player": 1
+  },
+  {
+   "id": 169,
+   "name": "SE_M_DIZZY_PUNCH",
+   "label": "se_m_dizzy_punch",
+   "rs_name": "SE_W146",
+   "player": 1
+  },
+  {
+   "id": 170,
+   "name": "SE_M_SELF_DESTRUCT",
+   "label": "se_m_self_destruct",
+   "rs_name": "SE_W120",
+   "player": 1
+  },
+  {
+   "id": 171,
+   "name": "SE_M_EXPLOSION",
+   "label": "se_m_explosion",
+   "rs_name": "SE_W153",
+   "player": 1
+  },
+  {
+   "id": 172,
+   "name": "SE_M_ABSORB_2",
+   "label": "se_m_absorb_2",
+   "rs_name": "SE_W071B",
+   "player": 1
+  },
+  {
+   "id": 173,
+   "name": "SE_M_ABSORB",
+   "label": "se_m_absorb",
+   "rs_name": "SE_W071",
+   "player": 1
+  },
+  {
+   "id": 174,
+   "name": "SE_M_SCREECH",
+   "label": "se_m_screech",
+   "rs_name": "SE_W103",
+   "player": 1
+  },
+  {
+   "id": 175,
+   "name": "SE_M_BUBBLE_BEAM",
+   "label": "se_m_bubble_beam",
+   "rs_name": "SE_W062",
+   "player": 1
+  },
+  {
+   "id": 176,
+   "name": "SE_M_BUBBLE_BEAM2",
+   "label": "se_m_bubble_beam2",
+   "rs_name": "SE_W062B",
+   "player": 1
+  },
+  {
+   "id": 177,
+   "name": "SE_M_SUPERSONIC",
+   "label": "se_m_supersonic",
+   "rs_name": "SE_W048",
+   "player": 1
+  },
+  {
+   "id": 178,
+   "name": "SE_M_BELLY_DRUM",
+   "label": "se_m_belly_drum",
+   "rs_name": "SE_W187",
+   "player": 1
+  },
+  {
+   "id": 179,
+   "name": "SE_M_METRONOME",
+   "label": "se_m_metronome",
+   "rs_name": "SE_W118",
+   "player": 1
+  },
+  {
+   "id": 180,
+   "name": "SE_M_BONEMERANG",
+   "label": "se_m_bonemerang",
+   "rs_name": "SE_W155",
+   "player": 1
+  },
+  {
+   "id": 181,
+   "name": "SE_M_LICK",
+   "label": "se_m_lick",
+   "rs_name": "SE_W122",
+   "player": 1
+  },
+  {
+   "id": 182,
+   "name": "SE_M_PSYBEAM",
+   "label": "se_m_psybeam",
+   "rs_name": "SE_W060",
+   "player": 1
+  },
+  {
+   "id": 183,
+   "name": "SE_M_FAINT_ATTACK",
+   "label": "se_m_faint_attack",
+   "rs_name": "SE_W185",
+   "player": 1
+  },
+  {
+   "id": 184,
+   "name": "SE_M_SWORDS_DANCE",
+   "label": "se_m_swords_dance",
+   "rs_name": "SE_W014",
+   "player": 1
+  },
+  {
+   "id": 185,
+   "name": "SE_M_LEER",
+   "label": "se_m_leer",
+   "rs_name": "SE_W043",
+   "player": 1
+  },
+  {
+   "id": 186,
+   "name": "SE_M_SWAGGER",
+   "label": "se_m_swagger",
+   "rs_name": "SE_W207",
+   "player": 1
+  },
+  {
+   "id": 187,
+   "name": "SE_M_SWAGGER2",
+   "label": "se_m_swagger2",
+   "rs_name": "SE_W207B",
+   "player": 1
+  },
+  {
+   "id": 188,
+   "name": "SE_M_HEAL_BELL",
+   "label": "se_m_heal_bell",
+   "rs_name": "SE_W215",
+   "player": 1
+  },
+  {
+   "id": 189,
+   "name": "SE_M_CONFUSE_RAY",
+   "label": "se_m_confuse_ray",
+   "rs_name": "SE_W109",
+   "player": 1
+  },
+  {
+   "id": 190,
+   "name": "SE_M_SNORE",
+   "label": "se_m_snore",
+   "rs_name": "SE_W173",
+   "player": 1
+  },
+  {
+   "id": 191,
+   "name": "SE_M_BRICK_BREAK",
+   "label": "se_m_brick_break",
+   "rs_name": "SE_W280",
+   "player": 1
+  },
+  {
+   "id": 192,
+   "name": "SE_M_GIGA_DRAIN",
+   "label": "se_m_giga_drain",
+   "rs_name": "SE_W202",
+   "player": 1
+  },
+  {
+   "id": 193,
+   "name": "SE_M_PSYBEAM2",
+   "label": "se_m_psybeam2",
+   "rs_name": "SE_W060B",
+   "player": 1
+  },
+  {
+   "id": 194,
+   "name": "SE_M_SOLAR_BEAM",
+   "label": "se_m_solar_beam",
+   "rs_name": "SE_W076",
+   "player": 2
+  },
+  {
+   "id": 195,
+   "name": "SE_M_PETAL_DANCE",
+   "label": "se_m_petal_dance",
+   "rs_name": "SE_W080",
+   "player": 1
+  },
+  {
+   "id": 196,
+   "name": "SE_M_TELEPORT",
+   "label": "se_m_teleport",
+   "rs_name": "SE_W100",
+   "player": 1
+  },
+  {
+   "id": 197,
+   "name": "SE_M_MINIMIZE",
+   "label": "se_m_minimize",
+   "rs_name": "SE_W107",
+   "player": 1
+  },
+  {
+   "id": 198,
+   "name": "SE_M_SKETCH",
+   "label": "se_m_sketch",
+   "rs_name": "SE_W166",
+   "player": 1
+  },
+  {
+   "id": 199,
+   "name": "SE_M_SWIFT",
+   "label": "se_m_swift",
+   "rs_name": "SE_W129",
+   "player": 1
+  },
+  {
+   "id": 200,
+   "name": "SE_M_REFLECT",
+   "label": "se_m_reflect",
+   "rs_name": "SE_W115",
+   "player": 1
+  },
+  {
+   "id": 201,
+   "name": "SE_M_BARRIER",
+   "label": "se_m_barrier",
+   "rs_name": "SE_W112",
+   "player": 1
+  },
+  {
+   "id": 202,
+   "name": "SE_M_DETECT",
+   "label": "se_m_detect",
+   "rs_name": "SE_W197",
+   "player": 2
+  },
+  {
+   "id": 203,
+   "name": "SE_M_LOCK_ON",
+   "label": "se_m_lock_on",
+   "rs_name": "SE_W199",
+   "player": 1
+  },
+  {
+   "id": 204,
+   "name": "SE_M_MOONLIGHT",
+   "label": "se_m_moonlight",
+   "rs_name": "SE_W236",
+   "player": 1
+  },
+  {
+   "id": 205,
+   "name": "SE_M_CHARM",
+   "label": "se_m_charm",
+   "rs_name": "SE_W204",
+   "player": 1
+  },
+  {
+   "id": 206,
+   "name": "SE_M_CHARGE",
+   "label": "se_m_charge",
+   "rs_name": "SE_W268",
+   "player": 1
+  },
+  {
+   "id": 207,
+   "name": "SE_M_STRENGTH",
+   "label": "se_m_strength",
+   "rs_name": "SE_W070",
+   "player": 1
+  },
+  {
+   "id": 208,
+   "name": "SE_M_HYPER_BEAM",
+   "label": "se_m_hyper_beam",
+   "rs_name": "SE_W063",
+   "player": 1
+  },
+  {
+   "id": 209,
+   "name": "SE_M_WATERFALL",
+   "label": "se_m_waterfall",
+   "rs_name": "SE_W127",
+   "player": 1
+  },
+  {
+   "id": 210,
+   "name": "SE_M_REVERSAL",
+   "label": "se_m_reversal",
+   "rs_name": "SE_W179",
+   "player": 1
+  },
+  {
+   "id": 211,
+   "name": "SE_M_ACID_ARMOR",
+   "label": "se_m_acid_armor",
+   "rs_name": "SE_W151",
+   "player": 1
+  },
+  {
+   "id": 212,
+   "name": "SE_M_SANDSTORM",
+   "label": "se_m_sandstorm",
+   "rs_name": "SE_W201",
+   "player": 1
+  },
+  {
+   "id": 213,
+   "name": "SE_M_TRI_ATTACK",
+   "label": "se_m_tri_attack",
+   "rs_name": "SE_W161",
+   "player": 1
+  },
+  {
+   "id": 214,
+   "name": "SE_M_TRI_ATTACK2",
+   "label": "se_m_tri_attack2",
+   "rs_name": "SE_W161B",
+   "player": 1
+  },
+  {
+   "id": 215,
+   "name": "SE_M_ENCORE",
+   "label": "se_m_encore",
+   "rs_name": "SE_W227",
+   "player": 1
+  },
+  {
+   "id": 216,
+   "name": "SE_M_ENCORE2",
+   "label": "se_m_encore2",
+   "rs_name": "SE_W227B",
+   "player": 2
+  },
+  {
+   "id": 217,
+   "name": "SE_M_BATON_PASS",
+   "label": "se_m_baton_pass",
+   "rs_name": "SE_W226",
+   "player": 1
+  },
+  {
+   "id": 218,
+   "name": "SE_M_MILK_DRINK",
+   "label": "se_m_milk_drink",
+   "rs_name": "SE_W208",
+   "player": 1
+  },
+  {
+   "id": 219,
+   "name": "SE_M_ATTRACT",
+   "label": "se_m_attract",
+   "rs_name": "SE_W213",
+   "player": 1
+  },
+  {
+   "id": 220,
+   "name": "SE_M_ATTRACT2",
+   "label": "se_m_attract2",
+   "rs_name": "SE_W213B",
+   "player": 1
+  },
+  {
+   "id": 221,
+   "name": "SE_M_MORNING_SUN",
+   "label": "se_m_morning_sun",
+   "rs_name": "SE_W234",
+   "player": 1
+  },
+  {
+   "id": 222,
+   "name": "SE_M_FLATTER",
+   "label": "se_m_flatter",
+   "rs_name": "SE_W260",
+   "player": 1
+  },
+  {
+   "id": 223,
+   "name": "SE_M_SAND_TOMB",
+   "label": "se_m_sand_tomb",
+   "rs_name": "SE_W328",
+   "player": 1
+  },
+  {
+   "id": 224,
+   "name": "SE_M_GRASSWHISTLE",
+   "label": "se_m_grasswhistle",
+   "rs_name": "SE_W320",
+   "player": 1
+  },
+  {
+   "id": 225,
+   "name": "SE_M_SPIT_UP",
+   "label": "se_m_spit_up",
+   "rs_name": "SE_W255",
+   "player": 1
+  },
+  {
+   "id": 226,
+   "name": "SE_M_DIVE",
+   "label": "se_m_dive",
+   "rs_name": "SE_W291",
+   "player": 1
+  },
+  {
+   "id": 227,
+   "name": "SE_M_EARTHQUAKE",
+   "label": "se_m_earthquake",
+   "rs_name": "SE_W089",
+   "player": 2
+  },
+  {
+   "id": 228,
+   "name": "SE_M_TWISTER",
+   "label": "se_m_twister",
+   "rs_name": "SE_W239",
+   "player": 2
+  },
+  {
+   "id": 229,
+   "name": "SE_M_SWEET_SCENT",
+   "label": "se_m_sweet_scent",
+   "rs_name": "SE_W230",
+   "player": 1
+  },
+  {
+   "id": 230,
+   "name": "SE_M_YAWN",
+   "label": "se_m_yawn",
+   "rs_name": "SE_W281",
+   "player": 1
+  },
+  {
+   "id": 231,
+   "name": "SE_M_SKY_UPPERCUT",
+   "label": "se_m_sky_uppercut",
+   "rs_name": "SE_W327",
+   "player": 2
+  },
+  {
+   "id": 232,
+   "name": "SE_M_STAT_INCREASE",
+   "label": "se_m_stat_increase",
+   "rs_name": "SE_W287",
+   "player": 1
+  },
+  {
+   "id": 233,
+   "name": "SE_M_HEAT_WAVE",
+   "label": "se_m_heat_wave",
+   "rs_name": "SE_W257",
+   "player": 1
+  },
+  {
+   "id": 234,
+   "name": "SE_M_UPROAR",
+   "label": "se_m_uproar",
+   "rs_name": "SE_W253",
+   "player": 1
+  },
+  {
+   "id": 235,
+   "name": "SE_M_HAIL",
+   "label": "se_m_hail",
+   "rs_name": "SE_W258",
+   "player": 1
+  },
+  {
+   "id": 236,
+   "name": "SE_M_COSMIC_POWER",
+   "label": "se_m_cosmic_power",
+   "rs_name": "SE_W322",
+   "player": 2
+  },
+  {
+   "id": 237,
+   "name": "SE_M_TEETER_DANCE",
+   "label": "se_m_teeter_dance",
+   "rs_name": "SE_W298",
+   "player": 1
+  },
+  {
+   "id": 238,
+   "name": "SE_M_STAT_DECREASE",
+   "label": "se_m_stat_decrease",
+   "rs_name": "SE_W287B",
+   "player": 1
+  },
+  {
+   "id": 239,
+   "name": "SE_M_HAZE",
+   "label": "se_m_haze",
+   "rs_name": "SE_W114",
+   "player": 1
+  },
+  {
+   "id": 240,
+   "name": "SE_M_HYPER_BEAM2",
+   "label": "se_m_hyper_beam2",
+   "rs_name": "SE_W063B",
+   "player": 1
+  },
+  {
+   "id": 241,
+   "name": "SE_DOOR",
+   "label": "se_door",
+   "rs_name": "SE_W_DOOR",
+   "player": 1
+  },
+  {
+   "id": 242,
+   "name": "SE_CARD_FLIP",
+   "label": "se_card_flip",
+   "rs_name": "SE_CARD1",
+   "player": 1
+  },
+  {
+   "id": 243,
+   "name": "SE_CARD_FLIPPING",
+   "label": "se_card_flipping",
+   "rs_name": "SE_CARD2",
+   "player": 1
+  },
+  {
+   "id": 244,
+   "name": "SE_CARD_OPEN",
+   "label": "se_card_open",
+   "rs_name": "SE_CARD3",
+   "player": 1
+  },
+  {
+   "id": 245,
+   "name": "SE_BAG_CURSOR",
+   "label": "se_bag_cursor",
+   "rs_name": "SE_BAG1",
+   "player": 1
+  },
+  {
+   "id": 246,
+   "name": "SE_BAG_POCKET",
+   "label": "se_bag_pocket",
+   "rs_name": "SE_BAG2",
+   "player": 1
+  },
+  {
+   "id": 247,
+   "name": "SE_BALL_CLICK",
+   "label": "se_ball_click",
+   "rs_name": "SE_GETTING",
+   "player": 1
+  },
+  {
+   "id": 248,
+   "name": "SE_SHOP",
+   "label": "se_shop",
+   "rs_name": "SE_SHOP",
+   "player": 1
+  },
+  {
+   "id": 249,
+   "name": "SE_SS_ANNE_HORN",
+   "label": "se_ss_anne_horn",
+   "rs_name": "SE_KITEKI",
+   "player": 1
+  },
+  {
+   "id": 250,
+   "name": "SE_HELP_OPEN",
+   "label": "se_help_open",
+   "rs_name": "SE_HELP_OP",
+   "player": 1
+  },
+  {
+   "id": 251,
+   "name": "SE_HELP_CLOSE",
+   "label": "se_help_close",
+   "rs_name": "SE_HELP_CL",
+   "player": 1
+  },
+  {
+   "id": 252,
+   "name": "SE_HELP_ERROR",
+   "label": "se_help_error",
+   "rs_name": "SE_HELP_NG",
+   "player": 1
+  },
+  {
+   "id": 253,
+   "name": "SE_DEOXYS_MOVE",
+   "label": "se_deoxys_move",
+   "rs_name": "SE_DEOMOV",
+   "player": 1
+  },
+  {
+   "id": 254,
+   "name": "SE_POKE_JUMP_SUCCESS",
+   "label": "se_poke_jump_success",
+   "rs_name": "SE_EXCELLENT",
+   "player": 1
+  },
+  {
+   "id": 255,
+   "name": "SE_POKE_JUMP_FAILURE",
+   "label": "se_poke_jump_failure",
+   "rs_name": "SE_NAWAMISS",
+   "player": 1
+  },
+  {
+   "id": 256,
+   "name": "MUS_HEAL",
+   "label": "mus_heal",
+   "rs_name": "MUS_ME_ASA",
+   "player": 2
+  },
+  {
+   "id": 257,
+   "name": "MUS_LEVEL_UP",
+   "label": "mus_level_up",
+   "rs_name": "MUS_FANFA1",
+   "player": 2
+  },
+  {
+   "id": 258,
+   "name": "MUS_OBTAIN_ITEM",
+   "label": "mus_obtain_item",
+   "rs_name": "MUS_FANFA4",
+   "player": 2
+  },
+  {
+   "id": 259,
+   "name": "MUS_EVOLVED",
+   "label": "mus_evolved",
+   "rs_name": "MUS_FANFA5",
+   "player": 2
+  },
+  {
+   "id": 260,
+   "name": "MUS_OBTAIN_BADGE",
+   "label": "mus_obtain_badge",
+   "rs_name": "MUS_ME_BACHI",
+   "player": 2
+  },
+  {
+   "id": 261,
+   "name": "MUS_OBTAIN_TMHM",
+   "label": "mus_obtain_tmhm",
+   "rs_name": "MUS_ME_WAZA",
+   "player": 2
+  },
+  {
+   "id": 262,
+   "name": "MUS_OBTAIN_BERRY",
+   "label": "mus_obtain_berry",
+   "rs_name": "MUS_ME_KINOMI",
+   "player": 2
+  },
+  {
+   "id": 263,
+   "name": "MUS_EVOLUTION_INTRO",
+   "label": "mus_evolution_intro",
+   "rs_name": "MUS_ME_SHINKA",
+   "player": 2
+  },
+  {
+   "id": 264,
+   "name": "MUS_EVOLUTION",
+   "label": "mus_evolution",
+   "rs_name": "MUS_SHINKA",
+   "player": 0
+  },
+  {
+   "id": 265,
+   "name": "MUS_RS_VS_GYM_LEADER",
+   "label": "mus_rs_vs_gym_leader",
+   "rs_name": "MUS_BATTLE32",
+   "player": 0
+  },
+  {
+   "id": 266,
+   "name": "MUS_RS_VS_TRAINER",
+   "label": "mus_rs_vs_trainer",
+   "rs_name": "MUS_BATTLE20",
+   "player": 0
+  },
+  {
+   "id": 267,
+   "name": "MUS_SCHOOL",
+   "label": "mus_school",
+   "rs_name": "MUS_P_SCHOOL",
+   "player": 0
+  },
+  {
+   "id": 268,
+   "name": "MUS_SLOTS_JACKPOT",
+   "label": "mus_slots_jackpot",
+   "rs_name": "MUS_ME_B_BIG",
+   "player": 2
+  },
+  {
+   "id": 269,
+   "name": "MUS_SLOTS_WIN",
+   "label": "mus_slots_win",
+   "rs_name": "MUS_ME_B_SMALL",
+   "player": 2
+  },
+  {
+   "id": 270,
+   "name": "MUS_MOVE_DELETED",
+   "label": "mus_move_deleted",
+   "rs_name": "MUS_ME_WASURE",
+   "player": 2
+  },
+  {
+   "id": 271,
+   "name": "MUS_TOO_BAD",
+   "label": "mus_too_bad",
+   "rs_name": "MUS_ME_ZANNEN",
+   "player": 2
+  },
+  {
+   "id": 272,
+   "name": "MUS_FOLLOW_ME",
+   "label": "mus_follow_me",
+   "rs_name": "MUS_ANNAI",
+   "player": 0
+  },
+  {
+   "id": 273,
+   "name": "MUS_GAME_CORNER",
+   "label": "mus_game_corner",
+   "rs_name": "MUS_SLOT",
+   "player": 0
+  },
+  {
+   "id": 274,
+   "name": "MUS_ROCKET_HIDEOUT",
+   "label": "mus_rocket_hideout",
+   "rs_name": "MUS_AJITO",
+   "player": 0
+  },
+  {
+   "id": 275,
+   "name": "MUS_GYM",
+   "label": "mus_gym",
+   "rs_name": "MUS_GYM",
+   "player": 0
+  },
+  {
+   "id": 276,
+   "name": "MUS_JIGGLYPUFF",
+   "label": "mus_jigglypuff",
+   "rs_name": "MUS_PURIN",
+   "player": 2
+  },
+  {
+   "id": 277,
+   "name": "MUS_INTRO_FIGHT",
+   "label": "mus_intro_fight",
+   "rs_name": "MUS_DEMO",
+   "player": 0
+  },
+  {
+   "id": 278,
+   "name": "MUS_TITLE",
+   "label": "mus_title",
+   "rs_name": "MUS_TITLE",
+   "player": 0
+  },
+  {
+   "id": 279,
+   "name": "MUS_CINNABAR",
+   "label": "mus_cinnabar",
+   "rs_name": "MUS_GUREN",
+   "player": 0
+  },
+  {
+   "id": 280,
+   "name": "MUS_LAVENDER",
+   "label": "mus_lavender",
+   "rs_name": "MUS_SHION",
+   "player": 0
+  },
+  {
+   "id": 281,
+   "name": "MUS_HEAL_UNUSED",
+   "label": "mus_heal_unused",
+   "rs_name": "MUS_KAIHUKU",
+   "player": 0
+  },
+  {
+   "id": 282,
+   "name": "MUS_CYCLING",
+   "label": "mus_cycling",
+   "rs_name": "MUS_CYCLING",
+   "player": 0
+  },
+  {
+   "id": 283,
+   "name": "MUS_ENCOUNTER_ROCKET",
+   "label": "mus_encounter_rocket",
+   "rs_name": "MUS_ROCKET",
+   "player": 0
+  },
+  {
+   "id": 284,
+   "name": "MUS_ENCOUNTER_GIRL",
+   "label": "mus_encounter_girl",
+   "rs_name": "MUS_SHOUJO",
+   "player": 0
+  },
+  {
+   "id": 285,
+   "name": "MUS_ENCOUNTER_BOY",
+   "label": "mus_encounter_boy",
+   "rs_name": "MUS_SHOUNEN",
+   "player": 0
+  },
+  {
+   "id": 286,
+   "name": "MUS_HALL_OF_FAME",
+   "label": "mus_hall_of_fame",
+   "rs_name": "MUS_DENDOU",
+   "player": 0
+  },
+  {
+   "id": 287,
+   "name": "MUS_VIRIDIAN_FOREST",
+   "label": "mus_viridian_forest",
+   "rs_name": "MUS_T_MORI",
+   "player": 0
+  },
+  {
+   "id": 288,
+   "name": "MUS_MT_MOON",
+   "label": "mus_mt_moon",
+   "rs_name": "MUS_OTSUKIMI",
+   "player": 0
+  },
+  {
+   "id": 289,
+   "name": "MUS_POKE_MANSION",
+   "label": "mus_poke_mansion",
+   "rs_name": "MUS_POKEYASHI",
+   "player": 0
+  },
+  {
+   "id": 290,
+   "name": "MUS_CREDITS",
+   "label": "mus_credits",
+   "rs_name": "MUS_ENDING",
+   "player": 0
+  },
+  {
+   "id": 291,
+   "name": "MUS_ROUTE1",
+   "label": "mus_route1",
+   "rs_name": "MUS_LOAD01",
+   "player": 0
+  },
+  {
+   "id": 292,
+   "name": "MUS_ROUTE24",
+   "label": "mus_route24",
+   "rs_name": "MUS_OPENING",
+   "player": 0
+  },
+  {
+   "id": 293,
+   "name": "MUS_ROUTE3",
+   "label": "mus_route3",
+   "rs_name": "MUS_LOAD02",
+   "player": 0
+  },
+  {
+   "id": 294,
+   "name": "MUS_ROUTE11",
+   "label": "mus_route11",
+   "rs_name": "MUS_LOAD03",
+   "player": 0
+  },
+  {
+   "id": 295,
+   "name": "MUS_VICTORY_ROAD",
+   "label": "mus_victory_road",
+   "rs_name": "MUS_CHAMP_R",
+   "player": 0
+  },
+  {
+   "id": 296,
+   "name": "MUS_VS_GYM_LEADER",
+   "label": "mus_vs_gym_leader",
+   "rs_name": "MUS_VS_GYM",
+   "player": 0
+  },
+  {
+   "id": 297,
+   "name": "MUS_VS_TRAINER",
+   "label": "mus_vs_trainer",
+   "rs_name": "MUS_VS_TORE",
+   "player": 0
+  },
+  {
+   "id": 298,
+   "name": "MUS_VS_WILD",
+   "label": "mus_vs_wild",
+   "rs_name": "MUS_VS_YASEI",
+   "player": 0
+  },
+  {
+   "id": 299,
+   "name": "MUS_VS_CHAMPION",
+   "label": "mus_vs_champion",
+   "rs_name": "MUS_VS_LAST",
+   "player": 0
+  },
+  {
+   "id": 300,
+   "name": "MUS_PALLET",
+   "label": "mus_pallet",
+   "rs_name": "MUS_MASARA",
+   "player": 0
+  },
+  {
+   "id": 301,
+   "name": "MUS_OAK_LAB",
+   "label": "mus_oak_lab",
+   "rs_name": "MUS_KENKYU",
+   "player": 0
+  },
+  {
+   "id": 302,
+   "name": "MUS_OAK",
+   "label": "mus_oak",
+   "rs_name": "MUS_OHKIDO",
+   "player": 0
+  },
+  {
+   "id": 303,
+   "name": "MUS_POKE_CENTER",
+   "label": "mus_poke_center",
+   "rs_name": "MUS_POKECEN",
+   "player": 0
+  },
+  {
+   "id": 304,
+   "name": "MUS_SS_ANNE",
+   "label": "mus_ss_anne",
+   "rs_name": "MUS_SANTOAN",
+   "player": 0
+  },
+  {
+   "id": 305,
+   "name": "MUS_SURF",
+   "label": "mus_surf",
+   "rs_name": "MUS_NAMINORI",
+   "player": 0
+  },
+  {
+   "id": 306,
+   "name": "MUS_POKE_TOWER",
+   "label": "mus_poke_tower",
+   "rs_name": "MUS_P_TOWER",
+   "player": 0
+  },
+  {
+   "id": 307,
+   "name": "MUS_SILPH",
+   "label": "mus_silph",
+   "rs_name": "MUS_SHIRUHU",
+   "player": 0
+  },
+  {
+   "id": 308,
+   "name": "MUS_FUCHSIA",
+   "label": "mus_fuchsia",
+   "rs_name": "MUS_HANADA",
+   "player": 0
+  },
+  {
+   "id": 309,
+   "name": "MUS_CELADON",
+   "label": "mus_celadon",
+   "rs_name": "MUS_TAMAMUSI",
+   "player": 0
+  },
+  {
+   "id": 310,
+   "name": "MUS_VICTORY_TRAINER",
+   "label": "mus_victory_trainer",
+   "rs_name": "MUS_WIN_TRE",
+   "player": 0
+  },
+  {
+   "id": 311,
+   "name": "MUS_VICTORY_WILD",
+   "label": "mus_victory_wild",
+   "rs_name": "MUS_WIN_YASEI",
+   "player": 0
+  },
+  {
+   "id": 312,
+   "name": "MUS_VICTORY_GYM_LEADER",
+   "label": "mus_victory_gym_leader",
+   "rs_name": "MUS_WIN_GYM",
+   "player": 0
+  },
+  {
+   "id": 313,
+   "name": "MUS_VERMILLION",
+   "label": "mus_vermillion",
+   "rs_name": "MUS_KUCHIBA",
+   "player": 0
+  },
+  {
+   "id": 314,
+   "name": "MUS_PEWTER",
+   "label": "mus_pewter",
+   "rs_name": "MUS_NIBI",
+   "player": 0
+  },
+  {
+   "id": 315,
+   "name": "MUS_ENCOUNTER_RIVAL",
+   "label": "mus_encounter_rival",
+   "rs_name": "MUS_RIVAL1",
+   "player": 0
+  },
+  {
+   "id": 316,
+   "name": "MUS_RIVAL_EXIT",
+   "label": "mus_rival_exit",
+   "rs_name": "MUS_RIVAL2",
+   "player": 0
+  },
+  {
+   "id": 317,
+   "name": "MUS_DEX_RATING",
+   "label": "mus_dex_rating",
+   "rs_name": "MUS_FAN2",
+   "player": 2
+  },
+  {
+   "id": 318,
+   "name": "MUS_OBTAIN_KEY_ITEM",
+   "label": "mus_obtain_key_item",
+   "rs_name": "MUS_FAN5",
+   "player": 2
+  },
+  {
+   "id": 319,
+   "name": "MUS_CAUGHT_INTRO",
+   "label": "mus_caught_intro",
+   "rs_name": "MUS_FAN6",
+   "player": 2
+  },
+  {
+   "id": 320,
+   "name": "MUS_PHOTO",
+   "label": "mus_photo",
+   "rs_name": "MUS_ME_PHOTO",
+   "player": 2
+  },
+  {
+   "id": 321,
+   "name": "MUS_GAME_FREAK",
+   "label": "mus_game_freak",
+   "rs_name": "MUS_TITLEROG",
+   "player": 0
+  },
+  {
+   "id": 322,
+   "name": "MUS_CAUGHT",
+   "label": "mus_caught",
+   "rs_name": "MUS_GET_YASEI",
+   "player": 0
+  },
+  {
+   "id": 323,
+   "name": "MUS_NEW_GAME_INSTRUCT",
+   "label": "mus_new_game_instruct",
+   "rs_name": "MUS_SOUSA",
+   "player": 0
+  },
+  {
+   "id": 324,
+   "name": "MUS_NEW_GAME_INTRO",
+   "label": "mus_new_game_intro",
+   "rs_name": "MUS_SEKAIKAN",
+   "player": 0
+  },
+  {
+   "id": 325,
+   "name": "MUS_NEW_GAME_EXIT",
+   "label": "mus_new_game_exit",
+   "rs_name": "MUS_SEIBETU",
+   "player": 0
+  },
+  {
+   "id": 326,
+   "name": "MUS_POKE_JUMP",
+   "label": "mus_poke_jump",
+   "rs_name": "MUS_JUMP",
+   "player": 0
+  },
+  {
+   "id": 327,
+   "name": "MUS_UNION_ROOM",
+   "label": "mus_union_room",
+   "rs_name": "MUS_UNION",
+   "player": 0
+  },
+  {
+   "id": 328,
+   "name": "MUS_NET_CENTER",
+   "label": "mus_net_center",
+   "rs_name": "MUS_NETWORK",
+   "player": 0
+  },
+  {
+   "id": 329,
+   "name": "MUS_MYSTERY_GIFT",
+   "label": "mus_mystery_gift",
+   "rs_name": "MUS_OKURIMONO",
+   "player": 0
+  },
+  {
+   "id": 330,
+   "name": "MUS_BERRY_PICK",
+   "label": "mus_berry_pick",
+   "rs_name": "MUS_KINOMIKUI",
+   "player": 0
+  },
+  {
+   "id": 331,
+   "name": "MUS_SEVII_CAVE",
+   "label": "mus_sevii_cave",
+   "rs_name": "MUS_NANADUNGEON",
+   "player": 0
+  },
+  {
+   "id": 332,
+   "name": "MUS_TEACHY_TV_SHOW",
+   "label": "mus_teachy_tv_show",
+   "rs_name": "MUS_OSHIE_TV",
+   "player": 0
+  },
+  {
+   "id": 333,
+   "name": "MUS_SEVII_ROUTE",
+   "label": "mus_sevii_route",
+   "rs_name": "MUS_NANASHIMA",
+   "player": 0
+  },
+  {
+   "id": 334,
+   "name": "MUS_SEVII_DUNGEON",
+   "label": "mus_sevii_dungeon",
+   "rs_name": "MUS_NANAISEKI",
+   "player": 0
+  },
+  {
+   "id": 335,
+   "name": "MUS_SEVII_123",
+   "label": "mus_sevii_123",
+   "rs_name": "MUS_NANA123",
+   "player": 0
+  },
+  {
+   "id": 336,
+   "name": "MUS_SEVII_45",
+   "label": "mus_sevii_45",
+   "rs_name": "MUS_NANA45",
+   "player": 0
+  },
+  {
+   "id": 337,
+   "name": "MUS_SEVII_67",
+   "label": "mus_sevii_67",
+   "rs_name": "MUS_NANA67",
+   "player": 0
+  },
+  {
+   "id": 338,
+   "name": "MUS_POKE_FLUTE",
+   "label": "mus_poke_flute",
+   "rs_name": "MUS_POKEFUE",
+   "player": 2
+  },
+  {
+   "id": 339,
+   "name": "MUS_VS_DEOXYS",
+   "label": "mus_vs_deoxys",
+   "rs_name": "MUS_VS_DEO",
+   "player": 0
+  },
+  {
+   "id": 340,
+   "name": "MUS_VS_MEWTWO",
+   "label": "mus_vs_mewtwo",
+   "rs_name": "MUS_VS_MYU2",
+   "player": 0
+  },
+  {
+   "id": 341,
+   "name": "MUS_VS_LEGEND",
+   "label": "mus_vs_legend",
+   "rs_name": "MUS_VS_DEN",
+   "player": 0
+  },
+  {
+   "id": 342,
+   "name": "MUS_ENCOUNTER_GYM_LEADER",
+   "label": "mus_encounter_gym_leader",
+   "rs_name": "MUS_EXEYE",
+   "player": 0
+  },
+  {
+   "id": 343,
+   "name": "MUS_ENCOUNTER_DEOXYS",
+   "label": "mus_encounter_deoxys",
+   "rs_name": "MUS_DEOEYE",
+   "player": 0
+  },
+  {
+   "id": 344,
+   "name": "MUS_TRAINER_TOWER",
+   "label": "mus_trainer_tower",
+   "rs_name": "MUS_T_TOWER",
+   "player": 0
+  },
+  {
+   "id": 345,
+   "name": "MUS_SLOW_PALLET",
+   "label": "mus_slow_pallet",
+   "rs_name": "MUS_SLOWMASARA",
+   "player": 0
+  },
+  {
+   "id": 346,
+   "name": "MUS_TEACHY_TV_MENU",
+   "label": "mus_teachy_tv_menu",
+   "rs_name": "MUS_TVNOIZE",
+   "player": 0
+  }
+ ]
+}

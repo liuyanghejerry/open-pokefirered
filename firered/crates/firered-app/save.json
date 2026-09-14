@@ -71,7 +71,8 @@
         0,
         0
       ],
-      "nature": 0
+      "nature": 0,
+      "mail": null
     }
   ],
   "bag": {
@@ -98,6 +99,7 @@
   "picked_items": [],
   "money": 3000,
   "player_name": "RED",
+  "player_female": false,
   "rival_name": "BLUE",
   "trainer_id": 3932295394,
   "got_bike": false,

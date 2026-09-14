@@ -592,18 +592,29 @@ impl PcMenu {
         self.frame = self.frame.wrapping_add(1);
         match self.page {
             0 => {
+                // The PC's own menus are `Menu_ProcessInput`-style rows with
+                // their own SE (src/player_pc.c:288-316: the item-storage
+                // submenu — SE_SELECT on a real move, on A and on B).
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < 4 {
                     self.cursor += 1;
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::B) {
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
                     return false;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     match self.cursor {
-                        0 => self.page = 1,
+                        // The storage system's own turn-on cue
+                        // (`Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615).
+                        0 => {
+                            self.page = 1;
+                            game.sfx.play(firered_data::sfx::SE_PC_LOGIN);
+                        }
                         1 => self.page = 2,
                         2 => {
                             game.heal_party();
@@ -715,6 +726,9 @@ impl PcMenu {
                     }
                 }
                 if input.is_just_pressed(GbButton::B) {
+                    // Leaving the storage screen: SE_PC_OFF
+                    // (pokemon_storage_system_tasks.c:1965).
+                    game.sfx.play(firered_data::sfx::SE_PC_OFF);
                     self.page = 0;
                     self.cursor = 0;
                 }
@@ -2160,18 +2174,28 @@ impl ElevatorMenu {
 
     /// Returns the chosen destination (map, pad x, pad y); empty-string map =
     /// cancel; None = still open.
-    fn update(&mut self, input: &InputState) -> Option<(String, i32, i32)> {
+    fn update(
+        &mut self,
+        input: &InputState,
+        sfx: &mut crate::sfx::SfxBus,
+    ) -> Option<(String, i32, i32)> {
         let n = self.floors.len();
+        // The floor list is one of the ROM's `Menu_ProcessInput` lists: a real
+        // move, A and B all play SE_SELECT (src/menu.c:343-372).
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
+            sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < n {
             self.cursor += 1;
+            sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::B) {
+            sfx.play(firered_data::sfx::SE_SELECT);
             return Some((String::new(), 0, 0)); // cancel
         }
         if input.is_just_pressed(GbButton::A) {
+            sfx.play(firered_data::sfx::SE_SELECT);
             let (_, dest, px, py) = self.floors[self.cursor].clone();
             return Some((dest, px, py));
         }
@@ -2380,6 +2404,9 @@ impl ShopMenu {
                         game.bag.add(&p.item, p.qty);
                         self.message = "Here you are!\nThank you!".into();
                     }
+                    // `BuyMenuSubtractMoney` / `Task_FinalizeSaleToShop`
+                    // (src/shop.c:999, src/item_menu.c:1931).
+                    game.sfx.play(firered_data::sfx::SE_SHOP);
                     // The receipt sits until A/B takes the clerk back to the
                     // list (`Task_ReturnToItemListAfterItemPurchase`).
                     self.await_ack = true;
@@ -3198,6 +3225,9 @@ impl PouchMenu {
         let handled: Option<bool> = match self.stage {
             PouchStage::List => None,
             PouchStage::Menu { row } => {
+                let moved = input.is_just_pressed(GbButton::Up) && row > 0
+                    || input.is_just_pressed(GbButton::Down)
+                        && row + 1 < crate::berry_pouch::MENU_ROWS.len();
                 let row = if input.is_just_pressed(GbButton::Up) && row > 0 {
                     row - 1
                 } else if input.is_just_pressed(GbButton::Down)
@@ -3207,6 +3237,10 @@ impl PouchMenu {
                 } else {
                     row
                 };
+                if moved {
+                    // `Menu_ProcessInputNoWrapAround`'s SE on a real move.
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
+                }
                 self.stage = PouchStage::Menu { row };
                 if input.is_just_pressed(GbButton::B) {
                     // `Menu_ProcessInputNoWrapAround`'s -1: the EXIT row's own
@@ -3214,6 +3248,7 @@ impl PouchMenu {
                     self.stage = PouchStage::List;
                     Some(true)
                 } else if input.is_just_pressed(GbButton::A) {
+                    game.sfx.play(firered_data::sfx::SE_SELECT);
                     Some(self.menu_action(row, &rows, game))
                 } else {
                     Some(true)
@@ -3292,21 +3327,27 @@ impl PouchMenu {
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
             self.wobble = 0; // BerryPouchMoveCursorFunc's own wobble restart
+            game.sfx.play(firered_data::sfx::SE_BAG_CURSOR);
         }
         if input.is_just_pressed(GbButton::Down) && self.cursor < close {
             self.cursor += 1;
             self.wobble = 0;
+            game.sfx.play(firered_data::sfx::SE_BAG_CURSOR);
         }
         if input.is_just_pressed(GbButton::B) {
+            // Task_BerryPouchMain's LIST_CANCEL (-2): "the pouch is put away".
+            game.sfx.play(firered_data::sfx::SE_SELECT);
             return false;
         }
         if input.is_just_pressed(GbButton::A) {
             if self.cursor == close {
                 // The CLOSE row (`Task_BerryPouch_Exit`).
+                game.sfx.play(firered_data::sfx::SE_SELECT);
                 return false;
             }
             // A on a berry opens the A menu (`Task_BerryPouchMain`'s default
             // branch → the context menu task).
+            game.sfx.play(firered_data::sfx::SE_SELECT);
             self.stage = PouchStage::Menu { row: 0 };
         }
         true
@@ -3752,14 +3793,19 @@ impl CoinCounter {
     }
 
     fn choose_input(&mut self, input: &InputState, game: &mut FireRedGame) {
+        // The coin exchange's rows are a `Menu_ProcessInput` list
+        // (src/menu.c:343-372: SE_SELECT on a real move, on A and on B).
         if input.is_just_pressed(GbButton::Up) {
             self.menu.up();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::Down) {
             self.menu.down();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
         }
         let mut pick = None;
         if input.is_just_pressed(GbButton::A) {
+            game.sfx.play(firered_data::sfx::SE_SELECT);
             pick = Some(self.menu.cursor);
         }
         // B is the script's CANCEL (VAR_RESULT 127) and ends the visit the way
@@ -4343,6 +4389,9 @@ pub struct FireRedGame {
     pub battle: Option<Battle>,
     /// Open start menu (Enter/Start toggles).
     pub menu: Option<crate::battle::StartMenu>,
+    /// Sound-effect bus: every `PlaySE(SE_*)` the screens make (M510). No
+    /// audio backend yet — the events are logged (debug server `sfx` key).
+    pub sfx: crate::sfx::SfxBus,
     /// Open mart shop (A on a clerk), if any.
     pub shop: Option<ShopMenu>,
     /// Type chart for battles (loaded once).
@@ -4544,6 +4593,7 @@ impl FireRedGame {
             story_battle: None,
             battle: None,
             menu: None,
+            sfx: crate::sfx::SfxBus::new(),
             shop: None,
             chart: firered_data::TypeChart::load(),
             dex_entries: firered_data::DexEntries::load(),
@@ -4829,6 +4879,10 @@ impl FireRedGame {
         use serde_json::json;
         let mut v = self.debug_state();
         let obj = v.as_object_mut().expect("debug_state is an object");
+        // Every PlaySE since boot: `[{frame, id, name}, …]`, newest last
+        // (M510). The window is capped, so `sfx_total` is what counts them all.
+        obj.insert("sfx".into(), self.sfx.json());
+        obj.insert("sfx_total".into(), json!(self.sfx.total()));
         if let Some(d) = &self.dialogue {
             let full: Vec<String> = d
                 .pages
@@ -9960,6 +10014,8 @@ impl FireRedGame {
             return;
         }
         if let Some(dest) = self.resolve_warp_dest(warp) {
+            // DoWarp's own SE (src/field_fadetransition.c:541).
+            self.sfx.play(firered_data::sfx::SE_EXIT);
             self.warp_anim = Some(WarpAnim {
                 kind: WarpKind::Fade,
                 stage: 0,
@@ -10399,6 +10455,9 @@ impl FireRedGame {
                         Some((dx, dy)) => WarpKind::Stairs { dx, dy },
                         None => WarpKind::Fade,
                     };
+                    // Task_StairWarp / DoWarp both announce the ride with
+                    // SE_EXIT (src/field_fadetransition.c:812, 541).
+                    self.sfx.play(firered_data::sfx::SE_EXIT);
                     self.warp_anim = Some(WarpAnim {
                         kind,
                         stage: 0,
@@ -10612,6 +10671,11 @@ impl FireRedGame {
                     // Doors play the enter cutscene (Task_DoorWarp): door
                     // opens, player walks in, door closes, fade out/in.
                     if let Some(dest) = self.resolve_warp_dest(&warp) {
+                        // `PlaySE(GetDoorSoundEffect(x, y))` — SE_DOOR for the
+                        // animated doors, SE_SLIDING_DOOR for the sliding ones
+                        // (src/field_fadetransition.c:750, src/field_door.c:510);
+                        // the port only has the swing door's cutscene.
+                        self.sfx.play(firered_data::sfx::SE_DOOR);
                         self.warp_anim = Some(WarpAnim {
                             kind: WarpKind::Door,
                             stage: 0,
@@ -23974,6 +24038,125 @@ mod tests {
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.actor.tile().1, y_before + 1);
     }
+
+    // ── sound events (M510) ────────────────────────────────────────────
+
+    /// One bare frame with `b` freshly pressed, no pumps: the sound tests
+    /// assert on that frame's own events, so nothing may advance the clock
+    /// behind them. Returns the frame the bus stamped.
+    fn tap_frame(g: &mut FireRedGame, b: GbButton) -> u32 {
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(b);
+        g.update(&input);
+        g.sfx.frame()
+    }
+
+    #[test]
+    fn start_menu_cursor_move_fires_se_select() {
+        // `StartCB_HandleInput` (src/start_menu.c:410-432): the cursor move
+        // plays SE_SELECT, and the A press that opens a page does too.
+        let mut g = game_on("PalletTown", 8, 9);
+        tap_frame(&mut g, GbButton::Start);
+        pump_menu(&mut g); // DoDrawStartMenu's progressive draw locks input
+        assert!(g.menu.is_some(), "START opens the start menu");
+
+        let f = tap_frame(&mut g, GbButton::Down);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"]);
+        assert_eq!(g.menu.as_ref().unwrap().cursor, 1, "cursor moved");
+
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"], "the A press too");
+    }
+
+    #[test]
+    fn bag_list_and_pocket_fire_their_own_se() {
+        // The bag's list has its own cue: `BagListMenuMoveCursorFunc` plays
+        // SE_BAG_CURSOR (src/item_menu.c:678-683) while the L/R pocket flip
+        // plays SE_BAG_POCKET (src/item_menu.c:1130-1143); A opens the item's
+        // context menu with SE_SELECT (src/item_menu.c:1082-1086).
+        let mut g = game_on("Route1", 12, 6);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A); // the bag page (ITEMS is its first tab)
+        assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
+        g.sfx.clear();
+
+        let f = tap_frame(&mut g, GbButton::Down);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_BAG_CURSOR"]);
+        assert_eq!(g.menu.as_ref().unwrap().cursor, 1, "cursor moved");
+
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"], "the context menu");
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
+
+        let f = tap_frame(&mut g, GbButton::B);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"], "the menu's B");
+        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
+
+        let f = tap_frame(&mut g, GbButton::Right);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_BAG_POCKET"]);
+        assert_eq!(g.menu.as_ref().unwrap().bag_pocket, 1, "next pocket");
+    }
+
+    #[test]
+    fn dialogue_page_turn_fires_se_select() {
+        // `TextPrinterWaitWithDownArrow` / `TextPrinterWait` (src/text.c:551-585):
+        // finishing a page and closing the box both play SE_SELECT.
+        let mut g = game_on("PalletTown", 8, 9);
+        g.dialogue = Some(Dialogue::new("Hello there!\\nThis is a page.\\pSecond page."));
+        // The first press finishes the page's typewriter…
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"]);
+        assert_eq!(g.dialogue.as_ref().unwrap().page, 0);
+        assert!(g.dialogue.as_ref().unwrap().finished_page(), "page finished");
+        // …and the second turns it.
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"]);
+        assert_eq!(g.dialogue.as_ref().unwrap().page, 1, "second page");
+    }
+
+    #[test]
+    fn door_and_stair_warps_fire_their_own_se() {
+        // A door plays `PlaySE(GetDoorSoundEffect(x, y))` — SE_DOOR for the
+        // swing doors (src/field_fadetransition.c:750, src/field_door.c:510);
+        // the stair/arrow warps play SE_EXIT (src/field_fadetransition.c:812,
+        // 541).
+        let mut g = game_on("PalletTown", 6, 8);
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        while g.warp_anim.is_none() && g.sfx.frame() < 40 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        let f = g.sfx.frame();
+        assert!(g.warp_anim.is_some(), "the door cutscene started");
+        assert_eq!(g.sfx.names_on(f), vec!["SE_DOOR"], "door cue");
+    }
+
+    #[test]
+    fn the_debug_server_state_carries_the_sfx_log() {
+        // The debug server's `sfx` key is the recent events themselves
+        // (`[{frame, id, name}, …]`), with `sfx_total` counting them all.
+        let mut g = game_on("PalletTown", 8, 9);
+        let f = tap_frame(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        tap_frame(&mut g, GbButton::Down);
+
+        let v = g.debug_server_state();
+        assert_eq!(v["sfx_total"].as_u64().unwrap(), 1);
+        let recent = v["sfx"].as_array().expect("sfx is the event list");
+        assert_eq!(recent.len(), 1);
+        let last = &recent[0];
+        assert_eq!(last["id"], 5, "SE_SELECT");
+        assert_eq!(last["name"], "SE_SELECT");
+        assert!(
+            last["frame"].as_u64().unwrap() > f as u64,
+            "the cursor move is a later frame than the menu's opening"
+        );
+    }
 }
 
 impl GameLoop for FireRedGame {
@@ -23983,6 +24166,9 @@ impl GameLoop for FireRedGame {
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
+        // Sound events are stamped with this frame — the same clock the debug
+        // protocol's traces number their records with (M510).
+        self.sfx.frame_tick();
 
         // Tower run clock: every frame of play advances the timer.
         if let Some(tw) = &mut self.tower {
@@ -24531,7 +24717,7 @@ impl GameLoop for FireRedGame {
         // Elevator floor-select takes input while open.
         if self.elevator_menu.is_some() {
             let mut em = self.elevator_menu.take().unwrap();
-            let picked = em.update(input);
+            let picked = em.update(input, &mut self.sfx);
             match picked {
                 Some((dest, _, _)) if dest.is_empty() => {
                     // B: close
@@ -24567,12 +24753,15 @@ impl GameLoop for FireRedGame {
                     &party_refs,
                     self.registered_item.as_deref(),
                     self.got_bike,
+                    &mut self.sfx,
                 );
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.
                 self.text_speed = menu.text_speed;
                 self.battle_anim = menu.battle_anim;
                 if !keep {
+                    // `CloseStartMenu` (src/start_menu.c:1003-1006).
+                    self.sfx.play(firered_data::sfx::SE_SELECT);
                     let action = menu.pending.take();
                     self.menu = None;
                     if let Some(a) = action {
@@ -24580,9 +24769,18 @@ impl GameLoop for FireRedGame {
                             crate::battle::MenuAction::Save => {
                                 let path = std::path::Path::new("save.json");
                                 let r = self.save_to_file(path);
+                                let saved = r.is_ok();
                                 self.notice = Some(match r {
                                     Ok(()) => "Saved!".into(),
                                     Err(e) => format!("Save failed: {}", e),
+                                });
+                                // `SaveDialogCB_WaitPrintSuccessAndPlaySE`
+                                // (src/start_menu.c:817-822) on success, the
+                                // error dialog's SE_BOO otherwise.
+                                self.sfx.play(if saved {
+                                    firered_data::sfx::SE_SAVE
+                                } else {
+                                    firered_data::sfx::SE_BOO
                                 });
                             }
                             crate::battle::MenuAction::Load => {
@@ -25015,24 +25213,35 @@ impl GameLoop for FireRedGame {
                 .is_some_and(|d| d.awaiting_choice());
             if choosing {
                 let mut picked: Option<Option<usize>> = None;
+                let mut moved = false;
                 if let Some(d) = self.dialogue.as_mut() {
                     let row = d.choice.as_ref().map(|c| c.len()).unwrap_or(2).max(1);
                     if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Left) {
                         d.cursor = (d.cursor + row - 1) % row;
+                        moved = row > 1;
                     } else if input.is_just_pressed(GbButton::Down)
                         || input.is_just_pressed(GbButton::Right)
                     {
                         d.cursor = (d.cursor + 1) % row;
+                        moved = row > 1;
                     } else if input.is_just_pressed(GbButton::A) {
                         picked = Some(Some(d.cursor));
                     } else if input.is_just_pressed(GbButton::B) {
                         picked = Some(None);
                     }
                 }
+                if moved {
+                    // `Menu_ProcessInputNoWrapAround`: SE_SELECT on a move.
+                    self.sfx.play(firered_data::sfx::SE_SELECT);
+                }
                 if let Some(pick) = picked {
                     self.resolve_choice(pick);
                 }
             } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                // `TextPrinterWaitWithDownArrow` / `TextPrinterWait`: the page
+                // turn (and the box's own close) is a SE_SELECT (src/text.c:563,
+                // 581).
+                self.sfx.play(firered_data::sfx::SE_SELECT);
                 let mut keep = false;
                 if let Some(d) = self.dialogue.as_mut() {
                     keep = d.advance();
@@ -26553,6 +26762,9 @@ impl GameLoop for FireRedGame {
             // Pokémon Center PC desk (right wall, tiles (12,7)): the storage
             // terminal (FRLG). Bulks access for every _PokemonCenter_1F map.
             if self.map.name().ends_with("_PokemonCenter_1F") && (fx, fy) == (12, 7) {
+                // The storage terminal's screen effect + cue
+                // (`Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615).
+                self.sfx.play(firered_data::sfx::SE_PC_LOGIN);
                 self.pc_menu = Some(PcMenu::new());
                 return;
             }
