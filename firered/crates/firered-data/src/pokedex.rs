@@ -396,6 +396,33 @@ pub struct Mon {
     /// at build time; old saves load as HARDY.
     #[serde(default)]
     pub nature: u8,
+    /// MAIL (decomp MON_DATA_MAIL + `gSaveBlock1Ptr->mail[id]`): the nine
+    /// easy-chat words the mail's message spells out, in slot order. None =
+    /// the mon holds no mail (MON_DATA_MAIL 0xFF). The stationery itself is
+    /// the mon's held item (`ItemIsMail`). Old saves load as None.
+    #[serde(default)]
+    pub mail: Option<MonMail>,
+}
+
+/// One written MAIL (decomp `struct Mail`'s `words[]`): the nine easy-chat
+/// words, as the strings the read screen prints. A freshly given mail starts
+/// empty — the port has no EASY CHAT writer yet (`DoEasyChatScreen`), so
+/// `words` stays empty until something writes it (docs/regression-m506).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct MonMail {
+    pub words: Vec<String>,
+}
+
+impl MonMail {
+    /// `MAIL_WORDS_COUNT` (include/mail.h:4): nine words, two to a line and
+    /// one on the last (`sLayout_5x2`).
+    pub const WORDS: usize = 9;
+
+    pub fn new(words: Vec<String>) -> Self {
+        let mut words = words;
+        words.truncate(Self::WORDS);
+        Self { words }
+    }
 }
 
 impl Mon {
@@ -515,6 +542,7 @@ impl Mon {
             beauty: 0,
             evs: [0; 6],
             nature,
+            mail: None,
         }
     }
 

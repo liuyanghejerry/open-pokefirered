@@ -2963,6 +2963,125 @@ fn draw_coins_box(fb: &mut FrameBuffer, y: i32, coins: u32) {
     crate::battle::draw_text_small(fb, 71 - width, y + 12, &amount, ink, ink);
 }
 
+/// The MAIL view's own state (`ReadMail`, src/mail.c): the stationery, what
+/// it shows and the fade it opens and closes with.
+pub(crate) struct MailView {
+    /// The stationery item the mail is written on (`ItemIsMail`).
+    pub(crate) item: String,
+    /// `messageExists`: the BAG's own read passes false — the stationery
+    /// alone — while the party page's READ passes true.
+    pub(crate) message: bool,
+    /// The mail's easy-chat words (`gSaveBlock1Ptr->mail[id].words`).
+    pub(crate) words: Vec<String>,
+    /// The sender the "From" line names (`mail->playerName`).
+    author: String,
+    /// The holder whose icon a BEAD / DREAM mail prints.
+    holder: Option<String>,
+    female: bool,
+    stage: MailStage,
+    /// Where A/B hands the screen back to.
+    back: MailBack,
+}
+
+/// The screen's own flow (`ShowMailCB_*`, src/mail.c:701): it fades in, waits
+/// for a press and fades out into its saved callback.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MailStage {
+    FadeIn(u8),
+    Shown,
+    FadeOut(u8),
+}
+
+/// `ReadMail`'s `savedCallback`: the BAG's own read returns to the bag page
+/// (`CB2_BagMenuFromStartMenu`), the party page's READ to the party page
+/// (`CB2_ReturnToPartyMenuFromReadingMail`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MailBack {
+    Bag,
+    Party,
+}
+
+impl MailView {
+    /// `ReadMail`'s own setup: the bag's read of a loose mail (no message —
+    /// `CB2_CheckMail` passes FALSE, src/item_use.c:250) and the party page's
+    /// READ of a written one.
+    fn new(
+        item: &str,
+        message: bool,
+        words: Vec<String>,
+        author: &str,
+        holder: Option<&str>,
+        female: bool,
+        back: MailBack,
+    ) -> Self {
+        Self {
+            item: item.to_string(),
+            message,
+            words,
+            author: author.to_string(),
+            holder: holder.map(|h| h.to_string()),
+            female,
+            stage: MailStage::FadeIn(16),
+            back,
+        }
+    }
+
+    /// The palette fade's own level (16 = black, 0 = fully shown).
+    fn fade(&self) -> u8 {
+        match self.stage {
+            MailStage::FadeIn(f) | MailStage::FadeOut(f) => f,
+            MailStage::Shown => 0,
+        }
+    }
+
+    /// One frame: the ROM's `ShowMailCB_WaitFadeIn` steps the fade down 16
+    /// frames, `ShowMailCB_WaitButton` takes A or B and fades back out over
+    /// 16 (`BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`).
+    /// Returns false when the screen is done and the caller takes over.
+    fn update(&mut self, input: &InputState) -> bool {
+        match self.stage {
+            MailStage::FadeIn(f) => {
+                self.stage = if f <= 1 { MailStage::Shown } else { MailStage::FadeIn(f - 1) };
+                true
+            }
+            MailStage::Shown => {
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    self.stage = MailStage::FadeOut(16);
+                }
+                true
+            }
+            MailStage::FadeOut(f) => {
+                if f <= 1 {
+                    return false;
+                }
+                self.stage = MailStage::FadeOut(f - 1);
+                true
+            }
+        }
+    }
+
+    /// The stage's own name (the tests read it).
+    #[cfg(test)]
+    fn stage_name(&self) -> &'static str {
+        match self.stage {
+            MailStage::FadeIn(_) => "fade-in",
+            MailStage::Shown => "shown",
+            MailStage::FadeOut(_) => "fade-out",
+        }
+    }
+
+    fn screen(&self) -> crate::mail_view::MailScreen<'_> {
+        crate::mail_view::MailScreen {
+            item: &self.item,
+            message: self.message,
+            words: &self.words,
+            author: &self.author,
+            holder: self.holder.as_deref(),
+            female: self.female,
+        }
+    }
+}
+
 /// The BERRY POUCH screen's state (`InitBerryPouch`): the list's cursor, the
 /// arrows' own sine clock and which of the screen's flows is up.
 pub(crate) struct PouchMenu {
@@ -4098,6 +4217,8 @@ pub struct FireRedGame {
     pub coin_counter: Option<CoinCounter>,
     /// The BERRY POUCH screen, if it is up (`InitBerryPouch`).
     pub pouch: Option<PouchMenu>,
+    /// The MAIL read view, if it is up (`ReadMail`).
+    pub mail_view: Option<MailView>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
@@ -4113,6 +4234,10 @@ pub struct FireRedGame {
     pub elevator_menu: Option<ElevatorMenu>,
     /// Player name (empty until the Oak naming screen finishes).
     pub player_name: String,
+    /// `gSaveBlock2Ptr->playerGender`: false = male, the only value the port's
+    /// own intro can produce so far (no gender question is built yet); the
+    /// MAIL screen's `sGenderPals` and the summary's colours read it.
+    pub player_female: bool,
     /// Rival name (empty until the rival naming screen finishes).
     pub rival_name: String,
     /// Item-triggered evolution cutscene in progress (decomp
@@ -4363,6 +4488,7 @@ impl FireRedGame {
             prize_menu: None,
             coin_counter: None,
             pouch: None,
+            mail_view: None,
             credits: None,
             double_battle: None,
             tower: None,
@@ -4370,6 +4496,7 @@ impl FireRedGame {
             diploma: None,
             elevator_menu: None,
             player_name: String::new(),
+            player_female: false,
             rival_name: String::new(),
             got_bike: false,
             bike_riding: false,
@@ -4485,6 +4612,8 @@ impl FireRedGame {
             "pc"
         } else if self.elevator_menu.is_some() {
             "elevator"
+        } else if self.mail_view.is_some() {
+            "mail"
         } else if self.pouch.is_some() {
             "pouch"
         } else if self.shop.is_some() {
@@ -4705,6 +4834,27 @@ impl FireRedGame {
             obj.insert(
                 "pouch".into(),
                 json!({ "cursor": pouch.cursor, "rows": PouchMenu::rows(&self.bag, &self.items).len() }),
+            );
+        }
+        if let Some(view) = &self.mail_view {
+            obj.insert(
+                "mail".into(),
+                json!({
+                    "item": view.item,
+                    "message": view.message,
+                    "words": view.words,
+                    "author": view.author,
+                    "stage": match view.stage {
+                        MailStage::FadeIn(_) => "fade-in",
+                        MailStage::Shown => "shown",
+                        MailStage::FadeOut(_) => "fade-out",
+                    },
+                    "fade": view.fade(),
+                    "back": match view.back {
+                        MailBack::Bag => "bag",
+                        MailBack::Party => "party",
+                    },
+                }),
             );
         }
         if let Some(cc) = &self.coin_counter {
@@ -5030,6 +5180,7 @@ impl FireRedGame {
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
             boulder_moves: self.boulder_moves.clone(),
             player_name: self.player_name.clone(),
+            player_female: self.player_female,
             rival_name: self.rival_name.clone(),
             got_bike: self.got_bike,
             pc_mons: Vec::new(),
@@ -5069,6 +5220,7 @@ impl FireRedGame {
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
         self.boulder_moves = s.boulder_moves.clone();
         self.player_name = s.player_name.clone();
+        self.player_female = s.player_female;
         self.rival_name = s.rival_name.clone();
         self.got_bike = s.got_bike;
         self.bike_riding = false;
@@ -5400,15 +5552,87 @@ impl FireRedGame {
         self.use_bag_item_on_mon(&name, mon)
     }
 
-    /// Take a member's held item back into the bag (party menu ITEM → take).
+    /// Take a member's held item back into the bag (party menu ITEM → take;
+    /// for a member holding mail, the party page's MAIL → TAKE).
     fn take_held_item(&mut self, mon: usize) -> String {
+        let mail = self
+            .party
+            .get(mon)
+            .is_some_and(|m| m.mail.is_some());
         match self.party.get_mut(mon).and_then(|m| m.held_item.take()) {
             Some(held) => {
                 self.bag.add(&held, 1);
-                format!("Took the {}!", held)
+                if mail {
+                    // `TakeMailFromMon` (src/mail_data.c:123) clears the mail
+                    // slot, so the message goes with the stationery — the
+                    // "…the message will be lost" the take asks about.
+                    if let Some(m) = self.party.get_mut(mon) {
+                        m.mail = None;
+                    }
+                    "MAIL was taken from the\nPOKéMON.".into()
+                } else {
+                    format!("Took the {}!", held)
+                }
             }
             None => "Nothing to take!".into(),
         }
+    }
+
+    /// `ReadMail` (src/mail.c:440): open the MAIL view on `item`. `message`
+    /// is the caller's own `messageExists` — the bag's read passes false, the
+    /// party page's READ true — and `holder` the member whose icon a BEAD or
+    /// DREAM mail prints.
+    fn open_mail_read(
+        &mut self,
+        item: &str,
+        message: bool,
+        words: Vec<String>,
+        holder: Option<&str>,
+        back: MailBack,
+    ) {
+        let author = self.player_name.clone();
+        // The page that opened the screen stays behind it: the ROM hands the
+        // close back to `CB2_BagMenuFromStartMenu` / `CB2_ReturnToPartyMenu
+        // FromReadingMail`, and the latter re-opens the party menu on its mail
+        // window (`DisplaySelectionWindow(SELECTWINDOW_MAIL)`).
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
+        if let Some(menu) = self.menu.as_mut() {
+            menu.state = match back {
+                MailBack::Bag => crate::battle::MenuState::Bag,
+                MailBack::Party => crate::battle::MenuState::MailMenu { row: 0 },
+            };
+        }
+        self.mail_view = Some(MailView::new(
+            item,
+            message,
+            words,
+            &author,
+            holder,
+            self.player_female,
+            back,
+        ));
+    }
+
+    /// The party page's MAIL → READ (`CursorCB_Read` → `CB2_ReadHeldMail`):
+    /// the mon's own mail, message and all.
+    fn read_held_mail(&mut self, mon: usize) {
+        let Some(member) = self.party.get(mon) else {
+            return;
+        };
+        let Some(item) = member.held_item.clone() else {
+            return;
+        };
+        if firered_data::mail::index_of(&item).is_none() {
+            return;
+        }
+        let words = member.mail.clone().unwrap_or_default().words;
+        let holder = member.species.clone();
+        self.open_mail_read(&item, true, words, Some(&holder), MailBack::Party);
     }
 
     /// Give a bag item to a member (swap out any held one back to the bag).
@@ -5436,6 +5660,15 @@ impl FireRedGame {
             }
             None => String::new(),
         };
+        if firered_data::mail::index_of(&name).is_some() {
+            // `CB2_WriteMailToGiveMonFromBag` (src/party_menu.c:5516): the mail
+            // item goes on the member and a mail slot is allocated for the
+            // message — the EASY CHAT entry screen then writes it
+            // (`DoEasyChatScreen`), which the port has not built, so the slot
+            // starts empty (the message area stays blank until something
+            // writes `words`, docs/regression-m506).
+            target.mail = Some(firered_data::pokedex::MonMail::default());
+        }
         format!("The {who} is now holding {name}!{swap_note}")
     }
 
@@ -5464,31 +5697,15 @@ impl FireRedGame {
             t.hp = (t.hp + heal).min(t.max_hp);
             return format!("{} regained health!", t.species);
         }
-        // MAIL items (ItemUseOutOfBattle_ReadMailText): reading shows the
-        // stationery; the mon-targeted flow attaches it to the chosen mon
-        // (decomp MON_DATA_MAIL) — taking it back returns the stationery.
-        let is_mail = name.ends_with("_MAIL");
-        if is_mail {
-            if mon >= self.party.len() {
-                // Plain read (no target chosen): show the stationery intro.
-                return format!(
-                    "It's a letter for a POKéMON to hold.\n{}: \"Dear ...,\"",
-                    name.replace('_', " ")
-                );
-            }
-            if !self.bag.take(&name) {
-                return String::new();
-            }
-            let target = &mut self.party[mon];
-            let swapped = target.held_item.replace(name.clone());
-            if let Some(old) = swapped {
-                if old.ends_with("_MAIL") {
-                    // The old mail is discarded on swap (decomp mail rules).
-                } else {
-                    self.bag.add(&old, 1);
-                }
-            }
-            return format!("{} now holds the {}!", target.species, name);
+        // MAIL items (`FieldUseFunc_Mail`, src/item_use.c:239 → `CB2_CheckMail`
+        // → `ReadMail(&mail, CB2_BagMenuFromStartMenu, FALSE)`): the bag's own
+        // read shows the stationery alone — `mail.itemId` is all `CB2_CheckMail`
+        // fills in, so no message and no holder's icon — and hands the screen
+        // back to the bag. Handing the mail to a member is the bag's GIVE
+        // (`CB2_WriteMailToGiveMonFromBag`), which the give paths run.
+        if firered_data::mail::index_of(&name).is_some() {
+            self.open_mail_read(&name, false, Vec::new(), None, MailBack::Bag);
+            return String::new();
         }
         // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
         // encounter roll on the current tile (land or water).
@@ -14857,6 +15074,7 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            player_female: false,
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
             escape_warp: None,
@@ -22915,30 +23133,189 @@ mod tests {
         assert!(g.bag.count("TEACHY_TV") == 1, "no second copy");
     }
 
-    /// MAIL: reading shows the stationery; targeted use attaches it to a
-    /// mon as its held item; taking it back returns the stationery.
+    /// A mail's own words, seeded the way the EASY CHAT writer would.
+    fn mail_words(list: &[&str]) -> firered_data::pokedex::MonMail {
+        firered_data::pokedex::MonMail::new(list.iter().map(|w| w.to_string()).collect())
+    }
+
+    /// A 240x160 frame for the drawing assertions below.
+    fn fb240() -> FrameBuffer {
+        FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        )
+    }
+
+    /// One pixel of a test frame.
+    fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {
+        let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+        [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+    }
+
+    /// One frame of the MAIL view's own flow (`ShowMailCB_*`): the fade steps
+    /// itself, and A or B takes the screen once it is up.
+    fn mail_frames(g: &mut FireRedGame, frames: u32) {
+        let mut input = InputState::new();
+        input.begin_frame();
+        for _ in 0..frames {
+            g.update(&input);
+        }
+    }
+
+    /// M506 — the MAIL read view, the BAG's own path (`FieldUseFunc_Mail` →
+    /// `CB2_CheckMail` → `ReadMail(&mail, CB2_BagMenuFromStartMenu, FALSE)`):
+    /// START → BAG → the mail's CHECK opens the stationery (no message, no
+    /// holder's icon — `CB2_CheckMail` fills in nothing but the item), the
+    /// fade runs and A hands the bag page back.
     #[test]
-    fn mail_reads_and_attaches() {
-        let mut g = game_on("Route1", 10, 6);
+    fn mail_read_screen_opens_from_the_bag_and_closes() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
         g.bag.add("ORANGE_MAIL", 1);
-        // Plain read (mon out of range → the no-target read path).
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "ORANGE_MAIL").unwrap();
-        let msg = g.use_bag_item_on(idx, 99);
-        assert!(msg.contains("letter"), "{msg}");
-        // Targeted attach: the mon holds the mail (decomp MON_DATA_MAIL).
-        let idx = g.bag.slots.iter().position(|(n, _)| n == "ORANGE_MAIL").unwrap();
-        let msg = g.use_bag_item_on(idx, 0);
-        assert!(msg.contains("holds the ORANGE_MAIL"), "{msg}");
-        assert_eq!(
-            g.party[0].held_item.as_deref(),
-            Some("ORANGE_MAIL"),
-            "mail attached as held item"
-        );
-        // Taking it back via the party ITEM action returns the stationery.
-        let msg = g.take_held_item(0);
-        assert!(msg.contains("Took the ORANGE_MAIL"), "{msg}");
-        assert!(g.bag.count("ORANGE_MAIL") == 1, "mail returned to the bag");
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A); // the bag page
+        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
+        press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
+        assert_eq!(g.menu.as_ref().unwrap().bag_menu.as_ref().unwrap().rows_name(), "CHECK");
+        press(&mut g, GbButton::A); // CHECK
+        let view = g.mail_view.as_ref().expect("the mail view is up");
+        assert_eq!(view.item, "ORANGE_MAIL");
+        assert!(!view.message, "the bag's read carries no message");
+        assert!(view.words.is_empty());
+        assert_eq!(view.author, "RED");
+        assert!(view.holder.is_none());
+        // The ROM opens with a 16-frame fade and then waits for a press.
+        assert!(view.fade() > 0, "the screen opens black");
+        mail_frames(&mut g, 16);
+        let view = g.mail_view.as_ref().unwrap();
+        assert_eq!(view.fade(), 0);
+        assert_eq!(view.stage_name(), "shown");
+        // A starts the fade-out; the screen hands the bag page back.
+        for _ in 0..17 {
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.mail_view.is_none(), "the screen closed");
+        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
+        assert_eq!(g.bag.count("ORANGE_MAIL"), 1, "reading consumes nothing");
+        // …and the bag page draws the mail again (not the stationery).
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        assert_ne!(px(&fb, 4, 80), [41, 107, 165], "the mail's border band is gone");
+    }
+
+    /// …and the party page's own path (`CursorCB_Mail` → the READ/TAKE/CANCEL
+    /// window → `CursorCB_Read` → `CB2_ReadHeldMail`): the mon's mail prints
+    /// its words and the sender, returns to the mail window, and its TAKE
+    /// brings the stationery back with the message gone.
+    #[test]
+    fn mail_read_screen_reads_a_held_mail() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.party[0].held_item = Some("BEAD_MAIL".into());
+        g.party[0].mail = Some(mail_words(&["I AM", "A POKéMON", "FRIEND", "TO", "YOU"]));
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A); // the field party page
+        press(&mut g, GbButton::A); // the mon's action window
+        let menu = g.menu.as_ref().unwrap();
+        assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
+        let labels: Vec<String> = {
+            let party: Vec<&firered_data::pokedex::Mon> = g.party.iter().collect();
+            menu.field_party_actions(&party).into_iter().map(|(l, _)| l).collect()
+        };
+        let mail_row = labels.iter().position(|l| l == "MAIL").unwrap();
+        for _ in 0..mail_row {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A); // MAIL → the READ / TAKE / CANCEL window
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::MailMenu { row: 0 }
+        ));
+        assert_eq!(crate::battle::MAIL_ROWS, ["READ", "TAKE", "CANCEL"]);
+        // The window sits where `sMailReadTakeWindowTemplate` puts it and the
+        // page prints the mail's own line.
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        assert_ne!(px(&fb, 146, 120), [0, 0, 0], "the window's frame is up");
+        press(&mut g, GbButton::A); // READ
+        let view = g.mail_view.as_ref().expect("the mail view is up");
+        assert!(view.message, "the party's read carries the message");
+        assert_eq!(view.words[0], "I AM");
+        assert_eq!(view.holder.as_deref(), Some("CHARMANDER"), "BEAD MAIL prints its holder");
+        assert_eq!(view.author, "RED");
+        mail_frames(&mut g, 16);
+        // The face of the screen: BEAD MAIL's own ink on the stationery, the
+        // words in window 0 and the sender line in window 1.
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        let ink_px = |fb: &FrameBuffer, x0: i32, y0: i32, w: i32| {
+            (y0..y0 + 14)
+                .flat_map(|y| (x0..x0 + w).map(move |x| (x, y)))
+                .filter(|(x, y)| {
+                    let p = px(fb, *x, *y);
+                    p != [0, 0, 0] && p != [255, 255, 255]
+                })
+                .count()
+        };
+        assert!(ink_px(&fb, 32, 35, 80) > 10, "the first line prints at (32, 35)");
+        assert!(ink_px(&fb, 140, 120, 80) > 10, "the From line prints");
+        // …and the holder's icon sprite sits at BEAD MAIL's own (96, 128).
+        let mut other = fb240();
+        let mut bare = g.party.clone();
+        bare[0].species = "PIDGEY".into();
+        let mut g2 = game_on("PalletTown", 8, 9);
+        g2.party = bare;
+        g2.party[0].held_item = Some("BEAD_MAIL".into());
+        g2.party[0].mail = Some(mail_words(&["I AM"]));
+        g2.read_held_mail(0);
+        match g2.mail_view.as_mut() {
+            Some(v) => v.stage = MailStage::Shown,
+            None => panic!("no view"),
+        }
+        g2.draw(&mut other);
+        let icon_diff = (112..144)
+            .flat_map(|y| (80..112).map(move |x| (x, y)))
+            .filter(|(x, y)| px(&fb, *x, *y) != px(&other, *x, *y))
+            .count();
+        assert!(icon_diff > 40, "the icon lands on (96, 128) ({icon_diff} px)");
+        // A hands the screen back to the mail's own window, READ still up.
+        for _ in 0..17 {
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.mail_view.is_none());
+        assert!(matches!(
+            g.menu.as_ref().unwrap().state,
+            crate::battle::MenuState::MailMenu { row: 0 }
+        ));
+        // TAKE returns the stationery and drops the message with it
+        // (`TakeMailFromMon`).
+        press(&mut g, GbButton::Down); // READ → TAKE
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("BEAD_MAIL"), 1, "the stationery is back");
         assert_eq!(g.party[0].held_item, None);
+        assert!(g.party[0].mail.is_none(), "the message went with it");
+    }
+
+    /// The bag's GIVE attaches a mail as the holder's item and allocates its
+    /// (empty) message slot (`CB2_WriteMailToGiveMonFromBag`; the EASY CHAT
+    /// writer that would fill it is not built, docs/regression-m506).
+    #[test]
+    fn mail_give_attaches_and_allocates_the_message() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.bag.add("HARBOR_MAIL", 1);
+        let slot = g.bag.slots.iter().position(|(n, _)| n == "HARBOR_MAIL").unwrap();
+        let msg = g.give_held_item(0, slot);
+        assert!(msg.contains("holding HARBOR_MAIL"), "{msg}");
+        assert_eq!(g.party[0].held_item.as_deref(), Some("HARBOR_MAIL"));
+        assert_eq!(g.party[0].mail, Some(firered_data::pokedex::MonMail::default()));
+        assert_eq!(g.bag.count("HARBOR_MAIL"), 0, "the item left the bag");
+        // The read then shows the stationery with the sender line and no
+        // words (`messageExists` is true, the word list is empty).
+        g.read_held_mail(0);
+        let view = g.mail_view.as_ref().unwrap();
+        assert!(view.message);
+        assert!(view.words.is_empty());
     }
 
     #[test]
@@ -23844,6 +24221,14 @@ impl GameLoop for FireRedGame {
             }
             return;
         }
+        // The MAIL read view takes input while it is up (`ShowMailCB_WaitButton
+        // → ShowMailCB_Teardown` hands the screen to its saved callback).
+        if self.mail_view.is_some() {
+            let mut view = self.mail_view.take().unwrap();
+            let keep = view.update(input);
+            self.mail_view = if keep { Some(view) } else { None };
+            return;
+        }
         // The BERRY POUCH screen takes input while it is up.
         if self.pouch.is_some() {
             let mut pouch = self.pouch.take().unwrap();
@@ -23933,7 +24318,8 @@ impl GameLoop for FireRedGame {
                                     }
                                 }
                             }
-                            crate::battle::MenuAction::BagUse(_)
+                            crate::battle::MenuAction::ReadMail(_)
+                            | crate::battle::MenuAction::BagUse(_)
                             | crate::battle::MenuAction::BagUseOn(_, _)
                             | crate::battle::MenuAction::BagToss(_, _)
                             | crate::battle::MenuAction::BagGive(_)
@@ -24029,6 +24415,13 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyTakeItem(mon)) => {
                             Some(self.take_held_item(mon))
+                        }
+                        Some(crate::battle::MenuAction::ReadMail(mon)) => {
+                            // `CursorCB_Read`'s hand-over: the party page
+                            // closes and `CB2_ReadHeldMail` opens the mon's
+                            // own mail (the page comes back when it closes).
+                            self.read_held_mail(mon);
+                            None
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
@@ -26340,6 +26733,15 @@ impl GameLoop for FireRedGame {
                     }
                 }
             }
+        }
+
+        // The MAIL view takes the screen (`ReadMail`): the stationery, the
+        // words and the sender line draw over the page that opened them (the
+        // bag's own read or the party page's READ), which the ROM's fade
+        // hides until the screen is up.
+        if let Some(view) = &self.mail_view {
+            crate::mail_view::draw(fb, &view.screen(), view.fade());
+            return;
         }
 
         // The BERRY POUCH's own screen takes the bag's place: opened from the
