@@ -192,8 +192,10 @@ fn draw_page_name(fb: &mut FrameBuffer) {
     // the field at (4, 1) (docs/regression-m453).
     const KHAKI: [u8; 3] = [231, 222, 156];
     const EDGE: [u8; 3] = [198, 189, 115];
+    // The plate runs ten pixels past its 13-tile window (the ROM's frame
+    // reads khaki out to x=113, measured, docs/regression-m453).
     for y in 0..16 {
-        for x in 0..104 {
+        for x in 0..114 {
             let _ = y.min(15 - y);
             let c = if y == 15 { EDGE } else { KHAKI };
             put(fb, x, y, c);
@@ -221,8 +223,10 @@ fn draw_page_name(fb: &mut FrameBuffer) {
 /// have no charmap entry in this port, so only the ▶ and the words are drawn.
 fn draw_controls(fb: &mut FrameBuffer) {
     const BLUE: [u8; 3] = [0, 123, 198];
+    // The ROM's own frame carries the blue two pixels left of the window's
+    // content (measured), so the strip starts at 150.
     for y in 0..16 {
-        for x in 152..240 {
+        for x in 150..240 {
             put(fb, x, y, BLUE);
         }
     }
