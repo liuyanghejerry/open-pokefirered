@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M481：bag 的道具图标——`CreateItemMenuIcon` 的真美术）**：
-416 个里程碑小节、481 轮迭代；本机测试 749 全绿（app 578 + data 171），
+**当前状态（M482：MOVE MANIAC——Two Island 的蘑菇回忆师）**：
+417 个里程碑小节、482 轮迭代；本机测试 750 全绿（app 579 + data 171），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8812,3 +8812,30 @@ M480 接道具说明时，icon 槽画的还是 docs/regression-m398 手抄的 20
       未核；商店 UI 本身仍是引擎的简化面板（要有 ROM 侧参考帧才好做）。
 - [] 下一刀：把图标接进商店/PC 道具柜，或者给商店做 ROM 侧参考帧（harness 现在能给本端口
       `give_item`，ROM 侧得真买）；也可以回头收摘要页/战斗界面的零头。
+
+## 里程碑（第四百八十二轮：MOVE MANIAC）
+
+M477–M481 收完孵化/昵称/道具那条线后回头看 Two Island 的 MOVE MANIAC：一直是简化实现
+（一个蘑菇自动把"第一件忘掉的招式"塞给队长），而且"能回忆什么"用的是本端口的
+`known_moves`，不是原作的 `GetMoveRelearnerMoves`。
+
+1. **算法**：`Growth::relearner_moves(species, level, known)` = 该物种等级学招表里
+   `lv <= 当前等级` 的招式减去它当前会的（按学招表顺序去重）——和原作一致。
+2. **流程**：首次自我介绍 → 蘑菇检查（BIG 或 2×TINY，否则 `EndTutorMove`）→ YES/NO →
+   "Which POKéMON needs tutoring?" + 队伍页（M479 的 `PartyPick` 新枚举值）→ 蛋 / 没得教
+   两条拒绝分支**回到队伍那一步** → "Teach which move to {mon}?" + 可回忆列表 →
+   `ShowSelectMovePokemonSummaryScreen`（既有实现）选顶掉哪一格 →
+   付账（两种蘑菇都有时按 `sMultichoiceList_Mushrooms` 给 2 选项多选）。
+3. **复用与扩展**：选招列表给 `MenuState::MoveChoice` 加了 `move_choice_list` /
+   `move_choice_mon`（列自己的表 + 自己的目标）；`resolve_choice` 从"是/否"改成收光标行号
+   （`None` = B 退出），既有 YES/NO 全部等价。
+
+- [x] **750 测试全绿**（app 579 + data 171，新增两条：整条脚本链、两条拒绝分支）；
+      **十六场景全部 pass**、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m482/`（notes + report + 七张截图：自我介绍/队伍页/可回忆列表
+      EMBER·METAL CLAW·SMOKESCREEN/摘要页第 5 槽/学会文本/回到野外）。
+- [ ] 未做：原作的 `learn_move.c` 专用整屏界面（BG + 9 窗口 + 招式说明窗）没做，用的是引擎
+      自己的选招面板；付账的 multichoice 也是引擎样式；这条链没有 ROM 侧 oracle 帧；
+      商店/PC 道具柜的图标与说明（M481 的下一刀候选）。
+- [] 下一刀：把 `learn_move.c` 的整套界面做出来（可同时服务 MOVE MANIAC 与别的回忆入口），
+      或者把 M481 的图标接进商店/PC 道具柜。

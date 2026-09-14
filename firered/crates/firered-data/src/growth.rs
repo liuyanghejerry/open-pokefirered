@@ -207,6 +207,22 @@ impl Growth {
             .unwrap_or_default()
     }
 
+    /// The MOVE MANIAC's list for a mon (`GetMoveRelearnerMoves`,
+    /// pokemon.c:5741): every level-up move the species learns at or below
+    /// the mon's level that the mon does NOT currently know, in learnset
+    /// order, deduplicated — not just the moves it once forgot.
+    pub fn relearner_moves(&self, species: &str, level: u8, known: &[String]) -> Vec<&str> {
+        let current: Vec<&str> = known.iter().map(String::as_str).collect();
+        let mut out: Vec<&str> = Vec::new();
+        for mv in self.moves_at_level(species, level) {
+            if current.contains(&mv) || out.contains(&mv) {
+                continue;
+            }
+            out.push(mv);
+        }
+        out
+    }
+
     /// Evolution at `level` (EVO_LEVEL with `param <= level`, decomp
     /// GetEvolutionTargetSpecies), if any.
     pub fn evolve_at_level(&self, species: &str, level: u8) -> Option<String> {

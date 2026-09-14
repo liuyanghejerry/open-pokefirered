@@ -1992,6 +1992,11 @@ enum ChoiceAction {
     /// …and its "would you like me to give it a nicer name?" ask for party
     /// member `usize`.
     NameRaterRename(usize),
+    /// Two Island's MOVE MANIAC asks whether to teach a move
+    /// (`TwoIsland_House_EventScript_MoveManiac`).
+    MoveManiac,
+    /// …and its "which MUSHROOM are you going to give me?" multichoice.
+    MoveManiacPay,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -2323,6 +2328,14 @@ pub struct FireRedGame {
     /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
     /// page opens once the box is closed (the NAME RATER's step, m479).
     pending_party_pick: Option<crate::battle::PartyPick>,
+    /// The MOVE MANIAC's party pick and relearnable list (`GetMoveRelearner
+    /// Moves`): the mon being tutored and the list the chooser shows.
+    maniac_pick: Option<usize>,
+    maniac_list: Vec<String>,
+    /// The move the MOVE MANIAC is about to teach (`TeachMoveRelearnerMove`),
+    /// and the one it just taught (the payment follows the learn).
+    pending_maniac: Option<(usize, String)>,
+    maniac_learned: Option<(usize, String)>,
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
     pending_snorlax_aftermath: bool,
@@ -2577,6 +2590,10 @@ impl FireRedGame {
             pending_delete: None,
             pending_trainer_after_dialogue: None,
             pending_party_pick: None,
+            maniac_pick: None,
+            maniac_list: Vec::new(),
+            pending_maniac: None,
+            maniac_learned: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
             tileset_anim_counters: (0, 0),
@@ -4595,9 +4612,13 @@ impl FireRedGame {
         ));
     }
 
-    /// The MSGBOX_YESNO answer: close the box and run what asked.
-    fn resolve_choice(&mut self, yes: bool) {
+    /// The MSGBOX_YESNO answer: close the box and run what asked. `pick` is
+    /// the row the cursor confirmed, `None` when the player backed out with
+    /// B (which every YES/NO reads as NO); multi-row menus (the MOVE
+    /// MANIAC's mushroom choice) read the index itself.
+    fn resolve_choice(&mut self, pick: Option<usize>) {
         self.dialogue = None;
+        let yes = pick == Some(0);
         match self.pending_choice.take() {
             Some(ChoiceAction::CinnabarQuiz(quiz)) => self.cinnabar_quiz_answer(quiz, yes),
             Some(ChoiceAction::WardenTeeth) => self.warden_answer(yes),
@@ -4607,6 +4628,8 @@ impl FireRedGame {
             Some(ChoiceAction::MoveDeleterConfirm) => self.move_deleter_confirm_answer(yes),
             Some(ChoiceAction::NameRater) => self.name_rater_answer(yes),
             Some(ChoiceAction::NameRaterRename(mon)) => self.name_rater_rename_answer(mon, yes),
+            Some(ChoiceAction::MoveManiac) => self.move_maniac_answer(yes),
+            Some(ChoiceAction::MoveManiacPay) => self.move_maniac_pay(pick),
             None => {}
         }
     }
@@ -4950,6 +4973,234 @@ impl FireRedGame {
             .unwrap_or_default();
         self.nickname_target = Some((mon, current.clone()));
         self.name_entry = Some(NameEntry::new_nickname(&current));
+    }
+
+    /// Two Island's MOVE MANIAC (`TwoIsland_House_EventScript_MoveManiac`):
+    /// the first-visit intro and the mushroom check, then YES/NO, the party
+    /// page's own "which POKéMON needs tutoring?" step and the relearnable
+    /// move list.
+    fn move_maniac_interact(&mut self) {
+        let first = !self.story_flags.iter().any(|f| f == "move_maniac_met");
+        if first {
+            self.story_flags.push("move_maniac_met".into());
+        }
+        let big = self.bag.count("BIG_MUSHROOM") >= 1;
+        let tiny = self.bag.count("TINY_MUSHROOM") >= 2;
+        const INTRO: &str = "I'm the POKéMON MOVE MANIAC.\\pI know every single move that\\nPOKéMON learn growing up.\\pI'm also a mushroom maniac.\\pBring me two TINYMUSHROOMS,\\nor one BIG MUSHROOM.\\pIf you do that for me, I'll teach\\na move to one POKéMON.";
+        const NEED: &str = "If your POKéMON need to learn a\\nmove, I need a MUSHROOM or two.";
+        const ASK: &str = "Sniff, sniff…\\nHm! You smell of MUSHROOMS!\\pDo you want me to teach a move\\nto a POKéMON of yours?";
+        if !big && !tiny {
+            let text = if first {
+                format!("{INTRO}\\p{NEED}")
+            } else {
+                NEED.to_string()
+            };
+            self.dialogue = Some(Dialogue::new(&text));
+            return;
+        }
+        self.pending_choice = Some(ChoiceAction::MoveManiac);
+        let text = if first {
+            format!("{INTRO}\\p{ASK}")
+        } else {
+            ASK.to_string()
+        };
+        self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
+    }
+
+    /// The YES/NO answer: YES asks which member (the `msgbox` before the
+    /// script's own `ChooseMonForMoveRelearner` step), NO ends the visit.
+    fn move_maniac_answer(&mut self, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new(
+                "If your POKéMON need to learn a\\nmove, I need a MUSHROOM or two.",
+            ));
+            return;
+        }
+        self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+        self.dialogue = Some(Dialogue::new("Which POKéMON needs tutoring?"));
+    }
+
+    /// The party page's answer (the script's `IsSelectedMonEgg` and
+    /// `VAR_0x8005` gates): an EGG and a mon with nothing to relearn are
+    /// turned away, anything else opens the relearnable list.
+    fn maniac_picked(&mut self, mon: usize) -> Option<String> {
+        self.menu = None;
+        const NEED: &str = "If your POKéMON need to learn a\\nmove, I need a MUSHROOM or two.";
+        if mon == usize::MAX {
+            self.dialogue = Some(Dialogue::new(NEED));
+            return None;
+        }
+        let Some(m) = self.party.get(mon) else {
+            return None;
+        };
+        if m.is_egg {
+            // CantTutorEgg → goto ChooseMonToTutor: the text, then the
+            // "which POKéMON?" step again.
+            self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+            self.dialogue = Some(Dialogue::new(
+                "Hunh? There isn't a single move\\nthat I can teach an EGG.\\pWhich POKéMON needs tutoring?",
+            ));
+            return None;
+        }
+        // GetMoveRelearnerMoves: the species' level-up moves up to the mon's
+        // level that it does not currently know — not just what it forgot.
+        let known: Vec<String> = m.moves.iter().map(|(n, _)| n.clone()).collect();
+        let growth = firered_data::Growth::load();
+        let list: Vec<String> = growth
+            .relearner_moves(&m.species, m.level, &known)
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+        let name = m.display_name().to_string();
+        if list.is_empty() {
+            // NoMoveToTutorMon → goto ChooseMonToTutor, same as the EGG.
+            self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+            self.dialogue = Some(Dialogue::new(
+                "Sorry…\\pIt doesn't appear as if I have a\\nmove I can teach that POKéMON.\\pWhich POKéMON needs tutoring?",
+            ));
+            return None;
+        }
+        // "Teach which move to {mon}?": the chooser lists the relearnable
+        // moves and comes back as MoveChosen(mon, row).
+        self.maniac_pick = Some(mon);
+        self.maniac_list = list.clone();
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
+        if let Some(menu) = self.menu.as_mut() {
+            menu.state = crate::battle::MenuState::MoveChoice;
+            menu.move_choice_list = list;
+            menu.move_choice_mon = Some(mon);
+            menu.sub_cursor = 0;
+            menu.move_ctx = None;
+            menu.message = format!("Teach which move to {name}?");
+        }
+        None
+    }
+
+    /// The list's answer: a row opens the summary's select-move page with the
+    /// relearned move (`ShowSelectMovePokemonSummaryScreen`), backing out
+    /// returns to the party page.
+    fn maniac_choose(&mut self, mon: usize, row: usize) -> Option<String> {
+        let Some(mv) = self.maniac_list.get(row).cloned() else {
+            return None;
+        };
+        let pending = self.maniac_pick.take();
+        self.pending_maniac = Some((mon, mv.clone()));
+        if let Some(menu) = self.menu.as_mut() {
+            menu.move_choice_list.clear();
+            menu.move_select = Some(crate::battle::MoveSelect {
+                target: mon,
+                name: mv,
+                item: None,
+                purpose: crate::battle::MovePurpose::Learn,
+            });
+            menu.summary_cursor_row = 0;
+            menu.summary_page = crate::summary::Page::MovesInfo;
+            menu.state = crate::battle::MenuState::Summary;
+        }
+        let _ = pending;
+        None
+    }
+
+    /// The summary's answer for the MOVE MANIAC: a slot overwrites that move
+    /// (`SetMonMoveSlot`), backing out returns to the party page.
+    fn maniac_learn(&mut self, mon: usize, slot: Option<usize>) {
+        let Some((_, mv)) = self.pending_maniac.take() else {
+            return;
+        };
+        let Some(menu) = self.menu.as_mut() else { return };
+        let Some(mon_ref) = self.party.get_mut(mon) else {
+            return;
+        };
+        let Some(slot) = slot else {
+            // Backed out: the script returns to ChooseMonToTutor.
+            self.menu = None;
+            self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+            self.dialogue = Some(Dialogue::new("Which POKéMON needs tutoring?"));
+            return;
+        };
+        let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
+        let old = mon_ref
+            .moves
+            .get(slot)
+            .map(|(n, _)| n.clone())
+            .unwrap_or_default();
+        if slot >= mon_ref.moves.len() {
+            mon_ref.moves.push((mv.clone(), pp));
+        } else {
+            mon_ref.moves[slot] = (mv.clone(), pp);
+        }
+        let name = mon_ref.display_name().to_string();
+        let text = format!(
+            "1, 2 and... poof!\\n{name} forgot {old}...\\nand learned {mv}!"
+        );
+        self.maniac_learned = Some((mon, mv));
+        let _ = menu;
+        self.menu = None;
+        // The script pays after the learn: with both mushrooms held it asks
+        // which to hand over (`ChooseMushroom`), otherwise it just takes
+        // what the player has.
+        let both = self.bag.count("BIG_MUSHROOM") >= 1
+            && self.bag.count("TINY_MUSHROOM") >= 2;
+        if both {
+            self.pending_choice = Some(ChoiceAction::MoveManiacPay);
+            self.dialogue = Some(Dialogue::with_choice(
+                &format!(
+                    "{text}\\pThen, I'll need a MUSHROOM or two.\\nWhat are you going to give me?"
+                ),
+                &["2 TINYMUSHROOMS", "1 BIG MUSHROOM"],
+            ));
+        } else {
+            let follow = if self.bag.count("BIG_MUSHROOM") >= 1 {
+                self.bag.take("BIG_MUSHROOM");
+                "\\p{PLAYER} handed over one\\nBIG MUSHROOM in exchange."
+            } else {
+                self.bag.take("TINY_MUSHROOM");
+                self.bag.take("TINY_MUSHROOM");
+                "\\p{PLAYER} handed over two\\nTINYMUSHROOMS in exchange."
+            };
+            let name = self.player_name.clone();
+            let full = format!("{text}{follow}").replace("{PLAYER}", &name);
+            self.dialogue = Some(Dialogue::new(&full));
+        }
+    }
+
+    /// The mushroom payment (`HAS_BOTH_MUSHROOMS` → the multichoice, else
+    /// whatever the player holds), then the script's handed-over text.
+    fn move_maniac_pay(&mut self, pick: Option<usize>) {
+        let Some((_, mv)) = self.maniac_learned.clone() else {
+            return;
+        };
+        let big = self.bag.count("BIG_MUSHROOM") >= 1;
+        let tiny = self.bag.count("TINY_MUSHROOM") >= 2;
+        let text = match pick {
+            // `sMultichoiceList_Mushrooms`: row 0 = "2 TINYMUSHROOMS",
+            // row 1 = "1 BIG MUSHROOM".
+            Some(0) if tiny => {
+                self.bag.take("TINY_MUSHROOM");
+                self.bag.take("TINY_MUSHROOM");
+                "{PLAYER} handed over two\\nTINYMUSHROOMS in exchange."
+            }
+            Some(1) if big => {
+                self.bag.take("BIG_MUSHROOM");
+                "{PLAYER} handed over one\\nBIG MUSHROOM in exchange."
+            }
+            // Backing out of the multichoice: the script's CANCEL branch
+            // keeps the mushroom and ends the visit.
+            _ => {
+                self.dialogue = Some(Dialogue::new(
+                    "If your POKéMON need to learn a\\nmove, I need a MUSHROOM or two.",
+                ));
+                return;
+            }
+        };
+        let _ = mv;
+        let name = self.player_name.clone();
+        self.dialogue = Some(Dialogue::new(&text.replace("{PLAYER}", &name)));
     }
 
     /// A sleeping SNORLAX (Route12/Route16 EventScript_Snorlax): without the
@@ -13524,37 +13775,126 @@ mod tests {
         assert!(text.contains("less than 10"), "{}", text);
     }
 
-    /// Two Island MOVE MANIAC: relearns a forgotten move to the lead for a
-    /// BIG_MUSHROOM (or two TINY ones), once per move slot.
+    /// M482: Two Island's MOVE MANIAC walks the ROM's script — the mushroom
+    /// check, the YES/NO ask, the party page's "which POKéMON needs
+    /// tutoring?" step, the relearnable-move list (`GetMoveRelearnerMoves`:
+    /// the species' level-up moves up to the mon's level that it does NOT
+    /// know), the summary's select-move answer and the mushroom payment.
     #[test]
-    fn move_maniac_relearns_for_mushroom() {
-        // Forget a move first: 4 moves -> relearn path fills from history.
+    fn the_move_maniac_teaches_a_relearnable_move() {
         let mut g = game_on("TwoIsland_House", 7, 6);
+        // A CHARMANDER at Lv20 whose moveset dropped EMBER (which its
+        // learnset has at Lv7).
+        g.party[0].level = 20;
         g.party[0].moves = vec![
             ("SCRATCH".to_string(), 35),
-            ("EMBER".to_string(), 25),
             ("GROWL".to_string(), 40),
-            ("TAIL_WHIP".to_string(), 30),
         ];
-        // Simulate having forgotten BODY_SLAM (recorded in known_moves).
-        g.party[0].known_moves.push("BODY_SLAM".into());
         g.bag.add("BIG_MUSHROOM", 1);
         press(&mut g, GbButton::Up); // face the MANIAC (7,5)
         press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the intro box");
+        until_choice(&mut g);
+        // YES asks which member; the box closes onto the party page.
+        press(&mut g, GbButton::A);
+        for _ in 0..8 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let m = g.menu.as_ref().expect("the party page");
+        assert_eq!(m.party_pick, Some(crate::battle::PartyPick::MoveManiac));
+        // Pick the lead: the relearnable list opens.
+        press(&mut g, GbButton::A);
+        let m = g.menu.as_ref().expect("the chooser");
+        assert!(matches!(m.state, crate::battle::MenuState::MoveChoice));
         assert!(
-            g.party[0].moves.iter().any(|(n, _)| n == "BODY_SLAM"),
-            "relearned BODY_SLAM"
+            m.move_choice_list.iter().any(|n| n == "EMBER"),
+            "EMBER is relearnable: {:?}",
+            m.move_choice_list
         );
-        assert!(g.bag.count("BIG_MUSHROOM") == 0, "mushroom consumed");
-        // No mushroom left -> refusal text, no new move.
+        assert!(
+            !m.move_choice_list.iter().any(|n| n == "SCRATCH"),
+            "known moves are not on the list: {:?}",
+            m.move_choice_list
+        );
+        let row = m
+            .move_choice_list
+            .iter()
+            .position(|n| n == "EMBER")
+            .unwrap();
+        for _ in 0..row {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        assert!(
+            matches!(
+                g.menu.as_ref().expect("the summary").state,
+                crate::battle::MenuState::Summary
+            ),
+            "ShowSelectMovePokemonSummaryScreen"
+        );
+        // A on slot 0 replaces SCRATCH with EMBER.
+        press(&mut g, GbButton::A);
+        assert!(
+            g.party[0].moves.iter().any(|(n, _)| n == "EMBER"),
+            "EMBER was taught: {:?}",
+            g.party[0].moves
+        );
+        assert!(g.bag.count("BIG_MUSHROOM") == 0, "the mushroom was handed over");
+        // Without mushrooms the visit is only the need-text.
+        g.menu = None;
+        g.dialogue = None;
         let before = g.party[0].moves.clone();
         press(&mut g, GbButton::A);
         assert_eq!(g.party[0].moves, before, "no mushroom, no relearn");
-        assert!(
-            g.notice.as_deref().unwrap_or("").contains("MUSHROOM"),
-            "mushroom hint: {:?}",
-            g.notice
+        let text = g
+            .dialogue
+            .as_ref()
+            .map(|d| d.pages.iter().flatten().cloned().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        assert!(text.contains("I need a MUSHROOM or two"), "{text}");
+    }
+
+    /// The MOVE MANIAC's own refusals: an EGG and a mon with nothing left to
+    /// relearn send the player back to the "which POKéMON?" step.
+    #[test]
+    fn the_move_maniac_refuses_eggs_and_mons_with_nothing_to_learn() {
+        let mut g = game_on("TwoIsland_House", 7, 6);
+        g.party[0].moves = vec![
+            ("SCRATCH".to_string(), 35),
+            ("GROWL".to_string(), 40),
+        ];
+        let mut egg = firered_data::Mon::new(&g.pokedex, "TOGEPI", 5, &["POUND"]);
+        egg.is_egg = true;
+        g.party.push(egg);
+        g.bag.add("BIG_MUSHROOM", 1);
+        g.move_maniac_interact();
+        g.move_maniac_answer(true);
+        // The EGG branch prints its text and loops back to the party step.
+        g.maniac_picked(1);
+        assert_eq!(
+            g.pending_party_pick,
+            Some(crate::battle::PartyPick::MoveManiac),
+            "back to the which-POKéMON step"
         );
+        let text = g
+            .dialogue
+            .as_ref()
+            .map(|d| d.pages.iter().flatten().cloned().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        assert!(text.contains("can teach an EGG"), "{text}");
+        // The lead (Lv5 CHARMANDER, one move) has nothing relearnable.
+        g.party[0].level = 5;
+        g.maniac_picked(0);
+        let text = g
+            .dialogue
+            .as_ref()
+            .map(|d| d.pages.iter().flatten().cloned().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        assert!(text.contains("doesn't appear as if I have a"), "{text}");
+        assert_eq!(g.bag.count("BIG_MUSHROOM"), 1, "nothing was paid");
     }
 
     /// Safari bait/rock: the menu gains THROW ROCK and BAIT; a broken-out
@@ -20305,6 +20645,18 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::PartyPickChosen(_, _)
                             | crate::battle::MenuAction::DeleteMovePick(_)
                             | crate::battle::MenuAction::FlyTo(_) => {}
+                            crate::battle::MenuAction::MoveChoiceCancelled => {
+                                // The flow that opened the chooser decides:
+                                // the MOVE MANIAC goes back to its party page.
+                                if self.maniac_pick.is_some() {
+                                    self.menu = None;
+                                    self.pending_party_pick =
+                                        Some(crate::battle::PartyPick::MoveManiac);
+                                    self.dialogue = Some(Dialogue::new(
+                                        "Which POKéMON needs tutoring?",
+                                    ));
+                                }
+                            }
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
                                     let m = self.party.remove(from);
@@ -20335,6 +20687,9 @@ impl GameLoop for FireRedGame {
                                     self.deleter_picked(mon)
                                 }
                                 crate::battle::PartyPick::NameRater => self.rater_picked(mon),
+                                crate::battle::PartyPick::MoveManiac => {
+                                    self.maniac_picked(mon)
+                                }
                             }
                         }
                         Some(crate::battle::MenuAction::DeleteMovePick(slot)) => {
@@ -20354,21 +20709,50 @@ impl GameLoop for FireRedGame {
                             None
                         }
                         Some(crate::battle::MenuAction::LearnMove(mon, slot)) => {
-                            let msg = self.place_pending_learn(mon, Some(slot));
-                            if self.pending_learns.is_empty() {
-                                self.menu = None;
+                            if self.pending_maniac.is_some() {
+                                // The MOVE MANIAC's own select-move answer.
+                                self.maniac_learn(mon, Some(slot));
+                                None
+                            } else {
+                                let msg = self.place_pending_learn(mon, Some(slot));
+                                if self.pending_learns.is_empty() {
+                                    self.menu = None;
+                                }
+                                msg
                             }
-                            msg
                         }
-                        Some(crate::battle::MenuAction::SkipLearn(_)) => {
-                            self.advance_pending_learns();
-                            if self.pending_learns.is_empty() {
-                                self.menu = None;
+                        Some(crate::battle::MenuAction::SkipLearn(mon)) => {
+                            if self.pending_maniac.is_some() {
+                                self.maniac_learn(mon, None);
+                                None
+                            } else {
+                                self.advance_pending_learns();
+                                if self.pending_learns.is_empty() {
+                                    self.menu = None;
+                                }
+                                None
+                            }
+                        }
+                        Some(crate::battle::MenuAction::MoveChoiceCancelled) => {
+                            // An Ether/PP-Up backing out returns to the bag.
+                            if self.maniac_pick.is_none() {
+                                if let Some(menu) = self.menu.as_mut() {
+                                    menu.move_ctx = None;
+                                    menu.state = crate::battle::MenuState::Bag;
+                                    menu.message = String::new();
+                                }
                             }
                             None
                         }
                         Some(crate::battle::MenuAction::MoveChosen(mon, slot)) => {
-                            match self.menu.as_ref().and_then(|m| m.move_ctx.clone()) {
+                            // The MOVE MANIAC's own list routes its row to
+                            // the summary's select-move page instead of the
+                            // Ether/PP-Up slot pick.
+                            if self.maniac_pick.is_some() {
+                                self.maniac_choose(mon, slot);
+                                None
+                            } else {
+                                match self.menu.as_ref().and_then(|m| m.move_ctx.clone()) {
                                 Some((item, target)) => {
                                     let mut m = self.party[target].clone();
                                     let outcome = crate::bag_use::finish_move_choice(
@@ -20388,8 +20772,9 @@ impl GameLoop for FireRedGame {
                                     }
                                     Some(msg)
                                 }
-                                // No chooser context: nothing to route.
-                                None => Some(String::new()),
+                                    // No chooser context: nothing to route.
+                                    None => Some(String::new()),
+                                }
                             }
                         }
                         Some(crate::battle::MenuAction::FlyTo(id)) => {
@@ -20498,7 +20883,7 @@ impl GameLoop for FireRedGame {
                 .as_ref()
                 .is_some_and(|d| d.awaiting_choice());
             if choosing {
-                let mut picked = None;
+                let mut picked: Option<Option<usize>> = None;
                 if let Some(d) = self.dialogue.as_mut() {
                     let row = d.choice.as_ref().map(|c| c.len()).unwrap_or(2).max(1);
                     if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Left) {
@@ -20508,13 +20893,13 @@ impl GameLoop for FireRedGame {
                     {
                         d.cursor = (d.cursor + 1) % row;
                     } else if input.is_just_pressed(GbButton::A) {
-                        picked = Some(d.cursor == 0);
+                        picked = Some(Some(d.cursor));
                     } else if input.is_just_pressed(GbButton::B) {
-                        picked = Some(false);
+                        picked = Some(None);
                     }
                 }
-                if let Some(yes) = picked {
-                    self.resolve_choice(yes);
+                if let Some(pick) = picked {
+                    self.resolve_choice(pick);
                 }
             } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                 let mut keep = false;
@@ -20559,10 +20944,14 @@ impl GameLoop for FireRedGame {
                     // A `msgbox` that runs `special ChoosePartyMon` next
                     // (the NAME RATER's "which POKéMON?" step and friends).
                     else if let Some(kind) = self.pending_party_pick.take() {
-                        let message = if kind == crate::battle::PartyPick::NameRater {
-                            "Which POKéMON's nickname should\nI critique?"
-                        } else {
-                            ""
+                        let message = match kind {
+                            crate::battle::PartyPick::NameRater => {
+                                "Which POKéMON's nickname should\nI critique?"
+                            }
+                            crate::battle::PartyPick::MoveManiac => {
+                                "Which POKéMON needs tutoring?"
+                            }
+                            _ => "",
                         };
                         self.open_party_pick(kind, message);
                     }
@@ -21789,45 +22178,15 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
-                // Two Island MOVE MANIAC: relearn a forgotten move for a
-                // BIG_MUSHROOM (or two TINY_MUSHROOMs), FRLG trade rules;
-                // teaches the oldest forgotten move to the lead.
+                // Two Island MOVE MANIAC (`TwoIsland_House_Event_Script_
+                // MoveManiac` — the mushroom check, the YES/NO ask, the
+                // party page and the relearnable list).
                 if self.npcs[i].script == "TwoIsland_House_EventScript_MoveManiac" {
                     if self.party.is_empty() {
                         self.notice = Some("You have no POKéMON!".into());
                         return;
                     }
-                    let lead = &mut self.party[0];
-                    let relearnable = lead
-                        .known_moves
-                        .iter()
-                        .find(|k| !lead.moves.iter().any(|(n, _)| n.as_str() == k.as_str()))
-                        .cloned();
-                    if let Some(mv) = relearnable {
-                        if self.bag.count("BIG_MUSHROOM") >= 1 {
-                            self.bag.take("BIG_MUSHROOM");
-                        } else if self.bag.count("TINY_MUSHROOM") >= 2 {
-                            self.bag.take("TINY_MUSHROOM");
-                            self.bag.take("TINY_MUSHROOM");
-                        } else {
-                            self.notice = Some(
-                                "You need a BIG or two TINY MUSHROOMs to relearn!".into(),
-                            );
-                            return;
-                        }
-                        let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
-                        if lead.moves.len() >= 4 {
-                            let old_name = lead.moves.remove(0).0;
-                            if !lead.known_moves.iter().any(|k| k == &old_name) {
-                                lead.known_moves.push(old_name);
-                            }
-                        }
-                        lead.moves.push((mv.clone(), pp));
-                        self.notice = Some(format!("The MANIAC recalled {}!", mv));
-                    } else {
-                        self.notice =
-                            Some("There's no forgotten move to relearn...".into());
-                    }
+                    self.move_maniac_interact();
                     return;
                 }
                 // Fuchsia's MOVE DELETER: the greeting asks whether to make
