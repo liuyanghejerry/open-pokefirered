@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M470：摘要页的选招/遗忘模式——TM/HM 教招走摘要页而不是自制列表）**：
-405 个里程碑小节、470 轮迭代；本机测试 730 全绿（app 566 + data 164），
+**当前状态（M471：升级学招也走摘要页选招——不再静默顶掉最旧一招）**：
+406 个里程碑小节、471 轮迭代；本机测试 731 全绿（app 567 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8556,3 +8556,26 @@ A 选槽 B 退回背包；本端口此前弹的是自制的四行列表。
       `SwapMonMoveSlots`）与升级学招/教学/回忆三条入口；前进第 9 帧 26px；EXP 条右半晚一帧；
       MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考；蛋页。
 - [] 下一刀：给选招界面补 ROM 侧 oracle 场景，或做交换模式（`isSwappingMoves`）。
+
+## 里程碑（第四百七十一轮：升级学招走摘要页选招）
+
+M470 把选招界面接给了 TM/HM；这一轮把**升级学招**也接上：原作在招式表学到新招而四招已满时，
+由玩家决定删哪一招（battle_script_commands.c `ShowSelectMovePokemonSummaryScreen`），
+本端口此前是静默顶掉最旧那一招。
+
+1. `Growth::level_up_pipeline(..., replace_oldest)`：`apply_level_up`（原语义）与新的
+   `apply_level_up_asking`（满招时把要学的招放进第二个返回列表、不动招式）共用逻辑；
+2. 战后 exp 管线把待学招排进 `pending_learns`，置 "{species} wants to learn …" 提示，
+   开菜单并把摘要页切到 `PSS_MODE_SELECT_MOVE`；
+3. `move_replace_name` 升级为 `MoveSelect { target, name, item }`（item 有值 = 背包链，
+   无值 = 升级学招），新增 `MenuAction::LearnMove/SkipLearn`；A 换招（被删的招记进
+   `known_moves`）、B 放弃，队列多招时依次再开。
+
+- [x] **731 测试全绿**（app 567 + data 164）；**十六场景全部 pass**（15×0px + flip 0.068%）、
+      校准 3/3、内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m471/`（notes + report）。
+- [ ] 未做：该提示的 ROM 侧 oracle 帧；招式教学（MOVE RELEARNER）入口；`PSS_MODE_FORGET_MOVE`
+      的交换模式；前进第 9 帧 26px；EXP 条右半晚一帧；MOVES_INFO 翻页分支；item 差分 ROM 侧
+      逐帧参考；蛋页。
+- [] 下一刀：`PSS_MODE_FORGET_MOVE` 的交换模式（A 拿 B 换 + `SwapMonMoveSlots`），
+      或给这两个新界面补 ROM 侧 oracle 帧。

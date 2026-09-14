@@ -1971,6 +1971,10 @@ pub struct FireRedGame {
     last_behavior: u16,
     /// The player's party (fixed starter for this core loop).
     pub party: Vec<Mon>,
+    /// Level-up learns waiting for the player's slot pick
+    /// (`gText_PkmnNeedsToReplaceMove` → the summary's
+    /// `PSS_MODE_SELECT_MOVE`): (party index, move name).
+    pub pending_learns: Vec<(usize, String)>,
     /// The player's bag (persisted by save/load).
     pub bag: firered_data::Bag,
     /// Trainers already defeated (map trainers never rematch).
@@ -2232,6 +2236,7 @@ impl FireRedGame {
         let (sprites, npcs) = Self::spawn_npcs(map_name, &events, &[], &[], &[], &[], &[], &[], 0);
 
         let mut game = Self {
+            pending_learns: Vec::new(),
             registry,
             map,
             events,
@@ -3641,8 +3646,12 @@ impl FireRedGame {
                 // with the incoming move in its fifth slot.
                 if let Some(m) = self.menu.as_mut() {
                     m.sub_cursor = 0;
-                    m.move_ctx = Some((item, mon));
-                    m.move_replace_name = Some(move_name);
+                    m.move_ctx = Some((item.clone(), mon));
+                    m.move_select = Some(crate::battle::MoveSelect {
+                        target: mon,
+                        name: move_name,
+                        item: Some(item),
+                    });
                     m.summary_cursor_row = 0;
                     m.summary_page = crate::summary::Page::MovesInfo;
                     m.state = crate::battle::MenuState::Summary;
@@ -4866,16 +4875,21 @@ impl FireRedGame {
         gained: u32,
         g: &firered_data::Growth,
         dex: &Pokedex,
-    ) -> (Option<String>, bool) {
+    ) -> (Option<String>, bool, Vec<String>) {
         mon.exp = mon.exp.saturating_add(gained);
         let mut notice = None;
         let mut shell = false;
+        let mut pending = Vec::new();
         while mon.level < 100 {
             let next_needed = g.exp_for_level(&mon.species, mon.level + 1);
             if mon.exp < next_needed {
                 break;
             }
-            let learned = g.apply_level_up(mon, dex, mon.level + 1);
+            // A full moveset leaves the incoming move for the player
+            // (`gText_PkmnNeedsToReplaceMove` → the summary's
+            // `PSS_MODE_SELECT_MOVE`).
+            let (learned, asks) = g.apply_level_up_asking(mon, dex, mon.level + 1);
+            pending.extend(asks);
             // FRLG friendship growth, once per level gained: +5 below 100,
             // +3 below 200, +2 above (AdjustFriendship FRIENDSHIP_EVENT_*).
             mon.friendship = (mon.friendship
@@ -4898,7 +4912,7 @@ impl FireRedGame {
                 notice = Some(format!("Evolved into {}!", evolved));
             }
         }
-        (notice, shell)
+        (notice, shell, pending)
     }
 
     /// The full Cmd_getexp economy (battle_script_commands.c:3113), replayed
@@ -4920,6 +4934,7 @@ impl FireRedGame {
         let g = firered_data::Growth::load();
         let dex = &self.pokedex;
         let mut notice = None;
+        let mut pending: Vec<(usize, String)> = Vec::new();
         for (species, level, sent) in foes {
             let Some(sp) = dex.species(species) else { continue };
             let base = g.exp_gain(sp.exp_yield, *level);
@@ -4968,9 +4983,12 @@ impl FireRedGame {
                     &sp.ev_yield,
                     mon.held_item.as_deref() == Some("MACHO_BRACE"),
                 );
-                let (note, shell) = Self::apply_exp(mon, value, &g, dex);
+                let (note, shell, asks) = Self::apply_exp(mon, value, &g, dex);
                 if let Some(n) = note {
                     notice = Some(n);
+                }
+                for ask in asks {
+                    pending.push((i, ask));
                 }
                 if shell {
                     shell_mon = Some(i);
@@ -4989,6 +5007,75 @@ impl FireRedGame {
             }
         }
         self.notice = notice;
+        // A level-up learn with four moves full asks through the summary
+        // (`ShowSelectMovePokemonSummaryScreen`), one queued move at a time.
+        if !pending.is_empty() {
+            self.pending_learns = pending;
+            let (who, name) = self.pending_learns[0].clone();
+            let species = self
+                .party
+                .get(who)
+                .map(|m| m.species.clone())
+                .unwrap_or_default();
+            self.notice = Some(format!(
+                "{species} wants to learn {name}!\nBut {species} already knows\nfour moves."
+            ));
+            if self.menu.is_none() {
+                self.menu = Some(crate::battle::StartMenu::new(
+                    self.text_speed,
+                    self.battle_anim,
+                ));
+            }
+            self.open_select_move_summary(who, name);
+        }
+    }
+
+    /// The summary in `PSS_MODE_SELECT_MOVE` for a level-up learn (no bag
+    /// item behind it, so the choice only swaps the slot).
+    fn open_select_move_summary(&mut self, target: usize, name: String) {
+        if let Some(m) = self.menu.as_mut() {
+            m.move_ctx = None;
+            m.move_select = Some(crate::battle::MoveSelect {
+                target,
+                name,
+                item: None,
+            });
+            m.summary_cursor_row = 0;
+            m.summary_page = crate::summary::Page::MovesInfo;
+            m.state = crate::battle::MenuState::Summary;
+        }
+    }
+
+    /// A level-up learn placed its move in `slot` (or was skipped): swap it
+    /// in, drop the queue's head and open the next one, if any.
+    fn place_pending_learn(&mut self, _mon: usize, slot: Option<usize>) -> Option<String> {
+        let mut message = None;
+        if let (Some(slot), Some((who, name))) = (slot, self.pending_learns.first().cloned()) {
+            if let Some(m) = self.party.get_mut(who) {
+                let pp = self.pokedex.move_(&name).map(|mv| mv.pp).unwrap_or(0);
+                if slot < m.moves.len() {
+                    let old_name = m.moves[slot].0.clone();
+                    if !m.known_moves.iter().any(|k| k == &old_name) {
+                        m.known_moves.push(old_name);
+                    }
+                    m.moves[slot] = (name.clone(), pp);
+                    message = Some(format!("{} learned {}!", m.species, name));
+                }
+            }
+        }
+        self.advance_pending_learns();
+        message
+    }
+
+    /// Drop the head of the learn queue; if another move is waiting, the
+    /// summary opens again for it (the ROM walks the queue the same way).
+    fn advance_pending_learns(&mut self) {
+        if !self.pending_learns.is_empty() {
+            self.pending_learns.remove(0);
+        }
+        if let Some((who, name)) = self.pending_learns.first().cloned() {
+            self.open_select_move_summary(who, name);
+        }
     }
 
 
@@ -7839,6 +7926,20 @@ mod tests {
         assert_eq!(g.actor.tile(), (5, 19));
     }
 
+    /// Answer a level-up learn prompt (`PSS_MODE_SELECT_MOVE`) the way a
+    /// player would — B backs out, so the move is not learned — since a
+    /// scripted walk cannot run while the summary is up.
+    fn dismiss_learn_prompt(g: &mut FireRedGame) {
+        while g
+            .menu
+            .as_ref()
+            .map(|m| m.move_select.is_some())
+            .unwrap_or(false)
+        {
+            press(g, GbButton::B);
+        }
+    }
+
     /// Move the start menu cursor onto `item` (FRLG order, `sStartMenuOrder`)
     /// with real presses — the tests name the row instead of counting downs, so
     /// a reorder can't silently retarget them.
@@ -8558,6 +8659,40 @@ mod tests {
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
     }
 
+    /// M471: a level-up learn with all four slots full waits for the player
+    /// through the summary's `PSS_MODE_SELECT_MOVE`
+    /// (`gText_PkmnNeedsToReplaceMove`), and the pick replaces that very slot.
+    #[test]
+    fn level_up_learns_ask_through_the_summary() {
+        let mut g = game_on("Route1", 10, 6);
+        let gr = firered_data::Growth::load();
+        // CHARMANDER learns EMBER at 7; give it four other moves so the
+        // lesson has to ask.
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            6,
+            &["SCRATCH", "GROWL", "SMOKESCREEN", "METAL_CLAW"],
+        );
+        mon.exp = gr.exp_for_level("CHARMANDER", 7) - 1;
+        g.party[0] = mon;
+        g.grant_exp_from_foes(&[("RATTATA".into(), 5, vec![0usize])], false);
+        let m = g.menu.as_ref().expect("the learn prompt opens the menu");
+        assert!(matches!(m.state, crate::battle::MenuState::Summary));
+        assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
+        assert_eq!(
+            m.move_select.as_ref().map(|s| s.name.as_str()),
+            Some("EMBER")
+        );
+        assert_eq!(g.pending_learns.len(), 1, "one queued learn");
+        // The cursor starts on slot 0; A takes it and the screen closes.
+        press(&mut g, GbButton::A);
+        assert_eq!(g.party[0].moves[0].0, "EMBER", "EMBER replaced slot 0");
+        assert_eq!(g.party[0].moves.len(), 4, "still four moves");
+        assert!(g.pending_learns.is_empty(), "the queue drained");
+        assert!(g.menu.is_none(), "the screen closes when the queue is empty");
+    }
+
     /// Friendship growth per level-up (FRLG AdjustFriendship): +5 below
     /// 100, +3 below 200, +2 above. Catch/trade start at the species base.
     #[test]
@@ -8724,7 +8859,25 @@ mod tests {
         // comes with the species; held item cleared by CreateShedinja).
         assert_eq!(g.party[1].level, 20);
         assert_eq!(g.party[1].held_item, None);
-        assert_eq!(g.notice.as_deref(), Some("An empty shell crumbled away! SHEDINJA joined the party!"));
+        // The NINJASK's own level-up learn waits for the player (the summary's
+        // `PSS_MODE_SELECT_MOVE`), so the shell's message is what the notice
+        // carries until then.
+        assert!(
+            g.pending_learns.iter().any(|(_, mv)| mv == "FURY_SWIPES"),
+            "the level-up learn got queued: {:?}",
+            g.pending_learns
+        );
+        dismiss_learn_prompt(&mut g);
+        assert!(
+            !g.pending_learns.iter().any(|(_, mv)| mv == "FURY_SWIPES"),
+            "backing out drops it"
+        );
+        // The learn prompt owns the notice line (`gText_PkmnNeedsToReplaceMove`).
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("wants to learn FURY_SWIPES"),
+            "{:?}",
+            g.notice
+        );
         // Full party: no shell.
         let mut g2 = game_on("Route1", 10, 6);
         let mut n2 = firered_data::Mon::new(&g2.pokedex, "NINCADA", 19, &["SCRATCH"]);
@@ -10311,7 +10464,7 @@ mod tests {
             assert!(matches!(m.state, crate::battle::MenuState::Summary),
                     "a full moveset opens the summary's select-move mode");
             assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
-            assert_eq!(m.move_replace_name.as_deref(), Some("CUT"));
+            assert_eq!(m.move_select.as_ref().map(|s| s.name.as_str()), Some("CUT"));
         }
         press(&mut g, GbButton::A);
         assert!(g.party[0].moves.iter().any(|(m, _)| m == "CUT"), "HM01 taught CUT");
@@ -10829,6 +10982,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Blaine battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "LEADER_BLAINE"));
+        dismiss_learn_prompt(&mut g);
         // Out of the gym: south mats at (24..26,23) — step down onto (25,23).
         g.teleport(25, 22);
         step(&mut g, GbButton::Down, STEP);
@@ -10950,6 +11104,7 @@ mod tests {
         assert!(g.battle.is_none(), "rival battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "RIVAL_SILPH_CHARMANDER"));
         assert!(!g.npcs.iter().any(|n| n.sprite_name == "blue"), "rival left");
+        dismiss_learn_prompt(&mut g);
         // Silph employee at (0,7): one-time LAPRAS Lv25.
         g.teleport(1, 7);
         press(&mut g, GbButton::Left);
@@ -15286,6 +15441,7 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "Lorelei battle must finish");
+        dismiss_learn_prompt(&mut g);
         // North ladder (6,2): Bruno room.
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
@@ -18593,6 +18749,8 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::PartyTakeItem(_)
                             | crate::battle::MenuAction::PartyGiveItem(_, _)
                             | crate::battle::MenuAction::MoveChosen(_, _)
+                            | crate::battle::MenuAction::LearnMove(_, _)
+                            | crate::battle::MenuAction::SkipLearn(_)
                             | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
@@ -18618,6 +18776,20 @@ impl GameLoop for FireRedGame {
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
                         }
+                        Some(crate::battle::MenuAction::LearnMove(mon, slot)) => {
+                            let msg = self.place_pending_learn(mon, Some(slot));
+                            if self.pending_learns.is_empty() {
+                                self.menu = None;
+                            }
+                            msg
+                        }
+                        Some(crate::battle::MenuAction::SkipLearn(_)) => {
+                            self.advance_pending_learns();
+                            if self.pending_learns.is_empty() {
+                                self.menu = None;
+                            }
+                            None
+                        }
                         Some(crate::battle::MenuAction::MoveChosen(mon, slot)) => {
                             match self.menu.as_ref().and_then(|m| m.move_ctx.clone()) {
                                 Some((item, target)) => {
@@ -18634,7 +18806,7 @@ impl GameLoop for FireRedGame {
                                     // The chooser closes back into the bag page.
                                     if let Some(menu) = self.menu.as_mut() {
                                         menu.move_ctx = None;
-                                        menu.move_replace_name = None;
+                                        menu.move_select = None;
                                         menu.state = crate::battle::MenuState::Bag;
                                     }
                                     Some(msg)
