@@ -42,3 +42,13 @@ PALLET TOWN at Lv 5."）、Lv/名字/HP/两页签。我们目前只有 tilemap �
 2. 再补：宝可梦立绘（64x64 正面图，已在前面的里程碑抽过）、名字/等级/性别、
    六行数值文本、HP/EXP 条、页签；
 3. 场景进门槛后归档 + 写进 PROGRESS。
+
+## 同轮的第二个小刀：双打的"从球里冒出来"
+
+M451 记的余量之一（双打的宝可梦没有 `BATTLER_AFFINE_EMERGE` 的缩放曲线）在本轮补上：
+`double_battle.rs` 新增 `blit_mon_emerging`（与单打同一条 `sendout_emergence` 曲线：
+按中心缩放 + 上爬），两侧的出场所用释放帧各自加右侧的 25 帧，剪影混色沿用
+`mix_sendout`。`the_foes_double_send_out_is_a_static_ball` 里加了曲线断言。
+
+- 723 测试全绿（app 559 + data 164）；内容回归 **11/11**（含 twins 双打，把这条路径真的
+  跑了一遍）；十一个 oracle 场景不受影响（双打不在场景集里，这条改动只在双打的绘制路径上）。
