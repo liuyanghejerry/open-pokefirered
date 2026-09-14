@@ -3,12 +3,34 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M521：坐标触发器与分支台词 —— 剧情脚本第三刀）**：
-456 个里程碑小节、521 轮迭代；本机测试 924 全绿（app 717 + data 207；开
-`--features audio` 时 app 722），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M522：按旗标变词的第二批 —— 剧情脚本第四刀）**：
+457 个里程碑小节、522 轮迭代；本机测试 931 全绿（app 723 + data 208；开
+`--features audio` 时 app 728），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（44 行台词 0 diff、
-注入故障校准 3/3）。
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（**80 行**台词
+0 diff、注入故障校准 3/3）。
+
+最近一轮（M522）把 M519 记的"只读第一条台词"里最常见的那些 NPC 的第二条接上：
+**台词表 44 → 80 行**（覆盖 74 个脚本标签）——七位道馆主交过 TM 后的徽章讲解、
+HM01/02/03 发放者的重复台词（新增 `Cond::HasItem`，`CondCtx` 多带 bag）、
+三支钓竿的钓鱼人/园长/自行车店员、妈妈、招牌小姐、常磐商店店员、玉虹茶妇、
+月见山 Miguel、希鲁夫 7F/8F/9F 职员、道场大师与两个 pedestal、门口打瞌睡的守卫、
+口袋迷俱乐部会长、餐厅 COIN CASE 男、鲤鱼王商人、**四天王四人战后台词**、
+深红化石怪兽牌、常磐老人、石英高原中心。配套的引擎改动三处：商店店员**先查分支
+再开店**（原作 `ViridianCity_Mart/scripts.inc:43-52` 在包裹事件后只寒暄）、
+**船长自己发 HM01**（原来靠通用拾取、发完人就从地图消失；现在按
+`SSAnne_CaptainsOffice/scripts.inc:4-20` 留在船上并置
+`VAR_MAP_SCENE_VERMILION_CITY=1`）、常磐道馆门七枚徽章齐时写
+`VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR=1`（老人那句台词的武装条件）。
+变量收尾两处：**胜利之路四个地板开关**改用 decomp 的
+`VAR_MAP_SCENE_VICTORY_ROAD_* = 100`（`VictoryRoad_1F/scripts.inc:28`，OnLoad 只在
+≠100 时重铺屏障），**双子岛 B3F→B4F 的冲浪入口**写
+`VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1`（`SeafoamIslands_B3F/scripts.inc:41`，
+正好是 `UpwardCurrent` 三格的武装条件）。**口径订正**：胜利之路那 4 条坐标事件在
+原作里由推石压板 `HandleBoulderActivateVictoryRoadSwitch`（`field_control_avatar.c:
+1076-1094`）直接触发、不看变量门，玩家踩不到——至此"可达坐标触发器"收口
+（155 派发 + 4 推石 + 2 联机 = 161）。6 条新测试 / 2 条改写，逐条可证伪。
+详见 `docs/regression-m522/notes.md`。
 
 最近一轮（M521）接着 M520 的"层"继续消费：**可达坐标触发器从 132/161 认领到
 155/161**（余 6 条 = TradeCenter 联机 2 + 胜利之路地板开关 4，后者由推石压板处理），
@@ -10597,3 +10619,69 @@ ends_with`）覆盖。
 - [] 下一刀：按性价比可选——**继续剧情**（把 `text_fallback` 里按旗标改词的那批接完，
   再补道馆机关与金银游戏中心老虎机）、**双打收尾**（48 个空转状态招 / 双打受击钩子）、
   **AI 的 CV 余项**、或 **BGM 渲染**（音频后端）。
+
+## 里程碑（第五百二十二轮：按旗标变词的第二批）
+
+**目标**：M519 统计里"只读第一条台词"的那批 NPC——他们脚本的第二条 `msgbox` 由
+`goto_if_set FLAG_*` / `goto_if_ge VAR_*` 决定，而地图资产只带第一条。承接 M520 的
+变量层与 `story_text.rs` 台词表，本刀把台词表 **44 → 80 行**，并把两处仍用旗标近似的
+状态改用变量。
+
+**台词表**（逐条 decomp 行号见 `docs/regression-m522/notes.md` §1；校验器现报
+**80 行 0 diff**、注错校准 3/3）：
+
+- **七位道馆主**在交过 TM 之后的徽章讲解（`Cond::FlagSet("TM03"/"TM06"/"TM04"/"TM19"/
+  "TM34"/"TM38")`，引擎把 TM 名当发放旗标）。
+- **HM01/02/03 发放者**的重复台词：新增 **`Cond::HasItem`**，`CondCtx` 多带一个 `bag`。
+- 三支钓竿的钓鱼人、园长、自行车店员、妈妈（第一次对手战后）、招牌小姐、
+  常磐商店店员、玉虹茶妇、月见山 Miguel。
+- **四天王四人**战后台词（`Cond::TrainerDefeated("ELITE_FOUR_*")`）。
+- 希鲁夫 7F/8F/9F 职员、道场大师与两个 pedestal、门口打瞌睡的守卫、
+  口袋迷俱乐部会长、餐厅 COIN CASE 男、4 号道路鲤鱼王商人。
+- 深红化石怪兽牌、常磐老人（道馆门变量）、石英高原中心（网络完成）。
+
+**配套的引擎改动**：商店店员**先查分支再开店**（原作 `ViridianCity_Mart/scripts.inc:
+43-52` 在包裹事件后不再卖东西）；**船长自己发 HM01**（原先靠通用拾取、发完就从地图
+消失；现按 `SSAnne_CaptainsOffice/scripts.inc:4-20` 留在船上，重复对话才是告别台词，
+并置 `VAR_MAP_SCENE_VERMILION_CITY = 1`）；常磐道馆门七枚徽章齐时写
+`VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR = 1`。
+
+**变量收尾**：
+
+- **胜利之路四个地板开关**：故事旗标 `vr_switch_*` → decomp 自己的
+  `VAR_MAP_SCENE_VICTORY_ROAD_1F/2F_BOULDER1/2/3F = 100`
+  （`VictoryRoad_1F/scripts.inc:28`；地图 OnLoad 只在该值 ≠ 100 时重铺岩石屏障，
+  `:7` 的 `call_if_ne`）。`apply_map_onload` 因此多收一个 `vars` 参数。
+- **双子岛 B3F→B4F 的冲浪入口**：置 `VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1`
+  （`SeafoamIslands_B3F/scripts.inc:41`），正好是 `UpwardCurrent` 三格的武装条件
+  （= 0）；`enter_map` 记录来源地图。原作"潮水被堵"用的是 `setmaplayoutindex`
+  （换 layout）而非变量，那层没有 var 可搬，继续用两个旗标近似——记在 notes。
+- **口径订正**：胜利之路那 4 条坐标事件在原作里由推石压板
+  `HandleBoulderActivateVictoryRoadSwitch`（`src/field_control_avatar.c:1076-1094`）
+  **直接**触发、不看变量门，玩家踩不到。至此"可达坐标触发器"收口：
+  **155 派发 + 4 推石 + 2 联机 = 161**。
+
+| 指标 | M521 后 | **M522 后** |
+|---|---:|---:|
+| `story_text.rs` 行数（verify 0 diff） | 44 | **80**（74 个脚本标签） |
+| 可达坐标触发器认领 | 155 / 161 | **155 / 161**（余 4 + 2，见上） |
+| 可达图引用 `GAP` | 454 | 454 |
+| 源码点名脚本标签（资产 1741） | 96 | **97** |
+
+**口径说明**：M519 起的"引用分类"是**类**指标（这条引用能不能用），本刀加的是**深度**
+（同一条引用在故事推进后要说的话），所以 `GAP`/`text_fallback` 不动是预期行为；
+深度看台词表行数与覆盖标签数。
+
+- [x] **931 测试全绿**（app 723 + data 208；开 `--features audio` 时 app 728）；
+      内容回归 13/13；playthrough m01–m05；visual oracle 十八场景全 pass、校准 3/3；
+      `scripts/verify_story_text.py` 80 行 0 diff + 校准 3/3。
+      证据 `docs/regression-m522/notes.md`（台词/变量清单 + 行号 + 测试映射 + 统计 + 提交列表）。
+- [ ] 未做：**TradeCenter 的 2 条坐标触发器**（联机地图，范围外）；**道馆机关**
+      （金黄传送垫、玉虹旋转地砖、双子岛 B3F 掉洞链仍简化）；**金银游戏中心老虎机**
+      （24 条引用）与**训练家粉丝俱乐部**（10 条 + 粉丝计数变量）；`text_fallback`
+      剩余的"第二条"约 30 条（百货楼顶售货机链、游戏中心赠币、Route 12 巨鲤记录牌
+      ——后者要体型记录系统）；`Cond` 现有 6 种，`switch`/`goto_if_lt/gt`/`addvar`
+      等形态仍按需再加；仍无字节码解释器。
+- [] 下一刀：按性价比可选——**继续剧情**（售货机/赠币/粉丝俱乐部这三块小逻辑，
+  或道馆机关）、**双打收尾**（48 个空转状态招）、**AI 的 CV 余项**、
+  **BGM 渲染**（音频后端），或把 `story_text` 的加载改成从 decomp 自动生成。
