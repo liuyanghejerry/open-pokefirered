@@ -224,12 +224,24 @@ M379/M380 之后战斗视觉的已知缺口：
 
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。✅ **战斗场景整帧收敛（M392）**：`battle_oaks_lab_rival` **0.0%（0px）**——240×160 与 ROM 逐像素相同（背景 / 双方精灵 / 血条框全部字段 / 消息框 / 行动菜单窗框与光标）。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
-5. 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。
+5. ⏳ 双打仍是文字屏（`double_battle.rs` 的 `draw`），没有战斗界面。**下一刀的工作单已量好**：
+   四个 battler 的坐标取 `battle_anim_mons.c sBattlerCoords[IS_DOUBLE_BATTLE]` ——
+   玩家左 (32,80)、对手左 (200,40)、玩家右 (90,88)、对手右 (152,32)（中心，画法与单打同）；
+   血条框用 doubles 专用美术（`gHealthboxDoublesPlayerGfx`/`...OpponentGfx`，
+   `graphics/battle_interface/healthbox_doubles_{player,opponent}.png`，本仓库尚未抽取）
+   与 `sHealthboxPlayerSpriteTemplates`/`...OpponentSpriteTemplates` 的四槽位；
+   双打血条的数值走 `UpdateHpTextInHealthboxInDoubles`（battle_interface.c:864）。
 
 ### 4.2 招式动画
 
-- 312/321 模板能画真图；但 `monbg`（52% 招式）、`setalpha`（44%）、`fadetobg`/`restorebg`（各约 50 招）只写进 `fx_log`，**`fx_log` 在 `move_anim.rs` 之外没有任何读取方** → 全屏动画背景、精灵隐现效果全部不显示。
-- 4 个无图的辅助模板被误当粒子，在 **77 招（22%）** 里画出一个 5px 杂点（`battle.rs:6369-6382`）。
+- ✅ **`fx_log` 已接线（M424–M426）**：`setalpha`（44% 招式）按 BLDALPHA 做整层混合、
+  `invisible`/`visible` 隐藏/恢复 battler 精灵、`fadetobg`/`changebg`/`restorebg` 换
+  `gBattleAnimBackgroundTable` 的 27 张特效背景（含 `Task_FadeToBg` 的 16 级暗度），
+  `fadetobgfromset` 按目标方取 bg2/bg1。9 个"没有自己图形"的工具模板（调色板混合与
+  宝可梦位移）不再画回退色点——审计记的 77 招 5px 杂点消失。
+- `monbg`/`clearmonbg` 的图层语义未做：本端口的绘制顺序（背景 → 宝可梦 → 特效精灵）
+  与"monbg 把 battler 放到 BG 层、特效 OBJ 在其上"一致，剩余的差别只在
+  battler 与 BG 层的滚动耦合（跟背景一起晃的招式）。
 - 时长：**227/356 招（64%）的动画时长 >50% 由模型常量决定**（项目自己的 `docs/audits/2026-09-12/.../model_sensitivity.json`），即"待真机校准清单"。
 
 ### 4.3 音频：0%
@@ -322,8 +334,12 @@ M379/M380 之后战斗视觉的已知缺口：
 
 9. 音频（明确范围外，做则需先立音频后端）。
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。✅ **队伍球条（M407）**：开局双方 6 颗球的滑入/淡出与托盘几何按 `CreatePartyStatusSummarySprites` 实现，美术从 `healthbox_elements.png` tile 66..69 与 `party_summary_bar.png` 提取（mGBA 逐帧反解，docs/regression-m407/）。✅ **血条框入场滑入（M408）**：`StartHealthboxSlideIn` 的 115px / 5px 每帧（23 帧）落地，框在开场消息期间不在屏上——开场帧因此与 ROM 同构（球条 + 立绘 + 消息框，无血条框），球条也回到框后（原作 OAM 顺序），docs/regression-m408/。✅ **玩家背影图（M412）与敌方位立绘（M413）的入场已接**：`PlayerHandleDrawTrainerPic` / `OpponentHandleDrawTrainerPic` 各自的 battler 坐标（(48,48) / (144,8)）与 `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入，逐像素对 ROM 开场帧校验（整帧 2103 → 1050px，余量是开场文案与抓帧年龄）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、开场的其余动画（BG 滑入 `DrawBattleEntryBackground`、宝可梦/精灵球的送出 `Task_DoPokeballSendOutAnim`、双打的两个框）。✅ **开场文案与打字机（M414）**：开场改用 `sText_Trainer1WantsToBattle` 原文（"{class} {name}\nwould like to battle!"）并逐字打印（实测 4 帧/字符 = OPTION 的 MID；第一次按 A 快进、第二次翻页）；同龄整帧比对 2103 → **465px**，余量是 harness 的对手名字（ROM 的驱动把 AAAAAAA 打进了对手命名界面）。✅ **开场序列（M415）**：原作先让两侧立绘滑入 120 帧、之后才出球条/血条框/消息，我们此前全从 frame 0 开始——已按此分两段（我方帧号 = ROM 的 tray age + 120），同龄整帧从 ~2000px 降到 **37~183px**（球条逐颗到位那一段是 ±1 帧）。
-11. `fx_log` 接线（`monbg` 52% 招式）与 4 个辅助模板误判（77 招杂点）。
-12. 闪光调色板（调色板替换，数据 391 张在 decomp 现成）。
+11. ✅ **`fx_log` 接线（M424–M426）**：`setalpha`/`invisible`/`visible`/`fadetobg`/
+    `changebg`/`restorebg` 全部接进渲染器 + 27 张特效背景素材；9 个无图工具模板不再画杂点。
+    余量：`monbg` 的 BG 滚动耦合（见 §4.2）。
+12. ✅ **闪光调色板**：`assets/shiny_map.json` 覆盖 384 个物种、**全部来自 decomp 的
+    `graphics/pokemon/*/shiny.pal`**（`extract_shiny_palettes`，条目 `"source": "pal"`），
+    战斗内按物种调色板整组替换（M381 起）。
 13. ⏳ **扩展 visual oracle 覆盖面**：✅ 室外图（M377/M378，pallet_outdoor 含花坛动画 **0px**）／✅ **2 场战斗**：`battle_oaks_lab_rival`（研究所对手战，双方停在行动菜单）31.888% → 血条框真美术接线（M381）13.5469% → FONT_SMALL（M382）12.6172% → **0.0%（0px，M388–M408）**；`battle_moves`（同一场战斗的 FIGHT 招式列表）三轮对齐后 **0.9193%（353px，M401–M405/M409）**；✅ **玩家一侧的浮动已按原作实现（M410/M418）**：`DoBounceEffect(BOUNCE_HEALTHBOX/BOUNCE_MON, 7, 1)` 的正弦（`gSineTable`，半周期 18 帧、幅度 1px，血条框与宝可梦同乘一条曲线），M403 的硬编码随之删除；M418 用 1 帧分辨率抓帧量出真实相位表（唯一解 `y2 = Sin(index,1)+1`，index 差 64）后发现**玩家精灵静止位缺 1px**（y2=1 的 78 行被画成 77，M403 的标定当天正好与相位错位互抵）——`player_pic_origin` +1、oracle 采样相位对齐后 **0.0104%（4px）**，余量只剩空槽 PP 条末端一列影色像素；✅ **1 个菜单（M391/M393/M394/M395）**：`menu_start`（卧室存档按 START）76.1927% → **0.0%（0px）**——蓝窗框（场地角块 + 边色带）、真实条目表（POKéDEX/POKéMON/BAG/<玩家名>/SAVE/OPTION/EXIT）、滚动状态（`Menu_InitCursor` 语义）、底部说明栏（`sStartMenuDescPointers`）与两种 ▶ 字形全部逐像素对齐。✅ **背包页（M396–M399）**：97.93% → **0.0%（0px）**——BG tilemap（`item_menu/bg.png`+`bg.bin`）、背包精灵（`bag_male.png` 第 2 帧 @ (8,36)）、口袋标签/列表/CLOSE BAG 三处文字、B 徽章与口袋箭头。✅ **开场帧（M416/M419）**：第 8 个场景 `battle_intro`（立绘到位、球条展开、问候打完字 + ▼ 光标）628px → M419 归零 **0.0%（0px）**——对手名按原作从存档取名（对手类走 PLACEHOLDER_ID_RIVAL）、类名字符串取 `gTrainerClassNames`、采样点对齐到 ROM 的 tray age 218，并补上消息框的 ▼ 光标（text.c `TextPrinterDrawDownArrow`：9×5 红三角 + 1px 描边 + 四相位 0/-1/0/+1 各 9 帧，不闪烁）。⏳ 队伍页 / PC / 商店。**tileset 动画已补（M378）**。
 
 **P3 — 结构性（大工程）**
