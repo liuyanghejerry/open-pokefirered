@@ -201,6 +201,11 @@ pub struct DoubleBattle {
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
     pub action_list: bool,
     pub bench_picking: bool,
+    /// Each active player slot's move info for the move-list window: max PP
+    /// and type name per move, captured like the single battle's
+    /// `player_move_info` (`Mon` only carries the current PP). Refreshed
+    /// whenever the slot's moveset changes (switch-in, Transform).
+    pub move_info: [Vec<(u8, String)>; 2],
     /// Battle terrain (sNaturePowerMoves / sTerrainToType /
     /// Cmd_getsecretpowereffect read it; grass by default).
     pub terrain: u8,
@@ -266,6 +271,7 @@ impl DoubleBattle {
             pending_move: None,
             action_list: true,
             bench_picking: false,
+            move_info: [Vec::new(), Vec::new()],
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
             weather: 0,
@@ -273,6 +279,7 @@ impl DoubleBattle {
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
+        b.refresh_move_info(dex);
         // Switch-in abilities at battle start (both actives per side).
         for (side, slot) in [
             (Side::Player, 0),
@@ -296,6 +303,28 @@ impl DoubleBattle {
         match side {
             Side::Player => &mut self.player[slot],
             Side::Enemy => &mut self.enemy[slot],
+        }
+    }
+
+    /// Re-capture both active player slots' move info for the move-list
+    /// window: each move's max PP and type name (`Mon` carries only the
+    /// current PP). Switches, Transform and faint replacements all happen
+    /// inside `resolve_turn`, which refreshes this at its end.
+    fn refresh_move_info(&mut self, dex: &Pokedex) {
+        for slot in 0..2 {
+            self.move_info[slot] = self.player[slot]
+                .mon
+                .moves
+                .iter()
+                .map(|(n, _)| {
+                    let d = dex.move_(n);
+                    (
+                        d.as_ref().map(|d| d.pp).unwrap_or(0),
+                        d.map(|d| d.move_type.clone())
+                            .unwrap_or_else(|| "TYPE_NORMAL".into()),
+                    )
+                })
+                .collect();
         }
     }
 
@@ -697,6 +726,9 @@ impl DoubleBattle {
                     .push(format!("You defeated {}!", self.trainer_name));
             }
         }
+        // The slots may have switched, Transformed or been replaced above;
+        // the move list reads this at the next Choose phase.
+        self.refresh_move_info(dex);
     }
 
     /// Full-turn immobility: sleep counts down, paralysis skips 25%,
@@ -2615,17 +2647,12 @@ impl DoubleBattle {
                     }
                     crate::battle::draw_menu_cursor(fb, 129, 124 + (self.cursor as i32 / 2) * 16);
                 } else {
-                    for (i, (name, pp)) in self.player[slot].mon.moves.iter().enumerate() {
-                        let mark = if self.cursor == i { ">" } else { " " };
-                        line(
-                            fb,
-                            8,
-                            y - 64 + i as i32 * 16,
-                            &format!("{mark}{name} {pp}"),
-                            ink,
-                        );
-                    }
-                    line(fb, 8, y, &format!("Slot {} — pick a move", slot + 1), dim);
+                    crate::battle::draw_move_list(
+                        fb,
+                        &self.player[slot].mon.moves,
+                        &self.move_info[slot],
+                        self.cursor,
+                    );
                 }
             }
             DPhase::Resolve => {
@@ -2734,7 +2761,7 @@ mod tests320 {
         let c = chart();
         let mut b = session();
         // A damaged third mon waits on the bench (party index 2).
-        let mut reserve = strong("PIKACHU", &["THUNDERSHOCK"], 50);
+        let mut reserve = strong("PIKACHU", &["THUNDER_SHOCK"], 50);
         reserve.hp = 80;
         b.player_party.push(reserve);
         b.player_party[0].hp = 1; // lead is nearly out; swap it away
@@ -2747,6 +2774,14 @@ mod tests320 {
         assert!(b.messages.iter().any(|m| m.contains("Come back, CHARMANDER")));
         assert!(b.messages.iter().any(|m| m.contains("Go, PIKACHU!")));
         assert_eq!(b.player_party[0].hp, 1, "the old lead kept its HP");
+        // M435: the move list's PP/type cache followed the switch (the
+        // refresh resolve_turn runs), so FIGHT shows PIKACHU's own move.
+        let shock = d.move_("THUNDER_SHOCK").unwrap();
+        assert_eq!(
+            b.move_info[0],
+            vec![(shock.pp, shock.move_type.clone())],
+            "the slot's move info refreshed to the replacement"
+        );
     }
 
     #[test]
@@ -3013,6 +3048,64 @@ mod tests325 {
             "SWITCH's glyphs ({} px)",
             label_px(192, 40)
         );
+    }
+
+    /// M435: FIGHT opens the ROM's move-select windows on the doubles screen
+    /// too — the shared `draw_move_list` over the message box, fed from the
+    /// acting slot's own moves (slot 0's CHARMANDER: SCRATCH, EARTHQUAKE).
+    #[test]
+    fn move_list_opens_the_rom_windows() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut b = session();
+        let (d, c) = (dex(), chart());
+        for _ in 0..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update_ui(&d, &c, &a);
+        assert!(!b.action_list, "FIGHT opens the move list");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        let px = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The list window's white field sits where the message box's middle
+        // used to be, and the ▶ rides the first row's slot (x 9, y 124).
+        assert_eq!(px(60, 130), [255, 255, 255], "the list window's field");
+        assert_eq!(px(9, 124), [41, 49, 49], "the list ▶'s tip row");
+        assert_eq!(px(10, 124), [41, 49, 49], "the ▶'s 2-px top run");
+        // The slot's two moves print in the window ink on the ROM's two
+        // columns (names at x 16 and 88, ink rows 125..132).
+        let ink = [74, 74, 74];
+        let glyphs = |x0: usize, y0: usize, w: usize, h: usize| {
+            (y0..y0 + h)
+                .flat_map(|y| (x0..x0 + w).map(move |x| (x, y)))
+                .filter(|(x, y)| px(*x, *y) == ink)
+                .count()
+        };
+        assert!(
+            glyphs(16, 121, 56, 14) > 20,
+            "SCRATCH's glyphs ({} px)",
+            glyphs(16, 121, 56, 14)
+        );
+        assert!(
+            glyphs(88, 121, 56, 14) > 20,
+            "EARTHQUAKE's glyphs ({} px)",
+            glyphs(88, 121, 56, 14)
+        );
+        // The PP window over on the right prints in its own two inks.
+        let pp_ink = [33, 33, 33];
+        let pp_px = (122..150)
+            .flat_map(|y| (168..238).map(move |x| (x, y)))
+            .filter(|(x, y)| px(*x, *y) == pp_ink)
+            .count();
+        assert!(pp_px > 20, "the PP window's text ({pp_px} px)");
     }
 
     /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115
