@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M494：道具 PC 的列表窗：CANCEL 行 + 两对滚动箭头）**：
-429 个里程碑小节、494 轮迭代；本机测试 757 全绿（app 583 + data 174），
+**当前状态（M495：学招界面的列表窗：7 行 + CANCEL 行 + 滚动指示）**：
+430 个里程碑小节、495 轮迭代；本机测试 759 全绿（app 585 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9162,3 +9162,32 @@ M493 按 `list_menu.c` 重排商店列表后，同一支 ListMenu 的另一个�
 - [ ] 未做：DEPOSIT 侧仍沿用同一张列表（原作跳背包菜单）；道具 PC 的 SELECT 换位模式；
       音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或浆果袋，或换位模式。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或浆果袋，或道具 PC 的换位模式。
+
+## 里程碑（第四百九十五轮：学招界面的列表窗）
+
+长期记档里挂着"`learn_move` 列表的滚动小三角（`SpawnListMenuScrollIndicatorSprites`）未做"，
+这轮做掉，顺带按 `sMoveRelearnerListMenuTemplate` 重核列表本身：
+
+1. **行数 7**（原来 6）：模板自己写着 `maxShowed = 7`、`item_X = 8`、`cursor_X = 0`、
+   `upText_Y = 0`、`lettersSpacing = 1`、`itemVerticalPadding = 0` → 行距 14 ✓（本来就是对的）；
+2. **CANCEL 行**：`MoveRelearnerInitListMenuBuffersEtc` 在 `numLearnableMoves` 那格写
+   `gFameCheckerText_Cancel`（index 0xFE）并把计数 ++；A 在它上面（或 B）→
+   `gText_GiveUpTryingToTeachNewMove` → 回 "which POKéMON?"；本端口补上该行与放弃流程；
+3. **滚动指示**（`SpawnListMenuScrollIndicatorSprites`）：图来自这一屏自己的精灵表
+   `interface_sprites.png`（下箭头 tile 4-5、上箭头 tile 6-7，OAM 16x8），位置
+   (200,4)/(200,108) → 图案 (192,0)/(192,104)，摆动 `Sin((data[1]*10)&0xFF, 1)*±1`；
+   可见性是 `numLearnableMoves > 6`（"招 + CANCEL"），而上箭头**永远不出现**——
+   ROM 把 `scrollPositionMaybe` 置 0 后再没写过，那条 `== 0` 恒真（照抄并在测试里钉住）；
+   新增 `convert.py::extract_learn_move` 的精灵表/调色板导出与
+   `firered_data::learn_move::scroll_indicator(up)`。
+
+- [x] **759 测试全绿**（app 585 + data 174；新增 `learn_move::tests::scroll_indicator_rides_the_decomps_slot`
+      与 `move_maniacs_cancel_row_gives_up`；前者用"两个相位差 10 sine 单位的帧只在有指示的格子有墨"
+      的方式定锚，改坏可见性即失败）；**十六场景全部 pass**、校准 3/3；内容回归 13/13；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m495/`（notes + report + 五张截图：YES/NO 页 / 队伍页 / 7 行列表 +
+      下指示 / 滚动后 / CANCEL 行）。
+- [ ] 未做：CANCEL 行左侧信息板的清空方式未逐像素核；换招确认流程仍是 M482 的简化（走总结界面
+      的选择页）；音效整类缺失；学招界面没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或道具 PC 的换位模式。

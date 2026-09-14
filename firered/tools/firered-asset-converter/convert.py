@@ -2163,6 +2163,30 @@ def extract_learn_move(ref: Path, out_root: Path) -> None:
     (dest / "bg_tiles.bin").write_bytes(bytes(tiles))
     shutil.copyfile(src / "learn_move.bin", dest / "bg_map.bin")
 
+    # The list's scroll indicators ride the screen's own sprite sheet
+    # (`sLearnMoveInterfaceSpritesTiles` / `…Palette`,
+    # graphics/learn_move/interface_sprites.{png,gbapal}): 12 8x8 tiles, the
+    # down arrow at tiles 4-5 and the up arrow at 6-7 (`sAnimCmd_ScrollIndicatorDown`
+    # / `…Up`'s ANIMCMD_FRAME(4 / 6) on an 16x8 sprite).
+    sprites = Image.open(ref / "graphics" / "learn_move" / "interface_sprites.png")
+    if sprites.mode != "P":
+        raise ValueError("interface_sprites.png: expected indexed PNG")
+    # The checkout carries no `interface_sprites.gbapal` (the build generates
+    # it from the PNG), so the palette comes from the picture itself — the
+    # same fallback the bag screen uses.
+    spal = sprites.getpalette() or []
+    (dest / "sprite_pal.bin").write_bytes(
+        bytes(c for i in range(len(spal) // 3) for c in (*spal[i * 3 : i * 3 + 3], 255))
+    )
+    spx = sprites.load()
+    stiles = bytearray()
+    for ty in range(sprites.height // TILE):
+        for tx in range(sprites.width // TILE):
+            for y in range(TILE):
+                for x in range(TILE):
+                    stiles.append(spx[tx * TILE + x, ty * TILE + y] & 0xF)
+    (dest / "sprite_tiles.bin").write_bytes(bytes(stiles))
+
 
 def extract_menu_info(ref: Path, out_root: Path) -> None:
     """The list menus' info chips -> assets/menu_info/.

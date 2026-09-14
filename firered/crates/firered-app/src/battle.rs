@@ -9256,6 +9256,9 @@ pub struct StartMenu {
     /// progressively: nothing f0-1, window f2, items 2/frame from f4,
     /// cursor at f8; input is dead until the draw finishes).
     age: u32,
+    /// The menu's own clock: the learn_move screen's scroll indicators ride it
+    /// (`SpriteCB_ListMenuScrollIndicators`' `data[1]`).
+    pub(crate) frame: u32,
     /// First row the root window shows. FRLG's menus keep a scroll state: the
     /// window only moves when the cursor leaves it (Menu_InitCursor), so the
     /// window stays put while the cursor walks inside it.
@@ -9395,6 +9398,7 @@ impl StartMenu {
             summary_blink: 0,
             move_select: None,
             move_choice_list: Vec::new(),
+            frame: 0,
             move_choice_mon: None,
             target_bag_slot: None,
             fly_cursor: 0,
@@ -9434,6 +9438,7 @@ impl StartMenu {
         party_held: &[bool],
         party: &[&firered_data::pokedex::Mon],
     ) -> bool {
+        self.frame = self.frame.wrapping_add(1);
         // Progressive open (DoDrawStartMenu, one state per frame): the
         // hardware task only takes input after the list finishes drawing.
         if matches!(self.state, MenuState::Root) {
@@ -9820,10 +9825,13 @@ impl StartMenu {
                 // relearnable moves); party_len is the party size, not the
                 // moveset length.
                 let _ = party_len;
+                // The MOVE MANIAC's own list ends in the CANCEL row its build
+                // appends (`gFameCheckerText_Cancel`), so the cursor walks one
+                // past the moves; the four-slot chooser has no such row.
                 let rows = if self.move_choice_list.is_empty() {
                     4
                 } else {
-                    self.move_choice_list.len()
+                    self.move_choice_list.len() + 1
                 };
                 if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
                     self.sub_cursor -= 1;
@@ -10702,6 +10710,7 @@ impl StartMenu {
                                 .and_then(firered_data::summary::move_text)
                                 .unwrap_or(""),
                             message: &self.message,
+                            phase: (self.frame.wrapping_mul(10) & 0xFF) as u8,
                         },
                     );
                     return;

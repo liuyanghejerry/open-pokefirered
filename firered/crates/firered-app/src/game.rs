@@ -6409,6 +6409,24 @@ impl FireRedGame {
     /// relearned move (`ShowSelectMovePokemonSummaryScreen`), backing out
     /// returns to the party page.
     fn maniac_choose(&mut self, mon: usize, row: usize) -> Option<String> {
+        // The list's trailing CANCEL row (`MoveRelearnerMenuHandleInput`'s
+        // `selectedIndex == 0xFE`): the player gives up
+        // (`gText_GiveUpTryingToTeachNewMove`) and the maniac asks which
+        // POKéMON again.
+        if row >= self.maniac_list.len() {
+            let name = self
+                .party
+                .get(mon)
+                .map(|m| m.display_name().to_string())
+                .unwrap_or_default();
+            self.maniac_pick = None;
+            self.menu = None;
+            self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+            self.dialogue = Some(Dialogue::new(&format!(
+                "Give up trying to teach a new\nmove to {name}?"
+            )));
+            return None;
+        }
         let Some(mv) = self.maniac_list.get(row).cloned() else {
             return None;
         };
@@ -15416,6 +15434,60 @@ mod tests {
             .map(|d| d.pages.iter().flatten().cloned().collect::<Vec<_>>().join(" "))
             .unwrap_or_default();
         assert!(text.contains("I need a MUSHROOM or two"), "{text}");
+    }
+
+    /// The learn list's trailing CANCEL row (`gFameCheckerText_Cancel`, index
+    /// 0xFE, `MoveRelearnerInitListMenuBuffersEtc`): the cursor reaches it and
+    /// A gives up (`gText_GiveUpTryingToTeachNewMove`), back to the maniac's
+    /// "which POKéMON?" step.
+    #[test]
+    fn move_maniacs_cancel_row_gives_up() {
+        let mut g = game_on("TwoIsland_House", 7, 6);
+        g.party[0].level = 20;
+        g.party[0].moves = vec![
+            ("SCRATCH".to_string(), 35),
+            ("GROWL".to_string(), 40),
+        ];
+        g.bag.add("BIG_MUSHROOM", 1);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        for _ in 0..8 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A); // pick the lead: the relearnable list
+        let rows = g
+            .menu
+            .as_ref()
+            .expect("the chooser")
+            .move_choice_list
+            .len();
+        assert!(rows > 0, "the list has moves");
+        // Down to the CANCEL row (one past the moves) and give up.
+        for _ in 0..rows + 1 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(g.menu.as_ref().unwrap().sub_cursor, rows, "the CANCEL row");
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "the list closes");
+        assert_eq!(
+            g.pending_party_pick,
+            Some(crate::battle::PartyPick::MoveManiac),
+            "back to the which-POKéMON step"
+        );
+        assert!(
+            g.dialogue
+                .as_ref()
+                .unwrap()
+                .text()
+                .contains("Give up trying to teach"),
+            "{}",
+            g.dialogue.as_ref().unwrap().text()
+        );
     }
 
     /// The MOVE MANIAC's own refusals: an EGG and a mon with nothing left to
