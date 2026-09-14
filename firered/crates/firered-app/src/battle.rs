@@ -924,6 +924,9 @@ pub struct Battle {
     switch_last_slot: usize,
     /// The party screen's refusal line ("X is already in battle!").
     switch_msg: Option<String>,
+    /// Frames the party screen has been up (the selected icon's 12-frame
+    /// bounce, `SpriteCB_BouncePartyMonIcon`).
+    switch_t: u32,
     /// Caught mon, handed to the caller on finish.
     pub caught: Option<Mon>,
     /// The TYPE_STEEL type id (set from the dex on update; MAGNET_PULL
@@ -1112,6 +1115,7 @@ impl Battle {
             switch_cursor: 0,
             switch_last_slot: 0,
             switch_msg: None,
+            switch_t: 0,
             caught: None,
             steel_type_id: 255,
             player,
@@ -1747,6 +1751,7 @@ impl Battle {
                         }
                         2 => {
                             self.phase = BattlePhase::SwitchMenu;
+                            self.switch_t = 0;
                             self.switch_cursor = 0;
                             return;
                         }
@@ -1850,6 +1855,7 @@ impl Battle {
                         if mv.effect == "EFFECT_BATON_PASS" {
                             self.baton_next = true;
                             self.phase = BattlePhase::SwitchMenu;
+                            self.switch_t = 0;
                             self.switch_cursor = 0;
                             return;
                         }
@@ -1861,6 +1867,7 @@ impl Battle {
                 }
             }
             BattlePhase::SwitchMenu => {
+                self.switch_t = self.switch_t.saturating_add(1);
                 // The party screen's cursor (UpdatePartySelectionSingle
                 // Layout, party_menu.c): up/down walk the screen slots, the
                 // ends reach the CANCEL button, and left/right jump between
@@ -7056,6 +7063,7 @@ impl Battle {
                 firered_data::party_menu::Layout::Single,
                 &crate::party_menu::PartyScreen {
                     party: &party,
+                    age: self.switch_t,
                     slot_id: if self.switch_cursor == 6 {
                         None
                     } else {
@@ -9940,6 +9948,7 @@ impl StartMenu {
                         party: &refs,
                         slot_id: Some(self.party_cursor),
                         on_field: &[],
+                        age: self.age,
                         message: prompt,
                     },
                 );

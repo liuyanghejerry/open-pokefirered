@@ -26,6 +26,9 @@ pub struct PartyScreen<'a> {
     /// Slots the battle already has out: their box takes the "picked for
     /// action" bank (`sPartyBoxSelectedForActionPalIds*`).
     pub on_field: &'a [usize],
+    /// Frames since the screen opened: the selected slot's icon bounces on a
+    /// 12-frame cycle (`SpriteCB_BouncePartyMonIcon` + `sMonIconAnim_Fast`).
+    pub age: u32,
     /// Message printed in the bottom window (`PARTY_MSG_CHOOSE_MON`'s
     /// "Choose a POKéMON." until a refusal replaces it).
     pub message: &'a str,
@@ -227,7 +230,7 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     let shadow = Rgba::new(shadow[0], shadow[1], shadow[2], 255);
     let icons = IconDb::shared();
     // The mon icons are sprites: drawn last, on top of the windows.
-    let mut sprite_layer: Vec<(&str, u32, i32, i32)> = Vec::new();
+    let mut sprite_layer: Vec<(&str, u32, i32, i32, usize)> = Vec::new();
     for slot in 0..6 {
         let (ox, oy) = layout.window_origin(slot);
         let state = screen.state_of(slot);
@@ -241,15 +244,23 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         let coords = layout.sprite_coords(slot);
         // AnimateSelectedPartyIcon: an unselected slot's icon sits four
         // pixels in from its sprite coords (the left column's boxes ride
-        // `y2 = -4`, the rows `x2 = -4`); the cursor's slot sits on them.
-        let (ix, iy) = if screen.slot_id == Some(slot) {
-            (coords[0], coords[1])
+        // `y2 = -4`, the rows `x2 = -4`); the cursor's slot flips between the
+        // icon's two poses on a 12-frame cycle (`sMonIconAnim_Fast`: six
+        // frames each) and rides `y2 = -3` / `+1` with them
+        // (`SpriteCB_BouncePartyMonIcon`).
+        let (ix, iy, frame) = if screen.slot_id == Some(slot) {
+            let phase = (screen.age / 6) % 2;
+            (
+                coords[0],
+                coords[1] + if phase == 0 { -3 } else { 1 },
+                phase as usize,
+            )
         } else if layout.is_left_column(slot) {
-            (coords[0], coords[1] - 4)
+            (coords[0], coords[1] - 4, 0)
         } else {
-            (coords[0] - 4, coords[1])
+            (coords[0] - 4, coords[1], 0)
         };
-        sprite_layer.push((&mon.species, mon.personality, ix, iy));
+        sprite_layer.push((&mon.species, mon.personality, ix, iy, frame));
         let (_, _, w, h) = layout.windows()[slot];
         let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
         // The marks are sprites too: the ball (open on the cursor's slot),
@@ -366,8 +377,8 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             put(fb, ox + bar_x + dx, oy + bar_y + 2, lo);
         }
     }
-    for (species, personality, x, y) in sprite_layer {
-        if let Some(art) = icons.icon_for(species, personality) {
+    for (species, personality, x, y, frame) in sprite_layer {
+        if let Some(art) = icons.icon_frame(species, frame) {
             // Sprites carry their *centre*; a 32x32 icon spans centre-16.
             blit_icon(fb, art, x - ICON_HALF, y - ICON_HALF);
         }
@@ -506,6 +517,7 @@ mod tests {
     /// The screen's own view of a party (screen order = party order here).
     fn screen<'a>(party: &'a [&'a Mon], slot_id: Option<usize>) -> PartyScreen<'a> {
         PartyScreen {
+            age: 0,
             party,
             slot_id,
             on_field: &[],
@@ -623,6 +635,7 @@ mod tests {
         let refs: Vec<&Mon> = party.iter().collect();
         let mut fb = frame();
         let screen = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: Some(0),
             on_field: &[],
@@ -693,6 +706,7 @@ mod tests {
         assert!(idle > 50, "the button's bank 1 ({idle} px)");
         let mut fb2 = frame();
         let screen2 = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: None,
             on_field: &[],
@@ -715,6 +729,7 @@ mod tests {
         let mut fb = frame();
         let refs: Vec<&Mon> = party.iter().collect();
         let screen = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: Some(0),
             on_field: &[0, 1],
@@ -762,6 +777,33 @@ mod tests {
         assert!(btn_px > 20, "the cancel button's art ({btn_px} px)");
     }
 
+    /// M448: the selected slot's icon bounces — the icon's two poses
+    /// alternate on a 12-frame cycle (`sMonIconAnim_Fast`: six frames each)
+    /// and ride `y2 = -3` / `+1` with them (`SpriteCB_BouncePartyMonIcon`).
+    #[test]
+    fn the_selected_icon_bounces() {
+        let party = party();
+        let refs: Vec<&Mon> = party.iter().collect();
+        let shot = |age: u32| {
+            let mut fb = frame();
+            let screen = PartyScreen {
+                party: &refs,
+                slot_id: Some(0),
+                on_field: &[],
+                age,
+                message: "Choose a POKéMON.",
+            };
+            draw(&mut fb, pm::Layout::Single, &screen);
+            fb
+        };
+        let (a, b, c) = (shot(0), shot(6), shot(12));
+        let diff = |x: &FrameBuffer, y: &FrameBuffer| {
+            x.data.iter().zip(&y.data).filter(|(p, q)| p != q).count()
+        };
+        assert!(diff(&a, &b) > 100, "the two phases differ ({} px)", diff(&a, &b));
+        assert_eq!(diff(&a, &c), 0, "the cycle repeats after 12 frames");
+    }
+
     /// Capture the party screen to a PNG (inspection aid). Run with:
     ///   cargo test -p firered-app -- --ignored capture_party_screen
     /// (writes /tmp/party-menu/).
@@ -800,6 +842,7 @@ mod tests {
         // boxes stacked left, the bench rows right, the cursor on slot 0.
         let mut fb = frame();
         let screen = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: Some(0),
             on_field: &[0, 1],
@@ -810,6 +853,7 @@ mod tests {
         // A refusal line in the message window.
         let mut fb = frame();
         let screen = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: Some(2),
             on_field: &[0, 1],
@@ -820,6 +864,7 @@ mod tests {
         // The cursor on the CANCEL button (its palette swaps).
         let mut fb = frame();
         let screen = PartyScreen {
+            age: 0,
             party: &refs,
             slot_id: None,
             on_field: &[0, 1],
