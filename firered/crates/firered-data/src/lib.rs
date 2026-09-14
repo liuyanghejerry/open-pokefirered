@@ -8,6 +8,7 @@
 
 pub mod battle;
 pub mod battle_bg;
+pub mod battle_balls;
 pub mod battle_gen;
 pub mod credits;
 pub use credits::credits_image;

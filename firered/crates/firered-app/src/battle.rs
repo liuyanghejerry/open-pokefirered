@@ -389,9 +389,11 @@ fn tray_balls(party: &[firered_data::Mon]) -> Vec<TrayBall> {
 pub struct PartyTray {
     /// Frames since the tray was created; the ROM's sprite timers count these.
     pub t: u32,
-    /// Frame the hide started (the ROM hides each side when its send-out
-    /// animation ends; this port hides both when the intro message clears).
-    hide_at: Option<u32>,
+    /// Frame each side's hide started (the ROM hides a side's tray when that
+    /// side's own send-out begins: `PlayerHandleIntroTrainerBallThrow` /
+    /// `OpponentHandleIntroTrainerBallThrow` both call Task_HidePartyStatusSummary
+    /// for the battler throwing, docs/regression-m449). 0 = player, 1 = foe.
+    hide_at: [Option<u32>; 2],
     /// Party slot → ball art, in slot order (the ROM reads gPlayerParty /
     /// gEnemyParty).
     pub player: Vec<TrayBall>,
@@ -415,17 +417,22 @@ const TYPED_FRAMES_PER_CHAR: u32 = 4;
 const TRAY_FADE_FRAMES: u32 = 32;
 
 /// The send-out's timeline (frames since the "Go! <mon>!" box went up), read
-/// off the ROM's own frames one frame at a time (docs/regression-m420):
+/// off the ROM's own frames one frame at a time (docs/regression-m420/449):
 /// the trainer's back picture slides out at 2 px a frame (gone by 32), the
-/// ball leaves his hand and accelerates down onto the mon's spot, the burst
-/// whitens the field for six frames, the mon materialises — a pink silhouette
-/// that blends into its own colours over ten frames — and the intro fades to
-/// the dark stage one step every six frames.
+/// ball leaves his hand and accelerates down onto the mon's spot, pops open,
+/// the mon rises out of it in silhouette, the burst whitens the field for ten
+/// frames, the mon materialises — blending from the silhouette into its own
+/// colours over ten frames — and the intro fades to the dark stage one step
+/// every six frames.
 const SEND_OUT_TRAINER_OUT: u32 = 32;
 pub(crate) const SEND_OUT_BALL_START: u32 = 34;
 pub(crate) const SEND_OUT_BALL_END: u32 = 63;
+/// Where the ball lands (the mon's own spot) and pops open
+/// (`SpriteCB_ReleaseMonFromBall`): the ROM's frames have it reach the spot
+/// at t=63 and the release's open frame play from t=67 (docs/regression-m449).
+pub(crate) const SEND_OUT_RELEASE: u32 = 67;
 pub(crate) const SEND_OUT_FLASH: u32 = 81;
-pub(crate) const SEND_OUT_FLASH_LEN: u32 = 6;
+pub(crate) const SEND_OUT_FLASH_LEN: u32 = 10;
 /// The healthboxes start sliding in while the burst is still up — the ROM's
 /// leading edge covers 5 px a frame from t=84 (docs/regression-m421).
 const SEND_OUT_BOX_IN: u32 = 84;
@@ -441,25 +448,59 @@ pub(crate) const SEND_OUT_LEN: u32 = 147;
 /// for ~18 frames before the trainer moves, docs/regression-m421).
 pub(crate) const SEND_OUT_LEAD: u32 = 18;
 
-/// The silhouette colour the mon blends out of (the ROM's frames read
-/// (255,173,206) at the start of the materialise).
-pub(crate) const SEND_OUT_PINK: (u8, u8, u8) = (255, 173, 206);
+/// The foe's send-out is the ROM's *other* path (`SpriteCB_OpponentMonSendOut`,
+/// src/pokeball.c): no throw at all. Its ball appears on the mon's spot two
+/// frames into the throw, holds closed for sixteen frames, plays the sheet's
+/// opening frame and then the lid-off shell, and the mon rises out of it —
+/// the ROM's frames run the same release-to-flash cadence as the player's
+/// (docs/regression-m449): the burst takes over fourteen frames later and the
+/// colours come in twenty-four frames later.
+pub(crate) const FOE_BALL_APPEAR: u32 = 2;
+pub(crate) const FOE_BALL_OPEN: u32 = 18;
+/// The ball's release animation ends here (two five-frame frames) and the
+/// sprite goes invisible; the release itself is FOE_BALL_OPEN.
+pub(crate) const FOE_BALL_GONE: u32 = 28;
+pub(crate) const FOE_FLASH: u32 = 33;
+pub(crate) const FOE_FLASH_LEN: u32 = 10;
+pub(crate) const FOE_MATERIALIZE: u32 = 43;
+/// The foe's box slides in during its burst, like the player's (t=39 of the
+/// ROM's frames, docs/regression-m449).
+const FOE_BOX_IN: u32 = 39;
+
+/// The mon's emergence from the ball (`SpriteCB_ReleaseMonFromBall`'s
+/// `BATTLER_AFFINE_EMERGE` plus the 0x1000 y2 climb): `(scale, pixels low)`
+/// for a frame `t` of a throw whose release is at `release`. The ROM starts
+/// the mon at 40/256 of its size sixteen pixels below its place and grows it
+/// 18/256 a frame for twelve frames while it climbs 288/256 px a frame.
+pub(crate) fn sendout_emergence(t: u32, release: u32) -> Option<(f32, i32)> {
+    let f = t.checked_sub(release)?;
+    let scale = (40 + 18 * f.min(12)) as f32 / 256.0;
+    let rise = (0x1000i32 - 288 * f as i32).max(0) / 256;
+    Some((scale, rise))
+}
+
+/// The silhouette colour the mon blends out of — the ROM's frames read
+/// (255,181,247) while the mon rises out of the ball, and the materialise
+/// blends on from there (docs/regression-m449).
+pub(crate) const SEND_OUT_PINK: (u8, u8, u8) = (255, 181, 247);
 
 impl PartyTray {
     fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
-        Self { t: 0, hide_at: None, player, enemy }
+        Self { t: 0, hide_at: [None, None], player, enemy }
     }
 
-    /// Start the fade-out (idempotent).
-    pub fn hide(&mut self) {
-        if self.hide_at.is_none() {
-            self.hide_at = Some(self.t);
+    /// Start one side's fade-out (idempotent): 0 = the player's tray, 1 = the
+    /// foe's.
+    pub fn hide(&mut self, side: usize) {
+        if self.hide_at[side].is_none() {
+            self.hide_at[side] = Some(self.t);
         }
     }
 
-    /// The blended alpha: 1 while the tray is up, then 16 -> 0 over 32 frames.
-    pub fn alpha(&self) -> f32 {
-        match self.hide_at {
+    /// A side's blended alpha: 1 while its tray is up, then 16 -> 0 over 32
+    /// frames.
+    pub fn alpha(&self, side: usize) -> f32 {
+        match self.hide_at[side] {
             None => 1.0,
             Some(h) => {
                 let over = self.t.saturating_sub(h);
@@ -472,9 +513,11 @@ impl PartyTray {
         }
     }
 
-    /// The tray is dropped once the fade has run out.
+    /// The tray is dropped once both sides' fades have run out.
     pub fn finished(&self) -> bool {
-        self.hide_at.is_some_and(|h| self.t.saturating_sub(h) >= TRAY_FADE_FRAMES + 2)
+        self.hide_at
+            .iter()
+            .all(|h| h.is_some_and(|h| self.t.saturating_sub(h) >= TRAY_FADE_FRAMES + 2))
     }
 }
 
@@ -1522,12 +1565,15 @@ impl Battle {
                 >= self.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
         if self.foe_sendout_pending && typed_enough {
             self.foe_sendout_pending = false;
+            if let Some(tray) = &mut self.party_tray {
+                tray.hide(1);
+            }
             self.foe_sendout_t = Some(0);
         }
         if self.sendout_pending && typed_enough {
             self.sendout_pending = false;
             if let Some(tray) = &mut self.party_tray {
-                tray.hide();
+                tray.hide(0);
             }
             self.sendout_t = Some(0);
         }
@@ -1538,13 +1584,12 @@ impl Battle {
         if let Some(t) = &mut self.foe_box_entry {
             *t = (*t + 1).min(24);
         }
-        // The send-out clock: the healthboxes start sliding in with the
-        // materialise (the ROM's frames have the box's top edge arrive mid
-        // blend, docs/regression-m420), everything else is read off `t` by the
-        // drawing code.
+        // The send-out clock: the boxes slide in with their own burst — the
+        // foe's at t=39, the player's at t=84 (docs/regression-m420/449) —
+        // everything else is read off `t` by the drawing code.
         if let Some(t) = &mut self.foe_sendout_t {
             *t += 1;
-            if *t == SEND_OUT_BOX_IN {
+            if *t == FOE_BOX_IN {
                 self.foe_box_entry = Some(0);
             }
         }
@@ -1630,7 +1675,8 @@ impl Battle {
                     // the intro closes the moment the greeting is paged.
                     if self.safari {
                         if let Some(tray) = &mut self.party_tray {
-                            tray.hide();
+                            tray.hide(0);
+                            tray.hide(1);
                         }
                         self.box_entry = Some(0);
                         self.foe_box_entry = Some(0);
@@ -7148,27 +7194,29 @@ impl Battle {
             }
         }
 
-        // The send-out's burst: six frames of white wash over everything above
-        // the message box. The ROM's frames keep the arena's frame colour
-        // (the green border reads (33,57,0) through the flash), so that one
-        // colour is left alone — it is the terrain art's own corner pixel.
-        if let Some(t) = self
+        // The send-out's burst: ten frames of white wash over everything above
+        // the message box, the player's from t=81 and the foe's from t=33 of
+        // its own throw (docs/regression-m449). The ROM's frames keep the
+        // arena's frame colour (the green border reads (33,57,0) through the
+        // flash), so that one colour is left alone — it is the terrain art's
+        // own corner pixel.
+        let burst = self
             .sendout_t
-            .or(self.foe_sendout_t.filter(|t| *t < SEND_OUT_FLASH + SEND_OUT_FLASH_LEN))
-        {
-            if (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t) {
-                let key = terrain.image().map(|img| {
-                    (img.pixels[0], img.pixels[1], img.pixels[2])
-                });
-                for y in 0..112u32 {
-                    for x in 0..SCREEN_W as u32 {
-                        let is_frame = key.is_some_and(|(r, g, b)| {
-                            fb.get_pixel(x, y)
-                                .is_some_and(|c| c.r == r && c.g == g && c.b == b)
-                        });
-                        if !is_frame {
-                            fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
-                        }
+            .is_some_and(|t| (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t))
+            || self
+                .foe_sendout_t
+                .is_some_and(|t| (FOE_FLASH..FOE_FLASH + FOE_FLASH_LEN).contains(&t));
+        if burst {
+            let key = terrain
+                .image()
+                .map(|img| (img.pixels[0], img.pixels[1], img.pixels[2]));
+            for y in 0..112u32 {
+                for x in 0..SCREEN_W as u32 {
+                    let is_frame = key.is_some_and(|(r, g, b)| {
+                        fb.get_pixel(x, y).is_some_and(|c| c.r == r && c.g == g && c.b == b)
+                    });
+                    if !is_frame {
+                        fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
                     }
                 }
             }
@@ -7235,10 +7283,10 @@ impl Battle {
             .map(|ma| ma.mon_hidden())
             .unwrap_or((false, false));
         let foe_sendout = self.foe_sendout_t;
+        // The portrait slides off as the throw starts; the mon takes its place
+        // the moment the ball pops open (SpriteCB_OpponentMonSendOut).
         let portrait = match self.phase {
-            BattlePhase::Intro
-                if !foe_sendout.is_some_and(|t| t >= SEND_OUT_MATERIALIZE) =>
-            {
+            BattlePhase::Intro if !foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN) => {
                 self.trainer_pic
                     .as_deref()
                     .and_then(firered_data::battle_bg::trainer_pic)
@@ -7324,22 +7372,33 @@ impl Battle {
                 icons.front_for(&self.enemy.species, self.enemy.personality)
             };
             // The foe materialises out of the same pink silhouette when its
-            // own throw's burst goes off (docs/regression-m420).
+            // own throw's burst goes off: the silhouette while it rises out of
+            // the ball, the ten-frame blend into its colours after the burst
+            // (docs/regression-m420/449).
             let foe_blend = match foe_sendout {
-                Some(t) if t >= SEND_OUT_MATERIALIZE => Some(
-                    ((t - SEND_OUT_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
+                Some(t) if t >= FOE_MATERIALIZE => Some(
+                    ((t - FOE_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
                 ),
-                _ => None,
+                Some(_) => Some(0),
+                None => None,
             };
+            let emerge = foe_sendout.and_then(|t| sendout_emergence(t, FOE_BALL_OPEN));
             if let Some(front) = front {
-                // Nearest-neighbour resample 64×64 → scale×64.
-                let size = ((64.0 * mon_scale) as i32).max(1);
+                // Nearest-neighbour resample 64×64 → scale×64. The emergence
+                // scales about the sprite's centre (the OAM matrix's pivot);
+                // the catch flow's pull-in keeps its own bottom-anchored
+                // formula, which never runs at the same time.
+                let scale = mon_scale * emerge.map(|(s, _)| s).unwrap_or(1.0);
+                let size = ((64.0 * scale) as i32).max(1);
                 let ex = enemy_ox + (64 - size) / 2 + enemy_dash_x + enemy_shake_x;
-                let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32;
+                let ey = match emerge {
+                    Some((_, rise)) => enemy_oy + (64 - size) / 2 + rise,
+                    None => enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32,
+                };
                 for y in 0..size {
-                    let sy = (y as f32 / mon_scale) as usize;
+                    let sy = (y as f32 / scale) as usize;
                     for x in 0..size {
-                        let sx = (x as f32 / mon_scale) as usize;
+                        let sx = (x as f32 / scale) as usize;
                         let i = ((sy * 64) + sx) * 4;
                         let px = &front[i..i + 4];
                         if px[3] != 0 {
@@ -7380,7 +7439,9 @@ impl Battle {
         let sendout = self.sendout_t;
         let mon_out = !self.safari
             && match sendout {
-                Some(t) => t >= SEND_OUT_MATERIALIZE,
+                // The mon rises out of the ball the moment it pops open — ten
+                // frames of silhouette before the burst takes over.
+                Some(t) => t >= SEND_OUT_RELEASE,
                 None => !matches!(self.phase, BattlePhase::Intro),
             };
         let show_back_pic =
@@ -7414,22 +7475,37 @@ impl Battle {
         } else {
             icons.back_for(&self.player.species, self.player.personality)
         };
-        // While the mon materialises the ROM blends it out of a pink
-        // silhouette (docs/regression-m420): alpha 0 is the silhouette, 16 is
-        // the art's own colours.
+        // While the mon rises out of the ball and then materialises the ROM
+        // draws it in a pink silhouette (docs/regression-m420/449): alpha 0 is
+        // the silhouette, 16 is the art's own colours.
         let materialize = match sendout {
             Some(t) if t >= SEND_OUT_MATERIALIZE => Some(
                 ((t - SEND_OUT_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
             ),
-            _ => None,
+            Some(_) => Some(0),
+            None => None,
         };
         let player_bob = self.bounce_off(true);
         if player_hidden {
             // nothing: the script hid the player's sprite
         } else if let Some(back) = back {
-            for y in 0..64i32 {
-                for x in 0..64i32 {
-                    let i = ((y as usize) * 64 + x as usize) * 4;
+            // The emergence (`BATTLER_AFFINE_EMERGE`) scales the picture about
+            // its centre while it climbs out of the ball.
+            let emerge = sendout.and_then(|t| sendout_emergence(t, SEND_OUT_RELEASE));
+            let scale = emerge.map(|(s, _)| s).unwrap_or(1.0);
+            let size = ((64.0 * scale) as i32).max(1);
+            let (ox, oy) = match emerge {
+                Some((_, rise)) => (
+                    player_ox + (64 - size) / 2,
+                    player_oy + (64 - size) / 2 + rise,
+                ),
+                None => (player_ox, player_oy),
+            };
+            for y in 0..size {
+                let sy = (y as f32 / scale) as usize;
+                for x in 0..size {
+                    let sx = (x as f32 / scale) as usize;
+                    let i = ((sy as usize) * 64 + sx as usize) * 4;
                     let px = &back[i..i + 4];
                     if px[3] != 0 {
                         let c = match materialize {
@@ -7437,8 +7513,8 @@ impl Battle {
                             None => Rgba::new(px[0], px[1], px[2], 255),
                         };
                         fb.set_pixel(
-                            (player_ox + x - player_dash_x) as u32,
-                            (player_oy + y + player_bob) as u32,
+                            (ox + x - player_dash_x) as u32,
+                            (oy + y + player_bob) as u32,
                             c,
                         );
                     }
@@ -7469,39 +7545,52 @@ impl Battle {
                 crate::ball_anim::draw_ball_sprite(fb, bx, by, ba.kind, f.open);
             }
         }
-        // The foe's throw is the mirror image: its hand at (180, 60), the mon's
-        // spot at (172, 111).
+        // The foe's send-out is the ROM's other path (SpriteCB_OpponentMonSendOut,
+        // src/pokeball.c): nothing is thrown — its ball simply sits on the
+        // mon's spot, `BATTLER_COORD_Y + 24`, closed for sixteen frames and
+        // then playing its opening frame and the lid-off shell
+        // (docs/regression-m449).
         if let Some(t) = self.foe_sendout_t {
-            if (SEND_OUT_BALL_START..SEND_OUT_BALL_END).contains(&t) {
-                let p = (t - SEND_OUT_BALL_START) as f32
-                    / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
-                let bx = 180.0 - 8.0 * p;
-                let by = 60.0 + 51.0 * p * p;
-                crate::ball_anim::draw_ball_sprite(
+            if (FOE_BALL_APPEAR..FOE_BALL_GONE).contains(&t) {
+                let frame = if t < FOE_BALL_OPEN {
+                    0
+                } else if t < FOE_BALL_OPEN + 5 {
+                    1
+                } else {
+                    2
+                };
+                crate::ball_anim::draw_ball_frame(
                     fb,
-                    bx as i32,
-                    by as i32,
+                    firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
+                    firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24,
                     crate::ball_anim::BallKind::Poke,
-                    false,
+                    frame,
                 );
             }
         }
         // The send-out's ball: thrown from the trainer's raised hand (60, 60)
         // down onto the mon's spot (68, 111), the fall accelerating — the
-        // ROM's own centres, docs/regression-m420.
+        // ROM's own centres, docs/regression-m420 — then resting there closed
+        // until the release pops it open (docs/regression-m449).
         if let Some(t) = self.sendout_t {
-            if (SEND_OUT_BALL_START..SEND_OUT_BALL_END).contains(&t) {
-                let p = (t - SEND_OUT_BALL_START) as f32
-                    / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
-                let bx = 60.0 + 8.0 * p;
-                let by = 60.0 + 51.0 * p * p;
-
-                crate::ball_anim::draw_ball_sprite(
+            if (SEND_OUT_BALL_START..SEND_OUT_RELEASE + 10).contains(&t) {
+                let (bx, by, frame) = if t < SEND_OUT_BALL_END {
+                    let p = (t - SEND_OUT_BALL_START) as f32
+                        / (SEND_OUT_BALL_END - SEND_OUT_BALL_START) as f32;
+                    (60.0 + 8.0 * p, 60.0 + 51.0 * p * p, 0)
+                } else if t < SEND_OUT_RELEASE {
+                    (68.0, 111.0, 0)
+                } else if t < SEND_OUT_RELEASE + 5 {
+                    (68.0, 111.0, 1)
+                } else {
+                    (68.0, 111.0, 2)
+                };
+                crate::ball_anim::draw_ball_frame(
                     fb,
                     bx as i32,
                     by as i32,
                     crate::ball_anim::BallKind::Poke,
-                    false,
+                    frame,
                 );
             }
         }
@@ -7973,11 +8062,12 @@ pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: 
 /// ROM's OAM sort keeps the boxes (subpriority 1) in front of the balls (9)
 /// and the tray (10).
 fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponent: bool) {
-    let alpha = tray.alpha();
+    let side = usize::from(is_opponent);
+    let alpha = tray.alpha(side);
     if alpha <= 0.0 {
         return;
     }
-    let hide_at = tray.hide_at;
+    let hide_at = tray.hide_at[side];
 
     // The tray: the sprite sits at (136, 96) / (104, 40), shifted +-96 so its
     // OAM anchor is at 232 / 8, and its four subsprites put the art between
@@ -14936,7 +15026,7 @@ mod tests {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }
-        assert!(b.party_tray.as_ref().is_some_and(|t| t.hide_at.is_none()));
+        assert!(b.party_tray.as_ref().is_some_and(|t| t.hide_at == [None, None]));
         let mut f = fb();
         b.draw(&mut f);
         // Every ball lands on its slot's ROM position: the player's slot i at
@@ -15025,11 +15115,11 @@ mod tests {
         idle.begin_frame();
         b.update(&d, &c, &idle);
         assert!(b.sendout_t.is_some(), "the player's throw is running");
-        let a = b.party_tray.as_ref().unwrap().alpha();
+        let a = b.party_tray.as_ref().unwrap().alpha(0);
         assert_eq!(a, 1.0, "the fade starts at full alpha");
         idle.begin_frame();
         b.update(&d, &c, &idle);
-        let a = b.party_tray.as_ref().unwrap().alpha();
+        let a = b.party_tray.as_ref().unwrap().alpha(0);
         assert!(a > 0.9 && a < 1.0, "the blend ticks down ({a})");
         for _ in 0..33 {
             idle.begin_frame();
@@ -15296,6 +15386,254 @@ mod tests {
         assert!(left_px > 10, "Left: N ink drawn ({left_px} px)");
     }
 
+    /// M449: the emergence the ROM's `SpriteCB_ReleaseMonFromBall` starts
+    /// (`BATTLER_AFFINE_EMERGE` + the 0x1000 y2 climb): the mon is 40/256 of
+    /// its size sixteen pixels below its place at the release, grows 18/256 a
+    /// frame for twelve frames and climbs 288/256 px a frame for fourteen.
+    #[test]
+    fn emergence_grows_and_climbs_like_the_rom() {
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE - 1, SEND_OUT_RELEASE), None);
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE, SEND_OUT_RELEASE), Some((40.0 / 256.0, 16)));
+        let (s, rise) = sendout_emergence(SEND_OUT_RELEASE + 6, SEND_OUT_RELEASE).unwrap();
+        assert!((s - 148.0 / 256.0).abs() < 1e-6, "six frames in ({s})");
+        assert!((rise - 9).abs() <= 1, "nine pixels up six frames in ({rise})");
+        // Twelve frames of growth then full size; the climb lasts two longer.
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 12, SEND_OUT_RELEASE).unwrap().0, 1.0);
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 12, SEND_OUT_RELEASE).unwrap().1, 2);
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 14, SEND_OUT_RELEASE), Some((1.0, 0)));
+        assert_eq!(sendout_emergence(SEND_OUT_RELEASE + 40, SEND_OUT_RELEASE), Some((1.0, 0)));
+    }
+
+    /// M449: the foe's send-out is the ROM's other path
+    /// (`SpriteCB_OpponentMonSendOut`): the ball appears on the mon's spot
+    /// (176, 64) two frames in, holds its closed frame for sixteen frames,
+    /// plays the opening frame and then the lid-off shell, and is gone after
+    /// ten more — while the burst whitens the field and the mon rises out of
+    /// the ball in silhouette. The counts are the ROM art's own pixels per
+    /// frame (docs/regression-m449).
+    #[test]
+    fn foe_send_out_is_a_static_ball_that_pops_open() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        let mut idle = InputState::new();
+        for _ in 0..(INTRO_LEAD_FRAMES + 40) {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        // The greeting, then the foe's line ("RIVAL sent out SQUIRTLE!").
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        a.release(GbButton::A);
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update(&d, &c, &a);
+        assert!(b.foe_sendout_pending, "the foe's line is up");
+        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert_eq!(b.foe_sendout_t, Some(1), "the foe's throw starts");
+        // The foe's throw takes its own tray down (Task_HidePartyStatusSummary
+        // runs in OpponentHandleIntroTrainerBallThrow); the player's stays up
+        // until its own throw (docs/regression-m449).
+        assert_eq!(b.party_tray.as_ref().unwrap().alpha(0), 1.0, "the player's tray is still up");
+
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // The ball's own palette reds, in its 16x16 canvas centred on the
+        // mon's spot: the terrain and the sliding portrait carry none.
+        let ball_red = |f: &FrameBuffer| {
+            (54..74)
+                .flat_map(|y| (166..186).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let o = (y * 240 + x) * 4;
+                    matches!(
+                        &f.data[o..o + 3],
+                        [214, 41, 41] | [173, 0, 0] | [132, 0, 0]
+                    )
+                })
+                .count()
+        };
+        let white = |f: &FrameBuffer| {
+            (0..104)
+                .flat_map(|y| (0..240usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| f.data[(y * 240 + x) * 4..(y * 240 + x) * 4 + 3] == [255, 255, 255])
+                .count()
+        };
+        let pink = |f: &FrameBuffer| {
+            (30..104)
+                .flat_map(|y| (140..215usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let o = (y * 240 + x) * 4;
+                    &f.data[o..o + 3] == [255, 181, 247]
+                })
+                .count()
+        };
+        let mut draw = |b: &mut Battle| {
+            let mut f = fb();
+            b.draw(&mut f);
+            f
+        };
+        let mut step = |b: &mut Battle, n: u32| {
+            for _ in 0..n {
+                idle.begin_frame();
+                b.update(&d, &c, &idle);
+            }
+        };
+
+        // t=0: the portrait is still there and no ball yet.
+        let f = draw(&mut b);
+        assert_eq!(ball_red(&f), 0, "no ball before t=2");
+        step(&mut b, 1);
+        assert_eq!(b.foe_sendout_t, Some(2));
+        let f = draw(&mut b);
+        assert_eq!(ball_red(&f), 37, "the closed ball's reds (art frame 0)");
+        assert!(
+            b.party_tray.as_ref().unwrap().alpha(1) < 1.0,
+            "the foe's tray fades from its own throw"
+        );
+        assert_eq!(b.party_tray.as_ref().unwrap().alpha(0), 1.0);
+        assert_eq!(white(&f) < 3000, true, "no burst yet");
+        // Sixteen frames of hold: still the closed ball at t=17.
+        step(&mut b, 15);
+        assert_eq!(b.foe_sendout_t, Some(17));
+        assert_eq!(ball_red(&draw(&mut b)), 37, "still held closed");
+        // t=18: the ball opens (art frame 1), the shell follows at 23.
+        step(&mut b, 1);
+        assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN));
+        assert_eq!(ball_red(&draw(&mut b)), 26, "the opening frame");
+        assert!(pink(&draw(&mut b)) > 0, "the mon starts rising out of it");
+        step(&mut b, 5);
+        assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN + 5));
+        assert_eq!(ball_red(&draw(&mut b)), 62, "the lid-off shell");
+        // The release animation runs ten frames; the ball is gone after it.
+        step(&mut b, 5);
+        assert_eq!(b.foe_sendout_t, Some(FOE_BALL_GONE));
+        assert_eq!(ball_red(&draw(&mut b)), 0, "the ball is done at t=28");
+        // Its burst washes the field from t=33 to t=42 — the box slides in
+        // underneath it (a sprite above the palette flash) and the mon
+        // materialises out of the silhouette (its colours from t=43).
+        step(&mut b, FOE_FLASH - FOE_BALL_GONE);
+        assert_eq!(b.foe_sendout_t, Some(FOE_FLASH));
+        assert!(white(&draw(&mut b)) > 6000, "the foe's burst is up");
+        let silhouette = pink(&draw(&mut b));
+        assert!(silhouette > 100, "the mon rides the burst as a silhouette ({silhouette})");
+        step(&mut b, FOE_BOX_IN - FOE_FLASH);
+        assert_eq!(b.foe_sendout_t, Some(FOE_BOX_IN));
+        assert_eq!(b.box_slide_dx(true), -115, "the foe's box enters under its own burst");
+        step(&mut b, FOE_FLASH + FOE_FLASH_LEN - FOE_BOX_IN);
+        assert_eq!(b.foe_sendout_t, Some(FOE_FLASH + FOE_FLASH_LEN));
+        assert!(white(&draw(&mut b)) < 3000, "the burst is over");
+        assert_eq!(b.box_slide_dx(true), -95, "its box is mid-slide (5 px a frame)");
+        step(&mut b, FOE_MATERIALIZE - FOE_FLASH - FOE_FLASH_LEN);
+        assert_eq!(b.foe_sendout_t, Some(FOE_MATERIALIZE));
+        assert_eq!(pink(&draw(&mut b)), silhouette, "still the silhouette at the materialise");
+    }
+
+    /// M449: the player's throw runs the same release cadence as the foe's —
+    /// the ball lands, pops open and the mon climbs out of it in silhouette
+    /// ten frames before the burst, blending into its own colours ten frames
+    /// after it (the ROM's frames: the pink (255,181,247) grows from t=67 and
+    /// the burst takes over at 81, docs/regression-m449).
+    #[test]
+    fn player_throw_emerges_then_materialises() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])];
+        let mons = vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, mons, "RIVAL".into(), 3);
+        let mut idle = InputState::new();
+        for _ in 0..(INTRO_LEAD_FRAMES + 40) {
+            idle.begin_frame();
+            b.update(&d, &c, &idle);
+        }
+        // Walk the foe's throw out with presses (each lands the intro one
+        // page on) until "Go! CHARMANDER!" is up.
+        let mut a = InputState::new();
+        for _ in 0..400 {
+            if b.sendout_pending {
+                break;
+            }
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if b.foe_sendout_pending {
+                b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+            }
+        }
+        assert!(b.sendout_pending, "'Go! CHARMANDER!' is up");
+        b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
+        idle.begin_frame();
+        b.update(&d, &c, &idle);
+        assert!(b.sendout_t.is_some(), "the player's throw is running");
+
+        let mut fb = || {
+            FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0))
+        };
+        // The mon's own canvas (bottom-left) and the field above the box.
+        let pink = |f: &FrameBuffer| {
+            (44..104)
+                .flat_map(|y| (30..130usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let o = (y * 240 + x) * 4;
+                    &f.data[o..o + 3] == [255, 181, 247]
+                })
+                .count()
+        };
+        let white = |f: &FrameBuffer| {
+            (0..104)
+                .flat_map(|y| (0..240usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    f.data[(y * 240 + x) * 4..(y * 240 + x) * 4 + 3] == [255, 255, 255]
+                })
+                .count()
+        };
+        let mut draw = |b: &mut Battle| {
+            let mut f = fb();
+            b.draw(&mut f);
+            f
+        };
+        let mut step = |b: &mut Battle, n: u32| {
+            for _ in 0..n {
+                idle.begin_frame();
+                b.update(&d, &c, &idle);
+            }
+        };
+        // The ball is still in the air at t=66 — no silhouette yet (t=67 is
+        // the release, when the ball's own art pops open on the mon's spot).
+        step(&mut b, SEND_OUT_RELEASE - 1);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_RELEASE));
+        assert_eq!(pink(&draw(&mut b)), 0, "nothing rises before the release");
+        step(&mut b, 3);
+        let small = pink(&draw(&mut b));
+        assert!(small > 20, "the mon pokes out of the ball ({small} px)");
+        step(&mut b, 8);
+        let grown = pink(&draw(&mut b));
+        assert!(grown > small * 3, "and grows out of it ({small} -> {grown} px)");
+        // The burst takes over at t=81 and the colours come back at 91.
+        step(&mut b, SEND_OUT_FLASH - SEND_OUT_RELEASE - 11);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_FLASH));
+        assert!(white(&draw(&mut b)) > 6000, "the burst is up");
+        let full = pink(&draw(&mut b));
+        assert!(full > 400, "the silhouette is full size by then ({full} px)");
+        step(&mut b, SEND_OUT_FLASH_LEN);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_FLASH + SEND_OUT_FLASH_LEN));
+        assert!(white(&draw(&mut b)) < 3000, "the burst is over");
+        step(&mut b, SEND_OUT_MATERIALIZE - SEND_OUT_FLASH - SEND_OUT_FLASH_LEN);
+        assert_eq!(b.sendout_t, Some(SEND_OUT_MATERIALIZE));
+        assert_eq!(pink(&draw(&mut b)), full, "the blend starts at the silhouette");
+        step(&mut b, SEND_OUT_MATERIALIZE_LEN);
+        assert_eq!(pink(&draw(&mut b)), 0, "and ends in the mon's own colours");
+    }
+
     /// M408: the healthboxes slide in with the send-out
     /// (`StartHealthboxSlideIn`: 115 px at 5 px/frame, 23 frames), and nothing
     /// of them is on screen while the intro message holds — the ROM's intro
@@ -15366,11 +15704,12 @@ mod tests {
         assert!(b.foe_sendout_pending, "the second A puts the foe's line up");
         a.release(GbButton::A);
         // That line types out (SEND_OUT_LEAD past the last character), then
-        // the foe's throw runs and its box enters at SEND_OUT_BOX_IN.
+        // the foe's throw runs and its box enters at FOE_BOX_IN — its own
+        // throw's burst timing, well before the player's "Go!" line.
         idle.begin_frame();
         b.update(&d, &c, &idle);
         b.typed_frames = b.typed_total() as u32 * TYPED_FRAMES_PER_CHAR + SEND_OUT_LEAD;
-        for _ in 0..SEND_OUT_BOX_IN {
+        for _ in 0..FOE_BOX_IN {
             idle.begin_frame();
             b.update(&d, &c, &idle);
         }

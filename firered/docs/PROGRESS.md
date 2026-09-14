@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M448：field_party 进门槛）**：
-378 个里程碑小节、448 轮迭代；本机测试 713 全绿（app 554 + data 159），
+**当前状态（M449：送出段的球按 ROM 重做）**：
+379 个里程碑小节、449 轮迭代；本机测试 718 全绿（app 557 + data 161），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
 （**十场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px＝
 按钮圆角/抗锯齿零头）。
@@ -8006,3 +8006,43 @@ y=1（我们按艺术块左边算，偏左 11px、低 3px）。`field_party` 980
 - [ ] 未做：选中槽的调色板动画（现在是静态取"当前选择"那档）、子菜单窗口、
       双打收尾（开球粒子/球种）。
 - [] 下一刀：回双打收尾，或补选中槽调色板动画。
+
+## 里程碑（第四百四十九轮：送出段的球——ROM 球图 + 对手侧静止球 + 从球里冒出来）
+
+按 `src/pokeball.c` 把双方送出的球分开做：玩家的球照旧抛出（弧线 + 加速下落到
+宝可梦身上），**对手的球根本不飞**——`SpriteCB_OpponentMonSendOut` 直接把它放在
+宝可梦身上（`BATTLER_COORD_Y + 24`），静止 16 帧后开球。ROM 侧从
+`battle_oaks_lab_rival.ss1` 走进对手战、第 11/12 次 A 之后**每帧一张**（470 张）量出
+整段（`docs/regression-m449/drive.txt` + `probe_rom_frames.py`）：t=2 球出现、t=18 开球
+（sheet 第 2 帧 5 帧 + 掀盖壳 5 帧）、t=29 球消失、t=33..42 白闪 10 帧、t=43..52 配色
+回来、t=39 本侧球条开始滑入；玩家侧同表：球 t=32..62 落到 (68,111)、t=67 起剪影变大、
+t=81..90 白闪、t=91 配色。
+
+- [x] **球图**：`extract_battle_balls` 抽 12 种球的 16x16 三帧（闭帧 / sheet 自带开帧 /
+      `gOpenPokeballGfx` 掀盖壳 = `graphics/interface/ball_open.png`），调色板按 GBA 的
+      5 位还原 `(v5<<3)|(v5>>2)` 重展开（sheet 213 → 屏幕 214），于是逐像素对得上；
+      数据层 `firered-data/src/battle_balls.rs`，渲染层 `ball_anim::draw_ball_frame`。
+- [x] **对手侧送出**：删掉此前按玩家侧"镜像"出来的抛出，改 ROM 的静止球
+      （`FOE_BALL_APPEAR/OPEN/GONE`）；白闪 `FOE_FLASH=33` 长 10 帧、配色
+      `FOE_MATERIALIZE=43`、框滑入 `FOE_BOX_IN=39`；
+- [x] **从球里冒出来**：`sendout_emergence()`（`BATTLER_AFFINE_EMERGE` 的 40/256 大小、
+      低 16 px、12 帧长满、14 帧爬回原位）双方共用；玩家侧 t=67 起以剪影出场、t=91 起
+      配色；剪影色改成实测的 (255,181,247)（旧值 (255,173,206) 是混色中段）；白闪
+      6 → **10 帧**；
+- [x] **球条分侧收**：`PartyTray::hide_at` 改成 `[Option<u32>; 2]`——ROM 里
+      `OpponentHandleIntroTrainerBallThrow` 在对手抛出时就收对手侧球条（玩家侧留到自己
+      那记），按帧表核对（t=34 对手侧已空、玩家侧仍在）；
+- [x] 718 测试全绿（app 557 + data 161，另 4 ignored；新增 `emergence_grows_and_climbs_
+      like_the_rom`、`foe_send_out_is_a_static_ball_that_pops_open`、
+      `player_throw_emerges_then_materialises` 与 `battle_balls` 的两个数据测试）；
+- [x] **逐像素对位**：`probe_rust_frames.py` 用调试驱动重放同一起点，与 ROM 的 1 帧抓拍
+      对齐后：球的 16x16 画布在 **t=6..15 零差异**，球在场帧数（闭帧 16 帧 → 开帧 →
+      消失）、白闪起落两图一致（±1 帧）；整帧差 3.6~5% 集中在画像/球条的**相位**与文本
+      打印相位，竞技场背景零差异；
+- [x] 十场景全部 pass（0/0/0/0/0/4/0/0/0/114px）；校准 3/3；内容回归 11/11；m01–m05；
+- [x] 证据 `docs/regression-m449/`（drive + 两个探针 + 7 张 ROM 关键帧 + 三份 report）。
+- [ ] 未做：**开球粒子**（`AnimateBallOpenParticles`：16 个精灵 2 px/帧辐射到 50 px；
+      ROM 帧里它压住球的一部分，26→17 / 62→38，我们这边是"无遮挡"计数）、球种（引擎
+      `Mon` 没有 `MON_DATA_POKEBALL` 字段）、双打的分侧释放 + 右侧 25 帧
+      （`SpriteCB_ReleaseMon2FromBall`）。
+- [] 下一刀：双打送出收尾，或补选中槽的调色板动画。

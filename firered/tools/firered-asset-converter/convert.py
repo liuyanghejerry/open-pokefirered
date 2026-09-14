@@ -2294,6 +2294,75 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     (dest / "party_summary_bar.bin").write_bytes(bytes(bbytes))
 
 
+# The twelve battle balls (ItemIdToBallId, src/battle_anim_special.c) and the
+# decomp graphics each draws from: graphics/interface/ball/<kind>.png, a
+# 16x48 sheet of three frames, plus the standalone lid-off shell.
+BATTLE_BALLS = (
+    "poke", "great", "ultra", "master", "safari", "net",
+    "dive", "nest", "repeat", "timer", "luxury", "premier",
+)
+
+
+def extract_battle_balls(ref: Path, out_root: Path) -> None:
+    """The battle Poké Balls -> assets/battle_balls/<kind>.bin.
+
+    `gBallSpriteSheets` (src/pokeball.c) holds the twelve 16x16 ball sheets as
+    three frames each: the closed ball, the ball's own opening frame, and the
+    lid-off shell `LoadBallGfx` decompresses from `gOpenPokeballGfx`
+    (graphics/interface/ball_open.png) over the sheet's third frame. Each
+    <kind>.bin keeps those three frames in that order as 16x16 RGBA, index 0
+    transparent — the frames the send-out plays (closed -> open -> shell,
+    SpriteCB_ReleaseMonFromBall's sBallAnimSeq1).
+
+    The decomp palettes hold 8-bit colours; the GBA stores 5-bit ones, and the
+    emulator expands them as (v5 << 3) | (v5 >> 2) — 213 rather than the
+    sheet's 214 for the ball's red. Re-expanding here keeps the port's frames
+    pixel-identical to the ROM's (docs/regression-m449).
+    """
+    src = ref / "graphics" / "interface"
+    dest = out_root / "battle_balls"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def gba8(v: int) -> int:
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
+    def frames_rgba(imgs, pal) -> bytes:
+        out = bytearray()
+        for img in imgs:
+            for y in range(16):
+                for x in range(16):
+                    pi = img.getpixel((x, y))
+                    if pi:
+                        o = pi * 3
+                        out += bytes(
+                            (gba8(pal[o]), gba8(pal[o + 1]), gba8(pal[o + 2]), 255)
+                        )
+                    else:
+                        out += bytes(4)
+        return bytes(out)
+
+    shell = Image.open(src / "ball_open.png")
+    if shell.mode != "P":
+        raise ValueError("ball_open.png: expected indexed PNG")
+    shell_pal = shell.getpalette() or []
+
+    for kind in BATTLE_BALLS:
+        img = Image.open(src / "ball" / f"{kind}.png")
+        if img.mode != "P":
+            raise ValueError(f"ball/{kind}.png: expected indexed PNG")
+        pal = img.getpalette() or []
+        frames = [
+            img.crop((0, fy * 16, 16, fy * 16 + 16)) for fy in range(3)
+        ]
+        # The sheet's third frame is blank in the decomp PNG: its art is the
+        # separately-loaded open shell.
+        frames[2] = shell
+        (dest / f"{kind}.bin").write_bytes(
+            frames_rgba(frames[:2], pal) + frames_rgba(frames[2:], shell_pal)
+        )
+
+
 def extract_mon_coords(ref: Path, out_root: Path) -> None:
     """Battle sprite sizes / y-offsets / elevations -> assets/mon_coords.json.
 
@@ -2615,6 +2684,7 @@ def main() -> None:
     extract_trainer_pics(args.ref, args.out)
     extract_trainer_back_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
+    extract_battle_balls(args.ref, args.out)
     extract_party_menu(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)
