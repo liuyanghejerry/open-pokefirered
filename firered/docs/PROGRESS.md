@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M493：商店列表按原作重排：6 行 16px + CANCEL 行 + 滚动箭头）**：
-428 个里程碑小节、493 轮迭代；本机测试 756 全绿（app 582 + data 174），
+**当前状态（M494：道具 PC 的列表窗：CANCEL 行 + 两对滚动箭头）**：
+429 个里程碑小节、494 轮迭代；本机测试 757 全绿（app 583 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9133,3 +9133,32 @@ M484 摆的商店列表这轮按 `src/shop.c` + `src/list_menu.c` 重核，改�
       音效（`SE_SELECT`/`SE_BAG_CURSOR`/`SE_SHOP`）整类没有（本端口无音频子系统）；
       商店仍无 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或音效与金钱动画，或浆果袋。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或音效与金钱动画，或浆果袋。
+
+## 里程碑（第四百九十四轮：道具 PC 的列表窗）
+
+M493 按 `list_menu.c` 重排商店列表后，同一支 ListMenu 的另一个用户——道具 PC
+（`item_pc.c`）——也照它的模板核了一遍：几何本来就是对的（`item_X = 9` / `upText_Y = 2` /
+`itemVerticalPadding = 2` / `lettersSpacing = 1` → 6 行 16px），差的也是**末尾的 CANCEL 行**
+与**两对滚动箭头**：
+
+1. **CANCEL 行**：`ItemPc_BuildListMenuTemplate` 给 `sListMenuItems[nItems]` 写
+   `gFameCheckerText_Cancel`（index -2）；光标走上去时说明窗换成 `gText_ReturnToPC`
+   （"Return to the PC."，本端口原先写的 "RETURN TO PC" 按 `strings.c` 改正）、图标换成返回箭头
+   （`CreateItemMenuIcon(ITEMS_COUNT, …)`）；按 A 走 `Task_ItemPcMain` 的 `case -2`
+   （`ItemPc_SetInitializedFlag(FALSE)`，退回 PC 自己的页）；
+2. **列表的滚动箭头**（`ItemPc_PlaceTopMenuScrollIndicatorArrows`）：16×16 一对，
+   中心 x 128、y 8/104（图案 (120,0)/(120,96)），阈值 `nItems - maxShowed + 1`
+   （`maxShowed = min(nItems + 1, 6)`），摆动同商店那对；
+3. **数量询问窗的箭头**（`ItemPc_PlaceWithdrawQuantityScrollIndicatorArrows`）：
+   中心 x 212、y 120/152（图案 (204,112)/(204,144)），偏移恒 1 → 两枚常在；
+   进数量窗前列表那对已由 `Task_ItemPcMain` 的 default 分支收掉。
+
+- [x] **757 测试全绿**（app 583 + data 174；新增 `item_pc_cancel_row_returns_to_the_pc`：
+      光标能走到 CANCEL 行、A 回到 DEPOSIT ITEM 那一页）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m494/`（notes + report + 四张截图：列表头 / 滚动后两枚箭头 /
+      CANCEL 行的说明与返回箭头 / 数量窗上下两枚箭头）。
+- [ ] 未做：DEPOSIT 侧仍沿用同一张列表（原作跳背包菜单）；道具 PC 的 SELECT 换位模式；
+      音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台补 ROM 侧参考帧，或浆果袋，或换位模式。
