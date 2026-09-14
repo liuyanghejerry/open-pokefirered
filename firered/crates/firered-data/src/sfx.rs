@@ -234,6 +234,9 @@ pub const SE_BOO: u16 = 22;
 /// cue (`PlaySpinSound`, src/field_player_avatar.c:379-382).
 pub const SE_M_RAZOR_WIND2: u16 = 153;
 pub const SE_WARP_IN: u16 = 39;
+/// `SE_ESCALATOR` (include/constants/songs.h:77): the escalator ride's cue
+/// (`EscalatorWarpEffect_2`, src/field_effect.c:1363).
+pub const SE_ESCALATOR: u16 = 73;
 /// `SE_FALL` (include/constants/songs.h:41): the fall-hole cue
 /// (`EventScript_DoFallWarp`, data/scripts/hole.inc:28).
 pub const SE_FALL: u16 = 37;
