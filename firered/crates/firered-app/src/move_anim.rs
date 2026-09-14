@@ -446,7 +446,10 @@ pub struct MoveAnim<'a> {
     /// Name of the current label stream (fall-through lookups).
     entry_name: String,
     pc: usize,
-    stack: Vec<(&'a [AnimCmd], usize)>,
+    /// Call frames: the *label name* and the return pc. The name is what the
+    /// linear fall-through needs when a called label runs off its end
+    /// (`entry_name` must follow `entry`, docs/regression-m458).
+    stack: Vec<(String, usize)>,
     /// sAnimFramesToWait (negative = resume next frame, per `delay 0`).
     wait: i32,
     /// gAnimScriptCallback (RunAnimScriptCommand / WaitAnimFrameCount).
@@ -918,13 +921,19 @@ impl<'a> MoveAnim<'a> {
             "goto" => self.jump(cmd.args()[0].sym().unwrap_or("")),
             "call" => {
                 let target = cmd.args()[0].sym().unwrap_or("").to_string();
-                self.stack.push((self.entry, self.pc + 1));
+                self.stack.push((self.entry_name.clone(), self.pc + 1));
                 self.jump(&target);
             }
             "return" => {
-                if let Some((entry, pc)) = self.stack.pop() {
-                    self.entry = entry;
-                    self.pc = pc;
+                if let Some((name, pc)) = self.stack.pop() {
+                    match self.db.label(&name) {
+                        Some(stream) => {
+                            self.entry = stream;
+                            self.entry_name = name;
+                            self.pc = pc;
+                        }
+                        None => self.active = false,
+                    }
                 } else {
                     self.active = false;
                 }
@@ -1754,5 +1763,35 @@ mod tests {
         assert_eq!(d.move_names().len(), 356);
         assert!(worst < 2000, "worst-case animation ran {worst} frames");
         assert!(total_sfx > 500, "suspiciously few SFX events: {total_sfx}");
+    }
+    /// A `call` whose label runs off its own end falls through to the label
+    /// after the *caller* — the interpreter must keep `entry_name` in step
+    /// with `entry`, or the fall-through lands inside (or right after) the
+    /// callee (SWALLOW re-ran its `SwallowEffect` this way, docs/regression-m458).
+    #[test]
+    fn call_fallthrough_uses_the_callers_label() {
+        let text = r#"{
+          "moves": {"TEST": {"id": 1, "entry": "E"}},
+          "labels": {
+            "E": [["call", "Helper"]],
+            "Helper": [["delay", 1], ["return"]],
+            "Wrong": [["delay", 60]],
+            "Done": [["end"]]
+          },
+          "label_order": ["E", "Helper", "Wrong", "Done"]
+        }"#;
+        let d: MoveAnimsDb = serde_json::from_str(text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).expect("entry");
+        let mut guard = 0;
+        while !a.is_done() && guard < 200 {
+            a.tick();
+            guard += 1;
+        }
+        assert!(a.is_done(), "the script terminates");
+        assert!(
+            a.frame < 12,
+            "the fall-through must reach Done, not Wrong (ran {} frames)",
+            a.frame
+        );
     }
 }
