@@ -153,6 +153,10 @@ pub struct DoubleBattler {
     /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
     /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
     pub seeded: bool,
+    /// PERISH_SONG's countdown (`gDisableStructs.perishSongTimer`,
+    /// Cmd_trysetperishsong battle_script_commands.c:8133-8159 + the tick at
+    /// battle_util.c:1117-1134): 3 turns, then the battler drops.
+    pub perish: u8,
     /// NIGHTMARE (STATUS2_NIGHTMARE): a quarter of max HP each turn end
     /// while the victim sleeps (ENDTURN_NIGHTMARES).
     pub nightmare: bool,
@@ -243,6 +247,7 @@ impl DoubleBattler {
             seeded: false,
             foresight: false,
             nightmare: false,
+            perish: 0,
             cursed: false,
             grudge: false,
             destiny_bond: false,
@@ -2305,6 +2310,117 @@ impl DoubleBattle {
             return;
         }
 
+        // PERISH_SONG (Cmd_trysetperishsong, battle_script_commands.c:
+        // 8133-8159): every battler that can hear it gets a three-turn
+        // countdown — in a double battle that is all four, the user and its
+        // ally included (SOUNDPROOF is the one that shrugs it off). The fuses
+        // tick at each turn's end (battle_util.c:1117-1134).
+        if let MoveEffect::PerishSong = move_effect(mv) {
+            let mut sung = false;
+            for (side, slot) in [
+                (Side::Player, 0),
+                (Side::Player, 1),
+                (Side::Enemy, 0),
+                (Side::Enemy, 1),
+            ] {
+                let b = self.battler_mut(side, slot);
+                if b.perish > 0 || b.mon.ability.as_deref() == Some("SOUNDPROOF") || !b.alive() {
+                    continue;
+                }
+                b.perish = 3;
+                sung = true;
+            }
+            if sung {
+                self.messages.push("All hearing POKéMON will faint in three turns!".into());
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+
+        // REFRESH (Cmd_cureifburnedparalysedorpoisoned): the user shakes off
+        // poison, burn or paralysis — nothing else.
+        if let MoveEffect::Refresh = move_effect(mv) {
+            let cured = {
+                let b = self.battler(action.side, action.slot);
+                matches!(
+                    b.status,
+                    StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
+                )
+            };
+            if cured {
+                let b = self.battler_mut(action.side, action.slot);
+                b.status = StatusCondition::None;
+                b.toxic = 0;
+                self.messages.push(format!("{actor_name} became healthy!"));
+            } else {
+                self.messages.push("But it failed!".into());
+            }
+            return;
+        }
+
+        // TICKLE (EFFECT_TICKLE → MultiDrop): the target loses one ATTACK and
+        // one DEFENSE stage, through the usual MIST / SUBSTITUTE gates.
+        if let MoveEffect::MultiDrop { a, b } = move_effect(mv) {
+            let foe_side = action.side.other();
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            self.lower_stage(foe_side, target, a, -1);
+            self.lower_stage(foe_side, target, b, -1);
+            return;
+        }
+
+        // SKILL_SWAP (Cmd_tryswapabilities, battle_script_commands.c:
+        // 8999-9017): the two abilities trade places, unless either side is
+        // ability-less or holds WONDER_GUARD.
+        if let MoveEffect::SkillSwap = move_effect(mv) {
+            let foe_side = action.side.other();
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let (mine, theirs) = {
+                let a = self.battler(action.side, action.slot);
+                let d = self.battler(foe_side, target);
+                (a.mon.ability.clone(), d.mon.ability.clone())
+            };
+            let blocked = |ab: &Option<String>| {
+                ab.as_deref() == Some("WONDER_GUARD")
+            };
+            if (mine.is_none() && theirs.is_none()) || blocked(&mine) || blocked(&theirs) {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            self.battler_mut(action.side, action.slot).mon.ability = theirs;
+            self.battler_mut(foe_side, target).mon.ability = mine;
+            self.messages
+                .push(format!("{actor_name} swapped abilities with {dname}!"));
+            return;
+        }
+
+        // RECYCLE (Cmd_tryrecycleitem, battle_script_commands.c:9366-9385):
+        // the item this battler last ate comes back, if its hands are free.
+        if let MoveEffect::Recycle = move_effect(mv) {
+            let (ate, held) = {
+                let b = self.battler(action.side, action.slot);
+                (b.last_consumed.clone(), b.mon.held_item.clone())
+            };
+            if ate.is_none() || held.is_some() {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let eaten = ate.clone().unwrap_or_default();
+            let b = self.battler_mut(action.side, action.slot);
+            b.mon.held_item = ate;
+            b.last_consumed = None;
+            self.messages
+                .push(format!("{actor_name} found one {eaten}!"));
+            return;
+        }
+
         // SUBSTITUTE (Cmd_setsubstitute, battle_script_commands.c:7442-7467):
         // a quarter of max HP buys a doll that soaks hits, status and stat
         // drops; it can't be raised when the user is at or below the cost.
@@ -4340,6 +4456,24 @@ impl DoubleBattle {
             }
             if !b.alive() {
                 continue;
+            }
+            // PERISH_SONG (battle_util.c:1117-1134): the fuse burns down and
+            // burns out into a knockout.
+            if b.perish > 0 {
+                b.perish -= 1;
+                if b.perish == 0 {
+                    b.mon.hp = 0;
+                    self.messages.push(format!(
+                        "{} fainted from the PERISH SONG!",
+                        b.mon.display_name()
+                    ));
+                    continue;
+                }
+                self.messages.push(format!(
+                    "{}'s PERISH count fell to {}!",
+                    b.mon.display_name(),
+                    b.perish
+                ));
             }
             // NIGHTMARE (ENDTURN_NIGHTMARES) and CURSE (ENDTURN_CURSE,
             // battle_util.c:730): a quarter of max HP each turn end, the
@@ -10592,5 +10726,152 @@ mod tests527c {
         pass(&mut st, &d, &c, "SWALLOW");
         assert_eq!(st.player[0].mon.hp, 500.min(400), "a full heal at three");
         assert_eq!(st.player[0].stockpile, 0, "and the bank is empty");
+    }
+}
+
+/// M527 — the last handful: PERISH_SONG, REFRESH, TICKLE, SKILL_SWAP,
+/// RECYCLE.
+#[cfg(test)]
+mod tests527d {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn pass(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart, mv: &str) {
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.messages.clear();
+        b.player[0].mon.moves = vec![(mv.to_string(), 20)];
+        b.player[1].mon.moves = vec![("SPLASH".to_string(), 20)];
+        b.choose_action(d, c, 0, mv, 0);
+        b.choose_action(d, c, 1, "SPLASH", 0);
+    }
+
+    /// PERISH_SONG puts a three-turn fuse on **every** battler that can hear
+    /// it (all four in a double battle, the singer's own side included) and
+    /// they drop when it burns out (battle_script_commands.c:8133-8159 +
+    /// battle_util.c:1117-1134). SOUNDPROOF is the one exemption.
+    #[test]
+    fn perish_song_fuses_the_whole_field() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(1, &["PERISH_SONG"], &["SPLASH"]);
+        b.player[1].mon.ability = Some("SOUNDPROOF".to_string());
+        b.choose_action(&d, &c, 0, "PERISH_SONG", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("three turns")),
+            "the song line shows: {:?}",
+            b.messages
+        );
+        // The turn's own end already burned one tick off the fuses.
+        assert_eq!(b.player[0].perish, 2, "the singer is on the clock too");
+        assert_eq!(b.player[1].perish, 0, "SOUNDPROOF never hears it");
+        assert!(b.enemy.iter().all(|e| e.perish == 2), "so are both foes");
+        // The count steps down one per turn end and the third one takes them.
+        pass(&mut b, &d, &c, "SPLASH");
+        assert_eq!(b.player[0].perish, 1, "second tick");
+        assert!(
+            b.messages.iter().any(|m| m.contains("PERISH count fell to 1")),
+            "the countdown is announced: {:?}",
+            b.messages
+        );
+        pass(&mut b, &d, &c, "SPLASH");
+        assert_eq!(b.player[0].mon.hp, 0, "the singer dropped on zero");
+        assert!(b.enemy.iter().all(|e| e.mon.hp == 0), "and so did both foes");
+        assert!(
+            b.player[1].mon.hp > 0,
+            "the SOUNDPROOF ally lives through it"
+        );
+    }
+
+    /// REFRESH cures poison / burn / paralysis only, TICKLE drops ATTACK and
+    /// DEFENSE, SKILL_SWAP trades abilities and RECYCLE brings back the eaten
+    /// item.
+    #[test]
+    fn refresh_tickle_skill_swap_and_recycle() {
+        let d = dex();
+        let c = chart();
+        let mut r = session(2, &["REFRESH"], &["SPLASH"]);
+        r.player[0].status = StatusCondition::Burn;
+        r.choose_action(&d, &c, 0, "REFRESH", 0);
+        r.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(matches!(r.player[0].status, StatusCondition::None), "the burn is gone");
+        // Sleep is not refreshable.
+        let mut s = session(2, &["REFRESH"], &["SPLASH"]);
+        s.player[0].status = StatusCondition::Sleep(3);
+        s.choose_action(&d, &c, 0, "REFRESH", 0);
+        s.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            matches!(s.player[0].status, StatusCondition::Sleep(_)),
+            "sleep stays"
+        );
+        // TICKLE: both defences… rather, ATTACK and DEFENSE drop one stage.
+        let mut t = session(3, &["TICKLE"], &["SPLASH"]);
+        t.choose_action(&d, &c, 0, "TICKLE", 0);
+        t.choose_action(&d, &c, 1, "SPLASH", 0);
+        let tickled = [0usize, 1]
+            .into_iter()
+            .find(|&i| t.enemy[i].stages.attack == -1 && t.enemy[i].stages.defense == -1);
+        assert!(tickled.is_some(), "TICKLE dropped both: {:?}", t.messages);
+        // SKILL_SWAP.
+        let mut sw = session(4, &["SKILL_SWAP"], &["SPLASH"]);
+        sw.player[0].mon.ability = Some("BLAZE".to_string());
+        sw.enemy[0].mon.ability = Some("STATIC".to_string());
+        sw.choose_action(&d, &c, 0, "SKILL_SWAP", 0);
+        sw.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(sw.player[0].mon.ability.as_deref(), Some("STATIC"), "traded");
+        assert!(
+            sw.enemy.iter().any(|e| e.mon.ability.as_deref() == Some("BLAZE")),
+            "and the other way"
+        );
+        // RECYCLE: the berry this battler already ate comes back.
+        let mut rc = session(5, &["RECYCLE"], &["SPLASH"]);
+        rc.player[0].last_consumed = Some("ORAN_BERRY".to_string());
+        rc.player[0].mon.held_item = None;
+        rc.choose_action(&d, &c, 0, "RECYCLE", 0);
+        rc.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(
+            rc.player[0].mon.held_item.as_deref(),
+            Some("ORAN_BERRY"),
+            "the item is back: {:?}",
+            rc.messages
+        );
     }
 }
