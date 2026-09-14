@@ -205,6 +205,9 @@ pub struct DoubleBattle {
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
     pub action_list: bool,
     pub bench_picking: bool,
+    /// The party screen's refusal line ("X is already in battle!"), shown in
+    /// its message window until the next input.
+    pub bench_msg: Option<String>,
     /// Each active player slot's move info for the move-list window: max PP
     /// and type name per move, captured like the single battle's
     /// `player_move_info` (`Mon` only carries the current PP). Refreshed
@@ -276,6 +279,7 @@ impl DoubleBattle {
             pending_move: None,
             action_list: true,
             bench_picking: false,
+            bench_msg: None,
             move_info: [Vec::new(), Vec::new()],
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
@@ -308,6 +312,72 @@ impl DoubleBattle {
         match side {
             Side::Player => &mut self.player[slot],
             Side::Enemy => &mut self.enemy[slot],
+        }
+    }
+
+    /// The party screen's slot → party index: the two actives first, then the
+    /// rest in party order (the ROM reorders the party when its menu opens —
+    /// `SwitchPartyMonSlots`).
+    pub fn bench_order(&self) -> Vec<usize> {
+        let mut order = vec![self.slot_party_index[0], self.slot_party_index[1]];
+        for i in 0..self.player_party.len().min(6) {
+            if !order.contains(&i) {
+                order.push(i);
+            }
+        }
+        order.truncate(6);
+        order
+    }
+
+    /// One frame of the party screen's d-pad (UpdatePartySelectionDouble
+    /// Layout, party_menu.c): up/down walk the screen slots in order, the
+    /// ends reach the CANCEL button, and left/right jump between the stacked
+    /// actives' boxes and the rows. Moving clears a refusal line.
+    fn bench_cursor_move(&mut self, input: &InputState) {
+        let len = self.bench_order().len();
+        let (up, down) = (
+            input.is_just_pressed(GbButton::Up),
+            input.is_just_pressed(GbButton::Down),
+        );
+        let (left, right) = (
+            input.is_just_pressed(GbButton::Left),
+            input.is_just_pressed(GbButton::Right),
+        );
+        if !(up || down || left || right) {
+            return;
+        }
+        self.bench_msg = None;
+        if up {
+            if self.cursor == 0 {
+                self.cursor = BENCH_CANCEL;
+            } else if self.cursor == BENCH_CANCEL {
+                self.cursor = len.saturating_sub(1);
+            } else {
+                self.cursor -= 1;
+            }
+        }
+        if down {
+            if self.cursor == BENCH_CANCEL {
+                self.cursor = 0;
+            } else if self.cursor + 1 < len {
+                self.cursor += 1;
+            } else {
+                self.cursor = BENCH_CANCEL;
+            }
+        }
+        if right {
+            if self.cursor == 0 && len > 2 {
+                self.cursor = 2;
+            } else if self.cursor == 1 && len > 4 {
+                self.cursor = 4;
+            }
+        }
+        if left {
+            if self.cursor == 2 || self.cursor == 3 {
+                self.cursor = 0;
+            } else if self.cursor == 4 || self.cursor == 5 {
+                self.cursor = 1;
+            }
         }
     }
 
@@ -2274,6 +2344,10 @@ const SCREEN_H: i32 = 160;
 /// the send-out — its message box carries the send-out lines and no menu.
 pub(crate) const BOX_ENTRY_FRAMES: u32 = 43;
 
+/// The party screen's cursor slot for the CANCEL button (`SLOT_CANCEL`,
+/// party_menu.c:87 — the slots above it are the party).
+const BENCH_CANCEL: usize = 6;
+
 /// Blit an RGBA sprite's opaque pixels at (ox, oy). `size` is the source's
 /// row width in pixels (the mon art is square; the healthboxes are 128 wide).
 fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
@@ -2351,28 +2425,40 @@ impl DoubleBattle {
                     return true;
                 }
                 if self.bench_picking {
-                    let bench: Vec<usize> = (2..self.player_party.len())
-                        .filter(|&i| self.player_party[i].hp > 0)
-                        .collect();
-                    if input.is_just_pressed(GbButton::Up)
-                        && self.cursor > 0
-                        && !bench.is_empty()
-                    {
-                        self.cursor = (self.cursor - 1).min(bench.len() - 1);
-                    }
-                    if input.is_just_pressed(GbButton::Down)
-                        && self.cursor + 1 < bench.len()
-                    {
-                        self.cursor += 1;
-                    }
+                    // The party screen's cursor (UpdatePartySelectionDouble
+                    // Layout): up/down walk the screen slots in order and skip
+                    // empty ones, the ends reach the CANCEL button; left/right
+                    // jump between the stacked actives and the rows.
+                    self.bench_cursor_move(input);
                     if a {
-                        if let Some(&idx) = bench.get(self.cursor) {
-                            self.choose_switch(dex, chart, slot, idx);
+                        if self.cursor == BENCH_CANCEL {
+                            self.bench_picking = false;
+                            self.cursor = 0;
+                            self.bench_msg = None;
+                        } else if let Some(&idx) = self.bench_order().get(self.cursor) {
+                            let mon = &self.player_party[idx];
+                            let name = mon.species.clone();
+                            if mon.hp == 0 {
+                                self.bench_msg =
+                                    Some(format!("{name} has no energy\nleft to battle!"));
+                            } else if self.cursor < 2 {
+                                self.bench_msg = Some(format!("{name} is already\nin battle!"));
+                            } else if self.pending[1 - slot]
+                                .as_ref()
+                                .is_some_and(|p| p.is_switch && p.target == idx)
+                            {
+                                self.bench_msg =
+                                    Some(format!("{name} has already been\nselected."));
+                            } else {
+                                self.bench_msg = None;
+                                self.choose_switch(dex, chart, slot, idx);
+                            }
                         }
                     }
                     if b {
                         self.bench_picking = false;
                         self.cursor = 0;
+                        self.bench_msg = None;
                     }
                     return true;
                 }
@@ -2641,17 +2727,39 @@ impl DoubleBattle {
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
-        let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
-        let dim = Rgba::rgb(0xA8, 0xA8, 0xA8);
+        // The bench picker is the battle's party screen: it replaces the whole
+        // battle screen (`CB2_ShowPartyMenuForItemUse`-style swap; a double
+        // battle uses PARTY_LAYOUT_DOUBLE).
+        if self.bench_picking {
+            let order = self.bench_order();
+            let party: Vec<&firered_data::pokedex::Mon> =
+                order.iter().filter_map(|&i| self.player_party.get(i)).collect();
+            let msg = self
+                .bench_msg
+                .clone()
+                .unwrap_or_else(|| "Choose a POKéMON.".to_string());
+            crate::party_menu::draw(
+                fb,
+                firered_data::party_menu::Layout::Double,
+                &crate::party_menu::PartyScreen {
+                    party: &party,
+                    slot_id: if self.cursor == BENCH_CANCEL {
+                        None
+                    } else {
+                        Some(self.cursor)
+                    },
+                    on_field: &[0, 1],
+                    message: &msg,
+                },
+            );
+            return;
+        }
         for y in 0..SCREEN_H {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
             }
         }
         self.draw_field(fb);
-        let line = |fb: &mut FrameBuffer, x: i32, y: i32, s: &str, c: Rgba| {
-            crate::battle::draw_text(fb, x, y, s, c);
-        };
         // The ROM's message box (BG0's frame graphic) replaces the ad-hoc
         // black panel: the boxes already carry name/level/HP, so the text
         // panel only needs the battle's own line. Its text prints at (10,122)
@@ -2683,29 +2791,12 @@ impl DoubleBattle {
             crate::battle::draw_text_shadow_ls(fb, 10, 122, head, msg_ink, msg_shadow, 0);
             crate::battle::draw_text_shadow_ls(fb, 10, 138, tail, msg_ink, msg_shadow, 0);
         }
-        let y = 136;
         match self.phase {
             DPhase::Choose { slot } if self.entry_done() => {
                 // Target picking draws no window: its cursor is the chosen
                 // battler's blinking sprite (draw_field), and the box keeps
                 // the action prompt up.
-                if self.bench_picking {
-                    let bench: Vec<usize> = (2..self.player_party.len())
-                        .filter(|&i| self.player_party[i].hp > 0)
-                        .collect();
-                    for (row, &idx) in bench.iter().enumerate() {
-                        let mark = if self.cursor == row { ">" } else { " " };
-                        let m = &self.player_party[idx];
-                        line(
-                            fb,
-                            8,
-                            y - 64 + row as i32 * 16,
-                            &format!("{mark}{} L{} {}/{}", m.species, m.level, m.hp, m.max_hp),
-                            ink,
-                        );
-                    }
-                    line(fb, 8, y, "Send which POKéMON?", dim);
-                } else if self.action_list {
+                if self.action_list {
                     // The ROM's action-menu window (B_WIN_ACTION_MENU), the
                     // same 2x2 window a single battle opens over the message
                     // box; this engine's two actions sit at the frame's
@@ -3350,6 +3441,118 @@ mod tests325 {
         assert_eq!(b.default_target(), 0);
     }
 
+    /// M439: switching opens the battle's party screen (a double battle uses
+    /// PARTY_LAYOUT_DOUBLE): the cursor walks the six screen slots and the
+    /// CANCEL button, the actives are refused ("is already in battle!"), a
+    /// fainted mon ("has no energy left to battle!"), and the screen replaces
+    /// the battle's own drawing while it is up.
+    #[test]
+    fn bench_picking_opens_the_party_screen() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        // A third mon on the bench, and a fourth that is out of energy.
+        b.player_party.push(strong("PIKACHU", &["THUNDER_SHOCK"], 50));
+        let mut down = strong("RATTATA", &["TACKLE"], 30);
+        down.hp = 0;
+        b.player_party.push(down);
+        for _ in 0..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let tap = |b: &mut DoubleBattle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update_ui(&d, &c, &i);
+        };
+        // The action menu's SWITCH row opens the party screen.
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::A);
+        assert!(b.bench_picking, "SWITCH opens the party screen");
+        assert_eq!(b.cursor, 0, "the cursor opens on the first screen slot");
+        assert_eq!(
+            b.bench_order(),
+            vec![0, 1, 2, 3],
+            "the screen's order: the two actives, then the bench"
+        );
+        // The screen replaces the battle view: the cursor slot's box carries
+        // the selection bank (7 for the frame's nibble 5).
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        let px = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let sel = firered_data::party_menu::colour(7 * 16 + 5);
+        let cursor_px = (8..64)
+            .flat_map(|y| (8..88).map(move |x| (x, y)))
+            .filter(|(x, y)| px(*x, *y) == sel)
+            .count();
+        assert!(cursor_px > 500, "the party screen drew ({cursor_px} px)");
+        // The active mon's slot is refused ...
+        tap(&mut b, GbButton::A);
+        assert!(
+            b.bench_msg
+                .as_deref()
+                .is_some_and(|m| m.contains("is already")),
+            "an active mon is refused: {:?}",
+            b.bench_msg
+        );
+        assert!(b.bench_picking, "the screen stays up");
+        // ... and so is the fainted fourth slot.
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 3);
+        tap(&mut b, GbButton::A);
+        assert!(
+            b.bench_msg
+                .as_deref()
+                .is_some_and(|m| m.contains("no energy")),
+            "a fainted mon is refused: {:?}",
+            b.bench_msg
+        );
+        // Up from the first slot reaches CANCEL; A leaves the screen.
+        tap(&mut b, GbButton::Up);
+        tap(&mut b, GbButton::Up);
+        tap(&mut b, GbButton::Up);
+        tap(&mut b, GbButton::Up);
+        assert_eq!(b.cursor, BENCH_CANCEL, "the CANCEL button ends the walk");
+        tap(&mut b, GbButton::A);
+        assert!(!b.bench_picking, "CANCEL closes the party screen");
+        assert!(b.action_list, "back to the action menu");
+    }
+
+    /// M439: confirming a healthy bench mon queues the switch for the acting
+    /// slot (the party screen's own click).
+    #[test]
+    fn bench_picking_queues_the_switch() {
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        b.player_party.push(strong("PIKACHU", &["THUNDER_SHOCK"], 50));
+        for _ in 0..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let tap = |b: &mut DoubleBattle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update_ui(&d, &c, &i);
+        };
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::Down);
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.cursor, 2, "the bench mon's screen slot");
+        tap(&mut b, GbButton::A);
+        assert!(!b.bench_picking);
+        let pending = b.pending[0].as_ref().expect("slot 0's action");
+        assert!(pending.is_switch && pending.target == 2, "the switch is queued");
+    }
+
     /// Capture the doubles screen's menu states as PNGs — inspection aid for
     /// a screen the visual oracle has no scenario for yet. Run with:
     ///   cargo test -p firered-app -- --ignored capture_doubles_screens
@@ -3397,6 +3600,19 @@ mod tests325 {
         shot(&b, "target_dark");
         b.choose_action(&d, &c, 1, "TACKLE", 0);
         shot(&b, "resolve");
+        // The party screen (SWITCH opens it): the two actives' boxes stacked
+        // left, with the cursor on the first slot.
+        b.player_party.push(strong("PIKACHU", &["THUNDER_SHOCK"], 50));
+        for _ in 0..8 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        while !matches!(b.phase, crate::double_battle::DPhase::Choose { .. }) {
+            b.page();
+        }
+        b.action_list = true;
+        b.bench_picking = true;
+        b.cursor = 0;
+        shot(&b, "party_screen");
     }
 
     /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115

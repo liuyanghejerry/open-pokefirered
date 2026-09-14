@@ -90,6 +90,19 @@ pub const WINDOWS: [(i32, i32, i32, i32); 7] = [
     (1, 15, 28, 4),
 ];
 
+/// `sDoublePartyMenuWindowTemplate`: the two actives' boxes stack on the
+/// left and four list rows sit on the right (a double battle uses this one —
+/// `GetPartyLayoutFromBattleType`).
+pub const WINDOWS_DOUBLE: [(i32, i32, i32, i32); 7] = [
+    (1, 1, 10, 7),
+    (1, 8, 10, 7),
+    (12, 1, 18, 3),
+    (12, 5, 18, 3),
+    (12, 9, 18, 3),
+    (12, 13, 18, 3),
+    (1, 15, 28, 4),
+];
+
 /// A box window's pixel origin on screen.
 pub fn window_origin(slot: usize) -> (i32, i32) {
     let (left, top, _, _) = WINDOWS[slot];
@@ -136,6 +149,115 @@ pub const SPRITE_COORDS: [[i32; 8]; 6] = [
     [104, 90, 108, 100, 144, 99, 102, 97],
     [104, 114, 108, 124, 144, 123, 102, 121],
 ];
+
+/// `sPartyMenuSpriteCoords[PARTY_LAYOUT_DOUBLE]`: the two actives' icons in
+/// the stacked left boxes, then the four rows.
+pub const SPRITE_COORDS_DOUBLE: [[i32; 8]; 6] = [
+    [16, 24, 20, 34, 56, 36, 16, 18],
+    [16, 80, 20, 90, 56, 92, 16, 74],
+    [104, 18, 108, 28, 144, 27, 102, 25],
+    [104, 50, 108, 60, 144, 59, 102, 57],
+    [104, 82, 108, 92, 144, 91, 102, 89],
+    [104, 114, 108, 124, 144, 123, 102, 121],
+];
+
+/// The layout the screen composes (`GetPartyLayoutFromBattleType`: a single
+/// battle uses the one-column sheet, a double battle the stacked one).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Layout {
+    Single,
+    Double,
+}
+
+impl Layout {
+    pub fn windows(self) -> &'static [(i32, i32, i32, i32); 7] {
+        match self {
+            Layout::Single => &WINDOWS,
+            Layout::Double => &WINDOWS_DOUBLE,
+        }
+    }
+
+    /// A box window's pixel origin on screen.
+    pub fn window_origin(self, slot: usize) -> (i32, i32) {
+        let (left, top, _, _) = self.windows()[slot];
+        (left * 8, top * 8)
+    }
+
+    /// Whether a slot's box is one of the left column's two (`INFO_LEFT`);
+    /// the rest are list rows (`INFO_RIGHT`).
+    pub fn is_left_column(self, slot: usize) -> bool {
+        match self {
+            Layout::Single => slot == 0,
+            Layout::Double => slot < 2,
+        }
+    }
+
+    /// The info rects for a slot within its box.
+    pub fn info_rects(self, slot: usize) -> &'static [(i32, i32, i32, i32); 6] {
+        if self.is_left_column(slot) {
+            &INFO_LEFT
+        } else {
+            &INFO_RIGHT
+        }
+    }
+
+    /// The sprite-carrying positions (icon, held item, status, pokeball).
+    pub fn sprite_coords(self, slot: usize) -> [i32; 8] {
+        match self {
+            Layout::Single => SPRITE_COORDS[slot],
+            Layout::Double => SPRITE_COORDS_DOUBLE[slot],
+        }
+    }
+
+    /// The slot tilemap a box blits (the left column's boxes are the big
+    /// `SlotTilemap::Main`, the rows the wide one).
+    pub fn slot_tilemap(self, slot: usize) -> SlotTilemap {
+        if self.is_left_column(slot) {
+            SlotTilemap::Main
+        } else {
+            SlotTilemap::Wide
+        }
+    }
+}
+
+/// What a box's palette shows: `LoadPartyBoxPalette` swaps the window
+/// palette's slots 1/4/5/6/7/8 between banks — bank 3 by default (and for an
+/// empty slot), bank 5 for a fainted mon, bank 6 for the mon an action is
+/// being picked for, bank 7 for the slot the cursor is on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BoxState {
+    Normal,
+    Empty,
+    Fainted,
+    SelectedForAction,
+    CurrentSelection,
+}
+
+impl BoxState {
+    /// The palette bank a tile nibble reads in this state (only the slots the
+    /// ROM actually swaps move off bank 3).
+    pub fn bank_of(self, nibble: u8) -> u8 {
+        let (bank_a, bank_b) = match self {
+            BoxState::Normal | BoxState::Empty => return BOX_BANK,
+            BoxState::Fainted => (5, 5),
+            BoxState::SelectedForAction => (6, 6),
+            BoxState::CurrentSelection => (7, 6),
+        };
+        match nibble {
+            4 | 5 | 6 => bank_a,
+            1 | 7 | 8 => bank_b,
+            _ => BOX_BANK,
+        }
+    }
+}
+
+/// The CANCEL button's window (`sCancelButtonWindowTemplate`) as
+/// (left, top, width, height) in tiles, and the tilemap it blits.
+pub const CANCEL_WINDOW: (i32, i32, i32, i32) = (24, 17, 6, 2);
+/// The cancel button's 7x2 tilemap (`sCancelButton_Tilemap`).
+pub fn cancel_button_tiles() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/cancel_button.bin")
+}
 
 /// The HP bar's colours: the filled part's top row and its two rows below
 /// (`sHPBarPalOffsets {9, 10}` filled from `sHPBar*PalIds`), then the empty
@@ -218,12 +340,21 @@ mod tests {
 
     #[test]
     fn the_layout_matches_the_window_templates() {
-        assert_eq!(window_origin(0), (8, 24), "the left column's box");
-        assert_eq!(window_origin(1), (96, 8), "the first list row");
-        assert_eq!(window_origin(5), (96, 104), "the last list row");
-        assert_eq!(window_origin(6), (8, 120), "the message window");
-        assert_eq!(info_rects(0)[5], (24, 35, 48, 3), "left HP bar");
-        assert_eq!(info_rects(3)[5], (88, 10, 48, 3), "row HP bar");
+        assert_eq!(Layout::Single.window_origin(0), (8, 24), "the left column's box");
+        assert_eq!(Layout::Single.window_origin(1), (96, 8), "the first list row");
+        assert_eq!(Layout::Single.window_origin(5), (96, 104), "the last list row");
+        assert_eq!(Layout::Single.window_origin(6), (8, 120), "the message window");
+        assert_eq!(Layout::Single.info_rects(0)[5], (24, 35, 48, 3), "left HP bar");
+        assert_eq!(Layout::Single.info_rects(3)[5], (88, 10, 48, 3), "row HP bar");
+        // The double layout stacks the two actives' boxes and keeps four rows
+        // (GetPartyLayoutFromBattleType: a double battle uses this one).
+        assert_eq!(Layout::Double.window_origin(0), (8, 8), "the first active's box");
+        assert_eq!(Layout::Double.window_origin(1), (8, 64), "the second active's box");
+        assert_eq!(Layout::Double.window_origin(2), (96, 8), "the first bench row");
+        assert_eq!(Layout::Double.window_origin(5), (96, 104), "the last bench row");
+        assert!(Layout::Double.is_left_column(1), "slot 1 is the second box");
+        assert!(!Layout::Double.is_left_column(2), "slot 2 is a row");
+        assert_eq!(Layout::Double.sprite_coords(1)[0..2], [16, 80], "second box icon");
         assert_eq!(SPRITE_COORDS[0][0..2], [16, 40], "the current mon's icon");
         assert_eq!(SPRITE_COORDS[1][0..2], [104, 18], "the first row's icon");
     }

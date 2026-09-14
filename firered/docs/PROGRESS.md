@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M438：宝可梦列表屏资产与布局）**：
-368 个里程碑小节、438 轮迭代；本机测试 703 全绿（app 545 + data 158），
+**当前状态（M439：换人屏接进双打）**：
+369 个里程碑小节、439 轮迭代；本机测试 706 全绿（app 548 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7751,3 +7751,24 @@ D-pad 上/左、下/右在对手间走。顺带查清：进目标态**不改 BG0
 - [ ] 未接流程：双打 `bench_picking` 与单打 `SwitchMenu` 仍黑底文字；性别/状态/持有物/
       球标记、CANCEL 按钮窗、选中槽调色板动画未做。
 - [] 下一刀：把该屏接进双打换人选择（光标走活槽、A 确认 B 取消）与单打 `SwitchMenu`。
+
+## 里程碑（第四百三十九轮：换人屏·接进双打）
+
+`GetPartyLayoutFromBattleType`：双打用 **PARTY_LAYOUT_DOUBLE**（两个出战槽的 10x7
+大框左上/左下堆叠、四行 18x3 在右）——数据层加 `WINDOWS_DOUBLE`、
+`SPRITE_COORDS_DOUBLE` 与 `Layout`（窗口/信息矩形/精灵坐标/槽位 tilemap 都按布局取）。
+盒状态调色板照 `LoadPartyBoxPalette`：默认与空槽 bank 3、倒下 bank 5、为它选行动
+bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6），渲染器按 nibble
+查 bank。CANCEL 按钮（`cancel_button.bin` 7x2 贴 (184,144) + 6x2 窗内的 "CANCEL"）。
+双打按 SWITCH 后：屏幕序 = 两个出战在前（原作开菜单也重排队伍）、光标照
+`UpdatePartySelectionDoubleLayout`（上下沿序、两端到 CANCEL、左右跨列）、确认按
+`TrySwitchInPokemon` 三条话术拒绝（already in battle / no energy / already selected）。
+最后一块双打黑底文字退场。
+
+- [x] 706 测试全绿（app 548 + data 158，另 4 ignored；新增
+      `bench_picking_opens_the_party_screen`、`bench_picking_queues_the_switch`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m439/`（`screens/` 含双打换人屏截图）。
+- [ ] 未做：单打 `SwitchMenu` 仍黑底文字；性别/状态/持有物/球标记、选中槽调色板
+      动画、CANCEL 高亮。
+- [] 下一刀：单打 `SwitchMenu` 换用同一块屏（PARTY_LAYOUT_SINGLE + 同样三条话术）。
