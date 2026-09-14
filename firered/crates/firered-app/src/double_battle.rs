@@ -3031,6 +3031,7 @@ impl DoubleBattle {
                     },
                     on_field: &[0, 1],
                     message: &msg,
+                    action_menu: None,
                 },
             );
             return;

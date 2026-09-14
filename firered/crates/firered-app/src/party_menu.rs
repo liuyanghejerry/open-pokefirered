@@ -32,6 +32,18 @@ pub struct PartyScreen<'a> {
     /// Message printed in the bottom window (`PARTY_MSG_CHOOSE_MON`'s
     /// "Choose a POKéMON." until a refusal replaces it).
     pub message: &'a str,
+    /// The action window a selected mon opens (`DisplaySelectionWindow` with
+    /// `SetPartyMonFieldSelectionActions`' rows, docs/regression-m452).
+    pub action_menu: Option<ActionMenu<'a>>,
+}
+
+/// The party screen's action window: one row per action, a ▶ on `cursor`, and
+/// the window's own "Do what with this POKéMON?" line replacing the page's
+/// message.
+#[derive(Clone, Copy)]
+pub struct ActionMenu<'a> {
+    pub items: &'a [&'a str],
+    pub cursor: usize,
 }
 
 impl PartyScreen<'_> {
@@ -426,16 +438,98 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     // 157), two dark rows, one light row and the white field. The line prints
     // with FONT_NORMAL at the window's (0, 2) in the field menus' grey ink.
     let _ = layout;
-    draw_message_window(fb, 2, 130, 181, 157);
-    crate::battle::draw_text_shadow_ls(
-        fb,
-        8,
-        138,
-        screen.message,
-        crate::battle::ROOT_INK,
-        crate::battle::MENU_INK_SHADOW,
-        0,
-    );
+    // A selected mon swaps the page's message window for the action window's
+    // own ("Do what with this POKéMON?", `sDoWhatWithMonMsgWindowTemplate`: a
+    // 16-tile window at the same (1, 17)) and opens the action list beside it.
+    match screen.action_menu.as_ref() {
+        Some(menu) => {
+            draw_message_window(fb, 2, 130, 141, 157);
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                8,
+                138,
+                pm::DO_WHAT_WITH_MON,
+                crate::battle::ROOT_INK,
+                crate::battle::MENU_INK_SHADOW,
+                0,
+            );
+            draw_action_window(fb, menu);
+        }
+        None => {
+            draw_message_window(fb, 2, 130, 181, 157);
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                8,
+                138,
+                screen.message,
+                crate::battle::ROOT_INK,
+                crate::battle::MENU_INK_SHADOW,
+                0,
+            );
+        }
+    }
+}
+
+/// The action window (`DisplaySelectionWindow`, src/party_menu.c:2531): the
+/// selected mon's rows in a std-framed window, the ▶ at the window's (1, 4)
+/// and the labels at its (8, 2), sixteen pixels a row (measured off the
+/// ROM's own frame, docs/regression-m452). Its frame wears the
+/// 0x4F/13 palette the ROM draws it with — a purple-grey box with a lilac
+/// inner line, a highlight along the top/left and a shadow along the
+/// bottom/right (measured off the ROM's own frame, docs/regression-m452).
+fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
+    const OUTLINE: [u8; 3] = [41, 49, 49];
+    const HIGHLIGHT: [u8; 3] = [140, 140, 206];
+    const SHADOW: [u8; 3] = [74, 74, 107];
+    const DARK: [u8; 3] = [115, 107, 132];
+    const LIGHT: [u8; 3] = [222, 214, 222];
+    const FILL: [u8; 3] = [255, 255, 255];
+    let (cx, cy, cw, ch) = pm::action_window_rect(menu.items.len());
+    // The ROM's box (measured pixel-by-pixel, docs/regression-m452): a
+    // one-pixel dark outline, a highlight along the top/left and a shadow
+    // along the bottom/right, two dark rings, one light ring, then the white
+    // field — which runs two pixels past the content rect on every side.
+    let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+            let c = match d {
+                0 => OUTLINE,
+                1 => {
+                    if x == x0 + 1 || y == y0 + 1 {
+                        HIGHLIGHT
+                    } else {
+                        SHADOW
+                    }
+                }
+                2 | 3 => DARK,
+                4 => LIGHT,
+                _ => FILL,
+            };
+            put(fb, x, y, c);
+        }
+    }
+    for (i, label) in menu.items.iter().enumerate() {
+        let row = cy + i as i32 * 16;
+        crate::battle::draw_text_shadow_ls(
+            fb,
+            cx + 8,
+            row + 2,
+            label,
+            crate::battle::ROOT_INK,
+            crate::battle::MENU_INK_SHADOW,
+            0,
+        );
+        if i == menu.cursor {
+            crate::battle::draw_field_menu_cursor(
+                fb,
+                cx + 1,
+                row + 4,
+                crate::battle::ROOT_INK,
+                crate::battle::MENU_INK_SHADOW,
+            );
+        }
+    }
 }
 
 /// The party message window's standard frame (`DrawStdFrameWithCustomTile
@@ -522,6 +616,7 @@ mod tests {
             slot_id,
             on_field: &[],
             message: "Choose a POKéMON.",
+            action_menu: None,
         }
     }
 
@@ -640,6 +735,7 @@ mod tests {
             slot_id: Some(0),
             on_field: &[],
             message: "Choose a POKéMON.",
+            action_menu: None,
         };
         draw(&mut fb, pm::Layout::Single, &screen);
         // The ball mark: slot 0's is the *open* frame (the cursor is on it,
@@ -711,6 +807,7 @@ mod tests {
             slot_id: None,
             on_field: &[],
             message: "Choose a POKéMON.",
+            action_menu: None,
         };
         draw(&mut fb2, pm::Layout::Single, &screen2);
         let hot = button_px(&fb2, 2);
@@ -734,6 +831,7 @@ mod tests {
             slot_id: Some(0),
             on_field: &[0, 1],
             message: "Choose a POKéMON.",
+            action_menu: None,
         };
         draw(&mut fb, pm::Layout::Double, &screen);
         // The swapped slots carry nibbles 4/5/6 (bank A) and 1/7/8 (bank B);
@@ -792,6 +890,7 @@ mod tests {
                 on_field: &[],
                 age,
                 message: "Choose a POKéMON.",
+                action_menu: None,
             };
             draw(&mut fb, pm::Layout::Single, &screen);
             fb
@@ -847,6 +946,7 @@ mod tests {
             slot_id: Some(0),
             on_field: &[0, 1],
             message: "Choose a POKéMON.",
+            action_menu: None,
         };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_double.png")).unwrap();
@@ -858,6 +958,7 @@ mod tests {
             slot_id: Some(2),
             on_field: &[0, 1],
             message: "PIKACHU has no energy\nleft to battle!",
+            action_menu: None,
         };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_double_msg.png")).unwrap();
@@ -869,6 +970,7 @@ mod tests {
             slot_id: None,
             on_field: &[0, 1],
             message: "Choose a POKéMON.",
+            action_menu: None,
         };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_cancel.png")).unwrap();

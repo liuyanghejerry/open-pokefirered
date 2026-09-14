@@ -301,6 +301,44 @@ pub fn choose_mon_message(alive_or_egg: usize, send_out: bool) -> &'static str {
     }
 }
 
+/// The action window's message (`gText_DoWhatWithPokemon`, src/strings.c:314:
+/// "Do what with this {PKMN}?"). The ROM prints the charmap's PK+MN ligature
+/// (charmap.txt:51) as one glyph; this port spells {PKMN} out like its other
+/// {PKMN} texts, so the line runs four pixels into the window's clip
+/// (docs/regression-m452).
+pub const DO_WHAT_WITH_MON: &str = "Do what with this PKMN?";
+
+/// The moves the ROM lists as field actions (`sFieldMoves`, src/data/
+/// party_menu.h:1156 — the cursor table's own order); a mon's rows come out
+/// in *move-slot* order, which is the order `SetPartyMonFieldSelectionActions`
+/// walks them in.
+pub const FIELD_MOVES: [&str; 12] = [
+    "FLASH",
+    "CUT",
+    "FLY",
+    "STRENGTH",
+    "SURF",
+    "ROCK_SMASH",
+    "WATERFALL",
+    "TELEPORT",
+    "DIG",
+    "MILK_DRINK",
+    "SOFT_BOILED",
+    "SWEET_SCENT",
+];
+
+/// The action window's content rect as (left, top, width, height) in pixels
+/// for `rows` actions (`DisplaySelectionWindow`: the (19, 19 - 2n) window of
+/// 10 x 2n tiles on BG2).
+pub fn action_window_rect(rows: usize) -> (i32, i32, i32, i32) {
+    let rows = rows as i32;
+    (19 * 8, (19 - rows * 2) * 8, 10 * 8, rows * 2 * 8)
+}
+
+/// The "Do what with this POKéMON?" window (`sDoWhatWithMonMsgWindowTemplate`:
+/// bg 2, tiles (1, 17), 16 x 2) as (left, top, width, height) in pixels.
+pub const DO_WHAT_WINDOW: (i32, i32, i32, i32) = (8, 136, 128, 16);
+
 /// The CANCEL button's own ball (`CreatePokeballButtonSprite(198, 148)`).
 pub const CANCEL_BALL: (i32, i32) = (198, 148);
 

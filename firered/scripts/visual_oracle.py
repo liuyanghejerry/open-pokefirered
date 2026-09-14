@@ -55,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -381,6 +381,25 @@ def rom_moves_scene_lines(state, png, png_stability):
     return lines[:-4] + ["hold A 4", "wait 90"] + lines[-4:]
 
 
+def rom_field_party_menu_scene_lines(state, png, png_stability):
+    """The field party page with a mon selected: the same drive as
+    field_party, then one A opens the action window (SUMMARY/ITEM/CANCEL for
+    the savestate's single-mon party — `SetPartyMonFieldSelectionActions`
+    leaves SWITCH out when there is no second mon) and the page's message
+    becomes the window's "Do what with this POKéMON?". The window slides in
+    over a few frames, so the shot waits it out and the second one checks it
+    settled."""
+    # field_party's drive minus its own three shot lines: the page is up
+    # and settled, and the A below opens the window on the first mon.
+    return rom_field_party_scene_lines(state, png, png_stability)[:-3] + [
+        "hold A 4",
+        "wait 90",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_field_party_scene_lines(state, png, png_stability):
     """Field party screen: from the battle savestate, walk into the rival
     battle, page the tutorial through, play it out (Oak stops it after the
@@ -415,6 +434,10 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "bag_open":
         run_rom_script(work, rom_bag_scene_lines(
             work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "field_party_menu":
+        run_rom_script(work, rom_field_party_menu_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "field_party":
         run_rom_script(work, rom_field_party_scene_lines(
@@ -572,6 +595,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_field_party.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["field_party"] = png
+            if "field_party_menu" in scenes:
+                # The mon's action window (`DisplaySelectionWindow`): A opens
+                # it and the page's message becomes the window's own line.
+                g.tap("a")
+                g.step(90)
+                png = shots / "ours_field_party_menu.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs["field_party_menu"] = png
             for _ in range(4):
                 g.tap("b")          # close the menu again
             g.step(30)
