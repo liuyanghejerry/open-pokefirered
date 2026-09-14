@@ -137,6 +137,9 @@ pub struct DoubleBattler {
     /// FOCUS_ENERGY: +2 crit stage for the rest of the battle
     /// (STATUS2_FOCUS_ENERGY).
     pub focus_energy: bool,
+    /// RESOURCE_FLAG_FLASH_FIRE: an absorbed fire move arms the bearer's own
+    /// fire moves for ×1.5 (pokemon.c:2644).
+    pub flash_fire: bool,
 }
 
 impl DoubleBattler {
@@ -178,6 +181,7 @@ impl DoubleBattler {
             protect_uses: 0,
             sub_hp: 0,
             focus_energy: false,
+            flash_fire: false,
         }
     }
 
@@ -298,6 +302,9 @@ pub struct DoubleBattle {
     /// 0 none / 1 rain / 2 sun / 3 sandstorm / 4 hail, five turns per use.
     pub weather: u8,
     pub weather_turns: u8,
+    /// DRIZZLE / SAND_STREAM / DROUGHT weather never times out
+    /// (B_WEATHER_*_PERMANENT, battle_util.c:1748-1774).
+    pub weather_permanent: bool,
     /// FOLLOW_ME's lure for the current turn, per side (the attacking slot):
     /// `gSideTimers[side].followmeTimer/.followmeTarget`
     /// (battle_script_commands.c:8702-8706). Cleared at the turn's end by
@@ -386,6 +393,7 @@ impl DoubleBattle {
             badges: firered_data::BadgeBoosts::default(),
             weather: 0,
             weather_turns: 0,
+            weather_permanent: false,
             followme: [None, None],
             reflect: [0, 0],
             light_screen: [0, 0],
@@ -404,6 +412,7 @@ impl DoubleBattle {
             (Side::Enemy, 0),
             (Side::Enemy, 1),
         ] {
+            b.entry_abilities(side, slot);
             b.entry_intimidate(side, slot);
         }
         b
@@ -423,12 +432,79 @@ impl DoubleBattle {
         }
     }
 
+    /// `WEATHER_HAS_EFFECT` (include/battle_util.h:49): CLOUD_NINE / AIR_LOCK
+    /// on *any* of the four battlers switches every weather effect off.
+    fn weather_has_effect(&self) -> bool {
+        self.player
+            .iter()
+            .chain(self.enemy.iter())
+            .all(|b| !abilities::suppresses_weather(b.mon.ability.as_deref()))
+    }
+
+    /// The weather as the *effects* read it: zeroed while a suppressive
+    /// ability holds the field (the state and its timer stay untouched).
+    fn eff_weather(&self) -> u8 {
+        if self.weather_has_effect() {
+            self.weather
+        } else {
+            0
+        }
+    }
+
     /// GetWhoStrikesFirst for one battler: SWIFT_SWIM doubles the speed in
     /// rain, CHLOROPHYLL in sunlight (battle_main.c:3409-3421), on top of
     /// [`DoubleBattler::speed`]'s stage and paralysis handling.
     fn eff_speed(&self, side: Side, slot: usize) -> u32 {
         let b = self.battler(side, slot);
-        b.speed_with(abilities::weather_speed_percent(b.mon.ability.as_deref(), self.weather))
+        b.speed_with(abilities::weather_speed_percent(b.mon.ability.as_deref(), self.eff_weather()))
+    }
+
+    /// ABILITYEFFECT_ON_SWITCHIN for one battler (battle_util.c:1748-1774 for
+    /// the weather trio, :2231-2288 for TRACE), run at battle start and again
+    /// when a bench mon steps in. Doubles twist for TRACE: either living foe
+    /// may be the source, chosen by `Random() & 1` when both are eligible.
+    fn entry_abilities(&mut self, side: Side, slot: usize) {
+        let (ability, name) = {
+            let b = self.battler(side, slot);
+            (b.mon.ability.clone(), b.mon.display_name().to_string())
+        };
+        if let Some(w) = match abilities::entry_weather(ability.as_deref()) {
+            0 => None,
+            w => Some(w),
+        } {
+            // An already-permanent sky needs no second announcement; a timed
+            // one is upgraded to permanent (battle_util.c:1749-1755).
+            if self.weather != w || !self.weather_permanent {
+                self.weather = w;
+                self.weather_turns = 0;
+                self.weather_permanent = true;
+                self.messages.push(match w {
+                    1 => format!("{name}'s DRIZZLE made it rain!"),
+                    2 => format!("{name}'s DROUGHT turned the sunlight harsh!"),
+                    _ => format!("{name}'s SAND STREAM whipped up a sandstorm!"),
+                });
+            }
+        }
+        if ability.as_deref() == Some("TRACE") {
+            let foe_side = side.other();
+            let candidates: Vec<Option<String>> = (0..2)
+                .map(|s| {
+                    let d = self.battler(foe_side, s);
+                    if d.alive() {
+                        d.mon.ability.clone()
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let borrowed: Vec<Option<&str>> = candidates.iter().map(|a| a.as_deref()).collect();
+            let roll = self.rng.next(2);
+            if let Some(i) = abilities::trace_pick(&borrowed, roll) {
+                let traced = candidates[i].clone().unwrap_or_default();
+                self.battler_mut(side, slot).mon.ability = Some(traced.clone());
+                self.messages.push(format!("{name} traced the foe's {traced}!"));
+            }
+        }
     }
 
     /// The party screen's slot → party index: the two actives first, then the
@@ -1136,7 +1212,43 @@ impl DoubleBattle {
             }
             // Record the move as this battler's last used move (gLastMoves).
             self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
-            // Spend PP.
+            // Spend PP: `Cmd_ppreduce`'s target-class switch
+            // (battle_script_commands.c:1123-1144) bills one extra PP per
+            // PRESSURE bearer the move's scope covers — the opposing side for
+            // MOVE_TARGET_BOTH / OPPONENTS_FIELD, every other battler for
+            // FOES_AND_ALLY, otherwise just the chosen slot.
+            let mv_target = dex.move_(&action.move_name).map(|m| m.target).unwrap_or(0);
+            let pp_cost = {
+                let foes = action.side.other();
+                let counted: Vec<&DoubleBattler> = match abilities::pressure_scope(mv_target) {
+                    abilities::PressureScope::Field => (0..4)
+                        .map(|i| {
+                            let (side, slot) = if i < 2 {
+                                (Side::Player, i)
+                            } else {
+                                (Side::Enemy, i - 2)
+                            };
+                            (side, slot)
+                        })
+                        .filter(|&(side, slot)| {
+                            side != action.side || slot != action.slot
+                        })
+                        .map(|(side, slot)| self.battler(side, slot))
+                        .collect(),
+                    abilities::PressureScope::OtherSide => {
+                        (0..2).map(|slot| self.battler(foes, slot)).collect()
+                    }
+                    // The default branch reads gBattlerTarget alone; the
+                    // FOLLOW_ME redirection that may move it happens before
+                    // this in the ROM, so the picked slot is the close one.
+                    abilities::PressureScope::Target => {
+                        vec![self.battler(foes, action.target.min(1))]
+                    }
+                };
+                let abilities: Vec<Option<&str>> =
+                    counted.iter().map(|b| b.mon.ability.as_deref()).collect();
+                abilities::pressure_pp_cost(&abilities)
+            };
             if let Some((_, pp)) = self
                 .battler_mut(action.side, action.slot)
                 .mon
@@ -1144,7 +1256,7 @@ impl DoubleBattle {
                 .iter_mut()
                 .find(|(n, pp)| n == &action.move_name && *pp > 0)
             {
-                *pp -= 1;
+                *pp = pp.saturating_sub(pp_cost);
             }
         }
         let mut mv_opt = dex.move_(&action.move_name).cloned();
@@ -1186,6 +1298,7 @@ impl DoubleBattle {
         if let firered_data::battle::MoveEffect::SetWeather(w) = move_effect(mv) {
             self.weather = w;
             self.weather_turns = 5;
+            self.weather_permanent = false;
             let text = match w {
                 1 => "Rain started to fall!",
                 2 => "The sunlight turned harsh!",
@@ -2368,6 +2481,22 @@ impl DoubleBattle {
                     .push(format!("It doesn't affect {dname}..."));
                 return false;
             }
+            // FLASH_FIRE (battle_util.c:1918-1943): the fire strike is
+            // swallowed and arms the bearer's own ×1.5 (pokemon.c:2644).
+            if d.mon.ability.as_deref() == Some("FLASH_FIRE")
+                && mv.move_type == "TYPE_FIRE"
+                && mv.power != 0
+            {
+                let dname = d.mon.display_name().to_string();
+                let first = !d.flash_fire;
+                self.battler_mut(foe_side, target_slot).flash_fire = true;
+                self.messages.push(if first {
+                    format!("The fire move was absorbed!\n{dname}'s FLASH FIRE boosted its power!")
+                } else {
+                    format!("The fire move was absorbed by {dname}!")
+                });
+                return false;
+            }
             // STURDY: an OHKO move is stopped before it can land
             // (Cmd_tryohko, battle_script_commands.c:7127).
             if effect == MoveEffect::Ohko && abilities::blocks_ohko(d.mon.ability.as_deref()) {
@@ -2391,13 +2520,23 @@ impl DoubleBattle {
             let (dmg0, eff) = calc_damage_ctx(
                 dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
             );
+            // The ability damage modifiers the shared core does not carry:
+            // HUGE_POWER / PURE_POWER / HUSTLE / THICK_FAT / MARVEL_SCALE
+            // (the singles engine's `ability_dmg_mult`), plus FLASH_FIRE's
+            // armed ×1.5 (pokemon.c:2644).
+            let dmg0 = (dmg0 as u32
+                * crate::battle::ability_dmg_mult(&attacker, &defender, &mv, d.status.clone())
+                / 100
+                * abilities::flash_fire_percent(a.flash_fire, &mv.move_type)
+                / 100)
+                .min(u16::MAX as u32) as u16;
             // MOVE_TARGET_BOTH's `/2` sits inside CalculateBaseDamage
             // (pokemon.c:2552-2554 physical, 2603-2605 special) — before the
             // weather modifier and before the crit / 85-100% steps.
             let dmg0 = if spread_half { (dmg0 / 2).max(1) } else { dmg0 };
             // Weather damage modifiers (Gen3: rain ×1.5 water / ×0.5 fire,
             // sun the reverse) — the single engine's table.
-            let dmg0 = match (self.weather, mv.move_type.as_str()) {
+            let dmg0 = match (self.eff_weather(), mv.move_type.as_str()) {
                 (1, "TYPE_WATER") => (dmg0 as u32 * 15 / 10).min(u16::MAX as u32) as u16,
                 (1, "TYPE_FIRE") => (dmg0 / 2).max(1),
                 (2, "TYPE_FIRE") => (dmg0 as u32 * 15 / 10).min(u16::MAX as u32) as u16,
@@ -2409,7 +2548,7 @@ impl DoubleBattle {
                 // THUNDER is perfect in rain and shaky in harsh sunlight
                 // (EFFECT_THUNDER, Gen3).
                 let base = if mv.effect == "EFFECT_THUNDER" {
-                    match self.weather {
+                    match self.eff_weather() {
                         1 => 100,
                         2 => (base / 2).max(1),
                         _ => base,
@@ -2422,7 +2561,7 @@ impl DoubleBattle {
                 base * abilities::accuracy_percent(
                     a.mon.ability.as_deref(),
                     d.mon.ability.as_deref(),
-                    self.weather,
+                    self.eff_weather(),
                 ) / 100
             };
             (dmg0, eff, acc, a.helping_hand, a.mon.display_name().to_string(), d.mon.display_name().to_string())
@@ -2571,9 +2710,21 @@ impl DoubleBattle {
         // Post-hit effect chain (effect-driven resolution).
         match effect {
             MoveEffect::Absorb => {
-                let heal = ((dmg as u32) / 2).max(1) as u16;
+                let amount = ((dmg as u32) / 2).max(1) as u16;
+                // LIQUID_OOZE (data/battle_scripts_1.s:347): the drained
+                // health lands on the drainer as damage instead.
+                let ooze = abilities::liquid_ooze(
+                    self.battler(foe_side, target_slot).mon.ability.as_deref(),
+                );
                 let a = self.battler_mut(action.side, action.slot);
-                a.mon.hp = (a.mon.hp + heal).min(a.mon.max_hp);
+                if ooze {
+                    a.mon.hp = a.mon.hp.saturating_sub(amount);
+                    let name = a.mon.display_name().to_string();
+                    self.messages
+                        .push(format!("{name} sucked up the liquid ooze!"));
+                } else {
+                    a.mon.hp = (a.mon.hp + amount).min(a.mon.max_hp);
+                }
             }
             // ROCK_HEAD skips the recoil (data/battle_scripts_1.s:3901).
             MoveEffect::Recoil
@@ -2706,6 +2857,7 @@ impl DoubleBattle {
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
+                    self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                 }
                 None => {
@@ -2727,6 +2879,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
+                self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
             }
         }
@@ -2783,14 +2936,19 @@ impl DoubleBattle {
         // Weather: five turns per use; SANDSTORM/HAIL chip 1/16 max HP off
         // every non-immune battler each turn (battle_script_commands.c
         // Cmd_weatherdamage — the single engine's rule, applied to all four).
-        if self.weather_turns > 0 {
+        // DRIZZLE / SAND_STREAM / DROUGHT weather carries the PERMANENT bit
+        // and never counts down (battle_util.c:626-655); the chip itself is
+        // read through WEATHER_HAS_EFFECT.
+        if self.weather_turns > 0 && !self.weather_permanent {
             self.weather_turns -= 1;
             if self.weather_turns == 0 {
                 self.weather = 0;
                 self.messages.push("The weather cleared out!".into());
-            } else if self.weather == 3 || self.weather == 4 {
-                let hail = self.weather == 4;
-                for side_ix in 0..4 {
+            }
+        }
+        if matches!(self.eff_weather(), 3 | 4) {
+            let hail = self.eff_weather() == 4;
+            for side_ix in 0..4 {
                     let (side, slot) = if side_ix < 2 {
                         (Side::Player, side_ix)
                     } else {
@@ -2820,6 +2978,31 @@ impl DoubleBattle {
                         name,
                         if hail { "hail" } else { "sandstorm" }
                     ));
+            }
+        }
+        // RAIN_DISH (battle_util.c:1822-1834): 1/16 back at the end of a
+        // rainy turn, per bearer.
+        if self.eff_weather() == 1 {
+            for (side, slot) in [(Side::Player, 0), (Side::Player, 1), (Side::Enemy, 0), (Side::Enemy, 1)] {
+                let (ability, heal, name) = {
+                    let b = self.battler(side, slot);
+                    (
+                        b.mon.ability.clone(),
+                        abilities::rain_dish_heal(
+                            b.mon.ability.as_deref(),
+                            self.eff_weather(),
+                            b.mon.max_hp,
+                        ),
+                        b.mon.display_name().to_string(),
+                    )
+                };
+                if ability.is_none() || heal == 0 {
+                    continue;
+                }
+                let b = self.battler_mut(side, slot);
+                if b.alive() && b.mon.hp < b.mon.max_hp {
+                    b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                    self.messages.push(format!("{name} absorbed the rain!"));
                 }
             }
         }
@@ -3170,6 +3353,246 @@ mod tests {
         };
         assert_eq!(left(None), 3, "control: a plain sleeper loses one turn");
         assert_eq!(left(Some("EARLY_BIRD")), 2, "EARLY_BIRD loses two");
+    }
+
+    // ── M518: the weather family, the drain guard, PP ────────────────────────
+
+    /// A doubles battle built from chosen mons: the entry abilities fire
+    /// inside `new_trainer`, so the caller tunes the rosters first.
+    fn doubles_with(
+        d: &Pokedex,
+        c: &TypeChart,
+        player: Vec<Mon>,
+        enemy: Vec<Mon>,
+        seed: u32,
+    ) -> DoubleBattle {
+        let mut b = DoubleBattle::new_trainer(
+            d, &player, "YOUNG_COUPLE_GIA_JES", "GIA & JES", 20, enemy, seed,
+        );
+        settle_intro(&mut b, d, c);
+        b
+    }
+
+    /// DRIZZLE / SAND_STREAM / DROUGHT fill the field for all four battlers
+    /// (battle_util.c:1748-1774) and never time out.
+    #[test]
+    fn entry_weather_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let weather = |ability: Option<&str>| -> (u8, bool, bool) {
+            let mut p0 = battler(&d, "POLIWAG", 30, &["TACKLE"], 100);
+            p0.ability = ability.map(String::from);
+            let player = vec![p0, battler(&d, "SQUIRTLE", 30, &["TACKLE"], 90)];
+            let enemy = vec![
+                battler(&d, "MEOWTH", 24, &["TACKLE"], 10),
+                battler(&d, "RATTATA", 24, &["TACKLE"], 20),
+            ];
+            let b = doubles_with(&d, &c, player, enemy, 42);
+            let announced = b.messages.iter().any(|m| {
+                m.contains("made it rain")
+                    || m.contains("sunlight harsh")
+                    || m.contains("whipped up a sandstorm")
+            });
+            (b.weather, b.weather_permanent, announced)
+        };
+        assert_eq!(weather(None), (0, false, false), "control: clear sky");
+        assert_eq!(weather(Some("DRIZZLE")), (1, true, true), "DRIZZLE rains");
+        assert_eq!(weather(Some("SAND_STREAM")), (3, true, true), "SAND STREAM");
+        assert_eq!(weather(Some("DROUGHT")), (2, true, true), "DROUGHT");
+    }
+
+    /// CLOUD_NINE / AIR_LOCK switch the weather effects off in doubles too:
+    /// the Swift Swim ally loses its doubled speed.
+    #[test]
+    fn cloud_nine_suppresses_weather_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let leader = |suppressor: Option<&str>| -> String {
+            let mut p1 = battler(&d, "POLIWAG", 30, &["TACKLE"], 90);
+            p1.ability = Some("SWIFT_SWIM".into());
+            let player = vec![battler(&d, "CHARMANDER", 30, &["GROWL"], 100), p1];
+            let mut e0 = battler(&d, "MEOWTH", 24, &["TACKLE"], 10);
+            e0.ability = suppressor.map(String::from);
+            let enemy = vec![e0, battler(&d, "RATTATA", 24, &["TACKLE"], 20)];
+            let mut b = doubles_with(&d, &c, player, enemy, 42);
+            b.weather = 1;
+            b.weather_turns = 5;
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            b.messages
+                .iter()
+                .find(|m| m.contains(" used "))
+                .cloned()
+                .unwrap_or_default()
+        };
+        assert!(leader(None).contains("POLIWAG"), "control: SWIFT_SWIM leads");
+        assert!(
+            leader(Some("CLOUD_NINE")).contains("CHARMANDER"),
+            "CLOUD_NINE cancels it"
+        );
+    }
+
+    /// RAIN_DISH reaches the doubles residual (battle_util.c:1822).
+    #[test]
+    fn rain_dish_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let hp_after = |weather: u8| -> u16 {
+            let mut p0 = battler(&d, "LOTAD", 30, &["TACKLE"], 100);
+            p0.ability = Some("RAIN_DISH".into());
+            p0.max_hp = 320;
+            p0.hp = 160;
+            let player = vec![p0, battler(&d, "SQUIRTLE", 30, &["TACKLE"], 90)];
+            let enemy = vec![
+                battler(&d, "MEOWTH", 24, &["TACKLE"], 10),
+                battler(&d, "RATTATA", 24, &["TACKLE"], 20),
+            ];
+            let mut b = doubles_with(&d, &c, player, enemy, 42);
+            b.weather = weather;
+            b.weather_turns = 5;
+            b.choose_action(&d, &c, 0, "TACKLE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            b.player[0].mon.hp
+        };
+        let rain = hp_after(1);
+        let sun = hp_after(2);
+        assert!(rain > sun, "the rain fed it ({rain} > {sun})");
+        assert!(
+            (rain as i32 - sun as i32) >= 18,
+            "1/16 of 320 = 20 (minus any damage) ({rain} vs {sun})"
+        );
+    }
+
+    /// FLASH_FIRE in doubles: the fire hit is swallowed, the flag arms, and
+    /// the bearer's own fire move is ×1.5 (pokemon.c:2644).
+    #[test]
+    fn flash_fire_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        // Absorb: an enemy EMBER aimed at the FLASH_FIRE ally. The foes know
+        // nothing else, so the AI's only move is the fire one.
+        let mut p1 = battler(&d, "SQUIRTLE", 30, &["TACKLE"], 90);
+        p1.ability = Some("FLASH_FIRE".into());
+        let player = vec![battler(&d, "CHARMANDER", 30, &["GROWL"], 100), p1];
+        let enemy = vec![
+            battler(&d, "MEOWTH", 24, &["EMBER"], 10),
+            battler(&d, "RATTATA", 24, &["EMBER"], 20),
+        ];
+        let mut b = doubles_with(&d, &c, player, enemy, 42);
+        let hp_before = b.player[1].mon.hp;
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player[1].mon.hp, hp_before, "the fire hits were absorbed");
+        assert!(b.player[1].flash_fire, "and armed the boost");
+        assert!(b.messages.iter().any(|m| m.contains("FLASH FIRE")));
+
+        // Boost: the armed flag multiplies the bearer's own EMBER.
+        let damage = |armed: bool| -> u16 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.player[1].mon.moves[0] = ("EMBER".to_string(), 30);
+            b.player[1].flash_fire = armed;
+            let before = b.enemy[0].mon.hp;
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "EMBER", 0);
+            before - b.enemy[0].mon.hp
+        };
+        let plain = damage(false);
+        let armed = damage(true);
+        assert!(plain > 0, "control: EMBER lands ({plain})");
+        let want = plain as u32 * 15 / 10;
+        assert!(
+            armed as u32 <= want + 1 && armed as u32 + 1 >= want,
+            "FLASH FIRE ×1.5 in doubles ({plain} → {armed}, want ~{want})"
+        );
+    }
+
+    /// LIQUID_OOZE turns a doubles drain into damage on the drainer
+    /// (data/battle_scripts_1.s:347).
+    #[test]
+    fn liquid_ooze_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let drain = |ability: Option<&str>| -> u16 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.player[1].mon.moves[0] = ("ABSORB".to_string(), 30);
+            b.player[1].mon.hp = 100;
+            b.enemy[0].mon.ability = ability.map(String::from);
+            b.enemy[0].mon.max_hp = 900;
+            b.enemy[0].mon.hp = 900;
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "ABSORB", 0);
+            b.player[1].mon.hp
+        };
+        let plain = drain(None);
+        let ooze = drain(Some("LIQUID_OOZE"));
+        assert!(plain > ooze, "the ooze hurts instead ({plain} vs {ooze})");
+    }
+
+    /// PRESSURE bills one extra PP per bearer the move's target class covers
+    /// (battle_script_commands.c:1123-1144): a MOVE_TARGET_BOTH move (SURF)
+    /// costs 3 with both foes holding it, 2 with one, 1 with none.
+    #[test]
+    fn pressure_bills_per_target_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let pp_after = |pressure: [bool; 2]| -> u8 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.player[1].mon.moves[0] = ("SURF".to_string(), 30);
+            for (i, on) in pressure.iter().enumerate() {
+                b.enemy[i].mon.ability = Some(if *on { "PRESSURE" } else { "INTIMIDATE" }.into());
+            }
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "SURF", 0);
+            b.player[1]
+                .mon
+                .moves
+                .iter()
+                .find(|(n, _)| n == "SURF")
+                .map(|(_, pp)| *pp)
+                .unwrap_or(0)
+        };
+        assert_eq!(pp_after([false, false]), 29, "control: one PP");
+        assert_eq!(pp_after([true, false]), 28, "one PRESSURE foe: two");
+        assert_eq!(pp_after([true, true]), 27, "both: three");
+        // The single-target case bills only the chosen foe.
+        let mut b = ability_setup(&d, &c, 42);
+        b.player[1].mon.moves[0] = ("TACKLE".to_string(), 30);
+        for i in 0..2 {
+            b.enemy[i].mon.ability = Some("PRESSURE".into());
+        }
+        b.choose_action(&d, &c, 0, "GROWL", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let pp = b.player[1].mon.moves[0].1;
+        assert_eq!(pp, 28, "a single-target move bills its one target");
+    }
+
+    /// TRACE copies one of the two living foes' abilities in doubles
+    /// (battle_util.c:2231-2288).
+    #[test]
+    fn trace_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let copied = |foe_ability: Option<&str>, other: Option<&str>| -> (Option<String>, bool) {
+            let mut p0 = battler(&d, "PORYGON", 30, &["TACKLE"], 100);
+            p0.ability = Some("TRACE".into());
+            let player = vec![p0, battler(&d, "SQUIRTLE", 30, &["TACKLE"], 90)];
+            let mut e0 = battler(&d, "MEOWTH", 24, &["TACKLE"], 10);
+            e0.ability = foe_ability.map(String::from);
+            let mut e1 = battler(&d, "RATTATA", 24, &["TACKLE"], 20);
+            e1.ability = other.map(String::from);
+            let b = doubles_with(&d, &c, player, vec![e0, e1], 42);
+            let traced = b.messages.iter().any(|m| m.contains("traced"));
+            (b.player[0].mon.ability.clone(), traced)
+        };
+        let (ability, traced) = copied(Some("LEVITATE"), Some("DAMP"));
+        assert!(traced, "the trace line plays");
+        assert!(
+            matches!(ability.as_deref(), Some("LEVITATE" | "DAMP")),
+            "copied one of the two foes ({ability:?})"
+        );
+        let (ability, traced) = copied(None, None);
+        assert_eq!(ability.as_deref(), Some("TRACE"), "nothing to copy");
+        assert!(!traced, "and no line");
     }
 
     /// Faints pull bench replacements and the battle ends when a side is
