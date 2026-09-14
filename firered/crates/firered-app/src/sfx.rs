@@ -1,14 +1,36 @@
-//! The port's sound-effect event bus (M510).
+//! The port's sound-event bus (M510, extended in M511).
 //!
-//! The decomp's screens ask for a sound with `PlaySE(SE_*)` and the m4a engine
-//! starts it (`src/sound.c`: `PlaySE` → `m4aSongNumStart`). The port has no
-//! audio backend — the GBA sound hardware, the voicegroups and the SE
-//! sequences are all absent (see docs/regression-m510/notes.md) — so what a
-//! screen does here is *record* the id it would have played:
+//! The decomp asks for a sound with `PlaySE` / `PlaySE1WithPanning` /
+//! `PlayBGM` / `PlayFanfare` and the m4a engine starts it on one of the four
+//! `gMPlayTable` players (`src/sound.c`, `src/m4a.c`:
+//! `m4aSongNumStart` → `MPlayStart`). The port has no audio backend — the GBA
+//! mixer, the voicegroups and the sequences are all absent (see
+//! docs/regression-m510/notes.md) — so a call site *records* the request:
 //!
 //! ```text
-//! game.sfx.play(SE_SELECT)   // where the ROM says PlaySE(SE_SELECT)
+//! game.sfx.play(SE_SELECT)                       // PlaySE(SE_SELECT)
+//! game.sfx.play_panned(SE_EFFECTIVE, 63)         // PlaySE2WithPanning(…)
+//! game.sfx.bgm(MUS_VS_WILD)                      // PlayBGM(MUS_VS_WILD)
+//! game.sfx.fanfare(MUS_HEAL)                     // PlayFanfare(MUS_HEAL)
 //! ```
+//!
+//! Every entry point funnels into [`SfxBus::request`], which applies the
+//! ROM's own gates and produces one unified [`SfxEvent`] — the same shape
+//! whether the request came from a menu, the battle, a ball throw or a move
+//! animation:
+//!
+//! - **priority gate** (`MPlayStart`, src/m4a.c:611-666 with `unk_B` from
+//!   `gMPlayTable`, src/m4a.c:87): a start on a *busy* SE1/SE2 player is
+//!   **dropped** unless the new song's priority (`midi.cfg -P`) is at least
+//!   the playing one's. BGM and SE3 are never gated (`unk_B` 0).
+//! - **busy window**: a player stays busy for the song's own length
+//!   (`midi.cfg` + the MIDI's tempo map, in GBA frames); `sFanfares`' own
+//!   duration (src/sound.c:49-64) is what a fanfare holds for.
+//! - **pan / volume** are request and event fields: the panning APIs pass a
+//!   pan (±64 attacker/target), and every song carries its own `VOL` scale
+//!   (`midi.cfg -V`, 0..127).
+//! - `PlayBGM`'s `MUS_NONE` → `mus_dummy` (id 0) and `gDisableMusic` are
+//!   modelled in [`SfxBus::bgm`].
 //!
 //! Events are frame-stamped with [`SfxBus::frame`], which counts `update`
 //! calls since boot — the same clock the debug protocol's traces stamp their
@@ -16,10 +38,10 @@
 //! last [`RECENT_CAP`] events are kept for `debug_server_state()`'s `sfx` key
 //! and for tests (`names_on(frame)`).
 //!
-//! An audio backend, if one is ever wired, drains the same events: [`play`]
+//! An audio backend, if one is ever wired, drains the same events: [`request`]
 //! is the single funnel every call site goes through.
 //!
-//! [`play`]: SfxBus::play
+//! [`request`]: SfxBus::request
 
 use std::collections::VecDeque;
 
@@ -29,7 +51,89 @@ use firered_data::sfx;
 /// window; `total` counts them all).
 pub const RECENT_CAP: usize = 64;
 
-/// One `PlaySE`: which id fired, and on which frame.
+/// The `gMPlayTable` players: 0 BGM, 1 SE1, 2 SE2, 3 SE3.
+pub const NUM_PLAYERS: usize = 4;
+
+/// `SOUND_PAN_ATTACKER` (include/constants/battle_anim.h:317): the attacking
+/// side sits on the left.
+pub const SOUND_PAN_ATTACKER: i8 = -64;
+/// `SOUND_PAN_TARGET` (include/constants/battle_anim.h:318).
+pub const SOUND_PAN_TARGET: i8 = 63;
+
+/// Which decomp call the request stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SfxSource {
+    /// `PlaySE(id)` — the plain one, no panning.
+    PlaySe,
+    /// `PlaySE1WithPanning` / `PlaySE2WithPanning` / `PlaySE12WithPanning` /
+    /// `SE12PanpotControl`.
+    PannedSe,
+    /// `PlayBGM(id)` — map music, battle music, the victory themes.
+    PlayBgm,
+    /// `PlayFanfare(id)` / `PlayFanfareByFanfareNum(num)`.
+    PlayFanfare,
+    /// A move animation's `playsound` / `playse` command.
+    MoveAnim,
+    /// The ball-throw choreography (`TossBallAnimation`).
+    BallAnim,
+    /// A battle cue outside the animations: effectiveness, faint, exp.
+    Battle,
+}
+
+impl SfxSource {
+    /// The name the debug state prints.
+    pub fn name(self) -> &'static str {
+        match self {
+            SfxSource::PlaySe => "play-se",
+            SfxSource::PannedSe => "play-se-panned",
+            SfxSource::PlayBgm => "play-bgm",
+            SfxSource::PlayFanfare => "play-fanfare",
+            SfxSource::MoveAnim => "move-anim",
+            SfxSource::BallAnim => "ball-anim",
+            SfxSource::Battle => "battle",
+        }
+    }
+
+    /// Whether this call was music rather than a sound effect (the debug
+    /// state and the tests split the two).
+    pub fn is_music(self) -> bool {
+        matches!(self, SfxSource::PlayBgm | SfxSource::PlayFanfare)
+    }
+}
+
+/// One sound request, in the decomp's terms: an id, the pan the call passed
+/// (`None` = the plain `PlaySE`), and which call it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SfxRequest {
+    pub id: u16,
+    pub pan: Option<i8>,
+    pub source: SfxSource,
+}
+
+impl SfxRequest {
+    /// `PlaySE(id)`.
+    pub fn se(id: u16) -> Self {
+        Self { id, pan: None, source: SfxSource::PlaySe }
+    }
+
+    /// A `playsound`/`PlaySE*WithPanning` cue.
+    pub fn panned(id: u16, pan: i8, source: SfxSource) -> Self {
+        Self { id, pan: Some(pan), source }
+    }
+
+    /// `PlayBGM(id)`.
+    pub fn bgm(id: u16) -> Self {
+        Self { id, pan: None, source: SfxSource::PlayBgm }
+    }
+
+    /// `PlayFanfare(id)`.
+    pub fn fanfare(id: u16) -> Self {
+        Self { id, pan: None, source: SfxSource::PlayFanfare }
+    }
+}
+
+/// One sound event: which id fired, on which frame, and how the ROM's gates
+/// treated it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SfxEvent {
     /// The frame `update` was on when it fired (0 = before the first frame).
@@ -38,25 +142,63 @@ pub struct SfxEvent {
     pub id: u16,
     /// That id's constant name (`SE_SELECT`), from `firered_data::sfx`.
     pub name: &'static str,
+    /// The pan the call passed (0 = centred; the plain `PlaySE` leaves it 0).
+    pub pan: i8,
+    /// The song's own `VOL` scale (`midi.cfg -V`, 0..127).
+    pub volume: u8,
+    pub source: SfxSource,
+    /// False when `MPlayStart`'s priority gate dropped the request (the
+    /// player was busy with something at least as important).
+    pub started: bool,
 }
 
 impl SfxEvent {
-    /// `{"frame": 12, "id": 5, "name": "SE_SELECT"}`.
+    /// The `gMPlayTable` player the id runs on (0 BGM, 1 SE1, 2 SE2, 3 SE3),
+    /// from the song table; `None` for an id the table does not carry.
+    pub fn starting_player(&self) -> Option<u8> {
+        sfx::lookup(self.id).map(|s| s.player)
+    }
+
+    /// `{"frame": 12, "id": 5, "name": "SE_SELECT", "pan": 0, "volume": 80,
+    ///   "source": "play-se", "started": true}`.
     pub fn json(&self) -> serde_json::Value {
-        serde_json::json!({ "frame": self.frame, "id": self.id, "name": self.name })
+        serde_json::json!({
+            "frame": self.frame,
+            "id": self.id,
+            "name": self.name,
+            "pan": self.pan,
+            "volume": self.volume,
+            "source": self.source.name(),
+            "started": self.started,
+        })
     }
 }
 
-/// The game's sound-event log: a frame counter plus the events fired on it.
+/// One `gMPlayTable` player's live state.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PlayerSlot {
+    /// `(id, priority)` of the song playing, if any.
+    current: Option<(u16, u8)>,
+    /// Frame the song ends at (`current` is stale after it).
+    free_at: u32,
+}
+
+/// The game's sound-event log: a frame counter, the four players' busy
+/// state, and the events fired so far.
 #[derive(Debug, Default)]
 pub struct SfxBus {
     frame: u32,
     total: u32,
     recent: VecDeque<SfxEvent>,
+    players: [PlayerSlot; NUM_PLAYERS],
+    /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
+    /// instead of the song while set.
+    music_disabled: bool,
 }
 
-// Only `play` / `frame_tick` / `json` are used by the game loop itself; the
-// rest is the observation surface (`debug_server_state`, tests).
+// Only `request` / `frame_tick` / `json` and the themed helpers are used by
+// the game loop itself; the rest is the observation surface (the debug
+// server, tests).
 #[cfg_attr(not(test), allow(dead_code))]
 impl SfxBus {
     pub fn new() -> Self {
@@ -81,17 +223,116 @@ impl SfxBus {
     }
 
     /// `PlaySE(id)`: record the request against the current frame.
-    ///
-    /// The ROM's own guards (`gDisableMapMusicChangeOnMapLoad`, the quest-log
-    /// playback state) have no counterpart yet; every call is logged.
     pub fn play(&mut self, id: u16) -> SfxEvent {
-        let event = SfxEvent { frame: self.frame, id, name: sfx::name_of(id) };
+        self.request(SfxRequest::se(id))
+    }
+
+    /// `PlaySE1WithPanning` / `PlaySE2WithPanning` / `SE12PanpotControl`:
+    /// the same request with a pan (±64 = attacker/target).
+    pub fn play_panned(&mut self, id: u16, pan: i8) -> SfxEvent {
+        self.request(SfxRequest::panned(id, pan, SfxSource::PannedSe))
+    }
+
+    /// `PlayBGM(id)`: `MUS_NONE` becomes `mus_dummy` (id 0) and
+    /// `gDisableMusic` silences the request entirely (src/sound.c:568-575).
+    pub fn bgm(&mut self, id: u16) -> Option<SfxEvent> {
+        if self.music_disabled {
+            return None;
+        }
+        Some(self.bgm_request(id))
+    }
+
+    /// The request itself, regardless of `gDisableMusic` (`PlayBGM`'s own
+    /// body: `if (songNum == MUS_NONE) songNum = 0; m4aSongNumStart(songNum)`,
+    /// src/sound.c:568-575).
+    pub fn bgm_request(&mut self, id: u16) -> SfxEvent {
+        let id = if id == sfx::MUS_NONE { sfx::MUS_DUMMY } else { id };
+        self.request(SfxRequest::bgm(id))
+    }
+
+    /// `PlayFanfare(id)` (src/sound.c:228-240): starts the fanfare song and
+    /// holds its player for the fanfare's own duration (`sFanfares`), then
+    /// the BGM resumes.
+    pub fn fanfare(&mut self, id: u16) -> SfxEvent {
+        self.request(SfxRequest::fanfare(id))
+    }
+
+    /// `PlayFanfareByFanfareNum(num)`: the `FANFARE_*` table's own song.
+    pub fn fanfare_num(&mut self, num: u8) -> Option<SfxEvent> {
+        sfx::fanfare(num).map(|f| self.fanfare(f.song_id))
+    }
+
+    /// `gDisableMusic` (src/sound.c:66): while set, `PlayBGM` asks for
+    /// `mus_dummy` instead of the song.
+    pub fn set_music_disabled(&mut self, disabled: bool) {
+        self.music_disabled = disabled;
+    }
+
+    pub fn music_disabled(&self) -> bool {
+        self.music_disabled
+    }
+
+    /// The single funnel: apply `MPlayStart`'s gate, then log the event.
+    pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
+        let song = sfx::lookup(req.id);
+        let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
+        let priority = song.map(|s| s.priority).unwrap_or(0);
+        let volume = song.map(|s| s.volume).unwrap_or(0);
+        // A fanfare holds its player for `sFanfares`' own frame count
+        // (src/sound.c:49-64); everything else for its sequence's length.
+        let hold = if req.source == SfxSource::PlayFanfare {
+            sfx::fanfares()
+                .iter()
+                .find(|f| f.song_id == req.id)
+                .map(|f| f.frames as u32)
+                .unwrap_or(song.map(|s| s.frames).unwrap_or(0))
+        } else {
+            song.map(|s| s.frames).unwrap_or(0)
+        };
+        let started = self.gate(player, priority);
+        if started {
+            let slot = &mut self.players[player];
+            slot.current = Some((req.id, priority));
+            slot.free_at = self.frame.saturating_add(hold);
+        }
+        let event = SfxEvent {
+            frame: self.frame,
+            id: req.id,
+            name: sfx::name_of(req.id),
+            pan: req.pan.unwrap_or(0),
+            volume,
+            source: req.source,
+            started,
+        };
         self.total = self.total.wrapping_add(1);
         self.recent.push_back(event);
         while self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
         event
+    }
+
+    /// `MPlayStart`'s gate (src/m4a.c:611-666): a request starts when the
+    /// player is free, or when the player does not gate at all (`unk_B` 0 —
+    /// BGM and SE3), or when its priority is at least the playing one's.
+    fn gate(&self, player: usize, priority: u8) -> bool {
+        let Some(slot) = self.players.get(player) else { return true };
+        let busy = slot.current.is_some() && slot.free_at > self.frame;
+        if !busy {
+            return true;
+        }
+        if !sfx::players().get(player).map(|p| p.gate).unwrap_or(false) {
+            return true;
+        }
+        slot.current.map(|(_, playing)| priority >= playing).unwrap_or(true)
+    }
+
+    /// What a `gMPlayTable` player is playing right now: `(id, frame it
+    /// frees up)`. `None` once the song's own length has run out.
+    pub fn player_state(&self, player: usize) -> Option<(u16, u32)> {
+        let slot = self.players.get(player)?;
+        let (id, _) = slot.current?;
+        (slot.free_at > self.frame).then_some((id, slot.free_at))
     }
 
     /// The events still in the window, oldest first.
@@ -109,18 +350,33 @@ impl SfxBus {
         self.recent.iter().copied().filter(|e| e.frame == frame).collect()
     }
 
-    /// The names fired on `frame` — the test-facing form of [`Self::fired_on`].
+    /// The names fired on `frame` — the test-facing form of [`Self::fired_on`]
+    /// (dropped requests included; use [`Self::started_on`] to skip them).
     pub fn names_on(&self, frame: u32) -> Vec<&'static str> {
         self.fired_on(frame).into_iter().map(|e| e.name).collect()
     }
 
-    /// Forget the window (the counter and `total` survive).
+    /// The names that actually started on `frame`.
+    pub fn started_on(&self, frame: u32) -> Vec<&'static str> {
+        self.fired_on(frame)
+            .into_iter()
+            .filter(|e| e.started)
+            .map(|e| e.name)
+            .collect()
+    }
+
+    /// The most recent event from `source`, if the window still holds one.
+    pub fn last_from(&self, source: SfxSource) -> Option<SfxEvent> {
+        self.recent.iter().rev().copied().find(|e| e.source == source)
+    }
+
+    /// Forget the window (the counter, `total` and the players survive).
     pub fn clear(&mut self) {
         self.recent.clear();
     }
 
     /// The debug server's `sfx` value: the recent events, newest last
-    /// (`[{frame, id, name}, …]`). `sfx_total` next to it counts them all.
+    /// (`[{frame, id, name, …}, …]`). `sfx_total` next to it counts them all.
     pub fn json(&self) -> serde_json::Value {
         serde_json::Value::Array(self.recent.iter().map(|e| e.json()).collect())
     }
@@ -141,10 +397,12 @@ mod tests {
         bus.frame_tick();
         bus.play(sfx::SE_BAG_CURSOR);
         assert_eq!(bus.frame(), 2);
-        assert_eq!(
-            bus.last().unwrap(),
-            SfxEvent { frame: 2, id: 245, name: "SE_BAG_CURSOR" }
-        );
+        let e = bus.last().unwrap();
+        assert_eq!((e.frame, e.id, e.name), (2, 245, "SE_BAG_CURSOR"));
+        assert!(e.started, "SE2 is free");
+        assert_eq!(e.source, SfxSource::PlaySe);
+        assert_eq!(e.pan, 0);
+        assert_eq!(e.volume, 127, "se_bag_cursor has no -V (default 127)");
         assert_eq!(bus.names_on(2), vec!["SE_BAG_CURSOR"]);
         assert!(bus.names_on(1).is_empty(), "nothing fired on frame 1");
         assert_eq!(bus.total(), 2);
@@ -156,6 +414,7 @@ mod tests {
         let e = bus.play(60000);
         assert_eq!(e.id, 60000);
         assert_eq!(e.name, "UNKNOWN_SONG");
+        assert!(e.started, "an unknown id has no gate to fail");
         assert_eq!(bus.total(), 1);
     }
 
@@ -164,7 +423,7 @@ mod tests {
         let mut bus = SfxBus::new();
         for _ in 0..RECENT_CAP + 10 {
             bus.frame_tick();
-            bus.play(sfx::SE_SELECT);
+            bus.play(60000); // an id no table row carries
         }
         assert_eq!(bus.recent().len(), RECENT_CAP);
         assert_eq!(bus.total() as usize, RECENT_CAP + 10);
@@ -186,6 +445,85 @@ mod tests {
         assert_eq!(list[0]["frame"], 1);
         assert_eq!(list[0]["id"], 241);
         assert_eq!(list[0]["name"], "SE_DOOR");
+        assert_eq!(list[0]["source"], "play-se");
+        assert_eq!(list[0]["started"], true);
         assert_eq!(bus.total(), 1);
+    }
+
+    #[test]
+    fn a_busy_player_drops_a_lower_priority_se() {
+        // `MPlayStart` (src/m4a.c:611-666) on SE1 (`unk_B` 1): se_bag_cursor
+        // is priority 5 and runs on SE1 for 4 frames, so a priority-4 ball
+        // bounce on the same player inside that window never starts.
+        let mut bus = SfxBus::new();
+        let first = bus.play(sfx::SE_BAG_CURSOR);
+        assert!(first.started, "SE1 is free");
+        assert_eq!(bus.player_state(1).map(|(id, _)| id), Some(sfx::SE_BAG_CURSOR));
+        assert_eq!(bus.player_state(1).map(|(_, at)| at), Some(4), "72 ms of hold");
+
+        let second = bus.play(sfx::SE_BALL_BOUNCE_1);
+        assert_eq!(second.id, sfx::SE_BALL_BOUNCE_1);
+        assert!(!second.started, "priority 4 < 5 while SE1 is busy");
+        assert_eq!(bus.names_on(0), vec!["SE_BAG_CURSOR", "SE_BALL_BOUNCE_1"]);
+        assert_eq!(bus.started_on(0), vec!["SE_BAG_CURSOR"], "only one started");
+
+        // A higher priority (or an equally loud one) replaces it.
+        let third = bus.play(sfx::SE_DOOR);
+        assert!(third.started, "priority 5 >= 5");
+
+        // Once the hold runs out the player is free again.
+        for _ in 0..40 {
+            bus.frame_tick();
+        }
+        let late = bus.play(sfx::SE_BALL_BOUNCE_1);
+        assert!(late.started, "SE1 freed up");
+    }
+
+    #[test]
+    fn bgm_and_se3_players_never_gate() {
+        // gMPlayTable's `unk_B` is 0 for BGM and SE3, so MPlayStart starts
+        // unconditionally there (src/m4a.c:87 + 622).
+        let mut bus = SfxBus::new();
+        assert!(bus.bgm(sfx::MUS_VS_WILD).unwrap().started);
+        assert!(bus.bgm(sfx::MUS_VS_TRAINER).unwrap().started, "BGM never gates");
+        assert_eq!(bus.player_state(0).map(|(id, _)| id), Some(sfx::MUS_VS_TRAINER));
+        // SE3 is the weather loop player (se_rain, se_thunderstorm, …) and
+        // never gates either.
+        let rain = sfx::id_of("SE_RAIN").expect("SE_RAIN is in the table");
+        assert!(bus.play(rain).started);
+        assert!(bus.play(rain).started, "SE3 replaces itself without asking");
+    }
+
+    #[test]
+    fn bgm_maps_mus_none_and_the_gates() {
+        let mut bus = SfxBus::new();
+        assert_eq!(bus.bgm(sfx::MUS_NONE).unwrap().id, sfx::MUS_DUMMY);
+        assert_eq!(bus.last_from(SfxSource::PlayBgm).unwrap().name, "MUS_DUMMY");
+        bus.clear();
+        bus.set_music_disabled(true);
+        assert!(bus.bgm(sfx::MUS_VS_WILD).is_none(), "gDisableMusic silences BGM");
+        assert!(bus.recent().is_empty());
+        bus.set_music_disabled(false);
+        assert!(bus.bgm(sfx::MUS_VS_WILD).is_some());
+    }
+
+    #[test]
+    fn fanfares_hold_their_player_for_the_tables_own_frames() {
+        // FANFARE_HEAL = { MUS_HEAL, 160 } (src/sound.c:55).
+        let mut bus = SfxBus::new();
+        let e = bus.fanfare_num(4).expect("fanfare 4 is in the table");
+        assert_eq!(e.id, sfx::MUS_HEAL);
+        assert_eq!(e.source, SfxSource::PlayFanfare);
+        assert!(e.started);
+        assert_eq!(bus.player_state(2).map(|(_, at)| at), Some(160));
+    }
+
+    #[test]
+    fn panned_se_requests_carry_their_pan() {
+        let mut bus = SfxBus::new();
+        let e = bus.play_panned(sfx::SE_SUPER_EFFECTIVE, 63);
+        assert_eq!(e.pan, 63);
+        assert_eq!(e.source, SfxSource::PannedSe);
+        assert_eq!(bus.last_from(SfxSource::PannedSe).unwrap().id, sfx::SE_SUPER_EFFECTIVE);
     }
 }

@@ -3,10 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M510：音效第一刀 —— SE 名表 + 事件总线）**：
-445 个里程碑小节、510 轮迭代；本机测试 803 全绿（app 619 + data 184），
+**当前状态（M511：音效覆盖面 + 离线渲染第一步）**：
+446 个里程碑小节、511 轮迭代；本机测试 818 全绿（app 631 + data 187），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十八**场景
 （十七场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+
+最近一轮（M511）把 M510 留的空白补上，并第一次**把 SE 渲成 wav**：
+战斗的 `Battle::sfx_log`（球动画）与 `MoveAnim::sfx_log`（招式动画）各自把 cue
+映射成总线的 `SfxRequest`（旧日志语义不变，统一到 `SfxEvent{frame,id,name,pan,
+volume,source,started}`）；补了野外与战斗的事件音（撞墙 SE_WALL_HIT、上车
+SE_BIKE_BELL、命中效果 SE_SUPER/NOT/EFFECTIVE、濒死 SE_FAINT、经验 SE_EXP）与
+BGM 请求（地图音乐、VS 野生/训练家/馆主/冠军、胜利曲、升级 fanfare、治疗 MUS_HEAL、
+进化/孵蛋/名人堂）；`PlaySE` 的原作门槛也建了模——`MPlayStart` 的**优先级门**
+（忙的 SE1/SE2 上优先级更低的请求直接丢弃，BGM/SE3 不拦）、忙到该 SE 自己的
+序列长度为止（从 `midi.cfg -P/-V/-G` 与 MIDI 速度图抽出来）、fanfare 用
+`sFanfares` 的时长、`MUS_NONE`→`mus_dummy`、`gDisableMusic`。第二步只做了
+**离线渲染**：`convert.py::extract_sfx_wavs` 把 3 个 SE（`se_select` 5394B /
+`se_wall_hit` 6854B / `se_ball_throw` 10770B，16-bit 单声道 13379 Hz = GBA 自己的
+混音率）从 decomp 的 MIDI + voicegroup + 采样渲出来，测试钉住"是合法 WAV、
+非静音、长度合理"；**仍然不出声**（不引音频依赖、不动引擎）。顺带发现一个既有
+bug（记在 `docs/regression-m511/notes.md` 第五节，未修）：单属性物种的属性相性被
+平方（水打小火龙是 4 倍而非 2 倍，因为 pokedex 数据里两个属性槽相同，而
+`effectiveness` 逐槽相乘；原作在 battle_script_commands.c:1543 有 `type1 != type2`
+守卫）。
 
 最近一轮（M510）开**音频**这块空地：`include/constants/songs.h` 的 347 个 id
 （256 SE + 91 音乐，与 `sound/song_table.inc` 双向交叉校验）抽成
@@ -9683,3 +9702,76 @@ SE 序列全都不存在。这轮做"能出声之前必须先有的那层"——
       SFX 出现在 `sfx` 键里），或按 `docs/regression-m510` 第五节的顺序做真出声
       （先离线渲染 `se_select` 一两条、再 feature 后面的 cpal 输出），或继续邮件/
       场景线。
+
+## 里程碑（第五百一十一轮：音效覆盖面 + 离线渲染第一步）
+
+M510 建了总线但留了三个口子：① 战斗的 `Battle::sfx_log` 与招式动画的
+`MoveAnim::sfx_log` 各自为政，没进总线；② 野外/战斗的事件音与 BGM 一个没接；
+③ `PlaySE` 自己的原作门槛没建模。这轮把三个口子补上，并第一次把 SE **离线渲染
+成 wav**（第二步，明确不引音频依赖、不动引擎）。
+
+- **两处旧日志 → 总线（语义不丢）**：球动画的 `(frame, BallSfx)` 与招式动画的
+  `{frame, song, pan}` 原样保留（前者被差分 harness 钉着、后者是
+  `move_animation_differential` 的帧表），只在**产出点**把同一批 cue 映射成
+  `SfxRequest{id, pan, source}` 进 `Battle::pending_sfx`，
+  `GameLoop::update` 在 `b.update(...)` 后 drain 进总线。统一表示是
+  `SfxEvent{frame(游戏帧), id, name, pan, volume, source, started}`——两处旧日志
+  记的是子系统相对帧（战斗帧/动画帧），总线记游戏帧（与 debug trace 的 `f` 同源），
+  所以映射发生在"这一帧 update 里刚产生的事件"这个边界上。
+- **新调用点（逐条标行号）**：撞墙 SE_WALL_HIT（field_player_avatar.c:884-888、
+  1013-1035，含"正前方是 warp 就不响"的排除表与 16 帧一次的碰墙节奏）、上车
+  SE_BIKE_BELL（item_use.c:275-281）、地图音乐（overworld.c:996-1044 +
+  sound.c:75-88）、命中效果 SE_SUPER/NOT/EFFECTIVE（battle_script_commands.c:
+  1884-1924，miss 与"没有效果"不出声，pan 指向被打的一方）、濒死 SE_FAINT
+  （battle_controller_player.c:2263 等，按侧 pan）、经验 SE_EXP
+  （battle_controller_player.c:1088）、升级 fanfare MUS_LEVEL_UP
+  （data/battle_scripts_1.s:3114）、开战 BGM（pokemon.c:5850-5887 的
+  `GetBattleBGM`：野生/训练家/馆主/冠军四种）、胜利 BGM
+  （battle_script_commands.c:3219、battle_main.c:3739-3758）、治疗 MUS_HEAL
+  （data/event_scripts.s:1087-1093）、进化 MUS_EVOLUTION/MUS_EVOLVED
+  （evolution_scene.c:1137/777）、孵蛋 MUS_EVOLUTION_INTRO/EVOLVED
+  （daycare.c:1864-1876）、名人堂 MUS_HALL_OF_FAME（hall_of_fame.c:353）。
+  **脚步/跑步：原作没有这个音**（`event_object_movement.c` 里 `PlaySE` 数为 0），
+  没有自造；`SE_LEDGE`/`SE_BIKE_HOP` 因跳台阶与 Acro 车未实现而无调用点。
+- **门槛建模**（都在 `SfxBus::request` 里）：① `MPlayStart`（m4a.c:611-666 +
+  :87 的 `unk_B`）——忙的 player 上，新请求只有优先级 >= 正在播的才起，否则
+  **丢弃**，BGM/SE3 不拦；优先级取 `midi.cfg -P`，player 表取
+  `music_player_table.inc`（BGM 10 轨 / SE1 3 轨 / SE2 9 轨 / SE3 1 轨，`unk_A` =
+  0/1/1/0）；**忙的时长** = 该 SE 自己的序列长度（`midi.cfg` + MIDI 速度图换算成
+  GBA 帧，如 `se_bag_cursor` 4 帧、`se_wall_hit` 16 帧），fanfare 则用
+  `sFanfares` 的时长（sound.c:49-64）。② 音量/声像：事件带 `pan`（±64 =
+  battle_anim.h:317-318）与该曲的 `VOL` 标度（`-V`，缺省 127）。③ `MUS_NONE`
+  → `mus_dummy`、`gDisableMusic` 整条不发出（sound.c:66/568-575）。
+- **离线渲染（第二步）**：`convert.py::extract_sfx_wavs` 无新依赖（stdlib `wave`），
+  从 decomp 的 MIDI + voicegroup + 采样渲出 3 个 SE：`se_select.wav` 5394B
+  （0.200 s，方波 duty 2）、`se_wall_hit.wav` 6854B（0.255 s，方波 decay 2）、
+  `se_ball_throw.wav` 10770B（0.401 s，directsound → `sc88pro_wind.wav`），
+  16-bit 单声道 **13379 Hz = GBA 自己的混音率**（decomp 采样本就是 8-bit/13379 Hz）。
+  忠实的是音符序列/时值（`-E` 关掉了 mid2agb 的时长量化）、音色选择、音高曲线、
+  采样波形与 `-V` 标度；近似的是包络（GB 15 级/1/64 s 那套按线性做，directsound
+  按"每采样向目标靠 `param/256`"）与 release（渲染器自己的 ≤1/16 s 淡出）；
+  noise/programmable-wave/keysplit 音色直接在渲染器里报错不糊。**仍然不出声**：
+  wav 只是资产，没有解码/输出后端。
+- **途中发现一个既有 bug（未修，已记录）**：`TypeChart::effectiveness`
+  （firered-data/src/battle.rs:876-906）对 `defender.type_ids` 逐项相乘，而
+  pokedex 数据里单属性物种两个槽是同一属性（`MAGIKARP: [WATER, WATER]`，ROM 就是
+  这么存的，summary 屏靠 `types[0] != types[1]` 判断画不画第二个属性），于是
+  **单属性精灵的相性被平方**（0.5→0.25、2→4）。原作两处都有去重守卫
+  （battle_script_commands.c:1543-1544、battle_ai_switch_items.c:418-421）。
+  影响战斗数值（水打小火龙 4 倍），属于另一条线，本轮只在 notes 里记录修法；
+  本轮的音效测试特意用**双属性**目标（TENTACOOL、BELLSPROUT）绕开它。
+
+- [x] **818 测试全绿**（app 631 = 619 + 12，data 187 = 184 + 3）。
+- [x] visual oracle **十八场景**全 pass（十七 0px + `summary_flip` 26px）、校准 3/3；
+      内容回归 13/13；3 个 wav 由测试钉住"合法 WAV / 非静音 / 长度合理"。
+      证据 `docs/regression-m511/`（notes + 两份 report.json）。
+- [ ] 未做：**仍然没有声音**（wav 只是资产；要真出声还差输出后端 + 喂总线 + 其余
+      SE 的渲染）；战斗侧还有 `Cmd_playse` 控制器指令、`SE_FLEE`、`SE_BALL_CLICK`
+      /`SE_BALL_TRAY_*` 没接；fanfare 的剧本路径（获得道具/徽章/TMHM）没接；
+      BGM 的 `savedMusic`/冲浪覆盖/`gDisableMapMusicChangeOnMapLoad` 没做；
+      总线没建模 BGM ducking、`SE12PanpotControl` 的事后改 pan、fanfare 结束后的
+      BGM 续播；渲染器不支持的 noise/programmable-wave/keysplit 与混响、pan；
+      **属性相性平方 bug 仍未修**（建议单独一刀）。
+- [] 下一刀：修那个相性平方 bug（一行守卫 + 重新校准战斗测试/视觉电池），或把
+      wav 接到一个 feature 后面的输出后端（真出声），或补 `Cmd_playse` 的控制器
+      指令与球类/逃跑音，或继续邮件/场景线。

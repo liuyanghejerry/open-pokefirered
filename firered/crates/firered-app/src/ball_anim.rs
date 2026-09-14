@@ -164,6 +164,42 @@ pub enum BallSfx {
     Caught,
 }
 
+impl BallSfx {
+    /// The `PlaySE`/`PlayBGM` id this cue stands for (see each variant's own
+    /// doc, from `constants/songs.h`).
+    pub fn se_id(self) -> u16 {
+        use firered_data::sfx::*;
+        match self {
+            BallSfx::Throw => SE_BALL_THROW,
+            BallSfx::Open => SE_BALL_OPEN,
+            BallSfx::Trade => SE_BALL_TRADE,
+            BallSfx::Bounce(1) => SE_BALL_BOUNCE_1,
+            BallSfx::Bounce(2) => SE_BALL_BOUNCE_1 + 1,
+            BallSfx::Bounce(3) => SE_BALL_BOUNCE_1 + 2,
+            BallSfx::Bounce(_) => SE_BALL_BOUNCE_4,
+            BallSfx::Shake => SE_BALL,
+            // The success cue is a BGM request, not an SE
+            // (`{PLAY_BGM MUS_CAUGHT}`, src/battle_message.c:475).
+            BallSfx::Caught => MUS_CAUGHT,
+        }
+    }
+
+    /// Whether the cue is music (`MUS_CAUGHT`) rather than a sound effect.
+    pub fn is_music(self) -> bool {
+        matches!(self, BallSfx::Caught)
+    }
+
+    /// The pan the decomp's ball choreography passes: the throw is
+    /// `PlaySE12WithPanning(SE_BALL_THROW, 0)` (src/battle_anim_special.c:794)
+    /// and every other cue is a plain `PlaySE`.
+    pub fn pan(self) -> Option<i8> {
+        match self {
+            BallSfx::Throw => Some(0),
+            _ => None,
+        }
+    }
+}
+
 /// Frame counts per phase (decomp timings, see module docs).
 pub const ARC_FRAMES: u32 = 36;
 pub const OPEN_FRAMES: u32 = 12;

@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import sys
+import wave
 from pathlib import Path
 
 from PIL import Image
@@ -3306,6 +3307,65 @@ def extract_shiny_palettes(ref: Path, out_root: Path) -> None:
     (out_root / "shiny_map.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def midi_length_frames(path: Path) -> int:
+    """A sequence's own length in GBA frames (16777216 / 280896 Hz).
+
+    mid2agb keeps the MIDI's tempo verbatim (`TEMPO , BPM*tbs/2`,
+    tools/mid2agb/agb.cpp:507) and maps `24 * clocksPerBeat` clock ticks to a
+    quarter note (midi.cpp:635), so the sequence's real time is plain MIDI
+    math: ticks / timeDiv * (µs per quarter). Every midi.cfg entry passes
+    `-E`, which turns off mid2agb's short-duration LUT (`g_exactGateTime`), so
+    the lengths are unquantised. This is how long `PlaySE`'s player stays busy.
+    """
+    d = path.read_bytes()
+    if d[:4] != b"MThd":
+        raise ValueError(f"{path.name}: not a MIDI file")
+    ntrk = int.from_bytes(d[10:12], "big")
+    div = int.from_bytes(d[12:14], "big")
+    i, tracks = 14, []
+    for _ in range(ntrk):
+        if d[i : i + 4] != b"MTrk":
+            raise ValueError(f"{path.name}: no MTrk at {i}")
+        ln = int.from_bytes(d[i + 4 : i + 8], "big")
+        tracks.append(d[i + 8 : i + 8 + ln])
+        i += 8 + ln
+    tempos, end = [], 0
+    for t in tracks:
+        p, tick, running = 0, 0, 0
+        while p < len(t):
+            delta = 0
+            while True:
+                b = t[p]
+                p += 1
+                delta = (delta << 7) | (b & 0x7F)
+                if not b & 0x80:
+                    break
+            tick += delta
+            end = max(end, tick)
+            status = t[p]
+            if status == 0xFF:
+                meta, ln = t[p + 1], t[p + 2]
+                body = t[p + 3 : p + 3 + ln]
+                p += 3 + ln
+                if meta == 0x51:
+                    tempos.append((tick, int.from_bytes(body, "big")))
+                continue
+            if status & 0x80:
+                p += 1
+                running = status
+            else:
+                status = running
+            p += 1 if (status & 0xF0) in (0xC0, 0xD0) else 2
+    secs, cur, upq = 0.0, 0, 500000
+    for tick, value in sorted(set(tempos)):
+        if tick >= end:
+            break
+        secs += (tick - cur) / div * upq / 1e6
+        cur, upq = tick, value
+    secs += (end - cur) / div * upq / 1e6
+    return round(secs * 16777216 / 280896)
+
+
 def extract_song_names(ref: Path, out_root: Path) -> None:
     """The SE / BGM id table -> assets/sfx/songs.json.
 
@@ -3320,9 +3380,26 @@ def extract_song_names(ref: Path, out_root: Path) -> None:
                                    lowercased and the player index picking the
                                    m4a player (`gMPlayTable`: 0 BGM, 1 SE1,
                                    2 SE2, 3 SE3)
+      sound/songs/midi/midi.cfg    mid2agb's per-file flags: `-P` priority,
+                                   `-V` master volume (0..127), `-R` reverb,
+                                   `-G` voicegroup. `PlaySE`'s busy gate is
+                                   priority-based (`MPlayStart`, src/m4a.c:
+                                   611-666) and the volume is the song's `VOL`
+                                   scale factor.
+      sound/songs/midi/*.mid       the sequences themselves; their length in
+                                   GBA frames is how long the player stays
+                                   busy
+      sound/music_player_table.inc `gMPlayTable`: per player the track count
+                                   and the `unk_A` byte that decides whether
+                                   `MPlayStart` gates on priority at all
+                                   (`unk_B`: 1 for SE1/SE2, 0 for BGM/SE3)
+      src/sound.c + include/constants/sound.h
+                                   `sFanfares`: fanfare number -> song + the
+                                   frames it holds the player, and the
+                                   `FANFARE_*` names
 
-    The two sources are cross-checked: the header must have exactly one entry
-    per `gSongTable` index and the labels must agree (they do, verbatim).
+    The two id sources are cross-checked: the header must have exactly one
+    entry per `gSongTable` index and the labels must agree (they do, verbatim).
     """
     import re as _re
 
@@ -3333,6 +3410,22 @@ def extract_song_names(ref: Path, out_root: Path) -> None:
         raise ValueError(
             f"songs.h has {len(entries)} ids but gSongTable has {len(table)} entries"
         )
+    # midi.cfg: `<label>.mid:  -E -R50 -G127 -V080 -P5` — only -E is always
+    # there; mid2agb's own defaults are priority 0, volume 127, reverb -1,
+    # group 0 (tools/mid2agb/main.cpp:37-41).
+    flags = {}
+    for line in (ref / "sound" / "songs" / "midi" / "midi.cfg").read_text().split("\n"):
+        m = _re.match(r"\s*(\w+)\.mid:\s*(.*)$", line)
+        if not m:
+            continue
+        opts = {k: int(v) for k, v in _re.findall(r"-([A-Z])(\d+)", m.group(2))}
+        flags[m.group(1)] = {
+            "priority": opts.get("P", 0),
+            "volume": opts.get("V", 127),
+            "reverb": opts.get("R", -1),
+            "voicegroup": opts.get("G", 0),
+        }
+    midi_dir = ref / "sound" / "songs" / "midi"
     out = []
     for i, (name, sid, rs_name) in enumerate(entries):
         if int(sid) != i:
@@ -3342,6 +3435,11 @@ def extract_song_names(ref: Path, out_root: Path) -> None:
             raise ValueError(f"gSongTable[{i}] is {label}, songs.h says {name}")
         if player != unknown:
             raise ValueError(f"gSongTable[{i}] ({label}) players disagree: {player} vs {unknown}")
+        if label not in flags:
+            raise ValueError(f"midi.cfg has no entry for {label}.mid")
+        midi = midi_dir / f"{label}.mid"
+        if not midi.exists():
+            raise ValueError(f"missing {midi}")
         out.append(
             {
                 "id": i,
@@ -3349,18 +3447,61 @@ def extract_song_names(ref: Path, out_root: Path) -> None:
                 "label": label,
                 "rs_name": rs_name,
                 "player": int(player),
+                **flags[label],
+                "frames": midi_length_frames(midi),
             }
         )
+    # gMPlayTable (sound/music_player_table.inc): `music_player info, track,
+    # NUM_TRACKS_x, unk_A` — unk_A becomes mplayInfo->unk_B in MPlayStart.
+    player_src = (ref / "sound" / "music_player_table.inc").read_text()
+    track_counts = dict(_re.findall(r"\.equiv\s+NUM_TRACKS_(\w+),\s*(\d+)", player_src))
+    players = []
+    for m in _re.finditer(r"music_player\s+\w+,\s*\w+,\s*NUM_TRACKS_(\w+),\s*(\d+)", player_src):
+        players.append({"tracks": int(track_counts[m.group(1)]), "gate": int(m.group(2))})
+    if [p["gate"] for p in players] != [0, 1, 1, 0]:
+        raise ValueError(f"gMPlayTable gates changed: {players}")
+    # sFanfares (src/sound.c): `[FANFARE_X] = { MUS_Y, frames }`.
+    sound_c = (ref / "src" / "sound.c").read_text()
+    fanfare_nums = dict(
+        _re.findall(
+            r"#define\s+(FANFARE_\w+)\s+(\d+)",
+            (ref / "include" / "constants" / "sound.h").read_text(),
+        )
+    )
+    ids = {s["label"]: s["id"] for s in out}
+    fanfares = []
+    for m in _re.finditer(r"\[(FANFARE_\w+)\]\s*=\s*\{\s*(\w+),\s*(\d+)\s*\}", sound_c):
+        song = m.group(2).lower()
+        if song not in ids:
+            raise ValueError(f"sFanfares: {m.group(2)} is not a song label")
+        num = int(fanfare_nums[m.group(1)])
+        fanfares.append(
+            {"num": num, "name": m.group(1), "song": song, "song_id": ids[song], "frames": int(m.group(3))}
+        )
+    fanfares.sort(key=lambda f: f["num"])
+    if [f["num"] for f in fanfares] != list(range(14)):
+        raise ValueError(f"sFanfares is not 0..13: {[f['num'] for f in fanfares]}")
     dest = out_root / "sfx"
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "songs.json").write_text(
         json.dumps(
-            {"se_count": 256, "source": "include/constants/songs.h + sound/song_table.inc", "entries": out},
+            {
+                "se_count": 256,
+                "source": "include/constants/songs.h + sound/song_table.inc + "
+                "sound/songs/midi/midi.cfg + sound/music_player_table.inc + "
+                "src/sound.c (sFanfares)",
+                "players": players,
+                "fanfares": fanfares,
+                "entries": out,
+            },
             indent=1,
         )
         + "\n"
     )
-    print(f"sfx: {len(out)} song ids (256 SE + {len(out) - 256} music)")
+    print(
+        f"sfx: {len(out)} song ids (256 SE + {len(out) - 256} music), "
+        f"{len(players)} players, {len(fanfares)} fanfares"
+    )
 
 
 def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
@@ -3569,6 +3710,277 @@ def write_door_gen(gen_dir: Path, out_root: Path) -> None:
     (gen_dir / "doors_gen.rs").write_text("\n".join(lines))
 
 
+# ── offline SE rendering (M511) ────────────────────────────────────────
+#
+# The port has no audio backend, but an SE can still be rendered to a plain
+# 16-bit PCM WAV *here*, offline, straight from the decomp's own data:
+# the MIDI sequence (`sound/songs/midi/<label>.mid`), the voicegroup that
+# sequence plays (`midi.cfg`'s `-G`, `sound/voice_groups.inc`) and, for
+# sample-based voices, the decomp's own 8-bit PCM
+# (`sound/direct_sound_samples/*.wav`, already at the GBA's 13379 Hz mixing
+# rate — `SOUND_MODE_FREQ_13379`, src/m4a.c:79).
+#
+# What is faithful and what is not (see docs/regression-m511/notes.md):
+#
+#   faithful  the note sequence and its timing (tempo map, `-E` means the
+#             gate times are unquantised), the voice each note selects, the
+#             note→pitch mapping (equal temperament, m4a's own
+#             `gScaleTable`/`gFreqTable` conversion is the same curve), the
+#             decomp samples themselves, the song's own `VOL` scale (`-V`).
+#   simplified the envelope: the GB hardware's 15-step envelope clocked at
+#             1/64 s per period unit is applied linearly (attack ramp, decay
+#             to the sustain level, release at the note's end); m4a's
+#             per-channel mixing, its 8-bit output stage, the reverb setting
+#             (`-R`), pan and the `sFanfares`/BGM ducking are not modelled.
+#   unsupported  noise / programmable-wave / keysplit voices and the
+#             compatible-sound sweep beyond a constant rate.
+
+SE_WAV_RATE = 13379
+
+
+def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], list[tuple[int, int]]]:
+    """`(ticks_per_quarter, notes, tempo map)` for a sequence.
+
+    `notes` is `[(start_tick, length_ticks, key, velocity, program)]` with
+    `program` the channel's current one; the tempo map is a sorted list of
+    `(tick, µs per quarter)`.
+    """
+    d = path.read_bytes()
+    if d[:4] != b"MThd":
+        raise ValueError(f"{path.name}: not a MIDI file")
+    div = int.from_bytes(d[12:14], "big")
+    ntrk = int.from_bytes(d[10:12], "big")
+    i, tracks = 14, []
+    for _ in range(ntrk):
+        ln = int.from_bytes(d[i + 4 : i + 8], "big")
+        tracks.append(d[i + 8 : i + 8 + ln])
+        i += 8 + ln
+    notes, tempos = [], []
+    for t in tracks:
+        p, tick, running, program = 0, 0, 0, 0
+        pending: dict[int, tuple[int, int, int]] = {}
+        while p < len(t):
+            delta = 0
+            while True:
+                b = t[p]
+                p += 1
+                delta = (delta << 7) | (b & 0x7F)
+                if not b & 0x80:
+                    break
+            tick += delta
+            status = t[p]
+            if status == 0xFF:
+                meta, ln = t[p + 1], t[p + 2]
+                if meta == 0x51:
+                    tempos.append((tick, int.from_bytes(t[p + 3 : p + 6], "big")))
+                p += 3 + ln
+                continue
+            if status & 0x80:
+                p += 1
+                running = status
+            else:
+                status = running
+            hi = status & 0xF0
+            if hi == 0xC0:
+                program = t[p]
+                p += 1
+            elif hi == 0x90 and t[p + 1] > 0:
+                pending[t[p]] = (tick, program, t[p + 1])
+                p += 2
+            elif hi in (0x80, 0x90):
+                # note off / note on with velocity 0
+                if t[p] in pending:
+                    start, prog, vel = pending.pop(t[p])
+                    notes.append((start, max(tick - start, 1), t[p], vel, prog))
+                p += 2
+            elif hi in (0xB0, 0xE0, 0xA0):
+                p += 2
+            elif hi == 0xD0:
+                p += 1
+        for key, (start, prog, vel) in pending.items():
+            notes.append((start, 1, key, vel, prog))
+    return div, notes, sorted(set(tempos))
+
+
+def tick_to_seconds(div: int, tempos: list[tuple[int, int]]):
+    """A `ticks -> seconds` function off the sequence's tempo map (500000 µs
+    per quarter until the first tempo event, like the MIDI default)."""
+
+    def secs(ticks: int) -> float:
+        total, cur, upq = 0.0, 0, 500000
+        for tick, value in tempos:
+            if tick >= ticks:
+                break
+            total += (tick - cur) / div * upq / 1e6
+            cur, upq = tick, value
+        return total + (ticks - cur) / div * upq / 1e6
+
+    return secs
+
+
+def voicegroup_programs(ref: Path, group: int) -> list[str]:
+    """The `voicegroup<NNN>` program table, one source line per program."""
+    txt = (ref / "sound" / "voice_groups.inc").read_text()
+    m = re.search(rf"^voicegroup{group:03d}::\s*$", txt, re.M)
+    if not m:
+        raise ValueError(f"voicegroup{group:03d} is not in voice_groups.inc")
+    body = txt[m.end() :].split("\n")[1:]
+    out = []
+    for line in body:
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("voicegroup"):
+            break
+        out.append(s)
+    return out
+
+
+def _adsr(attack: int, decay: int, sustain: int, release: int, length: int, rate: int):
+    """One note's per-sample amplitude: the GB hardware's 15-step envelope
+    clocked at 1/64 s per period unit, applied linearly.
+
+    `release` is the renderer's own short fade at the note's end (the ROM's
+    CGB voices have no hardware release; the decomp's byte is applied here as
+    a fade of at most 1/16 s, so the tail stays short).
+    """
+    peak = 1.0
+    sus = sustain / 15.0
+    a = 0 if attack == 0 else max(int(attack * 15 / 64.0 * rate), 1)
+    d = 0 if decay == 0 else max(int(decay * 15 / 64.0 * rate), 1)
+    r = max(1, min(int(max(release, 1) * 15 / 64.0 * rate), rate // 16))
+    n = length + r
+    ramp = []
+    for i in range(n):
+        if i < a:
+            v = peak * i / a
+        elif i < a + d:
+            k = (i - a) / d
+            v = peak + (sus - peak) * k
+        elif i < length:
+            v = sus * peak
+        else:
+            v = sus * peak * max(0.0, 1.0 - (i - length) / r)
+        ramp.append(v)
+    return ramp
+
+
+def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
+    """One SE as 16-bit little-endian mono PCM at [`SE_WAV_RATE`]."""
+    midi = ref / "sound" / "songs" / "midi" / f"{label}.mid"
+    div, notes, tempos = midi_notes(midi)
+    secs = tick_to_seconds(div, tempos)
+    programs = voicegroup_programs(ref, group)
+
+    def ticks_to_samples(ticks: int) -> int:
+        return int(round(secs(ticks) * SE_WAV_RATE))
+
+    total = max(ticks_to_samples(n[0] + n[1]) for n in notes) + SE_WAV_RATE // 20
+    mix = [0.0] * total
+    master = volume / 127.0
+    for start, length, key, vel, program in notes:
+        vel = (vel or 100) / 127.0
+        line = programs[program & 0x7F] if program < len(programs) else None
+        if line is None:
+            continue
+        parts = line.split()
+        kind = parts[0]
+        args = [a.strip() for a in " ".join(parts[1:]).split(",")]
+        off = ticks_to_samples(start)
+        dur = max(ticks_to_samples(start + length) - off, 1)
+        amp = 0.30 * master * vel
+        if kind.startswith("voice_square"):
+            base_key = int(args[0])
+            duty = int(args[3]) if kind.startswith("voice_square_1") else int(args[2])
+            at, de, su, re_ = (int(args[4]), int(args[5]), int(args[6]), int(args[7])) if kind.startswith(
+                "voice_square_1"
+            ) else (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+            freq = 440.0 * 2 ** ((key - 69) / 12)
+            env = _adsr(at, de, su, re_, dur, SE_WAV_RATE)
+            phase = 0.0
+            step = freq / SE_WAV_RATE
+            for n, e in enumerate(env):
+                if off + n >= total:
+                    break
+                phase = (phase + step) % 1.0
+                mix[off + n] += (1.0 if phase < (0.125, 0.25, 0.5, 0.75)[duty & 3] else -1.0) * amp * e
+        elif kind.startswith("voice_directsound"):
+            base_key = int(args[0])
+            sample = args[2].replace("DirectSoundWaveData_", "")
+            path = ref / "sound" / "direct_sound_samples" / f"{sample}.wav"
+            if not path.exists():
+                raise ValueError(f"{label}: {path.name} is not in the checkout")
+            with wave.open(str(path), "rb") as w:
+                ch, width = w.getnchannels(), w.getsampwidth()
+                frames = w.readframes(w.getnframes())
+            if ch != 1 or width != 1:
+                raise ValueError(f"{path.name}: expected 8-bit mono, got {ch}ch/{width * 8}bit")
+            data = [(b - 128) / 128.0 for b in frames]
+            ratio = 2 ** ((key - base_key) / 12.0)
+            # Direct-sound voices envelope per sample: the level approaches its
+            # target by `param/256` a sample, so 255 is instant and 0 holds
+            # (`voice_directsound 60, 0, sc88pro_wind, 255, 0, 255, 127` = full
+            # level straight away, held, then a 127/256 fade at the end).
+            at, de, su, re_ = (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+            level, pos = 0.0, 0.0
+            for n in range(dur + max(SE_WAV_RATE // 64, 1)):
+                if off + n >= total or pos >= len(data):
+                    break
+                if n < dur:
+                    # attack toward the peak, then decay toward the sustain
+                    if level < 1.0 and at:
+                        level += (1.0 - level) * at / 256.0
+                    if n > 0 and de and level > su / 255.0:
+                        level += (su / 255.0 - level) * de / 256.0
+                else:
+                    level -= level * max(re_, 1) / 256.0
+                mix[off + n] += data[int(pos)] * amp * 2.0 * level
+                pos += ratio
+        else:
+            raise ValueError(f"{label}: voice '{kind}' is not supported by the renderer")
+    # Trim the tail so the file is as long as the sound, not as long as the
+    # buffer (the last note's release fade decides where it ends).
+    last = 0
+    for i, v in enumerate(mix):
+        if abs(v) > 1e-4:
+            last = i
+    out = bytearray()
+    for v in mix[: last + 1]:
+        s = int(max(-1.0, min(1.0, v)) * 32767)
+        out += int(s).to_bytes(2, "little", signed=True)
+    return bytes(out)
+
+
+def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
+    """Render a few SEs to assets/sfx/<label>.wav (see the section comment
+    above for what is faithful and what is not).
+
+    The three defaults are the port's most-used cues: the menu blip
+    (SE_SELECT), the wall bump (SE_WALL_HIT) and the ball throw
+    (SE_BALL_THROW) — one square-wave voice and one sample-based voice.
+    """
+    dest = out_root / "sfx"
+    dest.mkdir(parents=True, exist_ok=True)
+    songs = json.loads((dest / "songs.json").read_text())["entries"]
+    by_label = {s["label"]: s for s in songs}
+    for label in labels or ["se_select", "se_wall_hit", "se_ball_throw"]:
+        e = by_label.get(label)
+        if e is None:
+            raise ValueError(f"{label} is not a song label")
+        pcm = render_se(ref, label, e["volume"], e["voicegroup"])
+        path = dest / f"{label}.wav"
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SE_WAV_RATE)
+            w.writeframes(pcm)
+        print(
+            f"sfx: {path.name} {len(pcm) // 2} samples "
+            f"({len(pcm) / 2 / SE_WAV_RATE:.2f} s) from {label}.mid "
+            f"(voicegroup{e['voicegroup']:03d}, -V{e['volume']})"
+        )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
@@ -3635,6 +4047,7 @@ def main() -> None:
     extract_easy_chat(args.ref, args.out)
     extract_font(args.ref, args.out)
     extract_song_names(args.ref, args.out)
+    extract_sfx_wavs(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)
         write_font_gen(args.gen_src.parent, args.out)

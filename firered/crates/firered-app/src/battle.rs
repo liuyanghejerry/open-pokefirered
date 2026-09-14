@@ -697,6 +697,13 @@ pub struct Battle {
     /// Sound events fired so far, with battle-relative frames (the audio
     /// backend is not wired; the differential harness pins these).
     pub sfx_log: Vec<(u32, crate::ball_anim::BallSfx)>,
+    /// The sound requests this battle made since the last drain, in the
+    /// game's own event shape (M511): the game's `SfxBus` logs them with the
+    /// frame and the ROM's player gates. Every battle-side cue ends up here —
+    /// the ball choreography, the move animation's `playsound`s, the
+    /// effectiveness/faint/exp cues and the battle's BGM changes — while the
+    /// two legacy logs above/below keep their own (battle-relative) records.
+    pending_sfx: Vec<crate::sfx::SfxRequest>,
     /// The battle-start party tray (trainer battles only — wild battles never
     /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens). It is
     /// created once the intro's lead-in has played (`tray_pending` holds the
@@ -1143,6 +1150,7 @@ impl Battle {
             player_move_info,
             pp_choice: None,
             sfx_log: Vec::new(),
+            pending_sfx: Vec::new(),
             party_tray: None,
             tray_pending: None,
             intro_frame: 0,
@@ -1321,6 +1329,28 @@ impl Battle {
 
     pub fn is_over(&self) -> bool {
         self.outcome.is_some()
+    }
+
+    /// The sound requests this battle made since the last call, in the
+    /// game's own event shape (M511) — the game feeds them to its `SfxBus`.
+    pub fn take_sfx_requests(&mut self) -> Vec<crate::sfx::SfxRequest> {
+        std::mem::take(&mut self.pending_sfx)
+    }
+
+    /// `PlaySE12WithPanning(SE_FAINT, …)`: the faint cue pans to the side
+    /// that went down (`SOUND_PAN_ATTACKER` = the player's, `…_TARGET` = the
+    /// foe's; src/battle_controller_player.c:2263,
+    /// src/battle_controller_opponent.c:1206).
+    fn queue_faint_se(&mut self, player_side: bool) {
+        self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+            firered_data::sfx::SE_FAINT,
+            if player_side {
+                crate::sfx::SOUND_PAN_ATTACKER
+            } else {
+                crate::sfx::SOUND_PAN_TARGET
+            },
+            crate::sfx::SfxSource::Battle,
+        ));
     }
 
     // Test/debug accessors (used by game::tests).
@@ -1531,7 +1561,22 @@ impl Battle {
         if self.ball_anim.is_some() {
             let sfx = self.ball_anim.as_mut().unwrap().tick();
             let f = self.frame;
-            self.sfx_log.extend(sfx.into_iter().map(|e| (f, e)));
+            self.sfx_log.extend(sfx.iter().map(|e| (f, *e)));
+            // The same cues in the game's event shape (M511): the throw is
+            // `PlaySE12WithPanning(SE_BALL_THROW, 0)`, the rest plain
+            // `PlaySE`s, and the catch's jingle is `MUS_CAUGHT`.
+            for cue in &sfx {
+                let req = match (cue.is_music(), cue.pan()) {
+                    (true, _) => crate::sfx::SfxRequest::bgm(cue.se_id()),
+                    (false, Some(pan)) => crate::sfx::SfxRequest::panned(
+                        cue.se_id(),
+                        pan,
+                        crate::sfx::SfxSource::PannedSe,
+                    ),
+                    (false, None) => crate::sfx::SfxRequest::se(cue.se_id()),
+                };
+                self.pending_sfx.push(req);
+            }
             if self.ball_anim.as_ref().unwrap().is_done() {
                 self.finish_ball_throw();
             }
@@ -1645,7 +1690,28 @@ impl Battle {
         // with a script suppresses the generic dash at spawn time (the
         // script's lunge / ShakeMon tasks carry that role, like the decomp).
         if self.move_anim.is_some() {
+            // The animation's own `playsound`/`playse` cues (its `sfx_log`
+            // keeps the animation-relative frames the differential harness
+            // pins) go to the game's bus with this update's frame.
+            let before = self.move_anim.as_ref().unwrap().sfx_log.len();
             let done = !self.move_anim.as_mut().unwrap().tick();
+            let fresh: Vec<(u16, i8)> = self
+                .move_anim
+                .as_ref()
+                .map(|a| {
+                    a.sfx_log[before..]
+                        .iter()
+                        .map(|e| (e.song as u16, e.pan as i8))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (id, pan) in fresh {
+                self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                    id,
+                    pan,
+                    crate::sfx::SfxSource::MoveAnim,
+                ));
+            }
             if done {
                 self.move_anim = None;
             }
@@ -2070,6 +2136,26 @@ impl Battle {
                         self.dash_anim = Some((12, *attacker_is_player));
                     }
                     self.last_eff = *eff_x10;
+                    // `Cmd_effectivenesssound`: super effective →
+                    // SE_SUPER_EFFECTIVE, not very → SE_NOT_EFFECTIVE, plain
+                    // → SE_EFFECTIVE; a miss or "doesn't affect" is silent
+                    // (src/battle_script_commands.c:1884-1924).
+                    let se = match *eff_x10 {
+                        20 => firered_data::sfx::SE_SUPER_EFFECTIVE,
+                        5 => firered_data::sfx::SE_NOT_EFFECTIVE,
+                        _ => firered_data::sfx::SE_EFFECTIVE,
+                    };
+                    // The cue is emitted from the *target's* controller, so it
+                    // pans to the side that took the hit.
+                    self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                        se,
+                        if *attacker_is_player {
+                            crate::sfx::SOUND_PAN_TARGET
+                        } else {
+                            crate::sfx::SOUND_PAN_ATTACKER
+                        },
+                        crate::sfx::SfxSource::Battle,
+                    ));
                 } else {
                     self.hit_anim = None;
                     if !scripted {
@@ -2139,6 +2225,11 @@ impl Battle {
             }
             Step::Faint { enemy_fainted } => {
                 self.message = vec![who(!*enemy_fainted, self), "fainted!".into()];
+                // The side that went down gets the panned faint cue
+                // (`PlaySE12WithPanning(SE_FAINT, …)`, battle controller's
+                // Cmd_…Faint handlers).
+                let enemy_fainted = *enemy_fainted;
+                self.queue_faint_se(!enemy_fainted);
             }
             Step::AutoSwitchBackup => {
                 // Sync the fallen lead, then send out the first healthy mon.
@@ -17652,6 +17743,51 @@ mod tests {
         assert!(events.contains(&crate::ball_anim::BallSfx::Open));
         assert!(events.contains(&crate::ball_anim::BallSfx::Trade));
         assert!(events.iter().any(|e| matches!(e, crate::ball_anim::BallSfx::Bounce(_))));
+    }
+
+    /// M511: the battle hands the game the same cues in the bus's unified
+    /// shape. The two legacy logs keep their own (battle/anim-relative)
+    /// records — the ball's `BallSfx` enum and the animation's
+    /// `{frame, song, pan}` — while `take_sfx_requests` carries the ids (and
+    /// pans) the bus stamps with the game frame.
+    #[test]
+    fn the_battle_queues_its_cues_in_the_bus_shape() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        b.bag.add("POKE_BALL", 1);
+        b.use_item("POKE_BALL");
+        assert!(b.ball_anim.is_some(), "the throw starts the animation");
+        let mut input = InputState::new();
+        for _ in 0..700 {
+            if b.ball_anim.is_none() {
+                break;
+            }
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        let reqs = b.take_sfx_requests();
+        let names: Vec<&str> = reqs
+            .iter()
+            .map(|r| firered_data::sfx::name_of(r.id))
+            .collect();
+        assert!(names.contains(&"SE_BALL_THROW"), "{names:?}");
+        assert!(names.contains(&"SE_BALL_OPEN"), "{names:?}");
+        assert!(names.contains(&"SE_BALL_TRADE"), "{names:?}");
+        assert!(names.iter().any(|n| n.starts_with("SE_BALL_BOUNCE")), "{names:?}");
+        // The throw is the panned call, the rest are plain PlaySEs, and the
+        // catch's success is the MUS_CAUGHT BGM request.
+        let throw_ = reqs
+            .iter()
+            .find(|r| r.id == firered_data::sfx::SE_BALL_THROW)
+            .unwrap();
+        assert_eq!(throw_.pan, Some(0), "PlaySE12WithPanning(SE_BALL_THROW, 0)");
+        assert_eq!(throw_.source, crate::sfx::SfxSource::PannedSe);
+        assert!(reqs
+            .iter()
+            .any(|r| r.source == crate::sfx::SfxSource::PlaySe && r.pan.is_none()));
+        assert!(b.take_sfx_requests().is_empty(), "the drain takes them all");
     }
 }
 
