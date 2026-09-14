@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M427：审计校准 + 双打工作单）**：
-356 个里程碑小节、427 轮迭代；本机测试 689 全绿（app 535 + data 154），
+**当前状态（M428：双打场地与四只宝可梦）**：
+357 个里程碑小节、428 轮迭代；本机测试 690 全绿（app 536 + data 154），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7574,3 +7574,18 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
   与 `UpdateHpTextInHealthboxInDoubles` 的数值路径。
 
 - [x] 无代码改动（纯文档）；689 测试与九场景电池维持上一轮结果。
+
+## 里程碑（第四百二十八轮：双打界面·第一刀——场地与四只宝可梦）
+
+审计 §4.1 #5 的双打文字屏开始拆：
+
+1. `battle_bg` 增加双打四槽位坐标（`sBattlerCoords[IS_DOUBLE_BATTLE]`：玩家左 (32,80)、
+   对手左 (200,40)、玩家右 (90,88)、对手右 (152,32)）与 `player/enemy_pic_origin_doubles`。
+2. `double_battle.rs::draw_field()`：场地背景 + 我方两张背图 + 对手两张正面图（图标回退
+   同单打规则）；`draw()` 先画场地，文字面板暂时仍在上面。
+3. 新测试钉住四个画布的原点与"确实画了东西"。
+
+- [x] 690 测试全绿（app 536 + data 154）；九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11
+      （含 twins 双打）；playthrough m01–m05。
+- [x] 证据 `docs/regression-m428/`。
+- [] 下一刀：doubles 血条框美术与四个框、双打菜单布局、退掉文字面板。

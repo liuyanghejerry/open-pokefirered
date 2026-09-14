@@ -1,0 +1,152 @@
+{
+  "scenes": [
+    "bedroom",
+    "house_1f",
+    "pallet_outdoor",
+    "battle_intro",
+    "battle_oaks_lab_rival",
+    "battle_moves",
+    "battle_sendout",
+    "menu_start",
+    "bag_open"
+  ],
+  "started": "2026-09-14 08:14:11",
+  "setup": {
+    "stability_diff_pixels": 0,
+    "log_tail": [
+      "f=20207 wait 300",
+      "f=20208 shot /tmp/m428-vo/shots/setup_battle_oaks_lab_rival.png",
+      "f=20208 save /tmp/m428-vo/states/battle_oaks_lab_rival.ss1"
+    ]
+  },
+  "comparisons": {
+    "bedroom": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "house_1f": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "pallet_outdoor": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "excluded_bands": [
+        [
+          32,
+          96,
+          112,
+          160
+        ]
+      ],
+      "excluded_diff_pixels": 0,
+      "phase_frame": 8,
+      "verdict": "pass"
+    },
+    "battle_intro": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "battle_oaks_lab_rival": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "rom_stability_diff_pixels": 0,
+      "verdict": "pass"
+    },
+    "battle_moves": {
+      "diff_pixels": 4,
+      "diff_pct": 0.0104,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": [
+        20,
+        144,
+        93,
+        146
+      ],
+      "verdict": "pass"
+    },
+    "battle_sendout": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "menu_start": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    },
+    "bag_open": {
+      "diff_pixels": 0,
+      "diff_pct": 0.0,
+      "best_offset": [
+        0,
+        0
+      ],
+      "bbox": null,
+      "verdict": "pass"
+    }
+  },
+  "calibration": {
+    "rom_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "ours_self_zero": {
+      "diff_pixels": 0,
+      "ok": true
+    },
+    "injection_detected": {
+      "diff_pixels": 64,
+      "ok": true,
+      "bbox": [
+        100,
+        70,
+        108,
+        78
+      ]
+    }
+  },
+  "calibration_ok": true,
+  "wall_seconds": 40.8
+}
