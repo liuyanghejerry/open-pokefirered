@@ -13,11 +13,150 @@ use crate::battle::StatKind;
 /// speed of a SWIFT_SWIM bearer in rain and a CHLOROPHYLL bearer in sunlight
 /// (src/battle_main.c:3409-3421). Returns the multiplier as a percentage so
 /// the integer math stays in the caller's units.
+///
+/// `weather` must already be the *effective* weather — the caller zeroes it
+/// while CLOUD_NINE / AIR_LOCK hold the field down (`WEATHER_HAS_EFFECT`,
+/// include/battle_util.h:49).
 pub fn weather_speed_percent(ability: Option<&str>, weather: u8) -> u32 {
     match (ability, weather) {
         (Some("SWIFT_SWIM"), 1) => 200,
         (Some("CHLOROPHYLL"), 2) => 200,
         _ => 100,
+    }
+}
+
+// ── weather on the field (M518) ──────────────────────────────────────────────
+
+/// The weather a switch-in ability starts (ABILITYEFFECT_ON_SWITCHIN,
+/// src/battle_util.c:1748-1774): DRIZZLE → rain, SAND_STREAM → sandstorm,
+/// DROUGHT → sunlight. 0 = the ability sets nothing.
+///
+/// The ROM marks these *permanent* (B_WEATHER_*_PERMANENT) — the end-turn
+/// timers skip the countdown for them (src/battle_util.c:626-655), so the
+/// caller must not arm a 5-turn timer.
+pub fn entry_weather(ability: Option<&str>) -> u8 {
+    match ability {
+        Some("DRIZZLE") => 1,
+        Some("SAND_STREAM") => 3,
+        Some("DROUGHT") => 2,
+        _ => 0,
+    }
+}
+
+/// `WEATHER_HAS_EFFECT` (include/battle_util.h:49): while any battler on the
+/// field carries CLOUD_NINE or AIR_LOCK, *every* weather effect is switched
+/// off — the damage modifiers, the weather moves' side effects, Swift Swim,
+/// Sand Veil, Rain Dish and the Castform forms alike. The weather itself
+/// stays up (and its timer keeps running).
+pub fn suppresses_weather(ability: Option<&str>) -> bool {
+    matches!(ability, Some("CLOUD_NINE" | "AIR_LOCK"))
+}
+
+/// RAIN_DISH (src/battle_util.c:1822-1834): 1/16 max HP (min 1) at the end of
+/// every turn the bearer is out in rain with `WEATHER_HAS_EFFECT`. 0 = no heal.
+pub fn rain_dish_heal(ability: Option<&str>, weather: u8, max_hp: u16) -> u16 {
+    if ability == Some("RAIN_DISH") && weather == 1 {
+        (max_hp / 16).max(1)
+    } else {
+        0
+    }
+}
+
+// ── on-hit / drain / phase-out (M518) ───────────────────────────────────────
+
+/// LIQUID_OOZE (data/battle_scripts_1.s:347 for the drain moves, :3229 for
+/// LEECH SEED): the drain heals its user, but a LIQUID_OOZE victim turns the
+/// heal into the same amount of *damage* on the drainer.
+pub fn liquid_ooze(ability: Option<&str>) -> bool {
+    ability == Some("LIQUID_OOZE")
+}
+
+/// SUCTION_CUPS (data/battle_scripts_1.s:599): ROAR / WHIRLWIND cannot drag
+/// its bearer out — the phasing-out script ends on its own message.
+pub fn suction_cups(ability: Option<&str>) -> bool {
+    ability == Some("SUCTION_CUPS")
+}
+
+/// OBLIVIOUS (src/battle_script_commands.c:7297-7302 for ATTRACT, :2073 for
+/// the CUTE_CHARM contact roll): the bearer can never be infatuated.
+pub fn oblivious(ability: Option<&str>) -> bool {
+    ability == Some("OBLIVIOUS")
+}
+
+/// FLASH_FIRE's damage side (src/pokemon.c:2644): once the bearer has absorbed
+/// a fire move, its own fire moves are ×1.5. Returns a percentage.
+pub fn flash_fire_percent(active: bool, move_type: &str) -> u32 {
+    if active && move_type == "TYPE_FIRE" {
+        150
+    } else {
+        100
+    }
+}
+
+/// COLOR_CHANGE (src/battle_script_commands.c:1967-1980): a damaging hit
+/// retypes the bearer to the striking type — unless it is already that type,
+/// the move has no power, STRUGGLE was used, or the bearer fainted.
+pub fn color_changes_to(ability: Option<&str>, move_power: u8, move_type_id: u8, current: &[u8]) -> bool {
+    ability == Some("COLOR_CHANGE") && move_power != 0 && !current.contains(&move_type_id)
+}
+
+// ── PP (M518) ───────────────────────────────────────────────────────────────
+
+/// `Cmd_ppreduce`'s target-class switch (src/battle_script_commands.c:
+/// 1123-1144). Which battlers' PRESSURE adds to the PP bill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PressureScope {
+    /// Default: only the move's chosen target.
+    Target,
+    /// MOVE_TARGET_BOTH / MOVE_TARGET_OPPONENTS_FIELD: the opposing side.
+    OtherSide,
+    /// MOVE_TARGET_FOES_AND_ALLY: every other battler on the field.
+    Field,
+}
+
+/// The scope `Cmd_ppreduce` reads for a move's target bitmask.
+pub fn pressure_scope(move_target: u8) -> PressureScope {
+    const BOTH: u8 = 1 << 3;
+    const FOES_AND_ALLY: u8 = 1 << 5;
+    const OPPONENTS_FIELD: u8 = 1 << 6;
+    if move_target & FOES_AND_ALLY != 0 {
+        PressureScope::Field
+    } else if move_target & (BOTH | OPPONENTS_FIELD) != 0 {
+        PressureScope::OtherSide
+    } else {
+        PressureScope::Target
+    }
+}
+
+/// The PP one use costs: 1, plus one per PRESSURE bearer the move's scope
+/// covers. The caller passes exactly the battlers `Cmd_ppreduce` counts —
+/// for [`PressureScope::Field`] every battler except the user, otherwise the
+/// opposing side.
+pub fn pressure_pp_cost(counted: &[Option<&str>]) -> u8 {
+    1 + counted
+        .iter()
+        .filter(|a| **a == Some("PRESSURE"))
+        .count() as u8
+}
+
+// ── TRACE (M518) ────────────────────────────────────────────────────────────
+
+/// ABILITYEFFECT_TRACE (src/battle_util.c:2231-2288): the switch-in copies an
+/// ability from the opposing side. `candidates` are the *living* opposing
+/// actives' abilities in battler order — with two eligible foes the ROM rolls
+/// `Random() & 1`, with one it takes it, with none nothing happens (TRACE
+/// fires once per switch-in; the caller clears its armed flag).
+pub fn trace_pick(candidates: &[Option<&str>], roll: u32) -> Option<usize> {
+    let eligible: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.is_some_and(|a| !a.is_empty() && a != "NONE"))
+        .map(|(i, _)| i)
+        .collect();
+    match eligible.len() {
+        0 => None,
+        1 => Some(eligible[0]),
+        _ => Some(eligible[(roll as usize) % eligible.len()]),
     }
 }
 
@@ -182,5 +321,74 @@ mod tests {
         assert!(run_away(Some("RUN_AWAY")));
         assert!(!run_away(Some("INTIMIDATE")));
         assert!(!run_away(None));
+    }
+
+    #[test]
+    fn entry_weather_and_suppression() {
+        assert_eq!(entry_weather(Some("DRIZZLE")), 1);
+        assert_eq!(entry_weather(Some("SAND_STREAM")), 3);
+        assert_eq!(entry_weather(Some("DROUGHT")), 2);
+        assert_eq!(entry_weather(Some("INTIMIDATE")), 0);
+        assert_eq!(entry_weather(None), 0);
+        assert!(suppresses_weather(Some("CLOUD_NINE")));
+        assert!(suppresses_weather(Some("AIR_LOCK")));
+        assert!(!suppresses_weather(Some("DRIZZLE")));
+        // RAIN_DISH only heals in rain (the caller gates on WEATHER_HAS_EFFECT).
+        assert_eq!(rain_dish_heal(Some("RAIN_DISH"), 1, 160), 10);
+        assert_eq!(rain_dish_heal(Some("RAIN_DISH"), 1, 4), 1);
+        assert_eq!(rain_dish_heal(Some("RAIN_DISH"), 2, 160), 0);
+        assert_eq!(rain_dish_heal(None, 1, 160), 0);
+    }
+
+    #[test]
+    fn drain_and_phaseout_guards() {
+        assert!(liquid_ooze(Some("LIQUID_OOZE")));
+        assert!(!liquid_ooze(Some("STICKY_HOLD")));
+        assert!(suction_cups(Some("SUCTION_CUPS")));
+        assert!(!suction_cups(None));
+        assert!(oblivious(Some("OBLIVIOUS")));
+        assert!(!oblivious(Some("CUTE_CHARM")));
+    }
+
+    #[test]
+    fn flash_fire_and_color_change() {
+        assert_eq!(flash_fire_percent(true, "TYPE_FIRE"), 150);
+        assert_eq!(flash_fire_percent(true, "TYPE_WATER"), 100);
+        assert_eq!(flash_fire_percent(false, "TYPE_FIRE"), 100);
+        // COLOR_CHANGE retypes on a damaging hit; not on a status move, not
+        // when the type already matches.
+        assert!(color_changes_to(Some("COLOR_CHANGE"), 60, 5, &[0]));
+        assert!(!color_changes_to(Some("COLOR_CHANGE"), 0, 5, &[0]));
+        assert!(!color_changes_to(Some("COLOR_CHANGE"), 60, 5, &[5]));
+        assert!(!color_changes_to(None, 60, 5, &[0]));
+    }
+
+    #[test]
+    fn pressure_scope_and_cost() {
+        assert_eq!(pressure_scope(0), PressureScope::Target);
+        assert_eq!(pressure_scope(1 << 2), PressureScope::Target);
+        assert_eq!(pressure_scope(1 << 3), PressureScope::OtherSide);
+        assert_eq!(pressure_scope(1 << 6), PressureScope::OtherSide);
+        assert_eq!(pressure_scope(1 << 5), PressureScope::Field);
+        let pressure = Some("PRESSURE");
+        let plain = Some("INTIMIDATE");
+        assert_eq!(pressure_pp_cost(&[]), 1);
+        assert_eq!(pressure_pp_cost(&[pressure]), 2);
+        assert_eq!(pressure_pp_cost(&[pressure, pressure]), 3);
+        assert_eq!(pressure_pp_cost(&[pressure, plain, None]), 2);
+    }
+
+    #[test]
+    fn trace_picks_a_living_opponent() {
+        assert_eq!(trace_pick(&[], 0), None);
+        assert_eq!(trace_pick(&[None], 0), None);
+        assert_eq!(trace_pick(&[Some("")], 7), None);
+        assert_eq!(trace_pick(&[Some("NONE")], 7), None);
+        assert_eq!(trace_pick(&[Some("LEVITATE")], 3), Some(0));
+        // Two eligible foes: the roll decides, dead/empty slots are skipped.
+        assert_eq!(trace_pick(&[Some("LEVITATE"), Some("DAMP")], 0), Some(0));
+        assert_eq!(trace_pick(&[Some("LEVITATE"), Some("DAMP")], 1), Some(1));
+        assert_eq!(trace_pick(&[None, Some("DAMP")], 0), Some(1));
+        assert_eq!(trace_pick(&[Some("DAMP"), Some("LEVITATE")], 3), Some(1));
     }
 }

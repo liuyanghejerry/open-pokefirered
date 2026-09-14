@@ -16,7 +16,7 @@
 | 地图/世界结构 | **100%** | 425 图全嵌入，warp/object/bg/coord 事件数量与内容全对 |
 | 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
 | 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
-| 双打 | **~45% → ~55% → ~65% → ~70%**（M515 第一刀 + M516 状态招 + M517 特性） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **48/138**（占训练家状态招槽 27% → 12%）；特性从 3 个（显式接线，含共用核心 17）补到 **18 个显式 / 32 个可达**、单打 42 → **59**（M517，见 `regression-m517/notes.md`）；无战斗画面 |
+| 双打 | **~45% → ~55% → ~65% → ~70% → ~75%**（M515 第一刀 + M516 状态招 + M517/M518 特性两刀） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **48/138**（占训练家状态招槽 27% → 12%）；特性从 3 个（显式接线，含共用核心 17）补到 **27 个显式 / 45 个可达**、单打 42 → **59 → 70**（M517 第一刀 + M518 天气族/挡招反伤族/每目标 PP，见 `regression-m517/notes.md`、`regression-m518/notes.md`）；无战斗画面 |
 | AI | **~75%**（估算，依据见 §3.3） | 分数模型已是原作的"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 个判据、CV 38/90 个入口（有 CV 入口的非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链；道具 AI 与 CV 余项仍简化 |
 | 剧情脚本 | **~30%**（主线关键场景 ~85%） | 无字节码解释器，全手写；67 个脚本标签 vs 资产 1611 个 |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
@@ -151,7 +151,8 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
   - **`MOVE_TARGET_RANDOM`**（THRASH/PETAL_DANCE/OUTRAGE/UPROAR）不再沿用菜单选择，改为原作的 `Random() & 1` 二选一；**TEETER_DANCE** 遍历全场连友军一起混乱。
   - **双打 AI 目标**改为原作的掷币（`battle_ai_script_commands.c:316-323` 的 `gBattlerTarget = Random() & BIT_FLANK`，缺席翻边），并把评分用的那一只发出去（`battle_controller_opponent.c:1377-1382`）——此前评分算了目标却丢掉、一律打 foe slot 0。
 - ✅ **特性第一刀已接（M517）**：显式接线从 LEVITATE / INTIMIDATE / LIGHTNING_ROD **3 个 → 18 个**（含共用核心可达 32 个），单打有效点 42 → **59**。本刀 10 组覆盖 7 种时机：属性下降免疫族（CLEAR_BODY/WHITE_SMOKE/HYPER_CUTTER/KEEN_EYE，`battle_script_commands.c:6705-6751`）、暴击免疫（SHELL_ARMOR/BATTLE_ARMOR，`:1196`）、反作用力免疫（ROCK_HEAD，`data/battle_scripts_1.s:3901`）、一击必杀免疫（STURDY，`battle_script_commands.c:7127`）、天气速度（SWIFT_SWIM/CHLOROPHYLL，`battle_main.c:3409-3421`）、自爆封锁（DAMP，`battle_script_commands.c:6261-6289`）、睡眠减半（EARLY_BIRD，`battle_util.c:1277-1288`）、命中率（SAND_VEIL/COMPOUND_EYES，`battle_script_commands.c:1069-1073`）、附加效果（SHIELD_DUST/SERENE_GRACE，`:2132`/`:2778`）、必逃（RUN_AWAY，`battle_main.c:3011-3013`）；判据抽到 `firered-data/src/abilities.rs`，两套引擎共用。差距清单、逐条行号、16 条证伪测试见 `regression-m517/notes.md`。
-- **仍未接**：剩下的 48 个空转状态招以 MUD_SPORT（10 槽）、ROAR/WHIRLWIND（10 槽）、SPIKES（4）、MOONLIGHT/SYNTHESIS/MORNING_SUN（7）、WISH/INGRAIN/PSYCH_UP/FORESIGHT/LEECH_SEED/YAWN 等为主；Pressure 的逐目标 PP（`battle_script_commands.c:1130-1141`）、COUNTER/MIRROR_COAT 的双打目标（`:7567-7585`）、TOXIC 的剧毒计（`StatusCondition` 无该变体）；战斗画面仍是黑底文字（§4）。
+- ✅ **特性第二刀已接（M518）**：显式接线 18 → **27 个**（含共用核心可达 45 个），单打有效点 59 → **70**。本刀按 M517 清单的优先级做 8 组：**入场天气 DRIZZLE / SAND_STREAM / DROUGHT**（`battle_util.c:1748-1774`，带 `B_WEATHER_*_PERMANENT` 永不计时，双打四只逐只结算）、**CLOUD_NINE / AIR_LOCK 压制**（`include/battle_util.h:49` 的 `WEATHER_HAS_EFFECT`，两套引擎统一读 `eff_weather()`）、**RAIN_DISH**（`battle_util.c:1822-1834`）、**LIQUID_OOZE**（吸血/寄生反伤，`data/battle_scripts_1.s:347`/`:3229`）、**SUCTION_CUPS**（挡 ROAR，`:599`）、**OBLIVIOUS**（挡 ATTRACT + CUTE_CHARM 接触掷骰，`battle_script_commands.c:7297`/`:2073`）、**FLASH_FIRE 的 ×1.5 增幅**（`pokemon.c:2644`，此前只有免疫）、**PRESSURE 的每目标 PP**（`Cmd_ppreduce`，`:1123-1144`，双打按目标类别计费）；搭车 **TRACE**（`battle_util.c:2231-2288`，双打二选一）、**COLOR_CHANGE**（`battle_script_commands.c:1967-1980`）、**双打补齐 `ability_dmg_mult`**（HUGE_POWER/PURE_POWER/HUSTLE/THICK_FAT/MARVEL_SCALE 此前只接单打）。**勘误**：`SNOW_WARNING`/`ICE_BODY`/`HYDRATION`/`SOLAR_POWER` 是四代特性，本花名册 0 物种，不做；**修正 M517 记的"被挡的招不扣 PP"**——原作 `ppreduce` 在每张招式脚本头部（`BattleScript_EffectExplosion:379`、`BattleScript_SoundproofProtected:4121-4123`），现已照扣。差距清单、逐条行号、19 条证伪测试见 `regression-m518/notes.md`。
+- **仍未接**：剩下的 48 个空转状态招以 MUD_SPORT（10 槽）、ROAR/WHIRLWIND（10 槽）、SPIKES（4）、MOONLIGHT/SYNTHESIS/MORNING_SUN（7）、WISH/INGRAIN/PSYCH_UP/FORESIGHT/LEECH_SEED/YAWN 等为主（**Pressure 的逐目标 PP 已于 M518 接上**）、COUNTER/MIRROR_COAT 的双打目标（`:7567-7585`）、TOXIC 的剧毒计（`StatusCondition` 无该变体）；双打里 SUCTION_CUPS/OBLIVIOUS/COLOR_CHANGE 因引擎缺前提（ROAR/ATTRACT/受击后钩子）暂无落点；PLUS/MINUS、FORECAST（需形态系统）未做；战斗画面仍是黑底文字（§4）。
 
 ### 3.3 AI（~25% → **~75%**，M513 第一刀 + M514 第二刀）
 
@@ -370,7 +371,7 @@ M379/M380 之后战斗视觉的已知缺口：
 | `GAP_ANALYSIS.md` §2.6「持有道具 LEFTOVERS 战斗内零接线」 | 已过时：M298 已接线（该表其他行也有类似陈旧项） |
 | `crates/firered-data/src/trainers.rs:32-34` 注释「643 rows use plain CHECK_BAD_MOVE」 | 注释描述意图，数据未落实（同上） |
 | `PROGRESS.md:278`「`--screenshot` 与 `assets/reference/` 逐像素一致」 | `assets/reference/` 是**死数据**，无代码/脚本引用；真实像素对比是 M358 的 visual oracle |
-| `GAP_ANALYSIS.md` §1 特性「✅（M298 补面 →42/76）」 | 单打 42 个有效无误；但 KEEN_EYE/STURDY **只是名字**（无效果点，只有 AI 判据），双打仅 2 个 —— **✅ 已修（M517）**：KEEN_EYE/STURDY 补齐，单打 42 → **59**、双打显式 3 → **18**（`regression-m517/notes.md`） |
+| `GAP_ANALYSIS.md` §1 特性「✅（M298 补面 →42/76）」 | 单打 42 个有效无误；但 KEEN_EYE/STURDY **只是名字**（无效果点，只有 AI 判据），双打仅 2 个 —— **✅ 已修（M517/M518）**：KEEN_EYE/STURDY 补齐，单打 42 → **59 → 70**、双打显式 3 → **18 → 27**（`regression-m517/notes.md`、`regression-m518/notes.md`） |
 | `GAP_ANALYSIS.md` §2「HM 野外技 8/8」 | 动作代码齐，但 **HM04 道具不存在** → 怪力实际不可得 |
 | `GAP_ANALYSIS.md` §1 #14 招式动画「机制落地」 | 机制在，但 64% 招式时长由模型常量决定、`fx_log` 类效果零渲染（项目在 M365 已诚实记录） |
 

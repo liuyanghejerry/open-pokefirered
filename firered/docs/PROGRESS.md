@@ -3,13 +3,34 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M517：特性系统第一刀 —— 10 组 / 17 个花名，覆盖 7 种时机）**：
-452 个里程碑小节、517 轮迭代；本机测试 871 全绿（app 677 + data 194；开
-`--features audio` 时 app 682），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M518：特性系统第二刀 —— 天气族 / 挡招反伤族 / 每目标 PP）**：
+453 个里程碑小节、518 轮迭代；本机测试 895 全绿（app 696 + data 199；开
+`--features audio` 时 app 701），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M517）做**特性系统的第一刀**，它同时是单打与双打记录在案的短板
+最近一轮（M518）接着 M517 的剩余清单啃**特性第二刀**，按清单优先级落地 8 组
+（另搭车 3 条）：**入场天气 DRIZZLE / SAND_STREAM / DROUGHT**（`battle_util.c:1748-1774`，
+`B_WEATHER_*_PERMANENT` 永不计时，双打四只逐只结算、补位再触发）、
+**CLOUD_NINE / AIR_LOCK 的天空压制**（`include/battle_util.h:49` 的 `WEATHER_HAS_EFFECT`，
+两套引擎新增 `eff_weather()`，速度/伤害/命中/沙暴掉血/月光/日光束/气象球一律走它）、
+**RAIN_DISH**（雨天回合末回 1/16）、**LIQUID_OOZE**（吸血与寄生种子的治疗翻成伤害，
+`data/battle_scripts_1.s:347`/`:3229`）、**SUCTION_CUPS**（ROAR 挡在命中判定之前，`:599`）、
+**OBLIVIOUS**（ATTRACT 与 CUTE_CHARM 接触掷骰都免疫，`battle_script_commands.c:7297`/`:2073`）、
+**FLASH_FIRE 的 ×1.5 增幅**（`pokemon.c:2644`；此前只有免疫）、**PRESSURE 的每目标 PP**
+（`Cmd_ppreduce`，`:1123-1144`：FOES_AND_ALLY 算全场、BOTH/OPPONENTS_FIELD 算对面一侧、
+其余只算选中的那只——双打里 SURF 打两只带 PRESSURE 的敌人扣 3 点）。
+搭车：**TRACE**（入场抄对面特性，双打二选一掷币）、**COLOR_CHANGE**（挨打后改属性）、
+**双打补齐 `ability_dmg_mult`**（HUGE_POWER/PURE_POWER/HUSTLE/THICK_FAT/MARVEL_SCALE
+此前只接单打）。**修正 M517 记的那条偏差**：被特性挡下的招现在**照扣 PP**——原作
+`ppreduce` 在每张招式脚本头部（`BattleScript_EffectExplosion:379`、
+`BattleScript_SoundproofProtected:4121-4123`），PP 段因此整体挪到四个挡招分支之前。
+**勘误**：`SNOW_WARNING`/`ICE_BODY`/`HYDRATION`/`SOLAR_POWER` 是四代特性（本花名册
+0 物种），不做假实现。19 个新测试逐个能证伪（把 10 个新判据改成"永远不生效"：
+18 FAILED；单打 TRACE 那条起初仍通过，改成共用 `trace_pick` 后也 FAILED → 19/19）。
+详见 `docs/regression-m518/notes.md`。
+
+上一轮（M517）做**特性系统的第一刀**，它同时是单打与双打记录在案的短板
 （审计双打行写"特性只有 3 个"，§2 互证表写"KEEN_EYE/STURDY 只是名字"）。照例先测量
 再动手：把 386 物种的特性两槽摊开（**76 个不同特性**），用 742 个训练家的显式队伍槽位
 加权排名，再逐条对照 `battle_util.c AbilityBattleEffects` 的各个时机与"写在伤害/状态
@@ -27,7 +48,7 @@ SHIELD_DUST(29) / CLEAR_BODY(21)。本刀挑 **10 组（17 个花名）**覆盖 
 "永远不生效" → 单打 11 FAILED；把双打 5 个调用点改回未接线 → 5 FAILED。详见
 `docs/regression-m517/notes.md`。
 
-上一轮（M516）啃 M515 清单里最大的一块——**双打里空转的状态招**。先把口径量成可
+更早一轮（M516）啃 M515 清单里最大的一块——**双打里空转的状态招**。先把口径量成可
 复核的数字：`power == 0` 的 138 个状态招里 **68 个空转**（占训练家状态招槽的 27%），
 再按使用频率挑 7 组做掉：**PROTECT/DETECT/ENDURE**（连开递减 100/50/25/12.5%、
 本回合末位必失败、**护盾只护自己**——横扫照样打到没开盾的那只）、
@@ -43,7 +64,7 @@ FOCUS_ENERGY）、**HAZE**、**SOFT_BOILED / MILK_DRINK**。空转从 68/138 降
 （把 7 组逐一还原成 M516 前的空转：**11 FAILED / 0 passed**）。详见
 `docs/regression-m516/notes.md`。
 
-上上轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
+更早一轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
 `HandleAction_UseMove` 的目标段、扩散招循环与 `CalculateBaseDamage` 逐条读完，与
 `double_battle.rs` 对照出一份差距清单（`docs/regression-m515/notes.md`），然后落地
 六条：**`MOVE_TARGET_BOTH` 的 `/2`**（守方两只都活着时，且逐目标现读——第一只倒下后
@@ -10284,3 +10305,82 @@ STURDY 只是名字"）。本轮先测量再动手，挑影响最大的 10 组�
       **天气四件套 + CLOUD_NINE/AIR_LOCK**（入场型特性 + 天气系统的最后一块），或
       回头做**双打画面**（§4 的工作单）、双打状态招的第二批（LEECH_SEED/WISH/INGRAIN/
       YAWN）、AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百一十八轮：特性系统第二刀）
+
+接着 M517 的剩余清单按优先级啃第二批：天气族、挡招/反伤族、每目标 PP。逐条 decomp
+行号、双打专属规则、测试映射与修正记录见 `firered/docs/regression-m518/notes.md`。
+
+- **① 入场天气 DRIZZLE / SAND_STREAM / DROUGHT**（`battle_util.c:1748-1774`）：开场与
+  换人时填场并播报；三条都带**永久位**（`B_WEATHER_*_PERMANENT`），回合末计时对它们
+  直接跳过（`battle_util.c:626-655`），所以 8 回合后仍然下雨；同一天气已在场则不重复。
+  单打在开场（`apply_switchin_abilities`）、玩家换人、被吼下场的敌方新宠三处触发；
+  **双打是四只逐只按 battler 顺序结算**，补位（`faint_pass`）也再触发一次。
+- **② CLOUD_NINE / AIR_LOCK 的天空压制**（`include/battle_util.h:49` 的
+  `WEATHER_HAS_EFFECT`）：两套引擎新增 `eff_weather()`——天气的**状态与计时照旧**，
+  但凡"读天气的效果"一律走它：速度倍率（SWIFT_SWIM/CHLOROPHYLL）、水系/火系伤害修正、
+  打雷命中、沙隐（SAND_VEIL）、沙暴/冰雹掉血、月光/晨光/光合作用、日光束、气象球。
+  顺带把 M517 的 SAND_VEIL 复核了一遍：判据在，但当时传的是原始天气，本轮改传
+  `eff_weather()`，于是 CLOUD_NINE 也能把它关掉（`battle_script_commands.c:1071`）。
+- **③ RAIN_DISH**（`battle_util.c:1822-1834`）：雨天回合末回 1/16（至少 1），先过
+  `WEATHER_HAS_EFFECT`；单打逐侧、双打四只逐只。
+- **④ LIQUID_OOZE**（吸血 `data/battle_scripts_1.s:347`、寄生 `:3229`）：吸血招的
+  治疗**翻成对使用者的伤害**（`DMG_CHANGE_SIGN`），寄生种子的吸血则记在**播种者**
+  头上（脚本读的是被种者 `BS_ATTACKER` 的特性）。两条都在单打与双打（吸血）接上。
+- **⑤ SUCTION_CUPS**（`data/battle_scripts_1.s:599`）：ROAR/WHIRLWIND 挡在**命中判定
+  之前**，报文照 `BattleScript_AbilityPreventsPhasingOut`；单打有落点，双打 ROAR 仍空转。
+- **⑥ OBLIVIOUS**（ATTRACT `battle_script_commands.c:7297-7302`、CUTE_CHARM 接触掷骰
+  `:2073`）：前者挡在性别判定与命中之前，后者是掷骰前的短路；引擎此前只在 AI 评分里
+  知道这条（M517 notes §4 第 1 条），本轮补上判据。
+- **⑦ FLASH_FIRE 的 ×1.5 增幅**（`pokemon.c:2644`）：火招被吸收时置
+  `RESOURCE_FLAG_FLASH_FIRE` 并播报（第二次只吸收、不重复播报），之后**自己**的火招
+  ×1.5；单双打都接。此前只有属性表上的免疫。
+- **⑧ PRESSURE 的每目标 PP**（`Cmd_ppreduce`，`battle_script_commands.c:1123-1144`）：
+  `MOVE_TARGET_FOES_AND_ALLY` 算"除自己外全场"、`BOTH`/`OPPONENTS_FIELD` 算对面整侧、
+  其余只算选中的那只（且攻击者≠目标）。双打里 SURF 打两只带 PRESSURE 的敌人扣 **3** 点；
+  单打此前只会"+1"，现按同一判据走。
+- **搭车三条**：**TRACE**（`battle_util.c:2231-2288`，入场抄对面特性；双打在两只活着
+  的敌宠间 `Random() & 1` 二选一）、**COLOR_CHANGE**（`battle_script_commands.c:1967-1980`，
+  挨打后改成来袭属性）、**双打补齐 `ability_dmg_mult`**（HUGE_POWER / PURE_POWER /
+  HUSTLE / THICK_FAT / MARVEL_SCALE 此前只接单打，双打伤害少了一整层倍率）。
+- **修正 M517 notes §2.1 记的偏差**：被特性挡下的招**照扣 PP**——原作 `ppreduce` 在
+  每张招式脚本头部（`BattleScript_EffectExplosion:376-381`、
+  `BattleScript_SoundproofProtected:4121-4125`），因此把 PP 段整体挪到
+  DAMP/STURDY/SOUNDPROOF/护盾四个挡招分支**之前**；副作用（被护盾挡下、被挡招、miss）
+  也都照扣，方向与原作一致。
+- **勘误**：`SNOW_WARNING` / `ICE_BODY` / `HYDRATION` / `SOLAR_POWER` 是**四代**特性，
+  本花名册 386 物种里出现次数为 **0**，三代冰雹只能由 `HAIL` 招式制造 → 不做假实现，
+  记进 notes。天气族本身的频率也远低于直觉（KYOGRE/GROUDON/RAYQUAZA 各 1 物种、
+  0 训练家槽），本轮是照要求做的，按频率排它们其实在 LIQUID_OOZE（21 槽）、
+  OBLIVIOUS（30 槽）、FLASH_FIRE 增幅（71 槽）之后。
+- **测试**：单打 12 条 + 双打 7 条 + `firered-data` 5 条纯函数，全部"有/无"对照
+  （入场天气看 `weather`/永久位/播报、压制看"雨天水系伤害"与"SWIFT_SWIM 是否先手"、
+  RAIN_DISH 比同种子雨天/晴天的 HP 差恰为 1/16、LIQUID_OOZE 比同种子 HP 差恰为
+  2×吸血量、SUCTION_CUPS 看敌方队伍是否被拖走、FLASH_FIRE 先看吸收再比同种子伤害
+  ×1.5、PRESSURE 直接读 SURF 的 PP 29/28/27）。**证伪实验**：把本轮 10 个新判据改成
+  "永远不生效" → **18 FAILED**；单打 TRACE 那条起初仍通过（走的是旧写法），随后把它
+  也改为共用 `trace_pick`，再跑 **FAILED** → **19/19 全部能证伪**。
+- **回归**：app **696 全绿**（基线 677 + 19）、data **199 全绿**（基线 194 + 5）、
+  `--features audio` **701 全绿**；内容回归 **13/13**；visual oracle **十八场景全 pass**、
+  校准 3/3（17 个场景 0px、`summary_flip` 仍 26px）——本轮只动战斗判定与天气读法，
+  四个 oracle 场景都停在行动菜单之前，**没有漂移**。
+- **数量**：单打有生效点 59 → **70**；双打显式接线 18 → **27**，含共用核心可达
+  32 → **45**。
+
+- [x] **895 测试全绿**（app 696 + data 199；开 `--features audio` 时 app 701），
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m518/notes.md`（8 组 + 3 搭车逐条 decomp 行号 +
+      双打专属规则核对 + 19 条证伪测试 + 修正记录）。
+- [ ] 未做：**双打里三条没有落点的特性**——SUCTION_CUPS（双打 ROAR/WHIRLWIND 仍空转，
+      属 M516 的 10 槽清单）、OBLIVIOUS（双打没有 ATTRACT）、COLOR_CHANGE（双打 strike
+      没有"挨打之后"的钩子）；**PLUS / MINUS**（`pokemon.c:2484-2487`，双打队友联动，
+      判据一行）；**FORECAST + CASTFORM 形态**（需要形态/种族值切换系统，成本较高）；
+  FLASH_FIRE 的 ×1.5 在原作位于 `+2` 之前而本仓库乘在 `calc_damage_ctx` 之外（差一个
+      `+2` 的取整）；**天气的临时位/永久位共存**本仓库用一个 `weather` + 布尔位近似
+      （先放天气招再打死天气特性持有者这类组合会有出入）；TRACE 只做入场一次性
+      （原作 `STATUS3_TRACE` 允许重逢再触发）；**双打还没有 EXPLOSION 自爆结算**，
+      所以 DAMP 在双打仍无落点；CLEAR_BODY 不挡自降这一三代怪癖未模拟。
+- [] 下一刀：按性价比可选——**双打状态招第二批**（LEECH_SEED/WISH/INGRAIN/YAWN，
+      顺手给双打补上 ROAR/ATTRACT 就能把本轮三条"无落点"的特性一次激活）、
+      **PLUS/MINUS + TRACE 重逢触发**（都是判据级）、**双打画面**（§4 的工作单），
+      或掉头做 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
