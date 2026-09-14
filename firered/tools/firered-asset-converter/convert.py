@@ -2053,6 +2053,30 @@ def extract_party_menu(ref: Path, out_root: Path) -> None:
     ):
         shutil.copyfile(src / f"{name}.bin", dest / f"{name}.bin")
 
+    # Sprites as frame sheets of RGBA (index 0 transparent): the ball mark
+    # (2 frames of 32x32 — closed, open), the held-item mark (2 of 8x8) and
+    # the ailment icons (8 frames of 32x8, the battle interface's sheet).
+    def sheet_rgba(path: Path, frame_w: int, frame_h: int) -> bytes:
+        img = Image.open(path)
+        if img.mode != "P":
+            raise ValueError(f"{path.name}: expected indexed PNG")
+        pal = img.getpalette() or []
+        out = bytearray()
+        for fy in range(img.height // frame_h):
+            for fx in range(img.width // frame_w):
+                for y in range(frame_h):
+                    for x in range(frame_w):
+                        pi = img.getpixel((fx * frame_w + x, fy * frame_h + y))
+                        o = pi * 3
+                        out += bytes((pal[o], pal[o + 1], pal[o + 2], 255 if pi else 0))
+        return bytes(out)
+
+    (dest / "pokeball.bin").write_bytes(sheet_rgba(src / "pokeball.png", 32, 32))
+    (dest / "hold_icons.bin").write_bytes(sheet_rgba(src / "hold_icons.png", 8, 8))
+    (dest / "status_icons.bin").write_bytes(
+        sheet_rgba(ref / "graphics" / "interface" / "status_icons.png", 32, 8)
+    )
+
 
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
