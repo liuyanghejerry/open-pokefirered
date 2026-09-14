@@ -4857,6 +4857,15 @@ impl FireRedGame {
         v
     }
 
+    /// Open the audio output device (M512, `audio` feature only) and start
+    /// playing the rendered SEs. Returns the backend's status line
+    /// (`"cpal default device @ 44100 Hz"`, or `"silent: …"` on a machine
+    /// with no output device). Only the windowed run calls this.
+    #[cfg(feature = "audio")]
+    pub fn enable_audio(&mut self) -> String {
+        self.sfx.enable_audio()
+    }
+
     // ── debug-server observation helpers (server-only; never in traces) ──
 
     /// Debug position (server `get_position`): map name + rom map id +
@@ -24352,11 +24361,7 @@ mod tests {
             .sfx
             .recent()
             .iter()
-            .filter(|e| {
-                e.source == crate::sfx::SfxSource::PannedSe
-                    || (e.source == crate::sfx::SfxSource::PlaySe
-                        && e.name.starts_with("SE_BALL"))
-            })
+            .filter(|e| e.source == crate::sfx::SfxSource::BallAnim)
             .map(|e| e.name)
             .collect();
         assert!(ball.contains(&"SE_BALL_THROW"), "the throw's own cue: {ball:?}");

@@ -3,10 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M511：音效覆盖面 + 离线渲染第一步）**：
-446 个里程碑小节、511 轮迭代；本机测试 818 全绿（app 631 + data 187），
-另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十八**场景
-（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+**当前状态（M512：音频输出后端 —— 默认关的 `audio` feature）**：
+447 个里程碑小节、512 轮迭代；本机测试 818 全绿（app 631 + data 187；开
+`--features audio` 时 app 636），另有三个电池：内容回归 13/13、playthrough m01–m05、
+visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
+最差 26px = 0.07%，校准 3/3）。
+
+最近一轮（M512）给 M511 渲好的 SE 接上**输出后端**：`crates/firered-app` 新增
+默认关闭的 `audio` feature（`audio = ["dep:cpal"]`），开启时才编译
+`src/audio.rs`——cpal 的默认输出设备 + 一个纯 `Mixer`（游戏线程只做 O(1) 的
+`play`，声音卡回调线程从同一把锁里取混合结果；13379 Hz → 设备率的线性重采样、
+`VOL` 标度与 `PlaySE*WithPanning` 的 pan 各自成增益、同一个 `gMPlayTable` 槽上的
+旧 voice 被新 SE 顶掉）。**默认构建完全不变**：不开 feature 时不含 cpal、
+`cargo build`/`cargo test`（818）与回归脚本（13/13）全绿，warning 数也与 M511 相同
+（13）。设备只在开窗那条路径打开（`game.enable_audio()`，无头路径与测试都不碰），
+没有设备就静默并打印 `audio: silent: …`。本轮又渲了 4 个 SE
+（`se_bag_cursor` 1812B / `se_door` 9894B / `se_exp` 10790B / `se_faint` 22192B，
+加上 M511 的 3 个共 7 个），渲染器补了**噪声通道**（15/7-bit LFSR）与
+**ch1 的 sweep 寄存器**——这三个新 SE 的噪声音色是 M511 明确列为不支持的那类。
+**听感与设备枚举本机无法验证**（无头环境没有输出设备），如实写在
+`docs/regression-m512/notes.md` 第四节。
 
 最近一轮（M511）把 M510 留的空白补上，并第一次**把 SE 渲成 wav**：
 战斗的 `Battle::sfx_log`（球动画）与 `MoveAnim::sfx_log`（招式动画）各自把 cue
@@ -9805,3 +9821,53 @@ M510 建了总线但留了三个口子：① 战斗的 `Battle::sfx_log` 与招�
 - [ ] 未做：真出声（输出后端）；战斗 `Cmd_playse`/`SE_FLEE`/球类音；fanfare 剧本路径；
       BGM 的 savedMusic/ducking；noise 等音色渲染。
 - [] 下一刀：接音频输出后端（cpal + feature 门），或按 FIDELITY_AUDIT 推进 AI/双打/剧情脚本。
+
+## 里程碑（第五百一十二轮：音频输出后端）
+
+M511 把 SE 渲成了 wav 但没有输出端。这轮接上 **cpal**，做成"默认关、按 feature
+打开"的形态——默认构建完全不含音频依赖。
+
+- **feature 门**：`crates/firered-app/Cargo.toml` 加 `audio = ["dep:cpal"]`
+  （`cpal = { version = "0.15", optional = true }`，不在 default 里）。默认构建里
+  `main.rs` 的 `#[cfg(feature = "audio")] mod audio;` 整块不编译，`SfxBus` 的
+  `audio` 字段也不存在（`Option<T>` 让 `#[derive(Default)]` 两种配置都成立）。
+  设备只在**开窗那条路径**打开（`game.enable_audio()` + 一行状态打印），
+  `--screenshot`/`--script`/`--debug-port`（回归 harness）与测试都不碰它。
+- **线程模型**：游戏的 `SfxBus::request` 在门放行后调 `AudioOut::play_id` →
+  往 `Arc<Mutex<Mixer>>` 推一条 `Voice`（O(1)，PCM 是 `include_bytes!` 的静态数据，
+  解一次 i16 就缓存住）；声音卡回调线程每帧从同一把锁里取混合结果，回调里不分配、
+  不做 IO。13379 Hz → 设备率用线性插值重采样；`VOL` 标度 × 主音量 0.55 与
+  `PlaySE*WithPanning` 的 pan（±64）各自成增益；同一 `gMPlayTable` 槽上的旧 voice
+  被新 SE 顶掉（`MPlayStart` 会重启 player）。支持 f32/i16 两种设备格式，其余
+  记成不支持；建流失败不 panic，而是 `silent: <原因>`。
+- **设备缺失也不炸**：`AudioOut::status()` 在无头机上是
+  `silent: no default output device`，游戏照常跑；本机**有**设备，feature-gated
+  的 `opening_the_default_device_never_panics` 实测拿到
+  `cpal default device @ 48000 Hz`（默认设备找到、输出流建好并 `play()` 成功），
+  所以设备这条链路是跑通过的。
+- **再渲 4 个 SE**（沿用 M511 的流程，共 7 个）：`se_bag_cursor.wav`（1812B，
+  采样 + 噪声）、`se_door.wav`（9894B，方波 + 噪声）、`se_exp.wav`（10790B，
+  采样）、`se_faint.wav`（22192B，采样 + 方波 + 噪声）。渲染器为此补了
+  **噪声通道**（15/7-bit LFSR，按音符频率打拍）与 **ch1 的 sweep 寄存器**——
+  正是 M511 notes 里列为"不支持"的那两块。
+- **默认构建不变（证据）**：`cargo build -p firered-app` 与
+  `cargo test -p firered-data -p firered-app` 仍 **818 全绿**（app 631 + data 187）、
+  warning 数仍 13（与 M511 相同）；`cargo build --features audio` 通过；
+  `cargo test -p firered-app --features audio` **636 全绿**（631 + 5 条 audio 单测：
+  增益/声像数学、voice 播完自清、重采样比例、只有渲过的 id 进 mixer 且同 player
+  顶替、开默认设备不 panic）。内容回归 13/13、visual oracle 十八场景全 pass、校准 3/3。
+- **没能验证**（如实写在 notes 第四节）：**听感**——我没有听过任何一个 SE，
+  只能证明"帧被送进了设备"（本机实测 `cpal default device @ 48000 Hz`、流已启动），
+  波形/音量/声道/削顶/under-run 都无从判断；`silent:` 分支只在单元测试的假后端上
+  覆盖过，没在真·无设备机器上跑过。
+
+- [x] **818 测试全绿**（app 631 + data 187）；开 `--features audio` 时 app 636 全绿；
+      `cargo build --features audio` 通过。内容回归 13/13；visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m512/`。
+- [ ] 未做：**只有 7 个 SE 能出声、没有任何 BGM/音乐**（渲染器不处理 `MUS_*`）；
+  其余 SE 仍未渲染；m4a 的多轨混音/8 位输出级/混响/ducking/循环 SE/`PlayCry`
+  都没接；后端没有限幅器（只 clip）、不处理设备切换（cpal 的 `devicechanged`
+  没接）；programmable-wave 与 keysplit 音色仍不支持；**听感与设备枚举未验证**。
+- [] 下一刀：把更多常用 SE 渲出来（`SE_WIN_OPEN`、`SE_SAVE`、`SE_SHOP`、球的
+      bounce/click 一族），或做音乐（`MUS_*` 的序列渲染，工作量大得多），或给
+      后端加限幅/设备热插拔，或回去推进邮件/场景线。

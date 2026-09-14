@@ -279,15 +279,32 @@ pub const MUS_DUMMY: u16 = 0;
 // docs/regression-m511/notes.md for what the render is faithful to and what
 // it approximates.
 
-const RENDERED: [(&str, &[u8]); 3] = [
+const RENDERED: [(&str, &[u8]); 7] = [
     ("se_select", include_bytes!("../../../assets/sfx/se_select.wav")),
     ("se_wall_hit", include_bytes!("../../../assets/sfx/se_wall_hit.wav")),
     ("se_ball_throw", include_bytes!("../../../assets/sfx/se_ball_throw.wav")),
+    ("se_bag_cursor", include_bytes!("../../../assets/sfx/se_bag_cursor.wav")),
+    ("se_door", include_bytes!("../../../assets/sfx/se_door.wav")),
+    ("se_exp", include_bytes!("../../../assets/sfx/se_exp.wav")),
+    ("se_faint", include_bytes!("../../../assets/sfx/se_faint.wav")),
 ];
 
-/// The rendered SEs' labels (`se_select`, …).
+/// The sample rate the converter renders SEs at: the GBA's own mixing rate
+/// (`SOUND_MODE_FREQ_13379`, src/m4a.c:79).
+pub const WAV_RATE: u32 = 13379;
+
+/// The rendered SEs' labels (`se_select`, …) — the ones an output backend can
+/// actually play (M512).
 pub fn rendered_se_labels() -> &'static [&'static str] {
-    static LABELS: [&str; 3] = ["se_select", "se_wall_hit", "se_ball_throw"];
+    static LABELS: [&str; 7] = [
+        "se_select",
+        "se_wall_hit",
+        "se_ball_throw",
+        "se_bag_cursor",
+        "se_door",
+        "se_exp",
+        "se_faint",
+    ];
     &LABELS
 }
 

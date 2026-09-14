@@ -14,6 +14,8 @@ mod game;
 mod learn_move;
 mod mail_view;
 mod sfx;
+#[cfg(feature = "audio")]
+mod audio;
 
 use std::path::PathBuf;
 
@@ -566,13 +568,21 @@ fn main() {
         height: GBA_SCREEN_HEIGHT,
     };
 
-    let game = match FireRedGame::new(&cli.map) {
+    // `mut` is for the audio hand-off below, which only exists with the
+    // feature on (M512).
+    #[cfg_attr(not(feature = "audio"), allow(unused_mut))]
+    let mut game = match FireRedGame::new(&cli.map) {
         Ok(g) => g,
         Err(e) => {
             eprintln!("Unknown map '{}': {}.\nAvailable: {:?}", cli.map, e, firered_data::GameMap::available());
             std::process::exit(1);
         }
     };
+    // The windowed run is the only path that opens the sound device (M512):
+    // it needs the `audio` feature, and without a device it stays silent
+    // instead of failing.
+    #[cfg(feature = "audio")]
+    println!("audio: {}", game.enable_audio());
 
     match run(config, TitleScreen::new(game)) {
         Ok(()) => println!("FireRed overworld exited normally"),
