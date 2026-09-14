@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M450：开球粒子 + 白闪只作用于背景）**：
-380 个里程碑小节、450 轮迭代；本机测试 719 全绿（app 557 + data 162），
+**当前状态（M451：双打送出的分侧释放）**：
+381 个里程碑小节、451 轮迭代；本机测试 720 全绿（app 558 + data 162），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
 （**十场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px＝
 按钮圆角/抗锯齿零头）。
@@ -8077,3 +8077,29 @@ M449 的对位里唯一成规模的渲染差：ROM 帧里球一开就有一串�
 - [ ] 未做：粒子只按普通球的动画画（球种仍未接）、玩家侧的粒子只由同一段代码覆盖
       （对位抓拍在对手侧）、白闪仍是"刷白背景 + 保留地形角像素"的近似而非调色板掩码淡出。
 - [] 下一刀：双打送出的分侧释放（对手侧静止球、右侧晚 25 帧），或选中槽调色板动画。
+
+## 里程碑（第四百五十一轮：双打送出的分侧释放）
+
+M449/M450 把单打的送出段按 ROM 重做之后，双打那边还留着一个结构差：对手侧的球也在
+飞（M443 按玩家侧"镜像"来的），且四只宝可梦共用一条时间线。本轮按 `src/pokeball.c`
+拆回**两条路径 + 逐只释放**：`Task_StartSendOutAnim` 一侧两只同时开始，球的路径由
+controller 决定（玩家抛出、对手 `SpriteCB_OpponentMonSendOut` 静止在 `COORD_Y + 24`
+闭帧 16 帧后开球），**右侧那只**再晚 **25 帧**（`SpriteCB_ReleaseMon2FromBall`）。
+
+- [x] `double_battle.rs` 新增 `SendOutPath { Throw, Static }` 与 `mon_shift(right)`=25，
+      `release()/flash()/materialize()` 按路径取值（玩家 67/81/91，对手 18/33/42）；
+- [x] `sendout_blend(side, right)` 逐只出场；`draw_sendout_balls` 对手侧改静止球
+      （t=2 出现、开帧 18..22、掀盖壳 23..27、release+10 消失），玩家侧保留抛出并补上
+      落点开球帧；两侧都在球嘴画开球粒子；
+- [x] **白闪挪到地形之后、精灵之前**（与单打 M450 一致），并按逐只判定
+      （玩家 81..90 / 106..115，对手 33..42 / 58..67）；
+- [x] 新增 `the_foes_double_send_out_is_a_static_ball`（t=1 无球、t=2 两只各在自己的落点、
+      t=17 仍闭、t=18 开帧 + 橙色粒子、t=42 左侧出场而右侧未、t=67 右侧出场且球已播完）；
+      `the_send_out_throws_and_materialises` 改成逐只断言（右侧仍 `None` → 25 帧后 Some）；
+- [x] 720 测试全绿（app 558 + data 162，另 4 ignored）；十场景全部 pass
+      （0/0/0/0/0/4/0/0/0/114px）；校准 3/3；内容回归 11/11（含 twins 双打）；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m451/`（notes + 三份 report）。
+- [ ] 未做：双打没有 savestate 可对位（对手侧落点与 25 帧延迟只有 decomp 依据）；
+      玩家侧双打的球起点/落点仍是 M443 的相对量；双打的"从球里冒出来"（缩放曲线）没做。
+- [] 下一刀：给双打补一个 oracle 场景（需要能走到双打的 savestate），或选中槽调色板动画。
