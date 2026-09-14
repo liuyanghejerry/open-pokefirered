@@ -9916,78 +9916,33 @@ impl StartMenu {
                 }
             }
             MenuState::Party => {
-                for py in 0..SCREEN_H {
-                    for px in 0..SCREEN_W {
-                        fb.set_pixel(px as u32, py as u32, panel);
-                    }
-                }
-                if let Some(m) = party.first() {
-                    // 32x32 menu icon, top-right (decomp party icon).
-                    // Unown picks the letter form icon (M335).
-                    let icon = if m.species == "UNOWN" {
-                        firered_data::icons::IconDb::unown_icon(
-                            firered_data::unown::unown_letter(m.personality),
-                        )
-                    } else {
-                        icons.icon(&m.species)
-                    };
-                    if let Some(icon) = icon {
-                        for y in 0..firered_data::ICON_H {
-                            for x in 0..firered_data::ICON_W {
-                                let i = (y * 32 + x) * 4;
-                                let px = &icon[i..i + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (150 + x as i32) as u32,
-                                        (8 + y as i32) as u32,
-                                        Rgba::new(px[0], px[1], px[2], 255),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    draw_text(fb, 12, 8, &m.species, ink);
-                    draw_text(fb, 12, 30, &format!("Lv{}", m.level), ink);
-                    draw_hp_bar(fb, 56, 34, 90, m.hp, m.max_hp);
-                    draw_text(fb, 12, 54, &format!("HP {}/{}", m.hp, m.max_hp), ink);
-                    draw_text(fb, 12, 74, &format!("ATK {} DEF {}", m.attack, m.defense), ink);
-                    draw_text(fb, 12, 94, &format!("SPD {} SPE {}", m.speed, m.sp_def), ink);
-                    if let Some((mv, pp)) = m.moves.first() {
-                        draw_text(fb, 12, 118, &format!("{} PP{}", mv, pp), ink);
-                    }
-                }
-                draw_text(fb, 150, 48, "B:back", ink);
-                // Party list with a cursor; the grabbed member stays marked
-                // until it is dropped or moved, and a held item shows after
-                // the name (decomp party menu's held-item mark).
-                for (i, m) in party.iter().enumerate() {
-                    let y = 96 + i as i32 * 14;
-                    if self.party_cursor == i {
-                        draw_cursor(fb, 4, y);
-                    }
-                    let mark = if self.party_grab == Some(i) { ">" } else { " " };
-                    let held = m
-                        .held_item
-                        .as_deref()
-                        .map(|h| format!(" ({})", h))
-                        .unwrap_or_default();
-                    draw_text(
-                        fb,
-                        12,
-                        y,
-                        &format!("{mark}Lv{} {}{}", m.level, m.species, held),
-                        ink,
-                    );
-                }
-                if self.target_bag_slot.is_some() {
-                    draw_text(fb, 12, 132, "Use on which POKéMON?", ink);
-                } else if self.party_grab.is_some() {
-                    draw_text(fb, 12, 132, "A:place B:drop", ink);
+                // The field POKéMON page is the ROM's own party screen
+                // (PARTY_LAYOUT_SINGLE; src/party_menu.c), the same one the
+                // battles' switch pickers draw.
+                let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
+                // The window's own line is the ROM's "Choose a POKéMON."
+                // unless the page has something else to say (an item's
+                // "use on which"; the engine's own notes).
+                let prompt = if self.target_bag_slot.is_some() {
+                    "Use on which POKéMON?"
+                } else if !self.message.is_empty() {
+                    self.message.as_str()
                 } else {
-                    draw_text(fb, 12, 132, "A:menu", ink);
-                }
-                if !self.message.is_empty() {
-                    draw_text(fb, 12, 144, &self.message, Rgba::rgb(0x80, 0x80, 0x80));
+                    "Choose a POKéMON."
+                };
+                crate::party_menu::draw(
+                    fb,
+                    firered_data::party_menu::Layout::Single,
+                    &crate::party_menu::PartyScreen {
+                        party: &refs,
+                        slot_id: Some(self.party_cursor),
+                        on_field: &[],
+                        message: prompt,
+                    },
+                );
+                // The grab interaction's hint rides the window's second line.
+                if self.party_grab.is_some() {
+                    draw_text(fb, 16, 144, "A:place B:drop", Rgba::rgb(0x80, 0x80, 0x80));
                 }
             }
             MenuState::TownMap => {

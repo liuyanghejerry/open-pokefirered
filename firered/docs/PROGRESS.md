@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M443：双打送出动画）**：
-373 个里程碑小节、443 轮迭代；本机测试 711 全绿（app 553 + data 158），
+**当前状态（M444：野外 POKéMON 页换屏）**：
+374 个里程碑小节、444 轮迭代；本机测试 711 全绿（app 553 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7848,4 +7848,20 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
       `sendout_materialise.png` 玩家两只粉色剪影，均已肉眼核对）。
 - [ ] 未做/待核：球的手部起点是单打相对量的沿用（原作玩家侧固定 (48,70)、对手侧
       "宝可梦坐标 + 24"，无双打 savestate 可逐帧核对）；开球粒子、球种。
+- [] 下一刀：列表屏的正式 oracle 场景，或换人屏的选中槽动画。
+
+## 里程碑（第四百四十四轮：野外 POKéMON 页换屏）
+
+开始菜单的 POKéMON 页从引擎自制面板换成同一块原作列表屏
+（`party_menu::draw(.., Layout::Single, ..)`，与战斗换人屏同源）：背景 + 六格（光标槽走
+当前选择 bank）+ 图标/名字/Lv/性别/血条/状态/球标记/CANCEL。消息窗那一行按状态给
+（"Use on which POKéMON?" / 页面自己的话 / 原作的 "Choose a POKéMON."），引擎自制的
+"A:menu" 提示去掉，抓取提示挪到窗口第二行。交互不动。
+
+- [x] 711 测试全绿（app 553 + data 158，另 4 ignored；`start_menu_opens_and_shows_party`
+      补像素断言：光标槽的选择 bank > 500px）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m444/`（`screens/field_party_page.png`）。
+- [ ] 未做：SWITCH/ITEM/CANCEL 子菜单窗口、选中槽动画、正式 oracle 场景（ROM 侧野外
+      列表屏可在教程战之后的 savestate 上取，但需对齐双方队伍）。
 - [] 下一刀：列表屏的正式 oracle 场景，或换人屏的选中槽动画。

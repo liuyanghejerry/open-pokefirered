@@ -8126,6 +8126,24 @@ mod tests {
             Some(crate::battle::MenuState::Party)
         ));
 
+        // M444: the page is the ROM's party screen (single layout): the
+        // cursor slot's box carries its "current selection" bank.
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let sel = firered_data::party_menu::colour(7 * 16 + 5);
+        let cursor_px = (24..80usize)
+            .flat_map(|y| (8..88usize).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                let o = (y * SCREEN_W as usize + x) * 4;
+                fb.data[o..o + 3] == sel
+            })
+            .count();
+        assert!(cursor_px > 500, "the party screen drew ({cursor_px} px)");
+
         press(&mut g, GbButton::B); // back to root
         assert!(matches!(
             g.menu.as_ref().map(|m| &m.state),
