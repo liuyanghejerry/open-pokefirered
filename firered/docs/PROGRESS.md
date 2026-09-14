@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M433：双打原作消息框）**：
-362 个里程碑小节、433 轮迭代；本机测试 693 全绿（app 538 + data 155），
+**当前状态（M434：双打行动菜单窗口）**：
+363 个里程碑小节、434 轮迭代；本机测试 694 全绿（app 539 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7654,3 +7654,22 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
       九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
 - [x] 证据 `docs/regression-m433/`。
 - [] 下一刀：双打菜单（行动/招式窗口按双打布局），做完即可退掉整套占位文字。
+
+## 里程碑（第四百三十四轮：双打界面·第七刀——行动菜单窗口）
+
+双打的行动菜单从黑底占位文字换成原作的 **B_WIN_ACTION_MENU 窗口**：复用单打的
+`draw_battle_menu_window` + `MENU_INK`/`MENU_INK_SHADOW` + `draw_menu_cursor`，
+坐标同款（列 x 136/192、墨色行 y 122、▶ x 129）。位置同源的依据：ROM 里
+单打/双打共用一张 `sStandardBattleWindowTemplates[B_WIN_ACTION_MENU]`
+（battle_bg.c:161，bg0 tilemapLeft 17 / tilemapTop 35 / 12×4），屏幕矩形就是
+单打标定的 (120,112,120,48)。本引擎行动集只有 FIGHT/SWITCH 两项（ROM 四项，
+换人走 POKéMON 子菜单），只用第一行两个槽位——模型差异，记在档里。
+
+- [x] 694 测试全绿（app 539 + data 155；更新 `message_box_uses_the_rom_frame`：
+      菜单会压住消息框右端，改先收相位到 `Resolve`；新增
+      `action_menu_window_covers_the_message_boxes_right_end`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m434/`（含已知余量：窗口在四框入场期间就已出现，
+      等双打"要怎么做？"提示消息落地时一起对齐）。
+- [] 下一刀：双打招式列表（把单打 MoveSelect 段抽成共用函数），再做换人/目标选择，
+      然后退掉整套占位文字。
