@@ -323,8 +323,10 @@ fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
         crate::battle::draw_text_shadow_ls(
             fb,
             8,
-            128,
-            &format!("Met in {} at Lv {}.", text.met_place, text.met_level),
+            129,
+            // The ROM's line carries no full stop and sits a pixel lower
+            // (its ink rows 131..140, measured, docs/regression-m453).
+            &format!("Met in {} at Lv {}", text.met_place, text.met_level),
             INK,
             SHADOW,
             0,
