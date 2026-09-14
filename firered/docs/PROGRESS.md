@@ -3,16 +3,17 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M507：邮件读信屏进 visual oracle）**：
-442 个里程碑小节、507 轮迭代；本机测试 782 全绿（app 604 + data 178），
+**当前状态（M508：EASY CHAT 的选词/写信屏）**：
+443 个里程碑小节、508 轮迭代；本机测试 790 全绿（app 610 + data 180），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十七**场景
 （十六场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M507）把 M506 的读信屏注册成 oracle 的常驻场景（第 17 个）：ROM 侧在
-一次性 setup 里给袋子塞一封邮件（`visual.lua` 新增 `bag_item`，SaveBlock1 + 0x310）
-存成 `mail.ss1`，场景就是 START → BAG → A → A 走到读信屏；Rust 侧同路（`give_item`
-+ 同一套光标走法）。**mail_read 0px**，其余十五场景 0px、`summary_flip` 26px 照旧，
-校准 3/3。顺带修掉一处：空队伍时本端口拒绝读信（原作的 `FieldUseFunc_Mail` 不看队伍）。
+最近一轮（M508）把邮件缺的那一环补上：**EASY CHAT 的写信屏**（`DoEasyChatScreen
+(EASY_CHAT_TYPE_MAIL, …)`，src/easy_chat_2.c:108）——2x5 九格字段（空字段画
+`CHAR_UNDERSCORE` 红绿下划线）、BG1 橙框、页脚 DEL. ALL / CANCEL / OK、BG2 的
+分组列表与词列表（各 4 行两列 + 红框光标）、三个 YES/NO（确认的 YES 走
+`HasECMessageChanged`）。词表 22 组 1770 词从 `src/data/easy_chat/` 抽成
+`assets/easy_chat/words.json`。**邮件从此能带文面**：写完直接读信屏印出来。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -9529,3 +9530,42 @@ M506 的读信屏当时是"与真机帧手比 0px"，没有进回归。这轮把
       缺口（写信屏、TAKE 的 PC 邮件格、图标两帧动画、联网规则）照旧。
 - [] 下一刀：EASY CHAT 写信屏（邮件另一头，做完就能给 READ 支也开场景），或
       TAKE 的 PC 邮件格 / MAILBOX 屏。
+
+## 里程碑（第五百零八轮：EASY CHAT 的选词/写信屏）
+
+M506 起就记着的缺口——"新邮件文面为空、带文面的邮件只能靠存档注入"——这轮补上：
+照 `src/easy_chat.c` / `_2.c` / `_3.c` 做出**邮件写入这条 EASY CHAT 路径**。
+
+- **入口**：队伍页 GIVE 的 `CB2_WriteMailToGiveMon`（src/party_menu.c:3539）与背包
+  GIVE 的 `CB2_WriteMailToGiveMonFromBag`（:5518）都走 `DoEasyChatScreen(EASY_CHAT_
+  TYPE_MAIL, mail.words, cb)`；端口两条都接上，完成时按 `gSpecialVar_Result`
+  （= `HasECMessageChanged`，文面没改就算没写）决定写入 `Mon::mail` 还是把信退回袋子
+  （`TakeMailFromMon` + `AddBagItem`），页面回背包页 / 队伍页。
+- **屏**：MAIL 模板 2 列 × 5 行（第十格按 `GetEasyChatScreenFrameId() == 2` 跳过），
+  底图 BG3（`window.png`+`window.bin`）、字段窗 (24, 0) 192x80 填白、
+  框 BG1 橙（frameId 2 支：每条竖边 tile 5/0/7）、页脚 (32, 88) 192x16 的
+  "DEL. ALL / CANCEL / OK"（`{CLEAR_TO 0x57}`/`0xA4`）、说明框 (32, 120) 176x32、
+  BG2 列表（分组名 `x * 84 + 10`、词 `(x * 13 + 3) * 8`，4 行两列，进菜单时
+  `HideBg(0)` 收起说明框）、YES/NO (176, 72) 40x32；空字段 = 7 个
+  `CHAR_UNDERSCORE`（0x09，非 ASCII 表内，按码点画）在 `TEXT_COLOR_RED`（调色板 4）里。
+- **词表**：`sEasyChatGroups` 22 组、1770 词（含 POKéMON/POKéMON2/MOVE 1/MOVE 2
+  的 species/move 值表，抽取时经 `gSpeciesNames`/`gMoveNames` 解析；TRAINER 25/26、
+  EVENTS 19/28、TRENDY SAYING 0 照 `numEnabledWords`），POKéMON 组按"见过的"
+  过滤（`EasyChat_GetNumWordsInGroup`）。
+- **键盘流程**照 `HandleJoypad_SelectField/SelectFooter/SelectGroup/SelectWord`：
+  字段 A 开分组、B 问取消、START 问确认、方向键走网格并越行落页脚；页脚三列
+  A = DEL. ALL / CANCEL / OK；词列表 A = `PlaceSelectedWord`（放词回字段屏）。
+
+- [x] **790 测试全绿**（app 610 + data 180；新增 `easy_chat` 模块 4 条、
+      `firered-data/easy_chat` 2 条、`game::mail_write_screen_writes_the_message` /
+      `mail_write_screen_can_be_backed_out_of`）。
+- [x] 内容回归 13/13；截图证据 `docs/regression-m508/`（4 张，末张是写完后的读信屏）。
+- [ ] 未做：**A-Z 键盘模式**（`isAlphaMode` / `PrintEasyChatKeyboardText`，端口里
+      模式行是空动作）；模式窗与 START/SELECT 翻页键、上下滚动箭头精灵没画（端口用
+      GRP/DEL/BACK 三个短标签代替，红框光标是 1px 方框而非 `rectangle_cursor.png`
+      的分帧盒）；框的展开动画与 BG2 逐行滚动动画未做；其余 EASY CHAT 类型
+      （PROFILE / 三种战斗台词 / BARD / 问卷 / 趋势语）与 `ShowEasyChatScreen`
+      的 PC 侧入口；读信屏的旧缺口（TAKE 的 PC 邮件格、图标两帧动画）照旧。
+- [] 下一刀：A-Z 键盘模式与模式窗/翻页键精灵，或 TAKE 的 PC 邮件格 / MAILBOX 屏，
+      或给写信屏补 ROM 侧 oracle 场景（要先把 ROM 侧 fixture 扩成"袋里有邮件 +
+      队伍里有持有者"）。
