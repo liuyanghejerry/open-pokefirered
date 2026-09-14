@@ -196,6 +196,10 @@ pub struct DoubleBattle {
     /// Menu cursor: move-list position, target slot, etc.
     pub cursor: usize,
     pub target_cursor: usize,
+    /// Frames since the target selection opened: the ROM blinks the chosen
+    /// battler's sprite every 8 frames (SpriteCB_BlinkVisible,
+    /// battle_main.c:2026).
+    pub target_t: u32,
     pub picking_target: bool,
     pub pending_move: Option<String>,
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
@@ -267,6 +271,7 @@ impl DoubleBattle {
             enemy_max_level: enemy_party.iter().map(|m| m.level).max().unwrap_or(0),
             cursor: 0,
             target_cursor: 0,
+            target_t: 0,
             picking_target: false,
             pending_move: None,
             action_list: true,
@@ -2297,6 +2302,11 @@ impl DoubleBattle {
     /// is Done and the game layer should close it out.
     pub fn update_ui(&mut self, dex: &Pokedex, chart: &TypeChart, input: &InputState) -> bool {
         self.box_entry_t = self.box_entry_t.saturating_add(1);
+        // The target cursor's blink runs while it is up (SpriteCB_BlinkVisible
+        // toggles the sprite every 8 frames).
+        if self.picking_target {
+            self.target_t = self.target_t.saturating_add(1);
+        }
         let a = input.is_just_pressed(GbButton::A);
         let b = input.is_just_pressed(GbButton::B);
         match self.phase {
@@ -2315,12 +2325,16 @@ impl DoubleBattle {
             DPhase::Choose { slot } => {
                 let moves = self.player[slot].mon.moves.clone();
                 if self.picking_target {
-                    let flip = input.is_just_pressed(GbButton::Left)
-                        || input.is_just_pressed(GbButton::Right)
-                        || input.is_just_pressed(GbButton::Up)
-                        || input.is_just_pressed(GbButton::Down);
-                    if flip {
-                        self.target_cursor ^= 1;
+                    // The D-pad walks the target cycle (HandleInputChooseTarget,
+                    // battle_controller_player.c:319: up/left backwards,
+                    // down/right forwards). This engine's cycle covers the two
+                    // foe slots and skips a fainted one.
+                    let back = input.is_just_pressed(GbButton::Up)
+                        || input.is_just_pressed(GbButton::Left);
+                    let fwd = input.is_just_pressed(GbButton::Down)
+                        || input.is_just_pressed(GbButton::Right);
+                    if (back || fwd) && self.enemy[1 - self.target_cursor].alive() {
+                        self.target_cursor = 1 - self.target_cursor;
                     }
                     if a {
                         let name = self.pending_move.clone().unwrap_or_default();
@@ -2396,21 +2410,15 @@ impl DoubleBattle {
                 if a {
                     if let Some((name, pp)) = moves.get(self.cursor) {
                         if *pp > 0 {
-                            let no_target = matches!(
-                                name.as_str(),
-                                "EARTHQUAKE" | "MAGNITUDE" | "HELPING_HAND"
-                            ) || dex
-                                .move_(name)
-                                .map(|m| m.target_user)
-                                .unwrap_or(false);
-                            if no_target {
+                            if self.needs_target(dex, slot, name) {
+                                self.pending_move = Some(name.clone());
+                                self.target_cursor = self.default_target();
+                                self.target_t = 0;
+                                self.picking_target = true;
+                            } else {
                                 self.cursor = 0;
                                 self.action_list = true;
                                 self.choose_action(dex, chart, slot, name, 0);
-                            } else {
-                                self.pending_move = Some(name.clone());
-                                self.target_cursor = 0;
-                                self.picking_target = true;
                             }
                         }
                     }
@@ -2442,6 +2450,46 @@ impl DoubleBattle {
     /// message box's place.
     pub fn entry_done(&self) -> bool {
         self.box_entry_t >= BOX_ENTRY_FRAMES
+    }
+
+    /// Whether picking this move needs the target cursor
+    /// (HandleInputChooseMove, battle_controller_player.c:470): moves that
+    /// choose their own targets — MOVE_TARGET_RANDOM / BOTH / DEPENDS /
+    /// FOES_AND_ALLY / OPPONENTS_FIELD / USER — skip it, and so does a board
+    /// with at most one other live battler (the game auto-targets there).
+    /// The engine's move table carries the same MOVE_TARGET_* bit values.
+    fn needs_target(&self, dex: &Pokedex, slot: usize, name: &str) -> bool {
+        const SELF_PICKED: u8 = 1 | 4 | 8 | 16 | 32 | 64;
+        let Some(d) = dex.move_(name) else {
+            return false;
+        };
+        if d.target & SELF_PICKED != 0 {
+            return false;
+        }
+        // CountAliveMonsInBattle(BATTLE_ALIVE_EXCEPT_ACTIVE): the acting
+        // slot's ally plus both foes.
+        let alive = (0..2).filter(|&s| s != slot && self.player[s].alive()).count()
+            + (0..2).filter(|&s| self.enemy[s].alive()).count();
+        alive > 1
+    }
+
+    /// The cursor the ROM opens target selection with: the foe on the left
+    /// unless it is absent (fainted), else the right one
+    /// (HandleInputChooseMove, battle_controller_player.c:493).
+    fn default_target(&self) -> usize {
+        if self.enemy[0].alive() {
+            0
+        } else {
+            1
+        }
+    }
+
+    /// The ROM blinks the chosen battler's sprite: `SpriteCB_ShowAsMoveTarget`
+    /// sets an 8-frame timer and `SpriteCB_BlinkVisible` toggles the sprite's
+    /// visibility every time it runs out — visible for the first 8 frames,
+    /// dark for the next 8, and so on.
+    pub fn target_blink_off(&self, foe: usize) -> bool {
+        self.picking_target && self.target_cursor == foe && (self.target_t / 8) % 2 == 1
     }
 
     /// What the message box carries this frame:
@@ -2498,6 +2546,11 @@ impl DoubleBattle {
             }
         }
         for (i, b) in self.enemy.iter().enumerate() {
+            // The target cursor blinks the chosen battler off (the ROM hides
+            // the sprite every other 8 frames while a target is picked).
+            if self.target_blink_off(i) {
+                continue;
+            }
             let right = i == 1;
             let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(
                 &b.mon.species,
@@ -2633,19 +2686,10 @@ impl DoubleBattle {
         let y = 136;
         match self.phase {
             DPhase::Choose { slot } if self.entry_done() => {
-                if self.picking_target {
-                    for (i, b) in self.enemy.iter().enumerate() {
-                        let mark = if self.target_cursor == i { ">" } else { " " };
-                        line(
-                            fb,
-                            8,
-                            y - 32 + i as i32 * 16,
-                            &format!("{mark}{}", b.mon.species),
-                            ink,
-                        );
-                    }
-                    line(fb, 8, y, "Target? A=confirm B=back", dim);
-                } else if self.bench_picking {
+                // Target picking draws no window: its cursor is the chosen
+                // battler's blinking sprite (draw_field), and the box keeps
+                // the action prompt up.
+                if self.bench_picking {
                     let bench: Vec<usize> = (2..self.player_party.len())
                         .filter(|&i| self.player_party[i].hp > 0)
                         .collect();
@@ -3216,6 +3260,96 @@ mod tests325 {
         assert_ne!(b.box_text().unwrap(), first, "the page moved on");
     }
 
+    /// M437: target picking is the ROM's blink cursor — the chosen foe's
+    /// sprite disappears every other 8 frames (SpriteCB_ShowAsMoveTarget /
+    /// SpriteCB_BlinkVisible, battle_main.c:2020) while the box keeps the
+    /// action prompt up; no window opens. The D-pad walks the two foes and
+    /// the cursor opens on the left one (HandleInputChooseMove).
+    #[test]
+    fn target_picking_blinks_the_chosen_foe() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        for _ in 0..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let tap = |b: &mut DoubleBattle, btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update_ui(&d, &c, &i);
+        };
+        // FIGHT (A) then SCRATCH (A): a plain target-0 move opens the cursor.
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::A);
+        assert!(b.picking_target, "SCRATCH needs a target");
+        assert_eq!(b.target_cursor, 0, "the cursor opens on the left foe");
+        assert_eq!(b.box_text().unwrap(), "What will\nCHARMANDER do?");
+        tap(&mut b, GbButton::Right);
+        assert_eq!(b.target_cursor, 1, "down/right walks on");
+        tap(&mut b, GbButton::Up);
+        assert_eq!(b.target_cursor, 0, "up/left walks back");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        let lit = fb.data.clone();
+        // The ROM's 8-frame toggle, starting visible: the sprite blinks off
+        // for frames 8..15, 24..31, ... and is lit for the rest.
+        while b.target_t % 16 != 8 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        b.draw(&mut fb);
+        let off = lit.iter().zip(&fb.data).filter(|(x, y)| x != y).count();
+        assert!(off > 300, "the chosen foe's sprite blinks off ({off} px)");
+        while b.target_t % 16 != 0 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        b.draw(&mut fb);
+        let back = lit.iter().zip(&fb.data).filter(|(x, y)| x != y).count();
+        assert!(back < 60, "the sprite is back ({back} px differ)");
+    }
+
+    /// M437: the ROM's rules for when the cursor is needed
+    /// (HandleInputChooseMove, battle_controller_player.c:470) — moves that
+    /// pick their own targets skip it, and so does a board with a single
+    /// other live battler, which auto-targets.
+    #[test]
+    fn target_picking_follows_the_roms_rules() {
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        for _ in 0..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(b.needs_target(&d, 0, "SCRATCH"), "target-0 moves pick");
+        assert!(
+            b.needs_target(&d, 0, "SLEEP_POWDER"),
+            "a plain status move picks"
+        );
+        assert!(!b.needs_target(&d, 0, "GROWL"), "BOTH (8) never picks");
+        assert!(!b.needs_target(&d, 0, "SWIFT"), "BOTH (8) never picks");
+        assert!(
+            !b.needs_target(&d, 0, "EXPLOSION"),
+            "FOES_AND_ALLY (32) never picks"
+        );
+        assert!(!b.needs_target(&d, 0, "HELPING_HAND"), "USER (16) never picks");
+        assert!(
+            !b.needs_target(&d, 0, "COUNTER"),
+            "DEPENDS (1) never picks"
+        );
+        // A fainted ally still leaves two foes to choose between ...
+        b.player[1].mon.hp = 0;
+        assert!(b.needs_target(&d, 0, "SCRATCH"));
+        // ... and with one other live battler the game auto-targets.
+        b.enemy[0].mon.hp = 0;
+        assert!(!b.needs_target(&d, 0, "SCRATCH"));
+        // The cursor opens on the left foe, or the right one when it is out.
+        assert_eq!(b.default_target(), 1);
+        b.enemy[0].mon.hp = 10;
+        assert_eq!(b.default_target(), 0);
+    }
+
     /// Capture the doubles screen's menu states as PNGs — inspection aid for
     /// a screen the visual oracle has no scenario for yet. Run with:
     ///   cargo test -p firered-app -- --ignored capture_doubles_screens
@@ -3251,6 +3385,16 @@ mod tests325 {
         a.press(GbButton::A);
         b.update_ui(&d, &c, &a);
         shot(&b, "moves_slot1");
+        // TACKLE needs a target: the foe's sprite blinks — lit, then dark.
+        let mut a2 = InputState::new();
+        a2.begin_frame();
+        a2.press(GbButton::A);
+        b.update_ui(&d, &c, &a2);
+        shot(&b, "target_lit");
+        while b.target_t % 16 != 8 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        shot(&b, "target_dark");
         b.choose_action(&d, &c, 1, "TACKLE", 0);
         shot(&b, "resolve");
     }

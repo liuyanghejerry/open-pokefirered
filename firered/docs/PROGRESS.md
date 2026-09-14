@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M436：双打消息框·提示与分页）**：
-365 个里程碑小节、436 轮迭代；本机测试 696 全绿（app 541 + data 155），
+**当前状态（M437：双打目标选择）**：
+366 个里程碑小节、437 轮迭代；本机测试 698 全绿（app 543 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7710,3 +7710,26 @@ battle_moves 场景仍是 4px，无像素回归。双打按 FIGHT 之后直接�
       `#[ignore]` 的 `capture_doubles_screens` 生成——双打还没有 oracle 场景）。
 - [] 下一刀：双打换人列表 + 目标选择窗口（把最后两块黑底占位文字换掉），再给双打
       补第 10 个 oracle 场景（需要 ROM 侧双打 savestate，路由 14 twins 最近）。
+
+## 里程碑（第四百三十七轮：双打界面·第十刀——目标选择）
+
+双打选招后的目标选择从黑底文字换成原作的形态：**被选中的精灵闪烁**
+（`SpriteCB_ShowAsMoveTarget`/`SpriteCB_BlinkVisible`，可见 8 帧、隐藏 8 帧，
+battle_main.c:2020），`draw_field` 对闪烁中的那只跳过 blit。选择规则改成
+`MoveData.target` 位掩码驱动（HandleInputChooseMove，battle_controller_player.c:470）：
+RANDOM/BOTH/DEPENDS/FOES_AND_ALLY/OPPONENTS_FIELD/USER 不问目标，且除行动者外只剩
+一个活着的对手时自动锁定——写死的 EARTHQUAKE/MAGNITUDE/HELPING_HAND 名单退场
+（SURF/SWIFT/EXPLOSION 等随之正确）。默认光标指向左对手（左对手倒下则右），
+D-pad 上/左、下/右在对手间走。顺带查清：进目标态**不改 BG0 滚动**，所以目标选择页
+与招式列表页是同一屏（截图可核对）。
+
+- [x] 698 测试全绿（app 543 + data 155，另 3 ignored；新增
+      `target_picking_blinks_the_chosen_foe`、`target_picking_follows_the_roms_rules`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m437/`（`screens/` 七张，含 `target_lit`/`target_dark`）。
+- [ ] 已知未做：目标选择的 healthbox 弹跳（BOUNCE_HEALTHBOX delta 15）与招式预览染色
+      （`PreviewDeterminativeMoveTargets` 把会打到的精灵调色板向白淡入）——都需要
+      双打 ROM 帧/调色板机制，记档待做。
+- [] 下一刀：双打换人（bench）——原作走战斗中的宝可梦列表屏（party_menu.c 美术 +
+  图标 + 血条），单打同样缺，属独立大件（含素材抽取），单独一轮；之后给双打补
+  第 10 个 oracle 场景（ROM 侧双打 savestate，路由 14 twins 最近）。
