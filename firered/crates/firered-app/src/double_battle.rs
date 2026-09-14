@@ -2592,11 +2592,28 @@ impl DoubleBattle {
                     }
                     line(fb, 8, y, "Send which POKéMON?", dim);
                 } else if self.action_list {
+                    // The ROM's action-menu window (B_WIN_ACTION_MENU), the
+                    // same 2x2 window a single battle opens over the message
+                    // box; this engine's two actions sit at the frame's
+                    // columns (x 136/192) and rows (y 122/138) with the cursor
+                    // at x 129.
+                    crate::battle::draw_battle_menu_window(fb);
+                    let menu_ink = crate::battle::MENU_INK;
+                    let menu_shadow = crate::battle::MENU_INK_SHADOW;
                     for (i, label) in ["FIGHT", "SWITCH"].iter().enumerate() {
-                        let mark = if self.cursor == i { ">" } else { " " };
-                        line(fb, 8, y - 16 + i as i32 * 16, &format!("{mark}{label}"), ink);
+                        let col = (i % 2) as i32;
+                        let row = (i / 2) as i32;
+                        crate::battle::draw_text_shadow_ls(
+                            fb,
+                            136 + col * 56,
+                            122 + row * 16,
+                            label,
+                            menu_ink,
+                            menu_shadow,
+                            0,
+                        );
                     }
-                    line(fb, 8, y, &format!("Slot {} — FIGHT or SWITCH?", slot + 1), dim);
+                    crate::battle::draw_menu_cursor(fb, 129, 124 + (self.cursor as i32 / 2) * 16);
                 } else {
                     for (i, (name, pp)) in self.player[slot].mon.moves.iter().enumerate() {
                         let mark = if self.cursor == i { ">" } else { " " };
@@ -2917,6 +2934,10 @@ mod tests325 {
         for _ in 0..45 {
             b.update_ui(&dex(), &chart(), &InputState::new());
         }
+        // The action menu (M434) opens over the box's right end; settle the
+        // phase so the box's own art is what the frame shows — the single
+        // battle's chrome test settles it the same way.
+        b.phase = DPhase::Resolve;
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
@@ -2934,6 +2955,64 @@ mod tests325 {
         let gold = firered_data::battle_bg::textbox_color(14);
         let header = (0..SCREEN_W as usize).filter(|x| px(*x, 115) == gold).count();
         assert!(header > 100, "the box's gold border row ({header} px)");
+    }
+
+    /// M434: the doubles screen's action menu is the ROM's own window
+    /// (B_WIN_ACTION_MENU) — the same 120x48 frame a single battle opens over
+    /// the message box's right end. This engine's two actions sit on the
+    /// window's first row at the ROM's columns (x 136 and 192, ink y 122) with
+    /// the ▶ at the window's cursor column (x 129, first row y 124), and the
+    /// window hides the message box's right end underneath.
+    #[test]
+    fn action_menu_window_covers_the_message_boxes_right_end() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut b = session();
+        for _ in 0..45 {
+            b.update_ui(&dex(), &chart(), &InputState::new());
+        }
+        assert!(b.action_list, "the battle stalls at the action menu");
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        let px = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // The window's left edge is the frame's dark outline and its field is
+        // white (MENU_RECT is (120,112,120,48)); over the box's right end, so
+        // no gold border of the message box survives at y 115 there.
+        assert_eq!(px(120, 130), [41, 49, 49], "the window's dark left outline");
+        assert_eq!(px(215, 132), [255, 255, 255], "the window's white field");
+        let gold = firered_data::battle_bg::textbox_color(14);
+        let covered = (120..SCREEN_W as usize)
+            .filter(|x| px(*x, 115) == gold)
+            .count();
+        assert_eq!(covered, 0, "no message-box border shows under the window");
+        // The ▶ on the first row, in the window frame's dark colour: its tip
+        // row is the triangle's first 2-px run.
+        assert_eq!(px(129, 124), [41, 49, 49], "the ▶'s tip on the first row");
+        assert_eq!(px(130, 124), [41, 49, 49], "the ▶'s top run is 2 px");
+        // FIGHT and SWITCH print in the window's ink on the ROM's slots: the
+        // first column's ink at (136, 122) and the second's at (192, 122).
+        let ink = [74, 74, 74];
+        let label_px = |x0: usize, w: usize| {
+            (122..138)
+                .flat_map(|y| (x0..x0 + w).map(move |x| (x, y)))
+                .filter(|(x, y)| px(*x, *y) == ink)
+                .count()
+        };
+        assert!(
+            label_px(136, 48) > 20,
+            "FIGHT's glyphs ({} px)",
+            label_px(136, 48)
+        );
+        assert!(
+            label_px(192, 40) > 20,
+            "SWITCH's glyphs ({} px)",
+            label_px(192, 40)
+        );
     }
 
     /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115
