@@ -17,6 +17,7 @@ the way the original does:
 Usage: python3 scripts/gen_items_json.py [path/to/pokefirered]
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -57,9 +58,46 @@ def rom_name(english: str) -> str:
     )
 
 
+# The effect fields the runtime classifies items by (the same tables
+# convert.py::extract_items used): healing amounts from ItemBattleEffects,
+# ball multipliers from sBallCatchBonuses (x10) and the status each medicine
+# cures. Deriving them here keeps regeneration self-sufficient — carrying
+# them forward by name lost them whenever the table's spelling changed.
+HEAL_AMOUNT = {
+    "ITEM_POTION": 20,
+    "ITEM_SUPER_POTION": 50,
+    "ITEM_HYPER_POTION": 200,
+    "ITEM_FULL_RESTORE": 999,
+}
+BALL_BONUS = {
+    "ITEM_POKE_BALL": 10,
+    "ITEM_GREAT_BALL": 15,
+    "ITEM_ULTRA_BALL": 20,
+    "ITEM_SAFARI_BALL": 15,
+}
+STATUS_CURE = {
+    "ITEM_ANTIDOTE": "POISON",
+    "ITEM_PARALYZE_HEAL": "PARALYSIS",
+    "ITEM_AWAKENING": "SLEEP",
+    "ITEM_BURN_HEAL": "BURN",
+    "ITEM_ICE_HEAL": "FREEZE",
+}
+
+
+def move_names(decomp_root: Path) -> dict[str, str]:
+    """Stripped MOVE_* name -> the real one (`battle_moves.h`), so the items'
+    `moveId` spellings ("FOCUSPUNCH") meet the runtime's ("FOCUS_PUNCH")."""
+    src = (decomp_root / "src/data/battle_moves.h").read_text()
+    out: dict[str, str] = {}
+    for mv in re.findall(r"MOVE_(\w+)", src):
+        out.setdefault(mv.replace("_", ""), mv)
+    return out
+
+
 def main() -> None:
     decomp_root = Path(sys.argv[1]) if len(sys.argv) > 1 else DECOMP_DEFAULT
     decomp = json.loads((decomp_root / "src/data/items.json").read_text())["items"]
+    moves = move_names(decomp_root)
     ours = json.loads((REPO / "assets/items.json").read_text())
     if isinstance(ours, dict):
         ours = ours["items"]
@@ -68,8 +106,16 @@ def main() -> None:
     out = []
     unmatched = []
     for item in decomp:
-        name = rom_name(item["english"])
-        old = prev.get(name)
+        # The runtime's own item names come from the decomp's ITEM_* constants
+        # (the map/item-ball/mart extractions all spell them that way), so the
+        # table is keyed by the constant too; the ROM's own display string
+        # ("PARLYZ HEAL", "OAK'S PARCEL", "{POKEBLOCK} CASE") rides along in
+        # `display` for the screens (docs/regression-m484). Twenty items have
+        # the two spellings differ — keying by the display name left every
+        # lookup on them (price, heal, description, icon) empty.
+        legacy = rom_name(item["english"])
+        name = item["itemId"].removeprefix("ITEM_")
+        old = prev.get(legacy) or prev.get(name)
         if old is None:
             unmatched.append(name)
         raw_type = item["type"]
@@ -80,6 +126,7 @@ def main() -> None:
             type_name = TYPE_NAMES.get(raw_type, str(raw_type))
         entry = {
             "name": name,
+            "display": item["english"],
             "price": item["price"],
             "battle_usage": item["battleUsage"],
             "item_type": type_name,
@@ -94,10 +141,21 @@ def main() -> None:
             # convention as summary/move_text.json).
             "description": (item.get("description_english") or "").replace("\\n", "\n"),
         }
-        # Carry the repo's derived effect fields forward unchanged.
+        # The derived effect fields: re-derive from the decomp's own tables,
+        # then fall back to whatever the previous file carried.
+        if item["itemId"] in HEAL_AMOUNT:
+            entry["heal"] = HEAL_AMOUNT[item["itemId"]]
+        if item["itemId"] in STATUS_CURE:
+            entry["cures"] = STATUS_CURE[item["itemId"]]
+        if item["itemId"] in BALL_BONUS:
+            entry["ball_bonus"] = BALL_BONUS[item["itemId"]]
+        move_id = item.get("moveId")
+        if move_id:
+            raw = move_id.replace(" ", "_").upper()
+            entry["teach"] = moves.get(raw.replace("_", ""), raw)
         for key in ("heal", "cures", "teach", "ball_bonus"):
             if old is not None and old.get(key) is not None:
-                entry[key] = old[key]
+                entry.setdefault(key, old[key])
         out.append(entry)
 
     (REPO / "assets/items.json").write_text(

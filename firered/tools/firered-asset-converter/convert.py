@@ -2015,6 +2015,40 @@ def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
         (dest / f"{name}_back_pic.bin").write_bytes(bytes(out))
 
 
+def extract_learn_move(ref: Path, out_root: Path) -> None:
+    """The move-relearner / learn-move screen -> assets/learn_move/.
+
+      bg_tiles.bin   the 16x2-tile 4bpp sheet (learn_move.png, row-major nibbles)
+      bg_pal.bin     its palette as RGBA (the same 16 colours `gMoveRelearner_Pal`
+                     loads at BG_PLT_ID(0))
+      bg_map.bin     the screen's 32x32 u16 tilemap (learn_move.bin, verbatim)
+
+    The screen is a BG tilemap screen like the summary's: the tilemap carries the
+    panels' plates and the code prints the move list, the info values and the
+    message over it (src/learn_move.c).
+    """
+    src = ref / "graphics" / "interface"
+    dest = out_root / "learn_move"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src / "learn_move.png")
+    if img.mode != "P":
+        raise ValueError("learn_move.png: expected indexed PNG")
+    pal = img.getpalette() or []
+    (dest / "bg_pal.bin").write_bytes(
+        bytes(c for i in range(len(pal) // 3) for c in (*pal[i * 3 : i * 3 + 3], 255))
+    )
+    pixels = img.load()
+    tiles = bytearray()
+    for ty in range(img.height // TILE):
+        for tx in range(img.width // TILE):
+            for y in range(TILE):
+                for x in range(TILE):
+                    tiles.append(pixels[tx * TILE + x, ty * TILE + y] & 0xF)
+    (dest / "bg_tiles.bin").write_bytes(bytes(tiles))
+    shutil.copyfile(src / "learn_move.bin", dest / "bg_map.bin")
+
+
 def extract_party_menu(ref: Path, out_root: Path) -> None:
     """The party screen (graphics/party_menu) -> assets/party_menu/.
 
@@ -3001,6 +3035,7 @@ def main() -> None:
     extract_battle_balls(args.ref, args.out)
     extract_summary(args.ref, args.out)
     extract_party_menu(args.ref, args.out)
+    extract_learn_move(args.ref, args.out)
     extract_hatch(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)

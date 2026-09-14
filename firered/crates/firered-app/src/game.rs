@@ -1820,11 +1820,17 @@ impl ShopMenu {
         } else {
             self.stock.len() + self.mons.len()
         };
+        // Moving the cursor reprints the window's line: the ROM's own flow
+        // clears the greeting/prompt and prints the highlighted item's
+        // description instead (`BuyMenuPrintItemDescriptionAndShowItemIcon`
+        // runs on every cursor move, docs/regression-m484).
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
+            self.message.clear();
         }
         if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < total {
             self.cursor += 1;
+            self.message.clear();
         }
         if input.is_just_pressed(GbButton::B) {
             return false;
@@ -1862,7 +1868,8 @@ impl ShopMenu {
                         game.money -= price;
                     }
                     game.bag.add(&name, 1);
-                    self.message = format!("Bought {}!", name);
+                    self.message =
+                        format!("Bought {}!", self.items.display_name(&name));
                 } else {
                     self.message = if self.coin {
                         "Not enough coins!".into()
@@ -1899,63 +1906,98 @@ impl ShopMenu {
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         let red = Rgba::rgb(0xC0, 0x30, 0x30);
-        crate::battle::draw_panel(fb, 4, 8, 208, 144, panel, border);
-        // 8 visible rows; scroll the window with the cursor.
-        let start = self.cursor.saturating_sub(7);
-        let sell_list = if self.sell {
+        // The ROM's buy menu (`sShopBuyMenuWindowTemplatesNormal` +
+        // src/shop.c): the item list is window 4 (17x12 tiles at (11,1) =
+        // (88,8) 136x96, seven 14-px rows), the money box window 0 (8x3 at
+        // (1,1) = (8,8) 64x24) and the description window 5 (25x6 at (5,14) =
+        // (40,112) 200x48) whose text starts at the window's (0,3) — (40,115)
+        // on 15-px lines (`BuyMenuPrint(..., letterSpacing 2, lineSpacing 1)`)
+        // — with the highlighted item's own icon at `CreateItemMenuIcon`'s
+        // slot (8,124). Browsing messages ("How many?") take the row above.
+        let list = if self.sell {
             Self::sellable(bag, &self.items)
+                .into_iter()
+                .map(|(n, _)| (n.clone(), self.items.get(n).map(|d| d.price as u32 / 2).unwrap_or(0)))
+                .collect::<Vec<_>>()
         } else {
-            Vec::new()
-        };
-        let mut rows: Vec<(String, u32)> = Vec::new();
-        if self.sell {
-            for (n, _) in &sell_list {
-                let p = self.items.get(n).map(|d| (d.price as u32) / 2).unwrap_or(0);
-                rows.push((n.clone(), p));
-            }
-        } else {
-            for (i, n) in self.stock.iter().enumerate() {
-                let p = if self.coin {
-                    self.coin_prices[i]
-                } else {
-                    self.items.get(n).map(|d| d.price as u32).unwrap_or(0)
-                };
-                rows.push((n.clone(), p));
-            }
+            let mut rows: Vec<(String, u32)> = self
+                .stock
+                .iter()
+                .enumerate()
+                .map(|(i, n)| {
+                    let p = if self.coin {
+                        self.coin_prices[i]
+                    } else {
+                        self.items.get(n).map(|d| d.price as u32).unwrap_or(0)
+                    };
+                    (n.clone(), p)
+                })
+                .collect();
             for (n, p) in &self.mons {
                 rows.push((format!("{} (Lv9)", n), *p));
             }
-        }
-        for (j, (name, price)) in rows.iter().enumerate().skip(start).take(8) {
-            let y = 14 + (j - start) as i32 * 16;
-            if j == self.cursor {
-                crate::battle::draw_cursor(fb, 8, y);
-            }
-            crate::battle::draw_text(fb, 18, y, name, ink);
-            let mut price_str = format!("{}", price);
-            let pad = 12 - price_str.len() as i32;
-            if pad > 0 {
-                price_str = " ".repeat(pad as usize) + &price_str;
-            }
-            if self.coin {
-                crate::battle::draw_text(fb, 128, y, &format!("{}c", price_str), ink);
-            } else {
-                crate::battle::draw_text(fb, 128, y, &format!("¥{}", price_str), ink);
-            }
-        }
-        if self.sell {
-            crate::battle::draw_text(fb, 116, 8, "SELL", red);
-            crate::battle::draw_text(fb, 156, 8, "BUY", ink);
-        } else {
-            crate::battle::draw_text(fb, 116, 8, "BUY", red);
-            crate::battle::draw_text(fb, 156, 8, "SELL", ink);
-        }
+            rows
+        };
+        // Money box (window 0).
+        crate::battle::draw_panel(fb, 8, 8, 64, 24, panel, border);
         if self.coin {
-            crate::battle::draw_text(fb, 8, 140, &format!("COINS  {}", money), red);
+            crate::battle::draw_text(fb, 13, 14, &format!("{}c", money), ink);
         } else {
-            crate::battle::draw_text(fb, 8, 140, &format!("MONEY  ¥{}", money), red);
+            crate::battle::draw_text(fb, 13, 14, &format!("¥{}", money), ink);
         }
-        crate::battle::draw_text(fb, 8, 152, &self.message.to_uppercase(), ink);
+        // The BUY/SELL flag rides under the box (the ROM's tabs are BG art
+        // the engine has not extracted yet).
+        if self.sell {
+            crate::battle::draw_text(fb, 13, 40, "SELL", red);
+            crate::battle::draw_text(fb, 13, 52, "BUY", ink);
+        } else {
+            crate::battle::draw_text(fb, 13, 40, "BUY", red);
+            crate::battle::draw_text(fb, 13, 52, "SELL", ink);
+        }
+        // The list (window 4): seven rows, the ▶ at the window's x 1.
+        crate::battle::draw_panel(fb, 88, 8, 136, 96, panel, border);
+        const SHOP_ROWS: usize = 7;
+        let start = self.cursor.saturating_sub(SHOP_ROWS - 1);
+        for (j, (name, price)) in list.iter().enumerate().skip(start).take(SHOP_ROWS) {
+            let y = 12 + (j - start) as i32 * 14;
+            if j == self.cursor {
+                crate::battle::draw_cursor(fb, 89, y);
+            }
+            crate::battle::draw_text(fb, 96, y, &self.items.display_name(name), ink);
+            // The price prints in the small font at the window's x 0x69, the
+            // four digits right-aligned after the ¥ (`BuyMenuPrintPriceInList`).
+            let price_str = format!("¥{:>4}", price);
+            crate::battle::draw_text_small(fb, 193, y, &price_str, ink, ink);
+        }
+        // Description window (window 5) — or the flow's own message when it
+        // has something to say (`BuyMenuDisplayMessage`'s row).
+        crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
+        if !self.message.is_empty() {
+            crate::battle::draw_text(fb, 46, 120, &self.message.to_uppercase(), ink);
+            return;
+        }
+        let highlighted = list.get(self.cursor).map(|(n, _)| n.clone());
+        let desc = highlighted
+            .as_deref()
+            .and_then(|n| self.items.description(n))
+            .unwrap_or("Quit shopping.")
+            .to_string();
+        for (i, line) in desc.split('\n').take(3).enumerate() {
+            crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
+        }
+        if let Some(icon) = highlighted.as_deref().and_then(|n| self.items.icon(n)) {
+            for y in 0..24usize {
+                for x in 0..24usize {
+                    if let Some(px) = icon.pixel(x, y) {
+                        fb.set_pixel(
+                            (8 + x) as u32,
+                            (124 + y) as u32,
+                            Rgba::new(px[0], px[1], px[2], 255),
+                        );
+                    }
+                }
+            }
+        }
     }
 }
 
