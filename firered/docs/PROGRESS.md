@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M457：引擎自身流程补上 mon 的出身数据）**：
-392 个里程碑小节、457 轮迭代；本机测试 724 全绿（app 560 + data 164），
+**当前状态（M458：修好转解说器 call/return 丢标签名的 bug，差分电池转绿）**：
+393 个里程碑小节、458 轮迭代；本机测试 725 全绿（app 561 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
 （**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
@@ -8278,3 +8278,30 @@ M453–M456 把摘要页四个页面做完，但页面要显示的 `ot_name`/`me
 - [ ] 未做：蛋的遇见数据（METLOC_SPECIAL_EGG / 孵化地）；`met_place` 存的是区**显示名**
       而非区 id（显示等价，做区相关逻辑时要再补表）；摘要页翻页动画与选招/遗忘模式。
 - [] 下一刀：摘要页翻页动画（BG hofs 平移），或选招/遗忘模式（第 5 槽 + 交换/遗忘）。
+
+## 里程碑（第四百五十八轮：转解说器的 call/return bug——差分电池转绿）
+
+摘要页几轮之后，本轮把**长期没跑的差分电池**（open-pokered 那套 testing 手法）
+捡起来跑：`move_animation_differential.py --selftest` 一直在红（SWALLOW 帧数
+148 vs 参考 133、SFX 差 15 帧）；`item_animation_differential.py --selftest` 也红。
+
+- [x] **定位**：给 `move_anim.rs` 加临时逐帧 trace 跑 SWALLOW，看到第一次
+      `call SwallowEffect` 返回后 entry 又回到 SwallowEffect 的开头——整个特效被
+      **重跑了一遍**（多 5 个蓝球、多 15 帧），与差异完全吻合；
+- [x] **根因**：脚本内存是线性的，标签跑出自身结尾要"落到内存里下一个标签"，而
+      解释器用 `entry_name` 查下一个标签；`call` 只压 `(entry 切片, 返回 pc)`、
+      `return` 只恢复这两样，**`entry_name` 没同步** → SWALLOW 溢出后被查成了
+      `SwallowGood`（`SwallowEffect` 的下一个标签），于是又调了一次特效；
+- [x] **修法**：调用栈改存**标签名**（`Vec<(String, usize)>`），`return` 按名字查回
+      `entry` 并同步 `entry_name`；新增回归测试
+      `call_fallthrough_uses_the_callers_label`（构造"call 后跑出自身结尾"的脚本，
+      断言落到**调用者**的下一个标签）；
+- [x] 差分转绿：**LAYER1 cross-check PASS: 356 moves, frames + SFX identical**、
+      Layer-2 decomp 保真 PASS、Layer-3 SFX 白名单 PASS；
+- [x] **725 测试全绿**（app 561 + data 164）；十五场景全部 pass、校准 3/3、
+      内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m458/`。
+- [ ] 未做（下一轮）：`item_animation_differential.py --selftest` 仍红——`--ball-flow`
+      现在只写 1 帧（"遇敌→菜单→背包→投球"那条驱动在现在的启动流程下不再进战斗），
+      是**驱动过期**不是渲染回归，记档待修。
+- [] 下一刀：修 ball-flow 捕获驱动让 item 差分转绿；或回到摘要页的翻页动画/选招模式。
