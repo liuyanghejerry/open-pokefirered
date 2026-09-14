@@ -40,7 +40,8 @@ M502 做完浆果袋的 A 菜单后，背包页（bag_menu.c / item_menu.c）还
 
 ## 电池
 
-- `cargo test` **770 全绿**（app 594 + data 176）；新增
+- `cargo test` **770 全绿**（app 594 + data 176）；内容回归 13/13、playthrough m01–m05、
+  visual oracle 十六场景（十五 0px + `summary_flip` 26px）、校准 3/3；新增
   `game::bag_context_menu_tosses_and_registers`（开菜单 → TOSS 全流程 → REGISTER/DESELECT →
   CANCEL），另有六条既有用例改成"两次 A"（背包行 → USE），一条改到 POKé BALLS 口袋没有 USE 行
   的新行为上。
