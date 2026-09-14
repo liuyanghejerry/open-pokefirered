@@ -4471,7 +4471,7 @@ impl FireRedGame {
             .clone();
         // OnLoad tile edits at fresh-game state (no story flags yet):
         // Silph doors locked, poster stairwell hidden, VR barriers closed.
-        apply_map_onload(&mut map, &[]);
+        apply_map_onload(&mut map, &[], &firered_data::vars::VarStore::new());
         let events = MapEvents::parse(map.events_json()).map_err(|e| e.to_string())?;
         let player = SpriteSheet::player();
 
@@ -9345,8 +9345,8 @@ impl FireRedGame {
                 .iter()
                 .find(|s| s.0 == self.map.name() && s.1 == nx && s.2 == ny)
             {
-                if !self.story_flags.iter().any(|f| f == s.3) {
-                    self.story_flags.push(s.3.to_string());
+                if self.vars.get(s.3) != 100 {
+                    self.vars.set(s.3, 100);
                     for &(bx, by, _, open) in s.4 {
                         self.map.set_block(bx, by, open);
                     }
@@ -9802,20 +9802,27 @@ impl FireRedGame {
     /// Floor_Ledge passage — a one-way drop-through shortcut (top lip is
     /// MB_IMPASSABLE_NORTH in the reference; our passage is two-way).
     /// (map, switch x/y, story flag, barrier tiles (x, y, closed, opened)).
+    /// Victory Road's four floor buttons: the boulder landing on
+    /// MB_STRENGTH_BUTTON runs the tile's coord script
+    /// (`HandleBoulderActivateVictoryRoadSwitch`, src/field_control_avatar.c:
+    /// 1076-1094 — it fires the event regardless of the var gate). The var is
+    /// the decomp's own: `setvar VAR_MAP_SCENE_VICTORY_ROAD_1F, 100`, and the
+    /// floor's OnTransition rebuilds the rock barrier while it is not 100
+    /// (VictoryRoad_1F/scripts.inc:7, :21-31).
     const VR_SWITCHES: &[(&str, i32, i32, &str, &[(i32, i32, u16, u16)])] = &[
-        ("VictoryRoad_1F", 20, 16, "vr_switch_1f", &[
+        ("VictoryRoad_1F", 20, 16, "VAR_MAP_SCENE_VICTORY_ROAD_1F", &[
             (12, 14, 0x4707, 0x42D1),
             (12, 15, 0x4717, 0x42E1),
         ]),
-        ("VictoryRoad_2F", 2, 19, "vr_switch_2f_east", &[
+        ("VictoryRoad_2F", 2, 19, "VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER1", &[
             (13, 10, 0x4707, 0x42D1),
             (13, 11, 0x4717, 0x42E1),
         ]),
-        ("VictoryRoad_2F", 14, 19, "vr_switch_2f_west", &[
+        ("VictoryRoad_2F", 14, 19, "VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER2", &[
             (33, 16, 0x4707, 0x42D1),
             (33, 17, 0x4717, 0x42E1),
         ]),
-        ("VictoryRoad_3F", 7, 7, "vr_switch_3f", &[
+        ("VictoryRoad_3F", 7, 7, "VAR_MAP_SCENE_VICTORY_ROAD_3F", &[
             (12, 12, 0x4707, 0x42D1),
             (12, 13, 0x4717, 0x42E1),
         ]),
@@ -10543,12 +10550,15 @@ impl FireRedGame {
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
     /// Placement is not a "step", so arrival-tile warps don't fire from it.
     pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
+        // Where the player came from: a few OnTransition scripts branch on it
+        // (the Seafoam ride below is one).
+        let from_map = self.map.name().to_string();
         self.bike_riding = false;
         let mut map = self.registry.get(map_name).clone();
         // Seafoam current-stop first (CheckStoppedCurrent): a just-completed
         // drain pair swaps this load's layout to calm water.
         self.refresh_seafoam_currents();
-        apply_map_onload(&mut map, &self.story_flags);
+        apply_map_onload(&mut map, &self.story_flags, &self.vars);
         // Route20 OnTransition (ResetSeafoamBouldersForB3F/B4F): crossing
         // the sea route resets the boulder-drop chain while a current still
         // runs — lower-floor pairs hide again, upper ones respawn on their
@@ -10598,6 +10608,14 @@ impl FireRedGame {
         // src/event_data.c:49-56, called from src/overworld.c:762 and :797);
         // the save-block vars are untouched.
         self.vars.clear_temp();
+        // `SeafoamIslands_B3F_EventScript_EnterByFalling` washes the player into
+        // B4F and sets VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1; B4F's OnFrame
+        // rides the current out and clears it (`SeafoamIslands_B4F/scripts.inc:
+        // 68-82`). While it reads 1 the UpwardCurrent guards stand down — the
+        // ride is still running (they are armed on 0, see the coord gate).
+        if map_name == "SeafoamIslands_B4F" && from_map == "SeafoamIslands_B3F" {
+            self.vars.set("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F", 1);
+        }
         // Route16/18 gate houses: OnTransition arms the pedestrian check only
         // while the player still has no bicycle
         // (`call_if_set FLAG_GOT_BICYCLE, …_DisableNeedBikeTrigger` sets
@@ -20079,7 +20097,7 @@ mod tests {
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
         step(&mut g, GbButton::Right, STEP);
         assert!(
-            g.story_flags.iter().any(|f| f == "vr_switch_1f"),
+            g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_1F") == 100,
             "switch pressed"
         );
         assert!(
@@ -22623,6 +22641,46 @@ mod tests {
             g2.battle.is_some() || g2.pending_encounter.is_some(),
             "the tower rival is reachable from his row too"
         );
+    }
+
+    /// The Victory Road floor buttons keep their state in the decomp's own var
+    /// (`setvar VAR_MAP_SCENE_VICTORY_ROAD_1F, 100`, scripts.inc:28): the
+    /// floor's OnLoad rebuilds the rock barrier only while it is not 100
+    /// (`:7` `call_if_ne VAR_MAP_SCENE_VICTORY_ROAD_1F, 100, …SetRockBarrier`).
+    /// The boulder press itself is covered by
+    /// `victory_road_floor_switch_opens_barrier`.
+    #[test]
+    fn victory_road_barrier_reads_the_map_scene_var() {
+        // Fresh: var 0, barrier closed.
+        let mut g = game_on("VictoryRoad_1F", 18, 16);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_1F"), 0);
+        assert!(g.map.is_blocked(12, 14) && g.map.is_blocked(12, 15));
+        // Var 100 (the pressed value): the passage stays open on re-entry.
+        let mut g2 = game_on("VictoryRoad_1F", 18, 16);
+        g2.vars.set("VAR_MAP_SCENE_VICTORY_ROAD_1F", 100);
+        g2.enter_map("VictoryRoad_1F", 18, 16);
+        assert!(!g2.map.is_blocked(12, 14) && !g2.map.is_blocked(12, 15));
+        // …and 99 (the coord event's arm) still counts as unpressed.
+        let mut g3 = game_on("VictoryRoad_1F", 18, 16);
+        g3.vars.set("VAR_MAP_SCENE_VICTORY_ROAD_1F", 99);
+        g3.enter_map("VictoryRoad_1F", 18, 16);
+        assert!(g3.map.is_blocked(12, 14), "only 100 opens the passage");
+    }
+
+    /// The Seafoam wash-in state: arriving in B4F from B3F sets
+    /// `VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1`, which is exactly the arm the
+    /// UpwardCurrent guards read (they fire only at 0).
+    #[test]
+    fn seafoam_wash_in_sets_and_clears_its_var() {
+        let mut g = game_on("SeafoamIslands_B3F", 27, 21);
+        g.enter_map("SeafoamIslands_B4F", 27, 21);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F"), 1);
+        // The temp block is what the ride clears: a later plain arrival (from
+        // elsewhere) leaves the var at 0 again.
+        let mut g2 = game_on("SeafoamIslands_1F", 10, 10);
+        g2.vars.set("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F", 0);
+        g2.enter_map("SeafoamIslands_B4F", 8, 19);
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F"), 0);
     }
 
     /// The gym leaders' badge explanations: once their TM has been handed over
@@ -29924,7 +29982,11 @@ fn apply_silph_doors(map: &mut firered_data::GameMap, story_flags: &[String]) {
 /// applied identically on fresh construction and every `enter_map`: the
 /// Game Corner stairwell, Victory Road rock barriers, and the Seafoam
 /// current-stopped calm-water layouts.
-fn apply_map_onload(map: &mut firered_data::GameMap, story_flags: &[String]) {
+fn apply_map_onload(
+    map: &mut firered_data::GameMap,
+    story_flags: &[String],
+    vars: &firered_data::vars::VarStore,
+) {
     apply_silph_doors(map, story_flags);
     // Dunsparce Tunnel (FRLG OnTransition setmaplayoutindex): with the
     // National Dex enabled the tunnel loads the DUG_OUT layout — the east
@@ -29959,7 +30021,8 @@ fn apply_map_onload(map: &mut firered_data::GameMap, story_flags: &[String]) {
     // walled until its floor switch has been pressed.
     let name = map.name();
     for s in FireRedGame::VR_SWITCHES.iter().filter(|s| s.0 == name) {
-        if !story_flags.iter().any(|f| f == s.3) {
+        // `call_if_ne VAR_MAP_SCENE_VICTORY_ROAD_*, 100, …SetRockBarrier`.
+        if vars.get(s.3) != 100 {
             for &(bx, by, closed, _) in s.4 {
                 map.set_block(bx, by, closed);
             }
