@@ -2385,6 +2385,78 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
     (dest / "particles.bin").write_bytes(bytes(out))
 
 
+def extract_summary(ref: Path, out_root: Path) -> None:
+    """The summary screen -> assets/summary/.
+
+      bg_tiles.bin        the 16x32-tile 4bpp sheet (bg.png, row-major nibbles)
+      bg_pal.bin          its palette as RGBA (bank 0 of bg.gbapal)
+      page_info_map.bin   the INFO page's 32x20 u16 tilemap (page_info.bin)
+      hp_bar.bin          96x8 RGBA fill strip (hp_bar.png, index 0 transparent)
+      exp_bar.bin         96x8 RGBA fill strip (exp_bar.png, same palette)
+      bar_pal.bin         exp_bar.gbapal as RGBA (both bars draw with it)
+
+    The screen is a BG tilemap screen like the party page: the page's own
+    tilemap carries the panels and their labels, and the code prints the
+    values into them (src/pokemon_summary_screen.c).
+    """
+    src = ref / "graphics" / "summary_screen"
+    dest = out_root / "summary"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def gba8(v: int) -> int:
+        v5 = (v * 31 + 127) // 255
+        return (v5 << 3) | (v5 >> 2)
+
+    img = Image.open(src / "bg.png")
+    if img.mode != "P":
+        raise ValueError("bg.png: expected indexed PNG")
+    pal = img.getpalette() or []
+    px = img.load()
+    tiles = bytearray()
+    for ty in range(img.height // TILE):
+        for tx in range(img.width // TILE):
+            for y in range(TILE):
+                for x in range(TILE):
+                    tiles.append(px[tx * TILE + x, ty * TILE + y] & 0xF)
+    (dest / "bg_tiles.bin").write_bytes(bytes(tiles))
+    # The page's tilemap names its banks (bits 12..15), so the whole sheet
+    # palette ships: 16 banks of 16 colours, padded past the PNG's own.
+    banks = 7
+    out = bytearray()
+    for i in range(banks * 16):
+        if i * 3 + 2 < len(pal):
+            out += bytes((pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2], 255))
+        else:
+            out += bytes((0, 0, 0, 255))
+    (dest / "bg_pal.bin").write_bytes(bytes(out))
+    shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
+
+    def strip(name: str, pal: list) -> bytes:
+        im = Image.open(src / name)
+        if im.mode != "P":
+            raise ValueError(f"{name}: expected indexed PNG")
+        out = bytearray()
+        for y in range(im.height):
+            for x in range(im.width):
+                pi = im.getpixel((x, y))
+                if pi:
+                    o = pi * 3
+                    out += bytes(
+                        (gba8(pal[o]), gba8(pal[o + 1]), gba8(pal[o + 2]), 255)
+                    )
+                else:
+                    out += bytes(4)
+        return bytes(out)
+
+    bar_pal = Image.open(src / "exp_bar.png").getpalette() or []
+    (dest / "hp_bar.bin").write_bytes(strip("hp_bar.png", bar_pal))
+    (dest / "exp_bar.bin").write_bytes(strip("exp_bar.png", bar_pal))
+    (dest / "bar_pal.bin").write_bytes(bytes(
+        c for i in range(16)
+        for c in (gba8(bar_pal[i * 3]), gba8(bar_pal[i * 3 + 1]), gba8(bar_pal[i * 3 + 2]), 255)
+    ))
+
+
 def extract_mon_coords(ref: Path, out_root: Path) -> None:
     """Battle sprite sizes / y-offsets / elevations -> assets/mon_coords.json.
 
@@ -2707,6 +2779,7 @@ def main() -> None:
     extract_trainer_back_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
     extract_battle_balls(args.ref, args.out)
+    extract_summary(args.ref, args.out)
     extract_party_menu(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)

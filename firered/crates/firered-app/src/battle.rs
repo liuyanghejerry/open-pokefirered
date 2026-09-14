@@ -8959,8 +8959,11 @@ pub(crate) fn draw_status_badge(
 pub enum MenuState {
     Root,
     Party,
-    /// Per-mon action list over the party page (SWITCH / ITEM / CANCEL).
+    /// Per-mon action list over the party page
+    /// (`SetPartyMonFieldSelectionActions`).
     MonMenu,
+    /// The selected mon's summary page (INFO; src/pokemon_summary_screen.c).
+    Summary,
     /// Holdable-item chooser (ITEMS pocket) for the selected member.
     PartyItem,
     Bag,
@@ -9493,9 +9496,13 @@ impl StartMenu {
                 }
                 if input.is_just_pressed(GbButton::A) {
                     match rows.get(self.sub_cursor).map(|(_, kind)| *kind) {
-                        Some(PartyAction::Summary) | Some(PartyAction::FieldMove) => {
-                            // The summary page and the field-move flows are
-                            // still to build: the ROM would open them here.
+                        Some(PartyAction::Summary) => {
+                            // The mon's summary page (the first page is built,
+                            // docs/regression-m453).
+                            self.state = MenuState::Summary;
+                        }
+                        Some(PartyAction::FieldMove) => {
+                            // The field-move flows are still to build.
                         }
                         Some(PartyAction::Switch) => {
                             // SWITCH: resume the grab/reorder flow.
@@ -9590,6 +9597,15 @@ impl StartMenu {
                 }
                 if input.is_just_pressed(GbButton::Down) && self.fame_cursor + 1 < 16 {
                     self.fame_cursor += 1;
+                }
+            }
+            MenuState::Summary => {
+                // B leaves for the party page; A would page the summary on
+                // (the other pages are still to build, docs/regression-m453).
+                if input.is_just_pressed(GbButton::B)
+                    || input.is_just_pressed(GbButton::Start)
+                {
+                    self.state = MenuState::Party;
                 }
             }
             MenuState::PartyItem => {
@@ -10290,6 +10306,9 @@ impl StartMenu {
                         }),
                     },
                 );
+            }
+            MenuState::Summary => {
+                crate::summary::draw(fb);
             }
             MenuState::PartyItem => {
                 // Holdable items (ITEMS pocket) for the selected member.
