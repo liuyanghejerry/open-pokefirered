@@ -137,6 +137,26 @@ pub struct DoubleBattler {
     /// FOCUS_ENERGY: +2 crit stage for the rest of the battle
     /// (STATUS2_FOCUS_ENERGY).
     pub focus_energy: bool,
+    /// MUD_SPORT / WATER_SPORT (STATUS3_MUDSPORT / WATERSPORT,
+    /// battle_script_commands.c:9316-9340): halve Electric / Fire *power*
+    /// field-wide (pokemon.c:2492-2495) while the setter stays in — the flag
+    /// lives on the battler, so a switch-out drops it.
+    pub mud_sport: bool,
+    pub water_sport: bool,
+    /// INGRAIN (STATUS3_ROOTED, Cmd_trysetroots :8933-8944): heals 1/16 at
+    /// turn end and blocks being dragged out (the ROAR script's
+    /// `jumpifstatus3 BS_TARGET, STATUS3_ROOTED`, battle_scripts_1.s:599).
+    pub rooted: bool,
+    /// LEECH_SEED planted by this battler on `leech_target` (the ROM stores
+    /// the seeder's battler id in STATUS3_LEECHSEED_BATTLER, :6435-6455).
+    pub leech_target: Option<(Side, usize)>,
+    /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
+    /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
+    pub seeded: bool,
+    /// YAWN's fuse (STATUS3_YAWN_TURN(2), Cmd_setyawn
+    /// battle_script_commands.c:8959-8971): counts down at each turn's end
+    /// and puts the battler to sleep when it runs out.
+    pub yawn: u8,
     /// RESOURCE_FLAG_FLASH_FIRE: an absorbed fire move arms the bearer's own
     /// fire moves for ×1.5 (pokemon.c:2644).
     pub flash_fire: bool,
@@ -181,6 +201,12 @@ impl DoubleBattler {
             protect_uses: 0,
             sub_hp: 0,
             focus_energy: false,
+            mud_sport: false,
+            water_sport: false,
+            rooted: false,
+            leech_target: None,
+            seeded: false,
+            yawn: 0,
             flash_fire: false,
         }
     }
@@ -310,6 +336,15 @@ pub struct DoubleBattle {
     /// (battle_script_commands.c:8702-8706). Cleared at the turn's end by
     /// TurnValuesCleanUp (battle_main.c:3653-3654).
     pub followme: [Option<usize>; 2],
+    /// Entry hazard layers per side (`gSideTimers[side].spikesAmount`):
+    /// 1/2/3 layers cost a switch-in `maxHP / ((5 - layers) * 2)` — 1/8,
+    /// 1/6, 1/4 (Cmd_trysetspikes :8110-8125, the switch-in bill at
+    /// :4984-4990).
+    pub spikes: [u8; 2],
+    /// WISH pending per side, with the party index that asked for it
+    /// (`gWishFutureKnock.wishCounter/wishMonId`, Cmd_trywish :8899-8930):
+    /// two turns later the active battler heals half its max HP.
+    pub wish: [Option<(u8, usize)>; 2],
     /// Side conditions, 5 turns each, indexed by side (`gSideTimers[side]`
     /// .reflectTimer/.lightscreenTimer/.mistTimer/.safeguardTimer — set at
     /// battle_script_commands.c:6426/7092/7375/8276, ticked by the field
@@ -399,6 +434,8 @@ impl DoubleBattle {
             light_screen: [0, 0],
             mist: [0, 0],
             safeguard: [0, 0],
+            spikes: [0, 0],
+            wish: [None, None],
             turn_pos: 0,
             turn_last: false,
             rng: EncounterRng::new(seed),
@@ -788,7 +825,7 @@ impl DoubleBattle {
         if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
             return;
         }
-        if self.player[slot].bound > 0 || self.player[slot].trapped {
+        if self.player[slot].bound > 0 || self.player[slot].trapped || self.player[slot].rooted {
             let name = self.player[slot].mon.display_name().to_string();
             self.messages
                 .push(format!("{name} can't be switched out!"));
@@ -931,6 +968,7 @@ impl DoubleBattle {
                     self.slot_party_index[action.slot] = idx;
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
+                    self.spikes_bill(Side::Player, action.slot);
                     self.entry_intimidate(Side::Player, action.slot);
                 }
                 continue;
@@ -1496,6 +1534,236 @@ impl DoubleBattle {
             } else {
                 "A bell chimed!".into()
             });
+            return;
+        }
+
+        // MUD_SPORT / WATER_SPORT (Cmd_settypebasedhalvers,
+        // battle_script_commands.c:9316-9340): the user plants a field-wide
+        // halver — Electric or Fire *power* is cut in half for as long as it
+        // stays in (pokemon.c:2492-2495 reads every battler's flag), and the
+        // second use fails while its own is up.
+        if let MoveEffect::Sport { electric } = move_effect(mv) {
+            let already = {
+                let b = self.battler(action.side, action.slot);
+                if electric { b.mud_sport } else { b.water_sport }
+            };
+            if already {
+                self.messages.push("But it failed!".into());
+            } else {
+                let b = self.battler_mut(action.side, action.slot);
+                if electric {
+                    b.mud_sport = true;
+                } else {
+                    b.water_sport = true;
+                }
+                self.messages.push(if electric {
+                    "Electricity's power was weakened!".into()
+                } else {
+                    "Fire's power was weakened!".into()
+                });
+            }
+            return;
+        }
+
+        // SPIKES (Cmd_trysetspikes, battle_script_commands.c:8110-8125): the
+        // hazard goes on the *opposing side* (two actives share it in a
+        // double battle) and stacks up to three layers.
+        if let MoveEffect::Spikes = move_effect(mv) {
+            let foe = side_index(action.side.other());
+            if self.spikes[foe] >= 3 {
+                self.messages.push("But it failed!".into());
+            } else {
+                self.spikes[foe] += 1;
+                self.messages.push(
+                    "SPIKES were scattered all around the opponent's side!".into(),
+                );
+            }
+            return;
+        }
+
+        // ROAR / WHIRLWIND (BattleScript_EffectRoar, battle_scripts_1.s:595-
+        // 603 + Cmd_forcerandomswitch, battle_script_commands.c:6905-6990):
+        // SUCTION_CUPS turns it away, a ROOTED target can't be dragged out,
+        // a double battle needs three mons that can still fight on that side
+        // (the singles rule is two), a lower-level user can whiff the pull
+        // (the `Random() & 0xFF` level roll, :6884-6897), and the random
+        // replacement never picks the current battler *or its partner's*
+        // party index (`gBattlerPartyIndexes[gBattlerTarget ^ 2]`, :6961).
+        if let MoveEffect::Roar = move_effect(mv) {
+            let foe_side = action.side.other();
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            // The move's own accuracy roll comes first (100/0 for these two).
+            {
+                let a = self.battler(action.side, action.slot);
+                let d = self.battler(foe_side, target);
+                let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
+                if !move_hits(acc, self.rng.next(100)) {
+                    self.messages
+                        .push(format!("{actor_name}'s attack missed!"));
+                    return;
+                }
+            }
+            if abilities::suction_cups(self.battler(foe_side, target).mon.ability.as_deref()) {
+                let dname = self.battler(foe_side, target).mon.display_name().to_string();
+                self.messages
+                    .push(format!("{dname}'s SUCTION CUPS prevents it from being blown away!"));
+                return;
+            }
+            if self.battler(foe_side, target).rooted {
+                let dname = self.battler(foe_side, target).mon.display_name().to_string();
+                self.messages
+                    .push(format!("{dname} anchored itself with its roots!"));
+                return;
+            }
+            // The level roll: equal-or-higher level always pulls.
+            let (atk_lv, def_lv) = (
+                self.battler(action.side, action.slot).mon.level,
+                self.battler(foe_side, target).mon.level,
+            );
+            if atk_lv < def_lv {
+                let roll = self.rng.next(256) as u32;
+                let pulled = (roll * (atk_lv as u32 + def_lv as u32) >> 8) + 1;
+                if pulled <= def_lv as u32 / 4 {
+                    self.messages.push("But it failed!".into());
+                    return;
+                }
+            }
+            // Enough bodies left on that side? Doubles wants three.
+            let party_alive = self.side_party_alive(foe_side);
+            let needed = self.alive_on(foe_side) + party_alive;
+            if needed < 3 {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            self.messages.push(format!("{dname} was dragged out!"));
+            self.force_switch(foe_side, target);
+            return;
+        }
+
+        // INGRAIN (Cmd_trysetroots, battle_script_commands.c:8933-8944): the
+        // user roots itself — 1/16 max HP at every turn's end
+        // (ENDTURN_INGRAIN, battle_util.c:760-771) and no forced switch-out —
+        // and a repeat fails.
+        if let MoveEffect::Ingrain = move_effect(mv) {
+            let b = self.battler_mut(action.side, action.slot);
+            if b.rooted {
+                self.messages.push("But it failed!".into());
+            } else {
+                b.rooted = true;
+                self.messages
+                    .push(format!("{actor_name} planted its roots!"));
+            }
+            return;
+        }
+
+        // LEECH_SEED (Cmd_setseeded, battle_script_commands.c:6436-6455):
+        // planting on an adjacent battler — the ally included, since the
+        // move is MOVE_TARGET_SELECTED — fails on Grass types and on an
+        // already-seeded target; the drain is 1/8 max HP per turn end into
+        // the seeder's own HP (ENDTURN_LEECH_SEED, battle_util.c:789-804).
+        if let MoveEffect::LeechSeed = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            let grass = self
+                .battler(foe_side, target)
+                .mon
+                .type_ids
+                .iter()
+                .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
+            if self.battler(foe_side, target).seeded {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let dname = self.battler(foe_side, target).mon.display_name().to_string();
+            if grass {
+                self.messages
+                    .push(format!("It doesn't affect {dname}..."));
+                return;
+            }
+            let d = self.battler_mut(foe_side, target);
+            d.seeded = true;
+            self.battler_mut(action.side, action.slot).leech_target = Some((foe_side, target));
+            self.messages
+                .push(format!("{dname} was seeded!"));
+            return;
+        }
+
+        // YAWN (Cmd_setyawn, battle_script_commands.c:8959-8971): a two-turn
+        // fuse on the target (MOVE_TARGET_SELECTED, so exactly one foe in a
+        // double battle); it fails on a battler that is already drowsy or
+        // already statused, and the sleep itself is rolled at the turn end
+        // (ENDTURN_YAWN, battle_util.c:1032-1047).
+        if let MoveEffect::Yawn = move_effect(mv) {
+            let Some(target) = self.pick_target(action, mv) else {
+                self.messages.push("But it failed!".into());
+                return;
+            };
+            let foe_side = action.side.other();
+            let (drowsy, statused, dname) = {
+                let d = self.battler(foe_side, target);
+                (
+                    d.yawn > 0,
+                    !matches!(d.status, StatusCondition::None),
+                    d.mon.display_name().to_string(),
+                )
+            };
+            if drowsy || statused {
+                self.messages.push("But it failed!".into());
+            } else {
+                self.battler_mut(foe_side, target).yawn = 2;
+                self.messages
+                    .push(format!("{dname} grew drowsy!"));
+            }
+            return;
+        }
+
+        // WISH (Cmd_trywish, battle_script_commands.c:8899-8930): a two-turn
+        // promise for the user's own side — half the *current* occupant's max
+        // HP lands at the end of the second turn (ENDTURN_WISH), and a second
+        // WISH fails while one is pending.
+        if let MoveEffect::Wish = move_effect(mv) {
+            let side = side_index(action.side);
+            if self.wish[side].is_some() {
+                self.messages.push("But it failed!".into());
+            } else {
+                self.wish[side] = Some((2, action.slot));
+                self.messages.push(format!("{actor_name} made a wish!"));
+            }
+            return;
+        }
+
+        // MOONLIGHT / MORNING_SUN / SYNTHESIS (Cmd_recoverbasedonsunlight,
+        // battle_script_commands.c:8478-8501): half max HP, two thirds in
+        // harsh sunlight, a quarter in any other weather — and a full-HP
+        // user fails.
+        if let MoveEffect::WeatherHeal = move_effect(mv) {
+            let (hp, max) = {
+                let b = self.battler(action.side, action.slot);
+                (b.mon.hp, b.mon.max_hp)
+            };
+            if hp == max {
+                self.messages.push("But it failed!".into());
+                return;
+            }
+            let amount = if self.weather == 0 {
+                max / 2
+            } else if self.weather == 2 {
+                20 * max / 30
+            } else {
+                max / 4
+            }
+            .max(1);
+            let b = self.battler_mut(action.side, action.slot);
+            b.mon.hp = (b.mon.hp + amount).min(b.mon.max_hp);
+            self.messages
+                .push(format!("{actor_name} regained health!"));
             return;
         }
 
@@ -2218,6 +2486,91 @@ impl DoubleBattle {
         (0..2).filter(|&s| self.battler(side, s).alive()).count()
     }
 
+    /// How many mons on `side` can still fight (the ROM's MON_CAN_BATTLE
+    /// count behind `forcerandomswitch`, battle_script_commands.c:6935-6950).
+    fn side_party_alive(&self, side: Side) -> usize {
+        match side {
+            Side::Player => self.player_party.iter().filter(|m| m.hp > 0).count(),
+            Side::Enemy => {
+                self.enemy.iter().filter(|b| b.alive()).count()
+                    + self.enemy_bench.iter().filter(|m| m.hp > 0).count()
+            }
+        }
+    }
+
+    /// The replacement a forced switch pulls in (Cmd_forcerandomswitch,
+    /// battle_script_commands.c:6952-6985): a random mon that can fight,
+    /// never the battler itself nor its partner — the doubles-only clause
+    /// (`gBattlePartyIndexes[gBattlerTarget ^ 2]`). The dragged-out battler
+    /// goes back to the bench so it can be sent out again.
+    fn force_switch(&mut self, side: Side, slot: usize) {
+        match side {
+            Side::Player => {
+                let taken = self.slot_party_index;
+                let candidates: Vec<usize> = (0..self.player_party.len())
+                    .filter(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                    .collect();
+                if candidates.is_empty() {
+                    self.messages.push("But it failed!".into());
+                    return;
+                }
+                let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
+                let mon = self.player_party[pick].clone();
+                let name = mon.display_name().to_string();
+                self.slot_party_index[slot] = pick;
+                self.player[slot] = DoubleBattler::new(mon);
+                self.messages.push(format!("Go, {name}!"));
+                self.spikes_bill(Side::Player, slot);
+                self.entry_intimidate(Side::Player, slot);
+            }
+            Side::Enemy => {
+                let candidates: Vec<usize> = (0..self.enemy_bench.len())
+                    .filter(|&i| self.enemy_bench[i].hp > 0)
+                    .collect();
+                if candidates.is_empty() {
+                    self.messages.push("But it failed!".into());
+                    return;
+                }
+                let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
+                let mon = self.enemy_bench.remove(pick);
+                let name = mon.display_name().to_string();
+                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
+                self.enemy_bench.push(out.mon);
+                self.messages
+                    .push(format!("{} sent out {name}!", self.trainer_name));
+                self.spikes_bill(Side::Enemy, slot);
+                self.entry_intimidate(Side::Enemy, slot);
+            }
+        }
+    }
+
+    /// The switch-in SPIKES bill (battle_script_commands.c:4984-4990):
+    /// `maxHP / ((5 - layers) * 2)` — 1/8, 1/6, 1/4 for one, two, three
+    /// layers — charged to every battler that lands on that side.
+    fn spikes_bill(&mut self, side: Side, slot: usize) {
+        let layers = self.spikes[side_index(side)];
+        if layers == 0 {
+            return;
+        }
+        let max = self.battler(side, slot).mon.max_hp;
+        let dmg = (max / ((5 - layers) as u16 * 2)).max(1);
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        let b = self.battler_mut(side, slot);
+        b.mon.hp = b.mon.hp.saturating_sub(dmg);
+        self.messages
+            .push(format!("{name} is hurt by SPIKES!"));
+    }
+
+    /// ABILITYEFFECT_FIELD_SPORT (battle_util.c:2327-2345): the sport flag is
+    /// read off *every* battler on the field, so one user weakens the type
+    /// for all four.
+    fn any_sport(&self, electric: bool) -> bool {
+        self.player
+            .iter()
+            .chain(self.enemy.iter())
+            .any(|b| if electric { b.mud_sport } else { b.water_sport })
+    }
+
     /// Whether this battler carries a SUBSTITUTE doll (STATUS2_SUBSTITUTE +
     /// a non-zero substituteHP, battle_script_commands.c:1717).
     fn has_sub(&self, side: Side, slot: usize) -> bool {
@@ -2568,6 +2921,15 @@ impl DoubleBattle {
             }
             _ => 1,
         };
+        // MUD_SPORT / WATER_SPORT (pokemon.c:2492-2495): while any battler on
+        // the field holds the sport, Electric / Fire *power* is halved — the
+        // ROM divides `gBattleMovePower`, not the finished damage.
+        if mv_use.power > 0
+            && ((mv.move_type == "TYPE_ELECTRIC" && self.any_sport(true))
+                || (mv.move_type == "TYPE_FIRE" && self.any_sport(false)))
+        {
+            mv_use.power = (mv_use.power / 2).max(1);
+        }
         // DREAM_EATER only bites sleeping victims.
         if mv.effect == "EFFECT_DREAM_EATER" {
             let asleep = matches!(
@@ -2981,6 +3343,7 @@ impl DoubleBattle {
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
+                    self.spikes_bill(Side::Enemy, slot);
                     self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                 }
@@ -3003,6 +3366,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
+                self.spikes_bill(Side::Player, slot);
                 self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
             }
@@ -3022,6 +3386,30 @@ impl DoubleBattle {
     /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
     /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
     fn residual(&mut self, dex: &Pokedex) {
+        // WISH (ENDTURN_WISH): the promise pays out at the end of the
+        // second turn, half the *current* occupant's max HP, and just fizzles
+        // when that battler is already full or gone.
+        for side in 0..2 {
+            let Some((turns, slot)) = self.wish[side] else {
+                continue;
+            };
+            if turns > 1 {
+                self.wish[side] = Some((turns - 1, slot));
+                continue;
+            }
+            self.wish[side] = None;
+            let side_enum = if side == 0 { Side::Player } else { Side::Enemy };
+            let b = self.battler(side_enum, slot);
+            if !b.alive() || b.mon.hp == b.mon.max_hp {
+                continue;
+            }
+            let name = b.mon.display_name().to_string();
+            let heal = (b.mon.max_hp / 2).max(1);
+            let b = self.battler_mut(side_enum, slot);
+            b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+            self.messages.push(format!("{name}'s WISH came true!"));
+        }
+
         // Side conditions tick once per turn and announce their expiry — the
         // field end-turn chain (DoFieldEndTurnEffects,
         // battle_util.c:505-590) walks REFLECT → LIGHT SCREEN → MIST →
@@ -3130,6 +3518,46 @@ impl DoubleBattle {
                 }
             }
         }
+        // LEECH_SEED (ENDTURN_LEECH_SEED, battle_util.c:789-804): each seeded
+        // battler hands 1/8 of its max HP to the battler that planted the
+        // seed — in a double battle that is a specific foe, not a side.
+        for side_ix in 0..4 {
+            let (side, slot) = if side_ix < 2 {
+                (Side::Player, side_ix)
+            } else {
+                (Side::Enemy, side_ix - 2)
+            };
+            let (seeded, hp, max) = {
+                let b = self.battler(side, slot);
+                (b.seeded, b.mon.hp, b.mon.max_hp)
+            };
+            if !seeded || hp == 0 {
+                continue;
+            }
+            let drain = (max / 8).max(1);
+            let name = self.battler(side, slot).mon.display_name().to_string();
+            {
+                let b = self.battler_mut(side, slot);
+                b.mon.hp = b.mon.hp.saturating_sub(drain);
+            }
+            self.messages
+                .push(format!("{name}'s health was sapped by LEECH SEED!"));
+            // The seeder collects it if it is still on the field.
+            let seeder = (0..4).find_map(|i| {
+                let (s2, sl2) = if i < 2 {
+                    (Side::Player, i)
+                } else {
+                    (Side::Enemy, i - 2)
+                };
+                let b = self.battler(s2, sl2);
+                (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
+            });
+            if let Some((s2, sl2)) = seeder {
+                let b = self.battler_mut(s2, sl2);
+                b.mon.hp = (b.mon.hp + drain).min(b.mon.max_hp);
+            }
+        }
+
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
             // Volatile timers tick at the turn's end (decomp ENDTURN_TAUNT
             // plus the disable/encore timers in gDisableStructs); torment
@@ -3149,6 +3577,28 @@ impl DoubleBattle {
             }
             if !b.alive() {
                 continue;
+            }
+            // INGRAIN (ENDTURN_INGRAIN, battle_util.c:760-771): 1/16 max HP
+            // while rooted and short of full health.
+            if b.rooted && b.mon.hp < b.mon.max_hp {
+                let heal = (b.mon.max_hp / 16).max(1);
+                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+                self.messages.push(format!(
+                    "{} absorbed nutrients with its roots!",
+                    b.mon.display_name()
+                ));
+            }
+            // YAWN (ENDTURN_YAWN, battle_util.c:1032-1047): the fuse burns
+            // down, and a battler that is still status-free drops asleep for
+            // 2..5 turns when it runs out.
+            if b.yawn > 0 {
+                b.yawn -= 1;
+                if b.yawn == 0 && matches!(b.status, StatusCondition::None) {
+                    let sleep = (self.rng.next(4) + 2) as u8;
+                    b.status = StatusCondition::Sleep(sleep);
+                    self.messages
+                        .push(format!("{} fell asleep!", b.mon.display_name()));
+                }
             }
             if matches!(b.status, StatusCondition::Poison | StatusCondition::Burn) {
                 let chip = (b.mon.max_hp / 8).max(1);
@@ -8184,5 +8634,334 @@ mod tests526 {
         }
         assert!(got > 0, "CUTE_CHARM infatuates sometimes ({got}/24)");
         assert_eq!(blocked, 24, "OBLIVIOUS blocks every roll");
+    }
+}
+
+/// M526 — the status-move batch that hangs off the new move-end hook:
+/// MUD/WATER SPORT, SPIKES, ROAR/WHIRLWIND (+INGRAIN as its landing spot),
+/// LEECH_SEED, WISH, YAWN and the MOONLIGHT/SYNTHESIS family.
+#[cfg(test)]
+mod tests526b {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn set_moves(b: &mut DoubleBattle, slot: usize, moves: &[&str]) {
+        b.player[slot].mon.moves = moves.iter().map(|m| (m.to_string(), 20u8)).collect();
+    }
+
+    fn next_turn(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart, mv: &str) {
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.messages.clear();
+        set_moves(b, 1, &["SPLASH"]);
+        b.player[0].mon.moves = vec![(mv.to_string(), 20)];
+        b.choose_action(d, c, 0, mv, 0);
+        b.choose_action(d, c, 1, "SPLASH", 0);
+    }
+
+    /// MUD_SPORT halves *Electric power* field-wide (pokemon.c:2492) — the
+    /// doubles reading is "one user weakens it for all four battlers". The
+    /// same seed is replayed with and without the sport, so the only thing
+    /// that differs is the halver.
+    #[test]
+    fn mud_sport_halves_electric_power_field_wide() {
+        let d = dex();
+        let c = chart();
+        for seed in 0..24u32 {
+            let at = |with_sport: bool| -> (u32, bool) {
+                let mut b = session(seed * 13 + 1, &["SPLASH"], &["THUNDERBOLT"]);
+                let before = b.player[0].mon.hp;
+                if with_sport {
+                    b.player[1].mud_sport = true;
+                }
+                b.choose_action(&d, &c, 0, "SPLASH", 0);
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+                (
+                    (before - b.player[0].mon.hp) as u32,
+                    b.messages.iter().any(|m| m.contains("critical hit")),
+                )
+            };
+            let (plain, crit_a) = at(false);
+            let (sported, crit_b) = at(true);
+            if crit_a || crit_b || plain == 0 {
+                continue;
+            }
+            assert!(
+                sported * 100 >= plain * 42 && sported * 100 <= plain * 58,
+                "electric power halved ({sported} vs {plain} at seed {seed})"
+            );
+            return;
+        }
+        panic!("no crit-free electric turn in 24 seeds");
+    }
+
+    /// WATER_SPORT is the fire-side twin, and the move itself announces the
+    /// field-wide halver (Cmd_settypebasedhalvers,
+    /// battle_script_commands.c:9316-9340).
+    #[test]
+    fn water_sport_halves_fire_power() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(4, &["WATER_SPORT"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "WATER_SPORT", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("Fire's power was weakened")),
+            "the sport line shows: {:?}",
+            b.messages
+        );
+        assert!(b.any_sport(false), "the field carries it");
+        let (mut plain, mut sported) = (0u32, 0u32);
+        for seed in 0..24u32 {
+            let at = |sport: bool| -> (u32, bool) {
+                let mut b = session(seed * 7 + 3, &["SPLASH"], &["FLAMETHROWER"]);
+                b.player[0].mon.sp_def = 10;
+                let before = b.player[0].mon.hp;
+                if sport {
+                    b.player[1].water_sport = true;
+                }
+                b.choose_action(&d, &c, 0, "SPLASH", 0);
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+                (
+                    (before - b.player[0].mon.hp) as u32,
+                    b.messages.iter().any(|m| m.contains("critical hit")),
+                )
+            };
+            let (p, ca) = at(false);
+            let (sp, cb) = at(true);
+            if ca || cb || p == 0 {
+                continue;
+            }
+            plain = p;
+            sported = sp;
+            break;
+        }
+        assert!(plain > 0, "the ember connects");
+        assert!(
+            sported * 100 >= plain * 42 && sported * 100 <= plain * 58,
+            "fire power halved ({sported} vs {plain})"
+        );
+    }
+
+    /// SPIKES: three layers on the opposing side, each switch-in billed
+    /// maxHP / ((5 - layers) * 2).
+    #[test]
+    fn spikes_stack_and_bill_switch_ins() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(2, &["SPIKES"], &["SPLASH"]);
+        for layer in 1..=3 {
+            next_turn(&mut b, &d, &c, "SPIKES");
+            assert_eq!(b.spikes[1], layer, "layer {layer} lands");
+        }
+        next_turn(&mut b, &d, &c, "SPIKES");
+        assert!(
+            b.messages.iter().any(|m| m.contains("But it failed!")),
+            "the fourth layer fails"
+        );
+        // A switch-in on the spiked side pays 1/4 with three layers.
+        b.enemy_bench = vec![strong("RATTATA", &["SPLASH"], 20)];
+        b.enemy[0].mon.hp = 0;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        assert!(
+            b.messages.iter().any(|m| m.contains("hurt by SPIKES")),
+            "the switch-in is billed: {:?}",
+            b.messages
+        );
+    }
+
+    /// ROAR drags a foe out and the replacement follows the doubles rule:
+    /// three mons that can fight (the singles rule is two), never the
+    /// partner's party index, and no pull on a ROOTED target.
+    #[test]
+    fn roar_force_switches_with_the_doubles_gate() {
+        let d = dex();
+        let c = chart();
+        // Two foes only: the doubles gate refuses (needs three).
+        let mut thin = session(3, &["ROAR"], &["SPLASH"]);
+        thin.choose_action(&d, &c, 0, "ROAR", 0);
+        thin.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            thin.messages.iter().any(|m| m.contains("But it failed!")),
+            "two-mons doubles can't be dragged: {:?}",
+            thin.messages
+        );
+        // Three: the drag goes through and a bench mon steps in.
+        let mut b = session(3, &["ROAR"], &["SPLASH"]);
+        b.enemy_bench = vec![strong("PIDGEY", &["SPLASH"], 30)];
+        b.choose_action(&d, &c, 0, "ROAR", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("was dragged out")),
+            "the drag line shows: {:?}",
+            b.messages
+        );
+        assert!(
+            b.enemy.iter().any(|e| e.mon.species == "PIDGEY"),
+            "the bench replacement stepped in"
+        );
+        // A rooted target can't be dragged (battle_scripts_1.s:600).
+        let mut r = session(3, &["ROAR"], &["SPLASH"]);
+        r.enemy_bench = vec![strong("PIDGEY", &["SPLASH"], 30)];
+        r.enemy[0].rooted = true;
+        r.choose_action(&d, &c, 0, "ROAR", 0);
+        r.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            r.messages.iter().any(|m| m.contains("anchored itself")),
+            "roots hold: {:?}",
+            r.messages
+        );
+    }
+
+    /// INGRAIN heals 1/16 at the turn's end and blocks the manual switch.
+    #[test]
+    fn ingrain_heals_and_roots_the_user() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(5, &["INGRAIN"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "INGRAIN", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(b.player[0].rooted, "the roots went down");
+        b.player[0].mon.hp = 200;
+        next_turn(&mut b, &d, &c, "INGRAIN");
+        assert!(
+            b.messages.iter().any(|m| m.contains("absorbed nutrients")),
+            "the heal line shows: {:?}",
+            b.messages
+        );
+        assert_eq!(b.player[0].mon.hp, 225, "1/16 of 400 comes back");
+        // The rooted mon refuses the manual switch (the party menu would only
+        // open while the slot is choosing).
+        b.phase = DPhase::Choose { slot: 0 };
+        b.choose_switch(&d, &c, 0, 1);
+        assert!(
+            b.messages.iter().any(|m| m.contains("can't be switched out")),
+            "roots pin the user down: {:?}",
+            b.messages
+        );
+    }
+
+    /// LEECH_SEED drains 1/8 to the *seeder's* HP each turn end, per battler.
+    #[test]
+    fn leech_seed_drains_into_the_seeder() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(6, &["LEECH_SEED"], &["SPLASH"]);
+        let mut landed = false;
+        for seed in 0..12u32 {
+            b = session(seed * 5 + 1, &["LEECH_SEED"], &["SPLASH"]);
+            b.choose_action(&d, &c, 0, "LEECH_SEED", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            if b.enemy.iter().any(|e| e.seeded) {
+                landed = true;
+                break;
+            }
+        }
+        assert!(landed, "the seed lands within twelve seeds");
+        b.player[0].mon.hp = 200;
+        let foe_before = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+        let mine_before = b.player[0].mon.hp;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        assert!(
+            b.messages.iter().any(|m| m.contains("sapped by LEECH SEED")),
+            "the drain line shows: {:?}",
+            b.messages
+        );
+        let sapped = (foe_before[0] - b.enemy[0].mon.hp) as u32 + (foe_before[1] - b.enemy[1].mon.hp) as u32;
+        assert_eq!(sapped, 50, "1/8 of 400 off the seeded foe");
+        let healed = b.player[0].mon.hp as i32 - mine_before as i32;
+        assert!(healed >= 50, "the seeder collected it ({healed})");
+    }
+
+    /// WISH pays out half max HP two turns later, and only once.
+    #[test]
+    fn wish_pays_out_two_turns_later() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(7, &["WISH"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "WISH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(b.messages.iter().any(|m| m.contains("made a wish")));
+        b.player[0].mon.hp = 100;
+        next_turn(&mut b, &d, &c, "SPLASH");
+        assert!(
+            b.messages.iter().any(|m| m.contains("WISH came true")),
+            "it pays out on the turn after: {:?}",
+            b.messages
+        );
+        assert_eq!(b.player[0].mon.hp, 300, "half of 400 back");
+    }
+
+    /// YAWN puts the target to sleep one turn later, and the MOONLIGHT
+    /// family heals by weather (1/2 clear, 2/3 sun, 1/4 rain).
+    #[test]
+    fn yawn_sleeps_later_and_weather_heals_scale() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(8, &["YAWN"], &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "YAWN", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("grew drowsy")),
+            "the yawn line shows: {:?}",
+            b.messages
+        );
+        assert!(b.enemy.iter().any(|e| e.yawn > 0), "the fuse is lit");
+        next_turn(&mut b, &d, &c, "SPLASH");
+        assert!(
+            b.enemy.iter().any(|e| matches!(e.status, StatusCondition::Sleep(_))),
+            "the drowsy foe fell asleep: {:?}",
+            b.messages
+        );
+        // Weather heals: clear 1/2, sun 2/3, rain 1/4.
+        for (weather, want) in [(0u8, 200u16), (2, 266), (1, 100)] {
+            let mut h = session(9, &["MOONLIGHT"], &["SPLASH"]);
+            h.weather = weather;
+            h.player[0].mon.hp = 50;
+            h.choose_action(&d, &c, 0, "MOONLIGHT", 0);
+            h.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert_eq!(
+                h.player[0].mon.hp,
+                50 + want,
+                "weather {weather} heals {want}"
+            );
+        }
     }
 }
