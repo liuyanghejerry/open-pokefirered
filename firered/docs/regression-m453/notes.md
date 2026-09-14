@@ -88,3 +88,24 @@ M451 记的余量之一（双打的宝可梦没有 `BATTLER_AFFINE_EMERGE` 的�
 2. header band：左侧 "POKéMON INFO" 牌 + 右侧 khaki 牌与页签（BG0/窗口）；
 3. 右半页六行数值 + 备忘两行 + HP/EXP 条（`hp_bar`/`exp_bar` 素材已抽）；
 4. 进门槛后跑 12 场景全量电池并归档 + 写 PROGRESS。
+
+## 再一轮：header 左牌 + Lv/名字行落地；32.6%
+
+`summary.rs` 新增 `PageText` 与两块文字：`draw_page_name`（`POKESUM_WIN_PAGE_NAME`
+= BG1 的 (0,0) 13x2 瓦片、header 调色板：满底 khaki `(231,222,156)`、末行
+`(198,189,115)`、标签在 (4,1) 印 "POKéMON INFO"）与 `draw_lvl_nick`
+（`POKESUM_WIN_LVL_NICK` = (0,16) 15x2：ROM 帧量到 "Lv.N" 在 x4..19、名字在
+x40..99、性别符号紧随其后，节距同窗内 (·,2)）。左半页内框的第三圈米黄改成实测的
+`(181,140,214)`。场景 34.9% → **32.6%（12502px，offset [0,0]）**。
+
+**踩到的坑（下一步要注意）**：ROM 的 header 文字是"每个字形单元格刷成白底"（帧里
+字形之间是 khaki、格子内是白），我先把整条内部刷白反而变差（33.7%）——正确做法是我们
+的字库渲染要把**字形单元格**（shade 3 那层）用文字色组的背景色（白）填掉，而不是
+只画 shades 1/2。这条留给下一步：给 `draw_text_shadow_ls` 加一个"填单元格底色"的
+变体（用于摘要页/队伍页这类带底色的窗口文字）。
+
+## 剩下的（按 8x8 格统计）
+
+1. header 右侧 88x16 的 `POKESUM_WIN_CONTROLS`（页签 + "PAGE/CANCEL" 提示，颜色还没取）；
+2. 左半页 y16..31 之外的行带（立绘位置对齐）；
+3. 右半页六行**数值**、备忘两行、HP/EXP 条。
