@@ -228,7 +228,33 @@ impl Growth {
     /// Level a mon up to `new_level`, recomputing stats and learning moves.
     /// Returns the moves learned along the way (in order).
     pub fn apply_level_up(&self, mon: &mut Mon, dex: &Pokedex, new_level: u8) -> Vec<String> {
+        self.level_up_pipeline(mon, dex, new_level, true).0
+    }
+
+    /// The same pipeline with the player in the loop
+    /// (`gText_PkmnNeedsToReplaceMove`): a move learned while all four slots
+    /// are full comes back in the second list *instead of* replacing the
+    /// oldest one, for the caller to place through the summary's
+    /// `PSS_MODE_SELECT_MOVE` (battle_script_commands.c:5194's
+    /// `ShowSelectMovePokemonSummaryScreen`).
+    pub fn apply_level_up_asking(
+        &self,
+        mon: &mut Mon,
+        dex: &Pokedex,
+        new_level: u8,
+    ) -> (Vec<String>, Vec<String>) {
+        self.level_up_pipeline(mon, dex, new_level, false)
+    }
+
+    fn level_up_pipeline(
+        &self,
+        mon: &mut Mon,
+        dex: &Pokedex,
+        new_level: u8,
+        replace_oldest: bool,
+    ) -> (Vec<String>, Vec<String>) {
         let mut learned = Vec::new();
+        let mut pending = Vec::new();
         let old = mon.level;
         mon.level = new_level;
         // Recompute stats at the new level from the mon's identity.
@@ -243,19 +269,23 @@ impl Growth {
                     let name = mv.to_string();
                     if mon.moves.len() < 4 {
                         mon.moves.push((name.clone(), dex.move_(&name).map(|m| m.pp).unwrap_or(0)));
-                    } else {
+                    } else if replace_oldest {
                         // Replace the oldest move; remember it for relearners.
                         let old_name = mon.moves[0].0.clone();
                         if !mon.known_moves.iter().any(|k| k == &old_name) {
                             mon.known_moves.push(old_name);
                         }
                         mon.moves[0] = (name.clone(), dex.move_(&name).map(|m| m.pp).unwrap_or(0));
+                    } else {
+                        // Full: the move waits for the player's slot pick.
+                        pending.push(name);
+                        continue;
                     }
                     learned.push(name);
                 }
             }
         }
-        learned
+        (learned, pending)
     }
 
     /// Trigger evolution at level-up; returns the new species when it happens.

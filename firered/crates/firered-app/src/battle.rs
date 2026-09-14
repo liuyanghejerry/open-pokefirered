@@ -9074,6 +9074,22 @@ pub enum MenuAction {
     /// The move-choice menu confirmed `slot` of party member `mon`
     /// (Ether/PP-Up slot pick or TM/HM forget pick).
     MoveChosen(usize, usize),
+    /// A level-up learn placed its move: `slot` of party member `mon` is
+    /// replaced (the summary's `PSS_MODE_SELECT_MOVE`).
+    LearnMove(usize, usize),
+    /// …or the player backed out of it: that move is not learned at all.
+    SkipLearn(usize),
+}
+
+/// The summary opened in `PSS_MODE_SELECT_MOVE`
+/// (`ShowSelectMovePokemonSummaryScreen`): it teaches `name` to member
+/// `target`, and `item` is the bag item the lesson came from — `None` for a
+/// level-up learn, which consumes nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MoveSelect {
+    pub target: usize,
+    pub name: String,
+    pub item: Option<String>,
 }
 
 /// A page flip in flight (`PokeSum_FlipPages`): the summary screen's two page
@@ -9106,10 +9122,10 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
-    /// The move a `PSS_MODE_SELECT_MOVE` summary is offering
-    /// (`ShowSelectMovePokemonSummaryScreen`'s `moveIds[4]`): the TM/HM
-    /// forget flow opens the picked-move page with it in the CANCEL row.
-    pub(crate) move_replace_name: Option<String>,
+    /// The summary opened in `PSS_MODE_SELECT_MOVE` (`moveIds[4]`), if any:
+    /// the TM/HM forget flow and a level-up learn with four moves full both
+    /// put the incoming move in the picked-move page's CANCEL row.
+    pub(crate) move_select: Option<MoveSelect>,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9281,7 +9297,7 @@ impl StartMenu {
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
             summary_flip: None,
-            move_replace_name: None,
+            move_select: None,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9719,14 +9735,20 @@ impl StartMenu {
                 // learned, A takes the highlighted slot (the fifth backs out)
                 // and B leaves for the bag again
                 // (`Task_InputHandler_SelectOrForgetMove`'s select-move half).
-                if self.move_replace_name.is_some() {
+                if let Some(select) = self.move_select.clone() {
                     if input.is_just_pressed(GbButton::B)
                         || input.is_just_pressed(GbButton::Start)
                     {
-                        self.move_replace_name = None;
+                        self.move_select = None;
                         self.move_ctx = None;
-                        self.state = MenuState::Bag;
+                        self.state = if select.item.is_some() {
+                            // A bag-driven lesson leaves for the bag again.
+                            MenuState::Bag
+                        } else {
+                            MenuState::Root
+                        };
                         self.message = String::new();
+                        self.request = Some(MenuAction::SkipLearn(select.target));
                         return true;
                     }
                     let mut slots: Vec<usize> = party
@@ -9746,17 +9768,24 @@ impl StartMenu {
                     }
                     if input.is_just_pressed(GbButton::A) {
                         if self.summary_cursor_row < 4 {
-                            if let Some((_, target)) = self.move_ctx.clone() {
-                                self.request = Some(MenuAction::MoveChosen(
-                                    target,
-                                    self.summary_cursor_row,
-                                ));
-                            }
+                            self.move_select = None;
+                            self.request = if select.item.is_some() {
+                                // The bag's own flow routes through
+                                // `finish_move_choice`.
+                                Some(MenuAction::MoveChosen(select.target, self.summary_cursor_row))
+                            } else {
+                                Some(MenuAction::LearnMove(select.target, self.summary_cursor_row))
+                            };
                         } else {
-                            self.move_replace_name = None;
+                            self.move_select = None;
                             self.move_ctx = None;
-                            self.state = MenuState::Bag;
+                            self.state = if select.item.is_some() {
+                                MenuState::Bag
+                            } else {
+                                MenuState::Root
+                            };
                             self.message = String::new();
+                            self.request = Some(MenuAction::SkipLearn(select.target));
                         }
                     }
                     return true;
@@ -10642,7 +10671,7 @@ impl StartMenu {
                     // `PSS_MODE_SELECT_MOVE`: the move being learned rides in
                     // the fifth slot, its own base PP for both figures
                     // (`BufferMonMoveI`'s `i >= 4` branch).
-                    extra_move: self.move_replace_name.as_deref().map(|name| {
+                    extra_move: self.move_select.as_ref().map(|s| s.name.as_str()).map(|name| {
                         let mv = Pokedex::shared().move_(name);
                         crate::summary::MoveRow {
                             name: name.to_string(),
