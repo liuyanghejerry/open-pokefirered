@@ -9930,7 +9930,12 @@ impl StartMenu {
                 // LEFT/RIGHT walk PSS_PAGE_INFO -> SKILLS -> MOVES, each
                 // through the flip animation: the page index changes at once
                 // (the incoming page's name is printed before the body moves).
-                if input.is_just_pressed(GbButton::Right) {
+                // An EGG has no other pages (`IsPageFlipInput` refuses).
+                let is_egg = party
+                    .get(self.party_cursor)
+                    .map(|m| m.is_egg)
+                    .unwrap_or(false);
+                if input.is_just_pressed(GbButton::Right) && !is_egg {
                     let to = match self.summary_page {
                         crate::summary::Page::Info => crate::summary::Page::Skills,
                         _ => crate::summary::Page::Moves,
@@ -9946,7 +9951,7 @@ impl StartMenu {
                         self.summary_page = to;
                     }
                 }
-                if input.is_just_pressed(GbButton::Left) {
+                if input.is_just_pressed(GbButton::Left) && !is_egg {
                     let to = match self.summary_page {
                         crate::summary::Page::Moves => crate::summary::Page::Skills,
                         _ => crate::summary::Page::Info,
@@ -10740,6 +10745,13 @@ impl StartMenu {
                         .and_then(firered_data::summary::ability_text)
                         .unwrap_or("")
                         .to_string(),
+                    // An EGG's INFO page: its hatch-time line counts the
+                    // cycles left (the ROM keeps them in the egg's friendship
+                    // field), and its own memo replaces the trainer memo.
+                    is_egg: mon.map(|m| m.is_egg).unwrap_or(false),
+                    egg_cycles_left: mon
+                        .map(|m| m.egg_steps.min(u16::from(u8::MAX)) as u8)
+                        .unwrap_or(0),
                     // The KNOWN MOVES page's rows (`BufferMonMoveI`): the
                     // mon's own slots, padded to four with the ROM's "-"
                     // placeholder (whose PP the ROM does not print).
@@ -10794,7 +10806,13 @@ impl StartMenu {
                         || (self.summary_blink / 60) % 2 == 0,
                     move_cursor_row: self.summary_cursor_row,
                 };
-                let species = mon.map(|m| m.species.as_str()).unwrap_or("");
+                // An EGG's picture is the generic egg sheet
+                // (`MON_DATA_SPECIES_OR_EGG`), not the hatched species.
+                let species = match mon {
+                    Some(m) if m.is_egg => "EGG",
+                    Some(m) => m.species.as_str(),
+                    None => "",
+                };
                 let personality = mon.map(|m| m.personality).unwrap_or(0);
                 match self.summary_flip {
                     // Mid-flip: the incoming page's art and header strip over

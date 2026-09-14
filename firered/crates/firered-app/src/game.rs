@@ -8807,6 +8807,51 @@ mod tests {
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
     }
 
+    /// M475: an unhatched EGG's summary has just its own page — RIGHT does
+    /// nothing — and that page prints the egg's lines ("No data" where the
+    /// level line goes).
+    #[test]
+    fn an_egg_summary_stays_on_its_own_page() {
+        let mut g = game_on("Route1", 10, 6);
+        let mut egg = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        egg.is_egg = true;
+        egg.egg_steps = 3;
+        g.party[0] = egg;
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        {
+            let m = g.menu.as_ref().unwrap();
+            assert!(matches!(m.state, crate::battle::MenuState::Summary));
+        }
+        // RIGHT is refused: `IsPageFlipInput` returns FALSE for an egg.
+        press(&mut g, GbButton::Right);
+        let mut input = InputState::new();
+        for _ in 0..40 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(
+            g.menu.as_ref().unwrap().summary_page,
+            crate::summary::Page::Info,
+            "an egg has one page"
+        );
+        // The page's own lines are there: render and look for "No data".
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let at = |x: i32, y: i32| -> [u8; 3] {
+            let o = (y * SCREEN_W as i32 + x) as usize * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        assert_ne!(at(45, 22), [0, 0, 0], "the No data line");
+    }
+
     /// M473: Fuchsia's MOVE DELETER walks the script's own steps — the
     /// YES/NO greeting, the party step, the summary in `PSS_MODE_FORGET_MOVE`,
     /// the confirmation — and the chosen move is gone.

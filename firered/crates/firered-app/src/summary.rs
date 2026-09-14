@@ -220,6 +220,13 @@ pub struct PageText<'a> {
     pub exp_band: u32,
     pub ability: String,
     pub ability_desc: String,
+    /// The mon is an unhatched EGG (`MON_DATA_IS_EGG`): the INFO page prints
+    /// its hatch-time line and the egg's own memo, the level line reads
+    /// "No data" and the page cannot be flipped.
+    pub is_egg: bool,
+    /// Cycles left before it hatches — the ROM keeps them in the egg's
+    /// friendship field; the hatch-time line's thresholds are 5/10/40.
+    pub egg_cycles_left: u8,
     /// The KNOWN MOVES page's four slots (`BufferMonMoves`): name, remaining
     /// and maximum PP, and the move's type id (255 for an empty slot, whose
     /// name is the ROM's "-" and whose PP is not printed).
@@ -341,7 +348,7 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
 /// a blue field carrying the page-flip hint and the way out, printed in white
 /// with the menu's grey shadow (measured off the ROM's frame,
 /// docs/regression-m453).
-fn draw_controls(fb: &mut FrameBuffer, page: Page) {
+fn draw_controls(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
     const BLUE: [u8; 3] = [0, 123, 198];
     // The ROM's own frame carries the blue two pixels left of the window's
     // content (measured), so the strip starts at 150.
@@ -357,7 +364,13 @@ fn draw_controls(fb: &mut FrameBuffer, page: Page) {
     // the cell (src/text.c:81, measured).
     match page {
         // "{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL" = 8+20+5+8+30 = 71 px, so the
-        // string starts at screen 152 + 84 - 71 = 165.
+        // string starts at screen 152 + 84 - 71 = 165. An EGG has no pages to
+        // walk, so it prints "{A_BUTTON}CANCEL" alone (`gText_PokeSum_
+        // Controls_Cancel`) — 8 + 30 = 38 px, starting at 152 + 84 - 38 = 198.
+        Page::Info if is_egg => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
+            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
+        }
         Page::Info => {
             draw_keypad(fb, firered_data::summary::KEYPAD_RIGHT, 165, 0);
             crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, crate::battle::ROOT_INK);
@@ -430,6 +443,21 @@ fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
 fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
+    // An EGG prints the ROM's "No data" placeholder instead of a level line
+    // (`PrintMonLevelNickOnWindow2(gText_PokeSum_NoData)`).
+    if text.is_egg {
+        crate::battle::draw_text_filled(
+            fb,
+            40,
+            18,
+            "No data",
+            Rgba::new(255, 255, 255, 255),
+            Rgba::new(99, 99, 99, 255),
+            0,
+            None,
+        );
+        return;
+    }
     // The ROM prints `levelStrBuf` = gText_Lv ("{LV_2}", one 10-pixel
     // ligature glyph) followed by the level's digits (BufferMonInfo,
     // PrintMonLevelNickOnWindow2) — except on the picked-move page, which
@@ -881,7 +909,7 @@ pub fn draw(
     // colour 0 — the magenta the sheet marks transparent.
     fb.clear(Rgba::new(255, 0, 255, 255));
     draw_art(fb, species, personality, page);
-    draw_head(fb, page);
+    draw_head(fb, page, text.is_egg);
     draw_lvl_nick(fb, text, page != Page::MovesInfo);
     draw_values(fb, text, page);
 }
@@ -948,10 +976,10 @@ fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page:
 /// page) and the controls line. A flip switches these over before the body
 /// moves (`PokeSum_PrintPageHeaderText` runs in the flip's task case 2, the
 /// progress tiles with it, the body only from `flipPagesBgHofs`).
-fn draw_head(fb: &mut FrameBuffer, page: Page) {
+fn draw_head(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
     draw_page_name(fb, page);
     draw_page_tabs(fb, page);
-    draw_controls(fb, page);
+    draw_controls(fb, page, is_egg);
 }
 
 /// The page's printed values (the right pane's fields, the bottom pane's own
@@ -959,6 +987,30 @@ fn draw_head(fb: &mut FrameBuffer, page: Page) {
 /// again once it ends, so a flip's frames show the pages' art only.
 fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
     match page {
+        Page::Info if text.is_egg => {
+            // `PrintInfoPage`'s egg branch: the hatch-time line in the right
+            // pane at its (7, 45) — screen (167, 61) — and the egg's own memo
+            // (`PokeSum_PrintTrainerMemo_Egg`).
+            let hatch = if text.egg_cycles_left <= 5 {
+                "It's making sounds.\nIt's almost ready\nto hatch!"
+            } else if text.egg_cycles_left <= 10 {
+                "It occasionally\nmoves. It should\nhatch soon."
+            } else if text.egg_cycles_left <= 40 {
+                "What will hatch\nfrom this? It will\ntake some time."
+            } else {
+                "It looks like this\nEGG will take a\nlong time to hatch."
+            };
+            crate::battle::draw_text_lines(fb, 167, 61, hatch, INK, SHADOW, 14);
+            crate::battle::draw_text_lines(
+                fb,
+                8,
+                115,
+                "An odd POKéMON EGG found by the\nDAY-CARE couple.",
+                INK,
+                SHADOW,
+                14,
+            );
+        }
         Page::Info => {
             draw_value(fb, 0, &text.dex_no);
             draw_value(fb, 1, text.name);
@@ -1167,7 +1219,7 @@ pub fn draw_flip(
         // plate). A backward flip prints the name a frame before the controls
         // follow it (docs/regression-m468).
         FlipPhase::HoldOld => {
-            draw_head(fb, from);
+            draw_head(fb, from, text.is_egg);
             if back && frame == 5 {
                 // …and the outgoing progress block (its left ten columns carry
                 // the plate's rounded end) stays over the new name.
@@ -1178,9 +1230,9 @@ pub fn draw_flip(
         FlipPhase::NewPlate => {
             draw_page_name(fb, to);
             draw_page_tabs(fb, from);
-            draw_controls(fb, to);
+            draw_controls(fb, to, text.is_egg);
         }
-        _ => draw_head(fb, to),
+        _ => draw_head(fb, to, text.is_egg),
     }
     draw_lvl_nick(fb, text, show_level);
 }
@@ -1253,6 +1305,8 @@ mod tests {
                     desc: String::new(),
                 },
             ],
+            is_egg: false,
+            egg_cycles_left: 0,
             extra_move: None,
             move_cursor_row: 0,
             move_cursor_visible: true,
@@ -1383,6 +1437,40 @@ mod tests {
         // fifth's own border.)
         let framed = |fb: &FrameBuffer| px(fb, 132, 131);
         assert_ne!(framed(&on_third), framed(&fifth), "the cursor moved");
+    }
+
+    /// M475: an unhatched EGG's INFO page prints "No data" for the level
+    /// line, "{A_BUTTON}CANCEL" alone for the controls (there are no pages to
+    /// walk), the hatch-time line in the right pane and the egg's own memo —
+    /// the genre-unique bits of `PrintInfoPage`'s egg branch.
+    #[test]
+    fn the_egg_page_prints_its_own_lines() {
+        let render = |cent| {
+            let mut text = page_text();
+            text.is_egg = true;
+            text.egg_cycles_left = cent;
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            draw(&mut fb, "EGG", 0, &text, Page::Info);
+            fb
+        };
+        let almost = render(5);
+        let long = render(60);
+        // The hatch line differs between the two ends of the table (compare
+        // the whole band: the two strings share their first glyph's shape).
+        let band = |fb: &FrameBuffer| -> Vec<[u8; 3]> {
+            (61..103)
+                .flat_map(|y| (167..240).map(move |x| (x, y)))
+                .map(|(x, y)| px(fb, x, y))
+                .collect()
+        };
+        assert_ne!(band(&almost), band(&long), "the hatch-time line follows the cycles");
+        // "No data" sits where the level line would be.
+        assert_ne!(px(&almost, 45, 22), [0, 0, 0], "the No data line");
+        // The controls strip lost the PAGE hint: its left half is plain blue.
+        assert_eq!(px(&almost, 165, 8), [0, 123, 198], "no PAGE keypad");
     }
 
     /// M465: a page flip slides one page's background over the other's — the
