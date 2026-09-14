@@ -3,10 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M454：宝可梦摘要页 SKILLS 页 + 第 13 个场景）**：
-389 个里程碑小节、454 轮迭代；本机测试 723 全绿（app 559 + data 164），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十三**场景
-（**十三场景全部 pass**：十一场景 0/1/2/4px 的零头，`field_party` 114px、
+**当前状态（M455：宝可梦摘要页 KNOWN MOVES 页 + 第 14 个场景）**：
+390 个里程碑小节、455 轮迭代；本机测试 723 全绿（app 559 + data 164），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十四**场景
+（**十四场景全部 pass**：十二场景 0/1/2/4/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
@@ -8202,3 +8202,29 @@ M453 做完摘要页的 INFO 页之后，本轮把**第二页 SKILLS** 按 `src/
       两张底图；招式选择/交换/遗忘三种模式；引擎自身流程仍不写 `ot_name`/`met_place`/
       `met_level`/`exp`（目前由调试通道注入）。
 - [] 下一刀：MOVES 页（4 个招式槽 + PP + 选中招式的威力/命中/描述），或摘要页的翻页动画。
+
+## 里程碑（第四百五十五轮：摘要页 KNOWN MOVES 页 + 第 14 个场景）
+
+M454 补齐 SKILLS 页之后，本轮把摘要屏的**第三页 KNOWN MOVES**做完，摘要页的
+INFO/SKILLS/MOVES 三页现在都能按 LEFT/RIGHT 走；新场景 `summary_moves` 从 25004px
+对到 12px。
+
+- [x] 底图 `page_moves_map.bin`（`gSummaryScreen_PageMoves_Tilemap`，32x32 条目）、
+      页名 "KNOWN MOVES"、控制条 `gText_PokeSum_Controls_PageDetail`
+      ("{DPAD_LEFT}PAGE {A_BUTTON}DETAIL"，**69px** → 起点 167)、页进度条的
+      PSS_PAGE_MOVES 列名（上行 49,1,49,1,17,48）；
+- [x] **招式行**（`PokeSum_PrintMoveName`）：类型彩片 (123, 21+28i)、名字 (163, …)、
+      "PP" (196)、当前 PP 右对齐 206、"/" (218)、上限右对齐 224；文字色按 PP 走
+      `sPrintMoveTextColors`（灰→黄→橙→红）；"PP" 是字库的 **0x106 连字**（`{PP}`，
+      新增 `font::PP_GLYPH`）；空槽印 "-" 与 "PP--"；
+- [x] **左半页打底**：这一页的底图只有右半，ROM 上左半 y100..159 是两色淡紫一行一色
+      （(206,173,239)/(231,206,255)），按帧铺出；
+- [x] `draw_background` 改成**跳过颜色 0**（BG 的颜色 0 是透明，低层该露出来）；
+- [x] **723 测试全绿**（app 559 + data 164）；**十四场景全部 pass**
+      （0/0/0/0/0/4/0/0/0/114/89/1/2/**12**px）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m455/`（notes + ROM/我们/热力对照帧 + 三份 report）。
+- [ ] 未做：翻页动画（BG hofs 平移）；MOVES_INFO 模式（招式选择光标 + 威力/命中/描述 +
+      `page_moves_info.bin`）与 `page_egg.bin`；左半打底的两层背景还没按层建模；
+      空槽 "--" 的字形差 5px（ROM 的 '-' 比字库 0xAE 宽 1px）。
+- [] 下一刀：摘要页的翻页动画（BG hofs），或 MOVES_INFO 的招式选择/详情。

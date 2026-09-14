@@ -25,6 +25,10 @@ pub struct LatinFont;
 /// (`gText_Lv` + the level digits, docs/regression-m453).
 pub const LV_GLYPH: u16 = 0x105;
 
+/// The charmap's `{PP}` escape (`F9 06`): the font's "PP" ligature, which the
+/// moves page prints before each slot's PP count (`gText_PokeSum_PP`).
+pub const PP_GLYPH: u16 = 0x106;
+
 impl LatinFont {
     /// Advance width of `code` in pixels (from the game's own width table).
     pub fn width(code: u16) -> usize {

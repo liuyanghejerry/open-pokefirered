@@ -22,6 +22,7 @@ pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
     let map = match page {
         Page::Info => sm::page_info_map(),
         Page::Skills => sm::page_skills_map(),
+        Page::Moves => sm::page_moves_map(),
     };
     let tiles = sm::bg_tiles();
     let pal = sm::bg_pal();
@@ -36,6 +37,11 @@ pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
                     );
                     let off = index * 64 + (sy * TILE + sx) as usize;
                     let Some(&nib) = tiles.get(off) else { continue };
+                    // Colour 0 of a BG tile is transparent (the layers below
+                    // — here the screen's own backdrop — show through).
+                    if nib == 0 {
+                        continue;
+                    }
                     let c = (bank * 16 + nib as usize) * 4;
                     if c + 3 >= pal.len() {
                         continue;
@@ -109,6 +115,14 @@ fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
     }
 }
 
+/// One row of the KNOWN MOVES page.
+pub struct MoveRow {
+    pub name: String,
+    pub cur_pp: u8,
+    pub max_pp: u8,
+    pub type_id: u8,
+}
+
 /// Which of the summary's pages is up (`curPageIndex`, PSS_PAGE_*): the
 /// tilemap, the plate's name, the controls string and the progress bar's block
 /// all follow it.
@@ -116,6 +130,7 @@ fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
 pub enum Page {
     Info,
     Skills,
+    Moves,
 }
 
 /// The page's own texts (`POKESUM_WIN_*`, src/pokemon_summary_screen.c:715):
@@ -156,6 +171,10 @@ pub struct PageText<'a> {
     pub exp_band: u32,
     pub ability: String,
     pub ability_desc: String,
+    /// The KNOWN MOVES page's four slots (`BufferMonMoves`): name, remaining
+    /// and maximum PP, and the move's type id (255 for an empty slot, whose
+    /// name is the ROM's "-" and whose PP is not printed).
+    pub moves: Vec<MoveRow>,
 }
 
 /// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field, whose
@@ -188,16 +207,20 @@ fn draw_type_chips(fb: &mut FrameBuffer, ids: &[u8]) {
         if i == 1 && ids[0] == *id {
             continue; // a mon with two of the same type shows one chip
         }
-        let art = firered_data::summary::type_icon(*id as usize);
-        let ox = 167 + i as i32 * 36;
-        for y in 0..firered_data::summary::TYPE_ICON_H as i32 {
-            for x in 0..firered_data::summary::TYPE_ICON_W as i32 {
-                let k = ((y as usize * firered_data::summary::TYPE_ICON_W) + x as usize) * 4;
-                if art[k + 3] == 0 {
-                    continue;
-                }
-                put(fb, ox + x, 51 + y, [art[k], art[k + 1], art[k + 2]]);
+        draw_type_chip(fb, *id, 167 + i as i32 * 36, 51);
+    }
+}
+
+/// One 32x12 type chip (`BlitMenuInfoIcon`) at (x, y).
+fn draw_type_chip(fb: &mut FrameBuffer, id: u8, ox: i32, oy: i32) {
+    let art = firered_data::summary::type_icon(id as usize);
+    for y in 0..firered_data::summary::TYPE_ICON_H as i32 {
+        for x in 0..firered_data::summary::TYPE_ICON_W as i32 {
+            let k = ((y as usize * firered_data::summary::TYPE_ICON_W) + x as usize) * 4;
+            if art[k + 3] == 0 {
+                continue;
             }
+            put(fb, ox + x, oy + y, [art[k], art[k + 1], art[k + 2]]);
         }
     }
 }
@@ -238,6 +261,7 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
     let name = match page {
         Page::Info => "POKéMON INFO",
         Page::Skills => "POKéMON SKILLS",
+        Page::Moves => "KNOWN MOVES",
     };
     crate::battle::draw_text_filled(
         fb,
@@ -286,6 +310,15 @@ fn draw_controls(fb: &mut FrameBuffer, page: Page) {
             draw_keypad(fb, firered_data::summary::KEYPAD_LEFTRIGHT, 208, 0);
             crate::battle::draw_text_small(fb, 216, 0, "PAGE", white, crate::battle::ROOT_INK);
         }
+        // "{DPAD_LEFT}PAGE {A_BUTTON}DETAIL": 8 + 20 + 5 + 8 + 28 = 69 px
+        // ("DETAIL" is a letter narrower than "CANCEL" — T and I are 4-pixel
+        // glyphs), so the string starts at 152 + 84 - 69 = 167.
+        Page::Moves => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_LEFT, 167, 0);
+            crate::battle::draw_text_small(fb, 175, 0, "PAGE", white, crate::battle::ROOT_INK);
+            draw_keypad(fb, firered_data::summary::KEYPAD_A, 200, 0);
+            crate::battle::draw_text_small(fb, 208, 0, "DETAIL", white, crate::battle::ROOT_INK);
+        }
     }
 }
 
@@ -311,6 +344,7 @@ fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
     let art = match page {
         Page::Info => firered_data::summary::page_progress(),
         Page::Skills => firered_data::summary::page_progress_skills(),
+        Page::Moves => firered_data::summary::page_progress_moves(),
     };
     for dy in 0..firered_data::summary::PAGE_PROGRESS_H as i32 {
         for dx in 0..firered_data::summary::PAGE_PROGRESS_W as i32 {
@@ -562,9 +596,117 @@ fn blit_bar_tile(fb: &mut FrameBuffer, art: &[u8], shade: usize, index: usize, x
     }
 }
 
+/// The KNOWN MOVES page's field: the four slots' type chips, names and PP
+/// counts (`PokeSum_PrintMoveName`), plus the pane the page's own tilemap
+/// leaves blank.
+fn draw_moves_page(fb: &mut FrameBuffer, text: &PageText) {
+    // The moves page's tilemap carries only the right half: the left pane's
+    // lower part is the screen's own two-tone lilac field, one row per shade
+    // (measured off the ROM's frame, docs/regression-m455).
+    for y in 100..160i32 {
+        let c = if y % 2 == 0 { [231, 206, 255] } else { [206, 173, 239] };
+        for x in 0..119 {
+            put(fb, x, y, c);
+        }
+    }
+    draw_move_rows(fb, text);
+}
+
+/// One row per slot (`GetMoveNamePrinterYpos(i) = i*28 + 5`,
+/// `GetMovePpPrinterYpos(i) = i*28 + 16`, right-pane window at (160, 16)):
+/// the type chip at (123, 21+28i) from `POKESUM_WIN_MOVES_5`, the name at
+/// (163, 21+28i), then "PP" at 196, the current PP right-aligned to 206, the
+/// slash at 218 and the maximum right-aligned to 224 — all on the row's own
+/// 28-pixel band. `sPrintMoveTextColors` picks the pair off the mon's PP:
+/// grey normally, yellow at half, orange at a quarter, red at zero.
+fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
+    // Palette 8 (`text_moves.pal`): 7/8 grey, 1/2 yellow, 3/4 orange, 5/6 red.
+    const GREY: ([u8; 3], [u8; 3]) = ([32, 32, 32], [222, 222, 222]);
+    const YELLOW: ([u8; 3], [u8; 3]) = ([238, 222, 0], [255, 246, 139]);
+    const ORANGE: ([u8; 3], [u8; 3]) = ([255, 148, 0], [255, 238, 115]);
+    const RED: ([u8; 3], [u8; 3]) = ([238, 0, 0], [246, 222, 156]);
+    for (i, row) in text.moves.iter().take(4).enumerate() {
+        let y = 21 + 28 * i as i32;
+        let (ink, shadow) = if row.max_pp == 0 || row.cur_pp == row.max_pp {
+            GREY
+        } else if row.cur_pp == 0 {
+            RED
+        } else if row.max_pp == 3 {
+            match row.cur_pp {
+                2 => ORANGE,
+                _ => YELLOW,
+            }
+        } else if row.max_pp == 2 {
+            YELLOW
+        } else if row.cur_pp <= row.max_pp / 4 {
+            ORANGE
+        } else if row.cur_pp <= row.max_pp / 2 {
+            YELLOW
+        } else {
+            GREY
+        };
+        let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
+        let shadow = Rgba::new(shadow[0], shadow[1], shadow[2], 255);
+        if row.type_id != 255 {
+            draw_type_chip(fb, row.type_id, 123, y);
+        }
+        crate::battle::draw_text_filled(fb, 163, y, &row.name, ink, shadow, 0, None);
+        if row.max_pp == 0 {
+            // An empty slot still prints "PP--" (the ROM's own frame carries
+            // the pair at (196, 204), docs/regression-m455).
+            crate::battle::draw_glyph_run(
+                fb,
+                196,
+                y + 11,
+                &[firered_data::font::PP_GLYPH],
+                ink,
+                shadow,
+                0,
+                None,
+            );
+            crate::battle::draw_text_filled(fb, 204, y + 11, "--", ink, shadow, 0, None);
+            continue;
+        }
+        // "PP" is the font's own ligature (`gText_PokeSum_PP` = "{PP}").
+        crate::battle::draw_glyph_run(
+            fb,
+            196,
+            y + 11,
+            &[firered_data::font::PP_GLYPH],
+            ink,
+            shadow,
+            0,
+            None,
+        );
+        let cur = row.cur_pp.to_string();
+        crate::battle::draw_text_filled(
+            fb,
+            206 + (2 - cur.chars().count() as i32) * 6,
+            y + 11,
+            &cur,
+            ink,
+            shadow,
+            0,
+            None,
+        );
+        crate::battle::draw_text_filled(fb, 218, y + 11, "/", ink, shadow, 0, None);
+        let max = row.max_pp.to_string();
+        crate::battle::draw_text_filled(
+            fb,
+            224 + (2 - max.chars().count() as i32) * 6,
+            y + 11,
+            &max,
+            ink,
+            shadow,
+            0,
+            None,
+        );
+    }
+}
+
 /// The whole page: the tilemap screen, the mon's picture pane with its art,
 /// the header plate and the level/nickname line, then the page's own field
-/// (docs/regression-m453/454).
+/// (docs/regression-m453/454/455).
 pub fn draw(
     fb: &mut FrameBuffer,
     species: &str,
@@ -597,5 +739,6 @@ pub fn draw(
             draw_skills_hp_bar(fb, text);
             draw_skills_exp_bar(fb, text);
         }
+        Page::Moves => draw_moves_page(fb, text),
     }
 }
