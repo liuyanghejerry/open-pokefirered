@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M425：招式动画的特效背景）**：
-354 个里程碑小节、425 轮迭代；本机测试 687 全绿（app 533 + data 154），
+**当前状态（M426：招式动画的两处边角修正）**：
+355 个里程碑小节、426 轮迭代；本机测试 689 全绿（app 535 + data 154），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7545,3 +7545,16 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
       内容回归 11/11；playthrough m01–m05。
 - [x] 证据 `docs/regression-m425/`（含四张背景的拼图）。
 - [] 余量：`monbg`/`clearmonbg` 的图层语义（battler 精灵要能落在特效后面）。
+
+## 里程碑（第四百二十六轮：招式动画的两处边角修正）
+
+1. **无图工具模板不再画色点**：脚本 `createsprite` 用到、而 sprite 表里没有图形的
+   18 个模板中，频次最高的 9 个是"没有自己图形"的工具（调色板混合 ×2、宝可梦位移 ×7）
+   ——它们的视觉分别由混合寄存器与 `mon_sprite_offsets()` 承担。渲染器对它们跳过
+   回退色点（审计 §4.2 的"77 招 5px 杂点"），并加了"确实无表 + 脚本确实在用"的测试。
+2. **`fadetobgfromset` 按目标方选背景**：原作按 `GetBattlerSide(gBattleAnimTarget)`
+   取 bg2（目标是玩家）或 bg1（否则），我们此前一律取第一个。已修正并加测试。
+
+- [x] 689 测试全绿（app 535 + data 154）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m426/`。
