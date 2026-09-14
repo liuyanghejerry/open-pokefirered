@@ -2383,6 +2383,47 @@ fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
     blit_sprite(fb, art, size, art.len() as i32 / 4 / size, ox, oy)
 }
 
+/// A send-out blit with the emergence applied (`SpriteCB_ReleaseMonFromBall`'s
+/// `BATTLER_AFFINE_EMERGE`, the same curve a single battle's send-out uses):
+/// `scale` grows the mon about its centre and `rise` sits it that many pixels
+/// low, both from `crate::battle::sendout_emergence`. The art is resampled
+/// nearest-neighbour like the single battle's, and `blend` mixes the pink
+/// silhouette in when the mon has not got its colours back yet.
+fn blit_mon_emerging(
+    fb: &mut FrameBuffer,
+    art: &[u8],
+    size: i32,
+    scale: f32,
+    rise: i32,
+    ox: i32,
+    oy: i32,
+    blend: Option<u32>,
+) {
+    let scaled = ((size as f32 * scale) as i32).max(1);
+    let x0 = ox + (size - scaled) / 2;
+    let y0 = oy + (size - scaled) / 2 + rise;
+    for y in 0..scaled {
+        let sy = (y as f32 / scale) as usize;
+        for x in 0..scaled {
+            let sx = (x as f32 / scale) as usize;
+            let i = (sy * size as usize + sx) * 4;
+            let px = &art[i..i + 4];
+            if px[3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (x0 + x, y0 + y);
+            if !(0..SCREEN_W).contains(&dx) || !(0..SCREEN_H).contains(&dy) {
+                continue;
+            }
+            let c = match blend {
+                Some(a) => crate::battle::mix_silhouette(px, a),
+                None => Rgba::new(px[0], px[1], px[2], 255),
+            };
+            fb.set_pixel(dx as u32, dy as u32, c);
+        }
+    }
+}
+
 /// The same blit with the send-out's silhouette mix: `blend` 16 is the art's
 /// own colours, below that it is mixed toward the pink a mon materialises
 /// out of (the single battle's `mix_silhouette`).
@@ -2893,11 +2934,12 @@ impl DoubleBattle {
             let art = icons.back_for(&b.mon.species, b.mon.personality);
             let Some(blend) = self.sendout_blend(0, right) else { continue };
             if let Some(art) = art {
-                if blend >= 16 {
-                    blit_mon(fb, art, 64, ox, oy);
-                } else {
-                    blit_mon_blend(fb, art, 64, ox, oy, blend);
-                }
+                let release = SendOutPath::Throw.release() + mon_shift(right);
+                let (scale, rise) = self
+                    .sendout[0]
+                    .and_then(|t| crate::battle::sendout_emergence(t, release))
+                    .unwrap_or((1.0, 0));
+                blit_mon_emerging(fb, art, 64, scale, rise, ox, oy, Some(blend).filter(|b| *b < 16));
             } else if let Some(icon) = icons.icon_for(&b.mon.species, b.mon.personality) {
                 blit_mon(fb, icon, 32, ox + 8, oy);
             }
@@ -2918,11 +2960,12 @@ impl DoubleBattle {
             foe_origins[i] = (ox, oy);
             let Some(blend) = self.sendout_blend(1, right) else { continue };
             if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
-                if blend >= 16 {
-                    blit_mon(fb, art, 64, ox, oy);
-                } else {
-                    blit_mon_blend(fb, art, 64, ox, oy, blend);
-                }
+                let release = SendOutPath::Static.release() + mon_shift(right);
+                let (scale, rise) = self
+                    .sendout[1]
+                    .and_then(|t| crate::battle::sendout_emergence(t, release))
+                    .unwrap_or((1.0, 0));
+                blit_mon_emerging(fb, art, 64, scale, rise, ox, oy, Some(blend).filter(|b| *b < 16));
             }
         }
         self.draw_sendout_balls(fb, 1, foe_origins);
@@ -3981,6 +4024,12 @@ mod tests325 {
         }
         assert!(b.sendout_blend(1, false).is_some(), "the left one is out at 42");
         assert!(b.sendout_blend(1, true).is_none(), "the right one still waits");
+        // The emergence runs from the release (`SpriteCB_ReleaseMonFromBall`'s
+        // BATTLER_AFFINE_EMERGE, docs/regression-m453): six frames in the mon
+        // is 148/256 of its size and about seven pixels low.
+        let (scale, rise) = crate::battle::sendout_emergence(18 + 6, 18).unwrap();
+        assert!((scale - 148.0 / 256.0).abs() < 1e-6, "the doubles' curve ({scale})");
+        assert!((rise - 9).abs() <= 1, "and its climb ({rise})");
         while b.sendout[1].unwrap_or(0) < 67 {
             b.update_ui(&d, &c, &InputState::new());
         }
