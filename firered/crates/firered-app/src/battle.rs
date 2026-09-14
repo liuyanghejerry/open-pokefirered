@@ -10308,7 +10308,13 @@ impl StartMenu {
                 );
             }
             MenuState::Summary => {
-                crate::summary::draw(fb);
+                // The page shows the mon the action window was opened on.
+                let mon = party.get(self.party_cursor);
+                crate::summary::draw(
+                    fb,
+                    mon.map(|m| m.species.as_str()).unwrap_or(""),
+                    mon.map(|m| m.personality).unwrap_or(0),
+                );
             }
             MenuState::PartyItem => {
                 // Holdable items (ITEMS pocket) for the selected member.
