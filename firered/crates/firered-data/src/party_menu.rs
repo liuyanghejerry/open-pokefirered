@@ -1,0 +1,230 @@
+//! The party screen (src/party_menu.c, PARTY_LAYOUT_SINGLE): the background
+//! sheet and its 32x32 tilemap, the tilemaps each slot's box is blitted from,
+//! and the layout tables the screen composes from.
+
+/// The background sheet: 64 8x8 4bpp tiles, row-major (`bg.png`, built with
+/// `-num_tiles 62`; the last two tiles are padding).
+pub fn bg_tiles() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/bg_tiles.bin")
+}
+
+/// The sheet's palette (`gPartyMenuBg_Pal`, 11 banks of 16 colours) as RGBA —
+/// a tile pixel's visible colour is `pal[bank * 16 + nibble]`, with the bank
+/// coming from the layer's own tilemap entry.
+pub fn bg_pal() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/bg_pal.bin")
+}
+
+/// Bank count the ROM loads (BG_PLTT slots 0..10).
+pub const BG_PAL_BANKS: usize = 11;
+
+/// RGBA colour `index` of the party palette.
+pub fn colour(index: usize) -> [u8; 3] {
+    let p = bg_pal();
+    let o = (index % (BG_PAL_BANKS * 16)) * 4;
+    [p[o], p[o + 1], p[o + 2]]
+}
+
+/// The party background's 32x32 u16 tilemap (`bg.bin`, little-endian entries:
+/// tile index, h/v flip bits, palette bank).
+pub fn bg_map() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/bg_map.bin")
+}
+
+/// The tilemap one box blits, `sSlotTilemap_*` (u8 tile indices into
+/// `bg_tiles`, row-major).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SlotTilemap {
+    /// 10x7: the left column's box (the "current" mon, with an HP bar).
+    Main,
+    /// 10x7: the same without the HP bar (eggs / descriptions).
+    MainNoHp,
+    /// 18x3: one list row.
+    Wide,
+    /// 18x3: the same without the HP bar.
+    WideNoHp,
+    /// 18x3: an empty slot.
+    WideEmpty,
+}
+
+impl SlotTilemap {
+    pub fn tiles(self) -> &'static [u8] {
+        match self {
+            SlotTilemap::Main => include_bytes!("../../../assets/party_menu/slot_main.bin"),
+            SlotTilemap::MainNoHp => {
+                include_bytes!("../../../assets/party_menu/slot_main_no_hp.bin")
+            }
+            SlotTilemap::Wide => include_bytes!("../../../assets/party_menu/slot_wide.bin"),
+            SlotTilemap::WideNoHp => {
+                include_bytes!("../../../assets/party_menu/slot_wide_no_hp.bin")
+            }
+            SlotTilemap::WideEmpty => {
+                include_bytes!("../../../assets/party_menu/slot_wide_empty.bin")
+            }
+        }
+    }
+
+    /// (width, height) in tiles.
+    pub fn size(self) -> (i32, i32) {
+        match self {
+            SlotTilemap::Main | SlotTilemap::MainNoHp => (10, 7),
+            _ => (18, 3),
+        }
+    }
+}
+
+/// The box bank every slot uses by default (`PartyPaletteBufferCopy` copies
+/// BG_PLTT bank 3 into every box's window palette; the special states — empty,
+/// fainted, current selection — swap in banks 5/7 for the same slots).
+pub const BOX_BANK: u8 = 3;
+
+/// `sSinglePartyMenuWindowTemplate`, as (left, top, width, height) in tiles:
+/// the left column's box, the five list rows, then the message window.
+pub const WINDOWS: [(i32, i32, i32, i32); 7] = [
+    (1, 3, 10, 7),
+    (12, 1, 18, 3),
+    (12, 4, 18, 3),
+    (12, 7, 18, 3),
+    (12, 10, 18, 3),
+    (12, 13, 18, 3),
+    (1, 15, 28, 4),
+];
+
+/// A box window's pixel origin on screen.
+pub fn window_origin(slot: usize) -> (i32, i32) {
+    let (left, top, _, _) = WINDOWS[slot];
+    (left * 8, top * 8)
+}
+
+/// `sPartyBoxInfoRects`, as (x, y, width, height) *within the box*: nickname,
+/// level, gender, HP, max HP and the 48-px HP bar. The left column's box is
+/// window 0, the list rows carry the right column's offsets.
+pub const INFO_LEFT: [(i32, i32, i32, i32); 6] = [
+    (24, 11, 40, 13),
+    (32, 20, 32, 8),
+    (64, 20, 8, 8),
+    (38, 36, 24, 8),
+    (53, 36, 24, 8),
+    (24, 35, 48, 3),
+];
+
+pub const INFO_RIGHT: [(i32, i32, i32, i32); 6] = [
+    (22, 3, 40, 13),
+    (32, 12, 32, 8),
+    (64, 12, 8, 8),
+    (102, 12, 24, 8),
+    (117, 12, 24, 8),
+    (88, 10, 48, 3),
+];
+
+/// The info rects for a slot (window 0 is the left column's box).
+pub fn info_rects(slot: usize) -> &'static [(i32, i32, i32, i32); 6] {
+    if slot == 0 {
+        &INFO_LEFT
+    } else {
+        &INFO_RIGHT
+    }
+}
+
+/// `sPartyMenuSpriteCoords[PARTY_LAYOUT_SINGLE]`: per slot the mon icon, the
+/// held-item mark, the status mark and the pokeball mark, each (x, y).
+pub const SPRITE_COORDS: [[i32; 8]; 6] = [
+    [16, 40, 20, 50, 56, 52, 16, 34],
+    [104, 18, 108, 28, 144, 27, 102, 25],
+    [104, 42, 108, 52, 144, 51, 102, 49],
+    [104, 66, 108, 76, 144, 75, 102, 73],
+    [104, 90, 108, 100, 144, 99, 102, 97],
+    [104, 114, 108, 124, 144, 123, 102, 121],
+];
+
+/// The HP bar's colours: the filled part's top row and its two rows below
+/// (`sHPBarPalOffsets {9, 10}` filled from `sHPBar*PalIds`), then the empty
+/// part's two rows (palette offsets 0x0D and 0x02 of the box bank).
+pub fn hp_bar_colours(hp: u16, max_hp: u16) -> ([u8; 3], [u8; 3], [u8; 3], [u8; 3]) {
+    let frac = if max_hp == 0 {
+        0.0
+    } else {
+        hp as f32 / max_hp as f32
+    };
+    let (fill_lo, fill_hi) = if frac > 0.5 {
+        (colour(57), colour(58)) // green
+    } else if frac > 0.2 {
+        (colour(73), colour(74)) // yellow
+    } else {
+        (colour(89), colour(90)) // red
+    };
+    let empty_top = colour(BOX_BANK as usize * 16 + 13);
+    let empty_lo = colour(BOX_BANK as usize * 16 + 2);
+    (fill_lo, fill_hi, empty_top, empty_lo)
+}
+
+/// The box text's colours: `sFontColorTable[0]` = {transparent, LIGHT_GRAY,
+/// DARK_GRAY} mapped into the box's own bank — white ink with a grey shadow.
+pub fn box_ink() -> ([u8; 3], [u8; 3]) {
+    let bank = BOX_BANK as usize * 16;
+    (colour(bank + 3), colour(bank + 2))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sheet_and_its_tilemaps_are_the_roms() {
+        // 64 tiles of 64 pixels, and the 11-bank palette.
+        assert_eq!(bg_tiles().len(), 64 * 64);
+        assert_eq!(bg_pal().len(), BG_PAL_BANKS * 16 * 4);
+        // The 32x32 map's entries stay inside the sheet.
+        assert_eq!(bg_map().len(), 32 * 32 * 2);
+        let tiles = (0..bg_map().len() / 2)
+            .map(|i| u16::from_le_bytes([bg_map()[i * 2], bg_map()[i * 2 + 1]]) & 0x3FF)
+            .max()
+            .unwrap();
+        assert!(tiles as usize <= 61, "map indexes tile {tiles}");
+        // The slot tilemaps are the sizes the templates blit.
+        for (kind, (w, h)) in [
+            (SlotTilemap::Main, (10, 7)),
+            (SlotTilemap::MainNoHp, (10, 7)),
+            (SlotTilemap::Wide, (18, 3)),
+            (SlotTilemap::WideNoHp, (18, 3)),
+            (SlotTilemap::WideEmpty, (18, 3)),
+        ] {
+            assert_eq!(kind.size(), (w, h));
+            assert_eq!(kind.tiles().len(), (w * h) as usize);
+            assert!(
+                kind.tiles().iter().all(|&t| t <= 61),
+                "{kind:?} indexes past the sheet"
+            );
+        }
+    }
+
+    #[test]
+    fn the_boxes_banks_carry_the_measured_colours() {
+        // Bank 3 is the default box palette: slot 3 white ink, slot 2 grey
+        // shadow, and the HP bar's own ids land on banks 3/4/5.
+        let (ink, shadow) = box_ink();
+        assert_eq!(ink, [255, 255, 255]);
+        assert_eq!(shadow, [115, 115, 115]);
+        let (lo, hi, empty_top, empty_lo) = hp_bar_colours(50, 50);
+        assert_eq!(lo, [115, 255, 172], "green bar's top row");
+        assert_eq!(hi, [90, 213, 131], "green bar's lower rows");
+        assert_eq!(empty_top, [82, 82, 82], "the empty bar's top row");
+        assert_eq!(empty_lo, [115, 115, 115], "the empty bar's lower rows");
+        let (lo, hi, ..) = hp_bar_colours(15, 50);
+        assert_eq!((lo, hi), ([255, 230, 57], [205, 172, 8]), "yellow");
+        let (lo, hi, ..) = hp_bar_colours(5, 50);
+        assert_eq!((lo, hi), ([255, 115, 49], [197, 57, 0]), "red");
+    }
+
+    #[test]
+    fn the_layout_matches_the_window_templates() {
+        assert_eq!(window_origin(0), (8, 24), "the left column's box");
+        assert_eq!(window_origin(1), (96, 8), "the first list row");
+        assert_eq!(window_origin(5), (96, 104), "the last list row");
+        assert_eq!(window_origin(6), (8, 120), "the message window");
+        assert_eq!(info_rects(0)[5], (24, 35, 48, 3), "left HP bar");
+        assert_eq!(info_rects(3)[5], (88, 10, 48, 3), "row HP bar");
+        assert_eq!(SPRITE_COORDS[0][0..2], [16, 40], "the current mon's icon");
+        assert_eq!(SPRITE_COORDS[1][0..2], [104, 18], "the first row's icon");
+    }
+}

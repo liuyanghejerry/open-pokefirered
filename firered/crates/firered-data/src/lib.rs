@@ -23,6 +23,7 @@ pub mod maps;
 pub mod move_anims;
 pub mod move_anim_gfx;
 pub mod palettes;
+pub mod party_menu;
 pub mod pokedex;
 pub mod pokedex_entries;
 pub mod footprints;

@@ -2008,6 +2008,50 @@ def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
         (dest / f"{name}_back_pic.bin").write_bytes(bytes(out))
 
 
+def extract_party_menu(ref: Path, out_root: Path) -> None:
+    """The party screen (graphics/party_menu) -> assets/party_menu/.
+
+      bg_tiles.bin   64 8x8 4bpp tile nibbles (bg.png, row-major)
+      bg_pal.bin     the sheet's palette as 176 RGBA colours (11 banks:
+                     a tile's visible colour is pal[bank * 16 + nibble],
+                     the bank coming from the layer's tilemap entry)
+      bg_map.bin     the party background's 32x32 u16 tilemap (bg.bin)
+      slot_*.bin     the slot tilemaps (u8 tile indices, row-major):
+                     slot_main 10x7, slot_main_no_hp 10x7, slot_wide 18x3,
+                     slot_wide_no_hp 18x3, slot_wide_empty 18x3
+    """
+    src = ref / "graphics" / "party_menu"
+    dest = out_root / "party_menu"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src / "bg.png")
+    if img.mode != "P":
+        raise ValueError("bg.png: expected indexed PNG")
+    pal = img.getpalette() or []
+    (dest / "bg_pal.bin").write_bytes(
+        bytes(c for i in range(len(pal) // 3) for c in (*pal[i * 3 : i * 3 + 3], 255))
+    )
+    # The sheet's pixels are global palette indices (bank * 16 + colour); a
+    # 4bpp tile keeps only the in-bank nibble.
+    pixels = img.load()
+    tiles = bytearray()
+    for ty in range(img.height // TILE):
+        for tx in range(img.width // TILE):
+            for y in range(TILE):
+                for x in range(TILE):
+                    tiles.append(pixels[tx * TILE + x, ty * TILE + y] & 0xF)
+    (dest / "bg_tiles.bin").write_bytes(bytes(tiles))
+    shutil.copyfile(src / "bg.bin", dest / "bg_map.bin")
+    for name in (
+        "slot_main",
+        "slot_main_no_hp",
+        "slot_wide",
+        "slot_wide_no_hp",
+        "slot_wide_empty",
+    ):
+        shutil.copyfile(src / f"{name}.bin", dest / f"{name}.bin")
+
+
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
 
@@ -2538,6 +2582,7 @@ def main() -> None:
     extract_trainer_pics(args.ref, args.out)
     extract_trainer_back_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
+    extract_party_menu(args.ref, args.out)
     extract_mon_coords(args.ref, args.out)
     extract_shiny_palettes(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
