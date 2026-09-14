@@ -234,3 +234,17 @@ header 1185（控制条箭头/按钮字形 + 牌上的字形细节）、左半�
 **状态：M453 仍未完成**——`summary_info` 距 0.5% 门槛还差 14 倍，剩余按块：header 控制条
 的箭头/按钮字形、左半页的 Lv 数字（ROM 存档那只 lv8 vs 我们 lv6，需要查我们这边教程战
 的升级路径）、右半页 OT/IDNo、备忘第二行（缺遇见数据）。
+
+## 又一轮：OT/IDNo/遇见数据（调试注入）+ Lv 文本；场景 7.0% → 4.9%
+
+- **Lv 文本**：ROM 帧的字母列宽显示它印的是 "Lv" + 数字、**中间没有句点** ✓（我们多出一
+  个 '.' 使数字右移 4px）→ 改掉；
+- **`Mon` 新字段**（都带 `serde(default)`，旧存档/构造器默认空）：
+  `ot_name` / `met_place` / `met_level`（decomp 的 MON_DATA_OT_NAME / MET_LOCATION /
+  MET_LEVEL）。**引擎自己的流程（赠予/收服）都还没有写这三个字段**——它们目前只由调试
+  通道填（这正是本项目"先把渲染做对、数据来源另记"的做法）；
+- **调试命令** `give_pokemon` 增加可选 `ot_name` / `met_place` / `met_level` / `ot_id`；
+  oracle 的 Rust 驱动按 ROM 存档那只填 `AAAAAAA` / `PALLET TOWN` / `5` / `11291`；
+- **渲染**：右半页 OT 行与 IDNo 行（IDNo 按 5 位补零）、备忘第二行 "Met in <place> at
+  Lv <n>."（met 数据为空则不画）；
+- 6.96% → **4.90%（1880px，offset [0,0]）**；723 测试全绿（golden traces 未受影响）。

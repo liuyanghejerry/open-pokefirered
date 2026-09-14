@@ -62,6 +62,14 @@ pub enum GameDebugCommand {
         moves: Option<Vec<String>>,
         #[serde(default)]
         ivs: Option<Vec<u8>>,
+        #[serde(default)]
+        ot_name: Option<String>,
+        #[serde(default)]
+        met_place: Option<String>,
+        #[serde(default)]
+        met_level: Option<u8>,
+        #[serde(default)]
+        ot_id: Option<u32>,
     },
     /// Full-restore every party member (Poké Center semantics).
     HealParty,
@@ -317,8 +325,23 @@ impl FireRedGame {
                     Err(e) => DebugResponse::err(format!("capture failed: {e}")),
                 }
             }
-            DebugCommand::Game(GameDebugCommand::GivePokemon { species, level, moves, ivs }) => {
-                match self.debug_give_pokemon(&species, level, moves, ivs) {
+            DebugCommand::Game(GameDebugCommand::GivePokemon {
+                species,
+                level,
+                moves,
+                ivs,
+                ot_name,
+                met_place,
+                met_level,
+                ot_id,
+            }) => {
+                let meta = firered_data::pokedex::MonMeta {
+                    ot_name,
+                    met_place,
+                    met_level,
+                    ot_id,
+                };
+                match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
                     Err(e) => DebugResponse::err(e),
                 }
