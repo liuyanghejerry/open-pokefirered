@@ -2791,7 +2791,7 @@ impl FireRedGame {
             return Err(format!("no moves derivable for {species} Lv{level}"));
         }
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-        let mon = match ivs {
+        let mut mon = match ivs {
             Some(v) if v.len() == 6 => {
                 let mut mon = Mon::new_with_ivs(
                     &self.pokedex,
@@ -2826,6 +2826,13 @@ impl FireRedGame {
                 mon
             }
         };
+        if meta.egg {
+            mon.is_egg = true;
+            mon.egg_steps = meta
+                .egg_cycles_left
+                .or_else(|| self.pokedex.species(species).map(|s| s.egg_cycles))
+                .unwrap_or(1);
+        }
         self.party.push(mon);
         Ok(())
     }
@@ -8259,6 +8266,8 @@ mod tests {
         assert_eq!(caught.met_place, "VIRIDIAN CITY");
 
         let meta = firered_data::pokedex::MonMeta {
+            egg: false,
+            egg_cycles_left: None,
             ot_name: Some("AAAAAAA".into()),
             met_place: Some("PALLET TOWN".into()),
             met_level: Some(5),

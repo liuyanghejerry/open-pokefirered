@@ -276,6 +276,10 @@ pub struct MonMeta {
     /// The mon's experience (BufferMonSkills' "EXP. POINTS"); None leaves the
     /// level's own band start (what CreateMon hands a fresh mon).
     pub exp: Option<u32>,
+    /// Mint an unhatched EGG instead of a live mon.
+    pub egg: bool,
+    /// The egg's remaining cycles (the species' eggCycles by default).
+    pub egg_cycles_left: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
