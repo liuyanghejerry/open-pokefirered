@@ -3,14 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M525：火箭游戏城的老虎机）**：
-460 个里程碑小节、525 轮迭代；本机测试 970 全绿（app 762 + data 208；开
-`--features audio` 时 app 767），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M526：双打受击钩子 + 状态招第三批）**：
+461 个里程碑小节、526 轮迭代；本机测试 987 全绿（app 779 + data 208；开
+`--features audio` 时 app 784），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M525）把游戏城最后一块空白——**老虎机**（`src/slot_machine.c`）——接上。
+最近一轮（M526）接着 M516 的清单往下做双打：先把 M518 记的"**受击钩子**"补上——
+`strike` 在伤害落地后调用 `move_end_other_hook`（`battle_util.c:1967-2083`），
+COLOR_CHANGE / ROUGH_SKIN / STATIC / POISON_POINT / FLAME_BODY / EFFECT_SPORE /
+CUTE_CHARM 这七个"被击中后才有话说"的特性终于有落点（顺带**勘误**：ROUGH_SKIN
+原作是 `maxHP/16`，单打此前按 1/8 计，现抽成共用 `abilities::rough_skin_damage`）。
+再把剩下的状态招按使用频率啃第三批：**MUD/WATER SPORT**（flag 挂使用者、读全场、
+**减的是威力**不是伤害）、**SPIKES**（对面一侧、三层、入场 1/8-1/6-1/4）、
+**ROAR/WHIRLWIND**（双打要三只、不取搭档的 party index、SUCTION_CUPS/ROOTED 挡下）、
+**INGRAIN**（回合末 1/16 + 锁换人，同时是 ROOTED 门的落点）、**LEECH_SEED**（1/8 掉给
+播种者那一只）、**WISH**、**YAWN**、**MOONLIGHT/MORNING_SUN/SYNTHESIS**（三档天气）、
+以及收尾的 PSYCH_UP / FLATTER / MEMENTO / FORESIGHT / ROLE_PLAY / SPITE / TELEPORT。
+**空转状态招 48/138 → 26/138**（训练家状态招槽 75/580 = 12% → **8/580 = 1%**），
+17 个新测试逐个能证伪旧行为。详见 `docs/regression-m526/notes.md`。
+
+上一轮（M525）把游戏城最后一块空白——**老虎机**（`src/slot_machine.c`）——接上。
 先测量再动手：把 decomp 的转盘表（`:318-386`，三条 21 格、符号分布不均：reel 2
 **没有樱桃**、reel 0 五个皮卡丘）、赔付表（`:388-396`，0/2/6/8/15/100/300）、五条
 中奖线与各自最小赌注（`:253-259`）、中奖判定（`:1748-1757`）、带偏停盘
@@ -10908,3 +10922,69 @@ delay 20 → applymovement SetInvisible → playse SE_FALL(37) → delay 60
 - [] 下一刀：按性价比可选——**表现层收尾**（老虎机美术 + 淡入淡出、粉丝俱乐部/
       售货机两块小逻辑）、**BGM 渲染与音频后端**、**双打收尾**（48 个空转状态招）、
       或 **AI 的 CV 余项**。
+
+## 里程碑（第五百二十六轮：双打受击钩子 + 状态招第三批）
+
+M516 把双打空转的状态招从 68/138 降到 48/138；M518 又记了"双打里
+SUCTION_CUPS/OBLIVIOUS/COLOR_CHANGE 因引擎缺前提（ROAR/ATTRACT/受击后钩子）暂无落点"。
+本轮先补钩子，再把剩下的状态招啃到 26/138。逐条 decomp 行号与测试映射见
+`firered/docs/regression-m526/notes.md`。
+
+- **① 受击钩子 `move_end_other_hook`**（`ABILITYEFFECT_MOVE_END_OTHER`，
+  `battle_util.c:1967-2083`）：`strike` 在伤害落地、濒死播报之后调用，按"被打中的那一只"
+  结算（横扫每目标各跑一次；替身吃下的命中不触发）。接上 **COLOR_CHANGE**
+  （`:1967-1980` 异属性命中改写持有者属性）、**ROUGH_SKIN**（`:1982-1996` 接触命中让
+  攻击方付 `maxHP/16`）、**STATIC / POISON_POINT / FLAME_BODY**（`:2020-2064`
+  `Random()%3==0`）、**EFFECT_SPORE**（`:1997-2019` `%10` 后再 `Random()&3` 定睡/毒/麻）、
+  **CUTE_CHARM**（`:2065-2082` `%3` + 异性 + 攻击方非 OBLIVIOUS）。**勘误**：单打此前
+  把 ROUGH_SKIN 按 1/8 计，现统一走共用 `abilities::rough_skin_damage`（/16，至少 1）。
+- **② 场地与入场**：**MUD_SPORT / WATER_SPORT**（`Cmd_settypebasedhalvers`，
+  `battle_script_commands.c:9316-9340`）——flag 挂着使用者、读全场
+  （`ABILITYEFFECT_FIELD_SPORT`，`battle_util.c:2327-2345`），减的是**威力**
+  （`pokemon.c:2492-2495`），换人后随 Battler 重建消失；**SPIKES**
+  （`Cmd_trysetspikes :8110-8125`）——撒到**对面一侧**（双打两个在场共享），三层封顶，
+  入场账单 `maxHP/((5-层数)*2)` = 1/8/1/6/1/4（`:4984-4990`），濒死补人/手动换人/
+  被逼换三条路径都记账。
+- **③ 逼换与扎根**：**ROAR / WHIRLWIND**（`BattleScript_EffectRoar`
+  `data/battle_scripts_1.s:595-603` + `Cmd_forcerandomswitch :6905-6990`）——
+  SUCTION_CUPS 挡下、ROOTED 挡下、**双打要三只能打的**（单打两只）、等级低时掷一次
+  可能拉不动；换上来的人**不取自己也不取搭档的 party index**（`:6961` 的双打独有子句）。
+  **INGRAIN**（`Cmd_trysetroots :8933-8944`）——回合末回 1/16
+  （`battle_util.c:760-771`）+ 锁手动换人，同时是 ROOTED 门的落点。
+- **④ 回合末结算**：**LEECH_SEED**（`:6436-6455` + `battle_util.c:789-804`）——1/8 从被种
+  那只掉给**播种者那一只**（不是一整侧），草系免疫、重复无效；**WISH**
+  （`Cmd_trywish :8899-8930`）两回合后回一半；**YAWN**（`Cmd_setyawn :8959-8971`）
+  引信两回合、回合末倒到 0 入眠 2..5（`battle_util.c:1032-1047`）；
+  **MOONLIGHT/MORNING_SUN/SYNTHESIS**（`Cmd_recoverbasedonsunlight :8478-8501`）
+  无天气 1/2、大晴天 2/3、其它 1/4。
+- **⑤ 零散收尾**：PSYCH_UP（`copyfoestats`）、FLATTER（SP. ATK +1 与混乱）、
+  MEMENTO（自爆 + 目标 -2/-2）、FORESIGHT/ODOR_SLEUTH（被识破的那只闪避等级不再计入
+  命中判定）、ROLE_PLAY（复制特性）、SPITE（上一招 -4 PP）、TELEPORT（训练家战里
+  就是"But it failed!"）。
+- **测试**：3 个新模块共 **17 个**——钩子 4 个（ROUGH_SKIN 账单 / STATIC 两态 /
+  COLOR_CHANGE 改写 / CUTE_CHARM 与 OBLIVIOUS 全挡）、状态招 8 个（其中场地减半用
+  **同 seed 对照局**钉 42-58% 的比例）、收尾 5 个。开发过程中这些测试在实现前均为
+  FAILED（钩子加入前特性分支没有调用点，第三块的招在分支加入前直接空转）。
+- **空转口径**：`power == 0` 的 138 个状态招里 **48 → 26**，按 742 个训练家的显式
+  moveset 加权是 580 个状态招槽里的 **75 → 8（12% → 1%）**；剩下的 26 个里只有 8 个
+  槽（GRUDGE 3、MIRROR_MOVE/CONVERSION/NIGHTMARE/CURSE/BATON_PASS 各 1），其余是
+  METRONOME/SKETCH/MIMIC/SLEEP_TALK/TRICK/STOCKPILE 家族/PERISH_SONG/BELLY_DRUM/
+  DESTINY_BOND/PAIN_SPLIT/MIND_READER/LOCK_ON/SPIDER_WEB 这些 0 槽的。
+
+- [x] **987 测试全绿**（app 779 + data 208；开 `--features audio` 时 app 784），
+      内容回归 13/13、playthrough m01–m05、visual oracle 十八场景全 pass + 校准 3/3。
+      证据 `docs/regression-m526/notes.md`（钩子七个效果 + 状态招逐条 decomp 行号 +
+      17 个测试映射 + 空转口径 48→26）。
+- [ ] 未做：**受击钩子只做了一半**——SYNCHRONIZE 的异常反射、道具侧的受击触发
+      （KING'S ROCK 的 flinch 数据位仍未接）、TRUANT/SHED_SKIN 这类换成回合钩子的特性
+      还没落；**FORESIGHT 的类型那一半**（Normal/Fighting 打幽灵需要属性表旁路）；
+      **状态招还剩 26 个空转**（8 个训练家槽：GRUDGE / MIRROR_MOVE / CONVERSION /
+      NIGHTMARE / CURSE / BATON_PASS + 一批 0 槽的 METRONOME/SKETCH/MIMIC/SLEEP_TALK/
+      TRICK/STOCKPILE 家族/PERISH_SONG/BELLY_DRUM/DESTINY_BOND/PAIN_SPLIT）；
+      **TOXIC 仍是普通中毒**（`StatusCondition` 无剧毒变体，要动数据层与单打引擎）、
+      **三代"电系不能麻痹"（CanParalyzeType）**没进 `status_immune`；
+      **双打画面仍是黑底文字屏**。
+- [] 下一刀：把受击钩子的另一半补齐（SYNCHRONIZE + 道具侧触发 + 换成回合钩子的特性），
+      或继续状态招里"需要动数据层"的两块（TOXIC 剧毒计数 + `status_immune` 的电系/粉末
+      细则），或接 **BATON_PASS / TRICK / STOCKPILE 家族**这类带跨回合状态的招，
+      也可以掉头做**双打画面**（§4 的工作单）或推进剧情脚本覆盖率 / 音频曲目。
