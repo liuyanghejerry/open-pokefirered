@@ -902,7 +902,16 @@ impl TypeChart {
             }
         }
         let mut acc: u16 = 10;
+        // The ROM's species data stores a single-typed species' type twice and
+        // its loop skips the twin (`if (type1 != type2)`,
+        // src/battle_script_commands.c:1543) — counting it twice would square
+        // the matchup (Water vs CHARMANDER would read 4x, not 2x).
+        let mut seen: Vec<u8> = Vec::new();
         for &def_type in &defender.type_ids {
+            if seen.contains(&def_type) {
+                continue;
+            }
+            seen.push(def_type);
             acc = acc * self.mul_vs(dex, move_type_id, def_type).unwrap_or(10) as u16 / 10;
         }
         acc
@@ -1219,6 +1228,17 @@ mod tests {
         assert_eq!(eff("TYPE_NORMAL", "TYPE_GRASS"), 10);
         // dual type multiplies: FIRE vs (GRASS, WATER...) typical cases
         assert_eq!(eff("TYPE_FIGHTING", "TYPE_NORMAL"), 20);
+        // …but a single-typed species' own doubled slot must not count twice
+        // (`if (type1 != type2)`, src/battle_script_commands.c:1543): the
+        // species data stores CHARMANDER as (FIRE, FIRE).
+        let charmander = Mon::new(&d, "CHARMANDER", 5, &[]);
+        assert_eq!(charmander.type_ids.len(), 2, "the ROM's own doubled slot");
+        assert_eq!(charmander.type_ids[0], charmander.type_ids[1]);
+        let water = d.type_id("TYPE_WATER").unwrap();
+        assert_eq!(c.effectiveness(&d, water, &charmander), 20, "2x, not 4x");
+        // …and a really dual-typed mon still multiplies: WATER vs ROCK/GROUND.
+        let dual = Mon::new(&d, "GEODUDE", 5, &[]);
+        assert_eq!(c.effectiveness(&d, water, &dual), 40, "4x for the real pair");
     }
 
     #[test]
