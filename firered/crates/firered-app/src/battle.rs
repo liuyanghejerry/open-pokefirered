@@ -8780,7 +8780,10 @@ pub(crate) fn draw_move_list(
         // x 16..49, 5 px per glyph, ink rows 125..132.
         draw_text_small(fb, x - 1, y - 1, name, MENU_INK, MENU_INK_SHADOW);
         // A four-pixel PP bar under the name (full at full PP), one
-        // ink row plus its shadow row (ROM frame: x 16..19, y 144).
+        // ink row plus its shadow row (ROM frame: x 16..19, y 144) — with the
+        // bar's own drop shadow running one pixel past its right end, so the
+        // ink row's cap and the shadow row both reach `frac + 1`
+        // (measured, docs/regression-m464).
         let max = move_info
             .get(i)
             .map(|(m, _)| *m as u32)
@@ -8791,6 +8794,8 @@ pub(crate) fn draw_move_list(
             fb.set_pixel((x - 1 + dx) as u32, (y + 22) as u32, MENU_INK);
             fb.set_pixel((x - 1 + dx) as u32, (y + 23) as u32, MENU_INK_SHADOW);
         }
+        fb.set_pixel((x - 1 + frac as i32) as u32, (y + 22) as u32, MENU_INK_SHADOW);
+        fb.set_pixel((x - 1 + frac as i32) as u32, (y + 23) as u32, MENU_INK_SHADOW);
         if i == cursor {
             // The list's ▶ is the battle-menu triangle (runs
             // 2,3,4,5,5,5,4,3,2 in the frame's dark colour), not the
