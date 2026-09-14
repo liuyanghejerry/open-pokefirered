@@ -2362,6 +2362,28 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
             frames_rgba(frames[:2], pal) + frames_rgba(frames[2:], shell_pal)
         )
 
+    # The ball-open burst's own sprite (`gBattleAnimSpriteGfx_Particles` +
+    # `gBattleAnimSpritePal_CircleImpact`, loaded by `LoadBallParticleGfx`):
+    # graphics/battle_anims/sprites/particles.png, eight 8x8 frames the ball
+    # kinds' animations pick from (sBallParticleAnimNums).
+    parts = Image.open(ref / "graphics" / "battle_anims" / "sprites" / "particles.png")
+    if parts.mode != "P":
+        raise ValueError("particles.png: expected indexed PNG")
+    ppal = parts.getpalette() or []
+    out = bytearray()
+    for fy in range(8):
+        for y in range(8):
+            for x in range(8):
+                pi = parts.getpixel((x, fy * 8 + y))
+                if pi:
+                    o = pi * 3
+                    out += bytes(
+                        (gba8(ppal[o]), gba8(ppal[o + 1]), gba8(ppal[o + 2]), 255)
+                    )
+                else:
+                    out += bytes(4)
+    (dest / "particles.bin").write_bytes(bytes(out))
+
 
 def extract_mon_coords(ref: Path, out_root: Path) -> None:
     """Battle sprite sizes / y-offsets / elevations -> assets/mon_coords.json.

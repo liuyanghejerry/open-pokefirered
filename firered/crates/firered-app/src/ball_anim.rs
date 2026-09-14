@@ -62,6 +62,44 @@ impl BallKind {
         }
     }
 
+    /// The ball-open burst's animation (`sBallParticleAnimNums` +
+    /// `sAnims_BallParticles`, src/battle_anim_special.c): one particle's
+    /// cycle as `(sheet frame, hold, mirrored)` steps. The regular ball's six
+    /// frames run one a frame; the Luxury/Premier ball holds each of its two
+    /// for four.
+    pub fn particle_cycle(self) -> &'static [(usize, u32, bool)] {
+        match self {
+            BallKind::Master => &[(3, 1, false)],
+            BallKind::Net | BallKind::Dive => &[(4, 1, false)],
+            BallKind::Nest => &[(5, 1, false)],
+            BallKind::Luxury | BallKind::Premier => &[(6, 4, false), (7, 4, false)],
+            BallKind::Ultra | BallKind::Repeat | BallKind::Timer => &[(7, 1, false)],
+            _ => &[
+                (0, 1, false),
+                (1, 1, false),
+                (2, 1, false),
+                (0, 1, true),
+                (2, 1, false),
+                (1, 1, false),
+            ],
+        }
+    }
+
+    /// The particle's sheet frame at `age` frames into its life (the cycle
+    /// loops, `ANIMCMD_JUMP(0)`), with its mirror flag.
+    pub fn particle_at(self, age: u32) -> (usize, bool) {
+        let cycle = self.particle_cycle();
+        let total: u32 = cycle.iter().map(|(_, hold, _)| *hold).sum();
+        let mut a = if total == 0 { 0 } else { age % total };
+        for (frame, hold, mirrored) in cycle {
+            if a < *hold {
+                return (*frame, *mirrored);
+            }
+            a -= hold;
+        }
+        (0, false)
+    }
+
     /// Item name → ball kind (the POKE_BALLS pocket rows).
     pub fn from_item(name: &str) -> BallKind {
         match name {
@@ -474,6 +512,72 @@ pub fn draw_ball_sprite(
     open: bool,
 ) {
     draw_ball_frame(fb, cx, cy, kind, if open { 1 } else { 0 });
+}
+
+/// Draw the ball-open burst (`AnimateBallOpenParticles` +
+/// `PokeBallOpenParticleAnimation`, src/battle_anim_special.c): the task makes
+/// one 8x8 particle on each of its first sixteen frames — two per direction,
+/// the direction being `(i % 8) * 32` of a turn — and every particle slides
+/// straight out of the ball's mouth by `Sin`/`Cos(direction, radius)` with the
+/// radius growing 2 px a frame to 50, where the sprite is destroyed. `t` and
+/// `release` are the send-out clock's frames; the mouth is five pixels above
+/// the ball's own centre, the ROM's `AnimateBallOpenParticles(sprite->x,
+/// sprite->y - 5, ...)`.
+pub fn draw_ball_open_particles(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    t: u32,
+    release: u32,
+) {
+    let Some(since) = t.checked_sub(release) else { return };
+    for i in 0..16u32 {
+        if i > since {
+            break;
+        }
+        let age = since - i;
+        if age >= 25 {
+            // The radius has reached 50: this sprite is gone.
+            continue;
+        }
+        let radius = 2 * age as i32;
+        let angle = ((i % 8) * 32) as u8;
+        let dx = crate::battle::sin_scaled(angle, radius);
+        let dy = crate::battle::cos_scaled(angle, radius);
+        let (frame, mirrored) = kind.particle_at(age);
+        draw_particle(fb, cx + dx, cy + dy, frame, mirrored);
+    }
+}
+
+/// One burst particle, centred on its sprite's position.
+fn draw_particle(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    frame: usize,
+    mirrored: bool,
+) {
+    use dotzuki_engine::render::Rgba;
+    let art = firered_data::battle_balls::particle_frame(frame);
+    let (x0, y0) = (cx - 4, cy - 4);
+    for y in 0..8i32 {
+        for x in 0..8i32 {
+            let sx = if mirrored { 7 - x } else { x };
+            let i = ((y * 8 + sx) as usize) * 4;
+            if art[i + 3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (x0 + x, y0 + y);
+            if (0..240).contains(&dx) && (0..160).contains(&dy) {
+                fb.set_pixel(
+                    dx as u32,
+                    dy as u32,
+                    Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                );
+            }
+        }
+    }
 }
 
 /// Draw one frame of a ball's sheet centred at (cx, cy): 0 the closed ball,
