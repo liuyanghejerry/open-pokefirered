@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M485：learn_move.c 整屏界面接进 MOVE MANIAC）**：
-420 个里程碑小节、485 轮迭代；本机测试 752 全绿（app 579 + data 173），
+**当前状态（M486：PC 道具柜页面按原作重画）**：
+421 个里程碑小节、486 轮迭代；本机测试 752 全绿（app 579 + data 173），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8905,3 +8905,24 @@ M482 把 MOVE MANIAC 的流程做通时，"教哪一招"还是引擎自己的选
 - [ ] 未做：列表的滚动箭头（原作 `SpawnListMenuScrollIndicatorSprites`）；该界面只在
       MOVE MANIAC 入口用；没有 ROM 侧 oracle 帧；PC 道具柜的图标/说明（M481 遗留）。
 - [] 下一刀：PC 道具柜接图标/说明，或把列表滚动箭头补上，或给商店/该界面补 ROM 侧参考帧。
+
+## 里程碑（第四百八十六轮：PC 道具柜页面）
+
+M481/M484 接完 bag 与商店的图标/说明后，PC 的 ITEM STORAGE 页还是引擎的简陋列表。
+这轮照 `src/item_pc.c` 重画：
+
+1. **数据层**：`ItemDb::shared()`（OnceLock 缓存，屏幕不再每帧重解析）；`ItemDb::get` 的
+   兜底匹配扩到 `display` 字段（ROM 显示拼法也能查到）。
+2. **页面**：列表窗 (56,8) 152×96（行距 16、▶ 在窗内 x1、名字 x9、数量小字在 x166 = 窗内
+   110，照 `ItemPc_ItemPrintFunc`）、说明窗 (40,112)（文本 (40,115)、15px 行，照
+   `ItemPc_MoveCursorFunc`）、**TM/HM 印它教的招式名**、图标按 item_pc 变体放 (8,131)
+   （`y2 = 147`，比 bag 的 (8,124) 低 7px）；光标一动清掉引擎提示行。
+3. 保留引擎的"背包行 + PC 行"混合列表（原作的 DEPOSIT 是另一个子菜单），背包行带 `B ` 前缀。
+
+- [x] **752 测试全绿**（app 579 + data 173）；**十六场景全部 pass**、校准 3/3；
+      内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m486/`（notes + report + 三张截图：POTION 提示行 / TM01 印
+      "FOCUS PUNCH" / PARLYZ HEAL 三行说明 + 图标）。
+- [ ] 未做：原作的 DEPOSIT/TOSS/移动子菜单（`sSubwindowTemplates`）与"移动道具"模式；
+      该页面没有 ROM 侧 oracle 帧；bag 列表行首是否带图标未核。
+- [] 下一刀：PC 道具柜的子菜单流程，或 bag 行首图标，或给商店/PC 补 ROM 侧参考帧。

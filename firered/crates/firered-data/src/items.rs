@@ -127,6 +127,13 @@ impl ItemDb {
         Self { items }
     }
 
+    /// The one table, parsed once: the screens that print names, prices,
+    /// descriptions or icons share it instead of re-parsing per frame.
+    pub fn shared() -> &'static ItemDb {
+        static DB: std::sync::OnceLock<ItemDb> = std::sync::OnceLock::new();
+        DB.get_or_init(ItemDb::load)
+    }
+
     /// An item by name. The engine's own tables spell a handful of items
     /// differently from the constants they came from ("THUNDERSTONE" vs
     /// THUNDER_STONE, the ROM's own "PARLYZ HEAL" vs PARALYZE_HEAL), so the
@@ -137,7 +144,9 @@ impl ItemDb {
             return Some(hit);
         }
         let key = normalize_item_name(name);
-        self.items.iter().find(|i| normalize_item_name(&i.name) == key)
+        self.items
+            .iter()
+            .find(|i| normalize_item_name(&i.name) == key || normalize_item_name(&i.display) == key)
     }
 
     /// Every item row (classification audits iterate the full table).
