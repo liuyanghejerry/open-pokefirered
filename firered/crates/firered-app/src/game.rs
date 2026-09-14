@@ -18216,6 +18216,52 @@ mod tests {
         assert!(g.bag.count("BERRY_POUCH") == 1, "the pouch stayed put");
     }
 
+    /// `OpenContextMenu`'s per-item rows: mail gets CHECK, the TM case / BERRY
+    /// POUCH OPEN, a rideable BICYCLE WALK — all of them routed through the
+    /// same use task as USE.
+    #[test]
+    fn bag_menu_rows_follow_the_items_own_table() {
+        let mut g = game_on("Route1", 12, 6);
+        g.bag.add("ORANGE_MAIL", 1);
+        g.bag.add("BICYCLE", 1);
+        g.bag.add("BERRY_POUCH", 1);
+        press(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A); // the bag page
+        // Mail sits in the ITEMS pocket: its first row is CHECK.
+        let mail_row = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
+            .iter()
+            .position(|(n, _)| n == "ORANGE_MAIL")
+            .expect("mail in the ITEMS pocket");
+        for _ in 0..mail_row {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.rows_name()),
+            Some("CHECK"),
+            "mail's own first row"
+        );
+        press(&mut g, GbButton::B);
+        // The KEY ITEMS pocket: BERRY POUCH opens, the bicycle walks.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Right);
+        }
+        let keys = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 4);
+        let pouch_row = keys.iter().position(|(n, _)| n == "BERRY_POUCH").unwrap();
+        for _ in 0..pouch_row {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.rows_name()),
+            Some("OPEN")
+        );
+        press(&mut g, GbButton::A); // OPEN runs the item's own use: the pouch
+        assert!(g.pouch.is_some(), "the BERRY POUCH opened through OPEN");
+    }
+
     /// M349: the box-naming keyboard — pre-filled with the current name,
     /// capped at 8 chars, DEL pops, and END/empty confirms nothing.
     #[test]
@@ -23854,6 +23900,7 @@ impl GameLoop for FireRedGame {
                     &party_held,
                     &party_refs,
                     self.registered_item.as_deref(),
+                    self.got_bike,
                 );
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.

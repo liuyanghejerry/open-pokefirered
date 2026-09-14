@@ -9396,6 +9396,9 @@ const BAG_MENU_BALLS: [&str; 3] = ["GIVE", "TOSS", "CANCEL"];
 /// The KEY ITEMS pocket's own (`OPEN_BAG_KEYITEMS`): row 0 opens or uses, row 1
 /// is REGISTER (or DESELECT on the registered item).
 const BAG_MENU_KEY: [&str; 3] = ["USE", "REGISTER", "CANCEL"];
+/// Mail's own first row (`sContextMenuItems_CheckGiveTossCancel`): CHECK reads
+/// the letter, and the ROM routes it through the same task as USE.
+const BAG_MENU_MAIL: [&str; 4] = ["CHECK", "GIVE", "TOSS", "CANCEL"];
 
 /// `sWindowTemplates` (src/bag.c — the table the pouch shares): the menu windows
 /// at 10..13 by item count and the "…is selected." line at 6.
@@ -9426,7 +9429,12 @@ pub(crate) fn adjust_quantity(qty: u8, max: u8, dir: Direction) -> u8 {
 
 impl BagMenu {
     /// What this pocket's item gets on A (`OpenContextMenu`'s own switch).
-    fn rows_for(pocket: usize, registered: bool) -> &'static [&'static str] {
+    fn rows_for(
+        pocket: usize,
+        registered: bool,
+        name: &str,
+        can_ride: bool,
+    ) -> &'static [&'static str] {
         // The port's own tab order (`StartMenu::POCKETS`): 0 ITEMS, 1 POKé
         // BALLS, 2 TM CASE, 3 BERRY POUCH, 4 KEY ITEMS — the last three are the
         // ROM's KEY ITEMS pocket, so they get its table (row 0 opens or uses).
@@ -9435,10 +9443,16 @@ impl BagMenu {
             2 | 3 | 4 => {
                 if registered {
                     &["USE", "DESELECT", "CANCEL"]
+                } else if name == "BICYCLE" && can_ride {
+                    &["WALK", "REGISTER", "CANCEL"]
+                } else if name == "TM_CASE" || name == "BERRY_POUCH" {
+                    &["OPEN", "REGISTER", "CANCEL"]
                 } else {
                     &BAG_MENU_KEY
                 }
             }
+            // Mail gets CHECK (`ItemIsMail`).
+            _ if name.ends_with("_MAIL") => &BAG_MENU_MAIL,
             _ => &BAG_MENU_ITEMS,
         }
     }
@@ -9523,7 +9537,9 @@ impl BagMenu {
             return (true, None);
         }
         match self.rows[self.cursor] {
-            "USE" => {
+            // USE and the rows the ROM routes through the same task: OPEN (the
+            // TM case / BERRY POUCH), CHECK (mail) and WALK (the bicycle).
+            "USE" | "OPEN" | "CHECK" | "WALK" => {
                 // The caller's own use (the party chooser for mon-targeted
                 // items, the field use otherwise): hand it the slot.
                 (false, Some(MenuAction::BagUse(slot)))
@@ -9545,6 +9561,12 @@ impl BagMenu {
             // CANCEL.
             _ => (false, None),
         }
+    }
+
+    /// The cursor row's own label (the tests read it).
+    #[cfg(test)]
+    pub(crate) fn rows_name(&self) -> &'static str {
+        self.rows[self.cursor]
     }
 
     /// The message line the toss chain is showing, if any.
@@ -9845,7 +9867,10 @@ impl StartMenu {
         party_held: &[bool],
         party: &[&firered_data::pokedex::Mon],
         registered: Option<&str>,
-
+        // `can_ride`: a bicycle the player can actually ride
+        // (`TestPlayerAvatarFlags`'s rideable check for the KEY ITEMS pocket's
+        // WALK row).
+        can_ride: bool,
     ) -> bool {
         self.frame = self.frame.wrapping_add(1);
         // Progressive open (DoDrawStartMenu, one state per frame): the
@@ -10060,8 +10085,18 @@ impl StartMenu {
                         bag.slots.get(real),
                         Some((n, _)) if Some(n.as_str()) == registered
                     );
+                    let item_name = bag
+                        .slots
+                        .get(real)
+                        .map(|(n, _)| n.clone())
+                        .unwrap_or_default();
                     self.bag_menu = Some(BagMenu {
-                        rows: BagMenu::rows_for(self.bag_pocket, is_registered),
+                        rows: BagMenu::rows_for(
+                            self.bag_pocket,
+                            is_registered,
+                            &item_name,
+                            can_ride,
+                        ),
                         cursor: 0,
                         toss: None,
                     });
