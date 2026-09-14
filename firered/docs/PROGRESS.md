@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M424：招式动画的混合层与精灵隐现）**：
-353 个里程碑小节、424 轮迭代；本机测试 685 全绿（app 532 + data 153），
+**当前状态（M425：招式动画的特效背景）**：
+354 个里程碑小节、425 轮迭代；本机测试 687 全绿（app 533 + data 154），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7526,3 +7526,22 @@ M422 的场景只剩右上角 `[160,14,198,72]`（ROM 已是 SQUIRTLE、我们�
 - [x] 685 测试全绿（app 532 + data 153）；九场景 0/0/0/0/0/4/0/0/0 无回归（校准 3/3）；
       内容回归 11/11；playthrough m01–m05。
 - [x] 证据 `docs/regression-m424/`。
+
+## 里程碑（第四百二十五轮：招式动画的特效背景）
+
+M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restorebg` 的
+**特效背景**（`LoadMoveBg` 把 BG2 换成 `gBattleAnimBackgroundTable` 的条目）。
+
+1. 转换器新增 `extract_move_anim_bgs()`：解析表的 27 行 + `include/constants/
+   battle_anim.h` 的 `BG_*` 值 + `src/graphics.c` 的 INCBIN 源文件，用
+   `png_tiles`/32×32 屏幕条目/4bpp 调色板合成 **240×112 RGBA**
+   → `assets/move_anim_bgs.bin`（2.9MB）+ `move_anim_bgs.json`。
+2. `move_anim.rs` 新增活状态 `bg: Option<u8>`（`fadetobg`/`changebg` 置位、
+   `restorebg` 清空）与 `bg_state()`（背景 id + `Task_FadeToBg` 的 0..16 暗度）。
+3. `battle.rs`：动画期间战场背景画特效背景（否则画场地），并按暗度压暗 112 行；
+   `changebg` 是硬切。
+
+- [x] 687 测试全绿（app 533 + data 154）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m425/`（含四张背景的拼图）。
+- [] 余量：`monbg`/`clearmonbg` 的图层语义（battler 精灵要能落在特效后面）。
