@@ -390,9 +390,20 @@ pub fn healthbox_player() -> &'static [u8] {
     crate::battle_gen::HEALTHBOX_PLAYER
 }
 
+/// A double battle's boxes: both sides use the 64x32 two-sprite layout
+/// (healthbox_doubles_{player,opponent}.png).
+pub fn healthbox_doubles_player() -> &'static [u8] {
+    crate::battle_gen::HEALTHBOX_DOUBLES_PLAYER
+}
+
+pub fn healthbox_doubles_opponent() -> &'static [u8] {
+    crate::battle_gen::HEALTHBOX_DOUBLES_OPPONENT
+}
+
 pub const HEALTHBOX_W: usize = 128;
 pub const HEALTHBOX_OPPONENT_H: usize = 32;
 pub const HEALTHBOX_PLAYER_H: usize = 64;
+pub const HEALTHBOX_DOUBLES_H: usize = 32;
 
 /// Where a trainer portrait sits (every `gTrainerFrontPicCoords` entry is a
 /// 64x64 pic — size 8): `OpponentHandleDrawTrainerPic` centres it at
@@ -653,6 +664,55 @@ pub fn terrain_for(ctx: &TerrainContext) -> BattleTerrain {
 
 #[cfg(test)]
 mod tests {
+    /// M429: the doubles healthboxes extract to the same 64x32 two-sprite
+    /// layout as the opponent's single-battle box (128x32 RGBA), with the
+    /// runtime text slots blanked to the panel fill.
+    #[test]
+    fn doubles_healthboxes_compose() {
+        for (name, art) in [
+            ("player", healthbox_doubles_player()),
+            ("opponent", healthbox_doubles_opponent()),
+        ] {
+            assert_eq!(art.len(), HEALTHBOX_W * HEALTHBOX_DOUBLES_H * 4, "{name}");
+            let opaque = art.chunks(4).filter(|p| p[3] != 0).count();
+            assert!(opaque > 500, "{name} box is mostly drawn ({opaque})");
+            // The nickname window is the `width` tiles at tile 1 and the
+            // level's at tile 32; TextIntoHealthboxObject paints only the
+            // bottom three rows of the former and the whole of the latter, so
+            // the sheet's scratch art ("Lv") cannot show through.
+            let fill = healthbox_color(2);
+            // The composed 128x32 sheet is two 64x32 sprites side by side,
+            // each laid out eight tiles a row (the sprite-space tile order the
+            // extractor re-wraps the sheet into).
+            let px = |tile: usize, y: usize, x: usize| {
+                let ox = (tile % 8) * 8 + (tile / 32) * 64 + x;
+                let oy = ((tile % 32) / 8) * 8 + y;
+                let o = (oy * HEALTHBOX_W + ox) * 4;
+                [art[o], art[o + 1], art[o + 2]]
+            };
+            for tile in 1..8usize {
+                for y in 5..8 {
+                    for x in 0..8 {
+                        assert_eq!(px(tile, y, x), fill, "{name}: tile {tile} row {y}");
+                    }
+                }
+            }
+            for tile in 32..35usize {
+                for y in 5..8 {
+                    for x in 0..8 {
+                        assert_eq!(px(tile, y, x), fill, "{name}: level tile {tile}");
+                    }
+                }
+                // The level window's second half is written whole.
+                for y in 0..8 {
+                    for x in 0..8 {
+                        assert_eq!(px(tile + 8, y, x), fill, "{name}: tile {}", tile + 8);
+                    }
+                }
+            }
+        }
+    }
+
     /// M425: the move-animation effect backgrounds compose to 240x112 RGBA
     /// (the rows the message box does not cover) and every table id resolves.
     #[test]

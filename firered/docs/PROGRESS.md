@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M428：双打场地与四只宝可梦）**：
-357 个里程碑小节、428 轮迭代；本机测试 690 全绿（app 536 + data 154），
+**当前状态（M429：双打血条框素材入库）**：
+358 个里程碑小节、429 轮迭代；本机测试 691 全绿（app 536 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7589,3 +7589,16 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
       （含 twins 双打）；playthrough m01–m05。
 - [x] 证据 `docs/regression-m428/`。
 - [] 下一刀：doubles 血条框美术与四个框、双打菜单布局、退掉文字面板。
+
+## 里程碑（第四百二十九轮：双打界面·第二刀——doubles 血条框素材）
+
+1. `extract_battle_interface` 增加两份 doubles 美术（`healthbox_doubles_player.png` /
+   `..._opponent.png`，各 128×32），走与对手单打框相同的两精灵 64×32 组合，
+   并按 `UpdateNickInHealthbox`/`UpdateLvlInHealthbox` 的写入范围清掉自带的 "Lv" 字模。
+2. 数据层接线：`battle_gen` 两个常量 + `battle_bg::healthbox_doubles_*()` + 高度常量。
+3. 测试 `doubles_healthboxes_compose`：尺寸/有效像素/两处窗口的空白区域。
+
+- [x] 691 测试全绿（app 536 + data 155）；九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；
+      playthrough m01–m05。
+- [x] 证据 `docs/regression-m429/`（含成品拼图）。
+- [] 下一刀：四个框的屏上位置与内容（名字/血条/HP 数字），双打菜单，退掉文字面板。

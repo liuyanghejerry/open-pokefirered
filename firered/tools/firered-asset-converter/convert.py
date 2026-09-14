@@ -2177,6 +2177,18 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
                 safari[o : o + 4] = bytes((*fill, 255))
     (dest / "healthbox_safari.bin").write_bytes(bytes(safari))
 
+    # Doubles: both boxes are the opponent's 64x32 two-sprite layout
+    # (healthbox_doubles_{player,opponent}.png are 128x32 sheets). The windows
+    # the ROM paints over them — the nickname (7 tiles at 1) and the level
+    # (3 at 32, UpdateNickInHealthbox/UpdateLvlInHealthbox) — hold scratch art
+    # in the sheets and are blanked to the panel fill like the singles boxes.
+    (dest / "healthbox_doubles_player.bin").write_bytes(
+        compose_healthbox("healthbox_doubles_player.png", 8, 4, 2, ((1, 7), (32, 3)))
+    )
+    (dest / "healthbox_doubles_opponent.bin").write_bytes(
+        compose_healthbox("healthbox_doubles_opponent.png", 8, 4, 2, ((1, 7), (32, 3)))
+    )
+
     # ── enemy shadow + palette ──
     shadow = Image.open(src / "enemy_mon_shadow.png")
     if shadow.mode != "P":
