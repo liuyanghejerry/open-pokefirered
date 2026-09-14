@@ -230,6 +230,9 @@ pub const SE_EXIT: u16 = 9;
 pub const SE_LEDGE: u16 = 10;
 pub const SE_SLIDING_DOOR: u16 = 18;
 pub const SE_BOO: u16 = 22;
+/// `SE_M_RAZOR_WIND2` (include/constants/songs.h:158): the spin arrows'
+/// cue (`PlaySpinSound`, src/field_player_avatar.c:379-382).
+pub const SE_M_RAZOR_WIND2: u16 = 153;
 pub const SE_WARP_IN: u16 = 39;
 pub const SE_WARP_OUT: u16 = 40;
 pub const SE_SAVE: u16 = 48;
