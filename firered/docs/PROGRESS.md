@@ -3,12 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M527：双打收尾 —— 受击钩子另一半 / FORESIGHT / 剧毒计数 / 状态招清尾）**：
-462 个里程碑小节、527 轮迭代；本机测试 1001 全绿（app 793 + data 208；开
-`--features audio` 时 app 798），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M528：BGM 渲染第一刀 —— 多轨乐曲 + 循环播放）**：
+463 个里程碑小节、528 轮迭代；本机测试 1004 全绿（app 795 + data 209；开
+`--features audio` 时 app 802），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
+
+最近一轮（M528）把 M511–M512 的渲染器从**单旋律 SE** 扩到**多轨乐曲**：
+`convert.py` 新增完整 MIDI 解析（每轨音符 + CC7 音量 / CC10 声像时间线 + tempo +
+track 0 的 `[`/`]` Marker 循环点）、keysplit 音色解析（`voice_keysplit` /
+`voice_keysplit_all` → `sound/keysplit_tables.inc` 换到另一个 voicegroup）与
+programmable-wave 音色（`sound/programmable_wave_samples/*.pcm` 的 32 个 4-bit 样本
+当一个周期），混音按原作的式子（增益 = 力度 × CC7 × `-V`，声像用 `TrkVolPitSet` 的
+`volML/volMR`；`src/m4a.c:772、780-783`，CC→命令的映射见 `tools/mid2agb/agb.cpp:358/361`），
+**跨循环末的音符回绕到文件开头**（ROM 的循环跳转就是尾巴叠头），所以渲出的文件本身
+就是一条无缝循环。渲了 **4 首**：`mus_pallet` 1,396,408B/43.64s、
+`mus_poke_center` 1,059,352B/33.10s、`mus_route1` 794,528B/24.83s、
+`mus_vs_wild` 1,012,792B/31.65s（立体声 8000 Hz——13379 Hz 立体声下真新镇要 2.33 MB，
+超预算；见 notes 第二节的取舍）。播放端接进默认关的 `audio` feature：`PlayBgm` 请求
+命中已渲染的循环就在 BGM player 上循环播放（换曲顶替，`MPlayStart` 语义），
+`fade_music(speed, up)` 照 `FadeOutBody`（每 `speed` 游戏帧走 1/4 步，64→48→32→16→0
+后停 voice），调用点＝标题开屏 `MUS_TITLE`、离开标题 `FadeOutBGM(4)`、名人堂/演职员表
+结束 `FadeOutBGM(4)`。**听感仍未验证**（无声环境，只能证明设备能开、流能起、
+循环/淡出的数学对）。
 
 最近一轮（M527）把 M526 留的缺口收口：**受击钩子的另一半**——SYNCHRONIZE（中毒/麻痹/
 灼伤反弹给施加者、TOXIC 在出口降级、睡眠不反弹）、TRUANT（上场那回合偷懒、之后隔一
@@ -11064,3 +11082,59 @@ M526 收了状态招与受击钩子，但钩子只做了一半、FORESIGHT 只�
   SKETCH —— 一套随机选招 + 复制槽位的机制能一次收干净，也是双打 0/580 的最后一块），
   或接 **AI 侧**对这些新招的 `AI_CBM_*` 分派，或掉头做**双打画面**（§4 的工作单），
   或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百二十八轮：BGM 渲染第一刀）
+
+M510–M512 之后音频只剩"曲子"这块空地：渲染器只会渲单旋律 SE，播放端也只能放
+单声道 SE。这轮把两头都扩到乐曲。
+
+- **渲染管线**（`convert.py` 的 multi-track music 一节，逐条标行号）：
+  `midi_parse` 完整解析（每轨音符与当前 program、CC7/CC10 时间线、tempo、
+  track 0 的 `[`/`]` Marker 循环点）；`resolve_voice` 支持
+  `voice_keysplit`/`voice_keysplit_all`（按 `sound/keysplit_tables.inc` 换到
+  另一个 voicegroup，`asm/macros/music_voice.inc:130-140`）；新增
+  **programmable-wave** 音色（`sound/programmable_wave_samples/*.pcm` 的
+  16 字节 = 32 个 4-bit 样本当一个波形周期）。混音按原作式子：增益 =
+  力度 × CC7 × 曲子 `-V`（`tools/mid2agb/agb.cpp:358/443`、`src/m4a.c:772`），
+  声像 `y = 2*pan`、`volML/volMR`（`src/m4a.c:780-783`，CC10 → PAN 见
+  `agb.cpp:361`）。**跨循环末的音符回绕到文件开头**（ROM 的循环跳转就是
+  尾巴叠头）→ 渲出的文件本身就是无缝循环；整体归一化到 0.89 峰值。
+- **渲出 4 首**（`assets/bgm/`，立体声 8000 Hz；13379 Hz 立体声下真新镇要
+  2.33 MB，超 1.5 MB/首 的预算，取舍写在 notes 第二节）：
+  `mus_pallet` 1,396,408B/43.64s（7 轨 520 音符）、
+  `mus_poke_center` 1,059,352B/33.10s（11 轨 695 音符）、
+  `mus_route1` 794,528B/24.83s（9 轨 538 音符）、
+  `mus_vs_wild` 1,012,792B/31.65s（9 轨 1108 音符，循环点前的 960 tick 前奏丢掉）。
+  `assets/bgm/index.json` 记 id/循环 tick/帧数/时长等，`firered_data::sfx`
+  的 `music_loops()`/`music_for(id)`/`music_wav()` 暴露。
+- **播放**（默认关的 `audio` feature）：`PlayBgm` 请求命中已渲染的循环就在
+  BGM player 上循环播放，换曲按 `MPlayStart` 顶替（`src/sound.c:568-575`、
+  `src/m4a.c:107-115`；overworld 的换图音乐同样先停后起，
+  `MapMusicMain` case 6，`src/sound.c:88-97`）；`fade_music(speed, up)` 照
+  `FadeOutBody`（`src/m4a.c:692-762`）：每 `speed` 个游戏帧走 1/4 步
+  （64→48→32→16→0），到 0 丢 voice。调用点：标题开屏 `MUS_TITLE`
+  （`src/title_screen.c:389`）、离开标题 `FadeOutBGM(4)`（`src/title_screen.c:722-730`）、
+  名人堂/演职员表结束 `FadeOutBGM(4)`（`src/hall_of_fame.c:649-655`）。
+- **测试**：data +1（`the_rendered_music_is_one_real_loop_each`：立体声 16-bit、
+  帧数 = index 帧数、时长 ≈ 循环点之间的时长、峰值/左右差异、是 MUS_* 而非 SE）；
+  app +2（`a_bgm_request_carries_a_rendered_loop`、`fading_the_music_is_not_a_sound_event`）；
+  `--features audio` 下 +2（`a_music_request_loops_on_the_bgm_player`、
+  `music_fades_move_in_quarter_steps`）。
+- **默认构建不变**：不开 feature 时依赖树里没有音频 crate（cpal 仍是可选项），
+  设备只在开窗路径打开；`cargo test` 1004 全绿（app 795 + data 209），
+  开 `--features audio` 时 app 802。
+
+- [x] **1004 测试全绿**（app 795 + data 209；开 `--features audio` 时 app 802）
+      + 三个电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m528/`。
+- [ ] 未做：**只有 4/92 首曲子能出声**（`MUS_TITLE`/`MUS_CREDITS`/`MUS_HEAL` 等
+      仍只记事件）；**叫声 `PlayCry` 一直没接**（渲染与播放都没有）；渲染器不做
+      CC1（调制）/pitch bend、混响（`-R`）、m4a 的逐通道混音与 8 位输出级；
+      播放端没有限幅器（只 clip）、设备热插拔、多设备选择；BGM 的
+      `savedMusic`/冲浪覆盖等换曲规则仍缺；音效侧 `Cmd_playse`/`SE_FLEE`/球类音
+      与 fanfare 剧本路径照旧未接。**听感未验证**（只能证明设备能开、流能起、
+      循环与淡出的数学对）。
+- [] 下一刀：把 `MUS_HEAL`/`MUS_LEVEL_UP`/`MUS_OBTAIN_ITEM` 这几个 fanfare 与
+      `MUS_VICTORY_*` 渲出来（短、贵在流程上常用），或做 `PlayCry`（388 个叫声
+      采样本来就在 `sound/direct_sound_samples/cries/`，是最短的一条真出声路径），
+      或让渲染器支持 CC1/pitch bend 与混响，或回去推进双打"调用另一招"那族。
