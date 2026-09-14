@@ -8659,6 +8659,66 @@ mod tests {
         assert_eq!(evolved.as_deref(), Some("CHARMELEON"));
     }
 
+    /// M472: the picked-move page swaps two slots (`SwapMonMoveSlots`): A
+    /// holds a move up (the cursor blinks), and A on another slot trades the
+    /// two — their PP-Up bonuses follow the slots.
+    #[test]
+    fn the_summary_swaps_two_moves() {
+        let mut g = game_on("Route1", 10, 6);
+        let mut mon = firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            12,
+            &["SCRATCH", "GROWL", "EMBER"],
+        );
+        mon.pp_ups = [1, 0, 2, 0];
+        g.party[0] = mon;
+        // START -> POKéMON -> the action window -> SUMMARY.
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        {
+            let m = g.menu.as_ref().unwrap();
+            assert!(matches!(m.state, crate::battle::MenuState::Summary));
+        }
+        // RIGHT twice to the KNOWN MOVES page, waiting each page flip out.
+        let idle = |g: &mut FireRedGame, n: usize| {
+            let mut input = InputState::new();
+            for _ in 0..n {
+                input.begin_frame();
+                g.update(&input);
+            }
+        };
+        press(&mut g, GbButton::Right);
+        idle(&mut g, 30);
+        press(&mut g, GbButton::Right);
+        idle(&mut g, 30);
+        assert_eq!(
+            g.menu.as_ref().unwrap().summary_page,
+            crate::summary::Page::Moves
+        );
+        // A opens the picked-move page, A picks the first move up…
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.menu.as_ref().unwrap().summary_swap, Some(0), "move held");
+        // …the cursor blinks while it is held (60-frame toggle).
+        idle(&mut g, 60);
+        assert!(
+            g.menu.as_ref().unwrap().summary_blink >= 60,
+            "the held move blinks the cursor"
+        );
+        // DOWN onto the next slot, A trades the two.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.menu.as_ref().unwrap().summary_swap, None, "pick dropped");
+        assert_eq!(g.party[0].moves[0].0, "GROWL", "SCRATCH moved down");
+        assert_eq!(g.party[0].moves[1].0, "SCRATCH");
+        assert_eq!(g.party[0].pp_ups[0], 0, "the PP-Ups followed the slots");
+        assert_eq!(g.party[0].pp_ups[1], 1);
+    }
+
     /// M471: a level-up learn with all four slots full waits for the player
     /// through the summary's `PSS_MODE_SELECT_MOVE`
     /// (`gText_PkmnNeedsToReplaceMove`), and the pick replaces that very slot.
@@ -18751,6 +18811,7 @@ impl GameLoop for FireRedGame {
                             | crate::battle::MenuAction::MoveChosen(_, _)
                             | crate::battle::MenuAction::LearnMove(_, _)
                             | crate::battle::MenuAction::SkipLearn(_)
+                            | crate::battle::MenuAction::SwapMoves(_, _, _)
                             | crate::battle::MenuAction::FlyTo(_) => {}
                             crate::battle::MenuAction::PartyMove(from, to) => {
                                 if from < self.party.len() {
@@ -18775,6 +18836,19 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
                             Some(self.give_held_item(mon, slot))
+                        }
+                        Some(crate::battle::MenuAction::SwapMoves(mon, a, b)) => {
+                            if let Some(m) = self.party.get_mut(mon) {
+                                // SwapMonMoveSlots: the moves and their own
+                                // PP-Up bonuses follow the slots.
+                                if a < m.moves.len() && b < m.moves.len() {
+                                    m.moves.swap(a, b);
+                                }
+                                if a < 4 && b < 4 {
+                                    m.pp_ups.swap(a, b);
+                                }
+                            }
+                            None
                         }
                         Some(crate::battle::MenuAction::LearnMove(mon, slot)) => {
                             let msg = self.place_pending_learn(mon, Some(slot));

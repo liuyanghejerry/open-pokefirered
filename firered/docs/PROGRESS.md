@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M471：升级学招也走摘要页选招——不再静默顶掉最旧一招）**：
-406 个里程碑小节、471 轮迭代；本机测试 731 全绿（app 567 + data 164），
+**当前状态（M472：摘要页的招式交换——战斗外可整理招式）**：
+407 个里程碑小节、472 轮迭代；本机测试 732 全绿（app 568 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8579,3 +8579,23 @@ M470 把选招界面接给了 TM/HM；这一轮把**升级学招**也接上：�
       逐帧参考；蛋页。
 - [] 下一刀：`PSS_MODE_FORGET_MOVE` 的交换模式（A 拿 B 换 + `SwapMonMoveSlots`），
       或给这两个新界面补 ROM 侧 oracle 帧。
+
+## 里程碑（第四百七十二轮：摘要页的招式交换）
+
+原作战斗外打开摘要页时可以整理招式：详情页上 A **拿起**一招（光标 60 帧周期闪烁），
+上下移动后 A 与另一招**对调**（`SwapMonMoveSlots`，move + PP + PP-UP 一起搬），B 或同槽再按
+A 放弃。本端口此前按 A 一律退回列表。
+
+1. `summary_swap`（拿起的槽）+ `summary_blink`（闪烁计数）；
+2. A 按页面拆开：KNOWN MOVES 页 A 进详情页；详情页上 CANCEL 行退回、已拿起换别的槽发
+   `MenuAction::SwapMoves`、同槽/未拿起分别是放弃/拿起；B 先放弃再退出；
+3. `PageText.move_cursor_visible`（60 帧闪烁）+ game 侧 `SwapMoves` 对调 moves 与 pp_ups。
+
+- [x] **732 测试全绿**（app 568 + data 164，新增 `the_summary_swaps_two_moves`）；
+      **十六场景全部 pass**（15×0px + flip 0.068%）、校准 3/3；
+- [x] 证据 `docs/regression-m472/`（notes + report）。
+- [ ] 未做：交换画面的 ROM 侧逐帧对照；MOVE DELETER（`PSS_MODE_FORGET_MOVE`，Fuchsia 那家
+      NPC）的整条剧情链；两个新界面的 ROM 侧 oracle 帧；前进第 9 帧 26px；EXP 条右半晚一帧；
+      MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考；蛋页。
+- [] 下一刀：MOVE DELETER 剧情链（把 `PSS_MODE_FORGET_MOVE` 接上 Fuchsia 的 NPC），
+      或给新界面补 ROM 侧 oracle 帧。

@@ -231,6 +231,9 @@ pub struct PageText<'a> {
     pub extra_move: Option<MoveRow>,
     /// Which row the picked-move page's cursor sits on (`sMoveSelectionCursorPos`).
     pub move_cursor_row: usize,
+    /// Whether the cursor is drawn this frame: it blinks while a move is held
+    /// for a swap (`SpriteCB_MoveSelectionCursor`).
+    pub move_cursor_visible: bool,
 }
 
 /// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field, whose
@@ -797,9 +800,13 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
 fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
     draw_move_rows(fb, text);
     // The cursor marks the picked row (`CreateMoveSelectionCursorObjs`: the
-    // two 64x32 halves centred at (152, pos*28+34) and (216, ...)).
+    // two 64x32 halves centred at (152, pos*28+34) and (216, ...)); while a
+    // move is held for a swap it blinks.
     let y = 18 + text.move_cursor_row as i32 * 28;
     for (left, x) in [(true, 120), (false, 184)] {
+        if !text.move_cursor_visible {
+            break;
+        }
         let art = firered_data::summary::move_cursor(left);
         for py in 0..32i32 {
             for px in 0..64i32 {
@@ -1248,6 +1255,7 @@ mod tests {
             ],
             extra_move: None,
             move_cursor_row: 0,
+            move_cursor_visible: true,
         }
     }
 
