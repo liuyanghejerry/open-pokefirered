@@ -6,6 +6,7 @@
 //! this crate defines full 16-color palettes for backgrounds,
 //! sprites, and UI elements.
 
+pub mod abilities;
 pub mod battle;
 pub mod battle_bg;
 pub mod berry_pouch;

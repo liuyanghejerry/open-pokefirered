@@ -1129,8 +1129,12 @@ pub fn move_high_crit(effect: &str) -> bool {
 /// `player_is_steel` screens MAGNET_PULL (the enemy's magnetism pins a Steel
 /// player). The other two blockers (ARENA_TRAP/SHADOW_TAG) unconditionally
 /// prevent flight (battle_main.c CanEscapeWildMon; ARENA_TRAP's grounded
-/// simplification noted).
+/// simplification noted). A RUN_AWAY player short-circuits the whole check —
+/// the ROM tries it before it ever looks at the foe (battle_main.c:3011-3013).
 pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, player_is_steel: bool) -> bool {
+    if crate::abilities::run_away(player.ability.as_deref()) {
+        return true;
+    }
     match enemy.ability.as_deref() {
         Some("ARENA_TRAP") | Some("SHADOW_TAG") => return false,
         Some("MAGNET_PULL") if player_is_steel => return false,
@@ -1298,8 +1302,12 @@ mod tests {
     #[test]
     fn escape_follows_speed_rule() {
         let d = Pokedex::load();
-        let fast = Mon::new(&d, "RATTATA", 10, &[]);
-        let slow = Mon::new(&d, "RATTATA", 3, &[]);
+        // RATTATA carries RUN_AWAY, which short-circuits the whole check —
+        // strip it so the speed formula itself is what is measured.
+        let mut fast = Mon::new(&d, "RATTATA", 10, &[]);
+        let mut slow = Mon::new(&d, "RATTATA", 3, &[]);
+        fast.ability = None;
+        slow.ability = None;
         // Faster player always escapes.
         assert!(try_run(&fast, &slow, 0, 0, false));
         // Slower player: odds grow with run tries; check both bounds.
@@ -1319,6 +1327,26 @@ mod tests {
         assert_eq!(fast.speed, 19);
         assert!(try_run(&slow, &fast, 0, 59, false));
         assert!(!try_run(&slow, &fast, 0, 60, false));
+    }
+
+    /// RUN_AWAY (battle_main.c:3011-3013): its bearer escapes a wild battle
+    /// on any roll, however slow it is — and before the foe is even consulted,
+    /// so even a trapper cannot hold it.
+    #[test]
+    fn run_away_always_escapes() {
+        let d = Pokedex::load();
+        let mut runner = Mon::new(&d, "PIDGEY", 3, &[]);
+        let fast = Mon::new(&d, "RATTATA", 10, &[]);
+        runner.ability = None;
+        assert!(!try_run(&runner, &fast, 0, 255, false), "control: the roll fails");
+        runner.ability = Some("RUN_AWAY".into());
+        assert!(try_run(&runner, &fast, 0, 255, false), "RUN_AWAY escapes");
+        let mut trapper = Mon::new(&d, "DIGLETT", 10, &[]);
+        trapper.ability = Some("ARENA_TRAP".into());
+        assert!(try_run(&runner, &trapper, 0, 255, false), "RUN_AWAY outruns the trapper");
+        // Without it the same trapper pins the plain mon.
+        runner.ability = None;
+        assert!(!try_run(&runner, &trapper, 0, 0, false), "ARENA_TRAP holds");
     }
 
     #[test]

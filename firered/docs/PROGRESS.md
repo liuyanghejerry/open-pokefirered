@@ -3,13 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M516：双打状态招 —— 护盾 / 屏幕 / 守护 / 替身 / 异常族）**：
-451 个里程碑小节、516 轮迭代；本机测试 848 全绿（app 661 + data 187；开
-`--features audio` 时 app 666），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M517：特性系统第一刀 —— 10 组 / 17 个花名，覆盖 7 种时机）**：
+452 个里程碑小节、517 轮迭代；本机测试 871 全绿（app 677 + data 194；开
+`--features audio` 时 app 682），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M516）啃 M515 清单里最大的一块——**双打里空转的状态招**。先把口径量成可
+最近一轮（M517）做**特性系统的第一刀**，它同时是单打与双打记录在案的短板
+（审计双打行写"特性只有 3 个"，§2 互证表写"KEEN_EYE/STURDY 只是名字"）。照例先测量
+再动手：把 386 物种的特性两槽摊开（**76 个不同特性**），用 742 个训练家的显式队伍槽位
+加权排名，再逐条对照 `battle_util.c AbilityBattleEffects` 的各个时机与"写在伤害/状态
+脚本里的特性检查"，得到一份差距清单。结论：**双打那 3 个是"显式接线"数**，单打其实
+已有 **42** 个生效点（含共用核心可达双打 17 个）；缺的里面频率最高的是
+KEEN_EYE(164 槽) / RUN_AWAY(112) / ROCK_HEAD(104) / CHLOROPHYLL(97) / STURDY(95) /
+SWIFT_SWIM(78) / DAMP(36) / EARLY_BIRD(35) / SHELL_ARMOR(33) / SAND_VEIL(31) /
+SHIELD_DUST(29) / CLEAR_BODY(21)。本刀挑 **10 组（17 个花名）**覆盖 **7 种时机**：
+属性下降免疫族（CLEAR_BODY/WHITE_SMOKE/HYPER_CUTTER/KEEN_EYE）、暴击免疫
+（SHELL_ARMOR/BATTLE_ARMOR）、反作用力免疫（ROCK_HEAD）、一击必杀免疫（STURDY）、
+天气速度（SWIFT_SWIM/CHLOROPHYLL）、自爆封锁（DAMP）、睡眠减半（EARLY_BIRD）、
+命中率（SAND_VEIL/COMPOUND_EYES）、附加效果（SHIELD_DUST/SERENE_GRACE）、必逃
+（RUN_AWAY）。判据抽成 `firered-data/src/abilities.rs` 的纯函数，**单打与双打共用**
+（双打显式接线 3 → 18，含共用核心可达 17 → 32）。16 个新测试逐个能证伪：把判据改成
+"永远不生效" → 单打 11 FAILED；把双打 5 个调用点改回未接线 → 5 FAILED。详见
+`docs/regression-m517/notes.md`。
+
+上一轮（M516）啃 M515 清单里最大的一块——**双打里空转的状态招**。先把口径量成可
 复核的数字：`power == 0` 的 138 个状态招里 **68 个空转**（占训练家状态招槽的 27%），
 再按使用频率挑 7 组做掉：**PROTECT/DETECT/ENDURE**（连开递减 100/50/25/12.5%、
 本回合末位必失败、**护盾只护自己**——横扫照样打到没开盾的那只）、
@@ -25,7 +43,7 @@ FOCUS_ENERGY）、**HAZE**、**SOFT_BOILED / MILK_DRINK**。空转从 68/138 降
 （把 7 组逐一还原成 M516 前的空转：**11 FAILED / 0 passed**）。详见
 `docs/regression-m516/notes.md`。
 
-上一轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
+上上轮（M515）是**双打还原的第一刀**，照例先测量再动手：把 `GetMoveTarget`、
 `HandleAction_UseMove` 的目标段、扩散招循环与 `CalculateBaseDamage` 逐条读完，与
 `double_battle.rs` 对照出一份差距清单（`docs/regression-m515/notes.md`），然后落地
 六条：**`MOVE_TARGET_BOTH` 的 `/2`**（守方两只都活着时，且逐目标现读——第一只倒下后
@@ -10186,3 +10204,83 @@ M515 的差距清单把"状态类招式在双打里空转"列为剩下最大的�
       （都是"回合末/下场时结算"的一族，共用一套 per-battler 计时），或
       **MUD_SPORT/WATER_SPORT + SPIKES**（场地/入场效果），或回头做**双打画面**
       （§4 的工作单），或掉头去推进 AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百一十七轮：特性系统第一刀）
+
+特性是**单打与双打共同的**记录点（审计双打行"特性只有 3 个"、§2 互证表"KEEN_EYE/
+STURDY 只是名字"）。本轮先测量再动手，挑影响最大的 10 组落地。逐条 decomp 行号、
+差距清单、测试映射与剩余清单见 `firered/docs/regression-m517/notes.md`。
+
+- **量化口径**：386 个物种的特性两槽去重后 = **76 个不同特性**；用 742 个训练家的显式
+  队伍槽位加权排名（并列出 ROM 实际派生的"槽位 1"）。"已实现"以**有生效点**为准，
+  只在 AI 评分里出现的花名不算。由此得到两个此前混为一谈的数字：审计里的"3 个"是
+  **双打显式接线**数，**单打其实已有 42 个生效点**（这 42 个里有一部分经共用核心
+  `calc_damage_ctx` / `TypeChart::effectiveness` / `status_immune` 在双打也生效，
+  实测双打可达 17 个）。
+- **频率最高的缺口**：KEEN_EYE 164 槽 / 16 物种、RUN_AWAY 112 / 13、ROCK_HEAD 104 / 17、
+  CHLOROPHYLL 97 / 19、STURDY 95 / 17（当时只有 AI 判据）、SWIFT_SWIM 78 / 20、
+  DAMP 36 / 8、EARLY_BIRD 35 / 13、SHELL_ARMOR 33 / 10、SAND_VEIL 31 / 7、
+  SHIELD_DUST 29 / 5、CLEAR_BODY 21 / 8、LIQUID_OOZE 21 / 4。
+  另有三个是**三代本来就没有对战效果**（STENCH / ILLUMINATE / PICKUP），列进"不必做"。
+- **本刀 10 组（17 个花名，7 种时机）**，判据抽到新文件
+  `crates/firered-data/src/abilities.rs`（纯函数），单打（`battle.rs`）与双打
+  （`double_battle.rs`）共用：
+  - **① 属性下降免疫族 CLEAR_BODY / WHITE_SMOKE / HYPER_CUTTER / KEEN_EYE**
+    （`battle_script_commands.c:6705-6751`）：前者挡一切下降，HYPER_CUTTER 只挡 ATK、
+    KEEN_EYE 只挡 ACC，且**只挡"打向自己"的下降**（自降如 OVERHEAT 不挡，见 notes §2.1）。
+    单打接在 GROWL 类 / TICKLE / MEMENTO / 附带降属性四个口子上。
+  - **② 暴击免疫 SHELL_ARMOR / BATTLE_ARMOR**（`:1196`）：判据放在**掷骰之前**
+    （Rust 的 `&&` 短路），所以连同 `gCritMultiplier = 1` 的语义一起对齐——不是"会心
+    伤害减半"而是"根本不会心"。
+  - **③ 反作用力免疫 ROCK_HEAD**（`data/battle_scripts_1.s:3901`）：TAKE_DOWN 家族与
+    DOUBLE_EDGE 家族一起免疫；**STRUGGLE 例外**（脚本在特性判据之前就跳去反伤分支）。
+  - **④ 一击必杀免疫 STURDY**（`:7127`）：挡在等级/命中判定之前，报文照
+    `STRINGID_PKMNPROTECTEDBY`（"… was protected by STURDY!"）。
+  - **⑤ 天气速度 SWIFT_SWIM / CHLOROPHYLL**（`battle_main.c:3409-3421`）：乘在阶段缩放
+    之后、麻痹 /4 之前（`GetWhoStrikesFirst` 的顺序）；双打那边顺手把
+    "weather multipliers unwired" 的注释兑现。
+  - **⑥ 自爆封锁 DAMP**（`:6261-6289`）：**扫全场**——使用者自己有、或目标有，都让
+    EXPLOSION/SELF_DESTRUCT 失败并播报；AI 的 `AI_CBM_Explosion`（`battle_ai_scripts.s:227`）
+    同步把自爆招打到 -10。
+  - **⑦ 睡眠减半 EARLY_BIRD**（`battle_util.c:1277-1288`）：`toSub = 2`，接在
+    `check_mobility` 的睡眠倒数上（不是施加时改时长，这与原作的实现位置一致）。
+  - **⑧ 命中率 SAND_VEIL / COMPOUND_EYES**（`:1069-1073`）：攻方 ×130/100、守方在沙暴
+    中 ×80/100，落在阶段缩放后的命中率上（单打两个出手口 + 双打一个）。
+  - **⑨ 附加效果 SHIELD_DUST / SERENE_GRACE**（`:2132` / `:2778`）：前者吞掉打向自己的
+    所有附加效果（含附带降属性），后者把自己的概率 ×2；单打的四个 `secondary_triggers`
+    口子与双打的全部附加效果分支统一走 `secondary_fires`。
+  - **⑩ 必逃 RUN_AWAY**（`battle_main.c:3011-3013`）：`try_run` 的**第一句**，早于
+    ARENA_TRAP/SHADOW_TAG/MAGNET_PULL 的封锁判定（原作就是这个顺序）。
+- **测试**：单打 11 条（`battle.rs:13702-13994`）、双打 5 条、`firered-data` 7 条
+  （`abilities.rs` 6 条纯函数 + `try_run` 1 条）。每条都做"有/无该特性"的对照读数：
+  会心用"先找出会心的种子、再拿同一颗种子打装甲"、反伤用"同种子比对 HP 差恰为伤害的
+  1/4"、命中率用 40 颗种子的空招计数（SAND_VEIL 9 vs 对照 2）、SERENE_GRACE 用
+  30% 附加的命中次数（25 vs 11）、EARLY_BIRD 用续航回合数（2 vs 3）。**证伪实验**：
+  把 `abilities.rs` 的 11 个判据改成"永远不生效" → 单打 **11 FAILED / 0 passed**；
+  把双打的 5 个调用点改回未接线形状 → **5 FAILED**。两个既有用例按新语义修正
+  （PIDGEOT 天然带 KEEN_EYE 那条要显式清特性、RATTATA 带 RUN_AWAY 那条同理），
+  都写明了原因。
+- **回归**：app **677 全绿**（基线 661 + 16）、data **194 全绿**（基线 187 + 7）、
+  `--features audio` **682 全绿**；内容回归 **13/13**；visual oracle **十八场景全 pass**、
+  校准 3/3（17 个场景 0px、`summary_flip` 仍 26px）——本轮只动了战斗判定，四个 oracle
+  场景都停在行动菜单之前，**没有漂移**。
+
+- [x] **871 测试全绿**（app 677 + data 194；开 `--features audio` 时 app 682），
+      内容回归 13/13；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m517/notes.md`（频率表 + 10 组逐条 decomp 行号 +
+      16 条证伪测试 + 剩余清单）。
+- [ ] 未做：**OBLIVIOUS 引擎里仍不挡 ATTRACT**（只在 AI 评分里绕开，14 物种 / 30 槽，
+      `battle_util.c:2136-2141` 的判据是一行）；**LIQUID_OOZE**（吸血/寄生反伤，4 / 21）；
+      **天气四件套 DRIZZLE / DROUGHT / SAND_STREAM + CLOUD_NINE / AIR_LOCK**
+      （入场型特性的另一半，本花名册各 1–2 物种但接线成本低）；**RAIN_DISH**（回合末
+      雨天回血）、**SUCTION_CUPS**（挡 ROAR——与"双打里 ROAR 仍空转"是同一件事）、
+      **TRACE / COLOR_CHANGE / FORECAST / PLUS / MINUS**；**FLASH_FIRE 点火后的火招
+      增幅**（`battle_util.c:1918-1943`）与 **PRESSURE 的逐目标 PP**（`:1130-1141`）
+      仍是简化版；**双打还没有 EXPLOSION 的自爆结算**，所以 DAMP 在双打暂无落点；
+      被特性挡下的招在本仓库**不扣 PP**（沿用既有挡招分支的形状，原作在扣 PP 之后，
+      见 notes §2.1）；CLEAR_BODY 不挡**自降**（OVERHEAT/SUPERPOWER）这一三代怪癖未模拟。
+- [] 下一刀：接着做特性的第二批——优先 **OBLIVIOUS + LIQUID_OOZE + SUCTION_CUPS +
+      RAIN_DISH**（四条都是一行判据级，能把"免疫/受击/回合末"三个时机补满），或做
+      **天气四件套 + CLOUD_NINE/AIR_LOCK**（入场型特性 + 天气系统的最后一块），或
+      回头做**双打画面**（§4 的工作单）、双打状态招的第二批（LEECH_SEED/WISH/INGRAIN/
+      YAWN）、AI 的 CV 余项 / 剧情脚本覆盖率 / 音频曲目。

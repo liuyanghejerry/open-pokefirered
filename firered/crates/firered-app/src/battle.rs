@@ -8,9 +8,10 @@
 //! (stat down / status inflict) apply after damage; poison/burn tick at end
 //! of turn. The battle ends on a faint or a successful run.
 
+use firered_data::abilities;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_hits,
-    move_high_crit, residual_damage, roll_sleep_duration, secondary_triggers, sleep_tick,
+    move_high_crit, residual_damage, roll_sleep_duration, secondary_triggers,
     try_run, MoveEffect, StatKind, StatStages, StatusCondition, TypeChart,
 };
 use firered_data::pokedex::{Mon, Pokedex};
@@ -271,6 +272,42 @@ fn apply_transform(user: &mut Mon, user_stages: &mut StatStages, target: &Mon, t
         .map(|(n, pp)| (n.clone(), (*pp).min(5)))
         .collect();
     *user_stages = target_stages.clone();
+}
+
+/// CLEAR_BODY / WHITE_SMOKE / HYPER_CUTTER / KEEN_EYE: a decrease aimed at
+/// `defender` never reaches the stage table. Returns the message the ROM
+/// prints (BattleScript_AbilityNoStatLoss /
+/// BattleScript_AbilityNoSpecificStatLoss, battle_script_commands.c:6705-6751).
+fn stat_drop_guard(defender: &firered_data::Mon, stat: StatKind, delta: i8) -> Option<String> {
+    let ability = defender.ability.as_deref()?;
+    if !abilities::stat_drop_blocked(Some(ability), stat, delta) {
+        return None;
+    }
+    let name = defender.display_name();
+    Some(match ability {
+        "KEEN_EYE" | "HYPER_CUTTER" => {
+            format!("{name}'s {ability} prevents {} loss!", stat_label(stat))
+        }
+        _ => format!("{name}'s {ability} prevents stat loss!"),
+    })
+}
+
+/// One secondary-effect roll with its two ability riders: SERENE_GRACE
+/// doubles the listed chance on the attacker's side
+/// (battle_script_commands.c:2778), SHIELD_DUST on the victim refuses the
+/// effect outright (:2132, and the `flags == 0` arm at :6753).
+fn secondary_fires(b: &mut Battle, attacker_is_player: bool, chance: u8, rolls: usize) -> bool {
+    let (atk_ability, def_ability) = if attacker_is_player {
+        (b.player.ability.clone(), b.enemy.ability.clone())
+    } else {
+        (b.enemy.ability.clone(), b.player.ability.clone())
+    };
+    if abilities::blocks_secondary(def_ability.as_deref()) {
+        return false;
+    }
+    let chance = (chance as u32 * abilities::secondary_chance_percent(atk_ability.as_deref()) / 100)
+        .min(100) as u8;
+    (0..rolls).any(|_| secondary_triggers(chance, b.rng.next(100)))
 }
 
 /// Display name for a stat stage (battle messages).
@@ -2424,14 +2461,21 @@ impl Battle {
         Ok(())
     }
 
-    /// Effective speed for turn order: stages, then paralysis /4.
+    /// Effective speed for turn order. `GetWhoStrikesFirst` folds the weather
+    /// ability multiplier (SWIFT_SWIM/CHLOROPHYLL, battle_main.c:3409-3421)
+    /// into the raw speed first, then applies the stage ratio and the
+    /// paralysis /4 (:3428-3464) — the integer order matters.
     fn eff_speed(&self, is_player: bool) -> u16 {
         let (mon, stages, status) = if is_player {
             (&self.player, &self.player_stages, self.player_status)
         } else {
             (&self.enemy, &self.enemy_stages, self.enemy_status)
         };
-        let s = stages.apply(StatKind::Speed, mon.speed);
+        let base = (mon.speed as u32
+            * abilities::weather_speed_percent(mon.ability.as_deref(), self.weather)
+            / 100)
+            .min(u16::MAX as u32) as u16;
+        let s = stages.apply(StatKind::Speed, base);
         if matches!(status, StatusCondition::Paralysis) {
             s / 4
         } else {
@@ -2457,7 +2501,10 @@ impl Battle {
                 }
             }
             StatusCondition::Sleep(n) => {
-                match sleep_tick(n) {
+                // EARLY_BIRD burns two sleep turns per round
+                // (battle_util.c:1281).
+                let ability = if is_player { self.player.ability.clone() } else { self.enemy.ability.clone() };
+                match abilities::sleep_tick_ability(ability.as_deref(), n) {
                     Some(left) => {
                         if is_player {
                             self.player_status = StatusCondition::Sleep(left);
@@ -2721,13 +2768,20 @@ impl Battle {
             }
             // AI_CBM_Explosion (:224-235): the losing trade — the user on its
             // last mon while the target still has a bench — is -10, and the
-            // both-last case lands on Score_Minus1 (:232).
+            // both-last case lands on Score_Minus1 (:232). A DAMP target
+            // (or user) voids the move outright (:227).
             MoveEffect::Explosion => {
-                let own_bench = !self.enemy_queue.is_empty();
-                if !own_bench && foe_bench {
+                if abilities::blocks_explosion(self.player.ability.as_deref())
+                    || abilities::blocks_explosion(self.enemy.ability.as_deref())
+                {
                     -10
                 } else {
-                    -1
+                    let own_bench = !self.enemy_queue.is_empty();
+                    if !own_bench && foe_bench {
+                        -10
+                    } else {
+                        -1
+                    }
                 }
             }
             // AI_CBM_Nightmare (:237-240).
@@ -5319,15 +5373,22 @@ impl Battle {
             // MEMENTO: the user faints; the target's Attack and Sp. Atk
             // drop 2 stages (setatkhptozero + statbuffchange ATK|SPATK).
             if matches!(move_effect(&mv), MoveEffect::Memento) {
+                let guard = stat_drop_guard(
+                    if attacker_is_player { &b.enemy } else { &b.player },
+                    StatKind::Attack,
+                    -2,
+                );
                 let target_stages = if attacker_is_player {
                     &mut b.enemy_stages
                 } else {
                     &mut b.player_stages
                 };
-                let a = target_stages.modify(StatKind::Attack, -2);
-                let s2 = target_stages.modify(StatKind::SpAtk, -2);
+                let a = guard.is_none() && target_stages.modify(StatKind::Attack, -2);
+                let s2 = guard.is_none() && target_stages.modify(StatKind::SpAtk, -2);
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                if a || s2 {
+                if let Some(text) = guard {
+                    steps.push(Step::ShowText(text));
+                } else if a || s2 {
                     steps.push(Step::ShowText("The foe's Attack and Sp. Atk fell!".into()));
                 } else {
                     steps.push(Step::ShowText("But it failed!".into()));
@@ -5637,6 +5698,49 @@ impl Battle {
                     return;
                 }
             }
+            // DAMP (Cmd_tryexplosion, battle_script_commands.c:6261-6289):
+            // any battler on the field with DAMP stops EXPLOSION/SELF_DESTRUCT
+            // before the user can spend its HP.
+            if matches!(move_effect(&mv), MoveEffect::Explosion) {
+                let (atk_mon_name, def_mon_name) = if attacker_is_player {
+                    (b.player.display_name().to_string(), b.enemy.display_name().to_string())
+                } else {
+                    (b.enemy.display_name().to_string(), b.player.display_name().to_string())
+                };
+                let (atk_ability, def_ability) = if attacker_is_player {
+                    (b.player.ability.as_deref(), b.enemy.ability.as_deref())
+                } else {
+                    (b.enemy.ability.as_deref(), b.player.ability.as_deref())
+                };
+                let holder = if abilities::blocks_explosion(atk_ability) {
+                    Some(atk_mon_name.clone())
+                } else if abilities::blocks_explosion(def_ability) {
+                    Some(def_mon_name.clone())
+                } else {
+                    None
+                };
+                if let Some(holder) = holder {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::ShowText(format!(
+                        "{holder}'s DAMP prevents {atk_mon_name} from using {mv_name}!"
+                    )));
+                    return;
+                }
+            }
+            // STURDY (Cmd_tryohko, battle_script_commands.c:7127): the OHKO
+            // move is stopped before the level check.
+            if matches!(move_effect(&mv), MoveEffect::Ohko) {
+                let (def_ability, def_name) = if attacker_is_player {
+                    (b.enemy.ability.as_deref(), b.enemy.display_name().to_string())
+                } else {
+                    (b.player.ability.as_deref(), b.player.display_name().to_string())
+                };
+                if abilities::blocks_ohko(def_ability) {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
+                    steps.push(Step::ShowText(format!("{def_name} was protected by STURDY!")));
+                    return;
+                }
+            }
             // The defender shielded this turn: absorb the strike — but
             // only moves flagged PROTECT_AFFECTED (self-boosts and the like
             // pass through, Gen3 rules).
@@ -5718,6 +5822,19 @@ impl Battle {
             {
                 acc_pct = acc_pct * 80 / 100;
             }
+            // COMPOUND_EYES (attacker ×130/100) and SAND_VEIL (defender
+            // ×80/100 in a sandstorm) ride on the same stage-scaled accuracy
+            // (battle_script_commands.c:1069-1073).
+            {
+                let (atk_ability, def_ability) = if attacker_is_player {
+                    (b.player.ability.as_deref(), b.enemy.ability.as_deref())
+                } else {
+                    (b.enemy.ability.as_deref(), b.player.ability.as_deref())
+                };
+                acc_pct = acc_pct
+                    * abilities::accuracy_percent(atk_ability, def_ability, b.weather)
+                    / 100;
+            }
             // SCOPE_LENS (+1 crit stage), LUCKY_PUNCH/STICK (+2 for
             // CHANSEY/FARFETCHD) — decomp critChance accumulation.
             let held_crit = {
@@ -5740,7 +5857,14 @@ impl Battle {
                         // MIST: a stat drop on the shielded side is blocked.
                         let mist_blocked = delta < 0
                             && if is_player_target { b.player_mist > 0 } else { b.enemy_mist > 0 };
-                        if !mist_blocked {
+                        let ability_guard = stat_drop_guard(
+                            if is_player_target { &b.player } else { &b.enemy },
+                            stat,
+                            delta,
+                        );
+                        if let Some(text) = ability_guard {
+                            riders.push(Step::ShowText(text));
+                        } else if !mist_blocked {
                             let (target_stages, _) =
                                 if attacker_is_player { (&mut b.enemy_stages, false) } else { (&mut b.player_stages, true) };
                             let changed = target_stages.modify(stat, delta);
@@ -5763,11 +5887,19 @@ impl Battle {
                     // TICKLE: target Attack & Defense -1 (fails at both min).
                     let hit = move_hits(acc_pct, b.rng.next(100));
                     if hit {
+                        let guard = stat_drop_guard(
+                            if attacker_is_player { &b.enemy } else { &b.player },
+                            da,
+                            -1,
+                        );
+                        let blocked = guard.is_some();
                         let (target_stages, is_player_target) =
                             if attacker_is_player { (&mut b.enemy_stages, false) } else { (&mut b.player_stages, true) };
-                        let r1 = target_stages.modify(da, -1);
-                        let r2 = target_stages.modify(db, -1);
-                        if r1 || r2 {
+                        let r1 = !blocked && target_stages.modify(da, -1);
+                        let r2 = !blocked && target_stages.modify(db, -1);
+                        if let Some(text) = guard {
+                            riders.push(Step::ShowText(text));
+                        } else if r1 || r2 {
                             riders.push(Step::StatChange {
                                 is_player_target,
                                 text: format!("{} and {} fell!", stat_label(da), stat_label(db)),
@@ -6528,6 +6660,8 @@ impl Battle {
                         // Crit roll (decomp critcalc): only meaningful when the
                         // move actually deals damage and isn't a fixed-value
                         // hit (SONICBOOM/PSYWAVE/SEISMIC_TOSS never crit).
+                        // BATTLE_ARMOR/SHELL_ARMOR force gCritMultiplier = 1
+                        // (battle_script_commands.c:1196) — no roll at all.
                         let crit = e > 0
                             && !matches!(
                                 move_effect(&mv),
@@ -6537,6 +6671,7 @@ impl Battle {
                                     | MoveEffect::HalfTargetHp
                                     | MoveEffect::Ohko
                             )
+                            && !abilities::crit_immune(def_mon.ability.as_deref())
                             && crit_rolls(stage, b.rng.next(65536));
                         let mut dmg = if crit { (d as u32 * 2).min(u16::MAX as u32) as u16 } else { d };
                         // REFLECT/LIGHT_SCREEN halve the hit unless it crits
@@ -6679,7 +6814,7 @@ impl Battle {
                                         } else {
                                             1
                                         };
-                                    (0..rolls).any(|_| secondary_triggers(chance, b.rng.next(100)))
+                                    secondary_fires(b, attacker_is_player, chance, rolls)
                                 } => {
                                 let (target_status, is_player_target) =
                                     if attacker_is_player { (&mut b.enemy_status, false) } else { (&mut b.player_status, true) };
@@ -6715,7 +6850,7 @@ impl Battle {
                                     riders.push(Step::ShowText("It's immune through OWN TEMPO!".into()));
                                 }
                             }
-                            MoveEffect::TrapHit { chance } if e > 0 && secondary_triggers(chance, b.rng.next(100)) => {
+                            MoveEffect::TrapHit { chance } if e > 0 && secondary_fires(b, attacker_is_player, chance, 1) => {
                                 let trapped = if attacker_is_player { &mut b.enemy_trapped } else { &mut b.player_trapped };
                                 if *trapped == 0 {
                                     // FRLG: (Random() & 3) + 3 → 3-6 turns
@@ -6841,7 +6976,7 @@ impl Battle {
                                     }
                                 }
                             }
-                            MoveEffect::FlinchHit { chance } if e > 0 && secondary_triggers(chance, b.rng.next(100)) => {
+                            MoveEffect::FlinchHit { chance } if e > 0 && secondary_fires(b, attacker_is_player, chance, 1) => {
                                 let flinched = if attacker_is_player { &mut b.enemy_flinched } else { &mut b.player_flinched };
                                 *flinched = true;
                                 riders.push(Step::ShowText("The foe flinched!".into()));
@@ -6857,9 +6992,25 @@ impl Battle {
                                 // MIST: stat drops are blocked on that side.
                                 let mist_blocked = delta < 0
                                     && if is_player_target { b.player_mist > 0 } else { b.enemy_mist > 0 };
-                                if mist_blocked {
-                                    riders.push(Step::ShowText("The mist protected it!".into()));
+                                // SHIELD_DUST also swallows this rider
+                                // (Cmd_statbuffchange's `flags == 0` arm).
+                                let shielded = abilities::blocks_secondary(if is_player_target {
+                                    b.player.ability.as_deref()
                                 } else {
+                                    b.enemy.ability.as_deref()
+                                });
+                                let ability_guard = if shielded {
+                                    None
+                                } else {
+                                    stat_drop_guard(
+                                        if is_player_target { &b.player } else { &b.enemy },
+                                        stat,
+                                        delta,
+                                    )
+                                };
+                                if let Some(text) = ability_guard {
+                                    riders.push(Step::ShowText(text));
+                                } else if !shielded && !mist_blocked {
                                     let (target_stages, _) =
                                         if attacker_is_player { (&mut b.enemy_stages, false) } else { (&mut b.player_stages, true) };
                                     if target_stages.modify(stat, delta) {
@@ -6868,6 +7019,8 @@ impl Battle {
                                             text: format!("{} fell!", stat_label(stat)),
                                         });
                                     }
+                                } else if !shielded {
+                                    riders.push(Step::ShowText("The mist protected it!".into()));
                                 }
                             }
                             _ => {}
@@ -7152,10 +7305,19 @@ impl Battle {
                 }
                 // Recoil (1/4 damage back; DOUBLE_EDGE family 1/3) and
                 // Absorb (heal 1/2 damage).
-                let recoil_frac = match move_effect(&mv) {
-                    MoveEffect::Recoil => Some(4u32),
-                    _ if mv.effect == "EFFECT_DOUBLE_EDGE" => Some(3u32),
-                    _ => None,
+                // ROCK_HEAD skips the recoil outright
+                // (data/battle_scripts_1.s:3901); STRUGGLE is exempt.
+                let recoil_frac = if abilities::ignores_recoil(
+                    if attacker_is_player { b.player.ability.as_deref() } else { b.enemy.ability.as_deref() },
+                    &mv_name,
+                ) {
+                    None
+                } else {
+                    match move_effect(&mv) {
+                        MoveEffect::Recoil => Some(4u32),
+                        _ if mv.effect == "EFFECT_DOUBLE_EDGE" => Some(3u32),
+                        _ => None,
+                    }
                 };
                 if let Some(frac) = recoil_frac {
                     let rec = (damage as u32 / frac).max(1) as u16;
@@ -8294,8 +8456,15 @@ impl Battle {
         let dex = firered_data::Pokedex::load();
         let chart = firered_data::TypeChart::load();
         let Some(mv) = dex.move_(&mv_name).cloned() else { return steps };
-        // Enemy accuracy check uses its accuracy stage and the player's evasion.
-        let acc_pct = accuracy_eff(mv.accuracy, self.enemy_stages.accuracy, self.player_stages.evasion);
+        // Enemy accuracy check uses its accuracy stage and the player's evasion,
+        // plus the ability riders (COMPOUND_EYES / SAND_VEIL).
+        let acc_pct = accuracy_eff(mv.accuracy, self.enemy_stages.accuracy, self.player_stages.evasion)
+            * abilities::accuracy_percent(
+                self.enemy.ability.as_deref(),
+                self.player.ability.as_deref(),
+                self.weather,
+            )
+            / 100;
         if !move_hits(acc_pct, self.rng.next(100)) {
             steps.push(Step::Attack { attacker_is_player: false, move_name: mv_name, damage: 0, eff_x10: 10, missed: true });
             return steps;
@@ -8308,6 +8477,7 @@ impl Battle {
                                      self.enemy_status, &self.player, &self.player_stages, &mv);
         let d = (d as u32 * boost / 100) as u16;
         let crit = e > 0
+            && !abilities::crit_immune(self.player.ability.as_deref())
             && crit_rolls(
                 crit_stage(self.enemy_focus, move_high_crit(&mv.effect)),
                 self.rng.next(65536),
@@ -13501,6 +13671,357 @@ mod tests {
         assert_eq!(b.enemy.hp, half + (b.enemy.max_hp / 4).max(1));
     }
 
+    // ── M517: the ability batch ──────────────────────────────────────────────
+    //
+    // Each test runs the same battle twice — once with the ability under test
+    // and once with a neutral bearer — so the observation distinguishes
+    // "has it" from "doesn't". Reverting the ability's call site flips the
+    // asserted value back to the control's.
+
+    /// One wild battle with the player's chosen move: the shared harness for
+    /// the M517 ability tests (`tune` overrides stats/abilities/weather).
+    fn ability_run(
+        d: &Pokedex,
+        c: &TypeChart,
+        player_species: &str,
+        moves: &[&str],
+        enemy_species: &str,
+        player_move: &str,
+        seed: u32,
+        tune: &dyn Fn(&mut Battle),
+    ) -> (Battle, Vec<Step>) {
+        let party = vec![Mon::new(d, player_species, 30, moves)];
+        let mut b = Battle::new(d, party, enemy_species, 30, seed);
+        tune(&mut b);
+        let steps = b.plan_turn(d, c, player_move);
+        (b, steps)
+    }
+
+    /// CLEAR_BODY / WHITE_SMOKE refuse every stat drop, HYPER_CUTTER only the
+    /// Attack one, KEEN_EYE only the Accuracy one
+    /// (battle_script_commands.c:6705-6751) — GROWL and SAND_ATTACK are the
+    /// two probes.
+    #[test]
+    fn stat_drop_abilities_guard_their_stats() {
+        let d = dex();
+        let c = chart();
+        let probe = |move_name: &str, ability: Option<&str>| -> (i8, bool) {
+            let (b, steps) = ability_run(
+                &d, &c, "CHARMANDER", &[move_name], "RATTATA", move_name, 3,
+                &|b| {
+                    b.enemy.ability = ability.map(String::from);
+                    b.enemy.max_hp = 400;
+                    b.enemy.hp = 400;
+                    b.player.speed = 999;
+                },
+            );
+            let guarded = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("prevents")));
+            let stage = if move_name == "GROWL" {
+                b.enemy_stages.attack
+            } else {
+                b.enemy_stages.accuracy
+            };
+            (stage, guarded)
+        };
+        // Control: the drops land on a plain RATTATA.
+        assert_eq!(probe("GROWL", None).0, -1, "control: GROWL lowers ATTACK");
+        assert_eq!(probe("SAND_ATTACK", None).0, -1, "control: SAND_ATTACK lowers ACCURACY");
+        // CLEAR_BODY / WHITE_SMOKE: no drop at all, with the guard line.
+        for ability in ["CLEAR_BODY", "WHITE_SMOKE"] {
+            let (stage, msg) = probe("GROWL", Some(ability));
+            assert_eq!(stage, 0, "{ability} refuses the ATTACK drop");
+            assert!(msg, "{ability} prints its guard line");
+        }
+        // HYPER_CUTTER guards ATTACK only, KEEN_EYE ACCURACY only.
+        assert_eq!(probe("GROWL", Some("HYPER_CUTTER")).0, 0, "HYPER_CUTTER holds ATTACK");
+        assert_eq!(probe("SAND_ATTACK", Some("HYPER_CUTTER")).0, -1, "...but not ACCURACY");
+        assert_eq!(probe("SAND_ATTACK", Some("KEEN_EYE")).0, 0, "KEEN_EYE holds ACCURACY");
+        assert_eq!(probe("GROWL", Some("KEEN_EYE")).0, -1, "...but not ATTACK");
+    }
+
+    /// BATTLE_ARMOR / SHELL_ARMOR: `gCritMultiplier` stays 1
+    /// (battle_script_commands.c:1196). The seed that crits against a plain
+    /// foe is replayed against an armored one and must not crit.
+    #[test]
+    fn armor_abilities_forbid_crits() {
+        let d = dex();
+        let c = chart();
+        let crits = |ability: Option<&str>, seed: u32| -> bool {
+            let (_, steps) = ability_run(&d, &c, "CHARMANDER", &["SLASH"], "RATTATA", "SLASH", seed, &|b| {
+                b.enemy.ability = ability.map(String::from);
+                b.enemy.max_hp = 400;
+                b.enemy.hp = 400;
+                b.player.speed = 999;
+            });
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t == "A critical hit!"))
+        };
+        let crit_seed = (0..120).find(|&s| crits(None, s));
+        let seed = crit_seed.expect("control: SLASH crits within 120 seeds");
+        for ability in ["SHELL_ARMOR", "BATTLE_ARMOR"] {
+            assert!(
+                !crits(Some(ability), seed),
+                "{ability} must suppress the crit that seed {seed} produces"
+            );
+        }
+    }
+
+    /// ROCK_HEAD: the recoil move costs the user nothing
+    /// (data/battle_scripts_1.s:3901). Both runs share a seed, so the enemy's
+    /// counterstrike and the damage dealt are identical — only the recoil
+    /// differs.
+    #[test]
+    fn rock_head_skips_recoil() {
+        let d = dex();
+        let c = chart();
+        let run = |ability: Option<&str>| -> (u16, u32) {
+            let (b, steps) = ability_run(&d, &c, "RHYHORN", &["TAKE_DOWN"], "RATTATA", "TAKE_DOWN", 21, &|b| {
+                b.player.ability = ability.map(String::from);
+                b.player.speed = 999;
+                b.player.max_hp = 400;
+                b.player.hp = 400;
+                b.enemy.max_hp = 400;
+                b.enemy.hp = 400;
+            });
+            let dmg = steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { attacker_is_player: true, damage, .. } => Some(*damage as u32),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            (b.player.hp, dmg)
+        };
+        let (plain_hp, plain_dmg) = run(None);
+        let (rock_hp, rock_dmg) = run(Some("ROCK_HEAD"));
+        assert_eq!(plain_dmg, rock_dmg, "the same strike lands in both runs");
+        let recoil = (plain_dmg / 4).max(1) as u16;
+        assert_eq!(rock_hp, plain_hp + recoil, "ROCK_HEAD swallows the {recoil} recoil");
+    }
+
+    /// STURDY: an OHKO move is stopped before the level check
+    /// (battle_script_commands.c:7127). The control lands a FISSURE within
+    /// 80 seeds; the STURDY bearer survives all of them.
+    #[test]
+    fn sturdy_blocks_one_hit_ko_moves() {
+        let d = dex();
+        let c = chart();
+        let fissure = |ability: Option<&str>, seed: u32| -> (bool, bool) {
+            let (b, steps) = ability_run(&d, &c, "RHYHORN", &["FISSURE"], "RATTATA", "FISSURE", seed, &|b| {
+                b.enemy.ability = ability.map(String::from);
+                b.enemy.max_hp = 300;
+                b.enemy.hp = 300;
+                b.player.speed = 999;
+            });
+            let guarded = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("protected by STURDY")));
+            (b.enemy.hp == 0, guarded)
+        };
+        assert!(
+            (0..80).any(|s| fissure(None, s).0),
+            "control: FISSURE lands within 80 seeds"
+        );
+        for seed in 0..80 {
+            let (fainted, guarded) = fissure(Some("STURDY"), seed);
+            assert!(!fainted, "STURDY survives FISSURE at seed {seed}");
+            assert!(guarded, "STURDY announces itself at seed {seed}");
+        }
+    }
+
+    /// SWIFT_SWIM / CHLOROPHYLL double the effective speed in their weather
+    /// (battle_main.c:3409-3421): the slower bearer leads the turn in rain /
+    /// sunlight and stays behind otherwise.
+    #[test]
+    fn weather_abilities_double_speed() {
+        let d = dex();
+        let c = chart();
+        let player_leads = |ability: Option<&str>, weather: u8| -> bool {
+            let (_, steps) = ability_run(&d, &c, "BELLSPROUT", &["TACKLE"], "RATTATA", "TACKLE", 5, &|b| {
+                b.player.ability = ability.map(String::from);
+                b.weather = weather;
+                b.player.speed = 50;
+                b.enemy.speed = 90;
+                b.enemy.max_hp = 400;
+                b.enemy.hp = 400;
+            });
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { attacker_is_player, .. } => Some(*attacker_is_player),
+                    _ => None,
+                })
+                .unwrap_or(false)
+        };
+        assert!(!player_leads(None, 1), "control: the faster foe leads");
+        assert!(player_leads(Some("SWIFT_SWIM"), 1), "SWIFT_SWIM leads in rain");
+        assert!(!player_leads(Some("SWIFT_SWIM"), 2), "...but not in sunlight");
+        assert!(player_leads(Some("CHLOROPHYLL"), 2), "CHLOROPHYLL leads in sunlight");
+        assert!(!player_leads(Some("CHLOROPHYLL"), 1), "...but not in rain");
+    }
+
+    /// COMPOUND_EYES lifts the attacker's accuracy ×130/100
+    /// (battle_script_commands.c:1069): TACKLE's 95 overflows the 0..100 roll
+    /// window and can never miss.
+    #[test]
+    fn compound_eyes_never_misses_tackle() {
+        let d = dex();
+        let c = chart();
+        let misses = |ability: Option<&str>| -> usize {
+            (0..40)
+                .filter(|&seed| {
+                    let (_, steps) = ability_run(&d, &c, "BUTTERFREE", &["TACKLE"], "RATTATA", "TACKLE", seed, &|b| {
+                        b.player.ability = ability.map(String::from);
+                        b.player.speed = 999;
+                        b.enemy.max_hp = 400;
+                        b.enemy.hp = 400;
+                    });
+                    steps.iter().any(|s| {
+                        matches!(s, Step::Attack { attacker_is_player: true, missed: true, .. })
+                    })
+                })
+                .count()
+        };
+        let plain = misses(None);
+        assert!(plain > 0, "control: 95-accuracy TACKLE misses sometimes ({plain}/40)");
+        assert_eq!(misses(Some("COMPOUND_EYES")), 0, "COMPOUND_EYES always lands");
+    }
+
+    /// SAND_VEIL cuts the foe's accuracy ×80/100 while its bearer stands in a
+    /// sandstorm (battle_script_commands.c:1071); outside one it does nothing.
+    #[test]
+    fn sand_veil_hides_in_a_sandstorm() {
+        let d = dex();
+        let c = chart();
+        let misses = |ability: Option<&str>, weather: u8| -> usize {
+            (0..40)
+                .filter(|&seed| {
+                    let (_, steps) = ability_run(&d, &c, "RATTATA", &["TACKLE"], "RHYHORN", "TACKLE", seed, &|b| {
+                        b.enemy.ability = ability.map(String::from);
+                        b.player.speed = 999;
+                        b.enemy.max_hp = 400;
+                        b.enemy.hp = 400;
+                        b.weather = weather;
+                    });
+                    steps.iter().any(|s| {
+                        matches!(s, Step::Attack { attacker_is_player: true, missed: true, .. })
+                    })
+                })
+                .count()
+        };
+        let plain = misses(None, 3);
+        let veil = misses(Some("SAND_VEIL"), 3);
+        assert!(veil > plain, "SAND_VEIL costs the attacker hits ({veil} > {plain})");
+        assert_eq!(misses(Some("SAND_VEIL"), 0), plain, "no sandstorm, no evasion");
+    }
+
+    /// SHIELD_DUST swallows every secondary rider of an incoming move
+    /// (battle_script_commands.c:2132): MUD_SLAP's 100% accuracy drop never
+    /// lands on the shielded foe.
+    #[test]
+    fn shield_dust_swallows_secondaries() {
+        let d = dex();
+        let c = chart();
+        let drop = |ability: Option<&str>| -> i8 {
+            let (b, _) = ability_run(&d, &c, "CHARMANDER", &["MUD_SLAP"], "RATTATA", "MUD_SLAP", 7, &|b| {
+                b.enemy.ability = ability.map(String::from);
+                b.enemy.max_hp = 400;
+                b.enemy.hp = 400;
+                b.player.speed = 999;
+            });
+            b.enemy_stages.accuracy
+        };
+        assert!(drop(None) < 0, "control: MUD_SLAP drops the foe's ACCURACY");
+        assert_eq!(drop(Some("SHIELD_DUST")), 0, "SHIELD_DUST refuses it");
+    }
+
+    /// SERENE_GRACE doubles the listed chance (battle_script_commands.c:2778):
+    /// BODY_SLAM's 30% paralysis becomes a certainty over the same seed set
+    /// that only partly paralyzes without it.
+    #[test]
+    fn serene_grace_doubles_the_rider_chance() {
+        let d = dex();
+        let c = chart();
+        let paralyses = |ability: Option<&str>| -> usize {
+            (0..40)
+                .filter(|&seed| {
+                    let (b, _) = ability_run(&d, &c, "MACHOP", &["BODY_SLAM"], "RATTATA", "BODY_SLAM", seed, &|b| {
+                        b.player.ability = ability.map(String::from);
+                        b.player.speed = 999;
+                        b.enemy.max_hp = 900;
+                        b.enemy.hp = 900;
+                    });
+                    matches!(b.enemy_status, StatusCondition::Paralysis)
+                })
+                .count()
+        };
+        let plain = paralyses(None);
+        let grace = paralyses(Some("SERENE_GRACE"));
+        assert!(
+            plain > 0 && plain < 30,
+            "control: the 30% rider is partial ({plain}/40)"
+        );
+        assert!(
+            grace > plain * 3 / 2,
+            "SERENE_GRACE doubles the rate ({grace} vs {plain} of 40)"
+        );
+    }
+
+    /// EARLY_BIRD burns two sleep turns per round (battle_util.c:1281).
+    #[test]
+    fn early_bird_burns_two_sleep_turns() {
+        let d = dex();
+        let c = chart();
+        let left = |ability: Option<&str>| -> u8 {
+            let (b, _) = ability_run(&d, &c, "PIDGEY", &["TACKLE"], "RATTATA", "TACKLE", 9, &|b| {
+                b.player.ability = ability.map(String::from);
+                b.player_status = StatusCondition::Sleep(4);
+                b.enemy.max_hp = 400;
+                b.enemy.hp = 400;
+            });
+            match b.player_status {
+                StatusCondition::Sleep(n) => n,
+                _ => 0,
+            }
+        };
+        assert_eq!(left(None), 3, "control: a plain sleeper loses one turn");
+        assert_eq!(left(Some("EARLY_BIRD")), 2, "EARLY_BIRD loses two");
+    }
+
+    /// DAMP stops EXPLOSION/SELF_DESTRUCT outright
+    /// (battle_script_commands.c:6261-6289) — from either side of the field.
+    #[test]
+    fn damp_stops_explosion() {
+        let d = dex();
+        let c = chart();
+        // `damp_on_user` puts DAMP on the exploding KOFFING, otherwise on the
+        // RATTATA it is aimed at — the ROM sweeps every battler on the field.
+        let blew_up = |damp_on_user: bool, ability: Option<&str>| -> (bool, bool) {
+            let (b, steps) = ability_run(
+                &d, &c, "KOFFING", &["SELF_DESTRUCT"], "RATTATA", "SELF_DESTRUCT", 4,
+                &|b| {
+                    let holder = if damp_on_user { &mut b.player } else { &mut b.enemy };
+                    holder.ability = ability.map(String::from);
+                    b.player.speed = 999;
+                    b.enemy.max_hp = 400;
+                    b.enemy.hp = 400;
+                },
+            );
+            let guarded = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("DAMP")));
+            (b.player.hp == 0, guarded)
+        };
+        assert!(blew_up(true, None).0, "control: the user blows itself up");
+        let (fainted, msg) = blew_up(true, Some("DAMP"));
+        assert!(!fainted && msg, "DAMP on the user stops it");
+        let (fainted, msg) = blew_up(false, Some("DAMP"));
+        assert!(!fainted && msg, "DAMP on the target stops it too");
+    }
+
     /// Per a fixed seed, the crit roll either fires; when it does, the
     /// planned damage is exactly double the uncritted calculation.
     #[test]
@@ -18190,6 +18711,9 @@ mod tests {
         let d = dex();
         let c = chart();
         let mut b = test_battle(99);
+        // PIDGEOT carries KEEN_EYE, which now refuses the ACCURACY drop
+        // (M517) — strip it so the stage arithmetic itself is measured.
+        b.enemy.ability = None;
         b.player.moves = vec![("SAND_ATTACK".into(), 10), ("TACKLE".into(), 10)];
         b.player.speed = 200;
         let steps = b.plan_turn(&d, &c, "SAND_ATTACK");

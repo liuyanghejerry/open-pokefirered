@@ -16,6 +16,7 @@
 //! the singles engine keeps the full 1v1 machinery and is untouched.
 
 use crate::battle::BattleOutcome;
+use firered_data::abilities;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_high_crit,
     move_hits, secondary_triggers, MoveEffect, StatKind, StatStages, StatusCondition,
@@ -184,10 +185,18 @@ impl DoubleBattler {
         self.mon.hp > 0 && !self.fainted
     }
 
-    /// GetWhoStrikesFirst speed: stage-scaled, paralysis quartered
-    /// (battle_main.c:3428-3464; weather/hold multipliers unwired).
+    /// The plain GetWhoStrikesFirst speed (no ability multiplier).
     fn speed(&self) -> u32 {
-        let s = self.stages.apply(StatKind::Speed, self.mon.speed);
+        self.speed_with(100)
+    }
+
+    /// GetWhoStrikesFirst speed: stage-scaled, paralysis quartered. `pct` is
+    /// the weather ability multiplier (SWIFT_SWIM/CHLOROPHYLL), which the ROM
+    /// folds into the raw speed *before* the stage ratio
+    /// (battle_main.c:3428-3432); the hold multipliers stay unwired.
+    fn speed_with(&self, pct: u32) -> u32 {
+        let base = (self.mon.speed as u32 * pct / 100).min(u16::MAX as u32) as u16;
+        let s = self.stages.apply(StatKind::Speed, base);
         if matches!(self.status, StatusCondition::Paralysis) {
             s as u32 / 4
         } else {
@@ -412,6 +421,14 @@ impl DoubleBattle {
             Side::Player => &mut self.player[slot],
             Side::Enemy => &mut self.enemy[slot],
         }
+    }
+
+    /// GetWhoStrikesFirst for one battler: SWIFT_SWIM doubles the speed in
+    /// rain, CHLOROPHYLL in sunlight (battle_main.c:3409-3421), on top of
+    /// [`DoubleBattler::speed`]'s stage and paralysis handling.
+    fn eff_speed(&self, side: Side, slot: usize) -> u32 {
+        let b = self.battler(side, slot);
+        b.speed_with(abilities::weather_speed_percent(b.mon.ability.as_deref(), self.weather))
     }
 
     /// The party screen's slot → party index: the two actives first, then the
@@ -749,7 +766,7 @@ impl DoubleBattle {
             let a = &actions[i];
             (
                 -i32::from(dex.move_(&a.move_name).map(|m| m.priority).unwrap_or(0)),
-                u32::MAX - self.battler(a.side, a.slot).speed(),
+                u32::MAX - self.eff_speed(a.side, a.slot),
                 u32::MAX - jitter[i],
             )
         });
@@ -967,14 +984,19 @@ impl DoubleBattle {
         }
         match b.status.clone() {
             StatusCondition::Sleep(n) => {
-                if n > 1 {
-                    b.status = StatusCondition::Sleep(n - 1);
-                    self.messages.push(format!("{name} is fast asleep!"));
-                    true
-                } else {
-                    b.status = StatusCondition::None;
-                    self.messages.push(format!("{name} woke up!"));
-                    false
+                // EARLY_BIRD burns two sleep turns per round
+                // (battle_util.c:1281).
+                match abilities::sleep_tick_ability(b.mon.ability.as_deref(), n) {
+                    Some(left) => {
+                        b.status = StatusCondition::Sleep(left);
+                        self.messages.push(format!("{name} is fast asleep!"));
+                        true
+                    }
+                    None => {
+                        b.status = StatusCondition::None;
+                        self.messages.push(format!("{name} woke up!"));
+                        false
+                    }
                 }
             }
             StatusCondition::Paralysis => {
@@ -2134,6 +2156,27 @@ impl DoubleBattle {
                 .push(format!("{name}'s SUBSTITUTE blocked the stat drop!"));
             return false;
         }
+        // CLEAR_BODY / WHITE_SMOKE / HYPER_CUTTER / KEEN_EYE
+        // (battle_script_commands.c:6705-6751).
+        let guard = {
+            let b = self.battler(side, slot);
+            let name = b.mon.display_name().to_string();
+            match b.mon.ability.as_deref() {
+                Some(ability) if abilities::stat_drop_blocked(Some(ability), kind, delta) => {
+                    Some(match ability {
+                        "KEEN_EYE" | "HYPER_CUTTER" => {
+                            format!("{name}'s {ability} prevents {} loss!", stat_label(kind))
+                        }
+                        _ => format!("{name}'s {ability} prevents stat loss!"),
+                    })
+                }
+                _ => None,
+            }
+        };
+        if let Some(text) = guard {
+            self.messages.push(text);
+            return false;
+        }
         self.apply_stage(side, slot, kind, delta);
         true
     }
@@ -2325,6 +2368,14 @@ impl DoubleBattle {
                     .push(format!("It doesn't affect {dname}..."));
                 return false;
             }
+            // STURDY: an OHKO move is stopped before it can land
+            // (Cmd_tryohko, battle_script_commands.c:7127).
+            if effect == MoveEffect::Ohko && abilities::blocks_ohko(d.mon.ability.as_deref()) {
+                let dname = d.mon.display_name().to_string();
+                self.messages
+                    .push(format!("{dname} was protected by STURDY!"));
+                return false;
+            }
             // ShouldGetStatBadgeBoost (pokemon.c:2381): the player's badges
             // lift his own side's stats, exactly as in the singles engine.
             let attacker = crate::battle::badge_boosted(
@@ -2357,7 +2408,7 @@ impl DoubleBattle {
                 let base = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
                 // THUNDER is perfect in rain and shaky in harsh sunlight
                 // (EFFECT_THUNDER, Gen3).
-                if mv.effect == "EFFECT_THUNDER" {
+                let base = if mv.effect == "EFFECT_THUNDER" {
                     match self.weather {
                         1 => 100,
                         2 => (base / 2).max(1),
@@ -2365,7 +2416,14 @@ impl DoubleBattle {
                     }
                 } else {
                     base
-                }
+                };
+                // COMPOUND_EYES (attacker) / SAND_VEIL (defender in a
+                // sandstorm), battle_script_commands.c:1069-1073.
+                base * abilities::accuracy_percent(
+                    a.mon.ability.as_deref(),
+                    d.mon.ability.as_deref(),
+                    self.weather,
+                ) / 100
             };
             (dmg0, eff, acc, a.helping_hand, a.mon.display_name().to_string(), d.mon.display_name().to_string())
         };
@@ -2405,7 +2463,10 @@ impl DoubleBattle {
             self.battler(action.side, action.slot).focus_energy,
             move_high_crit(&mv.effect),
         );
-        let crit = crit_rolls(stage, self.rng.next(65536));
+        // BATTLE_ARMOR/SHELL_ARMOR: gCritMultiplier stays 1
+        // (battle_script_commands.c:1196).
+        let crit = !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
+            && crit_rolls(stage, self.rng.next(65536));
         if crit {
             dmg *= 2;
             self.messages.push("A critical hit!".into());
@@ -2491,6 +2552,22 @@ impl DoubleBattle {
         if ko {
             self.messages.push(format!("{def_name} fainted!"));
         }
+        // SHIELD_DUST refuses every secondary rider of an incoming move and
+        // SERENE_GRACE doubles the attacker's listed chance
+        // (battle_script_commands.c:2132 and :2778).
+        let shielded = abilities::blocks_secondary(
+            self.battler(foe_side, target_slot).mon.ability.as_deref(),
+        );
+        let grace = abilities::secondary_chance_percent(
+            self.battler(action.side, action.slot).mon.ability.as_deref(),
+        );
+        let secondary = |b: &mut DoubleBattle, chance: u8| -> bool {
+            if shielded {
+                return false;
+            }
+            let chance = (chance as u32 * grace / 100).min(100) as u8;
+            secondary_triggers(chance, b.rng.next(65536))
+        };
         // Post-hit effect chain (effect-driven resolution).
         match effect {
             MoveEffect::Absorb => {
@@ -2498,14 +2575,19 @@ impl DoubleBattle {
                 let a = self.battler_mut(action.side, action.slot);
                 a.mon.hp = (a.mon.hp + heal).min(a.mon.max_hp);
             }
-            MoveEffect::Recoil => {
+            // ROCK_HEAD skips the recoil (data/battle_scripts_1.s:3901).
+            MoveEffect::Recoil
+                if !abilities::ignores_recoil(
+                    self.battler(action.side, action.slot).mon.ability.as_deref(),
+                    &mv.name,
+                ) =>
+            {
                 let chip = ((dmg as u32) / 4).max(1) as u16;
                 let a = self.battler_mut(action.side, action.slot);
                 a.mon.hp = a.mon.hp.saturating_sub(chip);
             }
             MoveEffect::StatusHit { status, chance } => {
-                let rolls = self.rng.next(65536);
-                if secondary_triggers(chance, rolls) {
+                if secondary(self, chance) {
                     let d = self.battler_mut(foe_side, target_slot);
                     if matches!(d.status, StatusCondition::None) && d.alive() {
                         d.status = status.clone();
@@ -2527,7 +2609,7 @@ impl DoubleBattle {
                     }
                 }
                 for _ in 0..min_hits {
-                    if secondary_triggers(chance, self.rng.next(65536)) {
+                    if secondary(self, chance) {
                         let d = self.battler_mut(foe_side, target_slot);
                         if matches!(d.status, StatusCondition::None) && d.alive() {
                             d.status = status.clone();
@@ -2539,13 +2621,12 @@ impl DoubleBattle {
                 }
             }
             MoveEffect::StatDownHit { stat, stages } => {
-                let rolls = self.rng.next(65536);
-                if secondary_triggers(mv.secondary_effect_chance, rolls) {
-                    self.apply_stage(foe_side, target_slot, stat, stages);
+                if secondary(self, mv.secondary_effect_chance) {
+                    self.lower_stage(foe_side, target_slot, stat, stages);
                 }
             }
             MoveEffect::FlinchHit { chance } => {
-                if secondary_triggers(chance, self.rng.next(65536)) {
+                if secondary(self, chance) {
                     let d = self.battler_mut(foe_side, target_slot);
                     if d.alive() {
                         d.flinched = true;
@@ -2561,7 +2642,7 @@ impl DoubleBattle {
                 }
             }
             MoveEffect::TrapHit { chance } => {
-                if secondary_triggers(chance, self.rng.next(65536)) {
+                if secondary(self, chance) {
                     let turns = (2 + self.rng.next(4)) as u8;
                     let d = self.battler_mut(foe_side, target_slot);
                     d.bound = turns;
@@ -2833,6 +2914,19 @@ fn status_verb(st: &StatusCondition) -> &'static str {
     }
 }
 
+/// Stat-stage name as the doubles stat messages spell it.
+fn stat_label(kind: StatKind) -> &'static str {
+    match kind {
+        StatKind::Attack => "ATTACK",
+        StatKind::Defense => "DEFENSE",
+        StatKind::Speed => "SPEED",
+        StatKind::SpAtk => "SP. ATK",
+        StatKind::SpDef => "SP. DEF",
+        StatKind::Accuracy => "ACCURACY",
+        StatKind::Evasion => "EVASION",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2944,6 +3038,138 @@ mod tests {
             b.messages.iter().any(|m| m.contains("is helping")),
             "the help line shows"
         );
+    }
+
+    // ── M517: the shared ability hooks in the doubles engine ────────────────
+
+    /// The `setup()` pair with a caller-chosen dex/chart (the ability tests
+    /// below loop seeds and must not reload the JSON per iteration).
+    fn ability_setup(d: &Pokedex, c: &TypeChart, seed: u32) -> DoubleBattle {
+        let player = vec![
+            battler(d, "CHARMANDER", 30, &["SCRATCH", "GROWL", "FISSURE"], 100),
+            battler(d, "SQUIRTLE", 30, &["TACKLE", "TAIL_WHIP", "TAKE_DOWN"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                battler(d, "MEOWTH", 24, &["TACKLE"], 10),
+                battler(d, "RATTATA", 24, &["SCRATCH"], 20),
+            ],
+            seed,
+        );
+        settle_intro(&mut b, d, c);
+        b
+    }
+
+    /// SWIFT_SWIM / CHLOROPHYLL (battle_main.c:3409-3421) decide the doubles
+    /// turn order too: the slower ally overtakes its partner in the right
+    /// weather, and only then.
+    #[test]
+    fn weather_ability_speed_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let leader = |weather: u8, ability: Option<&str>| -> String {
+            let mut b = ability_setup(&d, &c, 42);
+            b.weather = weather;
+            b.player[1].mon.ability = ability.map(String::from);
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            b.messages
+                .iter()
+                .find(|m| m.contains(" used "))
+                .cloned()
+                .unwrap_or_default()
+        };
+        assert!(leader(0, None).contains("CHARMANDER"), "control: the faster ally leads");
+        assert!(
+            leader(1, Some("SWIFT_SWIM")).contains("SQUIRTLE"),
+            "SWIFT_SWIM doubles the ally into the lead"
+        );
+        assert!(
+            leader(2, Some("SWIFT_SWIM")).contains("CHARMANDER"),
+            "...but only in rain"
+        );
+        assert!(
+            leader(2, Some("CHLOROPHYLL")).contains("SQUIRTLE"),
+            "CHLOROPHYLL leads in sunlight"
+        );
+    }
+
+    /// CLEAR_BODY reaches the doubles stat-drop path (lower_stage).
+    #[test]
+    fn stat_drop_ability_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let foe_attack = |ability: Option<&str>| -> i8 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.enemy[0].mon.ability = ability.map(String::from);
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+            b.enemy[0].stages.attack
+        };
+        assert_eq!(foe_attack(None), -1, "control: GROWL lands on the foe");
+        assert_eq!(foe_attack(Some("CLEAR_BODY")), 0, "CLEAR_BODY refuses it");
+    }
+
+    /// STURDY stops an OHKO move in the doubles engine too
+    /// (battle_script_commands.c:7127).
+    #[test]
+    fn sturdy_blocks_ohko_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let survives = |ability: Option<&str>| -> (bool, bool) {
+            let mut b = ability_setup(&d, &c, 42);
+            b.enemy[0].mon.ability = ability.map(String::from);
+            b.choose_action(&d, &c, 0, "FISSURE", 0);
+            b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+            let guarded = b.messages.iter().any(|m| m.contains("protected by STURDY"));
+            (b.enemy[0].mon.hp > 0, guarded)
+        };
+        let (alive, guarded) = survives(Some("STURDY"));
+        assert!(alive && guarded, "STURDY turns FISSURE aside");
+    }
+
+    /// ROCK_HEAD swallows the recoil in the doubles engine
+    /// (data/battle_scripts_1.s:3901).
+    #[test]
+    fn rock_head_skips_recoil_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let run = |ability: Option<&str>| -> u16 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.player[1].mon.ability = ability.map(String::from);
+            b.choose_action(&d, &c, 0, "GROWL", 0);
+            b.choose_action(&d, &c, 1, "TAKE_DOWN", 0);
+            b.player[1].mon.hp
+        };
+        let plain = run(None);
+        let rock = run(Some("ROCK_HEAD"));
+        assert!(rock > plain, "ROCK_HEAD keeps the user's HP ({rock} > {plain})");
+    }
+
+    /// EARLY_BIRD burns two sleep turns per round in the doubles engine
+    /// (battle_util.c:1281).
+    #[test]
+    fn early_bird_reaches_doubles() {
+        let d = dex();
+        let c = chart();
+        let left = |ability: Option<&str>| -> u8 {
+            let mut b = ability_setup(&d, &c, 42);
+            b.player[0].mon.ability = ability.map(String::from);
+            b.player[0].status = StatusCondition::Sleep(4);
+            b.choose_action(&d, &c, 0, "SCRATCH", 0);
+            b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+            match b.player[0].status {
+                StatusCondition::Sleep(n) => n,
+                _ => 0,
+            }
+        };
+        assert_eq!(left(None), 3, "control: a plain sleeper loses one turn");
+        assert_eq!(left(Some("EARLY_BIRD")), 2, "EARLY_BIRD loses two");
     }
 
     /// Faints pull bench replacements and the battle ends when a side is
