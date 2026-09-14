@@ -65,6 +65,13 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
                 [181, 140, 214]
             } else if y <= 31 {
                 LILAC
+            } else if y == 32 || y == 95 {
+                // The pane's own field is fenced by the header palette's
+                // bevel row top and bottom (measured off the ROM's frame).
+                [181, 140, 214]
+            } else if y >= 96 {
+                // …and closes with two lilac rows and two dark ones.
+                if y <= 97 { LILAC } else { DARK }
             } else if y % 4 == 0 {
                 FILL
             } else {
