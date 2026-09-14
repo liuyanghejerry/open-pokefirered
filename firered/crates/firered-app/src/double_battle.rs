@@ -2910,10 +2910,10 @@ impl DoubleBattle {
             let order = self.bench_order();
             let party: Vec<&firered_data::pokedex::Mon> =
                 order.iter().filter_map(|&i| self.player_party.get(i)).collect();
-            let msg = self
-                .bench_msg
-                .clone()
-                .unwrap_or_else(|| "Choose a POKéMON.".to_string());
+            let usable = party.iter().filter(|m| m.hp > 0).count();
+            let msg = self.bench_msg.clone().unwrap_or_else(|| {
+                firered_data::party_menu::choose_mon_message(usable, false).to_string()
+            });
             crate::party_menu::draw(
                 fb,
                 firered_data::party_menu::Layout::Double,

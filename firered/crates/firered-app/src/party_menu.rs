@@ -362,6 +362,19 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
     // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
     // "CANCEL" window, then the bottom window's message.
+    // The CANCEL button's own ball sits at (198, 148) — open while the
+    // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
+    let (bx, by) = pm::CANCEL_BALL;
+    blit_frame(
+        fb,
+        pm::pokeball(),
+        pm::POKEBALL_W,
+        pm::POKEBALL_H,
+        1,
+        if screen.slot_id.is_none() { 1 } else { 0 },
+        bx,
+        by,
+    );
     // The CANCEL button's BG1 palette is swapped while the cursor sits on it
     // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
     blit_cancel_button(fb, screen.slot_id.is_none());
@@ -378,15 +391,16 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         ink,
         shadow,
     );
+    // The window's own line prints with FONT_NORMAL at the window's own
+    // (0, 2) (`AddTextPrinterParameterized(windowId, FONT_NORMAL, …, 0, 2)`).
     let (wx, wy) = layout.window_origin(6);
-    text_small_clipped(
+    let msg_ink = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
+    crate::battle::draw_text(
         fb,
-        Clip(wx, wy, wx + 224, wy + 32),
-        wx + 8,
-        wy + 8,
+        wx,
+        wy + 2,
         screen.message,
-        ink,
-        shadow,
+        Rgba::new(msg_ink[0], msg_ink[1], msg_ink[2], 255),
     );
 }
 

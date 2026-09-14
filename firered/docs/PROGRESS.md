@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M444：野外 POKéMON 页换屏）**：
-374 个里程碑小节、444 轮迭代；本机测试 711 全绿（app 553 + data 158），
+**当前状态（M445：列表屏对帧与修正）**：
+375 个里程碑小节、445 轮迭代；本机测试 712 全绿（app 553 + data 159），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7850,6 +7850,26 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
       "宝可梦坐标 + 24"，无双打 savestate 可逐帧核对）；开球粒子、球种。
 - [] 下一刀：列表屏的正式 oracle 场景，或换人屏的选中槽动画。
 
+## 里程碑（第四百四十五轮：列表屏·ROM 对帧与修正）
+
+用 `tools/mgba` 无头驱动把 ROM 的**野外列表屏**取到手（教程战打完 → START → POKéMON，
+并 `save` 成可复用 savestate）。对帧暴露并修正三处：
+① `PARTY_MSG_CHOOSE_MON` 会被 `ShouldUseChooseMonText` 换文案——可用宝可梦 >1 或
+`PARTY_ACTION_SEND_OUT` 才是 "Choose a POKéMON."，否则 "Choose POKéMON or CANCEL."
+（新增 `choose_mon_message()` 并接三处调用）；
+② CANCEL 按钮左侧那颗球（`CreatePokeballButtonSprite(198, 148)`）此前漏画，现在按
+精灵中心对齐画、光标在按钮上时用开帧；
+③ 消息窗那行改用 FONT_NORMAL、画在窗内 (0,2)（原来 FONT_SMALL + (8,8)，字号与位置都不对）。
+
+- [x] 712 测试全绿（app 553 + data 159，另 4 ignored；新增
+      `the_choose_mon_message_follows_should_use_choose_mon_text`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m445/`：`rom_field_party.png`（ROM 帧）、`ours_field_party.png`、
+      `rom_vs_ours.png`（并排对照，除队伍本身外逐项一致）。
+- [ ] 未做：把该屏接成第 10 个 oracle 场景（引擎侧要把队伍对齐成 ROM 那只
+      CHARMANDER Lv8/22HP）；选中槽动画、子菜单窗口。
+- [] 下一刀：野外列表屏做成第 10 个 oracle 场景，或选中槽动画。
+
 ## 里程碑（第四百四十四轮：野外 POKéMON 页换屏）
 
 开始菜单的 POKéMON 页从引擎自制面板换成同一块原作列表屏
@@ -7865,3 +7885,23 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [ ] 未做：SWITCH/ITEM/CANCEL 子菜单窗口、选中槽动画、正式 oracle 场景（ROM 侧野外
       列表屏可在教程战之后的 savestate 上取，但需对齐双方队伍）。
 - [] 下一刀：列表屏的正式 oracle 场景，或换人屏的选中槽动画。
+
+## 里程碑（第四百四十五轮：列表屏·ROM 对帧与修正）
+
+用 `tools/mgba` 无头驱动把 ROM 的**野外列表屏**取到手（教程战打完 → START → POKéMON，
+并 `save` 成可复用 savestate）。对帧暴露并修正三处：
+① `PARTY_MSG_CHOOSE_MON` 会被 `ShouldUseChooseMonText` 换文案——可用宝可梦 >1 或
+`PARTY_ACTION_SEND_OUT` 才是 "Choose a POKéMON."，否则 "Choose POKéMON or CANCEL."
+（新增 `choose_mon_message()` 并接三处调用）；
+② CANCEL 按钮左侧那颗球（`CreatePokeballButtonSprite(198, 148)`）此前漏画，现在按
+精灵中心对齐画、光标在按钮上时用开帧；
+③ 消息窗那行改用 FONT_NORMAL、画在窗内 (0,2)（原来 FONT_SMALL + (8,8)，字号与位置都不对）。
+
+- [x] 712 测试全绿（app 553 + data 159，另 4 ignored；新增
+      `the_choose_mon_message_follows_should_use_choose_mon_text`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m445/`：`rom_field_party.png`（ROM 帧）、`ours_field_party.png`、
+      `rom_vs_ours.png`（并排对照，除队伍本身外逐项一致）。
+- [ ] 未做：把该屏接成第 10 个 oracle 场景（引擎侧要把队伍对齐成 ROM 那只
+      CHARMANDER Lv8/22HP）；选中槽动画、子菜单窗口。
+- [] 下一刀：野外列表屏做成第 10 个 oracle 场景，或选中槽动画。
