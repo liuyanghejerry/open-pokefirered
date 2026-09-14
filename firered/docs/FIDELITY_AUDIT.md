@@ -233,7 +233,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 | HM04 怪力 | ✅ **已接通（M373）** | 园长对话按其脚本复刻：金牙（Safari Zone West 道具球，资产里已有）交还 → HM04 入包 + `got_hm04`；包内教会 STRENGTH 后推石可用——用例一路验到"推走园长家挡门岩石、取到 Rare Candy" |
 | 船票 SS_TICKET | ✅ **已接通（M373）** | 海边小屋 BILL 场景复刻（求援 YES/NO → 进传送机 → PC 跑 Cell Separation System → 船票入包 + `FLAG_HIDE_NUGGET_BRIDGE_ROCKET` → 人形 BILL 替换宝可梦形态）；`SS_TICKET` 闸口不再是死代码 |
 | 两只卡比兽 | ✅ **已接通（M375）** | 笛子唤醒 → Lv30 野生战 → `FLAG_HIDE_ROUTE_12/16_SNORLAX` 离场 + 战后「回到山里」文本；Fuji 赠笛对白补全（对象显隐规则同时通用化） |
-| 游戏中心老虎机 | 缺 | 只有兑换壳 |
+| 游戏中心老虎机 | ✅ **已接通（M525）** | 规则照 `src/slot_machine.c` 全抄：转盘表（`:318-386`）、赔付表（`:388-396`，0/2/6/8/15/100/300）、五条线与最小赌注（`:253-259`）、中奖判定（`:1748-1757`）、带偏停盘 `StopReel1/2/3`（`:1345-1493`）、偏置与冷却（`:1680-1705`）；流程照 `MainTask_*` 六相位（3 帧一格 / 输 60 帧 / 赢 113 帧跳舞 + 每 8 帧滴一枚 / 按住 A 变 2 帧 / START 一次取完 / 退出退还赌注），代币走既有 `game.coins`；入场照 sign 脚本 `…_EventScript_SlotMachineN`（查 COIN CASE → YES/NO → `GetRandomSlotMachineId` → `playslotmachine`）。31 条测试 + 4 张截图，逐条行号见 `docs/regression-m525/notes.md`。缺：原作美术（用字体+色块近似）、`FLDEFF_SMILEY_FACE_ICON` 与 16 帧淡入淡出、`R_BUTTON`（端口用 SELECT 代）、`GAME_STAT_SLOT_JACKPOTS` 不入档 |
 | 剩余断路 | — | 训练家粉丝俱乐部 / 百货楼顶自动售货机链等：地图可达、无内容 |
 
 ---
@@ -342,7 +342,7 @@ M379/M380 之后战斗视觉的已知缺口：
 | **枯叶道馆** | ❌ **封死** | 见 §1 |
 | 岩山隧道（闪光） | ✅ | |
 | 紫苑 / 宝可梦塔（笛子 / Marowak / 富士老人） | ✅ | |
-| 玉虹（Erika / 火箭基地 / 海报开关 / 兑换所） | ✅（老虎机缺） | |
+| 玉虹（Erika / 火箭基地 / 海报开关 / 兑换所 / 老虎机） | ✅ | 老虎机 M525 接通（规则照 `slot_machine.c`，演出简化） |
 | 浅红（Koga / Safari 600 步 / HM03） | ✅ | |
 | **园长家 HM04** | ❌ | 怪力断链 |
 | 金黄（Silph 卡钥匙门/传送垫/拉普拉斯/社长/对手、道场、Sabrina） | ✅ | |

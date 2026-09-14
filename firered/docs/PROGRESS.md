@@ -3,12 +3,35 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M524：机关演出动画 —— 落体 / 扶梯滑行 / 箭头加速）**：
-459 个里程碑小节、524 轮迭代；本机测试 939 全绿（app 731 + data 208；开
-`--features audio` 时 app 736），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M525：火箭游戏城的老虎机）**：
+460 个里程碑小节、525 轮迭代；本机测试 970 全绿（app 762 + data 208；开
+`--features audio` 时 app 767），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
+
+最近一轮（M525）把游戏城最后一块空白——**老虎机**（`src/slot_machine.c`）——接上。
+先测量再动手：把 decomp 的转盘表（`:318-386`，三条 21 格、符号分布不均：reel 2
+**没有樱桃**、reel 0 五个皮卡丘）、赔付表（`:388-396`，0/2/6/8/15/100/300）、五条
+中奖线与各自最小赌注（`:253-259`）、中奖判定（`:1748-1757`）、带偏停盘
+（`:1345-1493` 的 `StopReel1/2/3` + `TwoReelBiasCheck`/`OneReelBiasCheck`）、
+偏置抽取与冷却（`:1680-1705`）与 `Random()` 的用法逐条抄下来，抽成本仓库
+`flip_phase`/`wobble_angle` 那套**纯函数**（`crates/firered-app/src/slot_machine.rs`，
+31 条测试逐条标行号）；再把 `MainTask_SlotsGameLoop`/`WinHandlePayout`/
+`DarnNoPayout`/`NoCoinsGameOver`/`ConfirmExitGame`/`ShowHelp` 六个相位的**帧数**
+（3 帧一格、停盘最多 12 帧、输 60 帧、赢 113 帧跳舞 + 每 8 帧滴一枚、按住 A 变 2 帧）
+接成状态机，代币走**既有的 `game.coins`** 账本（`RemoveCoins`/`AddCoins`，
+MAX_COINS 9999 封顶）。入场照原作脚本：sign 脚本
+`…_EventScript_SlotMachineN` → 查 COIN CASE → "A slot machine! Want to play?" →
+YES 抽机器号（`GetRandomSlotMachineId`，权重 0×11/5×1）→ 开屏；B 询问退出并**退还
+本局赌注**。3 条新测试组（含"给定种子 + 停盘顺序 → 停盘位置/赔付额/账本"的**金值**
+端到端用例与一条地图集成用例）逐条可证伪。详见 `docs/regression-m525/notes.md`，
+截图 `docs/regression-m525/slots-*.png`。
+
+**测量纠正**：`CalcPayout` 的樱桃分支两处属性都是"是樱桃"，所以**前两列是樱桃就赔
+6，第三列无关**；`TwoReelBiasCheck`/`OneReelBiasCheck` 的 `icons[0..3]` 恒读 **reel 0**
+的列（与哪台盘先停无关）；`StopReel1` 的 no-bias/reel-0 分支原作会**负下标读**表
+（读到隔壁盘），本端口改为本盘内绕回并记在缺口里。
 
 最近一轮（M524）给 M523 接上的机关补**演出**：**落穴**照
 `data/scripts/hole.inc:23-32` 走"20 帧站立 → 精灵隐藏 + `SE_FALL`（37）→ 60 帧 →
@@ -10809,3 +10832,79 @@ delay 20 → applymovement SetInvisible → playse SE_FALL(37) → delay 60
 - [] 下一刀：按性价比可选——**表现层收尾**（落体/旋转动画、下坡冲刺档，或
       **BGM 渲染与音频后端**）、**继续剧情**（老虎机/粉丝俱乐部/售货机三块小逻辑）、
       **双打收尾**（48 个空转状态招）、或 **AI 的 CV 余项**。
+
+---
+
+## 里程碑（第五百二十五轮：老虎机）
+
+**目标**：火箭游戏城最后一块空白。M503 起兑奖台与代币柜台都是真的（
+`docs/regression-m503/notes.md`），但机器前的 sign 脚本落到通用文本分支
+（`playslotmachine` 没接），`docs/FIDELITY_AUDIT.md` 里也写着"缺 / 只有兑换壳"。
+本轮照 `src/slot_machine.c`（2527 行）把**规则**与**流程**补齐——规则做成纯函数、
+逐条标行号，演出允许简化（没有原作美术资产），**规则一律不简化**。
+
+**1. 先测量**（decomp 行号即实现清单）：
+
+- 转盘表 `sReelIconAnimByReelAndPos`（`src/slot_machine.c:318-386`）：三条 21 格，
+  符号分布不均——reel 2 **一个樱桃都没有**，reel 0 有五个皮卡丘，
+  reel 0/1 各两个樱桃；
+- 赔付表 `sPayoutTable`（`:388-396`）：`NONE 0 / CHERRIES2 2 / CHERRIES3 6 /
+  MAGSHELL 8 / PIKAPSY 15 / ROCKET 100 / 7 300`；
+- 五条线 `sRowAttributes`（`:253-259`）：`{0,4,8}minBet3`（左上-右下）、`{0,3,6}2`（上行）、
+  `{1,4,7}1`（中行）、`{2,5,8}2`（下行）、`{2,4,6}3`（左下-右上）——**赌注买的是线数**，
+  不是倍率；
+- 中奖判定 `CalcPayout`（`:1712-1764`）：可见 9 格 = `reelPos+1..+3`，每条上线线
+  单算再累加；
+- 带偏停盘 `StopReel1/2/3`（`:1345-1493`）：第一盘在 `nextPos` 的 0..4 格偏移里
+  按偏置筛候选再 `Random()%n` 挑；第二、三盘**没有随机**，取第一个合格候选；
+  `TwoReelBiasCheck`（`:1495-1566`）/`OneReelBiasCheck`（`:1568-1636`）；
+- 偏置 `CalcSlotBias`（`:1680-1705`）+ 六台机器各自的阈值表（`:261-316`）+
+  7 的"冷却"掷骰；
+- 机器号 `GetRandomSlotMachineId`（`src/field_specials.c:362-391`）：22 项里
+  0 出现 11 次、5 只 1 次；
+- 时间线：`Task_SpinReels` 3 帧一格（`:1286-1293`）、副像素每帧 8px（`:1850`）、
+  停盘最多 4 格 = 12 帧、输 60 帧（`:1155`）、赢 113 帧跳舞（`:1188`）后每 8 帧
+  滴一枚（`:1216-1218`，按住 A 变 2 帧）。
+
+**2. 规则层**（`crates/firered-app/src/slot_machine.rs`，纯函数）：
+
+`REEL_ICONS` / `PAYOUT_TABLE` / `ROW_ATTRIBUTES` / `REEL_BIAS_CHANCES` /
+`SLOT_MACHINE_INDICES` 五张表照抄；`test_reel_icon_attribute`、
+`reel_icon_to_payout_rank`、`visible_icons`、`calc_payout`、`Reel::{step,next_position}`、
+`stop_reel1/2/3`、`calc_slot_bias`、`roll_machine_idx` 逐条对应行号。
+`SlotsHost { coins, rng, sfx }` 把账本/RNG/音效注入，规则函数不依赖 `FireRedGame`。
+
+**3. 流程层**：`SlotsStage::{Betting, Spinning, NoPayout, WinPayout, AskQuit, OutOfCoins, Help}`
+对应 `MainTask_SlotsGameLoop`（`:946-1051`）/`DarnNoPayout`（`:1142-1168`）/
+`WinHandlePayout`（`:1170-1246`）/`ConfirmExitGame`（`:1102-1140`）/
+`NoCoinsGameOver`（`:1053-1072`）/`ShowHelp`（`:1074-1100`）。代币账本走**既有的
+`game.coins`**：下注 `RemoveCoins`、赔付 `AddCoins(1)` 滴、赢相按 START 一次
+`AddCoins(payout)`、退出 YES `AddCoins(bet)`，封顶 `MAX_COINS = 9999`。
+
+**4. 入场**：sign 脚本 `CeladonCity_GameCorner_EventScript_SlotMachine0..21`
+（`data/maps/CeladonCity_GameCorner/scripts.inc:233-387`）→
+`goto_if_unset FLAG_GOT_COIN_CASE`（`:244`）→ `msgbox …WantToPlay, MSGBOX_YESNO`
+（`:245`，text.inc:133）→ YES → `specialvar VAR_RESULT, GetRandomSlotMachineId`（`:258`）
+→ `playslotmachine VAR_RESULT`（`:259`）。**机器号是抽的**：sign 里的
+`setvar VAR_0x8004, N` 从未被读。
+
+**5. 演出**（有意简化，记在缺口）：没有导入 `graphics/slot_machine/*`，用字段字体 +
+色块画三列符号格（16px 高 / 24px 间距 / 副像素 8px / 窗口裁剪）、五条中奖线
+（押到亮、中奖按 `gSineTable>>5` 闪）、克里法莉四种姿态、COINS/PAYOUT/WAGER
+计数器与 COMBOS 赔付表。
+
+- [x] **970 测试全绿**（app 762 + data 208；开 `--features audio` 时 app 767）；
+      内容回归 13/13；playthrough m01–m05；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m525/notes.md`（流程时间线 + 赔付表原文 + 31 条测试映射
+      + 4 张截图 `docs/regression-m525/slots-*.png`）。
+- [ ] 未做：**原作美术**（BG 机器图、符号/数字/克里法莉精灵、button_pressed tile，
+      以及 COMBOS 窗的 BG1 推入动画）；**`R_BUTTON` 无对应键**（本次用 SELECT 代
+      "一次押满 3 枚"）；**入场演出**（`FLDEFF_SMILEY_FACE_ICON` 笑脸图标、
+      `CB2_InitSlotMachine` 的 16 帧淡入与 `SlotsTask_FadeOut` 的 16 帧淡出）；
+      **`SetQLPlayedTheSlots()`**（任务日志）与 **`GAME_STAT_SLOT_JACKPOTS`**
+      （只在会话内计数，不入存档）；按钮按下像素的 tile 切换；唯一有意偏离是
+      `StopReel1` 的 no-bias/reel-0 分支原作会**负下标读表**（读到隔壁盘），
+      本端口改为本盘内绕回。
+- [] 下一刀：按性价比可选——**表现层收尾**（老虎机美术 + 淡入淡出、粉丝俱乐部/
+      售货机两块小逻辑）、**BGM 渲染与音频后端**、**双打收尾**（48 个空转状态招）、
+      或 **AI 的 CV 余项**。

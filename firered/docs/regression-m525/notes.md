@@ -79,6 +79,10 @@ BG2 机器图、三组精灵（reel_icons 5×3、digits、clefairy），淡入�
   `GAME_STAT_SLOT_JACKPOTS` + `ResetMachineBias()` + `MainTask_WinHandlePayout`
   （`:1027-1048`）。
 
+**没有"自动停盘"**：原作三台盘都要玩家自己按 A（case 3 等 `JOY_NEW(A_BUTTON)`），
+只有"押满 3 枚 / 币用光"会**自动开转**（case 1 → case 2）。本端口照此：不按键就
+一直转下去。
+
 **本端口按键映射**：GBA 的 `R_BUTTON`（一次押满 3 枚）在 `GbButton` 里没有对应键
 （枚举只有 A/B/Start/Select/方向），本端口用 **SELECT** 代；`START`（赢相一次取完）
 照旧。这一条记在 §5 的缺口里。
