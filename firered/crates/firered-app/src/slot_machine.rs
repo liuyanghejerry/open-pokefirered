@@ -1316,7 +1316,7 @@ impl SlotMachine {
         fill_rect(fb, 0, 0, 240, 160, BG);
         // The machine's own box (the ROM's `bg.bin` art) and its three reel
         // windows.
-        battle::draw_panel(fb, 40, 24, 160, REEL_WINDOW_H + 24, BOX, FRAME_INK);
+        battle::draw_panel(fb, 36, 20, 168, REEL_WINDOW_H + 20, BOX, FRAME_INK);
         // `gString_SlotMachineControls` (src/strings.c:982):
         // "{DPAD_LEFTRIGHT}COMBOS {DPAD_DOWN}WAGER {A_BUTTON}STOP {B_BUTTON}EXIT".
         battle::draw_text_small(fb, 8, 6, "COMBOS < >   WAGER v   STOP A   EXIT B", TEXT, DIM);
@@ -1373,26 +1373,26 @@ impl SlotMachine {
         // The line lights themselves, the wager, the credit and the payout
         // (`SlotsTask_UpdateCoinsDisplay`, :2178-2182).
         for line in 0..NUM_MATCH_LINES {
-            let y = 122 + line as i32 * 6;
+            let y = 130 + line as i32 * 6;
             let c = if lit[line] { LINE_COLORS[line] } else { DIM };
             fill_rect(fb, 8, y, 6, 4, c);
         }
-        battle::draw_text_small(fb, 18, 120, &format!("WAGER  {}", self.bet), TEXT, DIM);
-        battle::draw_text_small(fb, 110, 112, &format!("COINS  {:04}", coins), TEXT, DIM);
-        battle::draw_text_small(fb, 110, 122, &format!("PAYOUT {:03}", self.payout), TEXT, DIM);
+        battle::draw_text_small(fb, 26, 130, &format!("WAGER {}", self.bet), TEXT, DIM);
+        battle::draw_text_small(fb, 26, 140, &format!("COINS {:04}", coins), TEXT, DIM);
+        battle::draw_text_small(fb, 110, 140, &format!("PAYOUT {:03}", self.payout), TEXT, DIM);
 
         // The clefairy: idle, hopping at the reels' start, dancing on a win,
         // flat on its back after a blank (`SetClefairySpriteAnim` and the
         // setup-task table, :719-736).
         let (dx, dy, flat) = clefairy_pose(self.clefairy, self.frame);
-        self.draw_clefairy(fb, 20 + dx, 140 + dy, flat);
+        self.draw_clefairy(fb, 12 + dx, 78 + dy, flat);
 
         match self.stage {
             SlotsStage::Help => self.draw_combos(fb),
             SlotsStage::AskQuit => self.draw_quit(fb),
             SlotsStage::OutOfCoins => self.draw_box(fb, "You've run out of COINS.", "Game over!"),
             SlotsStage::NoPayout => {
-                battle::draw_text_small(fb, 60, 132, "Darn... no payout.", TEXT, DIM)
+                battle::draw_text_small(fb, 110, 130, "Darn... no payout.", TEXT, DIM)
             }
             _ => {}
         }
@@ -1442,23 +1442,22 @@ impl SlotMachine {
         fill_rect(fb, 0, 0, 240, 160, BG);
         battle::draw_panel(fb, 8, 8, 224, 144, BOX, FRAME_INK);
         battle::draw_text_small(fb, 20, 14, "COMBOS      <  BACK", TEXT, DIM);
-        let rows: [(u8, &str, &str); 7] = [
-            (PAYOUT_7, "7-7-7", "300"),
-            (PAYOUT_ROCKET, "ROCKET ROCKET ROCKET", "100"),
-            (PAYOUT_PIKAPSY, "PIKACHU / PSYDUCK x3", "15"),
-            (PAYOUT_MAGSHELL, "MAGNEMITE / SHELLDER x3", "8"),
-            (PAYOUT_CHERRIES3, "CHERRIES 1st + 2nd", "6"),
-            (PAYOUT_CHERRIES2, "CHERRIES 1st only", "2"),
-            (PAYOUT_NONE, "COINS", ""),
+        let rows: [(u8, &str); 6] = [
+            (PAYOUT_7, "7-7-7"),
+            (PAYOUT_ROCKET, "ROCKET x3"),
+            (PAYOUT_PIKAPSY, "PIKACHU / PSYDUCK x3"),
+            (PAYOUT_MAGSHELL, "MAGNEMITE / SHELLDER x3"),
+            (PAYOUT_CHERRIES3, "CHERRIES 1st + 2nd"),
+            (PAYOUT_CHERRIES2, "CHERRIES 1st only"),
         ];
-        for (i, (rank, label, coins)) in rows.iter().enumerate() {
-            let y = 28 + i as i32 * 14;
-            let color = if *rank == PAYOUT_NONE { DIM } else { TEXT };
-            battle::draw_text_small(fb, 20, y, label, color, DIM);
-            battle::draw_text_small(fb, 190, y, coins, color, DIM);
+        for (i, (rank, label)) in rows.iter().enumerate() {
+            let y = 30 + i as i32 * 14;
+            battle::draw_text_small(fb, 20, y, label, TEXT, DIM);
+            battle::draw_text_small(fb, 186, y, &format!("{:>3}", PAYOUT_TABLE[*rank as usize]), TEXT, DIM);
         }
-        battle::draw_text_small(fb, 20, 126, "WAGER 1=MID ROW", DIM, DIM);
-        battle::draw_text_small(fb, 20, 136, "2=+TOP/BOTTOM 3=+DIAGONALS", DIM, DIM);
+        battle::draw_text_small(fb, 20, 118, "WAGER", DIM, DIM);
+        battle::draw_text_small(fb, 20, 128, "1 =MIDDLE ROW ONLY", DIM, DIM);
+        battle::draw_text_small(fb, 20, 138, "2=+TOP/BOTTOM 3=+DIAGONALS", DIM, DIM);
     }
 }
 
