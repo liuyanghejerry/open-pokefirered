@@ -1,0 +1,79 @@
+//! The summary screen (src/pokemon_summary_screen.c): the page's own BG
+//! tilemap, its 4bpp tile sheet, the bar strips and their palettes, as
+//! `extract_summary` writes them.
+
+/// The screen's tile sheet: 16x32 tiles of 4bpp nibbles, row-major.
+pub fn bg_tiles() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/bg_tiles.bin")
+}
+
+/// The sheet's palette as RGBA: the page's tilemap names its bank in the
+/// entry's top bits (7 banks of 16 colours).
+pub fn bg_pal() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/bg_pal.bin")
+}
+
+/// The INFO page's 32x20 u16 tilemap (`gSummaryScreen_PageInfo_Tilemap`).
+pub fn page_info_map() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_info_map.bin")
+}
+
+/// The HP bar's 96x8 fill strip (`gSummaryScreen_HpBar_Gfx`).
+pub fn hp_bar() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/hp_bar.bin")
+}
+
+/// The EXP bar's 96x8 fill strip.
+pub fn exp_bar() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/exp_bar.bin")
+}
+
+/// The bars' shared palette (`gSummaryScreen_HpExpBar_Pal`).
+pub fn bar_pal() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/bar_pal.bin")
+}
+
+/// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
+/// 32 wide).
+pub const MAP_W: usize = 32;
+pub const MAP_H: usize = 20;
+/// BG screen dimensions in tiles.
+pub const SCREEN_TILES_W: usize = 30;
+pub const SCREEN_TILES_H: usize = 20;
+
+/// One tilemap entry: tile index, h/v flip and the palette bank.
+pub fn entry(map: &[u8], tx: usize, ty: usize) -> (usize, bool, bool, usize) {
+    let i = (ty * MAP_W + tx) * 2;
+    let e = u16::from_le_bytes([map[i], map[i + 1]]);
+    (
+        (e & 0x3FF) as usize,
+        e & 0x400 != 0,
+        e & 0x800 != 0,
+        ((e >> 12) & 0xF) as usize,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The INFO page's map is a real screen's worth of entries, and its first
+    /// cells carry tile/palette data rather than blanks.
+    #[test]
+    fn page_info_map_is_a_screen() {
+        let map = page_info_map();
+        assert_eq!(map.len(), MAP_W * MAP_H * 2);
+        assert!(bg_tiles().len() >= 16 * 32 * 64 / 4 * 4, "a 4bpp sheet");
+        assert!(bg_pal().len() >= 7 * 16 * 4, "the tilemap's banks");
+        assert_eq!(hp_bar().len(), 96 * 8 * 4);
+        assert_eq!(exp_bar().len(), 96 * 8 * 4);
+        assert_eq!(bar_pal().len(), 16 * 4);
+        // A drawn page: most of the screen's cells carry tiles (the corners
+        // are blank), and the sheet is big enough for them.
+        let drawn = (0..SCREEN_TILES_H)
+            .flat_map(|ty| (0..SCREEN_TILES_W).map(move |tx| (tx, ty)))
+            .filter(|&(tx, ty)| entry(map, tx, ty).0 > 0)
+            .count();
+        assert!(drawn > 300, "the page's tiles ({drawn} of 600 cells)");
+    }
+}

@@ -36,6 +36,7 @@ pub mod roamer;
 pub mod rom_maps;
 pub mod save;
 pub mod silph_doors;
+pub mod summary;
 pub mod tileset_anims;
 pub mod trainers;
 pub mod wallpapers;

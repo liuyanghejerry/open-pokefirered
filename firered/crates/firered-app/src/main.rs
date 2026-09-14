@@ -1,6 +1,7 @@
 mod ball_anim;
 mod move_anim;
 mod party_menu;
+mod summary;
 mod bag_use;
 mod battle;
 mod double_battle;
