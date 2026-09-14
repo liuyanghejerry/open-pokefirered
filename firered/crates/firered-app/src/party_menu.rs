@@ -544,14 +544,25 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
             let c = match d {
                 0 => OUTLINE,
                 1 => {
-                    // The highlight runs along the top and left edges; the
-                    // cut corners' own ring pixel stays in shadow (measured,
-                    // docs/regression-m462).
+                    // The highlight runs along the top and left edges; the cut
+                    // corners' own ring pixels and the two stepped ones are the
+                    // frame art's own (measured pixel by pixel off the ROM,
+                    // docs/regression-m462/463).
                     let corner = (x == x0 + 1 && y == y0 + 1)
                         || (x == x1 - 1 && y == y0 + 1)
                         || (x == x0 + 1 && y == y1 - 1)
                         || (x == x1 - 1 && y == y1 - 1);
-                    if corner {
+                    // The two stepped ring pixels ((x1-1, y0+2) at the top and
+                    // (x0+1, y1-2) at the bottom) step into the dark ring —
+                    // both are the frame art's own.
+                    let stepped = (x == x1 - 1 && y == y0 + 2)
+                        || (x == x0 + 1 && y == y1 - 2);
+                    let bottom = y == y1 - 1 && (x == x0 + 1 || x == x1 - 1);
+                    if bottom {
+                        OUTLINE
+                    } else if stepped {
+                        DARK
+                    } else if corner {
                         SHADOW
                     } else if x == x0 + 1 || y == y0 + 1 {
                         HIGHLIGHT
@@ -562,10 +573,13 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
                 2 | 3 => DARK,
                 4 => {
                     // The light ring's four corners step one pixel in.
-                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
+                    let diagonal = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
                         || (x == x0 + 5 || x == x1 - 5) && (y == y0 + 4 || y == y1 - 4);
-                    if corner {
+                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 4 || y == y1 - 4);
+                    if diagonal {
                         MIDDLE
+                    } else if corner {
+                        DARK
                     } else {
                         LIGHT
                     }
