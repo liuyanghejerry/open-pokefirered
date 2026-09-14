@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M472：摘要页的招式交换——战斗外可整理招式）**：
-407 个里程碑小节、472 轮迭代；本机测试 732 全绿（app 568 + data 164），
+**当前状态（M473：MOVE DELETER 剧情链——PSS_MODE_FORGET_MOVE 接上 Fuchsia 的 NPC）**：
+408 个里程碑小节、473 轮迭代；本机测试 733 全绿（app 569 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8599,3 +8599,25 @@ A 放弃。本端口此前按 A 一律退回列表。
       MOVES_INFO 翻页分支；item 差分 ROM 侧逐帧参考；蛋页。
 - [] 下一刀：MOVE DELETER 剧情链（把 `PSS_MODE_FORGET_MOVE` 接上 Fuchsia 的 NPC），
       或给新界面补 ROM 侧 oracle 帧。
+
+## 里程碑（第四百七十三轮：MOVE DELETER 剧情链）
+
+M472 记的缺口：Fuchsia 小屋的 MOVE DELETER（原作唯一的"忘招"NPC）整条流程未做。这轮补上：
+
+1. `MovePurpose`：`MoveSelect` 的用途拆成 Bag（TM/HM）/ Learn（升级学招）/
+   **Forget**（忘招，答 `DeleteMovePick(Option<slot>)`）；
+2. 队伍那一步：`StartMenu.deleter_pick` + `MenuState::Party` 的专用分支，答
+   `MenuAction::DeleteMoveChoose(slot)`（取消 = `usize::MAX`，同原作
+   `VAR_0x8004 >= PARTY_SIZE`）；
+3. 剧情：NPC 分派挂 `FuchsiaCity_House3_EventScript_MoveDeleter`；两个 YES/NO
+   （开场、确认）走既有的 `ChoiceAction`；文本照原作 `text.inc` 抄；
+4. 忘掉的招式记进 `known_moves`（MOVE MANIAC 仍能回忆）。
+
+- [x] **733 测试全绿**（app 569 + data 164，新增 `the_move_deleter_forgets_a_move`）；
+      **十六场景全部 pass**（15×0px + flip 0.068%）、校准 3/3；
+- [x] 证据 `docs/regression-m473/`（notes + report）。
+- [ ] 未做：蛋/仅一招两条拒绝分支的测试；三块新界面（TM 教招、升级学招、忘招）的 ROM 侧
+      oracle 帧；前进第 9 帧 26px；EXP 条右半晚一帧；MOVES_INFO 翻页分支；item 差分 ROM 侧
+      逐帧参考；蛋页。
+- [] 下一刀：给这三块新界面补 ROM 侧 oracle 帧（harness 需要一条"背包→队伍→摘要"和一条
+      "Fuchsia NPC→队伍→摘要"的驱动），或者继续挖摘要页/战斗界面的零头。

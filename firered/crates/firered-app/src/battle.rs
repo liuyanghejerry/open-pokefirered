@@ -9082,6 +9082,13 @@ pub enum MenuAction {
     /// The picked-move page swapped two of party member `mon`'s slots
     /// (`SwapMonMoveSlots`).
     SwapMoves(usize, usize, usize),
+    /// The MOVE DELETER's "which POKéMON?" step answered: the chosen slot,
+    /// or `usize::MAX` when the player backed out (the script's own
+    /// `gSpecialVar_0x8004 >= PARTY_SIZE` cancel).
+    DeleteMoveChoose(usize),
+    /// Its summary answered: `Some(slot)` is the move to forget, `None` the
+    /// player backing out of the summary (back to the party step).
+    DeleteMovePick(Option<usize>),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9093,6 +9100,21 @@ pub(crate) struct MoveSelect {
     pub target: usize,
     pub name: String,
     pub item: Option<String>,
+    pub purpose: MovePurpose,
+}
+
+/// Why the summary is in `PSS_MODE_SELECT_MOVE`: what its answer means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MovePurpose {
+    /// A bag item (TM/HM) is teaching the move: the pick goes through the
+    /// bag's own `finish_move_choice` (`MenuAction::MoveChosen`).
+    Bag,
+    /// A level-up learn: the pick places the queued move
+    /// (`MenuAction::LearnMove`, or `SkipLearn` to give it up).
+    Learn,
+    /// The MOVE DELETER (`PSS_MODE_FORGET_MOVE`): the pick just names the
+    /// slot to delete (`MenuAction::ForgetMove`).
+    Forget,
 }
 
 /// A page flip in flight (`PokeSum_FlipPages`): the summary screen's two page
@@ -9125,6 +9147,9 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
+    /// The MOVE DELETER is waiting for a party member (its own "which
+    /// POKéMON?" step, `ChooseMonForMoveDeleter`): A picks the cursor's mon.
+    pub(crate) deleter_pick: bool,
     /// The move the player has picked up on the picked-move page
     /// (`isSwappingMoves` + `sMoveSwapCursorPos`): A on another slot swaps
     /// them, B or A on the same slot drops the pick.
@@ -9307,6 +9332,7 @@ impl StartMenu {
             summary_page: crate::summary::Page::Info,
             summary_cursor_row: 0,
             summary_flip: None,
+            deleter_pick: false,
             summary_swap: None,
             summary_blink: 0,
             move_select: None,
@@ -9548,6 +9574,29 @@ impl StartMenu {
                 }
             }
             MenuState::Party => {
+                // The MOVE DELETER's "which POKéMON?" step: A hands the
+                // cursor's mon to the script, B backs out.
+                if self.deleter_pick {
+                    if input.is_just_pressed(GbButton::B)
+                        || input.is_just_pressed(GbButton::Start)
+                    {
+                        self.deleter_pick = false;
+                        self.request = Some(MenuAction::DeleteMoveChoose(usize::MAX));
+                        return true;
+                    }
+                    let last = party_len.saturating_sub(1);
+                    if input.is_just_pressed(GbButton::Up) && self.party_cursor > 0 {
+                        self.party_cursor -= 1;
+                    }
+                    if input.is_just_pressed(GbButton::Down) && self.party_cursor < last {
+                        self.party_cursor += 1;
+                    }
+                    if input.is_just_pressed(GbButton::A) {
+                        self.deleter_pick = false;
+                        self.request = Some(MenuAction::DeleteMoveChoose(self.party_cursor));
+                    }
+                    return true;
+                }
                 // A bag item is waiting for a target: A uses it on the
                 // cursor mon, B cancels back to the bag.
                 if let Some(slot) = self.target_bag_slot {
@@ -9753,14 +9802,18 @@ impl StartMenu {
                     {
                         self.move_select = None;
                         self.move_ctx = None;
-                        self.state = if select.item.is_some() {
+                        self.state = if select.purpose == MovePurpose::Bag {
                             // A bag-driven lesson leaves for the bag again.
                             MenuState::Bag
                         } else {
                             MenuState::Root
                         };
                         self.message = String::new();
-                        self.request = Some(MenuAction::SkipLearn(select.target));
+                        self.request = match select.purpose {
+                            MovePurpose::Bag => None,
+                            MovePurpose::Learn => Some(MenuAction::SkipLearn(select.target)),
+                            MovePurpose::Forget => Some(MenuAction::DeleteMovePick(None)),
+                        };
                         return true;
                     }
                     let mut slots: Vec<usize> = party
@@ -9781,23 +9834,30 @@ impl StartMenu {
                     if input.is_just_pressed(GbButton::A) {
                         if self.summary_cursor_row < 4 {
                             self.move_select = None;
-                            self.request = if select.item.is_some() {
+                            let row = self.summary_cursor_row;
+                            self.request = Some(match select.purpose {
                                 // The bag's own flow routes through
                                 // `finish_move_choice`.
-                                Some(MenuAction::MoveChosen(select.target, self.summary_cursor_row))
-                            } else {
-                                Some(MenuAction::LearnMove(select.target, self.summary_cursor_row))
-                            };
+                                MovePurpose::Bag => MenuAction::MoveChosen(select.target, row),
+                                MovePurpose::Learn => MenuAction::LearnMove(select.target, row),
+                                MovePurpose::Forget => {
+                                    MenuAction::DeleteMovePick(Some(row))
+                                }
+                            });
                         } else {
                             self.move_select = None;
                             self.move_ctx = None;
-                            self.state = if select.item.is_some() {
+                            self.state = if select.purpose == MovePurpose::Bag {
                                 MenuState::Bag
                             } else {
                                 MenuState::Root
                             };
                             self.message = String::new();
-                            self.request = Some(MenuAction::SkipLearn(select.target));
+                            self.request = match select.purpose {
+                                MovePurpose::Bag => None,
+                                MovePurpose::Learn => Some(MenuAction::SkipLearn(select.target)),
+                                MovePurpose::Forget => Some(MenuAction::DeleteMovePick(None)),
+                            };
                         }
                     }
                     return true;
