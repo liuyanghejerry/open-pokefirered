@@ -510,6 +510,48 @@ pub static BRANCHES: &[Branch] = &[
         label: "Route4_PokemonCenter_1F_Text_IDontGiveRefunds",
         text: "MAN: Well, I don't give refunds.\\nYou knew what you were getting!$",
     },
+    Branch {
+        script: "FuchsiaCity_EventScript_FossilMonSign",
+        cond: Cond::FlagSet("FLAG_GOT_DOME_FOSSIL"),
+        label: "FuchsiaCity_Text_OmanyteSign",
+        text: "Name: OMANYTE\\nAn extremely rare POKéMON that was\\lregenerated from a fossil.$",
+    },
+    Branch {
+        script: "PokemonLeague_LoreleisRoom_EventScript_Lorelei",
+        cond: Cond::TrainerDefeated("ELITE_FOUR_LORELEI"),
+        label: "PokemonLeague_LoreleisRoom_Text_PostBattle",
+        text: "You're better than I thought.\\nGo on ahead.\\pYou only got a taste of the\\nPOKéMON LEAGUE's power.$",
+    },
+    Branch {
+        script: "PokemonLeague_BrunosRoom_EventScript_Bruno",
+        cond: Cond::TrainerDefeated("ELITE_FOUR_BRUNO"),
+        label: "PokemonLeague_BrunosRoom_Text_PostBattle",
+        text: "My job is done.\\nGo face your next challenge.$",
+    },
+    Branch {
+        script: "PokemonLeague_AgathasRoom_EventScript_Agatha",
+        cond: Cond::TrainerDefeated("ELITE_FOUR_AGATHA"),
+        label: "PokemonLeague_AgathasRoom_Text_PostBattle",
+        text: "You win!\\pI see what the old duff sees in\\nyou now.\\pI have nothing else to say.\\nRun along now, child!$",
+    },
+    Branch {
+        script: "PokemonLeague_LancesRoom_EventScript_Lance",
+        cond: Cond::TrainerDefeated("ELITE_FOUR_LANCE"),
+        label: "PokemonLeague_LancesRoom_Text_PostBattle",
+        text: "I still can't believe my dragons\\nlost to you, {PLAYER}.\\pYou are now the POKéMON LEAGUE\\nCHAMPION!\\p…Or, you would have been, but\\nyou have one more challenge left.\\pThere is one more TRAINER to face!\\nHis name is…\\p{RIVAL}!\\pHe beat the ELITE FOUR before\\nyou.\\pHe is the real POKéMON LEAGUE\\nCHAMPION.$",
+    },
+    Branch {
+        script: "ViridianCity_EventScript_OldMan",
+        cond: Cond::VarEq("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR", 1),
+        label: "ViridianCity_Text_ViridiansGymLeaderReturned",
+        text: "VIRIDIAN GYM's LEADER returned!$",
+    },
+    Branch {
+        script: "IndigoPlateau_PokemonCenter_1F_EventScript_CheckSeviiIslandComplete",
+        cond: Cond::FlagSet("sapphire_given"),
+        label: "IndigoPlateau_PokemonCenter_1F_Text_FaceEliteFourGoodLuck",
+        text: "From here on, you face the\\nELITE FOUR one by one.\\pIf you win, a door opens to the\\nnext TRAINER. Good luck!$",
+    },
 ];
 
 /// Whether `script` is a `MSGBOX_YESNO` with two branch replies (its rows are

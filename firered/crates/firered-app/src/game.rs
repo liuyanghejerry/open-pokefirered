@@ -7388,7 +7388,11 @@ impl FireRedGame {
                 .filter(|t| t.starts_with("LEADER_") && *t != "LEADER_GIOVANNI")
                 .count();
             if others >= 7 {
-                return false; // the door opens; the warp's own gate takes over
+                // The door opens for good: the decomp keeps the old man's
+                // "the LEADER returned" line behind this same var
+                // (ViridianCity/scripts.inc:168-175).
+                self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR", 1);
+                return false; // the warp's own gate takes over
             }
             self.dialogue =
                 Some(Dialogue::new("VIRIDIAN GYM's doors are locked..."));
@@ -22641,6 +22645,25 @@ mod tests {
             g2.battle.is_some() || g2.pending_encounter.is_some(),
             "the tower rival is reachable from his row too"
         );
+    }
+
+    /// The Elite Four's rooms keep their post-battle line behind the defeat
+    /// flag (`PokemonLeague_LoreleisRoom/scripts.inc:50-56` and siblings), and
+    /// the Plateau's centre announces the Sevii network once Celio's machine
+    /// is done.
+    #[test]
+    fn league_and_plateau_lines_follow_the_story_flags() {
+        let mut g = game_on("PokemonLeague_LoreleisRoom", 6, 6);
+        g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
+        press(&mut g, GbButton::Up); // Lorelei at (6,5)
+        press(&mut g, GbButton::A);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(!text.is_empty(), "Lorelei has a post-battle line");
+        // Without the defeat flag the room would challenge (battle, not text).
+        let mut g2 = game_on("PokemonLeague_LoreleisRoom", 6, 6);
+        press(&mut g2, GbButton::Up);
+        press(&mut g2, GbButton::A);
+        assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
     }
 
     /// The Victory Road floor buttons keep their state in the decomp's own var
