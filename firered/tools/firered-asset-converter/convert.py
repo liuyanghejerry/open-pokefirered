@@ -2188,6 +2188,36 @@ def extract_learn_move(ref: Path, out_root: Path) -> None:
     (dest / "sprite_tiles.bin").write_bytes(bytes(stiles))
 
 
+def extract_bag_swap(ref: Path, out_root: Path) -> None:
+    """The item menus' swap line (graphics/interface/bag_swap.png +
+    `gBagSwapSpriteSheet` / `gBagSwapSpritePalette`): the sheet is two 16x16
+    cells — the left cap (`ANIM_SWAP_LINE_START`, h-flipped for the right cap)
+    and the plain middle segment (`ANIM_SWAP_LINE_MID`) — nine of which
+    `CreateSwapLine` lays across the list. -> assets/interface/bag_swap.bin,
+    two 16x16 RGBA frames (cap, middle)."""
+    img = Image.open(ref / "graphics" / "interface" / "bag_swap.png")
+    if img.mode != "P":
+        raise ValueError("bag_swap.png: expected indexed PNG")
+    pal = img.getpalette() or []
+    px = img.load()
+    dest = out_root / "interface"
+    dest.mkdir(parents=True, exist_ok=True)
+    blob = bytearray()
+    for cell in (0, 16):
+        frame = bytearray(16 * 16 * 4)
+        for y in range(16):
+            for x in range(16):
+                pi = px[x, cell + y] & 15
+                if pi == 0:
+                    continue
+                r, g, b = pal[pi * 3 : pi * 3 + 3]
+                o = (y * 16 + x) * 4
+                frame[o : o + 4] = bytes((r, g, b, 255))
+        blob += frame
+    (dest / "bag_swap.bin").write_bytes(bytes(blob))
+    print(f"bag_swap: {len(blob)} bytes")
+
+
 def extract_menu_info(ref: Path, out_root: Path) -> None:
     """The list menus' info chips -> assets/menu_info/.
 
@@ -3028,6 +3058,7 @@ def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const BAG_BG: &[u8] = include_bytes!(\"{rel}/bag/bg.bin\");",
         f"pub const BAG_MALE: &[u8] = include_bytes!(\"{rel}/bag/bag_male.bin\");",
         f"pub const SCROLL_ARROWS: &[u8] = include_bytes!(\"{rel}/interface/scroll_arrows.bin\");",
+        f"pub const BAG_SWAP: &[u8] = include_bytes!(\"{rel}/interface/bag_swap.bin\");",
         f"pub const TRAINER_BACK_PIC_RED: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/red_back_pic.bin\");",
         f"pub const TRAINER_BACK_PIC_LEAF: &[u8] = include_bytes!(\"{rel}/trainer_back_pics/leaf_back_pic.bin\");",
         f"pub const TEXTBOX_PALETTE: &[u8] = include_bytes!(\"{rel}/battle_interface/textbox_pal.bin\");",
@@ -3199,6 +3230,7 @@ def main() -> None:
     extract_growth(args.ref, args.out)
     extract_menu_descs(args.ref, args.out)
     extract_scroll_arrows(args.ref, args.out)
+    extract_bag_swap(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)

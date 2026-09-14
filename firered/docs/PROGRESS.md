@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M495：学招界面的列表窗：7 行 + CANCEL 行 + 滚动指示）**：
-430 个里程碑小节、495 轮迭代；本机测试 759 全绿（app 585 + data 174），
+**当前状态（M496：道具 PC 的 SELECT 换位模式）**：
+431 个里程碑小节、496 轮迭代；本机测试 760 全绿（app 586 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9191,3 +9191,30 @@ M493 按 `list_menu.c` 重排商店列表后，同一支 ListMenu 的另一个�
 - [ ] 未做：CANCEL 行左侧信息板的清空方式未逐像素核；换招确认流程仍是 M482 的简化（走总结界面
       的选择页）；音效整类缺失；学招界面没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或道具 PC 的换位模式。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或换位模式的光标档。
+
+## 里程碑（第四百九十六轮：道具 PC 的 SELECT 换位模式）
+
+长期记档里的"道具 PC 的换位模式"（`ItemPc_MoveItemModeInit` / `Task_ItemPcMoveItemModeRun`）：
+
+1. **拿起**：`Task_ItemPcMain` 的 `JOY_NEW(SELECT_BUTTON)` 且光标不在 CANCEL 行 →
+   `ItemPc_MoveItemModeInit(pos)`，并把说明窗改成
+   `gOtherText_WhereShouldTheStrVar1BePlaced` = "Where should the {ITEM}\nbe placed?"；
+2. **走位与放下**：`Task_ItemPcMoveItemModeRun` 每帧把交换线贴到光标行；
+   A/SELECT 走 `ItemPc_InsertItemIntoNewSlot`（落在自己那行或下一行 = 撤销），
+   B 走 `ItemPc_MoveItemModeCancel`；
+3. **重排语义**：`MoveItemSlotInList(list, from, to)` —— 往下挪时 `to--`、其余顺移；
+4. **交换线**：`bag_swap.png` 两张 16x16（左端帽 + 中段），`CreateSwapLine` 摆 9 张，
+   `UpdateSwapLinePos(-32, 光标行 y)` 后图案横跨 x 56..200、纵坐标是光标行 y − 1
+   （16x16 的 centre-to-corner (-8,-8)）；调色板 14 = 灰、15 = 橙红；
+   新增 `convert.py::extract_bag_swap` 与 `firered_data::battle_bg::bag_swap(cell)`。
+
+- [x] **760 测试全绿**（app 586 + data 174；新增 `item_pc_select_reorders_the_list`：
+      拿起 → 下移两行 → 放下得到 `[ANTIDOTE, POTION, REPEL]`、B 撤回不动顺序、
+      落在自己那行/下一行不动、CANCEL 行按 SELECT 不拿起）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m496/`（notes + report + 五张截图：存物列表 / 取物列表 /
+      拿起时的交换线与 "Where should…" / 走位 / 放下后的新顺序）。
+- [ ] 未做：换位时光标没换成 `LISTFIELD_CURSORKIND` 1 那一档；存物页的换位是原作的另一套
+      （`GoToBagMenu(ITEMMENULOCATION_PCBOX)`）；音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或换位模式的光标档。
