@@ -2420,11 +2420,33 @@ impl DoubleBattle {
         // vector (32, 16).
         let centers = firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES;
         // Slots: player left, opponent left, player right, opponent right.
-        for (art, center) in [
-            (firered_data::battle_bg::healthbox_doubles_player(), centers[0]),
-            (firered_data::battle_bg::healthbox_doubles_opponent(), centers[1]),
-            (firered_data::battle_bg::healthbox_doubles_player(), centers[2]),
-            (firered_data::battle_bg::healthbox_doubles_opponent(), centers[3]),
+        let ink = crate::battle::MENU_INK;
+        let shadow = crate::battle::MENU_INK_SHADOW;
+        for (art, center, is_foe, mon) in [
+            (
+                firered_data::battle_bg::healthbox_doubles_player(),
+                centers[0],
+                false,
+                &self.player[0].mon,
+            ),
+            (
+                firered_data::battle_bg::healthbox_doubles_opponent(),
+                centers[1],
+                true,
+                &self.enemy[0].mon,
+            ),
+            (
+                firered_data::battle_bg::healthbox_doubles_player(),
+                centers[2],
+                false,
+                &self.player[1].mon,
+            ),
+            (
+                firered_data::battle_bg::healthbox_doubles_opponent(),
+                centers[3],
+                true,
+                &self.enemy[1].mon,
+            ),
         ] {
             let (ox, oy) = firered_data::battle_bg::healthbox_origin(center);
             blit_sprite(
@@ -2435,6 +2457,36 @@ impl DoubleBattle {
                 ox,
                 oy,
             );
+            // The box's own content sits on the same relative slots as the
+            // opponent's single box — both sheets are the 128x32 two-sprite
+            // layout, so the windows the ROM pastes into line up: nickname at
+            // +8/+3, the "Lv" ligature and digits right-aligned in the 24-px
+            // field at +64/+3 (UpdateLvlInHealthbox), the status badge at
+            // +8/+16, the "HP" label at +24/+16 and the 48-px bar at +40/+16.
+            let label = if is_foe {
+                firered_data::unown::display_suffix(&mon.species, mon.personality)
+                    .map(|suffix| format!("{}{suffix}", mon.species))
+                    .unwrap_or_else(|| mon.species.clone())
+            } else {
+                mon.species.clone()
+            };
+            crate::battle::draw_text_small(fb, ox + 8, oy + 3, &label, ink, shadow);
+            let lv = mon.level.to_string();
+            let lv_x = ox + 64 + 5 * (3 - lv.len() as i32);
+            crate::battle::draw_glyph_small(
+                fb,
+                lv_x,
+                oy + 3,
+                crate::battle::CHAR_LV_2,
+                ink,
+                shadow,
+            );
+            crate::battle::draw_text_small(fb, lv_x + 8, oy + 3, &lv, ink, shadow);
+            if let Some(status) = &mon.status {
+                crate::battle::draw_status_badge(fb, ox + 8, oy + 16, status);
+            }
+            crate::battle::draw_hp_bar(fb, ox + 40, oy + 16, 48, mon.hp, mon.max_hp);
+            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + 24, oy + 16);
         }
     }
 
@@ -2752,6 +2804,33 @@ mod tests325 {
                 "{name} box corner"
             );
         }
+        // The box content lands on the same relative slots as the single
+        // battle's opponent box: the player-left box's art starts at (127,59),
+        // so its 48-px HP bar strip begins at (167,75) and its nickname row at
+        // (135,62) — both must differ from the terrain underneath.
+        let bar_px = |x: i32, y: i32| {
+            let o = ((y as usize) * SCREEN_W as usize + x as usize) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        let t = |x: i32, y: i32| {
+            let o = ((y as usize).min(terrain.height - 1) * terrain.width
+                + (x as usize).min(terrain.width - 1))
+                * 4;
+            [terrain.pixels[o], terrain.pixels[o + 1], terrain.pixels[o + 2]]
+        };
+        let drawn_in = |x0: i32, y0: i32, w: i32, h: i32| {
+            let mut n = 0;
+            for y in y0..y0 + h {
+                for x in x0..x0 + w {
+                    if bar_px(x, y) != t(x, y) {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        assert!(drawn_in(167, 75, 48, 8) > 20, "the bar strip is drawn");
+        assert!(drawn_in(135, 62, 48, 9) > 20, "the nickname row is drawn");
         let (plx, ply) = firered_data::battle_bg::player_pic_origin_doubles(
             &b.player[0].mon.species,
             false,
