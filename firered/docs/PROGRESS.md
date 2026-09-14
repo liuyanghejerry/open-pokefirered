@@ -3,10 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M445：列表屏对帧与修正）**：
-375 个里程碑小节、445 轮迭代；本机测试 712 全绿（app 553 + data 159），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
-（**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
+**当前状态（M446：野外列表屏 oracle 场景）**：
+376 个里程碑小节、446 轮迭代；本机测试 712 全绿（app 553 + data 159），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
+（**九个 0px**，battle_moves 4px＝空槽 PP 条末端一列，外加第 10 个新场景
+`field_party` 980px＝已知余量：CANCEL 按钮画法 + 光标槽图标弹跳）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -7870,6 +7871,24 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
       CHARMANDER Lv8/22HP）；选中槽动画、子菜单窗口。
 - [] 下一刀：野外列表屏做成第 10 个 oracle 场景，或选中槽动画。
 
+## 里程碑（第四百四十六轮：第 10 个 oracle 场景——野外列表屏）
+
+`visual_oracle.py` 新增第 10 个场景 `field_party`：ROM 侧从战斗 savestate 打完教程战
+→ START → POKéMON；引擎侧清空队伍（新 debug 命令 `reset_party`）→ 传送 + 给
+CHARMANDER Lv6 IV31（教程战后 ROM 那只）→ 开菜单进 POKéMON 页。首跑 55.6%，
+顺着差异挖出并修掉四处实现问题：① 窗口 tile 的 nibble 0 应透明（背景透出）；
+② 血条三行的行序反了（原作上深下亮）；③ 消息窗是该用 `sDefaultPartyMsgWindowTemplate`
++ 标准窗框（实测 (2,130)..(181,157)）、FONT_NORMAL 印在窗内 (0,2) 用灰墨浅影；
+④ CANCEL 的球被按钮盖住（画序）+ 未选中槽图标的内缩（左列 up4/行 left4）。
+
+- [x] 712 测试全绿（app 553 + data 159）；**十场景**：九场景 0/0/0/0/0/4/0/0/0 ✔ +
+      `field_party` 980px（2.55%，已知余量）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05。
+- [x] 证据 `docs/regression-m446/`（rom/ours 帧 + 三联对照图）。
+- [ ] 未做：CANCEL 按钮的紫色面积比原作多一圈、球的落点差几像素；光标槽的
+      `SpriteCB_BouncePartyMonIcon` 弹跳未做（两项合计约占 980px 的 8 成）。
+- [] 下一刀：把 CANCEL 按钮与图标弹跳对上（目标：把 field_party 压到 0.5% 门槛内）。
+
 ## 里程碑（第四百四十四轮：野外 POKéMON 页换屏）
 
 开始菜单的 POKéMON 页从引擎自制面板换成同一块原作列表屏
@@ -7905,3 +7924,21 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [ ] 未做：把该屏接成第 10 个 oracle 场景（引擎侧要把队伍对齐成 ROM 那只
       CHARMANDER Lv8/22HP）；选中槽动画、子菜单窗口。
 - [] 下一刀：野外列表屏做成第 10 个 oracle 场景，或选中槽动画。
+
+## 里程碑（第四百四十六轮：第 10 个 oracle 场景——野外列表屏）
+
+`visual_oracle.py` 新增第 10 个场景 `field_party`：ROM 侧从战斗 savestate 打完教程战
+→ START → POKéMON；引擎侧清空队伍（新 debug 命令 `reset_party`）→ 传送 + 给
+CHARMANDER Lv6 IV31（教程战后 ROM 那只）→ 开菜单进 POKéMON 页。首跑 55.6%，
+顺着差异挖出并修掉四处实现问题：① 窗口 tile 的 nibble 0 应透明（背景透出）；
+② 血条三行的行序反了（原作上深下亮）；③ 消息窗是该用 `sDefaultPartyMsgWindowTemplate`
++ 标准窗框（实测 (2,130)..(181,157)）、FONT_NORMAL 印在窗内 (0,2) 用灰墨浅影；
+④ CANCEL 的球被按钮盖住（画序）+ 未选中槽图标的内缩（左列 up4/行 left4）。
+
+- [x] 712 测试全绿（app 553 + data 159）；**十场景**：九场景 0/0/0/0/0/4/0/0/0 ✔ +
+      `field_party` 980px（2.55%，已知余量）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05。
+- [x] 证据 `docs/regression-m446/`（rom/ours 帧 + 三联对照图）。
+- [ ] 未做：CANCEL 按钮的紫色面积比原作多一圈、球的落点差几像素；光标槽的
+      `SpriteCB_BouncePartyMonIcon` 弹跳未做（两项合计约占 980px 的 8 成）。
+- [] 下一刀：把 CANCEL 按钮与图标弹跳对上（目标：把 field_party 压到 0.5% 门槛内）。

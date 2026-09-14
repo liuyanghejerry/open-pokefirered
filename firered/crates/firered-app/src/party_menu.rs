@@ -144,6 +144,11 @@ fn blit_slot(
             for y in 0..TILE {
                 for x in 0..TILE {
                     let nibble = tiles[idx * 64 + (y * TILE + x) as usize];
+                    // A window tile's index 0 is transparent — the layer
+                    // below (the party background) shows through.
+                    if nibble == 0 {
+                        continue;
+                    }
                     put(
                         fb,
                         ox + tx * TILE + x,
@@ -234,7 +239,17 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         blit_slot(fb, layout.slot_tilemap(slot), ox, oy, state);
         let rects = layout.info_rects(slot);
         let coords = layout.sprite_coords(slot);
-        sprite_layer.push((&mon.species, mon.personality, coords[0], coords[1]));
+        // AnimateSelectedPartyIcon: an unselected slot's icon sits four
+        // pixels in from its sprite coords (the left column's boxes ride
+        // `y2 = -4`, the rows `x2 = -4`); the cursor's slot sits on them.
+        let (ix, iy) = if screen.slot_id == Some(slot) {
+            (coords[0], coords[1])
+        } else if layout.is_left_column(slot) {
+            (coords[0], coords[1] - 4)
+        } else {
+            (coords[0] - 4, coords[1])
+        };
+        sprite_layer.push((&mon.species, mon.personality, ix, iy));
         let (_, _, w, h) = layout.windows()[slot];
         let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
         // The marks are sprites too: the ball (open on the cursor's slot),
@@ -337,14 +352,14 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         let (bar_x, bar_y, bar_w, _) = rects[5];
         let width = bar_w.max(1) as u32;
         let frac = ((mon.hp as u32 * width) / mon.max_hp.max(1) as u32).min(width);
-        let (fill_lo, fill_hi, empty_top, empty_lo) =
+        let (fill_top, fill_low, empty_top, empty_low) =
             pm::hp_bar_colours(mon.hp, mon.max_hp.max(1));
         for dx in 0..width as i32 {
             let filled = (dx as u32) < frac;
             let (top, lo) = if filled {
-                (fill_lo, fill_hi)
+                (fill_top, fill_low)
             } else {
-                (empty_top, empty_lo)
+                (empty_top, empty_low)
             };
             put(fb, ox + bar_x + dx, oy + bar_y, top);
             put(fb, ox + bar_x + dx, oy + bar_y + 1, lo);
@@ -362,6 +377,9 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
     // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
     // "CANCEL" window, then the bottom window's message.
+    // The CANCEL button's BG1 palette is swapped while the cursor sits on it
+    // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
+    blit_cancel_button(fb, screen.slot_id.is_none());
     // The CANCEL button's own ball sits at (198, 148) — open while the
     // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
     let (bx, by) = pm::CANCEL_BALL;
@@ -375,9 +393,6 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         bx,
         by,
     );
-    // The CANCEL button's BG1 palette is swapped while the cursor sits on it
-    // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
-    blit_cancel_button(fb, screen.slot_id.is_none());
     let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
     let (cx, cy) = (cw * TILE, ch * TILE);
     let cancel_w = cww * TILE;
@@ -391,17 +406,37 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         ink,
         shadow,
     );
-    // The window's own line prints with FONT_NORMAL at the window's own
-    // (0, 2) (`AddTextPrinterParameterized(windowId, FONT_NORMAL, …, 0, 2)`).
-    let (wx, wy) = layout.window_origin(6);
-    let msg_ink = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
-    crate::battle::draw_text(
+    // The message window: the party menu's own (sDefaultPartyMsgWindow
+    // Template: bg 2, tiles (1, 17), 21x2) with the standard frame drawn
+    // around its content area — measured off the ROM's own field party frame
+    // (docs/regression-m446): the frame's outer bounds are (2, 130)..(181,
+    // 157), two dark rows, one light row and the white field. The line prints
+    // with FONT_NORMAL at the window's (0, 2) in the field menus' grey ink.
+    let _ = layout;
+    draw_message_window(fb, 2, 130, 181, 157);
+    crate::battle::draw_text_shadow_ls(
         fb,
-        wx,
-        wy + 2,
+        8,
+        138,
         screen.message,
-        Rgba::new(msg_ink[0], msg_ink[1], msg_ink[2], 255),
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
     );
+}
+
+/// The party message window's standard frame (`DrawStdFrameWithCustomTile
+/// AndPalette`: two dark rows, one light row, then the white field).
+fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
+    const DARK: [u8; 3] = [99, 115, 123];
+    const LIGHT: [u8; 3] = [206, 214, 214];
+    const FILL: [u8; 3] = [255, 255, 255];
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
+            put(fb, x, y, if d <= 1 { DARK } else if d == 2 { LIGHT } else { FILL });
+        }
+    }
 }
 
 /// The CANCEL button's art: the 7x2 tilemap `DrawCancelConfirmButtons` sticks

@@ -2790,6 +2790,13 @@ impl FireRedGame {
         Ok(())
     }
 
+    /// Debug party reset: empty the party (the visual oracle's scene
+    /// isolation — a scene that hands out mons rolls them back).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_reset_party(&mut self) {
+        self.party.clear();
+    }
+
     /// Debug party heal: full HP + status clear (Poké Center semantics).
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_heal_party(&mut self) {
