@@ -1,10 +1,17 @@
 -- visual.lua — ROM-side screenshot driver for the visual oracle (M358).
 --
 -- The framebuffer-only cousin of trace.lua: the same line-command subset
--- (tap/press/release/hold/wait/shot) plus savestate `save`/`load`, and
--- ZERO memory reads — no save-block offsets, no snapshot schema. The
--- visual oracle treats the real ROM as a rendering oracle only; state
--- alignment is by savestate, not by memory observation.
+-- (tap/press/release/hold/wait/shot) plus savestate `save`/`load`, and no
+-- memory *reads* for state — no snapshot schema, no save-block offsets read
+-- to observe the game. The visual oracle treats the real ROM as a rendering
+-- oracle only; state alignment is by savestate.
+--
+-- One command does write (setup drives only): `bag_item <itemId> <qty>`
+-- puts an item in the BAG's ITEMS pocket, so a scene can open something the
+-- ROM's own new game never hands out (the MAIL scene — the ROM has no mail
+-- in Pallet Town). It is the ROM-side twin of the debug server's
+-- `give_item`, it writes one pocket slot, and every scene still starts from
+-- a savestate that already carries the fixture.
 --
 -- HOW TO RUN (headless, see tools/mgba/headless.c):
 --   /tmp/mgba-headless <rom.gba> tools/mgba/visual.lua   (cwd = tools/mgba)
@@ -41,6 +48,44 @@ end
 
 local function run_frames(n)
   for _ = 1, n do emu:runFrame() end
+end
+
+-- Scenario fixture injection (the one command here that touches memory, and
+-- the ROM-side twin of the debug server's `give_item`): put an item in the
+-- BAG's ITEMS pocket so a scene has something to open. The pocket's first
+-- slot is SaveBlock1 + 0x310 (include/global.h:778: 30 four-byte ItemSlots),
+-- and the live gSaveBlock1Ptr comes from the slots tools/mgba/trace.lua
+-- validates (docs/DEBUG_PROTOCOL.md: 0300500C holds it pre-load, 03005008
+-- once a save is loaded — both are probed and sanity-checked here so a wrong
+-- candidate fails loudly instead of poking EWRAM noise). Like every other
+-- fixture it belongs in the *setup* drive, never in a scene run: a scene
+-- loads an mGBA savestate that already carries the item.
+local function read8(a) return emu:read8(a) & 0xFF end
+local function read16(a) return emu:read16(a) & 0xFFFF end
+local function read32(a) return emu:read32(a) end
+
+local function save_block1()
+  for _, slot in ipairs({ 0x03005008, 0x0300500C, 0x03005D8C }) do
+    local p = read32(slot)
+    if p >= 0x02000000 and p < 0x02040000 then
+      local layout, count = read16(p + 0x32), read8(p + 0x34)
+      if layout > 0 and layout < 600 and count <= 6 then return p end
+    end
+  end
+  error("bag_item: no plausible gSaveBlock1Ptr (see visual_oracle.py's ROM setup)")
+end
+
+local function bag_item(spec, qty)
+  local item = tonumber(spec) or error("bag_item: item id required")
+  local n = tonumber(qty) or 1
+  local base = save_block1() + 0x310
+  for i = 0, 29 do
+    emu:write16(base + i * 4, 0)
+    emu:write16(base + i * 4 + 2, 0)
+  end
+  emu:write16(base, item)
+  emu:write16(base + 2, n)
+  emit(string.format("bag_item %d x%d at %08X", item, n, base))
 end
 
 local function key_of(lineno, name)
@@ -90,6 +135,8 @@ for line in f:lines() do
     elseif cmd == "load" then
       emu:loadStateFile(a)
       emit(trimmed)
+    elseif cmd == "bag_item" then
+      bag_item(a, b)
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

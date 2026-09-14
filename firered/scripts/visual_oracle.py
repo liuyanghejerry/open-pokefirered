@@ -4,9 +4,12 @@ ROM, modeled on open-pokered's visual-oracle MVP.
 
 The ROM is used as a *rendering oracle only*: the mgba-headless driver
 (tools/mgba/headless.c + visual.lua) boots the ROM, advances fixed input
-scripts and saves PNG frames. There are no memory reads and no save-layout
-offsets — state alignment is by mGBA savestates, captured once during a
-one-time setup drive (the new-game intro), then replayed deterministically.
+scripts and saves PNG frames. No memory is read to observe state and no
+save-layout offset is decoded — state alignment is by mGBA savestates,
+captured once during a one-time setup drive (the new-game intro), then
+replayed deterministically. That setup writes exactly one thing (a bag
+fixture for the mail scene, `bag_item` in visual.lua — the ROM-side twin of
+the debug server's `give_item`); every scene run itself is input-only.
 
 Scenes (stable, NPC-free):
   bedroom   post-introom bedroom, player one step below spawn (6,7)
@@ -27,6 +30,11 @@ Scenes (stable, NPC-free):
       placeholder list, so this scene is the work order for the field menus.
   bag_open  the BAG page, opened from that same menu (START then A: the
       savestate's cursor already sits on BAG, ours walks down to it).
+  mail_read  the MAIL read view (`ReadMail`, src/mail.c:440): the bag's own
+      CHECK on the mail its savestate carries — `CB2_CheckMail` passes
+      `messageExists` FALSE (src/item_use.c:250), so the stationery is the
+      whole screen (its words, sender line and holder icon appear only on the
+      party page's READ, docs/regression-m506).
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -55,7 +63,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -273,6 +281,17 @@ def rom_setup_states(work, shots, mgba):
         f"shot {shots / 'setup_battle_oaks_lab_rival.png'}",
         "save " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
     ]
+    # The MAIL scene's own state: the bedroom carrying a mail in the bag. The
+    # ROM's new game never hands one out and Pallet Town holds none, so the
+    # setup pokes the ITEMS pocket's first slot (`bag_item`, visual.lua's one
+    # write — the scenes themselves only load savestates). Built last so it
+    # cannot disturb the states the other scenes replay.
+    lines += [
+        "load " + str(work / "states" / "bedroom.ss1"),
+        "wait 30",
+        "bag_item 121 1",        # ITEM_ORANGE_MAIL (src/data/items.h)
+        "save " + str(work / "states" / "mail.ss1"),
+    ]
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -412,6 +431,30 @@ def rom_field_party_menu_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_mail_scene_lines(state, png, png_stability):
+    """The MAIL read view: the bedroom savestate with the mail the setup drive
+    poked into the bag, START -> BAG -> A (the bag's own A menu: CHECK / GIVE
+    / TOSS / CANCEL) -> A, which is `FieldUseFunc_Mail` -> `CB2_CheckMail` ->
+    `ReadMail(&mail, CB2_BagMenuFromStartMenu, FALSE)` (src/item_use.c:239).
+
+    `mail.ss1` already carries the fixture, so this drive is all input — the
+    START menu's cursor sits on BAG in that state (the property `bag_open`
+    relies on too). The screen fades in over its 16 frames and then waits for
+    a press (`ShowMailCB_WaitButton`), so the stability shot 30 frames later
+    must be identical."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "hold START 8", "wait 90",
+        "hold A 4", "wait 120",      # the bag page, cursor on the mail's row
+        "hold A 4", "wait 60",       # its A menu
+        "hold A 6", "wait 150",      # CHECK -> the read view, faded in
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_field_party_scene_lines(state, png, png_stability):
     """Field party screen: from the battle savestate, walk into the rival
     battle, page the tutorial through, play it out (Oak stops it after the
@@ -520,6 +563,10 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "bag_open":
         run_rom_script(work, rom_bag_scene_lines(
             work / "states" / "bedroom.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "mail_read":
+        run_rom_script(work, rom_mail_scene_lines(
+            work / "states" / "mail.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_info":
         run_rom_script(work, rom_summary_info_scene_lines(
@@ -842,6 +889,50 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             png = shots / "ours_bag_open.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bag_open"] = png
+        if "mail_read" in scenes:
+            # Self-sufficient like bag_open: whatever the earlier scenes left
+            # behind, stand in the bedroom on the savestate's own tile, hand
+            # out the mail the ROM's `mail.ss1` carries (`give_item` is the
+            # debug server's twin of the setup's `bag_item` poke) and walk the
+            # same path: START, its cursor to BAG (from the top: seven ups then
+            # two downs, bag_open's own walk), A for the page, A for the row's
+            # A menu, A for CHECK.
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.cmd(cmd="give_item", item="ORANGE_MAIL", qty=1)
+            g.step(6)
+            items = [row["item"] for row in g.cmd(cmd="get_bag")]
+            require(items[:1] == ["ORANGE_MAIL"],
+                    f"rust mail_read: the bag's first row is {items[:3]}")
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            for _ in range(7):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(2):
+                g.d.press("down")
+                g.step(10)
+            g.d.press("a")           # the bag page
+            g.step(60)
+            g.d.press("a")           # the A menu (CHECK / GIVE / TOSS / CANCEL)
+            g.step(30)
+            g.d.press("a")           # CHECK -> the mail view
+            g.wait("screen=mail", 600)
+            # Our own 16-frame fade, plus a margin: the ROM's frame is taken
+            # once its fade is over and the screen waits for a press
+            # (`ShowMailCB_WaitButton`), which is a settled state on both sides.
+            g.step(40)
+            png = shots / "ours_mail_read.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["mail_read"] = png
+            for _ in range(3):
+                g.tap("b")
+            g.step(30)
+
         if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
                 or "battle_sendout" in scenes):
             # Same logical state as the ROM's savestate, built from the
