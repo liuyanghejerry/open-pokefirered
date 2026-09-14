@@ -13,6 +13,7 @@ mod debug_srv;
 mod game;
 mod learn_move;
 mod mail_view;
+mod sfx;
 
 use std::path::PathBuf;
 

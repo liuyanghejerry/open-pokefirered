@@ -3306,6 +3306,63 @@ def extract_shiny_palettes(ref: Path, out_root: Path) -> None:
     (out_root / "shiny_map.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def extract_song_names(ref: Path, out_root: Path) -> None:
+    """The SE / BGM id table -> assets/sfx/songs.json.
+
+      include/constants/songs.h    every id -> its FRLG constant (`SE_SELECT`)
+                                   plus, in the trailing comment, the
+                                   Ruby/Sapphire-era label the sound was
+                                   authored under (`SE_KAIFUKU`); ids 0..=255
+                                   are the SE bank, 256+ the music bank
+      sound/song_table.inc         the same ids as `gSongTable` entries —
+                                   `song <label>, <music_player>, <unknown>` —
+                                   the label being the FRLG constant
+                                   lowercased and the player index picking the
+                                   m4a player (`gMPlayTable`: 0 BGM, 1 SE1,
+                                   2 SE2, 3 SE3)
+
+    The two sources are cross-checked: the header must have exactly one entry
+    per `gSongTable` index and the labels must agree (they do, verbatim).
+    """
+    import re as _re
+
+    header = (ref / "include" / "constants" / "songs.h").read_text()
+    entries = _re.findall(r"#define\s+(\w+)\s+(\d+)\s*//\s*(\w+)", header)
+    table = _re.findall(r"^\tsong\s+(\w+),\s*(\d+),\s*(\d+)", (ref / "sound" / "song_table.inc").read_text(), _re.M)
+    if len(entries) != len(table):
+        raise ValueError(
+            f"songs.h has {len(entries)} ids but gSongTable has {len(table)} entries"
+        )
+    out = []
+    for i, (name, sid, rs_name) in enumerate(entries):
+        if int(sid) != i:
+            raise ValueError(f"songs.h id {sid} ({name}) is out of order (expected {i})")
+        label, player, unknown = table[i]
+        if label != name.lower():
+            raise ValueError(f"gSongTable[{i}] is {label}, songs.h says {name}")
+        if player != unknown:
+            raise ValueError(f"gSongTable[{i}] ({label}) players disagree: {player} vs {unknown}")
+        out.append(
+            {
+                "id": i,
+                "name": name,
+                "label": label,
+                "rs_name": rs_name,
+                "player": int(player),
+            }
+        )
+    dest = out_root / "sfx"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "songs.json").write_text(
+        json.dumps(
+            {"se_count": 256, "source": "include/constants/songs.h + sound/song_table.inc", "entries": out},
+            indent=1,
+        )
+        + "\n"
+    )
+    print(f"sfx: {len(out)} song ids (256 SE + {len(out) - 256} music)")
+
+
 def write_battle_gen(gen_dir: Path, out_root: Path) -> None:
     """battle_gen.rs — the battle background screens, trainer portraits and
     healthbox/message-box art embedded (RGBA, one entry per terrain /
@@ -3577,6 +3634,7 @@ def main() -> None:
     extract_mail(args.ref, args.out)
     extract_easy_chat(args.ref, args.out)
     extract_font(args.ref, args.out)
+    extract_song_names(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)
         write_font_gen(args.gen_src.parent, args.out)

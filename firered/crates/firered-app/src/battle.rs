@@ -9481,6 +9481,7 @@ impl BagMenu {
         input: &InputState,
         count: u8,
         slot: usize,
+        sfx: &mut crate::sfx::SfxBus,
     ) -> (bool, Option<MenuAction>) {
         if let Some(step) = self.toss.as_mut() {
             return match step {
@@ -9540,19 +9541,24 @@ impl BagMenu {
                 }
             };
         }
-        // The option list itself (`Menu_ProcessInputNoWrapAround`).
+        // The option list itself (`Menu_ProcessInputNoWrapAround`, src/menu.c:
+        // 376-393: SE_SELECT on a real move, on A and on B).
         if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
             self.cursor -= 1;
+            sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < self.rows.len() {
             self.cursor += 1;
+            sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::B) {
+            sfx.play(firered_data::sfx::SE_SELECT);
             return (false, None);
         }
         if !input.is_just_pressed(GbButton::A) {
             return (true, None);
         }
+        sfx.play(firered_data::sfx::SE_SELECT);
         match self.rows[self.cursor] {
             // USE and the rows the ROM routes through the same task: OPEN (the
             // TM case / BERRY POUCH), CHECK (mail) and WALK (the bicycle).
@@ -9888,6 +9894,9 @@ impl StartMenu {
         // (`TestPlayerAvatarFlags`'s rideable check for the KEY ITEMS pocket's
         // WALK row).
         can_ride: bool,
+        // The sound-event bus (M510): every screen in here is a `PlaySE(SE_*)`
+        // call site in the ROM (see each line's cite).
+        sfx: &mut crate::sfx::SfxBus,
     ) -> bool {
         self.frame = self.frame.wrapping_add(1);
         // Progressive open (DoDrawStartMenu, one state per frame): the
@@ -9902,13 +9911,17 @@ impl StartMenu {
         }
         match self.state {
             MenuState::Root => {
+                // `StartCB_HandleInput`: every cursor move and the A press
+                // that opens a page play SE_SELECT (src/start_menu.c:410-432).
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Down)
                     && (self.cursor as usize) < Self::ROOT_ITEMS.len() - 1
                 {
                     self.cursor += 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 // Keep the cursor inside the window (the ROM's list scrolls
                 // only when it would leave).
@@ -9919,6 +9932,7 @@ impl StartMenu {
                     self.root_first = cur + 1 - Self::ROOT_ROWS;
                 }
                 if input.is_just_pressed(GbButton::A) {
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     match self.cursor {
                         0 => {
                             if dex_got {
@@ -10061,7 +10075,7 @@ impl StartMenu {
                 );
                 let count = bag.slots.get(slot).map(|(_, c)| *c).unwrap_or(0);
                 let mut menu = self.bag_menu.take().unwrap();
-                let (keep, request) = menu.update(input, count, slot);
+                let (keep, request) = menu.update(input, count, slot, sfx);
                 self.bag_menu = if keep { Some(menu) } else { None };
                 if request.is_some() {
                     self.request = request;
@@ -10075,27 +10089,38 @@ impl StartMenu {
                     let d = if input.is_just_pressed(GbButton::Right) { 1 } else { 4 };
                     self.bag_pocket = (self.bag_pocket + d) % Self::POCKETS.len();
                     self.cursor = 0;
+                    // `GetLRKeysPressed`: the pocket flip's own cue
+                    // (src/item_menu.c:1130-1143, SE_BAG_POCKET).
+                    sfx.play(firered_data::sfx::SE_BAG_POCKET);
                 }
                 let list = Self::pocket_items(bag, items, self.bag_pocket);
                 if list.is_empty() {
                     self.message = "No items here...".into();
                 } else if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
+                    // `BagListMenuMoveCursorFunc` (src/item_menu.c:678-683):
+                    // the list's own cue is SE_BAG_CURSOR, not SE_SELECT.
+                    sfx.play(firered_data::sfx::SE_BAG_CURSOR);
                 } else if input.is_just_pressed(GbButton::Down) && self.cursor < list.len() {
                     // The list carries the pocket's items and the past-the-end
                     // CANCEL row (`INDEX_CANCEL`), so the cursor goes one row
                     // further than the items do.
                     self.cursor += 1;
+                    sfx.play(firered_data::sfx::SE_BAG_CURSOR);
                 }
                 if input.is_just_pressed(GbButton::A) {
+                    // ListMenu's A: SE_SELECT on the CANCEL row
+                    // (src/item_menu.c:1074-1080) and on an item, where it
+                    // opens the A menu (`OpenContextMenu`,
+                    // src/item_menu.c:1082-1086) whose USE runs the item's own
+                    // use.
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     // A on the CANCEL row leaves the bag (the ROM's
                     // INDEX_CANCEL branch).
                     if self.cursor >= list.len() {
                         self.state = MenuState::Root;
                         return true;
                     }
-                    // …and A on an item opens the A menu (`OpenContextMenu`),
-                    // whose USE runs the item's own use.
                     let real =
                         Self::real_slot_index(bag, items, self.bag_pocket, self.cursor);
                     let is_registered = matches!(
@@ -10121,6 +10146,8 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
+                    // `LIST_CANCEL` (src/item_menu.c:1074-1080).
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     self.state = MenuState::Root;
                 }
             }
@@ -10186,13 +10213,18 @@ impl StartMenu {
                     }
                 }
                 let last = party_len.saturating_sub(1);
+                // The party list's cursor callbacks all play SE_SELECT
+                // (src/party_menu.c:1238-1246, 1289).
                 if input.is_just_pressed(GbButton::Up) && self.party_cursor > 0 {
                     self.party_cursor -= 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Down) && self.party_cursor < last {
                     self.party_cursor += 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::A) {
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     match self.party_grab {
                         None => {
                             // Per-mon action menu (SWITCH / ITEM / CANCEL).
@@ -10219,14 +10251,20 @@ impl StartMenu {
                 let last = rows.len().saturating_sub(1);
                 if input.is_just_pressed(GbButton::B) {
                     self.state = MenuState::Party;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
                     self.sub_cursor -= 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Down) && self.sub_cursor < last {
                     self.sub_cursor += 1;
+                    sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::A) {
+                    // Every `CursorCB_*` in src/party_menu.c starts with
+                    // PlaySE(SE_SELECT) (e.g. CursorCB_Summary, line 3097).
+                    sfx.play(firered_data::sfx::SE_SELECT);
                     match rows.get(self.sub_cursor).map(|(_, kind)| *kind) {
                         Some(PartyAction::Summary) => {
                             // The mon's summary page (the first page is built,
@@ -10395,17 +10433,22 @@ impl StartMenu {
                         .map(|m| (0..4).filter(|i| m.moves.get(*i).is_some()).collect())
                         .unwrap_or_default();
                     slots.push(4);
+                    // The move chooser's rows: the same SE as the picked-move
+                    // page's own cursor below.
                     if input.is_just_pressed(GbButton::Up) {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
                             self.summary_cursor_row = slots[i.saturating_sub(1)];
                         }
                     }
                     if input.is_just_pressed(GbButton::Down) {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
                             self.summary_cursor_row = slots[(i + 1).min(slots.len() - 1)];
                         }
                     }
                     if input.is_just_pressed(GbButton::A) {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         if self.summary_cursor_row < 4 {
                             self.move_select = None;
                             let row = self.summary_cursor_row;
@@ -10486,7 +10529,11 @@ impl StartMenu {
                         .get(self.party_cursor)
                         .map(|m| (0..4).filter(|i| m.moves.get(*i).is_some()).collect())
                         .unwrap_or_default();
+                    // The picked-move page's cursor
+                    // (`Task_InputHandler_SelectOrForgetMove`): SE_SELECT per
+                    // move (src/pokemon_summary_screen.c:3511-3532).
                     if input.is_just_pressed(GbButton::Up) {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
                             self.summary_cursor_row = slots[i.saturating_sub(1)];
                         } else if let Some(&last) = slots.last() {
@@ -10494,6 +10541,7 @@ impl StartMenu {
                         }
                     }
                     if input.is_just_pressed(GbButton::Down) {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
                             self.summary_cursor_row = slots[(i + 1).min(slots.len() - 1)];
                         } else if let Some(&first) = slots.first() {
@@ -10515,6 +10563,9 @@ impl StartMenu {
                         _ => crate::summary::Page::Moves,
                     };
                     if to != self.summary_page {
+                        // The page flip's own SE (src/pokemon_summary_screen.c
+                        // :1130-1140).
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         // Count 0 is the press' own frame (the ROM's task
                         // starts on the next one, so its frame 1 is this 0).
                         self.summary_flip = Some(SummaryFlip {
@@ -10531,6 +10582,7 @@ impl StartMenu {
                         _ => crate::summary::Page::Info,
                     };
                     if to != self.summary_page {
+                        sfx.play(firered_data::sfx::SE_SELECT);
                         self.summary_flip = Some(SummaryFlip {
                             from: self.summary_page,
                             back: true,
