@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M504：袋子精灵的摇摆 affine）**：
-439 个里程碑小节、504 轮迭代；本机测试 772 全绿（app 596 + data 176），
+**当前状态（M505：背包菜单的逐道具选项表）**：
+440 个里程碑小节、505 轮迭代；本机测试 773 全绿（app 597 + data 176），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9428,3 +9428,23 @@ M502 做完浆果袋的 A 菜单后，背包页仍是"按 A 直接用"。这轮�
       `the_wobble_turns_the_sprite`（摆动帧与静止帧的像素差、12 帧后回到静止））。
 - [ ] 未做：袋子仍没有 ROM 侧 oracle 帧（摇摆只有角度表可核，像素不可核）；音效整类缺失。
 - [] 下一刀：背包细项（MAIL 的 CHECK 表 / BICYCLE 的 WALK 行 / TM CASE 的 OPEN 行），或音效，或补 ROM 侧参考帧。
+
+## 里程碑（第五百零五轮：背包菜单的逐道具选项表）
+
+上轮记档里"MAIL 的 CHECK 表 / BICYCLE 的 WALK 行 / TM CASE 的 OPEN 行未单独建模"补齐：
+
+- `OpenContextMenu` 的逐道具分支照 `item_menu.c:1338`：`ItemIsMail`（名字以 `_MAIL` 收尾）
+  → `sContextMenuItems_CheckGiveTossCancel` = **CHECK** / GIVE / TOSS / CANCEL；
+  KEY ITEMS 第一行 = **OPEN**（TM CASE / BERRY POUCH）或 **WALK**
+  （`BICYCLE` 且 `TestPlayerAvatarFlags` 可骑）否则 USE；已注册那行仍是 DESELECT；
+- 这三行在原作里都走同一个任务（`Task_ItemMenuAction_Use`），所以端口里都归到 USE 那条
+  道具使用路径（`bag.context_menu_rows` 的匹配从 `"USE"` 扩到
+  `"USE" | "OPEN" | "CHECK" | "WALK"`）；
+- `rows_for` 因此多收"道具名 + 能不能骑"两个参数，`update` 的签名同步带上 `can_ride`
+  （game.rs 传 `self.got_bike`）。
+
+- [x] **773 测试全绿**（app 597 + data 176；新增
+      `bag_menu_rows_follow_the_items_own_table`：邮件 CHECK、袋子 OPEN 并真的开屏）。
+- [ ] 未做：MAIL 的"读信"界面本身（原作是 `ItemUseOutOfBattle_ReadMailText` 的信纸画面）；
+      背包/浆果袋都还没有 ROM 侧 oracle 帧；音效整类缺失。
+- [] 下一刀：邮件读信界面，或音效，或补 ROM 侧参考帧。
