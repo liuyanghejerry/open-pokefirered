@@ -153,6 +153,11 @@ pub struct DoubleBattler {
     /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
     /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
     pub seeded: bool,
+    /// TRUANT's odd/even counter (`gDisableStructs.truantCounter`,
+    /// battle_script_commands.c:5002-5005 sets it on switch-in and
+    /// battle_util.c:1868-1870 toggles it each turn): 1 = this turn is spent
+    /// loafing around (the CANCELLER_TRUANT gate, battle_util.c:1338-1345).
+    pub truant_slack: bool,
     /// FORESIGHT / ODOR_SLUETH's mark (STATUS2_FORESIGHT): this battler's
     /// evasion no longer counts.
     pub foresight: bool,
@@ -210,6 +215,7 @@ impl DoubleBattler {
             leech_target: None,
             seeded: false,
             foresight: false,
+            truant_slack: false,
             yawn: 0,
             flash_fire: false,
         }
@@ -906,6 +912,16 @@ impl DoubleBattle {
             b.endured = false;
         }
 
+        // TRUANT flips its counter as the turn opens (battle_util.c:1868-1870);
+        // a battler that switched in this battle started at 1
+        // (battle_script_commands.c:5002-5005), so it loafs on its first turn
+        // and every other one after.
+        for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
+            if b.mon.ability.as_deref() == Some("TRUANT") {
+                b.truant_slack = !b.truant_slack;
+            }
+        }
+
         // gCurrentTurnActionNumber == gBattlersCount - 1: the battler that
         // moves last in the turn can never raise PROTECT
         // (battle_script_commands.c:6228-6229).
@@ -1039,6 +1055,21 @@ impl DoubleBattle {
                 self.messages.push(format!("{name} flinched!"));
                 let b = self.battler_mut(action.side, action.slot);
                 b.flinched = false;
+                continue;
+            }
+            // CANCELLER_TRUANT (battle_util.c:1338-1345): a slacking
+            // TRUANT holder loses the whole turn.
+            if self.battler(action.side, action.slot).truant_slack
+                && self.battler(action.side, action.slot).mon.ability.as_deref()
+                    == Some("TRUANT")
+            {
+                let name = self
+                    .battler(action.side, action.slot)
+                    .mon
+                    .display_name()
+                    .to_string();
+                self.messages.push(format!("{name} is loafing around!"));
+                self.faint_pass();
                 continue;
             }
             if !self.immobile(&action) {
@@ -2407,6 +2438,15 @@ impl DoubleBattle {
                 b.status = st.clone();
                 self.messages
                     .push(format!("{def_name} {}", status_verb(&st)));
+                if st.clone() != StatusCondition::Confusion(0) {
+                    self.synchronize_reflect(
+                        foe_side,
+                        target,
+                        action.side,
+                        action.slot,
+                        &st,
+                    );
+                }
             }
             return;
         }
@@ -2740,6 +2780,54 @@ impl DoubleBattle {
             .push(format!("{name} is hurt by SPIKES!"));
     }
 
+    /// SYNCHRONIZE (`battle_util.c:2185-2210`, hung off the move-end hooks
+    /// MOVEEND_SYNCHRONIZE_TARGET / _ATTACKER, battle_script_commands.c:
+    /// 4120-4140): burn, poison and paralysis caught by the holder bounce
+    /// back onto the battler that inflicted them. TOXIC is downgraded to
+    /// plain poison on the way out (`synchronizeMoveEffect == MOVE_EFFECT_TOXIC
+    /// → MOVE_EFFECT_POISON`), sleep and freeze never travel, and in a double
+    /// battle each struck holder reflects onto *its own* attacker — the ally
+    /// is not involved.
+    fn synchronize_reflect(
+        &mut self,
+        victim_side: Side,
+        victim_slot: usize,
+        source_side: Side,
+        source_slot: usize,
+        status: &StatusCondition,
+    ) {
+        if self.battler(victim_side, victim_slot).mon.ability.as_deref() != Some("SYNCHRONIZE") {
+            return;
+        }
+        let reflected = match status {
+            StatusCondition::Burn => StatusCondition::Burn,
+            StatusCondition::Paralysis => StatusCondition::Paralysis,
+            StatusCondition::Poison => StatusCondition::Poison,
+            _ => return,
+        };
+        {
+            let src = self.battler(source_side, source_slot);
+            if !src.alive() || !matches!(src.status, StatusCondition::None) {
+                return;
+            }
+        }
+        let victim_name = self
+            .battler(victim_side, victim_slot)
+            .mon
+            .display_name()
+            .to_string();
+        let src_name = self
+            .battler(source_side, source_slot)
+            .mon
+            .display_name()
+            .to_string();
+        self.battler_mut(source_side, source_slot).status = reflected.clone();
+        self.messages.push(format!(
+            "{victim_name}'s SYNCHRONIZE {src_name} {}",
+            status_verb(&reflected)
+        ));
+    }
+
     /// ABILITYEFFECT_FIELD_SPORT (battle_util.c:2327-2345): the sport flag is
     /// read off *every* battler on the field, so one user weakens the type
     /// for all four.
@@ -2972,6 +3060,40 @@ impl DoubleBattle {
                 .push(format!("{def_name}'s ROUGH SKIN hurt {actor_name}!"));
             if down {
                 self.messages.push(format!("{actor_name} fainted!"));
+            }
+        }
+        // ITEMEFFECT_KINGSROCK_SHELLBELL (battle_util.c:2994-3030) — the
+        // attacker's own held item reacting to the hit it just landed:
+        //   * KING'S ROCK rolls `Random() % 100 < 10` on the flagged moves and
+        //     flinches the target that took the damage;
+        //   * SHELL BELL hands the striker back `damage / 8` (param 8) when it
+        //     isn't at full HP and the hit actually landed.
+        {
+            let item = self
+                .battler(action.side, action.slot)
+                .mon
+                .held_item
+                .clone();
+            match item.as_deref() {
+                Some("KINGS_ROCK") if mv.kings_rock => {
+                    if self.battler(foe_side, target_slot).alive() && self.rng.next(100) < 10 {
+                        self.battler_mut(foe_side, target_slot).flinched = true;
+                    }
+                }
+                Some("SHELL_BELL") => {
+                    let (hp, max) = {
+                        let a = self.battler(action.side, action.slot);
+                        (a.mon.hp, a.mon.max_hp)
+                    };
+                    if hp > 0 && hp < max {
+                        let heal = ((dmg / 8).max(1)) as u16;
+                        let a = self.battler_mut(action.side, action.slot);
+                        a.mon.hp = (a.mon.hp + heal).min(a.mon.max_hp);
+                        self.messages
+                            .push(format!("{actor_name} regained health with its SHELL BELL!"));
+                    }
+                }
+                _ => {}
             }
         }
         // (3) The contact-status family.
@@ -3413,6 +3535,13 @@ impl DoubleBattle {
                         let dname = d.mon.display_name().to_string();
                         self.messages
                             .push(format!("{dname} {}", status_verb(&status)));
+                        self.synchronize_reflect(
+                            foe_side,
+                            target_slot,
+                            action.side,
+                            action.slot,
+                            &status,
+                        );
                     }
                 }
             }
@@ -3759,6 +3888,18 @@ impl DoubleBattle {
             }
             if !b.alive() {
                 continue;
+            }
+            // SHED_SKIN (battle_util.c:1835-1856): a third of the time the
+            // holder sheds whatever status it carries at the turn's end.
+            if b.mon.ability.as_deref() == Some("SHED_SKIN")
+                && !matches!(b.status, StatusCondition::None)
+                && self.rng.next(3) == 0
+            {
+                b.status = StatusCondition::None;
+                self.messages.push(format!(
+                    "{} shed its skin!",
+                    b.mon.display_name()
+                ));
             }
             // INGRAIN (ENDTURN_INGRAIN, battle_util.c:760-771): 1/16 max HP
             // while rooted and short of full health.
@@ -9337,5 +9478,202 @@ mod tests526c {
             "TELEPORT fails in a trainer battle: {:?}",
             t.messages
         );
+    }
+}
+
+/// M527 — the hook's other half (SYNCHRONIZE / TRUANT / SHED_SKIN) and the
+/// two hit-time held items (KING'S ROCK, SHELL BELL).
+#[cfg(test)]
+mod tests527 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, p0_moves: &[&str], foe_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", p0_moves, 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", foe_moves, 10), strong("RATTATA", foe_moves, 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn set_moves(b: &mut DoubleBattle, slot: usize, moves: &[&str]) {
+        b.player[slot].mon.moves = moves.iter().map(|m| (m.to_string(), 20u8)).collect();
+    }
+
+    /// SYNCHRONIZE bounces burn/paralysis/poison back onto the battler that
+    /// inflicted it (battle_util.c:2185-2210) — and only those three.
+    #[test]
+    fn synchronize_reflects_the_right_statuses() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(1, &["SPLASH"], &["THUNDER_WAVE"]);
+        b.player[0].mon.ability = Some("SYNCHRONIZE".to_string());
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let victim = [0usize, 1].into_iter().find(|&s| {
+            matches!(b.player[s].status, StatusCondition::Paralysis)
+        });
+        let victim = victim.expect("the wave paralysed a player slot");
+        assert!(
+            b.messages.iter().any(|m| m.contains("SYNCHRONIZE")),
+            "the reflect line shows: {:?}",
+            b.messages
+        );
+        let src = b
+            .enemy
+            .iter()
+            .any(|e| matches!(e.status, StatusCondition::Paralysis));
+        assert!(src, "the source foe caught it back");
+        let _ = victim;
+        // Sleep never travels: SING on a Synchronize holder leaves the singer
+        // awake.
+        let mut s = session(2, &["SPLASH"], &["SING"]);
+        s.player[0].mon.ability = Some("SYNCHRONIZE".to_string());
+        s.player[1].mon.ability = Some("SYNCHRONIZE".to_string());
+        s.choose_action(&d, &c, 0, "SPLASH", 0);
+        s.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            s.enemy.iter().all(|e| matches!(e.status, StatusCondition::None)),
+            "sleep is not reflected: {:?}",
+            s.messages
+        );
+    }
+
+    /// TRUANT loafs on the switch-in turn and every other one after
+    /// (battle_script_commands.c:5002-5005 + battle_util.c:1868-1870,
+    /// gated at 1338-1345).
+    #[test]
+    fn truant_loafs_every_other_turn() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+        // The ROM sets truantCounter = 1 on switch-in (battle_script_commands.c
+        // :5002-5005) and toggles it at each turn's end (battle_util.c:1868),
+        // so the battler loafs on its first turn and every other one after.
+        b.player[0].mon.ability = Some("TRUANT".to_string());
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("loafing around")),
+            "the loafing line shows: {:?}",
+            b.messages
+        );
+        assert!(
+            !b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
+            "and the turn is spent"
+        );
+        // Next turn it acts again (the counter toggled back).
+        b.phase = DPhase::Choose { slot: 0 };
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.messages.clear();
+        set_moves(&mut b, 1, &["SPLASH"]);
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
+            "the next turn is free: {:?}",
+            b.messages
+        );
+    }
+
+    /// SHED_SKIN cures the holder's status a third of the time at the turn's
+    /// end (battle_util.c:1835-1856): across seeds some turns shed and some
+    /// don't.
+    #[test]
+    fn shed_skin_cures_sometimes() {
+        let d = dex();
+        let c = chart();
+        let (mut cured, mut held) = (0, 0);
+        for seed in 0..24u32 {
+            let mut b = session(seed * 7 + 1, &["SPLASH"], &["SPLASH"]);
+            b.player[0].mon.ability = Some("SHED_SKIN".to_string());
+            b.player[0].status = StatusCondition::Burn;
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            if matches!(b.player[0].status, StatusCondition::None) {
+                cured += 1;
+                assert!(
+                    b.messages.iter().any(|m| m.contains("shed its skin")),
+                    "the shed line shows: {:?}",
+                    b.messages
+                );
+            } else {
+                held += 1;
+            }
+        }
+        assert!(cured > 0, "some turns shed ({cured}/24)");
+        assert!(held > 0, "and some don't ({held}/24)");
+    }
+
+    /// KING'S ROCK flinches the struck target 10% of the time on a flagged
+    /// move; SHELL BELL heals the striker an eighth of what it dealt
+    /// (battle_util.c:2994-3030).
+    #[test]
+    fn kings_rock_and_shell_bell() {
+        let d = dex();
+        let c = chart();
+        // KING'S ROCK: over seeds the foe flinches sometimes.
+        let (mut flinched, mut not) = (0, 0);
+        for seed in 0..40u32 {
+            let mut b = session(seed * 3 + 1, &["SCRATCH"], &["SPLASH"]);
+            b.player[0].mon.held_item = Some("KINGS_ROCK".to_string());
+            b.choose_action(&d, &c, 0, "SCRATCH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            // The flinch flag is consumed when the foe's own action comes
+            // around, so read the line it printed.
+            if b.messages.iter().any(|m| m.contains("flinched")) {
+                flinched += 1;
+            } else {
+                not += 1;
+            }
+        }
+        assert!(flinched > 0, "KING'S ROCK flinches sometimes ({flinched}/40)");
+        assert!(not > 0, "…and not always ({not}/40)");
+        // SHELL BELL: the striker heals a slice of the damage it dealt.
+        let mut b = session(5, &["SCRATCH"], &["SPLASH"]);
+        b.player[0].mon.held_item = Some("SHELL_BELL".to_string());
+        b.player[0].mon.hp = 100;
+        let before = b.player[0].mon.hp;
+        let foe_before = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let dealt = (foe_before[0] - b.enemy[0].mon.hp) as u32
+            + (foe_before[1] - b.enemy[1].mon.hp) as u32;
+        assert!(dealt > 0, "the scratch connected");
+        assert!(
+            b.messages.iter().any(|m| m.contains("SHELL BELL")),
+            "the bell line shows: {:?}",
+            b.messages
+        );
+        assert!(b.player[0].mon.hp > before, "the striker got some back");
     }
 }
