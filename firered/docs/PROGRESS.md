@@ -9775,3 +9775,33 @@ M510 建了总线但留了三个口子：① 战斗的 `Battle::sfx_log` 与招�
 - [] 下一刀：修那个相性平方 bug（一行守卫 + 重新校准战斗测试/视觉电池），或把
       wav 接到一个 feature 后面的输出后端（真出声），或补 `Cmd_playse` 的控制器
       指令与球类/逃跑音，或继续邮件/场景线。
+
+## 里程碑（第五百一十一轮：音效覆盖面 + 离线渲染第一步）
+
+**音效线**（M510 的续）：
+
+1. 战斗的 `Battle::sfx_log`（球动画）与招式动画的 `MoveAnim::sfx_log` 在产出点映射成
+   `SfxRequest` 汇入总线，统一表示为 `SfxEvent { frame, id, name, pan, volume, source, started }`
+   （旧日志语义原样保留）；
+2. 新增调用点（逐条标 decomp 行号）：撞墙 `SE_WALL_HIT`、上车 `SE_BIKE_BELL`、地图音乐、
+   命中 `SE_SUPER/NOT/EFFECTIVE`、濒死 `SE_FAINT`、经验 `SE_EXP`、升级/治疗 fanfare、
+   开战 BGM（野生/训练家/馆主/冠军）、胜利 BGM、进化/孵蛋/名人堂；
+   脚步音如实记"原作没有"（`event_object_movement.c` 没有 PlaySE）；
+3. `MPlayStart` 的优先级门建模（忙的 SE1/SE2 上低优先级丢弃、BGM/SE3 不拦）、
+   忙到该 SE 自己的序列长度（从 `midi.cfg` + MIDI 速度图抽帧数）、fanfare 时长表、
+   音量/声像入事件、`MUS_NONE` → `mus_dummy`、`gDisableMusic`；
+4. **离线渲染第一步**：`se_select.wav`（5394B）、`se_wall_hit.wav`（6854B）、
+   `se_ball_throw.wav`（10770B），16-bit 单声道 13379 Hz（GBA 混音率），
+   由 decomp 的 MIDI + voicegroup + 采样自研渲染；测试钉住合法 WAV/非静音/长度。
+   仍**不出声**：没有输出后端（无头环境也验证不了听感）。
+
+**顺带修一个既有 bug**（子代理 M511 发现）：`TypeChart::effectiveness` 对 ROM 里
+"单属性物种的类型槽存了两遍"的情况逐槽相乘，把相性算成了平方（水打小火龙 4 倍）。
+原作有 `if (type1 != type2)` 守卫（`src/battle_script_commands.c:1543`），现照它跳过
+重复槽位，并加断言：水 vs CHARMANDER = 2x（不是 4x）、水 vs GEODUDE（真双属性）= 4x。
+
+- [x] **818 测试全绿**（app 631 + data 187，新增 15）；内容回归 13/13；
+      visual oracle 十八场景全 pass、校准 3/3（`summary_flip` 仍 26px）。
+- [ ] 未做：真出声（输出后端）；战斗 `Cmd_playse`/`SE_FLEE`/球类音；fanfare 剧本路径；
+      BGM 的 savedMusic/ducking；noise 等音色渲染。
+- [] 下一刀：接音频输出后端（cpal + feature 门），或按 FIDELITY_AUDIT 推进 AI/双打/剧情脚本。
