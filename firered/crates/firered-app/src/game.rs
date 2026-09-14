@@ -2047,13 +2047,8 @@ pub(crate) struct ShopMenu {
     cursor: usize,
     message: String,
     items: firered_data::ItemDb,
-    /// Coin shop (Game Corner prize room): prices in coins; monsters join
-    /// the party. `mons` are listed after the items, same cursor.
-    coin: bool,
-    coin_prices: Vec<u32>,
-    mons: Vec<(String, u32)>,
     /// SELL mode (FRLG mart BUY/SELL): list the bag's sellable items at
-    /// half price. Coin shops never sell.
+    /// half price.
     sell: bool,
     /// The buy/sell quantity dialogue with its confirm step
     /// (`Task_BuyHowManyDialogueInit` / `Task_SellMenu`): the item, how many,
@@ -2070,7 +2065,7 @@ struct ShopPrompt {
     item: String,
     qty: u8,
     max: u8,
-    /// The item's unit price (coins for the Game Corner).
+    /// The item's unit price.
     price: u32,
     /// SELL side (the price is the half-value payout).
     sell: bool,
@@ -2125,34 +2120,6 @@ impl ShopMenu {
             prompt: None,
             await_ack: false,
             items: firered_data::ItemDb::load(),
-            coin: false,
-            coin_prices: Vec::new(),
-            mons: Vec::new(),
-            sell: false,
-        }
-    }
-
-    fn new_coin(prizes: &firered_data::prizes::PrizeEntry) -> Self {
-        let mut stock = Vec::new();
-        let mut prices = Vec::new();
-        let mut mons = Vec::new();
-        for (name, price) in &prizes.items {
-            stock.push(name.clone());
-            prices.push(*price);
-        }
-        for (name, price) in &prizes.mons {
-            mons.push((name.clone(), *price));
-        }
-        Self {
-            stock,
-            cursor: 0,
-            message: "Welcome! Try the prizes!".into(),
-            prompt: None,
-            await_ack: false,
-            items: firered_data::ItemDb::load(),
-            coin: true,
-            coin_prices: prices,
-            mons,
             sell: false,
         }
     }
@@ -2234,10 +2201,8 @@ impl ShopMenu {
             }
             return true;
         }
-        // BUY <-> SELL (marts only; prize rooms never take goods back).
-        if !self.coin
-            && (input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right))
-        {
+        // BUY <-> SELL (FRLG's two tabs).
+        if input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right) {
             self.sell = !self.sell;
             self.cursor = 0;
             self.message = if self.sell { "What would you sell?" } else { "Welcome!" }.into();
@@ -2250,7 +2215,7 @@ impl ShopMenu {
         let total = if self.sell {
             sell_list.len()
         } else {
-            self.stock.len() + self.mons.len()
+            self.stock.len()
         };
         // Moving the cursor reprints the window's line: the ROM's own flow
         // clears the greeting/prompt and prints the highlighted item's
@@ -2294,24 +2259,7 @@ impl ShopMenu {
             }
             if self.cursor < self.stock.len() {
                 let name = self.stock[self.cursor].clone();
-                let price = if self.coin {
-                    self.coin_prices.get(self.cursor).copied().unwrap_or(0)
-                } else {
-                    self.items.get(&name).map(|d| d.price as u32).unwrap_or(0)
-                };
-                // The Game Corner's prize counter never asks an amount: its
-                // clerk takes a multichoice row and then one YES/NO
-                // (`CeladonCity_GameCorner_PrizeRoom_EventScript_ConfirmPrizeMon`).
-                if self.coin {
-                    if game.coins >= price {
-                        game.coins -= price;
-                        game.bag.add(&name, 1);
-                        self.message = format!("Got {}!", self.items.display_name(&name));
-                    } else {
-                        self.message = "Not enough coins!".into();
-                    }
-                    return true;
-                }
+                let price = self.items.get(&name).map(|d| d.price as u32).unwrap_or(0);
                 // "{ITEM}? Certainly.\nHow many would you like?" — the item's
                 // own price gates it first (`Task_BuyMenu`), and the ceiling is
                 // what the purse affords (`maxQuantity = money / price`, 99 max).
@@ -2335,25 +2283,6 @@ impl ShopMenu {
                     yes: true,
                 });
                 return true;
-            } else if let Some((species, price)) = self
-                .mons
-                .get(self.cursor - self.stock.len())
-                .cloned()
-            {
-                if game.coins >= price {
-                    if game.party.len() < 6 {
-                        game.coins -= price;
-                        let mut mon =
-                            firered_data::Mon::new(&game.pokedex, &species, 9, &["TACKLE"]);
-                        game.roll_gift_personality(&mut mon);
-                        game.party.push(mon);
-                        self.message = format!("Got {}!", species);
-                    } else {
-                        self.message = "Your party is full!".into();
-                    }
-                } else {
-                    self.message = "Not enough coins!".into();
-                }
             }
         }
         true
@@ -2378,31 +2307,14 @@ impl ShopMenu {
                 .map(|(n, _)| (n.clone(), self.items.get(n).map(|d| d.price as u32 / 2).unwrap_or(0)))
                 .collect::<Vec<_>>()
         } else {
-            let mut rows: Vec<(String, u32)> = self
-                .stock
+            self.stock
                 .iter()
-                .enumerate()
-                .map(|(i, n)| {
-                    let p = if self.coin {
-                        self.coin_prices[i]
-                    } else {
-                        self.items.get(n).map(|d| d.price as u32).unwrap_or(0)
-                    };
-                    (n.clone(), p)
-                })
-                .collect();
-            for (n, p) in &self.mons {
-                rows.push((format!("{} (Lv9)", n), *p));
-            }
-            rows
+                .map(|n| (n.clone(), self.items.get(n).map(|d| d.price as u32).unwrap_or(0)))
+                .collect::<Vec<_>>()
         };
         // Money box (window 0).
         crate::battle::draw_panel(fb, 8, 8, 64, 24, panel, border);
-        if self.coin {
-            crate::battle::draw_text(fb, 13, 14, &format!("{}c", money), ink);
-        } else {
-            crate::battle::draw_text(fb, 13, 14, &format!("¥{}", money), ink);
-        }
+        crate::battle::draw_text(fb, 13, 14, &format!("¥{}", money), ink);
         // The BUY/SELL flag rides under the box (the ROM's tabs are BG art
         // the engine has not extracted yet).
         if self.sell {
@@ -2547,6 +2459,324 @@ impl ShopMenu {
     }
 }
 
+/// Which counter of the Game Corner prize room a clerk runs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum PrizeKind {
+    Mons,
+    Tms,
+    Items,
+}
+
+/// One row of a counter's `multichoice`: the id it hands over, the normal-font
+/// label, the `{CLEAR_TO}` column its price starts at and the `{FONT_SMALL}`
+/// tail the ROM's own string carries (`gText_Abra_180Coins` and friends).
+struct PrizeRow {
+    key: String,
+    label: &'static str,
+    clear_to: i32,
+    price_text: &'static str,
+    coins: u32,
+}
+
+/// The rows the decomp spells out, minus the trailing "NO THANKS" row every
+/// list ends with (`gText_NoThanks_2`).
+/// One multichoice row: the label from the window's x 8, then the price at
+/// the row's `{CLEAR_TO}` column — which only ever pushes the pen forward
+/// (`EXT_CTRL_CODE_CLEAR_TO`'s `if (width > 0)`), so a label that overruns its
+/// column just runs into its price.
+fn draw_prize_row(fb: &mut FrameBuffer, wx: i32, y: i32, row: &PrizeRow, ink: Rgba) {
+    crate::battle::draw_text_shadow_ls(fb, wx + 8, y, row.label, ink, ink, 0);
+    let mut pen = 8;
+    for code in firered_data::font::LatinFont::expand_codes(row.label) {
+        pen += firered_data::font::LatinFont::width(code) as i32;
+    }
+    pen = pen.max(row.clear_to);
+    crate::battle::draw_text_small(fb, wx + pen, y, row.price_text, ink, ink);
+}
+
+/// The small font's glyph codes for a string (the port's `SmallFont` has no
+/// `expand_codes`; only {PKMN} needs the Latin font's ligature pass).
+fn small_codes(s: &str) -> Vec<u16> {
+    s.chars()
+        .filter_map(firered_data::font::SmallFont::code_char)
+        .collect()
+}
+
+fn prize_rows(kind: PrizeKind) -> Vec<PrizeRow> {
+    match kind {
+        PrizeKind::Mons => &[
+            ("ABRA", "ABRA", 0x55, " 180 COINS"),
+            ("CLEFAIRY", "CLEFAIRY", 0x55, " 500 COINS"),
+            ("DRATINI", "DRATINI", 0x4B, " 2,800 COINS"),
+            ("SCYTHER", "SCYTHER", 0x4B, " 5,500 COINS"),
+            ("PORYGON", "PORYGON", 0x4B, " 9,999 COINS"),
+        ],
+        PrizeKind::Tms => &[
+            ("TM13", "TM13", 0x48, "4,000 COINS"),
+            ("TM23", "TM23", 0x48, "3,500 COINS"),
+            ("TM24", "TM24", 0x48, "4,000 COINS"),
+            ("TM30", "TM30", 0x48, "4,500 COINS"),
+            ("TM35", "TM35", 0x48, "4,000 COINS"),
+        ],
+        PrizeKind::Items => &[
+            ("SMOKE_BALL", "SMOKE BALL", 0x5A, "800 COINS"),
+            ("MIRACLE_SEED", "MIRACLE SEED", 0x50, "1,000 COINS"),
+            ("CHARCOAL", "CHARCOAL", 0x50, "1,000 COINS"),
+            ("MYSTIC_WATER", "MYSTIC WATER", 0x50, "1,000 COINS"),
+            ("YELLOW_FLUTE", "YELLOW FLUTE", 0x50, "1,600 COINS"),
+        ],
+    }
+    .iter()
+    .map(|(key, label, clear_to, price_text)| PrizeRow {
+        key: key.to_string(),
+        label,
+        clear_to: *clear_to,
+        price_text,
+        coins: 0,
+    })
+    .collect()
+}
+
+/// Where the exchange stands (`…_EventScript_PrizeClerk*`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PrizeStage {
+    /// "We exchange your COINS for prizes." — the field box, A goes on.
+    Greeting,
+    /// "Which prize would you like?" with the counter's list up.
+    Choose,
+    /// "So, you want the …?" / "Okay, a TM of …\nis what you want?" YES/NO.
+    Confirm,
+    /// The result is printed; A/B closes the exchange.
+    Result,
+}
+
+/// The Game Corner prize counter's exchange, one clerk at a time: the coins
+/// box rides for the whole visit (`showcoinsbox 0, 0`), the clerk names his
+/// list, the pick gets one YES/NO and `checkcoins` decides.
+pub(crate) struct PrizeMenu {
+    kind: PrizeKind,
+    rows: Vec<PrizeRow>,
+    cursor: usize,
+    stage: PrizeStage,
+}
+
+impl PrizeMenu {
+    fn new(kind: PrizeKind, prizes: &firered_data::prizes::PrizeEntry) -> Self {
+        let mut rows = prize_rows(kind);
+        for row in &mut rows {
+            row.coins = match kind {
+                PrizeKind::Mons => prizes.mons.get(&row.key).map(|m| m.coins).unwrap_or(0),
+                PrizeKind::Tms => prizes.tms.get(&row.key).copied().unwrap_or(0),
+                PrizeKind::Items => prizes.items.get(&row.key).copied().unwrap_or(0),
+            };
+        }
+        Self {
+            kind,
+            rows,
+            cursor: 0,
+            stage: PrizeStage::Greeting,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn debug_rows(&self) -> Vec<(String, u32)> {
+        self.rows
+            .iter()
+            .map(|r| (r.key.clone(), r.coins))
+            .collect()
+    }
+
+    #[cfg(test)]
+    pub fn debug_cursor(&self) -> usize {
+        self.cursor
+    }
+
+    #[cfg(test)]
+    pub fn debug_stage(&self) -> &'static str {
+        match self.stage {
+            PrizeStage::Greeting => "greeting",
+            PrizeStage::Choose => "choose",
+            PrizeStage::Confirm => "confirm",
+            PrizeStage::Result => "result",
+        }
+    }
+
+    /// The last row of every counter is the way out (`gText_NoThanks_2`).
+    fn thanks_row(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn count(&self) -> usize {
+        self.rows.len() + 1
+    }
+
+    /// The window's own size: `DrawVerticalMultichoiceMenu` measures the
+    /// widest row (up to its `{CLEAR_TO}`, then the small-font tail), pads it
+    /// to whole tiles and keeps the box on screen.
+    fn window(&self) -> (i32, i32, i32, i32) {
+        let mut width_px = 0;
+        for row in &self.rows {
+            let mut w = 0;
+            for code in firered_data::font::LatinFont::expand_codes(row.label) {
+                w += firered_data::font::LatinFont::width(code) as i32;
+            }
+            w = w.max(row.clear_to);
+            for code in small_codes(row.price_text) {
+                w += firered_data::font::SmallFont::width(code) as i32;
+            }
+            width_px = width_px.max(w);
+        }
+        let mut left = match self.kind {
+            // `multichoice 11, 0` for the monsters and TMs, 10 for the items.
+            PrizeKind::Items => 10,
+            _ => 11,
+        };
+        let width = (width_px + 9) / 8 + 1;
+        if left + width > 28 {
+            left = 28 - width;
+        }
+        // `GetMCWindowHeight(6)` = 11 tiles.
+        (left * 8, 0, width * 8, 11 * 8)
+    }
+
+    /// The multichoice takes input while it is up; every other stage rides the
+    /// ordinary field dialogue (see `FireRedGame::update`).
+    fn choose_input(&mut self, input: &InputState, game: &mut FireRedGame) {
+        if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+            self.cursor -= 1;
+        }
+        if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < self.count() {
+            self.cursor += 1;
+        }
+        if input.is_just_pressed(GbButton::B) {
+            // VAR_RESULT 127: the script's CANCEL branch ends the exchange.
+            self.stage = PrizeStage::Result;
+            game.dialogue = None;
+            return;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            if self.cursor == self.thanks_row() {
+                // "NO THANKS" -> `…_EndPrizeExchange`.
+                self.stage = PrizeStage::Result;
+                game.dialogue = None;
+                return;
+            }
+            let row = &self.rows[self.cursor];
+            let text = match self.kind {
+                // "So, you want the {PRIZE}?" (`…_Text_YouWantPrize`).
+                PrizeKind::Mons | PrizeKind::Items => {
+                    format!("So, you want the {}?", row.label)
+                }
+                // "Okay, a TM of {MOVE}\nis what you want?"
+                // (`…_Text_YouWantTM`, the move's own name).
+                PrizeKind::Tms => {
+                    let mv = firered_data::ItemDb::shared()
+                        .get(&row.key)
+                        .and_then(|d| d.teach.clone())
+                        .unwrap_or_default()
+                        .replace('_', " ");
+                    format!("Okay, a TM of {mv}\\nis what you want?")
+                }
+            };
+            self.stage = PrizeStage::Confirm;
+            game.pending_choice = Some(ChoiceAction::PrizeConfirm);
+            game.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
+        }
+    }
+
+    /// The confirm came back (the dialogue machinery answers it): pay and hand
+    /// the prize over, or print the clerk's refusal.
+    fn answer_confirm(&mut self, yes: bool, game: &mut FireRedGame) {
+        self.stage = PrizeStage::Result;
+        if !yes {
+            // `goto_if_eq VAR_RESULT, NO, …_EndPrizeExchange`.
+            return;
+        }
+        let row = &self.rows[self.cursor];
+        // `checkcoins` -> `goto_if_lt … VAR_TEMP_2, …_NotEnoughCoins`.
+        if game.coins < row.coins {
+            game.dialogue = Some(Dialogue::new(
+                "Sorry, you'll need more COINS\\nthan that.",
+            ));
+            return;
+        }
+        match self.kind {
+            PrizeKind::Mons => {
+                if game.party.len() >= 6 {
+                    // The port has no PC box system: the counter refuses
+                    // (`…_PartyFull` reads `Text_NoMoreRoomForPokemon`).
+                    game.dialogue = Some(Dialogue::new(
+                        "There's no more room for POKéMON!\\nThe POKéMON BOXES are full and\\ncan't accept any more!",
+                    ));
+                    return;
+                }
+                let level = game
+                    .prizes
+                    .get(&game.map.name().to_string())
+                    .and_then(|p| p.mons.get(&row.key).copied())
+                    .map(|m| m.level)
+                    .unwrap_or(5);
+                game.coins -= row.coins;
+                let mut mon = firered_data::Mon::new(&game.pokedex, &row.key, level, &["TACKLE"]);
+                game.roll_gift_personality(&mut mon);
+                game.party.push(mon);
+                // `Text_PlayerObtainedTheMon`: "{PLAYER} obtained\nthe {MON}!"
+                let name = game.player_name.clone();
+                game.dialogue =
+                    Some(Dialogue::new(&format!("{name} obtained\\nthe {}!", row.label)));
+            }
+            PrizeKind::Tms | PrizeKind::Items => {
+                game.coins -= row.coins;
+                game.bag.add(&row.key, 1);
+                // `giveitem`'s own line (`Text_ObtainedTheX`).
+                let shown = firered_data::ItemDb::shared().display_name(&row.key);
+                game.dialogue = Some(Dialogue::new(&format!("Obtained the {shown}!")));
+            }
+        }
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer, coins: u32) {
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        // The coins box (`ShowCoinsWindow(coins, 0, 0)`: the window template
+        // is (x+1, y+1) 8x3 tiles = (8,8) 64x24, `gText_Coins_2` "COINS" at its
+        // top-left and `PrintCoinsString`'s right-aligned "{N} COINS" in the
+        // small font on its second line).
+        crate::battle::draw_panel(fb, 8, 8, 64, 24, panel, border);
+        crate::battle::draw_text(fb, 12, 11, "COINS", ink);
+        let amount = format!("{:>4} COINS", coins);
+        let width: i32 = small_codes(&amount)
+            .iter()
+            .map(|c| firered_data::font::SmallFont::width(*c) as i32)
+            .sum();
+        crate::battle::draw_text_small(fb, 71 - width, 20, &amount, ink, ink);
+        if self.stage != PrizeStage::Choose {
+            return;
+        }
+        // The list (`DrawVerticalMultichoiceMenu` + `MultichoiceList_PrintItems`):
+        // rows at the window's (8, 2) on 14-px steps, each label's own
+        // `{CLEAR_TO}` column then its small-font price, the ▶ at the window's
+        // own x 0.
+        let (wx, wy, ww, wh) = self.window();
+        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        for (i, row) in self.rows.iter().enumerate() {
+            let y = wy + 2 + i as i32 * 14;
+            if i == self.cursor {
+                crate::battle::draw_cursor(fb, wx, y);
+            }
+            draw_prize_row(fb, wx, y, row, ink);
+        }
+        let y = wy + 2 + self.thanks_row() as i32 * 14;
+        if self.cursor == self.thanks_row() {
+            crate::battle::draw_cursor(fb, wx, y);
+        }
+        // `MultichoiceList_PrintItems(..., letterSpacing 0, ...)`: the rows
+        // print tighter than the shop's own windows.
+        crate::battle::draw_text_shadow_ls(fb, wx + 8, y, "NO THANKS", ink, ink, 0);
+    }
+}
+
 fn opposite(d: Direction) -> Direction {
     match d {
         Direction::Down => Direction::Up,
@@ -2602,6 +2832,8 @@ enum ChoiceAction {
     MoveManiac,
     /// …and its "which MUSHROOM are you going to give me?" multichoice.
     MoveManiacPay,
+    /// The Game Corner prize counter's "So, you want the …?" yes/no.
+    PrizeConfirm,
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -2960,6 +3192,8 @@ pub struct FireRedGame {
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
+    /// Open Game Corner prize counter, if any.
+    pub prize_menu: Option<PrizeMenu>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
@@ -3218,6 +3452,7 @@ impl FireRedGame {
             evolution_scene: None,
             egg_hatch: None,
             pc_menu: None,
+            prize_menu: None,
             credits: None,
             double_battle: None,
             tower: None,
@@ -3540,6 +3775,30 @@ impl FireRedGame {
         if let Some(p) = &self.pc_menu {
             obj.insert("pc_page".into(), json!(p.page));
         }
+        if let Some(pm) = &self.prize_menu {
+            obj.insert(
+                "prize".into(),
+                json!({
+                    "kind": match pm.kind {
+                        PrizeKind::Mons => "mons",
+                        PrizeKind::Tms => "tms",
+                        PrizeKind::Items => "items",
+                    },
+                    "rows": pm
+                        .rows
+                        .iter()
+                        .map(|r| json!({ "key": r.key, "coins": r.coins }))
+                        .collect::<Vec<_>>(),
+                    "cursor": pm.cursor,
+                    "stage": match pm.stage {
+                        PrizeStage::Greeting => "greeting",
+                        PrizeStage::Choose => "choose",
+                        PrizeStage::Confirm => "confirm",
+                        PrizeStage::Result => "result",
+                    },
+                }),
+            );
+        }
         if let Some(s) = &self.shop {
             obj.insert(
                 "shop".into(),
@@ -3547,7 +3806,6 @@ impl FireRedGame {
                     "stock": s.stock,
                     "cursor": s.cursor,
                     "message": s.message,
-                    "coin": s.coin,
                     "sell": s.sell,
                     // The live amount dialogue, if any: item, how many, the
                     // ceiling, and whether the "…Okay?" row is up.
@@ -3680,6 +3938,7 @@ impl FireRedGame {
         self.dialogue = None;
         self.menu = None;
         self.shop = None;
+        self.prize_menu = None;
         self.warp_anim = None;
         self.encounter_intro = None;
         self.sight_anim = None;
@@ -5234,6 +5493,28 @@ impl FireRedGame {
         ));
     }
 
+    /// The prize counter's own steps: once the greeting page is dismissed the
+    /// counter's list takes over with "Which prize would you like?" still in
+    /// the message window (`message` + `waitmessage` + `multichoice`), and the
+    /// last line of the exchange closes it (`hidecoinsbox 0, 0`).
+    fn prize_stage_transitions(&mut self) {
+        if self.dialogue.is_some() {
+            return;
+        }
+        let Some(pm) = self.prize_menu.as_mut() else {
+            return;
+        };
+        match pm.stage {
+            PrizeStage::Greeting => {
+                pm.stage = PrizeStage::Choose;
+                self.dialogue = Some(Dialogue::new("Which prize would you like?"));
+            }
+            PrizeStage::Choose => {}
+            // The confirm row (or a pick's result) is dismissed: done.
+            PrizeStage::Confirm | PrizeStage::Result => self.prize_menu = None,
+        }
+    }
+
     /// The MSGBOX_YESNO answer: close the box and run what asked. `pick` is
     /// the row the cursor confirmed, `None` when the player backed out with
     /// B (which every YES/NO reads as NO); multi-row menus (the MOVE
@@ -5252,6 +5533,13 @@ impl FireRedGame {
             Some(ChoiceAction::NameRaterRename(mon)) => self.name_rater_rename_answer(mon, yes),
             Some(ChoiceAction::MoveManiac) => self.move_maniac_answer(yes),
             Some(ChoiceAction::MoveManiacPay) => self.move_maniac_pay(pick),
+            Some(ChoiceAction::PrizeConfirm) => {
+                // The answer runs the counter's own `TryGivePrize`.
+                if let Some(mut pm) = self.prize_menu.take() {
+                    pm.answer_confirm(yes, self);
+                    self.prize_menu = Some(pm);
+                }
+            }
             None => {}
         }
     }
@@ -12372,6 +12660,32 @@ mod tests {
 
     /// Page a message box through until its YES/NO row goes live (the
     /// typewriter has to finish first).
+    /// Tap A until the box moves on: one tap finishes the typewriter, the next
+    /// advances the page or closes the box.
+    fn advance_box(g: &mut FireRedGame, was: &str) {
+        for _ in 0..8 {
+            match g.dialogue.as_ref() {
+                None => return,
+                Some(d) if d.text() != was => return,
+                _ => {}
+            }
+            press(g, GbButton::A);
+        }
+        panic!("the box stayed on {was:?}");
+    }
+
+    /// Tap A until the box is gone (the port's Dialogue needs one tap to
+    /// finish the reveal and one to close).
+    fn close_box(g: &mut FireRedGame) {
+        for _ in 0..8 {
+            if g.dialogue.is_none() {
+                return;
+            }
+            press(g, GbButton::A);
+        }
+        panic!("the box would not close");
+    }
+
     fn until_choice(g: &mut FireRedGame) {
         for _ in 0..16 {
             if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
@@ -18182,8 +18496,9 @@ mod tests {
         assert_eq!(g.map.name(), "PokemonLeague_HallOfFame");
     }
 
-    /// Game Corner: buy coins, then spend them in the prize room (items and
-    /// monsters).
+    /// Game Corner: buy coins, then trade them in at the prize room's three
+    /// counters — each one its own `multichoice` list, one YES/NO per pick and
+    /// the coins check before anything is handed over.
     #[test]
     fn game_corner_coins_and_prizes() {
         let mut g = game_on("CeladonCity_GameCorner", 6, 3);
@@ -18191,16 +18506,156 @@ mod tests {
         press(&mut g, GbButton::A);
         assert_eq!(g.coins, 250, "200 start + 50 bought");
         assert_eq!(g.money, 3000 - 1000);
-        // ... PrizeRoom: clerk at (1,?); open the coin shop.
+
+        // Every counter wants the COIN CASE first (`goto_if_unset
+        // FLAG_GOT_COIN_CASE`).
+        let mut bare = game_on("CeladonCity_GameCorner_PrizeRoom", 2, 3);
+        press(&mut bare, GbButton::Up);
+        press(&mut bare, GbButton::A);
+        assert!(bare.prize_menu.is_none(), "no counter without the CASE");
+        assert!(
+            bare.dialogue.as_ref().unwrap().text().contains("COIN CASE"),
+            "{}",
+            bare.dialogue.as_ref().unwrap().text()
+        );
+
+        // The battle-item counter (clerk at (2,2)): SMOKE BALL 800, and the
+        // purse holds 250.
         let mut g2 = game_on("CeladonCity_GameCorner_PrizeRoom", 2, 3);
+        g2.bag.add("COIN_CASE", 1);
+        g2.coins = 250;
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
-        assert!(g2.shop.is_some(), "prize room shop opens");
-        // Smoke-ball (800c) — can't afford with 250: reject.
-        press(&mut g2, GbButton::A);
-        if let Some(sh) = &g2.shop {
-            assert!(sh.message.contains("coins"), "{}", sh.message);
+        let pm = g2.prize_menu.as_ref().expect("the counter opens");
+        assert_eq!(pm.debug_stage(), "greeting");
+        assert!(
+            g2.dialogue.as_ref().unwrap().text().contains("We exchange"),
+            "{}",
+            g2.dialogue.as_ref().unwrap().text()
+        );
+        advance_box(&mut g2, "We exchange your COINS for prizes.");
+        assert_eq!(
+            g2.dialogue.as_ref().unwrap().text(),
+            "Which prize would you like?"
+        );
+        let pm = g2.prize_menu.as_ref().unwrap();
+        assert_eq!(pm.debug_stage(), "choose");
+        let rows = pm.debug_rows();
+        assert_eq!(rows.len(), 5, "five prizes, then NO THANKS");
+        assert_eq!(rows[0], ("SMOKE_BALL".to_string(), 800));
+        assert_eq!(rows[4], ("YELLOW_FLUTE".to_string(), 1600));
+        assert_eq!(pm.debug_cursor(), 0);
+        // The list walks and NO THANKS (row 5) is where the cursor can reach.
+        for _ in 0..6 {
+            press(&mut g2, GbButton::Down);
         }
+        assert_eq!(
+            g2.prize_menu.as_ref().unwrap().debug_cursor(),
+            5,
+            "six rows: five prizes + NO THANKS"
+        );
+        press(&mut g2, GbButton::Up);
+        assert_eq!(g2.prize_menu.as_ref().unwrap().debug_cursor(), 4);
+        // YELLOW_FLUTE 1,600 > 250: "Sorry, you'll need more COINS than that."
+        press(&mut g2, GbButton::A);
+        until_choice(&mut g2);
+        assert!(
+            g2.dialogue
+                .as_ref()
+                .unwrap()
+                .text()
+                .contains("you want the YELLOW FLUTE"),
+            "{}",
+            g2.dialogue.as_ref().unwrap().text()
+        );
+        press(&mut g2, GbButton::A); // YES
+        assert_eq!(g2.coins, 250, "the refusal takes nothing");
+        assert!(
+            g2.dialogue.as_ref().unwrap().text().contains("more COINS"),
+            "{}",
+            g2.dialogue.as_ref().unwrap().text()
+        );
+        advance_box(&mut g2, "Sorry, you'll need more COINS than that.");
+        assert!(g2.prize_menu.is_none(), "the coins box is put away");
+
+        // With coins to spend the same pick goes through.
+        g2.coins = 5000;
+        press(&mut g2, GbButton::A); // talk again
+        advance_box(&mut g2, "We exchange your COINS for prizes.");
+        press(&mut g2, GbButton::A); // SMOKE BALL
+        until_choice(&mut g2);
+        press(&mut g2, GbButton::A); // YES
+        assert_eq!(g2.coins, 5000 - 800);
+        assert_eq!(g2.bag.count("SMOKE_BALL"), 1);
+        assert_eq!(
+            g2.dialogue.as_ref().unwrap().text(),
+            "Obtained the SMOKE BALL!",
+            "giveitem's own line (Text_ObtainedTheX)"
+        );
+        close_box(&mut g2);
+        assert!(g2.prize_menu.is_none());
+
+        // The monster counter (clerk at (4,2)): ABRA costs 180 and arrives at
+        // level 9 (the FireRed `givemon VAR_TEMP_1, 9`).
+        let mut g3 = game_on("CeladonCity_GameCorner_PrizeRoom", 4, 3);
+        g3.bag.add("COIN_CASE", 1);
+        g3.coins = 300;
+        press(&mut g3, GbButton::Up);
+        press(&mut g3, GbButton::A);
+        advance_box(&mut g3, "We exchange your COINS for prizes.");
+        let pm = g3.prize_menu.as_ref().unwrap();
+        assert_eq!(pm.debug_rows()[0], ("ABRA".to_string(), 180));
+        assert_eq!(pm.debug_rows()[4], ("PORYGON".to_string(), 9999));
+        let party = g3.party.len();
+        press(&mut g3, GbButton::A);
+        until_choice(&mut g3);
+        assert!(
+            g3.dialogue.as_ref().unwrap().text().contains("you want the ABRA"),
+            "{}",
+            g3.dialogue.as_ref().unwrap().text()
+        );
+        press(&mut g3, GbButton::A); // YES
+        assert_eq!(
+            g3.prize_menu.as_ref().unwrap().debug_stage(),
+            "result",
+            "the counter hands the screen to its own line"
+        );
+        assert_eq!(g3.coins, 300 - 180);
+        assert_eq!(g3.party.len(), party + 1, "ABRA joins the party");
+        let abra = g3.party.last().unwrap();
+        assert_eq!((abra.species.as_str(), abra.level), ("ABRA", 9));
+        assert!(
+            g3.dialogue.as_ref().unwrap().text().contains("obtained"),
+            "{}",
+            g3.dialogue.as_ref().unwrap().text()
+        );
+
+        // The TM counter (clerk at (6,2)): TM13 at 4,000 coins is the
+        // deep-pocket pick — the confirm names the move it teaches.
+        let mut g4 = game_on("CeladonCity_GameCorner_PrizeRoom", 6, 3);
+        g4.bag.add("COIN_CASE", 1);
+        g4.coins = 4000;
+        press(&mut g4, GbButton::Up);
+        press(&mut g4, GbButton::A);
+        advance_box(&mut g4, "We exchange your COINS for prizes.");
+        assert_eq!(
+            g4.prize_menu.as_ref().unwrap().debug_rows()[0],
+            ("TM13".to_string(), 4000)
+        );
+        press(&mut g4, GbButton::A);
+        until_choice(&mut g4);
+        assert!(
+            g4.dialogue
+                .as_ref()
+                .unwrap()
+                .text()
+                .contains("a TM of ICE BEAM"),
+            "{}",
+            g4.dialogue.as_ref().unwrap().text()
+        );
+        press(&mut g4, GbButton::A);
+        assert_eq!(g4.coins, 0);
+        assert_eq!(g4.bag.count("TM13"), 1);
     }
 
     /// Badge gates: the Viridian Gym refuses without seven other badges,
@@ -21397,6 +21852,24 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // The Game Corner prize counter's list owns input while it is up
+        // (`multichoice`); the greeting, the confirm and the receipt ride the
+        // ordinary field dialogue below.
+        if self
+            .prize_menu
+            .as_ref()
+            .is_some_and(|p| p.stage == PrizeStage::Choose)
+        {
+            let mut pm = self.prize_menu.take().unwrap();
+            pm.choose_input(input, self);
+            // A pick hands the screen to the yes/no dialogue; NO THANKS (or B)
+            // ends the exchange right here (`…_EndPrizeExchange`).
+            if pm.stage != PrizeStage::Result || self.dialogue.is_some() {
+                self.prize_menu = Some(pm);
+            }
+            return;
+        }
+
         // Elevator floor-select takes input while open.
         if self.elevator_menu.is_some() {
             let mut em = self.elevator_menu.take().unwrap();
@@ -21800,6 +22273,10 @@ impl GameLoop for FireRedGame {
                 // frames per character (M267).
                 d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
             }
+            // The prize counter watches its own lines: the greeting hands over
+            // to the list ("Which prize would you like?"), and the last line
+            // ends the exchange (`hidecoinsbox 0, 0`).
+            self.prize_stage_transitions();
             return;
         }
 
@@ -23191,13 +23668,34 @@ impl GameLoop for FireRedGame {
                     self.shop = Some(ShopMenu::new(stock));
                     return;
                 }
-                // Game Corner prize room clerk: coins shop.
-                if (self.npcs[i].is_clerk || self.npcs[i].script.contains("PrizeClerk"))
-                    && self.map.name() == "CeladonCity_GameCorner_PrizeRoom"
-                {
-                    if let Some(prizes) = self.prizes.get(&self.map.name().to_string()) {
-                        self.shop = Some(ShopMenu::new_coin(prizes));
-                        return;
+                // Game Corner prize counters: each clerk runs his own list
+                // (`…_EventScript_PrizeClerkMons` / `…TMs` / `…Items`), and all
+                // three need the COIN CASE first.
+                if self.map.name() == "CeladonCity_GameCorner_PrizeRoom" {
+                    let kind = if self.npcs[i].script.contains("PrizeClerkMons") {
+                        Some(PrizeKind::Mons)
+                    } else if self.npcs[i].script.contains("PrizeClerkTMs") {
+                        Some(PrizeKind::Tms)
+                    } else if self.npcs[i].script.contains("PrizeClerkItems") {
+                        Some(PrizeKind::Items)
+                    } else {
+                        None
+                    };
+                    if let Some(kind) = kind {
+                        // `goto_if_unset FLAG_GOT_COIN_CASE, …_NeedCoinCase` —
+                        // the port has no flag: holding the CASE is the same
+                        // thing (nothing else consumes it).
+                        if self.bag.count("COIN_CASE") == 0 {
+                            self.dialogue = Some(Dialogue::new("A COIN CASE is required…"));
+                            return;
+                        }
+                        if let Some(prizes) = self.prizes.get(&self.map.name().to_string()) {
+                            self.prize_menu = Some(PrizeMenu::new(kind, prizes));
+                            self.dialogue = Some(Dialogue::new(
+                                "We exchange your COINS for prizes.",
+                            ));
+                            return;
+                        }
                     }
                 }
                 if let Some(text) = self.npcs[i].text.clone() {
@@ -23781,6 +24279,12 @@ impl GameLoop for FireRedGame {
                     crate::battle::draw_text(fb, sx + 4, sy, "!", Rgba::rgb(0xF8, 0xF8, 0xF8));
                 }
             }
+        }
+
+        // The Game Corner prize counter: the coins box and, while a pick is
+        // being made, its own list — under the field dialogue that names it.
+        if let Some(pm) = &self.prize_menu {
+            pm.draw(fb, self.coins);
         }
 
         // Dialogue box on top of everything.

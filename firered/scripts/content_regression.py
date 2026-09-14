@@ -692,6 +692,129 @@ def route14_twins(s):
             f"the twins re-challenged: {g.st()['mode']}")
 
 
+@case("game-corner-prize-counters")
+def game_corner_prizes(s):
+    """The Celadon Game Corner prize room's three counters (the PrizeRoom
+    script's `…_EventScript_PrizeClerkMons` / `…TMs` / `…Items`): every clerk
+    wants the COIN CASE, opens his own multichoice (five prizes + NO THANKS,
+    each row a `{CLEAR_TO}` label with its small-font price), one YES/NO
+    confirms, `checkcoins` refuses politely and the handover takes the coins."""
+    g = s.g
+
+    def dtext():
+        return " ".join(" ".join(g.st().get("dtext") or []).split())
+
+    def tap_until(pred, what, taps=12):
+        for _ in range(taps):
+            if pred():
+                return g.st()
+            g.tap("a")
+            g.step(6)
+        raise AssertionError(f"never reached: {what}")
+
+    def stage():
+        return (g.st().get("prize") or {}).get("stage")
+
+    g.cmd(cmd="set_name", who="player", value="RED")
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=4, y=3)
+    g.step(20)
+    g.wait("control_ready", 300)
+    # Without the COIN CASE the monsters clerk turns the player away
+    # (`goto_if_unset FLAG_GOT_COIN_CASE, …_NeedCoinCase`).
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    require(g.st().get("prize") is None,
+            f"a counter opened without the CASE: {g.st().get('prize')}")
+    require("COIN CASE" in dtext(), f"no COIN CASE line: {dtext()!r}")
+    g.interact()
+    g.cmd(cmd="give_item", item="COIN_CASE", qty=1)
+    g.cmd(cmd="set_coins", amount=6000)
+    g.step(4)
+    # The monsters counter: the greeting hands over to the list.
+    g.d.press("a")
+    g.step(8)
+    prize = g.st().get("prize")
+    require(prize is not None, "the monsters counter did not open")
+    require(prize["kind"] == "mons", f"kind: {prize['kind']}")
+    require(prize["stage"] == "greeting", f"stage: {prize['stage']}")
+    require("We exchange your COINS" in dtext(), f"greeting: {dtext()!r}")
+    tap_until(lambda: stage() == "choose", "the monsters list")
+    require("Which prize would you like?" in dtext(), f"list line: {dtext()!r}")
+    rows = [(r["key"], r["coins"]) for r in g.st()["prize"]["rows"]]
+    require(rows == [("ABRA", 180), ("CLEFAIRY", 500), ("DRATINI", 2800),
+                     ("SCYTHER", 5500), ("PORYGON", 9999)], f"rows: {rows}")
+    # Six rows: the five prizes and NO THANKS.
+    for _ in range(6):
+        g.d.press("down")
+        g.step(4)
+    require(g.st()["prize"]["cursor"] == 5,
+            f"cursor: {g.st()['prize']['cursor']}")
+    for _ in range(4):
+        g.d.press("up")
+        g.step(4)
+    require(g.st()["prize"]["cursor"] == 1, "the cursor did not walk back")
+    g.d.press("up")
+    g.step(4)
+    # A on ABRA asks "So, you want the ABRA?"; YES pays its 180 coins.
+    coins = g.st()["coins"]
+    party = len(g.st()["party"])
+    g.tap("a")
+    tap_until(lambda: stage() == "confirm", "the ABRA confirm row")
+    require("you want the ABRA" in dtext(), f"confirm: {dtext()!r}")
+    tap_until(lambda: stage() == "result", "the ABRA handover")
+    st = g.st()
+    require(st["coins"] == coins - 180, f"coins: {st['coins']}")
+    require(len(st["party"]) == party + 1, "ABRA did not join the party")
+    last = st["party"][-1]
+    require((last["sp"], last["lv"]) == ("ABRA", 9),
+            f"ABRA should arrive at level 9: {last}")
+    require("RED obtained the ABRA!" in dtext(), f"handover: {dtext()!r}")
+    g.interact()
+    require(g.st().get("prize") is None, "the coins box stayed up")
+    # The battle-item counter: SMOKE BALL 800 for the first row.
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=2, y=3)
+    g.step(20)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    tap_until(lambda: stage() == "choose", "the battle-item list")
+    require(g.st()["prize"]["kind"] == "items", f"kind: {g.st()['prize']['kind']}")
+    rows = [(r["key"], r["coins"]) for r in g.st()["prize"]["rows"]]
+    require(rows == [("SMOKE_BALL", 800), ("MIRACLE_SEED", 1000), ("CHARCOAL", 1000),
+                     ("MYSTIC_WATER", 1000), ("YELLOW_FLUTE", 1600)], f"rows: {rows}")
+    smoke = s.qty("SMOKE_BALL")
+    g.tap("a")
+    tap_until(lambda: stage() == "confirm", "the SMOKE BALL confirm row")
+    tap_until(lambda: stage() == "result", "the SMOKE BALL handover")
+    require(s.qty("SMOKE_BALL") == smoke + 1, "SMOKE BALL not handed over")
+    g.interact()
+    # The TM counter: the confirm names the move ("a TM of ICE BEAM") and a
+    # B-answered confirm leaves the coins alone.
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=6, y=3)
+    g.step(20)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    tap_until(lambda: stage() == "choose", "the TM list")
+    st = g.st()
+    require(st["prize"]["kind"] == "tms", f"kind: {st['prize']['kind']}")
+    require(st["prize"]["rows"][0]["key"] == "TM13", f"rows: {st['prize']['rows']}")
+    g.tap("a")
+    tap_until(lambda: stage() == "confirm", "the TM confirm row")
+    require("a TM of ICE BEAM is what you want?" in dtext(),
+            f"TM confirm: {dtext()!r}")
+    coins = g.st()["coins"]
+    g.step(200)  # let the row finish typing onto its YES/NO
+    g.tap("b")  # B on the row reads as NO
+    g.step(8)
+    st = g.st()
+    require(st.get("prize") is None, "the exchange outlived the NO")
+    require(st["coins"] == coins, f"a NO spent coins: {st['coins']}")
+    require(s.qty("TM13") == 0, "a NO handed the TM over")
+    s.observe("prize counters")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")
