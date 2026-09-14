@@ -9096,6 +9096,10 @@ pub enum MenuAction {
     /// forget, `None` the player backing out of the summary (back to the
     /// party step).
     DeleteMovePick(Option<usize>),
+    /// The move chooser was backed out of: the flow that opened it decides
+    /// where the player lands (the bag for an Ether, the party page for the
+    /// MOVE MANIAC).
+    MoveChoiceCancelled,
 }
 
 /// Which script's `ChoosePartyMon` step the field party page is serving
@@ -9107,6 +9111,8 @@ pub(crate) enum PartyPick {
     MoveDeleter,
     /// Lavender's NAME RATER (LavenderTown_House2_EventScript_NameRater).
     NameRater,
+    /// Two Island's MOVE MANIAC (TwoIsland_House_EventScript_MoveManiac).
+    MoveManiac,
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9179,6 +9185,11 @@ pub struct StartMenu {
     /// the TM/HM forget flow and a level-up learn with four moves full both
     /// put the incoming move in the picked-move page's CANCEL row.
     pub(crate) move_select: Option<MoveSelect>,
+    /// The move chooser's own rows when it is not showing a mon's moves:
+    /// the MOVE MANIAC's relearnable list (`GetMoveRelearnerMoves`), and the
+    /// member those rows belong to.
+    pub(crate) move_choice_list: Vec<String>,
+    pub(crate) move_choice_mon: Option<usize>,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9354,6 +9365,8 @@ impl StartMenu {
             summary_swap: None,
             summary_blink: 0,
             move_select: None,
+            move_choice_list: Vec::new(),
+            move_choice_mon: None,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9767,26 +9780,39 @@ impl StartMenu {
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
-                    self.move_ctx = None;
-                    self.state = MenuState::Bag;
-                    self.message = String::new();
+                    // The flow that opened the chooser decides where backing
+                    // out lands (the bag for an Ether, the party page for
+                    // the MOVE MANIAC).
+                    self.request = Some(MenuAction::MoveChoiceCancelled);
                     return true;
                 }
                 // The chooser walks the FOUR move slots (finish_move_choice
-                // guards empty picks); party_len is the party size, not the
+                // guards empty picks) — or its own list (the MOVE MANIAC's
+                // relearnable moves); party_len is the party size, not the
                 // moveset length.
                 let _ = party_len;
+                let rows = if self.move_choice_list.is_empty() {
+                    4
+                } else {
+                    self.move_choice_list.len()
+                };
                 if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
                     self.sub_cursor -= 1;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.sub_cursor + 1 < 4 {
+                if input.is_just_pressed(GbButton::Down) && self.sub_cursor + 1 < rows {
                     self.sub_cursor += 1;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     // Keep move_ctx alive: the game side reads it to route
-                    // the confirmed slot (it clears the ctx after use).
-                    if let Some((_, mon)) = self.move_ctx.as_ref() {
-                        self.request = Some(MenuAction::MoveChosen(*mon, self.sub_cursor));
+                    // the confirmed slot (it clears the ctx after use). The
+                    // MOVE MANIAC's own list carries its member separately.
+                    let target = self
+                        .move_ctx
+                        .as_ref()
+                        .map(|(_, mon)| *mon)
+                        .or(self.move_choice_mon);
+                    if let Some(mon) = target {
+                        self.request = Some(MenuAction::MoveChosen(mon, self.sub_cursor));
                     }
                 }
             }
@@ -10635,22 +10661,41 @@ impl StartMenu {
             MenuState::MoveChoice => {
                 // Move chooser list (Ether/PP-Up slot pick or the TM/HM
                 // forget flow): the four slots of the targeted member with
-                // their PP.
-                let (x, y, w, h) = (SCREEN_W - 130, 16, 124, 66);
+                // their PP — or, for the MOVE MANIAC, its own relearnable
+                // list (`GetMoveRelearnerMoves`).
+                let rows = if self.move_choice_list.is_empty() {
+                    4
+                } else {
+                    self.move_choice_list.len()
+                };
+                let (x, y, w, h) = (SCREEN_W - 130, 16, 124, 18 + rows as i32 * 12);
                 draw_panel(fb, x, y, w, h, panel, border);
-                let title = match &self.move_ctx {
-                    Some((item, _)) => format!("Use {} on...", item),
-                    None => "Choose a move".to_string(),
+                let title = if !self.move_choice_list.is_empty() {
+                    // The MOVE MANIAC's list prints the script's own line
+                    // ("Teach which move to {mon}?").
+                    self.message.clone()
+                } else {
+                    match &self.move_ctx {
+                        Some((item, _)) => format!("Use {} on...", item),
+                        None => "Choose a move".to_string(),
+                    }
                 };
                 draw_text(fb, x + 6, y + 5, &title, ink);
                 let moves: &[(String, u8)] = match &self.move_ctx {
                     Some((_, mon)) => party.get(*mon).map(|m| &m.moves[..]).unwrap_or(&[]),
                     None => &[],
                 };
-                for i in 0..4usize {
+                for i in 0..rows {
                     let cy = y + 18 + i as i32 * 12;
                     if self.sub_cursor == i {
                         draw_cursor(fb, x + 5, cy);
+                    }
+                    if !self.move_choice_list.is_empty() {
+                        match self.move_choice_list.get(i) {
+                            Some(name) => draw_text(fb, x + 16, cy, name, ink),
+                            None => {}
+                        }
+                        continue;
                     }
                     match moves.get(i) {
                         Some((name, pp)) => {
