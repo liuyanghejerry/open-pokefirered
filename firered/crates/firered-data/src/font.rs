@@ -29,6 +29,10 @@ pub const LV_GLYPH: u16 = 0x105;
 /// moves page prints before each slot's PP count (`gText_PokeSum_PP`).
 pub const PP_GLYPH: u16 = 0x106;
 
+/// The charmap's `{NO}` escape (`F9 08`): the "No." ligature the berry pouch's
+/// rows print before the berry's number (`gText_NumberClear01`, small font).
+pub const NO_GLYPH: u16 = 0x108;
+
 impl LatinFont {
     /// Advance width of `code` in pixels (from the game's own width table).
     pub fn width(code: u16) -> usize {

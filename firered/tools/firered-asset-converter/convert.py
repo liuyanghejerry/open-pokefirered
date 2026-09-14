@@ -2244,6 +2244,70 @@ def extract_red_arrow(ref: Path, out_root: Path) -> None:
     print(f"red_arrow: {len(frame)} bytes")
 
 
+def extract_berry_pouch(ref: Path, out_root: Path) -> None:
+    """The BERRY POUCH screen (src/berry_pouch.c) -> assets/berry_pouch/.
+
+      bg.bin      its 240x160 background: `background.png`'s tiles (64x56)
+                  composed through `background.bin`'s 32x32 tilemap with
+                  `background_female.pal` (the checkout has no male `.pal`;
+                  the bag screen takes the same fallback)
+      pouch.bin   the pouch sprite itself (`berry_pouch.png`, 64x64)
+
+    Both as RGBA, index 0 transparent for the sprite.
+    """
+    import re as _re
+
+    def jasc(path):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                out.append(tuple(int(x) for x in parts))
+        return out
+
+    dest = out_root / "berry_pouch"
+    dest.mkdir(parents=True, exist_ok=True)
+    pal = jasc(ref / "graphics" / "berry_pouch" / "background_female.pal")
+    img = Image.open(ref / "graphics" / "berry_pouch" / "background.png")
+    if img.mode != "P":
+        raise ValueError("berry_pouch/background.png: expected indexed PNG")
+    px = img.load()
+    tiles_w = img.width // TILE
+    tilemap = (ref / "graphics" / "berry_pouch" / "background.bin").read_bytes()
+    out = bytearray(240 * 160 * 4)
+    for ty in range(20):
+        for tx in range(30):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+            src_ty, src_tx = idx // tiles_w, idx % tiles_w
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = px[src_tx * TILE + gx, src_ty * TILE + gy] & 15
+                    o = ((ty * TILE + y) * 240 + tx * TILE + x) * 4
+                    r, g, b = pal[pi]
+                    out[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "bg.bin").write_bytes(bytes(out))
+
+    sprite = Image.open(ref / "graphics" / "berry_pouch" / "berry_pouch.png")
+    if sprite.mode != "P":
+        raise ValueError("berry_pouch.png: expected indexed PNG")
+    spx = sprite.load()
+    spal = sprite.getpalette() or []
+    buf = bytearray(64 * 64 * 4)
+    for y in range(64):
+        for x in range(64):
+            pi = spx[x, y] & 15
+            if pi == 0:
+                continue
+            r, g, b = spal[pi * 3 : pi * 3 + 3]
+            o = (y * 64 + x) * 4
+            buf[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "pouch.bin").write_bytes(bytes(buf))
+    print(f"berry_pouch: bg {len(out)} bytes, pouch {len(buf)} bytes")
+
+
 def extract_menu_info(ref: Path, out_root: Path) -> None:
     """The list menus' info chips -> assets/menu_info/.
 
@@ -3259,6 +3323,7 @@ def main() -> None:
     extract_scroll_arrows(args.ref, args.out)
     extract_bag_swap(args.ref, args.out)
     extract_red_arrow(args.ref, args.out)
+    extract_berry_pouch(args.ref, args.out)
     extract_bag_screen(args.ref, args.out)
     extract_tileset_anims(args.ref, args.out)
     extract_trainers(args.ref, args.out)

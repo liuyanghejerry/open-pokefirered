@@ -8237,6 +8237,30 @@ pub(crate) fn draw_glyph_small(
     }
 }
 
+/// One 16x16 scroll arrow at `(x, y)` — the pair the list menus show at their
+/// edge. `anim` is the ROM's anim index (2 up / 3 down); `sign` is the
+/// `frequency` its sine rides (±8 units a frame) and the sprite's `y2` is
+/// `(sin * 2) / 256` (`SpriteCallback_ScrollIndicatorArrow`), i.e. a ±2 px bob.
+pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usize, frame: u32, sign: i32) {
+    let sine = frame.wrapping_mul(8) as u8;
+    let sine = if sign < 0 { sine.wrapping_neg() } else { sine };
+    let bob = crate::battle::sin_scaled(sine, 2) as i32;
+    let art = firered_data::battle_bg::scroll_arrow(anim);
+    for gy in 0..16usize {
+        for gx in 0..16usize {
+            let o = (gy * 16 + gx) * 4;
+            let (r, g, b, a) = (art[o], art[o + 1], art[o + 2], art[o + 3]);
+            if a == 0 {
+                continue;
+            }
+            let (px, py) = (x + gx as i32, y + gy as i32 + bob);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, Rgba::new(r, g, b, a));
+            }
+        }
+    }
+}
+
 /// A YES/NO box (`CreateYesNoMenu` + `Menu_InitCursor`): the frame, the rows at
 /// the window's (12,2) on 14-px steps and the ▶ six pixels below the row's top.
 /// The callers place it on the ROM's own window — (168,72) for the field's
@@ -9126,7 +9150,7 @@ pub enum MenuState {
     MoveChoice,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 #[allow(unused)] // SAVE/LOAD are wired through the start menu; warning only in non-test builds
 pub enum MenuAction {
     Save,
@@ -9173,7 +9197,7 @@ pub enum MenuAction {
 /// Which script's `ChoosePartyMon` step the field party page is serving
 /// (`ChooseMonForMoveDeleter` / `ChooseMonForNameRater`): the page is the
 /// ROM's own `ChoosePartyMon`, one routine for every caller.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PartyPick {
     /// Fuchsia's MOVE DELETER (FuchsiaCity_House3_EventScript_MoveDeleter).
     MoveDeleter,
@@ -9181,6 +9205,10 @@ pub(crate) enum PartyPick {
     NameRater,
     /// Two Island's MOVE MANIAC (TwoIsland_House_EventScript_MoveManiac).
     MoveManiac,
+    /// The BERRY POUCH's USE (`Task_BerryPouch_Use` → the party menu): the
+    /// chosen member eats the named berry, and the pouch's own row rides along
+    /// so the screen can come back to it (`CB2_ReturnToBerryPouchMenu`).
+    BerryUse(String, usize),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
@@ -9688,8 +9716,10 @@ impl StartMenu {
             }
             MenuState::Party => {
                 // A script's "which POKéMON?" step (`ChoosePartyMon`): A
-                // hands the cursor's mon to the script, B backs out.
-                if let Some(kind) = self.party_pick {
+                // hands the cursor's mon to the script, B backs out. The
+                // purpose stays put until the answer does (`PartyPick` is no
+                // longer Copy, so it is cloned rather than taken).
+                if let Some(kind) = self.party_pick.clone() {
                     if input.is_just_pressed(GbButton::B)
                         || input.is_just_pressed(GbButton::Start)
                     {

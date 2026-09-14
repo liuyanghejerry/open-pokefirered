@@ -8,6 +8,7 @@
 
 pub mod battle;
 pub mod battle_bg;
+pub mod berry_pouch;
 pub mod battle_balls;
 pub mod battle_gen;
 pub mod credits;
@@ -60,7 +61,7 @@ pub use encounters::{EncounterRng, EncounterTables, LandMons, WildMon};
 pub use events::{
     resolve_connection, ConnectDir, Connection, MapEvents, ObjectEvent, WarpEvent,
 };
-pub use font::{GameText, LatinFont, SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+pub use font::{GameText, LatinFont, SmallFont, LV_GLYPH, NO_GLYPH, PP_GLYPH, SMALL_GLYPH_H, SMALL_GLYPH_W};
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
 pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;

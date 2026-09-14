@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M500：学招的收尾（1-2-3-Poof）与 CANCEL 循环）**：
-435 个里程碑小节、500 轮迭代；本机测试 762 全绿（app 588 + data 174），
+**当前状态（M501：浆果袋（BERRY POUCH）整屏）**：
+436 个里程碑小节、501 轮迭代；本机测试 767 全绿（app 591 + data 176），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9311,3 +9311,46 @@ M499 记的缺口里还有两条，同轮补齐：
       `ours-maniac-9-poof`）与 notes 的"补记（M500）"。
 - [ ] 未做：{PAUSE}/{PLAY_SE} 的节拍；音效整类缺失；学招界面没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或音效。
+
+## 里程碑（第五百零一轮：浆果袋（BERRY POUCH）整屏）
+
+长期记档里的"浆果袋"缺口。KEY ITEMS 里用 BERRY_POUCH：`FieldUseFunc_BerryPouch`
+（`src/item_use.c`）→ `InitBerryPouchFromBag` → `InitBerryPouch(BERRYPOUCH_FROMFIELD,
+CB2_BagMenuFromStartMenu, 0)` —— 退出回调是**背包**，因此袋子收起来时回到背包页。
+
+1. **几何**（`sWindowTemplates_Main` + `SetUpListMenuTemplate`）：列表窗 (11,1) 18x14 =
+   (88,8) 144x112，行 `item_X 9`/`cursor_X 1`/`upText_Y 2`/`itemVerticalPadding 2`（行距 16），
+   `maxShowed = min(numItems + 1, 7)`，末行 CLOSE；说明窗 (5,16) 25x4 = (40,128) 200x32，
+   文字在 (0,2)、字距 2；标题窗 (1,1) 9x2 = (8,8) 72x16（BG2，优先级 0，在最前）；
+   精灵 `berry_pouch.png` 64x64 建在 (40,76)，走 OAM 层；箭头
+   `AddScrollIndicatorArrowPairParameterized(2, 160, 8, 120, numItems - maxShowed + 1, …)`
+   → 图案 (152,0)/(152,112)，装得下就两支都藏；
+2. **文案**：行 = `{FONT_SMALL}{NO}{CLEAR 0x01}<NN>{FONT_NORMAL} <名字>`（`{NO}` 是 charmap 的
+   `F9 08` 连字，新增 `font::NO_GLYPH = 0x108`），`<NN>` = `itemId - FIRST_BERRY_INDEX + 1`
+   两位前导零；数量是 `×` + 右对齐 3 位（小字，窗口 x 110 = 屏幕 198）；
+   CLOSE 行 = `gText_TheBerryPouchWillBePutAway`；
+3. **窗口底色与层次**：三个窗口 `paletteNum 15` 且都被 `FillWindowPixelBuffer(…, PIXEL_FILL(0))`
+   填成 `gStandardMenuPalette` 的 entry 0（白），所以 BG1 画稿里那三个"框+底"盒子只留下
+   露在窗矩形之外的边框；BG 优先级（BG2 0 / BG0 1 / BG1 2）决定标题窗在最前、画稿在最后；
+4. **排序**：`SortAndCountBerries` 先 `SortAndCompactBagPocket`（按 itemId 排序）——
+   新增 `ItemDb::sort_pocket`，开袋子时对 BERRY_POUCH 口袋排一次，背包顺序随之改变；
+5. **资产**：`convert.py` 新增 `extract_berry_pouch`（`background.{png,bin}` + 女性调色板 →
+   `assets/berry_pouch/bg.bin`，`berry_pouch.png` → `pouch.bin`）；
+6. **用果子这条链**：袋子 → 队伍页（`PARTY_MSG_USE_ON_WHICH_MON`）→ 选人 →
+   `ItemUseCB_Medicine` 用掉 → **回到袋子**（`CB2_ReturnToBerryPouchMenu` =
+   `InitBerryPouch(BERRYPOUCH_NA, NULL, 0xFF)`：行号保留、`SanitizeListMenuSelectionParams`
+   收边），效果那句留在袋子自己的 notice 上等一次按键；队伍页按 B 取消也回袋子；
+7. **顺带修**：M501 早期把 `PartyPick` 从 `Copy` 改掉时写成了 `self.party_pick.take()`，
+   于是开队伍页的下一帧（没有输入的那一帧）就把"用途"吃掉了，页面落回地上的队伍页模式
+   （A 弹出 SUMMARY/ITEM/CANCEL）。改回 `.clone()`，用途留到玩家真的按 A/B。
+
+- [x] **767 测试全绿**（app 591 + data 176；`--features debug-server` 下 app 592；新增
+      `berry_pouch` 的两条、`berry_pouch_screen_lists_uses_and_closes`（开屏 → 排序 → 队伍页 →
+      吃果子 → 回袋子 → B 取消回袋子 → CLOSE 回背包）与 `sort_pocket_puts_a_pocket_in_item_order`）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m501/`（notes + report + 六张截图：KEY ITEMS / 列表 / 滚动 /
+      CLOSE 行 / 队伍页 / 用后回袋子；8 种浆果乱序塞入仍按编号列出）。
+- [ ] 未做：袋子的 TOSS / GIVE 与 A 菜单（背包也没有 TOSS）；精灵的摇摆 affine；
+      用果子之后的文案仍是本端口自己的句子（原作 `GetMedicineItemEffectMessage`）；
+      袋子没有 ROM 侧 oracle 帧（要真玩到才有）；音效整类缺失。
+- [] 下一刀：给商店/PC/兑奖台/学招界面/浆果袋补 ROM 侧参考帧，或音效（整类没有）。

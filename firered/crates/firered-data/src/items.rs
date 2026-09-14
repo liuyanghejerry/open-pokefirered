@@ -154,6 +154,16 @@ impl ItemDb {
         self.items.iter()
     }
 
+    /// The item's own index in the ROM's item table (`ITEM_*`'s value, since
+    /// the extracted list is in table order) — e.g. the berry pouch's
+    /// "No.{itemId - FIRST_BERRY_INDEX + 1}" row labels.
+    pub fn index_of(&self, name: &str) -> Option<usize> {
+        let want = self.lookup_icon_name(name)?;
+        self.items
+            .iter()
+            .position(|d| d.name == name || d.name == want)
+    }
+
     /// True when the item lands in the POKE_BALLS pocket — the pocket, not
     /// `battle_usage`, is what separates balls from other battle items
     /// (POKE_DOLL / GUARD_SPEC share battle_usage 2 without being balls).
@@ -240,6 +250,29 @@ impl Bag {
             *c = c.saturating_add(n);
         } else {
             self.slots.push((name.to_string(), n));
+        }
+    }
+
+    /// `SortAndCompactBagPocket` (src/item.c): a pocket comes out in item
+    /// order — the berry pouch's list is built from a pocket that
+    /// `SortAndCountBerries` has just sorted this way, and the bag keeps that
+    /// order afterwards. (The ROM's sort also sinks spent slots to the end;
+    /// this bag drops them on the way out, so only the order is left to do.)
+    pub fn sort_pocket(&mut self, items: &ItemDb, pocket: &str) {
+        let positions: Vec<usize> = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, (n, _))| {
+                items.get(n).and_then(|d| d.pocket.clone()).as_deref() == Some(pocket)
+            })
+            .map(|(i, _)| i)
+            .collect();
+        let mut order = positions.clone();
+        order.sort_by_key(|i| items.index_of(&self.slots[*i].0).unwrap_or(usize::MAX));
+        let sorted: Vec<(String, u8)> = order.iter().map(|i| self.slots[*i].clone()).collect();
+        for (slot, value) in positions.into_iter().zip(sorted) {
+            self.slots[slot] = value;
         }
     }
 
@@ -420,6 +453,44 @@ mod tests {
         }
         assert_eq!(b.count("POKE_BALL"), 0);
         assert!(!b.take("POKE_BALL"));
+    }
+
+    /// The berry pouch's own list is built from a pocket
+    /// `SortAndCompactBagPocket` has just put in item order — so berries
+    /// picked up in any order list by berry number, and everything outside
+    /// the pocket keeps the slot it had.
+    #[test]
+    fn sort_pocket_puts_a_pocket_in_item_order() {
+        let db = ItemDb::load();
+        let mut b = Bag::starter();
+        b.add("PERSIM_BERRY", 1);
+        b.add("ORAN_BERRY", 2);
+        b.add("CHERI_BERRY", 3);
+        b.add("SUPER_POTION", 5);
+        let before: Vec<String> = b.slots.iter().map(|(n, _)| n.clone()).collect();
+        b.sort_pocket(&db, "BERRY_POUCH");
+        let berries: Vec<&str> = b
+            .slots
+            .iter()
+            .filter(|(n, _)| db.get(n).and_then(|d| d.pocket.clone()).as_deref() == Some("BERRY_POUCH"))
+            .map(|(n, _)| n.as_str())
+            .collect();
+        assert_eq!(berries, ["CHERI_BERRY", "ORAN_BERRY", "PERSIM_BERRY"]);
+        // The other pockets' slots did not move (nor did the berry quantities).
+        assert_eq!(b.count("SUPER_POTION"), 5);
+        assert_eq!(b.count("ORAN_BERRY"), 2);
+        let others: Vec<&str> = b
+            .slots
+            .iter()
+            .filter(|(n, _)| !n.ends_with("_BERRY"))
+            .map(|(n, _)| n.as_str())
+            .collect();
+        let others_before: Vec<&str> = before
+            .iter()
+            .filter(|n| !n.ends_with("_BERRY"))
+            .map(String::as_str)
+            .collect();
+        assert_eq!(others, others_before);
     }
 
     #[test]
