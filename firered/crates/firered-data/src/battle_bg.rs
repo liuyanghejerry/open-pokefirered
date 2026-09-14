@@ -616,6 +616,20 @@ pub fn terrain_for(ctx: &TerrainContext) -> BattleTerrain {
 
 #[cfg(test)]
 mod tests {
+    /// M425: the move-animation effect backgrounds compose to 240x112 RGBA
+    /// (the rows the message box does not cover) and every table id resolves.
+    #[test]
+    fn move_anim_backgrounds_compose() {
+        let dark = move_anim_bg(1).expect("BG_DARK");
+        assert_eq!((dark.width, dark.height), (240, 112));
+        assert_eq!(dark.pixels.len(), 240 * 112 * 4);
+        let opaque = dark.pixels.chunks(4).filter(|p| p[3] != 0).count();
+        assert!(opaque > 5000, "the dark background is mostly opaque ({opaque})");
+        let psychic = move_anim_bg(3).expect("BG_PSYCHIC");
+        assert_ne!(psychic.pixels, dark.pixels, "different art per id");
+        assert!(move_anim_bg(200).is_none(), "out-of-range ids resolve to nothing");
+    }
+
     use super::*;
 
     fn ctx<'a>(map_type: &'a str, behavior: u16, scene: &'a str) -> TerrainContext<'a> {
@@ -880,4 +894,40 @@ mod tests {
         }
         assert!(checked > 100, "expected the full portrait table, got {checked}");
     }
+}
+
+// ── move-animation effect backgrounds (gBattleAnimBackgroundTable) ──
+
+const MOVE_ANIM_BGS_BIN: &[u8] = include_bytes!("../../../assets/move_anim_bgs.bin");
+const MOVE_ANIM_BGS_JSON: &str = include_str!("../../../assets/move_anim_bgs.json");
+
+#[derive(serde::Deserialize)]
+struct MoveAnimBgEntry {
+    id: u8,
+    offset: usize,
+    len: usize,
+}
+
+/// One effect background: 240x112 RGBA — BG2 shown through the field's own
+/// scroll, i.e. the rows the message box does not cover (the sources are
+/// `graphics/battle_anims/backgrounds/*`, composed by
+/// `extract_move_anim_bgs`).
+pub struct MoveAnimBg {
+    pub pixels: &'static [u8],
+    pub width: usize,
+    pub height: usize,
+}
+
+/// The background `gBattleAnimBackgroundTable[id]` (LoadMoveBg, src/battle_anim.c:1102).
+pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
+    static ENTRIES: std::sync::OnceLock<Vec<MoveAnimBgEntry>> = std::sync::OnceLock::new();
+    let entries = ENTRIES.get_or_init(|| {
+        serde_json::from_str(MOVE_ANIM_BGS_JSON).expect("move_anim_bgs parse")
+    });
+    let e = entries.iter().find(|e| e.id == id)?;
+    Some(MoveAnimBg {
+        pixels: &MOVE_ANIM_BGS_BIN[e.offset..e.offset + e.len],
+        width: 240,
+        height: 112,
+    })
 }

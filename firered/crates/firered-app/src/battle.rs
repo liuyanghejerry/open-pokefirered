@@ -6994,21 +6994,52 @@ impl Battle {
         let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
 
         // Battle background (BG3): the terrain screen composed from the ROM's
-        // battle_terrain art. The flat blue stays as a fallback.
+        // battle_terrain art. The flat blue stays as a fallback. A move
+        // animation's `changebg`/`fadetobg` swaps BG2 to one of the effect
+        // backgrounds for the duration (LoadMoveBg), and Task_FadeToBg dips
+        // the field to black around the swap.
         fb.clear(bg);
+        let (anim_bg, bg_fade) = self
+            .move_anim
+            .as_ref()
+            .map(|ma| ma.bg_state())
+            .unwrap_or((None, 0));
+        let effect_bg = anim_bg
+            .filter(|id| *id != 0)
+            .and_then(firered_data::battle_bg::move_anim_bg);
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
-        if let Some(img) = terrain.image() {
-            for y in 0..img.height.min(SCREEN_H as usize) {
-                for x in 0..img.width.min(SCREEN_W as usize) {
-                    let i = (y * img.width + x) * 4;
-                    if img.pixels[i + 3] == 0 {
+        let blit_bg = |fb: &mut FrameBuffer,
+                       pixels: &[u8],
+                       width: usize,
+                       height: usize| {
+            for y in 0..height.min(SCREEN_H as usize) {
+                for x in 0..width.min(SCREEN_W as usize) {
+                    let i = (y * width + x) * 4;
+                    if pixels[i + 3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
                         x as u32,
                         y as u32,
-                        Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255),
+                        Rgba::new(pixels[i], pixels[i + 1], pixels[i + 2], 255),
                     );
+                }
+            }
+        };
+        if let Some(bgimg) = effect_bg.as_ref() {
+            blit_bg(fb, bgimg.pixels, bgimg.width, bgimg.height);
+        } else if let Some(img) = terrain.image() {
+            blit_bg(fb, img.pixels, img.width, img.height);
+        }
+        // Task_FadeToBg's hardware dip: the field darkens to black, the swap
+        // happens underneath it, and the light comes back (16 levels).
+        if bg_fade > 0 {
+            for y in 0..112u32 {
+                for x in 0..SCREEN_W as u32 {
+                    if let Some(c) = fb.get_pixel(x, y) {
+                        let f = |v: u8| (v as u32 * (16 - bg_fade) / 16) as u8;
+                        fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
+                    }
                 }
             }
         }

@@ -1493,6 +1493,102 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
     (out_root / "trainers.json").write_text(json.dumps(roster, indent=1) + "\n")
 
 
+def extract_move_anim_bgs(ref: Path, out_root: Path) -> None:
+    """The battle-animation effect backgrounds (gBattleAnimBackgroundTable,
+    src/data/battle_anim.h) -> assets/move_anim_bgs.{bin,json}.
+
+    Each row is {image, palette, tilemap}; LoadMoveBg (src/battle_anim.c:1102)
+    decompresses the tilemap into BG2's screen block, the image into its char
+    block and the palette into its bank. The sources are the same
+    `graphics/battle_anims/backgrounds/*` the build compiles (the INCBIN lines
+    in src/graphics.c name them), so this composes them directly: the tiles
+    PNG (`*.png`), the 32x32 screen entries (`*.bin`) and the palette
+    (`*.pal` when the checkout has one, otherwise the PNG's own).
+
+    The battle shows BG2 through the same scroll as the field, which is the
+    screen's own top-left 240x112 — the rows the message box does not cover.
+    """
+    import re as _re
+
+    gfx_src = (ref / "src" / "graphics.c").read_text()
+    files = {}
+    for symbol, path in _re.findall(
+        r'const u32 (\w+)\[\] = INCBIN_U32\("graphics/([^"]+)"\);', gfx_src
+    ):
+        files[symbol] = path
+
+    table_src = (ref / "src" / "data" / "battle_anim.h").read_text()
+    seg = table_src.split("gBattleAnimBackgroundTable[] =")[1].split("};")[0]
+    rows = {}
+    for m in _re.finditer(
+        r"\[(BG_\w+)\]\s*=\s*\{\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}", seg
+    ):
+        rows[m.group(1)] = (m.group(2), m.group(3), m.group(4))
+    # The script's argument is the enum value (include/constants/battle_anim.h
+    # spells them as plain #defines).
+    const_src = (ref / "include" / "constants" / "battle_anim.h").read_text()
+    values = {
+        name: int(value)
+        for name, value in _re.findall(r"#define (BG_\w+)\s+(\d+)", const_src)
+    }
+    by_value = {values[name]: name for name in rows if name in values}
+    order = [by_value[i] for i in sorted(by_value)]
+
+    def compose(name: str, entry: tuple) -> bytes:
+        image, palette, tilemap = entry
+        img_path = files.get(image, "")
+        bin_path = files.get(tilemap, "")
+        pal_path = files.get(palette, "")
+        png = ref / "graphics" / img_path.replace(".4bpp.lz", ".png")
+        binf = ref / "graphics" / bin_path.replace(".bin.lz", ".bin")
+        pal_src = ref / "graphics" / pal_path.replace(".gbapal.lz", ".pal")
+        tiles_img = Image.open(png)
+        if tiles_img.mode != "P":
+            raise ValueError(f"{png}: expected indexed PNG")
+        tiles = png_tiles(png, (tiles_img.width // TILE) * (tiles_img.height // TILE))
+        if pal_src.exists():
+            values = []
+            for line in pal_src.read_text().split("\n"):
+                parts = line.split()
+                if len(parts) == 3 and all(x.isdigit() for x in parts):
+                    values.append(tuple(int(x) for x in parts))
+            pal = values[:16]
+        else:
+            raw = tiles_img.getpalette()[: 16 * 3]
+            pal = [(raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]) for i in range(16)]
+        tilemap = binf.read_bytes()
+        out = bytearray(BATTLE_SCREEN_W * 112 * 4)
+        for ty in range(112 // TILE):
+            for tx in range(BATTLE_SCREEN_W // TILE):
+                off = (ty * 32 + tx) * 2
+                e = int.from_bytes(tilemap[off : off + 2], "little")
+                idx, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, (e >> 12) & 0xF
+                if idx * 64 >= len(tiles):
+                    continue
+                for y in range(TILE):
+                    for x in range(TILE):
+                        gx = TILE - 1 - x if hf else x
+                        gy = TILE - 1 - y if vf else y
+                        pi = tiles[idx * 64 + gy * TILE + gx] & 15
+                        if pi == 0:
+                            continue
+                        o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                        r, g, b = pal[pi]
+                        out[o : o + 4] = bytes((r, g, b, 255))
+        return bytes(out)
+
+    blob = bytearray()
+    index = []
+    for i, bg in enumerate(order):
+        entry = rows[bg]
+        data = compose(bg, entry)
+        index.append({"id": i, "name": bg, "offset": len(blob), "len": len(data)})
+        blob += data
+    (out_root / "move_anim_bgs.bin").write_bytes(bytes(blob))
+    (out_root / "move_anim_bgs.json").write_text(json.dumps(index, indent=1) + "\n")
+    print(f"move_anim_bgs: {len(index)} backgrounds, {len(blob)} bytes")
+
+
 def extract_bag_screen(ref: Path, out_root: Path) -> None:
     """The bag screen's background (graphics/item_menu): BG1's tilemap
     (`bg.bin`) + tiles (`bg.png`) + the palette, composed into a 240x160 RGBA

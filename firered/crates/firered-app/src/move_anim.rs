@@ -476,6 +476,10 @@ pub struct MoveAnim<'a> {
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
     hidden: [bool; 2],
+    /// The effect background `changebg`/`fadetobg` switched to (an index into
+    /// gBattleAnimBackgroundTable); None while the field's own background is
+    /// up (also after `restorebg`).
+    bg: Option<u8>,
     pub sprites: Vec<AnimSprite>,
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
@@ -512,6 +516,7 @@ impl<'a> MoveAnim<'a> {
             fx_log: Vec::new(),
             blend_eva: None,
             hidden: [false, false],
+            bg: None,
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
@@ -532,6 +537,25 @@ impl<'a> MoveAnim<'a> {
     /// The live BLDALPHA EVA coefficient while a `setalpha` blend is in force.
     pub fn alpha_blend(&self) -> Option<u8> {
         self.blend_eva
+    }
+
+    /// The effect background currently up (gBattleAnimBackgroundTable index),
+    /// and the hardware fade's 0..16 progress — the field darkens to black by
+    /// `out_done`, the new background takes over, and light returns by
+    /// `in_done` (Task_FadeToBg).
+    pub fn bg_state(&self) -> (Option<u8>, u32) {
+        let level = match &self.bg_fade {
+            None => 0,
+            Some(f) if self.frame < f.out_done => {
+                (self.frame.saturating_sub(f.out_done.saturating_sub(18))) * 16 / 18
+            }
+            Some(f) => {
+                let back = self.frame.saturating_sub(f.out_done);
+                let total = f.in_done.saturating_sub(f.out_done).max(1);
+                16 - (back * 16 / total).min(16)
+            }
+        };
+        (self.bg, level.min(16))
     }
 
     /// `invisible`/`visible` state per battler: (enemy, player).
@@ -929,8 +953,10 @@ impl<'a> MoveAnim<'a> {
             "fadetobg" | "fadetobgfromset" | "restorebg" => {
                 if cmd.op() == "restorebg" {
                     self.fx(FxKind::RestoreBg);
+                    self.bg = None;
                 } else {
                     self.fx(FxKind::FadeToBg(cmd.arg(0)));
+                    self.bg = Some(cmd.arg(0) as u8);
                 }
                 // Task_FadeToBg: 16-unit hardware fade out, the bg swap,
                 // 16-unit fade back (1 unit per frame + finishing/state
@@ -944,6 +970,9 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "changebg" => {
+                // `changebg` swaps the background outright (no fade), while
+                // `fadetobg` runs Task_FadeToBg around its swap.
+                self.bg = Some(cmd.arg(0) as u8);
                 self.fx(FxKind::FadeToBg(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -1406,6 +1435,32 @@ mod tests {
         let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         b.tick();
         assert_eq!(b.mon_hidden(), (false, true), "the player's own sprite hides");
+    }
+
+    /// M425: `changebg`/`fadetobg` switch the field to one of the effect
+    /// backgrounds (gBattleAnimBackgroundTable) and dip the screen to black
+    /// around the swap; `restorebg` puts the field's own background back.
+    #[test]
+    fn bg_switch_and_fade_are_live_state() {
+        let d = db(r#"{"E":[["fadetobg",3],["waitbgfadeout"],["delay",2],
+                     ["restorebg"],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        a.tick();
+        let (bg, level) = a.bg_state();
+        assert_eq!(bg, Some(3), "fadetobg 3 switches the effect background");
+        assert!(level < 16, "the fade starts dark-ish ({level})");
+        for _ in 0..40 {
+            a.tick();
+        }
+        let (bg, level) = a.bg_state();
+        assert_eq!(bg, None, "restorebg is back to the field's own background");
+        assert_eq!(level, 0, "and its fade has run out");
+
+        // changebg swaps without a fade at all.
+        let d2 = db(r#"{"E":[["changebg",5],["delay",2],["end"]]}"#);
+        let mut b = MoveAnim::new(&d2, "TEST", true, false, 0).unwrap();
+        b.tick();
+        assert_eq!(b.bg_state(), (Some(5), 0));
     }
 
     #[test]
