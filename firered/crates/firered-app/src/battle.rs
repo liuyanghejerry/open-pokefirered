@@ -7045,10 +7045,12 @@ impl Battle {
         // PARTY_LAYOUT_SINGLE): it replaces the whole battle screen.
         if matches!(self.phase, BattlePhase::SwitchMenu) {
             let party: Vec<&firered_data::pokedex::Mon> = self.party.iter().take(6).collect();
-            let msg = self
-                .switch_msg
-                .clone()
-                .unwrap_or_else(|| "Choose a POKéMON.".to_string());
+            // `ShouldUseChooseMonText`: more than one usable mon asks for a
+            // choice, otherwise the window says CANCEL is there too.
+            let usable = party.iter().filter(|m| m.hp > 0).count();
+            let msg = self.switch_msg.clone().unwrap_or_else(|| {
+                firered_data::party_menu::choose_mon_message(usable, false).to_string()
+            });
             crate::party_menu::draw(
                 fb,
                 firered_data::party_menu::Layout::Single,
@@ -9928,7 +9930,8 @@ impl StartMenu {
                 } else if !self.message.is_empty() {
                     self.message.as_str()
                 } else {
-                    "Choose a POKéMON."
+                    let usable = refs.iter().filter(|m| m.hp > 0).count();
+                    firered_data::party_menu::choose_mon_message(usable, false)
                 };
                 crate::party_menu::draw(
                     fb,

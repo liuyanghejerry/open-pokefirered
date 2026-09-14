@@ -289,6 +289,21 @@ pub fn gender_colours(female: bool) -> ([u8; 3], [u8; 3]) {
     }
 }
 
+/// The party window's own line (`PARTY_MSG_CHOOSE_MON`, swapped by
+/// `ShouldUseChooseMonText`): with more than one usable mon (or when a mon
+/// must be sent out) it asks for a choice; otherwise it spells out that
+/// CANCEL is there too.
+pub fn choose_mon_message(alive_or_egg: usize, send_out: bool) -> &'static str {
+    if send_out || alive_or_egg > 1 {
+        "Choose a POKéMON."
+    } else {
+        "Choose POKéMON or CANCEL."
+    }
+}
+
+/// The CANCEL button's own ball (`CreatePokeballButtonSprite(198, 148)`).
+pub const CANCEL_BALL: (i32, i32) = (198, 148);
+
 /// The CANCEL button's window (`sCancelButtonWindowTemplate`) as
 /// (left, top, width, height) in tiles, and the tilemap it blits.
 pub const CANCEL_WINDOW: (i32, i32, i32, i32) = (24, 17, 6, 2);
@@ -374,6 +389,16 @@ mod tests {
         assert_eq!((lo, hi), ([255, 230, 57], [205, 172, 8]), "yellow");
         let (lo, hi, ..) = hp_bar_colours(5, 50);
         assert_eq!((lo, hi), ([255, 115, 49], [197, 57, 0]), "red");
+    }
+
+    #[test]
+    fn the_choose_mon_message_follows_should_use_choose_mon_text() {
+        // ShouldUseChooseMonText: more than one usable mon (or a send-out)
+        // asks for a choice; otherwise the window names CANCEL too.
+        assert_eq!(choose_mon_message(2, false), "Choose a POKéMON.");
+        assert_eq!(choose_mon_message(1, false), "Choose POKéMON or CANCEL.");
+        assert_eq!(choose_mon_message(0, false), "Choose POKéMON or CANCEL.");
+        assert_eq!(choose_mon_message(1, true), "Choose a POKéMON.");
     }
 
     #[test]
