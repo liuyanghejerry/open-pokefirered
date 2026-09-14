@@ -123,7 +123,7 @@ pub struct PageText<'a> {
 /// ROM prints them at x 167, fifteen pixels a row from y 20 (the ink rows
 /// 23..31, 38..45, ... measured off its frame, docs/regression-m453).
 fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
-    crate::battle::draw_text_shadow_ls(
+    crate::battle::draw_text_filled(
         fb,
         167,
         20 + row as i32 * 15,
@@ -131,6 +131,7 @@ fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
         crate::battle::ROOT_INK,
         crate::battle::MENU_INK_SHADOW,
         0,
+        None, // the cell fill is not our art's shade 3 (see the notes)
     );
 }
 
@@ -165,7 +166,7 @@ fn draw_page_name(fb: &mut FrameBuffer) {
             put(fb, x, y, c);
         }
     }
-    crate::battle::draw_text_shadow_ls(
+    crate::battle::draw_text_filled(
         fb,
         4,
         1,
@@ -173,6 +174,7 @@ fn draw_page_name(fb: &mut FrameBuffer) {
         crate::battle::ROOT_INK,
         crate::battle::MENU_INK_SHADOW,
         0,
+        None, // the cell fill is not our art's shade 3 (see the notes)
     );
 }
 
@@ -180,7 +182,7 @@ fn draw_page_name(fb: &mut FrameBuffer) {
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
 fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
-    crate::battle::draw_text_shadow_ls(
+    crate::battle::draw_text_filled(
         fb,
         4,
         18,
@@ -188,8 +190,9 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         crate::battle::ROOT_INK,
         crate::battle::MENU_INK_SHADOW,
         0,
+        None, // the cell fill is not our art's shade 3 (see the notes)
     );
-    crate::battle::draw_text_shadow_ls(
+    crate::battle::draw_text_filled(
         fb,
         40,
         18,
@@ -197,10 +200,11 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         crate::battle::ROOT_INK,
         crate::battle::MENU_INK_SHADOW,
         0,
+        None, // the cell fill is not our art's shade 3 (see the notes)
     );
     if let Some(female) = text.female {
         let mark = if female { "♀" } else { "♂" };
-        crate::battle::draw_text_shadow_ls(
+        crate::battle::draw_text_filled(
             fb,
             40 + firered_data::font::LatinFont::expand_codes(text.name)
                 .iter()
@@ -212,6 +216,7 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
             crate::battle::ROOT_INK,
             crate::battle::MENU_INK_SHADOW,
             0,
+            None, // the cell fill is not our art's shade 3 (see the notes)
         );
     }
 }

@@ -8325,6 +8325,25 @@ pub(crate) fn draw_text_shadow_ls(
     shadow: Rgba,
     letter_spacing: i32,
 ) {
+    draw_text_filled(fb, x, y, s, ink, shadow, letter_spacing, None);
+}
+
+/// The same printer with the glyph cells' own field painted: the source art
+/// carries a white cell fill (shade 3) which the ROM's text renderer maps to
+/// the colour array's *background* entry — the summary screen's windows print
+/// over their frames, so their letters sit on white boxes
+/// (docs/regression-m453). `fill` is that background colour; `None` leaves
+/// the cells alone like `draw_text_shadow_ls` does.
+pub(crate) fn draw_text_filled(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+    letter_spacing: i32,
+    fill: Option<Rgba>,
+) {
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
@@ -8341,6 +8360,10 @@ pub(crate) fn draw_text_shadow_ls(
                 let c = match shade {
                     1 => ink,
                     2 => shadow,
+                    3 => match fill {
+                        Some(c) => c,
+                        None => continue,
+                    },
                     _ => continue,
                 };
                 let px = pen_x + gx as i32;
