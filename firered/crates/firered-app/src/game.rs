@@ -4854,6 +4854,7 @@ impl FireRedGame {
                 WarpKind::Door => "door",
                 WarpKind::Fade => "fade",
                 WarpKind::Stairs { .. } => "stairs",
+                WarpKind::Fall => "fall",
             };
             v["warp"] = json!({ "kind": kind, "stage": w.stage, "frame": w.frame });
         }
@@ -10998,6 +10999,7 @@ impl FireRedGame {
             WarpKind::Door => self.advance_warp_door(w, STAGE_LEN),
             WarpKind::Fade => self.advance_warp_fade(w, STAGE_LEN),
             WarpKind::Stairs { dx, dy } => self.advance_warp_stairs(w, STAGE_LEN, dx, dy),
+            WarpKind::Fall => self.advance_warp_fall(w),
         }
     }
 
@@ -11142,6 +11144,42 @@ impl FireRedGame {
                 if w.frame >= stage_len {
                     self.fade_level = 0.0;
                     w.stage = 5; // done
+                }
+            }
+        }
+    }
+
+    /// `EventScript_DoFallWarp` (data/scripts/hole.inc:23-32): `delay 20`, the
+    /// player sprite goes invisible, `playse SE_FALL`, `delay 60`, then
+    /// `special DoFallWarp` switches the map. `FieldCB_FallWarpExit` fades the
+    /// new floor in.
+    fn advance_warp_fall(&mut self, w: &mut WarpAnim) {
+        match w.stage {
+            0 => {
+                if w.frame >= FALL_DELAY_BEFORE_HIDE {
+                    // `applymovement LOCALID_PLAYER, Movement_SetInvisible`
+                    // + `playse SE_FALL` (the cue starts as the fall begins).
+                    self.sfx.play(firered_data::sfx::SE_FALL);
+                    w.stage = 1;
+                    w.frame = 0;
+                }
+            }
+            1 => {
+                if w.frame >= FALL_DELAY_TO_WARP {
+                    let (m, x, y) = w.dest.clone();
+                    self.enter_map(&m, x, y);
+                    self.fade_level = 1.0;
+                    w.stage = 2;
+                    w.frame = 0;
+                }
+            }
+            _ => {
+                // FieldCB_FallWarpExit: fade the arrival in over the usual
+                // stage length.
+                self.fade_level = 1.0 - (w.frame as f32 / WARP_FADE_LEN as f32);
+                if w.frame >= WARP_FADE_LEN {
+                    self.fade_level = 0.0;
+                    w.stage = 5;
                 }
             }
         }
@@ -11457,13 +11495,23 @@ impl FireRedGame {
                     return;
                 }
                 if let Some(dest) = self.resolve_warp_dest(&warp) {
-                    let kind = match stair_slide(beh) {
-                        Some((dx, dy)) => WarpKind::Stairs { dx, dy },
-                        None => WarpKind::Fade,
+                    let kind = if beh == MB_FALL_WARP {
+                        // Holes drop the player (`TryStartWarpEventScript` →
+                        // `MetatileBehavior_IsFallWarp`, src/field_control_avatar.c:
+                        // 889-894).
+                        WarpKind::Fall
+                    } else {
+                        match stair_slide(beh) {
+                            Some((dx, dy)) => WarpKind::Stairs { dx, dy },
+                            None => WarpKind::Fade,
+                        }
                     };
                     // Task_StairWarp / DoWarp both announce the ride with
-                    // SE_EXIT (src/field_fadetransition.c:812, 541).
-                    self.sfx.play(firered_data::sfx::SE_EXIT);
+                    // SE_EXIT (src/field_fadetransition.c:812, 541); a fall
+                    // keeps its own SE_FALL cue (see `advance_warp_fall`).
+                    if !matches!(kind, WarpKind::Fall) {
+                        self.sfx.play(firered_data::sfx::SE_EXIT);
+                    }
                     self.warp_anim = Some(WarpAnim {
                         kind,
                         stage: 0,
@@ -22785,6 +22833,69 @@ mod tests {
         assert_eq!(g.map.name(), "SaffronCity", "the exit mat works");
     }
 
+    /// The fall-hole script's timeline (`data/scripts/hole.inc:23-32`): the
+    /// player stands there for 20 frames, the sprite goes invisible with
+    /// SE_FALL, 60 more frames pass, then the map switches and the arrival
+    /// fades in. Frames are driven one at a time so each phase is checked.
+    #[test]
+    fn fall_hole_runs_its_20_60_frame_script() {
+        // Standing / falling: the pure phase helper (frame 20 is the switch).
+        assert!(matches!(fall_phase(0), FallPhase::Standing));
+        assert!(matches!(fall_phase(19), FallPhase::Standing));
+        assert!(matches!(fall_phase(20), FallPhase::Falling));
+        let mut g = game_on("PokemonMansion_3F", 18, 19);
+        let mut input = InputState::new();
+        input.press(GbButton::Up);
+        for _ in 0..16 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        input.release(GbButton::Up);
+        let w = g.warp_anim.as_ref().expect("the fall animation is running");
+        assert!(matches!(w.kind, WarpKind::Fall), "holes use the fall anim");
+        assert_eq!(w.stage, 0);
+        assert!(!w.player_hidden(), "visible during the 20-frame delay");
+        // Frames 0..=19: still standing there.
+        for _ in 0..19 {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
+        assert!(!g.warp_anim.as_ref().unwrap().player_hidden());
+        // Frame 20: `set_invisible` + SE_FALL.
+        {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
+        let w = g.warp_anim.as_ref().unwrap();
+        assert!(w.player_hidden(), "the sprite hides after delay 20");
+        assert_eq!(w.stage, 1, "the 60-frame wait");
+        assert_eq!(
+            g.sfx.last().map(|e| e.name),
+            Some("SE_FALL"),
+            "SE_FALL rides the hide (data/scripts/hole.inc:28)"
+        );
+        assert_eq!(g.map.name(), "PokemonMansion_3F", "no warp yet");
+        // …60 frames later the map switches and the arrival fades in.
+        for _ in 0..FALL_DELAY_TO_WARP {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
+        assert_eq!(g.map.name(), "PokemonMansion_1F", "the fall lands");
+        let w = g.warp_anim.as_ref().unwrap();
+        assert_eq!(w.stage, 2, "the arrival fade");
+        // The fade-in finishes and control comes back.
+        for _ in 0..(WARP_FADE_LEN + 2) {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+        }
+        assert!(g.warp_anim.is_none(), "the fall anim is done");
+        assert!(!g.dialogue.is_some());
+    }
+
     /// Cycling Road's downhill pull (`src/bike.c:56-88`): on Route 17's slope
     /// tiles the bike rolls south with no input, holding Up climbs, and
     /// walking (or standing still off the bike) does nothing.
@@ -30073,6 +30184,12 @@ impl GameLoop for FireRedGame {
 enum WarpKind {
     Door,
     Fade,
+    /// Falling through a hole (`EventScript_DoFallWarp`, data/scripts/hole.inc:
+    /// 23-32): 20 frames of standing, the player sprite goes invisible
+    /// (`Movement_SetInvisible`) with SE_FALL, 60 more frames of nothing, then
+    /// the map switches (`special DoFallWarp` → `DoFallWarp`,
+    /// src/field_fadetransition.c:585-589).
+    Fall,
     /// Directional stairs: per-frame sprite delta (decomp speed/32:
     /// e.g. up-right = (16,-10)/32 px).
     Stairs { dx: f32, dy: f32 },
@@ -30088,9 +30205,42 @@ struct WarpAnim {
 
 impl WarpAnim {
     fn player_hidden(&self) -> bool {
-        matches!(self.kind, WarpKind::Door) && matches!(self.stage, 2 | 3)
+        match self.kind {
+            WarpKind::Door => matches!(self.stage, 2 | 3),
+            // The falling player is invisible from the moment the movement
+            // script's `set_invisible` runs until the arrival fade ends.
+            WarpKind::Fall => self.stage >= 1,
+            _ => false,
+        }
     }
 }
+
+/// The fall-hole timeline's two halves; frame `FALL_DELAY_BEFORE_HIDE` is the
+/// first frame of the fall (`EventScript_DoFallWarp`'s `delay 20` boundary).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FallPhase {
+    /// `delay 20` — the player is still standing on the hole.
+    Standing,
+    /// `set_invisible` + `playse SE_FALL` + `delay 60`.
+    Falling,
+}
+
+/// Which half of the fall script frame `frame` (counted from the animation's
+/// start) is in.
+pub(crate) fn fall_phase(frame: u32) -> FallPhase {
+    if frame < FALL_DELAY_BEFORE_HIDE {
+        FallPhase::Standing
+    } else {
+        FallPhase::Falling
+    }
+}
+
+/// The fall-hole script's frame budget (`data/scripts/hole.inc:23-32`): the
+/// `delay 20` before `set_invisible`, then the `delay 60` before the warp.
+const FALL_DELAY_BEFORE_HIDE: u32 = 20;
+const FALL_DELAY_TO_WARP: u32 = 60;
+/// The fade-in length every warp shares (`advance_warp`, 16 frames).
+const WARP_FADE_LEN: u32 = 16;
 
 /// The door-warp's open-door overlay this instant: `(door tile, image index)`
 /// where image 0..=2 are the anim sheet's increasingly-open frames (field_door.c
