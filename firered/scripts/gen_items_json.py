@@ -87,6 +87,12 @@ def main() -> None:
                 None if item["fieldUseFunc"] in ("NULL", None) else item["fieldUseFunc"]
             ),
             "pocket": POCKET_NAMES.get(item["pocket"], item["pocket"]),
+            # The bag's message window prints this (`ItemId_GetDescription`,
+            # src/data/items.json's own `gItemDescription_*` text). The
+            # decomp JSON carries the C source's escape as a literal `\n`;
+            # the runtime wants the line breaks themselves (the same
+            # convention as summary/move_text.json).
+            "description": (item.get("description_english") or "").replace("\\n", "\n"),
         }
         # Carry the repo's derived effect fields forward unchanged.
         for key in ("heal", "cures", "teach", "ball_bonus"):

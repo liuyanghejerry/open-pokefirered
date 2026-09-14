@@ -10417,7 +10417,18 @@ impl StartMenu {
                 // The row cursor is the field menus' ▶ (measured off the ROM
                 // frame at x 90, one row above its label).
                 draw_field_menu_cursor(fb, 90, 12 + self.cursor as i32 * 16, row_ink, row_shadow);
-                draw_text_shadow_ls(fb, 40, 115, "CLOSE BAG", white, dark, 0);
+                // The bottom message window (window 1: 25x6 tiles at (5,14),
+                // its text at (0,3)) prints the cursor item's own description
+                // — `PrintItemDescriptionOnMessageWindow` — and `gText_
+                // CloseBag` on the past-the-end CANCEL row. Three lines at
+                // the window's own 14-px advance.
+                let desc = list
+                    .get(self.cursor)
+                    .and_then(|(name, _)| items.description(name))
+                    .unwrap_or("CLOSE BAG");
+                for (i, line) in desc.split('\n').take(3).enumerate() {
+                    draw_text_shadow_ls(fb, 40, 115 + i as i32 * 14, line, white, dark, 0);
+                }
                 // The pocket scroll arrow to the right of the bag (orange
                 // triangle + dark outline, plus the window's edge column at
                 // x 80..81), encoded off the ROM frame like the badge.
