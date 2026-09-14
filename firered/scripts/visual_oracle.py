@@ -35,6 +35,12 @@ Scenes (stable, NPC-free):
       `messageExists` FALSE (src/item_use.c:250), so the stationery is the
       whole screen (its words, sender line and holder icon appear only on the
       party page's READ, docs/regression-m506).
+  mail_read_text  the same view with `messageExists` TRUE: a mail that really
+      carries a message, written with the ROM's own EASY CHAT screen
+      (`DoEasyChatScreen(EASY_CHAT_TYPE_MAIL, …)`, src/easy_chat_2.c:108)
+      during the setup drive, read back from the party page's MAIL → READ —
+      so the stationery carries the phrase and the "From <name>" line
+      (docs/regression-m509).
 
 Comparison: both frames are quantized to GBA 5-bit color per channel and
 compared exactly; an offset search (±8 px) separates camera drift from
@@ -63,7 +69,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -292,6 +298,52 @@ def rom_setup_states(work, shots, mgba):
         "bag_item 121 1",        # ITEM_ORANGE_MAIL (src/data/items.h)
         "save " + str(work / "states" / "mail.ss1"),
     ]
+    # …and the *written* mail's state: the mail goes to the party's starter with
+    # the bag's GIVE, which opens the ROM's own EASY CHAT screen; the drive
+    # walks it (its first group after POKéMON is TRAINER, whose displayed list
+    # starts at "BAG" — `GetUnlockedWordsInECGroup` hands the list out through
+    # the words' alphabeticalOrder), confirms, then reads the mail back from
+    # the party page's MAIL → READ and saves *that* frame's state.
+    lines += [
+        "load " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
+        "wait 30",
+        # the field-party drive: into the rival battle, page it and play it out
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
+        *[x for _ in range(90) for x in ("hold A 4", "wait 70")],
+        "wait 60",
+        "hold START 4", "wait 90",
+        "hold A 4", "wait 240",          # the party page
+        "bag_item 121 1",                # the mail fixture
+        "hold B 4", "wait 90",           # out of the party page
+        "hold DOWN 4", "wait 30",        # POKéMON -> BAG
+        "hold A 4", "wait 120",          # the bag page, on the mail's row
+        "hold A 4", "wait 60",           # the A menu
+        "hold DOWN 4", "wait 30",        # GIVE
+        "hold A 4", "wait 90",           # the party chooser
+        "hold A 4", "wait 180",          # hand it over -> EASY CHAT opens
+        "hold A 4", "wait 90",           # the group list
+        "hold RIGHT 4", "wait 60",       # POKéMON -> TRAINER
+        "hold A 4", "wait 90",           # TRAINER's own word list
+        "hold A 6", "wait 90",           # "BAG" into the first field
+        "hold START 4", "wait 60",       # "The MAIL message / is as shown. Okay?"
+        "hold A 4", "wait 300",          # YES -> committed, the give message
+        "wait 180",
+        "hold B 4", "wait 150",          # the party page -> the bag page
+        "hold B 4", "wait 150",          # …-> the START menu
+        "hold UP 4", "wait 40",          # BAG -> POKéMON
+        "hold A 4", "wait 240",          # the party page
+        "hold A 4", "wait 120",          # the mon's action window
+        "hold DOWN 4", "wait 40",        # SUMMARY -> MAIL
+        "hold A 4", "wait 120",          # the mail's READ / TAKE / CANCEL
+        "hold A 6", "wait 200",          # READ -> the mail, message and all
+        f"shot {shots / 'setup_mail_read_text.png'}",
+        "wait 30",
+        f"shot {shots / 'setup_mail_read_text_stability.png'}",
+        "save " + str(work / "states" / "mail_text.ss1"),
+    ]
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -455,6 +507,20 @@ def rom_mail_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_mail_text_scene_lines(state, png, png_stability):
+    """The written mail's read view: the state the setup's own EASY CHAT drive
+    saved, i.e. the ROM is already on `ReadMail`'s screen with its message —
+    all this drive does is let the fade finish and take a stability frame 30
+    frames later (the screen waits for a press, `ShowMailCB_WaitButton`)."""
+    return [
+        "load " + str(state),
+        f"wait {SETTLE_FRAMES}",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_field_party_scene_lines(state, png, png_stability):
     """Field party screen: from the battle savestate, walk into the rival
     battle, page the tutorial through, play it out (Oak stops it after the
@@ -567,6 +633,10 @@ def rom_scene(work, shots, scene, mgba):
     elif scene == "mail_read":
         run_rom_script(work, rom_mail_scene_lines(
             work / "states" / "mail.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "mail_read_text":
+        run_rom_script(work, rom_mail_text_scene_lines(
+            work / "states" / "mail_text.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_info":
         run_rom_script(work, rom_summary_info_scene_lines(
@@ -933,6 +1003,95 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.tap("b")
             g.step(30)
 
+        if "mail_read_text" in scenes:
+            # The written mail, built on our side by the *same* flow the ROM's
+            # setup drive ran: the starter takes the mail through the bag's
+            # GIVE, our own EASY CHAT screen writes "BAG" (TRAINER's first
+            # displayed word), and the party page's MAIL → READ shows it — with
+            # the sender the ROM's savestate carries ("AAAAAAA").
+            if not booted:
+                m01_boot(g)
+                booted = True
+            g.cmd(cmd="set_name", who="player", value="AAAAAAA")
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.step(30)
+            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5)
+            g.cmd(cmd="give_item", item="ORANGE_MAIL", qty=1)
+            g.step(6)
+            g.d.press("start")
+            g.wait("menu_open", 600)
+            g.step(30)
+            for _ in range(7):
+                g.d.press("up")
+                g.step(6)
+            for _ in range(2):
+                g.d.press("down")
+                g.step(10)
+            g.d.press("a")           # the bag page
+            g.step(60)
+            g.d.press("a")           # the A menu
+            g.step(30)
+            g.d.press("down")        # GIVE
+            g.step(12)
+            g.d.press("a")           # the party chooser
+            g.step(30)
+            g.d.press("a")           # hand it over -> EASY CHAT
+            g.wait("screen=chat", 600)
+            g.step(30)
+            g.d.press("a")           # the group list
+            g.step(20)
+            # The ROM's savestate has a dex entry (its starter), so its group
+            # list starts at POKéMON and one RIGHT reaches TRAINER; ours has no
+            # dex entry unless something registered one, so the walk checks the
+            # cursor's own group (`debug_state`'s chat.group) and takes the word
+            # the ROM's drive took — TRAINER's first displayed word, "BAG".
+            for _ in range(4):
+                if g.st()["chat"]["group"] == "TRAINER":
+                    break
+                g.d.press("right")
+                g.step(12)
+            require(g.st()["chat"]["group"] == "TRAINER",
+                    f"rust mail_read_text: group {g.st()['chat']['group']}")
+            g.d.press("a")           # TRAINER's word list
+            g.step(20)
+            require(g.st()["chat"]["word"] == "BAG",
+                    f"rust mail_read_text: word {g.st()['chat']['word']}")
+            g.d.press("a")           # "BAG" into the first field
+            g.step(20)
+            g.d.press("start")       # "The MAIL message / is as shown. Okay?"
+            g.step(20)
+            g.d.press("a")           # YES -> committed
+            g.wait("screen=menu", 600)
+            g.step(60)
+            # …then read it back from the party page. The write leaves our bag
+            # page up, so one B reaches the START menu (the ROM lands on it the
+            # same way); the cursor is walked to POKéMON from the top, like the
+            # other menu scenes do.
+            g.tap("b")
+            g.step(60)
+            for _ in range(8):
+                g.d.press("up")
+                g.step(6)
+            g.d.press("down")
+            g.step(10)
+            g.d.press("a")
+            g.step(120)
+            g.d.press("a")           # the mon's action window
+            g.step(60)
+            g.d.press("down")        # SUMMARY -> MAIL
+            g.step(12)
+            g.d.press("a")           # the mail's READ / TAKE / CANCEL
+            g.step(60)
+            g.d.press("a")           # READ
+            g.wait("screen=mail", 600)
+            g.step(40)
+            png = shots / "ours_mail_read_text.png"
+            g.cmd(cmd="capture_frame", path=str(png))
+            pngs["mail_read_text"] = png
+            for _ in range(3):
+                g.tap("b")
+            g.step(30)
+
         if ("battle_oaks_lab_rival" in scenes or "battle_moves" in scenes
                 or "battle_sendout" in scenes):
             # Same logical state as the ROM's savestate, built from the
@@ -1129,13 +1288,20 @@ def main():
             return 0
 
     rom_pngs = {s: rom_scene(work, shots, s, mgba) for s in scenes}
-    # The intro scene leaves a battle running, which blocks the intro drive a
-    # later scene would need (m01_boot is not re-entrant), so it gets its own
-    # server/save.
-    other = [sc for sc in scenes if sc != "battle_intro"]
+    # Two scenes drive the game in ways the shared run cannot afford:
+    #   battle_intro     leaves a battle running, which blocks the intro drive a
+    #                    later scene would need (m01_boot is not re-entrant);
+    #   mail_read_text   spends thousands of frames writing a mail, and the
+    #                    battle scenes' own RNG streams (the rival's starter is
+    #                    rolled when its battle starts) are frame-count
+    #                    sensitive — running it in the shared server moved the
+    #                    three battle scenes by 74px (docs/regression-m509).
+    # Each gets its own server/save.
+    own_run = [sc for sc in ("battle_intro", "mail_read_text") if sc in scenes]
+    other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
-    if "battle_intro" in scenes:
-        ours_pngs.update(rust_scenes(work, shots, ["battle_intro"], save_name="ours-intro.json"))
+    for sc in own_run:
+        ours_pngs.update(rust_scenes(work, shots, [sc], save_name=f"ours-{sc}.json"))
 
     report["comparisons"] = {}
     for s in scenes:

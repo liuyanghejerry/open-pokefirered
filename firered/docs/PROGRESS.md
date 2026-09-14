@@ -3,10 +3,17 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M508：EASY CHAT 的选词/写信屏）**：
-443 个里程碑小节、508 轮迭代；本机测试 790 全绿（app 610 + data 180），
-另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十七**场景
-（十六场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+**当前状态（M509：带文面邮件进 oracle）**：
+444 个里程碑小节、509 轮迭代；本机测试 790 全绿（app 610 + data 180），
+另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十八**场景
+（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+
+最近一轮（M509）把 M508 的写信屏与 M506/M507 的读信屏合起来：第 18 个场景
+`mail_read_text` —— 一封**真写过文面**的邮件，ROM 侧在 setup 里用原版自己的
+EASY CHAT 写（TRAINER 首个显示词 "BAG"）、Rust 侧用本端口的写信屏写同一个词，
+两边都从队伍页 MAIL → READ 打开（`ReadMail(…, messageExists TRUE)`），
+**0px**。顺带修正了端口的词列表顺序（原作用 `alphabeticalOrder` 置换，
+TRAINER 显示为 BAG/CENTER/EGG/…）。
 
 最近一轮（M508）把邮件缺的那一环补上：**EASY CHAT 的写信屏**（`DoEasyChatScreen
 (EASY_CHAT_TYPE_MAIL, …)`，src/easy_chat_2.c:108）——2x5 九格字段（空字段画
@@ -9569,3 +9576,38 @@ M506 起就记着的缺口——"新邮件文面为空、带文面的邮件只�
 - [] 下一刀：A-Z 键盘模式与模式窗/翻页键精灵，或 TAKE 的 PC 邮件格 / MAILBOX 屏，
       或给写信屏补 ROM 侧 oracle 场景（要先把 ROM 侧 fixture 扩成"袋里有邮件 +
       队伍里有持有者"）。
+
+## 里程碑（第五百零九轮：带文面邮件进 oracle）
+
+M507 场景只覆盖 `messageExists` FALSE 的读信屏（只有信纸），M508 做出了写信屏。
+这轮把两者合起来做第 18 个场景 `mail_read_text`。
+
+- **ROM 侧真的写一封**（不注入文面）：注入要同时改 `Mail.words` 与 BoxPokemon 里
+  加密的持有道具字段 + `MON_DATA_MAIL` 编号；而写信流程是纯输入驱动、只依赖
+  savestate，和端口侧同构。setup 末尾从 battle savestate 起：打完对手战 → START →
+  POKéMON → `bag_item 121 1` → B → START 菜单 → BAG → A → A（A 菜单）→ DOWN（GIVE）
+  → A（选人）→ A（交给 CHARMANDER，EASY CHAT 开）→ A（分组）→ RIGHT（POKéMON →
+  TRAINER）→ A（词列表）→ A（"BAG" 落第一格）→ START → A（YES）→ 队伍页 MAIL →
+  READ → 存 `states/mail_text.ss1`（savestate 就停在读信屏）。
+- **Rust 侧用本端口自己的写信屏写同一个词**：`set_name player AAAAAAA`（对齐
+  savestate 的玩家名）+ `give_pokemon` + `give_item` → 与 ROM 同一条路径走到底
+  （`mode=chat` → 按 `debug_state` 的 `chat.group` 自适应走到 TRAINER →
+  断言 `chat.word == "BAG"` → 落格 → START/YES），再从队伍页 MAIL → READ。
+- **顺带修**：词列表顺序照原作 `GetUnlockedWordsInECGroup` 的
+  `EC_WORD(group, alphabeticalOrder)` 置换（TRAINER 显示 BAG/CENTER/EGG/…，
+  与真机帧一致）；提取器改为按该字段重排，M508 的两条断言随之更新。
+- **途中回归（已修）**：新场景塞进共享 Rust 驱动后三个战斗场景各差 74px（敌方血条
+  尾段）——写信要花上千帧，而战斗场景的 RNG（对手开战时现滚的个体）对帧数敏感。
+  照 `battle_intro` 的先例把它列进"自带 server/save 的场景"（`own_run`）后回到 0px。
+
+- [x] **790 测试全绿**（app 610 + data 180；本轮不新增用例，改动是词序修正、
+      调试状态多 `chat.group`/`chat.word` 与 oracle 接线，既有 mail/easy_chat 用例
+      覆盖这些路径）。
+- [x] visual oracle **十八场景**（十七 0px + `summary_flip` 26px）、校准 3/3；
+      内容回归 13/13。证据 `docs/regression-m509/`。
+- [ ] 未做：只剩 ORANGE MAIL 一张信纸进场景（其余 11 张、以及 BEAD/DREAM 的
+      持有者图标没场景，后者要 ROM 侧持有者物种对上）；TAKE 的 PC 邮件格 /
+      MAILBOX 屏；图标两帧动画；写信屏的 A-Z 键盘模式与模式窗/翻页键精灵、
+      框展开与滚动动画；`bag_item` + 真写信这段 setup 值得抽成可复用步骤。
+- [] 下一刀：读信屏的其余信纸/图标场景（含 BEAD/DREAM 持有者），或 TAKE 的
+      PC 邮件格 / MAILBOX 屏，或写信屏的键盘模式与精灵补齐。

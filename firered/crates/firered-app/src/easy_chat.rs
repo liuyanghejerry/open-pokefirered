@@ -581,6 +581,20 @@ impl EasyChat {
         }
     }
 
+    /// The group the cursor is on (`GetSelectedGroupByIndex`), for a harness
+    /// that has to find a known group; None on the rows under the box.
+    pub fn group_id(&self) -> Option<&str> {
+        let gi = self.group_index()?;
+        Some(ec::WordDb::shared().groups()[gi].id.as_str())
+    }
+
+    /// The word the word list's cursor is on (`GetDisplayedWordByIndex`).
+    pub fn selected_word(&self) -> Option<&str> {
+        self.words
+            .get(self.word_row as usize * 2 + self.word_col as usize)
+            .map(|w| w.as_str())
+    }
+
     /// The line the bottom box prints (`PrintECInterfaceTextById`), which the
     /// YES/NO questions take over.
     pub(crate) fn message(&self) -> Message {
@@ -910,10 +924,12 @@ mod tests {
         assert_eq!(chat.group_index(), Some(greetings));
         press(&mut chat, GbButton::A);
         assert_eq!(chat.stage, Stage::Word);
-        assert_eq!(chat.words[0], "THANKS");
+        // The displayed list is the ROM's own order (`GetUnlockedWordsInECGroup`
+        // hands out `EC_WORD(group, alphabeticalOrder)`), i.e. alphabetical.
+        assert_eq!(chat.words[0], "APOLOGIZE");
         press(&mut chat, GbButton::A);
         assert_eq!(chat.stage, Stage::Field, "placing hands the screen back");
-        assert_eq!(chat.field_text(0), Some("THANKS"));
+        assert_eq!(chat.field_text(0), Some("APOLOGIZE"));
         // The next field takes its own word — and opening the group list
         // resets its cursor to the first group (`HandleJoypad_SelectField`
         // zeroes selectGroup* on the way in), so POKéMON's only seen word
@@ -924,7 +940,7 @@ mod tests {
         assert_eq!(chat.words, vec!["ABRA".to_string()], "POKéMON lists the seen ones");
         press(&mut chat, GbButton::A);
         assert_eq!(chat.field_text(2), Some("ABRA"), "the word lands where the cursor is");
-        assert_eq!(chat.field_text(0), Some("THANKS"));
+        assert_eq!(chat.field_text(0), Some("APOLOGIZE"));
         // B backs out of the lists without changing anything.
         press(&mut chat, GbButton::A);
         assert_eq!(chat.stage, Stage::Group);
