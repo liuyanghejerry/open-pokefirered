@@ -44,6 +44,21 @@ pub struct PartyScreen<'a> {
 pub struct ActionMenu<'a> {
     pub items: &'a [&'a str],
     pub cursor: usize,
+    /// The window's own place and size, when it is not the action window's
+    /// `SetWindowTemplateFields(2, 19, 19 - actions * 2, 10, actions * 2, …)`:
+    /// the mail's own `sMailReadTakeWindowTemplate` (19, 13) 10x6 is fixed
+    /// whatever its three rows (`DisplaySelectionWindow(SELECTWINDOW_MAIL)`).
+    pub rect: Option<(i32, i32, i32, i32)>,
+    /// The page's own line while this window is up (`PARTY_MSG_DO_WHAT_WITH_
+    /// MAIL` for the mail's: "Do what with the MAIL?").
+    pub message: Option<&'a str>,
+}
+
+impl<'a> ActionMenu<'a> {
+    /// The `SetPartyMonSelectionActions` window (SUMMARY / ITEM / …).
+    pub fn rows(items: &'a [&'a str], cursor: usize) -> Self {
+        Self { items, cursor, rect: None, message: None }
+    }
 }
 
 impl PartyScreen<'_> {
@@ -488,7 +503,7 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 fb,
                 8,
                 138,
-                pm::DO_WHAT_WITH_MON,
+                menu.message.unwrap_or(pm::DO_WHAT_WITH_MON),
                 crate::battle::ROOT_INK,
                 crate::battle::MENU_INK_SHADOW,
                 0,
@@ -524,7 +539,9 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
 /// inner line, a highlight along the top/left and a shadow along the
 /// bottom/right (measured off the ROM's own frame, docs/regression-m452).
 fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
-    let (cx, cy, cw, ch) = pm::action_window_rect(menu.items.len());
+    let (cx, cy, cw, ch) = menu
+        .rect
+        .unwrap_or_else(|| pm::action_window_rect(menu.items.len()));
     crate::battle::draw_user_window(fb, cx, cy, cw, ch);
     for (i, label) in menu.items.iter().enumerate() {
         let row = cy + i as i32 * 16;

@@ -8969,6 +8969,16 @@ pub(crate) enum PartyAction {
     Cancel,
 }
 
+/// `sPartyMenuAction_ReadTakeMailCancel` (src/data/party_menu.h:1101): the
+/// rows a mon holding mail offers on MAIL.
+pub(crate) const MAIL_ROWS: [&str; 3] = ["READ", "TAKE", "CANCEL"];
+/// `gText_DoWhatWithMail` (src/strings.c:329).
+const MAIL_MSG: &str = "Do what with the MAIL?";
+/// `sMailReadTakeWindowTemplate` (src/data/party_menu.h:486): bg 2, tiles
+/// (19, 13), 10x6 — the same frame the action list uses, whatever its three
+/// rows.
+pub(crate) const MAIL_WINDOW: (i32, i32, i32, i32) = (19 * 8, 13 * 8, 10 * 8, 6 * 8);
+
 /// The action menu's ▶ cursor: the ROM frame's shape is a 5x9 arrow whose row
 /// runs are 2,3,4,5,5,5,4,3,2 pixels.
 pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
@@ -9230,6 +9240,10 @@ pub enum MenuState {
     /// Per-mon action list over the party page
     /// (`SetPartyMonFieldSelectionActions`).
     MonMenu,
+    /// The mail's own three rows over the party page (`CursorCB_Mail` →
+    /// `sPartyMenuAction_ReadTakeMailCancel`: READ / TAKE / CANCEL in
+    /// `sMailReadTakeWindowTemplate`).
+    MailMenu { row: usize },
     /// The selected mon's summary page (INFO; src/pokemon_summary_screen.c).
     Summary,
     /// Holdable-item chooser (ITEMS pocket) for the selected member.
@@ -9269,6 +9283,9 @@ pub enum MenuAction {
     BagRegister(usize, bool),
     /// Take the member's held item back into the bag.
     PartyTakeItem(usize),
+    /// The party page's MAIL → READ (`CursorCB_Read` → `CB2_ReadHeldMail`):
+    /// read the member's own mail.
+    ReadMail(usize),
     /// Give the bag item at `bag_slot` to the member (swapping any held one).
     PartyGiveItem(usize, usize),
     /// Reorder the party: move slot `from` to position `to` (insert).
@@ -10228,9 +10245,13 @@ impl StartMenu {
                                 self.message = "No other POKéMON!".into();
                             }
                         }
-                        Some(PartyAction::Mail) | Some(PartyAction::Item) => {
-                            // ITEM: take a held item or open the chooser (mail
-                            // is read the same way until its own page exists).
+                        Some(PartyAction::Mail) => {
+                            // MAIL: the mail's own window (READ / TAKE /
+                            // CANCEL) opens beside the page (`CursorCB_Mail`).
+                            self.state = MenuState::MailMenu { row: 0 };
+                        }
+                        Some(PartyAction::Item) => {
+                            // ITEM: take a held item or open the chooser.
                             if party_held
                                 .get(self.party_cursor)
                                 .copied()
@@ -10516,6 +10537,38 @@ impl StartMenu {
                             frame: 0,
                         });
                         self.summary_page = to;
+                    }
+                }
+            }
+            MenuState::MailMenu { row } => {
+                // `sPartyMenuAction_ReadTakeMailCancel` through
+                // `Task_HandleSelectionMenuInput`.
+                let row = if input.is_just_pressed(GbButton::Up) && row > 0 {
+                    row - 1
+                } else if input.is_just_pressed(GbButton::Down) && row + 1 < MAIL_ROWS.len() {
+                    row + 1
+                } else {
+                    row
+                };
+                self.state = MenuState::MailMenu { row };
+                if input.is_just_pressed(GbButton::B) {
+                    // `MENU_B_PRESSED`: back to the mon's own action list.
+                    self.state = MenuState::MonMenu;
+                } else if input.is_just_pressed(GbButton::A) {
+                    match MAIL_ROWS.get(row).copied().unwrap_or("CANCEL") {
+                        // `CursorCB_Read` → `CB2_ReadHeldMail`: the mon's own
+                        // mail screen (the page hands the screen over and comes
+                        // back to this window).
+                        "READ" => {
+                            self.request = Some(MenuAction::ReadMail(self.party_cursor));
+                        }
+                        // `CursorCB_TakeMail`: the mail goes — the message with
+                        // it (`TakeMailFromMon`).
+                        "TAKE" => {
+                            self.request = Some(MenuAction::PartyTakeItem(self.party_cursor));
+                        }
+                        // `CursorCB_Cancel2`.
+                        _ => self.state = MenuState::MonMenu,
                     }
                 }
             }
@@ -11336,9 +11389,33 @@ impl StartMenu {
                         on_field: &[],
                         age: self.age,
                         message: "",
+                        action_menu: Some(crate::party_menu::ActionMenu::rows(
+                            &labels,
+                            self.sub_cursor,
+                        )),
+                    },
+                );
+            }
+            MenuState::MailMenu { row } => {
+                // The page with the mail's own window over it: the same
+                // selection window as the action list, in
+                // `sMailReadTakeWindowTemplate` (19, 13) 10x6 and with the
+                // mail's own line (`PARTY_MSG_DO_WHAT_WITH_MAIL`).
+                let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
+                crate::party_menu::draw(
+                    fb,
+                    firered_data::party_menu::Layout::Single,
+                    &crate::party_menu::PartyScreen {
+                        party: &refs,
+                        slot_id: Some(self.party_cursor),
+                        on_field: &[],
+                        age: self.age,
+                        message: "",
                         action_menu: Some(crate::party_menu::ActionMenu {
-                            items: &labels,
-                            cursor: self.sub_cursor,
+                            items: &MAIL_ROWS,
+                            cursor: row,
+                            rect: Some(MAIL_WINDOW),
+                            message: Some(MAIL_MSG),
                         }),
                     },
                 );

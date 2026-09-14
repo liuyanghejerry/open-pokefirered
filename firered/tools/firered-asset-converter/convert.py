@@ -2456,6 +2456,71 @@ def extract_hatch(ref: Path, out_root: Path) -> None:
     shutil.copyfile(src / "trade" / "shadow_map.bin", dest / "trade_map.bin")
 
 
+def extract_mail(ref: Path, out_root: Path) -> None:
+    """The twelve MAIL stationeries (src/mail.c) -> assets/mail/.
+
+      <name>.bin    one 240x160 RGBA layer per stationery (`sGfxHeaders`'
+                    tiles + map through the stationery's own `palette.pal`).
+                    Tile index 0 — the ROM's border band — comes out
+                    transparent: BG tiles with palette index 0 show what is
+                    behind them, which is why the ROM's mail screen shows the
+                    backdrop pattern around the letter (verified against the
+                    ROM's own frame, docs/regression-m506).
+      pattern.bin   that backdrop, 8x8 palette indices: `sBgTemplates` fills
+                    BG2 with the art sheet's tile 1 (`FillBgTilemapBufferRect_
+                    Palette0(2, 0x001, …)`) and the palette's 10/11 are the
+                    *gender* colours (`sGenderPals`), so the caller tints it.
+
+    The sheet is 8x8 cells, row-major (anything wider is wrapped); the map is
+    32x20 two-byte BG entries covering the screen.
+    """
+    def jasc(path):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                out.append(tuple(int(x) for x in parts))
+        return out
+
+    names = ["orange", "harbor", "glitter", "mech", "wood", "wave",
+             "bead", "shadow", "tropic", "dream", "fab", "retro"]
+    dest = out_root / "mail"
+    dest.mkdir(parents=True, exist_ok=True)
+    pattern = None
+    for name in names:
+        src = ref / "graphics" / "mail" / name
+        pal = jasc(src / "palette.pal")
+        img = Image.open(src / "tiles.png")
+        if img.mode != "P":
+            raise ValueError(f"mail/{name}/tiles.png: expected indexed PNG")
+        px = img.load()
+        tiles_w = img.width // TILE
+        tilemap = (src / "map.bin").read_bytes()
+        out = bytearray(240 * 160 * 4)
+        for ty in range(20):
+            for tx in range(30):
+                e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+                idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+                src_ty, src_tx = idx // tiles_w, idx % tiles_w
+                for y in range(TILE):
+                    for x in range(TILE):
+                        gx = TILE - 1 - x if hf else x
+                        gy = TILE - 1 - y if vf else y
+                        pi = px[src_tx * TILE + gx, src_ty * TILE + gy] & 15
+                        if pi == 0:
+                            continue  # the border band: the backdrop shows
+                        o = ((ty * TILE + y) * 240 + tx * TILE + x) * 4
+                        r, g, b = pal[pi]
+                        out[o : o + 4] = bytes((r, g, b, 255))
+        (dest / f"{name}.bin").write_bytes(bytes(out))
+        if pattern is None:
+            # Tile 1 of the sheet (8x8 at (8, 0)): the two-tone stripe field.
+            pattern = bytes(px[8 + x, y] & 15 for y in range(TILE) for x in range(TILE))
+        print(f"mail/{name}: {len(out)} bytes")
+    (dest / "pattern.bin").write_bytes(pattern)
+    print(f"mail: pattern {len(pattern)} bytes")
+
+
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
 
@@ -3341,6 +3406,7 @@ def main() -> None:
     extract_shiny_palettes(args.ref, args.out)
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
     extract_door_anims(args.ref, args.out)
+    extract_mail(args.ref, args.out)
     extract_font(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)

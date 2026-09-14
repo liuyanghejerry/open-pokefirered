@@ -3,10 +3,15 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M505：背包菜单的逐道具选项表）**：
-440 个里程碑小节、505 轮迭代；本机测试 773 全绿（app 597 + data 176），
+**当前状态（M506：邮件（MAIL）的读信/附信界面）**：
+441 个里程碑小节、506 轮迭代；本机测试 782 全绿（app 604 + data 178），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+
+最近一轮（M506）把 MAIL 从一行提示做成整屏：`src/mail.c` 的 `ReadMail` —— 十二张
+信纸（`assets/mail/*.bin`，tile index 0 透明）+ 自身份性别的条纹底（`sGenderPals`）、
+`From <名>`、BEAD/DREAM 的持有者图标，背包 CHECK 与队伍页 MAIL→READ 两条入口，
+16 帧淡入淡出；与真机帧（mGBA headless 跑原版 ROM）**逐像素 0 差异**。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -9448,3 +9453,44 @@ M502 做完浆果袋的 A 菜单后，背包页仍是"按 A 直接用"。这轮�
 - [ ] 未做：MAIL 的"读信"界面本身（原作是 `ItemUseOutOfBattle_ReadMailText` 的信纸画面）；
       背包/浆果袋都还没有 ROM 侧 oracle 帧；音效整类缺失。
 - [] 下一刀：邮件读信界面，或音效，或补 ROM 侧参考帧。
+
+## 里程碑（第五百零六轮：邮件（MAIL）的读信/附信界面）
+
+上轮把 MAIL 的背包行做成 CHECK 之后，读信还只是一行提示。这轮照 `src/mail.c` 的
+`ReadMail` 把整屏做出来，并且用**真机帧当 oracle**把它钉死：
+
+- **原作帧先行**（本轮的硬证据）：mGBA headless 跑原版 ROM，从 savestate 把
+  `ORANGE_MAIL` 写进 SaveBlock1 的 ITEMS 袋（`+0x310`，global.h:778），START →
+  BAG → A（CHECK/GIVE/TOSS/CANCEL）→ A 落地读信屏 → 抓帧（`rom-mail-read.png`）。
+  本端口的同一屏与它 **5-bit 逐像素 0 差异（38400/38400）**。
+- 这一帧顺带定了两件看代码定不下的事：信纸图 tile index 0 的那圈"边框带"与窗口
+  0/1 的 `PIXEL_FILL(0)` **都不上色**——BG2 用信纸 tile 1 铺满的条纹场透出来，
+  条纹取 palette 0 的 10/11 号色（`case 12` 写进去的 `sGenderPals`，随性别变），
+  于是文字直接印在信纸的书写区上（这也是为什么五张深底信纸用白字、七张浅底用深字）。
+- **资产**：`convert.py` 新增 `extract_mail` → `assets/mail/<12 张>.bin`（240x160
+  RGBA，tile index 0 透明）+ `pattern.bin`（8x8 条纹场索引）；`firered-data/src/mail.rs`
+  收 `sGfxHeaders` 的 textpals、`sMessageLayouts_5x2` 的 nameX/nameY、`GENDER_PALS`
+  （= `sGenderPals`）与 BEAD/DREAM 的图标坐标，带"资产已抽取"用例。
+- **画面**：`crates/firered-app/src/mail_view.rs` —— 条纹底（按性别取色，5-bit
+  展开 `v<<3|v>>2`）→ 信纸（跳 alpha=0）→ 正文（`sLayout_5x2`：每行 2 词、
+  最后一行 1 词，空行**不推进 y**）→ `From <名>`（各信纸自己的 nameX/nameY，
+  名字紧贴 "From " 之后）→ BEAD/DREAM 的持有者图标（sprite 中心 (96,128)/(40,128)）；
+  16 帧淡入、A/B 后 16 帧淡出。
+- **流程**：背包 CHECK → `ReadMail(…, FALSE)`（只有信纸，关屏回背包页）；队伍页
+  MAIL → 新的 `MenuState::MailMenu`（READ / TAKE / CANCEL，(152,104) 80x48、
+  页面行 "Do what with the MAIL?"）→ READ → `Mon::mail` 的正文（关屏回邮件窗）；
+  GIVE 附信时给成员分配一格空文面；TAKE 印 `gText_MailTakenFromPkmn` 并清文面
+  （`TakeMailFromMon` 语义）。`MailView` 的输入优先级在背包/浆果袋之上，绘制盖住
+  一切，`mode` 报 `"mail"`。
+
+- [x] **782 测试全绿**（app 604 + data 178；新增 `mail_view` 5 条、`mail` 2 条、
+      `game::mail_read_screen_opens_from_the_bag_and_closes` /
+      `mail_read_screen_reads_a_held_mail` / `mail_give_attaches_and_allocates_the_message`；
+      旧 `mail_reads_and_attaches` 按新行为重写——背包的 A 是**读信**，附信走 GIVE）。
+- [x] 内容回归 13/13；截图证据 `docs/regression-m506/`（4 张自测 + 1 张真机帧）。
+- [ ] 未做：**写信屏（EASY CHAT，`DoEasyChatScreen` / EASY_CHAT_TYPE_MAIL）**——新邮件
+      文面为空，本轮带文面那一屏是存档注入截的；TAKE 的 "Send the removed MAIL to
+      your PC?" 与 `TakeMailFromMon2` 的 PC 邮件格（14 格）及玩家 PC 的 MAILBOX 屏；
+      MAIL 图标的两帧动画（原作那屏本就定帧）；联网等待与"邮件不能寄存/交换"的规则；
+      本屏还没有 visual oracle 场景。
+- [] 下一刀：EASY CHAT 写信屏（邮件另一头），或 MAILBOX/PC 邮件格，或补 ROM 侧 oracle。

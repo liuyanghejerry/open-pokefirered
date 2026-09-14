@@ -62,6 +62,11 @@ pub struct SaveState {
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
+    /// Player gender (decomp `gSaveBlock2Ptr->playerGender`, `sGenderPals`'
+    /// own selector): false = male. The port has no gender question yet, so
+    /// old saves and new games load as male.
+    #[serde(default)]
+    pub player_female: bool,
     /// Rival name (empty = unset; UI falls back to BLUE).
     #[serde(default)]
     pub rival_name: String,
@@ -234,6 +239,7 @@ mod tests {
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
             money: 3000,
             player_name: "RED".into(),
+            player_female: false,
             rival_name: "BLUE".into(),
             trainer_id: 0x1234_5678,
             got_bike: false,
