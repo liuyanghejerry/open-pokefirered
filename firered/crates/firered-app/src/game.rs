@@ -730,11 +730,16 @@ impl PcMenu {
             }
             2 => {
                 let rows = game.bag.slots.len() + game.pc_items.slots.len();
+                // Moving the cursor reprints the window's line: the note gives
+                // way to the highlighted item's own text (`ItemPc_MoveCursor
+                // Func` runs on every move).
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
                     self.cursor -= 1;
+                    self.message.clear();
                 }
                 if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows {
                     self.cursor += 1;
+                    self.message.clear();
                 }
                 if input.is_just_pressed(GbButton::B) {
                     self.page = 0;
@@ -942,25 +947,95 @@ impl PcMenu {
                 crate::battle::draw_text(fb, 16, 140, &self.message, Rgba::rgb(0xF8, 0xF8, 0xF8));
             }
             2 => {
-                crate::battle::draw_text(fb, 16, 16, "ITEM STORAGE", ink);
-                let start = self.cursor.saturating_sub(6);
-                let mut rows: Vec<String> = bag
+                // The PC's item storage (`sWindowTemplates`, src/item_pc.c):
+                // the list is window 0 (19x12 tiles at (7,1) = (56,8) 152x96)
+                // whose rows ride `item_X = 9` / `cursor_X = 1` / `upText_Y = 2`
+                // at 16-px steps, the quantities print in the small font at the
+                // window's x 110 (`gText_TimesStrVar1`) and the description
+                // window 1 (25x6 at (5,14) = (40,112)) prints at its (0,3) on
+                // 15-px lines — with a TM/HM's *move name* in place of its
+                // description (`ItemPc_MoveCursorFunc`). The item's icon rides
+                // `CreateItemMenuIcon`'s item_pc slot ((8, 131): the same 32x32
+                // sprite at y2 = 147).
+                let db = firered_data::ItemDb::shared();
+                crate::battle::draw_panel(fb, 56, 8, 152, 96, panel, border);
+                // The engine's own page keeps the bag's rows on top of the PC's
+                // (the ROM's DEPOSIT flow lives in a submenu), each tagged B.
+                let mut rows: Vec<(String, u8, bool)> = bag
                     .slots
                     .iter()
-                    .map(|(n, c)| format!("{} x{}", n, c))
+                    .map(|(n, c)| (n.clone(), *c, true))
                     .collect();
                 rows.extend(
                     pc_items
                         .slots
                         .iter()
-                        .map(|(n, c)| format!("B {} x{}", n, c)),
+                        .map(|(n, c)| (n.clone(), *c, false)),
                 );
-                for (j, r) in rows.iter().enumerate().skip(start).take(7) {
-                    crate::battle::draw_text(fb, 28, 40 + (j - start) as i32 * 16, r, ink);
+                const VISIBLE: usize = 6;
+                let start = self.cursor.saturating_sub(VISIBLE - 1);
+                for (j, (name, count, from_bag)) in
+                    rows.iter().enumerate().skip(start).take(VISIBLE)
+                {
+                    let y = 10 + (j - start) as i32 * 16;
+                    if j == self.cursor {
+                        crate::battle::draw_cursor(fb, 57, y);
+                    }
+                    let label = if *from_bag {
+                        format!("B {}", db.display_name(name))
+                    } else {
+                        db.display_name(name)
+                    };
+                    crate::battle::draw_text(fb, 65, y, &label, ink);
+                    crate::battle::draw_text_small(
+                        fb,
+                        166,
+                        y,
+                        &format!("x{}", count),
+                        ink,
+                        ink,
+                    );
                 }
-                let cy = 40 + (self.cursor - start) as i32 * 16;
-                crate::battle::draw_cursor(fb, 10, cy);
-                crate::battle::draw_text(fb, 16, 136, &self.message, ink);
+                // The description window: the cursor row's own text, a TM/HM
+                // showing the move it teaches.
+                crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
+                let mut icon_name = None;
+                let desc = match rows.get(self.cursor) {
+                    None => "RETURN TO PC".to_string(),
+                    Some((name, _, _)) => {
+                        icon_name = Some(name.clone());
+                        let teaches = db
+                            .get(name)
+                            .filter(|i| i.pocket.as_deref() == Some("TM_CASE"))
+                            .and_then(|i| i.teach.clone());
+                        match teaches {
+                            Some(mv) => mv.replace('_', " "),
+                            None => db.description(name).unwrap_or("").to_string(),
+                        }
+                    }
+                };
+                // The engine's own notes take the window while they are up
+                // (the ROM's message box is the same piece of screen).
+                if self.message.is_empty() {
+                    for (i, line) in desc.split('\n').take(3).enumerate() {
+                        crate::battle::draw_text(fb, 40, 115 + i as i32 * 15, line, ink);
+                    }
+                } else {
+                    crate::battle::draw_text(fb, 44, 120, &self.message, ink);
+                }
+                if let Some(icon) = icon_name.as_deref().and_then(|n| db.icon(n)) {
+                    for y in 0..24usize {
+                        for x in 0..24usize {
+                            if let Some(px) = icon.pixel(x, y) {
+                                fb.set_pixel(
+                                    (8 + x) as u32,
+                                    (131 + y) as u32,
+                                    Rgba::new(px[0], px[1], px[2], 255),
+                                );
+                            }
+                        }
+                    }
+                }
             }
             _ => {}
         }
@@ -2973,6 +3048,9 @@ impl FireRedGame {
                 obj.insert("dchoice_cursor".into(), json!(d.cursor));
                 obj.insert("dchoice_live".into(), json!(d.awaiting_choice()));
             }
+        }
+        if let Some(p) = &self.pc_menu {
+            obj.insert("pc_page".into(), json!(p.page));
         }
         if let Some(s) = &self.shop {
             obj.insert(
