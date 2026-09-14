@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M496：道具 PC 的 SELECT 换位模式）**：
-431 个里程碑小节、496 轮迭代；本机测试 760 全绿（app 586 + data 174），
+**当前状态（M497：换位模式的两支光标：红箭头 + 来源行的灰 ▶）**：
+432 个里程碑小节、497 轮迭代；本机测试 760 全绿（app 586 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9218,3 +9218,26 @@ M493 按 `list_menu.c` 重排商店列表后，同一支 ListMenu 的另一个�
 - [ ] 未做：换位时光标没换成 `LISTFIELD_CURSORKIND` 1 那一档；存物页的换位是原作的另一套
       （`GoToBagMenu(ITEMMENULOCATION_PCBOX)`）；音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或换位模式的光标档。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头的走位动画。
+
+## 里程碑（第四百九十七轮：换位模式的两支光标）
+
+M496 记的缺口"换位时光标没换成 `LISTFIELD_CURSORKIND` 1 那一档"，这轮补上——顺带发现
+还漏了第二支光标：
+
+1. **kind 1 不印文本 ▶**（`ListMenuDrawCursor` 的 `case 1: break`），光标是精灵：
+   `ListMenuAddRedArrowCursorObject` 用 `graphics/interface/red_arrow.png` + `red_arrow.pal`
+   建一张 16x16，`x2 = 8 / y2 = 8` 正好抵掉 16x16 的 centre-to-corner (-8,-8)，
+   于是图案左上角落在 (窗口 x + cursor_X, 窗口 y + 行 y)——道具 PC 是 **(57, 10 + i*16)**；
+2. **来源行的灰 ▶**：`ItemPc_ItemPrintFunc` 在换位期间给拿起的那一行印
+   `gText_SelectorArrow2`（色号 2 = `TEXT_COLOR_LIGHT_GRAY`），别的行清掉；
+3. **叠放次序**：箭头 OAM 优先级 0、交换线 1 → 箭头压在交换线上（本端口按这个顺序画：
+   先线后箭头）。
+
+- [x] 760 测试全绿（app 586 + data 174）；**十六场景全部 pass**、校准 3/3；
+      内容回归 13/13；playthrough m01–m05；
+- [x] 证据：`docs/regression-m496/` 的五张截图重拍（拿起时灰 ▶ + 红箭头、走位时红箭头压在
+      交换线上、放下后两支都收起），`docs/regression-m497/`（notes + report）。
+- [ ] 未做：红箭头没按原作的 `Task_RedArrowCursor` 逐帧同步（本端口绘制时直接定位）；
+      音效整类缺失；道具 PC 没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头的走位动画。

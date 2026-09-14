@@ -1042,6 +1042,7 @@ pub const BAG_BG: &[u8] = include_bytes!("../../../assets/bag/bg.bin");
 pub const BAG_MALE: &[u8] = include_bytes!("../../../assets/bag/bag_male.bin");
 pub const SCROLL_ARROWS: &[u8] = include_bytes!("../../../assets/interface/scroll_arrows.bin");
 pub const BAG_SWAP: &[u8] = include_bytes!("../../../assets/interface/bag_swap.bin");
+pub const RED_ARROW: &[u8] = include_bytes!("../../../assets/interface/red_arrow.bin");
 pub const TRAINER_BACK_PIC_RED: &[u8] = include_bytes!("../../../assets/trainer_back_pics/red_back_pic.bin");
 pub const TRAINER_BACK_PIC_LEAF: &[u8] = include_bytes!("../../../assets/trainer_back_pics/leaf_back_pic.bin");
 pub const TEXTBOX_PALETTE: &[u8] = include_bytes!("../../../assets/battle_interface/textbox_pal.bin");

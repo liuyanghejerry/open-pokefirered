@@ -8182,9 +8182,15 @@ fn blend_pixel(fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba, alpha: f32) {
 }
 
 pub(crate) fn draw_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
+    draw_cursor_colored(fb, x, y, MENU_INK);
+}
+
+/// The same ▶ in another colour (the item PC's move mode keeps a light-gray
+/// one on the row an item was lifted from, `ItemPc_PrintOrRemoveCursorAt`).
+pub(crate) fn draw_cursor_colored(fb: &mut FrameBuffer, x: i32, y: i32, ink: Rgba) {
     for dy in 0..7 {
         for dx in 0..(7 - dy) {
-            fb.set_pixel((x + dx) as u32, (y + dy) as u32, MENU_INK);
+            fb.set_pixel((x + dx) as u32, (y + dy) as u32, ink);
         }
     }
 }
