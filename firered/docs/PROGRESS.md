@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M479：NAME RATER 改名链 + ChoosePartyMon 泛化）**：
-414 个里程碑小节、479 轮迭代；本机测试 747 全绿（app 578 + data 169），
+**当前状态（M480：道具说明——bag 消息窗印 `ItemId_GetDescription`）**：
+415 个里程碑小节、480 轮迭代；本机测试 748 全绿（app 578 + data 170），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8760,3 +8760,27 @@ M478 把昵称做成数据模型之后，这轮接上原作另一条改名链：
       没有 ROM 侧 oracle 帧。
 - [] 下一刀：给 MOVE DELETER 补上那条 msgbox（顺手用 `pending_party_pick`），或者回头收
       摘要页/战斗界面的零头（翻页第 9 帧 26px、EXP 条右半晚一帧、MOVES_INFO 翻页分支）。
+
+## 里程碑（第四百八十轮：道具说明）
+
+FIDELITY_AUDIT 里"道具说明 0/375"是 M367 时代的账。这轮把 375 条说明抽出来并接进 bag：
+原作 `PrintItemDescriptionOnMessageWindow` 在光标选中道具时，把该道具的说明印在底部那个
+25×6 的消息窗里（文本在窗口 (0,3) = 像素 (40,115)，`\n` 换行、行距 14px、立刻打印）；
+光标在"过尾的 CANCEL 行"时印 `gText_CloseBag`——本端口原来固定印 CLOSE BAG，所以空包时
+逐像素一致（oracle 也证明），有道具时就是空白。
+
+1. **数据**：`scripts/gen_items_json.py` 新增 `description`（抄 decomp `src/data/items.json`
+   的 `description_english`，把 C 源码里的 `\n` 转成真换行，和 `move_text.json` 同约定）。
+   逐字节核对过 decomp 的 JSON 与 `src/data/items.h` 的 C 字符串：308 个 itemId 全对、0 分歧。
+2. **数据层**：`ItemData.description` + `ItemDb::description(name)`。
+3. **bag 画面**：底部消息窗按光标位置印说明（最多 3 行）或 CLOSE BAG。
+
+- [x] **748 测试全绿**（app 578 + data 170，新增 `item_descriptions_are_the_decomps_own_text`：
+      三条逐字节对照 + 全表"不超过 3 行"不变量）；**十六场景全部 pass**（空包那一场仍 0px）、
+      校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m480/`（notes + report + 四张截图：POTION/LEFTOVERS/REPEL/CANCEL）。
+- [ ] 未做：ROM 侧"有道具"的 bag oracle 帧（savestate 是空包，harness 的 `give_item` 只给本端口）；
+      商店与 PC 道具柜的说明（原作是别的窗口）；说明里的 `{POKEBLOCK}` 等 Emerald 遗留记号；
+      长道具名与 `xN` 计数列的重叠（原作同列，未逐帧核过）。
+- [] 下一刀：商店/PC 道具柜的说明，或者回头收摘要页/战斗界面的零头（翻页第 9 帧 26px、
+      EXP 条右半晚一帧、MOVES_INFO 翻页分支），也可以给 MOVE DELETER 补那条 msgbox。

@@ -50,6 +50,11 @@ pub struct ItemData {
     /// KEY_ITEMS).
     #[serde(default)]
     pub pocket: Option<String>,
+    /// The bag's message-window line (`ItemId_GetDescription`, the decomp's
+    /// own `gItemDescription_*` text) with the ROM's `\n` line breaks as
+    /// real newlines — three lines at most.
+    #[serde(default)]
+    pub description: String,
 }
 
 pub struct ItemDb {
@@ -79,6 +84,13 @@ impl ItemDb {
             .and_then(|i| i.pocket.as_deref())
             .map(|p| p == "POKE_BALLS")
             .unwrap_or(false)
+    }
+
+    /// The bag message window's line for `name` (`ItemId_GetDescription`).
+    /// Unknown items print nothing (`gText_CloseBag` is the caller's job for
+    /// the past-the-end cursor).
+    pub fn description(&self, name: &str) -> Option<&str> {
+        self.get(name).map(|i| i.description.as_str())
     }
 }
 
@@ -188,6 +200,39 @@ mod tests {
         assert_eq!((pb.battle_usage, pb.ball_bonus), (2, Some(10)));
         let a = db.get("ANTIDOTE").unwrap();
         assert_eq!(a.cures.as_deref(), Some("POISON"));
+    }
+
+    /// M480: the bag message window's item descriptions come straight from
+    /// the decomp's `gItemDescription_*` (the generator copies them, with
+    /// the ROM's `\n` line breaks as real newlines).
+    #[test]
+    fn item_descriptions_are_the_decomps_own_text() {
+        let db = ItemDb::load();
+        assert_eq!(
+            db.description("POTION"),
+            Some("A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.")
+        );
+        assert_eq!(
+            db.description("MASTER_BALL"),
+            Some(
+                "The best BALL with the ultimate\nperformance. It will catch any wild\nPOKéMON without fail."
+            )
+        );
+        // Held items describe themselves the same way.
+        assert_eq!(
+            db.description("LEFTOVERS"),
+            Some("An item to be held by a POKéMON.\nThe holding POKéMON gradually\nregains HP during battle.")
+        );
+        // Every item that has a description carries at most three lines
+        // (the bag's message window is 6 tiles tall).
+        for it in db.iter() {
+            assert!(
+                it.description.split('\n').count() <= 3,
+                "{}'s description is too long: {:?}",
+                it.name,
+                it.description
+            );
+        }
     }
 
     #[test]
