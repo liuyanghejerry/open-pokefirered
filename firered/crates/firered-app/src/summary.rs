@@ -61,9 +61,12 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
                 DARK
             } else if d == 2 {
                 LILAC
-            } else if d == 3 {
+            } else if d == 3 && (32..=95).contains(&y) {
+                // The inner bevel runs along the mon's pane only: the
+                // level/nickname window and the bottom frame stay lilac
+                // (measured off the ROM's frame, docs/regression-m453).
                 [181, 140, 214]
-            } else if y <= 31 {
+            } else if y <= 31 || y >= 96 {
                 LILAC
             } else if y == 32 || y == 95 {
                 // The pane's own field is fenced by the header palette's
@@ -226,6 +229,37 @@ fn draw_controls(fb: &mut FrameBuffer) {
     crate::battle::draw_text_shadow_ls(fb, 203, 1, "CANCEL", white, crate::battle::ROOT_INK, 0);
 }
 
+/// The page indicator between the two header plates: a cyan bar with its
+/// dark-blue caps and one pill per page (the INFO page's own frame reads
+/// (107,198,206) for the bar and (0,74,148) for the marks, docs/regression-m453).
+fn draw_page_tabs(fb: &mut FrameBuffer) {
+    const CYAN: [u8; 3] = [107, 198, 206];
+    const BLUE: [u8; 3] = [0, 74, 148];
+    // The bar, its rounded ends approximated by the measured insets.
+    for y in 1..=14 {
+        let (x0, x1) = if (4..=11).contains(&y) { (112, 148) } else { (115, 148) };
+        for x in x0..=x1 {
+            put(fb, x, y, CYAN);
+        }
+    }
+    for y in 0..=15 {
+        for x in 114..=116 {
+            if (y as i32 - 8).abs() <= 1 || (4..=11).contains(&y) {
+                put(fb, x, y, BLUE);
+            }
+        }
+    }
+    // Two page pills (the ROM's own frame shows two dark marks here).
+    for y in 4..=11 {
+        for x in 122..=127 {
+            put(fb, x, y, BLUE);
+        }
+        for x in 139..=144 {
+            put(fb, x, y, BLUE);
+        }
+    }
+}
+
 /// The level/nickname line (`POKESUM_WIN_LVL_NICK`: (0, 16), 15x2 tiles):
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
@@ -300,6 +334,7 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_left_pane(fb);
     draw_mon_pic(fb, species, personality);
     draw_page_name(fb);
+    draw_page_tabs(fb);
     draw_controls(fb);
     draw_lvl_nick(fb, text);
     draw_ball_mark(fb);
