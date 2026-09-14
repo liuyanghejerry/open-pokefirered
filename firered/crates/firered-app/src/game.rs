@@ -4204,6 +4204,12 @@ pub struct FireRedGame {
     pub dex_caught: Vec<String>,
     /// One-time story flags ("master_ball", "lapras_given", ...).
     pub story_flags: Vec<String>,
+    /// The `VAR_*` store (`setvar` / `compare` / `goto_if_eq` state — see
+    /// `firered-data/src/vars.rs`): save-block vars (the whole
+    /// `VAR_MAP_SCENE_*` family) persist across maps and saves, the temp block
+    /// is wiped by every map load (`ClearTempFieldEventData`,
+    /// `src/event_data.c:49-56`).
+    pub vars: firered_data::vars::VarStore,
     /// Repel steps remaining (decomp VAR_REPEL_STEP_COUNT).
     pub repel_steps: u32,
     /// RUNNING SHOES received (decomp FLAG_SYS_B_DASH): hold B to run.
@@ -4527,6 +4533,7 @@ impl FireRedGame {
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: Vec::new(),
+            vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
             running_shoes: false,
             flash_active: false,
@@ -5299,6 +5306,7 @@ impl FireRedGame {
             dex_seen: self.dex_seen.clone(),
             dex_caught: self.dex_caught.clone(),
             story_flags: self.story_flags.clone(),
+            vars: self.vars.saved_pairs(),
             repel_steps: self.repel_steps,
             running_shoes: self.running_shoes,
             flash_active: self.flash_active,
@@ -5339,6 +5347,7 @@ impl FireRedGame {
         self.dex_seen = s.dex_seen.clone();
         self.dex_caught = s.dex_caught.clone();
         self.story_flags = s.story_flags.clone();
+        self.vars = firered_data::vars::VarStore::from_saved_pairs(&s.vars);
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
         self.flash_active = s.flash_active;
@@ -7212,25 +7221,248 @@ impl FireRedGame {
         let price = 50u32;
         if !yes {
             self.dialogue = Some(Dialogue::new("Come again!"));
-            self.push_player_back();
+            self.push_player_back(Direction::Up);
             return;
         }
         if self.money < price {
             self.dialogue = Some(Dialogue::new("You don't have enough money."));
-            self.push_player_back();
+            self.push_player_back(Direction::Up);
             return;
         }
         self.money -= price;
-        self.story_flags.push(Self::MUSEUM_TICKET_FLAG.into());
+        self.vars.set(Self::MUSEUM_TICKET_VAR, 1);
         self.dialogue = Some(Dialogue::new("Right, ¥50!\nThank you!"));
     }
 
-    /// `…_Movement_ForcePlayerExit`: one step back from the counter, so the
-    /// trigger tile isn't re-entered with the box still up.
-    fn push_player_back(&mut self) {
+    /// `…_Movement_ForcePlayerExit` / `…_Movement_WalkDown`: one step back off
+    /// the trigger tile, the way the scene's own movement script walks the
+    /// player (`Route23_Movement_WalkDown` steps south, the lab's
+    /// `…_Movement_PlayerWalkUp` north).
+    fn push_player_back(&mut self, dir: Direction) {
         let (x, y) = self.actor.tile();
-        self.actor.place(x, y + 1, Direction::Up);
+        let (dx, dy) = match dir {
+            Direction::Up => (0, 1),
+            Direction::Down => (0, -1),
+            Direction::Left => (1, 0),
+            Direction::Right => (-1, 0),
+        };
+        self.actor.place(x + dx, y + dy, dir);
         self.center_camera();
+    }
+
+    /// `TryRunCoordEventScript` (`field_control_avatar.c:1025-1042`): a coord
+    /// event fires only while its map var still reads `var_value` — the
+    /// "armed" test every map script in the decomp leans on (a temp var is
+    /// re-armed by OnTransition on each visit, a `VAR_MAP_SCENE_*` one stays
+    /// where the story left it).
+    fn coord_armed(ce: &firered_data::events::CoordEvent, vars: &firered_data::vars::VarStore) -> bool {
+        if ce.var.is_empty() {
+            return true;
+        }
+        vars.get(&ce.var) == ce.var_value.parse::<u16>().unwrap_or(0)
+    }
+
+    /// The reaction a coord event's script label stands for (the map data
+    /// carries the label; the scene itself is written here). Returns true when
+    /// the tile takes over the step.
+    fn run_coord_script(&mut self, script: &str) -> bool {
+        // Cycling Road: entering/leaving the downhill course flips
+        // VAR_MAP_SCENE_ROUTE16 (data/event_scripts.s:1145-1156
+        // EventScript_Set{Entering,Exiting}CyclingRoad), which Route16/18's
+        // OnTransition/OnWarp read to put the player back on the bike.
+        if script == "EventScript_SetEnteringCyclingRoad" {
+            self.vars.set("VAR_MAP_SCENE_ROUTE16", 1);
+            self.story_flags.push("FLAG_SYS_ON_CYCLING_ROAD".into());
+            return true;
+        }
+        if script == "EventScript_SetExitingCyclingRoad" {
+            self.vars.set("VAR_MAP_SCENE_ROUTE16", 0);
+            self.story_flags.retain(|f| f != "FLAG_SYS_ON_CYCLING_ROAD");
+            return true;
+        }
+        // "No pedestrians on CYCLING ROAD": the gate houses' counter row
+        // (`Route16_NorthEntrance_1F/scripts.inc:18-64`; OnTransition disarms
+        // the row once the bicycle is in hand, which the coord gate applies
+        // through VAR_TEMP_1 — see enter_map).
+        if script.contains("_EventScript_NeedBikeTrigger") {
+            if self.got_bike {
+                return false;
+            }
+            self.dialogue = Some(Dialogue::new(
+                "Excuse me!\nWait up, please!\\pNo pedestrians are allowed on\nCYCLING ROAD!",
+            ));
+            self.push_player_back(Direction::Up);
+            return true;
+        }
+        // Lab south row: leaving before Oak is done, or the rival's walk-on
+        // challenge (`PalletTown_ProfessorOaksLab/scripts.inc:254-283`).
+        if script == "PalletTown_ProfessorOaksLab_EventScript_LeaveStarterSceneTrigger" {
+            if self.party.is_empty() {
+                self.dialogue =
+                    Some(Dialogue::new("OAK: Hey!\nDon't go away yet!"));
+                self.push_player_back(Direction::Down);
+                return true;
+            }
+            return false;
+        }
+        if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_RivalBattleTrigger") {
+            return self.lab_rival_walk_on();
+        }
+        // The robbed yard's grunt steps out and challenges
+        // (`CeruleanCity/scripts.inc:197-224`).
+        if script.starts_with("CeruleanCity_EventScript_GruntTrigger") {
+            if self.vars.get("VAR_MAP_SCENE_CERULEAN_CITY_ROCKET") != 0 {
+                return false;
+            }
+            self.pending_cerulean_grunt = true;
+            self.dialogue = Some(Dialogue::new(
+                "Hey! Stay out!\nIt's not your yard!\\p…Huh?\nMe?\\pI'm an innocent bystander!\nDon't you believe me?",
+            ));
+            return true;
+        }
+        // Nugget Bridge's rocket steps up to you (`Route24/scripts.inc:25-46`).
+        if script.starts_with("Route24_EventScript_RocketTrigger") {
+            return self.rocket_bridge_walk_on();
+        }
+        // Route 22's rival (`Route22/scripts.inc:4-45`): the early one waits
+        // while VAR_MAP_SCENE_ROUTE22 reads 1, the late (post-Giovanni) one at
+        // 3; both walk in, fight and set the var forward.
+        if script.starts_with("Route22_EventScript_EarlyRivalTrigger") {
+            return self.route22_rival_walk_on(false);
+        }
+        if script.starts_with("Route22_EventScript_LateRivalTrigger") {
+            return self.route22_rival_walk_on(true);
+        }
+        // Karate master's challenge row (`SaffronCity_Dojo/scripts.inc:4-19`):
+        // he turns to face you and the dojo's scene var moves to 1.
+        if script.starts_with("SaffronCity_Dojo_EventScript_TriggerMasterBattle") {
+            self.vars.set("VAR_MAP_SCENE_SAFFRON_CITY_DOJO", 1);
+            return false; // the sight battle itself is his own object script
+        }
+        // Miguel picks the fight over the fossils (`MtMoon_B2F/scripts.inc:14-22`).
+        if script == "MtMoon_B2F_EventScript_MiguelTrigger" {
+            return self.mt_moon_miguel_walk_on();
+        }
+        false
+    }
+
+    /// Nugget Bridge's rocket walks up to the player and challenges
+    /// (`Route24/scripts.inc:25-46` — the nugget comes with the fight, see
+    /// the object script): VAR_MAP_SCENE_ROUTE24 == 0 is the "not yet" arm.
+    fn rocket_bridge_walk_on(&mut self) -> bool {
+        if self.vars.get("VAR_MAP_SCENE_ROUTE24") != 0 {
+            return false;
+        }
+        if self.story_flags.iter().any(|f| f == "route24_nugget") {
+            return false;
+        }
+        self.bag.add("NUGGET", 1);
+        self.story_flags.push("route24_nugget".into());
+        self.pending_trainer_after_dialogue = Some("TEAM_ROCKET_GRUNT_6".to_string());
+        self.dialogue = Some(Dialogue::new(
+            "Congratulations! You beat our\nfive contest TRAINERS!\\pYou just earned a fabulous prize!\\p{H} received a NUGGET from\nthe ROCKET!",
+        ));
+        true
+    }
+
+    /// Route 22's rival, walk-on flavour (`Route22/scripts.inc:4-45` early,
+    /// `:155-198` late): the early one fights while
+    /// VAR_MAP_SCENE_ROUTE22 is 1 (set when the dex is delivered), the late
+    /// one at 3 (set by Giovanni's fall); both leave and push the var on.
+    fn route22_rival_walk_on(&mut self, late: bool) -> bool {
+        let scene = self.vars.get("VAR_MAP_SCENE_ROUTE22");
+        let want = if late { 3 } else { 1 };
+        if scene != want {
+            return false;
+        }
+        let starter = match self.party.first().map(|m| m.species.as_str()) {
+            Some("BULBASAUR") => "CHARMANDER",
+            Some("SQUIRTLE") => "BULBASAUR",
+            _ => "SQUIRTLE",
+        };
+        let tid = format!("RIVAL_ROUTE22_{}_{}", if late { "LATE" } else { "EARLY" }, starter);
+        self.vars.set("VAR_MAP_SCENE_ROUTE22", if late { 4 } else { 2 });
+        self.pending_trainer_after_dialogue = Some(tid);
+        self.dialogue = Some(Dialogue::new(if late {
+            "{R}: What? You're here again?\\pYou must be getting ready for the\nPOKéMON LEAGUE.\\pThen let's see how good you are!\\p{H} challenged {R}!"
+        } else {
+            "{R}: Yo! {P}!\\pLet's see if you've gotten\nany stronger!\\p{H} challenged {R}!"
+        }));
+        true
+    }
+
+    /// Miguel guards the fossils and picks the fight when the player walks
+    /// past him (`MtMoon_B2F/scripts.inc:14-22`); VAR_MAP_SCENE_MT_MOON_B2F
+    /// moves to 1 on his defeat (`:39`).
+    fn mt_moon_miguel_walk_on(&mut self) -> bool {
+        if self.vars.get("VAR_MAP_SCENE_MT_MOON_B2F") != 0 {
+            return false;
+        }
+        if self.story_flags.iter().any(|f| f == "got_fossil_from_mt_moon") {
+            return false;
+        }
+        self.vars.set("VAR_MAP_SCENE_MT_MOON_B2F", 1);
+        self.pending_trainer_after_dialogue = Some("SUPER_NERD_MIGUEL".to_string());
+        self.dialogue = Some(Dialogue::new(
+            "MIGUEL: Hmm?\nYou're here for the fossils too?\\pWell, they're mine!",
+        ));
+        true
+    }
+
+    /// The rival's walk-on challenge in Oak's lab (the row in front of the
+    /// table): once the starter is in hand and the rival is still there he
+    /// challenges; the battle id follows the player's own pick.
+        fn lab_rival_walk_on(&mut self) -> bool {
+        if self.party.is_empty()
+            || self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab")
+            || !self
+                .npcs
+                .iter()
+                .any(|n| n.script == "PalletTown_ProfessorOaksLab_EventScript_Rival")
+        {
+            return false;
+        }
+        let pick = match self.party[0].species.as_str() {
+            "BULBASAUR" => "RIVAL_OAKS_LAB_CHARMANDER",
+            "SQUIRTLE" => "RIVAL_OAKS_LAB_BULBASAUR",
+            _ => "RIVAL_OAKS_LAB_SQUIRTLE",
+        };
+        self.pending_trainer_after_dialogue = Some(pick.to_string());
+        self.dialogue = Some(Dialogue::new(&format!(
+            "{R}: Hey! {P}!\\pGramps told me to pick one too,\nso I did!\\pLet's see if your POKéMON\nis any good!",
+            R = self.rival_name,
+            P = self.player_name,
+        )));
+        true
+    }
+
+    /// The second `msgbox` a script's flag/var branch reaches
+    /// (`firered_data::story_text`): the map assets carry only the first one,
+    /// so these lines are transcribed with the decomp's own text labels and
+    /// checked by `scripts/verify_story_text.py`.
+    fn branch_line(&self, script: &str) -> Option<&'static str> {
+        let ctx = firered_data::story_text::CondCtx {
+            story_flags: &self.story_flags,
+            defeated_trainers: &self.defeated_trainers,
+            vars: &self.vars,
+        };
+        firered_data::story_text::branch_text(script, &ctx).map(|b| b.line())
+    }
+
+    /// Show the branch line for `script` if the state reaches one, and report
+    /// whether it did (the caller returns early so the plain line never shows).
+    fn say_branch_line(&mut self, script: &str) -> bool {
+        match self.branch_line(script) {
+            Some(line) => {
+                self.dialogue = Some(Dialogue::with_names(
+                    line,
+                    &self.player_name,
+                    &self.rival_name,
+                ));
+                true
+            }
+            None => false,
+        }
     }
 
     /// The checkpoint tier a guard or trigger script belongs to, or `None` for
@@ -7256,25 +7488,20 @@ impl FireRedGame {
         None
     }
 
-    /// `VAR_MAP_SCENE_ROUTE23`: the highest tier the guards have recognized
-    /// (0 before the Route 22 gatehouse).
+    /// `VAR_MAP_SCENE_ROUTE23` (0x405F): the highest tier the guards have
+    /// recognized (0 before the Route 22 gatehouse). It is a save-block var,
+    /// so the chain survives map loads and saves — exactly like the decomp's
+    /// `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` writes
+    /// (`data/scripts/route23.inc:109-114`).
     fn route23_scene(&self) -> usize {
-        (1..=Self::BADGE_CHECKPOINTS.len())
-            .filter(|t| {
-                self.story_flags
-                    .iter()
-                    .any(|f| *f == format!("route23_recognized_{t}"))
-            })
-            .max()
-            .unwrap_or(0)
+        self.vars.get("VAR_MAP_SCENE_ROUTE23") as usize
     }
 
     /// `copyvar VAR_MAP_SCENE_ROUTE23, VAR_TEMP_1` — the guards remember the
     /// tier they have already waved through.
     fn recognize_badge(&mut self, tier: usize) {
-        let flag = format!("route23_recognized_{tier}");
-        if !self.story_flags.iter().any(|f| *f == flag) {
-            self.story_flags.push(flag);
+        if self.route23_scene() < tier {
+            self.vars.set("VAR_MAP_SCENE_ROUTE23", tier as u16);
         }
     }
 
@@ -7344,7 +7571,7 @@ impl FireRedGame {
             return;
         }
         self.dialogue = Some(Dialogue::new(&Self::badge_refusal(tier)));
-        self.push_player_back();
+        self.push_player_back(Direction::Up);
     }
 
     /// Fuchsia's MOVE DELETER (`FuchsiaCity_House3_EventScript_MoveDeleter`):
@@ -8017,10 +8244,17 @@ impl FireRedGame {
             return;
         }
         let map = self.map.name().to_string();
+        // FLAG_HIDE_ROUTE_12/16_SNORLAX (the beast leaves) plus the
+        // FLAG_WOKE_UP_* marker its scripts branch on (Route 11's binoculars
+        // read FLAG_WOKE_UP_ROUTE_12_SNORLAX, Route11_EastEntrance_2F/scripts.inc:9).
         self.story_flags.push(format!("hidden:FLAG_HIDE_{}_SNORLAX", match map.as_str() {
             "Route12" => "ROUTE_12",
             _ => "ROUTE_16",
         }));
+        self.story_flags.push(match map.as_str() {
+            "Route12" => "woke_up_route12_snorlax".to_string(),
+            _ => "woke_up_route16_snorlax".to_string(),
+        });
         self.pending_snorlax_aftermath = true;
         self.dialogue = Some(Dialogue::new(&format!(
             "{} played the POKé FLUTE.\nSNORLAX woke up!",
@@ -9536,9 +9770,11 @@ impl FireRedGame {
     /// clearflag FLAG_HIDE_SAFFRON_CIVILIANS).
     const SAFFRON_ROCKETS_GONE: &str = "saffron_rockets_gone";
 
-    /// `setvar VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F, 1` — the flag that both
-    /// records the paid ticket and turns the entrance triggers off.
-    const MUSEUM_TICKET_FLAG: &str = "pewter_museum_ticket";
+    /// `setvar VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F, 1` (0x4061) — the ticket
+    /// the entrance triggers are armed against
+    /// (PewterCity_Museum_1F/scripts.inc:82); it lives in the var layer, not
+    /// in a story flag.
+    const MUSEUM_TICKET_VAR: &str = "VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F";
 
     /// The eight badge gates on the way to the POKéMON LEAGUE
     /// (`data/scripts/route23.inc`): the guard's badge and the leader whose
@@ -9995,6 +10231,21 @@ impl FireRedGame {
                 self.boulder_moves
                     .retain(|b| !b.map.starts_with("SeafoamIslands_B3F"));
             }
+        }
+        // Every map loader wipes the temp block (`ClearTempFieldEventData`,
+        // src/event_data.c:49-56, called from src/overworld.c:762 and :797);
+        // the save-block vars are untouched.
+        self.vars.clear_temp();
+        // Route16/18 gate houses: OnTransition arms the pedestrian check only
+        // while the player still has no bicycle
+        // (`call_if_set FLAG_GOT_BICYCLE, …_DisableNeedBikeTrigger` sets
+        // VAR_TEMP_1 = 1, and the NeedBike triggers read 0;
+        // Route16_NorthEntrance_1F/scripts.inc:4-16). Temp vars are cleared by
+        // the map load, which is why this write comes right after it.
+        if matches!(map_name, "Route16_NorthEntrance_1F" | "Route18_EastEntrance_1F")
+            && self.got_bike
+        {
+            self.vars.set("VAR_TEMP_1", 1);
         }
         self.current_push = None;
         self.purified_zone_armed = true;
@@ -10537,10 +10788,7 @@ impl FireRedGame {
         if self.map.name() == "PewterCity_Museum_1F"
             && (12..=14).contains(&x)
             && y == 5
-            && !self
-                .story_flags
-                .iter()
-                .any(|f| f == Self::MUSEUM_TICKET_FLAG)
+            && self.vars.get(Self::MUSEUM_TICKET_VAR) == 0
         {
             self.museum_ticket_ask();
             return;
@@ -10551,27 +10799,47 @@ impl FireRedGame {
         // (the coord event's `VAR_MAP_SCENE_ROUTE23` index), and either
         // recognizes this badge — which arms the next checkpoint — or refuses
         // and pushes the player back down.
-        if let Some(tier) = self
+        // Every other coord event runs through the same gate the decomp's
+        // TryRunCoordEventScript applies (field_control_avatar.c:1025-1042:
+        // `VarGet(ce->trigger) == ce->index`), then dispatches on the script
+        // label the map data carries.
+        // GetCoordEventScriptAtPosition (field_control_avatar.c:1044-1062)
+        // walks every coord event on the tile and runs the first whose var
+        // test passes; each script is dispatched by the label the map data
+        // carries.
+        let here: Vec<_> = self
             .events
-            .coord_at(x, y)
-            .and_then(|ce| ce.script.as_deref())
-            .and_then(Self::badge_guard_tier)
-        {
-            // TryRunCoordEventScript: the trigger runs only while
-            // VAR_MAP_SCENE_ROUTE23 reads the event's own index — the tier
-            // recognized just before this one.
-            let armed = self
-                .events
-                .coord_at(x, y)
-                .map(|ce| {
-                    ce.var == "VAR_MAP_SCENE_ROUTE23"
-                        && ce.var_value.parse::<usize>().ok() == Some(tier - 1)
-                })
-                .unwrap_or(false)
-                && self.route23_scene() == tier - 1;
-            self.badge_guard_trigger(tier, armed);
-            if self.dialogue.is_some() {
+            .coord_events
+            .iter()
+            .filter(|c| c.x == x && c.y == y)
+            .cloned()
+            .collect();
+        for ce in here {
+            if let Some(script) = ce.script.clone() {
+                // Oak's lab's south row carries two scripts on the same three
+                // tiles (LeaveStarterScene at var 2, RivalBattle at var 3,
+                // PalletTown_ProfessorOaksLab/scripts.inc:254-283). This port
+                // folds the rival's own pick into the starter scene, so the
+                // "don't leave yet" guard runs off the party instead of its
+                // var arm; the rival's row keeps the decomp's var == 3 arm.
+                if script.starts_with("PalletTown_ProfessorOaksLab_EventScript_LeaveStarterScene")
+                    && self.party.is_empty()
+                    && self.run_coord_script(&script)
+                {
+                    return;
+                }
+            }
+            if !Self::coord_armed(&ce, &self.vars) {
+                continue;
+            }
+            if let Some(tier) = ce.script.as_deref().and_then(Self::badge_guard_tier) {
+                self.badge_guard_trigger(tier, true);
                 return;
+            }
+            if let Some(script) = ce.script.clone() {
+                if self.run_coord_script(&script) {
+                    return;
+                }
             }
         }
 
@@ -10672,6 +10940,10 @@ impl FireRedGame {
                 && !tutorial_done
             {
                 self.story_flags.push("old_man_tutorial_done".into());
+                // VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN: 0 blocked / 1 ready /
+                // 2 done (ViridianCity/scripts.inc:7-9, set to 2 at :234); the
+                // woman by the road branches on the 0 side (scripts.inc:171).
+                self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
                 // The tutorial reward (giveitem ITEM_TEACHY_TV after the
                 // StartOldManTutorialBattle scene): one-time, on the spot.
                 self.bag.add("TEACHY_TV", 1);
@@ -10787,6 +11059,10 @@ impl FireRedGame {
             if self.bag.count("TEA") > 0 {
                 self.bag.take("TEA");
                 self.story_flags.push("guards_given_tea".into());
+                // VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES = 1: the four
+                // Saffron gates share one var (`data/maps/Route5_SouthEntrance/
+                // scripts.inc:47`).
+                self.vars.set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
                 self.dialogue = Some(Dialogue::new(
                     "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
                 ));
@@ -10811,6 +11087,10 @@ impl FireRedGame {
             if self.bag.count("TEA") > 0 {
                 self.bag.take("TEA");
                 self.story_flags.push("guards_given_tea".into());
+                // VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES = 1: the four
+                // Saffron gates share one var (`data/maps/Route5_SouthEntrance/
+                // scripts.inc:47`).
+                self.vars.set("VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES", 1);
                 self.dialogue = Some(Dialogue::new(
                     "Oh, that TEA...\\nIt looks awfully tasty...\\pHuh? I can have this drink?\\nGee, thanks!\\n...\\nGlug, glug...\\n...\\nGulp...\\nIf you want to go to SAFFRON\\nCITY...\\n...\\nYou can go on through.\\pI'll share this TEA with the other\\nguards!",
                 ));
@@ -10821,23 +11101,6 @@ impl FireRedGame {
                 self.actor.place(x, 6, Direction::Up);
                 self.center_camera();
             }
-            return;
-        }
-
-        // Cycling Road gates (FRLG NeedBikeTrigger, Route16/18 entrances):
-        // no bicycle, no entry — the attendant stops you at the counter
-        // (trigger column x=6 spanning the counter approach rows 10..14).
-        if matches!(self.map.name(), "Route16_NorthEntrance_1F" | "Route18_EastEntrance_1F")
-            && x == 6
-            && (10..=14).contains(&y)
-            && !self.got_bike
-        {
-            self.dialogue = Some(Dialogue::new(
-                "Excuse me!\\nWait up, please!\\pNo pedestrians are allowed on\\nCYCLING ROAD!",
-            ));
-            // Step back below the counter line.
-            self.actor.place(x, 15, Direction::Up);
-            self.center_camera();
             return;
         }
 
@@ -15738,6 +16001,7 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            vars: Vec::new(),
             player_female: false,
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
@@ -21497,7 +21761,7 @@ mod tests {
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BOULDER BADGE"), "{text}");
         assert!(
-            !g2.story_flags.iter().any(|f| f == "route23_recognized_1"),
+            g2.vars.get("VAR_MAP_SCENE_ROUTE23") == 0,
             "no recognition without the badge"
         );
         // Fill the badge roster (other seven + Giovanni) — gates open.
@@ -21511,7 +21775,7 @@ mod tests {
         g2.defeated_trainers = vec!["LEADER_BROCK".into()];
         g2.dialogue = None; // close the refusal box
         step(&mut g2, GbButton::Up, STEP);
-        assert!(g2.story_flags.iter().any(|f| f == "route23_recognized_1"));
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "BOULDER recognized");
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
         g2.dialogue = None;
@@ -21529,7 +21793,7 @@ mod tests {
         press(&mut g3, GbButton::A);
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Oh! That is the BOULDER BADGE!"), "{text}");
-        assert!(g3.story_flags.iter().any(|f| f == "route23_recognized_1"));
+        assert_eq!(g3.vars.get("VAR_MAP_SCENE_ROUTE23"), 1);
     }
 
     /// League checkpoint chain, Route 23 half (`data/scripts/route23.inc:
@@ -21540,23 +21804,23 @@ mod tests {
     fn route23_badge_checkpoints_chain() {
         // Tier 1 already recognized: the CASCADE trigger (13,149) is armed.
         let mut g = game_on("Route23", 13, 150);
-        g.story_flags.push("route23_recognized_1".into());
+        g.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (13, 150), "no CASCADE badge: pushed back");
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("CASCADE BADGE"), "{text}");
-        assert!(!g.story_flags.iter().any(|f| f == "route23_recognized_2"));
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "still tier 1");
         // With MISTY down the same tile recognizes CASCADE and arms THUNDER.
         g.defeated_trainers.push("LEADER_MISTY".into());
         g.dialogue = None; // close the refusal box
         step(&mut g, GbButton::Up, STEP);
-        assert!(g.story_flags.iter().any(|f| f == "route23_recognized_2"));
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 2, "CASCADE recognized");
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Oh! That is the CASCADE BADGE!"), "{text}");
         // Unarmed tiers stay silent: without tier 2 recognized the THUNDER
         // trigger (7,140) does not fire at all.
         let mut g2 = game_on("Route23", 7, 141);
-        g2.story_flags.push("route23_recognized_1".into());
+        g2.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
         g2.dialogue = None;
         step(&mut g2, GbButton::Up, STEP);
         assert!(g2.dialogue.is_none(), "THUNDER checkpoint not armed yet");
@@ -21755,7 +22019,7 @@ mod tests {
         let money = g.money;
         press(&mut g, GbButton::A); // YES
         assert_eq!(g.money, money - 50, "the ticket costs ¥50");
-        assert!(g.story_flags.iter().any(|f| f == "pewter_museum_ticket"));
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F"), 1);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Right, ¥50!"), "{text}");
         // Paid once: walking the tile again is free and silent.
@@ -21809,6 +22073,262 @@ mod tests {
         g.enter_map(&map, 25, 8);
         assert!(!g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"));
     }
+
+    /// The variable layer's two lifetimes, in the engine: the temp block is
+    /// wiped by every map load (`ClearTempFieldEventData`, event_data.c:49-56)
+    /// while the save-block vars keep their value across maps and saves.
+    #[test]
+    fn vars_clear_by_lifetime_and_round_trip() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.vars.set("VAR_MAP_SCENE_ROUTE16", 1);
+        g.vars.set("VAR_TEMP_1", 7);
+        // Same map again: the load runs the temp wipe.
+        g.enter_map("PalletTown", 8, 9);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 1, "map scene var survives");
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "temp var wiped on map load");
+        // Cross-map: the save block travels with the player.
+        g.enter_map("Route1", 10, 6);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 1);
+        // Save/load keeps the saved half only.
+        g.vars.set("VAR_TEMP_2", 9);
+        let save = g.to_save();
+        assert!(!save.vars.iter().any(|(k, _)| k == "VAR_TEMP_2"), "temp not saved");
+        let mut g2 = FireRedGame::new("Route1").unwrap();
+        g2.load_save(&save);
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_ROUTE16"), 1);
+        assert_eq!(g2.vars.get("VAR_TEMP_2"), 0);
+    }
+
+    /// Gym guides read the leader's defeat (each `…_EventScript_GymGuy` runs
+    /// `goto_if_set FLAG_DEFEATED_<LEADER>` to its post-victory line — the
+    /// second `msgbox`, which the assets don't carry).
+    #[test]
+    fn gym_guides_switch_lines_after_the_badge() {
+        let mut g = game_on("PewterCity_Gym", 7, 13);
+        press(&mut g, GbButton::Up); // face the guide at (7,12)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("Do you want to dream big?"), "{before}");
+        g.dialogue = None;
+        g.defeated_trainers.push("LEADER_BROCK".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(after.contains("champ material"), "{after}");
+        assert_ne!(before, after);
+        // A second gym, to show it is not a one-off.
+        let mut g2 = game_on("CeruleanCity_Gym", 7, 17);
+        press(&mut g2, GbButton::Up); // guide at (7,16)
+        press(&mut g2, GbButton::A);
+        let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("Let me give you some advice"), "{before}");
+        g2.dialogue = None;
+        g2.defeated_trainers.push("LEADER_MISTY".into());
+        press(&mut g2, GbButton::A);
+        let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(after.contains("You beat MISTY!"), "{after}");
+    }
+
+    /// The flag-driven NPC lines: the bike shop youngster flips on
+    /// FLAG_GOT_BICYCLE, Viridian's woman on the old man's road gate, and
+    /// Vermilion's old man on VAR_MAP_SCENE_VERMILION_CITY == 3 (the ship
+    /// gone).
+    #[test]
+    fn flag_and_var_driven_npcs_change_their_lines() {
+        // Bike shop: the second line is "Wow. Your BIKE is really cool!".
+        let mut g = game_on("CeruleanCity_BikeShop", 9, 8);
+        press(&mut g, GbButton::Up); // youngster at (9,7)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(before.contains("way expensive"), "{before}");
+        g.dialogue = None;
+        g.story_flags.push("got_bicycle".into());
+        press(&mut g, GbButton::A);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(after.contains("Your BIKE is really cool"), "{after}");
+        // Viridian's woman complains about grandpa while the road is blocked.
+        let mut g2 = game_on("ViridianCity", 20, 13);
+        press(&mut g2, GbButton::Up); // woman at (20,12)
+        press(&mut g2, GbButton::A);
+        let blocked = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(blocked.contains("Oh, Grandpa!"), "{blocked}");
+        g2.dialogue = None;
+        g2.story_flags.push("old_man_tutorial_done".into());
+        press(&mut g2, GbButton::A);
+        let open = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(open.contains("shopping in PEWTER"), "{open}");
+        // Vermilion's old man only mentions the ship's departure once
+        // VAR_MAP_SCENE_VERMILION_CITY reads 3.
+        let mut g3 = game_on("VermilionCity", 17, 10);
+        press(&mut g3, GbButton::Up); // old man at (17,9)
+        press(&mut g3, GbButton::A);
+        let docked = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(docked.contains("moored"), "{docked}");
+        g3.dialogue = None;
+        g3.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 3);
+        press(&mut g3, GbButton::A);
+        let gone = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(gone.contains("departed"), "{gone}");
+    }
+
+    /// VAR_FACING (the special var `faceplayer` writes, 0x800C) picks the
+    /// museum scientist's line: approached from the counter's far side he
+    /// tells you off for sneaking in.
+    #[test]
+    fn var_facing_selects_the_counter_line() {
+        // Standing east of him, facing west: the "behind the counter" line.
+        let mut g = game_on("PewterCity_Museum_1F", 17, 5);
+        press(&mut g, GbButton::Left);
+        press(&mut g, GbButton::A);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("You can't sneak in the back way!"), "{text}");
+        assert_eq!(g.vars.get("VAR_FACING"), 3, "DIR_WEST");
+        // Only the front desk approach (VAR_FACING DIR_EAST, i.e. facing him
+        // from the west) gets the plain line — the other three sides are the
+        // "behind the counter" script.
+        let mut g2 = game_on("PewterCity_Museum_1F", 15, 5);
+        press(&mut g2, GbButton::Right);
+        press(&mut g2, GbButton::A);
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Please enjoy yourself"), "{text}");
+        assert_eq!(g2.vars.get("VAR_FACING"), 4, "DIR_EAST");
+    }
+
+    /// Cycling Road: the entry/exit coord events move VAR_MAP_SCENE_ROUTE16
+    /// (data/event_scripts.s:1145-1156), and the pedestrian check runs on both
+    /// gate houses — Route 18's counter row included.
+    #[test]
+    fn cycling_road_vars_and_both_gate_houses() {
+        // Walking onto the course's west lane sets the "on the road" state.
+        let mut g = game_on("Route16_NorthEntrance_1F", 1, 12);
+        step(&mut g, GbButton::Up, STEP); // (1,11) is the SetEntering tile
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "FLAG_SYS_ON_CYCLING_ROAD"));
+        // …and stepping back onto the gate side clears it.
+        g.teleport(11, 12);
+        step(&mut g, GbButton::Up, STEP); // (11,11) is the SetExiting tile
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE16"), 0);
+        assert!(!g.story_flags.iter().any(|f| f == "FLAG_SYS_ON_CYCLING_ROAD"));
+        // Route 18's counter row (6,4..8) stops pedestrians too — the tile set
+        // the old hand-written x==6/y10..14 test never reached.
+        let mut g2 = game_on("Route18_EastEntrance_1F", 6, 9);
+        step(&mut g2, GbButton::Up, STEP); // (6,8)
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("No pedestrians"), "{text}");
+        assert_eq!(g2.actor.tile(), (6, 9), "pushed back");
+        // With the bicycle the row is disarmed by OnTransition (VAR_TEMP_1).
+        let mut g3 = game_on("Route18_EastEntrance_1F", 6, 9);
+        g3.got_bike = true;
+        g3.vars.set("VAR_TEMP_1", 1);
+        step(&mut g3, GbButton::Up, STEP);
+        assert!(g3.dialogue.is_none(), "bikes pass");
+    }
+
+    /// Oak's lab south row: leaving without a starter gets Oak's "Don't go
+    /// away yet!" (with the push back), and with a starter the rival walks on
+    /// and challenges.
+    #[test]
+    fn lab_south_row_guards_the_starter_and_starts_the_rival() {
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 7);
+        g.party.clear();
+        step(&mut g, GbButton::Down, STEP); // onto (6,8)
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Don't go away yet!"), "{text}");
+        assert_eq!(g.actor.tile(), (6, 7), "pushed back up");
+        // With the starter in hand the same row starts the rival's battle.
+        let mut g2 = game_on("PalletTown_ProfessorOaksLab", 6, 7);
+        g2.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 3);
+        step(&mut g2, GbButton::Down, STEP);
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Gramps told me to pick one too"), "{text}");
+        for _ in 0..30 {
+            if g2.battle.is_some() {
+                break;
+            }
+            press(&mut g2, GbButton::A);
+        }
+        assert!(
+            g2.battle
+                .as_ref()
+                .and_then(|b| b.trainer_id.clone())
+                .is_some_and(|t| t.starts_with("RIVAL_OAKS_LAB_")),
+            "the rival's walk-on battle starts"
+        );
+    }
+
+    /// The walk-on story battles: Route 22's early rival (armed by
+    /// VAR_MAP_SCENE_ROUTE22 == 1), Cerulean's robbed-yard grunt, Nugget
+    /// Bridge's rocket and Mt. Moon's Miguel.
+    #[test]
+    fn walk_on_story_battles_fire_from_their_tiles() {
+        // Route 22: the rival waits at x=33 while the var reads 1.
+        let mut g = game_on("Route22", 33, 7);
+        assert!(g.battle.is_none());
+        g.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
+        step(&mut g, GbButton::Up, STEP); // onto (33,6)
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("challenged"), "{text}");
+        for _ in 0..30 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g
+            .battle
+            .as_ref()
+            .and_then(|b| b.trainer_id.clone())
+            .is_some_and(|t| t.starts_with("RIVAL_ROUTE22_EARLY")), "early rival battles");
+        // Cerulean's grunt steps out of the yard.
+        let mut g2 = game_on("CeruleanCity", 33, 8);
+        step(&mut g2, GbButton::Up, STEP); // (33,7)
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("Stay out!"), "{text}");
+        for _ in 0..30 {
+            if g2.battle.is_some() {
+                break;
+            }
+            press(&mut g2, GbButton::A);
+        }
+        assert_eq!(
+            g2.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("TEAM_ROCKET_GRUNT_5")
+        );
+        // Nugget Bridge: the rocket hands the nugget over and fights.
+        let mut g3 = game_on("Route24", 10, 16);
+        step(&mut g3, GbButton::Up, STEP); // (10,15)
+        assert_eq!(g3.bag.count("NUGGET"), 1, "the prize comes first");
+        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("fabulous prize"), "{text}");
+        for _ in 0..30 {
+            if g3.battle.is_some() {
+                break;
+            }
+            press(&mut g3, GbButton::A);
+        }
+        assert_eq!(
+            g3.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("TEAM_ROCKET_GRUNT_6")
+        );
+        // Mt. Moon: Miguel picks the fossil fight.
+        let mut g4 = game_on("MtMoon_B2F", 14, 12);
+        step(&mut g4, GbButton::Up, STEP); // (14,11)
+        let text = g4.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("they're mine"), "{text}");
+        for _ in 0..30 {
+            if g4.battle.is_some() {
+                break;
+            }
+            press(&mut g4, GbButton::A);
+        }
+        assert_eq!(
+            g4.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("SUPER_NERD_MIGUEL")
+        );
+    }
+
+
+
+
 
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
     /// picks it up once; picked_items persists it across save/load.
@@ -25639,6 +26159,28 @@ impl GameLoop for FireRedGame {
                             )));
                         }
                     }
+                    // Map-scene vars the decomp's scripts move when a story
+                    // battle ends: they are what re-arms (or disarms) the
+                    // coord events that gate the next scene.
+                    if tid.starts_with("RIVAL_ROUTE22_EARLY") {
+                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 2);
+                    } else if tid.starts_with("RIVAL_ROUTE22_LATE") {
+                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 4);
+                    } else if tid.starts_with("RIVAL_CERULEAN") {
+                        self.vars.set("VAR_MAP_SCENE_CERULEAN_CITY_RIVAL", 1);
+                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 2);
+                    } else if tid == "TEAM_ROCKET_GRUNT_5" {
+                        self.vars.set("VAR_MAP_SCENE_CERULEAN_CITY_ROCKET", 1);
+                    } else if tid == "TEAM_ROCKET_GRUNT_6" {
+                        self.vars.set("VAR_MAP_SCENE_ROUTE24", 1);
+                    } else if tid == "LEADER_GIOVANNI" {
+                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 3);
+                    } else if tid == "SUPER_NERD_MIGUEL" {
+                        self.vars.set("VAR_MAP_SCENE_MT_MOON_B2F", 1);
+                    } else if tid.starts_with("RIVAL_OAKS_LAB") {
+                        self.vars
+                            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 4);
+                    }
                     // Story trainers leave the map after their defeat (the
                     // rival walks away from the captain's door in FRLG).
                     let story = Self::STORY_TRAINERS
@@ -25663,6 +26205,7 @@ impl GameLoop for FireRedGame {
                         && !self.story_flags.iter().any(|f| f == Self::SAFFRON_ROCKETS_GONE)
                     {
                         self.story_flags.push(Self::SAFFRON_ROCKETS_GONE.to_string());
+                        self.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
                         self.notice = Some("The Saffron City rockets scattered!".into());
                         // Respawn on the spot so the change is visible without
                         // leaving and re-entering the map.
@@ -26471,8 +27014,21 @@ impl GameLoop for FireRedGame {
             let (tx, ty) = self.actor.tile();
             let (fx, fy) = (tx + dx, ty + dy);
             if let Some(i) = self.npcs.iter().position(|n| n.tile() == (fx, fy)) {
-                // NPC turns to face the player.
+                // NPC turns to face the player, and the player's own facing
+                // lands in VAR_FACING (`Cmd_faceplayer` writes
+                // `gSpecialVar_Facing`): DIR_SOUTH 1 / DIR_NORTH 2 /
+                // DIR_WEST 3 / DIR_EAST 4. Scripts read it to tell which side
+                // of a counter they were approached from.
                 self.npcs[i].facing = opposite(facing);
+                self.vars.set(
+                    "VAR_FACING",
+                    match facing {
+                        Direction::Down => 1,
+                        Direction::Up => 2,
+                        Direction::Left => 3,
+                        Direction::Right => 4,
+                    },
+                );
                 // FAME CHECKER grants (fame_checker FAMECHECKER_X, N in the
                 // decomp scripts): meeting/talking a notable records pages.
                 for (key, page) in
@@ -27200,6 +27756,10 @@ impl GameLoop for FireRedGame {
                         self.bag.take("BIKE_VOUCHER");
                         self.bag.add("MACH_BIKE", 1);
                         self.got_bike = true;
+                        // FLAG_GOT_BICYCLE: the shop youngster and the Cycling
+                        // Road gates branch on it (CeruleanCity_BikeShop/
+                        // scripts.inc:59, Route16_NorthEntrance_1F/scripts.inc:8).
+                        self.story_flags.push("got_bicycle".into());
                         self.dialogue = Some(Dialogue::new(
                             "CLERK: Awesome! Your BIKE VOUCHER is legit! \\pYou got the MACH BIKE! \\pYou can ride it off road. Hold the B Button to mount!",
                         ));
@@ -27219,6 +27779,16 @@ impl GameLoop for FireRedGame {
                         self.bag.take("OAKS_PARCEL");
                         self.story_flags.push("parcel_delivered".into());
                         self.story_flags.push("got_pokedex".into());
+                        self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6);
+                        // The old man takes up his post by the road the moment
+                        // the dex is in hand (`setvar VAR_MAP_SCENE_VIRIDIAN_
+                        // CITY_OLD_MAN, 1`, PalletTown_ProfessorOaksLab/
+                        // scripts.inc:680).
+                        self.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1);
+                        // …and Route 22's rival moves out to wait for a
+                        // rematch (`setvar VAR_MAP_SCENE_ROUTE22, 1`,
+                        // PalletTown_ProfessorOaksLab/scripts.inc:682).
+                        self.vars.set("VAR_MAP_SCENE_ROUTE22", 1);
                         self.bag.add("POKE_BALL", 5);
                         let p = self.player_name.clone();
                         let r = self.rival_name.clone();
@@ -27652,6 +28222,13 @@ impl GameLoop for FireRedGame {
                         self.roll_gift_personality(&mut starter);
                         self.party.push(starter);
                         self.story_flags.push("starter_chosen".into());
+                        // VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB: 2 is
+                        // "starter chosen", 3 the rival's own pick — the two
+                        // happen in one scene here, so both land at once
+                        // (decomp sets 2 at scripts.inc:225 and 3 at :1175);
+                        // the lab's south row is armed on 2/3.
+                        self.vars
+                            .set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 3);
                         // The starter pick drives the roaming beast's species
                         // (roamer.c GetRoamerSpecies).
                         self.story_flags.push(format!("starter_{}", species));
@@ -27880,6 +28457,15 @@ impl GameLoop for FireRedGame {
                         }
                     }
                 }
+                // The line this NPC says once the story has moved on: the
+                // assets only carry each script's first `msgbox`, so the
+                // branch rows live in `firered_data::story_text` (checked
+                // against the decomp by scripts/verify_story_text.py). Last
+                // stop before the plain first line, so a dedicated handler
+                // always wins.
+                if self.say_branch_line(&self.npcs[i].script.clone()) {
+                    return;
+                }
                 if let Some(text) = self.npcs[i].text.clone() {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
@@ -28106,11 +28692,14 @@ impl GameLoop for FireRedGame {
                 }
             }
             // Route signs / trainer tips (bg events): read the text.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            let sign = self
+                .events
+                .bg_at(fx, fy)
+                .map(|s| (s.script.clone(), s.text.clone()));
+            if let Some((script, text)) = sign {
                 // FAME CHECKER grants on signs too (PewterCity gym sign →
                 // BROCK page 0, famechecker script calls in the decomp).
-                for (key, page) in
-                    firered_data::fame_checker::FameChecker::grants_for(&sign.script)
+                for (key, page) in firered_data::fame_checker::FameChecker::grants_for(&script)
                 {
                     let flag = format!("fame_{}_{}", key, page);
                     if !self.story_flags.iter().any(|f| *f == flag) {
@@ -28121,15 +28710,15 @@ impl GameLoop for FireRedGame {
                 // adds the player to its winning-trainer list
                 // (`…_EventScript_GymStatuePostVictory`; the plain board is
                 // the map's own sign text).
-                if sign.script.ends_with("_EventScript_GymStatue") {
+                if script.ends_with("_EventScript_GymStatue") {
                     if let Some((_, leader, won)) = Self::GYM_STATUES
                         .iter()
                         .find(|(m, ..)| *m == self.map.name())
                     {
                         if self.defeated_trainers.iter().any(|t| t == leader) {
-                            let text = won.to_string();
+                            let won = won.to_string();
                             self.dialogue = Some(Dialogue::with_names(
-                                &text,
+                                &won,
                                 &self.player_name,
                                 &self.rival_name,
                             ));
@@ -28137,7 +28726,13 @@ impl GameLoop for FireRedGame {
                         }
                     }
                 }
-                if let Some(text) = sign.text.clone() {
+                // Sign scripts branch the same way (Route 12's Magikarp
+                // record chart, the lab's sign…): the second line wins when
+                // the state reaches it.
+                if self.say_branch_line(&script) {
+                    return;
+                }
+                if let Some(text) = text {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
                     return;

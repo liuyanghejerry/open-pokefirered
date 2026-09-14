@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M519：剧情脚本的原作还原第一刀 —— 联盟徽章哨卡 / Oak 助手 / 化石二选一）**：
-454 个里程碑小节、519 轮迭代；本机测试 902 全绿（app 703 + data 199；开
-`--features audio` 时 app 708），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M520：变量层与坐标触发器 —— 剧情脚本第二刀）**：
+455 个里程碑小节、520 轮迭代；本机测试 917 全绿（app 710 + data 207；开
+`--features audio` 时 app 715），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3）。
 
@@ -10481,3 +10481,29 @@ Route 22 闸口本来只要 BOULDER 徽章），全部真实按键
 - [] 下一刀：按性价比可选——**触发器通用派发 + 最小变量层**（一次把 118 条伏击/关卡类
       触发器做掉，也是离脚本解释器最近的一步）、**旗标分支台词通道**（最便宜的一大块，
       数据已在资产里）、双打状态招第二批、AI 的 CV 余项、或音频曲目。
+
+## 里程碑（第五百二十轮：变量层与坐标触发器）
+
+M519 差距清单里最大的两块（118 条可达坐标触发器 + 57 条按旗标改台词），先把"层"建起来：
+
+1. **变量层**（`firered-data::vars`）：照 `src/event_data.c` 的 `GetVarPointer`（`:185-214`）
+   与两档生命周期 —— `VAR_TEMP_0..F` 每次进图清空（`ClearTempFieldEventData`，`:49-56`，
+   由 `overworld.c:762/:797` 调用）、`VAR_0x8000+`（`gSpecialVars`，如 `VAR_FACING`/`VAR_RESULT`）
+   是暂存不进档、其余进存档块（`InitEventData` 清零，`:42-47`）；`SaveState` 多
+   `#[serde(default)] vars: Vec<(String, u16)>`；
+2. **坐标触发器**：照 `field_control_avatar.c:1025-1062`（`TryRunCoordEventScript` +
+   `GetCoordEventScriptAtPosition`）接入，`coord_armed` 按旗标/变量判断是否武装；
+   本刀消费 7 类：Cycling Road 进出（`data/event_scripts.s:1145-1156`）、16/18 号道路闸口的
+   单车闸门（`Route16_NorthEntrance_1F/scripts.inc:18-64`）、Cycling Road 双向关卡房、
+   实验室南排（`PalletTown_ProfessorOaksLab/scripts.inc:254-283`）、火箭队桥、
+   22 号道路对手（含"迟到"分支）、月见山 Miguel 与实验室对手的 walk-on 战斗；
+3. **按旗标改台词**（`firered-data::story_text`）：地图资产只带每条脚本的第一条 `msgbox`，
+   分支线现在抽成 `(map 脚本标签, 条件, decomp 文本标签, 文本)` 表；
+   新增 `scripts/verify_story_text.py` 从 decomp 重抽并逐字节比对（**24 行 0 diff**）。
+
+- [x] **917 测试全绿**（app 710 + data 207；`--features audio` 时 app 715；新增 7 条用例）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十八场景全 pass、校准 3/3；
+- [x] 证据 `docs/regression-m520/notes.md`（变量层设计 + 7 类触发器与行号 + 台词表 + 测试映射）。
+- [ ] 未做：可达坐标触发器仍有大批（本刀只做了 7 类）；分支台词表 24 行（M519 记的 57 条只覆盖一部分）；
+      仍无字节码解释器，全部手写。
+- [] 下一刀：继续剧情（坐标触发器与分支台词），或双打收尾（48 个空转状态招 / 双打受击钩子），或 BGM 渲染。

@@ -218,6 +218,12 @@ class Game:
             if self.in_battle_chain(s):
                 self.battle_loop()
                 continue
+            # A coord event can stop the walk with a box (the badge gates, the
+            # lab's own south row): page it out like a player and re-plan.
+            # The boxes' contents are the unit tests' business, not the walk's.
+            if s["mode"] == "dialog":
+                self.interact()
+                continue
             require(s["mode"] == "overworld",
                     f"nav stuck in mode {s['mode']} at {s['map']} ({s['x']},{s['y']})")
             cur = (s["x"], s["y"])
