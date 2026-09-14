@@ -263,6 +263,11 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
 /// Draw the whole screen for `layout`: background, the six boxes, the CANCEL
 /// button, then the per-box content (the icons last, on the sprite layer).
 pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
+    // The CANCEL/confirm buttons live on BG1 *behind* the page's own BG0, whose
+    // opaque tiles cover the button's edges (its tilemap leaves a hole only
+    // where the button's middle shows through) — so the button goes down
+    // first, docs/regression-m462.
+    blit_cancel_button(fb, screen.slot_id.is_none());
     draw_background(fb);
     let (ink, shadow) = pm::box_ink();
     let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
@@ -438,7 +443,6 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     // "CANCEL" window, then the bottom window's message.
     // The CANCEL button's BG1 palette is swapped while the cursor sits on it
     // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
-    blit_cancel_button(fb, screen.slot_id.is_none());
     // The CANCEL button's own ball sits at (198, 148) — open while the
     // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
     let (bx, by) = pm::CANCEL_BALL;
@@ -520,6 +524,9 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
     const DARK: [u8; 3] = [115, 107, 132];
     const LIGHT: [u8; 3] = [222, 214, 222];
     const FILL: [u8; 3] = [255, 255, 255];
+    /// The light ring's diagonal corner pixels (measured off the ROM's frame,
+    /// docs/regression-m462).
+    const MIDDLE: [u8; 3] = [168, 184, 168];
     let (cx, cy, cw, ch) = pm::action_window_rect(menu.items.len());
     // The ROM's box (measured pixel-by-pixel, docs/regression-m452): a
     // one-pixel dark outline, a highlight along the top/left and a shadow
@@ -528,18 +535,41 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
     let (x0, y0, x1, y1) = (cx - 7, cy - 7, cx + cw + 6, cy + ch + 6);
     for y in y0..=y1 {
         for x in x0..=x1 {
+            if (x == x0 || x == x1) && (y == y0 || y == y1) {
+                // The frame's four corners are cut, like the message window's
+                // (measured, docs/regression-m462).
+                continue;
+            }
             let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
             let c = match d {
                 0 => OUTLINE,
                 1 => {
-                    if x == x0 + 1 || y == y0 + 1 {
+                    // The highlight runs along the top and left edges; the
+                    // cut corners' own ring pixel stays in shadow (measured,
+                    // docs/regression-m462).
+                    let corner = (x == x0 + 1 && y == y0 + 1)
+                        || (x == x1 - 1 && y == y0 + 1)
+                        || (x == x0 + 1 && y == y1 - 1)
+                        || (x == x1 - 1 && y == y1 - 1);
+                    if corner {
+                        SHADOW
+                    } else if x == x0 + 1 || y == y0 + 1 {
                         HIGHLIGHT
                     } else {
                         SHADOW
                     }
                 }
                 2 | 3 => DARK,
-                4 => LIGHT,
+                4 => {
+                    // The light ring's four corners step one pixel in.
+                    let corner = (x == x0 + 4 || x == x1 - 4) && (y == y0 + 5 || y == y1 - 5)
+                        || (x == x0 + 5 || x == x1 - 5) && (y == y0 + 4 || y == y1 - 4);
+                    if corner {
+                        MIDDLE
+                    } else {
+                        LIGHT
+                    }
+                }
                 _ => FILL,
             };
             put(fb, x, y, c);
@@ -829,17 +859,12 @@ mod tests {
             .filter(|(x, y)| px(&fb, *x, *y) == g_ink)
             .count();
         assert!(male_px > 5, "the male symbol drew ({male_px} px)");
-        // The CANCEL button's tiles read bank 1 while the cursor is on a
-        // slot, and swap to bank 2 once it moves onto the button
-        // (`SetBgTilemapPalette`): nibble 1 is the one that changes colour.
-        let button_px = |fb: &FrameBuffer, bank: usize| {
-            (144..160)
-                .flat_map(|y| (184..240).map(move |x| (x, y)))
-                .filter(|(x, y)| px(fb, *x, *y) == pm::colour(bank * 16 + 1))
-                .count()
-        };
-        let idle = button_px(&fb, 1);
-        assert!(idle > 50, "the button's bank 1 ({idle} px)");
+        // The CANCEL button's tiles read bank 1 while the cursor is on a slot
+        // and swap to bank 2 once it moves onto the button
+        // (`SetBgTilemapPalette`). The page's own BG0 covers the button's
+        // edges — only the part its tilemap leaves open shows — so the probe
+        // is "which pixels of the visible button change between the two
+        // cursor states" (docs/regression-m462).
         let mut fb2 = frame();
         let screen2 = PartyScreen {
             age: 0,
@@ -850,9 +875,14 @@ mod tests {
             action_menu: None,
         };
         draw(&mut fb2, pm::Layout::Single, &screen2);
-        let hot = button_px(&fb2, 2);
-        assert!(hot > 50, "the button's highlight bank ({hot} px)");
-        assert_eq!(button_px(&fb2, 1), 0, "no bank-1 pixels while highlighted");
+        let changed = (136..152)
+            .flat_map(|y| (184..240).map(move |x| (x, y)))
+            .filter(|(x, y)| px(&fb, *x, *y) != px(&fb2, *x, *y))
+            .count();
+        assert!(
+            changed > 20,
+            "the cursor on the button re-colours its visible art ({changed} px)"
+        );
     }
 
     /// M439: the double layout stacks the two actives' boxes on the left and
