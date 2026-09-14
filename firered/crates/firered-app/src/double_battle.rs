@@ -1,9 +1,13 @@
 //! Double-battle skeleton (decomp battle_main.c BATTLE_TYPE_DOUBLE /
 //! `trainerbattle_double`): two actives per side, turn order by move
 //! priority then speed (GetWhoStrikesFirst, battle_main.c:3400), target
-//! selection, and the doubles face semantics of EARTHQUAKE-class (both
-//! foes + the ally at half) and HELPING_HAND (the ally's damage ×15/10
-//! for the turn, battle_script_commands.c:1219).
+//! selection (HandleAction_UseMove's branch order + GetMoveTarget),
+//! FOLLOW_ME / LIGHTNING_ROD redirection, and the doubles face semantics
+//! of the spread classes — MOVE_TARGET_BOTH (SURF, BLIZZARD, ...) hits
+//! both foes at `/2` while both are up (pokemon.c:2553/2604), while
+//! MOVE_TARGET_FOES_AND_ALLY (EARTHQUAKE) sweeps every other battler at
+//! full power in battler-id order. HELPING_HAND multiplies the ally's
+//! damage ×15/10 for the turn (battle_script_commands.c:1219).
 //!
 //! Skeleton scope: damaging moves resolve through the shared Gen3 damage
 //! core (calc_damage_ctx + accuracy), a small status/boost move subset
@@ -32,6 +36,23 @@ impl Side {
             Side::Player => Side::Enemy,
             Side::Enemy => Side::Player,
         }
+    }
+}
+
+/// `gSideTimers` index for a side.
+fn side_index(side: Side) -> usize {
+    match side {
+        Side::Player => 0,
+        Side::Enemy => 1,
+    }
+}
+
+/// The battler id a (side, slot) pair carries: player left 0, opponent left
+/// 1, player right 2, opponent right 3 (B_POSITION_*).
+fn battler_index(side: Side, slot: usize) -> usize {
+    match side {
+        Side::Player => slot * 2,
+        Side::Enemy => slot * 2 + 1,
     }
 }
 
@@ -244,6 +265,11 @@ pub struct DoubleBattle {
     /// 0 none / 1 rain / 2 sun / 3 sandstorm / 4 hail, five turns per use.
     pub weather: u8,
     pub weather_turns: u8,
+    /// FOLLOW_ME's lure for the current turn, per side (the attacking slot):
+    /// `gSideTimers[side].followmeTimer/.followmeTarget`
+    /// (battle_script_commands.c:8702-8706). Cleared at the turn's end by
+    /// TurnValuesCleanUp (battle_main.c:3653-3654).
+    pub followme: [Option<usize>; 2],
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -313,6 +339,7 @@ impl DoubleBattle {
             badges: firered_data::BadgeBoosts::default(),
             weather: 0,
             weather_turns: 0,
+            followme: [None, None],
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -518,8 +545,22 @@ impl DoubleBattle {
     /// `power × effectiveness` with a STAB bonus; status moves score a
     /// flat bonus when the target isn't already statused; a small jitter
     /// breaks ties like the decomp's random adjustment.
+    ///
+    /// In doubles the ROM picks the battler every AI check reads against
+    /// with `Random() & BIT_FLANK` (BattleAI_SetupAIData,
+    /// battle_ai_script_commands.c:316-323 — a coin flip between the two
+    /// foes, flipped once more when that one is absent), and the same
+    /// battler is emitted as the action's target
+    /// (battle_controller_opponent.c:1377-1382). The scoring below runs
+    /// against it, not against both foes.
     fn enemy_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) -> Action {
-        let target = self.alive_foes(Side::Enemy).first().copied().unwrap_or(0);
+        let alive = self.alive_foes(Side::Enemy);
+        let target = if alive.len() > 1 {
+            let roll = self.rng.next(2) as usize;
+            alive.get(roll).copied().unwrap_or(alive[0])
+        } else {
+            alive.first().copied().unwrap_or(0)
+        };
         let moves: Vec<(String, u8)> = self.enemy[slot]
             .mon
             .moves
@@ -533,9 +574,9 @@ impl DoubleBattle {
         for (name, _pp) in &moves {
             let Some(mv) = dex.move_(name) else { continue };
             if mv.power > 0 {
-                // Per-target damage scoring with a knockout guarantee
-                // bonus (finish the weakest matchup first).
-                for &t in &self.alive_foes(Side::Enemy) {
+                // Damage scoring on the elected target, with a knockout
+                // guarantee bonus (finish the matchup it was pointed at).
+                for &t in &[target] {
                     let eff = chart.effectiveness(dex, mv.type_id, &self.player[t].mon);
                     if eff == 0 {
                         continue;
@@ -580,12 +621,15 @@ impl DoubleBattle {
                 best = Some((score, name.clone(), target));
             }
         }
-        let move_name = best.map(|(_, n, _)| n).unwrap_or_else(|| {
-            moves
-                .first()
-                .map(|(n, _)| n.clone())
-                .unwrap_or_else(|| "STRUGGLE".to_string())
-        });
+        let (move_name, target) = best
+            .map(|(_, n, t)| (n, t))
+            .unwrap_or_else(|| {
+                let n = moves
+                    .first()
+                    .map(|(n, _)| n.clone())
+                    .unwrap_or_else(|| "STRUGGLE".to_string());
+                (n, target)
+            });
         Action {
             side: Side::Enemy,
             slot,
@@ -832,6 +876,9 @@ impl DoubleBattle {
         // The slots may have switched, Transformed or been replaced above;
         // the move list reads this at the next Choose phase.
         self.refresh_move_info(dex);
+        // TurnValuesCleanUp(FALSE): the FOLLOW_ME lure lasts one turn
+        // (battle_main.c:3653-3654).
+        self.followme = [None, None];
     }
 
     /// Full-turn immobility: sleep counts down, paralysis skips 25%,
@@ -1136,24 +1183,44 @@ impl DoubleBattle {
             return;
         }
 
+        // FOLLOW_ME: the user becomes its side's lure for the rest of the
+        // turn (Cmd_setforcedtarget, battle_script_commands.c:8702-8706);
+        // the lure is dropped at the turn's end (TurnValuesCleanUp,
+        // battle_main.c:3653-3654) and holds only against the other side.
+        if mv.effect == "EFFECT_FOLLOW_ME" {
+            self.followme[side_index(action.side)] = Some(action.slot);
+            self.messages
+                .push(format!("{actor_name} became the center of attention!"));
+            return;
+        }
+
         // Spread faces (MOVE_TARGET_* bits): BOTH sweeps both foes
-        // (SURF, BLIZZARD, ...); FOES_AND_ALLY (EARTHQUAKE-class) adds
-        // the ally at half power, per-target immunities intact.
-        let hits_both =
-            mv.power > 0 && mv.target & firered_data::pokedex::TARGET_BOTH != 0;
+        // (SURF, BLIZZARD, ...) at half while both of them are up; the
+        // FOES_AND_ALLY class (EARTHQUAKE / SELF_DESTRUCT / EXPLOSION /
+        // MAGNITUDE) sweeps every other battler at full power — the ROM's
+        // `/2` is written for MOVE_TARGET_BOTH only (pokemon.c:2552-2554,
+        // 2603-2605) and its hit-all loop is the battler-id walk
+        // (battle_script_commands.c:8532-8542, 6307-6330).
+        let hits_both = mv.power > 0 && mv.target & firered_data::pokedex::TARGET_BOTH != 0;
         let hits_foes_and_ally = mv.power > 0
             && mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
         if hits_both || hits_foes_and_ally {
-            let foes = self.alive_foes(action.side);
             let mut hit_any = false;
-            for foe in foes {
-                hit_any |= self.strike(dex, chart, action, action.side.other(), foe, mv, 10);
-            }
-            if hits_foes_and_ally {
-                let ally = action.slot ^ 1;
-                if self.battler(action.side, ally).alive() {
-                    hit_any |= self.strike(dex, chart, action, action.side, ally, mv, 5);
-                }
+            let sweep = if hits_foes_and_ally {
+                self.sweep_targets(action.side, action.slot)
+            } else {
+                let foe_side = action.side.other();
+                self.alive_foes(action.side)
+                    .into_iter()
+                    .map(|s| (foe_side, s))
+                    .collect()
+            };
+            for (side, slot) in sweep {
+                // CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) is read per
+                // hit, so a first target that faints lifts the halving off
+                // the second one (the ROM re-runs the whole hit script).
+                let halve = hits_both && self.alive_on(side) == 2;
+                hit_any |= self.strike(dex, chart, action, side, slot, mv, halve);
             }
             if !hit_any {
                 self.messages.push("But it missed!".into());
@@ -1274,7 +1341,7 @@ impl DoubleBattle {
 
         // SWAGGER: confuse the target AND raise its attack two stages.
         if action.move_name == "SWAGGER" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1294,7 +1361,7 @@ impl DoubleBattle {
         // already a transform copy. DISABLE is cleared with the
         // moveset (gDisableStructs).
         if action.move_name == "TRANSFORM" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1330,7 +1397,7 @@ impl DoubleBattle {
         }
         // ATTRACT: opposite-gender foes fall in love (50% turn skip).
         if action.move_name == "ATTRACT" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1366,7 +1433,7 @@ impl DoubleBattle {
                 self.messages.push("The counter failed!".into());
                 return;
             }
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1393,7 +1460,7 @@ impl DoubleBattle {
         };
         if let Some(st) = new_status {
             let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1466,7 +1533,7 @@ impl DoubleBattle {
         }
         // ENCORE: forces the target to repeat its last move.
         if action.move_name == "ENCORE" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1484,7 +1551,7 @@ impl DoubleBattle {
         }
         // TAUNT: the target can't use status moves for 2 turns.
         if action.move_name == "TAUNT" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1497,7 +1564,7 @@ impl DoubleBattle {
         }
         // TORMENT: the target can't repeat the same move.
         if action.move_name == "TORMENT" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1510,7 +1577,7 @@ impl DoubleBattle {
         }
         // DISABLE: the target's last used move can't be reused.
         if action.move_name == "DISABLE" {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1528,13 +1595,27 @@ impl DoubleBattle {
             return;
         }
 
-        // Confusion infliction (CONFUSE_RAY / SUPERSONIC / SWEET_KISS /
-        // TEETER_DANCE): volatile 2..5 turn confusion.
+        // TEETER_DANCE (MOVE_TARGET_FOES_AND_ALLY): the ROM's loop confuses
+        // every other battler on the field — both foes *and* the ally
+        // (BattleScript_EffectTeeterDance, battle_scripts_1.s:2566-2589).
+        if action.move_name == "TEETER_DANCE" {
+            for (side, slot) in self.sweep_targets(action.side, action.slot) {
+                let turns = (2 + self.rng.next(4)) as u8;
+                let d = self.battler_mut(side, slot);
+                d.confusion = turns;
+                let dname = d.mon.display_name().to_string();
+                self.messages.push(format!("{dname} became confused!"));
+            }
+            return;
+        }
+
+        // Confusion infliction (CONFUSE_RAY / SUPERSONIC / SWEET_KISS):
+        // volatile 2..5 turn confusion.
         if matches!(
             action.move_name.as_str(),
-            "CONFUSE_RAY" | "SUPERSONIC" | "SWEET_KISS" | "TEETER_DANCE"
+            "CONFUSE_RAY" | "SUPERSONIC" | "SWEET_KISS"
         ) {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
@@ -1554,12 +1635,12 @@ impl DoubleBattle {
             "WRAP" | "BIND" | "FIRE_SPIN" | "CLAMP" | "WHIRLPOOL" | "SAND_TOMB"
         ) && mv.power > 0
         {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
             let foe_side = action.side.other();
-            if self.strike(dex, chart, action, foe_side, target, mv, 10) {
+            if self.strike(dex, chart, action, foe_side, target, mv, false) {
                 let turns = (2 + self.rng.next(4)) as u8;
                 let d = self.battler_mut(foe_side, target);
                 d.bound = turns;
@@ -1577,7 +1658,7 @@ impl DoubleBattle {
                     if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
                         self.alive_foes(action.side)
                     } else {
-                        self.pick_target(action).into_iter().collect()
+                        self.pick_target(action, mv).into_iter().collect()
                     };
                 if targets.is_empty() {
                     self.messages.push("But nothing happened!".into());
@@ -1606,11 +1687,11 @@ impl DoubleBattle {
 
         // Plain damage.
         if mv.power > 0 {
-            let Some(target) = self.pick_target(action) else {
+            let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            self.strike(dex, chart, action, action.side.other(), target, mv, 10);
+            self.strike(dex, chart, action, action.side.other(), target, mv, false);
         } else {
             self.messages.push(format!(
                 "{actor_name} used {}! But nothing happened!",
@@ -1670,10 +1751,110 @@ impl DoubleBattle {
             .push(format!("{name}'s {label} {text}", label = label, text = word));
     }
 
-    /// The opposing slot an action resolves against (redirect to the
-    /// remaining foe when the chosen one is already down).
-    fn pick_target(&self, action: &Action) -> Option<usize> {
+    /// The slots of every living battler on the field, in battler-id order
+    /// skipping the attacker — the sweep `selectfirstvalidtarget` +
+    /// `jumpifnexttargetvalid` walk (battle_script_commands.c:8532-8542,
+    /// 6307-6330). EARTHQUAKE-class moves hit the ally *between* the two
+    /// foes for a left-side attacker.
+    fn sweep_targets(&self, side: Side, slot: usize) -> Vec<(Side, usize)> {
+        let me = battler_index(side, slot);
+        let mut out = Vec::new();
+        for i in 0..4usize {
+            if i == me {
+                continue;
+            }
+            let (s, sl) = match i {
+                0 => (Side::Player, 0),
+                1 => (Side::Enemy, 0),
+                2 => (Side::Player, 1),
+                _ => (Side::Enemy, 1),
+            };
+            if self.battler(s, sl).alive() {
+                out.push((s, sl));
+            }
+        }
+        out
+    }
+
+    /// CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) (pokemon.c:2674-2683):
+    /// the living battlers on `side` — the `/2` of MOVE_TARGET_BOTH is
+    /// gated on there being two of them.
+    fn alive_on(&self, side: Side) -> usize {
+        (0..2).filter(|&s| self.battler(side, s).alive()).count()
+    }
+
+    /// The opposing slot an action resolves against, in the decomp's order
+    /// (HandleAction_UseMove, battle_main.c:4026-4115):
+    ///
+    /// 1. FOLLOW_ME's lure takes every SELECTED/RANDOM attack from the
+    ///    opposite side while it is up and alive (battle_main.c:4027-4033,
+    ///    battle_util.c:3067-3071, 3098-3099);
+    /// 2. LIGHTNING_ROD draws an Electric move to the holder when that is
+    ///    not already the chosen target (battle_main.c:4035-4085,
+    ///    battle_util.c:3072-3077) — the attack still lands, with
+    ///    "{name}'s LIGHTNING ROD took the attack!" in front of it
+    ///    (BattleScript_TookAttack, battle_script_commands.c:888-895);
+    /// 3. MOVE_TARGET_RANDOM (THRASH/PETAL_DANCE/OUTRAGE/UPROAR) rolls a
+    ///    coin between the two foes instead of honouring the pick
+    ///    (battle_main.c:4095-4115);
+    /// 4. otherwise the chosen slot, with the remaining living foe standing
+    ///    in when it is already down.
+    ///
+    /// The ROM's branches are exclusive on the ordered side's lure timer:
+    /// while a lure is *registered* LIGHTNING_ROD stays out of the way even
+    /// if the lure itself has already gone down.
+    fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<usize> {
+        use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY, TARGET_RANDOM, TARGET_SELECTED};
         let alive = self.alive_foes(action.side);
+        if alive.is_empty() {
+            return None;
+        }
+        let self_picked = mv.target
+            & (TARGET_BOTH | TARGET_FOES_AND_ALLY | TARGET_RANDOM | TARGET_SELECTED);
+        let lure_side = action.side.other();
+        let lure_up = self.followme_active(lure_side);
+        // (1) FOLLOW_ME: only the opposite side is lured — its own ally's
+        // call never redirects the moves of the same side.
+        if self_picked == 0 || mv.target & TARGET_RANDOM != 0 {
+            if let Some(lure) = self.followme[side_index(lure_side)] {
+                if alive.contains(&lure) {
+                    return Some(lure);
+                }
+            }
+        }
+        // (2) LIGHTNING_ROD.
+        let electric = mv.move_type == "TYPE_ELECTRIC";
+        if electric && !lure_up {
+            let chosen_has_lr = self.battler(action.side.other(), action.target).mon.ability.as_deref()
+                == Some("LIGHTNING_ROD");
+            if !chosen_has_lr {
+                if let Some(&slot) = alive
+                    .iter()
+                    .find(|&&s| {
+                        self.battler(action.side.other(), s).mon.ability.as_deref()
+                            == Some("LIGHTNING_ROD")
+                    })
+                {
+                    let name = self
+                        .battler(action.side.other(), slot)
+                        .mon
+                        .display_name()
+                        .to_string();
+                    self.messages.push(format!(
+                        "{name}'s LIGHTNING ROD took the attack!"
+                    ));
+                    return Some(slot);
+                }
+            }
+        }
+        // (3) MOVE_TARGET_RANDOM: `Random() & 1` between the two foes
+        // (B_POSITION_OPPONENT/PLAYER_LEFT vs RIGHT).
+        if mv.target & TARGET_RANDOM != 0 {
+            let roll = self.rng.next(2) as usize;
+            let picked = alive.get(roll).copied().unwrap_or(alive[0]);
+            return Some(picked);
+        }
+        // (4) The chosen target, else the foe still standing.
         alive
             .iter()
             .find(|&&s| s == action.target)
@@ -1681,8 +1862,15 @@ impl DoubleBattle {
             .or_else(|| alive.first().copied())
     }
 
-    /// One damage application; `halve_x10` = 5 for the EARTHQUAKE ally
-    /// half-hit. Returns true when the hit landed.
+    /// Whether `side` has a FOLLOW_ME lure up this turn.
+    fn followme_active(&self, side: Side) -> bool {
+        self.followme[side_index(side)].is_some()
+    }
+
+    /// One damage application; `spread_half` applies the MOVE_TARGET_BOTH
+    /// `/2` (CalculateBaseDamage, pokemon.c:2552-2554 / 2603-2605 — before
+    /// the weather modifier and before the crit/85-100% steps, exactly
+    /// where the ROM divides). Returns true when the hit landed.
     fn strike(
         &mut self,
         dex: &Pokedex,
@@ -1691,7 +1879,7 @@ impl DoubleBattle {
         def_side: Side,
         target_slot: usize,
         mv: &MoveData,
-        halve_x10: u16,
+        spread_half: bool,
     ) -> bool {
         use firered_data::battle::{MoveEffect, move_effect};
         let effect = move_effect(mv);
@@ -1776,6 +1964,10 @@ impl DoubleBattle {
             let (dmg0, eff) = calc_damage_ctx(
                 dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
             );
+            // MOVE_TARGET_BOTH's `/2` sits inside CalculateBaseDamage
+            // (pokemon.c:2552-2554 physical, 2603-2605 special) — before the
+            // weather modifier and before the crit / 85-100% steps.
+            let dmg0 = if spread_half { (dmg0 / 2).max(1) } else { dmg0 };
             // Weather damage modifiers (Gen3: rain ×1.5 water / ×0.5 fire,
             // sun the reverse) — the single engine's table.
             let dmg0 = match (self.weather, mv.move_type.as_str()) {
@@ -1843,7 +2035,7 @@ impl DoubleBattle {
             dmg = dmg * 15 / 10;
         }
         let dmg = dmg * rollout_mult;
-        let dmg = ((dmg * halve_x10 as u32) / 10).max(1);
+        let dmg = dmg.max(1);
         let ko;
         let class_phys = is_physical_type(mv);
         {
@@ -2243,10 +2435,12 @@ mod tests {
         assert!(used[1].contains("SQUIRTLE used TACKLE"), "{used:?}");
     }
 
-    /// EARTHQUAKE face semantics: both foes take the full hit and the
-    /// ally takes half (and a flying ally is immune).
+    /// EARTHQUAKE face semantics: the FOES_AND_ALLY class reaches both foes
+    /// *and* the ally (each at the full roll — the ROM's `/2` is written for
+    /// MOVE_TARGET_BOTH only, pokemon.c:2553/2604; the exact halving band is
+    /// pinned in `tests515`). A flying ally stays immune.
     #[test]
-    fn earthquake_hits_both_foes_and_ally_half() {
+    fn earthquake_hits_both_foes_and_ally() {
         let d = dex();
         let c = chart();
         let mut b = setup();
@@ -2255,21 +2449,9 @@ mod tests {
         let ally = b.player[1].mon.hp;
         b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
         b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
-        let eq0 = foe0 - b.enemy[0].mon.hp;
-        let eq1 = foe1 - b.enemy[1].mon.hp;
-        assert!(eq0 > 0 && eq1 > 0, "both foes take full hits");
-        let mv = d.move_("EARTHQUAKE").unwrap();
-        let (want_ally, eff) = calc_damage_ctx(
-            &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
-            &b.player[1].mon, &b.player[1].stages, mv,
-        );
-        assert_eq!(eff, 10, "ground vs water is neutral");
-        let ally_dmg = ally - b.player[1].mon.hp;
-        assert_within_spread(
-            ally_dmg as u32,
-            want_ally as u32 * 5 / 10,
-            "ally takes half of its own roll",
-        );
+        assert!(b.enemy[0].mon.hp < foe0, "the first foe takes the quake");
+        assert!(b.enemy[1].mon.hp < foe1, "so does the second");
+        assert!(b.player[1].mon.hp < ally, "and the ally");
     }
 
     /// HELPING_HAND: the ally's damage ×15/10 for the turn
@@ -3220,12 +3402,15 @@ mod tests320 {
     }
 
     /// TARGET_BOTH (SURF): both foes take the hit, the ally stays clean —
-    /// unlike TARGET_FOES_AND_ALLY (EARTHQUAKE) which halves the ally.
+    /// unlike TARGET_FOES_AND_ALLY (EARTHQUAKE), which also catches the
+    /// ally. The ally is made a Ghost here so the foes' TACKLE cannot touch
+    /// it: the only move that could is SURF itself.
     #[test]
     fn surf_sweeps_both_foes_without_ally() {
         let d = dex();
         let c = chart();
         let mut b = session();
+        b.player[1] = DoubleBattler::new(strong("GASTLY", &["TACKLE"], 90));
         let f0 = b.enemy[0].mon.hp;
         let f1 = b.enemy[1].mon.hp;
         let ally = b.player[1].mon.hp;
@@ -4384,8 +4569,13 @@ mod tests325 {
         let d = dex();
         let c = chart();
         let mut b = session();
-        // Leftovers on the lead, sitrus on the wounded ally.
+        // Leftovers on the lead, sitrus on the wounded ally. The lead is
+        // wounded by hand and the ally is made a Ghost (the foes' TACKLE
+        // cannot touch it): the AI's target is a coin flip now, so neither
+        // HP reading may be left to the turn's hits.
         b.player[0].mon.held_item = Some("LEFTOVERS".into());
+        b.player[0].mon.hp = b.player[0].mon.max_hp - 40;
+        b.player[1] = DoubleBattler::new(strong("GASTLY", &["TACKLE"], 90));
         b.player[1].mon.held_item = Some("SITRUS_BERRY".into());
         b.player[1].mon.hp = b.player[1].mon.max_hp / 2;
         let ally_hp = b.player[1].mon.hp;
@@ -5932,4 +6122,329 @@ mod tests354 {
         assert!(brock > plain, "BADGE01 lifts the player's Attack ({brock} > {plain})");
     }
 
+}
+
+/// M515 — doubles fidelity pass: the MOVE_TARGET_* damage/target rules
+/// (pokemon.c:2552-2554/2603-2605, battle_script_commands.c:8532-8542,
+/// 6307-6330), FOLLOW_ME and LIGHTNING_ROD redirection
+/// (battle_main.c:4026-4115), MOVE_TARGET_RANDOM's coin roll and
+/// TEETER_DANCE's all-battler loop.
+#[cfg(test)]
+mod tests515 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    /// Slot 0 carries the tested move and acts first; the other three
+    /// battlers are inert (SPLASH / SWORDS_DANCE) so the only HP movement
+    /// in a turn comes from the move under test.
+    fn session(seed: u32, player_moves: &[&str], enemy_moves: &[&str]) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", player_moves, 200),
+            strong("SQUIRTLE", &["SWORDS_DANCE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", enemy_moves, 10),
+                strong("RATTATA", enemy_moves, 20),
+            ],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn inert() -> DoubleBattle {
+        session(42, &["SPLASH"], &["SPLASH"])
+    }
+
+    fn crit(b: &DoubleBattle) -> bool {
+        b.messages.iter().any(|m| m.contains("critical hit"))
+    }
+
+    /// SURF (MOVE_TARGET_BOTH) halves both hits while both foes are up:
+    /// `damage /= 2` inside CalculateBaseDamage, pokemon.c:2553 (physical)
+    /// / 2604 (special), gated on CountAliveMonsInBattle(DEF_SIDE) == 2.
+    #[test]
+    fn target_both_halves_with_two_foes_up() {
+        let d = dex();
+        let c = chart();
+        let surf = d.move_("SURF").unwrap().clone();
+        for seed in 0..40u32 {
+            let mut b = inert();
+            b.player[0].mon.moves = vec![("SURF".to_string(), 15)];
+            b.rng = firered_data::EncounterRng::new(seed * 31 + 5);
+            let before = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+            b.choose_action(&d, &c, 0, "SURF", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if crit(&b) {
+                continue;
+            }
+            let hit0 = (before[0] - b.enemy[0].mon.hp) as u32;
+            let hit1 = (before[1] - b.enemy[1].mon.hp) as u32;
+            let (base, _) = calc_damage_ctx(
+                &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+                &b.enemy[0].mon, &b.enemy[0].stages, &surf,
+            );
+            assert!(hit0 > 0 && hit1 > 0, "the wave reaches both foes");
+            assert_within_spread(hit0, base as u32 / 2, "first foe takes half");
+            assert_within_spread(hit1, base as u32 / 2, "second foe takes half too");
+            return;
+        }
+        panic!("no crit-free SURF in 40 seeds");
+    }
+
+    /// The halving is read per hit, so a first target that faints lifts it
+    /// off the second one: the ROM re-runs the whole hit script (and its
+    /// CountAliveMonsInBattle) for the partner
+    /// (battle_script_commands.c:4306-4330).
+    #[test]
+    fn target_both_halving_lifts_once_a_foe_falls() {
+        let d = dex();
+        let c = chart();
+        let surf = d.move_("SURF").unwrap().clone();
+        for seed in 0..40u32 {
+            let mut b = inert();
+            b.player[0].mon.moves = vec![("SURF".to_string(), 15)];
+            b.rng = firered_data::EncounterRng::new(seed * 31 + 5);
+            b.enemy[0].mon.hp = 1; // the first target dies to the wave
+            let before1 = b.enemy[1].mon.hp;
+            b.choose_action(&d, &c, 0, "SURF", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if crit(&b) {
+                continue;
+            }
+            assert_eq!(b.enemy[0].mon.hp, 0, "the first target fell");
+            let hit1 = (before1 - b.enemy[1].mon.hp) as u32;
+            let (base, _) = calc_damage_ctx(
+                &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+                &b.enemy[1].mon, &b.enemy[1].stages, &surf,
+            );
+            assert_within_spread(hit1, base as u32, "the survivor takes the full roll");
+            return;
+        }
+        panic!("no crit-free SURF in 40 seeds");
+    }
+
+    /// EARTHQUAKE hits its own ally at the full roll: the ROM's `/2` names
+    /// MOVE_TARGET_BOTH only (pokemon.c:2553, 2604) — the FOES_AND_ALLY
+    /// class is unhalved.
+    #[test]
+    fn earthquake_ally_takes_the_full_roll() {
+        let d = dex();
+        let c = chart();
+        let eq = d.move_("EARTHQUAKE").unwrap().clone();
+        for seed in 0..40u32 {
+            let mut b = inert();
+            b.player[0].mon.moves = vec![("EARTHQUAKE".to_string(), 10)];
+            b.rng = firered_data::EncounterRng::new(seed * 13 + 1);
+            let ally = b.player[1].mon.hp;
+            b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if crit(&b) {
+                continue;
+            }
+            let ally_hit = (ally - b.player[1].mon.hp) as u32;
+            let (base, _) = calc_damage_ctx(
+                &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+                &b.player[1].mon, &b.player[1].stages, &eq,
+            );
+            assert!(ally_hit > 0, "the ally is caught in the quake");
+            assert_within_spread(ally_hit, base as u32, "the ally takes the whole roll");
+            return;
+        }
+        panic!("no crit-free EARTHQUAKE in 40 seeds");
+    }
+
+    /// The hit-all sweep walks battler ids, skipping the attacker
+    /// (selectfirstvalidtarget + jumpifnexttargetvalid): for the
+    /// player's left battler that is opponent-left → player-right (the
+    /// ally) → opponent-right, so a three-way knockout announces the ally
+    /// between the two foes.
+    #[test]
+    fn earthquake_sweeps_the_ally_between_the_foes() {
+        let d = dex();
+        let c = chart();
+        let mut b = inert();
+        b.player[0].mon.moves = vec![("EARTHQUAKE".to_string(), 10)];
+        for f in b.enemy.iter_mut() {
+            f.mon.hp = 1;
+        }
+        b.player[1].mon.hp = 1;
+        b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        let at = |needle: &str| {
+            b.messages
+                .iter()
+                .position(|m| m.contains(needle))
+                .unwrap_or_else(|| panic!("{needle} in {:?}", b.messages))
+        };
+        let (foe0, foe1, ally) = (
+            at("MEOWTH fainted"),
+            at("RATTATA fainted"),
+            at("SQUIRTLE fainted"),
+        );
+        assert!(
+            foe0 < ally && ally < foe1,
+            "order is foe, ally, foe (got {foe0}/{ally}/{foe1}): {:?}",
+            b.messages
+        );
+    }
+
+    /// FOLLOW_ME takes every SELECTED attack of the opposite side for the
+    /// turn (Cmd_setforcedtarget, battle_script_commands.c:8702-8706;
+    /// redirect at battle_main.c:4027-4033), and only for that turn
+    /// (TurnValuesCleanUp, battle_main.c:3653-3654).
+    #[test]
+    fn follow_me_lures_the_foes_off_the_partner() {
+        let d = dex();
+        let c = chart();
+        for seed in 0..40u32 {
+            // Control run, same seed, no lure: does the AI aim at slot 1?
+            let mut ctl = session(seed, &["SPLASH"], &["TACKLE"]);
+            ctl.player[1].mon.hp = 1;
+            ctl.choose_action(&d, &c, 0, "SPLASH", 0);
+            ctl.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if ctl.player[1].alive() {
+                continue; // this seed aims at slot 0 anyway — no signal
+            }
+            // Same board, same seed, now with the lure up: the attack must
+            // be pulled onto it.
+            let mut b = session(seed, &["FOLLOW_ME"], &["TACKLE"]);
+            b.player[1].mon.hp = 1;
+            b.choose_action(&d, &c, 0, "FOLLOW_ME", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            assert!(
+                b.messages.iter().any(|m| m.contains("center of attention")),
+                "the lure line shows: {:?}",
+                b.messages
+            );
+            assert_eq!(b.player[1].mon.hp, 1, "the partner is untouched");
+            assert!(b.player[0].mon.hp < 400, "the lure took the attacks");
+            assert_eq!(b.followme, [None, None], "the lure lasts a single turn");
+            return;
+        }
+        panic!("no seed in which the AI would have hit the partner to begin with");
+    }
+
+    /// LIGHTNING_ROD draws an Electric move to itself in a double battle
+    /// (battle_main.c:4035-4085) and announces it
+    /// (BattleScript_TookAttack, battle_script_commands.c:888-895); the
+    /// attack itself still lands.
+    #[test]
+    fn lightning_rod_draws_electric_moves() {
+        let d = dex();
+        let c = chart();
+        let mut b = inert();
+        b.player[0].mon.moves = vec![("THUNDERBOLT".to_string(), 15)];
+        b.enemy[1].mon.ability = Some("LIGHTNING_ROD".to_string());
+        let aimed_at = b.enemy[0].mon.hp;
+        let rod = b.enemy[1].mon.hp;
+        b.choose_action(&d, &c, 0, "THUNDERBOLT", 0); // aimed at slot 0
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert_eq!(b.enemy[0].mon.hp, aimed_at, "the chosen foe is spared");
+        assert!(b.enemy[1].mon.hp < rod, "the rod took the hit");
+        assert!(
+            b.messages
+                .iter()
+                .any(|m| m.contains("LIGHTNING ROD took the attack")),
+            "the draw is announced: {:?}",
+            b.messages
+        );
+    }
+
+    /// MOVE_TARGET_RANDOM (THRASH / PETAL_DANCE / OUTRAGE / UPROAR) rolls
+    /// `Random() & 1` between the two foes at use time instead of honouring
+    /// the pick (battle_main.c:4095-4115): over a dozen seeds both foes get
+    /// hit even though the action always names slot 0.
+    #[test]
+    fn random_target_moves_roll_between_the_foes() {
+        let d = dex();
+        let c = chart();
+        let (mut hit0, mut hit1) = (0, 0);
+        for seed in 0..12u32 {
+            let mut b = inert();
+            b.player[0].mon.moves = vec![("THRASH".to_string(), 20)];
+            b.rng = firered_data::EncounterRng::new(seed * 97 + 11);
+            let before = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+            b.choose_action(&d, &c, 0, "THRASH", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if b.enemy[0].mon.hp < before[0] {
+                hit0 += 1;
+            }
+            if b.enemy[1].mon.hp < before[1] {
+                hit1 += 1;
+            }
+        }
+        assert!(
+            hit0 > 0 && hit1 > 0,
+            "the roll reaches both foes ({hit0} left / {hit1} right)"
+        );
+    }
+
+    /// The doubles AI elects its target with `Random() & BIT_FLANK` — a
+    /// coin flip between the two foes, flipped when the loser is absent
+    /// (BattleAI_SetupAIData, battle_ai_script_commands.c:316-323) — and
+    /// aims the move there (battle_controller_opponent.c:1377-1382). Both
+    /// player slots get attacked across seeds instead of slot 0 always
+    /// taking it.
+    #[test]
+    fn ai_elects_its_target_by_coin_flip() {
+        let d = dex();
+        let c = chart();
+        let (mut hit0, mut hit1) = (0, 0);
+        for seed in 0..16u32 {
+            let mut b = session(seed, &["SPLASH"], &["TACKLE"]);
+            let before = [b.player[0].mon.hp, b.player[1].mon.hp];
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+            if b.player[0].mon.hp < before[0] {
+                hit0 += 1;
+            }
+            if b.player[1].mon.hp < before[1] {
+                hit1 += 1;
+            }
+        }
+        assert!(
+            hit0 > 0 && hit1 > 0,
+            "the coin reaches both player slots ({hit0} left / {hit1} right)"
+        );
+    }
+
+    /// TEETER_DANCE (MOVE_TARGET_FOES_AND_ALLY) confuses *every* other
+    /// battler, its own ally included
+    /// (BattleScript_EffectTeeterDance, battle_scripts_1.s:2566-2589).
+    #[test]
+    fn teeter_dance_confuses_the_ally_too() {
+        let d = dex();
+        let c = chart();
+        let mut b = inert();
+        b.player[0].mon.moves = vec![("TEETER_DANCE".to_string(), 20)];
+        b.choose_action(&d, &c, 0, "TEETER_DANCE", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert!(b.enemy[0].confusion > 0 && b.enemy[1].confusion > 0, "both foes dance");
+        assert!(b.player[1].confusion > 0, "the ally is caught as well");
+        assert_eq!(b.player[0].confusion, 0, "the user is not");
+    }
 }

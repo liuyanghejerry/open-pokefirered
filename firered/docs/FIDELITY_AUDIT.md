@@ -16,7 +16,7 @@
 | 地图/世界结构 | **100%** | 425 图全嵌入，warp/object/bg/coord 事件数量与内容全对 |
 | 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
 | 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
-| 双打 | **~45%** | 状态类招式约 104 招在双打中不产生效果 |
+| 双打 | **~45% → ~55%**（M515 第一刀） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；仍剩状态类招式约 104 招空转、特性只有 3 个、无战斗画面 |
 | AI | **~75%**（估算，依据见 §3.3） | 分数模型已是原作的"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 个判据、CV 38/90 个入口（有 CV 入口的非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链；道具 AI 与 CV 余项仍简化 |
 | 剧情脚本 | **~30%**（主线关键场景 ~85%） | 无字节码解释器，全手写；67 个脚本标签 vs 资产 1611 个 |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
@@ -131,12 +131,18 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - Hidden Power 固定 60；Spikes 不判飞行/浮游；`wonder_guard_blocks` 连 0 威力变化招也挡（原作 `&& power` 门槛）。
 - ✅ **PROTECT/ENDURE 连开衰减已修（M376）**：`sProtectSuccessRates`（100/50/25/12.5%）+ 非保护招重置计数 + 回合最后行动者必失败；**全招式 PP 耗尽转 STRUGGLE**（`AreAllMovesUnusable`）也已补（原先卡在 "No PP left"）。
 
-### 3.2 双打（~45%）
+### 3.2 双打（~45% → **~55%**，M515 第一刀）
 
-- **状态类招式约 104/355 在双打中不产生任何效果**（按双打分派表 + 名称表统计）：PROTECT/DETECT、替身、寄生种子、光墙/反射盾、鬼火、四个天气招、催眠/剧毒等。
+- **状态类招式约 104/355 在双打中不产生任何效果**（按双打分派表 + 名称表统计）：PROTECT/DETECT、替身、寄生种子、光墙/反射盾、鬼火、四个天气招、催眠/剧毒等。**这是双打剩下的最大一块**。
 - ✅ **命名不匹配已修（M372）**：`parse_stat_effect` → `parse_stat_effects`，除短名外接受 decomp 的 `SPECIAL_ATTACK` / `SPECIAL_DEFENSE`，并补上 `EFFECT_BULK_UP` / `EFFECT_CALM_MIND` / `EFFECT_DRAGON_DANCE` 多段效果——AMNESIA/FAKE_TEARS/GROWTH/METAL_SOUND/TAIL_GLOW + BULK_UP/CALM_MIND/龙舞 全部复活（用例在案）。
 - ✅ **伤害随机数与徽章加成已接（M372）**：`damage_spread`（85..=100%）位置与单打一致（命中后、会心前），逐击消耗一次 RNG；`DoubleBattle.badges` + 伤害点/AI 估算共用 `badge_boosted`。
-- **仍未接**：双打天气（四个天气招 + 伤害/命中修正；单打已有 5 回合天气机器）、特性只有 LEVITATE/INTIMIDATE 两个；战斗画面是黑底文字（§4）。
+- ✅ **目标 / 伤害 / 仇恨规则已按原作对齐（M515）**，差距清单与逐条 decomp 行号见 `regression-m515/notes.md`：
+  - `MOVE_TARGET_BOTH` 在守方两只都活着时 **`/2`**（`pokemon.c:2552-2554`/`2603-2605`，位置在 `CalculateBaseDamage` 内、天气之前），且**逐目标现读**——第一只被打死后第二只吃全额（原作对第二个目标重跑整段命中脚本）。此前本仓库给全额，22 招（SURF/BLIZZARD/ROCK_SLIDE/HEAT_WAVE/ERUPTION…）在双打多打一倍。
+  - `MOVE_TARGET_FOES_AND_ALLY`（EARTHQUAKE/SELF_DESTRUCT/EXPLOSION/MAGNITUDE）**友军吃全额**（原作的 `/2` 只写 `MOVE_TARGET_BOTH`），横扫按 **battler id** 升序跳过攻击者（`battle_script_commands.c:8532-8542`、`6307-6330`）——玩家左位是"敌左 → 友军 → 敌右"，此前是"先两敌、友军减半"。
+  - **FOLLOW_ME** 落地（`battle_script_commands.c:8702-8706` + `battle_main.c:4027-4033`）：对面这一回合的 SELECTED/RANDOM 攻击全部改打诱饵，回合末清除；**LIGHTNING_ROD** 落地（`battle_main.c:4035-4085`）：电系招改打持有者并播报 "{X}'s LIGHTNING ROD took the attack!"，三代**只重定向不免疫**，伤害照落。
+  - **`MOVE_TARGET_RANDOM`**（THRASH/PETAL_DANCE/OUTRAGE/UPROAR）不再沿用菜单选择，改为原作的 `Random() & 1` 二选一；**TEETER_DANCE** 遍历全场连友军一起混乱。
+  - **双打 AI 目标**改为原作的掷币（`battle_ai_script_commands.c:316-323` 的 `gBattlerTarget = Random() & BIT_FLANK`，缺席翻边），并把评分用的那一只发出去（`battle_controller_opponent.c:1377-1382`）——此前评分算了目标却丢掉、一律打 foe slot 0。
+- **仍未接**：特性只有 LEVITATE / INTIMIDATE / LIGHTNING_ROD 三个；光墙/反射盾的双打 `2 * (damage / 3)` 档（`pokemon.c:2546`/`2597`）、Pressure 的逐目标 PP（`battle_script_commands.c:1130-1141`）、COUNTER/MIRROR_COAT 的双打目标（`:7567-7585`）；战斗画面仍是黑底文字（§4）。
 
 ### 3.3 AI（~25% → **~75%**，M513 第一刀 + M514 第二刀）
 
@@ -186,7 +192,8 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 类型表与数量预算，:562-674）；`AI_CBM_*` 的 -12 分支因 `TypeChart` 把吸收特性折进相性 0
 而不可达；CLEAR_BODY/WHITE_SMOKE/KEEN_EYE/HYPER_CUTTER 的阻挡（AI 与引擎都缺，需同步）；
 引擎的 IMPRISON 门过宽；`if_has_move_with_effect AI_TARGET` 的"招式槽 × 历史槽"配对 quirk
-未复刻；双打 AI（原作 `AI_DoubleBattle` 在火红是空脚本，故双打沿用本逻辑）未单独验证。
+未复刻；双打 AI 的**目标**已按原作掷币（M515，`battle_ai_script_commands.c:316-323`），
+但 `AI_CBM_*` 的双打分派仍未逐条核对（原作 `AI_DoubleBattle` 在火红是空脚本，故双打沿用本逻辑）。
 **量化方式**：可达旗标脚本 3/3 落地、分数模型一致、非伤害招 CV 覆盖 87.5%、换人闭环、
 余项集中在 CV 边角与道具 → 取 ~75%（估算；差距清单在 `docs/regression-m514/notes.md` §5）。
 
@@ -350,7 +357,7 @@ M379/M380 之后战斗视觉的已知缺口：
 | 自述 | 事实 |
 |---|---|
 | `GAP_ANALYSIS.md` M302：「ai_flags 全量入 trainers.json（742 训练家 643/99 两种配置）」 | **相反**：643 行根本没有该键（默认 0），94 行=1、5 行=7 且是 RS 残留 |
-| `GAP_ANALYSIS.md` P0 #5「伤害 85-100% 随机」已修（M293） | **仅单打**；双打路径无该随机数 |
+| `GAP_ANALYSIS.md` P0 #5「伤害 85-100% 随机」已修（M293） | **曾仅单打**；双打路径的该随机数已于 M372 补上（位置与单打一致） |
 | `GAP_ANALYSIS.md` §2.6「持有道具 LEFTOVERS 战斗内零接线」 | 已过时：M298 已接线（该表其他行也有类似陈旧项） |
 | `crates/firered-data/src/trainers.rs:32-34` 注释「643 rows use plain CHECK_BAD_MOVE」 | 注释描述意图，数据未落实（同上） |
 | `PROGRESS.md:278`「`--screenshot` 与 `assets/reference/` 逐像素一致」 | `assets/reference/` 是**死数据**，无代码/脚本引用；真实像素对比是 M358 的 visual oracle |
