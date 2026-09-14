@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M435：双打招式列表）**：
-364 个里程碑小节、435 轮迭代；本机测试 695 全绿（app 540 + data 155），
+**当前状态（M436：双打消息框·提示与分页）**：
+365 个里程碑小节、436 轮迭代；本机测试 696 全绿（app 541 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7691,3 +7691,22 @@ battle_moves 场景仍是 4px，无像素回归。双打按 FIGHT 之后直接�
       `DPhase::Resolve` 仍往消息框上画黑字、双打缺"要怎么做？"提示）。
 - [] 下一刀：双打消息框——Choose 提示（`gText_WhatWillPkmnDo`）+ Resolve 按页把消息
       画进框（退掉 `line(...)` 黑字），顺带对齐菜单出现时序。
+
+## 里程碑（第四百三十六轮：双打界面·第九刀——消息框的提示与分页）
+
+双打的框内容做成显式函数 `DoubleBattle::box_text()`：**Choose** 期间是原作的行动
+提示 `gText_WhatWillPkmnDo`（"What will\n{名} do?"，battle_message.c:1278，名字取
+当前行动槽自己）、**Resolve** 是当前页 `messages.first()`（`page()` 弹队首）、
+**Done** 留最后一句；入场滑入期间仍是送出文案。菜单时序补上
+`BOX_ENTRY_FRAMES = 43`（115÷5 + 右框 20 帧延迟）与 `entry_done()`，Choose 的菜单
+/招式窗/提示只在入场结束后出现——修掉 M434 记的"窗口从第一帧就压着框"。退掉
+`Resolve` 的 `line(...)` 与 `Done` 的 "Battle over!" 两处黑底占位；
+`resolve_turn` 在 `turn == 0` 清掉送出文案，不再被当页重放。
+
+- [x] 696 测试全绿（app 541 + data 155，另 3 ignored；新增
+      `box_carries_the_prompt_and_the_pages`，更新 M433 的消息框探针）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m436/`（含 `screens/` 五张双打菜单态截图，由
+      `#[ignore]` 的 `capture_doubles_screens` 生成——双打还没有 oracle 场景）。
+- [] 下一刀：双打换人列表 + 目标选择窗口（把最后两块黑底占位文字换掉），再给双打
+      补第 10 个 oracle 场景（需要 ROM 侧双打 savestate，路由 14 twins 最近）。

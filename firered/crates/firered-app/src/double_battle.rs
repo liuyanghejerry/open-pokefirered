@@ -538,6 +538,13 @@ impl DoubleBattle {
     // ── turn resolution ──────────────────────────────────────────────────
 
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
+        // The send-out's lines (new_trainer) belong to the entry slide — the
+        // box shows them while the four boxes walk in. This engine runs that
+        // send-out unpaged, so drop them here rather than replaying them as
+        // the first turn's pages.
+        if self.turn == 0 {
+            self.messages.clear();
+        }
         let enemy0 = self.enemy_action(dex, chart, 0);
         let enemy1 = self.enemy_action(dex, chart, 1);
         let p0 = self.pending[0].take().expect("slot 0 action");
@@ -2256,6 +2263,12 @@ use dotzuki_renderer::input::{GbButton, InputState};
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 
+/// The four boxes' entry slide (StartHealthboxSlideIn) is over after 43
+/// frames: 115 px at 5 px a frame for the three early boxes, the player's
+/// right one 20 frames late (box_slide_dx). Until then the ROM is still in
+/// the send-out — its message box carries the send-out lines and no menu.
+pub(crate) const BOX_ENTRY_FRAMES: u32 = 43;
+
 /// Blit an RGBA sprite's opaque pixels at (ox, oy). `size` is the source's
 /// row width in pixels (the mon art is square; the healthboxes are 128 wide).
 fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
@@ -2425,6 +2438,31 @@ impl DoubleBattle {
         }
     }
 
+    /// The entry slide is done; from here the ROM's menu screens own the
+    /// message box's place.
+    pub fn entry_done(&self) -> bool {
+        self.box_entry_t >= BOX_ENTRY_FRAMES
+    }
+
+    /// What the message box carries this frame:
+    /// - choosing: the ROM's action prompt `gText_WhatWillPkmnDo`
+    ///   ("What will\n{name} do?", battle_message.c:1278, printed on
+    ///   B_WIN_ACTION_PROMPT for the active battler) — until then the
+    ///   send-out's own line still sits in the box (this engine's intro runs
+    ///   unpaged, pending a paged double send-out);
+    /// - resolving: the current page of the turn's messages (page() pops the
+    ///   front one);
+    /// - done: the battle's last line, as the ROM leaves it up.
+    pub fn box_text(&self) -> Option<String> {
+        match self.phase {
+            DPhase::Choose { slot } if self.entry_done() => {
+                Some(format!("What will\n{} do?", self.player[slot].mon.species))
+            }
+            DPhase::Resolve => self.messages.first().cloned(),
+            _ => self.messages.last().cloned(),
+        }
+    }
+
     /// The double battle's field: the same terrain art as a single battle and
     /// the four battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` — player left
     /// (32,80), opponent left (200,40), player right (90,88), opponent right
@@ -2584,7 +2622,7 @@ impl DoubleBattle {
             firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK_SHADOW);
         let msg_ink = Rgba::new(msg_ink_c[0], msg_ink_c[1], msg_ink_c[2], 255);
         let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
-        if let Some(text) = self.messages.last() {
+        if let Some(text) = self.box_text() {
             let (head, tail) = match text.split_once('\n') {
                 Some((a, b)) => (a, b),
                 None => (text.as_str(), ""),
@@ -2594,7 +2632,7 @@ impl DoubleBattle {
         }
         let y = 136;
         match self.phase {
-            DPhase::Choose { slot } => {
+            DPhase::Choose { slot } if self.entry_done() => {
                 if self.picking_target {
                     for (i, b) in self.enemy.iter().enumerate() {
                         let mark = if self.target_cursor == i { ">" } else { " " };
@@ -2655,12 +2693,10 @@ impl DoubleBattle {
                     );
                 }
             }
-            DPhase::Resolve => {
-                if let Some(m) = self.messages.first() {
-                    line(fb, 8, y, m, ink);
-                }
-            }
-            DPhase::Done => line(fb, 8, y, "Battle over! Press A.", ink),
+            // Before the four boxes land the send-out still owns the box and
+            // the ROM opens no menu yet — the prompt is already the box text.
+            DPhase::Choose { .. } => {}
+            DPhase::Resolve | DPhase::Done => {}
         }
     }
 }
@@ -2979,14 +3015,15 @@ mod tests325 {
         );
         b.draw(&mut fb);
         // The frame's fill and border colours straight off the BG0 art: the
-        // box's interior at (120,130) is the textbox fill, and the box's top
-        // border row (y 114) is the frame's gold.
+        // box's interior at (230,150) is the textbox fill, and the box's
+        // border row (y 115) is the frame's gold. (The probe sits below both
+        // text rows and right of the resolving page's own line, M436.)
         let px = |x: usize, y: usize| {
             let o = (y * SCREEN_W as usize + x) * 4;
             [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
         };
         let fill = firered_data::battle_bg::textbox_color(15);
-        assert_eq!(px(120, 130), fill, "the message box's interior");
+        assert_eq!(px(230, 150), fill, "the message box's interior");
         let gold = firered_data::battle_bg::textbox_color(14);
         let header = (0..SCREEN_W as usize).filter(|x| px(*x, 115) == gold).count();
         assert!(header > 100, "the box's gold border row ({header} px)");
@@ -3106,6 +3143,116 @@ mod tests325 {
             .filter(|(x, y)| px(*x, *y) == pp_ink)
             .count();
         assert!(pp_px > 20, "the PP window's text ({pp_px} px)");
+    }
+
+    /// M436: the box carries the ROM's action prompt while choosing
+    /// (`gText_WhatWillPkmnDo`, "What will\n{name} do?") — the acting slot's
+    /// own mon — and the current page while resolving. The menu screens only
+    /// come up once the four boxes' entry slide is over.
+    #[test]
+    fn box_carries_the_prompt_and_the_pages() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        let px = |fb: &FrameBuffer, x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        // Still in the send-out: the box carries its last line and the ROM
+        // opens no menu screen yet.
+        for _ in 0..10 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(!b.entry_done(), "10 frames in, the boxes are still moving");
+        assert_eq!(b.box_text().unwrap(), "RATTATA, come on!");
+        b.draw(&mut fb);
+        let fill = firered_data::battle_bg::textbox_color(15);
+        assert_eq!(px(&fb, 215, 132), fill, "no action menu during the send-out");
+        // Entry done (45 frames > 43): the box prompts for the acting slot.
+        for _ in 10..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(b.entry_done());
+        assert_eq!(b.box_text().unwrap(), "What will\nCHARMANDER do?");
+        b.draw(&mut fb);
+        let ink = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
+        let ink_px = |x0: usize, y0: usize, w: usize, h: usize| {
+            (y0..y0 + h)
+                .flat_map(|y| (x0..x0 + w).map(move |x| (x, y)))
+                .filter(|(x, y)| px(&fb, *x, *y) == ink)
+                .count()
+        };
+        assert!(
+            ink_px(10, 122, 90, 14) > 20,
+            "What will ({})",
+            ink_px(10, 122, 90, 14)
+        );
+        assert!(
+            ink_px(10, 138, 90, 14) > 20,
+            "CHARMANDER do? ({})",
+            ink_px(10, 138, 90, 14)
+        );
+        assert_eq!(px(&fb, 215, 132), [255, 255, 255], "the action menu is up");
+        // Slot 1 prompts for its own mon once slot 0's action is in ...
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        assert_eq!(b.box_text().unwrap(), "What will\nSQUIRTLE do?");
+        // ... and the turn then resolves into pages: the box carries the
+        // front one and page() walks the queue.
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(matches!(b.phase, DPhase::Resolve));
+        let first = b.box_text().unwrap();
+        assert_eq!(first, *b.messages.first().unwrap());
+        // The send-out's lines were the entry's text, not the turn's pages.
+        assert!(
+            !b.messages.iter().any(|m| m.contains("come on!")),
+            "the send-out lines stay out of the resolution pages"
+        );
+        b.page();
+        assert_eq!(b.box_text().unwrap(), *b.messages.first().unwrap());
+        assert_ne!(b.box_text().unwrap(), first, "the page moved on");
+    }
+
+    /// Capture the doubles screen's menu states as PNGs — inspection aid for
+    /// a screen the visual oracle has no scenario for yet. Run with:
+    ///   cargo test -p firered-app -- --ignored capture_doubles_screens
+    /// (writes /tmp/doubles-screens/).
+    #[test]
+    #[ignore]
+    fn capture_doubles_screens() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let dir = std::path::Path::new("/tmp/doubles-screens");
+        std::fs::create_dir_all(dir).unwrap();
+        let (d, c) = (dex(), chart());
+        let mut b = session();
+        let shot = |b: &DoubleBattle, name: &str| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            b.draw(&mut fb);
+            fb.save_png(&dir.join(format!("{name}.png"))).unwrap();
+        };
+        for _ in 0..10 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        shot(&b, "entry");
+        for _ in 10..45 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        shot(&b, "choose_slot0");
+        b.choose_action(&d, &c, 0, "SCRATCH", 0);
+        shot(&b, "choose_slot1");
+        let mut a = InputState::new();
+        a.begin_frame();
+        a.press(GbButton::A);
+        b.update_ui(&d, &c, &a);
+        shot(&b, "moves_slot1");
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        shot(&b, "resolve");
     }
 
     /// M432: the four boxes enter like the ROM's StartHealthboxSlideIn — 115
