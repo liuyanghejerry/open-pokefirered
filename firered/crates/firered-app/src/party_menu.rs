@@ -497,15 +497,21 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         }
         None => {
             draw_message_window(fb, 2, 130, 181, 157);
-            crate::battle::draw_text_shadow_ls(
-                fb,
-                8,
-                138,
-                screen.message,
-                crate::battle::ROOT_INK,
-                crate::battle::MENU_INK_SHADOW,
-                0,
-            );
+            // The window prints with FONT_NORMAL at its (0, 2); a script's
+            // own line break starts the second line 14 px down (the font's
+            // own line advance — `AddTextPrinterParameterized` keeps
+            // FONT_NORMAL's lineSpacing 0).
+            for (i, line) in screen.message.split('\n').take(2).enumerate() {
+                crate::battle::draw_text_shadow_ls(
+                    fb,
+                    8,
+                    138 + i as i32 * 14,
+                    line,
+                    crate::battle::ROOT_INK,
+                    crate::battle::MENU_INK_SHADOW,
+                    0,
+                );
+            }
         }
     }
 }

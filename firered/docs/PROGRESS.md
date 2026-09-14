@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M478：昵称流程——孵出取名 + 全界面印昵称）**：
-413 个里程碑小节、478 轮迭代；本机测试 744 全绿（app 575 + data 169），
+**当前状态（M479：NAME RATER 改名链 + ChoosePartyMon 泛化）**：
+414 个里程碑小节、479 轮迭代；本机测试 747 全绿（app 578 + data 169），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8731,4 +8731,32 @@ M477 的孵化演出做到 state 7 就收工（当时本端口没有昵称数据
       完整画面）；训练家宝可梦的昵称（数据通了但 NPC 队伍不设）；血条标签的 UNOWN 后缀口径；
       提示行的半字形裁切；这一整场没有 ROM 侧 oracle 帧。
 - [] 下一刀：Name Rater（`EventScript_NameRater` 那条链）或其他印名字的场景；也可以回头收
+      摘要页/战斗界面的零头（翻页第 9 帧 26px、EXP 条右半晚一帧、MOVES_INFO 翻页分支）。
+
+## 里程碑（第四百七十九轮：NAME RATER）
+
+M478 把昵称做成数据模型之后，这轮接上原作另一条改名链：Lavender 民居里的 NAME RATER
+（`LavenderTown_House2_EventScript_NameRater`）。
+
+1. **泛化 `ChoosePartyMon`**：`deleter_pick: bool` → `party_pick: Option<PartyPick>`
+   （MoveDeleter / NameRater），`DeleteMoveChoose(usize)` → `PartyPickChosen(PartyPick, usize)`；
+   MOVE DELETER 行为不变。
+2. **脚本流程**：开场白 YES/NO → "Which POKéMON's nickname should I critique?"（原作是
+   `msgbox` 之后才 `special ChoosePartyMon`，所以给对话加 `pending_party_pick`，关框时开队伍页）
+   → 蛋 / 别人 OT 的怪两条拒绝分支（按 `ot_id`/`ot_name` 比，不是 traded 标志）→
+   "would you like me to give it a nicer name?" → 命名画面（预填当前名字）→
+   按"名字变没变"两条收尾文本。
+3. **队伍页消息两行**：`PartyMenuPrintText` 用 FONT_NORMAL 的默认行距（14px），
+   `party_menu::draw` 的消息窗现在按 `\n` 画两行——否则本轮这条真实消息会压到 CANCEL 按钮上。
+4. **调试状态**：`name` 键报引擎级命名画面（`renaming: true` 表示 NAME RATER 这条）。
+
+- [x] **747 测试全绿**（app 578 + data 169，新增三条 NAME RATER 测试：整条链、两条拒绝分支、
+      同名收尾）；**十六场景全部 pass**、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m479/`（notes + report + 八张截图：开场白 / which 框 / 队伍页 /
+      nicer-name / 键盘 / 输入 / 收尾 / 队伍页印 PIDG）。
+- [ ] 未做：队伍页消息超长时不换行（要靠原作的 `\n`）；命名画面仍是引擎自己的键盘；
+      MOVE DELETER 少一个 "Which POKéMON should forget a move?" 的 msgbox（原作有，
+      现在有了 `pending_party_pick` 可以顺手补）；Lavender 民居不在 16 场景里，这一轮仍
+      没有 ROM 侧 oracle 帧。
+- [] 下一刀：给 MOVE DELETER 补上那条 msgbox（顺手用 `pending_party_pick`），或者回头收
       摘要页/战斗界面的零头（翻页第 9 帧 26px、EXP 条右半晚一帧、MOVES_INFO 翻页分支）。
