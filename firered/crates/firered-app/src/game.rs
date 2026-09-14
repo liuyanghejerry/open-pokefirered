@@ -4871,6 +4871,8 @@ impl FireRedGame {
                     "fields": (0..9)
                         .map(|i| write.screen.field_text(i).map(|w| w.to_string()))
                         .collect::<Vec<_>>(),
+                    "group": write.screen.group_id(),
+                    "word": write.screen.selected_word(),
                     "message": match write.screen.message() {
                         crate::easy_chat::Message::Instructions => "instructions",
                         crate::easy_chat::Message::Confirm => "confirm",
@@ -23495,8 +23497,12 @@ mod tests {
         chat_press(&mut g, GbButton::A); // the group's word list
         assert!(matches!(g.easy_chat.as_ref().unwrap().screen.stage,
                          crate::easy_chat::Stage::Word));
-        chat_press(&mut g, GbButton::A); // "THANKS" into the first field
-        assert_eq!(g.easy_chat.as_ref().unwrap().screen.field_text(0), Some("THANKS"));
+        chat_press(&mut g, GbButton::A); // its first displayed word
+        assert_eq!(
+            g.easy_chat.as_ref().unwrap().screen.field_text(0),
+            Some("APOLOGIZE"),
+            "the list is the ROM's own alphabeticalOrder one"
+        );
         // The second field: RIGHT moves there, and opening the lists again
         // resets the group cursor, so the first group's first word lands.
         let first_word = {
@@ -23519,7 +23525,7 @@ mod tests {
         assert!(g.easy_chat.is_none(), "the screen closed");
         assert_eq!(
             g.party[0].mail.as_ref().map(|m| m.words.clone()),
-            Some(vec!["THANKS".to_string(), first_word.clone()]),
+            Some(vec!["APOLOGIZE".to_string(), first_word.clone()]),
             "the words landed in the mail"
         );
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
@@ -23529,7 +23535,7 @@ mod tests {
         g.read_held_mail(0);
         let view = g.mail_view.as_ref().expect("the read screen");
         assert!(view.message);
-        assert_eq!(view.words, vec!["THANKS".to_string(), first_word.clone()]);
+        assert_eq!(view.words, vec!["APOLOGIZE".to_string(), first_word.clone()]);
         let mut fb = fb240();
         g.draw(&mut fb);
         let mut drawn = 0;

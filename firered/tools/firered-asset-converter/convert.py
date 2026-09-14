@@ -2654,12 +2654,23 @@ def _extract_easy_chat_words(ref: Path, dest: Path) -> None:
         for m in _re.finditer(r'static const u8 (sEasyChatWord_\w+)\[\] = _\("([^"]+)"\)', text):
             strings[m.group(1)] = m.group(2)
         num, enabled = counts.get(i, (0, 0))
-        # literal-word groups: either struct entries with .enabled or a pointer list
+        # Literal-word groups: struct entries carrying .enabled and the
+        # .alphabeticalOrder the *displayed* list is keyed by — the ROM walks
+        # the array but hands out `EC_WORD(group, alphabeticalOrder)`
+        # (`GetUnlockedWordsInECGroup`, src/easy_chat.c), so the list the
+        # player sees is the alphabetical one. Pointer lists have neither.
         entries = _re.findall(
-            r"\.text = (sEasyChatWord_\w+),\s*\n\s*\.alphabeticalOrder = \d+,"
+            r"\.text = (sEasyChatWord_\w+),\s*\n\s*\.alphabeticalOrder = (\d+),"
             r"\s*\n\s*\.enabled = (TRUE|FALSE)", text)
-        words = [strings[s] for s, en in entries if en == "TRUE"]
-        if not entries:
+        if entries:
+            # `GetUnlockedWordsInECGroup` walks the array and hands out
+            # `EC_WORD(group, wordInfo[i].alphabeticalOrder)`, and an EC index
+            # resolves back to the array entry of that number — so the list the
+            # player sees is the array *permuted* by the alphabeticalOrder
+            # field (the alphabetical ranking of each word).
+            table = [strings[w] for w, _o, _e in entries]
+            words = [table[int(o)] for _w, o, en in entries if en == "TRUE"]
+        else:
             listed = _re.findall(r"^\s+(sEasyChatWord_\w+),\s*$", text, _re.M)
             words = [strings[s] for s in listed]
         if not words and gid != "trendy_saying":
