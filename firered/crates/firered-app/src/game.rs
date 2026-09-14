@@ -4855,6 +4855,7 @@ impl FireRedGame {
                 WarpKind::Fade => "fade",
                 WarpKind::Stairs { .. } => "stairs",
                 WarpKind::Fall => "fall",
+                WarpKind::Escalator { .. } => "escalator",
             };
             v["warp"] = json!({ "kind": kind, "stage": w.stage, "frame": w.frame });
         }
@@ -11000,6 +11001,7 @@ impl FireRedGame {
             WarpKind::Fade => self.advance_warp_fade(w, STAGE_LEN),
             WarpKind::Stairs { dx, dy } => self.advance_warp_stairs(w, STAGE_LEN, dx, dy),
             WarpKind::Fall => self.advance_warp_fall(w),
+            WarpKind::Escalator { up } => self.advance_warp_escalator(w, up),
         }
     }
 
@@ -11121,6 +11123,7 @@ impl FireRedGame {
                 frame: 0,
                 door: self.actor.tile(),
                 dest,
+                offset: (0, 0),
             });
         }
     }
@@ -11128,6 +11131,21 @@ impl FireRedGame {
     /// DoWarp / Task_Teleport2Warp: ladders, arrow mats, warp pads and
     /// walk-in doors — fade out, switch, fade in. No slide, player stays
     /// visible (the fade covers the switch).
+    /// `DoEscalatorWarp` (src/field_fadetransition.c:591-595): the ride's own
+    /// task, not `DoWarp` — no SE_EXIT, `SE_ESCALATOR` instead.
+    fn start_escalator_warp(&mut self, warp: &WarpEvent, up: bool) {
+        if let Some(dest) = self.resolve_warp_dest(warp) {
+            self.warp_anim = Some(WarpAnim {
+                kind: WarpKind::Escalator { up },
+                stage: 0,
+                frame: 0,
+                door: self.actor.tile(),
+                dest,
+                offset: (0, 0),
+            });
+        }
+    }
+
     fn advance_warp_fade(&mut self, w: &mut WarpAnim, stage_len: u32) {
         match w.stage {
             0 => {
@@ -11182,6 +11200,62 @@ impl FireRedGame {
                     w.stage = 5;
                 }
             }
+        }
+    }
+
+    /// Riding an escalator (`StartEscalatorWarp` → `sEscalatorWarpFieldEffectFuncs`,
+    /// src/field_effect.c:1323-1400): the ride plays `SE_ESCALATOR`
+    /// (`EscalatorWarpEffect_2`, `:1348-1364`), staggers the sprite aside over
+    /// 4 steps (`Escalator_AnimatePlayerGoingDown/Up`, `:1404-1430`, one step
+    /// every other frame), fades out and switches floors, then slides the
+    /// arrival back into place over 16 more steps
+    /// (`EscalatorWarpInEffect_2/3`, `:1495-1525`).
+    fn advance_warp_escalator(&mut self, w: &mut WarpAnim, up: bool) {
+        /// `Escalator_BeginFadeOutToNewMap` + `FieldCB_EscalatorWarpIn`.
+        const SLIDE_OUT_END: u32 = 9;
+        const SLIDE_IN_END: u32 = 32;
+        match w.stage {
+            0 => {
+                // `advance_warp` bumps the frame before dispatching, so the
+                // ride's first frame reads 1.
+                if w.frame <= 1 {
+                    self.sfx.play(firered_data::sfx::SE_ESCALATOR);
+                }
+                let want = escalator_offset(w.frame, up);
+                self.actor
+                    .nudge((want.0 - w.offset.0) as f32, (want.1 - w.offset.1) as f32);
+                w.offset = want;
+                if w.frame >= SLIDE_OUT_END {
+                    w.stage = 1;
+                    w.frame = 0;
+                }
+            }
+            1 => {
+                self.fade_level = w.frame as f32 / WARP_FADE_LEN as f32;
+                if w.frame >= WARP_FADE_LEN {
+                    let (m, x, y) = w.dest.clone();
+                    self.enter_map(&m, x, y);
+                    w.offset = (0, 0);
+                    w.stage = 2;
+                    w.frame = 0;
+                }
+            }
+            2 => {
+                self.fade_level = 1.0 - (w.frame as f32 / SLIDE_IN_END as f32);
+                let want = escalator_arrival_offset(w.frame);
+                self.actor
+                    .nudge((want.0 - w.offset.0) as f32, (want.1 - w.offset.1) as f32);
+                w.offset = want;
+                if w.frame >= SLIDE_IN_END {
+                    // Land exactly in place.
+                    self.actor
+                        .nudge(-(w.offset.0 as f32), -(w.offset.1 as f32));
+                    w.offset = (0, 0);
+                    self.fade_level = 0.0;
+                    w.stage = 5;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -11518,6 +11592,7 @@ impl FireRedGame {
                         frame: 0,
                         door: (x, y),
                         dest,
+                        offset: (0, 0),
                     });
                 }
                 return;
@@ -11747,6 +11822,7 @@ impl FireRedGame {
                             frame: 0,
                             door: (fx, fy),
                             dest,
+                offset: (0, 0),
                         });
                     }
                     return;
@@ -11790,7 +11866,14 @@ impl FireRedGame {
             };
             if fires {
                 if let Some(warp) = self.events.warp_at(fx, fy).cloned() {
-                    self.start_fade_warp(&warp);
+                    // Escalators ride their own cutscene; the directional
+                    // stairs keep the plain fade (`DoEscalatorWarp` vs
+                    // `DoStairWarp`, src/field_control_avatar.c:852-877).
+                    if matches!(beh, MB_UP_ESCALATOR | MB_DOWN_ESCALATOR) {
+                        self.start_escalator_warp(&warp, beh == MB_UP_ESCALATOR);
+                    } else {
+                        self.start_fade_warp(&warp);
+                    }
                     return;
                 }
             }
@@ -12651,6 +12734,7 @@ mod tests {
             frame: 0,
             door: (6, 7),
             dest: ("PalletTown_PlayersHouse_1F".into(), 4, 8),
+            offset: (0, 0),
         });
         let mut input = InputState::new();
         let mut stage_log: Vec<(u32, u8)> = Vec::new();
@@ -22833,6 +22917,78 @@ mod tests {
         assert_eq!(g.map.name(), "SaffronCity", "the exit mat works");
     }
 
+    /// The escalator ride's two slides (`src/field_effect.c:1404-1430` and
+    /// `:1495-1525`): the outgoing offset is the sine of a *fixed* angle scaled
+    /// by a step counter that grows to 4 (one step every other frame, so the
+    /// 4 steps take 9 frames); the arrival starts at amplitude 16 and works
+    /// back down to 0 over 32 frames.
+    #[test]
+    fn escalator_slide_phases_follow_the_sine_offsets() {
+        // Outgoing: step 0 has no offset, step 4 is the far end, and it is
+        // reached at frame 8 (frames 0/1 → step 0, 2/3 → 1, …, 8/9 → 4).
+        assert_eq!(escalator_offset(0, false), (0, 0));
+        assert_eq!(escalator_offset(1, false), (0, 0));
+        assert_eq!(escalator_offset(2, false), escalator_offset(3, false));
+        assert_eq!(escalator_offset(8, false), escalator_offset(9, false));
+        let far = escalator_offset(8, false);
+        assert!(far.0 <= -3 && far.0 >= -4, "4 steps of ~-1px: {far:?}");
+        assert!(far.1 < 0, "the down ride also staggers up a touch: {far:?}");
+        // The up ride uses the other pair of angles (0x7c/0x76), so its
+        // vertical stagger goes the other way (the Q8.8 table truncates the
+        // small amplitudes, hence the >= comparison).
+        let up = escalator_offset(8, true);
+        assert_ne!(up, far, "up and down use different sine angles");
+        assert!(up.0 <= -2 && far.0 <= -2, "both rides slide left: {up:?} {far:?}");
+        assert!(up.1 >= far.1, "the up ride staggers back: {up:?} {far:?}");
+        // Arrival: starts at the far end (amplitude 16) and lands at 0.
+        let start = escalator_arrival_offset(0);
+        assert!(start.0 <= -15 && start.0 >= -16, "{start:?}");
+        assert_eq!(escalator_arrival_offset(32), (0, 0));
+        assert_eq!(escalator_arrival_offset(40), (0, 0), "clamped at the end");
+        // …and the ride itself takes the documented frame budget.
+        let mut g = game_on("CeladonCity_PokemonCenter_1F", 1, 7);
+        let mut frames = 0;
+        let mut input = InputState::new();
+        input.press(GbButton::Up);
+        for _ in 0..8 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        input.release(GbButton::Up);
+        assert!(
+            matches!(g.warp_anim.as_ref().map(|w| &w.kind), Some(WarpKind::Escalator { .. })),
+            "the ride is its own cutscene"
+        );
+        assert_eq!(
+            g.sfx.last().map(|e| e.name),
+            Some("SE_ESCALATOR"),
+            "the ride announces itself"
+        );
+        // Drive it frame by frame: the slide-out runs 9 frames, then the fade
+        // and the switch, then the 32-frame landing.
+        for _ in 0..9 {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+            frames += 1;
+        }
+        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F", "still fading");
+        for _ in 0..(WARP_FADE_LEN + 1) {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+            frames += 1;
+        }
+        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_2F", "the switch");
+        for _ in 0..34 {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+            frames += 1;
+        }
+        assert!(g.warp_anim.is_none(), "the ride ends after {frames} frames");
+    }
+
     /// The fall-hole script's timeline (`data/scripts/hole.inc:23-32`): the
     /// player stands there for 20 frames, the sprite goes invisible with
     /// SE_FALL, 60 more frames pass, then the map switches and the arrival
@@ -30184,6 +30340,10 @@ impl GameLoop for FireRedGame {
 enum WarpKind {
     Door,
     Fade,
+    /// Riding an escalator (`StartEscalatorWarp`, src/field_effect.c:1323-1400):
+    /// the player staggers aside over ~8 frames, the screen fades, the map
+    /// switches and the arrival slides back into place over 32.
+    Escalator { up: bool },
     /// Falling through a hole (`EventScript_DoFallWarp`, data/scripts/hole.inc:
     /// 23-32): 20 frames of standing, the player sprite goes invisible
     /// (`Movement_SetInvisible`) with SE_FALL, 60 more frames of nothing, then
@@ -30201,6 +30361,9 @@ struct WarpAnim {
     frame: u32,
     door: (i32, i32),
     dest: (String, i32, i32),
+    /// Sprite offset already applied by a slide (`sprite->x2/y2` on hardware);
+    /// animations nudge by the delta to the next frame's value.
+    offset: (i16, i16),
 }
 
 impl WarpAnim {
@@ -30213,6 +30376,34 @@ impl WarpAnim {
             _ => false,
         }
     }
+}
+
+/// `Escalator_AnimatePlayerGoingDown/Up` (src/field_effect.c:1404-1430): the
+/// outgoing ride shifts the player's sprite by `Cos(0x84, n)` / `Sin(0x94, n)`
+/// (down) or `Cos(0x7c, n)` / `Sin(0x76, n)` (up), where the amplitude `n` is
+/// the step counter — it grows by one every *other* frame and the ride ends
+/// once `n > 3` (`EscalatorWarpEffect_3/5`), i.e. 4 steps over 9 frames.
+/// `Sin(index, amplitude) = (amplitude * gSineTable[index]) >> 8`,
+/// `Cos(index, amplitude) = (amplitude * gSineTable[index + 64]) >> 8`
+/// (src/trig.c:1-9); the table is `battle::SINE_TABLE`.
+pub(crate) fn escalator_offset(frame: u32, up: bool) -> (i16, i16) {
+    let n = (frame / 2).min(4) as i32;
+    let (x_angle, y_angle) = if up { (0x7c, 0x76) } else { (0x84, 0x94) };
+    (
+        crate::battle::sin_scaled((x_angle + 64) as u8, n) as i16,
+        crate::battle::sin_scaled(y_angle as u8, n) as i16,
+    )
+}
+
+/// `EscalatorWarpInEffect_2/3` (src/field_effect.c:1495-1525): the arrival
+/// slides the sprite back into place — the amplitude starts at 16 and drops by
+/// one every other frame until it reaches 0 (32 frames).
+pub(crate) fn escalator_arrival_offset(frame: u32) -> (i16, i16) {
+    let n = 16 - (frame / 2).min(16) as i32;
+    (
+        crate::battle::sin_scaled((0x84 + 64) as u8, n) as i16,
+        crate::battle::sin_scaled(0x94, n) as i16,
+    )
 }
 
 /// The fall-hole timeline's two halves; frame `FALL_DELAY_BEFORE_HIDE` is the
