@@ -201,22 +201,30 @@ impl GameMap {
         Self::map_header(name).1
     }
 
-    /// (map_type, battle_scene) for a map, from the one parsed index.
-    fn map_header(name: &str) -> (&'static str, &'static str) {
+    /// The map header's `music` field (map.json): the `MUS_*` constant the
+    /// overworld plays on entry (`GetCurrLocationDefaultMusic` → the header,
+    /// src/overworld.c:996-1001 → `PlayNewMapMusic`).
+    pub fn music(name: &str) -> &'static str {
+        Self::map_header(name).2
+    }
+
+    /// (map_type, battle_scene, music) for a map, from the one parsed index.
+    fn map_header(name: &str) -> (&'static str, &'static str, &'static str) {
         #[derive(serde::Deserialize)]
         struct IdxMap {
             name: String,
             #[serde(rename = "map_type")]
             ty: String,
             battle_scene: Option<String>,
+            music: Option<String>,
         }
         #[derive(serde::Deserialize)]
         struct Idx {
             maps: Vec<IdxMap>,
         }
-        static INDEX: std::sync::OnceLock<
-            std::collections::HashMap<&'static str, (&'static str, &'static str)>,
-        > = std::sync::OnceLock::new();
+        type Row = (&'static str, &'static str, &'static str);
+        static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, Row>> =
+            std::sync::OnceLock::new();
         let index = INDEX.get_or_init(|| {
             let idx: Idx =
                 serde_json::from_str(include_str!("../../../assets/maps/index.json"))
@@ -231,14 +239,16 @@ impl GameMap {
                             .unwrap_or_else(|| "MAP_BATTLE_SCENE_NORMAL".into())
                             .into_boxed_str(),
                     );
-                    (n, (t, s))
+                    let mu: &'static str =
+                        Box::leak(m.music.unwrap_or_else(|| "MUS_NONE".into()).into_boxed_str());
+                    (n, (t, s, mu))
                 })
                 .collect()
         });
         index
             .get(name)
             .copied()
-            .unwrap_or(("MAP_TYPE_NONE", "MAP_BATTLE_SCENE_NORMAL"))
+            .unwrap_or(("MAP_TYPE_NONE", "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE"))
     }
 
     /// Names of every embedded map, in asset-table order.

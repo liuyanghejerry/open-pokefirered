@@ -98,6 +98,11 @@ fn is_standing_warp(behavior: u16) -> bool {
         || matches!(behavior, 0x70..=0x72)
 }
 
+/// Frames between the wall-bump cues while the player keeps pushing into an
+/// obstacle: the ROM's collide action repeats once per in-place bump cycle,
+/// which is one `MOVE_SPEED_NORMAL` step (16 frames a tile).
+const BUMP_FRAMES: u32 = 16;
+
 /// The direction an arrow-warp mat fires for, if `behavior` is one.
 fn arrow_warp_direction(behavior: u16) -> Option<Direction> {
     match behavior {
@@ -4337,6 +4342,9 @@ pub struct FireRedGame {
     /// Walk rhythm leg parity (SetStepAnimHandleAlternation): `false` leads
     /// with walk_a, toggling per completed step; standing (idle grace) resets.
     walk_parity: bool,
+    /// How many frames the player has been pushing into an obstacle with a
+    /// direction held (the wall-bump SE's cadence, [`BUMP_FRAMES`]).
+    bump_frames: u32,
     /// Screen fade level 0..=1 (warp cutscene: toward black; encounter
     /// intro: toward gray then black).
     fade_level: f32,
@@ -4572,6 +4580,7 @@ impl FireRedGame {
             map_banner: None,
             warp_anim: None,
             walk_parity: false,
+            bump_frames: 0,
             fade_level: 0.0,
             fade_color: (0.0, 0.0, 0.0),
             encounter_intro: None,
@@ -6247,7 +6256,13 @@ impl FireRedGame {
         match ev.phase {
             0 => {
                 // Pre-text (Rare Candy's "grew to LV. N!") shows, then the
-                // spin starts.
+                // spin starts — with the evolution theme
+                // (evolution_scene.c:1137 `PlayBGM(MUS_EVOLUTION)`), which the
+                // "evolved!" fanfare later replaces (line 777
+                // `PlayBGM(MUS_EVOLVED)`).
+                if ev.t == 1 {
+                    self.sfx.bgm(firered_data::sfx::MUS_EVOLUTION);
+                }
                 if ev.t > 150 {
                     ev.phase = 1;
                     ev.t = 0;
@@ -6275,6 +6290,8 @@ impl FireRedGame {
                     if let Some(item) = consume_item {
                         self.bag.take(&item);
                     }
+                    // The "evolved!" fanfare (evolution_scene.c:777).
+                    self.sfx.fanfare(firered_data::sfx::MUS_EVOLVED);
                     self.notice = Some(format!("Congratulations! Your {} evolved into {}!", from, to));
                     return false;
                 }
@@ -6377,6 +6394,12 @@ impl FireRedGame {
             // CB2_EggHatch_1 state 0/1: the scene fades up from black, then
             // the egg sits under a 30-frame countdown.
             0 => {
+                // `Task_EggHatchPlayBGM` → `PlayBGM(MUS_EVOLUTION_INTRO)` when
+                // the scene opens, `MUS_EVOLUTION` once it ends
+                // (src/daycare.c:1864-1876).
+                if sc.t == 1 {
+                    self.sfx.bgm(firered_data::sfx::MUS_EVOLUTION_INTRO);
+                }
                 sc.fade = sc.fade.saturating_sub(1);
                 if sc.fade == 0 {
                     sc.phase = 1;
@@ -6414,8 +6437,10 @@ impl FireRedGame {
                 }
             }
             // state 5: the message prints instantly (speed 0xFF) and the
-            // MUS_EVOLVED fanfare starts.
+            // MUS_EVOLVED fanfare starts (`PlayFanfare(MUS_EVOLVED)` at
+            // CB2_EggHatch_1's state 5).
             4 => {
+                self.sfx.fanfare(firered_data::sfx::MUS_EVOLVED);
                 sc.phase = 5;
                 sc.t = 0;
             }
@@ -6774,6 +6799,9 @@ impl FireRedGame {
             }
         }
         self.notice = Some("Your POKéMON are fully healed!".into());
+        // `EventScript_OutOfCenterPartyHeal`: `playfanfare MUS_HEAL` before
+        // `special HealPlayerParty` (data/event_scripts.s:1087-1093).
+        self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
     }
 
     /// Open a Silph door with the CARD KEY (decomp EventScript_OpenDoor):
@@ -8291,6 +8319,18 @@ impl FireRedGame {
         if mons.is_empty() {
             return; // not in the roster — stay a plain NPC
         }
+        // `PlayBattleBGM` → `GetBattleBGM`'s trainer branch
+        // (src/pokemon.c:5850-5878): the champion gets his own theme, gym
+        // leaders and the Elite Four the leader theme, everyone else the
+        // trainer theme.
+        let class = db.get(trainer_id).map(|t| t.class.clone()).unwrap_or_default();
+        self.sfx.bgm(if class.contains("CHAMPION") {
+            firered_data::sfx::MUS_VS_CHAMPION
+        } else if class.contains("LEADER") || class.contains("ELITE_FOUR") {
+            firered_data::sfx::MUS_VS_GYM_LEADER
+        } else {
+            firered_data::sfx::MUS_VS_TRAINER
+        });
         // BATTLE_TYPE_DOUBLE (battle_main.c:1549 reads .doubleBattle):
         // flagged trainers field two actives; the player answers with
         // party slots 0 and 1 (needs two healthy mons to accept).
@@ -8620,6 +8660,9 @@ impl FireRedGame {
         let mut pending: Vec<(usize, String)> = Vec::new();
         for (species, level, sent) in foes {
             let Some(sp) = dex.species(species) else { continue };
+            // `PlaySE(SE_EXP)` while the exp bar fills
+            // (src/battle_controller_player.c:1088).
+            self.sfx.play(firered_data::sfx::SE_EXP);
             let base = g.exp_gain(sp.exp_yield, *level);
             // Case 1: count alive participants and share holders.
             let alive: Vec<usize> =
@@ -8666,7 +8709,12 @@ impl FireRedGame {
                     &sp.ev_yield,
                     mon.held_item.as_deref() == Some("MACHO_BRACE"),
                 );
+                let before_level = mon.level;
                 let (note, shell, asks) = Self::apply_exp(mon, value, &g, dex);
+                if mon.level > before_level {
+                    // `fanfare MUS_LEVEL_UP` (data/battle_scripts_1.s:3114).
+                    self.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
+                }
                 if let Some(n) = note {
                     notice = Some(n);
                 }
@@ -9698,6 +9746,15 @@ impl FireRedGame {
         }
         self.center_camera();
         self.camera.update(0.0);
+
+        // Map music: the header's own `music` field, requested on entry
+        // (`Overworld_PlaySpecialMapMusic` → `GetCurrLocationDefaultMusic` →
+        // `PlayNewMapMusic` → `MapMusicMain`'s `PlayBGM(sCurrentMapMusic)`,
+        // src/overworld.c:996-1044, src/sound.c:75-88). `MUS_NONE` maps to
+        // `mus_dummy` in `SfxBus::bgm`.
+        let music = GameMap::music(map_name);
+        let music = firered_data::sfx::id_of(music).unwrap_or(firered_data::sfx::MUS_NONE);
+        self.sfx.bgm(music);
     }
 
     /// Resolve a warp event to its destination tile, running the
@@ -9745,6 +9802,9 @@ impl FireRedGame {
     /// Build the wild (or safari) battle screen from a fired encounter.
     /// Called by the intro-blink completion frame (M270).
     fn start_wild_battle(&mut self, species: &str, level: u8) {
+        // `PlayBattleBGM` → `GetBattleBGM`'s wild branch: MUS_VS_WILD
+        // (src/pokemon.c:5850-5883, `PlayBattleBGM` 5880-5887).
+        self.sfx.bgm(firered_data::sfx::MUS_VS_WILD);
         self.fade_level = 0.0;
         self.dex_see(species);
         let seed = self.rng.next(0xFFFF_FFFF);
@@ -10906,6 +10966,25 @@ impl FireRedGame {
         }
     }
 
+    /// Whether the tile one step in `dir` is a warp the player triggers from
+    /// where they stand — the exclusion list `PlayCollisionSoundIfNotFacingWarp`
+    /// checks before playing SE_WALL_HIT (src/field_player_avatar.c:1013-1035):
+    /// arrow mats, the directional stair warps and the warp doors.
+    fn facing_warp_tile(&self, dir: Direction) -> bool {
+        let (tx, ty) = self.actor.tile();
+        let (dx, dy) = match dir {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let beh = self.map.behavior_at(tx + dx, ty + dy);
+        if let Some(arrow) = arrow_warp_direction(beh) {
+            return arrow == dir;
+        }
+        matches!(beh, MB_WARP_DOOR | MB_CAVE_DOOR) || is_standing_warp(beh)
+    }
+
     /// The player sprite frame to show this instant: `(frame, hflip)` on this
     /// facing's FireRed tile set, using the decomp walk rhythm (see
     /// [`FireRedGame::step_frame`]).
@@ -11386,6 +11465,16 @@ mod tests {
             if !g.menu.as_ref().is_some_and(|m| m.root_locked()) {
                 break;
             }
+        }
+    }
+
+    /// Idle `frames` frames with nothing pressed — lets a running animation
+    /// (a ball throw, a move script) tick out on its own clock.
+    fn pump_frames(g: &mut FireRedGame, frames: u32) {
+        let mut input = InputState::new();
+        for _ in 0..frames {
+            input.begin_frame();
+            g.update(&input);
         }
     }
 
@@ -24157,6 +24246,253 @@ mod tests {
             "the cursor move is a later frame than the menu's opening"
         );
     }
+
+    // ── the M511 coverage: battle / field / BGM ────────────────────────
+
+    /// Start a wild battle with the lead's first move swapped for `move_name`
+    /// and land it once through the game loop (so the battle → bus plumbing is
+    /// what the assertions see).
+    fn land_one_hit(g: &mut FireRedGame, move_name: &str, foe: &str) {
+        g.party[0].moves[0] = (move_name.to_string(), 25);
+        g.pending_encounter = Some((foe.to_string(), 5));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(g);
+        assert!(g.battle.is_some(), "the battle started");
+        g.sfx.clear();
+        choose_move(g, 0);
+        finish_turn(g);
+    }
+
+    #[test]
+    fn a_landed_hit_plays_the_effectiveness_se() {
+        // `Cmd_effectivenesssound` (src/battle_script_commands.c:1884-1924):
+        // 20 → SE_SUPER_EFFECTIVE, 5 → SE_NOT_EFFECTIVE, anything else →
+        // SE_EFFECTIVE, and a miss or "doesn't affect" plays nothing. The cue
+        // comes from the *target's* controller, which pans it to that side
+        // (`HandlePlaySE` → `PlaySE12WithPanning(…, SOUND_PAN_*)`,
+        // src/battle_controller_player.c:2678-2689) — the player's landed hit
+        // is therefore the cue that pans to the foe (63). (Both sides strike
+        // in a turn, so the search is by name *and* pan.)
+        for (mv, foe, want) in [
+            ("EMBER", "BELLSPROUT", "SE_SUPER_EFFECTIVE"), // FIRE vs GRASS
+            ("EMBER", "TENTACOOL", "SE_NOT_EFFECTIVE"),    // FIRE vs WATER/POISON
+            ("EMBER", "RATTATA", "SE_EFFECTIVE"),          // FIRE vs NORMAL
+        ] {
+            let mut g = game_on("Route1", 10, 6);
+            land_one_hit(&mut g, mv, foe);
+            let hit = g
+                .sfx
+                .recent()
+                .iter()
+                .find(|e| e.name == want && e.pan == crate::sfx::SOUND_PAN_TARGET)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{mv} vs {foe} should fire {want} at the foe: {:?}",
+                        g.sfx
+                            .recent()
+                            .iter()
+                            .map(|e| (e.name, e.pan, e.started))
+                            .collect::<Vec<_>>()
+                    )
+                });
+            assert_eq!(hit.source, crate::sfx::SfxSource::Battle);
+            assert!(hit.started, "SE2 was free");
+        }
+
+        // "It doesn't affect…" is silent too (`MOVE_RESULT_DOESNT_AFFECT_FOE`
+        // / `MOVE_RESULT_FAILED` fall through without a cue): a NORMAL move
+        // against a GHOST does exactly that, so nothing pans at the foe.
+        let mut g = game_on("Route1", 10, 6);
+        land_one_hit(&mut g, "SCRATCH", "GASTLY");
+        assert!(
+            !g.sfx
+                .recent()
+                .iter()
+                .any(|e| e.name.ends_with("_EFFECTIVE")
+                    && e.pan == crate::sfx::SOUND_PAN_TARGET),
+            "an ineffective hit plays no cue: {:?}",
+            g.sfx
+                .recent()
+                .iter()
+                .map(|e| (e.name, e.pan))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn the_ball_throw_cues_reach_the_bus() {
+        // The ball choreography's cues keep their own source: the throw is
+        // `PlaySE12WithPanning(SE_BALL_THROW, 0)` (src/battle_anim_special.c:
+        // 794) and the rest of TossBallAnimation's `PlaySE`s follow
+        // (SE_BALL_OPEN 1438, SE_BALL_TRADE 883, SE_BALL_BOUNCE_1 961); the
+        // catch ends with `MUS_CAUGHT` (src/battle_message.c:475).
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("RATTATA".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.enemy.hp = 2;
+        }
+        g.sfx.clear();
+        battle_action(&mut g, 1); // BAG
+        for _ in 0..3 {
+            tap_frame(&mut g, GbButton::Down);
+        }
+        tap_frame(&mut g, GbButton::A); // throw
+        // The choreography needs its own frames (the ball's phases are
+        // frame-counted, ~5 seconds of animation).
+        pump_frames(&mut g, 500);
+
+        let ball: Vec<_> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| {
+                e.source == crate::sfx::SfxSource::PannedSe
+                    || (e.source == crate::sfx::SfxSource::PlaySe
+                        && e.name.starts_with("SE_BALL"))
+            })
+            .map(|e| e.name)
+            .collect();
+        assert!(ball.contains(&"SE_BALL_THROW"), "the throw's own cue: {ball:?}");
+        assert!(ball.contains(&"SE_BALL_OPEN"), "{ball:?}");
+        assert!(ball.contains(&"SE_BALL_TRADE"), "{ball:?}");
+        assert!(
+            ball.iter().any(|n| n.starts_with("SE_BALL_BOUNCE")),
+            "the ground bounces: {ball:?}"
+        );
+        let jingle = g
+            .sfx
+            .last_from(crate::sfx::SfxSource::PlayBgm)
+            .expect("the catch's jingle");
+        assert_eq!(jingle.name, "MUS_CAUGHT");
+    }
+
+    #[test]
+    fn the_move_anims_sound_cues_reach_the_bus() {
+        // A move script's `playsewithpan` is `PlaySE1WithPanning` in the
+        // interpreter; SCRATCH's own cue is SE_M_SCRATCH (148) panned to the
+        // target (63).
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves[0] = ("SCRATCH".into(), 25);
+        g.pending_encounter = Some(("RATTATA".to_string(), 5));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        g.sfx.clear();
+        choose_move(&mut g, 0);
+        // The animation needs its own frames: idling lets the script play
+        // out (the turn's steps advance on their own 60-frame timer).
+        pump_frames(&mut g, 90);
+        let cue = g
+            .sfx
+            .recent()
+            .iter()
+            .find(|e| e.source == crate::sfx::SfxSource::MoveAnim && e.id == 148)
+            .unwrap_or_else(|| {
+                panic!(
+                    "the animation's cue should be in the log: {:?}",
+                    g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(cue.id, 148);
+        assert_eq!(cue.name, "SE_M_SCRATCH");
+        assert_eq!(cue.pan, crate::sfx::SOUND_PAN_TARGET);
+        assert_eq!(cue.volume, 110, "se_m_scratch's own -V110");
+    }
+
+    #[test]
+    fn entering_a_map_requests_its_music() {
+        // `Overworld_PlaySpecialMapMusic` → `PlayNewMapMusic` →
+        // `PlayBGM(sCurrentMapMusic)` (src/overworld.c:996-1044,
+        // src/sound.c:75-88) with the map header's own `music` field.
+        let mut g = game_on("PalletTown", 8, 9);
+        g.sfx.clear();
+        g.enter_map("Route1", 10, 6);
+        let e = g
+            .sfx
+            .last_from(crate::sfx::SfxSource::PlayBgm)
+            .expect("the map load asks for music");
+        assert_eq!(e.name, "MUS_ROUTE1");
+        assert_eq!(e.starting_player(), Some(0), "BGM runs on the BGM player");
+
+        g.enter_map("PalletTown", 8, 9);
+        assert_eq!(
+            g.sfx.last_from(crate::sfx::SfxSource::PlayBgm).unwrap().name,
+            "MUS_PALLET"
+        );
+
+        // What the debug server sees, and `PlayBGM`'s MUS_NONE → mus_dummy
+        // (id 0) rule.
+        let v = g.debug_server_state();
+        assert!(v["sfx"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["source"] == "play-bgm" && x["name"] == "MUS_PALLET"));
+        assert_eq!(g.sfx.bgm_request(firered_data::sfx::MUS_NONE).name, "MUS_DUMMY");
+    }
+
+    #[test]
+    fn pushing_into_an_obstacle_plays_se_wall_hit() {
+        // `PlayerNotOnBikeCollide` → `PlayCollisionSoundIfNotFacingWarp` →
+        // `PlaySE(SE_WALL_HIT)` (src/field_player_avatar.c:884-888,
+        // 1013-1035), once per in-place bump cycle while the direction is
+        // held.
+        let mut g = game_on("Route1", 10, 6);
+        let (x, y) = g.actor.tile();
+        let (dir, button, blocked) = [
+            (Direction::Up, GbButton::Up, (x, y - 1)),
+            (Direction::Down, GbButton::Down, (x, y + 1)),
+            (Direction::Left, GbButton::Left, (x - 1, y)),
+            (Direction::Right, GbButton::Right, (x + 1, y)),
+        ]
+        .into_iter()
+        .find(|(d, _, (nx, ny))| g.map.is_blocked(*nx, *ny) && !g.facing_warp_tile(*d))
+        .expect("the spawn tile has a blocked neighbour");
+        g.sfx.clear();
+        let mut input = InputState::new();
+        input.press(button);
+        for _ in 0..32 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (x, y), "pushed into it without moving");
+        let bumps: Vec<u32> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| e.name == "SE_WALL_HIT")
+            .map(|e| e.frame)
+            .collect();
+        assert!(bumps.len() >= 2, "the bump repeats while held: {bumps:?}");
+        assert_eq!(bumps[1] - bumps[0], BUMP_FRAMES, "one cue per bump cycle");
+        assert_eq!(dir, g.actor.facing(), "the push faces the obstacle");
+    }
+
+    #[test]
+    fn the_bus_models_the_roms_player_gate() {
+        // Two SE1 cues in a row where the second is quieter (priority 4 < 5):
+        // `MPlayStart` drops it (src/m4a.c:611-666). The port's own hold comes
+        // from the first cue's sequence length (se_bag_cursor is 4 frames).
+        let mut g = game_on("PalletTown", 8, 9);
+        g.sfx.clear();
+        g.sfx.play(firered_data::sfx::SE_BAG_CURSOR);
+        let dropped = g.sfx.play(firered_data::sfx::SE_BALL_BOUNCE_1);
+        assert!(!dropped.started, "priority 4 on a busy priority-5 SE1");
+        assert_eq!(
+            g.sfx.names_on(dropped.frame),
+            vec!["SE_BAG_CURSOR", "SE_BALL_BOUNCE_1"],
+            "the dropped request is logged too"
+        );
+        assert!(g.sfx.started_on(dropped.frame) == vec!["SE_BAG_CURSOR"]);
+    }
 }
 
 impl GameLoop for FireRedGame {
@@ -24294,6 +24630,14 @@ impl GameLoop for FireRedGame {
         // Battle takes over input until it ends.
         if let Some(b) = self.battle.as_mut() {
             b.update(&self.pokedex, &self.chart, input);
+            // The battle's own sound requests (ball choreography, move-anim
+            // `playsound`s, effectiveness/faint/exp cues, BGM changes) go to
+            // the game's bus with this frame — the same clock, so a cue the
+            // battle fired inside this update lands on this update's frame
+            // (M511).
+            for req in b.take_sfx_requests() {
+                self.sfx.request(req);
+            }
             // Item consumption is visible to the outer state immediately.
             self.bag = b.bag.clone();
             if b.is_over() {
@@ -24355,6 +24699,31 @@ impl GameLoop for FireRedGame {
                     self.dex_catch(sp);
                 } else {
                     self.grant_exp_from_foes(&foes, is_trainer);
+                }
+                // The victory theme: `PlayBGM(MUS_VICTORY_WILD)` on the wild
+                // win (src/battle_script_commands.c:3219) and
+                // `PlayBGM(MUS_VICTORY_TRAINER)` / `MUS_VICTORY_GYM_LEADER`
+                // for trainers (src/battle_main.c:3739-3758, the leader
+                // branch keyed on the class the same way GetBattleBGM is).
+                if matches!(b.outcome, Some(crate::battle::BattleOutcome::Won)) {
+                    self.sfx.bgm(if caught_species.is_some() {
+                        // The catch jingle (MUS_CAUGHT) already played with
+                        // the ball's rest.
+                        firered_data::sfx::MUS_CAUGHT
+                    } else if !is_trainer {
+                        firered_data::sfx::MUS_VICTORY_WILD
+                    } else {
+                        let class = b
+                            .trainer_id
+                            .as_deref()
+                            .and_then(|id| firered_data::TrainerDb::load().get(id).map(|t| t.class.clone()))
+                            .unwrap_or_default();
+                        if class.contains("LEADER") || class.contains("ELITE_FOUR") {
+                            firered_data::sfx::MUS_VICTORY_GYM_LEADER
+                        } else {
+                            firered_data::sfx::MUS_VICTORY_TRAINER
+                        }
+                    });
                 }
                 // A woken SNORLAX that was beaten or fled from heads back to
                 // the mountains (EventScript_FoughtSnorlax; a capture or a
@@ -24529,6 +24898,9 @@ impl GameLoop for FireRedGame {
                             .map(|m| (m.species.clone(), m.level))
                             .collect();
                         self.hall_of_fame.push(record);
+                        // `PlayBGM(MUS_HALL_OF_FAME)` when the HOF screen
+                        // takes over (src/hall_of_fame.c:353).
+                        self.sfx.bgm(firered_data::sfx::MUS_HALL_OF_FAME);
                         if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
                             self.story_flags.push("national_dex_ready".into());
                         }
@@ -26998,6 +27370,10 @@ impl GameLoop for FireRedGame {
             self.bike_riding = !self.bike_riding;
             self.notice = Some(
                 if self.bike_riding {
+                    // Mounting rings the bell (`ItemUseOnFieldCB_Bicycle`:
+                    // `if (!TestPlayerAvatarFlags(…BIKE)) PlaySE(SE_BIKE_BELL)`
+                    // before `GetOnOffBike`, src/item_use.c:275-281).
+                    self.sfx.play(firered_data::sfx::SE_BIKE_BELL);
                     "You mounted the CITY BIKE!"
                 } else {
                     "You got off the bike."
@@ -27064,6 +27440,27 @@ impl GameLoop for FireRedGame {
             // Doors (facing up at a warp door) and arrow mats fire on held
             // direction while stationary, not on step completion.
             self.try_interactive_warp(dir);
+            // Walking into an obstacle: `PlayerNotOnBikeCollide` →
+            // `PlayCollisionSoundIfNotFacingWarp` → SE_WALL_HIT, skipped when
+            // the tile ahead is a warp door / arrow mat
+            // (src/field_player_avatar.c:884-888, 1013-1035). The ROM
+            // re-issues the collide action once per in-place bump cycle, so
+            // the cue repeats every step's worth of frames while the player
+            // keeps pushing (`MOVE_SPEED_NORMAL`, 16 frames a tile).
+            if let Some(dir) = dir {
+                if self.actor.is_moving() {
+                    self.bump_frames = 0;
+                } else {
+                    if self.bump_frames % BUMP_FRAMES == 0
+                        && !self.facing_warp_tile(dir)
+                    {
+                        self.sfx.play(firered_data::sfx::SE_WALL_HIT);
+                    }
+                    self.bump_frames = self.bump_frames.wrapping_add(1);
+                }
+            } else {
+                self.bump_frames = 0;
+            }
             // Strength: a held direction pushes an adjacent boulder one tile
             // (once per stationary press — not again while stepping in).
             if let Some(dir) = dir {
@@ -27629,6 +28026,7 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
 
 
 

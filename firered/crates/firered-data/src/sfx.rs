@@ -40,6 +40,42 @@ pub struct SongName {
     pub rs_name: &'static str,
     /// `gMPlayTable` player: 0 BGM, 1 SE1, 2 SE2, 3 SE3.
     pub player: u8,
+    /// mid2agb `-P` (midi.cfg): `MPlayStart` drops a request on a busy
+    /// SE1/SE2 player unless this is >= the playing song's priority.
+    pub priority: u8,
+    /// mid2agb `-V` (midi.cfg, default 127): the song's `VOL` scale.
+    pub volume: u8,
+    /// mid2agb `-R` (midi.cfg, -1 = unset): the song's reverb setting.
+    pub reverb: i16,
+    /// mid2agb `-G` (midi.cfg): the `voicegroup<NNN>` the sequence plays.
+    pub voicegroup: u16,
+    /// How long the sequence sounds, in GBA frames (16777216 / 280896 Hz) —
+    /// how long its player stays busy.
+    pub frames: u32,
+}
+
+/// One `gMPlayTable` row (sound/music_player_table.inc).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Player {
+    /// How many m4a tracks the player owns.
+    pub tracks: u8,
+    /// `music_player`'s last field — `mplayInfo->unk_B` in `MPlayStart`
+    /// (src/m4a.c:87): when set, a start on this player is gated by priority.
+    pub gate: bool,
+}
+
+/// One `sFanfares` row (src/sound.c:49-64): a fanfare plays
+/// `gSongTable`'s `song` for `frames` frames, then the BGM resumes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fanfare {
+    /// `FANFARE_*` (include/constants/sound.h).
+    pub num: u8,
+    pub name: &'static str,
+    /// The `MUS_*` constant the fanfare plays.
+    pub song_name: &'static str,
+    pub song_id: u16,
+    /// `sFanfares`' own duration, in frames.
+    pub frames: u16,
 }
 
 /// The file's own shape: strings arrive owned, the table's are `'static`
@@ -51,29 +87,98 @@ struct RawSong {
     label: String,
     rs_name: String,
     player: u8,
+    priority: u8,
+    volume: u8,
+    reverb: i16,
+    voicegroup: u16,
+    frames: u32,
+}
+
+#[derive(Deserialize)]
+struct RawPlayer {
+    tracks: u8,
+    gate: u8,
+}
+
+#[derive(Deserialize)]
+struct RawFanfare {
+    num: u8,
+    name: String,
+    /// The `gSongTable` label; the id is what everything else uses.
+    #[allow(dead_code)]
+    song: String,
+    song_id: u16,
+    frames: u16,
 }
 
 #[derive(Deserialize)]
 struct SongsFile {
     entries: Vec<RawSong>,
+    players: Vec<RawPlayer>,
+    fanfares: Vec<RawFanfare>,
+}
+
+fn file() -> &'static SongsFile {
+    static FILE: OnceLock<SongsFile> = OnceLock::new();
+    FILE.get_or_init(|| {
+        serde_json::from_str(SONGS_JSON).expect("assets/sfx/songs.json is generated")
+    })
 }
 
 fn table() -> &'static [SongName] {
     static TABLE: OnceLock<Vec<SongName>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let file: SongsFile = serde_json::from_str(SONGS_JSON)
-            .expect("assets/sfx/songs.json is generated");
-        file.entries
-            .into_iter()
+        file()
+            .entries
+            .iter()
             .map(|e| SongName {
                 id: e.id,
-                name: Box::leak(e.name.into_boxed_str()),
-                label: Box::leak(e.label.into_boxed_str()),
-                rs_name: Box::leak(e.rs_name.into_boxed_str()),
+                name: Box::leak(e.name.clone().into_boxed_str()),
+                label: Box::leak(e.label.clone().into_boxed_str()),
+                rs_name: Box::leak(e.rs_name.clone().into_boxed_str()),
                 player: e.player,
+                priority: e.priority,
+                volume: e.volume,
+                reverb: e.reverb,
+                voicegroup: e.voicegroup,
+                frames: e.frames,
             })
             .collect()
     })
+}
+
+/// The four `gMPlayTable` players, in order (0 BGM, 1 SE1, 2 SE2, 3 SE3).
+pub fn players() -> &'static [Player] {
+    static PLAYERS: OnceLock<Vec<Player>> = OnceLock::new();
+    PLAYERS.get_or_init(|| {
+        file()
+            .players
+            .iter()
+            .map(|p| Player { tracks: p.tracks, gate: p.gate != 0 })
+            .collect()
+    })
+}
+
+/// `sFanfares`, by `FANFARE_*` number.
+pub fn fanfares() -> &'static [Fanfare] {
+    static FANFARES: OnceLock<Vec<Fanfare>> = OnceLock::new();
+    FANFARES.get_or_init(|| {
+        file()
+            .fanfares
+            .iter()
+            .map(|f| Fanfare {
+                num: f.num,
+                name: Box::leak(f.name.clone().into_boxed_str()),
+                song_name: lookup(f.song_id).map(|s| s.name).unwrap_or("UNKNOWN_SONG"),
+                song_id: f.song_id,
+                frames: f.frames,
+            })
+            .collect()
+    })
+}
+
+pub fn fanfare(num: u8) -> Option<&'static Fanfare> {
+    fanfares().get(num as usize).filter(|f| f.num == num)
 }
 
 /// Every id, `songs()[i].id == i as u16`.
@@ -132,8 +237,124 @@ pub const SE_DOOR: u16 = 241;
 pub const SE_BAG_CURSOR: u16 = 245;
 pub const SE_BAG_POCKET: u16 = 246;
 pub const SE_SHOP: u16 = 248;
+pub const SE_WALL_HIT: u16 = 7;
+pub const SE_BIKE_BELL: u16 = 11;
+pub const SE_NOT_EFFECTIVE: u16 = 12;
+pub const SE_EFFECTIVE: u16 = 13;
+pub const SE_SUPER_EFFECTIVE: u16 = 14;
+pub const SE_BALL_OPEN: u16 = 15;
+pub const SE_FAINT: u16 = 16;
+pub const SE_BALL: u16 = 23;
+pub const SE_BIKE_HOP: u16 = 28;
+pub const SE_BALL_BOUNCE_1: u16 = 49;
+pub const SE_BALL_BOUNCE_4: u16 = 52;
+pub const SE_BALL_TRADE: u16 = 53;
+pub const SE_BALL_THROW: u16 = 54;
+pub const SE_EXP: u16 = 27;
 pub const MUS_OBTAIN_ITEM: u16 = 258;
 pub const MUS_TOO_BAD: u16 = 271;
+pub const MUS_HEAL: u16 = 256;
+pub const MUS_LEVEL_UP: u16 = 257;
+pub const MUS_EVOLVED: u16 = 259;
+pub const MUS_OBTAIN_TMHM: u16 = 261;
+pub const MUS_EVOLUTION_INTRO: u16 = 263;
+pub const MUS_EVOLUTION: u16 = 264;
+pub const MUS_VS_WILD: u16 = 298;
+pub const MUS_VS_TRAINER: u16 = 297;
+pub const MUS_VS_GYM_LEADER: u16 = 296;
+pub const MUS_VS_CHAMPION: u16 = 299;
+pub const MUS_VICTORY_WILD: u16 = 311;
+pub const MUS_VICTORY_TRAINER: u16 = 310;
+pub const MUS_VICTORY_GYM_LEADER: u16 = 312;
+pub const MUS_CAUGHT: u16 = 322;
+pub const MUS_HALL_OF_FAME: u16 = 286;
+pub const MUS_DUMMY: u16 = 0;
+
+// ── the offline-rendered SEs (M511) ────────────────────────────────
+//
+// `convert.py::extract_sfx_wavs` renders a few SEs straight from the
+// decomp's MIDI + voicegroup + samples to 16-bit mono PCM at the GBA's own
+// 13379 Hz mixing rate (`SOUND_MODE_FREQ_13379`). They are data only: the
+// port has no audio backend, so nothing plays them yet — see
+// docs/regression-m511/notes.md for what the render is faithful to and what
+// it approximates.
+
+const RENDERED: [(&str, &[u8]); 3] = [
+    ("se_select", include_bytes!("../../../assets/sfx/se_select.wav")),
+    ("se_wall_hit", include_bytes!("../../../assets/sfx/se_wall_hit.wav")),
+    ("se_ball_throw", include_bytes!("../../../assets/sfx/se_ball_throw.wav")),
+];
+
+/// The rendered SEs' labels (`se_select`, …).
+pub fn rendered_se_labels() -> &'static [&'static str] {
+    static LABELS: [&str; 3] = ["se_select", "se_wall_hit", "se_ball_throw"];
+    &LABELS
+}
+
+/// One rendered SE's WAV bytes.
+pub fn wav(label: &str) -> Option<&'static [u8]> {
+    RENDERED.iter().find(|(l, _)| *l == label).map(|(_, b)| *b)
+}
+
+/// A parsed WAV header plus its PCM payload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wav {
+    pub channels: u16,
+    pub bits: u16,
+    pub sample_rate: u32,
+    /// Sample frames in the `data` chunk.
+    pub samples: u32,
+    pub pcm: &'static [u8],
+}
+
+impl Wav {
+    /// The `data` payload as little-endian samples (16-bit mono here).
+    pub fn i16_samples(&self) -> Vec<i16> {
+        self.pcm
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect()
+    }
+}
+
+/// Parse a RIFF/WAVE file with a plain `fmt ` + `data` layout.
+pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
+    if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut pos = 12;
+    let mut fmt = None;
+    let mut data = None;
+    while pos + 8 <= bytes.len() {
+        let id = &bytes[pos..pos + 4];
+        let len = u32::from_le_bytes([
+            bytes[pos + 4],
+            bytes[pos + 5],
+            bytes[pos + 6],
+            bytes[pos + 7],
+        ]) as usize;
+        let body = bytes.get(pos + 8..pos + 8 + len)?;
+        if id == b"fmt " && len >= 16 {
+            fmt = Some((
+                u16::from_le_bytes([body[2], body[3]]),
+                u32::from_le_bytes([body[4], body[5], body[6], body[7]]),
+                u16::from_le_bytes([body[14], body[15]]),
+            ));
+        } else if id == b"data" {
+            data = Some(body);
+        }
+        pos += 8 + len + (len & 1);
+    }
+    let (channels, sample_rate, bits) = fmt?;
+    let pcm = data?;
+    Some(Wav {
+        channels,
+        bits,
+        sample_rate,
+        samples: (pcm.len() / 2).min(u32::MAX as usize) as u32,
+        pcm,
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -214,11 +435,125 @@ mod tests {
             (SE_BAG_CURSOR, "SE_BAG_CURSOR"),
             (SE_BAG_POCKET, "SE_BAG_POCKET"),
             (SE_SHOP, "SE_SHOP"),
+            (SE_WALL_HIT, "SE_WALL_HIT"),
+            (SE_BIKE_BELL, "SE_BIKE_BELL"),
+            (SE_NOT_EFFECTIVE, "SE_NOT_EFFECTIVE"),
+            (SE_EFFECTIVE, "SE_EFFECTIVE"),
+            (SE_SUPER_EFFECTIVE, "SE_SUPER_EFFECTIVE"),
+            (SE_BALL_OPEN, "SE_BALL_OPEN"),
+            (SE_FAINT, "SE_FAINT"),
+            (SE_BALL, "SE_BALL"),
+            (SE_BIKE_HOP, "SE_BIKE_HOP"),
+            (SE_BALL_BOUNCE_1, "SE_BALL_BOUNCE_1"),
+            (SE_BALL_BOUNCE_4, "SE_BALL_BOUNCE_4"),
+            (SE_BALL_TRADE, "SE_BALL_TRADE"),
+            (SE_BALL_THROW, "SE_BALL_THROW"),
+            (SE_EXP, "SE_EXP"),
             (MUS_OBTAIN_ITEM, "MUS_OBTAIN_ITEM"),
             (MUS_TOO_BAD, "MUS_TOO_BAD"),
+            (MUS_HEAL, "MUS_HEAL"),
+            (MUS_LEVEL_UP, "MUS_LEVEL_UP"),
+            (MUS_EVOLVED, "MUS_EVOLVED"),
+            (MUS_OBTAIN_TMHM, "MUS_OBTAIN_TMHM"),
+            (MUS_EVOLUTION_INTRO, "MUS_EVOLUTION_INTRO"),
+            (MUS_EVOLUTION, "MUS_EVOLUTION"),
+            (MUS_VS_WILD, "MUS_VS_WILD"),
+            (MUS_VS_TRAINER, "MUS_VS_TRAINER"),
+            (MUS_VS_GYM_LEADER, "MUS_VS_GYM_LEADER"),
+            (MUS_VS_CHAMPION, "MUS_VS_CHAMPION"),
+            (MUS_VICTORY_WILD, "MUS_VICTORY_WILD"),
+            (MUS_VICTORY_TRAINER, "MUS_VICTORY_TRAINER"),
+            (MUS_VICTORY_GYM_LEADER, "MUS_VICTORY_GYM_LEADER"),
+            (MUS_CAUGHT, "MUS_CAUGHT"),
+            (MUS_HALL_OF_FAME, "MUS_HALL_OF_FAME"),
+            (MUS_DUMMY, "MUS_DUMMY"),
         ] {
             assert_eq!(name_of(id), name, "id {id} is {name}");
-            assert!(is_se(id) == name.starts_with("SE_"), "{name} bank");
+            // The bank split is by id, not by name: `MUS_DUMMY` is id 0, in
+            // the SE bank (`song mus_dummy, 0, 0`), and is what `PlayBGM`
+            // turns `MUS_NONE` into.
+            if id != MUS_DUMMY {
+                assert!(is_se(id) == name.starts_with("SE_"), "{name} bank");
+            }
         }
+        assert!(is_se(MUS_DUMMY), "mus_dummy lives in the SE bank");
+    }
+
+    #[test]
+    fn entries_carry_the_m4a_playback_metadata() {
+        // midi.cfg's mid2agb flags: the gate's priority, the song's volume,
+        // the voicegroup the SE sequence plays.
+        let sel = lookup(SE_SELECT).unwrap();
+        assert_eq!((sel.priority, sel.volume, sel.voicegroup), (5, 80, 127));
+        assert_eq!(lookup(SE_WALL_HIT).unwrap().priority, 2);
+        assert_eq!(lookup(SE_BALL_THROW).unwrap().volume, 120);
+        assert_eq!(lookup(SE_DOOR).unwrap().voicegroup, 129);
+        // Every SE entry carries a real length (`se_select` is 150 ms = 9
+        // GBA frames); nothing but the dummy song is empty.
+        assert_eq!(sel.frames, 9);
+        assert_eq!(lookup(SE_BAG_CURSOR).unwrap().frames, 4);
+        assert!(songs().iter().filter(|s| s.frames == 0).count() <= 1);
+        for s in songs() {
+            assert!(s.volume <= 127, "{} volume", s.name);
+            assert!(s.priority <= 15, "{} priority", s.name);
+        }
+    }
+
+    #[test]
+    fn the_player_and_fanfare_tables_match_the_rom() {
+        // sound/music_player_table.inc: BGM/SE3 never gate on priority
+        // (unk_B 0), SE1/SE2 do (unk_B 1).
+        let p = players();
+        assert_eq!(p.len(), 4);
+        assert_eq!(p[0], Player { tracks: 10, gate: false }, "BGM");
+        assert_eq!(p[1], Player { tracks: 3, gate: true }, "SE1");
+        assert_eq!(p[2], Player { tracks: 9, gate: true }, "SE2");
+        assert_eq!(p[3], Player { tracks: 1, gate: false }, "SE3");
+
+        // sFanfares: 14 rows, each naming a song id and its own duration.
+        let f = fanfares();
+        assert_eq!(f.len(), 14);
+        assert_eq!(f[0].name, "FANFARE_LEVEL_UP");
+        assert_eq!(f[0].song_id, MUS_LEVEL_UP);
+        assert_eq!(f[0].frames, 80);
+        // FANFARE_HEAL is number 4 and holds the player for 160 frames
+        // (src/sound.c:55 `[FANFARE_HEAL] = { MUS_HEAL, 160 }`).
+        assert_eq!(f[4].name, "FANFARE_HEAL");
+        assert_eq!(fanfare(4).unwrap().song_id, MUS_HEAL);
+        assert_eq!(fanfare(4).unwrap().frames, 160);
+        assert!(fanfare(14).is_none());
+        for (i, x) in f.iter().enumerate() {
+            assert_eq!(x.num as usize, i, "fanfare numbers are 0..=13");
+            assert_eq!(name_of(x.song_id), x.song_name);
+        }
+    }
+
+    #[test]
+    fn the_rendered_ses_are_real_wavs_with_sound_in_them() {
+        // M511's offline renders: 16-bit mono at the GBA's own 13379 Hz
+        // mixing rate, as long as the sequence itself and audibly non-silent.
+        for label in rendered_se_labels() {
+            let bytes = wav(label).unwrap_or_else(|| panic!("{label}.wav is embedded"));
+            assert!(bytes.len() > 1000, "{label}: {} bytes", bytes.len());
+            let w = parse_wav(bytes).unwrap_or_else(|| panic!("{label}.wav parses"));
+            assert_eq!(w.channels, 1, "{label} channels");
+            assert_eq!(w.bits, 16, "{label} bits");
+            assert_eq!(w.sample_rate, 13379, "{label} rate");
+            let pcm = w.i16_samples();
+            assert_eq!(pcm.len() as u32, w.samples);
+            let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+            assert!(peak > 1000, "{label}: peak {peak} is silence");
+            let quiet = pcm.iter().filter(|s| **s == 0).count();
+            assert!(quiet < pcm.len(), "{label}: the whole frame is zero");
+            // The sequence's own length is tens of frames, not seconds.
+            let secs = w.samples as f32 / w.sample_rate as f32;
+            assert!((0.05..2.0).contains(&secs), "{label}: {secs} s");
+            // Every rendered SE is one of the table's ids.
+            let id = id_of(&label.to_uppercase()).unwrap_or_else(|| {
+                panic!("{label} should be a table label")
+            });
+            assert!(lookup(id).is_some());
+        }
+        assert!(wav("se_missing").is_none());
     }
 }
