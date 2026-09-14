@@ -3082,6 +3082,20 @@ impl MailView {
     }
 }
 
+/// The EASY CHAT write-mail screen, if it is up (`DoEasyChatScreen` from
+/// `CB2_WriteMailToGiveMon` / `CB2_WriteMailToGiveMonFromBag`).
+pub(crate) struct MailWrite {
+    pub(crate) screen: crate::easy_chat::EasyChat,
+    /// `gPartyMenu.slotId`: the member the mail is being written for.
+    mon: usize,
+    /// The stationery (`gSpecialVar_ItemId`), which goes back to the bag when
+    /// the player backs out (`sPartyMenuItemId` is the item it replaced).
+    item: String,
+    /// Whether the flow came from the bag's give (the cancel/return paths and
+    /// the landing page differ, src/party_menu.c:3546/5564).
+    from_bag: bool,
+}
+
 /// The BERRY POUCH screen's state (`InitBerryPouch`): the list's cursor, the
 /// arrows' own sine clock and which of the screen's flows is up.
 pub(crate) struct PouchMenu {
@@ -4219,6 +4233,8 @@ pub struct FireRedGame {
     pub pouch: Option<PouchMenu>,
     /// The MAIL read view, if it is up (`ReadMail`).
     pub mail_view: Option<MailView>,
+    /// The EASY CHAT write-mail screen, if it is up (`DoEasyChatScreen`).
+    pub easy_chat: Option<MailWrite>,
     /// End-credits roll in progress (decomp DoCredits; transient).
     pub credits: Option<CreditsScreen>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
@@ -4489,6 +4505,7 @@ impl FireRedGame {
             coin_counter: None,
             pouch: None,
             mail_view: None,
+            easy_chat: None,
             credits: None,
             double_battle: None,
             tower: None,
@@ -4612,6 +4629,8 @@ impl FireRedGame {
             "pc"
         } else if self.elevator_menu.is_some() {
             "elevator"
+        } else if self.easy_chat.is_some() {
+            "chat"
         } else if self.mail_view.is_some() {
             "mail"
         } else if self.pouch.is_some() {
@@ -4834,6 +4853,31 @@ impl FireRedGame {
             obj.insert(
                 "pouch".into(),
                 json!({ "cursor": pouch.cursor, "rows": PouchMenu::rows(&self.bag, &self.items).len() }),
+            );
+        }
+        if let Some(write) = &self.easy_chat {
+            obj.insert(
+                "chat".into(),
+                json!({
+                    "mon": write.mon,
+                    "item": write.item,
+                    "from_bag": write.from_bag,
+                    "stage": match write.screen.stage {
+                        crate::easy_chat::Stage::Field => "field",
+                        crate::easy_chat::Stage::Footer => "footer",
+                        crate::easy_chat::Stage::Group => "group",
+                        crate::easy_chat::Stage::Word => "word",
+                    },
+                    "fields": (0..9)
+                        .map(|i| write.screen.field_text(i).map(|w| w.to_string()))
+                        .collect::<Vec<_>>(),
+                    "message": match write.screen.message() {
+                        crate::easy_chat::Message::Instructions => "instructions",
+                        crate::easy_chat::Message::Confirm => "confirm",
+                        crate::easy_chat::Message::Cancel => "cancel",
+                        crate::easy_chat::Message::DeleteAll => "delete-all",
+                    },
+                }),
             );
         }
         if let Some(view) = &self.mail_view {
@@ -5625,6 +5669,80 @@ impl FireRedGame {
             self.player_female,
             back,
         ));
+    }
+
+    /// `DoEasyChatScreen(EASY_CHAT_TYPE_MAIL, mail.words, cb)`: open the write
+    /// screen for the mail `mon` has just been handed. The ROM's entry points
+    /// are the party page's give (`CB2_WriteMailToGiveMon`, src/party_menu.c:
+    /// 3539) and the bag's (`CB2_WriteMailToGiveMonFromBag`, :5518); both run
+    /// the EASY CHAT screen the player picks the nine phrases on.
+    fn open_mail_write(&mut self, mon: usize, item: &str, from_bag: bool) {
+        // `PopulateECGroups` reads the dex: the seen species gate EC_GROUP_
+        // POKEMON, the National Dex adds POKéMON2, the league adds the EVENTS
+        // and MOVE groups (src/easy_chat.c:483). `FLAG_SYS_GAME_CLEAR` is the
+        // port's `game_clear` story flag.
+        let seen: Vec<String> = self.dex_seen.clone();
+        let clear = self.story_flags.iter().any(|f| f == "game_clear");
+        let national = self.story_flags.iter().any(|f| f == "national_dex");
+        let existing = self
+            .party
+            .get(mon)
+            .and_then(|m| m.mail.clone())
+            .map(|m| m.words)
+            .unwrap_or_default();
+        let screen = crate::easy_chat::EasyChat::new(&seen, clear, national)
+            .with_words(&existing);
+        self.easy_chat = Some(MailWrite {
+            screen,
+            mon,
+            item: item.to_string(),
+            from_bag,
+        });
+    }
+
+    /// `CB2_ReturnToPartyMenuFromWritingMail` / `CB2_ReturnToPartyOrBagMenu
+    /// FromWritingMail`: the screen is done. `gSpecialVar_Result` decides — a
+    /// *changed* message keeps the mail on the member and writes the words into
+    /// its mail slot, anything else takes the mail off them and puts the
+    /// stationery back in the bag (`TakeMailFromMon` + `RemoveBagItem` +
+    /// `AddBagItem(item)`); the page that opened the screen comes back.
+    fn finish_mail_write(&mut self, write: MailWrite) {
+        let species = self
+            .party
+            .get(write.mon)
+            .map(|m| m.species.clone())
+            .unwrap_or_default();
+        if write.screen.wrote {
+            let words = write.screen.committed();
+            if let Some(m) = self.party.get_mut(write.mon) {
+                m.mail = Some(firered_data::pokedex::MonMail::new(
+                    words.into_iter().filter(|w| !w.is_empty()).collect(),
+                ));
+            }
+            self.notice = Some(format!("The {species} is now holding {}!", write.item));
+        } else {
+            // Canceled writing: the mail comes off the member and the
+            // stationery goes back to the bag.
+            if let Some(m) = self.party.get_mut(write.mon) {
+                m.mail = None;
+                m.held_item = None;
+            }
+            self.bag.add(&write.item, 1);
+        }
+        // The page that opened the screen comes back (`InitPartyMenu(..., gParty
+        // Menu.exitCallback)` — the bag page for the bag's give, the party page
+        // otherwise).
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(self.text_speed, self.battle_anim));
+        }
+        if let Some(menu) = self.menu.as_mut() {
+            menu.state = if write.from_bag {
+                crate::battle::MenuState::Bag
+            } else {
+                crate::battle::MenuState::Party
+            };
+            menu.party_pick = None;
+        }
     }
 
     /// The party page's MAIL → READ (`CursorCB_Read` → `CB2_ReadHeldMail`):
@@ -23317,6 +23435,152 @@ mod tests {
         assert!(view.words.is_empty());
     }
 
+    /// One frame of the write screen with a button freshly pressed.
+    fn chat_press(g: &mut FireRedGame, b: GbButton) {
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(b);
+        g.update(&input);
+    }
+
+    /// M508 — the EASY CHAT write screen (`DoEasyChatScreen(EASY_CHAT_TYPE_MAIL,
+    /// mail.words, …)`): the bag's GIVE hands the stationery over and opens the
+    /// nine-field screen (`CB2_WriteMailToGiveMonFromBag`), the fields take
+    /// words out of the group and word lists, and the confirm writes them into
+    /// the member's mail — which the read screen then prints. Backing out
+    /// instead takes the mail off the member and returns it to the bag.
+    #[test]
+    fn mail_write_screen_writes_the_message() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
+        g.bag.add("ORANGE_MAIL", 1);
+        // START → BAG → the mail's A menu → GIVE → the party chooser → the mon.
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "BAG");
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
+        press(&mut g, GbButton::Down); // GIVE
+        press(&mut g, GbButton::A); // the chooser
+        assert!(g.menu.as_ref().unwrap().party_pick.is_some());
+        press(&mut g, GbButton::A); // hand it to the lead
+        let write = g.easy_chat.as_ref().expect("the write screen is up");
+        assert_eq!(write.item, "ORANGE_MAIL");
+        assert!(write.from_bag, "the bag's own give");
+        assert!(write.screen.fields.iter().all(|f| f.is_none()), "nine empty fields");
+        assert_eq!(g.party[0].held_item.as_deref(), Some("ORANGE_MAIL"));
+        // A on the first field opens the group list; walk to GREETINGS and take
+        // two of its words into the first two fields (`sText_Clear17` puts the
+        // second one on the field beside it).
+        chat_press(&mut g, GbButton::A);
+        assert!(matches!(g.easy_chat.as_ref().unwrap().screen.stage,
+                         crate::easy_chat::Stage::Group));
+        let db = firered_data::easy_chat::WordDb::shared();
+        let groups = g.easy_chat.as_ref().unwrap().screen.groups.clone();
+        // The group list opens on its first row (`HandleJoypad_SelectField`
+        // zeroes selectGroup*), so walk down to GREETINGS' own row.
+        let pos = groups
+            .iter()
+            .position(|gr| db.groups()[*gr].id == "GREETINGS")
+            .unwrap() as i32;
+        for _ in 0..(pos / 2) {
+            chat_press(&mut g, GbButton::Down);
+        }
+        for _ in 0..(pos % 2) {
+            chat_press(&mut g, GbButton::Right);
+        }
+        assert_eq!(
+            db.groups()[groups[(pos / 2 * 2 + pos % 2) as usize]].id,
+            "GREETINGS"
+        );
+        chat_press(&mut g, GbButton::A); // the group's word list
+        assert!(matches!(g.easy_chat.as_ref().unwrap().screen.stage,
+                         crate::easy_chat::Stage::Word));
+        chat_press(&mut g, GbButton::A); // "THANKS" into the first field
+        assert_eq!(g.easy_chat.as_ref().unwrap().screen.field_text(0), Some("THANKS"));
+        // The second field: RIGHT moves there, and opening the lists again
+        // resets the group cursor, so the first group's first word lands.
+        let first_word = {
+            let db = firered_data::easy_chat::WordDb::shared();
+            let groups = &g.easy_chat.as_ref().unwrap().screen.groups;
+            db.groups()[groups[0]].words[0].clone()
+        };
+        chat_press(&mut g, GbButton::Right);
+        chat_press(&mut g, GbButton::A);
+        chat_press(&mut g, GbButton::A);
+        chat_press(&mut g, GbButton::A);
+        assert_eq!(
+            g.easy_chat.as_ref().unwrap().screen.field_text(1),
+            Some(first_word.as_str())
+        );
+        // START asks "The MAIL message / is as shown. Okay?"; YES commits.
+        chat_press(&mut g, GbButton::Start);
+        assert_eq!(g.easy_chat.as_ref().unwrap().screen.message().lines()[0], "The MAIL message");
+        chat_press(&mut g, GbButton::A);
+        assert!(g.easy_chat.is_none(), "the screen closed");
+        assert_eq!(
+            g.party[0].mail.as_ref().map(|m| m.words.clone()),
+            Some(vec!["THANKS".to_string(), first_word.clone()]),
+            "the words landed in the mail"
+        );
+        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
+        // The read screen prints them (`ReadMail(…, TRUE)`): two words on the
+        // first line, the mail's own ink over the BEAD MAIL's dark print.
+        g.party[0].held_item = Some("ORANGE_MAIL".into());
+        g.read_held_mail(0);
+        let view = g.mail_view.as_ref().expect("the read screen");
+        assert!(view.message);
+        assert_eq!(view.words, vec!["THANKS".to_string(), first_word.clone()]);
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        let mut drawn = 0;
+        for y in 33..110 {
+            for x in 32..220 {
+                let p = px(&fb, x, y);
+                // The stationery's own writing area is (255,255,148); the
+                // message's glyphs land over it.
+                if p != [255, 255, 148] {
+                    drawn += 1;
+                }
+            }
+        }
+        assert!(drawn > 40, "the message prints on the stationery ({drawn} px)");
+    }
+
+    /// …and backing out of the write screen (B → the cancel question → YES)
+    /// takes the mail off the member and returns the stationery to the bag
+    /// (`TakeMailFromMon` + `AddBagItem(item)`, src/party_menu.c:3546).
+    #[test]
+    fn mail_write_screen_can_be_backed_out_of() {
+        let mut g = game_on("PalletTown", 8, 9);
+        let slot = {
+            g.bag.add("HARBOR_MAIL", 1);
+            g.bag.slots.iter().position(|(n, _)| n == "HARBOR_MAIL").unwrap()
+        };
+        let msg = g.give_held_item(0, slot);
+        assert!(msg.contains("holding HARBOR_MAIL"), "{msg}");
+        g.open_mail_write(0, "HARBOR_MAIL", true);
+        assert!(g.easy_chat.is_some());
+        // B asks "Stop giving the POKéMON MAIL?"; YES ends it as a cancel.
+        chat_press(&mut g, GbButton::B);
+        assert_eq!(g.easy_chat.as_ref().unwrap().screen.message().lines()[0],
+                   "Stop giving the POKéMON MAIL?");
+        chat_press(&mut g, GbButton::A);
+        assert!(g.easy_chat.is_none());
+        assert_eq!(g.party[0].held_item, None, "the mail came off the member");
+        assert!(g.party[0].mail.is_none(), "…and its message slot was freed");
+        assert_eq!(g.bag.count("HARBOR_MAIL"), 1, "the stationery is back in the bag");
+        // A write that leaves the message as it was counts as *not* written
+        // (`gSpecialVar_Result = HasECMessageChanged()`).
+        let slot = g.bag.slots.iter().position(|(n, _)| n == "HARBOR_MAIL").unwrap();
+        g.give_held_item(0, slot);
+        g.open_mail_write(0, "HARBOR_MAIL", true);
+        chat_press(&mut g, GbButton::Start);
+        chat_press(&mut g, GbButton::A); // YES on the confirm
+        assert!(g.easy_chat.is_none());
+        assert_eq!(g.party[0].held_item, None, "an unchanged message is not a write");
+        assert_eq!(g.bag.count("HARBOR_MAIL"), 1);
+    }
+
     #[test]
     fn forest_warp_chain_route2() {
         // Route2 -> South Entrance -> ViridianForest via warps.
@@ -24220,6 +24484,18 @@ impl GameLoop for FireRedGame {
             }
             return;
         }
+        // The EASY CHAT write screen takes input while it is up: its own
+        // task walks `EasyChatScreen_HandleJoypad` and hands the mail back.
+        if self.easy_chat.is_some() {
+            let mut write = self.easy_chat.take().unwrap();
+            let keep = write.screen.update(input);
+            if keep {
+                self.easy_chat = Some(write);
+            } else {
+                self.finish_mail_write(write);
+            }
+            return;
+        }
         // The MAIL read view takes input while it is up (`ShowMailCB_WaitButton
         // → ShowMailCB_Teardown` hands the screen to its saved callback).
         if self.mail_view.is_some() {
@@ -24423,7 +24699,16 @@ impl GameLoop for FireRedGame {
                             None
                         }
                         Some(crate::battle::MenuAction::PartyGiveItem(mon, slot)) => {
-                            Some(self.give_held_item(mon, slot))
+                            let item = self.bag.slots.get(slot).map(|(n, _)| n.clone());
+                            let msg = self.give_held_item(mon, slot);
+                            // `Task_ChooseMonToGiveItem` → a mail hands over to
+                            // `CB2_WriteMailToGiveMon` (src/party_menu.c:3532).
+                            if let Some(item) = item {
+                                if firered_data::mail::index_of(&item).is_some() {
+                                    self.open_mail_write(mon, &item, false);
+                                }
+                            }
+                            Some(msg)
                         }
                         Some(crate::battle::MenuAction::PartyPickChosen(kind, mon)) => {
                             match kind {
@@ -24448,6 +24733,12 @@ impl GameLoop for FireRedGame {
                                     if mon != usize::MAX {
                                         let msg = self.give_held_item(mon, slot);
                                         self.menu.as_mut().map(|m| m.set_message(msg));
+                                        // `CB2_WriteMailToGiveMonFromBag`: a mail's
+                                        // give opens EASY CHAT to write it
+                                        // (src/party_menu.c:5516).
+                                        if firered_data::mail::index_of(&name).is_some() {
+                                            self.open_mail_write(mon, &name, true);
+                                        }
                                     }
                                     // The bag page is where the give started, so
                                     // it is where the player lands (`Task_ItemContext_
@@ -26734,6 +27025,11 @@ impl GameLoop for FireRedGame {
             }
         }
 
+        // The EASY CHAT write screen takes the whole screen (`DoEasyChatScreen`).
+        if let Some(write) = &self.easy_chat {
+            crate::easy_chat::draw(fb, &write.screen);
+            return;
+        }
         // The MAIL view takes the screen (`ReadMail`): the stationery, the
         // words and the sender line draw over the page that opened them (the
         // bag's own read or the party page's READ), which the ROM's fade

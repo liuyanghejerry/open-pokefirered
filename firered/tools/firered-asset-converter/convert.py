@@ -2521,6 +2521,163 @@ def extract_mail(ref: Path, out_root: Path) -> None:
     print(f"mail: pattern {len(pattern)} bytes")
 
 
+def extract_easy_chat(ref: Path, out_root: Path) -> None:
+    """The EASY CHAT screen's art and word tables (src/easy_chat_3.c,
+    src/easy_chat.c) -> assets/easy_chat/.
+
+      window.bin      the screen chrome (BG3): window.png's tiles (8x88, one
+                      tile column) through window.bin's 32x20 tilemap, in the
+                      PNG's own palette (`gEasyChatWindow_Gfx` /
+                      `_Tilemap` / `_Pal`)
+      frame.bin       the phrase frame (BG1, `sTextInputFrame_Gfx`): 32x24
+                      RGBA in `text_input_frame_orange.pal`, index 0
+                      transparent — the frame is drawn as a ring around the
+                      field window, its middle tiles are palette index 0
+      cursor_triangle.bin / cursor_rectangle.bin / scroll.bin / buttons.bin
+                      the cursor and button sprites (triangle_cursor.png,
+                      rectangle_cursor.png 64x128, scroll_indicator.png 16x32,
+                      start_select_buttons.png 32x16), index 0 transparent
+      words.json      the selectable word groups: for each group of the
+                      `sEasyChatGroups` table (src/data/easy_chat/
+                      easy_chat_groups.h) its name and its *enabled* words in
+                      the ROM's own order. Literal-word groups carry their
+                      text; the POKéMON / MOVE groups carry the symbol list
+                      (sEasyChatGroup_Pokemon's `SPECIES_*`, Move1/Move2's
+                      `MOVE_*`) plus the two name tables (species_names.h,
+                      move_names.h) to resolve them with.
+    """
+    import re as _re
+
+    def png_rgba(path, want=None, pal_override=None):
+        img = Image.open(path)
+        if img.mode != "P":
+            raise ValueError(f"{path.name}: expected indexed PNG")
+        px = img.load()
+        pal = pal_override if pal_override else (img.getpalette() or [])
+        w = want[0] if want else img.width
+        h = want[1] if want else img.height
+        out = bytearray(w * h * 4)
+        for y in range(h):
+            for x in range(w):
+                pi = px[x, y] & 15
+                if pi == 0:
+                    continue
+                r, g, b = pal[pi * 3 : pi * 3 + 3]
+                o = (y * w + x) * 4
+                out[o : o + 4] = bytes((r, g, b, 255))
+        return bytes(out)
+
+    def jasc(path):
+        out = []
+        for line in path.read_text().split("\n"):
+            parts = line.split()
+            if len(parts) == 3 and all(x.isdigit() for x in parts):
+                out.append(tuple(int(x) for x in parts))
+        return out
+
+    src = ref / "graphics" / "easy_chat"
+    dest = out_root / "easy_chat"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    # BG3 chrome: the whole screen, no transparency (index 0 is used).
+    img = Image.open(src / "window.png")
+    px = img.load()
+    pal = img.getpalette() or []
+    tilemap = (src / "window.bin").read_bytes()
+    out = bytearray(240 * 160 * 4)
+    for ty in range(20):
+        for tx in range(30):
+            e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
+            idx, hf, vf = e & 0x3FF, e & 0x400, e & 0x800
+            for y in range(TILE):
+                for x in range(TILE):
+                    gx = TILE - 1 - x if hf else x
+                    gy = TILE - 1 - y if vf else y
+                    pi = px[gx, idx * TILE + gy] & 15
+                    o = ((ty * TILE + y) * 240 + tx * TILE + x) * 4
+                    r, g, b = pal[pi * 3 : pi * 3 + 3]
+                    out[o : o + 4] = bytes((r, g, b, 255))
+    (dest / "window.bin").write_bytes(bytes(out))
+
+    frame_pal = [c for c in jasc(src / "text_input_frame_orange.pal")]
+    flat = [v for c in frame_pal for v in c]
+    (dest / "frame.bin").write_bytes(png_rgba(src / "text_input_frame.png", pal_override=flat))
+    (dest / "cursor_triangle.bin").write_bytes(png_rgba(src / "triangle_cursor.png"))
+    (dest / "cursor_rectangle.bin").write_bytes(png_rgba(src / "rectangle_cursor.png"))
+    (dest / "scroll.bin").write_bytes(png_rgba(src / "scroll_indicator.png"))
+    (dest / "buttons.bin").write_bytes(png_rgba(src / "start_select_buttons.png"))
+    print(f"easy_chat: art {len(out)} px chrome, frame/sprite sheets")
+    _extract_easy_chat_words(ref, dest)
+
+
+def _extract_easy_chat_words(ref: Path, dest: Path) -> None:
+    """The `sEasyChatGroups` word tables (src/data/easy_chat/) as words.json.
+
+    Each group's entry is either `{ .text = sEasyChatWord_X, .enabled = ... }`
+    (literal words, the string table is at the top of the same header) or a
+    `const u8 *const` list of the same; the species/move groups hold
+    `SPECIES_*` / `MOVE_*` values instead, which the port resolves through the
+    name tables shipped alongside."""
+    import re as _re
+
+    order = ["pokemon", "trainer", "status", "battle", "greetings", "people",
+             "voices", "speech", "endings", "feelings", "conditions", "actions",
+             "lifestyle", "hobbies", "time", "misc", "adjectives", "events",
+             "move_1", "move_2", "trendy_saying", "pokemon2"]
+    counts = {}
+    head = (ref / "src" / "data" / "easy_chat" / "easy_chat_groups.h").read_text()
+    for m in _re.finditer(r"\.numWords = (\d+),\s*\n\s*\.numEnabledWords = (\d+)", head):
+        counts[len(counts)] = (int(m.group(1)), int(m.group(2)))
+    names = dict(_re.findall(r"\[EC_GROUP_([A-Z_0-9]+)\] = (gEasyChatGroupName_\w+)",
+                             (ref / "src" / "easy_chat.c").read_text()))
+    group_names = {}
+    for m in _re.finditer(r'gEasyChatGroupName_(\w+)\[\] = _\("([^"]+)"\)',
+                          (ref / "src" / "strings.c").read_text()):
+        group_names["gEasyChatGroupName_" + m.group(1)] = m.group(2)
+
+    def name_tables():
+        out = {}
+        for key, rel in (("species", "species_names.h"), ("moves", "move_names.h")):
+            table = {}
+            for m in _re.finditer(r'\[(\w+)\]\s*= _\("([^"]+)"\)',
+                                  (ref / "src" / "data" / "text" / rel).read_text()):
+                table[m.group(1)] = m.group(2)
+            out[key] = table
+        return out
+
+    tables = name_tables()
+    groups = []
+    for i, gid in enumerate(order):
+        path = ref / "src" / "data" / "easy_chat" / f"easy_chat_group_{gid}.h"
+        text = path.read_text()
+        strings = {}
+        for m in _re.finditer(r'static const u8 (sEasyChatWord_\w+)\[\] = _\("([^"]+)"\)', text):
+            strings[m.group(1)] = m.group(2)
+        num, enabled = counts.get(i, (0, 0))
+        # literal-word groups: either struct entries with .enabled or a pointer list
+        entries = _re.findall(
+            r"\.text = (sEasyChatWord_\w+),\s*\n\s*\.alphabeticalOrder = \d+,"
+            r"\s*\n\s*\.enabled = (TRUE|FALSE)", text)
+        words = [strings[s] for s, en in entries if en == "TRUE"]
+        if not entries:
+            listed = _re.findall(r"^\s+(sEasyChatWord_\w+),\s*$", text, _re.M)
+            words = [strings[s] for s in listed]
+        if not words and gid != "trendy_saying":
+            # species / move groups: values, resolved through the name tables
+            syms = _re.findall(r"^\s+(SPECIES_\w+|MOVE_\w+),\s*$", text, _re.M)
+            table = tables["species"] if syms and syms[0].startswith("SPECIES_") else tables["moves"]
+            words = [table.get(s, s) for s in syms]
+        if enabled and len(words) > enabled:
+            words = words[:enabled]
+        group_names_entry = names.get(gid.upper())
+        title = group_names.get(group_names_entry, gid.upper()) if group_names_entry else gid.upper()
+        groups.append({"id": gid.upper(), "name": title, "num_words": num,
+                       "enabled_words": enabled, "words": words})
+    (dest / "words.json").write_text(json.dumps(groups, indent=1) + "\n")
+    print(f"easy_chat: {len(groups)} groups, "
+          f"{sum(len(g['words']) for g in groups)} words")
+
+
 def extract_battle_interface(ref: Path, out_root: Path) -> None:
     """Battle screen chrome -> assets/battle_interface/.
 
@@ -3407,6 +3564,7 @@ def main() -> None:
     extract_npc_sprites(args.ref, args.out, metas, map_ids)
     extract_door_anims(args.ref, args.out)
     extract_mail(args.ref, args.out)
+    extract_easy_chat(args.ref, args.out)
     extract_font(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)

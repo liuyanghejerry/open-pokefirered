@@ -6,6 +6,7 @@ mod bag_use;
 mod berry_pouch;
 mod battle;
 mod double_battle;
+mod easy_chat;
 mod debug_proto;
 #[cfg(feature = "debug-server")]
 mod debug_srv;
