@@ -121,3 +121,27 @@ x40..99、性别符号紧随其后，节距同窗内 (·,2)）。左半页内框
 - 仍未对齐：ROM 的立绘看起来比 1× 大（约 1.25×）——`CreateMonPicSprite` 之后
   `FreeSpriteOamMatrix`，缩放可能来自 OAM 矩阵或模板，待查；另外右半页数值/备忘/
   HP 条/`POKESUM_WIN_CONTROLS` 仍没画。723 测试全绿。
+
+## 又一轮：六行数值 + 球标（18.4% → 18.8%，但按块拆开看是必要的铺垫）
+
+- `PageText` 扩成六行数值（No./NAME/TYPE/OT/IDNo/ITEM）：`draw_value` 按 ROM 帧量到的
+  **x=167、y=20 起每 15px 一行**（墨迹行 23..31、38..45…）印；No. 用
+  `Pokedex::national_no` 补三位、TYPE 用 `type_name`、ITEM 用持有物（下划线转空格）或
+  NONE、IDNo 用 `ot_id % 100000`；OT 名字引擎里没有（`Mon` 只有 ot_id），暂空。
+- `Pokedex::shared()`（`OnceLock`，同 IconDb::shared 的写法）给绘制路径用。
+- 立绘右下角的**球标**：ROM 帧 (100,82)..(111,93)，用 `battle_balls::frame("poke",0)`
+  画在两处中心 (106,88)（对位差 21px）。
+- 场景 18.4% → 18.8%（+178px）：数值本身没错，是"多画了对的部分、少画了错的"的净效果
+  （OT 行留空反而少了差；TYPE 行的彩色片还没做）。**按块拆**：header 2603px（controls
+  牌与字形底）、左半页 1812px（Lv/名字的字形底）、右半页 1839px（数值文字与 TYPE 彩片）、
+  备忘 975px（两行文字）。
+
+### 剩下的（按块）
+
+1. header 2603px：`POKESUM_WIN_CONTROLS` 的页签与 "PAGE/CANCEL" 提示；
+2. 左半页 1812px + 右半页部分：**字形单元格底色**（上轮记的坑）——文字色组的背景色要填
+   进字形格子；
+3. 右半页 1839px：TYPE 行的彩色片、OT 名字（要么给 Mon 加 ot_name，要么从游戏传入）；
+4. 备忘 975px：两行训练家备忘（nature/遇见地，`Mon` 里都没有，需要新的数据字段或
+   "已遇见地"表）；
+5. HP/EXP 条（`hp_bar`/`exp_bar` 素材已抽）。

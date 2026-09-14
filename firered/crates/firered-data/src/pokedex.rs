@@ -156,6 +156,12 @@ pub struct Pokedex {
 }
 
 impl Pokedex {
+    /// The embedded dex, parsed once (the `IconDb::shared` pattern).
+    pub fn shared() -> &'static Pokedex {
+        static SHARED: std::sync::OnceLock<Pokedex> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Pokedex::load)
+    }
+
     pub fn load() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
         Self {
