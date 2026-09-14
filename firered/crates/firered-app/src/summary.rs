@@ -115,6 +115,10 @@ pub struct PageText<'a> {
     pub dex_no: String,
     pub types: String,
     pub ot_name: String,
+    /// The TRAINER MEMO's first line (`PrintTrainerMemo`): "<NATURE> nature."
+    /// — the "Met in <place> at Lv <n>." line needs met data this engine does
+    /// not carry yet (docs/regression-m453).
+    pub nature: String,
     pub ot_id: u32,
     pub item: String,
 }
@@ -238,6 +242,21 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
     }
 }
 
+/// The TRAINER MEMO box's own line (`POKESUM_WIN_INFO_4`: (8, 112), 28x6
+/// tiles): the nature at the window's (0, 3) — the ink rows 118..126 measured
+/// off the ROM's frame, thirteen pixels between the two lines.
+fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        8,
+        115,
+        &format!("{} nature.", text.nature),
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
+    );
+}
+
 /// The whole INFO page as it stands: the tilemap screen, the mon's picture
 /// pane with its art, the header plate and the level/nickname line — the
 /// right pane's values, the trainer memo, the controls and the bars are the
@@ -256,4 +275,5 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_value(fb, 3, &text.ot_name);
     draw_value(fb, 4, &text.ot_id.to_string());
     draw_value(fb, 5, &text.item);
+    draw_memo(fb, text);
 }

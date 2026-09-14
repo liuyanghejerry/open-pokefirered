@@ -10351,6 +10351,15 @@ impl StartMenu {
                         })
                         .unwrap_or_default(),
                     ot_name: String::new(),
+                    nature: mon
+                        .map(|m| {
+                            firered_data::growth::NATURE_NAMES
+                                .get(m.nature as usize)
+                                .copied()
+                                .unwrap_or("HARDY")
+                                .to_string()
+                        })
+                        .unwrap_or_default(),
                     ot_id: mon.map(|m| m.ot_id % 100000).unwrap_or(0),
                     item: mon
                         .and_then(|m| m.held_item.as_deref())
