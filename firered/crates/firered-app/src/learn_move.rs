@@ -49,6 +49,23 @@ fn blit_chip(fb: &mut FrameBuffer, tiles: &[u8], pal: &[u8], offset: usize, w: i
     }
 }
 
+/// One 16x8 scroll indicator at `(x, y)` (the sheet's tiles 4-5 down / 6-7 up).
+fn blit_indicator(fb: &mut FrameBuffer, up: bool, x: i32, y: i32) {
+    let px = firered_data::learn_move::scroll_indicator(up);
+    for row in 0..8i32 {
+        for col in 0..16i32 {
+            let o = ((row * 16 + col) * 4) as usize;
+            if px[o + 3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (x + col, y + row);
+            if (0..240).contains(&dx) && (0..160).contains(&dy) {
+                fb.set_pixel(dx as u32, dy as u32, Rgba::new(px[o], px[o + 1], px[o + 2], 255));
+            }
+        }
+    }
+}
+
 /// What the screen prints: the list rows, the cursor and the selected move's
 /// own figures.
 pub struct LearnMoveScreen<'a> {
@@ -66,6 +83,10 @@ pub struct LearnMoveScreen<'a> {
     pub description: &'a str,
     /// The script's message line.
     pub message: &'a str,
+    /// The screen's own clock (`SpriteCB_ListMenuScrollIndicators`'
+    /// `data[1]`, whose sine advances ten units a frame) — the scroll
+    /// indicators bob on it.
+    pub phase: u8,
 }
 
 pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
@@ -144,9 +165,11 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
             value(fb, 17, 48 + i as i32 * 14, line);
         }
     }
-    // The list (window 6 at (152, 8)): 14-px rows, the ▶ at the window's x 0
-    // and the labels at its x 8 (`sMoveRelearnerListMenuTemplate`).
-    const VISIBLE: usize = 6;
+    // The list (window 6 at (152, 8)): `sMoveRelearnerListMenuTemplate`'s own
+    // metrics — maxShowed 7, upText_Y 0, item_X 8, cursor_X 0, letterSpacing 1
+    // and `itemVerticalPadding` 0 (so FONT_NORMAL's maxLetterHeight, 14, is
+    // the whole row pitch).
+    const VISIBLE: usize = 7;
     let start = screen.cursor.saturating_sub(VISIBLE - 1);
     for (i, row) in screen.rows.iter().enumerate().skip(start).take(VISIBLE) {
         let y = 8 + (i - start) as i32 * 14;
@@ -155,9 +178,129 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
         }
         battle::draw_text(fb, 160, y, row, ink);
     }
+    // The two scroll indicators (`SpawnListMenuScrollIndicatorSprites`: 16x8
+    // sprites at (200, 4) and (200, 108), i.e. the art at (192, 0) and
+    // (192, 104)) — shown only once more than six moves are learnable, the top
+    // one tucked away at the list's head and the bottom one at
+    // `numLearnableMoves - 6` (`MoveRelearnerMenuHandleInput`), each riding
+    // `Sin((data[1] * 10) & 0xFF, 1)` at ±1 px.
+    // …and the trailing CANCEL row the list's build appends
+    // (`gFameCheckerText_Cancel`, index 0xFE) — no indicator concerns of its
+    // own, it just sits after the moves.
+    let cancel_row = screen.rows.len();
+    if cancel_row >= start && cancel_row < start + VISIBLE {
+        let y = 8 + (cancel_row - start) as i32 * 14;
+        if screen.cursor == cancel_row {
+            battle::draw_cursor(fb, 152, y + 2);
+        }
+        battle::draw_text(fb, 160, y, "CANCEL", ink);
+    }
+    let (up_indicator, down_indicator) = screen.indicators();
+    if up_indicator || down_indicator {
+        let bob = |up: bool| -> i32 {
+            let sine = screen.phase.wrapping_mul(10);
+            let v = battle::sin_scaled(sine, 1);
+            if up { -v } else { v }
+        };
+        if up_indicator {
+            blit_indicator(fb, true, 192, bob(true));
+        }
+        if down_indicator {
+            blit_indicator(fb, false, 192, 104 + bob(false));
+        }
+    }
     // The script's message box (window 7 at (16, 120), its text at (0, 2)).
     battle::draw_panel(fb, 16, 120, 208, 32, Rgba::new(0xF8, 0xF8, 0xF8, 255), Rgba::new(0x40, 0x40, 0x40, 255));
     for (i, line) in screen.message.split('\n').take(2).enumerate() {
         battle::draw_text(fb, 16, 122 + i as i32 * 14, line, ink);
+    }
+}
+
+impl LearnMoveScreen<'_> {
+    /// Which of the two scroll indicators are up
+    /// (`MoveRelearnerMenuHandleInput`): only once the list runs past six
+    /// entries — the learnable moves *plus* the CANCEL row its build appends
+    /// (`MoveRelearnerInitListMenuBuffersEtc` increments `numLearnableMoves`
+    /// for it) — and then only the bottom one: the ROM zeroes
+    /// `scrollPositionMaybe` in `InitMoveRelearnerStateVariables` and never
+    /// writes it again, so the top indicator's own `== 0` test always hides it.
+    fn indicators(&self) -> (bool, bool) {
+        (false, self.rows.len() + 1 > 6)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The screen's rows: the learnable moves only — the renderer appends the
+    /// CANCEL row the ROM's list build adds.
+    fn rows(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("MOVE{i}")).collect()
+    }
+
+    fn screen(rows: &[String], cursor: usize, phase: u8) -> LearnMoveScreen<'_> {
+        LearnMoveScreen {
+            rows,
+            cursor,
+            move_name: None,
+            type_id: 255,
+            power: 0,
+            accuracy: 0,
+            pp: 0,
+            description: "",
+            message: "",
+            phase,
+        }
+    }
+
+    fn frame() -> FrameBuffer {
+        FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(240, 160),
+            Rgba::new(0, 0, 0, 255),
+        )
+    }
+
+    /// Ink changes at `(x, y)`..`(x+16, y+9)` between two frames.
+    fn ink_diff(a: &FrameBuffer, b: &FrameBuffer, x: usize, y: usize) -> usize {
+        let mut n = 0;
+        for dy in 0..10 {
+            for dx in 0..16 {
+                let i = ((y + dy) * 240 + x + dx) * 4;
+                if a.data[i..i + 4] != b.data[i..i + 4] {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    /// The indicators' visibility rule (`MoveRelearnerMenuHandleInput`) and
+    /// their slots: the two 16x8 sprites at (200, 4) / (200, 108) with the art
+    /// at (192, 0) / (192, 104). Two frames a sine quarter apart bob the
+    /// sprites ±1 px, so comparing them shows ink exactly where an indicator
+    /// is up (the list's own text does not move).
+    #[test]
+    fn scroll_indicator_rides_the_decomps_slot() {
+        // Nine entries (eight moves + the appended CANCEL) is past the six-entry
+        // threshold; five is not.
+        let eight = rows(8);
+        let head_a = screen(&eight, 0, 0);
+        // Phase 16 puts the sine at index 160 (−181/256), i.e. a 1-px bob.
+        let head_b = screen(&eight, 0, 16);
+        let (mut fa, mut fb) = (frame(), frame());
+        draw(&mut fa, &head_a);
+        draw(&mut fb, &head_b);
+        assert_eq!(head_a.indicators(), (false, true));
+        assert_eq!(ink_diff(&fa, &fb, 192, 0), 0, "the top indicator stays down");
+        assert!(ink_diff(&fa, &fb, 192, 104) > 0, "the bottom indicator is up");
+        let five = rows(5);
+        let short = screen(&five, 0, 0);
+        assert_eq!(short.indicators(), (false, false));
+        let mut fe = frame();
+        draw(&mut fe, &short);
+        let mut ff = frame();
+        draw(&mut ff, &screen(&five, 0, 16));
+        assert_eq!(ink_diff(&fe, &ff, 192, 104), 0, "no indicator on a short list");
     }
 }

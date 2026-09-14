@@ -24,6 +24,50 @@ pub fn map() -> &'static [u8] {
     BG_MAP
 }
 
+const SPRITE_TILES: &[u8] = include_bytes!("../../../assets/learn_move/sprite_tiles.bin");
+const SPRITE_PAL: &[u8] = include_bytes!("../../../assets/learn_move/sprite_pal.bin");
+
+/// The screen's own sprite sheet (`sLearnMoveInterfaceSpritesTiles`,
+/// graphics/learn_move/interface_sprites.png): 12 8x8 tiles, row-major
+/// nibbles.
+pub fn sprite_tiles() -> &'static [u8] {
+    SPRITE_TILES
+}
+
+/// Its palette as RGBA (`sLearnMoveInterfaceSpritesPalette`; the checkout has
+/// no `.gbapal`, so the picture's own palette stands in).
+pub fn sprite_palette() -> &'static [u8] {
+    SPRITE_PAL
+}
+
+/// One of the list's two 16x8 scroll indicators as RGBA pixels
+/// (`sSpriteAnimTable_MoveRelearnerListMenuScrollIndicators`: the down arrow
+/// is the sheet's tiles 4-5, the up arrow its tiles 6-7).
+pub fn scroll_indicator(up: bool) -> Vec<u8> {
+    let first = if up { 6 } else { 4 };
+    let mut out = vec![0u8; 16 * 8 * 4];
+    for row in 0..8usize {
+        for col in 0..16usize {
+            // A 16x8 sprite is two 8x8 tiles side by side.
+            let tile = first + col / 8;
+            let at = tile * 64 + row * 8 + col % 8;
+            let nibble = SPRITE_TILES[at] as usize;
+            if nibble == 0 {
+                continue;
+            }
+            let o = (row * 16 + col) * 4;
+            let p = nibble * 4;
+            out[o..o + 4].copy_from_slice(&[
+                SPRITE_PAL[p],
+                SPRITE_PAL[p + 1],
+                SPRITE_PAL[p + 2],
+                255,
+            ]);
+        }
+    }
+    out
+}
+
 /// The list menus' info chips (`gMenuInfoElements_Gfx`).
 pub mod menu_info {
     const TILES: &[u8] = include_bytes!("../../../assets/menu_info/tiles.bin");
@@ -52,6 +96,17 @@ mod tests {
 
     #[test]
     fn the_screen_art_is_the_decomps_own() {
+        assert_eq!(sprite_tiles().len(), 12 * 64, "12 8x8 sprite tiles");
+        assert_eq!(sprite_palette().len() >= 16 * 4, true);
+        // The two indicators are 16x8 with ink in them.
+        for up in [true, false] {
+            let px = scroll_indicator(up);
+            assert_eq!(px.len(), 16 * 8 * 4);
+            assert!(
+                px.chunks(4).filter(|p| p[3] != 0).count() > 20,
+                "the indicator has ink"
+            );
+        }
         assert_eq!(tiles().len(), 32 * 64, "32 8x8 tiles");
         assert_eq!(palette().len(), 16 * 4);
         assert_eq!(map().len(), 32 * 32 * 2);
