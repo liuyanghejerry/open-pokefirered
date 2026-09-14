@@ -569,13 +569,17 @@ fn draw_action_window(fb: &mut FrameBuffer, menu: &ActionMenu) {
 }
 
 /// The party message window's standard frame (`DrawStdFrameWithCustomTile
-/// AndPalette`: two dark rows, one light row, then the white field).
+/// AndPalette`: two dark rows, one light row, then the white field, with the
+/// corners cut — measured off the ROM's own frame, docs/regression-m461).
 fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
     const DARK: [u8; 3] = [99, 115, 123];
     const LIGHT: [u8; 3] = [206, 214, 214];
     const FILL: [u8; 3] = [255, 255, 255];
     for y in y0..=y1 {
         for x in x0..=x1 {
+            if (x == x0 || x == x1) && (y == y0 || y == y1) {
+                continue; // the frame's four rounded corners (docs/regression-m461)
+            }
             let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
             put(fb, x, y, if d <= 1 { DARK } else if d == 2 { LIGHT } else { FILL });
         }

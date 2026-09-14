@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M460：队伍页等级改用 {LV_2} 连字，两场景零头减半）**：
-395 个里程碑小节、460 轮迭代；本机测试 725 全绿（app 561 + data 164），
+**当前状态（M461：队伍页消息窗的圆角，两场景再降 4px）**：
+396 个里程碑小节、461 轮迭代；本机测试 725 全绿（app 561 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
 （**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
 `field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
@@ -8345,3 +8345,19 @@ M458 修绿了 move-anim 差分，同时记档 item 差分仍红（`--ball-flow`
       `field_party_menu` 的 32px 同类。
 - [] 下一刀：量 `sSinglePartyMenuWindowTemplate` 的窗口矩形，把队伍页的窗框几何对平；
       或摘要页翻页动画 / item 差分的 ROM 侧参考。
+
+## 里程碑（第四百六十一轮：队伍页消息窗的圆角）
+
+M460 之后队伍页还剩两处零头：CANCEL 按钮那一块与消息窗的四个角。
+
+- [x] **消息窗四角是切的**：逐点量 ROM 的标准窗框（`DrawStdFrameWithCustomTileAndPalette`），
+      只有最外角那一个像素是页面底色（其余边框像素都在）——我们的方角多画了 4 个像素；
+      `draw_message_window` 改成跳过四个角像素；
+- [x] 结果：`field_party` **57 → 53px**、`field_party_menu` **32 → 28px**；
+- [x] **725 测试全绿**；十五场景全部 pass、校准 3/3、内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m461/`（notes + 三份 report + 对照帧）。
+- [ ] 未做（下一轮）：剩下的 53px 全在 **CANCEL 按钮**的矩形里；逐点对拍（`cancel_button.bin`
+      的表项 + `bg_tiles` 的像素 vs ROM 帧）显示图案一致但整体差 1 像素，而 ±1 平移都更差
+      （+1 → 70px、-1 → 182px）→ 疑为 **BG1 覆盖层的滚动量**或按钮窗口盖出的底色条纹相位，
+      下轮继续。
+- [] 下一刀：量队伍页 BG1 的实际 HOFS（或按钮窗口在 BG0 上的覆盖），或回到摘要页翻页动画。
