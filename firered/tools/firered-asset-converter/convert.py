@@ -719,9 +719,10 @@ def extract_footprints(ref: Path, out_root: Path) -> None:
 
 
 def extract_icons(ref: Path, out_root: Path) -> None:
-    """graphics/pokemon/<species>/icon.png (32x64 4bpp colormap; the top
-    32x32 frame is the menu icon) -> assets/pokemon_icons.bin in Pokedex
-    species-table order (NONE at 0 stays zeroed): 32*32*4 RGBA each."""
+    """graphics/pokemon/<species>/icon.png (32x64 4bpp colormap; two 32x32
+    frames — the menu icon and its bounce pose) -> assets/pokemon_icons.bin
+    in Pokedex species-table order (NONE at 0 stays zeroed): 2 * 32*32*4
+    RGBA each, frame 0 first."""
     from PIL import Image
 
     dex = json.loads((out_root / "pokedex.json").read_text())
@@ -730,21 +731,27 @@ def extract_icons(ref: Path, out_root: Path) -> None:
     for e in dex["species"]:
         sp = e["name"]
         if sp == "NONE":
-            buf += bytes(32 * 32 * 4)
+            buf += bytes(2 * 32 * 32 * 4)
             continue
         png = ref / "graphics" / "pokemon" / sp.lower() / "icon.png"
         alt = ref / "graphics" / "pokemon" / sp.lower().replace("_", "-") / "icon.png"
         p = png if png.is_file() else alt
         if not p.is_file():
             missing.append(sp)
-            buf += bytes(32 * 32 * 4)
+            buf += bytes(2 * 32 * 32 * 4)
             continue
         img = Image.open(p).convert("RGBA")
         if img.size[0] != 32 or img.size[1] < 32:
             missing.append(sp)
-            buf += bytes(32 * 32 * 4)
+            buf += bytes(2 * 32 * 32 * 4)
             continue
         buf += img.crop((0, 0, 32, 32)).tobytes()
+        # The bounce frame (party menu's selected-icon animation); sheets
+        # without it (older rips) repeat frame 0.
+        if img.size[1] >= 64:
+            buf += img.crop((0, 32, 32, 64)).tobytes()
+        else:
+            buf += img.crop((0, 0, 32, 32)).tobytes()
     (out_root / "pokemon_icons.bin").write_bytes(bytes(buf))
     if missing:
         print(f"icons: skipped {len(missing)}: {', '.join(sorted(missing)[:20])}")

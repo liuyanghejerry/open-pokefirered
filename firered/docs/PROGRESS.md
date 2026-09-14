@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M447：field_party 按钮对帧）**：
-377 个里程碑小节、447 轮迭代；本机测试 712 全绿（app 553 + data 159），
+**当前状态（M448：field_party 进门槛）**：
+378 个里程碑小节、448 轮迭代；本机测试 713 全绿（app 554 + data 159），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
-（**九个 0px**，battle_moves 4px＝空槽 PP 条末端一列，`field_party` 352px＝
-CANCEL 圆角零头 + 光标槽图标弹跳待做）。
+（**十场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px＝
+按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -7903,6 +7903,24 @@ y=1（我们按艺术块左边算，偏左 11px、低 3px）。`field_party` 980
       卡点是我们的图标素材只有单帧 32x32，需先抽第二帧），其余是圆角/抗锯齿零头。
 - [] 下一刀：抽图标第二帧 + 实现弹跳（配合 oracle 的相位比对）把该场景压进门槛。
 
+## 里程碑（第四百四十八轮：field_party 进门槛——图标第二帧 + 弹跳）
+
+`extract_icons` 改为按**两帧**写 `pokemon_icons.bin`（帧 0 菜单姿势、帧 1 弹跳姿势；
+无第二帧的旧素材重复帧 0），数据层加 `ICON_STRIDE` 与 `icon_frame()`（`icon()` 仍帧 0，
+调用点不变）。弹跳照 `SpriteCB_BouncePartyMonIcon` + `sMonIconAnim_Fast`：光标槽的图标
+12 帧周期（6+6）两姿势交替、随姿势 `y2 = -3 / +1`；`PartyScreen` 加 `age`（三处调用方
+各自计时：野外页用菜单 age、单打 `switch_t`、双打 `bench_t`）。`field_party`
+352px → **114px（0.30%）**，十场景首次**全部 pass**。
+
+- [x] 713 测试全绿（app 554 + data 159，另 4 ignored；新增
+      `the_selected_icon_bounces`：两相差异 >100px、12 帧后逐字节相同）；
+      十场景全部 pass（`field_party` 0.30%）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05。
+- [x] 证据 `docs/regression-m448/`。
+- [ ] 未做：选中槽的调色板动画（现在是静态取"当前选择"那档）、子菜单窗口、
+      双打收尾（开球粒子/球种）。
+- [] 下一刀：回双打收尾，或补选中槽调色板动画。
+
 ## 里程碑（第四百四十四轮：野外 POKéMON 页换屏）
 
 开始菜单的 POKéMON 页从引擎自制面板换成同一块原作列表屏
@@ -7970,3 +7988,21 @@ y=1（我们按艺术块左边算，偏左 11px、低 3px）。`field_party` 980
 - [ ] 未到门槛：余 352px 里约 270px 是**光标槽图标弹跳**（原作 12 帧周期、y2 -3/+1；
       卡点是我们的图标素材只有单帧 32x32，需先抽第二帧），其余是圆角/抗锯齿零头。
 - [] 下一刀：抽图标第二帧 + 实现弹跳（配合 oracle 的相位比对）把该场景压进门槛。
+
+## 里程碑（第四百四十八轮：field_party 进门槛——图标第二帧 + 弹跳）
+
+`extract_icons` 改为按**两帧**写 `pokemon_icons.bin`（帧 0 菜单姿势、帧 1 弹跳姿势；
+无第二帧的旧素材重复帧 0），数据层加 `ICON_STRIDE` 与 `icon_frame()`（`icon()` 仍帧 0，
+调用点不变）。弹跳照 `SpriteCB_BouncePartyMonIcon` + `sMonIconAnim_Fast`：光标槽的图标
+12 帧周期（6+6）两姿势交替、随姿势 `y2 = -3 / +1`；`PartyScreen` 加 `age`（三处调用方
+各自计时：野外页用菜单 age、单打 `switch_t`、双打 `bench_t`）。`field_party`
+352px → **114px（0.30%）**，十场景首次**全部 pass**。
+
+- [x] 713 测试全绿（app 554 + data 159，另 4 ignored；新增
+      `the_selected_icon_bounces`：两相差异 >100px、12 帧后逐字节相同）；
+      十场景全部 pass（`field_party` 0.30%）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05。
+- [x] 证据 `docs/regression-m448/`。
+- [ ] 未做：选中槽的调色板动画（现在是静态取"当前选择"那档）、子菜单窗口、
+      双打收尾（开球粒子/球种）。
+- [] 下一刀：回双打收尾，或补选中槽调色板动画。

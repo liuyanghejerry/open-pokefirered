@@ -15,6 +15,9 @@ pub const ICON_W: usize = 32;
 pub const ICON_H: usize = 32;
 /// RGBA bytes per icon.
 pub const ICON_BYTES: usize = ICON_W * ICON_H * 4;
+/// The two frames each icon PNG carries (the menu pose and its bounce),
+/// laid out back to back.
+pub const ICON_STRIDE: usize = ICON_BYTES * 2;
 
 /// Unown form icons: 28 letter variants (a..z, `!`, `?`) from the
 /// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
@@ -49,7 +52,7 @@ impl IconDb {
     pub fn load(dex: &Pokedex) -> Self {
         let mut offsets = BTreeMap::new();
         for (i, name) in dex.species_names().iter().enumerate() {
-            offsets.insert(name.clone(), i * ICON_BYTES);
+            offsets.insert(name.clone(), i * ICON_STRIDE);
         }
         // Battle front offsets: the extractor keys sheets by lowercase
         // species dir name.
@@ -75,8 +78,16 @@ impl IconDb {
 
     /// Raw RGBA pixels (4096 bytes) for `species` (None if unknown).
     pub fn icon(&self, species: &str) -> Option<&'static [u8]> {
+        self.icon_frame(species, 0)
+    }
+
+    /// One of the icon's two frames (0 = the menu pose, 1 = the bounce
+    /// pose the party menu's selected slot flips to; `sMonIconAnim_Fast`).
+    /// Sheets without a second frame repeat frame 0.
+    pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&'static [u8]> {
         let off = *self.offsets.get(species)?;
-        ICONS_BIN.get(off..off + ICON_BYTES)
+        let frame = frame.min(1);
+        ICONS_BIN.get(off + frame * ICON_BYTES..off + frame * ICON_BYTES + ICON_BYTES)
     }
 
         /// RGBA pixels for the Unown letter form (a=0 .. ?=27).

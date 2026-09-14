@@ -226,6 +226,9 @@ pub struct DoubleBattle {
     /// The party screen's refusal line ("X is already in battle!"), shown in
     /// its message window until the next input.
     pub bench_msg: Option<String>,
+    /// Frames the party screen has been up (the selected icon's 12-frame
+    /// bounce).
+    pub bench_t: u32,
     /// Each active player slot's move info for the move-list window: max PP
     /// and type name per move, captured like the single battle's
     /// `player_move_info` (`Mon` only carries the current PP). Refreshed
@@ -304,6 +307,7 @@ impl DoubleBattle {
             action_list: true,
             bench_picking: false,
             bench_msg: None,
+            bench_t: 0,
             move_info: [Vec::new(), Vec::new()],
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
@@ -2512,6 +2516,7 @@ impl DoubleBattle {
                     return true;
                 }
                 if self.bench_picking {
+                    self.bench_t = self.bench_t.saturating_add(1);
                     // The party screen's cursor (UpdatePartySelectionDouble
                     // Layout): up/down walk the screen slots in order and skip
                     // empty ones, the ends reach the CANCEL button; left/right
@@ -2563,6 +2568,7 @@ impl DoubleBattle {
                             self.cursor = 0;
                         } else {
                             self.bench_picking = true;
+                            self.bench_t = 0;
                             self.cursor = 0;
                         }
                     }
@@ -2919,6 +2925,7 @@ impl DoubleBattle {
                 firered_data::party_menu::Layout::Double,
                 &crate::party_menu::PartyScreen {
                     party: &party,
+                    age: self.bench_t,
                     slot_id: if self.cursor == BENCH_CANCEL {
                         None
                     } else {
