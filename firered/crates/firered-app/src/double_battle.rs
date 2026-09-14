@@ -269,10 +269,10 @@ impl DoubleBattle {
         let p1 = player_party.get(1).unwrap_or(&fallback).clone();
         let mut messages = vec![
             format!("{trainer_name} want to battle!"),
-            format!("Go! {} {}!", p0.species, p1.species),
+            format!("Go! {} {}!", p0.display_name(), p1.display_name()),
         ];
         for m in &enemy_party {
-            messages.push(format!("{}, come on!", m.species));
+            messages.push(format!("{}, come on!", m.display_name()));
         }
         let intro_pages = messages.len();
         let mut b = Self {
@@ -608,7 +608,7 @@ impl DoubleBattle {
             return;
         }
         if self.player[slot].bound > 0 || self.player[slot].trapped {
-            let name = self.player[slot].mon.species.clone();
+            let name = self.player[slot].mon.display_name().to_string();
             self.messages
                 .push(format!("{name} can't be switched out!"));
             return;
@@ -706,8 +706,8 @@ impl DoubleBattle {
                 let name = self
                     .battler(action.side, action.slot)
                     .mon
-                    .species
-                    .clone();
+                    .display_name()
+                    .to_string();
                 let foes = self.alive_foes(action.side);
                 {
                     let b2 = self.battler_mut(action.side, action.slot);
@@ -731,10 +731,10 @@ impl DoubleBattle {
                 // HandleAction_Switch: the replacement happens at this
                 // slot's turn-order position.
                 if action.side == Side::Player && !self.player[action.slot].fainted {
-                    let old = self.player[action.slot].mon.species.clone();
+                    let old = self.player[action.slot].mon.display_name().to_string();
                     let idx = action.target;
                     let mon = self.player_party[idx].clone();
-                    let name = mon.species.clone();
+                    let name = mon.display_name().to_string();
                     self.player[action.slot] = DoubleBattler::new(mon);
                     self.slot_party_index[action.slot] = idx;
                     self.messages.push(format!("Come back, {old}!"));
@@ -754,8 +754,8 @@ impl DoubleBattle {
                 let name = self
                     .battler(action.side, action.slot)
                     .mon
-                    .species
-                    .clone();
+                    .display_name()
+                    .to_string();
                 if bp == 1 {
                     let b2 = self.battler_mut(action.side, action.slot);
                     b2.bide_phase = 2;
@@ -776,7 +776,7 @@ impl DoubleBattle {
             if let Some(infatuated) = (|| {
                 let b = self.battler(action.side, action.slot);
                 if b.infatuated {
-                    Some(b.mon.species.clone())
+                    Some(b.mon.display_name().to_string())
                 } else {
                     None
                 }
@@ -793,7 +793,7 @@ impl DoubleBattle {
                 .battler(action.side, action.slot)
                 .recharging;
             if recharging {
-                let name = self.battler(action.side, action.slot).mon.species.clone();
+                let name = self.battler(action.side, action.slot).mon.display_name().to_string();
                 self.messages.push(format!("{name} must recharge!"));
                 let b = self.battler_mut(action.side, action.slot);
                 b.recharging = false;
@@ -801,7 +801,7 @@ impl DoubleBattle {
             }
             let flinched = self.battler(action.side, action.slot).flinched;
             if flinched {
-                let name = self.battler(action.side, action.slot).mon.species.clone();
+                let name = self.battler(action.side, action.slot).mon.display_name().to_string();
                 self.messages.push(format!("{name} flinched!"));
                 let b = self.battler_mut(action.side, action.slot);
                 b.flinched = false;
@@ -844,7 +844,7 @@ impl DoubleBattle {
             > 0;
         let confused_hit = confused && self.rng.next(100) < 50;
         let b = self.battler_mut(action.side, action.slot);
-        let name = b.mon.species.clone();
+        let name = b.mon.display_name().to_string();
         if confused {
             b.confusion -= 1;
             if confused_hit {
@@ -905,7 +905,7 @@ impl DoubleBattle {
         action: &Action,
         rebound: bool,
     ) {
-        let actor_name = self.battler(action.side, action.slot).mon.species.clone();
+        let actor_name = self.battler(action.side, action.slot).mon.display_name().to_string();
         if !rebound {
             // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
             // DISABLE-locked move, status moves under TAUNT, and repeats under
@@ -967,7 +967,7 @@ impl DoubleBattle {
                 let foe = self.battler(action.side.other(), s);
                 let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
                 (foe.snatch && snatchable).then(|| {
-                    let name = foe.mon.species.clone();
+                    let name = foe.mon.display_name().to_string();
                     (s, name)
                 })
             }) {
@@ -1125,7 +1125,7 @@ impl DoubleBattle {
         // (battle_script_commands.c:1219).
         if action.move_name == "HELPING_HAND" {
             let ally = action.slot ^ 1;
-            let ally_name = self.battler(action.side, ally).mon.species.clone();
+            let ally_name = self.battler(action.side, ally).mon.display_name().to_string();
             if self.battler(action.side, ally).alive() {
                 self.battler_mut(action.side, ally).helping_hand = true;
                 self.messages
@@ -1283,7 +1283,7 @@ impl DoubleBattle {
             let turns = (2 + self.rng.next(4)) as u8;
             let d = self.battler_mut(foe_side, target);
             d.confusion = turns;
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             self.messages
                 .push(format!("{dname} became confused!"));
             return;
@@ -1325,7 +1325,7 @@ impl DoubleBattle {
             a.transformed = true;
             a.disabled = None;
             self.messages
-                .push(format!("{actor_name} transformed into {}!", t_mon.species));
+                .push(format!("{actor_name} transformed into {}!", t_mon.display_name()));
             return;
         }
         // ATTRACT: opposite-gender foes fall in love (50% turn skip).
@@ -1342,7 +1342,7 @@ impl DoubleBattle {
             if a_gender != t_gender && t_gender.is_some() {
                 let d = self.battler_mut(foe_side, target);
                 d.infatuated = true;
-                let dname = d.mon.species.clone();
+                let dname = d.mon.display_name().to_string();
                 self.messages
                     .push(format!("{dname} fell in love!"));
             } else {
@@ -1371,7 +1371,7 @@ impl DoubleBattle {
                 return;
             };
             let d = self.battler_mut(action.side.other(), target);
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             d.mon.hp = d.mon.hp.saturating_sub(reflects as u16);
             let ko = d.mon.hp == 0;
             self.messages
@@ -1419,13 +1419,13 @@ impl DoubleBattle {
                         Some("TYPE_STEEL") | Some("TYPE_POISON")
                     )
                 });
-            let def_name = def.mon.species.clone();
+            let def_name = def.mon.display_name().to_string();
             if type_immune || (powder && is_grass) || poison_block {
                 self.messages
                     .push(format!("It doesn't affect {def_name}..."));
                 return;
             }
-            let foe_name = self.battler(foe_side, target).mon.species.clone();
+            let foe_name = self.battler(foe_side, target).mon.display_name().to_string();
             let b = self.battler_mut(foe_side, target);
             if !matches!(b.status, StatusCondition::None) {
                 self.messages
@@ -1443,7 +1443,7 @@ impl DoubleBattle {
             let b = self.battler_mut(action.side, action.slot);
             if !b.snatch {
                 b.snatch = true;
-                let name = b.mon.species.clone();
+                let name = b.mon.display_name().to_string();
                 self.messages
                     .push(format!("{name} shrouded itself in SNATCH!"));
             } else {
@@ -1456,7 +1456,7 @@ impl DoubleBattle {
             let b = self.battler_mut(action.side, action.slot);
             if !b.magic_coat {
                 b.magic_coat = true;
-                let name = b.mon.species.clone();
+                let name = b.mon.display_name().to_string();
                 self.messages
                     .push(format!("{name} shrouded itself in MAGIC_COAT!"));
             } else {
@@ -1471,7 +1471,7 @@ impl DoubleBattle {
                 return;
             };
             let d = self.battler_mut(action.side.other(), target);
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             match &d.last_move {
                 Some(mv) => {
                     d.encored = Some((mv.clone(), 3));
@@ -1489,7 +1489,7 @@ impl DoubleBattle {
                 return;
             };
             let d = self.battler_mut(action.side.other(), target);
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             d.taunted = 2;
             self.messages
                 .push(format!("{dname} was taunted!"));
@@ -1502,7 +1502,7 @@ impl DoubleBattle {
                 return;
             };
             let d = self.battler_mut(action.side.other(), target);
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             d.tormented = true;
             self.messages
                 .push(format!("{dname} was subjected to torment!"));
@@ -1515,7 +1515,7 @@ impl DoubleBattle {
                 return;
             };
             let d = self.battler_mut(action.side.other(), target);
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             let last = d.last_move.clone();
             match last {
                 Some(mv) => {
@@ -1541,7 +1541,7 @@ impl DoubleBattle {
             let turns = (2 + self.rng.next(4)) as u8;
             let d = self.battler_mut(action.side.other(), target);
             d.confusion = turns;
-            let dname = d.mon.species.clone();
+            let dname = d.mon.display_name().to_string();
             self.messages
                 .push(format!("{dname} became confused!"));
             return;
@@ -1563,7 +1563,7 @@ impl DoubleBattle {
                 let turns = (2 + self.rng.next(4)) as u8;
                 let d = self.battler_mut(foe_side, target);
                 d.bound = turns;
-                let dname = d.mon.species.clone();
+                let dname = d.mon.display_name().to_string();
                 self.messages
                     .push(format!("{dname} was bound by {}!", action.move_name));
             }
@@ -1643,7 +1643,7 @@ impl DoubleBattle {
             };
             (label, stage)
         };
-        let name = self.battler(side, slot).mon.species.clone();
+        let name = self.battler(side, slot).mon.display_name().to_string();
         let b = self.battler_mut(side, slot);
         let stage_mut = match kind {
             StatKind::Attack => &mut b.stages.attack,
@@ -1756,7 +1756,7 @@ impl DoubleBattle {
             let floating = d.mon.ability.as_deref() == Some("LEVITATE")
                 && Some(mv.type_id) == ground;
             if floating {
-                let dname = d.mon.species.clone();
+                let dname = d.mon.display_name().to_string();
                 self.messages
                     .push(format!("It doesn't affect {dname}..."));
                 return false;
@@ -1799,7 +1799,7 @@ impl DoubleBattle {
                     base
                 }
             };
-            (dmg0, eff, acc, a.helping_hand, a.mon.species.clone(), d.mon.species.clone())
+            (dmg0, eff, acc, a.helping_hand, a.mon.display_name().to_string(), d.mon.display_name().to_string())
         };
         if eff == 0 {
             self.messages.push(format!("It doesn't affect {def_name}..."));
@@ -1887,7 +1887,7 @@ impl DoubleBattle {
                     let d = self.battler_mut(foe_side, target_slot);
                     if matches!(d.status, StatusCondition::None) && d.alive() {
                         d.status = status.clone();
-                        let dname = d.mon.species.clone();
+                        let dname = d.mon.display_name().to_string();
                         self.messages
                             .push(format!("{dname} {}", status_verb(&status)));
                     }
@@ -1909,7 +1909,7 @@ impl DoubleBattle {
                         let d = self.battler_mut(foe_side, target_slot);
                         if matches!(d.status, StatusCondition::None) && d.alive() {
                             d.status = status.clone();
-                            let dname = d.mon.species.clone();
+                            let dname = d.mon.display_name().to_string();
                             self.messages
                                 .push(format!("{dname} {}", status_verb(&status)));
                         }
@@ -1999,7 +1999,7 @@ impl DoubleBattle {
                 .map(|i| self.enemy_bench.remove(i));
             match bench {
                 Some(m) => {
-                    let name = m.species.clone();
+                    let name = m.display_name().to_string();
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
@@ -2020,7 +2020,7 @@ impl DoubleBattle {
                 .find(|&i| self.player_party[i].hp > 0);
             if let Some(i) = bench {
                 let mon = self.player_party[i].clone();
-                let name = mon.species.clone();
+                let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
@@ -2074,7 +2074,7 @@ impl DoubleBattle {
                         continue;
                     }
                     let chip = (b.mon.max_hp / 16).max(1);
-                    let name = b.mon.species.clone();
+                    let name = b.mon.display_name().to_string();
                     let b = self.battler_mut(side, slot);
                     b.mon.hp = b.mon.hp.saturating_sub(chip);
                     self.messages.push(format!(
@@ -2113,7 +2113,7 @@ impl DoubleBattle {
                 let heal = (b.mon.max_hp / 16).max(1);
                 b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
                 self.messages
-                    .push(format!("{} restored a little HP with its LEFTOVERS!", b.mon.species));
+                    .push(format!("{} restored a little HP with its LEFTOVERS!", b.mon.display_name()));
             }
             let crisis = b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32;
             let heal = match b.mon.held_item.as_deref() {
@@ -2125,7 +2125,7 @@ impl DoubleBattle {
                 b.last_consumed = b.mon.held_item.take();
                 b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
                 self.messages
-                    .push(format!("{} regained health with its berry!", b.mon.species));
+                    .push(format!("{} regained health with its berry!", b.mon.display_name()));
             }
         }
     }
@@ -2137,7 +2137,7 @@ impl DoubleBattle {
         if holder.mon.ability.as_deref() != Some("INTIMIDATE") {
             return;
         }
-        let name = holder.mon.species.clone();
+        let name = holder.mon.display_name().to_string();
         let foe_side = side.other();
         for s in 0..2 {
             let d = self.battler_mut(foe_side, s);
@@ -2630,7 +2630,7 @@ impl DoubleBattle {
                             self.bench_msg = None;
                         } else if let Some(&idx) = self.bench_order().get(self.cursor) {
                             let mon = &self.player_party[idx];
-                            let name = mon.species.clone();
+                            let name = mon.display_name().to_string();
                             if mon.hp == 0 {
                                 self.bench_msg =
                                     Some(format!("{name} has no energy\nleft to battle!"));
@@ -2786,7 +2786,7 @@ impl DoubleBattle {
             DPhase::Intro => self.messages.get(self.intro_page).cloned(),
             DPhase::Choose { .. } if !self.entry_done() => self.intro_last.clone(),
             DPhase::Choose { slot } if self.entry_done() => {
-                Some(format!("What will\n{} do?", self.player[slot].mon.species))
+                Some(format!("What will\n{} do?", self.player[slot].mon.display_name()))
             }
             DPhase::Resolve => self.messages.first().cloned(),
             _ => self.messages.last().cloned(),
@@ -3024,10 +3024,10 @@ impl DoubleBattle {
             // +8/+16, the "HP" label at +24/+16 and the 48-px bar at +40/+16.
             let label = if is_foe {
                 firered_data::unown::display_suffix(&mon.species, mon.personality)
-                    .map(|suffix| format!("{}{suffix}", mon.species))
-                    .unwrap_or_else(|| mon.species.clone())
+                    .map(|suffix| format!("{}{suffix}", mon.display_name()))
+                    .unwrap_or_else(|| mon.display_name().to_string())
             } else {
-                mon.species.clone()
+                mon.display_name().to_string()
             };
             crate::battle::draw_text_small(fb, ox + 8, oy + 3, &label, ink, shadow);
             let lv = mon.level.to_string();

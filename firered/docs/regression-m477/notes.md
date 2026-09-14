@@ -101,7 +101,9 @@ debug server 驱动：`give_pokemon {species:TOGEPI, level:5, egg:true, egg_cycl
 | `ours-hatch-5-reveal` | egg_cb 5, fade 16, mon=true | 全白（怪在白闪后面，正是原作观感） |
 | `ours-hatch-6-message` | phase 5, fade 0 | 孵出的 TOGEPI 站在影子上 + 「TOGEPI hatched from the EGG!」 |
 
-消息行是白字黑底（fg=5 / bg=0），落在 (16,144)，与 decomp 的 `{0,5,6}` 一致；框体是战斗文字框。
+消息行是白字黑底（fg=5 / bg=0），与 decomp 的 `{0,5,6}` 一致；框体是战斗文字框。
+（位置订正：`EggHatchPrintMessage` 的 x/y 是**像素**偏移，不是 tile——(0,3) 是 (16,123) 而非
+(16,144)，M478 修掉并把这里的截图重抓了一次。）
 
 ## 电池
 

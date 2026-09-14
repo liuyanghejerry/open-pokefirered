@@ -328,7 +328,7 @@ pub fn apply_item_to_pokemon(
         return used(
             format!(
                 "{}'s HP was restored\nby {} point(s).",
-                mon.species, restored
+                mon.display_name(), restored
             ),
             true,
         );
@@ -344,12 +344,12 @@ pub fn apply_item_to_pokemon(
         }
         mon.status = None;
         let message = match cure {
-            CureSpec::Single("POISON") => format!("{} was cured of its\npoisoning.", mon.species),
-            CureSpec::Single("PARALYSIS") => format!("{} was cured of\nparalysis.", mon.species),
-            CureSpec::Single("SLEEP") => format!("{} woke up.", mon.species),
-            CureSpec::Single("BURN") => format!("{}'s burn was healed.", mon.species),
-            CureSpec::Single("FREEZE") => format!("{} was thawed out.", mon.species),
-            _ => format!("{} became healthy.", mon.species),
+            CureSpec::Single("POISON") => format!("{} was cured of its\npoisoning.", mon.display_name()),
+            CureSpec::Single("PARALYSIS") => format!("{} was cured of\nparalysis.", mon.display_name()),
+            CureSpec::Single("SLEEP") => format!("{} woke up.", mon.display_name()),
+            CureSpec::Single("BURN") => format!("{}'s burn was healed.", mon.display_name()),
+            CureSpec::Single("FREEZE") => format!("{} was thawed out.", mon.display_name()),
+            _ => format!("{} became healthy.", mon.display_name()),
         };
         return used(message, true);
     }
@@ -361,7 +361,7 @@ pub fn apply_item_to_pokemon(
         mon.hp = if full { mon.max_hp } else { (mon.max_hp / 2).max(1) };
         mon.status = None;
         // sText_PkmnIsRevitalized (battle_message.c).
-        return used(format!("{} is revitalized!", mon.species), true);
+        return used(format!("{} is revitalized!", mon.display_name()), true);
     }
     // SACRED_ASH (ITEM0_SACRED_ASH): revives EVERY fainted party member to
     // full HP (FieldUseFunc_SacredAsh). Handled by the caller over the
@@ -379,7 +379,7 @@ pub fn apply_item_to_pokemon(
         // gText_PkmnBaseVar2StatIncreased (src/strings.c:298).
         let label = ["HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF"][idx];
         return used(
-            format!("{}'s base {}\nstat was raised.", mon.species, label),
+            format!("{}'s base {}\nstat was raised.", mon.display_name(), label),
             true,
         );
     }
@@ -439,11 +439,11 @@ pub fn apply_item_to_pokemon(
         // only the EVOLUTION is deferred to the cutscene (ItemUseRareCandy
         // → TryEvolvingMon with wForceEvolution = 0, B-cancellable).
         growth.apply_level_up(mon, dex, new_level);
-        let pre_text = Some(format!("{} grew to\nLV. {}!", mon.species, new_level));
+        let pre_text = Some(format!("{} grew to\nLV. {}!", mon.display_name(), new_level));
         return match growth.evolve_at_level(&mon.species, new_level) {
             Some(to) => ItemApplyOutcome::EvolutionPending {
                 pre_text,
-                from: mon.species.clone(),
+                from: mon.display_name().to_string(),
                 to,
                 force: false,
                 consume: true,
@@ -466,7 +466,7 @@ pub fn apply_item_to_pokemon(
         };
         return ItemApplyOutcome::EvolutionPending {
             pre_text: None,
-            from: mon.species.clone(),
+            from: mon.display_name().to_string(),
             to,
             force: true,
             consume: true,
@@ -487,14 +487,14 @@ pub fn apply_item_to_pokemon(
             return ItemApplyOutcome::NoEffect {
                 message: format!(
                     "{} and {}\nare not compatible.\n{} can't be\nlearned.",
-                    mon.species, mv, mv
+                    mon.display_name(), mv, mv
                 ),
             };
         }
         if mon.moves.iter().any(|(n, _)| n == &mv) {
             // gText_PkmnAlreadyKnows (src/strings.c:286).
             return ItemApplyOutcome::NoEffect {
-                message: format!("{} already knows\n{}.", mon.species, mv),
+                message: format!("{} already knows\n{}.", mon.display_name(), mv),
             };
         }
         if mon.moves.len() >= 4 {
@@ -506,7 +506,7 @@ pub fn apply_item_to_pokemon(
         let pp = dex.move_(&mv).map(|m| m.pp).unwrap_or(10);
         mon.moves.push((mv.clone(), pp));
         // TMs are consumed, HMs are not (party_menu.c:4307-4309).
-        return used(format!("{} learned\n{}!", mon.species, mv), !item_name.starts_with("HM"));
+        return used(format!("{} learned\n{}!", mon.display_name(), mv), !item_name.starts_with("HM"));
     }
     no_effect()
 }
@@ -605,7 +605,7 @@ pub fn finish_move_choice(
     used(
         format!(
             "1, 2 and... poof!\n{} forgot {}...\nand learned {}!",
-            mon.species, old_name, mv
+            mon.display_name(), old_name, mv
         ),
         // TMs are consumed, HMs are not (party_menu.c:4307-4309).
         !item_name.starts_with("HM"),

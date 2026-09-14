@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M477：孵化演出——蛋裂/碎片/白闪/孵出消息）**：
-412 个里程碑小节、477 轮迭代；本机测试 741 全绿（app 573 + data 168），
+**当前状态（M478：昵称流程——孵出取名 + 全界面印昵称）**：
+413 个里程碑小节、478 轮迭代；本机测试 744 全绿（app 575 + data 169），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8703,3 +8703,32 @@ M476 能造蛋之后，这轮把原作 `src/daycare.c` 的孵化演出做出来�
       item 差分 ROM 侧逐帧参考。
 - [] 下一刀：昵称流程（`Mon::nickname` + 摘要页/队伍/战斗的名字显示 + 孵化后的 YES/NO →
       命名画面），或者 `sEggOriginTexts` 其余来源；也可以回头收摘要页/战斗界面的零头。
+
+## 里程碑（第四百七十八轮：昵称流程）
+
+M477 的孵化演出做到 state 7 就收工（当时本端口没有昵称数据模型）。这轮把昵称补齐，孵化那条
+链也就完整了：原作 `CB2_EggHatch_1` 的 state 8/9/10 是昵称提示 → YES/NO → `DoNamingScreen`。
+
+1. **数据模型**：`Mon.nickname`（serde default，空 = 用种族名）+ `display_name()`
+   （`GetMonNickname` 的语义）；构造路径默认空，老存档读进来也是空。
+2. **全界面印名字**：摘要页 `PageText.name`、队伍页每格名字行、战斗/双打里**所有**印名字的消息
+   与血条框名字标签、背包用药文本（治愈/复活/升级/学招/忘招）、PC 存取/放生、招式遗忘确认——
+   共约 100 处改走 `display_name()`（查资源/查表/相等比较的 `species` 一律不动）。
+3. **孵化场景 state 8/9/10**：提示以 4 帧/字符逐字打印（与战斗消息框同一条速度约定），
+   然后标准 YES/NO 窗（(168,72)，抽成共用的 `draw_yes_no_window`，野外对话也改走它）；
+   YES → `NameEntry::new_nickname`（标题 "X's nickname?"、上限 10、预填当前名字）→ END 写回；
+   NO/B → 直接淡出。窗格按原作的 `CopyGlyphToWindow` 规则裁在窗口 26 tile 的右边界。
+4. **订正 M477 的位置**：`EggHatchPrintMessage(…, 0, 3, …)` 的 x/y 是**像素**偏移不是 tile，
+   消息应在 (16,123) 而非 (16,144)；m477 的截图已重抓。
+
+- [x] **744 测试全绿**（app 575 + data 169，新增 `the_hatch_offers_to_name_the_newborn`、
+      `battle_messages_print_the_nickname`、`display_name_prefers_the_nickname`）；
+      **十六场景全部 pass**（昵称为空 ⇒ 画面逐像素不变）、校准 3/3；内容回归 11/11、
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m478/`（notes + report + 六张截图：提示逐字/提示打完/YES-NO/
+      命名画面/键盘输入/队伍页印昵称）。
+- [ ] 未做：改名流程本身（Name Rater 等入口）；命名画面仍是引擎自己的键盘（非 ROM 那张带立绘的
+      完整画面）；训练家宝可梦的昵称（数据通了但 NPC 队伍不设）；血条标签的 UNOWN 后缀口径；
+      提示行的半字形裁切；这一整场没有 ROM 侧 oracle 帧。
+- [] 下一刀：Name Rater（`EventScript_NameRater` 那条链）或其他印名字的场景；也可以回头收
+      摘要页/战斗界面的零头（翻页第 9 帧 26px、EXP 条右半晚一帧、MOVES_INFO 翻页分支）。
