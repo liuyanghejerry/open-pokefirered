@@ -370,6 +370,17 @@ decomp 行号与可证伪测试（撤销实现 8/8 FAILED），明细见
 （`items.json` 里 `HM05.teach = FLASH`，但全库无发放点 → 岩山隧道等需闪光的洞穴
 此前永远黑着；现由 Route 2 东楼的 Oak 助手按图鉴 10 种发放）。
 
+**M524 复测（机关演出）**：M523 接上的三族机制补齐演出帧——**落穴**按
+`data/scripts/hole.inc:23-32` 走"20 帧站立 → 精灵隐藏 + `SE_FALL` → 60 帧 → 换图 →
+16 帧淡入"（新增 `WarpKind::Fall`、`sfx::SE_FALL`）；**扶梯**按
+`src/field_effect.c:1323-1400`/`:1495-1525` 走出向 9 帧摆动（`Cos(0x84,n)/Sin(0x94,n)`，
+幅度每两帧 +1 到 4）+ 淡出换层 + 入向 32 帧落位（幅度 16→0），并播 `SE_ESCALATOR`；
+**旋转箭头**按 `InitSpin(..., MOVE_SPEED_FAST_1)`（`src/event_object_movement.c:
+7746-7794`）把强制步提到奔跑速度（8 帧/格 vs 步行 16）。三处时序都做成纯相位函数
+（`fall_phase` / `escalator_offset` / `escalator_arrival_offset`）便于单测。
+仍未做：落体的镜头跟随与起身、`GetSpinDirectionAnimNum` 的原地打转动画、
+扶梯期间的 NPC 全局冻结。详见 `docs/regression-m524/notes.md`。
+
 **M523 复测（世界机关）**：把 425 张图的 metatile 行为全扫一遍，按"原作真有这些格吗"
 重新排序，做掉三族此前完全没接的机制：**旋转箭头**（0x54-0x58，235+49 格：常磐道馆、
 火箭基地 B2F/B3F、五岛仓库；`ForcedMovement_Spin*` 的链式强制移动 +

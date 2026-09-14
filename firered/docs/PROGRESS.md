@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M523：道馆/世界机关 —— 旋转箭头 / 下坡牵引 / 扶梯楼梯）**：
-458 个里程碑小节、523 轮迭代；本机测试 936 全绿（app 728 + data 208；开
-`--features audio` 时 app 733），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M524：机关演出动画 —— 落体 / 扶梯滑行 / 箭头加速）**：
+459 个里程碑小节、524 轮迭代；本机测试 939 全绿（app 731 + data 208；开
+`--features audio` 时 app 736），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
+
+最近一轮（M524）给 M523 接上的机关补**演出**：**落穴**照
+`data/scripts/hole.inc:23-32` 走"20 帧站立 → 精灵隐藏 + `SE_FALL`（37）→ 60 帧 →
+换图 → 16 帧淡入"（新增 `WarpKind::Fall`／`advance_warp_fall`／`sfx::SE_FALL`）；
+**扶梯**照 `src/field_effect.c:1323-1400`／`:1495-1525` 走出向 9 帧摆动
+（`Cos(0x84,n)/Sin(0x94,n)`，幅度每两帧 +1 到 4）、淡出换层、入向 32 帧落位
+（幅度 16 每两帧 −1 回 0），并播 `SE_ESCALATOR`（73），走 `DoEscalatorWarp` 而非
+`DoWarp`（不发 `SE_EXIT`）；**旋转箭头**照
+`InitSpin(..., MOVE_SPEED_FAST_1)`（`src/event_object_movement.c:7746-7794`）把强制步
+提到奔跑速度（8 帧/格 vs 步行 16），新增 `game.spin_push`。三处时序都抽成纯相位函数
+（`fall_phase` / `escalator_offset` / `escalator_arrival_offset`）便于单测。
+3 条新测试逐条可证伪。详见 `docs/regression-m524/notes.md`。
 
 最近一轮（M523）做**世界机关**，照例先测量：把 425 张图的 metatile 行为全扫一遍，
 按"原作真有这些格吗、有几格"重排优先级，做掉三族此前完全没接的机制——
@@ -10747,3 +10759,53 @@ ends_with`）覆盖。
 - [] 下一刀：按性价比可选——**表现层**（落体/扶梯/旋转动画，或 BGM 渲染与音频后端）、
       **继续剧情**（老虎机/粉丝俱乐部/售货机三块小逻辑）、**双打收尾**
       （48 个空转状态招）、或 **AI 的 CV 余项**。
+
+## 里程碑（第五百二十四轮：机关演出动画）
+
+**目标**：M523 把三族 metatile 机制接上后演出还是"瞬移"——落穴直接换图、扶梯直接淡出、
+箭头按常速平移。本轮照 decomp 的字段表补**帧数与精灵偏移**，并把时序做成可单测的
+相位函数（本仓库 `summary::flip_phase` / `berry_pouch::wobble_angle` 同款写法）。
+
+**1. 落穴的落体演出**（`data/scripts/hole.inc:23-32`）：
+
+```
+delay 20 → applymovement SetInvisible → playse SE_FALL(37) → delay 60
+         → special DoFallWarp（换图）→ FieldCB_FallWarpExit（淡入）
+```
+
+落地：`WarpKind::Fall` + `advance_warp_fall`（20 帧站立 → 隐藏 + `SE_FALL` →
+60 帧 → `enter_map` → 16 帧淡入），踩到 `MB_FALL_WARP` 时走它且不发 `SE_EXIT`
+（原作的入口 `TryStartWarpEventScript` → `MetatileBehavior_IsFallWarp`，
+`src/field_control_avatar.c:889-894`）；`WarpAnim::player_hidden` 覆盖 Fall 的
+`stage >= 1`；新增 `sfx::SE_FALL`。相位函数 `fall_phase(frame)`（边界 = 第 20 帧）。
+
+**2. 扶梯的滑行演出**（`src/field_effect.c:1323-1400`、`:1495-1525`）：
+
+| 帧 | 原作 | 本端口 |
+|---|---|---|
+| 起手 | `EscalatorWarpEffect_1/2`：冻结对象、`StartEscalator(up)`、播 `SE_ESCALATOR`(73) | stage 0 第 1 帧播 `sfx::SE_ESCALATOR` |
+| 出向 0-8 | `AnimatePlayerGoingDown/Up`：`x2 = Cos(角,n)`、`y2 = Sin(角,n)`，n 每两帧 +1、n>3 结束 | 按 `escalator_offset(frame, up)` 的差值 `actor.nudge` |
+| 出向结束 | `BeginFadeOutToNewMap()` | stage 1：16 帧淡出后换图 |
+| 入向 0-31 | `EscalatorWarpInEffect_2/3`：幅度 16 每两帧 −1 到 0 | stage 2：`escalator_arrival_offset(frame)` 差值 + 32 帧淡入，末帧精确归位 |
+
+角度：下行 `Cos(0x84,·)/Sin(0x94,·)`、上行 `Cos(0x7c,·)/Sin(0x76,·)`；
+`Sin/Cos` 用 `battle::SINE_TABLE` 的 `sin_scaled`（Q8.8，`src/trig.c:1-9`）。
+`WarpAnim` 新增 `offset` 字段记录已施加的精灵偏移。
+
+**3. 旋转箭头的 `PlayerGoSpin`**（`src/field_player_avatar.c:927-930` →
+`MovementAction_Spin*_Step0` → `InitSpin(..., MOVE_SPEED_FAST_1)`，
+`src/event_object_movement.c:7746-7794`）：箭头格上的强制步提到**奔跑速度**
+（8 帧/格，步行 16），新增 `game.spin_push` 并入 `actor.set_running` 的条件。
+
+- [x] **939 测试全绿**（app 731 + data 208；开 `--features audio` 时 app 736）；
+      内容回归 13/13；playthrough m01–m05；visual oracle 十八场景全 pass、校准 3/3。
+      证据 `docs/regression-m524/notes.md`（帧表 + 行号 + 相位函数 + 测试映射）。
+- [ ] 未做：**落体的镜头跟随与起身**（`FieldCB_FallWarpExit` 的"从黑里站起来"，
+      本端口只有淡入 + 精灵隐藏）；**原地打转动画**（`GetSpinDirectionAnimNum` 的
+      spin 帧序列，本端口只有行走帧，箭头上的转向表现为平移）；**扶梯期间的
+      `FreezeObjectEvents`/镜头锁**（NPC 仍会走动）；**下坡的 `MOVE_SPEED_FASTER`
+      冲刺档**（`src/bike.c`，骑行目前只有单一速度）；剧情线余项照旧
+      （TradeCenter 2 条、老虎机、粉丝俱乐部、约 30 条第二条台词）。
+- [] 下一刀：按性价比可选——**表现层收尾**（落体/旋转动画、下坡冲刺档，或
+      **BGM 渲染与音频后端**）、**继续剧情**（老虎机/粉丝俱乐部/售货机三块小逻辑）、
+      **双打收尾**（48 个空转状态招）、或 **AI 的 CV 余项**。
