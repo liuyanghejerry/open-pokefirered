@@ -260,6 +260,21 @@ pub const SE_BALL_BOUNCE_4: u16 = 52;
 pub const SE_BALL_TRADE: u16 = 53;
 pub const SE_BALL_THROW: u16 = 54;
 pub const SE_EXP: u16 = 27;
+/// `SE_PIN` (include/constants/songs.h:25): the slot machine's coin drop
+/// (`MainTask_WinHandlePayout`, src/slot_machine.c:1210).
+pub const SE_PIN: u16 = 21;
+/// `SE_CONTEST_PLACE` (include/constants/songs.h:28): the reel-stop press
+/// (src/slot_machine.c:1020).
+pub const SE_CONTEST_PLACE: u16 = 24;
+/// `SE_RS_SHOP` (include/constants/songs.h:92): the wager's own click
+/// (src/slot_machine.c:962, :980).
+pub const SE_RS_SHOP: u16 = 88;
+/// `MUS_SLOTS_JACKPOT` (include/constants/songs.h:275): the rocket/7 fanfare
+/// (src/slot_machine.c:1178).
+pub const MUS_SLOTS_JACKPOT: u16 = 268;
+/// `MUS_SLOTS_WIN` (include/constants/songs.h:276): every other win's fanfare
+/// (src/slot_machine.c:1180).
+pub const MUS_SLOTS_WIN: u16 = 269;
 pub const MUS_OBTAIN_ITEM: u16 = 258;
 pub const MUS_TOO_BAD: u16 = 271;
 pub const MUS_HEAL: u16 = 256;
@@ -475,6 +490,11 @@ mod tests {
             (SE_BALL_TRADE, "SE_BALL_TRADE"),
             (SE_BALL_THROW, "SE_BALL_THROW"),
             (SE_EXP, "SE_EXP"),
+            (SE_PIN, "SE_PIN"),
+            (SE_CONTEST_PLACE, "SE_CONTEST_PLACE"),
+            (SE_RS_SHOP, "SE_RS_SHOP"),
+            (MUS_SLOTS_JACKPOT, "MUS_SLOTS_JACKPOT"),
+            (MUS_SLOTS_WIN, "MUS_SLOTS_WIN"),
             (MUS_OBTAIN_ITEM, "MUS_OBTAIN_ITEM"),
             (MUS_TOO_BAD, "MUS_TOO_BAD"),
             (MUS_HEAL, "MUS_HEAL"),
