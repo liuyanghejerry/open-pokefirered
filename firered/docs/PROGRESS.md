@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M440：换人屏接进单打）**：
-370 个里程碑小节、440 轮迭代；本机测试 708 全绿（app 550 + data 158），
+**当前状态（M441：换人屏标记与 CANCEL 高亮）**：
+371 个里程碑小节、441 轮迭代；本机测试 709 全绿（app 551 + data 158），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7791,3 +7791,25 @@ bank 6、**光标槽 bank 7**（槽 4/5/6 走 bank 7、槽 1/7/8 走 bank 6）�
 - [x] 证据 `docs/regression-m440/`（`screens/` 含单列/双列/拒绝话术三张）。
 - [ ] 未做：性别/状态/持有物/球标记、选中槽调色板动画、CANCEL 高亮。
 - [] 下一刀：补性别/状态/持有物/球标记与选中槽动画；之后回双打分页开场或双打 oracle。
+
+## 里程碑（第四百四十一轮：换人屏·标记与 CANCEL 高亮）
+
+补齐屏上的标记：抽 `pokeball.bin`（2 帧 32x32：closed/open）、`hold_icons.bin`
+（2 帧 8x8：道具/邮件）、`status_icons.bin`（8 帧 32x8：毒/麻/眠/冻/烧/病毒/濒死/空，
+`graphics/interface/status_icons.png`），数据层加三个帧表访问器与 `gender_colours()`
+（`sGenderPalOffsets {11,12}` ← 男 {59,60} / 女 {75,76}）。渲染：球标记在
+`spriteCoords[6],[7]`（**精灵坐标是中心**），光标槽用开帧（`PartyMenuStartSpriteAnim`）、
+其余闭帧；持有物标记 `[2],[3]`（邮件第 1 帧）；状态图标 `[4],[5]`（帧 = status−1，
+`UpdatePartyMonAilmentUgf`）；性别符号印在信息矩形第 3 格；**CANCEL 高亮** = 光标在
+按钮上时其 tilemap 调色板位 bank 1 → bank 2（`SetBgTilemapPalette`）。
+
+- [x] 709 测试全绿（app 551 + data 158，另 4 ignored；新增
+      `the_boxes_carry_their_marks`）；九场景 0/0/0/0/0/4/0/0/0 无回归；
+      内容回归 11/11；playthrough m01–m05。
+- [x] **ROM 真机帧核对**：`tools/mgba` 无头驱动从 `battle_oaks_lab_rival` savestate
+      走完教程战、在行动菜单下移两格按 A，取到原作的**战斗列表屏**
+      （`docs/regression-m441/screens/rom_battle_party.png`）——球标记/图标/名字/
+      Lv+♂/血条与数字/右侧空行与我们逐项吻合，并顺带消掉 M438 记的"球尺寸位置存疑"。
+- [ ] 未做：选中槽的图标弹跳与调色板动画；病毒/濒死帧；正式 oracle 场景仍缺
+      （这帧来自教程战，底部被 Oak 对白占着）。
+- [] 下一刀：列表屏的正式 oracle 场景（需要对齐队伍的 savestate），或双打分页开场。

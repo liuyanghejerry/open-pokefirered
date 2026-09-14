@@ -156,6 +156,51 @@ fn blit_slot(
     }
 }
 
+/// Blit one frame of a sprite sheet (frames left to right, top to bottom)
+/// with `(cx, cy)` as the frame's own centre — the ROM's sprites carry
+/// centres (`sCenterToCornerVecTable`).
+fn blit_frame(
+    fb: &mut FrameBuffer,
+    sheet: &[u8],
+    frame_w: i32,
+    frame_h: i32,
+    frames_per_row: usize,
+    frame: usize,
+    cx: i32,
+    cy: i32,
+) {
+    let (fx, fy) = (frame % frames_per_row, frame / frames_per_row);
+    let row_w = frames_per_row as i32 * frame_w;
+    for y in 0..frame_h {
+        for x in 0..frame_w {
+            let i = ((fy as i32 * frame_h + y) * row_w + fx as i32 * frame_w + x) as usize * 4;
+            if i + 3 >= sheet.len() || sheet[i + 3] == 0 {
+                continue;
+            }
+            put(
+                fb,
+                cx - frame_w / 2 + x,
+                cy - frame_h / 2 + y,
+                [sheet[i], sheet[i + 1], sheet[i + 2]],
+            );
+        }
+    }
+}
+
+/// The ailment icon frame `UpdatePartyMonAilmentGfx` picks (`status - 1`):
+/// poison, paralysis, sleep, freeze, burn (`sSpriteTemplate_StatusCondition`).
+fn status_frame(status: &firered_data::battle::StatusCondition) -> Option<usize> {
+    use firered_data::battle::StatusCondition as S;
+    match status {
+        S::Poison => Some(0),
+        S::Paralysis => Some(1),
+        S::Sleep(_) => Some(2),
+        S::Freeze => Some(3),
+        S::Burn => Some(4),
+        _ => None,
+    }
+}
+
 fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
     for y in 0..firered_data::ICON_H as i32 {
         for x in 0..firered_data::ICON_W as i32 {
@@ -192,6 +237,61 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         sprite_layer.push((&mon.species, mon.personality, coords[0], coords[1]));
         let (_, _, w, h) = layout.windows()[slot];
         let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
+        // The marks are sprites too: the ball (open on the cursor's slot),
+        // the held-item mark (frame 1 for mail) and the ailment icon.
+        let ball = if screen.slot_id == Some(slot) { 1 } else { 0 };
+        blit_frame(
+            fb,
+            pm::pokeball(),
+            pm::POKEBALL_W,
+            pm::POKEBALL_H,
+            1,
+            ball,
+            coords[6],
+            coords[7],
+        );
+        if mon.held_item.is_some() {
+            let mail = mon
+                .held_item
+                .as_deref()
+                .is_some_and(|i| i.contains("MAIL"));
+            blit_frame(
+                fb,
+                pm::hold_icons(),
+                pm::HOLD_ICON_W,
+                pm::HOLD_ICON_H,
+                1,
+                if mail { 1 } else { 0 },
+                coords[2],
+                coords[3],
+            );
+        }
+        if let Some(frame) = mon.status.as_ref().and_then(status_frame) {
+            blit_frame(
+                fb,
+                pm::status_icons(),
+                pm::STATUS_ICON_W,
+                pm::STATUS_ICON_H,
+                8,
+                frame,
+                coords[4],
+                coords[5],
+            );
+        }
+        // The gender symbol prints in its own two colours (`sGenderPalOffsets`
+        // filled from the male/female id sets).
+        if let Some(female) = mon.female {
+            let (g_ink, g_shadow) = pm::gender_colours(female);
+            text_small_clipped(
+                fb,
+                clip,
+                ox + rects[2].0,
+                oy + rects[2].1,
+                if female { "♀" } else { "♂" },
+                Rgba::new(g_ink[0], g_ink[1], g_ink[2], 255),
+                Rgba::new(g_shadow[0], g_shadow[1], g_shadow[2], 255),
+            );
+        }
         text_small_clipped(
             fb,
             clip,
@@ -262,7 +362,9 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
     // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
     // "CANCEL" window, then the bottom window's message.
-    blit_cancel_button(fb);
+    // The CANCEL button's BG1 palette is swapped while the cursor sits on it
+    // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
+    blit_cancel_button(fb, screen.slot_id.is_none());
     let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
     let (cx, cy) = (cw * TILE, ch * TILE);
     let cancel_w = cww * TILE;
@@ -289,16 +391,18 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
 }
 
 /// The CANCEL button's art: the 7x2 tilemap `DrawCancelConfirmButtons` sticks
-/// onto BG1 at (23, 18).
-fn blit_cancel_button(fb: &mut FrameBuffer) {
+/// onto BG1 at (23, 18). Its palette bits read bank 1, or bank 2 while the
+/// cursor is on the button (`SetBgTilemapPalette` swaps them).
+fn blit_cancel_button(fb: &mut FrameBuffer, highlighted: bool) {
     let map = pm::cancel_button_tiles();
     let tiles = pm::bg_tiles();
     let (ox, oy) = (23 * TILE, 18 * TILE);
+    let bank = if highlighted { 2 } else { 1 };
     for ty in 0..2i32 {
         for tx in 0..7i32 {
             let e = ((ty * 7 + tx) * 2) as usize;
             let entry = u16::from_le_bytes([map[e], map[e + 1]]);
-            let (idx, bank) = ((entry & 0x3FF) as usize, ((entry >> 12) & 0xF) as u8);
+            let idx = (entry & 0x3FF) as usize;
             for y in 0..TILE {
                 for x in 0..TILE {
                     let gx = if entry & 0x400 != 0 { TILE - 1 - x } else { x };
@@ -449,6 +553,103 @@ mod tests {
         assert_eq!(px(&fb, 96 + 88, 8 + 10), red, "the row's red bar");
     }
 
+    /// M441: each box also carries its marks — the ball (open on the cursor's
+    /// slot), the held-item icon, the ailment icon — plus the gender symbol,
+    /// and the CANCEL button's palette swaps while the cursor is on it.
+    #[test]
+    fn the_boxes_carry_their_marks() {
+        let dex = firered_data::Pokedex::load();
+        let mut a = Mon::new(&dex, "CHARMANDER", 12, &["SCRATCH"]);
+        a.status = Some(firered_data::battle::StatusCondition::Poison);
+        a.held_item = Some("ORAN_BERRY".into());
+        a.female = Some(false);
+        let mut b = Mon::new(&dex, "PIDGEY", 8, &["TACKLE"]);
+        b.female = Some(true);
+        let party = vec![a, b];
+        let refs: Vec<&Mon> = party.iter().collect();
+        let mut fb = frame();
+        let screen = PartyScreen {
+            party: &refs,
+            slot_id: Some(0),
+            on_field: &[],
+            message: "Choose a POKéMON.",
+        };
+        draw(&mut fb, pm::Layout::Single, &screen);
+        // The ball mark: slot 0's is the *open* frame (the cursor is on it,
+        // `PartyMenuStartSpriteAnim(spriteId, animNum)`), the row's the closed
+        // one — the two frames differ in their pixels.
+        let ball = pm::pokeball();
+        let open = &ball[32 * 32 * 4..];
+        let closed = &ball[..32 * 32 * 4];
+        let ball_px = |art: &[u8], cx: i32, cy: i32| {
+            let (ox, oy) = (cx - pm::POKEBALL_W / 2, cy - pm::POKEBALL_H / 2);
+            (0..pm::POKEBALL_H)
+                .flat_map(|y| (0..pm::POKEBALL_W).map(move |x| (x, y)))
+                .filter(|(x, y)| {
+                    let i = ((y * pm::POKEBALL_W + x) * 4) as usize;
+                    art[i + 3] != 0 && px(&fb, ox + x, oy + y) == [art[i], art[i + 1], art[i + 2]]
+                })
+                .count()
+        };
+        let coords0 = pm::SPRITE_COORDS[0];
+        let coords1 = pm::SPRITE_COORDS[1];
+        assert!(
+            ball_px(open, coords0[6], coords0[7]) > 100,
+            "the cursor's ball is open"
+        );
+        assert!(
+            ball_px(closed, coords1[6], coords1[7]) > 100,
+            "the bench ball is closed"
+        );
+        // The ailment icon (poison = frame 0) draws at the status coords.
+        let icons = pm::status_icons();
+        let poison = &icons[..(pm::STATUS_ICON_W * pm::STATUS_ICON_H * 4) as usize];
+        let (sx, sy) = (coords0[4], coords0[5]);
+        let (iox, ioy) = (sx - pm::STATUS_ICON_W / 2, sy - pm::STATUS_ICON_H / 2);
+        let status_px = (0..pm::STATUS_ICON_H)
+            .flat_map(|y| (0..pm::STATUS_ICON_W).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                let i = ((y * pm::STATUS_ICON_W + x) * 4) as usize;
+                poison[i + 3] != 0
+                    && px(&fb, iox + x, ioy + y) == [poison[i], poison[i + 1], poison[i + 2]]
+            })
+            .count();
+        assert!(status_px > 15, "the poison icon drew ({status_px} px)");
+        // The gender symbol prints in the gender rect with its own colour.
+        let (g_ink, _) = pm::gender_colours(false);
+        let (gx, gy) = (
+            8 + pm::INFO_LEFT[2].0,
+            24 + pm::INFO_LEFT[2].1,
+        );
+        let male_px = (gy..gy + 8)
+            .flat_map(|y| (gx..gx + 8).map(move |x| (x, y)))
+            .filter(|(x, y)| px(&fb, *x, *y) == g_ink)
+            .count();
+        assert!(male_px > 5, "the male symbol drew ({male_px} px)");
+        // The CANCEL button's tiles read bank 1 while the cursor is on a
+        // slot, and swap to bank 2 once it moves onto the button
+        // (`SetBgTilemapPalette`): nibble 1 is the one that changes colour.
+        let button_px = |fb: &FrameBuffer, bank: usize| {
+            (144..160)
+                .flat_map(|y| (184..240).map(move |x| (x, y)))
+                .filter(|(x, y)| px(fb, *x, *y) == pm::colour(bank * 16 + 1))
+                .count()
+        };
+        let idle = button_px(&fb, 1);
+        assert!(idle > 50, "the button's bank 1 ({idle} px)");
+        let mut fb2 = frame();
+        let screen2 = PartyScreen {
+            party: &refs,
+            slot_id: None,
+            on_field: &[],
+            message: "Choose a POKéMON.",
+        };
+        draw(&mut fb2, pm::Layout::Single, &screen2);
+        let hot = button_px(&fb2, 2);
+        assert!(hot > 50, "the button's highlight bank ({hot} px)");
+        assert_eq!(button_px(&fb2, 1), 0, "no bank-1 pixels while highlighted");
+    }
+
     /// M439: the double layout stacks the two actives' boxes on the left and
     /// keeps four rows on the right; the cursor's box takes the ROM's
     /// "current selection" banks (7 for slots 4/5/6, 6 for 1/7/8), an on-field
@@ -517,9 +718,22 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         let mut party = party();
         let dex = firered_data::Pokedex::load();
-        for name in ["RATTATA", "PIKACHU", "ODDISH", "EEVEE"] {
+        // The marks: a poison badge, a held berry, both genders.
+        party[0].status = Some(firered_data::battle::StatusCondition::Poison);
+        party[0].held_item = Some("ORAN_BERRY".into());
+        party[0].female = Some(false);
+        party[1].female = Some(true);
+        party[1].status = Some(firered_data::battle::StatusCondition::Paralysis);
+        for (i, name) in ["RATTATA", "PIKACHU", "ODDISH", "EEVEE"].iter().enumerate() {
             let mut m = Mon::new(&dex, name, 20, &["TACKLE"]);
             m.hp = m.max_hp;
+            if i == 1 {
+                m.status = Some(firered_data::battle::StatusCondition::Sleep(3));
+            }
+            if i == 3 {
+                m.held_item = Some("POTION".into());
+                m.hp = 0;
+            }
             party.push(m);
         }
         let refs: Vec<&Mon> = party.iter().collect();
@@ -549,5 +763,15 @@ mod tests {
         };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_double_msg.png")).unwrap();
+        // The cursor on the CANCEL button (its palette swaps).
+        let mut fb = frame();
+        let screen = PartyScreen {
+            party: &refs,
+            slot_id: None,
+            on_field: &[0, 1],
+            message: "Choose a POKéMON.",
+        };
+        draw(&mut fb, pm::Layout::Double, &screen);
+        fb.save_png(&dir.join("party_cancel.png")).unwrap();
     }
 }

@@ -251,6 +251,44 @@ impl BoxState {
     }
 }
 
+/// The ball mark: two 32x32 frames (`sSpriteAnimTable_MenuPokeball` — closed
+/// then open; the cursor's slot shows the open one).
+pub fn pokeball() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/pokeball.bin")
+}
+
+pub const POKEBALL_W: i32 = 32;
+pub const POKEBALL_H: i32 = 32;
+
+/// The held-item mark: two 8x8 frames.
+pub fn hold_icons() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/hold_icons.bin")
+}
+
+pub const HOLD_ICON_W: i32 = 8;
+pub const HOLD_ICON_H: i32 = 8;
+
+/// The ailment icons: eight 32x8 frames, `sSpriteTemplate_StatusCondition`'s
+/// order — poison, paralysis, sleep, freeze, burn, pokerus, faint, blank.
+/// `UpdatePartyMonAilmentGfx` starts frame `status - 1`.
+pub fn status_icons() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/status_icons.bin")
+}
+
+pub const STATUS_ICON_W: i32 = 32;
+pub const STATUS_ICON_H: i32 = 8;
+
+/// The gender symbol's colours: `sGenderPalOffsets {11, 12}` filled from
+/// `sGenderMalePalIds {59, 60}` / `sGenderFemalePalIds {75, 76}` — the glyph
+/// and its shadow (`sFontColorTable[2]`'s DYNAMIC_COLOR_2/3).
+pub fn gender_colours(female: bool) -> ([u8; 3], [u8; 3]) {
+    if female {
+        (colour(75), colour(76))
+    } else {
+        (colour(59), colour(60))
+    }
+}
+
 /// The CANCEL button's window (`sCancelButtonWindowTemplate`) as
 /// (left, top, width, height) in tiles, and the tilemap it blits.
 pub const CANCEL_WINDOW: (i32, i32, i32, i32) = (24, 17, 6, 2);
