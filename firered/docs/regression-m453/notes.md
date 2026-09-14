@@ -215,3 +215,22 @@ header 1185（控制条箭头/按钮字形 + 牌上的字形细节）、左半�
   底 + 深蓝 `(0,74,148)` 的左端坡口与两枚圆片（逐像素量出），我们此前是空的（tilemap 的
   占位洋红）。用测量值画上（圆角用测量的内缩近似）→ **7.0%（2699px，offset [0,0]）**；
 - header 左牌的 "POKéMON INFO" 字形现在与 ROM **逐像素相同**（做过 ASCII 对拍）。723 测试全绿。
+
+## 全量电池（12 场景）核对
+
+摘要页的改动（`draw_text_filled`、新窗口/彩片/页签条等）都落在共享渲染代码上，所以本轮
+跑了一次**全量电池**确认没有连带回归：
+
+| 场景 | 差 |
+|---|---|
+| bedroom / house_1f / pallet_outdoor / battle_intro / battle_oaks_lab_rival / battle_sendout / menu_start / bag_open | **0px** |
+| battle_moves | 4px |
+| field_party | 114px |
+| field_party_menu | 89px |
+| **summary_info（进行中）** | **2699px（7.03%）** |
+
+校准 3/3 ✓；内容回归 **11/11**（含 twins 双打）✓；playthrough **m01–m05** ✓。
+
+**状态：M453 仍未完成**——`summary_info` 距 0.5% 门槛还差 14 倍，剩余按块：header 控制条
+的箭头/按钮字形、左半页的 Lv 数字（ROM 存档那只 lv8 vs 我们 lv6，需要查我们这边教程战
+的升级路径）、右半页 OT/IDNo、备忘第二行（缺遇见数据）。
