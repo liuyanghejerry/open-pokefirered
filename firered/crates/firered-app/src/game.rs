@@ -7977,6 +7977,80 @@ mod tests {
     }
 
     /// Walk grass until a battle opens, then mash A (FIGHT + advance) until it
+    /// M452: the field party menu's action rows are the ROM's own
+    /// (`SetPartyMonFieldSelectionActions`): SUMMARY; the mon's field moves
+    /// in move-slot order; SWITCH once the party has a second member; MAIL
+    /// when the mon holds mail, else ITEM; and CANCEL.
+    #[test]
+    fn field_party_actions_follow_the_rom_list() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.party.clear(); // the page under test carries this mon alone
+        let mon = Mon::new(&g.pokedex, "CHARMANDER", 6, &["SCRATCH", "CUT", "EMBER", "FLY"]);
+        g.party.push(mon);
+        press(&mut g, GbButton::Start);
+        menu_cursor_to(&mut g, "POKéMON");
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // open the mon's action window
+        let menu = g.menu.as_ref().expect("the start menu is open");
+        assert!(matches!(menu.state, crate::battle::MenuState::MonMenu));
+        let party: Vec<&firered_data::pokedex::Mon> = g.party.iter().collect();
+        let labels: Vec<String> = menu
+            .field_party_actions(&party)
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect();
+        assert_eq!(
+            labels,
+            vec!["SUMMARY", "CUT", "FLY", "ITEM", "CANCEL"],
+            "a lone mon gets no SWITCH row, its field moves ride in slot order"
+        );
+        // A second member brings SWITCH in, in front of ITEM.
+        let pidgey = Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]);
+        g.party.push(pidgey);
+        let rows = |g: &FireRedGame| {
+            let party: Vec<&firered_data::pokedex::Mon> = g.party.iter().collect();
+            g.menu
+                .as_ref()
+                .unwrap()
+                .field_party_actions(&party)
+                .into_iter()
+                .map(|(label, _)| label)
+                .collect::<Vec<String>>()
+        };
+        assert_eq!(
+            rows(&g),
+            vec!["SUMMARY", "CUT", "FLY", "SWITCH", "ITEM", "CANCEL"]
+        );
+        // Mail swaps ITEM for MAIL (`ItemIsMail`).
+        g.party[0].held_item = Some("ORANGE_MAIL".into());
+        let labels = rows(&g);
+        assert_eq!(labels.last().unwrap(), "CANCEL");
+        assert!(labels.contains(&"MAIL".to_string()), "mail rows ({labels:?})");
+        // The window draws the rows the ROM's frame shows: the cursor's ▶ at
+        // its (1, 4) and the labels at (8, 2), sixteen pixels apart, in the
+        // menu's dark grey.
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw(&mut fb);
+        let at = |x: usize, y: usize| {
+            let o = (y * SCREEN_W as usize + x) * 4;
+            [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+        };
+        assert_eq!(at(146, 120), [140, 140, 206], "the frame's highlight");
+        assert_eq!(at(234, 120), [222, 214, 222], "its light ring");
+        assert_eq!(at(238, 120), [41, 49, 49], "and the outline outside it");
+        let (cx, cy, ..) = firered_data::party_menu::action_window_rect(6);
+        assert_eq!(at((cx + 1) as usize, (cy + 4) as usize), [99, 99, 99], "the ▶");
+        let ink = (cx + 8..cx + 60)
+            .flat_map(|x| (cy + 2..cy + 14).map(move |y| (x as usize, y as usize)))
+            .filter(|&(x, y)| at(x, y) == [99, 99, 99])
+            .count();
+        assert!(ink > 40, "SUMMARY's ink is drawn ({ink} px)");
+    }
+
     /// ends and the overworld resumes.
     fn run_battle_to_completion(g: &mut FireRedGame) {
         let mut input = InputState::new();
@@ -8085,8 +8159,10 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
-        // Cursor to slot 2 (Down twice); A opens the per-mon menu, A picks
-        // SWITCH and grabs it, then move it to slot 0 (Up twice, A).
+        // Cursor to slot 2 (Down twice); A opens the per-mon menu, Down + A
+        // picks SWITCH and grabs it (the window lists SUMMARY first, then
+        // SWITCH — `SetPartyMonFieldSelectionActions`, docs/regression-m452),
+        // then move it to slot 0 (Up twice, A).
         for _ in 0..2 {
             input.begin_frame();
             input.press(GbButton::Down);
@@ -8097,6 +8173,10 @@ mod tests {
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
+        input.begin_frame();
+        input.press(GbButton::Down);
+        g.update(&input);
+        input.release(GbButton::Down);
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
@@ -18370,6 +18450,7 @@ impl GameLoop for FireRedGame {
 
         // Start menu takes input while open (below battle priority).
         if self.battle.is_none() {
+            let party_refs: Vec<&firered_data::pokedex::Mon> = self.party.iter().collect();
             if let Some(menu) = self.menu.as_mut() {
                 let party_held: Vec<bool> =
                     self.party.iter().map(|m| m.held_item.is_some()).collect();
@@ -18383,6 +18464,7 @@ impl GameLoop for FireRedGame {
                     self.story_flags.iter().any(|f| f == "got_pokedex"),
                     self.party.len(),
                     &party_held,
+                    &party_refs,
                 );
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.

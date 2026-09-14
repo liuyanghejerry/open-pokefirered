@@ -44,6 +44,29 @@ impl LatinFont {
             .map(|(_, code)| *code)
     }
 
+    /// The glyph codes a text draws, expanding the charmap's one multi-char
+    /// token: `charmap.txt` gives {PKMN} its own two ligature glyphs
+    /// (`PK = 53`, `MN = 54`, the pair `PKMN = 53 54`), and every {PKMN} the
+    /// converter spelled out for this port draws them (docs/regression-m452).
+    pub fn expand_codes(text: &str) -> Vec<u16> {
+        let mut out = Vec::with_capacity(text.len());
+        let bytes: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i..].starts_with(&['P', 'K', 'M', 'N']) {
+                out.push(0x53);
+                out.push(0x54);
+                i += 4;
+                continue;
+            }
+            if let Some(code) = Self::code_char(bytes[i]) {
+                out.push(code);
+            }
+            i += 1;
+        }
+        out
+    }
+
     /// Shade (0..3) of glyph pixel `(gx, gy)` for `code`.
     pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
         if gx >= GLYPH_W || gy >= GLYPH_H {
@@ -210,6 +233,16 @@ mod tests {
             }
             assert!(max < w + 2 && min < w, "{}: ink {}..{} vs width {}", *b as char, min, max, w);
         }
+    }
+
+    /// The {PKMN} token draws the charmap's PK+MN ligature pair.
+    #[test]
+    fn pkmn_expands_to_its_ligature() {
+        let codes = LatinFont::expand_codes("this PKMN?");
+        let question = LatinFont::code(b'?').unwrap();
+        assert_eq!(&codes[codes.len() - 3..], &[0x53, 0x54, question]);
+        assert_eq!(codes.len(), "this ".len() + 3, "PKMN is two glyphs, not four");
+        assert_eq!(LatinFont::expand_codes("POKéMON").len(), 7, "real words are letters");
     }
 
     #[test]

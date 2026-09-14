@@ -3,11 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M451：双打送出的分侧释放）**：
-381 个里程碑小节、451 轮迭代；本机测试 720 全绿（app 558 + data 162），
-另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
-（**十场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px＝
-按钮圆角/抗锯齿零头）。
+**当前状态（M452：野外 POKéMON 页的动作窗 + 第 11 个场景）**：
+382 个里程碑小节、452 轮迭代；本机测试 722 全绿（app 559 + data 163），
+另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十一**场景
+（**十一场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px、
+`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -8103,3 +8103,30 @@ controller 决定（玩家抛出、对手 `SpriteCB_OpponentMonSendOut` 静止�
 - [ ] 未做：双打没有 savestate 可对位（对手侧落点与 25 帧延迟只有 decomp 依据）；
       玩家侧双打的球起点/落点仍是 M443 的相对量；双打的"从球里冒出来"（缩放曲线）没做。
 - [] 下一刀：给双打补一个 oracle 场景（需要能走到双打的 savestate），或选中槽调色板动画。
+
+## 里程碑（第四百五十二轮：野外 POKéMON 页的动作窗 + 第 11 个场景）
+
+M438–M448 把野外 POKéMON 页做完之后，"在页面上按 A"这一步一直是引擎自造的粗面板。
+本轮按 `src/party_menu.c` 换成原作的两块窗口，并加第 11 个 oracle 场景
+`field_party_menu` 钉住它：`SetPartyMonFieldSelectionActions` 的列表（SUMMARY →
+野外招式（按招式槽顺序、取自 `sFieldMoves`）→ 有第二只时 SWITCH → 邮件 MAIL 否则
+ITEM → CANCEL）、`DisplaySelectionWindow` 的 (19, 19-2n) 10x2n 窗口（▶ 在 (2,0)、
+文字在 (10,2)、行距 16、0x4F/13 调色板的标准窗框），以及页面消息窗换成
+`sDoWhatWithMonMsgWindowTemplate` 并印 "Do what with this {PKMN}?"。
+
+- [x] **第 11 个场景**：ROM 驱动 = field_party 的 + 一次 A；Rust 侧同一步取帧；
+- [x] 窗口渲染逐像素对帧：1px 深色描边 (41,49,49)、上/左高光 (140,140,206) 与下/右
+      阴影 (74,74,107)、2px 深色 (115,107,132)、1px 浅色 (222,214,222)、白底；▶ 在
+      窗口 (1,4)、文字在 (8,2)（都是先在 ROM 帧上量出来的）；
+- [x] `field_party_actions` + `MenuState::MonMenu` 按原作拼行与分派（SWITCH/ITEM/
+      CANCEL 走既有流程；SUMMARY 与野外招式行暂为占位，记档）；
+- [x] **{PKMN} 连字**：`font::LatinFont::expand_codes` 把 "PKMN" 展开成字库的
+      0x53/0x54 连字字形（ROM 给 `{PKMN}` 的印法），`draw_text_shadow_ls` 都这么画；
+- [x] 722 测试全绿（app 559 + data 163，另 4 ignored；新增
+      `field_party_actions_follow_the_rom_list`、`pkmn_expands_to_its_ligature`）；
+- [x] **十一场景全部 pass**（0/0/0/0/0/4/0/0/0/114/89px）；校准 3/3；内容回归 11/11；
+      playthrough m01–m05；
+- [x] 证据 `docs/regression-m452/`（notes + ROM/我们两块窗口的对照帧 + 三份 report）。
+- [ ] 未做：SUMMARY 行与野外招式行只有渲染没有动作（摘要页/野外招式流程未建）、MAIL 行
+      暂走 ITEM 的取放、野外招式行的蓝色墨与 SWITCH 行的渲染没有可对帧的场景。
+- [] 下一刀：SUMMARY 摘要页，或选中槽的调色板动画 / 给双打补 oracle 场景。

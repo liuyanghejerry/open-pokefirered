@@ -7123,6 +7123,7 @@ impl Battle {
                     // The lead is the mon in battle; the rest are the bench.
                     on_field: &[0],
                     message: &msg,
+                    action_menu: None,
                 },
             );
             return;
@@ -8327,11 +8328,9 @@ pub(crate) fn draw_text_shadow_ls(
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
-    for ch in s.chars() {
-        let Some(code) = LatinFont::code_char(ch) else {
-            pen_x += 8;
-            continue;
-        };
+    // {PKMN} draws the charmap's own ligature glyphs (the ROM prints them for
+    // the token, docs/regression-m452).
+    for code in firered_data::font::LatinFont::expand_codes(s) {
         for gy in 0..GH {
             for gx in 0..GW {
                 let shade = LatinFont::shade(code, gx, gy);
@@ -8781,6 +8780,26 @@ pub(crate) fn draw_move_list(
     );
 }
 
+/// One row of the field party menu's action window
+/// (`SetPartyMonFieldSelectionActions`, src/party_menu.c:2963).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum PartyAction {
+    /// Open the mon's summary page (not built yet: choosing it leaves the
+    /// window up, docs/regression-m452).
+    Summary,
+    /// Use one of the mon's field moves (the row prints in the field-move
+    /// ink; the field flows are not wired to this list yet).
+    FieldMove,
+    /// Start the grab/reorder flow (`CursorCB_Switch`).
+    Switch,
+    /// Read the mon's mail (`CursorCB_ReadMail`).
+    Mail,
+    /// Give or take a held item (`CursorCB_Item`).
+    Item,
+    /// Close the window (`CursorCB_Cancel1`).
+    Cancel,
+}
+
 /// The action menu's ▶ cursor: the ROM frame's shape is a 5x9 arrow whose row
 /// runs are 2,3,4,5,5,5,4,3,2 pixels.
 pub(crate) fn draw_menu_cursor(fb: &mut FrameBuffer, x: i32, y: i32) {
@@ -9076,6 +9095,37 @@ impl StartMenu {
         }
     }
 
+    /// The field party menu's action rows (`SetPartyMonFieldSelectionActions`,
+    /// src/party_menu.c:2963): SUMMARY; the mon's field moves in *move-slot*
+    /// order; SWITCH once the party has a second member; MAIL when the mon
+    /// holds mail, else ITEM; and CANCEL.
+    pub(crate) fn field_party_actions(
+        &self,
+        party: &[&firered_data::pokedex::Mon],
+    ) -> Vec<(String, PartyAction)> {
+        let mut rows = vec![("SUMMARY".to_string(), PartyAction::Summary)];
+        if let Some(mon) = party.get(self.party_cursor) {
+            for mv in &mon.moves {
+                if firered_data::party_menu::FIELD_MOVES.contains(&mv.0.as_str()) {
+                    rows.push((mv.0.clone(), PartyAction::FieldMove));
+                }
+            }
+        }
+        if party.len() > 1 {
+            rows.push(("SWITCH".to_string(), PartyAction::Switch));
+        }
+        let mail = party
+            .get(self.party_cursor)
+            .and_then(|m| m.held_item.as_deref())
+            .is_some_and(|item| item.contains("MAIL"));
+        rows.push((
+            if mail { "MAIL" } else { "ITEM" }.to_string(),
+            if mail { PartyAction::Mail } else { PartyAction::Item },
+        ));
+        rows.push(("CANCEL".to_string(), PartyAction::Cancel));
+        rows
+    }
+
     /// Bag slots whose pocket matches `pocket` (tab order preserved).
     pub fn pocket_items<'a>(
         bag: &'a firered_data::Bag,
@@ -9164,6 +9214,7 @@ impl StartMenu {
         dex_got: bool,
         party_len: usize,
         party_held: &[bool],
+        party: &[&firered_data::pokedex::Mon],
     ) -> bool {
         // Progressive open (DoDrawStartMenu, one state per frame): the
         // hardware task only takes input after the list finishes drawing.
@@ -9427,18 +9478,26 @@ impl StartMenu {
                 }
             }
             MenuState::MonMenu => {
+                // The window's own rows (rebuilt each frame, like the ROM's
+                // SetPartyMonSelectionActions).
+                let rows = self.field_party_actions(party);
+                let last = rows.len().saturating_sub(1);
                 if input.is_just_pressed(GbButton::B) {
                     self.state = MenuState::Party;
                 }
                 if input.is_just_pressed(GbButton::Up) && self.sub_cursor > 0 {
                     self.sub_cursor -= 1;
                 }
-                if input.is_just_pressed(GbButton::Down) && self.sub_cursor < 2 {
+                if input.is_just_pressed(GbButton::Down) && self.sub_cursor < last {
                     self.sub_cursor += 1;
                 }
                 if input.is_just_pressed(GbButton::A) {
-                    match self.sub_cursor {
-                        0 => {
+                    match rows.get(self.sub_cursor).map(|(_, kind)| *kind) {
+                        Some(PartyAction::Summary) | Some(PartyAction::FieldMove) => {
+                            // The summary page and the field-move flows are
+                            // still to build: the ROM would open them here.
+                        }
+                        Some(PartyAction::Switch) => {
                             // SWITCH: resume the grab/reorder flow.
                             if party_len > 1 {
                                 self.state = MenuState::Party;
@@ -9447,8 +9506,9 @@ impl StartMenu {
                                 self.message = "No other POKéMON!".into();
                             }
                         }
-                        1 => {
-                            // ITEM: take a held item or open the chooser.
+                        Some(PartyAction::Mail) | Some(PartyAction::Item) => {
+                            // ITEM: take a held item or open the chooser (mail
+                            // is read the same way until its own page exists).
                             if party_held
                                 .get(self.party_cursor)
                                 .copied()
@@ -10070,6 +10130,7 @@ impl StartMenu {
                         on_field: &[],
                         age: self.age,
                         message: prompt,
+                        action_menu: None,
                     },
                 );
                 // The grab interaction's hint rides the window's second line.
@@ -10208,22 +10269,27 @@ impl StartMenu {
                 }
             }
             MenuState::MonMenu => {
-                // Per-mon action window (FRLG party SUMMARY/SWITCH/ITEM list,
-                // reduced to the wired actions).
-                let (x, y, w, h) = (SCREEN_W - 100, 96, 96, 56);
-                draw_panel(fb, x, y, w, h, panel, border);
-                for (i, label) in ["SWITCH", "ITEM", "CANCEL"].iter().enumerate() {
-                    let cy = y + 6 + i as i32 * 14;
-                    if self.sub_cursor == i {
-                        draw_cursor(fb, x + 5, cy);
-                    }
-                    draw_text(fb, x + 16, cy, label, ink);
-                }
-                let who = party
-                    .get(self.party_cursor)
-                    .map(|m| m.species.clone())
-                    .unwrap_or_default();
-                draw_text(fb, 4, 84, &who, ink);
+                // The party page with its action window over it
+                // (`DisplaySelectionWindow`; the ROM redraws the page's own
+                // message as the window's "Do what with this POKéMON?").
+                let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
+                let rows = self.field_party_actions(&refs);
+                let labels: Vec<&str> = rows.iter().map(|(label, _)| label.as_str()).collect();
+                crate::party_menu::draw(
+                    fb,
+                    firered_data::party_menu::Layout::Single,
+                    &crate::party_menu::PartyScreen {
+                        party: &refs,
+                        slot_id: Some(self.party_cursor),
+                        on_field: &[],
+                        age: self.age,
+                        message: "",
+                        action_menu: Some(crate::party_menu::ActionMenu {
+                            items: &labels,
+                            cursor: self.sub_cursor,
+                        }),
+                    },
+                );
             }
             MenuState::PartyItem => {
                 // Holdable items (ITEMS pocket) for the selected member.
