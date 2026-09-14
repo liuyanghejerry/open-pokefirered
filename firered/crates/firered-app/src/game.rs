@@ -528,6 +528,9 @@ pub(crate) struct PcMenu {
     /// The withdraw/deposit quantity prompt (`Task_ItemPcHandleWithdraw
     /// Multiple`): the item, its stack size and the number picked so far.
     quantity: Option<(String, u8, u8)>,
+    /// Frames since the screen opened — the scroll arrows' sine clock
+    /// (`SpriteCallback_ScrollIndicatorArrow`).
+    frame: u32,
 }
 
 impl PcMenu {
@@ -541,6 +544,7 @@ impl PcMenu {
             give_item: None,
             quantity: None,
             renaming: None,
+            frame: 0,
         }
     }
 
@@ -568,6 +572,7 @@ impl PcMenu {
 
     /// Returns false when the player closes the terminal.
     fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
+        self.frame = self.frame.wrapping_add(1);
         match self.page {
             0 => {
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
@@ -863,7 +868,9 @@ impl PcMenu {
                     self.cursor -= 1;
                     self.message.clear();
                 }
-                if input.is_just_pressed(GbButton::Down) && self.cursor + 1 < rows.len() {
+                // …down to the trailing CANCEL row (`Task_ItemPcMain`'s
+                // `case -2`).
+                if input.is_just_pressed(GbButton::Down) && self.cursor < rows.len() {
                     self.cursor += 1;
                     self.message.clear();
                 }
@@ -872,7 +879,12 @@ impl PcMenu {
                     self.cursor = if from_pc { 0 } else { 1 };
                 }
                 if input.is_just_pressed(GbButton::A) {
-                    if from_pc {
+                    if self.cursor == rows.len() {
+                        // `case -2: ItemPc_SetInitializedFlag(FALSE)` — the
+                        // item screen shuts down, back to the PC's own page.
+                        self.page = 2;
+                        self.cursor = if from_pc { 0 } else { 1 };
+                    } else if from_pc {
                         if !rows.is_empty() {
                             self.submenu = Some(0);
                         }
@@ -1208,12 +1220,34 @@ impl PcMenu {
                         ink,
                     );
                 }
+                // The trailing CANCEL row the ROM's build appends
+                // (`sListMenuItems[nItems]`, index -2) — no quantity.
+                let cancel_y = 10 + (rows.len().saturating_sub(start)) as i32 * 16;
+                if rows.len() >= start && rows.len() < start + VISIBLE {
+                    if self.cursor == rows.len() {
+                        crate::battle::draw_cursor(fb, 57, cancel_y);
+                    }
+                    crate::battle::draw_text(fb, 65, cancel_y, "CANCEL", ink);
+                }
+                // The list's own scroll arrows
+                // (`ItemPc_PlaceTopMenuScrollIndicatorArrows`: a 16x16 pair
+                // centred x 128 at y 8 / 104, i.e. the art at (120, 0) and
+                // (120, 96), its threshold `nItems - maxShowed + 1`).
+                let items_showed = (rows.len() + 1).min(VISIBLE);
+                let fully_down = (rows.len() as i32 - items_showed as i32 + 1).max(0) as usize;
+                if start > 0 {
+                    draw_scroll_arrow(fb, 120, 0, 2, self.frame, 1);
+                }
+                if start < fully_down {
+                    draw_scroll_arrow(fb, 120, 96, 3, self.frame, -1);
+                }
                 // The description window: the cursor row's own text, a TM/HM
                 // showing the move it teaches.
                 crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
                 let mut icon_name = None;
                 let desc = match rows.get(self.cursor) {
-                    None => "RETURN TO PC".to_string(),
+                    // The CANCEL row's own line (`gText_ReturnToPC`).
+                    None => "Return to the PC.".to_string(),
                     Some((name, _, _)) => {
                         icon_name = Some(name.clone());
                         let teaches = db
@@ -1257,6 +1291,12 @@ impl PcMenu {
                         ink,
                         ink,
                     );
+                    // …and its own arrow pair
+                    // (`ItemPc_PlaceWithdrawQuantityScrollIndicatorArrows`:
+                    // centred x 212 at y 120 / 152, i.e. the art at (204, 112)
+                    // and (204, 144), both always up).
+                    draw_scroll_arrow(fb, 204, 112, 2, self.frame, 1);
+                    draw_scroll_arrow(fb, 204, 144, 3, self.frame, -1);
                     return;
                 }
                 // The WITHDRAW / GIVE / CANCEL submenu rides at the ROM's
@@ -1271,7 +1311,13 @@ impl PcMenu {
                         crate::battle::draw_text_small(fb, 62, y, label, ink, ink);
                     }
                 }
-                if let Some(icon) = icon_name.as_deref().and_then(|n| db.icon(n)) {
+                // The CANCEL row shows the return arrow
+                // (`CreateItemMenuIcon(ITEMS_COUNT, …)`).
+                let icon = icon_name
+                    .as_deref()
+                    .and_then(|n| db.icon(n))
+                    .or_else(|| db.cancel_icon());
+                if let Some(icon) = icon {
                     crate::battle::draw_item_icon(
                         fb,
                         &icon,
@@ -16852,6 +16898,37 @@ mod tests {
             }
         }
         assert!(checked > 40, "the picture has pixels to check ({checked})");
+    }
+
+    /// The item PC's list ends in the ROM's own CANCEL row
+    /// (`sListMenuItems[nItems]`, index -2): the cursor reaches it, it shows
+    /// `gText_ReturnToPC` and A shuts the item screen down
+    /// (`Task_ItemPcMain`'s `case -2`).
+    #[test]
+    fn item_pc_cancel_row_returns_to_the_pc() {
+        let mut g = game_on("Route4_PokemonCenter_1F", 11, 7);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "PC terminal opens");
+        g.bag.add("POTION", 3);
+        press(&mut g, GbButton::Down); // ITEM STORAGE
+        press(&mut g, GbButton::A); // -> WITHDRAW ITEM / DEPOSIT ITEM
+        press(&mut g, GbButton::Down); // DEPOSIT ITEM
+        press(&mut g, GbButton::A); // -> the bag's list
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 4, "the deposit screen");
+        let rows = g.bag.slots.len();
+        for _ in 0..rows + 2 {
+            press(&mut g, GbButton::Down);
+        }
+        assert_eq!(
+            g.pc_menu.as_ref().unwrap().cursor,
+            rows,
+            "the cursor stops on the CANCEL row"
+        );
+        // A leaves the item screen for the submenu (`case -2`).
+        press(&mut g, GbButton::A);
+        let pc = g.pc_menu.as_ref().unwrap();
+        assert_eq!((pc.page, pc.cursor), (2, 1), "back at DEPOSIT ITEM");
     }
 
     /// M349: the box-naming keyboard — pre-filled with the current name,
