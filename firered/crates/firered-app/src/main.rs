@@ -629,7 +629,10 @@ const EMBER_LIFE: u32 = 57;
 const FLAME_X_POSITIONS: [u32; 15] = [4, 16, 26, 32, 48, 200, 216, 224, 232, 60, 76, 92, 108, 128, 144];
 
 impl TitleScreen {
-    fn new(game: FireRedGame) -> Self {
+    fn new(mut game: FireRedGame) -> Self {
+        // `m4aSongNumStart(MUS_TITLE)` when the title screen is set up
+        // (src/title_screen.c:389).
+        game.sfx.bgm(firered_data::sfx::MUS_TITLE);
         let has_save = std::path::Path::new("save.json").is_file();
         Self {
             game,
@@ -715,6 +718,9 @@ impl GameLoop for TitleScreen {
             // No save: START/A goes straight into the new game (the
             // original never shows a menu without a CONTINUE entry).
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
+                // Leaving the title fades its own music out:
+                // `FadeOutBGM(4)` (src/title_screen.c:722-730).
+                self.game.sfx.fade_music(4, false);
                 self.game.start_intro();
                 self.started = true;
             }

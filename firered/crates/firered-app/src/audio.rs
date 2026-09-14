@@ -42,19 +42,74 @@ struct Voice {
     /// player, so starting a new SE on the same slot cuts the previous one
     /// (a dropped request never gets here at all — the bus gated it).
     player: u8,
+    /// Stereo sources interleave two samples a frame (the BGM renders do).
+    channels: u16,
+    /// A music loop rewinds instead of ending.
+    looping: bool,
+    /// A running fade, in output frames: the ROM's `FadeOutBody`
+    /// (src/m4a.c:692-762) moves the volume a quarter step every `speed`
+    /// game frames, so a speed-4 fade-out is 16 frames and goes 64 → 48 →
+    /// 32 → 16 → 0 in `fadeOV >> FADE_VOL_SHIFT` units.
+    fade: Option<Fade>,
 }
+
+#[derive(Debug, Clone, Copy)]
+struct Fade {
+    /// Output frames between steps (`speed` scaled to the device rate).
+    step: u32,
+    /// Output frames left until the next step.
+    left: u32,
+    /// The ROM's `fadeOV >> FADE_VOL_SHIFT`, 0..64.
+    vol: u8,
+    up: bool,
+}
+
 
 impl Voice {
     /// Linear-interpolated stereo frame `(left, right)`.
     fn frame(&self) -> (f32, f32) {
-        let i = self.pos as usize;
-        let s = if i + 1 < self.samples.len() {
-            let t = self.pos - i as f32;
-            self.samples[i] as f32 * (1.0 - t) + self.samples[i + 1] as f32 * t
-        } else {
-            self.samples.get(i).copied().unwrap_or(0) as f32
+        let ch = self.channels.max(1) as usize;
+        let base = self.pos as usize * ch;
+        let read = |i: usize| -> f32 {
+            if i + 1 < self.samples.len() {
+                let t = self.pos - self.pos.floor();
+                self.samples[i] as f32 * (1.0 - t) + self.samples[i + 1] as f32 * t
+            } else {
+                self.samples.get(i).copied().unwrap_or(0) as f32
+            }
         };
-        (s * self.gain_l, s * self.gain_r)
+        let l = read(base);
+        let r = if ch > 1 { read(base + 1) } else { l };
+        (l * self.gain_l, r * self.gain_r)
+    }
+
+    /// The voice's own volume multiplier: 1, or the fade's 0..64 scale.
+    fn fade_gain(&self) -> f32 {
+        self.fade.map(|f| f.vol as f32 / 64.0).unwrap_or(1.0)
+    }
+
+    /// One fade tick (called once per output frame).
+    fn tick_fade(&mut self) {
+        let Some(f) = &mut self.fade else { return };
+        if f.left > 0 {
+            f.left -= 1;
+            return;
+        }
+        f.left = f.step;
+        if f.up {
+            f.vol = (f.vol + 16).min(64);
+            if f.vol == 64 {
+                self.fade = None;
+            }
+        } else {
+            f.vol = f.vol.saturating_sub(16);
+        }
+    }
+
+    /// Whether a finished fade-out should drop this voice (the ROM stops the
+    /// tracks and pauses the player: src/m4a.c:715-745).
+    fn faded_out(&self) -> bool {
+        matches!(self.fade, Some(f) if !f.up && f.vol == 0)
     }
 }
 
@@ -78,6 +133,8 @@ impl Mixer {
         pan: i8,
         player: u8,
         device_rate: u32,
+        source_rate: u32,
+        channels: u16,
     ) {
         let Some(samples) = decode(pcm) else { return };
         let (gain_l, gain_r) = gains(volume, pan);
@@ -85,11 +142,45 @@ impl Mixer {
         self.voices.push(Voice {
             samples,
             pos: 0.0,
-            step: sfx::WAV_RATE as f32 / device_rate.max(1) as f32,
+            step: source_rate as f32 / device_rate.max(1) as f32,
             gain_l,
             gain_r,
             player,
+            channels: channels.max(1),
+            looping: false,
+            fade: None,
         });
+    }
+
+    /// Start a BGM loop on player 0 (`PlayBGM` → `m4aSongNumStart` →
+    /// `MPlayStart(gMPlayInfo_BGM)`, src/sound.c:568-575, src/m4a.c:107-115):
+    /// the player is restarted, so whatever it was playing is cut — the
+    /// overworld's map-music change waits for that stop before starting the
+    /// next song (`MapMusicMain` case 6, src/sound.c:88-97).
+    pub fn play_music(
+        &mut self,
+        pcm: &'static [u8],
+        volume: u8,
+        device_rate: u32,
+        source_rate: u32,
+        channels: u16,
+    ) {
+        self.play(pcm, volume, 0, BGM_PLAYER, device_rate, source_rate, channels);
+        if let Some(v) = self.voices.last_mut() {
+            v.looping = true;
+        }
+    }
+
+    /// `m4aMPlayFadeOut` / `m4aMPlayFadeIn` (src/m4a.c:202-230 + the tick in
+    /// `FadeOutBody`, src/m4a.c:692-762): the BGM's volume moves a quarter
+    /// step every `speed` game frames. `speed` arrives in game frames and is
+    /// scaled to the device's frames here; a fade-out drops the voice once it
+    /// reaches zero (the ROM stops the tracks and pauses the player).
+    pub fn fade_music(&mut self, speed: u8, up: bool, device_rate: u32) {
+        let step = ((speed.max(1) as f32) * device_rate as f32 / 60.0).round().max(1.0) as u32;
+        for v in self.voices.iter_mut().filter(|v| v.player == BGM_PLAYER) {
+            v.fade = Some(Fade { step, left: step, vol: if up { 0 } else { 64 }, up });
+        }
     }
 
     /// One output frame, mixed and clipped to ±1.
@@ -97,11 +188,22 @@ impl Mixer {
         let mut l = 0.0;
         let mut r = 0.0;
         self.voices.retain_mut(|v| {
+            v.tick_fade();
+            let g = v.fade_gain();
             let (a, b) = v.frame();
-            l += a;
-            r += b;
+            l += a * g;
+            r += b * g;
             v.pos += v.step;
-            v.pos < v.samples.len() as f32
+            let end = v.samples.len() as f32 / v.channels.max(1) as f32;
+            if v.pos >= end {
+                if v.looping {
+                    v.pos -= end;
+                } else {
+                    return false;
+                }
+            }
+            // A finished fade-out drops the voice (the player is paused).
+            !v.faded_out()
         });
         self.frames += 1;
         (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))
@@ -113,11 +215,20 @@ impl Mixer {
         self.voices.len()
     }
 
+    /// Whether a BGM is playing on the BGM player (player 0).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn music_playing(&self) -> bool {
+        self.voices.iter().any(|v| v.player == BGM_PLAYER)
+    }
+
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn frames(&self) -> u64 {
         self.frames
     }
 }
+
+/// The `gMPlayTable` slot music runs on (0 = BGM, `PlayBGM`'s own player).
+const BGM_PLAYER: u8 = 0;
 
 /// `volume`/`pan` → per-channel gains: linear panning, the song's `VOL`
 /// scale times the module's master.
@@ -275,14 +386,44 @@ impl AudioOut {
         let Some(name) = sfx::lookup(id) else { return false };
         let Some(pcm) = sfx::wav(name.label) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play(pcm, volume, pan, name.player, self.device_rate);
+        m.play(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1);
         true
+    }
+
+    /// Play one `MUS_*` id's rendered loop, if it has one (M528). The loop
+    /// replaces whatever the BGM player was playing.
+    pub fn play_music_id(&self, id: u16) -> bool {
+        let Some(loop_) = sfx::music_for(id) else { return false };
+        let Some(pcm) = sfx::music_wav(&loop_.label) else { return false };
+        let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
+        m.play_music(
+            pcm,
+            loop_.volume,
+            self.device_rate,
+            loop_.rate,
+            loop_.channels,
+        );
+        true
+    }
+
+    /// `FadeOutBGM(speed)` / `FadeInBGM(speed)` (src/sound.c:301-309): the
+    /// music's own volume ramps in quarter steps, one every `speed` game
+    /// frames. Only the BGM player fades — SEs keep playing.
+    pub fn fade_music(&self, speed: u8, up: bool) {
+        let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
+        m.fade_music(speed, up, self.device_rate);
     }
 
     /// Voices still sounding (tests/debug).
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn active_voices(&self) -> usize {
         self.mixer.lock().unwrap_or_else(|e| e.into_inner()).active()
+    }
+
+    /// Whether a BGM loop is playing (tests/debug).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn music_playing(&self) -> bool {
+        self.mixer.lock().unwrap_or_else(|e| e.into_inner()).music_playing()
     }
 }
 
@@ -318,7 +459,7 @@ mod tests {
         assert!(samples.iter().any(|s| *s != 0), "the render is not silent");
 
         let mut m = Mixer::default();
-        m.play(pcm, 127, 0, 2, sfx::WAV_RATE);
+        m.play(pcm, 127, 0, 2, sfx::WAV_RATE, sfx::WAV_RATE, 1);
         assert_eq!(m.active(), 1);
         let mut loudest = 0.0f32;
         for _ in 0..samples.len() {
@@ -337,7 +478,7 @@ mod tests {
         let pcm = sfx::wav("se_bag_cursor").expect("se_bag_cursor is rendered");
         let samples = decode(pcm).unwrap();
         let mut m = Mixer::default();
-        m.play(pcm, 127, 0, 1, 48000);
+        m.play(pcm, 127, 0, 1, 48000, sfx::WAV_RATE, 1);
         while m.active() > 0 {
             m.next_frame();
             assert!(m.frames() < 10 * samples.len() as u64, "must terminate");
@@ -393,5 +534,85 @@ mod tests {
         );
         assert!(!out.is_live());
         assert_eq!(out.status(), "silent: test");
+    }
+
+    /// A rendered BGM id starts a *looping* voice on the BGM player: it is
+    /// still sounding after its own length, and a second `PlayBGM` replaces
+    /// it (`MPlayStart` restarts the player).
+    #[test]
+    fn a_music_request_loops_on_the_bgm_player() {
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: sfx::WAV_RATE,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        assert!(!out.play_music_id(firered_data::sfx::MUS_TITLE), "no render for MUS_TITLE");
+        assert!(!out.music_playing());
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET), "mus_pallet is rendered");
+        assert!(out.music_playing());
+        assert_eq!(out.active_voices(), 1);
+
+        let frames = sfx::music_for(firered_data::sfx::MUS_PALLET).unwrap().frames;
+        let mut m = out.mixer.lock().unwrap();
+        let mut peak = 0.0f32;
+        // Play well past the loop's own length: it must still be sounding.
+        for _ in 0..(frames + 5_000) {
+            let (l, r) = m.next_frame();
+            peak = peak.max(l.abs()).max(r.abs());
+        }
+        assert!(peak > 0.01, "the loop sounded: {peak}");
+        assert!(m.music_playing(), "and it is still going past its length");
+
+        // A different song replaces the BGM voice (still exactly one voice).
+        drop(m);
+        assert!(out.play_music_id(firered_data::sfx::MUS_VS_WILD));
+        assert_eq!(out.active_voices(), 1, "the BGM player was restarted");
+        assert!(out.music_playing());
+    }
+
+    /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step
+    /// every `speed` *game* frames (src/m4a.c:692-762), so a speed-4 fade is
+    /// 16 frames and the voice is gone once it lands at zero; a fade-in
+    /// brings it back up.
+    #[test]
+    fn music_fades_move_in_quarter_steps() {
+        let rate = 48_000; // the fade must be speed * rate/60 device frames
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: rate,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));
+        let step = rate / 60 * 4; // speed 4 in device frames
+        out.fade_music(4, false);
+        {
+            let mut m = out.mixer.lock().unwrap();
+            for _ in 0..step {
+                m.next_frame();
+            }
+        }
+        assert!(out.music_playing(), "still fading after the first step");
+        {
+            let mut m = out.mixer.lock().unwrap();
+            for _ in 0..step * 4 {
+                m.next_frame();
+            }
+        }
+        assert!(!out.music_playing(), "a finished fade-out drops the voice");
+
+        // …and a fade-in from nothing ramps back up (the ROM's FadeInBGM
+        // unmutes a player that still has its tracks).
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));
+        out.fade_music(4, true);
+        assert!(out.music_playing());
+        let mut m = out.mixer.lock().unwrap();
+        let mut loudest = 0.0f32;
+        for _ in 0..step * 5 {
+            let (l, _) = m.next_frame();
+            loudest = loudest.max(l.abs());
+        }
+        assert!(loudest > 0.01, "the fade-in played: {loudest}");
     }
 }

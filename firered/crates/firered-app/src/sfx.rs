@@ -293,6 +293,32 @@ impl SfxBus {
         self.audio.as_ref().map(|a| a.status())
     }
 
+    /// `FadeOutBGM(speed)` / `FadeInBGM(speed)` (src/sound.c:301-309 →
+    /// `m4aMPlayFadeOut`/`m4aMPlayFadeIn`, src/m4a.c:202-230): the music's
+    /// volume moves a quarter step every `speed` game frames, so a speed-4
+    /// fade is 16 frames long. Only the BGM player fades.
+    ///
+    /// Not a sound request, so nothing goes into the event log — the debug
+    /// server's `sfx` list stays a list of `PlaySE`/`PlayBGM`/`PlayFanfare`
+    /// calls (M511's schema). The call site is the same in both builds (the
+    /// default one just has no backend to forward to).
+    pub fn fade_music(&mut self, speed: u8, up: bool) {
+        #[cfg(feature = "audio")]
+        if let Some(audio) = &self.audio {
+            audio.fade_music(speed, up);
+        }
+        #[cfg(not(feature = "audio"))]
+        {
+            let _ = (speed, up);
+        }
+    }
+
+    /// Whether a rendered BGM loop is playing (the backend's own view).
+    #[cfg(feature = "audio")]
+    pub fn music_playing(&self) -> bool {
+        self.audio.as_ref().is_some_and(|a| a.music_playing())
+    }
+
     /// The single funnel: apply `MPlayStart`'s gate, then log the event.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
         let song = sfx::lookup(req.id);
@@ -316,13 +342,19 @@ impl SfxBus {
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
             slot.free_at = self.frame.saturating_add(hold);
-            // The output backend (M512) hears exactly what the gate let
+            // The output backend (M512/M528) hears exactly what the gate let
             // through, with the song's own `VOL` scale and the request's pan.
-            // Ids without a rendered WAV stay silent (only the seven
-            // `assets/sfx/*.wav` ids can sound).
+            // Ids without a rendered WAV stay silent; `PlayBGM` requests
+            // whose id has a rendered loop (M528) start it on the BGM player,
+            // replacing whatever was playing (`MPlayStart`).
             #[cfg(feature = "audio")]
             if let Some(audio) = &self.audio {
-                audio.play_id(req.id, volume, pan);
+                match req.source {
+                    SfxSource::PlayBgm if audio.play_music_id(req.id) => {}
+                    _ => {
+                        audio.play_id(req.id, volume, pan);
+                    }
+                }
             }
         }
         let event = SfxEvent {
@@ -555,5 +587,48 @@ mod tests {
         assert_eq!(e.pan, 63);
         assert_eq!(e.source, SfxSource::PannedSe);
         assert_eq!(bus.last_from(SfxSource::PannedSe).unwrap().id, sfx::SE_SUPER_EFFECTIVE);
+    }
+
+    /// M528: a `PlayBGM` event names a rendered loop, and that loop's WAV is
+    /// exactly the loop the converter took out of the sequence — the length
+    /// the player loops on.
+    #[test]
+    fn a_bgm_request_carries_a_rendered_loop() {
+        let mut bus = SfxBus::new();
+        bus.frame_tick();
+        let e = bus.bgm(sfx::MUS_PALLET).expect("PlayBGM");
+        assert_eq!(e.source, SfxSource::PlayBgm);
+        assert_eq!(e.name, "MUS_PALLET");
+        let m = sfx::music_for(e.id).unwrap_or_else(|| panic!("{} has a rendered loop", e.name));
+        assert_eq!(m.label, "mus_pallet");
+        let w = sfx::parse_wav(sfx::music_wav(&m.label).expect("the loop is embedded")).unwrap();
+        assert_eq!(w.samples, m.frames, "the file is exactly one loop");
+        assert_eq!(w.channels, 2);
+        assert!(
+            (w.samples as f32 / w.sample_rate as f32 - m.loop_seconds).abs() < 0.02,
+            "the wav's length is the loop's length ({} vs {})",
+            w.samples as f32 / w.sample_rate as f32,
+            m.loop_seconds
+        );
+        assert!(m.loop_end_tick > m.loop_start_tick, "the loop is a real span");
+        // A song without a render still logs its request (silent).
+        let e = bus.bgm(sfx::MUS_TITLE).unwrap();
+        assert!(sfx::music_for(e.id).is_none(), "MUS_TITLE has no render yet");
+        // …and switching songs is two events on the same player.
+        let e = bus.bgm(sfx::MUS_VS_WILD).unwrap();
+        assert_eq!(e.starting_player(), Some(0), "music runs on the BGM player");
+        assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_TITLE", "MUS_VS_WILD"]);
+    }
+
+    /// `FadeOutBGM`/`FadeInBGM` are not sound requests: they never enter the
+    /// event log, and the call site works in a build without the backend.
+    #[test]
+    fn fading_the_music_is_not_a_sound_event() {
+        let mut bus = SfxBus::new();
+        bus.bgm(sfx::MUS_PALLET);
+        let before = bus.total();
+        bus.fade_music(4, false);
+        bus.fade_music(4, true);
+        assert_eq!(bus.total(), before, "a fade adds no events");
     }
 }

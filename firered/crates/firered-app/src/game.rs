@@ -27165,6 +27165,10 @@ impl GameLoop for FireRedGame {
         if let Some(c) = &mut self.credits {
             if !c.update(input) {
                 self.credits = None;
+                // The Hall of Fame screen (the port rolls its credits right
+                // after writing the record) fades its music out on the way
+                // out: `FadeOutBGM(4)` (src/hall_of_fame.c:649-655).
+                self.sfx.fade_music(4, false);
             }
             return;
         }
