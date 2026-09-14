@@ -55,7 +55,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -464,6 +464,18 @@ def rom_summary_moves_scene_lines(state, png, png_stability):
     ]
 
 
+def rom_summary_moves_info_scene_lines(state, png, png_stability):
+    """The KNOWN MOVES drive plus an A: the summary opens the selected move's
+    own page (PSS_PAGE_MOVES_INFO)."""
+    return rom_summary_moves_scene_lines(state, png, png_stability)[:-2] + [
+        "hold A 4",
+        "wait 150",
+        "shot " + str(png),
+        "wait 30",
+        "shot " + str(png_stability),
+    ]
+
+
 def rom_scene(work, shots, scene, mgba):
     state = work / "states" / f"{scene}.ss1"
     png = shots / f"rom_{scene}.png"
@@ -485,6 +497,10 @@ def rom_scene(work, shots, scene, mgba):
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "summary_moves":
         run_rom_script(work, rom_summary_moves_scene_lines(
+            work / "states" / "battle_oaks_lab_rival.ss1", png,
+            shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "summary_moves_info":
+        run_rom_script(work, rom_summary_moves_info_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
     elif scene == "field_party_menu":
@@ -621,7 +637,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.step(1)
         if ("field_party" in scenes or "field_party_menu" in scenes
                 or "summary_info" in scenes or "summary_skills" in scenes
-                or "summary_moves" in scenes):
+                or "summary_moves" in scenes or "summary_moves_info" in scenes):
             # The field POKéMON page: the ROM's own party here is the starter
             # at level 6 with 22/22 HP (31 IVs, male, no status/item), so the
             # engine's side is given exactly that; the menu opens on POKéDEX
@@ -664,7 +680,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["field_party"] = png
             if ("field_party_menu" in scenes or "summary_info" in scenes
-                    or "summary_skills" in scenes or "summary_moves" in scenes):
+                    or "summary_skills" in scenes or "summary_moves" in scenes
+                    or "summary_moves_info" in scenes):
                 # The mon's action window (`DisplaySelectionWindow`): A opens
                 # it and the page's message becomes the window's own line.
                 g.tap("a")
@@ -674,7 +691,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["field_party_menu"] = png
             if ("summary_info" in scenes or "summary_skills" in scenes
-                    or "summary_moves" in scenes):
+                    or "summary_moves" in scenes or "summary_moves_info" in scenes):
                 # A on the window's first row (SUMMARY) opens the summary's
                 # INFO page (docs/regression-m453).
                 g.tap("a")
@@ -683,7 +700,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     png = shots / "ours_summary_info.png"
                     g.cmd(cmd="capture_frame", path=str(png))
                     pngs["summary_info"] = png
-                if "summary_skills" in scenes or "summary_moves" in scenes:
+                if ("summary_skills" in scenes or "summary_moves" in scenes
+                        or "summary_moves_info" in scenes):
                     # RIGHT walks to the SKILLS page (docs/regression-m454).
                     g.tap("right")
                     g.step(100)
@@ -691,13 +709,21 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                         png = shots / "ours_summary_skills.png"
                         g.cmd(cmd="capture_frame", path=str(png))
                         pngs["summary_skills"] = png
-                if "summary_moves" in scenes:
+                if "summary_moves" in scenes or "summary_moves_info" in scenes:
                     # …and another to the KNOWN MOVES page (docs/regression-m455).
                     g.tap("right")
                     g.step(100)
-                    png = shots / "ours_summary_moves.png"
+                    if "summary_moves" in scenes:
+                        png = shots / "ours_summary_moves.png"
+                        g.cmd(cmd="capture_frame", path=str(png))
+                        pngs["summary_moves"] = png
+                if "summary_moves_info" in scenes:
+                    # A opens the selected move's own page (docs/regression-m456).
+                    g.tap("a")
+                    g.step(100)
+                    png = shots / "ours_summary_moves_info.png"
                     g.cmd(cmd="capture_frame", path=str(png))
-                    pngs["summary_moves"] = png
+                    pngs["summary_moves_info"] = png
                 for _ in range(2):
                     g.tap("b")
                 g.step(30)

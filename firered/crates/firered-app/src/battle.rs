@@ -8358,6 +8358,23 @@ pub(crate) fn draw_text_filled(
     );
 }
 
+/// The same pass over several lines: the game's own line breaks (`\n`, the
+/// printer's CHAR_NEWLINE) return the pen to the starting x and drop it
+/// `line_height` pixels (FONT_NORMAL's own line spacing, 14).
+pub(crate) fn draw_text_lines(
+    fb: &mut FrameBuffer,
+    x: i32,
+    y: i32,
+    s: &str,
+    ink: Rgba,
+    shadow: Rgba,
+    line_height: i32,
+) {
+    for (i, line) in s.split('\n').enumerate() {
+        draw_text_filled(fb, x, y + i as i32 * line_height, line, ink, shadow, 0, None);
+    }
+}
+
 /// The same pass over an explicit glyph-code list: the charmap's two-byte
 /// escapes (`{LV_2}` = F9 05 → glyph 0x105) name glyphs no plain string can
 /// spell (docs/regression-m453).
@@ -9061,8 +9078,11 @@ pub struct StartMenu {
     pub(crate) party_grab: Option<usize>,
     /// Sub-list cursor (MonMenu action list / PartyItem chooser).
     pub(crate) sub_cursor: usize,
-    /// The summary screen's current page (`curPageIndex`): INFO or SKILLS.
+    /// The summary screen's current page (`curPageIndex`): INFO, SKILLS,
+    /// KNOWN MOVES or the picked move's own page.
     pub(crate) summary_page: crate::summary::Page,
+    /// The picked-move page's cursor row (`sMoveSelectionCursorPos`).
+    pub(crate) summary_cursor_row: usize,
     /// A bag slot awaiting a target mon (bag use → party chooser).
     pub(crate) target_bag_slot: Option<usize>,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
@@ -9232,6 +9252,7 @@ impl StartMenu {
             party_grab: None,
             sub_cursor: 0,
             summary_page: crate::summary::Page::Info,
+            summary_cursor_row: 0,
             target_bag_slot: None,
             fly_cursor: 0,
             fame_cursor: 0,
@@ -9659,6 +9680,36 @@ impl StartMenu {
                     || input.is_just_pressed(GbButton::Start)
                 {
                     self.state = MenuState::Party;
+                }
+                // A picks a move on the KNOWN MOVES page (PSS_PAGE_MOVES_INFO)
+                // and leaves that page again; the mon's own slots are the
+                // cursor's stops (`Task_InputHandler_SelectOrForgetMove`).
+                if input.is_just_pressed(GbButton::A) {
+                    self.summary_page = match self.summary_page {
+                        crate::summary::Page::Moves => crate::summary::Page::MovesInfo,
+                        crate::summary::Page::MovesInfo => crate::summary::Page::Moves,
+                        other => other,
+                    };
+                }
+                if self.summary_page == crate::summary::Page::MovesInfo {
+                    let slots: Vec<usize> = party
+                        .get(self.party_cursor)
+                        .map(|m| (0..4).filter(|i| m.moves.get(*i).is_some()).collect())
+                        .unwrap_or_default();
+                    if input.is_just_pressed(GbButton::Up) {
+                        if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
+                            self.summary_cursor_row = slots[i.saturating_sub(1)];
+                        } else if let Some(&last) = slots.last() {
+                            self.summary_cursor_row = last;
+                        }
+                    }
+                    if input.is_just_pressed(GbButton::Down) {
+                        if let Some(i) = slots.iter().position(|s| *s == self.summary_cursor_row) {
+                            self.summary_cursor_row = slots[(i + 1).min(slots.len() - 1)];
+                        } else if let Some(&first) = slots.first() {
+                            self.summary_cursor_row = first;
+                        }
+                    }
                 }
                 // LEFT/RIGHT walk PSS_PAGE_INFO -> SKILLS -> MOVES.
                 if input.is_just_pressed(GbButton::Right) {
@@ -10458,32 +10509,34 @@ impl StartMenu {
                     // placeholder (whose PP the ROM does not print).
                     moves: (0..4)
                         .map(|i| match mon.and_then(|m| m.moves.get(i)) {
-                            Some((name, cur)) => crate::summary::MoveRow {
-                                name: name.clone(),
-                                cur_pp: *cur,
-                                max_pp: mon
-                                    .and_then(|m| {
-                                        Pokedex::shared()
-                                            .move_(name)
-                                            .map(|mv| mv.pp)
-                                    })
-                                    .unwrap_or(0),
-                                type_id: mon
-                                    .and_then(|m| {
-                                        Pokedex::shared()
-                                            .move_(name)
-                                            .map(|mv| mv.type_id)
-                                    })
-                                    .unwrap_or(255),
-                            },
+                            Some((name, cur)) => {
+                                let mv = Pokedex::shared().move_(name);
+                                crate::summary::MoveRow {
+                                    name: name.clone(),
+                                    cur_pp: *cur,
+                                    max_pp: mv.map(|mv| mv.pp).unwrap_or(0),
+                                    type_id: mv.map(|mv| mv.type_id).unwrap_or(255),
+                                    power: mv.map(|mv| mv.power as u16).unwrap_or(0),
+                                    accuracy: mv.map(|mv| mv.accuracy as u16).unwrap_or(0),
+                                    desc: firered_data::summary::move_text(name)
+                                        .unwrap_or("")
+                                        .to_string(),
+                                }
+                            }
                             None => crate::summary::MoveRow {
                                 name: "-".to_string(),
                                 cur_pp: 0,
                                 max_pp: 0,
                                 type_id: 255,
+                                power: 0,
+                                accuracy: 0,
+                                desc: String::new(),
                             },
                         })
                         .collect(),
+                    // The cursor sits where the player left it
+                    // (`sMoveSelectionCursorPos`).
+                    move_cursor_row: self.summary_cursor_row,
                 };
                 crate::summary::draw(
                     fb,

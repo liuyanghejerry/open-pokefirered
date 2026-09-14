@@ -2461,6 +2461,45 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
     shutil.copyfile(src / "page_skills.bin", dest / "page_skills_map.bin")
     shutil.copyfile(src / "page_moves.bin", dest / "page_moves_map.bin")
+    shutil.copyfile(src / "page_moves_info.bin", dest / "page_moves_info_map.bin")
+
+    # The move-selection cursor (`sMoveSelectionCursorTiles_Left/Right`): each
+    # sheet is 64x64 = two 64x32 frames (red, then blue — `ANIMCMD_FRAME(0)` /
+    # `(0x20)`); the sprites centre frame 0 at (152, pos*28+34) and (216, ...),
+    # i.e. the art covers (120, pos*28+18).. (239, ...). Index 0 transparent.
+    for side, name in (("left", "move_selection_cursor_left.png"),
+                       ("right", "move_selection_cursor_right.png")):
+        cur = Image.open(src / name)
+        if cur.mode != "P":
+            raise ValueError(f"{name}: expected indexed PNG")
+        cpal = cur.getpalette() or []
+        cpx = cur.load()
+        out = bytearray()
+        for y in range(32):
+            for x in range(64):
+                pi = cpx[x, y]
+                if pi:
+                    o = pi * 3
+                    out += bytes((cpal[o], cpal[o + 1], cpal[o + 2], 255))
+                else:
+                    out += bytes(4)
+        (dest / f"move_cursor_{side}.bin").write_bytes(bytes(out))
+
+    # The move descriptions (`gMoveDescriptionPointers`, src/move_descriptions.c):
+    # keyed by the MOVE_* name `pokedex.json`/`moves.json` use.
+    md = (ref / "src" / "move_descriptions.c").read_text()
+    mdescr = dict(re.findall(r'const u8 (gMoveDescription_\w+)\[\] = _\("((?:[^"\\]|\\.)*)"\);', md))
+    mtable = dict(re.findall(r"\[MOVE_(\w+)\s*-\s*1\]\s*=\s*(gMoveDescription_\w+)", md))
+    # The C sources spell their line breaks as `\n` escapes; the text is
+    # stored with real newlines so the renderer can split on them.
+    (dest / "move_text.json").write_text(
+        json.dumps({k: mdescr[v].replace("\\n", "\n") for k, v in mtable.items() if v in mdescr},
+                   indent=1, ensure_ascii=False) + "\n")
+    # The ability texts carry them too (Magic Guard's line break).
+    (dest / "ability_text.json").write_text(
+        json.dumps({k: v.replace("\\n", "\n") for k, v in
+                    json.loads((dest / "ability_text.json").read_text()).items()},
+                   indent=1, ensure_ascii=False) + "\n")
 
     # The page-progress bar (`PokeSum_DrawPageProgressTiles`): BG3 tiles
     # `PAGE_PROGRESS_BASE_TILE_NUM + 16 + c` (row 0) / `+ 32 + c` (row 1) laid
@@ -2490,6 +2529,10 @@ def extract_summary(ref: Path, out_root: Path) -> None:
         progress([49, 1, 17, 16, 18, 21], [65, 19, 33, 32, 34, 37]))
     (dest / "page_progress_moves.bin").write_bytes(
         progress([49, 1, 49, 1, 17, 48], [65, 19, 65, 19, 33, 64]))
+    # The same page with a move picked (`PSS_PAGE_MOVES_INFO`, not in select
+    # mode): only the last two columns' tiles differ.
+    (dest / "page_progress_moves_info.bin").write_bytes(
+        progress([49, 1, 49, 1, 50, 48], [65, 19, 65, 19, 66, 64]))
 
     # The two bar strips ship their *pixel indices* as an 8x8-tile sheet (the
     # HP bar is drawn in one of three palettes, so no colour can be baked in).
