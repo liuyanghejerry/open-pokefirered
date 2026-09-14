@@ -43,6 +43,25 @@ pub enum BallKind {
 }
 
 impl BallKind {
+    /// The ball's art name (the decomp's `graphics/interface/ball` file
+    /// stem, firered_data::battle_balls).
+    pub fn art_name(self) -> &'static str {
+        match self {
+            BallKind::Poke => "poke",
+            BallKind::Ultra => "ultra",
+            BallKind::Great => "great",
+            BallKind::Master => "master",
+            BallKind::Safari => "safari",
+            BallKind::Net => "net",
+            BallKind::Dive => "dive",
+            BallKind::Nest => "nest",
+            BallKind::Repeat => "repeat",
+            BallKind::Timer => "timer",
+            BallKind::Luxury => "luxury",
+            BallKind::Premier => "premier",
+        }
+    }
+
     /// Item name → ball kind (the POKE_BALLS pocket rows).
     pub fn from_item(name: &str) -> BallKind {
         match name {
@@ -58,24 +77,6 @@ impl BallKind {
             "LUXURY_BALL" => BallKind::Luxury,
             "PREMIER_BALL" => BallKind::Premier,
             _ => BallKind::Poke,
-        }
-    }
-
-    /// The ball's body colour (top half): the 12 ball palettes.
-    pub fn body_color(self) -> (u8, u8, u8) {
-        match self {
-            BallKind::Poke => (0xE8, 0x40, 0x38),
-            BallKind::Ultra => (0x38, 0x38, 0x40),
-            BallKind::Great => (0x38, 0x70, 0xC0),
-            BallKind::Master => (0x88, 0x38, 0xA0),
-            BallKind::Safari => (0x90, 0x80, 0x50),
-            BallKind::Net => (0x38, 0x90, 0xB0),
-            BallKind::Dive => (0x28, 0x50, 0xC0),
-            BallKind::Nest => (0x90, 0xB0, 0x50),
-            BallKind::Repeat => (0xC0, 0x80, 0x38),
-            BallKind::Timer => (0x60, 0x90, 0xB8),
-            BallKind::Luxury => (0xC0, 0xA0, 0x38),
-            BallKind::Premier => (0xE0, 0x60, 0x80),
         }
     }
 }
@@ -462,9 +463,9 @@ mod tests {
     }
 }
 
-/// Draw the 8×8 ball sprite centred at (cx, cy). Open balls show the top
-/// hemisphere tilted away (a 2px arc above the seam); closed balls are the
-/// classic two-tone sphere with a centre button.
+/// Draw the ball sprite centred at (cx, cy) — the ROM's own 16x16 art
+/// (`gBallSpriteSheets`, firered_data::battle_balls), `open` picking the
+/// sheet's opening frame over the closed ball.
 pub fn draw_ball_sprite(
     fb: &mut dotzuki_engine::render::FrameBuffer,
     cx: i32,
@@ -472,52 +473,41 @@ pub fn draw_ball_sprite(
     kind: BallKind,
     open: bool,
 ) {
+    draw_ball_frame(fb, cx, cy, kind, if open { 1 } else { 0 });
+}
+
+/// Draw one frame of a ball's sheet centred at (cx, cy): 0 the closed ball,
+/// 1 the sheet's opening frame, 2 the lid-off shell the ROM loads over the
+/// sheet's third frame (`SpriteCB_ReleaseMonFromBall`'s sBallAnimSeq1).
+pub fn draw_ball_frame(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    frame: usize,
+) {
     use dotzuki_engine::render::Rgba;
-    let (br, bg, bb) = kind.body_color();
-    let body = Rgba::new(br, bg, bb, 255);
-    let white = Rgba::rgb(0xF8, 0xF8, 0xF8);
-    let dark = Rgba::rgb(0x28, 0x28, 0x28);
-    // 8×8 disc mask.
-    let mask = [
-        [0, 0, 1, 1, 1, 1, 0, 0],
-        [0, 1, 1, 1, 1, 1, 1, 0],
-        [1, 1, 1, 1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1],
-        [0, 1, 1, 1, 1, 1, 1, 0],
-        [0, 0, 1, 1, 1, 1, 0, 0],
-    ];
-    let x0 = cx - 4;
-    let y0 = cy - 4;
-    for (ry, row) in mask.iter().enumerate() {
-        for (rx, &m) in row.iter().enumerate() {
-            if m == 0 {
+    let art = firered_data::battle_balls::frame(kind.art_name(), frame);
+    let w = firered_data::battle_balls::FRAME_W as i32;
+    let h = firered_data::battle_balls::FRAME_H as i32;
+    // The sprite's centre is the canvas centre (sCenterToCornerVecTable: the
+    // 16x16 sheet is drawn centred on the sprite's x/y).
+    let x0 = cx - w / 2;
+    let y0 = cy - h / 2;
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((y * w + x) as usize) * 4;
+            if art[i + 3] == 0 {
                 continue;
             }
-            let px = (x0 + rx as i32) as u32;
-            let py = (y0 + ry as i32) as u32;
-            let color = if open && ry < 3 {
-                // Top hemisphere gone — a sliver of the flipped lid.
-                if ry == 0 && (rx == 3 || rx == 4) {
-                    body
-                } else {
-                    continue;
-                }
-            } else if ry <= 3 {
-                body
-            } else {
-                white
-            };
-            fb.set_pixel(px, py, color);
+            let (dx, dy) = (x0 + x, y0 + y);
+            if (0..240).contains(&dx) && (0..160).contains(&dy) {
+                fb.set_pixel(
+                    dx as u32,
+                    dy as u32,
+                    Rgba::new(art[i], art[i + 1], art[i + 2], 255),
+                );
+            }
         }
-    }
-    if !open {
-        // Seam + button.
-        for rx in 1..7 {
-            fb.set_pixel((x0 + rx) as u32, (y0 + 4) as u32, dark);
-        }
-        fb.set_pixel((x0 + 3) as u32, (y0 + 3) as u32, white);
-        fb.set_pixel((x0 + 4) as u32, (y0 + 3) as u32, white);
     }
 }

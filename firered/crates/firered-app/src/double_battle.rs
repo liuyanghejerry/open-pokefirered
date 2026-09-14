@@ -2718,7 +2718,8 @@ impl DoubleBattle {
     /// hand 51 px above the mon (8 px to the side) and falls onto its spot
     /// with the accelerating drop the single battle's frames read off the ROM
     /// (docs/regression-m420); both actives' balls fly together
-    /// (`PlayerHandleIntroTrainerBallThrow`'s double branch).
+    /// (`PlayerHandleIntroTrainerBallThrow`'s double branch). The ROM's own
+    /// ball art draws it (docs/regression-m449).
     fn draw_sendout_balls(&self, fb: &mut FrameBuffer, side: usize, art_origins: [(i32, i32); 2]) {
         let Some(t) = self.sendout[side] else { return };
         if !(crate::battle::SEND_OUT_BALL_START..crate::battle::SEND_OUT_BALL_END).contains(&t) {
@@ -2731,12 +2732,12 @@ impl DoubleBattle {
             let (ex, ey) = (ox as f32 + 32.0, oy as f32 + 32.0);
             let bx = ex + dx * (1.0 - p);
             let by = ey - 51.0 * (1.0 - p * p);
-            crate::ball_anim::draw_ball_sprite(
+            crate::ball_anim::draw_ball_frame(
                 fb,
                 bx as i32,
                 by as i32,
                 crate::ball_anim::BallKind::Poke,
-                false,
+                0,
             );
         }
     }
