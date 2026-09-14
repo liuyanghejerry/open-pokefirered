@@ -2219,6 +2219,24 @@ use dotzuki_renderer::input::{GbButton, InputState};
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 
+/// Blit a square RGBA mon sprite's opaque pixels at (ox, oy) — the field's
+/// four battlers, sharing the single battle's art lookup.
+fn blit_mon(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32) {
+    for y in 0..size {
+        for x in 0..size {
+            let i = ((y * size + x) as usize) * 4;
+            let px = &art[i..i + 4];
+            if px[3] == 0 {
+                continue;
+            }
+            let (dx, dy) = (ox + x, oy + y);
+            if (0..SCREEN_W).contains(&dx) && (0..SCREEN_H).contains(&dy) {
+                fb.set_pixel(dx as u32, dy as u32, Rgba::new(px[0], px[1], px[2], 255));
+            }
+        }
+    }
+}
+
 impl DoubleBattle {
     /// One frame of menu/resolution input. Returns false when the session
     /// is Done and the game layer should close it out.
@@ -2346,7 +2364,53 @@ impl DoubleBattle {
         }
     }
 
-    /// Text panel: foes top, actives bottom, the active prompt below.
+
+    /// The double battle's field: the same terrain art as a single battle and
+    /// the four battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` — player left
+    /// (32,80), opponent left (200,40), player right (90,88), opponent right
+    /// (152,32), each a 64x64 canvas centred there (battle_anim_mons.c).
+    fn draw_field(&self, fb: &mut FrameBuffer) {
+        let terrain = firered_data::BattleTerrain::from_id(self.terrain);
+        if let Some(img) = terrain.image() {
+            for y in 0..img.height.min(SCREEN_H as usize) {
+                for x in 0..img.width.min(SCREEN_W as usize) {
+                    let i = (y * img.width + x) * 4;
+                    if img.pixels[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        x as u32,
+                        y as u32,
+                        Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255),
+                    );
+                }
+            }
+        }
+        let icons = firered_data::icons::IconDb::shared();
+        // Player's two backs (bottom-left pair), then the foes' two fronts.
+        for (i, b) in self.player.iter().enumerate() {
+            let right = i == 1;
+            let (ox, oy) =
+                firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
+            let art = icons.back_for(&b.mon.species, b.mon.personality);
+            if let Some(art) = art {
+                blit_mon(fb, art, 64, ox, oy);
+            } else if let Some(icon) = icons.icon_for(&b.mon.species, b.mon.personality) {
+                blit_mon(fb, icon, 32, ox + 8, oy);
+            }
+        }
+        for (i, b) in self.enemy.iter().enumerate() {
+            let right = i == 1;
+            let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(
+                &b.mon.species,
+                right,
+            );
+            if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
+                blit_mon(fb, art, 64, ox, oy);
+            }
+        }
+    }
+
     pub fn draw(&self, fb: &mut FrameBuffer) {
         let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
         let dim = Rgba::rgb(0xA8, 0xA8, 0xA8);
@@ -2355,6 +2419,7 @@ impl DoubleBattle {
                 fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
             }
         }
+        self.draw_field(fb);
         let line = |fb: &mut FrameBuffer, x: i32, y: i32, s: &str, c: Rgba| {
             crate::battle::draw_text(fb, x, y, s, c);
         };
@@ -2606,6 +2671,83 @@ mod tests320 {
 #[cfg(test)]
 mod tests325 {
     use super::*;
+
+    /// M428: the double battle renders the field — the terrain plus the four
+    /// battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` (player left (32,80),
+    /// opponent left (200,40), player right (90,88), opponent right (152,32)),
+    /// each a 64x64 canvas centred there.
+    #[test]
+    fn field_draws_four_battlers_at_the_doubles_coordinates() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let b = session();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        let terrain = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
+        b.draw(&mut fb);
+        let differs = |x0: i32, y0: i32| {
+            let mut n = 0;
+            for y in 0..64usize {
+                for x in 0..64usize {
+                    let tx = (x0 as usize + x).min(SCREEN_W as usize - 1);
+                    let ty = (y0 as usize + y).min(SCREEN_H as usize - 1);
+                    let o = (ty * SCREEN_W as usize + tx) * 4;
+                    let t = (ty.min(terrain.height - 1) * terrain.width
+                        + tx.min(terrain.width - 1))
+                        * 4;
+                    if terrain.pixels[t + 3] == 0 {
+                        continue;
+                    }
+                    if fb.data[o] != terrain.pixels[t]
+                        || fb.data[o + 1] != terrain.pixels[t + 1]
+                        || fb.data[o + 2] != terrain.pixels[t + 2]
+                    {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let icons = firered_data::icons::IconDb::shared();
+        let (plx, ply) = firered_data::battle_bg::player_pic_origin_doubles(
+            &b.player[0].mon.species,
+            false,
+        );
+        let (prx, pry) = firered_data::battle_bg::player_pic_origin_doubles(
+            &b.player[1].mon.species,
+            true,
+        );
+        let (olx, oly) = firered_data::battle_bg::enemy_pic_origin_doubles(
+            &b.enemy[0].mon.species,
+            false,
+        );
+        let (orx, ory) = firered_data::battle_bg::enemy_pic_origin_doubles(
+            &b.enemy[1].mon.species,
+            true,
+        );
+        let _ = icons;
+        for (name, (ox, oy), species) in [
+            ("player left", (plx, ply), &b.player[0].mon.species),
+            ("player right", (prx, pry), &b.player[1].mon.species),
+            ("opponent left", (olx, oly), &b.enemy[0].mon.species),
+            ("opponent right", (orx, ory), &b.enemy[1].mon.species),
+        ] {
+            assert!(
+                differs(ox, oy) > 200,
+                "{name} ({species}) draws over the field at ({ox},{oy})"
+            );
+        }
+        // The canvases sit on the doubles slots: the player's left one starts
+        // at x = 32 - 32 = 0, the foe's right at 152 - 32 = 120, and their
+        // heights follow the species' back/front offsets (same formulas as the
+        // single battle, with the doubles centres).
+        let (c0, _) = firered_data::battle_bg::mon_coords(&b.player[0].mon.species);
+        assert_eq!((plx, ply), (0, 80 + c0.back_y as i32 - 32 + 1));
+        assert_eq!(olx, 200 - 32);
+        assert_eq!(prx, 90 - 32);
+        assert_eq!(orx, 152 - 32);
+    }
 
     fn dex() -> Pokedex {
         Pokedex::load()

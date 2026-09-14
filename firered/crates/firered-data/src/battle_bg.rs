@@ -175,6 +175,43 @@ pub fn mon_coords(species: &str) -> (MonCoords, u8) {
     (coords, f.elevation.get(&key).copied().unwrap_or(0))
 }
 
+/// The double battle's `sBattlerCoords[TRUE]` slots, by battler position:
+/// player left, opponent left, player right, opponent right
+/// (battle_anim_mons.c:39-44). Same use as the single-battle pair above.
+pub const PLAYER_LEFT_CENTER_DOUBLES: (i32, i32) = (32, 80);
+pub const OPPONENT_LEFT_CENTER_DOUBLES: (i32, i32) = (200, 40);
+pub const PLAYER_RIGHT_CENTER_DOUBLES: (i32, i32) = (90, 88);
+pub const OPPONENT_RIGHT_CENTER_DOUBLES: (i32, i32) = (152, 32);
+
+/// The player's back picture's top-left corner in a double battle; `right`
+/// picks the second slot.
+pub fn player_pic_origin_doubles(species: &str, right: bool) -> (i32, i32) {
+    let (c, _) = mon_coords(species);
+    let center = if right {
+        PLAYER_RIGHT_CENTER_DOUBLES
+    } else {
+        PLAYER_LEFT_CENTER_DOUBLES
+    };
+    (
+        center.0 - MON_CANVAS / 2,
+        center.1 + c.back_y as i32 - MON_CANVAS / 2 + 1,
+    )
+}
+
+/// The enemy front picture's top-left corner in a double battle.
+pub fn enemy_pic_origin_doubles(species: &str, right: bool) -> (i32, i32) {
+    let (c, elevation) = mon_coords(species);
+    let center = if right {
+        OPPONENT_RIGHT_CENTER_DOUBLES
+    } else {
+        OPPONENT_LEFT_CENTER_DOUBLES
+    };
+    (
+        center.0 - MON_CANVAS / 2,
+        center.1 + c.front_y as i32 - elevation as i32 - MON_CANVAS / 2,
+    )
+}
+
 /// `GetBattlerSpriteFinal_Y` for the enemy side: the battler's y plus the
 /// picture offset minus the elevation (floaters hover).
 pub fn enemy_pic_center_y(species: &str) -> i32 {
