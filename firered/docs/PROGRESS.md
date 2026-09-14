@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M498：TM/HM 商店自己的买菜单布局）**：
-433 个里程碑小节、498 轮迭代；本机测试 761 全绿（app 587 + data 174），
+**当前状态（M499：MOVE MANIAC 的教招确认链）**：
+434 个里程碑小节、499 轮迭代；本机测试 762 全绿（app 588 + data 174），
 另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -9265,3 +9265,30 @@ M484/M493 记的缺口"TM/HM 商店的 5 行与 TM 名那一列仍是引擎画�
 - [ ] 未做：TM 商店的销售侧（原作那侧是背包菜单）沿用了同一张列表；招名框的 `{NO}` 字形
       直接用 ASCII "No."；音效整类缺失；商店没有 ROM 侧 oracle 帧。
 - [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或红箭头走位动画。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或 1-2-3-Poof 的演出。
+
+## 里程碑（第四百九十九轮：MOVE MANIAC 的教招确认链）
+
+M482 起记的简化"换招确认流程（state 8/18/20 的 yes/no）走的是总结界面的选择页"结清：
+
+1. **确认链**（`MoveRelearnerMenuHandleInput` + 状态机注释）：A 选招 → `gText_TeachMoveQues`
+   "Teach {MOVE}?" → YES → 招不满 4 个当场学会（`gText_MonLearnedMove` "{MON} learned\n{MOVE}."）
+   / 满 4 个 → `gText_MonIsTryingToLearnMove`（"…can't learn more than four moves. Delete an
+   older move to make room…?"）→ YES → "Which move should be forgotten?" → 总结选择页；
+   NO → `gText_StopLearningMove` "Stop learning {MOVE}?" → YES 回列表（CHOOSE_SETUP_STATE）、
+   NO 回到删除询问；
+2. **界面落点**：这些文案印在学招界面自己的**窗口 7**（(16,120) 208×32），YES/NO 用
+   `sMoveRelearnerYesNoMenuTemplate` = (21,8) 6x4 = **(168,64) 48×32**（比地上的高一格）；
+   为此 `StartMenu::draw` 多收"覆盖消息/覆盖选项"，`learn_move::draw` 把它们画进窗口 7 与
+   (168,64)，列表不再让位给地上的对话框；新增 `battle::draw_yes_no_at(x, y, …)`；
+3. **顺带修**：地面消息框现在顶住开始菜单的输入（`update` 里 start menu 那段的
+   `&& self.dialogue.is_none()`），否则确认框的 A 会被列表吞掉。
+
+- [x] **762 测试全绿**（app 588 + data 174；新增 `move_maniac_full_moveset_asks_before_forgetting`，
+      改写 `the_move_maniac_teaches_a_relearnable_move` 到"招不满当场学会"的路径）；
+      **十六场景全部 pass**、校准 3/3；内容回归 13/13；playthrough m01–m05；
+- [x] 证据 `docs/regression-m499/`（notes + report + 七张截图：列表 / Teach / Delete / Stop /
+      回到 Delete / Which move / 总结页）。
+- [ ] 未做：学会与忘招的 1-2-3-Poof 演出与双重奏仍是本端口自己的文案；音效整类缺失；
+      学招界面没有 ROM 侧 oracle 帧。
+- [] 下一刀：给商店/PC/兑奖台/学招界面补 ROM 侧参考帧，或浆果袋，或 1-2-3-Poof 的演出。
