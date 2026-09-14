@@ -3927,6 +3927,10 @@ enum ChoiceAction {
     /// The Safari Zone counter's "play for ¥500?"
     /// (`FuchsiaCity_SafariZone_Entrance_EventScript_AskEnterSafariZone`).
     SafariEntry,
+    /// A plain `MSGBOX_YESNO` NPC whose two replies live in
+    /// `firered_data::story_text` (`is_question` scripts): the answer lands in
+    /// `VAR_RESULT`, which is what those rows are keyed on.
+    StoryQuestion(String),
 }
 
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
@@ -6984,6 +6988,12 @@ impl FireRedGame {
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
+            Some(ChoiceAction::StoryQuestion(script)) => {
+                // `MSGBOX_YESNO` answers land in VAR_RESULT: 1 for YES, 2 for
+                // NO (this port keeps 0 = "not answered", see story_text.rs).
+                self.vars.set("VAR_RESULT", if yes { 1 } else { 2 });
+                self.say_branch_line(&script);
+            }
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -22425,6 +22435,42 @@ mod tests {
 
 
 
+    /// `MSGBOX_YESNO` NPCs: the question comes first (the asset's line), then
+    /// the reply is the branch row keyed on the answer in VAR_RESULT.
+    #[test]
+    fn yes_no_npcs_answer_with_their_branch_line() {
+        // Pewter's Bug Catcher: YES -> "That's right!", NO -> the repel line.
+        let mut g = game_on("PewterCity", 33, 28);
+        press(&mut g, GbButton::Up); // bug catcher at (33,27)
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .is_some_and(|d| d.awaiting_choice()));
+        press(&mut g, GbButton::A); // YES
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("That's right!"), "{text}");
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "YES lands in VAR_RESULT");
+        // Asking again and answering NO gives the other line.
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A); // NO
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("REPEL"), "{text}");
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "NO lands in VAR_RESULT");
+        // A second NPC (Lavender's girl) to show it is not a one-off.
+        let mut g2 = game_on("LavenderTown", 19, 11);
+        press(&mut g2, GbButton::Up); // girl at (19,10)
+        press(&mut g2, GbButton::A);
+        until_choice(&mut g2);
+        press(&mut g2, GbButton::A); // YES
+        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("believers"), "{text}");
+    }
+
     /// Silph Co's staff branch on VAR_MAP_SCENE_SILPH_CO_11F: while the
     /// takeover runs they panic, once Giovanni falls (the var moves to 1) they
     /// relax — the second `msgbox` of each worker's script.
@@ -28690,6 +28736,16 @@ impl GameLoop for FireRedGame {
                             return;
                         }
                     }
+                }
+                // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
+                // ask the question (the asset's own first msgbox) and look the
+                // reply up once the answer is in.
+                if firered_data::story_text::is_question(&self.npcs[i].script) {
+                    let ask = self.npcs[i].text.clone().unwrap_or_default();
+                    let script = self.npcs[i].script.clone();
+                    self.pending_choice = Some(ChoiceAction::StoryQuestion(script));
+                    self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+                    return;
                 }
                 // The line this NPC says once the story has moved on: the
                 // assets only carry each script's first `msgbox`, so the

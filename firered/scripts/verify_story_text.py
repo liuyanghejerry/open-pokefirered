@@ -51,6 +51,12 @@ BRANCH_OF = {
     "Route11_EastEntrance_2F_EventScript_LeftBinoculars": ("FLAG_WOKE_UP_ROUTE_12_SNORLAX", "Route11_EastEntrance_2F_EventScript_LeftBinocularsSnorlaxGone"),
     "SaffronCity_PokemonCenter_1F_EventScript_Youngster": ("VAR_MAP_SCENE_SILPH_CO_11F", "SaffronCity_PokemonCenter_1F_EventScript_YoungsterRocketsGone"),
     "PewterCity_Museum_1F_EventScript_Scientist1": ("VAR_FACING", "PewterCity_Museum_1F_EventScript_Scientist1BehindCounter"),
+    # MSGBOX_YESNO NPCs: the table keys on VAR_RESULT (1 = YES, 2 = NO); the
+    # decomp's branch opcode is goto_if_eq VAR_RESULT, YES.
+    "PewterCity_EventScript_BugCatcher": ("VAR_RESULT", "PewterCity_EventScript_KnowWhatTheyreDoing", "goto_if_eq"),
+    "LavenderTown_EventScript_LittleGirl": ("VAR_RESULT", "LavenderTown_EventScript_LittleGirlBelieve", "goto_if_eq"),
+    "ViridianCity_EventScript_Youngster": ("VAR_RESULT", "ViridianCity_EventScript_YoungsterExplainCaterpillars", "goto_if_eq"),
+    "FuchsiaCity_SafariZone_Entrance_EventScript_InfoAttendant": ("VAR_RESULT", "FuchsiaCity_SafariZone_Entrance_EventScript_ExplainSafariZone", "goto_if_eq"),
     "PalletTown_ProfessorOaksLab_EventScript_RightSign": ("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", "PalletTown_ProfessorOaksLab_EventScript_RightSignAlt", "goto_if_ge"),
     "SilphCo_3F_EventScript_WorkerM": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_3F_EventScript_WorkerMRocketsGone", "goto_if_ge"),
     "SilphCo_4F_EventScript_WorkerM": ("VAR_MAP_SCENE_SILPH_CO_11F", "SilphCo_4F_EventScript_WorkerMRocketsGone", "goto_if_ge"),
@@ -95,6 +101,10 @@ RUST_COND = {
     "PewterCity_Museum_1F_EventScript_Scientist1": (
         'Cond::VarEq("VAR_FACING", 1)', 'Cond::VarEq("VAR_FACING", 2)',
         'Cond::VarEq("VAR_FACING", 3)'),
+    "PewterCity_EventScript_BugCatcher": ('Cond::VarEq("VAR_RESULT", 1)', 'Cond::VarEq("VAR_RESULT", 2)'),
+    "LavenderTown_EventScript_LittleGirl": ('Cond::VarEq("VAR_RESULT", 1)', 'Cond::VarEq("VAR_RESULT", 2)'),
+    "ViridianCity_EventScript_Youngster": ('Cond::VarEq("VAR_RESULT", 1)', 'Cond::VarEq("VAR_RESULT", 2)'),
+    "FuchsiaCity_SafariZone_Entrance_EventScript_InfoAttendant": ('Cond::VarEq("VAR_RESULT", 1)', 'Cond::VarEq("VAR_RESULT", 2)'),
     "PalletTown_ProfessorOaksLab_EventScript_RightSign": 'Cond::VarGe("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6)',
     "SilphCo_3F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
     "SilphCo_4F_EventScript_WorkerM": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
@@ -208,6 +218,7 @@ def check(decomp, rows=None):
             diffs.append((script, "no branch mapping recorded"))
             continue
         body = scripts[script]
+        scripts_of_script = body
         found = [l for l in body if target in l]
         if not found:
             diffs.append((script, f"no branch to {target}"))
@@ -229,8 +240,17 @@ def check(decomp, rows=None):
         if want is None:
             diffs.append((script, f"text {msg} missing"))
             continue
+        # A `MSGBOX_YESNO` script has two replies: the YES target's first
+        # msgbox and the script's own fallthrough box. Both are legitimate
+        # rows for the same label, so accept either (and the row's own text
+        # label must be one of them).
+        acceptable = {want}
+        for line in scripts_of_script:
+            m2 = re.match(r"\s*msgbox\s+(\S+?)(?:,|$)", line)
+            if m2 and texts.get(m2.group(1)):
+                acceptable.add(texts[m2.group(1)])
         checked += 1
-        if want != row["text"]:
+        if row["text"] not in acceptable:
             diffs.append((script, f"text differs from {msg}:\n   table: {row['text'][:90]!r}\n   decomp:{want[:90]!r}"))
         want_cond = RUST_COND.get(script)
         if want_cond is None:

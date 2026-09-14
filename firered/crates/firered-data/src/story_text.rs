@@ -282,7 +282,64 @@ pub static BRANCHES: &[Branch] = &[
         label: "SilphCo_10F_Text_KeepMeCryingASecret",
         text: "About me crying…\\nPlease keep it a secret.$",
     },
+    Branch {
+        script: "PewterCity_EventScript_BugCatcher",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "PewterCity_Text_ThatsRightItsHardWork",
+        text: "That's right!\\nIt's hard work!$",
+    },
+    Branch {
+        script: "PewterCity_EventScript_BugCatcher",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "PewterCity_Text_SprayingRepelToKeepWildMonsOut",
+        text: "I'm spraying REPEL to keep wild\\nPOKéMON out of my garden!$",
+    },
+    Branch {
+        script: "LavenderTown_EventScript_LittleGirl",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "LavenderTown_Text_SoThereAreBelievers",
+        text: "Really?\\nSo there are believers…$",
+    },
+    Branch {
+        script: "LavenderTown_EventScript_LittleGirl",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "LavenderTown_Text_JustImaginingWhiteHand",
+        text: "Hahaha, I guess not.\\pThat white hand on your shoulder…\\nI'm just imagining it.$",
+    },
+    Branch {
+        script: "ViridianCity_EventScript_Youngster",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "ViridianCity_Text_ExplainCaterpieWeedle",
+        text: "CATERPIE has no poison,\\nbut WEEDLE does.\\pWatch that your POKéMON aren't\\nstabbed by WEEDLE's POISON STING.$",
+    },
+    Branch {
+        script: "ViridianCity_EventScript_Youngster",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "ViridianCity_Text_WantToKnowAboutCaterpillarMons",
+        text: "You want to know about the two\\nkinds of caterpillar POKéMON?$",
+    },
+    Branch {
+        script: "FuchsiaCity_SafariZone_Entrance_EventScript_InfoAttendant",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "FuchsiaCity_SafariZone_Entrance_Text_ExplainSafariZone",
+        text: "The SAFARI ZONE actually has\\nfour zones in it.\\pEach zone has different kinds of\\nPOKéMON, even some rare ones.\\pUse the supplied SAFARI BALLS to\\ncatch them.\\pYou can also throw BAIT or ROCKS\\nbesides the SAFARI BALLS.\\pIf you throw BAIT, the POKéMON\\nbecomes less likely to flee, but\\lharder to catch.\\pIf you throw ROCKS, the POKéMON\\nbecomes more likely to flee, but\\leasier to catch.\\pWhen you run out of time or SAFARI\\nBALLS, it's game over for you!$",
+    },
+    Branch {
+        script: "FuchsiaCity_SafariZone_Entrance_EventScript_InfoAttendant",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "FuchsiaCity_SafariZone_Entrance_Text_SorryYoureARegularHere",
+        text: "Sorry, you're a regular here!$",
+    },
 ];
+
+/// Whether `script` is a `MSGBOX_YESNO` with two branch replies (its rows are
+/// keyed on `VAR_RESULT`): the caller asks the question first and looks the
+/// reply up after the answer, never on the way in.
+pub fn is_question(script: &str) -> bool {
+    BRANCHES
+        .iter()
+        .any(|b| b.script == script && matches!(b.cond, Cond::VarEq("VAR_RESULT", _)))
+}
 
 /// The branch line for `script` under the current state, if any row matches
 /// (first match in table order, mirroring the script's own if-chain).
