@@ -3,12 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M526：双打受击钩子 + 状态招第三批）**：
-461 个里程碑小节、526 轮迭代；本机测试 987 全绿（app 779 + data 208；开
-`--features audio` 时 app 784），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M527：双打收尾 —— 受击钩子另一半 / FORESIGHT / 剧毒计数 / 状态招清尾）**：
+462 个里程碑小节、527 轮迭代；本机测试 1001 全绿（app 793 + data 208；开
+`--features audio` 时 app 798），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
+
+最近一轮（M527）把 M526 留的缺口收口：**受击钩子的另一半**——SYNCHRONIZE（中毒/麻痹/
+灼伤反弹给施加者、TOXIC 在出口降级、睡眠不反弹）、TRUANT（上场那回合偷懒、之后隔一
+回合一次）、SHED_SKIN（回合末 1/3 治异常），以及两个**命中时机道具** KING'S ROCK
+（10% 畏缩）与 SHELL BELL（伤害 /8 回血）；**FORESIGHT 的类型半场**（属性表里那行
+`TYPE_FORESIGHT` 哨兵会截断 NORMAL→GHOST / FIGHTING→GHOST 两条 0 倍，所以"识破后普通/
+格斗能打幽灵"就是"这两条不生效"）；**TOXIC 的剧毒计数**（`maxHP/16 × 阶段`，每回合
++1、封顶 15，换人归零，反弹出去的是普通毒）；再把状态招从 26 个空转清到 **5 个**
+（接上 NIGHTMARE / CURSE / GRUDGE / DESTINY_BOND / LOCK_ON / MEAN_LOOK / CONVERSION /
+MIRROR_MOVE / TRICK / BELLY_DRUM / PAIN_SPLIT / STOCKPILE 家族 / BATON_PASS /
+PERISH_SONG / REFRESH / TICKLE / SKILL_SWAP / RECYCLE，共 21 条）。14 个新测试在
+"整块还原"的构建上 **13 FAILED / 1 passed**。**勘误**：M516/M526 写的"三代电系不能麻痹"
+是错的——火红 `SetMoveEffect` 的麻痹分支只查 LIMBER，电系照常被麻痹（地面系免疫
+THUNDER_WAVE 走属性表）。详见 `docs/regression-m527/notes.md`。
 
 最近一轮（M526）接着 M516 的清单往下做双打：先把 M518 记的"**受击钩子**"补上——
 `strike` 在伤害落地后调用 `move_end_other_hook`（`battle_util.c:1967-2083`），
@@ -10988,3 +11002,65 @@ SUCTION_CUPS/OBLIVIOUS/COLOR_CHANGE 因引擎缺前提（ROAR/ATTRACT/受击后�
       或继续状态招里"需要动数据层"的两块（TOXIC 剧毒计数 + `status_immune` 的电系/粉末
       细则），或接 **BATON_PASS / TRICK / STOCKPILE 家族**这类带跨回合状态的招，
       也可以掉头做**双打画面**（§4 的工作单）或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百二十七轮：双打收尾 —— 受击钩子另一半 / FORESIGHT / 剧毒计数 / 状态招清尾）
+
+M526 收了状态招与受击钩子，但钩子只做了一半、FORESIGHT 只有命中半场、TOXIC 还是普通
+中毒。本轮把这四项一起收口。逐条 decomp 行号与测试映射见
+`firered/docs/regression-m527/notes.md`。
+
+- **① 受击钩子的另一半**（提交 `198e8b9`）：
+  **SYNCHRONIZE**（`battle_util.c:2185-2210`，挂在 move-end 的
+  `MOVEEND_SYNCHRONIZE_TARGET/_ATTACKER`，`battle_script_commands.c:4120-4140`）——
+  中毒/麻痹/灼伤反弹给**施加它的那一只**，TOXIC 在出口降级成普通毒（`:2191/2207`），
+  睡眠与冰冻不反弹；双打里每个被打中的持有者各自反弹给自己的攻击者。
+  **TRUANT**（上线置 1 `battle_script_commands.c:5002-5005`；每回合末取反
+  `battle_util.c:1868-1870`；门 `battle_util.c:1338-1345`）——上场那回合偷懒、之后隔一
+  回合一次。**SHED_SKIN**（`battle_util.c:1835-1856`）——回合末 1/3 治好自身异常。
+  **KING'S ROCK / SHELL BELL**（`ITEMEFFECT_KINGSROCK_SHELLBELL`，
+  `battle_util.c:2994-3030`）——前者在带 `FLAG_KINGS_ROCK_AFFECTED` 的招命中后
+  `Random()%100 < 10` 让目标畏缩，后者把打出的伤害 /8（`holdEffectParam = 8`）还给
+  攻击方；两者都进 M526 的 `move_end_other_hook`，逐目标结算。
+  （任务里提的 ROCKY_HELMET 是四代道具，本作 item 表没有。）
+- **② FORESIGHT 的类型半场**（提交 `e518dc5`）：属性表里那行哨兵
+  `TYPE_FORESIGHT, TYPE_FORESIGHT, TYPE_MUL_NO_EFFECT`（`battle_main.c:422`）会让查表
+  循环**直接 break**（`battle_script_commands.c:1305-1313`），而它正好排在
+  NORMAL→GHOST 与 FIGHTING→GHOST 两条 0 倍之前——所以"识破后普通/格斗能打幽灵"就等于
+  "这两条不生效"。双打在 `strike` 的免疫判定处补：被标记的幽灵目标遇到普通/格斗招时，
+  用去掉 GHOST 属性的副本重算相性。命中侧那半 M526 已接。
+- **③ TOXIC 的剧毒计数**（提交 `e518dc5`，`ENDTURN_BAD_POISON`
+  `battle_util.c:817-828`）：伤害 = `maxHP/16 × 阶段`，阶段每回合末 +1、封顶 15；普通
+  中毒仍是 1/8。阶段存在 battler 上，**换人随 Battler 重建归零**（对应原作下场清
+  `&= ~(STATUS1_PSN_ANY | STATUS1_TOXIC_COUNTER)`，`:2736/2879`），SHED_SKIN /
+  HEAL_BELL / REFRESH 治愈时一并清零。**勘误**：M516/M526 文档里写的"三代电系不能麻痹
+  （CanParalyzeType）"是错的——火红 `SetMoveEffect` 的麻痹分支只查 LIMBER
+  （`battle_script_commands.c:2272-2300`），电系照常被麻痹；地面系免疫 THUNDER_WAVE
+  走的是属性表。文档已改，`status_immune` 无需改动。
+- **④ 状态招清尾**（提交 `feb09f1` + `38ce042`）：**26 → 5 空转**（训练家状态招槽
+  **0/580**）。接上 21 条：NIGHTMARE / CURSE（幽灵上咒、非幽灵换能力）/ GRUDGE
+  （击倒者 PP 清零）/ DESTINY_BOND / LOCK_ON·MIND_READER（必中）/ MEAN_LOOK·SPIDER_WEB·
+  BLOCK（钉人）/ CONVERSION / MIRROR_MOVE（重放目标上一招）/ TRICK（换道具）/
+  BELLY_DRUM / PAIN_SPLIT / STOCKPILE·SPIT_UP·SWALLOW / BATON_PASS（换人 + 能力等级
+  接棒）/ PERISH_SONG（**全场含使用者自己**挂三回合引信，只有 SOUNDPROOF 免疫）/
+  REFRESH / TICKLE / SKILL_SWAP / RECYCLE。剩下 5 招是同一族的"调用另一招"：
+  MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST（0 训练家槽）。
+- **测试**：4 个新模块共 **14 个**。**证伪实验**：整块还原（钩子直接返回、19 个招式
+  分支空转、SYNCHRONIZE/TRUANT/SHED_SKIN 门摘掉、两个道具不生效、FORESIGHT 类型半场与
+  剧毒计数不生效、灭亡歌引信不跑）→ **13 FAILED / 1 passed**；恢复后 14 全绿
+  （还原态通过的那条已补前置断言，见 notes）。
+
+- [x] **1001 测试全绿**（app 793 + data 208；开 `--features audio` 时 app 798），
+      内容回归 13/13、playthrough m01–m05、visual oracle 十八场景全 pass + 校准 3/3。
+      证据 `docs/regression-m527/notes.md`（钩子五个效果 + 两处半场 + 21 条状态招的
+      逐条 decomp 行号 + 14 个测试映射 + 空转 26→5 的实测口径）。
+- [ ] 未做：**剩下 5 个状态招**（MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST——
+  都是"调用另一招"，需要一套随机/复制的招式调用器，且 0 训练家槽）；**受击钩子仍不完整**
+  ——道具侧的其余命中触发（FOCUS BAND 的 1 HP 抗、SCOPE LENS 以外的会心道具已有）、
+  `TRACE` 之外的换场特性、`SYNCHRONIZE` 的第三态（`ABILITYEFFECT_ATK_SYNCHRONIZE` 的
+  自伤分支）、AI 侧对这些新招的评估（`AI_CBM_*` 未逐条核对）；**双打画面仍是黑底文字屏**；
+  **BATON_PASS 的接棒对象**是骨架取"第一个还能打的"（原作弹队伍界面让玩家选）；
+  `SPIT_UP`/`SWALLOW` 只在 `strike` 与分支里做，未接 `Cmd_stockpile` 的三档动画与文案。
+- [] 下一刀：把"调用另一招"那一族做掉（MIMIC / METRONOME / SLEEP_TALK / ASSIST /
+  SKETCH —— 一套随机选招 + 复制槽位的机制能一次收干净，也是双打 0/580 的最后一块），
+  或接 **AI 侧**对这些新招的 `AI_CBM_*` 分派，或掉头做**双打画面**（§4 的工作单），
+  或推进剧情脚本覆盖率 / 音频曲目。

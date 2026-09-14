@@ -10460,6 +10460,12 @@ mod tests527b {
             "the reflect fired: {:?}",
             b.messages
         );
+        let reflected = b
+            .enemy
+            .iter()
+            .filter(|e| matches!(e.status, StatusCondition::Poison))
+            .count();
+        assert!(reflected >= 1, "the singer caught the poison back");
         let source_toxic = b.enemy.iter().map(|e| e.toxic).max().unwrap_or(0);
         assert_eq!(source_toxic, 0, "the bounced poison is the plain kind");
     }
