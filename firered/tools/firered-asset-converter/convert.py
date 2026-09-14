@@ -2048,6 +2048,8 @@ def extract_party_menu(ref: Path, out_root: Path) -> None:
         "slot_wide",
         "slot_wide_no_hp",
         "slot_wide_empty",
+        "cancel_button",
+        "confirm_button",
     ):
         shutil.copyfile(src / f"{name}.bin", dest / f"{name}.bin")
 

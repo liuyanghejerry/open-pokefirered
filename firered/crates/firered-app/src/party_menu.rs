@@ -15,13 +15,36 @@ const TILE: i32 = 8;
 const ICON_HALF: i32 = 16;
 
 /// One party screen's own data: the party as the screen needs it (the app's
-/// `Mon` carries everything) and the cursor slot.
+/// `Mon` carries everything), the cursor and the box states.
 pub struct PartyScreen<'a> {
-    pub party: &'a [Mon],
-    /// `gPartyMenu.slotId`: the box the cursor sits on.
-    pub slot_id: usize,
-    /// Message printed in the bottom window (`B_WIN_MSG`'s place).
+    /// The party in *screen* order (a battle's screen puts the two actives in
+    /// the first two slots — the ROM reorders the party the same way).
+    pub party: &'a [&'a Mon],
+    /// `gPartyMenu.slotId`: the box the cursor sits on, or `None` when the
+    /// cursor is on the CANCEL button (`SLOT_CANCEL`).
+    pub slot_id: Option<usize>,
+    /// Slots the battle already has out: their box takes the "picked for
+    /// action" bank (`sPartyBoxSelectedForActionPalIds*`).
+    pub on_field: &'a [usize],
+    /// Message printed in the bottom window (`PARTY_MSG_CHOOSE_MON`'s
+    /// "Choose a POKéMON." until a refusal replaces it).
     pub message: &'a str,
+}
+
+impl PartyScreen<'_> {
+    /// The palette bank state of one box. The cursor's own box wins: the ROM
+    /// animates the slot it sits on, whatever else the box would show.
+    fn state_of(&self, slot: usize) -> pm::BoxState {
+        if self.slot_id == Some(slot) && self.party.get(slot).is_some() {
+            return pm::BoxState::CurrentSelection;
+        }
+        match self.party.get(slot).copied() {
+            None => pm::BoxState::Empty,
+            Some(mon) if mon.hp == 0 => pm::BoxState::Fainted,
+            Some(_) if self.on_field.contains(&slot) => pm::BoxState::SelectedForAction,
+            Some(_) => pm::BoxState::Normal,
+        }
+    }
 }
 
 fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
@@ -103,8 +126,15 @@ fn draw_background(fb: &mut FrameBuffer) {
     }
 }
 
-/// Blit a slot tilemap into its box, the tiles coloured from `bank`.
-fn blit_slot(fb: &mut FrameBuffer, kind: pm::SlotTilemap, ox: i32, oy: i32, bank: u8) {
+/// Blit a slot tilemap into its box, each tile nibble coloured from the bank
+/// its box state puts it in (`LoadPartyBoxPalette`'s per-slot swaps).
+fn blit_slot(
+    fb: &mut FrameBuffer,
+    kind: pm::SlotTilemap,
+    ox: i32,
+    oy: i32,
+    state: pm::BoxState,
+) {
     let (w, h) = kind.size();
     let map = kind.tiles();
     let tiles = pm::bg_tiles();
@@ -118,7 +148,7 @@ fn blit_slot(fb: &mut FrameBuffer, kind: pm::SlotTilemap, ox: i32, oy: i32, bank
                         fb,
                         ox + tx * TILE + x,
                         oy + ty * TILE + y,
-                        pm::colour(bank as usize * 16 + nibble as usize),
+                        pm::colour(state.bank_of(nibble) as usize * 16 + nibble as usize),
                     );
                 }
             }
@@ -138,8 +168,9 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
     }
 }
 
-/// Draw the whole screen: background, the six boxes, then the per-box content.
-pub fn draw(fb: &mut FrameBuffer, screen: &PartyScreen) {
+/// Draw the whole screen for `layout`: background, the six boxes, the CANCEL
+/// button, then the per-box content (the icons last, on the sprite layer).
+pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     draw_background(fb);
     let (ink, shadow) = pm::box_ink();
     let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
@@ -148,22 +179,18 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PartyScreen) {
     // The mon icons are sprites: drawn last, on top of the windows.
     let mut sprite_layer: Vec<(&str, u32, i32, i32)> = Vec::new();
     for slot in 0..6 {
-        let (ox, oy) = pm::window_origin(slot);
-        let Some(mon) = screen.party.get(slot) else {
+        let (ox, oy) = layout.window_origin(slot);
+        let state = screen.state_of(slot);
+        let Some(&mon) = screen.party.get(slot) else {
             // An empty slot blits the wide "empty" tilemap into the box.
-            blit_slot(fb, pm::SlotTilemap::WideEmpty, ox, oy, pm::BOX_BANK);
+            blit_slot(fb, pm::SlotTilemap::WideEmpty, ox, oy, state);
             continue;
         };
-        let kind = if slot == 0 {
-            pm::SlotTilemap::Main
-        } else {
-            pm::SlotTilemap::Wide
-        };
-        blit_slot(fb, kind, ox, oy, pm::BOX_BANK);
-        let rects = pm::info_rects(slot);
-        let coords = pm::SPRITE_COORDS[slot];
+        blit_slot(fb, layout.slot_tilemap(slot), ox, oy, state);
+        let rects = layout.info_rects(slot);
+        let coords = layout.sprite_coords(slot);
         sprite_layer.push((&mon.species, mon.personality, coords[0], coords[1]));
-        let (_, _, w, h) = pm::WINDOWS[slot];
+        let (_, _, w, h) = layout.windows()[slot];
         let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
         text_small_clipped(
             fb,
@@ -232,10 +259,72 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PartyScreen) {
     }
     // The bottom window's own message (the ROM prints it at the window's
     // (2, 2) with the message-box palette).
-    let wx = pm::window_origin(6).0;
-    let wy = pm::window_origin(6).1;
-    text_small_clipped(fb, Clip(wx, wy, wx + 224, wy + 32), wx + 8, wy + 8, screen.message, ink, shadow);
-    let _ = screen.slot_id;
+    // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
+    // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
+    // "CANCEL" window, then the bottom window's message.
+    blit_cancel_button(fb);
+    let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
+    let (cx, cy) = (cw * TILE, ch * TILE);
+    let cancel_w = cww * TILE;
+    let label = "CANCEL";
+    text_small_clipped(
+        fb,
+        Clip(cx, cy, cx + cancel_w, cy + chh * TILE),
+        cx + (cancel_w - text_width(label)) / 2,
+        cy + 4,
+        label,
+        ink,
+        shadow,
+    );
+    let (wx, wy) = layout.window_origin(6);
+    text_small_clipped(
+        fb,
+        Clip(wx, wy, wx + 224, wy + 32),
+        wx + 8,
+        wy + 8,
+        screen.message,
+        ink,
+        shadow,
+    );
+}
+
+/// The CANCEL button's art: the 7x2 tilemap `DrawCancelConfirmButtons` sticks
+/// onto BG1 at (23, 18).
+fn blit_cancel_button(fb: &mut FrameBuffer) {
+    let map = pm::cancel_button_tiles();
+    let tiles = pm::bg_tiles();
+    let (ox, oy) = (23 * TILE, 18 * TILE);
+    for ty in 0..2i32 {
+        for tx in 0..7i32 {
+            let e = ((ty * 7 + tx) * 2) as usize;
+            let entry = u16::from_le_bytes([map[e], map[e + 1]]);
+            let (idx, bank) = ((entry & 0x3FF) as usize, ((entry >> 12) & 0xF) as u8);
+            for y in 0..TILE {
+                for x in 0..TILE {
+                    let gx = if entry & 0x400 != 0 { TILE - 1 - x } else { x };
+                    let gy = if entry & 0x800 != 0 { TILE - 1 - y } else { y };
+                    let nibble = tiles[idx * 64 + (gy * TILE + gx) as usize];
+                    put(
+                        fb,
+                        ox + tx * TILE + x,
+                        oy + ty * TILE + y,
+                        pm::colour(bank as usize * 16 + nibble as usize),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// FONT_SMALL text width (the printers centre the CANCEL label in its box).
+fn text_width(s: &str) -> i32 {
+    s.chars()
+        .map(|ch| {
+            firered_data::SmallFont::code_char(ch)
+                .map(|code| firered_data::SmallFont::width(code) as i32)
+                .unwrap_or(6)
+        })
+        .sum()
 }
 
 #[cfg(test)]
@@ -256,6 +345,16 @@ mod tests {
         FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::BLACK)
     }
 
+    /// The screen's own view of a party (screen order = party order here).
+    fn screen<'a>(party: &'a [&'a Mon], slot_id: Option<usize>) -> PartyScreen<'a> {
+        PartyScreen {
+            party,
+            slot_id,
+            on_field: &[],
+            message: "Choose a POKéMON.",
+        }
+    }
+
     fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {
         let o = (y * SCREEN_W as i32 + x) as usize * 4;
         [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
@@ -268,10 +367,9 @@ mod tests {
     fn the_screen_draws_the_background_and_the_boxes() {
         let party = party();
         let mut fb = frame();
-        draw(
-            &mut fb,
-            &PartyScreen { party: &party, slot_id: 0, message: "Choose a POKéMON." },
-        );
+        let refs: Vec<&Mon> = party.iter().collect();
+        let screen = screen(&refs, Some(0));
+        draw(&mut fb, pm::Layout::Single, &screen);
         // The background shows through outside the boxes: compare a field
         // pixel with the sheet's own colour for that tile.
         let map = pm::bg_map();
@@ -312,10 +410,9 @@ mod tests {
     fn the_boxes_carry_their_mons() {
         let party = party();
         let mut fb = frame();
-        draw(
-            &mut fb,
-            &PartyScreen { party: &party, slot_id: 0, message: "Choose a POKéMON." },
-        );
+        let refs: Vec<&Mon> = party.iter().collect();
+        let screen = screen(&refs, Some(0));
+        draw(&mut fb, pm::Layout::Single, &screen);
         let (ink, shadow) = pm::box_ink();
         let ink = ink;
         // The current mon's icon sits at (16,40), the row's at (104,18):
@@ -352,6 +449,64 @@ mod tests {
         assert_eq!(px(&fb, 96 + 88, 8 + 10), red, "the row's red bar");
     }
 
+    /// M439: the double layout stacks the two actives' boxes on the left and
+    /// keeps four rows on the right; the cursor's box takes the ROM's
+    /// "current selection" banks (7 for slots 4/5/6, 6 for 1/7/8), an on-field
+    /// mon's box the "selected for action" bank (6), and the CANCEL button's
+    /// art is pasted at (184, 144).
+    #[test]
+    fn the_double_layout_marks_the_cursor_slot() {
+        let party = party();
+        let mut fb = frame();
+        let refs: Vec<&Mon> = party.iter().collect();
+        let screen = PartyScreen {
+            party: &refs,
+            slot_id: Some(0),
+            on_field: &[0, 1],
+            message: "Choose a POKéMON.",
+        };
+        draw(&mut fb, pm::Layout::Double, &screen);
+        // The swapped slots carry nibbles 4/5/6 (bank A) and 1/7/8 (bank B);
+        // nibble 5 is the box art's most common one.
+        let normal = pm::colour(pm::BOX_BANK as usize * 16 + 5);
+        let sel = pm::colour(7 * 16 + 5);
+        let action = pm::colour(6 * 16 + 5);
+        assert_ne!(sel, normal, "the selection bank differs");
+        let in_box = |c: [u8; 3], x0: i32, y0: i32| {
+            (y0..y0 + 56)
+                .flat_map(|y| (x0..x0 + 80).map(move |x| (x, y)))
+                .filter(|(x, y)| px(&fb, *x, *y) == c)
+                .count()
+        };
+        let cursor_px = in_box(sel, 8, 8);
+        assert!(
+            cursor_px > 500,
+            "the cursor's box uses the selection bank ({cursor_px} px)"
+        );
+        let action_px = in_box(action, 8, 64);
+        assert!(
+            action_px > 500,
+            "the second active's box uses the action bank ({action_px} px)"
+        );
+        // A bench row keeps the default bank (an empty slot blits the empty
+        // tilemap, still bank 3).
+        // An empty bench slot blits `slot_wide_empty`, whose tiles carry
+        // nibbles 0/1/11/12 — nibble 1 stays bank 3's dark (74,74,98).
+        let row_dark = pm::colour(pm::BOX_BANK as usize * 16 + 1);
+        let row_px = (8..32)
+            .flat_map(|y| (96..240).map(move |x| (x, y)))
+            .filter(|(x, y)| px(&fb, *x, *y) == row_dark)
+            .count();
+        assert!(row_px > 200, "a bench row keeps bank 3 ({row_px} px)");
+        // The CANCEL button's art (bank 1's colours) pasted at (184, 144).
+        let btn = pm::colour(16 + 1);
+        let btn_px = (144..160)
+            .flat_map(|y| (184..240).map(move |x| (x, y)))
+            .filter(|(x, y)| px(&fb, *x, *y) == btn)
+            .count();
+        assert!(btn_px > 20, "the cancel button's art ({btn_px} px)");
+    }
+
     /// Capture the party screen to a PNG (inspection aid). Run with:
     ///   cargo test -p firered-app -- --ignored capture_party_screen
     /// (writes /tmp/party-menu/).
@@ -368,10 +523,9 @@ mod tests {
             party.push(m);
         }
         let mut fb = frame();
-        draw(
-            &mut fb,
-            &PartyScreen { party: &party, slot_id: 0, message: "Choose a POKéMON." },
-        );
+        let refs: Vec<&Mon> = party.iter().collect();
+        let screen = screen(&refs, Some(0));
+        draw(&mut fb, pm::Layout::Single, &screen);
         fb.save_png(&dir.join("party.png")).unwrap();
     }
 }
