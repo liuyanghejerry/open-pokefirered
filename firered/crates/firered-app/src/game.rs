@@ -4275,6 +4275,10 @@ pub struct FireRedGame {
     /// set, every completed step sweeps the surfer one tile north — it takes
     /// precedence over held input until the ride ends on land/calm water.
     current_push: Option<Direction>,
+    /// The current push came from a spin arrow (`PlayerGoSpin`): the forced
+    /// step runs at `MOVE_SPEED_FAST_1`, the running speed
+    /// (src/event_object_movement.c:7746-7760, the speed table at :158-164).
+    spin_push: bool,
     /// Pokémon Tower 5F purified zone (VAR_TEMP_1): the 3x3 zone heals the
     /// party once per crossing; the exit ring re-arms it.
     /// Dynamic warp origin (decomp gSaveBlock1Ptr->dynamicWarp): set when
@@ -4588,6 +4592,7 @@ impl FireRedGame {
             battle_anim: true,
             sliding_dir: None,
             current_push: None,
+            spin_push: false,
             dynamic_warp_origin: None,
             boulder_moves: Vec::new(),
             smashed_rocks: Vec::new(),
@@ -11735,6 +11740,7 @@ impl FireRedGame {
         // `TryUpdatePlayerSpinDirection`, src/field_player_avatar.c:198-217,
         // :355-377 — each forced step plays SE_M_RAZOR_WIND2).
         let spin = spin_direction(self.map.behavior_at(x, y));
+        self.spin_push = spin.is_some();
         if spin.is_some() {
             self.sfx.play(firered_data::sfx::SE_M_RAZOR_WIND2);
         }
@@ -22917,6 +22923,32 @@ mod tests {
         assert_eq!(g.map.name(), "SaffronCity", "the exit mat works");
     }
 
+    /// `PlayerGoSpin` (`src/field_player_avatar.c:927-930` →
+    /// `MovementAction_Spin*_Step0` → `InitSpin(..., MOVE_SPEED_FAST_1)`,
+    /// `src/event_object_movement.c:7746-7794`): a spin arrow's forced step is
+    /// taken at the *running* speed — 2 px a frame, so a 16-px tile takes 8
+    /// frames instead of the walking 16.
+    #[test]
+    fn spin_arrows_step_at_running_speed() {
+        // Walking onto the arrow is a normal-speed step.
+        let mut g = game_on("ViridianCity_Gym", 14, 21);
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(g.actor.tile(), (13, 21), "the arrow tile is entered");
+        assert!(g.spin_push, "the push is a spin");
+        // The forced step that follows is half-length: 8 frames a tile.
+        let mut input = InputState::new();
+        for _ in 0..8 {
+            input.begin_frame();
+            g.update(&input);
+        }
+        assert_eq!(g.actor.tile(), (12, 21), "8 frames for the spin step");
+        // Off the arrows the player walks at the normal 16 frames a tile.
+        let mut g2 = game_on("ViridianCity_Gym", 14, 12);
+        step(&mut g2, GbButton::Left, STEP);
+        assert_eq!(g2.actor.tile(), (13, 12), "plain walking is unchanged");
+        assert!(!g2.spin_push);
+    }
+
     /// The escalator ride's two slides (`src/field_effect.c:1404-1430` and
     /// `:1495-1525`): the outgoing offset is the sine of a *fixed* angle scaled
     /// by a step counter that grows to 4 (one step every other frame, so the
@@ -29909,7 +29941,13 @@ impl GameLoop for FireRedGame {
         // FRLG B-DASH (FLAG_SYS_B_DASH): hold B to run, once the Pewter
         // aide hands over the RUNNING SHOES.
         self.actor.set_running(
-            (self.running_shoes && input.is_held(GbButton::B)) || self.bike_riding,
+            (self.running_shoes && input.is_held(GbButton::B))
+                || self.bike_riding
+                // Spin arrows take their forced step at MOVE_SPEED_FAST_1
+                // (= running, 2 px a frame): `InitSpin(..., MOVE_SPEED_FAST_1)`
+                // in MovementAction_Spin*_Step0 (src/event_object_movement.c:
+                // 7746-7794), with the speed table at :158-164.
+                || self.spin_push,
         );
 
         // Drive the player through the generic overworld actor. A completed step
