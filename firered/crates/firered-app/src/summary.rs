@@ -8,6 +8,10 @@ use firered_data::summary as sm;
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 const TILE: i32 = 8;
+/// The header strip's height: the plate, the progress bar and the controls
+/// all live inside these 16 rows, which is why a page flip can cover them
+/// separately from the body below (docs/regression-m465).
+const HEAD_H: i32 = 16;
 
 fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
     if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
@@ -850,6 +854,24 @@ pub fn draw(
     // wherever no layer draws, and the summary's own backdrop is palette 0's
     // colour 0 — the magenta the sheet marks transparent.
     fb.clear(Rgba::new(255, 0, 255, 255));
+    draw_art(fb, species, personality, page);
+    draw_head(fb, page);
+    draw_lvl_nick(fb, text, page != Page::MovesInfo);
+    draw_values(fb, text, page);
+}
+
+/// The page's own art: its background layers and its sprites — everything a
+/// page flip slides around (`PokeSum_FlipPages` moves the BG layers, not the
+/// windows' text). The four pages share it, and each replaces its own parts
+/// by `page`.
+fn draw_art(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
+    draw_art_bg(fb, page);
+    draw_art_sprites(fb, species, personality, page);
+}
+
+/// The page's background layers: the screen's own field, the mon's picture
+/// pane (under it) and the tilemap screen (over it).
+fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
     // The field is a layer *below* the page's tilemap, so it goes down first
     // and the map's opaque cells cover it. The pane's hand-drawn art goes
     // under the map too: the info/skills maps carry a handful of the pane's
@@ -862,27 +884,54 @@ pub fn draw(
         // The picked-move page's own box (its tilemap) sits over the pane.
         blit_map(fb, firered_data::summary::page_moves_info_map());
     }
-    // The picked-move page swaps the big picture for the mon's own icon and
-    // prints its type chip under the nickname (PokeSum_ShowOrHideMonPicSprite
-    // / PokeSum_CreateMonIconSprite).
+}
+
+/// The page's tilemap screen alone (the field under it, the picked-move page's
+/// own box over it): what slides during a page flip is this layer and the
+/// field, while the mon's pane stays put (the ROM's own frames keep the pane's
+/// ring at x 0..120 while the outgoing page's copy of it — the two pixels its
+/// map carries at x 119..120 — slides past, docs/regression-m465).
+fn draw_art_map(fb: &mut FrameBuffer, page: Page) {
+    draw_field(fb);
+    draw_background(fb, page);
+    if page == Page::MovesInfo {
+        // The picked-move page's own box (its tilemap) sits over the pane.
+        blit_map(fb, firered_data::summary::page_moves_info_map());
+    }
+}
+
+/// The page's sprites: the mon's picture (or, on the picked-move page, the
+/// smaller icon `PokeSum_ShowOrHideMonIconSprite` swaps in) and the ball mark.
+/// They are OBJs, so a page flip leaves them where they are.
+fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
     match page {
         Page::MovesInfo => {
             draw_mon_icon(fb, species, personality);
-            if let Some(&id) = text.type_ids.first() {
-                draw_type_chip(fb, id, 48, 35);
-            }
         }
         _ => {
             draw_mon_pic(fb, species, personality);
         }
     }
-    draw_page_name(fb, page);
-    draw_page_tabs(fb, page);
-    draw_controls(fb, page);
-    draw_lvl_nick(fb, text, page != Page::MovesInfo);
     if page != Page::MovesInfo {
         draw_ball_mark(fb);
     }
+}
+
+/// The page's header strip: the plate with the page's name, the progress bar
+/// (whose art is the page's own band and dots: `sPageFlipProgressBars` per
+/// page) and the controls line. A flip switches these over before the body
+/// moves (`PokeSum_PrintPageHeaderText` runs in the flip's task case 2, the
+/// progress tiles with it, the body only from `flipPagesBgHofs`).
+fn draw_head(fb: &mut FrameBuffer, page: Page) {
+    draw_page_name(fb, page);
+    draw_page_tabs(fb, page);
+    draw_controls(fb, page);
+}
+
+/// The page's printed values (the right pane's fields, the bottom pane's own
+/// text): the ROM clears these windows as the flip starts and prints them
+/// again once it ends, so a flip's frames show the pages' art only.
+fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
     match page {
         Page::Info => {
             draw_value(fb, 0, &text.dex_no);
@@ -901,8 +950,168 @@ pub fn draw(
             draw_skills_exp_bar(fb, text);
         }
         Page::Moves => draw_moves_page(fb, text),
-        Page::MovesInfo => draw_moves_info_page(fb, text),
+        Page::MovesInfo => {
+            // The picked-move page prints its type chip under the nickname
+            // (`PokeSum_PrintMonTypeIcons`, which the flip runs with the rest
+            // of the printed text).
+            if let Some(&id) = text.type_ids.first() {
+                draw_type_chip(fb, id, 48, 35);
+            }
+            draw_moves_info_page(fb, text);
+        }
     }
+}
+
+/// One frame of the page flip (`PokeSum_FlipPages`'s task cases): the frame
+/// count since the key press picks what the screen shows. Measured off the
+/// ROM's own frames (docs/regression-m465).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FlipPhase {
+    /// Counts 0..=4 (the ROM's task cases 0..5): the outgoing page with its
+    /// own header strip, its window texts already cleared.
+    HoldOld,
+    /// Counts 5..=7: the incoming page's name printed over the outgoing page,
+    /// whose controls window has gone (the band shows where it was).
+    NewPlate,
+    /// Count 8: the incoming page's whole header strip, the outgoing body.
+    NewHead,
+    /// Counts 9..=11: the outgoing body slides right 60 px per frame over the
+    /// incoming page (1..=3 = 60/120/180 pixels).
+    Slide(u8),
+}
+
+/// How many frames a flip runs before the incoming page is settled (the
+/// ROM's task reaches its print-and-finish cases at its frame 13, which is
+/// this count's frame 12 — the press frame itself is count 0).
+pub const FLIP_FRAMES: u8 = 12;
+
+/// The phase a flip's own frame count names. `frame` counts from 0, the frame
+/// the key press lands on: the ROM's task runs its first case on the next
+/// frame, so its frame 1 is this count's frame 0 (docs/regression-m465).
+pub fn flip_phase(frame: u8) -> FlipPhase {
+    match frame {
+        0..=4 => FlipPhase::HoldOld,
+        5..=7 => FlipPhase::NewPlate,
+        8 => FlipPhase::NewHead,
+        // 9..=11: the slide; 12 and up are settled (the caller drops the flip
+        // and draws the page outright).
+        n => FlipPhase::Slide((n - 8).min(3)),
+    }
+}
+
+/// Blit a rectangle of a scratch frame onto the screen, shifted `dx` pixels
+/// right: the flip's two page layers are composed off-screen and then stacked
+/// (the scratch's key colour — the magenta a page's own draw leaves where no
+/// layer paints — is skipped). Pixels inside `skip` (x0, y0, x1, y1) are left
+/// alone: the outgoing layer's copy of the level window's own edge must not
+/// slide (the ROM keeps that window on BG0, docs/regression-m465).
+#[allow(clippy::too_many_arguments)]
+fn blit_rect(
+    fb: &mut FrameBuffer,
+    src: &FrameBuffer,
+    x0: i32,
+    y0: i32,
+    w: i32,
+    h: i32,
+    dx: i32,
+    skip: Option<(i32, i32, i32, i32)>,
+) {
+    for y in y0..y0 + h {
+        for x in x0..x0 + w {
+            if let Some((sx0, sy0, sx1, sy1)) = skip {
+                if (sx0..sx1).contains(&x) && (sy0..sy1).contains(&y) {
+                    continue;
+                }
+            }
+            let o = ((y * SCREEN_W + x) as usize) * 4;
+            let c = [src.data[o], src.data[o + 1], src.data[o + 2], src.data[o + 3]];
+            if c[3] == 0 || (c[0], c[1], c[2]) == (255, 0, 255) {
+                continue;
+            }
+            put(fb, x + dx, y, [c[0], c[1], c[2]]);
+        }
+    }
+}
+
+/// The screen in the middle of a page flip: the outgoing page's art under the
+/// incoming page's, with the incoming page's header strip and the level line
+/// on top — the ROM's two page layers plus BG0's windows. `from`/`to` are the
+/// pages the flip walks between, `back` the backward (LEFT) direction and
+/// `phase` its own frame.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_flip(
+    fb: &mut FrameBuffer,
+    species: &str,
+    personality: u32,
+    text: &PageText,
+    from: Page,
+    to: Page,
+    back: bool,
+    phase: FlipPhase,
+) {
+    fb.clear(Rgba::new(255, 0, 255, 255));
+    match phase {
+        FlipPhase::HoldOld | FlipPhase::NewPlate | FlipPhase::NewHead => {
+            draw_art(fb, species, personality, from);
+        }
+        FlipPhase::Slide(k) => {
+            // One page's body moves, the other's stays: a forward flip (RIGHT)
+            // slides the outgoing page off to the right over the incoming one,
+            // a backward flip (LEFT) slides the incoming page in from the right
+            // over the outgoing one — both 60 pixels per frame, both leaving
+            // the mon's pane where it is (the ROM's frames read its ring at
+            // x 0..120 in every slide frame) and drawing the pictures and the
+            // ball as sprites over the composed background.
+            let cfg = dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            );
+            let key = Rgba::new(255, 0, 255, 255);
+            let mut incoming = FrameBuffer::new(cfg.clone(), key);
+            draw_art_bg(&mut incoming, to);
+            let (base, moving, dx) = if back {
+                (from, to, 240 - 60 * k as i32)
+            } else {
+                (to, from, 60 * k as i32)
+            };
+            draw_art_bg(fb, base);
+            let mut sliding = FrameBuffer::new(cfg, key);
+            draw_art_map(&mut sliding, moving);
+            // The level window's own rows (BG0 in the ROM, so its pixels ride
+            // along in our extracted maps) must not slide with the moving
+            // page: its rect is (0, 16) 15x2 tiles.
+            blit_rect(
+                fb,
+                &sliding,
+                0,
+                HEAD_H,
+                SCREEN_W,
+                SCREEN_H - HEAD_H,
+                dx,
+                Some((0, 16, 120, 32)),
+            );
+            // The pane's own box: rows 16..99 up to its right ring at 120.
+            blit_rect(fb, &incoming, 0, 16, 121, 84, 0, None);
+            draw_art_sprites(fb, species, personality, to);
+        }
+    }
+    let show_level = to != Page::MovesInfo;
+    match phase {
+        // The outgoing header strip stays up until the incoming name takes
+        // the plate over; the incoming controls come with it (the ROM prints
+        // the name and controls strings together, and the progress tiles —
+        // whose block carries the plate's own rounded end — swap a group of
+        // frames later, so the old page's marker still shows over the new
+        // plate).
+        FlipPhase::HoldOld => draw_head(fb, from),
+        FlipPhase::NewPlate => {
+            draw_page_name(fb, to);
+            draw_page_tabs(fb, from);
+            draw_controls(fb, to);
+        }
+        _ => draw_head(fb, to),
+    }
+    draw_lvl_nick(fb, text, show_level);
 }
 
 #[cfg(test)]
@@ -1026,6 +1235,57 @@ mod tests {
         // The shadow row runs under the whole pair, one pixel past its end.
         for x in 205..=216 {
             assert_eq!(px(&fb, x, 123), [222, 222, 222], "dash shadow row at {x}");
+        }
+    }
+
+    fn flip_frame(from: Page, to: Page, back: bool, phase: FlipPhase) -> FrameBuffer {
+        let text = page_text();
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        draw_flip(&mut fb, "CHARMANDER", 0, &text, from, to, back, phase);
+        fb
+    }
+
+    /// M465: the flip's own frame count maps onto the ROM's task cases (its
+    /// frame 1 is this count's 0).
+    #[test]
+    fn the_flip_phases_follow_the_roms_frame_count() {
+        assert_eq!(flip_phase(0), FlipPhase::HoldOld);
+        assert_eq!(flip_phase(4), FlipPhase::HoldOld);
+        assert_eq!(flip_phase(5), FlipPhase::NewPlate);
+        assert_eq!(flip_phase(7), FlipPhase::NewPlate);
+        assert_eq!(flip_phase(8), FlipPhase::NewHead);
+        assert_eq!(flip_phase(9), FlipPhase::Slide(1));
+        assert_eq!(flip_phase(11), FlipPhase::Slide(3));
+        assert_eq!(FLIP_FRAMES, 12, "the flip settles on its 13th frame");
+    }
+
+    /// M465: a page flip slides one page's background over the other's — the
+    /// outgoing one rightwards on a forward flip, the incoming one in from the
+    /// right on a backward flip, 60 pixels a step — and both keep the mon's
+    /// pane where it is (the pane's own box is rows 16..99 up to x 120, so the
+    /// two background layers only show outside it).
+    #[test]
+    fn the_flip_slides_one_page_over_the_other() {
+        let info = render(Page::Info);
+        let skills = render(Page::Skills);
+        // Forward: INFO slides right over SKILLS — the info page's own pixels
+        // land 60 to the right, with the skills field still filling the left.
+        let fwd = flip_frame(Page::Info, Page::Skills, false, FlipPhase::Slide(1));
+        assert_eq!(px(&fwd, 60, 120), px(&info, 0, 120), "the memo box, slid");
+        assert_eq!(px(&fwd, 59, 120), px(&skills, 59, 120), "the incoming field");
+        // Backward: INFO slides in from the right over SKILLS at +180 first.
+        let back = flip_frame(Page::Skills, Page::Info, true, FlipPhase::Slide(1));
+        assert_eq!(px(&back, 180, 120), px(&info, 0, 120), "the memo box, 180 out");
+        assert_eq!(px(&back, 179, 120), px(&skills, 179, 120), "the outgoing field");
+        // The pane does not slide: a mid-pane pixel comes from the pane's own
+        // layer in both directions (the map's copy of the ring is a shade
+        // under the hand-drawn one, and wins where it is opaque).
+        for fb in [&fwd, &back] {
+            assert_eq!(px(fb, 119, 60), px(&info, 119, 60), "pane's right ring");
+            assert_eq!(px(fb, 1, 60), px(&info, 1, 60), "pane's left ring");
         }
     }
 }
