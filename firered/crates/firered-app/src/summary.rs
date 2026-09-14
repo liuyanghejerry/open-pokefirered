@@ -130,14 +130,20 @@ pub struct PageText<'a> {
     pub item: String,
 }
 
-/// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field): the
-/// ROM prints them at x 167, fifteen pixels a row from y 20 (the ink rows
-/// 23..31, 38..45, ... measured off its frame, docs/regression-m453).
+/// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field, whose
+/// window sits at screen (120, 16)): the ROM prints them at the window's own
+/// x 47 — screen 167 — and at y 5, 19, 49, 64 and 79 (`PrintInfoPage`), i.e.
+/// screen rows 21, 35, 65, 80 and 95.
 fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
+    let y = match row {
+        0 => 21,
+        1 => 35,
+        n => 35 + (n - 1) as i32 * 15,
+    };
     crate::battle::draw_text_filled(
         fb,
         167,
-        20 + row as i32 * 15,
+        y,
         text,
         INK,
         SHADOW,
@@ -219,8 +225,7 @@ fn draw_page_name(fb: &mut FrameBuffer) {
 /// The page controls strip (`POKESUM_WIN_CONTROLS`: (152, 0), 11x2 tiles):
 /// a blue field carrying the page-flip hint and the way out, printed in white
 /// with the menu's grey shadow (measured off the ROM's frame,
-/// docs/regression-m453). The ROM's left/right arrows and its Ⓑ button glyph
-/// have no charmap entry in this port, so only the ▶ and the words are drawn.
+/// docs/regression-m453).
 fn draw_controls(fb: &mut FrameBuffer) {
     const BLUE: [u8; 3] = [0, 123, 198];
     // The ROM's own frame carries the blue two pixels left of the window's
@@ -231,13 +236,17 @@ fn draw_controls(fb: &mut FrameBuffer) {
         }
     }
     let white = Rgba::new(255, 255, 255, 255);
-    // The INFO page's own string (`gText_PokeSum_Controls_PageDetail`:
-    // "{DPAD_LEFT}PAGE {A_BUTTON}DETAIL") with its keypad icons — the ROM
-    // draws the tokens as 8x12 button glyphs (docs/regression-m453).
-    draw_keypad(fb, firered_data::summary::KEYPAD_LEFT, 167, 2);
-    crate::battle::draw_text_shadow_ls(fb, 176, 1, "PAGE", white, crate::battle::ROOT_INK, 0);
-    draw_keypad(fb, firered_data::summary::KEYPAD_A, 196, 2);
-    crate::battle::draw_text_shadow_ls(fb, 205, 1, "DETAIL", white, crate::battle::ROOT_INK, 0);
+    // The INFO page prints `gText_PokeSum_Controls_PageCancel`
+    // ("{DPAD_RIGHT}PAGE {A_BUTTON}CANCEL", PokeSum_PrintPageHeaderText's
+    // PSS_PAGE_INFO arm), right-aligned to window x 0x54 with FONT_SMALL
+    // advances (`PokeSum_PrintControlsString`): the 71-pixel string starts at
+    // screen 152 + 84 - 71 = 165, and each token advances by its icon's own
+    // 8 pixels. The keypad icons are 8x12 button glyphs whose ink lands on
+    // rows 4..11 of the cell (src/text.c:81, measured).
+    draw_keypad(fb, firered_data::summary::KEYPAD_RIGHT, 165, 0);
+    crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, crate::battle::ROOT_INK);
+    draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
+    crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
 }
 
 /// One keypad icon at (x, y).
@@ -254,33 +263,19 @@ fn draw_keypad(fb: &mut FrameBuffer, index: usize, x: i32, y: i32) {
     }
 }
 
-/// The page indicator between the two header plates: a cyan bar with its
-/// dark-blue caps and one pill per page (the INFO page's own frame reads
-/// (107,198,206) for the bar and (0,74,148) for the marks, docs/regression-m453).
+/// The page-progress bar (`PokeSum_DrawPageProgressTiles`, BG3 tile columns
+/// 13..18 for the INFO page): the plate's right end, the white marker for the
+/// current page and the track with the two remaining pages' pills, all in the
+/// sheet's own 48x16 block (docs/regression-m453).
 fn draw_page_tabs(fb: &mut FrameBuffer) {
-    const CYAN: [u8; 3] = [107, 198, 206];
-    const BLUE: [u8; 3] = [0, 74, 148];
-    // The bar, its rounded ends approximated by the measured insets.
-    for y in 1..=14 {
-        let (x0, x1) = if (4..=11).contains(&y) { (112, 148) } else { (115, 148) };
-        for x in x0..=x1 {
-            put(fb, x, y, CYAN);
-        }
-    }
-    for y in 0..=15 {
-        for x in 114..=116 {
-            if (y as i32 - 8).abs() <= 1 || (4..=11).contains(&y) {
-                put(fb, x, y, BLUE);
+    let art = firered_data::summary::page_progress();
+    for dy in 0..firered_data::summary::PAGE_PROGRESS_H as i32 {
+        for dx in 0..firered_data::summary::PAGE_PROGRESS_W as i32 {
+            let k = ((dy as usize * firered_data::summary::PAGE_PROGRESS_W) + dx as usize) * 4;
+            if art[k + 3] == 0 {
+                continue;
             }
-        }
-    }
-    // Two page pills (the ROM's own frame shows two dark marks here).
-    for y in 4..=11 {
-        for x in 122..=127 {
-            put(fb, x, y, BLUE);
-        }
-        for x in 139..=144 {
-            put(fb, x, y, BLUE);
+            put(fb, 104 + dx, dy, [art[k], art[k + 1], art[k + 2]]);
         }
     }
 }
@@ -289,13 +284,18 @@ fn draw_page_tabs(fb: &mut FrameBuffer) {
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
 fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
-    crate::battle::draw_text_filled(
+    // The ROM prints `levelStrBuf` = gText_Lv ("{LV_2}", one 10-pixel
+    // ligature glyph) followed by the level's digits (BufferMonInfo,
+    // PrintMonLevelNickOnWindow2), so the number starts at 4 + 10.
+    let mut codes = vec![firered_data::font::LV_GLYPH];
+    codes.extend(firered_data::font::LatinFont::expand_codes(
+        &text.level.to_string(),
+    ));
+    crate::battle::draw_glyph_run(
         fb,
         4,
         18,
-        // The ROM prints "Lv" and the number with no period between
-        // (measured off its frame's glyph columns, docs/regression-m453).
-        &format!("Lv{}", text.level),
+        &codes,
         Rgba::new(255, 255, 255, 255),
         Rgba::new(99, 99, 99, 255),
         0,
@@ -312,18 +312,22 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText) {
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
     if let Some(female) = text.female {
-        let mark = if female { "♀" } else { "♂" };
+        // The gender symbol prints at the window's own x 105 (not after the
+        // nickname) in its own colour array: male is `sLevelNickTextColors[2]`
+        // = palette 7's light blue on blue, female `[3]` = its tan on red
+        // (PrintMonLevelNickOnWindow2, docs/regression-m453).
+        let (mark, ink, shadow) = if female {
+            ("♀", [255, 189, 115], [230, 8, 8])
+        } else {
+            ("♂", [164, 197, 246], [49, 82, 205])
+        };
         crate::battle::draw_text_filled(
             fb,
-            40 + firered_data::font::LatinFont::expand_codes(text.name)
-                .iter()
-                .map(|c| firered_data::font::LatinFont::width(*c) as i32)
-                .sum::<i32>()
-                + 1,
+            105,
             18,
             mark,
-            INK,
-            SHADOW,
+            Rgba::new(ink[0], ink[1], ink[2], 255),
+            Rgba::new(shadow[0], shadow[1], shadow[2], 255),
             0,
             None, // the cell fill is not our art's shade 3 (see the notes)
         );
@@ -343,17 +347,21 @@ const SHADOW: Rgba = Rgba::new(222, 222, 198, 255);
 fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
     crate::battle::draw_text_shadow_ls(fb, 8, 115, &format!("{} nature.", text.nature), INK, SHADOW, 0);
     if !text.met_place.is_empty() {
-        crate::battle::draw_text_shadow_ls(
-            fb,
-            8,
-            129,
-            // The ROM's line carries no full stop and sits a pixel lower
-            // (its ink rows 131..140, measured, docs/regression-m453).
-            &format!("Met in {} at Lv {}", text.met_place, text.met_level),
-            INK,
-            SHADOW,
-            0,
-        );
+        // `gText_PokeSum_Met`: "{…} nature.\nMet in {…} at {LV_2} {…}." — the
+        // token is the font's own ligature glyph, not the letters (one
+        // 10-pixel glyph, so the level's number starts a glyph earlier than
+        // spelling "Lv" out would put it), and the line does carry the full
+        // stop (measured, docs/regression-m453).
+        let mut codes = firered_data::font::LatinFont::expand_codes(&format!(
+            "Met in {} at ",
+            text.met_place
+        ));
+        codes.push(firered_data::font::LV_GLYPH);
+        codes.extend(firered_data::font::LatinFont::expand_codes(&format!(
+            " {}.",
+            text.met_level
+        )));
+        crate::battle::draw_glyph_run(fb, 8, 129, &codes, INK, SHADOW, 0, None);
     }
 }
 

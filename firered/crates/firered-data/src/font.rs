@@ -20,6 +20,11 @@ pub const INK_SHADES: [u8; 4] = [0, 0x58, 0xD8, 0xF8];
 
 pub struct LatinFont;
 
+/// The charmap's `{LV_2}` escape (`F9 05`): the font's compact "Lv" ligature
+/// glyph, which the summary's level line prints before the number
+/// (`gText_Lv` + the level digits, docs/regression-m453).
+pub const LV_GLYPH: u16 = 0x105;
+
 impl LatinFont {
     /// Advance width of `code` in pixels (from the game's own width table).
     pub fn width(code: u16) -> usize {

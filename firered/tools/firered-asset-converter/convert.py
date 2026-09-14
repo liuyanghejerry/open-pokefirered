@@ -2460,6 +2460,27 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     (dest / "bg_pal.bin").write_bytes(bytes(out))
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
 
+    # The page-progress bar (`PokeSum_DrawPageProgressTiles`): BG3 tiles
+    # `PAGE_PROGRESS_BASE_TILE_NUM + 16 + c` (row 0) / `+ 32 + c` (row 1) laid
+    # into the six tile columns 13..18 — the khaki plate's right end with the
+    # white page marker, the cyan track and its dark pills. The block's tiles
+    # are named one by one (the sheet is 16 tiles per row, so the block's own
+    # rows sit 16 apart and the columns are not in order). Palette 0 (the
+    # sheet's own bank 0), index 0 transparent.
+    prog = bytearray()
+    for cols in ([17, 16, 18, 20, 18, 21], [33, 32, 34, 36, 34, 37]):
+        for y in range(TILE):
+            for c in cols:
+                ox, oy = ((345 + c) % 16) * TILE, ((345 + c) // 16) * TILE
+                for x in range(TILE):
+                    pi = px[ox + x, oy + y]
+                    if pi:
+                        o = pi * 3
+                        prog += bytes((pal[o], pal[o + 1], pal[o + 2], 255))
+                    else:
+                        prog += bytes(4)
+    (dest / "page_progress.bin").write_bytes(bytes(prog))
+
     def strip(name: str, pal: list) -> bytes:
         im = Image.open(src / name)
         if im.mode != "P":
