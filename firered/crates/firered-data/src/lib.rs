@@ -69,6 +69,7 @@ pub use prizes::{PrizeEntry, PrizeMon, PrizeTables};
 pub use pokedex_entries::{DexEntries, DexEntryText};
 pub use footprints::{Footprints, FOOTPRINT_BYTES, FOOTPRINT_H, FOOTPRINT_W};
 pub use icons::{IconDb, ICON_BYTES, ICON_H, ICON_W};
+pub use items::ItemIcon;
 pub use save::{FACING_DOWN, FACING_LEFT, FACING_RIGHT, FACING_UP, SaveState};
 pub use trainers::{TrainerData, TrainerDb, TrainerMon};
 pub use maps::{

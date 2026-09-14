@@ -8231,6 +8231,35 @@ pub(crate) fn draw_glyph_small(
     }
 }
 
+/// `CreateItemMenuIcon`'s slot: the icon is a 32x32 OAM sprite created at
+/// (0, 0) whose centre then rides `x2 = 24, y2 = 140` (item_menu_icons.c:396) —
+/// minus the 32x32 cell's centre-to-corner vector (-16, -16)
+/// (sprite.c:141) — so the 24x24 picture's own top-left lands at screen
+/// (8, 124). Every list that shows an item icon (bag, mart, item PC) uses this
+/// slot.
+pub(crate) const ITEM_MENU_ICON: (i32, i32) = (8, 124);
+
+/// …and the Berry Pouch's variant, whose `y2` is 147 instead of 140
+/// (`CreateBerryPouchItemIcon`) — screen (8, 131).
+pub(crate) const BERRY_POUCH_ICON: (i32, i32) = (8, 131);
+
+/// Blit one item picture (24x24 4bpp, palette index 0 transparent) with its
+/// top-left at `(x, y)`.
+pub(crate) fn draw_item_icon(
+    fb: &mut FrameBuffer,
+    icon: &firered_data::ItemIcon,
+    x: i32,
+    y: i32,
+) {
+    for gy in 0..24usize {
+        for gx in 0..24usize {
+            if let Some(px) = icon.pixel(gx, gy) {
+                fb.set_pixel((x + gx as i32) as u32, (y + gy as i32) as u32, Rgba::new(px[0], px[1], px[2], 255));
+            }
+        }
+    }
+}
+
 /// The healthbox nickname's gender symbol: `CHAR_MALE` 0xB5 / `CHAR_FEMALE`
 /// 0xB6 appended to the name (UpdateNickInHealthbox, battle_interface.c:1510+).
 /// Nidoran-F/M carry no symbol (the name itself is gendered).
@@ -10474,17 +10503,7 @@ impl StartMenu {
                     .and_then(|(name, _)| items.icon(name))
                     .or_else(|| items.cancel_icon());
                 if let Some(icon) = icon {
-                    for y in 0..24usize {
-                        for x in 0..24usize {
-                            if let Some(px) = icon.pixel(x, y) {
-                                fb.set_pixel(
-                                    (8 + x) as u32,
-                                    (124 + y) as u32,
-                                    Rgba::new(px[0], px[1], px[2], 255),
-                                );
-                            }
-                        }
-                    }
+                    draw_item_icon(fb, &icon, ITEM_MENU_ICON.0, ITEM_MENU_ICON.1);
                 }
                 // The pocket scroll arrow to the right of the bag (orange
                 // triangle + dark outline, plus the window's edge column at
