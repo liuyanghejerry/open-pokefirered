@@ -9660,11 +9660,18 @@ impl StartMenu {
                 {
                     self.state = MenuState::Party;
                 }
+                // LEFT/RIGHT walk PSS_PAGE_INFO -> SKILLS -> MOVES.
                 if input.is_just_pressed(GbButton::Right) {
-                    self.summary_page = crate::summary::Page::Skills;
+                    self.summary_page = match self.summary_page {
+                        crate::summary::Page::Info => crate::summary::Page::Skills,
+                        _ => crate::summary::Page::Moves,
+                    };
                 }
                 if input.is_just_pressed(GbButton::Left) {
-                    self.summary_page = crate::summary::Page::Info;
+                    self.summary_page = match self.summary_page {
+                        crate::summary::Page::Moves => crate::summary::Page::Skills,
+                        _ => crate::summary::Page::Info,
+                    };
                 }
             }
             MenuState::PartyItem => {
@@ -10446,6 +10453,37 @@ impl StartMenu {
                         .and_then(firered_data::summary::ability_text)
                         .unwrap_or("")
                         .to_string(),
+                    // The KNOWN MOVES page's rows (`BufferMonMoveI`): the
+                    // mon's own slots, padded to four with the ROM's "-"
+                    // placeholder (whose PP the ROM does not print).
+                    moves: (0..4)
+                        .map(|i| match mon.and_then(|m| m.moves.get(i)) {
+                            Some((name, cur)) => crate::summary::MoveRow {
+                                name: name.clone(),
+                                cur_pp: *cur,
+                                max_pp: mon
+                                    .and_then(|m| {
+                                        Pokedex::shared()
+                                            .move_(name)
+                                            .map(|mv| mv.pp)
+                                    })
+                                    .unwrap_or(0),
+                                type_id: mon
+                                    .and_then(|m| {
+                                        Pokedex::shared()
+                                            .move_(name)
+                                            .map(|mv| mv.type_id)
+                                    })
+                                    .unwrap_or(255),
+                            },
+                            None => crate::summary::MoveRow {
+                                name: "-".to_string(),
+                                cur_pp: 0,
+                                max_pp: 0,
+                                type_id: 255,
+                            },
+                        })
+                        .collect(),
                 };
                 crate::summary::draw(
                     fb,

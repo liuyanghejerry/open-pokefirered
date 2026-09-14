@@ -2460,6 +2460,7 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     (dest / "bg_pal.bin").write_bytes(bytes(out))
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
     shutil.copyfile(src / "page_skills.bin", dest / "page_skills_map.bin")
+    shutil.copyfile(src / "page_moves.bin", dest / "page_moves_map.bin")
 
     # The page-progress bar (`PokeSum_DrawPageProgressTiles`): BG3 tiles
     # `PAGE_PROGRESS_BASE_TILE_NUM + 16 + c` (row 0) / `+ 32 + c` (row 1) laid
@@ -2487,6 +2488,8 @@ def extract_summary(ref: Path, out_root: Path) -> None:
         progress([17, 16, 18, 20, 18, 21], [33, 32, 34, 36, 34, 37]))
     (dest / "page_progress_skills.bin").write_bytes(
         progress([49, 1, 17, 16, 18, 21], [65, 19, 33, 32, 34, 37]))
+    (dest / "page_progress_moves.bin").write_bytes(
+        progress([49, 1, 49, 1, 17, 48], [65, 19, 65, 19, 33, 64]))
 
     # The two bar strips ship their *pixel indices* as an 8x8-tile sheet (the
     # HP bar is drawn in one of three palettes, so no colour can be baked in).

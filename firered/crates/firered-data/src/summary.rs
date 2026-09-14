@@ -23,6 +23,11 @@ pub fn page_skills_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_skills_map.bin")
 }
 
+/// The KNOWN MOVES page's 32x32 u16 tilemap (`gSummaryScreen_PageMoves_Tilemap`).
+pub fn page_moves_map() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_moves_map.bin")
+}
+
 /// The ability line's text (`gAbilityNames` / `gAbilityDescriptionPointers`):
 /// the description sentence for an ability's run-together upper-case name
 /// ("BLAZE" -> "Ups FIRE moves in a pinch.").
@@ -103,6 +108,11 @@ pub fn page_progress_skills() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_progress_skills.bin")
 }
 
+/// …and with the KNOWN MOVES page selected.
+pub fn page_progress_moves() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_progress_moves.bin")
+}
+
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
 /// 32 wide).
 pub const MAP_W: usize = 32;
@@ -131,15 +141,17 @@ mod tests {
     /// cells carry tile/palette data rather than blanks.
     #[test]
     fn page_info_map_is_a_screen() {
-        for map in [page_info_map(), page_skills_map()] {
-            assert_eq!(map.len(), MAP_W * MAP_H * 2);
-            // A drawn page: most of the screen's cells carry tiles (the
-            // corners are blank), and the sheet is big enough for them.
+        for map in [page_info_map(), page_skills_map(), page_moves_map()] {
+            assert_eq!(map.len() % (MAP_W * 2), 0);
+            assert!(map.len() >= MAP_W * MAP_H * 2);
+            // A drawn page: most of the screen's cells carry tiles (the INFO
+            // and SKILLS pages draw both halves, the KNOWN MOVES page only the
+            // right one — its left half is the layer below).
             let drawn = (0..SCREEN_TILES_H)
                 .flat_map(|ty| (0..SCREEN_TILES_W).map(move |tx| (tx, ty)))
                 .filter(|&(tx, ty)| entry(map, tx, ty).0 > 0)
                 .count();
-            assert!(drawn > 300, "the page's tiles ({drawn} of 600 cells)");
+            assert!(drawn > 250, "the page's tiles ({drawn} of 600 cells)");
         }
         assert!(bg_tiles().len() >= 16 * 32 * 64 / 4 * 4, "a 4bpp sheet");
         assert!(bg_pal().len() >= 7 * 16 * 4, "the tilemap's banks");
