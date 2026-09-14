@@ -281,8 +281,13 @@ const SINE_TABLE: [i16; 256] = [
 
 /// The ROM's `Sin(index, amplitude)` (trig.c:514): `amplitude * sin(index*pi/128)`
 /// in Q8.8, shifted back down.
-fn sin_scaled(index: u8, amplitude: i32) -> i32 {
+pub(crate) fn sin_scaled(index: u8, amplitude: i32) -> i32 {
     (SINE_TABLE[index as usize] as i32 * amplitude) >> 8
+}
+
+/// The ROM's `Cos(index, amplitude)` (trig.c:528): the sine a quarter turn on.
+pub(crate) fn cos_scaled(index: u8, amplitude: i32) -> i32 {
+    sin_scaled(index.wrapping_add(64), amplitude)
 }
 
 /// The player's-side bounce (battle_main.c DoBounceEffect, driven from
@@ -462,7 +467,7 @@ pub(crate) const FOE_BALL_OPEN: u32 = 18;
 pub(crate) const FOE_BALL_GONE: u32 = 28;
 pub(crate) const FOE_FLASH: u32 = 33;
 pub(crate) const FOE_FLASH_LEN: u32 = 10;
-pub(crate) const FOE_MATERIALIZE: u32 = 43;
+pub(crate) const FOE_MATERIALIZE: u32 = 42;
 /// The foe's box slides in during its burst, like the player's (t=39 of the
 /// ROM's frames, docs/regression-m449).
 const FOE_BOX_IN: u32 = 39;
@@ -7181,25 +7186,15 @@ impl Battle {
         } else if let Some(img) = terrain.image() {
             blit_bg(fb, img.pixels, img.width, img.height);
         }
-        // Task_FadeToBg's hardware dip: the field darkens to black, the swap
-        // happens underneath it, and the light comes back (16 levels).
-        if bg_fade > 0 {
-            for y in 0..112u32 {
-                for x in 0..SCREEN_W as u32 {
-                    if let Some(c) = fb.get_pixel(x, y) {
-                        let f = |v: u8| (v as u32 * (16 - bg_fade) / 16) as u8;
-                        fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
-                    }
-                }
-            }
-        }
-
-        // The send-out's burst: ten frames of white wash over everything above
-        // the message box, the player's from t=81 and the foe's from t=33 of
-        // its own throw (docs/regression-m449). The ROM's frames keep the
-        // arena's frame colour (the green border reads (33,57,0) through the
-        // flash), so that one colour is left alone — it is the terrain art's
-        // own corner pixel.
+        // The send-out's burst: ten frames of white wash over the field, the
+        // player's from t=81 and the foe's from t=33 of its own throw
+        // (docs/regression-m449). It is a *background* fade — the ROM runs
+        // BeginNormalPaletteFade over the anim's BG palettes — so it lands
+        // here, under the sprites: the ROM's frames keep the mon, the ball,
+        // the particles and the boxes in their own colours through it
+        // (docs/regression-m450). The terrain's frame colour is left alone as
+        // well (the green border reads (33,57,0) through the flash): it is the
+        // palette the fade's mask leaves out.
         let burst = self
             .sendout_t
             .is_some_and(|t| (SEND_OUT_FLASH..SEND_OUT_FLASH + SEND_OUT_FLASH_LEN).contains(&t))
@@ -7217,6 +7212,18 @@ impl Battle {
                     });
                     if !is_frame {
                         fb.set_pixel(x, y, Rgba::new(255, 255, 255, 255));
+                    }
+                }
+            }
+        }
+        // Task_FadeToBg's hardware dip: the field darkens to black, the swap
+        // happens underneath it, and the light comes back (16 levels).
+        if bg_fade > 0 {
+            for y in 0..112u32 {
+                for x in 0..SCREEN_W as u32 {
+                    if let Some(c) = fb.get_pixel(x, y) {
+                        let f = |v: u8| (v as u32 * (16 - bg_fade) / 16) as u8;
+                        fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
                     }
                 }
             }
@@ -7567,6 +7574,29 @@ impl Battle {
                     frame,
                 );
             }
+        }
+        // The ball's own burst: 16 particles leave its mouth a frame apart
+        // (subpriority 28, in front of the ball's 29) — the ROM's frames have
+        // them hiding part of the ball while it opens (docs/regression-m450).
+        if let Some(t) = self.foe_sendout_t {
+            crate::ball_anim::draw_ball_open_particles(
+                fb,
+                firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
+                firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24 - 5,
+                crate::ball_anim::BallKind::Poke,
+                t,
+                FOE_BALL_OPEN,
+            );
+        }
+        if let Some(t) = self.sendout_t {
+            crate::ball_anim::draw_ball_open_particles(
+                fb,
+                68,
+                111 - 5,
+                crate::ball_anim::BallKind::Poke,
+                t,
+                SEND_OUT_RELEASE,
+            );
         }
         // The send-out's ball: thrown from the trainer's raised hand (60, 60)
         // down onto the mon's spot (68, 111), the fall accelerating — the
@@ -15507,11 +15537,15 @@ mod tests {
         // t=18: the ball opens (art frame 1), the shell follows at 23.
         step(&mut b, 1);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN));
-        assert_eq!(ball_red(&draw(&mut b)), 26, "the opening frame");
+        // The opening frame, with the first burst particles already covering
+        // part of it — the ROM's own frames read 23 here (docs/regression-m450).
+        assert_eq!(ball_red(&draw(&mut b)), 23, "the opening frame under the burst");
         assert!(pink(&draw(&mut b)) > 0, "the mon starts rising out of it");
         step(&mut b, 5);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_OPEN + 5));
-        assert_eq!(ball_red(&draw(&mut b)), 62, "the lid-off shell");
+        // The shell under the burst's particles — 45 here, the ROM's own 43
+        // on this frame (docs/regression-m450).
+        assert_eq!(ball_red(&draw(&mut b)), 45, "the lid-off shell under the burst");
         // The release animation runs ten frames; the ball is gone after it.
         step(&mut b, 5);
         assert_eq!(b.foe_sendout_t, Some(FOE_BALL_GONE));
@@ -15527,13 +15561,20 @@ mod tests {
         step(&mut b, FOE_BOX_IN - FOE_FLASH);
         assert_eq!(b.foe_sendout_t, Some(FOE_BOX_IN));
         assert_eq!(b.box_slide_dx(true), -115, "the foe's box enters under its own burst");
-        step(&mut b, FOE_FLASH + FOE_FLASH_LEN - FOE_BOX_IN);
-        assert_eq!(b.foe_sendout_t, Some(FOE_FLASH + FOE_FLASH_LEN));
-        assert!(white(&draw(&mut b)) < 3000, "the burst is over");
-        assert_eq!(b.box_slide_dx(true), -95, "its box is mid-slide (5 px a frame)");
-        step(&mut b, FOE_MATERIALIZE - FOE_FLASH - FOE_FLASH_LEN);
+        // The colours come back as the burst's last frame is up (the ROM's
+        // frames read the silhouette's 660 pink pixels through t=41 and the
+        // blend's own colours from 42, docs/regression-m449/450).
+        step(&mut b, FOE_MATERIALIZE - FOE_BOX_IN);
         assert_eq!(b.foe_sendout_t, Some(FOE_MATERIALIZE));
-        assert_eq!(pink(&draw(&mut b)), silhouette, "still the silhouette at the materialise");
+        assert_eq!(b.box_slide_dx(true), -100, "its box is mid-slide (5 px a frame)");
+        assert!(
+            pink(&draw(&mut b)) >= 600,
+            "still the silhouette as the blend starts ({silhouette} during the burst)"
+        );
+        step(&mut b, 1);
+        assert!(white(&draw(&mut b)) < 3000, "the burst is over");
+        step(&mut b, SEND_OUT_MATERIALIZE_LEN - 1);
+        assert!(pink(&draw(&mut b)) < 100, "and the mon's own colours are in");
     }
 
     /// M449: the player's throw runs the same release cadence as the foe's —
@@ -15629,7 +15670,10 @@ mod tests {
         assert!(white(&draw(&mut b)) < 3000, "the burst is over");
         step(&mut b, SEND_OUT_MATERIALIZE - SEND_OUT_FLASH - SEND_OUT_FLASH_LEN);
         assert_eq!(b.sendout_t, Some(SEND_OUT_MATERIALIZE));
-        assert_eq!(pink(&draw(&mut b)), full, "the blend starts at the silhouette");
+        assert!(
+            pink(&draw(&mut b)) >= full - 40,
+            "the blend starts at the silhouette (its box now covers a little)"
+        );
         step(&mut b, SEND_OUT_MATERIALIZE_LEN);
         assert_eq!(pink(&draw(&mut b)), 0, "and ends in the mon's own colours");
     }

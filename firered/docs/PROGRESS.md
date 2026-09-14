@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M449：送出段的球按 ROM 重做）**：
-379 个里程碑小节、449 轮迭代；本机测试 718 全绿（app 557 + data 161），
+**当前状态（M450：开球粒子 + 白闪只作用于背景）**：
+380 个里程碑小节、450 轮迭代；本机测试 719 全绿（app 557 + data 162），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十**场景
 （**十场景全部 pass**：九个 0px 或 battle_moves 的 4px，`field_party` 114px＝
 按钮圆角/抗锯齿零头）。
@@ -8046,3 +8046,34 @@ t=81..90 白闪、t=91 配色。
       `Mon` 没有 `MON_DATA_POKEBALL` 字段）、双打的分侧释放 + 右侧 25 帧
       （`SpriteCB_ReleaseMon2FromBall`）。
 - [] 下一刀：双打送出收尾，或补选中槽的调色板动画。
+
+## 里程碑（第四百五十轮：开球粒子——AnimateBallOpenParticles）
+
+M449 的对位里唯一成规模的渲染差：ROM 帧里球一开就有一串橙色小条从球嘴向外辐射、
+压住球的一部分（球的红像素 26→17 / 62→38），我们这边没有。本轮按
+`AnimateBallOpenParticles` + `PokeBallOpenParticleAnimation` 补上：任务在前 16 帧里
+**每帧造一个** 8x8 粒子（方向 `(i%8)*32`，8 个方向各两个、相差 8 帧），每个沿方向以
+`Sin/Cos(方向, 半径)` 直线外扩、半径每帧 +2 到 50 销毁（25 帧寿命），出生点在球嘴
+`(x, y-5)`；粒子子优先级 28 压在球（29）**上面**——正是 ROM 帧里球被遮掉一块的原因。
+
+- [x] **粒子图**：`extract_battle_balls` 多抽 `particles.bin`（`gBattleAnimSpriteGfx_Particles`
+      八个 8x8 帧 + `CircleImpact` 调色板，同样按 GBA 5 位还原）；数据层
+      `battle_balls::particle_frame`；
+- [x] `BallKind::particle_cycle/particle_at`（`sBallParticleAnimNums` + `sAnims_BallParticles`
+      六种动画；普通球 0,1,2,0镜像,2,1 各 1 帧）与 `ball_anim::draw_ball_open_particles`
+      （新加 `cos_scaled`，共用 `gSineTable`）；双方送出各按自己的球嘴/release 调用；
+- [x] **白闪作用面修正**：ROM 的白闪是 `BeginNormalPaletteFade` 的**背景**调色板淡出，
+      精灵（宝可梦/球/粒子/球条）在闪里保持本色（ROM 帧实测：闪期间橙色粒子 88→76、
+      粉色剪影 660→716 都在）——白闪因此挪到**地形之后、精灵之前**；
+- [x] `FOE_MATERIALIZE` 42（原 43）：更细的帧表显示对手侧剪影 t=41 归零、t=42 起本色；
+- [x] **逐像素对位**：`probe_rust_frames.py`（抓拍扩到 240 帧，覆盖玩家侧）与 ROM 1 帧
+      抓拍比：球的遮挡形态逐帧同拍（t=17/19 的 21/17 对 23/19；壳 45/43），橙色粒子
+      曲线 8/18/30/42/52/64/75 对 5/12/20/32/47/55/65，粉色剪影 660..752 对 650..716；
+- [x] 719 测试全绿（app 557 + data 162，另 4 ignored；新增
+      `burst_frames_are_the_circle_impact_art`，`foe_send_out_*` 的断言钉到"开帧 23 红、
+      壳 45 红"即 ROM 同帧的 23/43）；
+- [x] 十场景全部 pass（0/0/0/0/0/4/0/0/0/114px）；校准 3/3；内容回归 11/11；m01–m05；
+- [x] 证据 `docs/regression-m450/`（drive + 两个探针 + 4 张对照帧 + 三份 report）。
+- [ ] 未做：粒子只按普通球的动画画（球种仍未接）、玩家侧的粒子只由同一段代码覆盖
+      （对位抓拍在对手侧）、白闪仍是"刷白背景 + 保留地形角像素"的近似而非调色板掩码淡出。
+- [] 下一刀：双打送出的分侧释放（对手侧静止球、右侧晚 25 帧），或选中槽调色板动画。

@@ -45,7 +45,7 @@ g.tap("a")          # page the greeting into the foe's line
 g.step(130)         # the foe's line types out
 # The foe's throw starts 12 frames past that step (its line's beat).
 frames = {}
-for i in range(70):
+for i in range(240):
     png = OUT / f"ours_foe_{i:03d}.png"
     g.cmd(cmd="capture_frame", path=str(png))
     frames[i] = png

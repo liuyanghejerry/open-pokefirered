@@ -48,6 +48,23 @@ pub fn frame(name: &str, index: usize) -> &'static [u8] {
     &art[start..start + FRAME_BYTES]
 }
 
+/// The ball-open burst's sprite (`gBattleAnimSpriteGfx_Particles` with
+/// `gBattleAnimSpritePal_CircleImpact`, `LoadBallParticleGfx`): eight 8x8
+/// frames the ball kinds pick from (`sBallParticleAnimNums`).
+pub const PARTICLE_BYTES: usize = 8 * 8 * 4;
+pub const PARTICLE_FRAMES: usize = 8;
+
+pub fn particles() -> &'static [u8] {
+    include_bytes!("../../../assets/battle_balls/particles.bin")
+}
+
+/// One 8x8 burst frame.
+pub fn particle_frame(index: usize) -> &'static [u8] {
+    let art = particles();
+    let start = index.min(PARTICLE_FRAMES - 1) * PARTICLE_BYTES;
+    &art[start..start + PARTICLE_BYTES]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +103,23 @@ mod tests {
         }
         // An unknown name is the Poké Ball (`ItemIdToBallId`'s default).
         assert_eq!(art("nonsense"), art("poke"));
+    }
+
+    /// The burst sprite is the orange/white circle-impact art: the regular
+    /// ball's first frame is a diagonal streak whose orange reads (255, 173, 0)
+    /// on the ROM's screen (docs/regression-m450).
+    #[test]
+    fn burst_frames_are_the_circle_impact_art() {
+        let f = particle_frame(0);
+        let px = |x: usize, y: usize| {
+            let o = (y * 8 + x) * 4;
+            (f[o], f[o + 1], f[o + 2], f[o + 3])
+        };
+        assert_eq!(px(0, 0), (0, 0, 0, 0), "the frame's corner is transparent");
+        assert_eq!(px(2, 1), (255, 173, 0, 255), "the streak's orange tip");
+        assert_eq!(px(1, 2), (255, 255, 255, 255), "and its white body");
+        assert_eq!(f.len(), PARTICLE_BYTES);
+        // Frame 1 is the vertical streak, frame 2 the horizontal one.
+        assert_ne!(particle_frame(1), particle_frame(2));
     }
 }
