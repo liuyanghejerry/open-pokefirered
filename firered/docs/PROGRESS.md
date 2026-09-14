@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M431：双打框内内容）**：
-360 个里程碑小节、431 轮迭代；本机测试 691 全绿（app 536 + data 155），
+**当前状态（M432：双打四框入场滑入）**：
+361 个里程碑小节、432 轮迭代；本机测试 692 全绿（app 537 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7630,3 +7630,16 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
       playthrough m01–m05；双打场地测试补两条像素计数断言。
 - [x] 证据 `docs/regression-m431/`。
 - [] 下一刀：玩家右框 20 帧延迟滑入 + 四框入场滑入；双打菜单；退掉文字面板。
+
+## 里程碑（第四百三十二轮：双打界面·第五刀——四框入场滑入）
+
+原作 `StartHealthboxSlideIn`（pokeball.c:1230）：我方框 `x2=+115`、5px/帧从右侧滑入，
+敌方框 `x2=-115` 从左侧，**玩家右框延迟 20 帧**（`SpriteCB_HealthboxSlideInDelayed`）。
+`DoubleBattle` 增加 `box_entry_t`（`update_ui` 每帧 +1）与 `box_slide_dx(slot, foe)`，
+`draw_field` 的四个框与框内内容整体按该偏移平移。
+
+- [x] 692 测试全绿（app 537 + data 155；新增 `boxes_slide_in_with_the_rom_timing`）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m432/`。
+- [] 下一刀：双打菜单（行动/招式/换人）+ 退掉文字面板；之后给双打加 oracle 场景
+      （需要 ROM 侧双打 savestate，路由 14 twins 最近）。
