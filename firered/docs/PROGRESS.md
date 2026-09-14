@@ -3,15 +3,16 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M506：邮件（MAIL）的读信/附信界面）**：
-441 个里程碑小节、506 轮迭代；本机测试 782 全绿（app 604 + data 178），
-另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十六**场景
-（十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
+**当前状态（M507：邮件读信屏进 visual oracle）**：
+442 个里程碑小节、507 轮迭代；本机测试 782 全绿（app 604 + data 178），
+另有三个电池：内容回归 13/13、playthrough m01–m05、visual oracle **十七**场景
+（十六场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
-最近一轮（M506）把 MAIL 从一行提示做成整屏：`src/mail.c` 的 `ReadMail` —— 十二张
-信纸（`assets/mail/*.bin`，tile index 0 透明）+ 自身份性别的条纹底（`sGenderPals`）、
-`From <名>`、BEAD/DREAM 的持有者图标，背包 CHECK 与队伍页 MAIL→READ 两条入口，
-16 帧淡入淡出；与真机帧（mGBA headless 跑原版 ROM）**逐像素 0 差异**。
+最近一轮（M507）把 M506 的读信屏注册成 oracle 的常驻场景（第 17 个）：ROM 侧在
+一次性 setup 里给袋子塞一封邮件（`visual.lua` 新增 `bag_item`，SaveBlock1 + 0x310）
+存成 `mail.ss1`，场景就是 START → BAG → A → A 走到读信屏；Rust 侧同路（`give_item`
++ 同一套光标走法）。**mail_read 0px**，其余十五场景 0px、`summary_flip` 26px 照旧，
+校准 3/3。顺带修掉一处：空队伍时本端口拒绝读信（原作的 `FieldUseFunc_Mail` 不看队伍）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -9494,3 +9495,37 @@ M502 做完浆果袋的 A 菜单后，背包页仍是"按 A 直接用"。这轮�
       MAIL 图标的两帧动画（原作那屏本就定帧）；联网等待与"邮件不能寄存/交换"的规则；
       本屏还没有 visual oracle 场景。
 - [] 下一刀：EASY CHAT 写信屏（邮件另一头），或 MAILBOX/PC 邮件格，或补 ROM 侧 oracle。
+
+## 里程碑（第五百零七轮：邮件读信屏进 oracle）
+
+M506 的读信屏当时是"与真机帧手比 0px"，没有进回归。这轮把它注册成 visual oracle
+的第 17 个常驻场景，往后每轮自动比对。
+
+- **ROM 侧 fixture 在 setup 里**：原版新游戏的袋子里没有邮件（真新镇也捡不到），
+  所以一次性 setup 驱动结尾多一段 `load states/bedroom.ss1` → `bag_item 121 1` →
+  `save states/mail.ss1`。`bag_item` 是 `visual.lua` 唯一写内存的命令（ITEMS 袋首格
+  = SaveBlock1 + 0x310，global.h:778），是调试端口 `give_item` 的 ROM 侧孪生；
+  `gSaveBlock1Ptr` 从 `trace.lua` 验证过的槽位里挑通过合理性检查的那个，挑不到就
+  报错而不是乱写 EWRAM。场景运行时只 `load` savestate，本身全是输入。
+- **场景驱动**：ROM 侧 `rom_mail_scene_lines` = `load mail.ss1` → START → A（背包
+  页，该 savestate 的光标本就停在 BAG，与 `bag_open` 同一性质）→ A（A 菜单）→
+  A（CHECK → `ReadMail(…, FALSE)`）→ 淡入后抓帧 + 30 帧稳定性帧（两帧逐像素相等）；
+  Rust 侧在 `rust_scenes` 里自足地 warp 到卧室、`give_item`（并断言它是 ITEMS 页
+  第一行）、走同一套光标路径、`wait(screen=mail)` 后再等 16 帧淡入的余量。
+- **结果**：场景数 16 → 17，`mail_read` **0px**（offset [0,0]），其余十五场景 0px、
+  `summary_flip` 26px 照旧，校准 3/3；整轮 89.1s。证据
+  `docs/regression-m507/`（report.json + 三联差分 + 两侧原帧）。
+- **顺带修掉**：接场景时暴露 `use_bag_item_on` 在队伍为空时回 "You have no
+  POKéMON!"，而原作的 `FieldUseFunc_Mail` 不看队伍（ROM 侧 savestate 就是空队伍
+  读信）——MAIL 分支现在和 BERRY POUCH 一样在队伍检查之前。
+
+- [x] **782 测试全绿**（app 604 + data 178；本轮不新增用例，改动是接线 + 一处空队伍
+      读信的修复，既有 `mail_read_screen_opens_from_the_bag_and_closes` 覆盖该路径）。
+- [x] visual oracle 十七场景（十六 0px + summary_flip 26px）、校准 3/3；内容回归 13/13。
+- [ ] 未做：场景只覆盖背包读信那一屏（原作 `messageExists` FALSE 支）——队伍页
+      MAIL → READ 的 TRUE 支（正文 9 词 + `From <名>` + BEAD/DREAM 持有者图标）要
+      进场景得先有"带文面的邮件"，而那要 `EASY CHAT` 写信屏；`bag_item` 目前只在
+      setup 里跑，更多"袋里有东西"的场景应抽成可复用的 setup 步骤；M506 记的其余
+      缺口（写信屏、TAKE 的 PC 邮件格、图标两帧动画、联网规则）照旧。
+- [] 下一刀：EASY CHAT 写信屏（邮件另一头，做完就能给 READ 支也开场景），或
+      TAKE 的 PC 邮件格 / MAILBOX 屏。

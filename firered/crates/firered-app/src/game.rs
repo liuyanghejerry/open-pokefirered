@@ -5541,6 +5541,15 @@ impl FireRedGame {
                 self.pouch = Some(PouchMenu::reopen(0, &self.bag, &self.items));
                 return String::new();
             }
+            // MAIL's own field use is `ReadMail` (src/item_use.c:239) and never
+            // looks at the party either — a bag with a mail in it and no
+            // POKéMON still reads the stationery (the ROM's own frame is
+            // captured that way, docs/regression-m507).
+            if firered_data::mail::index_of(name).is_some() {
+                let name = name.clone();
+                self.open_mail_read(&name, false, Vec::new(), None, MailBack::Bag);
+                return String::new();
+            }
         }
         if self.party.is_empty() {
             return "You have no POKéMON!".into();
@@ -5696,16 +5705,6 @@ impl FireRedGame {
             }
             t.hp = (t.hp + heal).min(t.max_hp);
             return format!("{} regained health!", t.species);
-        }
-        // MAIL items (`FieldUseFunc_Mail`, src/item_use.c:239 → `CB2_CheckMail`
-        // → `ReadMail(&mail, CB2_BagMenuFromStartMenu, FALSE)`): the bag's own
-        // read shows the stationery alone — `mail.itemId` is all `CB2_CheckMail`
-        // fills in, so no message and no holder's icon — and hands the screen
-        // back to the bag. Handing the mail to a member is the bag's GIVE
-        // (`CB2_WriteMailToGiveMonFromBag`), which the give paths run.
-        if firered_data::mail::index_of(&name).is_some() {
-            self.open_mail_read(&name, false, Vec::new(), None, MailBack::Bag);
-            return String::new();
         }
         // SWEET_SCENT (field move, wild_encounter.c:464): forces a wild
         // encounter roll on the current tile (land or water).
