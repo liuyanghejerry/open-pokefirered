@@ -2328,6 +2328,9 @@ pub struct FireRedGame {
     /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
     /// page opens once the box is closed (the NAME RATER's step, m479).
     pending_party_pick: Option<crate::battle::PartyPick>,
+    /// The MOVE DELETER's chosen member, waiting for its "Which move should
+    /// be forgotten?" box to close before the summary opens.
+    pending_deleter_move: Option<usize>,
     /// The MOVE MANIAC's party pick and relearnable list (`GetMoveRelearner
     /// Moves`): the mon being tutored and the list the chooser shows.
     maniac_pick: Option<usize>,
@@ -2590,6 +2593,7 @@ impl FireRedGame {
             pending_delete: None,
             pending_trainer_after_dialogue: None,
             pending_party_pick: None,
+            pending_deleter_move: None,
             maniac_pick: None,
             maniac_list: Vec::new(),
             pending_maniac: None,
@@ -4765,7 +4769,9 @@ impl FireRedGame {
         ));
     }
 
-    /// Its answer: YES asks which member, NO sees the player off.
+    /// Its answer: YES prints the script's "Which POKéMON should forget a
+    /// move?" box (its own `msgbox` before `special ChoosePartyMon`), NO sees
+    /// the player off.
     fn move_deleter_answer(&mut self, yes: bool) {
         if !yes {
             self.dialogue = Some(Dialogue::new(
@@ -4773,7 +4779,10 @@ impl FireRedGame {
             ));
             return;
         }
-        self.open_move_deleter_party();
+        self.pending_party_pick = Some(crate::battle::PartyPick::MoveDeleter);
+        self.dialogue = Some(Dialogue::new(
+            "Which POKéMON should forget a\nmove?",
+        ));
     }
 
     /// "Which POKéMON should forget a move?" — the party page, from which
@@ -4832,8 +4841,24 @@ impl FireRedGame {
             )));
             return None;
         }
-        // WHICH MOVE: the summary's picked-move page, no fifth slot, and its
-        // answer comes back as `DeleteMovePick` (`PSS_MODE_FORGET_MOVE`).
+        // WHICH MOVE: the script's own box first, then the summary's
+        // picked-move page (no fifth slot); its answer comes back as
+        // `DeleteMovePick` (`PSS_MODE_FORGET_MOVE`).
+        self.menu = None;
+        self.pending_deleter_move = Some(mon);
+        self.dialogue = Some(Dialogue::new("Which move should be forgotten?"));
+        None
+    }
+
+    /// The "Which move should be forgotten?" box closed: the summary opens in
+    /// `PSS_MODE_FORGET_MOVE`.
+    fn open_deleter_summary(&mut self, mon: usize) {
+        if self.menu.is_none() {
+            self.menu = Some(crate::battle::StartMenu::new(
+                self.text_speed,
+                self.battle_anim,
+            ));
+        }
         if let Some(menu) = self.menu.as_mut() {
             menu.party_cursor = mon;
             menu.move_ctx = None;
@@ -4847,7 +4872,6 @@ impl FireRedGame {
             menu.summary_page = crate::summary::Page::MovesInfo;
             menu.state = crate::battle::MenuState::Summary;
         }
-        None
     }
 
     /// The summary's answer: a slot asks for confirmation, backing out goes
@@ -10112,16 +10136,47 @@ mod tests {
         step(&mut g, GbButton::Right, 1);
         press(&mut g, GbButton::A);
         until_choice(&mut g);
-        // The greeting's last page is the YES/NO row; A on YES asks which mon.
+        // The greeting's last page is the YES/NO row; A on YES prints the
+        // script's "Which POKéMON should forget a move?" box, whose close
+        // opens the party step (M483).
         press(&mut g, GbButton::A);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("Which POKéMON should forget"))
+                .unwrap_or(false),
+            "{:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         assert!(g.menu.is_some(), "the party step opens the menu");
         assert_eq!(
             g.menu.as_ref().unwrap().party_pick,
             Some(crate::battle::PartyPick::MoveDeleter),
             "the deleter's party step"
         );
-        // Pick the lead: the summary opens in PSS_MODE_FORGET_MOVE.
+        // Pick the lead: the script's "Which move should be forgotten?" box
+        // closes onto the summary in PSS_MODE_FORGET_MOVE.
         press(&mut g, GbButton::A);
+        assert!(
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("Which move should be forgotten?"))
+                .unwrap_or(false),
+            "{:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         {
             let m = g.menu.as_ref().expect("the summary stays up");
             assert!(matches!(m.state, crate::battle::MenuState::Summary));
@@ -10158,6 +10213,13 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
+        // The "which POKéMON?" box, then the party page (M483).
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         // The egg: refused with the script's line, no summary.
         press(&mut g, GbButton::A);
         assert!(g.menu.is_none(), "the egg never opens the summary");
@@ -10176,9 +10238,13 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
-        press(&mut g, GbButton::Down); // cursor onto PIDGEY? no: the lead is one-move
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A); // pick the one-move lead
         assert!(g.menu.is_none(), "a single move never opens the summary");
         assert!(
             g.dialogue
@@ -10201,7 +10267,22 @@ mod tests {
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
-        press(&mut g, GbButton::A); // the lead
+        for _ in 0..6 {
+            if g.menu.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        press(&mut g, GbButton::A); // the lead: "Which move should be forgotten?"
+        for _ in 0..6 {
+            if matches!(
+                g.menu.as_ref().map(|m| m.state),
+                Some(crate::battle::MenuState::Summary)
+            ) {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         assert!(matches!(
             g.menu.as_ref().map(|m| m.state),
             Some(crate::battle::MenuState::Summary)
@@ -20941,6 +21022,11 @@ impl GameLoop for FireRedGame {
                     else if let Some(tid) = self.pending_trainer_after_dialogue.take() {
                         self.start_trainer_battle(&tid);
                     }
+                    // The MOVE DELETER's "Which move should be forgotten?"
+                    // box closes onto the summary's forget page.
+                    else if let Some(mon) = self.pending_deleter_move.take() {
+                        self.open_deleter_summary(mon);
+                    }
                     // A `msgbox` that runs `special ChoosePartyMon` next
                     // (the NAME RATER's "which POKéMON?" step and friends).
                     else if let Some(kind) = self.pending_party_pick.take() {
@@ -20950,6 +21036,9 @@ impl GameLoop for FireRedGame {
                             }
                             crate::battle::PartyPick::MoveManiac => {
                                 "Which POKéMON needs tutoring?"
+                            }
+                            crate::battle::PartyPick::MoveDeleter => {
+                                "Which POKéMON should forget a\nmove?"
                             }
                             _ => "",
                         };

@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M482：MOVE MANIAC——Two Island 的蘑菇回忆师）**：
-417 个里程碑小节、482 轮迭代；本机测试 750 全绿（app 579 + data 171），
+**当前状态（M483：MOVE DELETER 的两条 msgbox + 翻页 26px 定位）**：
+418 个里程碑小节、483 轮迭代；本机测试 750 全绿（app 579 + data 171），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十六**场景
 （十五场景 0px + `summary_flip` 两个方向共 40 帧、最差 26px = 0.07%，校准 3/3）。
 
@@ -8839,3 +8839,24 @@ M477–M481 收完孵化/昵称/道具那条线后回头看 Two Island 的 MOVE 
       商店/PC 道具柜的图标与说明（M481 的下一刀候选）。
 - [] 下一刀：把 `learn_move.c` 的整套界面做出来（可同时服务 MOVE MANIAC 与别的回忆入口），
       或者把 M481 的图标接进商店/PC 道具柜。
+
+## 里程碑（第四百八十三轮：MOVE DELETER 的两条 msgbox + 翻页 26px 定位）
+
+1. **MOVE DELETER 补框**：原作脚本是三段消息夹两次选择——"Would you like me to make
+   one POKéMON forget a move?"(YES/NO) → **"Which POKéMON should forget a move?"** →
+   队伍页 → **"Which move should be forgotten?"** → 摘要页（`PSS_MODE_FORGET_MOVE`）。
+   后两条 msgbox 本轮补上（沿用 M479 的 `pending_party_pick`，新增 `pending_deleter_move`）。
+   两条拒绝分支（蛋 / 只剩一招）按脚本 `release` 直接结束、不回队伍那一步。
+2. **翻页 26px 定位**：oracle 唯一非零项 `summary_flip` 的 worst frame 9（26px）逐像素定位到
+   **x 176..183 / y 32..37**：那一帧 ROM 把来页（SKILLS）标签底板的右端裁在 x=180，我们多画
+   2–3px。已排除平移相位差（帧 10–13 与纸面边缘逐帧实测完全一致）、调色板与整页 tilemap
+   差异；结论是翻页第一帧的底板边界细节，非系统性偏移。证据（含颜色对照表）在
+   `docs/regression-m483/notes.md`。
+
+- [x] **750 测试全绿**（两条 MOVE DELETER 用例按新流程改写）；**十六场景全部 pass**
+      （`summary_flip` 仍 26px/0.0677%，未变差）、校准 3/3；内容回归 11/11、playthrough m01–m05；
+- [x] 证据 `docs/regression-m483/`（notes + report）。
+- [ ] 未做：翻页第一帧那 2–3px 的底板边界；`learn_move.c` 的专用整屏界面（M482 遗留）；
+      商店 / PC 道具柜的图标与说明（M481 遗留）。
+- [] 下一刀：`learn_move.c` 的整屏界面（可同时服务 MOVE MANIAC 与其他回忆入口），或者把
+      M481 的图标接进商店/PC 道具柜。
