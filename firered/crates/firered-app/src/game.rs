@@ -4068,7 +4068,10 @@ impl FireRedGame {
     fn deleter_picked(&mut self, mon: usize) -> Option<String> {
         if mon == usize::MAX {
             self.menu = None;
-            return Some("Come again if there are other\nmoves to be forgotten.".into());
+            self.dialogue = Some(Dialogue::new(
+                "Come again if there are other\nmoves to be forgotten.",
+            ));
+            return None;
         }
         let Some(m) = self.party.get(mon) else {
             self.menu = None;
@@ -4077,13 +4080,17 @@ impl FireRedGame {
         let species = m.species.clone();
         if m.is_egg {
             self.menu = None;
-            return Some("What?\nNo EGG should know any moves.".into());
+            self.dialogue = Some(Dialogue::new(
+                "What?\nNo EGG should know any moves.",
+            ));
+            return None;
         }
         if m.moves.len() <= 1 {
             self.menu = None;
-            return Some(format!(
+            self.dialogue = Some(Dialogue::new(&format!(
                 "{species} seems to know only one\nmove…"
-            ));
+            )));
+            return None;
         }
         // WHICH MOVE: the summary's picked-move page, no fifth slot, and its
         // answer comes back as `DeleteMovePick` (`PSS_MODE_FORGET_MOVE`).
@@ -8849,6 +8856,77 @@ mod tests {
             g.party[0].known_moves.iter().any(|k| k == "SCRATCH"),
             "the forgotten move is remembered for the MANIAC"
         );
+    }
+
+    /// M473: the MOVE DELETER refuses an EGG and a mon down to its only move
+    /// (`FuchsiaCity_House3_Text_NoEggShouldKnowMoves` /
+    /// `…Text_MonOnlyKnowsOneMove`), and backing out of the summary returns to
+    /// the party step.
+    #[test]
+    fn the_move_deleter_refuses_eggs_and_last_moves() {
+        let mut g = game_on("FuchsiaCity_House3", 3, 4);
+        let mut egg = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        egg.is_egg = true;
+        g.party[0] = egg;
+        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 5, &["TACKLE"]));
+        step(&mut g, GbButton::Right, 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        // The egg: refused with the script's line, no summary.
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "the egg never opens the summary");
+        assert!(
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("No EGG should know any moves"))
+                .unwrap_or(false),
+            "{:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        // A one-move mon: refused too.
+        g.party[0] = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]);
+        g.party[0].hp = g.party[0].max_hp;
+        g.notice = None;
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        press(&mut g, GbButton::Down); // cursor onto PIDGEY? no: the lead is one-move
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.menu.is_none(), "a single move never opens the summary");
+        assert!(
+            g.dialogue
+                .as_ref()
+                .map(|d| d.text().contains("seems to know only one"))
+                .unwrap_or(false),
+            "{:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+        // Backing out of the summary returns to the party step
+        // (`gSpecialVar_0x8005 == MAX_MON_MOVES` → ChooseMonForMoveDeleter).
+        g.dialogue = None;
+        g.party[0] = firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            20,
+            &["SCRATCH", "GROWL", "EMBER"],
+        );
+        g.party[0].hp = g.party[0].max_hp;
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        press(&mut g, GbButton::A); // the lead
+        assert!(matches!(
+            g.menu.as_ref().map(|m| m.state),
+            Some(crate::battle::MenuState::Summary)
+        ));
+        press(&mut g, GbButton::B); // back out of the summary
+        assert!(g
+            .menu
+            .as_ref()
+            .map(|m| m.deleter_pick && matches!(m.state, crate::battle::MenuState::Party))
+            .unwrap_or(false), "back to the party step");
     }
 
     /// M472: the picked-move page swaps two slots (`SwapMonMoveSlots`): A
