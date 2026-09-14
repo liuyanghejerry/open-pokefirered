@@ -52,6 +52,7 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
     const DARK: [u8; 3] = [99, 107, 123];
     const LILAC: [u8; 3] = [206, 173, 239];
     const FILL: [u8; 3] = [255, 255, 255];
+    const SCANLINE: [u8; 3] = [239, 239, 239];
     let (x0, y0, x1, y1) = (0, 16, 120, 99);
     for y in y0..=y1 {
         for x in x0..=x1 {
@@ -63,28 +64,40 @@ fn draw_left_pane(fb: &mut FrameBuffer) {
             } else if d == 3 {
                 // The inner bevel's own shade (measured off the ROM's frame).
                 [181, 140, 214]
-            } else {
+            } else if y <= 31 {
+                // The level/nickname window's own field is plain white.
                 FILL
+            } else {
+                // Below it the page paints its scanline field: three rows of
+                // the light grey and a white one, every four rows (measured
+                // off the ROM's frame, docs/regression-m453).
+                if y % 4 == 0 {
+                    FILL
+                } else {
+                    SCANLINE
+                }
             };
             put(fb, x, y, c);
         }
     }
 }
 
-/// The mon's front picture, centred in the pane (`PokeSum_CreateMonPicSprite`
-/// places its 64x64 art on the pane's centre).
+/// The mon's front picture (`PokeSum_CreateMonPicSprite`: the 64x64 art
+/// centred on the sprite's own (60, 65), drawn h-flipped unless the species
+/// is one of the few that face the other way, `IsMonSpriteNotFlipped`).
 fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
     let icons = firered_data::IconDb::shared();
     let Some(art) = icons.front_for(species, personality) else { return };
-    let (ox, oy) = (60 - 32, 58 - 32);
+    let (cx, cy) = (60, 65);
     for y in 0..64i32 {
         for x in 0..64i32 {
-            let i = ((y * 64 + x) as usize) * 4;
+            let sx = 63 - x; // hFlip
+            let i = ((y * 64 + sx) as usize) * 4;
             let px = &art[i..i + 4];
             if px[3] == 0 {
                 continue;
             }
-            put(fb, ox + x, oy + y, [px[0], px[1], px[2]]);
+            put(fb, cx - 32 + x, cy - 32 + y, [px[0], px[1], px[2]]);
         }
     }
 }
