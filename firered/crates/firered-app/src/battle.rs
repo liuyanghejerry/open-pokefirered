@@ -10314,6 +10314,25 @@ impl StartMenu {
                     name: mon.map(|m| m.species.as_str()).unwrap_or(""),
                     level: mon.map(|m| m.level).unwrap_or(0),
                     female: mon.and_then(|m| m.female),
+                    dex_no: mon
+                        .and_then(|m| Pokedex::shared().national_no(&m.species))
+                        .map(|n| format!("{:03}", n))
+                        .unwrap_or_default(),
+                    types: mon
+                        .map(|m| {
+                            m.type_ids
+                                .iter()
+                                .filter_map(|id| Pokedex::shared().type_name(*id))
+                                .collect::<Vec<_>>()
+                                .join("/")
+                        })
+                        .unwrap_or_default(),
+                    ot_name: String::new(),
+                    ot_id: mon.map(|m| m.ot_id % 100000).unwrap_or(0),
+                    item: mon
+                        .and_then(|m| m.held_item.as_deref())
+                        .map(|id| id.replace('_', " "))
+                        .unwrap_or_else(|| "NONE".to_string()),
                 };
                 crate::summary::draw(
                     fb,

@@ -109,6 +109,44 @@ pub struct PageText<'a> {
     pub level: u8,
     /// Some(true) = female, Some(false) = male, None = genderless.
     pub female: Option<bool>,
+    /// The six right-pane values (`PrintMonInfo`'s rows): the dex number as
+    /// the ROM prints it, the name, the types, the OT id and the held item
+    /// (or "NONE"). `ot_name` is empty when the engine has none for the mon.
+    pub dex_no: String,
+    pub types: String,
+    pub ot_name: String,
+    pub ot_id: u32,
+    pub item: String,
+}
+
+/// One of the right pane's value rows (`POKESUM_WIN_INFO_3`'s field): the
+/// ROM prints them at x 167, fifteen pixels a row from y 20 (the ink rows
+/// 23..31, 38..45, ... measured off its frame, docs/regression-m453).
+fn draw_value(fb: &mut FrameBuffer, row: usize, text: &str) {
+    crate::battle::draw_text_shadow_ls(
+        fb,
+        167,
+        20 + row as i32 * 15,
+        text,
+        crate::battle::ROOT_INK,
+        crate::battle::MENU_INK_SHADOW,
+        0,
+    );
+}
+
+/// The mon's ball mark at the pane's bottom-right (100, 82)..(111, 93): the
+/// same 16x16 battle ball art, centred on (106, 88).
+fn draw_ball_mark(fb: &mut FrameBuffer) {
+    let art = firered_data::battle_balls::frame("poke", 0);
+    for y in 0..16i32 {
+        for x in 0..16i32 {
+            let i = ((y * 16 + x) as usize) * 4;
+            if art[i + 3] == 0 {
+                continue;
+            }
+            put(fb, 106 - 8 + x, 88 - 8 + y, [art[i], art[i + 1], art[i + 2]]);
+        }
+    }
 }
 
 /// The "POKéMON INFO" plate (`POKESUM_WIN_PAGE_NAME`: (0, 0), 13x2 tiles, the
@@ -188,4 +226,11 @@ pub fn draw(fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageTe
     draw_mon_pic(fb, species, personality);
     draw_page_name(fb);
     draw_lvl_nick(fb, text);
+    draw_ball_mark(fb);
+    draw_value(fb, 0, &text.dex_no);
+    draw_value(fb, 1, text.name);
+    draw_value(fb, 2, &text.types);
+    draw_value(fb, 3, &text.ot_name);
+    draw_value(fb, 4, &text.ot_id.to_string());
+    draw_value(fb, 5, &text.item);
 }
