@@ -3,11 +3,10 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M463：动作窗角的台阶像素——队伍页两场景都归零）**：
-398 个里程碑小节、463 轮迭代；本机测试 725 全绿（app 561 + data 164），
+**当前状态（M464：空槽 PP、场地分层、PP 条投影——十五个 oracle 场景全部 0px）**：
+399 个里程碑小节、464 轮迭代；本机测试 727 全绿（app 563 + data 164），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **十五**场景
-（**十五场景全部 pass**：十三场景 0/1/2/4/10/12px 的零头，`field_party` 114px、
-`field_party_menu` 89px＝按钮圆角/抗锯齿零头）。
+（**十五场景全部 0px**，校准 3/3）。
 
 最近十轮（M408–M419）把战斗**开场**整条链路按 decomp + ROM 帧逐像素还原：
 
@@ -35,8 +34,7 @@ visual oracle（`scripts/visual_oracle.py`，独立于 cargo test 的像素级�
 
 | 场景 | 差 |
 |---|---|
-| bedroom / house_1f / pallet_outdoor / battle_intro / battle_oaks_lab_rival / menu_start / bag_open | **0px** |
-| battle_moves（FIGHT 招式列表） | **4px**（余量 = 空槽 PP 条末端一列） |
+| 十五个场景（卧室、1F、出门、战斗开场、对手战、招式表、送出场、START 菜单、背包、野外队伍页、动作窗、摘要页 INFO/SKILLS/MOVES/MOVES_INFO） | **0px** |
 
 历轮细节见文末各"## 里程碑（第…轮）"小节。
 
@@ -8402,3 +8400,30 @@ M462 之后 `field_party_menu` 还剩 8px，全在动作窗的角上。把 ROM �
 - [x] 证据 `docs/regression-m463/`（notes + 三份 report + 对照帧）。
 - [ ] 未做：摘要页的翻页动画、选招/遗忘模式（M455/M456 记档）；item 差分的 ROM 侧逐帧参考。
 - [] 下一刀：摘要页翻页动画（BG hofs 平移），或摘要页剩下的 1/2/10/12px 零头。
+
+## 里程碑（第四百六十四轮：摘要页零头收干——十五个 oracle 场景全部 0px）
+
+M463 之后 15 个场景还剩 1/2/4/10/12px，全在摘要页四页与战斗招式表上。三处机制、五处差异：
+
+1. **空槽 "PP--" 的起点是 0xff 的 u8 回绕**（`BufferMonMoveI`：空槽的右对齐偏移写死
+   `0xff`，`46 + 0xff = 301` 截断成 45 = 屏幕 x 205，比两位数那一列左一格）；把空槽的
+   短横从 204 提到 205，`summary_moves` 12 → 0px、`summary_moves_info` 10 → 0px；
+2. **lilac 场地层在地图之下**：ROM 是「场地（下）→ 页面 tilemap（上）」，地图颜色 0
+   透明。我们此前把场地画在地图之上、还用手写边界躲开地图，于是三处透明格子
+   （立绘面板左下角 (0,99)、右侧窗口左下阶梯角 (119,159)、info/skills 页的 (0,159)）
+   露出背景。改成 `clear → 场地 → 手绘窗框 → 地图` 后：`summary_info` 1 → 0、
+   `summary_moves`/`summary_moves_info` 的两像素一并归零，`summary_skills` 2 → 0
+   （地图自己那格杂色像素 (25,98) —— 标签条的颜色，之前被我们的窗框盖住 —— 也自然露出）；
+3. **招式表 PP 条的投影多一格**（ROM 墨迹行第 `frac+1` 格是投影色、投影行也多一格）：
+   `battle_moves` 4 → 0px。
+
+- [x] **十五场景全部 0px**（历史首次）、校准 3/3；**727 测试全绿**（app 563 + data 164，
+      新增两个摘要页像素测试）；
+      内容回归 11/11、playthrough m01–m05、招式差分三层全 PASS、道具差分 467/467、
+      数据审计 pokemon/trainers/battle_art 0 diffs；
+- [x] 证据 `docs/regression-m464/`（notes + 三份 report + 五个场景的对照帧）。
+- [ ] 未做：摘要页的翻页动画（`PokeSum_FlipPages`，BG hofs 每帧 ±60px）、选招/遗忘模式
+      （`PSS_MODE_SELECT_MOVE`/`FORGET_MOVE`）；item 差分的 ROM 侧逐帧参考；蛋页
+      （`page_egg.bin`）与蛋的遇见数据。
+- [] 下一刀：摘要页翻页动画——renderer 按 hofs 画两页（出页 -hofs / 入页 240-hofs），
+      加第 16 个 oracle 场景逐帧对。

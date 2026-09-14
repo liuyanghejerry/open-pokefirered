@@ -71,6 +71,12 @@ fn draw_left_pane(fb: &mut FrameBuffer, lilac_field: bool) {
     let (x0, y0, x1, y1) = (0, 16, 120, 99);
     for y in y0..=y1 {
         for x in x0..=x1 {
+            // The art cuts the pane's bottom-left corner: that pixel is
+            // transparent, so the lilac field under it shows through
+            // (measured, docs/regression-m464).
+            if x == x0 && y == y1 {
+                continue;
+            }
             let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
             let c = if d <= 1 {
                 DARK
@@ -650,20 +656,25 @@ fn blit_bar_tile(fb: &mut FrameBuffer, art: &[u8], shade: usize, index: usize, x
     }
 }
 
-/// The KNOWN MOVES page's field: the four slots' type chips, names and PP
-/// counts (`PokeSum_PrintMoveName`), plus the pane the page's own tilemap
-/// leaves blank.
+/// The moves page's field: the four slots' type chips, names and PP counts
+/// (`PokeSum_PrintMoveName`).
 fn draw_moves_page(fb: &mut FrameBuffer, text: &PageText) {
-    // The moves page's tilemap carries only the right half: the left pane's
-    // lower part is the screen's own two-tone lilac field, one row per shade
-    // (measured off the ROM's frame, docs/regression-m455).
-    for y in 100..160i32 {
+    draw_move_rows(fb, text);
+}
+
+/// The screen's own lilac field, which sits *under* the page's tilemap: the
+/// map's colour-0 cells are transparent, so the field shows through them —
+/// the whole lower-left quadrant on the moves page (whose map carries only
+/// the right half), the pane's cut corner at (0, 99) and the pages' own
+/// bottom-left pixel (0, 159). Two-tone, one shade per row (measured off the
+/// ROM's frames, docs/regression-m455/464).
+fn draw_field(fb: &mut FrameBuffer) {
+    for y in 99..160i32 {
         let c = if y % 2 == 0 { [231, 206, 255] } else { [206, 173, 239] };
-        for x in 0..119 {
+        for x in 0..120 {
             put(fb, x, y, c);
         }
     }
-    draw_move_rows(fb, text);
 }
 
 /// One row per slot (`GetMoveNamePrinterYpos(i) = i*28 + 5`,
@@ -706,8 +717,11 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
         }
         crate::battle::draw_text_filled(fb, 163, y, &row.name, ink, shadow, 0, None);
         if row.max_pp == 0 {
-            // An empty slot still prints "PP--" (the ROM's own frame carries
-            // the pair at (196, 204), docs/regression-m455).
+            // An empty slot still prints "PP--", but one pixel left of the
+            // two-digit column: `BufferMonMoveI` gives an empty slot the
+            // right-align offset 0xff, and `46 + 0xff` truncates to 45 in the
+            // printer's u8 `x` (docs/regression-m464). The ROM's own frame
+            // carries the pair at (196, 205).
             crate::battle::draw_glyph_run(
                 fb,
                 196,
@@ -718,7 +732,7 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
                 0,
                 None,
             );
-            crate::battle::draw_text_filled(fb, 204, y + 11, "--", ink, shadow, 0, None);
+            crate::battle::draw_text_filled(fb, 205, y + 11, "--", ink, shadow, 0, None);
             continue;
         }
         // "PP" is the font's own ligature (`gText_PokeSum_PP` = "{PP}").
@@ -822,9 +836,9 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
     }
 }
 
-/// The whole page: the tilemap screen, the mon's picture pane with its art,
-/// the header plate and the level/nickname line, then the page's own field
-/// (docs/regression-m453/454/455).
+/// The whole page: the screen's own field, the tilemap screen, the mon's
+/// picture pane with its art, the header plate and the level/nickname line,
+/// then the page's printed values (docs/regression-m453/454/455).
 pub fn draw(
     fb: &mut FrameBuffer,
     species: &str,
@@ -836,8 +850,14 @@ pub fn draw(
     // wherever no layer draws, and the summary's own backdrop is palette 0's
     // colour 0 — the magenta the sheet marks transparent.
     fb.clear(Rgba::new(255, 0, 255, 255));
-    draw_background(fb, page);
+    // The field is a layer *below* the page's tilemap, so it goes down first
+    // and the map's opaque cells cover it. The pane's hand-drawn art goes
+    // under the map too: the info/skills maps carry a handful of the pane's
+    // own pixels — including a stray one at (25, 98) on the skills page — and
+    // the map wins wherever it is opaque (docs/regression-m464).
+    draw_field(fb);
     draw_left_pane(fb, page == Page::MovesInfo);
+    draw_background(fb, page);
     if page == Page::MovesInfo {
         // The picked-move page's own box (its tilemap) sits over the pane.
         blit_map(fb, firered_data::summary::page_moves_info_map());
@@ -882,5 +902,130 @@ pub fn draw(
         }
         Page::Moves => draw_moves_page(fb, text),
         Page::MovesInfo => draw_moves_info_page(fb, text),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+
+    /// A minimal page: two real moves and two empty slots (the ROM's "-" name
+    /// with no PP), like the oracle's own mon.
+    fn page_text() -> PageText<'static> {
+        PageText {
+            name: "CHARMANDER",
+            level: 12,
+            female: Some(false),
+            dex_no: "004".into(),
+            types: "FIRE".into(),
+            type_ids: vec![9],
+            ot_name: "RED".into(),
+            nature: "HARDY".into(),
+            met_place: "PALLET TOWN".into(),
+            met_level: 5,
+            ot_id: 12345,
+            item: "NONE".into(),
+            hp: 20,
+            max_hp: 20,
+            stats: [10; 5],
+            exp: 100,
+            exp_to_next: 50,
+            exp_in_level: 10,
+            exp_band: 60,
+            ability: "BLAZE".into(),
+            ability_desc: "Ups FIRE moves in a pinch.".into(),
+            moves: vec![
+                MoveRow {
+                    name: "SCRATCH".into(),
+                    cur_pp: 35,
+                    max_pp: 35,
+                    type_id: 0,
+                    power: 40,
+                    accuracy: 100,
+                    desc: "Hard, pointed, and sharp claws rake the foe.".into(),
+                },
+                MoveRow {
+                    name: "GROWL".into(),
+                    cur_pp: 40,
+                    max_pp: 40,
+                    type_id: 0,
+                    power: 0,
+                    accuracy: 100,
+                    desc: "Growls cutely to reduce the foe's ATTACK.".into(),
+                },
+                MoveRow {
+                    name: "-".into(),
+                    cur_pp: 0,
+                    max_pp: 0,
+                    type_id: 255,
+                    power: 0,
+                    accuracy: 0,
+                    desc: String::new(),
+                },
+                MoveRow {
+                    name: "-".into(),
+                    cur_pp: 0,
+                    max_pp: 0,
+                    type_id: 255,
+                    power: 0,
+                    accuracy: 0,
+                    desc: String::new(),
+                },
+            ],
+            move_cursor_row: 0,
+        }
+    }
+
+    fn render(page: Page) -> FrameBuffer {
+        let text = page_text();
+        let mut fb = FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::BLACK);
+        draw(&mut fb, "CHARMANDER", 0, &text, page);
+        fb
+    }
+
+    fn px(fb: &FrameBuffer, x: i32, y: i32) -> [u8; 3] {
+        let o = (y * SCREEN_W as i32 + x) as usize * 4;
+        [fb.data[o], fb.data[o + 1], fb.data[o + 2]]
+    }
+
+    /// M464: the lilac field is a layer *under* the page's tilemap, so it
+    /// shows through the map's transparent cells — the pane's cut bottom-left
+    /// corner, the right window's stepped one on the moves page, the info and
+    /// skills pages' own bottom-left pixel, and the skills map's stray pixel
+    /// in the pane's bottom border (which the map itself carries).
+    #[test]
+    fn the_field_shows_through_the_maps_transparent_cells() {
+        let moves = render(Page::Moves);
+        assert_eq!(px(&moves, 0, 99), [206, 173, 239], "pane corner");
+        assert_eq!(px(&moves, 119, 159), [206, 173, 239], "right window's corner");
+        // The two-tone band: even rows are the light shade.
+        assert_eq!(px(&moves, 5, 120), [231, 206, 255]);
+        assert_eq!(px(&moves, 5, 121), [206, 173, 239]);
+        assert_eq!(px(&render(Page::Info), 0, 159), [206, 173, 239], "info page corner");
+        let skills = render(Page::Skills);
+        assert_eq!(px(&skills, 0, 159), [206, 173, 239], "skills page corner");
+        assert_eq!(px(&skills, 25, 98), [123, 131, 148], "the skills map's own stray pixel");
+    }
+
+    /// M464: an empty slot prints "PP--" at the u8-wrapped offset 45 of the
+    /// right pane — screen 205, one pixel left of the two-digit column: the
+    /// dashes' ink runs 205..209 and 211..215 with their shadows at 210/216.
+    #[test]
+    fn the_empty_slot_prints_its_dashes_one_pixel_left() {
+        let fb = render(Page::Moves);
+        // The second empty slot's row (i = 3): PP at y 116, ink row 122.
+        for x in [205, 206, 207, 208, 209, 211, 212, 213, 214, 215] {
+            assert_eq!(px(&fb, x, 122), [32, 32, 32], "dash ink at {x}");
+        }
+        assert_eq!(px(&fb, 204, 122), [32, 32, 32], "the PP ligature's own stem");
+        for x in [210, 216] {
+            assert_eq!(px(&fb, x, 122), [222, 222, 222], "dash shadow at {x}");
+        }
+        assert_eq!(px(&fb, 217, 122), [246, 255, 255], "nothing past the pair");
+        // The shadow row runs under the whole pair, one pixel past its end.
+        for x in 205..=216 {
+            assert_eq!(px(&fb, x, 123), [222, 222, 222], "dash shadow row at {x}");
+        }
     }
 }
