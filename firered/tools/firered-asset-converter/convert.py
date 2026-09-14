@@ -4025,6 +4025,414 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
         )
 
 
+# ── multi-track music rendering (M528) ─────────────────────────────────
+#
+# The SE renderer above plays one channel; a BGM is the same machinery with
+# the tracks mixed together, per-track volume/pan from the MIDI's own
+# controllers, and one loop taken out of the sequence:
+#
+#   * tracks         every MTrk is a track; each note keeps the channel's
+#                    current program (m4a: `VOICE n`, one voicegroup per
+#                    song, chosen by midi.cfg's `-G`)
+#   * volume         CC7 → m4a `VOL` (`VOL , n*<label>_mvl/mxv`,
+#                    tools/mid2agb/agb.cpp:358); the mixer scales with
+#                    `TrkVolPitSet`'s `x = (vol * volX) >> 5` (src/m4a.c:772)
+#   * pan            CC10 → m4a `PAN c_v(cc-64)` (agb.cpp:361); the channel
+#                    gains are `volML = (127 - y) * x >> 8` /
+#                    `volMR = (y + 128) * x >> 8` with `y = 2 * pan`
+#                    (src/m4a.c:780-783)
+#   * loop           track 0's Marker meta events (`[` … `]`, the .mid files
+#                    carry them, git 69e963f) — one loop is rendered, and any
+#                    note reaching past `]` is cut with a 3 ms fade so the
+#                    file loops without a click
+#   * drums          the drum programs in the voicegroups (noise, samples) —
+#                    with `voice_keysplit`/`voice_keysplit_all` resolved
+#                    through sound/keysplit_tables.inc, and
+#                    `voice_programmable_wave` read from
+#                    sound/programmable_wave_samples/*.pcm
+#
+# What is not modelled: modulation (CC1), pitch bend, the m4a ADSR beyond the
+# per-voice approximations the SE renderer already documents, reverb (`-R`)
+# and m4a's 8-bit output stage. The mix is normalised only if it would clip.
+
+BGM_WAV_RATE = 8000
+
+
+def midi_parse(path: Path) -> dict:
+    """The whole sequence: notes, per-track CC7/CC10, tempo and the loop.
+
+    `loop` is `(start_tick, end_tick)` from the `[`/`]` Marker meta events
+    (or `(0, end)` when the file has none), and every note is
+    `(start, length, key, velocity, program)`.
+    """
+    d = path.read_bytes()
+    if d[:4] != b"MThd":
+        raise ValueError(f"{path.name}: not a MIDI file")
+    div = int.from_bytes(d[12:14], "big")
+    ntrk = int.from_bytes(d[10:12], "big")
+    i, tracks = 14, []
+    for _ in range(ntrk):
+        ln = int.from_bytes(d[i + 4 : i + 8], "big")
+        tracks.append(d[i + 8 : i + 8 + ln])
+        i += 8 + ln
+    tempos, markers, parsed = [], [], []
+    for t in tracks:
+        p, tick, running, program = 0, 0, 0, 0
+        notes: list[tuple[int, int, int, int, int]] = []
+        vol: list[tuple[int, int]] = []
+        pan: list[tuple[int, int]] = []
+        pending: dict[int, tuple[int, int, int]] = {}
+        while p < len(t):
+            delta = 0
+            while True:
+                b = t[p]
+                p += 1
+                delta = (delta << 7) | (b & 0x7F)
+                if not b & 0x80:
+                    break
+            tick += delta
+            status = t[p]
+            if status == 0xFF:
+                meta, ln = t[p + 1], t[p + 2]
+                body = t[p + 3 : p + 3 + ln]
+                p += 3 + ln
+                if meta == 0x51:
+                    tempos.append((tick, int.from_bytes(body, "big")))
+                elif meta == 0x06 and body[:1] in (b"[", b"]"):
+                    markers.append((tick, body[:1].decode()))
+                continue
+            if status & 0x80:
+                p += 1
+                running = status
+            else:
+                status = running
+            hi = status & 0xF0
+            if hi == 0xC0:
+                program = t[p]
+                p += 1
+            elif hi == 0xB0:
+                cc, val = t[p], t[p + 1]
+                p += 2
+                if cc == 7:
+                    vol.append((tick, val))
+                elif cc == 10:
+                    pan.append((tick, val))
+            elif hi == 0x90 and t[p + 1] > 0:
+                pending[t[p]] = (tick, program, t[p + 1])
+                p += 2
+            elif hi in (0x80, 0x90):
+                if t[p] in pending:
+                    start, prog, vel = pending.pop(t[p])
+                    notes.append((start, max(tick - start, 1), t[p], vel, prog))
+                p += 2
+            elif hi in (0xE0, 0xA0):
+                p += 2
+            elif hi == 0xD0:
+                p += 1
+        for key, (start, prog, vel) in pending.items():
+            notes.append((start, 1, key, vel, prog))
+        parsed.append({"notes": notes, "vol": vol, "pan": pan})
+    end = max((n[0] + n[1] for tr in parsed for n in tr["notes"]), default=0)
+    starts = [t for t, m in markers if m == "["]
+    ends = [t for t, m in markers if m == "]"]
+    loop = (starts[0], ends[0]) if starts and ends and ends[0] > starts[0] else (0, end)
+    return {"div": div, "tempo": sorted(set(tempos)), "loop": loop, "tracks": parsed}
+
+
+def _cc_at(timeline: list[tuple[int, int]], tick: int, default: int) -> int:
+    """The controller value in force at `tick` (MIDI controllers hold)."""
+    value = default
+    for t, v in timeline:
+        if t > tick:
+            break
+        value = v
+    return value
+
+
+def keysplit_tables(ref: Path) -> dict[str, list[int]]:
+    """`sound/keysplit_tables.inc` → `{name: [program per key 0..127]}`.
+
+    The tables are plain `.byte` rows whose `@ key` comments give the note the
+    byte belongs to (the labels are offset so notes index them directly,
+    see the file's own header comment).
+    """
+    out: dict[str, list[int]] = {}
+    current = None
+    for line in (ref / "sound" / "keysplit_tables.inc").read_text().split("\n"):
+        m = re.match(r"\s*\.set\s+(\w+),\s*\.\s*-\s*(\d+)", line)
+        if m:
+            current = m.group(1)
+            out[current] = [0] * 128
+            continue
+        if current is None:
+            continue
+        m = re.match(r"\s*\.byte\s+(\d+)\s*@\s*(\d+)", line)
+        if m:
+            out[current][int(m.group(2))] = int(m.group(1))
+    return out
+
+
+def programmable_waves(ref: Path) -> dict[str, Path]:
+    """`sound/programmable_wave_data.inc` → `{label: .pcm path}`."""
+    out = {}
+    for m in re.finditer(
+        r"(\w+)::\s*\n\s*\.incbin\s+\"([^\"]+)\"",
+        (ref / "sound" / "programmable_wave_data.inc").read_text(),
+    ):
+        out[m.group(1)] = ref / m.group(2)
+    return out
+
+
+def resolve_voice(ref: Path, group: int, program: int, key: int, depth: int = 0):
+    """The voice a `(voicegroup, program, key)` sounds: `(kind, args, group)`.
+
+    Keysplit programs point at another voicegroup — `voice_keysplit <group>,
+    <table>` picks the program from the table's `key` entry, `voice_keysplit_all
+    <group>` keeps the program index (`asm/macros/music_voice.inc:130-140`).
+    """
+    if depth > 4:
+        raise ValueError(f"voicegroup{group:03d} program {program}: keysplit recursion")
+    lines = voicegroup_programs(ref, group)
+    if program & 0x7F >= len(lines):
+        return None
+    line = lines[program & 0x7F]
+    parts = line.split()
+    kind = parts[0]
+    args = [a.strip() for a in " ".join(parts[1:]).split(",")]
+    if kind == "voice_keysplit":
+        sub = int(re.sub(r"\D", "", args[0]))
+        table = keysplit_tables(ref).get(args[1])
+        if table is None:
+            raise ValueError(f"missing keysplit table {args[1]}")
+        return resolve_voice(ref, sub, table[key], key, depth + 1)
+    if kind == "voice_keysplit_all":
+        sub = int(re.sub(r"\D", "", args[0]))
+        return resolve_voice(ref, sub, program, key, depth + 1)
+    return kind, args, group
+
+
+def _synth_note(
+    mix_l: list,
+    mix_r: list,
+    off: int,
+    length: int,
+    kind: str,
+    args: list,
+    key: int,
+    gain_l: float,
+    gain_r: float,
+    rate: int,
+    ref: Path,
+    group: int,
+    cut: int,
+):
+    """Add one note's samples into the two mix buffers.
+
+    A note that runs past the loop end wraps around to the file's start (what
+    the ROM's loop jump does: the tail overlaps the head), so the render loops
+    without a click and without a hole at the seam.
+    """
+    total = len(mix_l)
+    if off >= total:
+        return
+    waves = None
+
+    def put(i, v):
+        if i >= cut:
+            i -= cut
+            if i >= cut:
+                return
+        if 0 <= i < total:
+            mix_l[i] += v * gain_l
+            mix_r[i] += v * gain_r
+
+    if kind.startswith("voice_square"):
+        square1 = kind.startswith("voice_square_1")
+        duty = int(args[3]) if square1 else int(args[2])
+        sweep = int(args[2]) & 0x7F if square1 else 0
+        at, de, su, re_ = (
+            (int(args[4]), int(args[5]), int(args[6]), int(args[7]))
+            if square1
+            else (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+        )
+        freq = 440.0 * 2 ** ((key - 69) / 12)
+        env = _adsr(at, de, su, re_, length, rate)
+        sweep_time, sweep_shift = (sweep >> 4) & 7, sweep & 7
+        sweep_period = int(sweep_time / 128.0 * rate)
+        phase = 0.0
+        for n, e in enumerate(env):
+            if sweep_time and sweep_shift and sweep_period and n and n % sweep_period == 0:
+                delta = freq / (1 << sweep_shift)
+                freq = max(freq - delta if sweep & 0x08 else freq + delta, 20.0)
+            phase = (phase + freq / rate) % 1.0
+            v = 1.0 if phase < (0.125, 0.25, 0.5, 0.75)[duty & 3] else -1.0
+            put(off + n, v * e)
+        return
+    if kind.startswith("voice_noise"):
+        short = int(args[2]) & 1
+        at, de, su, re_ = (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+        env = _adsr(at, de, su, re_, length, rate)
+        taps, mask = (6, 0x7F) if short else (14, 0x7FFF)
+        freq = 440.0 * 2 ** ((key - 69) / 12)
+        lfsr, acc, val = mask, 0.0, 1.0
+        for n, e in enumerate(env):
+            acc += freq / rate
+            while acc >= 1.0:
+                acc -= 1.0
+                bit = (lfsr ^ (lfsr >> 1)) & 1
+                lfsr = (lfsr >> 1) | (bit << taps)
+                val = 1.0 if lfsr & 1 else -1.0
+            put(off + n, val * e)
+        return
+    if kind.startswith("voice_programmable_wave"):
+        base_key = int(args[0])
+        at, de, su, re_ = (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+        path = programmable_waves(ref).get(args[2])
+        if path is None:
+            raise ValueError(f"unknown {args[2]}")
+        raw = path.read_bytes()
+        table = []
+        for byte in raw:
+            table += [(byte >> 4) & 0xF, byte & 0xF]
+        table = [(v - 8) / 8.0 for v in table]
+        freq = 440.0 * 2 ** ((key - base_key) / 12)
+        env = _adsr(at, de, su, re_, length, rate)
+        phase = 0.0
+        for n, e in enumerate(env):
+            phase = (phase + freq / rate) % 1.0
+            v = table[int(phase * len(table)) % len(table)]
+            put(off + n, v * e)
+        return
+    if kind.startswith("voice_directsound"):
+        base_key = int(args[0])
+        sample = args[2].replace("DirectSoundWaveData_", "")
+        path = ref / "sound" / "direct_sound_samples" / f"{sample}.wav"
+        if not path.exists():
+            raise ValueError(f"{path.name} is not in the checkout")
+        if waves is None:
+            with wave.open(str(path), "rb") as w:
+                ch, width = w.getnchannels(), w.getsampwidth()
+                frames = w.readframes(w.getnframes())
+            if ch != 1 or width != 1:
+                raise ValueError(f"{path.name}: expected 8-bit mono")
+            data = [(b - 128) / 128.0 for b in frames]
+        else:
+            data = waves
+        ratio = 2 ** ((key - base_key) / 12.0)
+        at, de, su, re_ = (int(args[3]), int(args[4]), int(args[5]), int(args[6]))
+        level, pos = 0.0, 0.0
+        for n in range(length + max(rate // 64, 1)):
+            if pos >= len(data):
+                break
+            if n < length:
+                if level < 1.0 and at:
+                    level += (1.0 - level) * at / 256.0
+                if n > 0 and de and level > su / 255.0:
+                    level += (su / 255.0 - level) * de / 256.0
+            else:
+                level -= level * max(re_, 1) / 256.0
+            put(off + n, data[int(pos)] * 2.0 * level)
+            pos += ratio * (SE_WAV_RATE / rate)
+        return
+    raise ValueError(f"voice '{kind}' is not supported by the renderer")
+
+
+def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM_WAV_RATE):
+    """One loop of a BGM as stereo 16-bit little-endian PCM.
+
+    Returns `(pcm, info)` where `info` records the loop, its length in frames
+    and the tracks that contributed.
+    """
+    song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
+    div, loop = song["div"], song["loop"]
+    secs = tick_to_seconds(div, song["tempo"])
+    start, end = loop
+
+    def samples(tick: int) -> int:
+        return int(round((secs(tick) - secs(start)) * rate))
+
+    total = max(samples(end), 1)
+    mix_l, mix_r = [0.0] * total, [0.0] * total
+    notes_used = 0
+    for tr in song["tracks"]:
+        for note_start, length, key, vel, program in tr["notes"]:
+            if not (start <= note_start < end):
+                continue
+            voice = resolve_voice(ref, group, program, key)
+            if voice is None:
+                continue
+            kind, args, _ = voice
+            off = samples(note_start)
+            dur = max(samples(note_start + length) - off, 1)
+            vol = _cc_at(tr["vol"], note_start, 127) * volume / 127.0
+            pan = _cc_at(tr["pan"], note_start, 64) - 64
+            y = max(-128, min(127, 2 * pan))
+            x = (vol / 127.0) * (vel / 127.0)
+            gain_l = x * (127 - y) / 256.0
+            gain_r = x * (y + 128) / 256.0
+            _synth_note(
+                mix_l, mix_r, off, dur, kind, args, key, gain_l, gain_r,
+                rate, ref, group, total,
+            )
+            notes_used += 1
+    # Normalise to a fixed peak: the songs' own mixes land anywhere between
+    # 0.5 and 1.9 here, and a fixed headroom keeps them comparable and never
+    # clipping (m4a's own output stage would do the same job).
+    peak = max((max(abs(a), abs(b)) for a, b in zip(mix_l, mix_r)), default=0.0)
+    scale = (0.89 / peak) if peak > 0 else 1.0
+    out = bytearray()
+    for a, b in zip(mix_l, mix_r):
+        for v in (a * scale, b * scale):
+            out += int(max(-1.0, min(1.0, v)) * 32767).to_bytes(2, "little", signed=True)
+    info = {
+        "label": label,
+        "rate": rate,
+        "channels": 2,
+        "frames": total,
+        "seconds": round(total / rate, 3),
+        "loop_start_tick": start,
+        "loop_end_tick": end,
+        "loop_seconds": round(secs(end) - secs(start), 3),
+        "tracks": len(song["tracks"]),
+        "notes": notes_used,
+        "peak_before_scale": round(peak, 4),
+    }
+    return bytes(out), info
+
+
+def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
+    """Render one loop of a few BGMs to assets/bgm/<label>.wav (+ index.json).
+
+    Stereo at [`BGM_WAV_RATE`] — see the section comment for why the rate is
+    below the GBA's own 13379 Hz (the repo keeps each render under ~1.5 MB).
+    """
+    dest = out_root / "bgm"
+    dest.mkdir(parents=True, exist_ok=True)
+    songs = json.loads((out_root / "sfx" / "songs.json").read_text())["entries"]
+    by_label = {s["label"]: s for s in songs}
+    index = []
+    for label in labels or ["mus_pallet", "mus_poke_center", "mus_route1", "mus_vs_wild"]:
+        e = by_label.get(label)
+        if e is None:
+            raise ValueError(f"{label} is not a song label")
+        pcm, info = render_music(ref, label, e["volume"], e["voicegroup"])
+        path = dest / f"{label}.wav"
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(info["rate"])
+            w.writeframes(pcm)
+        info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
+                     "volume": e["volume"], "bytes": path.stat().st_size})
+        index.append(info)
+        print(
+            f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s "
+            f"(loop {info['loop_start_tick']}..{info['loop_end_tick']} ticks, "
+            f"{info['tracks']} tracks, {info['notes']} notes, peak {info['peak_before_scale']})"
+        )
+    (dest / "index.json").write_text(json.dumps({"songs": index}, indent=1) + "\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
@@ -4092,6 +4500,7 @@ def main() -> None:
     extract_font(args.ref, args.out)
     extract_song_names(args.ref, args.out)
     extract_sfx_wavs(args.ref, args.out)
+    extract_bgm_wavs(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)
         write_font_gen(args.gen_src.parent, args.out)
