@@ -7770,108 +7770,14 @@ impl Battle {
         }
 
         // Move-select list: FIGHT opens the ROM's two windows over the message
-        // box — the move list on the left and the PP/TYPE window on the right,
-        // both with the field menus' blue frame (positions and text layout
-        // measured off the ROM frame, docs/regression-m400):
-        //   move cells   two columns (names at y 121/137, x 17 and 88) with the
-        //                PP that follows the name on the row below
-        //   PP window    "PP 35/35" at (168, 122) and "TYPE/NORMAL" at (168, 138)
+        // box — the move list on the left and the PP/TYPE window on the right
+        // (shared with the double battle's FIGHT; docs/regression-m400/m403).
         if matches!(self.phase, BattlePhase::MoveSelect) {
-            // Both windows end at y 158 (the ROM frame's bottom stack is
-            // S/L L/X/K at 154/155-156/157/158); y 159 keeps the message
-            // box's dark row showing below them. Their left edges carry the
-            // battle style's extra dark column (draw_battle_list_window).
-            crate::battle::draw_battle_list_window(fb, 0, 113, 158, 158);
-            // The PP window keeps the field style's single dark column (the
-            // ROM frame reads K,X,A,L,L,S at x 161..166) — only the list's
-            // window, which abuts the screen's left edge, carries the extra
-            // column.
-            crate::battle::draw_field_window(fb, 161, 113, 238, 158);
-            // The two window borders meet: the ROM frame shows a four-pixel
-            // dark column at x 158..161 between them.
-            for y in 113..=159 {
-                for x in [158, 159, 160, 161, 239] {
-                    fb.set_pixel(x as u32, y as u32, Rgba::new(41, 49, 49, 255));
-                }
-            }
-            for (i, (name, pp)) in self.player.moves.iter().take(4).enumerate() {
-                let col = (i % 2) as i32;
-                let row = (i / 2) as i32;
-                // The ROM's second column starts 72 px right of the first
-                // (names at x 16 and 88).
-                let x = 17 + col * 72;
-                let y = 122 + row * 16;
-                // The move names use FONT_SMALL (sBattleWindowTemplates
-                // [B_WIN_MOVE_NAME_1..4].fontId) — the ROM's "SCRATCH" spans
-                // x 16..49, 5 px per glyph, ink rows 125..132.
-                draw_text_small(fb, x - 1, y - 1, name, MENU_INK, MENU_INK_SHADOW);
-                // A four-pixel PP bar under the name (full at full PP), one
-                // ink row plus its shadow row (ROM frame: x 16..19, y 144).
-                let max = self
-                    .player_move_info
-                    .get(i)
-                    .map(|(m, _)| *m as u32)
-                    .unwrap_or(0)
-                    .max(1);
-                let frac = (*pp as u32 * 4).div_ceil(max).clamp(1, 4);
-                for dx in 0..frac as i32 {
-                    fb.set_pixel((x - 1 + dx) as u32, (y + 22) as u32, MENU_INK);
-                    fb.set_pixel((x - 1 + dx) as u32, (y + 23) as u32, MENU_INK_SHADOW);
-                }
-                if i == self.move_cursor {
-                    // The list's ▶ is the battle-menu triangle (runs
-                    // 2,3,4,5,5,5,4,3,2 in the frame's dark colour), not the
-                    // field menus' — ROM frame: x 9..14, rows 124..133.
-                    draw_menu_cursor(fb, 9 + col * 72, 124 + row * 16);
-                }
-            }
-            let (pp, max_pp, type_name) = match self.player.moves.get(self.move_cursor) {
-                Some((_, pp)) => {
-                    let (max, ty) = self
-                        .player_move_info
-                        .get(self.move_cursor)
-                        .cloned()
-                        .unwrap_or((*pp, "TYPE_NORMAL".into()));
-                    (*pp, max, ty)
-                }
-                None => (0, 0, "TYPE_NORMAL".into()),
-            };
-            // The PP window's three pieces come from three of the battle's
-            // own text windows (battle_message.c sBattleWindowTemplates):
-            // B_WIN_PP prints "PP" in FONT_SMALL, B_WIN_PP_REMAINING the
-            // digits in FONT_NORMAL_COPY_1, and B_WIN_MOVE_TYPE
-            // "TYPE/{type}" in FONT_SMALL. Positions measured off the ROM
-            // frame (docs/regression-m403).
-            // The PP window's text uses its own palette slots
-            // (B_WIN_PP / B_WIN_PP_REMAINING: fgColor 12, shadowColor 11 —
-            // the ROM frame's (33,33,33) on (222,222,222), one notch darker
-            // than the names' 13/15).
-            const PP_INK: Rgba = Rgba::new(33, 33, 33, 255);
-            const PP_SHADOW: Rgba = Rgba::new(222, 222, 222, 255);
-            draw_text_small(fb, 168, 122, "PP", PP_INK, PP_SHADOW);
-            draw_text_shadow_ls(
+            crate::battle::draw_move_list(
                 fb,
-                202,
-                122,
-                &format!("{:>2}/{:<2}", pp, max_pp),
-                PP_INK,
-                PP_SHADOW,
-                0,
-            );
-            // B_WIN_MOVE_TYPE is FONT_SMALL (the ROM's "TYPE/NORMAL" spans
-            // x 168..226, ink rows 141..149).
-            // The line is "TYPE/" in FONT_SMALL (x 168..190, the ROM's
-            // advances: T4 Y4 P5 E5 /5) followed by the type name in the
-            // normal font (6 px per glyph — the ROM's "NORMAL" spans 191..226).
-            draw_text_small(fb, 168, 138, "TYPE/", MENU_INK, MENU_INK_SHADOW);
-            draw_text_shadow_ls(
-                fb,
-                168 + 23,
-                138,
-                type_name.trim_start_matches("TYPE_"),
-                MENU_INK,
-                MENU_INK_SHADOW,
-                0,
+                &self.player.moves,
+                &self.player_move_info,
+                self.move_cursor,
             );
         }
 
@@ -8539,6 +8445,116 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
             }
         }
     }
+}
+
+/// The ROM's move-select windows (positions and text layout measured off the
+/// ROM frame, docs/regression-m400/m403): the move list on the left and the
+/// PP/TYPE window on the right, both over the message box.
+///
+/// The list lays the moves out as a 2x2 grid — names at (17, 121) and
+/// (89, 121) in FONT_SMALL, each with a four-pixel PP bar on the row below
+/// (ROM frame: x 16..19, y 144). `moves` are the battler's (name, remaining
+/// PP) pairs; `move_info` holds each move's max PP and type name (`Mon`
+/// carries only the current PP), and `cursor` picks the row's ▶.
+pub(crate) fn draw_move_list(
+    fb: &mut FrameBuffer,
+    moves: &[(String, u8)],
+    move_info: &[(u8, String)],
+    cursor: usize,
+) {
+    // Both windows end at y 158 (the ROM frame's bottom stack is
+    // S/L L/X/K at 154/155-156/157/158); y 159 keeps the message
+    // box's dark row showing below them. Their left edges carry the
+    // battle style's extra dark column (draw_battle_list_window).
+    draw_battle_list_window(fb, 0, 113, 158, 158);
+    // The PP window keeps the field style's single dark column (the
+    // ROM frame reads K,X,A,L,L,S at x 161..166) — only the list's
+    // window, which abuts the screen's left edge, carries the extra
+    // column.
+    draw_field_window(fb, 161, 113, 238, 158);
+    // The two window borders meet: the ROM frame shows a four-pixel
+    // dark column at x 158..161 between them.
+    for y in 113..=159 {
+        for x in [158, 159, 160, 161, 239] {
+            fb.set_pixel(x as u32, y as u32, Rgba::new(41, 49, 49, 255));
+        }
+    }
+    for (i, (name, pp)) in moves.iter().take(4).enumerate() {
+        let col = (i % 2) as i32;
+        let row = (i / 2) as i32;
+        // The ROM's second column starts 72 px right of the first
+        // (names at x 16 and 88).
+        let x = 17 + col * 72;
+        let y = 122 + row * 16;
+        // The move names use FONT_SMALL (sBattleWindowTemplates
+        // [B_WIN_MOVE_NAME_1..4].fontId) — the ROM's "SCRATCH" spans
+        // x 16..49, 5 px per glyph, ink rows 125..132.
+        draw_text_small(fb, x - 1, y - 1, name, MENU_INK, MENU_INK_SHADOW);
+        // A four-pixel PP bar under the name (full at full PP), one
+        // ink row plus its shadow row (ROM frame: x 16..19, y 144).
+        let max = move_info
+            .get(i)
+            .map(|(m, _)| *m as u32)
+            .unwrap_or(0)
+            .max(1);
+        let frac = (*pp as u32 * 4).div_ceil(max).clamp(1, 4);
+        for dx in 0..frac as i32 {
+            fb.set_pixel((x - 1 + dx) as u32, (y + 22) as u32, MENU_INK);
+            fb.set_pixel((x - 1 + dx) as u32, (y + 23) as u32, MENU_INK_SHADOW);
+        }
+        if i == cursor {
+            // The list's ▶ is the battle-menu triangle (runs
+            // 2,3,4,5,5,5,4,3,2 in the frame's dark colour), not the
+            // field menus' — ROM frame: x 9..14, rows 124..133.
+            draw_menu_cursor(fb, 9 + col * 72, 124 + row * 16);
+        }
+    }
+    let (pp, max_pp, type_name) = match moves.get(cursor) {
+        Some((_, pp)) => {
+            let (max, ty) = move_info
+                .get(cursor)
+                .cloned()
+                .unwrap_or((*pp, "TYPE_NORMAL".into()));
+            (*pp, max, ty)
+        }
+        None => (0, 0, "TYPE_NORMAL".into()),
+    };
+    // The PP window's three pieces come from three of the battle's
+    // own text windows (battle_message.c sBattleWindowTemplates):
+    // B_WIN_PP prints "PP" in FONT_SMALL, B_WIN_PP_REMAINING the
+    // digits in FONT_NORMAL_COPY_1, and B_WIN_MOVE_TYPE
+    // "TYPE/{type}" in FONT_SMALL.
+    // The PP window's text uses its own palette slots
+    // (B_WIN_PP / B_WIN_PP_REMAINING: fgColor 12, shadowColor 11 —
+    // the ROM frame's (33,33,33) on (222,222,222), one notch darker
+    // than the names' 13/15).
+    const PP_INK: Rgba = Rgba::new(33, 33, 33, 255);
+    const PP_SHADOW: Rgba = Rgba::new(222, 222, 222, 255);
+    draw_text_small(fb, 168, 122, "PP", PP_INK, PP_SHADOW);
+    draw_text_shadow_ls(
+        fb,
+        202,
+        122,
+        &format!("{:>2}/{:<2}", pp, max_pp),
+        PP_INK,
+        PP_SHADOW,
+        0,
+    );
+    // B_WIN_MOVE_TYPE is FONT_SMALL (the ROM's "TYPE/NORMAL" spans
+    // x 168..226, ink rows 141..149).
+    // The line is "TYPE/" in FONT_SMALL (x 168..190, the ROM's
+    // advances: T4 Y4 P5 E5 /5) followed by the type name in the
+    // normal font (6 px per glyph — the ROM's "NORMAL" spans 191..226).
+    draw_text_small(fb, 168, 138, "TYPE/", MENU_INK, MENU_INK_SHADOW);
+    draw_text_shadow_ls(
+        fb,
+        168 + 23,
+        138,
+        type_name.trim_start_matches("TYPE_"),
+        MENU_INK,
+        MENU_INK_SHADOW,
+        0,
+    );
 }
 
 /// The action menu's ▶ cursor: the ROM frame's shape is a 5x9 arrow whose row

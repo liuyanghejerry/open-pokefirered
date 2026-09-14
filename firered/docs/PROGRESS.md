@@ -3,8 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M434：双打行动菜单窗口）**：
-363 个里程碑小节、434 轮迭代；本机测试 694 全绿（app 539 + data 155），
+**当前状态（M435：双打招式列表）**：
+364 个里程碑小节、435 轮迭代；本机测试 695 全绿（app 540 + data 155），
 另有三个电池：内容回归 11/11、playthrough m01–m05、visual oracle **九**场景
 （**八个 0px**，只剩 battle_moves 的 4px＝空槽 PP 条末端一列）。
 
@@ -7673,3 +7673,21 @@ M424 之后，`fx_log` 里剩下的可见缺口是 `changebg`/`fadetobg`/`restor
       等双打"要怎么做？"提示消息落地时一起对齐）。
 - [] 下一刀：双打招式列表（把单打 MoveSelect 段抽成共用函数），再做换人/目标选择，
       然后退掉整套占位文字。
+
+## 里程碑（第四百三十五轮：双打界面·第八刀——招式列表）
+
+把单打 `BattlePhase::MoveSelect` 的整段绘制抽成共用
+`pub(crate) fn draw_move_list(fb, moves, move_info, cursor)`（招式窗 + PP/TYPE 窗 +
+两窗之间的深色缝 + 名字/PP 条/▶ + PP 窗口文字），单打 `draw` 改一句调用——逐字搬移，
+battle_moves 场景仍是 4px，无像素回归。双打按 FIGHT 之后直接用它，数据取自**当前行动槽
+自己**的 `mon.moves`；新增 `DoubleBattle::move_info: [Vec<(u8, String)>; 2]` 缓存
+每槽的"最大 PP + 属性名"（`Mon` 只带当前 PP），`new_trainer` 建好、`resolve_turn`
+结尾刷新一次即覆盖换人/TRANSFORM/濒死补位的全部招式集变化。
+
+- [x] 695 测试全绿（app 540 + data 155；新增 `move_list_opens_the_rom_windows`，
+      `manual_switch_consumes_turn_and_writes_back` 追加缓存跟随换人的断言）；
+      九场景 0/0/0/0/0/4/0/0/0 无回归；内容回归 11/11；playthrough m01–m05。
+- [x] 证据 `docs/regression-m435/`（余量：换人列表/目标选择仍是占位文字、
+      `DPhase::Resolve` 仍往消息框上画黑字、双打缺"要怎么做？"提示）。
+- [] 下一刀：双打消息框——Choose 提示（`gText_WhatWillPkmnDo`）+ Resolve 按页把消息
+      画进框（退掉 `line(...)` 黑字），顺带对齐菜单出现时序。
