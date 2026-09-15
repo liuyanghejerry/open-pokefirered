@@ -6169,8 +6169,10 @@ impl DoubleBattle {
             // (`DoBounceEffect` rides the healthbox sprite's own y2). The
             // target picker does the same to the battler it has settled on,
             // whichever side that is (:326-338).
+            // The array walks player left, opponent left, player right,
+            // opponent right: halves are the slots, parity is the side.
             let box_side = if is_foe { Side::Enemy } else { Side::Player };
-            let box_slot = slot % 2;
+            let box_slot = slot / 2;
             let oy = oy
                 + if !is_foe && self.bouncing_slot() == Some(slot / 2) {
                     self.bounce_off(false)
@@ -6950,29 +6952,50 @@ mod tests325 {
             "up/left walks back the way it came"
         );
         // Let the send-out's materialise finish: from here the frames differ
-        // only by the blink.
+        // only by the blink — and by the picked box's own ±1 px sway, so the
+        // count is taken over the sprite's own art window.
         for _ in 0..crate::battle::SEND_OUT_MATERIALIZE + crate::battle::SEND_OUT_MATERIALIZE_LEN {
             b.update_ui(&d, &c, &InputState::new());
         }
-        let mut fb = FrameBuffer::new(
-            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
-            Rgba::BLACK,
-        );
-        b.draw(&mut fb);
-        let lit = fb.data.clone();
+        let foe = b.enemy[0].mon.species.clone();
+        let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(&foe, false);
+        let front = firered_data::icons::IconDb::shared()
+            .front_for(&foe, b.enemy[0].mon.personality)
+            .expect("the left foe's front art");
+        let sprite_diff = |a: &FrameBuffer, b: &FrameBuffer| {
+            (0..64)
+                .flat_map(|ay| (0..64).map(move |ax| (ax, ay)))
+                .filter(|&(ax, ay)| front[(ay * 64 + ax) * 4 + 3] != 0)
+                .filter(|&(ax, ay)| {
+                    a.get_pixel((ox + ax as i32) as u32, (oy + ay as i32) as u32)
+                        != b.get_pixel((ox + ax as i32) as u32, (oy + ay as i32) as u32)
+                })
+                .count()
+        };
+        let frame = |b: &DoubleBattle| {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            );
+            b.draw(&mut fb);
+            fb
+        };
+        let lit = frame(&b);
         // The ROM's 8-frame toggle, starting visible: the sprite blinks off
         // for frames 8..15, 24..31, ... and is lit for the rest.
         while b.target_t % 16 != 8 {
             b.update_ui(&d, &c, &InputState::new());
         }
-        b.draw(&mut fb);
-        let off = lit.iter().zip(&fb.data).filter(|(x, y)| x != y).count();
+        let dark = frame(&b);
+        let off = sprite_diff(&lit, &dark);
         assert!(off > 300, "the chosen foe's sprite blinks off ({off} px)");
+        // One blink period on, the sprite is lit again: two *lit* frames are
+        // the same screen (the box sway is the only thing left moving, so the
+        // count stays over the sprite's own art).
         while b.target_t % 16 != 0 {
             b.update_ui(&d, &c, &InputState::new());
         }
-        b.draw(&mut fb);
-        let back = lit.iter().zip(&fb.data).filter(|(x, y)| x != y).count();
+        let back = sprite_diff(&lit, &frame(&b));
         assert!(back < 60, "the sprite is back ({back} px differ)");
     }
 
@@ -12549,6 +12572,45 @@ mod tests544 {
             seen.into_iter().collect::<Vec<_>>(),
             vec![-1, 0, 1],
             "the chosen box rides the full sine"
+        );
+        // ... and the swing lands on the *partner's* box: the player's second
+        // slot is the array's third entry, so an off-by-one there (parity
+        // instead of the half) would sway the wrong box and leave this frame
+        // pair identical.
+        let center = firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[2];
+        let (bx, by) = firered_data::battle_bg::healthbox_origin(center);
+        // The cursor's own battler is back on the lit half of the blink, so
+        // the only difference between the two frames is the box's row.
+        while b.target_t % 16 != 0 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        while b.target_bounce_off() >= 0 {
+            b.update_ui(&d, &c, &InputState::new());
+            if b.target_t > 600 {
+                break;
+            }
+        }
+        let low = frame(&b);
+        while b.target_bounce_off() <= 0 {
+            b.update_ui(&d, &c, &InputState::new());
+            if b.target_t > 900 {
+                break;
+            }
+        }
+        let high = frame(&b);
+        assert_eq!(b.target_bounce_off(), 1, "the swing reaches +1");
+        let moved = (0..firered_data::battle_bg::HEALTHBOX_W as i32)
+            .flat_map(|x| {
+                (0..firered_data::battle_bg::HEALTHBOX_DOUBLES_H as i32 + 1).map(move |y| (x, y))
+            })
+            .filter(|&(x, y)| {
+                low.get_pixel((bx + x) as u32, (by + y) as u32)
+                    != high.get_pixel((bx + x) as u32, (by + y) as u32)
+            })
+            .count();
+        assert!(
+            moved > 100,
+            "the partner's own box rides the swing ({moved} px differ)"
         );
     }
 }
