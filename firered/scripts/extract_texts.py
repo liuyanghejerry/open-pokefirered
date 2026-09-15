@@ -32,6 +32,10 @@ BRAILLE = re.compile(r'^\s*\.braille\s+"(.*)"\s*$')
 def text_files(decomp: Path):
     files = sorted((decomp / "data" / "maps").glob("*/text.inc"))
     files += sorted(p for p in (decomp / "data" / "text").glob("*.inc"))
+    # A few script files carry their own text labels (`data/scripts/
+    # cable_club.inc`'s `Text_TakeSeatStartBattle`, …); they are scanned too,
+    # and a label with no `.string` fragment of its own is dropped below.
+    files += sorted(p for p in (decomp / "data" / "scripts").glob("*.inc"))
     return files
 
 
@@ -76,8 +80,14 @@ def collect(decomp: Path):
                 continue
             if s and s.startswith("."):
                 skipped_directives[s.split()[0]] = skipped_directives.get(s.split()[0], 0) + 1
+    # A script label with commands but no text of its own is not a text label.
+    lines = {k: v for k, v in lines.items() if v}
+    braille = {k: v for k, v in braille.items() if v}
     return {
-        "source": "pret/pokefirered data/maps/*/text.inc + data/text/*.inc",
+        "source": (
+            "pret/pokefirered data/maps/*/text.inc + data/text/*.inc"
+            " + the text labels inside data/scripts/*.inc"
+        ),
         "files": len(text_files(decomp)),
         "labels": labels,
         "braille_labels": len(braille),

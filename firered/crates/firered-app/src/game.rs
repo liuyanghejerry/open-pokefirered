@@ -27040,6 +27040,88 @@ mod tests {
         assert_eq!(g2.vars.get("VAR_TEMP_2"), 0);
     }
 
+    /// M565：可跑完的对象脚本由执行器接管——`call` 到共享脚本（小男孩的
+    /// "DoNidoranCry" 再 `call EventScript_RestorePrevTextColor`）也照走。
+    #[test]
+    fn an_object_script_runs_its_calls() {
+        // The little boy stands at (5,3); stand south of him and talk.
+        let mut g = game_on("PewterCity_House1", 5, 4);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let run = g.script_run.as_ref().map(|r| r.label.clone());
+        assert_eq!(
+            run.as_deref(),
+            Some("PewterCity_House1_EventScript_LittleBoy"),
+            "the executor took the script"
+        );
+        let first = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(first.contains("NIDORAN"), "{first}");
+        close_box(&mut g);
+        // His `call` plays the cry and shows the second line, then returns to
+        // `release`/`end` — the run is over once the second box closes.
+        let mut frames = 0;
+        while g.script_run.is_some() && frames < 600 {
+            if g.dialogue.is_some() {
+                close_box(&mut g);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+            frames += 1;
+        }
+        assert!(g.script_run.is_none(), "the script finished");
+    }
+
+    /// M565：不支持的命令 → **整条**回退，不是半执行——胖男人的脚本里有
+    /// `famechecker`，执行器不碰它，端口照旧给手写那句。
+    #[test]
+    fn an_unsupported_command_falls_back_whole() {
+        let mut g = game_on("PewterCity", 21, 29); // the fat man at (21,28)
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.script_run.is_none(), "the executor declined the script");
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(!text.is_empty(), "the hand-written line is still shown");
+    }
+
+    /// M565：`trainerbattle_single` 的语句——执行器开战，战斗结束后继续跑脚本
+    /// 的下一句。端口自己的 trainer_id 路径照旧优先（所以这里直接驱动执行器）。
+    #[test]
+    fn a_trainerbattle_statement_fights_then_walks_on() {
+        let mut g = game_on("CeladonCity_Gym", 9, 11);
+        assert!(g.start_object_script("CeladonCity_Gym_EventScript_Bridget", None));
+        assert!(g.battle.is_some(), "the statement started the battle");
+        assert_eq!(
+            g.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("BEAUTY_BRIDGET")
+        );
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 60;
+            b.player.max_hp = 300;
+            b.player.hp = 300;
+            b.player.attack = 300;
+            b.player.sp_atk = 300;
+            b.player.speed = 300;
+            b.player.moves = vec![("SCRATCH".into(), 100)];
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the battle resolved");
+        // The script's next statement is her post-battle line.
+        idle_frames(&mut g, 6);
+        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(!after.is_empty(), "the script walked on to its next line");
+        assert!(g.script_run.is_some(), "and is still the one talking");
+    }
+
     /// Gym guides read the leader's defeat: each `…_EventScript_GymGuy` runs
     /// `goto_if_set FLAG_DEFEATED_<LEADER>` to its post-victory line, and since
     /// M565 the executor *is* that script — `FLAG_DEFEATED_BROCK` resolves
