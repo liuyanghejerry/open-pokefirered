@@ -299,7 +299,10 @@ def league_endgame(s):
 
     def fight(max_iters=600):
         """Mash A like `battle_loop`, but step down to the next move when the
-        cursor sits on a dry one (a player would)."""
+        cursor sits on a dry one (a player would), and read out any message box
+        the win leaves behind — a gym leader's hand-over is one
+        (`ViridianCity_Gym_EventScript_GiveTM26` after GIOVANNI,
+        ViridianCity_Gym/scripts.inc:16-30)."""
         force_a = False
         for _ in range(max_iters):
             st = g.st()
@@ -317,6 +320,10 @@ def league_endgame(s):
                     force_a = False
             elif mode in ("encounter", "sight"):
                 g.wait("battle", 600)
+            elif mode == "dialog":
+                # The win's own message box (a TM hand-over, the champion's
+                # record line): read it out, then look again.
+                g.tap("a")
             else:
                 # A win can hand off straight to the credits roll (the
                 # champion's fall sets SetWarpsToRollCredits), which is not
