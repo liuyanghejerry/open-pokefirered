@@ -1159,6 +1159,49 @@ pub fn wonder_guard_blocks(dex: &crate::pokedex::Pokedex, chart: &TypeChart, mv:
     chart.effectiveness(dex, mv.type_id, defender) <= 10
 }
 
+/// `GetHPBarLevel` (src/battle_interface.c:2165-2184): the healthbar's five
+/// readings — full HP, then the 48-pixel bar's `> 24` green / `> 9` yellow /
+/// `> 0` red bands, and empty for a fainted mon (`GetScaledHPFraction`,
+/// :2155-2163, shows any living HP as at least one pixel).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HpBarLevel {
+    Full,
+    Green,
+    Yellow,
+    Red,
+    Empty,
+}
+
+/// `GetScaledHPFraction(hp, max_hp, 48)`.
+fn scaled_hp_fraction(hp: u16, max_hp: u16) -> u32 {
+    if max_hp == 0 {
+        return 0;
+    }
+    let result = hp as u32 * 48 / max_hp as u32;
+    if result == 0 && hp > 0 {
+        1
+    } else {
+        result
+    }
+}
+
+/// The level `hp`/`max_hp` shows on the healthbar.
+pub fn hp_bar_level(hp: u16, max_hp: u16) -> HpBarLevel {
+    if hp == max_hp {
+        return HpBarLevel::Full;
+    }
+    let fraction = scaled_hp_fraction(hp, max_hp);
+    if fraction > 48 * 50 / 100 {
+        HpBarLevel::Green
+    } else if fraction > 48 * 20 / 100 {
+        HpBarLevel::Yellow
+    } else if fraction > 0 {
+        HpBarLevel::Red
+    } else {
+        HpBarLevel::Empty
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1682,5 +1725,29 @@ mod tests {
         assert!(!status_immune(&dex, None, &t(&["TYPE_WATER"]), StatusCondition::Burn));
         assert!(!status_immune(&dex, None, &t(&["TYPE_NORMAL"]), StatusCondition::Paralysis));
         assert!(!status_immune(&dex, None, &t(&["TYPE_STEEL"]), StatusCondition::Burn));
+    }
+
+    /// `GetHPBarLevel` (src/battle_interface.c:2165-2184): full HP is its own
+    /// reading, then the 48-pixel bar's `> 24` green / `> 9` yellow / `> 0`
+    /// red bands, and empty at 0 HP. The battle's low-HP beep is the red band
+    /// only — a fainted mon is *empty*, not red (M556).
+    #[test]
+    fn the_healthbar_levels_follow_the_rom_bands() {
+        assert_eq!(hp_bar_level(100, 100), HpBarLevel::Full);
+        // 48 * 48 / 100 = 23 → yellow; 53 → 25 → green.
+        assert_eq!(hp_bar_level(53, 100), HpBarLevel::Green);
+        assert_eq!(hp_bar_level(52, 100), HpBarLevel::Yellow);
+        assert_eq!(hp_bar_level(50, 100), HpBarLevel::Yellow);
+        // 21 → 10 (> 9) yellow, 20 → 9 red.
+        assert_eq!(hp_bar_level(21, 100), HpBarLevel::Yellow);
+        assert_eq!(hp_bar_level(20, 100), HpBarLevel::Red);
+        // A sliver of HP still shows one pixel: `result == 0 && hp > 0 → 1`.
+        assert_eq!(hp_bar_level(1, 100), HpBarLevel::Red);
+        assert_eq!(hp_bar_level(1, 1000), HpBarLevel::Red);
+        assert_eq!(hp_bar_level(0, 100), HpBarLevel::Empty);
+        // A full bar is full at any max (the ROM tests hp == maxhp first).
+        assert_eq!(hp_bar_level(7, 7), HpBarLevel::Full);
+        assert_eq!(hp_bar_level(0, 0), HpBarLevel::Full);
+        assert_eq!(hp_bar_level(0, 100), HpBarLevel::Empty);
     }
 }

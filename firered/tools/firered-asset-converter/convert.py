@@ -3954,8 +3954,15 @@ def _adsr(attack: int, decay: int, sustain: int, release: int, length: int, rate
     return ramp
 
 
-def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
-    """One SE as 16-bit little-endian mono PCM at [`SE_WAV_RATE`]."""
+def render_se(ref: Path, label: str, volume: int, group: int,
+              pad_seconds: float | None = None) -> bytes:
+    """One SE as 16-bit little-endian mono PCM at [`SE_WAV_RATE`].
+
+    `pad_seconds` pads the tail with silence: a *looping* SE's file has to be
+    exactly one loop for the mixer to rewind it cleanly (the trimmed render
+    stops at the last audible sample, which is usually before the sequence's
+    own loop end — `se_low_health` rings for 0.45 s inside a 0.6 s loop).
+    """
     midi = ref / "sound" / "songs" / "midi" / f"{label}.mid"
     div, notes, tempos = midi_notes(midi)
     secs = tick_to_seconds(div, tempos)
@@ -3975,6 +3982,8 @@ def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
         parts = line.split()
         kind = parts[0]
         args = [a.strip() for a in " ".join(parts[1:]).split(",")]
+        if not kind.startswith("voice_") and kind not in ("voice_keysplit", "voice_keysplit_all"):
+            continue
         if kind in ("voice_keysplit", "voice_keysplit_all"):
             # The key decides the sub-program (the music renderer's own
             # `resolve_voice`, sound/keysplit_tables.inc).
@@ -4076,8 +4085,16 @@ def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
     for i, v in enumerate(mix):
         if abs(v) > 1e-4:
             last = i
+    end = last + 1
+    if pad_seconds is not None:
+        # The mix buffer is as long as the notes, which can be shorter than
+        # the sequence's own loop (a note's release ends before the loop).
+        need = int(round(pad_seconds * SE_WAV_RATE))
+        if need > len(mix):
+            mix.extend([0.0] * (need - len(mix)))
+        end = max(end, need)
     out = bytearray()
-    for v in mix[: last + 1]:
+    for v in mix[:end]:
         s = int(max(-1.0, min(1.0, v)) * 32767)
         out += int(s).to_bytes(2, "little", signed=True)
     return bytes(out)
@@ -4119,7 +4136,62 @@ SFX_LABELS = [
     "se_m_headbutt", "se_m_hydro_pump", "se_m_confuse_ray", "se_m_whirlpool",
     "se_m_double_slap", "se_m_toxic", "se_m_string_shot", "se_m_wing_attack",
     "se_m_surf", "se_m_bite",
+    # ── M556b: every SE the ROM's *scripts* play (`playse SE_*` in
+    #    data/**/*.inc — the map scripts name their own cues, which is how the
+    #    PC's switch-on and the slot machine's jackpot reach the players).
+    "se_contest_curtain_fall", "se_m_absorb", "se_m_absorb_2", "se_m_acid_armor",
+    "se_m_attract", "se_m_baton_pass", "se_m_belly_drum", "se_m_bonemerang",
+    "se_m_brick_break", "se_m_bubble", "se_m_bubble3", "se_m_cosmic_power",
+    "se_m_earthquake", "se_m_faint_attack", "se_m_fire_punch", "se_m_flatter",
+    "se_m_giga_drain", "se_m_gust2", "se_m_haze", "se_m_hyper_beam",
+    "se_m_lick", "se_m_moonlight", "se_m_nightmare", "se_m_pay_day",
+    "se_m_rain_dance", "se_m_razor_wind", "se_m_sacred_fire2", "se_m_sandstorm",
+    "se_m_sand_tomb", "se_m_self_destruct", "se_m_sky_uppercut", "se_m_snore",
+    "se_m_string_shot2", "se_m_swords_dance", "se_m_teeter_dance", "se_m_thunder_wave",
+    "se_m_tri_attack2", "se_m_twister", "se_m_uproar", "se_m_vicegrip",
+    "se_m_vital_throw2", "se_m_waterfall", "se_m_yawn", "se_pc_on",
+    "se_rs_door", "se_truck_move", "se_unlock",
+    # ── M556: every other SE the ROM's own code plays (`PlaySE*`/`m4aSongNumStart`
+    #    at a call site in src/*.c), then the move scripts' remaining ids —
+    #    the whole 70-id move set and the field/battle/menu families the port
+    #    has not reached yet. `se_low_health` (83) is the one the battle's
+    #    low-HP beep loops on (`HandleLowHpMusicChange`,
+    #    src/battle_gfx_sfx_util.c:811-832, stopped by `m4aSongNumStop`).
+    "se_applause", "se_balloon_red", "se_ball_click", "se_ball_tray_ball",
+    "se_ball_tray_enter", "se_ball_tray_exit", "se_bike_hop", "se_breakable_door",
+    "se_card_flip", "se_card_flipping", "se_card_open", "se_click",
+    "se_contest_mons_turn", "se_deoxys_move", "se_dex_page", "se_dex_scroll",
+    "se_ding_dong", "se_downpour_stop", "se_egg_hatch", "se_elevator",
+    "se_exp_max", "se_glass_flute", "se_help_close", "se_help_error",
+    "se_help_open", "se_ice_break", "se_ice_crack", "se_itemfinder",
+    "se_lavaridge_fall_warp", "se_ledge", "se_low_health", "se_mud_ball",
+    "se_mugshot", "se_m_blizzard2", "se_m_bubble_beam2", "se_m_charm",
+    "se_m_cut", "se_m_dig", "se_m_dive", "se_m_encore",
+    "se_m_flame_wheel", "se_m_fly", "se_m_heal_bell", "se_m_hyper_beam2",
+    "se_m_leer", "se_m_lock_on", "se_m_mega_kick", "se_m_metronome",
+    "se_m_milk_drink", "se_m_morning_sun", "se_m_petal_dance", "se_m_reversal",
+    "se_m_rock_throw", "se_m_sand_attack", "se_m_sketch", "se_m_spit_up",
+    "se_m_stat_decrease", "se_m_stat_increase", "se_m_swagger2", "se_m_sweet_scent",
+    "se_m_swift", "se_m_teleport", "se_m_thunderbolt", "se_m_vital_throw",
+    "se_note_c", "se_pokenav_on", "se_poke_jump_failure", "se_puddle",
+    "se_rain_stop", "se_repel", "se_rotating_gate", "se_shiny",
+    "se_ship", "se_ss_anne_horn", "se_success", "se_switch",
+    "se_thunder", "se_thunder2", "se_thunderstorm_stop", "se_warp_in",
+    "se_warp_out", "se_win_open", "se_m_crabhammer", "se_m_flame_wheel2",
+    "se_m_flamethrower", "se_m_sacred_fire", "se_m_blizzard", "se_m_bind",
+    "se_m_dragon_rage", "se_m_sing", "se_m_perish_song", "se_m_screech",
+    "se_m_bubble_beam", "se_m_solar_beam", "se_m_detect", "se_m_charge",
+    "se_m_tri_attack", "se_m_attract2", "se_m_grasswhistle", "se_m_heat_wave",
 ]
+
+
+# SEs that *loop* until the game stops them (M556). m4a plays an SE once
+# unless something stops it, so the set is exactly the cue the ROM both starts
+# and stops by hand: the battle's low-HP beep (`PlaySE(SE_LOW_HEALTH)` in
+# `HandleLowHpMusicChange`, src/battle_gfx_sfx_util.c:811-832, and
+# `m4aSongNumStop(SE_LOW_HEALTH)` in src/battle_controller_player.c:803-840).
+# Their WAV is padded to the MIDI's own loop length so rewinding it is exact.
+LOOPING_SE = ["se_low_health"]
 
 
 def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
@@ -4139,7 +4211,16 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
-        pcm = render_se(ref, label, e["volume"], e["voicegroup"])
+        loops = label in LOOPING_SE
+        loop_seconds = 0.0
+        if loops:
+            song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
+            secs = tick_to_seconds(song["div"], song["tempo"])
+            loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
+        pcm = render_se(
+            ref, label, e["volume"], e["voicegroup"],
+            pad_seconds=loop_seconds if loops else None,
+        )
         path = dest / f"{label}.wav"
         with wave.open(str(path), "wb") as w:
             w.setnchannels(1)
@@ -4168,11 +4249,15 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
                 "samples": samples,
                 "seconds": round(samples / SE_WAV_RATE, 3),
                 "peak": peak,
+                "loops": loops,
+                "loop_seconds": round(loop_seconds, 3),
             }
         )
         print(
             f"sfx: {path.name} {samples} samples "
-            f"({samples / SE_WAV_RATE:.2f} s, peak {peak}) from {label}.mid "
+            f"({samples / SE_WAV_RATE:.2f} s, peak {peak}"
+            + (f", loops every {loop_seconds:.2f} s" if loops else "")
+            + f") from {label}.mid "
             f"(voicegroup{e['voicegroup']:03d}, -V{e['volume']})"
         )
     (dest / "index.json").write_text(
@@ -4396,6 +4481,11 @@ def resolve_voice(ref: Path, group: int, program: int, key: int, depth: int = 0)
     if kind == "voice_keysplit_all":
         sub = int(re.sub(r"\D", "", args[0]))
         return resolve_voice(ref, sub, program, key, depth + 1)
+    if not kind.startswith("voice_"):
+        # Every voicegroup's table ends with the assembler's own padding
+        # (`.align 2`) and voicegroup128 pulls in the cry table
+        # (`.include`); a program index landing there holds no voice.
+        return None
     return kind, args, group
 
 
@@ -4616,16 +4706,41 @@ BGM_SONGS = [
     "mus_victory_gym_leader", "mus_vs_mewtwo", "mus_vs_legend",
     "mus_obtain_badge", "mus_obtain_tmhm", "mus_obtain_key_item",
     "mus_hall_of_fame", "mus_slots_jackpot", "mus_slots_win",
+    # M556: the rest of the table — the short cues (levels, evolution, delete,
+    # rating, photo, the Game Freak logo), the remaining town/building and
+    # event themes, the link rooms and the Sevii islands' own set. Everything
+    # the song table has left except `mus_credits` (see BGM_SKIPPED).
+    "mus_new_game_instruct", "mus_new_game_exit", "mus_rival_exit",
+    "mus_caught_intro", "mus_evolution_intro", "mus_obtain_berry",
+    "mus_heal_unused", "mus_too_bad", "mus_move_deleted", "mus_dex_rating",
+    "mus_photo", "mus_game_freak", "mus_intro_fight", "mus_follow_me",
+    "mus_jigglypuff", "mus_poke_flute", "mus_berry_pick", "mus_mystery_gift",
+    "mus_poke_jump", "mus_teachy_tv_menu", "mus_teachy_tv_show",
+    "mus_slow_pallet", "mus_poke_jump", "mus_trainer_tower",
+    "mus_union_room", "mus_net_center",
+    "mus_sevii_route", "mus_sevii_123", "mus_sevii_45", "mus_sevii_67",
+    "mus_sevii_cave", "mus_sevii_dungeon",
+    "mus_vs_deoxys", "mus_encounter_deoxys", "mus_rs_vs_trainer",
+    "mus_rs_vs_gym_leader",
 ]
+
+# Songs the milestone's size guardrail cannot hold (M556). `mus_credits` loops
+# for 249 s: even the ladder's 2000 Hz floor renders 1.90 MB, over the 1 MB
+# per-song cap (and it would take ~1.5 kHz to fit 1.5 MB, i.e. useless audio).
+# The index records them so the data layer can assert the gap by name.
+BGM_SKIPPED = {
+    "mus_credits": "249 s loop: 1.90 MB at the 2000 Hz floor",
+}
 
 # Size guardrails (M554): each loop fits under 1 MB and the set under 40 MB by
 # stepping the rate down (see `extract_bgm_wavs`) — the hard cap the milestone
 # sets is 1.5 MB a song, and the whole set's 54 loops land at ~33 MB.
 BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
 BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
-# (M555 renders ~12 MB of new material on top of M554's 20.9 MB, so the cap on
-# the whole directory sits at 40 MB.)
-BGM_TOTAL_BYTES_CAP = int(40 * 1024 * 1024)
+# (M555 added ~14 MB on top of M554's 20.9 MB; M556 adds the last 35 songs'
+# ~17 MB, so the cap on the whole directory sits at 55 MB — the *round's* own
+# guardrail is 25 MB of new material, which the index records song by song.)
+BGM_TOTAL_BYTES_CAP = int(55 * 1024 * 1024)
 
 
 def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
@@ -4645,7 +4760,7 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
     by_label = {s["label"]: s for s in songs}
     index = []
     total = 0
-    for label in labels or BGM_SONGS:
+    for label in labels or dict.fromkeys(BGM_SONGS):
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
@@ -4686,13 +4801,17 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
                 "total_bytes": total,
                 "song_bytes_cap": BGM_SONG_BYTES_CAP,
                 "total_bytes_cap": BGM_TOTAL_BYTES_CAP,
+                "skipped": [{"label": k, "reason": v} for k, v in BGM_SKIPPED.items()],
                 "songs": index,
             },
             indent=1,
         )
         + "\n"
     )
-    print(f"bgm: {len(index)} songs, {total / 1024 / 1024:.1f} MB")
+    print(
+        f"bgm: {len(index)} songs, {total / 1024 / 1024:.1f} MB"
+        f" ({len(BGM_SKIPPED)} skipped: {', '.join(BGM_SKIPPED)})"
+    )
 
 
 # ── Pokémon cries (M529) ───────────────────────────────────────────────
