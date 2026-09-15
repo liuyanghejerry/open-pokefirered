@@ -1091,8 +1091,10 @@ pub struct Battle {
     party: Vec<Mon>,
     /// Bag snapshot for this battle (counts synced on finish).
     pub bag: firered_data::Bag,
-    /// Cursor in the bag list.
-    bag_cursor: usize,
+    /// The battle bag's own screen state (pocket tab, list cursor, A menu):
+    /// the ROM runs the same bag menu here as in the field
+    /// (`CB2_BagMenuFromBattle`, item_menu.c:350-353).
+    pub bag_state: BattleBag,
     /// Cursor in the switch list.
     switch_cursor: usize,
     /// The party screen's CANCEL-side cursor memory: the row the cursor came
@@ -1289,7 +1291,7 @@ impl Battle {
             anim_on: true,
             last_eff: 10,
             bag: firered_data::Bag::starter(),
-            bag_cursor: 0,
+            bag_state: BattleBag::new(),
             switch_cursor: 0,
             switch_last_slot: 0,
             switch_msg: None,
@@ -2151,7 +2153,7 @@ impl Battle {
                         }
                         1 => {
                             self.phase = BattlePhase::BagMenu;
-                            self.bag_cursor = 0;
+                            self.bag_state = BattleBag::new();
                             return;
                         }
                         2 => {
@@ -2353,20 +2355,14 @@ impl Battle {
                 }
             }
             BattlePhase::BagMenu => {
-                let slots = self.bag.slots.len();
-                if input.is_just_pressed(GbButton::Up) && self.bag_cursor > 0 {
-                    self.bag_cursor -= 1;
-                }
-                if input.is_just_pressed(GbButton::Down) && self.bag_cursor + 1 < slots {
-                    self.bag_cursor += 1;
-                }
-                if input.is_just_pressed(GbButton::B) {
-                    self.phase = BattlePhase::Menu;
-                    return;
-                }
-                if input.is_just_pressed(GbButton::A) && slots > 0 {
-                    let (name, _) = self.bag.slots[self.bag_cursor].clone();
-                    self.use_item(&name);
+                // The bag page's own walk (pockets, rows, the A menu) — the
+                // same one the field bag runs; in battle its A menu offers
+                // USE alone (item_menu.c:1344-1358).
+                let items = firered_data::ItemDb::shared();
+                match self.bag_state.update(input, &self.bag, items) {
+                    BattleBagAction::Use(name) => self.use_item(&name),
+                    BattleBagAction::Close => self.phase = BattlePhase::Menu,
+                    BattleBagAction::None => {}
                 }
             }
             BattlePhase::Resolving { t } => {
@@ -8985,7 +8981,8 @@ impl Battle {
     pub fn prepare_capture_scene(&mut self) {
         self.enemy.hp = 2;
         self.enemy_status = StatusCondition::Sleep(5);
-        self.bag_cursor = 3; // POKE_BALL slot
+        self.bag_state.cursor = 3; // POKE_BALL slot
+        self.bag_state.pocket = 1;
         let rands = [0u32; 3];
         let outcome = firered_data::try_capture(
             127, 10, self.enemy.max_hp, self.enemy.hp, true, false, rands,
@@ -9090,6 +9087,13 @@ impl Battle {
     /// FRLG-style battle screen: enemy top-left / player bottom-right panels,
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        // The bag swaps the whole screen for the bag menu
+        // (`CB2_BagMenuFromBattle` → `GoToBagMenu`, item_menu.c:350-353): the
+        // battle comes back on the way out (`SetCB2ToReshowScreenAfterMenu2`).
+        if matches!(self.phase, BattlePhase::BagMenu) {
+            draw_battle_bag(fb, &self.bag, &self.bag_state);
+            return;
+        }
         // The switch picker is the battle's party screen (a single battle uses
         // PARTY_LAYOUT_SINGLE): it replaces the whole battle screen.
         if matches!(self.phase, BattlePhase::SwitchMenu) {
@@ -9997,11 +10001,7 @@ impl Battle {
             );
         }
 
-        // Bag list (left panel); the double battle draws the same list with
-        // its own frame colours.
-        if matches!(self.phase, BattlePhase::BagMenu) {
-            draw_bag_list(fb, &self.bag, self.bag_cursor, panel, border, ink);
-        }
+
 
         // The intro's fade to the dark stage (docs/regression-m420): one step
         // every six frames from SEND_OUT_DARK_START, four steps of 1/7 each —
@@ -10240,31 +10240,366 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
 /// The callers place it on the ROM's own window — (168,72) for the field's
 /// `DisplayYesNoMenuDefaultYes`, (168,64) for the learn-move screen's own
 /// `sMoveRelearnerYesNoMenuTemplate` at (21,8).
-/// The bag's item list over the battle screen (the port's placeholder for the
-/// ROM's scrolling item window): four rows around `cursor`, with the `▶`
-/// cursor and the "B:back" hint. Shared by the single battle's `BagMenu`
-/// phase and the double battle's BAG action, so both screens read alike.
-pub(crate) fn draw_bag_list(
+/// The bag page's chrome, list and description — the ROM's own screen. The
+/// field bag and the battle bag are the *same* menu: `InitBagWindows` swaps its
+/// window set only for the ITEMPC location (`if (gBagMenuState.location != 3)`,
+/// bag.c:199-203), and the battle location only changes which rows the A menu
+/// offers (`OpenContextMenu`, item_menu.c:1344-1358). Drawing it once keeps the
+/// two identical, which is what the ROM does.
+pub(crate) fn draw_bag_page(
     fb: &mut FrameBuffer,
     bag: &firered_data::Bag,
+    items: &firered_data::ItemDb,
+    pocket: usize,
     cursor: usize,
-    panel: Rgba,
-    border: Rgba,
-    ink: Rgba,
 ) {
-    draw_panel(fb, 8, 16, 116, 100, panel, border);
-    let slots = bag.slots.len();
-    let window_start = cursor.saturating_sub(3).min(slots.saturating_sub(1));
-    for (row, i) in (window_start..slots).take(4).enumerate() {
-        let (name, count) = &bag.slots[i];
-        let y = 24 + row as i32 * 20;
-        draw_text(fb, 20, y, name, ink);
-        draw_text(fb, 90, y, &format!("x{}", count), ink);
-        if i == cursor {
-            draw_cursor(fb, 10, y);
+    // The ROM's own BG1 frame (pocket tabs, list window, bottom bar) — see
+    // extract_bag_screen.
+    let bg = firered_data::battle_bg::bag_bg();
+    for py in 0..SCREEN_H as usize {
+        for px in 0..SCREEN_W as usize {
+            let i = (py * SCREEN_W as usize + px) * 4;
+            if bg[i + 3] == 0 {
+                continue;
+            }
+            fb.set_pixel(
+                px as u32,
+                py as u32,
+                Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
+            );
         }
     }
-    draw_text(fb, 20, 100, "B:back", Rgba::rgb(0x80, 0x80, 0x80));
+    // The backpack sprite: the ROM draws frame 2 of bag_male at (8, 36)
+    // (matched against its frame at a 1.000 ratio).
+    let sprite = firered_data::battle_bg::bag_male();
+    for y in 0..64usize {
+        for x in 0..64usize {
+            let i = (y * 64 + x) * 4;
+            if sprite[i + 3] == 0 {
+                continue;
+            }
+            let (px, py) = (8 + x as i32, 36 + y as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(sprite[i], sprite[i + 1], sprite[i + 2], 255),
+                );
+            }
+        }
+    }
+    // Text layout measured off the ROM frame (docs/regression-m397):
+    // the pocket name sits in the tab (FONT_SMALL, white on the 636363
+    // shadow), the rows use FONT_NORMAL in 636363 with the field menus'
+    // D6D6CE shadow, and the bottom bar prints CLOSE BAG in the small font.
+    let white = Rgba::new(255, 255, 255, 255);
+    let dark = Rgba::new(99, 99, 99, 255);
+    let row_ink = dark;
+    let row_shadow = Rgba::new(214, 214, 206, 255);
+    draw_text_shadow_ls(
+        fb,
+        29,
+        9,
+        StartMenu::POCKETS[pocket],
+        white,
+        dark,
+        0,
+    );
+    let list = StartMenu::pocket_items(bag, items, pocket);
+    // The last row is always CANCEL (PrintItemDescriptionOnMessage
+    // Window prints gText_CloseBag for the past-the-end index).
+    let rows = list.len() + 1;
+    for i in 0..rows.min(StartMenu::BAG_ROWS) {
+        let cy = 10 + i as i32 * 16;
+        let label = list
+            .get(i)
+            .map(|(name, _)| items.display_name(name))
+            .unwrap_or_else(|| "CANCEL".to_string());
+        draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);
+        // Counts go in the small font at column 0x6e of the window.
+        if let Some((_, count)) = list.get(i) {
+            draw_text_small(fb, 150, cy, &format!("x{}", count), row_ink, row_shadow);
+        }
+    }
+    // The row cursor is the field menus' ▶ (measured off the ROM
+    // frame at x 90, one row above its label).
+    draw_field_menu_cursor(fb, 90, 12 + cursor as i32 * 16, row_ink, row_shadow);
+    // The bottom message window (window 1: 25x6 tiles at (5,14),
+    // its text at (0,3)) prints the cursor item's own description
+    // — `PrintItemDescriptionOnMessageWindow` — and `gText_
+    // CloseBag` on the past-the-end CANCEL row. Three lines at
+    // the window's own 14-px advance.
+    let desc = list
+        .get(cursor)
+        .and_then(|(name, _)| items.description(name))
+        .unwrap_or("CLOSE BAG");
+    for (i, line) in desc.split('\n').take(3).enumerate() {
+        draw_text_shadow_ls(fb, 40, 115 + i as i32 * 14, line, white, dark, 0);
+    }
+    // The cursor item's own icon (`CreateItemMenuIcon`): a 32x32
+    // OAM sprite whose centre rides x2 = 24, y2 = 140, with the
+    // 24x24 picture in its top-left — screen (8, 124). The
+    // past-the-end CANCEL row shows `sItemIconTable[ITEMS_COUNT]`,
+    // the ROM's return-to-field arrow.
+    let icon = list
+        .get(cursor)
+        .and_then(|(name, _)| items.icon(name))
+        .or_else(|| items.cancel_icon());
+    if let Some(icon) = icon {
+        draw_item_icon(fb, &icon, ITEM_MENU_ICON.0, ITEM_MENU_ICON.1);
+    }
+    // The pocket scroll arrow to the right of the bag (orange
+    // triangle + dark outline, plus the window's edge column at
+    // x 80..81), encoded off the ROM frame like the badge.
+    const ARROW: [&str; 20] = [
+        "..........33..",
+        "..........33..",
+        "..........33..",
+        ".22.......33..",
+        "2112......33..",
+        "21112.....33..",
+        ".21112....33..",
+        ".211112...33..",
+        "..211112..33..",
+        "..2111112.33..",
+        "..2111112.33..",
+        "..211112..33..",
+        ".211112...33..",
+        ".21112....33..",
+        "21112.....33..",
+        "2112......33..",
+        ".22.......33..",
+        "..........33..",
+        "..........33..",
+        "..........33..",
+    ];
+    for (dy, row) in ARROW.iter().enumerate() {
+        for (dx, ch) in row.bytes().enumerate() {
+            let c = match ch {
+                b'1' => Rgba::new(255, 82, 0, 255),
+                b'2' => Rgba::new(132, 33, 0, 255),
+                b'3' => Rgba::new(107, 107, 107, 255),
+                _ => continue,
+            };
+            let (px, py) = (70 + dx as i32, 62 + dy as i32);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+}
+
+/// The bag's A menu (`OpenContextMenu`): the option window at
+/// `sWindowTemplates[10 + n - 1]` (the bag's own user frame).
+pub(crate) fn draw_bag_option_window(
+    fb: &mut FrameBuffer,
+    rows: &[&str],
+    cursor: usize,
+) {
+    let row_ink = Rgba::new(99, 99, 99, 255);
+    let row_shadow = Rgba::new(214, 214, 206, 255);
+    let n = rows.len().max(1);
+    let (x, y, w, h) = BAG_WINDOWS[n - 1];
+    draw_user_window(fb, x, y, w, h);
+    for (i, label) in rows.iter().enumerate() {
+        let row = y + 2 + i as i32 * 16;
+        draw_text_shadow_ls(fb, x + 8, row, label, row_ink, row_shadow, 0);
+        if i == cursor {
+            draw_text_shadow_ls(fb, x, row, "▶", row_ink, row_shadow, 0);
+        }
+    }
+}
+
+/// The bag's "«item» is selected." line: window 6's std frame with the item's
+/// display name over two lines (the ROM's `PrintItemNameOnMessageWindow`).
+pub(crate) fn draw_bag_selected_line(fb: &mut FrameBuffer, name: &str) {
+    let row_ink = Rgba::new(99, 99, 99, 255);
+    let row_shadow = Rgba::new(214, 214, 206, 255);
+    let (x6, y6, w6, h6) = BAG_WINDOWS[4];
+    draw_std_window(fb, x6 - 6, y6 - 6, x6 + w6 + 5, y6 + h6 + 5);
+    draw_text_shadow_ls(fb, x6, y6 + 2, name, row_ink, row_shadow, 1);
+    draw_text_shadow_ls(fb, x6, y6 + 18, "is selected.", row_ink, row_shadow, 1);
+}
+
+/// The bag's message window (window 5): `DisplayItemMessageInBag` opens it at
+/// `sWindowTemplates[5]` — tiles (17, 9), 12x4, i.e. screen (136, 72)-(232,
+/// 104) — draws the 0x06D/13 frame and prints the line there
+/// (item_menu.c:1018-1025, bag.c:76-81).
+pub(crate) fn draw_bag_message(fb: &mut FrameBuffer, text: &str) {
+    let row_ink = Rgba::new(99, 99, 99, 255);
+    let row_shadow = Rgba::new(214, 214, 206, 255);
+    let (x, y, w, h) = (17 * 8, 9 * 8, 12 * 8, 4 * 8);
+    draw_std_window(fb, x - 6, y - 6, x + w + 5, y + h + 5);
+    for (i, line) in text.split('\n').take(2).enumerate() {
+        draw_text_shadow_ls(fb, x, y + 2 + i as i32 * 16, line, row_ink, row_shadow, 1);
+    }
+}
+
+/// The battle bag's A-menu rows (`OpenContextMenu`'s ITEMMENULOCATION_BATTLE
+/// branch, item_menu.c:1344-1358): USE only for an item with a battle use
+/// (`ItemId_GetBattleUsage`), CANCEL either way. The field's TOSS / GIVE /
+/// REGISTER rows do not exist in battle — and the SELECT pocket re-arrange is
+/// field-only too (`gBagMenuState.location == ITEMMENULOCATION_FIELD`,
+/// item_menu.c:1059).
+pub(crate) fn battle_bag_rows(
+    items: &firered_data::ItemDb,
+    name: &str,
+) -> &'static [&'static str] {
+    /// `sContextMenuItems_BattleUse` (item_menu.c:253-256).
+    const BATTLE_USE: [&str; 2] = ["USE", "CANCEL"];
+    /// `sContextMenuItems_Cancel` (item_menu.c:258-261).
+    const CANCEL: [&str; 1] = ["CANCEL"];
+    match items.get(name) {
+        Some(d) if d.battle_usage != 0 => &BATTLE_USE,
+        _ => &CANCEL,
+    }
+}
+
+/// The battle bag's whole screen: the bag page, its A menu and the item-use
+/// message window that `DisplayItemMessageInBag` opens while a result is up.
+pub(crate) fn draw_battle_bag(
+    fb: &mut FrameBuffer,
+    bag: &firered_data::Bag,
+    state: &BattleBag,
+) {
+    let items = firered_data::ItemDb::shared();
+    draw_bag_page(fb, bag, items, state.pocket, state.cursor);
+    if let Some((rows, cursor)) = &state.menu {
+        if state.msg.is_none() {
+            // `Task_ItemMenuAction_BattleUse` hides the option window and the
+            // "«item» is selected." line before the item's own function prints
+            // (item_menu.c:1686-1697).
+            draw_bag_option_window(fb, rows, *cursor);
+            let name = state
+                .cursor_item(bag, items)
+                .map(|n| items.display_name(&n))
+                .unwrap_or_default();
+            draw_bag_selected_line(fb, &name);
+        }
+    }
+    if let Some(msg) = &state.msg {
+        draw_bag_message(fb, msg);
+    }
+}
+
+/// What one frame of the battle bag produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BattleBagAction {
+    /// Nothing this frame.
+    None,
+    /// B on the list (or A on the CANCEL row): leave the bag.
+    Close,
+    /// USE picked: the caller runs the item's battle function
+    /// (`Task_ItemMenuAction_BattleUse` → `ItemId_GetBattleFunc`,
+    /// item_menu.c:1686-1697).
+    Use(String),
+}
+
+/// The battle bag's own state: the pocket tab, the list cursor and the A menu.
+/// The screen around it is [`draw_bag_page`] (the field's own), so the state is
+/// all the battle needs to carry.
+pub struct BattleBag {
+    pub pocket: usize,
+    pub cursor: usize,
+    /// The open A menu: its rows and cursor (`OpenContextMenu`).
+    pub menu: Option<(Vec<&'static str>, usize)>,
+    /// The item-use result, printed in window 5 while it is up
+    /// (`DisplayItemMessageInBag`). Cleared by the next input.
+    pub msg: Option<String>,
+}
+
+impl BattleBag {
+    pub fn new() -> Self {
+        Self {
+            pocket: 0,
+            cursor: 0,
+            menu: None,
+            msg: None,
+        }
+    }
+
+    /// The pocket's rows, items only (the trailing CANCEL row is
+    /// `rows().len()`).
+    pub fn rows<'a>(
+        &self,
+        bag: &'a firered_data::Bag,
+        items: &firered_data::ItemDb,
+    ) -> Vec<&'a (String, u16)> {
+        StartMenu::pocket_items(bag, items, self.pocket)
+    }
+
+    /// The item the list cursor sits on, if any.
+    pub fn cursor_item(
+        &self,
+        bag: &firered_data::Bag,
+        items: &firered_data::ItemDb,
+    ) -> Option<String> {
+        self.rows(bag, items)
+            .get(self.cursor)
+            .map(|(n, _)| n.clone())
+    }
+
+    /// One frame of input over the bag page (`Task_BagMenu_HandleInput`'s
+    /// cursor/pocket walk plus `Task_FieldItemContextMenuHandleInput`'s own).
+    pub fn update(
+        &mut self,
+        input: &InputState,
+        bag: &firered_data::Bag,
+        items: &firered_data::ItemDb,
+    ) -> BattleBagAction {
+        if let Some((rows, cursor)) = &mut self.menu {
+            // The A menu is up: it owns the d-pad and A.
+            if input.is_just_pressed(GbButton::Up) && *cursor > 0 {
+                *cursor -= 1;
+            }
+            if input.is_just_pressed(GbButton::Down) && *cursor + 1 < rows.len() {
+                *cursor += 1;
+            }
+            if input.is_just_pressed(GbButton::B) {
+                self.menu = None;
+                return BattleBagAction::None;
+            }
+            if input.is_just_pressed(GbButton::A) {
+                let row = rows.get(*cursor).copied().unwrap_or("CANCEL");
+                self.menu = None;
+                if row == "USE" {
+                    if let Some(name) = self.cursor_item(bag, items) {
+                        return BattleBagAction::Use(name);
+                    }
+                }
+                return BattleBagAction::None;
+            }
+            return BattleBagAction::None;
+        }
+        if input.is_just_pressed(GbButton::Left) || input.is_just_pressed(GbButton::Right) {
+            let d = if input.is_just_pressed(GbButton::Right) { 1 } else { 4 };
+            self.pocket = (self.pocket + d) % StartMenu::POCKETS.len();
+            self.cursor = 0;
+            self.msg = None;
+        }
+        let len = self.rows(bag, items).len();
+        if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+            self.cursor -= 1;
+            self.msg = None;
+        }
+        if input.is_just_pressed(GbButton::Down) && self.cursor < len {
+            self.cursor += 1;
+            self.msg = None;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            if self.cursor >= len {
+                // A on the CANCEL row leaves the bag (LIST_CANCEL).
+                return BattleBagAction::Close;
+            }
+            if let Some(name) = self.cursor_item(bag, items) {
+                self.menu = Some((battle_bag_rows(items, &name).to_vec(), 0));
+            }
+        }
+        if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
+            return BattleBagAction::Close;
+        }
+        BattleBagAction::None
+    }
 }
 
 pub(crate) fn draw_yes_no_at(
@@ -13017,133 +13352,15 @@ impl StartMenu {
                 draw_text(fb, 150, 8, "B:back", ink);
             }
             MenuState::Bag => {
-                // The ROM's own BG1 frame (pocket tabs, list window, bottom
-                // bar) — see extract_bag_screen.
-                let bg = firered_data::battle_bg::bag_bg();
-                for py in 0..SCREEN_H as usize {
-                    for px in 0..SCREEN_W as usize {
-                        let i = (py * SCREEN_W as usize + px) * 4;
-                        if bg[i + 3] == 0 {
-                            continue;
-                        }
-                        fb.set_pixel(
-                            px as u32,
-                            py as u32,
-                            Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
-                        );
-                    }
-                }
-                // The backpack sprite: the ROM draws frame 2 of bag_male at
-                // (8, 36) (matched against its frame at a 1.000 ratio).
-                let sprite = firered_data::battle_bg::bag_male();
-                for y in 0..64usize {
-                    for x in 0..64usize {
-                        let i = (y * 64 + x) * 4;
-                        if sprite[i + 3] == 0 {
-                            continue;
-                        }
-                        let (px, py) = (8 + x as i32, 36 + y as i32);
-                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                            fb.set_pixel(
-                                px as u32,
-                                py as u32,
-                                Rgba::new(sprite[i], sprite[i + 1], sprite[i + 2], 255),
-                            );
-                        }
-                    }
-                }
-                // Text layout measured off the ROM frame (docs/regression-m397):
-                // the pocket name sits in the tab (FONT_SMALL, white on the
-                // 636363 shadow), the rows use FONT_NORMAL in 636363 with the
-                // field menus' D6D6CE shadow, and the bottom bar prints
-                // CLOSE BAG in the small font.
-                let white = Rgba::new(255, 255, 255, 255);
-                let dark = Rgba::new(99, 99, 99, 255);
+                // The bag page is the shared screen (`draw_bag_page`): the
+                // battle bag draws the very same one.
+                draw_bag_page(fb, bag, items, self.bag_pocket, self.cursor);
                 let row_ink = Rgba::new(99, 99, 99, 255);
                 let row_shadow = Rgba::new(214, 214, 206, 255);
-                draw_text_shadow_ls(fb, 29, 9, Self::POCKETS[self.bag_pocket], white, dark, 0);
                 let list = Self::pocket_items(bag, items, self.bag_pocket);
-                // The last row is always CANCEL (PrintItemDescriptionOnMessage
-                // Window prints gText_CloseBag for the past-the-end index).
-                let rows = list.len() + 1;
-                for i in 0..rows.min(Self::BAG_ROWS) {
-                    let cy = 10 + i as i32 * 16;
-                    let label = list
-                        .get(i)
-                        .map(|(name, _)| items.display_name(name))
-                        .unwrap_or_else(|| "CANCEL".to_string());
-                    draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);
-                    // Counts go in the small font at column 0x6e of the window.
-                    if let Some((_, count)) = list.get(i) {
-                        draw_text_small(fb, 150, cy, &format!("x{}", count), row_ink, row_shadow);
-                    }
-                }
                 // The row cursor is the field menus' ▶ (measured off the ROM
                 // frame at x 90, one row above its label).
                 draw_field_menu_cursor(fb, 90, 12 + self.cursor as i32 * 16, row_ink, row_shadow);
-                // The bottom message window (window 1: 25x6 tiles at (5,14),
-                // its text at (0,3)) prints the cursor item's own description
-                // — `PrintItemDescriptionOnMessageWindow` — and `gText_
-                // CloseBag` on the past-the-end CANCEL row. Three lines at
-                // the window's own 14-px advance.
-                let desc = list
-                    .get(self.cursor)
-                    .and_then(|(name, _)| items.description(name))
-                    .unwrap_or("CLOSE BAG");
-                for (i, line) in desc.split('\n').take(3).enumerate() {
-                    draw_text_shadow_ls(fb, 40, 115 + i as i32 * 14, line, white, dark, 0);
-                }
-                // The cursor item's own icon (`CreateItemMenuIcon`): a 32x32
-                // OAM sprite whose centre rides x2 = 24, y2 = 140, with the
-                // 24x24 picture in its top-left — screen (8, 124). The
-                // past-the-end CANCEL row shows `sItemIconTable[ITEMS_COUNT]`,
-                // the ROM's return-to-field arrow.
-                let icon = list
-                    .get(self.cursor)
-                    .and_then(|(name, _)| items.icon(name))
-                    .or_else(|| items.cancel_icon());
-                if let Some(icon) = icon {
-                    draw_item_icon(fb, &icon, ITEM_MENU_ICON.0, ITEM_MENU_ICON.1);
-                }
-                // The pocket scroll arrow to the right of the bag (orange
-                // triangle + dark outline, plus the window's edge column at
-                // x 80..81), encoded off the ROM frame like the badge.
-                const ARROW: [&str; 20] = [
-                    "..........33..",
-                    "..........33..",
-                    "..........33..",
-                    ".22.......33..",
-                    "2112......33..",
-                    "21112.....33..",
-                    ".21112....33..",
-                    ".211112...33..",
-                    "..211112..33..",
-                    "..2111112.33..",
-                    "..2111112.33..",
-                    "..211112..33..",
-                    ".211112...33..",
-                    ".21112....33..",
-                    "21112.....33..",
-                    "2112......33..",
-                    ".22.......33..",
-                    "..........33..",
-                    "..........33..",
-                    "..........33..",
-                ];
-                for (dy, row) in ARROW.iter().enumerate() {
-                    for (dx, ch) in row.bytes().enumerate() {
-                        let c = match ch {
-                            b'1' => Rgba::new(255, 82, 0, 255),
-                            b'2' => Rgba::new(132, 33, 0, 255),
-                            b'3' => Rgba::new(107, 107, 107, 255),
-                            _ => continue,
-                        };
-                        let (px, py) = (70 + dx as i32, 62 + dy as i32);
-                        if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                            fb.set_pixel(px as u32, py as u32, c);
-                        }
-                    }
-                }
                 // The A menu (`OpenContextMenu`): the option window at
                 // `sWindowTemplates[10 + n - 1]` (the bag's own user frame) and
                 // the "«item» is selected." line in window 6 (the std frame),
@@ -13151,17 +13368,8 @@ impl StartMenu {
                 if let Some(menu) = self.bag_menu.as_ref() {
                     // The toss chain hides the option window while it runs
                     // (`HideBagWindow(10)` in `Task_TossItem_SelectMultiple`).
-                    let n = menu.rows.len();
-                    let (x, y, w, h) = BAG_WINDOWS[n - 1];
                     if menu.toss.is_none() {
-                    draw_user_window(fb, x, y, w, h);
-                    for (i, label) in menu.rows.iter().enumerate() {
-                        let row = y + 2 + i as i32 * 16;
-                        draw_text_shadow_ls(fb, x + 8, row, label, row_ink, row_shadow, 0);
-                        if i == menu.cursor {
-                            draw_text_shadow_ls(fb, x, row, "▶", row_ink, row_shadow, 0);
-                        }
-                    }
+                        draw_bag_option_window(fb, menu.rows, menu.cursor);
                     }
                     // The toss chain's own screens: the amount strip (window 0
                     // at (24,15) 5x4) with its arrows, the YES/NO (window 3),
@@ -13172,19 +13380,7 @@ impl StartMenu {
                         .unwrap_or_default();
                     let (x6, y6, w6, h6) = BAG_WINDOWS[4];
                     match menu.toss.as_ref() {
-                        None => {
-                            draw_std_window(fb, x6 - 6, y6 - 6, x6 + w6 + 5, y6 + h6 + 5);
-                            draw_text_shadow_ls(fb, x6, y6 + 2, &name, row_ink, row_shadow, 1);
-                            draw_text_shadow_ls(
-                                fb,
-                                x6,
-                                y6 + 18,
-                                "is selected.",
-                                row_ink,
-                                row_shadow,
-                                1,
-                            );
-                        }
+                        None => draw_bag_selected_line(fb, &name),
                         Some(_) => {
                             draw_std_window(fb, x6 - 6, y6 - 6, x6 + w6 + 5, y6 + h6 + 5);
                             let msg = menu.message(&name).unwrap_or_default();
@@ -15164,10 +15360,17 @@ mod tests {
         a2.begin_frame();
         a2.press(GbButton::A); // open the bag
         b.update(&d, &c, &a2);
-        let mut a3 = InputState::new();
-        a3.begin_frame();
-        a3.press(GbButton::A); // throw slot 0
-        b.update(&d, &c, &a3);
+        // The ball's pocket (POKE BALLS), its row, then the A menu's USE
+        // (`OpenContextMenu` → `Task_ItemMenuAction_BattleUse`).
+        let mut tap = |btn: GbButton| {
+            let mut i = InputState::new();
+            i.begin_frame();
+            i.press(btn);
+            b.update(&d, &c, &i);
+        };
+        tap(GbButton::Right); // pocket tab
+        tap(GbButton::A); // the row's A menu
+        tap(GbButton::A); // USE
         // The throw now plays the ball choreography; run it to the landing.
         let idle = InputState::new();
         for _ in 0..700 {

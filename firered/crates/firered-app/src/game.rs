@@ -5265,7 +5265,11 @@ impl FireRedGame {
                 "max": [d.player[0].mon.max_hp, d.player[1].mon.max_hp],
                 "foe_hp": [d.enemy[0].mon.hp, d.enemy[1].mon.hp],
                 "trainer": d.trainer_name,
-                "msg": d.bag_msg.clone().unwrap_or_default(),
+                "msg": d
+                    .bag_state
+                    .as_ref()
+                    .and_then(|s| s.msg.clone())
+                    .unwrap_or_default(),
             });
         }
         if let Some(i) = &self.intro {
@@ -14337,6 +14341,50 @@ mod tests {
         !g.battle.is_none()
     }
 
+    /// The battle bag's own presses (M546): BAG from the action menu, flip to
+    /// the item's pocket tab, walk to its row, then the A menu's USE
+    /// (`OpenContextMenu` → `Task_ItemMenuAction_BattleUse`). The bag screen
+    /// is the field's own, so only one pocket shows at a time.
+    fn battle_bag_use(g: &mut FireRedGame, name: &str) {
+        // The caller may already have opened the bag (`battle_action(&mut g,
+        // 1)`) or may be anywhere from the send-out on. UP/DOWN always lands
+        // on BAG whatever the action cursor was left on.
+        if g.battle.as_ref().map(|b| b.debug_phase()) != Some("bag") {
+            march_to_menu(g);
+            if g.battle.is_none() {
+                return;
+            }
+            press(g, GbButton::Up); // FIGHT row
+            press(g, GbButton::Down); // BAG
+            press(g, GbButton::A);
+        }
+        let items = firered_data::ItemDb::shared();
+        let pocket = crate::battle::StartMenu::pocket_of(items, name);
+        // L/R flip the pocket tab to the item's own (the bag opens on ITEMS).
+        for _ in 0..pocket {
+            press(g, GbButton::Right);
+        }
+        let row = {
+            let b = g.battle.as_ref().unwrap();
+            assert_eq!(
+                b.bag_state.pocket,
+                pocket,
+                "the tab followed the item (phase {:?})",
+                b.debug_phase(),
+            );
+            b.bag_state
+                .rows(&b.bag, items)
+                .iter()
+                .position(|(n, _)| n == name)
+                .unwrap_or_else(|| panic!("{name} is in pocket {pocket}"))
+        };
+        for _ in 0..row {
+            press(g, GbButton::Down);
+        }
+        press(g, GbButton::A); // the row's A menu
+        press(g, GbButton::A); // USE
+    }
+
     #[test]
     fn potion_heals_in_battle() {
         // Let the enemy damage us, then use a POTION; HP must rise.
@@ -14353,13 +14401,7 @@ mod tests {
         finish_turn(&mut g);
         let hp_before = g.battle.as_ref().map(|b| b.player.hp).unwrap_or(999);
         assert_eq!(g.bag.count("POTION"), 3);
-        battle_action(&mut g, 1); // BAG
-        // First bag slot is POTION; press A to use.
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        battle_bag_use(&mut g, "POTION");
         finish_turn(&mut g);
         let hp_after = g.battle.as_ref().map(|b| b.player.hp).unwrap_or(999);
         assert!(hp_after > hp_before, "potion must heal ({hp_before} -> {hp_after})");
@@ -14380,19 +14422,7 @@ mod tests {
             b.enemy.hp = 2;
         }
         assert_eq!(g.bag.count("POKE_BALL"), 5);
-        battle_action(&mut g, 1); // BAG
-        // POKE_BALL is the 4th slot: Down 3x, then A.
-        let mut input = InputState::new();
-        for _ in 0..3 {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        battle_bag_use(&mut g, "POKE_BALL");
         assert!(g.bag.count("POKE_BALL") == 4, "ball consumed");
         finish_turn(&mut g);
         // The catch step sets outcome Won; next frames end the battle and add
@@ -15185,19 +15215,7 @@ mod tests {
             b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
             b.enemy.hp = 2;
         }
-        battle_action(&mut g, 1); // BAG
-        // POKE_BALL is the 4th slot: Down 3x, then A.
-        let mut input = InputState::new();
-        for _ in 0..3 {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        battle_bag_use(&mut g, "POKE_BALL");
         finish_turn(&mut g);
         if g.battle.is_some() {
             run_battle_to_completion(&mut g);
@@ -15255,18 +15273,7 @@ mod tests {
             b.enemy.hp = 2;
             b.debug_weaken_enemies(1);
         }
-        battle_action(&mut g, 1); // BAG
-        let mut input = InputState::new();
-        for _ in 0..3 {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        battle_bag_use(&mut g, "POKE_BALL");
         // Advance until the battle ends; the mon joins the party.
         run_battle_to_completion(&mut g);
         assert!(g.party.len() >= 2, "caught mon joins party: {}", g.party.len());
@@ -17992,11 +17999,7 @@ mod tests {
             }
         }
         assert!(in_menu);
-        press(&mut g2, GbButton::Down); // BAG
-        press(&mut g2, GbButton::A);
-        let idx = g2.battle.as_ref().unwrap().bag.slots.iter().position(|(n,_)| n=="REVIVE").unwrap();
-        for _ in 0..idx { press(&mut g2, GbButton::Down); }
-        press(&mut g2, GbButton::A);
+        battle_bag_use(&mut g2, "REVIVE");
         let mut ok = false;
         for _ in 0..240 {
             if g2.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { ok = true; break; }
@@ -19152,22 +19155,10 @@ mod tests {
         }
         let reduced = g.battle.as_ref().unwrap().player.moves[0].1;
         assert!(reduced < 35, "SCRATCH PP drained: {}", reduced);
-        // Use ETHER: only that move recovers.
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g
-            .battle
-            .as_ref()
-            .unwrap()
-            .bag
-            .slots
-            .iter()
-            .position(|(n, _)| n == "ETHER")
-            .unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A); // use ETHER
+        // Use ETHER: only that move recovers. The item's USE opens the party
+        // screen and then the "Restore which move?" window; the A presses
+        // below confirm the move the cursor opens on.
+        battle_bag_use(&mut g, "ETHER");
         let mut in_menu2 = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
@@ -19203,21 +19194,7 @@ mod tests {
             }
         }
         assert!(in_menu, "action menu reached");
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g
-            .battle
-            .as_ref()
-            .unwrap()
-            .bag
-            .slots
-            .iter()
-            .position(|(n, _)| n == "X_ATTACK")
-            .unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A); // resolve: stat boost + enemy free hit
+        battle_bag_use(&mut g, "X_ATTACK"); // stat boost + the enemy's free hit
         let mut in_menu = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
@@ -19262,14 +19239,7 @@ mod tests {
             b.debug_weaken_enemies(1);
         }
         // Use X_ACCURACY.
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g.battle.as_ref().unwrap().bag.slots.iter()
-            .position(|(n, _)| n == "X_ACCURACY").unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
+        battle_bag_use(&mut g, "X_ACCURACY");
         let mut in_menu = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
@@ -19284,15 +19254,7 @@ mod tests {
         assert_eq!(b.bag.count("X_ACCURACY"), 0, "x accuracy consumed");
         // Use DIRE_HIT (focus energy). The menu cursor is still on BAG from
         // the previous visit: back up to FIGHT then down to BAG.
-        press(&mut g, GbButton::Up); // FIGHT
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g.battle.as_ref().unwrap().bag.slots.iter()
-            .position(|(n, _)| n == "DIRE_HIT").unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
+        battle_bag_use(&mut g, "DIRE_HIT");
         let mut in_menu = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
@@ -19307,15 +19269,7 @@ mod tests {
         assert_eq!(b.bag.count("DIRE_HIT"), 1, "one dire hit consumed");
         // Second DIRE_HIT: no effect, item retained, stays in the bag menu
         // (decomp Task_ReturnToBagFromContextMenu shows the message in-bag).
-        press(&mut g, GbButton::Up); // FIGHT
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g.battle.as_ref().unwrap().bag.slots.iter()
-            .position(|(n, _)| n == "DIRE_HIT").unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
+        battle_bag_use(&mut g, "DIRE_HIT");
         let b = g.battle.as_ref().unwrap();
         assert!(!b.debug_phase_is_menu(), "stays in the bag menu on no effect");
         assert_eq!(b.bag.count("DIRE_HIT"), 1, "second dire hit kept");
@@ -19361,14 +19315,7 @@ mod tests {
             b.player.hp = 999;
             b.debug_weaken_enemies(1);
         }
-        press(&mut g, GbButton::Down); // BAG
-        press(&mut g, GbButton::A);
-        let idx = g.battle.as_ref().unwrap().bag.slots.iter()
-            .position(|(n, _)| n == "POKE_FLUTE").unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
+        battle_bag_use(&mut g, "POKE_FLUTE");
         let mut in_menu = false;
         for _ in 0..240 {
             if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
@@ -26912,25 +26859,7 @@ mod tests {
         input.begin_frame();
         g.update(&input);
         pump_encounter(&mut g);
-        battle_action(&mut g, 1); // BAG
-        let idx = g
-            .bag
-            .slots
-            .iter()
-            .position(|(n, _)| n == "MASTER_BALL")
-            .unwrap();
-        // Walk the flat bag list onto MASTER_BALL and throw it.
-        let mut input = InputState::new();
-        for _ in 0..idx {
-            input.begin_frame();
-            input.press(GbButton::Down);
-            g.update(&input);
-            input.release(GbButton::Down);
-        }
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        battle_bag_use(&mut g, "MASTER_BALL");
         if g.battle.is_some() {
             run_battle_to_completion(&mut g);
         }
@@ -28568,11 +28497,7 @@ mod tests {
             b.enemy.hp = 2;
         }
         g.sfx.clear();
-        battle_action(&mut g, 1); // BAG
-        for _ in 0..3 {
-            tap_frame(&mut g, GbButton::Down);
-        }
-        tap_frame(&mut g, GbButton::A); // throw
+        battle_bag_use(&mut g, "POKE_BALL");
         // The choreography needs its own frames (the ball's phases are
         // frame-counted, ~5 seconds of animation).
         pump_frames(&mut g, 500);
