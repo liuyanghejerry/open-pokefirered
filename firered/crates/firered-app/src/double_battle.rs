@@ -57,6 +57,17 @@ fn battler_index(side: Side, slot: usize) -> usize {
     }
 }
 
+/// `sTargetIdentities` (battle_controller_player.c:171): the ring the target
+/// cursor walks — player left, player right, opponent right, opponent left.
+/// LEFT/UP step one entry back and RIGHT/DOWN one forward
+/// (HandleInputChooseTarget, :319 / :360).
+const TARGET_IDENTITIES: [(Side, usize); 4] = [
+    (Side::Player, 0),
+    (Side::Player, 1),
+    (Side::Enemy, 1),
+    (Side::Enemy, 0),
+];
+
 pub struct DoubleBattler {
     pub mon: Mon,
     pub stages: StatStages,
@@ -289,9 +300,24 @@ struct Action {
     side: Side,
     slot: usize,
     move_name: String,
-    /// Opposing slot (0/1); a switch action carries the party index here.
+    /// Slot (0/1) on `target_side`; a switch action carries the party index
+    /// here instead.
     target: usize,
+    /// Which side `target` indexes. The picker walks all four battlers
+    /// (`sTargetIdentities`, battle_controller_player.c:171), so a
+    /// MOVE_TARGET_SELECTED move may be aimed at the user's own partner —
+    /// only the move's own side ("the user" for a MOVE_TARGET_USER move)
+    /// follows `side.other()`.
+    target_side: Side,
     is_switch: bool,
+}
+
+impl Action {
+    /// The (side, slot) the action is pointed at — the pair the effect
+    /// pipeline resolves through `pick_target`.
+    fn target_battler(&self) -> (Side, usize) {
+        (self.target_side, self.target)
+    }
 }
 
 /// Headless turn state: pick an action for each player slot, then page
@@ -728,14 +754,31 @@ impl DoubleBattle {
 
     // ── input ────────────────────────────────────────────────────────────
 
-    /// Pick a move (and target for single-target moves) for a slot. When
-    /// both slots have acted the whole turn resolves into messages.
+    /// Pick a move aimed at the opposite side's `target` slot (the picker
+    /// opens on the left foe, so this is what every menu pick used to hand
+    /// over). When both slots have acted the turn resolves into messages.
     pub fn choose_action(
         &mut self,
         dex: &Pokedex,
         chart: &TypeChart,
         slot: usize,
         move_name: &str,
+        target: usize,
+    ) {
+        self.choose_action_at(dex, chart, slot, move_name, Side::Player.other(), target);
+    }
+
+    /// Pick a move for `slot` and aim it at `(target_side, target)` — the
+    /// four-cell cursor hands over whichever battler it settled on, the
+    /// user's own partner included (HandleInputChooseTarget's A branch,
+    /// battle_controller_player.c:339-346, emits the cursor as a battler id).
+    pub fn choose_action_at(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        slot: usize,
+        move_name: &str,
+        target_side: Side,
         target: usize,
     ) {
         if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
@@ -753,11 +796,20 @@ impl DoubleBattle {
             .move_(move_name)
             .map(|m| m.target_user)
             .unwrap_or(false);
+        // The ROM's picker hands out the cursor as a battler id: a picked
+        // move carries the chosen battler, everything else the user itself
+        // (HandleInputChooseMove, battle_controller_player.c:493-500).
+        let (target, target_side) = if needs_target {
+            (target, target_side)
+        } else {
+            (slot, Side::Player)
+        };
         self.pending[slot] = Some(Action {
             side: Side::Player,
             slot,
             move_name: move_name.to_string(),
-            target: if needs_target { target } else { slot },
+            target,
+            target_side,
             is_switch: false,
         });
         self.action_list = true;
@@ -891,6 +943,7 @@ impl DoubleBattle {
             slot,
             move_name,
             target,
+            target_side: Side::Enemy.other(),
             is_switch: false,
         }
     }
@@ -925,6 +978,8 @@ impl DoubleBattle {
             slot,
             move_name: String::new(),
             target: party_index,
+            // A switch carries the party index; the side is unused.
+            target_side: Side::Player,
             is_switch: true,
         });
         self.bench_picking = false;
@@ -1326,6 +1381,8 @@ impl DoubleBattle {
                     slot: snatcher_slot,
                     move_name: action.move_name.clone(),
                     target: action.slot,
+                    // The snatcher aims the stolen move at whoever used it.
+                    target_side: action.side,
                     is_switch: false,
                 };
                 // Rebound channel: straight to the move effect (no gates, no
@@ -1352,6 +1409,8 @@ impl DoubleBattle {
                     slot: coater_slot,
                     move_name: action.move_name.clone(),
                     target: action.slot,
+                    // The coater bounces the move back at its user.
+                    target_side: action.side,
                     is_switch: false,
                 };
                 self.execute_action_inner(dex, chart, &bounced, true);
@@ -1387,9 +1446,11 @@ impl DoubleBattle {
                     }
                     // The default branch reads gBattlerTarget alone; the
                     // FOLLOW_ME redirection that may move it happens before
-                    // this in the ROM, so the picked slot is the close one.
+                    // this in the ROM, so the picked slot is the close one —
+                    // the cursor's own side included (a partner aimed at).
                     abilities::PressureScope::Target => {
-                        vec![self.battler(foes, action.target.min(1))]
+                        let (tside, tslot) = action.target_battler();
+                        vec![self.battler(tside, tslot.min(1))]
                     }
                 };
                 let abilities: Vec<Option<&str>> =
@@ -1435,6 +1496,7 @@ impl DoubleBattle {
                 slot: action.slot,
                 move_name: called.to_string(),
                 target: action.target,
+                target_side: action.target_side,
                 is_switch: false,
             };
             return self.execute_action_inner(dex, chart, &called_action, rebound);
@@ -1699,8 +1761,7 @@ impl DoubleBattle {
         // replacement never picks the current battler *or its partner's*
         // party index (`gBattlerPartyIndexes[gBattlerTarget ^ 2]`, :6961).
         if let MoveEffect::Roar = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -1775,11 +1836,11 @@ impl DoubleBattle {
         // already-seeded target; the drain is 1/8 max HP per turn end into
         // the seeder's own HP (ENDTURN_LEECH_SEED, battle_util.c:789-804).
         if let MoveEffect::LeechSeed = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let grass = self
                 .battler(foe_side, target)
                 .mon
@@ -1810,11 +1871,11 @@ impl DoubleBattle {
         // already statused, and the sleep itself is rolled at the turn end
         // (ENDTURN_YAWN, battle_util.c:1032-1047).
         if let MoveEffect::Yawn = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let (drowsy, statused, dname) = {
                 let d = self.battler(foe_side, target);
                 (
@@ -1881,11 +1942,11 @@ impl DoubleBattle {
         // stages with the target's — a double battle reads it as any other
         // MOVE_TARGET_SELECTED move, so it can steal from either foe.
         if let MoveEffect::PsychUp = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let stages = self.battler(foe_side, target).stages.clone();
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             self.battler_mut(action.side, action.slot).stages = stages;
@@ -1899,8 +1960,7 @@ impl DoubleBattle {
         // SUBSTITUTE turns the move away and an already-confused target with
         // a maxed stat fails.
         if let MoveEffect::Swagger = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -1951,8 +2011,7 @@ impl DoubleBattle {
         // the user faints and the target loses two ATTACK and two SP. ATK
         // stages; a SUBSTITUTE blocks the drop.
         if let MoveEffect::Memento = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -1974,13 +2033,13 @@ impl DoubleBattle {
         // evasion stops counting (the Normal/Fighting-vs-Ghost half of the
         // effect needs a chart override and is still open).
         if let MoveEffect::Foresight = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            self.battler_mut(action.side.other(), target).foresight = true;
+            self.battler_mut(tgt_side, target).foresight = true;
             let dname = self
-                .battler(action.side.other(), target)
+                .battler(tgt_side, target)
                 .mon
                 .display_name()
                 .to_string();
@@ -1993,8 +2052,7 @@ impl DoubleBattle {
         // battle_scripts_1.s:2341-2351): the user's ability becomes the
         // target's, unless that ability is one of the uncopyable ones.
         if let MoveEffect::RolePlay = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -2017,11 +2075,11 @@ impl DoubleBattle {
         // SPITE (Cmd_tryspiteppreduce, battle_script_commands.c:7655-7690):
         // the target's last move loses four PP.
         if let MoveEffect::Spite = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let last = self.battler(foe_side, target).last_move.clone();
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             let Some(last) = last else {
@@ -2056,8 +2114,7 @@ impl DoubleBattle {
         // turn end (ENDTURN_NIGHTMARES, battle_util.c). Doubles plays it as
         // any other single-target status move.
         if let MoveEffect::Nightmare = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -2087,11 +2144,11 @@ impl DoubleBattle {
                 .iter()
                 .any(|t| Some(*t) == ghost);
             if user_is_ghost {
-                let Some(target) = self.pick_target(action, mv) else {
+                let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                     self.messages.push("But it failed!".into());
                     return;
                 };
-                let foe_side = action.side.other();
+                let foe_side = tgt_side;
                 if self.battler(foe_side, target).cursed {
                     self.messages.push("But it failed!".into());
                     return;
@@ -2150,12 +2207,12 @@ impl DoubleBattle {
         // LOCK_ON / MIND_READER (Cmd_setalwayshitflag): the next strike is
         // sure to land (STATUS3_ALWAYS_HITS).
         if let MoveEffect::LockOn = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
             let dname = self
-                .battler(action.side.other(), target)
+                .battler(tgt_side, target)
                 .mon
                 .display_name()
                 .to_string();
@@ -2169,12 +2226,12 @@ impl DoubleBattle {
         // sibling, EFFECT_MEAN_LOOK): the target can't leave — in a trainer
         // battle that shows up as "can't be switched out".
         if let MoveEffect::MeanLook = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
             let dname = self
-                .battler(action.side.other(), target)
+                .battler(tgt_side, target)
                 .mon
                 .display_name()
                 .to_string();
@@ -2206,11 +2263,11 @@ impl DoubleBattle {
         // MIRROR_MOVE (Cmd_mirrormove): the user repeats the target's last
         // move — a straight re-run of the move pipeline, like NATURE_POWER.
         if let MoveEffect::MirrorMove = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let last = self.battler(action.side.other(), target).last_move.clone();
+            let last = self.battler(tgt_side, target).last_move.clone();
             let Some(last) = last else {
                 self.messages.push("But it failed!".into());
                 return;
@@ -2221,6 +2278,7 @@ impl DoubleBattle {
                 slot: action.slot,
                 move_name: last,
                 target: action.target,
+                target_side: action.target_side,
                 is_switch: false,
             };
             self.execute_action_inner(dex, chart, &echoed, true);
@@ -2229,11 +2287,11 @@ impl DoubleBattle {
 
         // TRICK (Cmd_tryswapitems): the two battlers trade held items.
         if let MoveEffect::Trick = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let (mine, theirs) = {
                 let a = self.battler(action.side, action.slot);
                 let d = self.battler(foe_side, target);
@@ -2269,11 +2327,11 @@ impl DoubleBattle {
         // PAIN_SPLIT (Cmd_painsplitdmgcalc): both battlers end up at the
         // average of their HP.
         if let MoveEffect::PainSplit = move_effect(mv) {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let (a_hp, d_hp) = {
                 let a = self.battler(action.side, action.slot);
                 let d = self.battler(foe_side, target);
@@ -2397,8 +2455,7 @@ impl DoubleBattle {
         // TICKLE (EFFECT_TICKLE → MultiDrop): the target loses one ATTACK and
         // one DEFENSE stage, through the usual MIST / SUBSTITUTE gates.
         if let MoveEffect::MultiDrop { a, b } = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -2411,8 +2468,7 @@ impl DoubleBattle {
         // 8999-9017): the two abilities trade places, unless either side is
         // ability-less or holds WONDER_GUARD.
         if let MoveEffect::SkillSwap = move_effect(mv) {
-            let foe_side = action.side.other();
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
@@ -2668,11 +2724,11 @@ impl DoubleBattle {
 
         // SWAGGER: confuse the target AND raise its attack two stages.
         if action.move_name == "SWAGGER" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             self.apply_stage(foe_side, target, StatKind::Attack, 2);
             let turns = (2 + self.rng.next(4)) as u8;
             let d = self.battler_mut(foe_side, target);
@@ -2688,11 +2744,11 @@ impl DoubleBattle {
         // already a transform copy. DISABLE is cleared with the
         // moveset (gDisableStructs).
         if action.move_name == "TRANSFORM" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             if self.battler(foe_side, target).transformed {
                 self.messages.push("But it failed!".into());
                 return;
@@ -2724,11 +2780,11 @@ impl DoubleBattle {
         }
         // ATTRACT: opposite-gender foes fall in love (50% turn skip).
         if action.move_name == "ATTRACT" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             let (a_gender, t_gender) = (
                 self.battler(action.side, action.slot).mon.female,
                 self.battler(foe_side, target).mon.female,
@@ -2760,11 +2816,11 @@ impl DoubleBattle {
                 self.messages.push("The counter failed!".into());
                 return;
             }
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let d = self.battler_mut(action.side.other(), target);
+            let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
             d.mon.hp = d.mon.hp.saturating_sub(reflects as u16);
             let ko = d.mon.hp == 0;
@@ -2812,7 +2868,7 @@ impl DoubleBattle {
                     .collect()
             } else {
                 match self.pick_target(action, mv) {
-                    Some(t) => vec![(action.side.other(), t)],
+                    Some((s, t)) => vec![(s, t)],
                     None => Vec::new(),
                 }
             };
@@ -2962,11 +3018,11 @@ impl DoubleBattle {
         }
         // ENCORE: forces the target to repeat its last move.
         if action.move_name == "ENCORE" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let d = self.battler_mut(action.side.other(), target);
+            let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
             match &d.last_move {
                 Some(mv) => {
@@ -2980,11 +3036,11 @@ impl DoubleBattle {
         }
         // TAUNT: the target can't use status moves for 2 turns.
         if action.move_name == "TAUNT" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let d = self.battler_mut(action.side.other(), target);
+            let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
             d.taunted = 2;
             self.messages
@@ -2993,11 +3049,11 @@ impl DoubleBattle {
         }
         // TORMENT: the target can't repeat the same move.
         if action.move_name == "TORMENT" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let d = self.battler_mut(action.side.other(), target);
+            let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
             d.tormented = true;
             self.messages
@@ -3006,11 +3062,11 @@ impl DoubleBattle {
         }
         // DISABLE: the target's last used move can't be reused.
         if action.move_name == "DISABLE" {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let d = self.battler_mut(action.side.other(), target);
+            let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
             let last = d.last_move.clone();
             match last {
@@ -3035,11 +3091,11 @@ impl DoubleBattle {
             "WRAP" | "BIND" | "FIRE_SPIN" | "CLAMP" | "WHIRLPOOL" | "SAND_TOMB"
         ) && mv.power > 0
         {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            let foe_side = action.side.other();
+            let foe_side = tgt_side;
             if self.strike(dex, chart, action, foe_side, target, mv, false) {
                 let turns = (2 + self.rng.next(4)) as u8;
                 let d = self.battler_mut(foe_side, target);
@@ -3059,9 +3115,13 @@ impl DoubleBattle {
         // battle_script_commands.c:6680-6690).
         if let Some(changes) = parse_stat_effects(&mv.effect) {
             if changes.iter().all(|(_, delta)| *delta < 0) {
-                let targets: Vec<usize> =
+                let targets: Vec<(Side, usize)> =
                     if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
+                        let foe_side = action.side.other();
                         self.alive_foes(action.side)
+                            .into_iter()
+                            .map(|s| (foe_side, s))
+                            .collect()
                     } else {
                         self.pick_target(action, mv).into_iter().collect()
                     };
@@ -3069,9 +3129,9 @@ impl DoubleBattle {
                     self.messages.push("But nothing happened!".into());
                     return;
                 }
-                for target in targets {
+                for (t_side, target) in targets {
                     for (kind, delta) in &changes {
-                        self.lower_stage(action.side.other(), target, *kind, *delta);
+                        self.lower_stage(t_side, target, *kind, *delta);
                     }
                 }
                 return;
@@ -3092,11 +3152,11 @@ impl DoubleBattle {
 
         // Plain damage.
         if mv.power > 0 {
-            let Some(target) = self.pick_target(action, mv) else {
+            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
                 return;
             };
-            self.strike(dex, chart, action, action.side.other(), target, mv, false);
+            self.strike(dex, chart, action, tgt_side, target, mv, false);
         } else {
             self.messages.push(format!(
                 "{actor_name} used {}! But nothing happened!",
@@ -3480,7 +3540,7 @@ impl DoubleBattle {
         self.safeguard[side_index(side)] > 0
     }
 
-    /// The opposing slot an action resolves against, in the decomp's order
+    /// The battler an action resolves against, in the decomp's order
     /// (HandleAction_UseMove, battle_main.c:4026-4115):
     ///
     /// 1. FOLLOW_ME's lure takes every SELECTED/RANDOM attack from the
@@ -3500,8 +3560,23 @@ impl DoubleBattle {
     /// The ROM's branches are exclusive on the ordered side's lure timer:
     /// while a lure is *registered* LIGHTNING_ROD stays out of the way even
     /// if the lure itself has already gone down.
-    fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<usize> {
+    ///
+    /// The pick's own side comes back with the slot: the cursor can settle
+    /// on the user's partner (MOVE_TARGET_SELECTED, which is what
+    /// `sTargetIdentities`' player entries are for), and redirections are a
+    /// move aimed at the *other* side's business — `gBattlerTarget` stands
+    /// as the controller emitted it (battle_controller_player.c:339-346).
+    fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
         use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY, TARGET_RANDOM, TARGET_SELECTED};
+        let t_side = action.target_side;
+        if t_side == action.side {
+            // Aimed at its own side: taken as given, live partner only.
+            let slot = action.target.min(1);
+            return self
+                .battler(t_side, slot)
+                .alive()
+                .then_some((t_side, slot));
+        }
         let alive = self.alive_foes(action.side);
         if alive.is_empty() {
             return None;
@@ -3515,32 +3590,31 @@ impl DoubleBattle {
         if self_picked == 0 || mv.target & TARGET_RANDOM != 0 {
             if let Some(lure) = self.followme[side_index(lure_side)] {
                 if alive.contains(&lure) {
-                    return Some(lure);
+                    return Some((t_side, lure));
                 }
             }
         }
         // (2) LIGHTNING_ROD.
         let electric = mv.move_type == "TYPE_ELECTRIC";
         if electric && !lure_up {
-            let chosen_has_lr = self.battler(action.side.other(), action.target).mon.ability.as_deref()
+            let chosen_has_lr = self.battler(t_side, action.target).mon.ability.as_deref()
                 == Some("LIGHTNING_ROD");
             if !chosen_has_lr {
                 if let Some(&slot) = alive
                     .iter()
                     .find(|&&s| {
-                        self.battler(action.side.other(), s).mon.ability.as_deref()
-                            == Some("LIGHTNING_ROD")
+                        self.battler(t_side, s).mon.ability.as_deref() == Some("LIGHTNING_ROD")
                     })
                 {
                     let name = self
-                        .battler(action.side.other(), slot)
+                        .battler(t_side, slot)
                         .mon
                         .display_name()
                         .to_string();
                     self.messages.push(format!(
                         "{name}'s LIGHTNING ROD took the attack!"
                     ));
-                    return Some(slot);
+                    return Some((t_side, slot));
                 }
             }
         }
@@ -3549,7 +3623,7 @@ impl DoubleBattle {
         if mv.target & TARGET_RANDOM != 0 {
             let roll = self.rng.next(2) as usize;
             let picked = alive.get(roll).copied().unwrap_or(alive[0]);
-            return Some(picked);
+            return Some((t_side, picked));
         }
         // (4) The chosen target, else the foe still standing.
         alive
@@ -3557,6 +3631,7 @@ impl DoubleBattle {
             .find(|&&s| s == action.target)
             .copied()
             .or_else(|| alive.first().copied())
+            .map(|slot| (t_side, slot))
     }
 
     /// Whether `side` has a FOLLOW_ME lure up this turn.
@@ -5518,24 +5593,28 @@ impl DoubleBattle {
                     // `…, BOUNCE_MON`, battle_controller_player.c:315-317); the
                     // B branch below starts it again.
                     self.bounce_t = None;
-                    // The D-pad walks the target cycle (HandleInputChooseTarget,
-                    // battle_controller_player.c:319: up/left backwards,
-                    // down/right forwards). This engine's cycle covers the two
-                    // foe slots and skips a fainted one.
-                    let back = input.is_just_pressed(GbButton::Up)
-                        || input.is_just_pressed(GbButton::Left);
-                    let fwd = input.is_just_pressed(GbButton::Down)
-                        || input.is_just_pressed(GbButton::Right);
-                    if (back || fwd) && self.enemy[1 - self.target_cursor].alive() {
-                        self.target_cursor = 1 - self.target_cursor;
+                    // The D-pad walks the four-cell target ring
+                    // (HandleInputChooseTarget, battle_controller_player.c:319:
+                    // up/left backwards, down/right forwards), skipping the
+                    // commanded battler, an absent one and one that is down.
+                    let name = self.pending_move.clone().unwrap_or_default();
+                    if input.is_just_pressed(GbButton::Up)
+                        || input.is_just_pressed(GbButton::Left)
+                    {
+                        self.target_step(dex, slot, &name, -1);
+                    }
+                    if input.is_just_pressed(GbButton::Down)
+                        || input.is_just_pressed(GbButton::Right)
+                    {
+                        self.target_step(dex, slot, &name, 1);
                     }
                     if a {
-                        let name = self.pending_move.clone().unwrap_or_default();
+                        let (t_side, t_slot) = self.target_pick();
                         self.picking_target = false;
                         self.pending_move = None;
                         self.cursor = 0;
                         self.action_list = true;
-                        self.choose_action(dex, chart, slot, &name, self.target_cursor);
+                        self.choose_action_at(dex, chart, slot, &name, t_side, t_slot);
                     }
                     if b {
                         self.picking_target = false;
@@ -5735,12 +5814,54 @@ impl DoubleBattle {
 
     /// The cursor the ROM opens target selection with: the foe on the left
     /// unless it is absent (fainted), else the right one
-    /// (HandleInputChooseMove, battle_controller_player.c:493).
+    /// (HandleInputChooseMove, battle_controller_player.c:493-497).
     fn default_target(&self) -> usize {
+        let left = TARGET_IDENTITIES
+            .iter()
+            .position(|&(s, sl)| (s, sl) == (Side::Enemy, 0))
+            .unwrap_or(0);
+        let right = TARGET_IDENTITIES
+            .iter()
+            .position(|&(s, sl)| (s, sl) == (Side::Enemy, 1))
+            .unwrap_or(0);
         if self.enemy[0].alive() {
-            0
+            left
         } else {
-            1
+            right
+        }
+    }
+
+    /// The battler the target cursor sits on, as the picker would hand it
+    /// over (`gMultiUsePlayerCursor`, battle_controller_player.c:339-346).
+    pub fn target_pick(&self) -> (Side, usize) {
+        TARGET_IDENTITIES[self.target_cursor.min(3)]
+    }
+
+    /// One D-pad step of the target ring (HandleInputChooseTarget,
+    /// battle_controller_player.c:319-434). `step` is ±1 through
+    /// `sTargetIdentities`, and a candidate is walked over when it is
+    /// 1. the battler being commanded — unless the move is
+    ///    MOVE_TARGET_USER_OR_SELECTED, which is allowed to aim at its user,
+    /// 2. absent (`gAbsentBattlerFlags`) or down.
+    /// The ring is four long, so four steps always close it; when nothing
+    /// else is pickable the cursor stays where it is.
+    fn target_step(&mut self, dex: &Pokedex, slot: usize, name: &str, step: isize) {
+        let user_pickable = dex
+            .move_(name)
+            .map(|m| m.target & firered_data::pokedex::TARGET_USER_OR_SELECTED != 0)
+            .unwrap_or(false);
+        let mut idx = self.target_cursor.min(3);
+        for _ in 0..TARGET_IDENTITIES.len() {
+            idx = (idx as isize + step).rem_euclid(TARGET_IDENTITIES.len() as isize) as usize;
+            let (side, sl) = TARGET_IDENTITIES[idx];
+            if side == Side::Player && sl == slot && !user_pickable {
+                continue;
+            }
+            if !self.battler(side, sl).alive() {
+                continue;
+            }
+            self.target_cursor = idx;
+            return;
         }
     }
 
@@ -5748,8 +5869,21 @@ impl DoubleBattle {
     /// sets an 8-frame timer and `SpriteCB_BlinkVisible` toggles the sprite's
     /// visibility every time it runs out — visible for the first 8 frames,
     /// dark for the next 8, and so on.
-    pub fn target_blink_off(&self, foe: usize) -> bool {
-        self.picking_target && self.target_cursor == foe && (self.target_t / 8) % 2 == 1
+    pub fn target_blink_off(&self, side: Side, slot: usize) -> bool {
+        self.picking_target && self.target_pick() == (side, slot) && (self.target_t / 8) % 2 == 1
+    }
+
+    /// The chosen battler's healthbox ride: opening the picker hands the box
+    /// `DoBounceEffect(gMultiUsePlayerCursor, BOUNCE_HEALTHBOX, 15, 1)` — the
+    /// action menu's own ±1 px sine, stepped 15 frames a turn instead of 7
+    /// (and every other box's bounce is ended,
+    /// battle_controller_player.c:326-338).
+    pub fn target_bounce_off(&self) -> i32 {
+        if !self.picking_target {
+            return 0;
+        }
+        let index = (128 + 15 * self.target_t as i32).rem_euclid(256) as u8;
+        crate::battle::sin_scaled(index, 1)
     }
 
     /// What the message box carries this frame:
@@ -5925,6 +6059,11 @@ impl DoubleBattle {
                 } else {
                     -1
                 };
+            // The picker hides the chosen battler every other 8 frames, and
+            // its own side's back is on screen too.
+            if self.target_blink_off(Side::Player, i) {
+                continue;
+            }
             let art = icons.back_for(&b.mon.species, b.mon.personality);
             let Some(blend) = self.sendout_blend(0, right) else { continue };
             if let Some(art) = art {
@@ -5943,7 +6082,7 @@ impl DoubleBattle {
         for (i, b) in self.enemy.iter().enumerate() {
             // The target cursor blinks the chosen battler off (the ROM hides
             // the sprite every other 8 frames while a target is picked).
-            if self.target_blink_off(i) {
+            if self.target_blink_off(Side::Enemy, i) {
                 continue;
             }
             let right = i == 1;
@@ -6027,10 +6166,16 @@ impl DoubleBattle {
             let ox = ox0 + self.box_slide_dx(slot, is_foe);
             // The action menu's bounce carries the commanded battler's box —
             // and everything pasted into it, text and bar included — by 0..2 px
-            // (`DoBounceEffect` rides the healthbox sprite's own y2).
+            // (`DoBounceEffect` rides the healthbox sprite's own y2). The
+            // target picker does the same to the battler it has settled on,
+            // whichever side that is (:326-338).
+            let box_side = if is_foe { Side::Enemy } else { Side::Player };
+            let box_slot = slot % 2;
             let oy = oy
                 + if !is_foe && self.bouncing_slot() == Some(slot / 2) {
                     self.bounce_off(false)
+                } else if self.picking_target && self.target_pick() == (box_side, box_slot) {
+                    self.target_bounce_off()
                 } else {
                     0
                 };
@@ -6762,11 +6907,12 @@ mod tests325 {
         assert_ne!(b.box_text().unwrap(), first, "the page moved on");
     }
 
-    /// M437: target picking is the ROM's blink cursor — the chosen foe's
-    /// sprite disappears every other 8 frames (SpriteCB_ShowAsMoveTarget /
-    /// SpriteCB_BlinkVisible, battle_main.c:2020) while the box keeps the
-    /// action prompt up; no window opens. The D-pad walks the two foes and
-    /// the cursor opens on the left one (HandleInputChooseMove).
+    /// M437/M544: target picking is the ROM's blink cursor — the chosen
+    /// battler's sprite disappears every other 8 frames
+    /// (SpriteCB_ShowAsMoveTarget / SpriteCB_BlinkVisible, battle_main.c:2020)
+    /// while the box keeps the action prompt up; no window opens. The D-pad
+    /// walks `sTargetIdentities` and the cursor opens on the left foe
+    /// (HandleInputChooseMove, battle_controller_player.c:493).
     #[test]
     fn target_picking_blinks_the_chosen_foe() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -6785,12 +6931,24 @@ mod tests325 {
         tap(&mut b, GbButton::A);
         tap(&mut b, GbButton::A);
         assert!(b.picking_target, "SCRATCH needs a target");
-        assert_eq!(b.target_cursor, 0, "the cursor opens on the left foe");
+        assert_eq!(
+            b.target_pick(),
+            (Side::Enemy, 0),
+            "the cursor opens on the left foe"
+        );
         assert_eq!(b.box_text().unwrap(), "What will\nCHARMANDER do?");
         tap(&mut b, GbButton::Right);
-        assert_eq!(b.target_cursor, 1, "down/right walks on");
+        assert_eq!(
+            b.target_pick(),
+            (Side::Player, 1),
+            "down/right walks on to the partner, the commanded battler skipped"
+        );
         tap(&mut b, GbButton::Up);
-        assert_eq!(b.target_cursor, 0, "up/left walks back");
+        assert_eq!(
+            b.target_pick(),
+            (Side::Enemy, 0),
+            "up/left walks back the way it came"
+        );
         // Let the send-out's materialise finish: from here the frames differ
         // only by the blink.
         for _ in 0..crate::battle::SEND_OUT_MATERIALIZE + crate::battle::SEND_OUT_MATERIALIZE_LEN {
@@ -6852,9 +7010,17 @@ mod tests325 {
         b.enemy[0].mon.hp = 0;
         assert!(!b.needs_target(&d, 0, "SCRATCH"));
         // The cursor opens on the left foe, or the right one when it is out.
-        assert_eq!(b.default_target(), 1);
+        assert_eq!(
+            TARGET_IDENTITIES[b.default_target()],
+            (Side::Enemy, 1),
+            "the left foe is out: the right one opens"
+        );
         b.enemy[0].mon.hp = 10;
-        assert_eq!(b.default_target(), 0);
+        assert_eq!(
+            TARGET_IDENTITIES[b.default_target()],
+            (Side::Enemy, 0),
+            "with it back the cursor opens on the left foe"
+        );
     }
 
     /// M443: the send-out itself — each side's two balls fly together, its
@@ -7766,6 +7932,7 @@ mod tests328 {
             slot: 0,
             move_name: "TACKLE".to_string(),
             target: 0,
+            target_side: Side::Player,
             is_switch: false,
         };
         for _ in 0..40 {
@@ -12120,5 +12287,268 @@ mod tests543 {
         assert_eq!(tray.foe_bar_y, 16, "the foe's switch-in row is 24 px higher");
         assert_eq!(tray.alpha(1), 1.0, "the foe's row shows");
         assert_eq!(tray.alpha(0), 0.0, "the player's row is not created at all");
+    }
+}
+
+#[cfg(test)]
+mod tests544 {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn mon(species: &str, level: u8, moves: &[&str]) -> Mon {
+        let mut m = Mon::new(&dex(), species, level, moves);
+        m.speed = 50;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    /// Slot 0's action menu, the boxes settled: the picker is one A away.
+    fn at_menu() -> DoubleBattle {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                mon("CHARMANDER", 6, &["SCRATCH", "TAIL_WHIP"]),
+                mon("SQUIRTLE", 6, &["TACKLE", "TAIL_WHIP"]),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                mon("NIDORAN_M", 24, &["TACKLE"]),
+                mon("NIDORAN_F", 24, &["TACKLE"]),
+            ],
+            7,
+        );
+        settle_intro(&mut b, &d, &c);
+        for _ in 0..400 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }), "the menu is up");
+        b
+    }
+
+    fn tap(b: &mut DoubleBattle, btn: GbButton) {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut i = InputState::new();
+        i.begin_frame();
+        i.press(btn);
+        b.update_ui(&d, &c, &i);
+    }
+
+    fn frame(b: &DoubleBattle) -> FrameBuffer {
+        let mut fb = FrameBuffer::new(
+            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+            Rgba::BLACK,
+        );
+        b.draw(&mut fb);
+        fb
+    }
+
+    /// Open the picker on slot 0's first move list entry (FIGHT, then the
+    /// move cursor's own A).
+    fn open_picker() -> DoubleBattle {
+        let mut b = at_menu();
+        tap(&mut b, GbButton::A);
+        tap(&mut b, GbButton::A);
+        assert!(b.picking_target, "SCRATCH asks for a target");
+        assert_eq!(b.target_pick(), (Side::Enemy, 0), "it opens on the left foe");
+        b
+    }
+
+    /// M544: the cursor walks `sTargetIdentities` — player left, player
+    /// right, opponent right, opponent left — one cell per D-pad press, and
+    /// steps over the battler being commanded (HandleInputChooseTarget,
+    /// battle_controller_player.c:171, 319-434). The commanded battler is
+    /// slot 0, so the ring it can reach is the partner and the two foes.
+    #[test]
+    fn the_target_cursor_walks_all_four_battlers() {
+        let mut b = open_picker();
+        // Forward: left foe → (its own slot, skipped) → partner → right foe.
+        tap(&mut b, GbButton::Right);
+        assert_eq!(
+            b.target_pick(),
+            (Side::Player, 1),
+            "the commanded battler is stepped over"
+        );
+        tap(&mut b, GbButton::Down);
+        assert_eq!(b.target_pick(), (Side::Enemy, 1), "on to the right foe");
+        tap(&mut b, GbButton::Right);
+        assert_eq!(
+            b.target_pick(),
+            (Side::Enemy, 0),
+            "the ring closes on the left foe"
+        );
+        // Backwards: left foe → right foe → partner → left foe.
+        tap(&mut b, GbButton::Left);
+        assert_eq!(b.target_pick(), (Side::Enemy, 1), "left walks backwards");
+        tap(&mut b, GbButton::Up);
+        assert_eq!(b.target_pick(), (Side::Player, 1), "and on to the partner");
+        tap(&mut b, GbButton::Up);
+        assert_eq!(b.target_pick(), (Side::Enemy, 0), "the ring closes again");
+        // The commanded battler never comes up.
+        for _ in 0..8 {
+            tap(&mut b, GbButton::Right);
+            assert_ne!(
+                b.target_pick(),
+                (Side::Player, 0),
+                "the user is not a candidate (no MOVE_TARGET_USER_OR_SELECTED move)"
+            );
+        }
+    }
+
+    /// The other half of the skip rule: a battler that is absent (down) is
+    /// walked over too (`gAbsentBattlerFlags`, battle_controller_player.c:381).
+    #[test]
+    fn the_target_cursor_steps_over_a_down_battler() {
+        let mut b = open_picker();
+        b.player[1].mon.hp = 0;
+        b.player[1].fainted = true;
+        tap(&mut b, GbButton::Right);
+        assert_eq!(
+            b.target_pick(),
+            (Side::Enemy, 1),
+            "the fainted partner is skipped, the right foe is next"
+        );
+        // The same walk backwards from the left foe.
+        let mut b = open_picker();
+        b.enemy[1].mon.hp = 0;
+        b.enemy[1].fainted = true;
+        tap(&mut b, GbButton::Right);
+        assert_eq!(
+            b.target_pick(),
+            (Side::Player, 1),
+            "the downed right foe is skipped on the way round"
+        );
+    }
+
+    /// M544: a move confirmed on the partner lands on the partner — the
+    /// action carries its own target side into the damage pipeline (strike
+    /// is handed the picked battler's side, not `side.other()`).
+    #[test]
+    fn an_ally_aimed_attack_lands_on_the_partner() {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = open_picker();
+        tap(&mut b, GbButton::Right); // the cursor settles on the partner
+        assert_eq!(b.target_pick(), (Side::Player, 1));
+        tap(&mut b, GbButton::A);
+        assert!(!b.picking_target, "A takes the pick");
+        let queued = b.pending[0].as_ref().expect("slot 0's action");
+        assert_eq!(queued.move_name, "SCRATCH");
+        assert_eq!(queued.target_battler(), (Side::Player, 1), "aimed at the ally");
+        // Slot 1 swings at the left foe, so the turn resolves into a hit on
+        // both sides of the board.
+        b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+        assert!(
+            (1..200).contains(&b.player[1].mon.hp),
+            "the partner took the scratch ({} HP left)",
+            b.player[1].mon.hp
+        );
+        assert_eq!(b.player[0].mon.hp, 200, "the user is untouched by its own move");
+        assert_eq!(
+            (b.enemy[0].mon.hp, b.enemy[1].mon.hp),
+            (200, 200),
+            "the scratch went to the ally, not across the board"
+        );
+    }
+
+    /// The same pick through a status move: SAND_ATTACK's stage drop resolves
+    /// against the picked battler's side (the stat-effect branch reads the
+    /// pair `pick_target` handed back).
+    #[test]
+    fn an_ally_aimed_status_move_lands_on_the_partner() {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = at_menu();
+        b.player[0].mon.moves = vec![("SAND_ATTACK".into(), 10)];
+        tap(&mut b, GbButton::A); // action menu -> the move list
+        tap(&mut b, GbButton::A); // SAND_ATTACK opens the picker
+        tap(&mut b, GbButton::Right); // on to the partner
+        assert_eq!(b.target_pick(), (Side::Player, 1));
+        tap(&mut b, GbButton::A);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(
+            b.player[1].stages.accuracy, -1,
+            "the partner's ACCURACY fell"
+        );
+        assert_eq!(b.enemy[0].stages.accuracy, 0, "the foes are untouched");
+        assert_eq!(b.enemy[1].stages.accuracy, 0, "the foes are untouched");
+    }
+
+    /// M544: the picker's own markings — the battler under the cursor blinks
+    /// off every other 8 frames (SpriteCB_ShowAsMoveTarget) and its healthbox
+    /// rides the ±1 px sine `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`
+    /// starts, whichever side it is on.
+    #[test]
+    fn the_picked_ally_blinks_and_its_box_sways() {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = open_picker();
+        tap(&mut b, GbButton::Right); // the partner
+        // Frames differ from each other only through the blink and the sway,
+        // so compare the battler's own art window.
+        let (ox, oy) = firered_data::battle_bg::player_pic_origin_doubles("SQUIRTLE", true);
+        let art = firered_data::icons::IconDb::shared()
+            .back_for("SQUIRTLE", b.player[1].mon.personality)
+            .expect("squirtle back art");
+        let art_mask = |ay: i32, ax: i32| art[((ay * 64 + ax) * 4 + 3) as usize] != 0;
+        // Differing pixels inside the art's own mask: the sprite swaps places
+        // with the terrain behind it when the blink takes it off.
+        let window_diff = |a: &FrameBuffer, b: &FrameBuffer| {
+            let mut n = 0;
+            for ay in 0..64 {
+                for ax in 0..64 {
+                    if !art_mask(ay, ax) {
+                        continue;
+                    }
+                    if a.get_pixel((ox + ax) as u32, (oy + ay) as u32)
+                        != b.get_pixel((ox + ax) as u32, (oy + ay) as u32)
+                    {
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        while b.target_t % 16 != 0 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let lit = frame(&b);
+        while b.target_t % 16 != 8 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let dark = frame(&b);
+        let off = window_diff(&lit, &dark);
+        assert!(off > 300, "the chosen partner blinks off ({off} px)");
+        while b.target_t % 16 != 0 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        let back = frame(&b);
+        assert_eq!(
+            window_diff(&dark, &back),
+            off,
+            "and comes back on the next toggle"
+        );
+        // The box sway: the ROM's `DoBounceEffect(cursor, BOUNCE_HEALTHBOX,
+        // 15, 1)` sine — `Sin(128 + 15t, 1)`, i.e. a whole ±1 px swing every
+        // 256/15 frames, which the first 24 frames only sample as 0 and -1.
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..280 {
+            b.update_ui(&d, &c, &InputState::new());
+            seen.insert(b.target_bounce_off());
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            vec![-1, 0, 1],
+            "the chosen box rides the full sine"
+        );
     }
 }

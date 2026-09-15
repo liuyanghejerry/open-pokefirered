@@ -22254,9 +22254,11 @@ mod tests {
         {
             let db = g.double_battle.as_ref().unwrap();
             assert!(db.picking_target, "single-target move asks for a target");
-            assert_eq!(db.target_cursor, 0);
+            assert_eq!(db.target_pick(), (crate::double_battle::Side::Enemy, 0));
         }
-        // Right flips to the second foe; A confirms; slot 1 is now choosing.
+        // Right walks the cursor on to the second foe; A confirms; slot 1 is
+        // now choosing.
+        press(&mut g, GbButton::Right);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
         let db = g.double_battle.as_ref().unwrap();
