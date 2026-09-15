@@ -29709,6 +29709,29 @@ mod tests {
         assert_eq!(g.dialogue.as_ref().unwrap().page, 1, "second page");
     }
 
+    /// M556: the PC terminal's *boot* cue is `SE_PC_ON` (data/scripts/pc.inc:9
+    /// after `AnimatePcTurnOn`), and the storage screen keeps its own
+    /// `SE_PC_LOGIN` (pokemon_storage_system_tasks.c:615). Both have samples.
+    #[test]
+    fn the_pc_terminal_boots_with_its_own_cue() {
+        use firered_data::sfx;
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 12, 8);
+        g.actor.set_facing(crate::game::Direction::Up);
+        g.sfx.clear();
+        let f = tap_frame(&mut g, GbButton::A);
+        assert!(g.pc_menu.is_some(), "the terminal opened");
+        assert_eq!(g.sfx.names_on(f), vec!["SE_PC_ON"], "the boot cue");
+        assert!(sfx::se_for(sfx::SE_PC_ON).is_some(), "and it has a sample");
+
+        // Picking "someone's PC" is the storage screen's own cue.
+        let dbefore = g.sfx.total();
+        tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "storage page");
+        let last = g.sfx.last().unwrap();
+        assert_eq!(last.name, "SE_PC_LOGIN");
+        assert!(last.frame >= f, "a later frame: {dbefore}");
+    }
+
     /// M555: the SEs the port actually plays have samples behind them. The
     /// actions below are the common ones — a menu cursor, a dialogue page, a
     /// door, the bag — and every `PlaySE` they fire resolves to a rendered
@@ -30037,19 +30060,16 @@ mod tests {
     /// M555: the maps the port can walk into all have a rendered BGM loop —
     /// the header's `music` id resolves to a `mus_*` WAV, so an entry really
     /// sounds instead of landing on an unrendered id. The handful of maps
-    /// outside the set are the ones whose songs are not rendered yet (the
-    /// Sevii post-game islands, the link rooms, the Trainer Tower and the
-    /// slow-pallet variant), plus MUS_NONE (silence).
+    /// outside the set is MUS_NONE alone (silence by definition) — M556
+    /// rendered the Sevii islands, the link rooms, the Trainer Tower and the
+    /// slow-pallet variant that were the gaps before.
     #[test]
     fn every_maps_music_id_has_a_rendered_loop() {
         use firered_data::maps::GameMap;
         use firered_data::sfx;
-        const UNRENDERED: [&str; 11] = [
-            "MUS_NONE", "MUS_SEVII_123", "MUS_SEVII_45", "MUS_SEVII_67",
-            "MUS_SEVII_CAVE", "MUS_SEVII_DUNGEON", "MUS_SEVII_ROUTE",
-            "MUS_SLOW_PALLET", "MUS_TRAINER_TOWER", "MUS_NET_CENTER",
-            "MUS_UNION_ROOM",
-        ];
+        // M556 renders the rest of the table, so the only map music without
+        // a loop left is MUS_NONE itself (silence by definition).
+        const UNRENDERED: [&str; 1] = ["MUS_NONE"];
         let maps = GameMap::available();
         assert!(maps.len() > 400, "{} maps", maps.len());
         let mut ids = std::collections::BTreeSet::new();
@@ -30077,12 +30097,17 @@ mod tests {
                 }
             }
         }
-        // 24 of the maps' 35 distinct ids sound; the rest are the documented
-        // gaps above (MUS_NONE is silence by definition).
-        assert!(covered >= 24, "only {covered} map ids render: {gaps:?}");
+        // 34 of the maps' 35 distinct ids sound (M555 had 24): the Sevii
+        // islands, the link rooms, the Trainer Tower, the slow-pallet variant
+        // and the Game Corner's neighbours all rendered this round.
+        assert!(covered >= 34, "only {covered} map ids render: {gaps:?}");
         for name in [
             "MUS_LAVENDER", "MUS_OAK_LAB", "MUS_ROUTE11", "MUS_ROUTE24",
             "MUS_POKE_MANSION", "MUS_CELADON", "MUS_GYM", "MUS_POKE_CENTER",
+            // M556's own: the post-game islands and the link rooms.
+            "MUS_SEVII_123", "MUS_SEVII_45", "MUS_SEVII_67", "MUS_SEVII_CAVE",
+            "MUS_SEVII_DUNGEON", "MUS_SEVII_ROUTE", "MUS_UNION_ROOM",
+            "MUS_NET_CENTER", "MUS_TRAINER_TOWER", "MUS_SLOW_PALLET",
         ] {
             let id = sfx::id_of(name).unwrap();
             assert!(sfx::music_for(id).is_some(), "{name} has no loop");
@@ -33425,9 +33450,12 @@ impl GameLoop for FireRedGame {
             // Pokémon Center PC desk (right wall, tiles (12,7)): the storage
             // terminal (FRLG). Bulks access for every _PokemonCenter_1F map.
             if self.map.name().ends_with("_PokemonCenter_1F") && (fx, fy) == (12, 7) {
-                // The storage terminal's screen effect + cue
-                // (`Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615).
-                self.sfx.play(firered_data::sfx::SE_PC_LOGIN);
+                // The terminal boots with `playse SE_PC_ON`
+                // (`EventScript_PC` after `AnimatePcTurnOn`, data/scripts/pc.inc:
+                // 7-9); the *storage* screen's own cue (SE_PC_LOGIN,
+                // `Task_ShowPokeStorage`, pokemon_storage_system_tasks.c:615)
+                // follows when the player picks "someone's PC".
+                self.sfx.play(firered_data::sfx::SE_PC_ON);
                 self.pc_menu = Some(PcMenu::new());
                 return;
             }
