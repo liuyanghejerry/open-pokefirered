@@ -322,6 +322,15 @@ pub struct DoubleBattle {
     /// entry slide (StartHealthboxSlideIn — 115 px at 5 px a frame, the
     /// player's right box starting 20 frames late, pokeball.c:1230-1249).
     pub box_entry_t: u32,
+    /// Frames since the current action menu opened: the ROM's bounce sine
+    /// clock. `HandleInputChooseAction` opens with
+    /// `DoBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX/BOUNCE_MON, 7, 1)`
+    /// (battle_main.c:2091), which rides the box and the mon of whichever
+    /// battler is being commanded; `EndBounceEffect` pins them back when the
+    /// action is committed. `None` outside the choose phase, i.e. `y2 = 0`,
+    /// one pixel above the calibrated art (same convention as the single
+    /// battle's `bounce_t`).
+    pub bounce_t: Option<u32>,
     /// The intro's page and the frames the current page has been up.
     /// `intro_pages` is how many of the queued lines belong to the send-out
     /// (the lines past it — entry abilities' announcements — stay queued for
@@ -467,6 +476,7 @@ impl DoubleBattle {
             money_mult,
             turn: 0,
             box_entry_t: 0,
+            bounce_t: None,
             intro_page: 0,
             intro_pages,
             intro_t: 0,
@@ -749,6 +759,9 @@ impl DoubleBattle {
         self.cursor = 0;
         self.picking_target = false;
         self.pending_move = None;
+        // The next battler's menu brings its own bounce (HandleInputChooseAction
+        // runs for each active in turn).
+        self.bounce_t = Some(0);
         self.phase = if slot == 0 {
             DPhase::Choose { slot: 1 }
         } else {
@@ -912,6 +925,7 @@ impl DoubleBattle {
         self.bench_picking = false;
         self.action_list = true;
         self.cursor = 0;
+        self.bounce_t = Some(0);
         self.phase = if slot == 0 {
             DPhase::Choose { slot: 1 }
         } else {
@@ -5366,6 +5380,15 @@ impl DoubleBattle {
         if !matches!(self.phase, DPhase::Intro) {
             self.box_entry_t = self.box_entry_t.saturating_add(1);
         }
+        // The action menu's bounce runs while the battler is being commanded
+        // (`EndBounceEffect` fires when the action is committed, i.e. when the
+        // choose phase is left) and advances one `sDelta` a frame.
+        if self.bounce_t.is_some() && !matches!(self.phase, DPhase::Choose { .. }) {
+            self.bounce_t = None;
+        }
+        if let Some(t) = &mut self.bounce_t {
+            *t = t.saturating_add(1);
+        }
         // The target cursor's blink runs while it is up (SpriteCB_BlinkVisible
         // toggles the sprite every 8 frames).
         if self.picking_target {
@@ -5418,6 +5441,9 @@ impl DoubleBattle {
                             .cloned();
                         self.messages.drain(0..self.intro_pages.min(self.messages.len()));
                         self.phase = DPhase::Choose { slot: 0 };
+                        // The action menu is up: the first battler's bounce
+                        // starts with it (HandleInputChooseAction).
+                        self.bounce_t = Some(0);
                     }
                 }
                 true
@@ -5570,6 +5596,29 @@ impl DoubleBattle {
         } else {
             remaining
         }
+    }
+
+    /// The player slot whose action is being chosen — the ROM's
+    /// `gActiveBattler` while `HandleInputChooseAction` runs, i.e. whose box
+    /// and mon ride the bounce. `None` while no menu is up.
+    fn bouncing_slot(&self) -> Option<usize> {
+        match self.phase {
+            DPhase::Choose { slot } if self.bounce_t.is_some() => Some(slot),
+            _ => None,
+        }
+    }
+
+    /// The bouncing sprite's own offset (DoBounceEffect: delta 7, amplitude 1;
+    /// the box starts at sin index 128, the mon at 192, so they are half a
+    /// cycle apart). Both ride `y2 = Sin(index, 1) + 1` — 0, 1 or 2 — and the
+    /// calibrated art is the `y2 = 1` phase, so the draw offset is `y2 - 1`;
+    /// with no bounce running the ROM pins `y2 = 0`, one pixel up.
+    fn bounce_off(&self, is_mon: bool) -> i32 {
+        let y2 = match self.bounce_t {
+            None => 0,
+            Some(t) => crate::battle::sin_scaled(crate::battle::bounce_index(t, is_mon) as u8, 1) + 1,
+        };
+        y2 - 1
     }
 
     /// The entry slide is done; from here the ROM's menu screens own the
@@ -5777,6 +5826,15 @@ impl DoubleBattle {
             let (ox, oy) =
                 firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
             player_origins[i] = (ox, oy);
+            // The commanded battler's own sprite rides the same bounce as its
+            // box (`DoBounceEffect(gActiveBattler, BOUNCE_MON, …)`), half a
+            // cycle behind it — index 192 against the box's 128.
+            let oy = oy
+                + if self.bouncing_slot() == Some(i) {
+                    self.bounce_off(true)
+                } else {
+                    0
+                };
             let art = icons.back_for(&b.mon.species, b.mon.personality);
             let Some(blend) = self.sendout_blend(0, right) else { continue };
             if let Some(art) = art {
@@ -5829,8 +5887,19 @@ impl DoubleBattle {
         // vector (32, 16).
         let centers = firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES;
         // Slots: player left, opponent left, player right, opponent right.
-        let ink = crate::battle::MENU_INK;
-        let shadow = crate::battle::MENU_INK_SHADOW;
+        // The box's text wears the *healthbox* palette, not the menu's:
+        // AddTextPrinterAndCreateWindowOnHealthbox passes color[] = {2, 1, 3}
+        // against healthbox.pal, i.e. the same dark ink and tan shadow a
+        // single battle's box uses (battle.rs draws its healthboxes with
+        // these too — the doubles sheet's palette has no other ink).
+        let hb_ink = firered_data::battle_bg::healthbox_color(
+            firered_data::battle_bg::HEALTHBOX_INK,
+        );
+        let hb_shadow = firered_data::battle_bg::healthbox_color(
+            firered_data::battle_bg::HEALTHBOX_INK_SHADOW,
+        );
+        let ink = Rgba::new(hb_ink[0], hb_ink[1], hb_ink[2], 255);
+        let shadow = Rgba::new(hb_shadow[0], hb_shadow[1], hb_shadow[2], 255);
         for (slot, (art, center, is_foe, mon, status)) in [
             (
                 firered_data::battle_bg::healthbox_doubles_player(),
@@ -5866,6 +5935,15 @@ impl DoubleBattle {
         {
             let (ox0, oy) = firered_data::battle_bg::healthbox_origin(center);
             let ox = ox0 + self.box_slide_dx(slot, is_foe);
+            // The action menu's bounce carries the commanded battler's box —
+            // and everything pasted into it, text and bar included — by 0..2 px
+            // (`DoBounceEffect` rides the healthbox sprite's own y2).
+            let oy = oy
+                + if !is_foe && self.bouncing_slot() == Some(slot / 2) {
+                    self.bounce_off(false)
+                } else {
+                    0
+                };
             blit_sprite(
                 fb,
                 art,

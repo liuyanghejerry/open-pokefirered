@@ -388,8 +388,9 @@ pub(crate) fn cos_scaled(index: u8, amplitude: i32) -> i32 {
 /// and the mon sprite ride a sine with `sDelta = 7` and amplitude 1, the mon's
 /// index starting at 192 (`-1`, so its first frame is the base position) and
 /// the box's at 128 (`0`, so it starts one pixel down). `y2 = Sin(index, 1) + 1`
-/// — a 1-px bob with a 256/7-frame period.
-fn bounce_index(t: u32, is_mon: bool) -> i32 {
+/// — a 1-px bob with a 256/7-frame period. A double battle's action menu runs
+/// the same bounce for whichever battler is being commanded.
+pub(crate) fn bounce_index(t: u32, is_mon: bool) -> i32 {
     let start = if is_mon { 192 } else { 128 };
     (start + 7 * t as i32).rem_euclid(256)
 }
