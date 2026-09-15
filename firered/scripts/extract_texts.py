@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Extract every text label the decomp ships (M565).
+
+`data/maps/*/text.inc` and `data/text/*.inc` hold the game's whole dialogue
+corpus: a `Label::` line followed by `.string "…"` fragments that the scanner
+concatenates. This pass keeps each label's fragments **byte for byte** — the
+control codes (`\\n`, `\\l`, `\\p`), the `{PLAYER}` / `{RIVAL}` / `{PKMN}`
+placeholders and the `$` terminator all stay as written — so the runtime can
+print the ROM's own line instead of a hand-copied one.
+
+`.braille "…"` lines (39 of them, the Sevii braille slabs) go to their own
+table: they are braille glyph codes, not text to print. The one
+`.if REVISION < 1 / .else / .endif` (data/text/help_system.inc:980-986) takes
+its `.else` branch — this port is the rev-1 ROM the audit measures against.
+
+Usage:  python3 scripts/extract_texts.py [decomp] [--check]
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets" / "text"
+INDEX = OUT / "lines.json"
+DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+
+STRING = re.compile(r'^\s*\.string\s+"(.*)"\s*$')
+BRAILLE = re.compile(r'^\s*\.braille\s+"(.*)"\s*$')
+
+
+def text_files(decomp: Path):
+    files = sorted((decomp / "data" / "maps").glob("*/text.inc"))
+    files += sorted(p for p in (decomp / "data" / "text").glob("*.inc"))
+    return files
+
+
+def collect(decomp: Path):
+    lines: dict[str, str] = {}
+    braille: dict[str, str] = {}
+    labels = 0
+    skipped_directives: dict[str, int] = {}
+    for path in text_files(decomp):
+        cur = None
+        cur_braille = False
+        # The one conditional: `REVISION < 1` is false for this (rev-1) ROM,
+        # so the `.else` arm wins.
+        in_dead_branch = False
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.rstrip()
+            s = line.strip()
+            if s.endswith("::"):
+                cur = s[:-2]
+                cur_braille = False
+                labels += 1
+                continue
+            if cur is None:
+                continue
+            if s.startswith(".if "):
+                in_dead_branch = "REVISION < 1" in s
+                continue
+            if s == ".else":
+                in_dead_branch = False
+                continue
+            if s == ".endif":
+                continue
+            if in_dead_branch:
+                continue
+            m = STRING.match(line) or BRAILLE.match(line)
+            if m:
+                if BRAILLE.match(line):
+                    braille[cur] = braille.get(cur, "") + m.group(1)
+                    cur_braille = True
+                else:
+                    lines[cur] = lines.get(cur, "") + m.group(1)
+                continue
+            if s and s.startswith("."):
+                skipped_directives[s.split()[0]] = skipped_directives.get(s.split()[0], 0) + 1
+    return {
+        "source": "pret/pokefirered data/maps/*/text.inc + data/text/*.inc",
+        "files": len(text_files(decomp)),
+        "labels": labels,
+        "braille_labels": len(braille),
+        "skipped_directives": dict(sorted(skipped_directives.items())),
+        "lines": lines,
+        "braille": braille,
+    }
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    decomp = Path(args[0] if args else DEFAULT_DECOMP)
+    data = collect(decomp)
+    text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True)
+    if "--check" in sys.argv:
+        have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
+        if have.strip() != text.strip():
+            print("text lines are stale — re-run without --check")
+            return 1
+        print("text lines are up to date")
+        return 0
+    OUT.mkdir(parents=True, exist_ok=True)
+    INDEX.write_text(text + "\n", encoding="utf-8")
+    print(
+        "wrote %s: %d labels (%d braille), %d files"
+        % (INDEX.name, data["labels"], data["braille_labels"], data["files"])
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

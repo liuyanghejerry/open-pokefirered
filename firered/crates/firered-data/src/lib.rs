@@ -50,6 +50,8 @@ pub mod sfx;
 pub mod size_record;
 pub mod silph_doors;
 pub mod story_text;
+/// The decomp's whole text corpus (M565).
+pub mod text_lines;
 pub mod summary;
 pub mod tileset_anims;
 pub mod vars;

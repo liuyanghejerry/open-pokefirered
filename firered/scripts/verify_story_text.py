@@ -14,11 +14,17 @@ names them (`Cond::TrainerDefeated("LEADER_BROCK")` for
 `goto_if_set FLAG_DEFEATED_BROCK`), and this file records that mapping so the
 two sides stay tied together.
 
+M565 adds a second phase: every row is looked up in the *whole-corpus* channel
+(`assets/text/lines.json`, `scripts/extract_texts.py`) and must match byte for
+byte there too — that channel is what the script executor prints from, so the
+two tables drifting apart would silently change what the game says.
+
 Usage:
   verify_story_text.py [decomp_repo]            # diff mode (exit 1 on mismatch)
   verify_story_text.py [decomp_repo] --calibrate  # inject 3 faults, expect 3 hits
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -630,6 +636,24 @@ def check(decomp, rows=None):
     return checked, diffs
 
 
+CORPUS = WORKSPACE / "assets" / "text" / "lines.json"
+
+
+def check_corpus(rows=None):
+    """Every row's text must equal the corpus channel's bytes for its label."""
+    rows = rows if rows is not None else parse_table(TABLE.read_text())
+    corpus = json.loads(CORPUS.read_text())["lines"] if CORPUS.exists() else {}
+    diffs, checked = [], 0
+    for row in rows:
+        text = corpus.get(row["label"])
+        if text is None:
+            continue  # composed rows (no single label) are the decomp check's job
+        checked += 1
+        if text != row["text"]:
+            diffs.append((row["script"], f"{row['label']} differs from the corpus"))
+    return checked, diffs
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = args[0] if args else DEFAULT_DECOMP
@@ -643,14 +667,19 @@ def main():
         hits = 0
         for v in variants:
             _, diffs = check(decomp, v)
-            hits += 1 if diffs else 0
+            _, cdiffs = check_corpus(v)
+            hits += 1 if (diffs or cdiffs) else 0
         print(f"calibration: {hits}/3 injected faults detected")
         return 0 if hits == 3 else 1
     checked, diffs = check(decomp)
     print(f"story_text rows checked: {checked}, diffs: {len(diffs)}")
     for script, why in diffs:
         print(f"  {script}: {why}")
-    return 1 if diffs else 0
+    corpus_checked, corpus_diffs = check_corpus()
+    print(f"corpus rows checked: {corpus_checked}, diffs: {len(corpus_diffs)}")
+    for script, why in corpus_diffs:
+        print(f"  {script}: {why}")
+    return 1 if (diffs or corpus_diffs) else 0
 
 
 if __name__ == "__main__":
