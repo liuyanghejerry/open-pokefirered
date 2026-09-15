@@ -225,10 +225,36 @@ impl ItemDb {
     }
 }
 
-/// The player's bag: item name -> count.
+/// The field pockets' slot counts — the ROM's own arrays
+/// (`gSaveBlock1Ptr->bagPocket_Items` and friends, include/global.h:778-782)
+/// sized by **include/constants/global.h:36-40**.
+pub const BAG_ITEMS_COUNT: usize = 42;
+pub const BAG_KEYITEMS_COUNT: usize = 30;
+pub const BAG_POKEBALLS_COUNT: usize = 13;
+pub const BAG_TMHM_COUNT: usize = 58;
+pub const BAG_BERRIES_COUNT: usize = 43;
+/// `PC_ITEMS_COUNT` (include/constants/global.h:35): the PC's item box.
+pub const PC_ITEMS_COUNT: usize = 30;
+/// Every slot tops out here (`quantity + count <= 999`, src/item.c:184, :218
+/// and the PC's :396).
+pub const MAX_ITEM_QUANTITY: u16 = 999;
+
+/// Which store a [`Bag`] is: the field's five pockets, or the PC's item box
+/// (`gSaveBlock1Ptr->pcItems`, one flat 30-slot list).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BagKind {
+    #[default]
+    Field,
+    Pc,
+}
+
+/// The player's bag: item name -> count, with the ROM's pocket capacities.
+/// Old saves (`slots: [[name, count], …]`, no `kind`) load as a field bag.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bag {
-    pub slots: Vec<(String, u8)>,
+    pub slots: Vec<(String, u16)>,
+    #[serde(default)]
+    pub kind: BagKind,
 }
 
 impl Bag {
@@ -238,19 +264,106 @@ impl Bag {
             ("ANTIDOTE".into(), 2),
             ("PARALYZE_HEAL".into(), 1),
             ("POKE_BALL".into(), 5),
-        ] }
+        ], kind: BagKind::Field }
     }
 
-    pub fn count(&self, name: &str) -> u8 {
-        self.slots.iter().find(|(n, _)| n == name).map(|(_, c)| *c).unwrap_or(0)
+    /// The PC's item box (`gSaveBlock1Ptr->pcItems`): 30 slots, no pockets.
+    pub fn pc() -> Self {
+        Self { slots: Vec::new(), kind: BagKind::Pc }
     }
 
-    pub fn add(&mut self, name: &str, n: u8) {
-        if let Some((_, c)) = self.slots.iter_mut().find(|(x, _)| x == name) {
-            *c = c.saturating_add(n);
-        } else {
-            self.slots.push((name.to_string(), n));
+    /// `ItemId_GetPocket(itemId)` through the item table.
+    fn pocket_of(name: &str) -> Option<String> {
+        ItemDb::shared().get(name).and_then(|d| d.pocket.clone())
+    }
+
+    /// How many slots `name`'s pocket has (`BagPocketGetFirstEmptySlot` walks
+    /// `gBagPockets[pocket].capacity`, src/item.c:86-98).
+    pub fn pocket_capacity(&self, name: &str) -> Option<usize> {
+        match self.kind {
+            BagKind::Pc => Some(PC_ITEMS_COUNT),
+            BagKind::Field => match Self::pocket_of(name)?.as_str() {
+                "ITEMS" => Some(BAG_ITEMS_COUNT),
+                "KEY_ITEMS" => Some(BAG_KEYITEMS_COUNT),
+                "POKE_BALLS" => Some(BAG_POKEBALLS_COUNT),
+                "TM_CASE" => Some(BAG_TMHM_COUNT),
+                "BERRY_POUCH" => Some(BAG_BERRIES_COUNT),
+                _ => None,
+            },
         }
+    }
+
+    fn slot_index(&self, name: &str) -> Option<usize> {
+        self.slots.iter().position(|(n, _)| n == name)
+    }
+
+    /// The slots this bag already spends on `name`'s pocket.
+    fn pocket_slots(&self, name: &str) -> usize {
+        let Some(pocket) = (match self.kind {
+            BagKind::Pc => None,
+            BagKind::Field => Self::pocket_of(name),
+        }) else {
+            return self.slots.len();
+        };
+        self.slots
+            .iter()
+            .filter(|(n, c)| *c > 0 && Self::pocket_of(n).as_deref() == Some(pocket.as_str()))
+            .count()
+    }
+
+    /// `CheckBagHasSpace` (src/item.c:167-199): a stack that can still take
+    /// `n`, or an empty slot in the item's own pocket. Items the table does
+    /// not know are not gated (nothing in the ROM would offer them).
+    pub fn can_add(&self, name: &str, n: u16) -> bool {
+        if let Some(i) = self.slot_index(name) {
+            // FR/LG check the one stack and stop there (src/item.c:186-191).
+            return self.slots[i].1 + n <= MAX_ITEM_QUANTITY;
+        }
+        match self.pocket_capacity(name) {
+            Some(capacity) => self.pocket_slots(name) < capacity,
+            None => true,
+        }
+    }
+
+    pub fn count(&self, name: &str) -> u16 {
+        self.slot_index(name).map(|i| self.slots[i].1).unwrap_or(0)
+    }
+
+    /// `AddBagItem` (src/item.c:201-263): the stack grows up to 999, otherwise
+    /// a fresh slot is taken, and the TM/HM pocket and the berry pouch have
+    /// their own "the case/pouch comes along" rule (:233-251). Returns false
+    /// — with the bag untouched — when the pocket has no room.
+    pub fn add(&mut self, name: &str, n: u16) -> bool {
+        if let Some(i) = self.slot_index(name) {
+            if self.slots[i].1 + n <= MAX_ITEM_QUANTITY {
+                self.slots[i].1 += n;
+                return true;
+            }
+            return false;
+        }
+        if let Some(capacity) = self.pocket_capacity(name) {
+            if self.pocket_slots(name) >= capacity {
+                return false;
+            }
+        }
+        // `if (pocket == POCKET_TM_CASE - 1 && !CheckBagHasItem(ITEM_TM_CASE,
+        // 1))` / the BERRY POUCH beside it: the case rides along, and the
+        // pouch does too (setting FLAG_SYS_GOT_BERRY_POUCH — the port's pouch
+        // *is* the item).
+        if self.kind == BagKind::Field {
+            let case = match Self::pocket_of(name).as_deref() {
+                Some("TM_CASE") => Some("TM_CASE"),
+                Some("BERRY_POUCH") => Some("BERRY_POUCH"),
+                _ => None,
+            };
+            if let Some(case) = case {
+                if self.count(case) == 0 && !self.add(case, 1) {
+                    return false;
+                }
+            }
+        }
+        self.slots.push((name.to_string(), n));
+        true
     }
 
     /// `SortAndCompactBagPocket` (src/item.c): a pocket comes out in item
@@ -270,7 +383,7 @@ impl Bag {
             .collect();
         let mut order = positions.clone();
         order.sort_by_key(|i| items.index_of(&self.slots[*i].0).unwrap_or(usize::MAX));
-        let sorted: Vec<(String, u8)> = order.iter().map(|i| self.slots[*i].clone()).collect();
+        let sorted: Vec<(String, u16)> = order.iter().map(|i| self.slots[*i].clone()).collect();
         for (slot, value) in positions.into_iter().zip(sorted) {
             self.slots[slot] = value;
         }
@@ -512,6 +625,118 @@ mod tests {
         // 3*43/45 = 2 -> b large, 0 rolls succeed each shake -> caught.
         let r = try_capture(3, 10, 15, 1, false, false, [0, 0, 0]);
         assert_eq!(r, CatchOutcome::Caught);
+    }
+
+    /// The five pockets' capacities are the ROM's own array sizes
+    /// (include/constants/global.h:36-40), and the PC's box is its own list
+    /// (:35).
+    #[test]
+    fn pockets_hold_the_roms_own_slot_counts() {
+        let bag = Bag::starter();
+        assert_eq!(bag.pocket_capacity("POTION"), Some(BAG_ITEMS_COUNT));
+        assert_eq!(bag.pocket_capacity("POKE_BALL"), Some(BAG_POKEBALLS_COUNT));
+        assert_eq!(bag.pocket_capacity("TM39"), Some(BAG_TMHM_COUNT));
+        assert_eq!(bag.pocket_capacity("ORAN_BERRY"), Some(BAG_BERRIES_COUNT));
+        assert_eq!(bag.pocket_capacity("BICYCLE"), Some(BAG_KEYITEMS_COUNT));
+        assert_eq!((BAG_ITEMS_COUNT, BAG_KEYITEMS_COUNT, BAG_POKEBALLS_COUNT, BAG_TMHM_COUNT, BAG_BERRIES_COUNT),
+                   (42, 30, 13, 58, 43), "include/constants/global.h:36-40");
+        assert_eq!(PC_ITEMS_COUNT, 30);
+        let pc = Bag::pc();
+        assert_eq!(pc.pocket_capacity("POTION"), Some(PC_ITEMS_COUNT), "one flat box");
+        assert_eq!(pc.pocket_capacity("BICYCLE"), Some(PC_ITEMS_COUNT));
+    }
+
+    /// A stack grows to 999 and no further (`quantity + count <= 999`,
+    /// src/item.c:184/218), and the refusal leaves the bag alone.
+    #[test]
+    fn a_stack_tops_out_at_999() {
+        let mut bag = Bag::default();
+        assert!(bag.add("POTION", 990));
+        assert!(bag.add("POTION", 9));
+        assert_eq!(bag.count("POTION"), MAX_ITEM_QUANTITY);
+        assert!(!bag.add("POTION", 1), "999 + 1 is over the cap");
+        assert_eq!(bag.count("POTION"), 999, "the refused add changed nothing");
+        assert!(!bag.can_add("POTION", 1));
+        assert!(bag.can_add("POTION", 0));
+    }
+
+    /// A full pocket turns the next *new* item away, while an item already in
+    /// it still stacks (`BagPocketGetFirstEmptySlot`, src/item.c:86-98).
+    #[test]
+    fn a_full_pocket_refuses_new_items() {
+        let db = ItemDb::shared();
+        // Distinct, real items only: `NONE` is not something the bag holds.
+        let mut items: Vec<String> = Vec::new();
+        for item in db.iter().filter(|i| i.pocket.as_deref() == Some("ITEMS")) {
+            if item.name != "NONE" && !items.contains(&item.name) {
+                items.push(item.name.clone());
+            }
+        }
+        assert!(items.len() > BAG_ITEMS_COUNT, "{} items", items.len());
+        let mut bag = Bag::default();
+        for name in items.iter().take(BAG_ITEMS_COUNT) {
+            assert!(bag.add(name, 1), "{name} fits");
+        }
+        assert_eq!(bag.slots.len(), BAG_ITEMS_COUNT, "one slot each");
+        let overflow = &items[BAG_ITEMS_COUNT];
+        assert!(!bag.can_add(overflow, 1), "the pocket is full");
+        assert!(!bag.add(overflow, 1), "and the item stays out");
+        assert_eq!(bag.count(overflow), 0);
+        assert!(bag.add(&items[0], 5), "an existing stack still grows");
+        assert_eq!(bag.count(&items[0]), 6);
+        // …and the other pockets are untouched by the full one.
+        assert!(bag.can_add("POKE_BALL", 1));
+        assert!(bag.can_add("TM39", 1));
+    }
+
+    /// `AddBagItem`'s two side rules (src/item.c:233-251): the first TM drags
+    /// the TM CASE along, the first berry the BERRY POUCH — and both fail if
+    /// the key-items pocket has no room for it.
+    #[test]
+    fn tms_and_berries_drag_their_case_along() {
+        let mut bag = Bag::default();
+        assert!(bag.add("TM39", 1));
+        assert_eq!(bag.count("TM_CASE"), 1, "the case came along");
+        assert_eq!(bag.count("TM39"), 1);
+        // A second TM does not add a second case.
+        assert!(bag.add("TM01", 1));
+        assert_eq!(bag.count("TM_CASE"), 1);
+        // The berry pouch rides the first berry the same way.
+        assert!(bag.add("ORAN_BERRY", 1));
+        assert_eq!(bag.count("BERRY_POUCH"), 1);
+        // With the key-items pocket full the whole add fails.
+        let db = ItemDb::shared();
+        let keys: Vec<String> = db
+            .iter()
+            .filter(|i| i.pocket.as_deref() == Some("KEY_ITEMS"))
+            .map(|i| i.name.clone())
+            .collect();
+        let mut stuffed = Bag::default();
+        for name in keys.iter().filter(|n| *n != "TM_CASE").take(BAG_KEYITEMS_COUNT) {
+            assert!(stuffed.add(name, 1));
+        }
+        assert!(!stuffed.add("TM39", 1), "no room for the case");
+        assert_eq!(stuffed.count("TM39"), 0, "the TM did not slip in");
+    }
+
+    /// The PC's box takes 30 slots and stops (src/item.c:385-414), and old
+    /// saves (no `kind`) load as a field bag.
+    #[test]
+    fn the_pc_box_has_thirty_slots_and_old_saves_still_load() {
+        let db = ItemDb::shared();
+        let items: Vec<String> = db.iter().map(|i| i.name.clone()).collect();
+        let mut pc = Bag::pc();
+        for name in items.iter().take(PC_ITEMS_COUNT) {
+            assert!(pc.add(name, 1));
+        }
+        assert!(!pc.can_add(&items[PC_ITEMS_COUNT], 1), "the box is full");
+        assert!(pc.add(&items[0], 10), "a stack in the box still grows");
+        // Old saves: counts were u8 and there was no `kind`.
+        let old: Bag = serde_json::from_str(r#"{"slots":[["POTION",3],["POKE_BALL",5]]}"#)
+            .expect("an old bag loads");
+        assert_eq!(old.kind, BagKind::Field);
+        assert_eq!(old.count("POTION"), 3);
+        assert_eq!(old.pocket_capacity("POTION"), Some(BAG_ITEMS_COUNT));
     }
 
     #[test]
