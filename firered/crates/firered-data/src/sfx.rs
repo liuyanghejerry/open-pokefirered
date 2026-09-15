@@ -246,6 +246,10 @@ pub const SE_DOOR: u16 = 241;
 pub const SE_BAG_CURSOR: u16 = 245;
 pub const SE_BAG_POCKET: u16 = 246;
 pub const SE_SHOP: u16 = 248;
+/// `SE_VEND` (include/constants/songs.h:103): the vending machine's can
+/// (`…_EventScript_TryBuyDrink`'s `playse SE_VEND`, CeladonCity_
+/// DepartmentStore_Roof/scripts.inc:255).
+pub const SE_VEND: u16 = 99;
 pub const SE_WALL_HIT: u16 = 7;
 pub const SE_BIKE_BELL: u16 = 11;
 pub const SE_NOT_EFFECTIVE: u16 = 12;
@@ -563,6 +567,7 @@ mod tests {
             (SE_BAG_CURSOR, "SE_BAG_CURSOR"),
             (SE_BAG_POCKET, "SE_BAG_POCKET"),
             (SE_SHOP, "SE_SHOP"),
+            (SE_VEND, "SE_VEND"),
             (SE_WALL_HIT, "SE_WALL_HIT"),
             (SE_BIKE_BELL, "SE_BIKE_BELL"),
             (SE_NOT_EFFECTIVE, "SE_NOT_EFFECTIVE"),

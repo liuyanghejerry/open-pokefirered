@@ -3787,6 +3787,255 @@ impl PrizeMenu {
     }
 }
 
+/// The rooftop vending machines (`CeladonCity_DepartmentStore_Roof/
+/// scripts.inc:200-283`): the three cans and their prices
+/// (`sMultichoiceList_CeladonVendingMachine`, src/script_menu.c:162-167 —
+/// `gText_FreshWater_200` "FRESH WATER{CLEAR_TO 0x57}¥200" and friends,
+/// src/strings.c:422-424), `multichoice 12, 0`, a `showmoneybox 0, 0` that
+/// rides the whole visit, and the script's own `checkmoney` / `SE_VEND` /
+/// `hidemoneybox` steps. Each bought can returns to the menu
+/// (`…_ChooseNewDrink`), so only EXIT takes the money box away.
+pub(crate) struct VendingMachine {
+    stage: CounterStage,
+    menu: MultichoiceMenu,
+}
+
+impl VendingMachine {
+    /// label, item id, price — the order the multichoice lists them in.
+    const CANS: [(&'static str, &'static str, u32); 3] = [
+        ("FRESH WATER", "FRESH_WATER", 200),
+        ("SODA POP", "SODA_POP", 300),
+        ("LEMONADE", "LEMONADE", 350),
+    ];
+
+    /// The drink scripts a successful buy reaches (`…_BuyFreshWater` and
+    /// friends, each `setvar VAR_TEMP_0, ITEM_x` + `checkmoney` +
+    /// `goto …_TryBuyDrink`).
+    const BUY_SCRIPTS: [&'static str; 3] = [
+        "CeladonCity_DepartmentStore_Roof_EventScript_BuyFreshWater",
+        "CeladonCity_DepartmentStore_Roof_EventScript_BuySodaPop",
+        "CeladonCity_DepartmentStore_Roof_EventScript_BuyLemonade",
+    ];
+
+    fn new() -> Self {
+        let mut rows: Vec<MultichoiceRow> = Self::CANS
+            .iter()
+            .map(|(label, _, price)| MultichoiceRow::new(label, 0x57, &format!("¥{price}")))
+            .collect();
+        // `gOtherText_Exit` closes the list (`multichoice 12, 0`).
+        rows.push(MultichoiceRow::new("EXIT", 0, ""));
+        Self { stage: CounterStage::Greeting, menu: MultichoiceMenu::new(12, 0, rows) }
+    }
+
+    #[cfg(test)]
+    pub fn debug_stage(&self) -> &'static str {
+        counter_stage_name(self.stage)
+    }
+
+    #[cfg(test)]
+    pub fn debug_cursor(&self) -> usize {
+        self.menu.cursor
+    }
+
+    fn choose_input(&mut self, input: &InputState, game: &mut FireRedGame) {
+        if input.is_just_pressed(GbButton::Up) {
+            self.menu.up();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+        }
+        if input.is_just_pressed(GbButton::Down) {
+            self.menu.down();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+        }
+        let mut pick = None;
+        if input.is_just_pressed(GbButton::A) {
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+            pick = Some(self.menu.cursor);
+        }
+        // EXIT (or B, the list's own cancel) is `VAR_RESULT` 127: the script
+        // copies it into VAR_TEMP_1 and prints `…_Text_NotThirsty`.
+        if input.is_just_pressed(GbButton::B) || pick == Some(Self::CANS.len()) {
+            self.stage = CounterStage::Result;
+            game.vars.set("VAR_TEMP_1", 127);
+            game.say_branch_line(
+                "CeladonCity_DepartmentStore_Roof_EventScript_VendingMachine",
+            );
+            return;
+        }
+        let Some(row) = pick else {
+            return;
+        };
+        let (label, item, price) = Self::CANS[row];
+        // `checkmoney` -> VAR_RESULT FALSE -> `…_NotEnoughMoney`.
+        if game.money < price {
+            self.stage = CounterStage::Result;
+            game.vars.set("VAR_RESULT", 0);
+            game.say_branch_line("CeladonCity_DepartmentStore_Roof_EventScript_TryBuyDrink");
+            return;
+        }
+        // `removemoney` + `updatemoneybox` + `playse SE_VEND` + the can line,
+        // then `…_ChooseNewDrink` brings the list back for another round.
+        game.money -= price;
+        game.bag.add(item, 1);
+        game.sfx.play(firered_data::sfx::SE_VEND);
+        game.vars.set("VAR_TEMP_1", row as u16);
+        self.stage = CounterStage::Greeting;
+        game.say_branch_line_buffers(
+            Self::BUY_SCRIPTS[row],
+            &[("STR_VAR_1", label)],
+        );
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer, money: u32) {
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        // `showmoneybox 0, 0`.
+        crate::battle::draw_panel(fb, 8, 8, 64, 24, panel, border);
+        crate::battle::draw_text(fb, 13, 14, &format!("¥{}", money), ink);
+        if self.stage == CounterStage::Choose {
+            self.menu.draw(fb);
+        }
+    }
+}
+
+/// The rooftop's thirsty girl (`CeladonCity_DepartmentStore_Roof/scripts.inc:
+/// 3-190`): `CheckPlayerHasDrinks` packs what the player carries into
+/// VAR_TEMP_1 (FRESH WATER 1, SODA POP 2, LEMONADE 4), the ask is a
+/// `MSGBOX_YESNO`, and "Give her which drink?" is a `multichoice 0, 0` whose
+/// rows are only the drinks actually held (`MULTICHOICE_THIRSTY_GIRL_*`,
+/// src/script_menu.c:211-248) plus EXIT. Each drink is worth a TM
+/// (FRESH WATER → TM16, SODA POP → TM20, LEMONADE → TM33) and each TM is
+/// handed over once (`FLAG_GOT_TM*_FROM_THIRSTY_GIRL`).
+pub(crate) struct ThirstyGirl {
+    stage: CounterStage,
+    menu: MultichoiceMenu,
+    /// The cans the player is carrying, in the vending machine's own order —
+    /// the menu row `i` is drink `drinks[i]`.
+    drinks: Vec<usize>,
+}
+
+impl ThirstyGirl {
+    /// drink, the TM it is worth, the decomp's `FLAG_GOT_TM*_FROM_THIRSTY_GIRL`.
+    const REWARDS: [(&'static str, &'static str, &'static str); 3] = [
+        ("FRESH_WATER", "TM16", "got_tm16_from_thirsty_girl"),
+        ("SODA_POP", "TM20", "got_tm20_from_thirsty_girl"),
+        ("LEMONADE", "TM33", "got_tm33_from_thirsty_girl"),
+    ];
+
+    /// `…_EventScript_Give<Drink>` — the branch line each one reaches when its
+    /// TM has already been given (`goto_if_set FLAG_GOT_TM*, …_NotThirstyAfterAll`).
+    const GIVE_SCRIPTS: [&'static str; 3] = [
+        "CeladonCity_DepartmentStore_Roof_EventScript_GiveFreshWater",
+        "CeladonCity_DepartmentStore_Roof_EventScript_GiveSodaPop",
+        "CeladonCity_DepartmentStore_Roof_EventScript_GiveLemonade",
+    ];
+
+    /// `CheckPlayerHasDrinks`: bit 0 FRESH WATER, bit 1 SODA POP, bit 2 LEMONADE.
+    fn drinks_mask(bag: &firered_data::Bag) -> u16 {
+        let mut mask = 0u16;
+        for (i, (item, _, _)) in Self::REWARDS.iter().enumerate() {
+            if bag.count(item) > 0 {
+                mask |= 1 << i;
+            }
+        }
+        mask
+    }
+
+    fn new(bag: &firered_data::Bag) -> Self {
+        let drinks: Vec<usize> = (0..Self::REWARDS.len())
+            .filter(|i| bag.count(Self::REWARDS[*i].0) > 0)
+            .collect();
+        let mut rows: Vec<MultichoiceRow> = drinks
+            .iter()
+            .map(|i| MultichoiceRow::new(Self::REWARDS[*i].0.replace('_', " ").as_str(), 0, ""))
+            .collect();
+        // `gOtherText_Exit` closes the list.
+        rows.push(MultichoiceRow::new("EXIT", 0, ""));
+        Self { stage: CounterStage::Choose, menu: MultichoiceMenu::new(0, 0, rows), drinks }
+    }
+
+    #[cfg(test)]
+    pub fn debug_stage(&self) -> &'static str {
+        counter_stage_name(self.stage)
+    }
+
+    #[cfg(test)]
+    pub fn debug_cursor(&self) -> usize {
+        self.menu.cursor
+    }
+
+    #[cfg(test)]
+    pub fn debug_rows(&self) -> Vec<String> {
+        self.menu.rows.iter().map(|r| r.label.clone()).collect()
+    }
+
+    fn choose_input(&mut self, input: &InputState, game: &mut FireRedGame) {
+        if input.is_just_pressed(GbButton::Up) {
+            self.menu.up();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+        }
+        if input.is_just_pressed(GbButton::Down) {
+            self.menu.down();
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+        }
+        let mut pick = None;
+        if input.is_just_pressed(GbButton::A) {
+            game.sfx.play(firered_data::sfx::SE_SELECT);
+            pick = Some(self.menu.cursor);
+        }
+        // EXIT, or B, is `…_EventScript_DontGiveDrink`: `release` and nothing
+        // else — no message at all.
+        if input.is_just_pressed(GbButton::B) || pick == Some(self.drinks.len()) {
+            self.stage = CounterStage::Result;
+            game.dialogue = None;
+            return;
+        }
+        let Some(row) = pick else {
+            return;
+        };
+        let drink = self.drinks[row];
+        let (item, tm, flag) = Self::REWARDS[drink];
+        let script = Self::GIVE_SCRIPTS[drink];
+        self.stage = CounterStage::Result;
+        // Already given that drink's TM: the girl changes her mind
+        // (`goto_if_set FLAG_GOT_TM*, …_NotThirstyAfterAll`).
+        if game.story_flags.iter().any(|f| f == flag) {
+            game.say_branch_line(script);
+            return;
+        }
+        // Otherwise `removeitem` + `additem` + the fanfare, then the "received"
+        // and the TM's own explanation — one run of message boxes.
+        game.bag.take(item);
+        game.bag.add(tm, 1);
+        game.story_flags.push(flag.to_string());
+        game.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
+        let (yay, explain) = match drink {
+            0 => (
+                "Yay!\\pFRESH WATER!\\pThank you!\\nYou can have this from me!",
+                "TM16 contains LIGHT SCREEN.\\pIt's a move that weakens the power\\nof special attacks by your foe.",
+            ),
+            1 => (
+                "Yay!\\pSODA POP!\\pThank you!\\nYou can have this from me!",
+                "TM20 contains SAFEGUARD.\\pIt's a move that prevents status\\nproblems among your POKéMON.",
+            ),
+            _ => (
+                "Yay!\\pLEMONADE!\\pThank you!\\nYou can have this from me!",
+                "TM33 contains REFLECT.\\pIt's a move that weakens the power\\nof physical attacks by your foe.",
+            ),
+        };
+        game.dialogue = Some(Dialogue::new(&format!(
+            "{yay}\\p{player} received a {tm}\\nfrom the little girl.\\p{explain}",
+            player = game.player_name,
+        )));
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer) {
+        if self.stage == CounterStage::Choose {
+            self.menu.draw(fb);
+        }
+    }
+}
+
 /// MAX_COINS (include/constants/coins.h): the coin case tops out at 9,999.
 const MAX_COINS: u32 = 9999;
 
@@ -3983,6 +4232,11 @@ enum ChoiceAction {
     /// POKéMON?" — YES runs his story and the BIKE VOUCHER comes out of it
     /// (`VermilionCity_PokemonFanClub_EventScript_Chairman`).
     FanClubChairman,
+    /// The rooftop's thirsty girl asks for a drink
+    /// (`CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl`): YES opens
+    /// her "give her which drink?" list, NO is the script's silent
+    /// `…_DontGiveDrink`.
+    ThirstyGirlAsk,
     /// A plain `MSGBOX_YESNO` NPC whose two replies live in
     /// `firered_data::story_text` (`is_question` scripts): the answer lands in
     /// `VAR_RESULT`, which is what those rows are keyed on.
@@ -4365,6 +4619,10 @@ pub struct FireRedGame {
     pub prize_menu: Option<PrizeMenu>,
     /// Open Game Corner coin counter, if any (`…_EventScript_CoinsClerk`).
     pub coin_counter: Option<CoinCounter>,
+    /// The rooftop vending machines (`…_EventScript_VendingMachine`).
+    pub vending: Option<VendingMachine>,
+    /// The rooftop's thirsty girl and her "give her which drink?" list.
+    pub thirsty_girl: Option<ThirstyGirl>,
     /// The slot machine the player is sitting at, if any
     /// (`playslotmachine`, src/slot_machine.c; M525).
     pub slots: Option<crate::slot_machine::SlotMachine>,
@@ -4650,6 +4908,8 @@ impl FireRedGame {
             pc_menu: None,
             prize_menu: None,
             coin_counter: None,
+            vending: None,
+            thirsty_girl: None,
             slots: None,
             pouch: None,
             mail_view: None,
@@ -5071,6 +5331,33 @@ impl FireRedGame {
                 }),
             );
         }
+        if let Some(vm) = &self.vending {
+            obj.insert(
+                "vending".into(),
+                json!({
+                    "cursor": vm.menu.cursor,
+                    "stage": counter_stage_name(vm.stage),
+                    "rows": vm
+                        .menu
+                        .rows
+                        .iter()
+                        .map(|r| json!({ "label": r.label, "tail": r.tail }))
+                        .collect::<Vec<_>>(),
+                    "window": vm.menu.window(),
+                }),
+            );
+        }
+        if let Some(tg) = &self.thirsty_girl {
+            obj.insert(
+                "thirsty_girl".into(),
+                json!({
+                    "cursor": tg.menu.cursor,
+                    "stage": counter_stage_name(tg.stage),
+                    "rows": tg.menu.rows.iter().map(|r| json!({ "label": r.label })).collect::<Vec<_>>(),
+                    "window": tg.menu.window(),
+                }),
+            );
+        }
         if let Some(cc) = &self.coin_counter {
             obj.insert(
                 "coin_counter".into(),
@@ -5252,6 +5539,8 @@ impl FireRedGame {
         self.shop = None;
         self.prize_menu = None;
         self.coin_counter = None;
+        self.vending = None;
+        self.thirsty_girl = None;
         self.pouch = None;
         self.warp_anim = None;
         self.encounter_intro = None;
@@ -7007,8 +7296,11 @@ impl FireRedGame {
         enum Next {
             PrizeList,
             CoinList,
+            VendingList,
+            CloseThirstyGirl,
             ClosePrize,
             CloseCoin,
+            CloseVending,
         }
         let next = if let Some(pm) = self.prize_menu.as_mut() {
             match pm.stage {
@@ -7019,6 +7311,24 @@ impl FireRedGame {
                 CounterStage::Choose => None,
                 // The confirm row (or a pick's result) is dismissed: done.
                 CounterStage::Confirm | CounterStage::Result => Some(Next::ClosePrize),
+            }
+        } else if let Some(vm) = self.vending.as_mut() {
+            // The machine's own line (`message` + `waitmessage`) opens the
+            // list; after a can (or the exit line) the box closes.
+            match vm.stage {
+                CounterStage::Greeting => {
+                    vm.stage = CounterStage::Choose;
+                    Some(Next::VendingList)
+                }
+                CounterStage::Choose => None,
+                CounterStage::Confirm | CounterStage::Result => Some(Next::CloseVending),
+            }
+        } else if let Some(tg) = self.thirsty_girl.as_mut() {
+            // The girl's own list has no greeting of its own ("Give her which
+            // drink?" is on screen with the list); the reward line ends it.
+            match tg.stage {
+                CounterStage::Greeting | CounterStage::Choose => None,
+                CounterStage::Confirm | CounterStage::Result => Some(Next::CloseThirstyGirl),
             }
         } else if let Some(cc) = self.coin_counter.as_mut() {
             match cc.stage {
@@ -7041,8 +7351,14 @@ impl FireRedGame {
                     "Do you need some game COINS?\\nWould you like to buy some?",
                 ))
             }
+            Some(Next::VendingList) => {
+                self.dialogue = Some(Dialogue::new("A vending machine!\\nWhat does it have?"))
+            }
+            Some(Next::CloseThirstyGirl) => self.thirsty_girl = None,
             Some(Next::ClosePrize) => self.prize_menu = None,
             Some(Next::CloseCoin) => self.coin_counter = None,
+            // `hidemoneybox`: the message window stays up while the box goes.
+            Some(Next::CloseVending) => self.vending = None,
             None => {}
         }
     }
@@ -7073,6 +7389,14 @@ impl FireRedGame {
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
+            Some(ChoiceAction::ThirstyGirlAsk) => {
+                if yes {
+                    // `message …_Text_GiveWhichDrink` + `multichoice`, with
+                    // only the drinks actually held on the list.
+                    self.thirsty_girl = Some(ThirstyGirl::new(&self.bag));
+                    self.dialogue = Some(Dialogue::new("Give her which drink?"));
+                }
+            }
             Some(ChoiceAction::StoryQuestion(script)) => {
                 // `MSGBOX_YESNO` answers land in VAR_RESULT: 1 for YES, 2 for
                 // NO (this port keeps 0 = "not answered", see story_text.rs).
@@ -7938,6 +8262,29 @@ impl FireRedGame {
             Some(line) => {
                 self.dialogue = Some(Dialogue::with_names(
                     line,
+                    &self.player_name,
+                    &self.rival_name,
+                ));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// [`Self::say_branch_line`] with the script's `bufferitemname`/`bufferstring`
+    /// slots filled: a few rows carry the decomp's own `{STR_VAR_1}` /
+    /// `{STR_VAR_2}` placeholders (`…_Text_DrinkCanPoppedOut` "A can of
+    /// {STR_VAR_1} popped out!", `Text_ReceivedItemFromLittleGirl`), and the
+    /// caller knows what the script buffered.
+    fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {
+        match self.branch_line(script) {
+            Some(line) => {
+                let mut text = line.to_string();
+                for (name, value) in buffers {
+                    text = text.replace(&format!("{{{name}}}"), value);
+                }
+                self.dialogue = Some(Dialogue::with_names(
+                    &text,
                     &self.player_name,
                     &self.rival_name,
                 ));
@@ -15601,6 +15948,18 @@ mod tests {
             press(g, GbButton::A);
         }
         panic!("the box stayed on {was:?}");
+    }
+
+    /// Page the vending machine's own line through to its list (the message
+    /// window stays up while the multichoice is drawn).
+    fn page_vending(g: &mut FireRedGame) {
+        for _ in 0..8 {
+            if g.vending.as_ref().is_some_and(|v| v.debug_stage() == "choose") {
+                return;
+            }
+            press(g, GbButton::A);
+        }
+        panic!("the machine's line never handed over to the list");
     }
 
     /// Page a counter's greeting through to its list: the clerk's own line
@@ -24582,6 +24941,164 @@ mod tests {
         assert!(g.dialogue.as_ref().unwrap().text().contains("SEEL: Kyuoo!"));
     }
 
+    /// The rooftop vending machines (`CeladonCity_DepartmentStore_Roof/
+    /// scripts.inc:200-283`): three cans at ¥200/300/350, the money box and
+    /// its list, `SE_VEND` on a buy, the "not enough money" line, the EXIT
+    /// row's "Not thirsty!" — and each buy returns to the list.
+    #[test]
+    fn rooftop_vending_machine_sells_the_three_cans() {
+        // The machine at (10,3): stand below it and press A.
+        let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
+        let money0 = g.money;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "A vending machine! What does it have?"
+        );
+        assert!(
+            g.vending.as_ref().is_some_and(|v| v.debug_stage() == "greeting"),
+            "the machine opens on its own line"
+        );
+        // The line is dismissed: the list comes up with the money box.
+        page_vending(&mut g);
+        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 0, "FRESH WATER first");
+
+        // Row 0: FRESH WATER, ¥200, with SE_VEND and the can line.
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("FRESH_WATER"), 1);
+        assert_eq!(g.money, money0 - 200);
+        assert!(g.sfx.names_on(f).contains(&"SE_VEND"), "{:?}", g.sfx.names_on(f));
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "A can of FRESH WATER popped out!"
+        );
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "the pick lands in VAR_TEMP_1");
+        // The can line closes back onto the list (`…_ChooseNewDrink`).
+        page_vending(&mut g);
+
+        // Row 2: LEMONADE, ¥350.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 2);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("LEMONADE"), 1);
+        assert_eq!(g.money, money0 - 550);
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "A can of LEMONADE popped out!"
+        );
+        page_vending(&mut g);
+
+        // EXIT (the built-in cancel too) prints `…_Text_NotThirsty`.
+        press(&mut g, GbButton::Down);
+        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 3, "the EXIT row");
+        press(&mut g, GbButton::A);
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "Not thirsty!");
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 127, "VAR_RESULT 127 reaches the row");
+        close_box(&mut g);
+        press(&mut g, GbButton::Up);
+        assert!(g.vending.is_none(), "hidemoneybox: the machine is done");
+        assert_eq!(g.money, money0 - 550, "nothing came out of EXIT");
+    }
+
+    /// The rooftop's thirsty girl (`CeladonCity_DepartmentStore_Roof/
+    /// scripts.inc:3-190`): with no drink she only complains; with one she
+    /// takes it and hands over that drink's TM — once per drink.
+    #[test]
+    fn thirsty_girl_trades_drinks_for_tms() {
+        let mut g = game_on("CeladonCity_DepartmentStore_Roof", 5, 5);
+        press(&mut g, GbButton::Up); // the girl at (5,4)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "CheckPlayerHasDrinks: nothing held");
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "I'm thirsty! I want something to drink!"
+        );
+        close_dialogue(&mut g);
+
+        // One FRESH WATER on hand: she asks, and the list carries just it.
+        g.bag.add("FRESH_WATER", 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .text()
+            .contains("Give her a drink?"));
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "bit 0 is FRESH WATER");
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "Give her which drink?");
+        assert_eq!(
+            g.thirsty_girl.as_ref().unwrap().debug_rows(),
+            vec!["FRESH WATER".to_string(), "EXIT".to_string()]
+        );
+        press(&mut g, GbButton::A); // give her the FRESH WATER
+        assert_eq!(g.bag.count("FRESH_WATER"), 0, "the can is gone");
+        assert_eq!(g.bag.count("TM16"), 1, "TM16 comes back");
+        assert!(g.story_flags.iter().any(|f| f == "got_tm16_from_thirsty_girl"));
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("You can have this from me!"), "{line}");
+        assert!(line.contains("RED received a TM16"), "{line}");
+        assert!(line.contains("LIGHT SCREEN"), "{line}");
+        close_dialogue(&mut g);
+
+        // A second FRESH WATER: she changes her mind (`…_NotThirstyAfterAll`).
+        g.bag.add("FRESH_WATER", 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        press(&mut g, GbButton::A); // FRESH WATER again
+        assert_eq!(g.bag.count("FRESH_WATER"), 1, "no second trade");
+        assert_eq!(g.bag.count("TM16"), 1);
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("I'm not thirsty after all!"), "{again}");
+        close_dialogue(&mut g);
+
+        // SODA POP and LEMONADE are their own rows (TM20 / TM33).
+        g.bag.add("SODA_POP", 1);
+        g.bag.add("LEMONADE", 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(
+            g.thirsty_girl.as_ref().unwrap().debug_rows(),
+            vec![
+                "FRESH WATER".to_string(),
+                "SODA POP".to_string(),
+                "LEMONADE".to_string(),
+                "EXIT".to_string()
+            ],
+            "only the drinks held are listed (the refused FRESH WATER stayed)"
+        );
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A); // LEMONADE
+        assert_eq!(g.bag.count("TM33"), 1);
+        assert_eq!(g.bag.count("LEMONADE"), 0);
+        let lemonade = g.dialogue.as_ref().unwrap().text();
+        assert!(lemonade.contains("REFLECT"), "{lemonade}");
+    }
+
+    /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
+    /// stays in the machine.
+    #[test]
+    fn rooftop_vending_machine_refuses_a_short_wallet() {
+        let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
+        g.money = 150;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A); // the machine's line
+        page_vending(&mut g);
+        press(&mut g, GbButton::A); // FRESH WATER, ¥200
+        assert_eq!(g.bag.count("FRESH_WATER"), 0, "no can without the money");
+        assert_eq!(g.money, 150);
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "Oops, not enough money!"
+        );
+    }
+
     /// The Game Corner's gamblers (`CeladonCity_GameCorner/scripts.inc`: the
     /// FISHER pays 10 coins, the SCIENTIST and GENTLEMAN 20 each): the coins
     /// need the COIN CASE, come once per gambler, and leave him with his
@@ -24630,6 +25147,39 @@ mod tests {
         let reels = g.dialogue.as_ref().unwrap().text();
         assert!(reels.contains("watch the reels"), "{reels}");
         assert_eq!(g.coins, paid_from + 50, "no second payment");
+    }
+
+    /// A coin case already near MAX_COINS turns the gamblers away
+    /// (`checkcoins VAR_TEMP_1` + `goto_if_ge …, …_*NoRoomForCoins`).
+    #[test]
+    fn game_corner_gamblers_refuse_a_full_coin_case() {
+        let mut g = game_on("CeladonCity_GameCorner", 4, 8);
+        g.bag.add("COIN_CASE", 1);
+        g.coins = 9_995;
+        press(&mut g, GbButton::Up); // the FISHER at (4,7)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, 9_995, "nothing handed over");
+        assert!(!g.story_flags.iter().any(|f| f == "got_10_coins_from_gambler"));
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 9_995, "checkcoins VAR_TEMP_1");
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "You don't need my COINS!");
+        close_dialogue(&mut g);
+
+        // The SCIENTIST's own line, one tile further along (13,7).
+        g.teleport(13, 8);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, 9_995);
+        assert_eq!(g.dialogue.as_ref().unwrap().text(), "You have lots of COINS!");
+        close_dialogue(&mut g);
+
+        // …and the GENTLEMAN's (16,10).
+        g.teleport(16, 9);
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().text(),
+            "You've got plenty of your own COINS!"
+        );
     }
 
     /// Mr. Psychic (`SaffronCity_MrPsychicsHouse/scripts.inc:4-19`): the first
@@ -28025,6 +28575,34 @@ impl GameLoop for FireRedGame {
             self.coin_counter = Some(cc);
             return;
         }
+        // The thirsty girl's "give her which drink?" list owns input while it
+        // is up (its pick prints the reward, and EXIT is the script's silent
+        // `…_DontGiveDrink`).
+        if self
+            .thirsty_girl
+            .as_ref()
+            .is_some_and(|t| t.stage == CounterStage::Choose)
+        {
+            let mut tg = self.thirsty_girl.take().unwrap();
+            tg.choose_input(input, self);
+            if tg.stage != CounterStage::Result || self.dialogue.is_some() {
+                self.thirsty_girl = Some(tg);
+            }
+            return;
+        }
+        // The vending machine's list owns input while it is up; its message
+        // windows (the machine's own line, the can line) ride the field
+        // dialogue below.
+        if self
+            .vending
+            .as_ref()
+            .is_some_and(|v| v.stage == CounterStage::Choose)
+        {
+            let mut vm = self.vending.take().unwrap();
+            vm.choose_input(input, self);
+            self.vending = Some(vm);
+            return;
+        }
 
         // Elevator floor-select takes input while open.
         if self.elevator_menu.is_some() {
@@ -30222,8 +30800,17 @@ impl GameLoop for FireRedGame {
                     .iter()
                     .find(|(s, ..)| *s == self.npcs[i].script)
                 {
+                    // `checkcoins VAR_TEMP_1`: a coin case with no room for
+                    // the hand-out turns the gambler away
+                    // (`goto_if_ge VAR_TEMP_1, (MAX_COINS + 1) - <amount>,
+                    // …_*NoRoomForCoins`).
+                    self.vars.set("VAR_TEMP_1", self.coins.min(MAX_COINS) as u16);
                     if self.story_flags.iter().any(|f| f == flag) {
                         self.say_branch_line(&self.npcs[i].script.clone());
+                        return;
+                    }
+                    if self.coins >= MAX_COINS + 1 - amount {
+                        self.say_branch_line(&format!("{}NoRoomForCoins", self.npcs[i].script));
                         return;
                     }
                     if self.bag.count("COIN_CASE") == 0 {
@@ -30262,6 +30849,28 @@ impl GameLoop for FireRedGame {
                         &self.player_name,
                         &self.rival_name,
                     ));
+                    return;
+                }
+                // The rooftop's thirsty girl (`CeladonCity_DepartmentStore_
+                // Roof/scripts.inc:3-19`): without a drink on hand she just
+                // complains (`goto_if_eq VAR_TEMP_1, 0, …_IWantDrink`), with
+                // one she asks for it.
+                if self.npcs[i].script
+                    == "CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl"
+                {
+                    let mask = ThirstyGirl::drinks_mask(&self.bag);
+                    self.vars.set("VAR_TEMP_1", mask);
+                    if mask == 0 {
+                        self.say_branch_line(
+                            "CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl",
+                        );
+                    } else {
+                        self.pending_choice = Some(ChoiceAction::ThirstyGirlAsk);
+                        self.dialogue = Some(Dialogue::with_choice(
+                            "I'm thirsty!\\nI want something to drink!\\pGive her a drink?",
+                            &["YES", "NO"],
+                        ));
+                    }
                     return;
                 }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
@@ -30563,6 +31172,16 @@ impl GameLoop for FireRedGame {
                             return;
                         }
                     }
+                }
+                // The rooftop vending machines (`CeladonCity_DepartmentStore_
+                // Roof/scripts.inc:200-283`): the machine's own line opens the
+                // list, `showmoneybox 0, 0` rides the visit and EXIT puts the
+                // box away.
+                if script.ends_with("_EventScript_VendingMachine") {
+                    self.vending = Some(VendingMachine::new());
+                    self.dialogue =
+                        Some(Dialogue::new("A vending machine!\\nWhat does it have?"));
+                    return;
                 }
                 // Sign scripts branch the same way (Route 12's Magikarp
                 // record chart, the lab's sign…): the second line wins when
@@ -31001,6 +31620,15 @@ impl GameLoop for FireRedGame {
         }
         if let Some(cc) = &self.coin_counter {
             cc.draw(fb, self.money, self.coins);
+        }
+        // The vending machine: the money box rides the whole visit and the
+        // can list paints over it (`showmoneybox 0, 0`).
+        if let Some(vm) = &self.vending {
+            vm.draw(fb, self.money);
+        }
+        // The thirsty girl's drink list (`multichoice 0, 0`).
+        if let Some(tg) = &self.thirsty_girl {
+            tg.draw(fb);
         }
 
         // The slot machine screen (M525): the ROM's CB2 owns the whole screen,
