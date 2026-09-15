@@ -158,3 +158,12 @@ no-op 的写清依据（`DisableMsgBoxWalkaway`）。
   pick-state 副作用照旧不画。
 - `ChooseMonForMoveTutor` 的"学不会"提示用端口的文案常量，不是原作的
   `gText_PkmnCantLearnMove` 逐字串（原作那句在 `src/strings.c`，未进语料）。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `5090096`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1011 通过 /
+0 失败**、`-p firered-data` **270 通过**、`verify_script_coverage.py`
+**1150 runnable / 86 命令 / 24 个 special 名 / 0 problems + 注错 3/3**、
+`verify_story_text.py` **192 行两相位 0 diff**。
