@@ -227,6 +227,80 @@ mod tests {
         assert_eq!(LatinFont::code(b'0'), Some(0xA1));
     }
 
+    /// M549: the charmap's own ASCII punctuation — the apostrophe and the
+    /// equals sign. `charmap.txt` spells the first one escaped (`'\'' = B4`)
+    /// and the second one *as* the separator (`'=' = 35`), and the converter's
+    /// reader used to lose both: `'` had no glyph at all, so the 645
+    /// apostrophes in the map text drew as blank cells, and `=` fell back to
+    /// the unmapped-char advance.
+    #[test]
+    fn apostrophe_and_equals_map_to_the_charmap_codes() {
+        assert_eq!(LatinFont::code(b'\''), Some(0xB4));
+        assert_eq!(LatinFont::code_char('\''), Some(0xB4));
+        assert_eq!(SmallFont::code(b'\''), Some(0xB4));
+        assert_eq!(SmallFont::code_char('\''), Some(0xB4));
+        // 0xB4 is the charmap's right single quote: `’` and `'` are one glyph.
+        assert_eq!(LatinFont::code_char('\u{2019}'), Some(0xB4));
+        assert_eq!(LatinFont::code(b'='), Some(0x35));
+        assert_eq!(SmallFont::code(b'='), Some(0x35));
+    }
+
+    /// The apostrophe's glyph is real art in both fonts, and its advance is
+    /// the game's own (`sFontNormalLatinGlyphWidths[0xB4]` = 3,
+    /// `sFontSmallLatinGlyphWidths[0xB4]` = 5 — the small font's is the wider
+    /// of the two because battle text is set tighter but the mark is not).
+    #[test]
+    fn apostrophe_has_ink_and_the_games_widths() {
+        assert_eq!(LatinFont::width(0xB4), 3);
+        assert_eq!(SmallFont::width(0xB4), 5);
+        assert_eq!(LatinFont::width(0x35), 8);
+        assert_eq!(SmallFont::width(0x35), 8);
+
+        // A glyph's ink is shade 1 (body) and 2 (drop shadow); shade 3 is the
+        // white cell fill the renderer treats as background (see INK_SHADES).
+        fn painted(shade: u8) -> bool {
+            shade == 1 || shade == 2
+        }
+        let ink = |code: u16, w: usize, h: usize, f: fn(u16, usize, usize) -> u8| {
+            (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
+                .filter(|(x, y)| painted(f(code, *x, *y)))
+                .count()
+        };
+        assert!(ink(0xB4, GLYPH_W, GLYPH_H, LatinFont::shade) > 5, "normal `'` carries ink");
+        assert!(ink(0xB4, SMALL_GLYPH_W, SMALL_GLYPH_H, SmallFont::shade) > 5, "small `'` carries ink");
+
+        // The mark hangs at the top of the cell and leaves the rows below bare
+        // — which is what tells it apart from the comma (its own code, 0xB8),
+        // whose ink sits at the baseline.
+        let bare = |code: u16, y: usize| (0..GLYPH_W).all(|x| !painted(LatinFont::shade(code, x, y)));
+        assert!((0..5).any(|y| !bare(0xB4, y)), "`'` carries the mark at the top");
+        for y in 5..GLYPH_H {
+            assert!(bare(0xB4, y), "`'` row {y} should be outside the mark");
+        }
+        assert!((9..GLYPH_H).any(|y| !bare(0xB8, y)), "`,` keeps its ink at the baseline");
+    }
+
+    /// Every ASCII byte that stays unmapped is one the original charmap really
+    /// has no glyph for (`charmap.txt` carries no line for `"`, `#`, `*`, `@`,
+    /// the brackets, `_`, the braces, `|`, `~` or the grave accent) — the game
+    /// spells quotes with the curly `“`/`”` and never prints the rest. Pinned
+    /// as a set so a future reader that drops an entry is caught here.
+    #[test]
+    fn unmapped_ascii_is_exactly_the_charmaps_own_gap() {
+        let unmapped: String = (0x20u8..0x7F)
+            .filter(|b| LatinFont::code(*b).is_none())
+            .map(|b| b as char)
+            .collect();
+        assert_eq!(unmapped, "\"#*@[\\]^_`{|}~");
+        // and the ones the charmap does carry are all mapped
+        for ch in "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".chars() {
+            if !unmapped.contains(ch) {
+                assert!(LatinFont::code(ch as u8).is_some(), "{ch:?} lost its glyph");
+            }
+        }
+    }
+
     #[test]
     fn widths_match_ink() {
         // For a sample of ASCII, the glyph's ink extent must fit the declared
