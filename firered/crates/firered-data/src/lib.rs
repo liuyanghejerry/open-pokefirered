@@ -12,6 +12,7 @@ pub mod battle_bg;
 pub mod berry_pouch;
 pub mod battle_balls;
 pub mod battle_gen;
+pub mod cries;
 pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
@@ -85,6 +86,7 @@ pub use maps::{
     PLAYER_FRAME_W, PLAYER_FRAMES, TILE,
 };
 
+mod cries_gen;
 mod maps_gen;
 mod font_gen;
 mod sprites_gen;
