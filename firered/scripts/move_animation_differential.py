@@ -142,6 +142,12 @@ def pic_offset_y(env, side, is_player):
     return min(a["y"] + (8 if is_player else 0), 104)
 
 
+def cdiv(a, b):
+    """C's integer division — it truncates toward zero, Python's // floors."""
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
+
+
 def wavy_note_velocity(dx, dy, speed_factor):
     """AnimWavyMusicNotes_CalcVelocity: sixteenths of a pixel a frame."""
     factor = -speed_factor if dx < 0 else speed_factor
@@ -149,13 +155,99 @@ def wavy_note_velocity(dx, dy, speed_factor):
     time = x2 // factor if factor else 0
     if time == 0:
         time = 1
-    return (x2 // time if time else 0, (dy * 256) // time if time else 0)
+    return (x2 // time if time else 0, cdiv(dy * 256, time))
+
+
+# ── M572 squash framework (mirror of move_anim.rs Squash / EruptionRock) ──
+ERUPTION_ROCK_SPEEDS = [(-2, -5), (-1, -1), (3, -6), (4, -2), (2, -8), (-5, -5), (4, -7)]
+
+
+def squash_set(s, x, y, x_end, y_end, duration):
+    s["left"] = duration
+    s["x"], s["y"] = x, y
+    s["xe"], s["ye"] = x_end, y_end
+    s["dx"] = cdiv(x_end - x, duration)
+    s["dy"] = cdiv(y_end - y, duration)
+
+
+def squash_run(s):
+    """BattleAnimHelper_RunSpriteSquash; True while the leg runs."""
+    if s["left"] == 0:
+        return False
+    s["left"] -= 1
+    if s["left"] != 0:
+        s["x"] += s["dx"]
+        s["y"] += s["dy"]
+    else:
+        s["x"], s["y"] = s["xe"], s["ye"]
+    return s["left"] != 0
+
+
+def new_rock(x, y, vx, vy):
+    return {"x": x, "y": y, "sx": x * 8, "sy": y * 8,
+            "vx": vx * 8, "vy": vy * 8, "delay": 0, "stage": 0}
+
+
+def rock_step(r):
+    """UpdateEruptionLaunchRockPos; False once the rock left the screen."""
+    r["delay"] += 1
+    if r["delay"] > 2:
+        r["delay"] = 0
+        r["stage"] += 1
+        r["sy"] += r["stage"] * r["stage"]
+    r["sx"] += r["vx"]
+    r["x"] = r["sx"] >> 3
+    r["sy"] += r["vy"]
+    r["y"] = r["sy"] >> 3
+    return not (r["x"] < -8 or r["x"] > DISPLAY_WIDTH + 8 or r["y"] < -8 or r["y"] > 120)
+
+
+def create_volt_bolt(env, sign, x3, x4, y, phase):
+    """CreateVoltTackleBolt: one bolt at the head's x; True once the head
+    crossed the target.  Returns (crossed, new x3, new phase)."""
+    env["rocks_alive"][0] += 1
+    env.setdefault("spawned", []).append(
+        [["voltbolt", 13], "particle", 0, "gVoltTackleBoltSpriteTemplate"])
+    phase += sign
+    if phase < 0:
+        phase = 3
+    elif phase > 3:
+        phase = 0
+    x3 += sign * 16
+    return ((sign == 1 and x3 >= x4) or (sign == -1 and x3 <= x4), x3, phase)
+
+
+def spawn_eruption_rocks(env):
+    """CreateEruptionLaunchRocks: seven rocks off the attacker's picture top."""
+    a = anchor(env, 0)
+    y = a["y"] + a["y2"] - 32 + (74 if env["attacker_is_player"] else 44)
+    if env["attacker_is_player"]:
+        x, sign = a["x"] - 12, 1
+    else:
+        x, sign = a["x"] + 16, -1
+    for vx, vy in ERUPTION_ROCK_SPEEDS:
+        rock = new_rock(x, y, vx * sign, vy)
+        env["rocks_alive"][0] += 1
+        env.setdefault("spawned", []).append(
+            [["erock", rock], "particle", 0, "gEruptionLaunchRockSpriteTemplate"])
 
 
 def sprite_step(m, env):
     """One sprite-callback step; returns False when DestroyAnimSprite fired.
     Machine forms mirror move_anim.rs SpriteMachine."""
     k = m[0]
+    if k == "erock":
+        alive = rock_step(m[1])
+        if not alive:
+            env["rocks_alive"][0] -= 1
+        return alive
+    if k == "voltbolt":
+        if m[1] > 0:
+            m[1] -= 1
+        if m[1] == 0:
+            env["rocks_alive"][0] -= 1
+            return False
+        return True
     fade_active = env["fade"][0] is not None and env["fade"][0].active
     if k == "count":
         if m[1] > 0:
@@ -210,6 +302,69 @@ def task_step(m, env):
         a["x2"] += m[2]
         x = a["x"] + a["x2"]
         return -32 <= x <= DISPLAY_WIDTH + 32
+    if k == "volt":
+        # [kind, state, sign, gate, x3, x4, x5, x6]
+        state, sign, gate, x3, x4, x5, x6 = m[1], m[2], m[3], m[4], m[5], m[6], m[7]
+        if state == 1:
+            gate += 1
+            if gate > 0:
+                gate = 0
+                crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+                if crossed:
+                    state = 2
+                else:
+                    _crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+        elif env["rocks_alive"][0] == 0:
+            return False
+        m[1], m[2], m[3], m[4], m[7] = state, sign, gate, x3, x6
+        return True
+    if k == "eruption":
+        # [kind, state, t1, t2, t3, squash]
+        state, t1, t2, t3, squash = m[1], m[2], m[3], m[4], m[5]
+        player = env["attacker_is_player"]
+        if state == 0:
+            squash_set(squash, 0x100, 0x100, 0xE0, 0x200, 32)
+            state = 1
+        if state == 1:
+            t1 += 1
+            if t1 > 1:
+                t1 = 0
+                t2 += 1
+            if not player:
+                t3 += 1
+                if t3 > 4:
+                    t3 = 0
+                    anchor(env, 0)["y"] += 1
+            if not squash_run(squash):
+                t1 = t2 = t3 = 0
+                state = 2
+        elif state == 2:
+            t1 += 1
+            if t1 > 4:
+                squash_set(squash, 0xE0, 0x200, 0x180, 0xF0 if player else 0xC0, 6)
+                t1 = 0
+                state = 3
+        elif state == 3:
+            if not squash_run(squash):
+                state = 4
+                spawn_eruption_rocks(env)
+        elif state == 4:
+            t1 += 1
+            if t1 > 1:
+                t1 = 0
+                t2 += 1
+            t3 += 1
+            if t3 > 24:
+                squash_set(squash, 0x180, 0xF0 if player else 0xC0, 0x100, 0x100, 8)
+                t1 = t2 = t3 = 0
+                state = 5
+        elif state == 5:
+            if not squash_run(squash):
+                state = 6
+        elif env["rocks_alive"][0] == 0:
+            return False
+        m[1], m[2], m[3], m[4] = state, t1, t2, t3
+        return True
     if k == "shake":
         sh = m[1]
         if sh["phase"] == 0:
@@ -290,6 +445,12 @@ def sprite_machine(env, template, argv):
              pic_offset_y(env, 1, env["target_is_player"]))
         vx, vy = wavy_note_velocity(t[0] - f[0], t[1] - f[1], 40)
         return ["note", f[0] << 4, f[1] << 4, vx, vy]
+    if template == "gVoltTackleBoltSpriteTemplate":
+        # spawned by AnimTask_VoltTackleBolt, not by a script
+        return ["fixed", 13, 0]
+    if template == "gEruptionLaunchRockSpriteTemplate":
+        # spawned by AnimTask_EruptionLaunchRocks, not by a script
+        return ["fixed", DEFAULT_SPRITE_LIFETIME, 0]
     if template == "gRedHeartBurstSpriteTemplate":
         return ["fixed", 41, 0]
     if template == "gHealingBlueStarSpriteTemplate":
@@ -339,6 +500,33 @@ def task_machine(env, name, argv):
             return (None, 0)
         speed = -arg(1) if env["target_is_player"] else arg(1)
         return (["slide", arg(0), speed], 0)
+    if name == "AnimTask_VoltTackleBolt":
+        # battle_anim_electric.c:985-1010 (case 0) then the pair-a-frame loop.
+        sign0 = 1 if env["attacker_is_player"] else -1
+        a, t = anchor(env, 0), anchor(env, 1)
+        n = arg(0)
+        if n == 0:
+            x3, x4 = a["x"], sign0 * 128 + 120
+            x5 = pic_offset_y(env, 0, env["attacker_is_player"])
+        elif n == 4:
+            x3, x4 = 120 - sign0 * 128, t["x"] - sign0 * 32
+            x5 = pic_offset_y(env, 1, env["target_is_player"])
+        else:
+            if n & 1:
+                x3, x4 = 256, -16
+            else:
+                x3, x4 = -16, 256
+            if sign0 == 1:
+                x5 = 80 - n * 10
+            else:
+                x5 = n * 10 + 40
+                x3, x4 = x4, x3
+        sign = 1 if x3 < x4 else -1
+        return (["volt", 1, sign, 0, x3, x4, x5, 0 if sign == 1 else 3], 0)
+    if name == "AnimTask_EruptionLaunchRocks":
+        # battle_anim_fire.c:754-875: squash chain, then wait the rocks out.
+        squash = {"left": 0, "x": 0, "y": 0, "dx": 0, "dy": 0, "xe": 0, "ye": 0}
+        return (["eruption", 0, 0, 0, 0, squash], 0)
 
     # the animations' own cries (src/battle_anim_sound_tasks.c): the task
     # stands in for the cry player, so it holds the anim for its duration.
@@ -479,6 +667,7 @@ class PyInterpreter:
             "target_is_player": not attacker_is_player,
             "atk": 0 if attacker_is_player else 1,
             "tgt": 1 if attacker_is_player else 0,
+            "rocks_alive": [0],
         }
 
         def jump(name):
