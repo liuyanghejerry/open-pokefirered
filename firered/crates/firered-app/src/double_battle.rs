@@ -409,6 +409,10 @@ pub struct DoubleBattle {
     /// send-out cries, which the game feeds to its `SfxBus` the same way it
     /// drains `Battle::pending_sfx`.
     pending_sfx: Vec<crate::sfx::SfxRequest>,
+    /// Each player battler is beeping its low-HP cue
+    /// (`gBattleSpritesDataPtr->battlerData[b].lowHpSong`) — the doubles half
+    /// of `HandleLowHpMusicChange`.
+    low_hp_song: [bool; 2],
     /// The released pair's *second* cry per side: `Task_PlayCryWhenReleasedFromBall`
     /// plays the doubles cry, waits for it, then plays the mon's own cry
     /// (`CRY_MODE_NORMAL` / `CRY_MODE_WEAK`, src/pokeball.c:733-770). Holds
@@ -587,6 +591,7 @@ impl DoubleBattle {
             sendout: [None, None],
             pending_sfx: Vec::new(),
             pending_second_cry: [None, None],
+            low_hp_song: [false, false],
             party_tray: Some(party_tray),
             phase: DPhase::Intro,
             messages,
@@ -954,6 +959,41 @@ impl DoubleBattle {
                 DPhase::Choose { .. } => "choose1",
                 DPhase::Resolve => "resolve",
                 DPhase::Done => "done",
+            }
+        }
+    }
+
+    /// `HandleLowHpMusicChange` for a double battle's two player battlers
+    /// (src/battle_gfx_sfx_util.c:811-832): the beep starts when a bar reaches
+    /// the red band and *neither* partner is already beeping, and the doubles
+    /// branch only stops it once neither partner is red — "`else if
+    /// (IsDoubleBattle() && !gBattleSpritesDataPtr->battlerData[battlerId ^
+    /// BIT_FLANK].lowHpSong) m4aSongNumStop(SE_LOW_HEALTH)`". The battle's end
+    /// silences it either way (`BattleStopLowHpSound`, battle_main.c:1470).
+    fn sync_low_hp_sound(&mut self) {
+        use firered_data::battle::HpBarLevel;
+        let over = matches!(self.phase, DPhase::Done);
+        for slot in 0..2 {
+            let mon = &self.player[slot].mon;
+            let red = !over
+                && firered_data::battle::hp_bar_level(mon.hp, mon.max_hp) == HpBarLevel::Red;
+            let partner = self.low_hp_song[1 - slot];
+            if red {
+                if !self.low_hp_song[slot] {
+                    if !partner {
+                        self.pending_sfx.push(crate::sfx::SfxRequest::loop_se(
+                            firered_data::sfx::SE_LOW_HEALTH,
+                        ));
+                    }
+                    self.low_hp_song[slot] = true;
+                }
+            } else if self.low_hp_song[slot] {
+                self.low_hp_song[slot] = false;
+                if !partner {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::stop_loop_se(
+                        firered_data::sfx::SE_LOW_HEALTH,
+                    ));
+                }
             }
         }
     }
@@ -6660,6 +6700,93 @@ mod tests {
     }
 
     /// Paralysis quarters speed in the turn order.
+    /// M573: the doubles half of the low-HP beep — `HandleLowHpMusicChange`
+    /// starts it when a player bar reaches the red band and neither partner is
+    /// beeping, and only stops it once neither is red
+    /// (src/battle_gfx_sfx_util.c:811-832).
+    #[test]
+    fn the_low_hp_beep_covers_both_player_battlers() {
+        use crate::sfx::SfxSource;
+        let mut b = setup();
+        let input = InputState::new();
+        let (d, c) = (dex(), chart());
+        b.take_sfx_requests();
+        // Both healthy: silence.
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        assert!(b.take_sfx_requests().is_empty(), "no beep at full HP");
+
+        // Slot 0 into the red band: one start.
+        b.player[0].mon.hp = b.player[0].mon.max_hp / 10;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        let reqs = b.take_sfx_requests();
+        let starts: Vec<_> =
+            reqs.iter().filter(|r| r.source == SfxSource::LoopSe).collect();
+        assert_eq!(starts.len(), 1, "the first red bar starts the beep: {reqs:?}");
+        assert_eq!(starts[0].id, firered_data::sfx::SE_LOW_HEALTH);
+
+        // Slot 1 joins it in the red: the partner is already beeping, so no
+        // second start (the ROM's `battlerId ^ BIT_FLANK` guard).
+        b.player[1].mon.hp = b.player[1].mon.max_hp / 10;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        assert!(
+            b.take_sfx_requests().is_empty(),
+            "the second red bar does not restart it"
+        );
+
+        // Slot 0 heals, slot 1 is still red: no stop yet.
+        b.player[0].mon.hp = b.player[0].mon.max_hp;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        assert!(
+            b.take_sfx_requests().is_empty(),
+            "the beep holds while the partner is still red"
+        );
+
+        // Slot 1 heals too: now it stops.
+        b.player[1].mon.hp = b.player[1].mon.max_hp;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        let reqs = b.take_sfx_requests();
+        assert_eq!(
+            reqs.iter().filter(|r| r.source == SfxSource::LoopSeStop).count(),
+            1,
+            "the beep stops once neither is red: {reqs:?}"
+        );
+
+        // …and the battle's own end silences it from the red band.
+        b.player[0].mon.hp = b.player[0].mon.max_hp / 10;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        assert_eq!(
+            b.take_sfx_requests()
+                .iter()
+                .filter(|r| r.source == SfxSource::LoopSe)
+                .count(),
+            1
+        );
+        b.phase = DPhase::Done;
+        for _ in 0..3 {
+            b.update_ui(&d, &c, &input);
+        }
+        assert_eq!(
+            b.take_sfx_requests()
+                .iter()
+                .filter(|r| r.source == SfxSource::LoopSeStop)
+                .count(),
+            1,
+            "the session's end silences it"
+        );
+    }
+
     #[test]
     fn paralysis_quarters_speed() {
         let mut b = setup();
@@ -6912,6 +7039,8 @@ impl DoubleBattle {
                 *t = Some(v.saturating_add(1));
             }
         }
+        // The low-HP beep follows both player bars every frame.
+        self.sync_low_hp_sound();
         // The released pair's second cry, once its throw is that old
         // (`Task_PlayCryWhenReleasedFromBall`'s wait-then-cry state).
         for side in 0..2 {
