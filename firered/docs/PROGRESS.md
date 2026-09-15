@@ -4,7 +4,7 @@
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
 **当前状态（M576：`special` 白名单第一批——队伍选择 / 战斗结果 / 交换 / 渡船 / Fame Checker）**：
-512 个里程碑小节、576 轮迭代；本机测试 **1280** 全绿（app 1010 + data 270；开
+512 个里程碑小节、576 轮迭代；本机测试 **1281** 全绿（app 1011 + data 270；开
 `--features audio` 时 app **1021**），另有
 三个电池：内容回归 **21/21**、playthrough m01–m05、visual oracle **十九**场景全部
 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差 26px = 0.07%），校准 3/3，外加
@@ -14455,7 +14455,7 @@ M575 之后非 runnable 的对象脚本剩 **146** 条，其中 **76 条只差 `
   `TEMP_VARS_START` 段）。
 - **数字**：runnable 1104 → **1150**、认的 special 名字 9 → **24**、可引台词
   1056 → **1190**、非 runnable 146 → **100**（只差 special 的 76 → **30**）。
-- **测试**：app 1004 → **1010**、data 265 → **270**（+6：队伍选择、教招端到端、
+- **测试**：app 1004 → **1011**、data 265 → **270**（+7：队伍选择、教招端到端、
   交换端到端、渡船端到端、`GetBattleOutcome` 三档、no-op 依据 + 白名单漂移防线）。
   改写既有断言 1 条：`gym_leaders_explain_the_badge_after_the_tm`——馆主脚本现在
   runnable，战后首次对话照原作**给 TM**。
@@ -14463,7 +14463,7 @@ M575 之后非 runnable 的对象脚本剩 **146** 条，其中 **76 条只差 `
   `battery.log`）：content **21/21**、playthrough m01–m05、visual oracle 十九场景
   （18×0px + `summary_flip` 26px）、校准 3/3。
 
-- [x] **1280 测试全绿**（app 1010 + data 270），三电池：内容回归 21/21、
+- [x] **1281 测试全绿**（app 1011 + data 270），三电池：内容回归 21/21、
       playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px 带排除）、
       校准 3/3。证据 `docs/regression-m576/`。
 - [ ] 未做：**粉丝俱乐部三连**（`Script_GetNumFansOfPlayerInTrainerFanClub`(已有) /

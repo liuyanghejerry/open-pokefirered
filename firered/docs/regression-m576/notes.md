@@ -15,7 +15,7 @@ no-op 的写清依据（`DisableMsgBoxWalkaway`）。
 | 非 runnable | 146 | **100** |
 | 只差 `special` 名字的脚本 | 76 | **30** |
 | 未实现的 special 名字 | 128 | **114** |
-| 测试 | app 1004 + data 265 = 1269 | app **1010** + data **270** = **1280** |
+| 测试 | app 1004 + data 265 = 1269 | app **1011** + data **270** = **1281** |
 
 轮后剩 100 条非 runnable，最挡路的**命令**：`goto_if_lt`(13)、`givemon`(10)、
 `getpartysize`(9)、`removeitem`(9)、`additem`(8)、`setmetatile`(8)、`checkcoins`(7)、
@@ -128,10 +128,11 @@ no-op 的写清依据（`DisableMsgBoxWalkaway`）。
 
 ## 八、三电池
 
-`HEAD = fd462fc`（引擎代码那一块提交）上先 `rm -rf` 输出目录再全跑，原始输出进
-`battery.log`，报告抄进本目录：
+在 `af385c9`（引擎代码 + 文档那一块提交；此后再改的就是数字勘误）上先 `rm -rf`
+输出目录再全跑，原始输出进 `battery.log`（抬头记的就是这次跑），报告抄进本目录
+——`engine_commit` 因此都是 `af385c9`：
 
-- 内容回归 **21/21** 全过（`content_report.json`，`engine_commit = fd462fc`）。
+- 内容回归 **21/21** 全过（`content_report.json`，`engine_commit = af385c9`）。
 - playthrough **m01–m05** 全过（`playthrough_report.json`）。
 - visual oracle **19 场景全过**：18 × 0px + `summary_flip` 26px（0.0677%，带排除带），
   校准 **3/3**（`visual_report.json`）。

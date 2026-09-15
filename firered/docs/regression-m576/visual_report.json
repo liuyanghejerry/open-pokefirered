@@ -20,7 +20,7 @@
     "summary_flip",
     "double_battle"
   ],
-  "started": "2026-09-16 05:07:35",
+  "started": "2026-09-16 05:13:23",
   "setup": {
     "stability_diff_pixels": 0,
     "log_tail": [
@@ -541,5 +541,5 @@
     }
   },
   "calibration_ok": true,
-  "wall_seconds": 97.8
+  "wall_seconds": 97.2
 }
