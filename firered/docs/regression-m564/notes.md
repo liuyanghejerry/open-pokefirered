@@ -116,6 +116,10 @@ python3 scripts/visual_oracle.py --output /tmp/m564-vo           → 19 场景 +
 ```
 
 三份报告抄在 `docs/regression-m564/{content,playthrough,visual}_report.json`。
+落盘后再在**最终提交 `ea9099d`** 上把三个电池各复跑一遍（`engine_commit` 字段就是
+该提交），数字与上表逐项一致：content 15/15、playthrough m01–m05、
+visual 19 场景（18×0px + `summary_flip` 26px）+ 校准 3/3（ROM 自比 0px、我方自比
+0px、注入故障 64px 被抓）。
 
 **visual oracle 没补"过场帧"**：oracle 的每个场景要 ROM 侧与端口侧同帧对比，而 ROM
 侧的 savestate 是 `rom_setup_states` 从新游戏开场一次性驱出来的（停在真新镇/大木
