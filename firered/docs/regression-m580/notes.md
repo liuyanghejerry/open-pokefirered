@@ -171,3 +171,12 @@ M579 开出的第二条脚本通道（`assets/scripts/triggers.json`，coord/bg 
 
 归档文件：`battery.log`、`content_report.json`、`playthrough_report.json`、
 `visual_report.json`、本 `notes.md`。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `b9f78e1`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **23/23**（含新增的 Mt Ember 盲文板）、playthrough **m01–m05**、
+visual **19 场景**（18×0px + `summary_flip` 26px）+ **校准 3/3**；另跑
+`cargo test -p firered-app` **1038 通过 / 0 失败**、`-p firered-data` **270 通过**、
+`verify_script_coverage.py` **对象脚本 1215 / 127 命令、触发器脚本 491 → 458、
+0 problems + 注错 3/3**、`verify_story_text.py` **192 行两相位 0 diff**。
