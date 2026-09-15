@@ -138,3 +138,10 @@ M556 之后音频只剩三件事没做完：结局曲没渲（通关是无声的
 - 叫声表里那两条 `UNUSED_*` 永远不会被播（没有物种），渲它们只为补齐 id 空间。
 - 音频之外的既有缺口照旧：`AI_CheckViability` 余下的入口、双打敌方用道具、
   `hpNumbersNoBars`。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `b424f8c`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **995 通过 /
+0 失败**、`-p firered-data` **261 通过**、`--features audio` **1005 通过**。
