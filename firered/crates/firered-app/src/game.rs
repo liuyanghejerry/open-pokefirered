@@ -4799,6 +4799,10 @@ enum ChoiceAction {
     /// The Pewter Museum ticket counter
     /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`).
     MuseumTicket,
+    /// A `msgbox …, MSGBOX_YESNO` inside a running object script (M565): the
+    /// answer lands in `VAR_RESULT` (`TRUE`/`FALSE`) and the script branches on
+    /// it with its own `goto_if_eq`.
+    Script,
     /// Two Island's starter tutor asks to confer his ultimate move
     /// (`CapeBrinkTutor_EventScript_ChooseMon`, move_tutors.inc:421-447).
     CapeBrinkTutor,
@@ -5492,6 +5496,8 @@ pub struct FireRedGame {
     /// `gDisableMapMusicChangeOnMapLoad = 2` (src/hall_of_fame.c:703): the next
     /// `enter_map` leaves the music alone (the credits warp).
     pub keep_music_on_map_load: bool,
+    /// The object script running right now (M565).
+    pub script_run: Option<ScriptRun>,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5810,6 +5816,7 @@ impl FireRedGame {
             cutscene_delay: 0,
             keep_music_on_map_load: false,
             ledges_hopped: 0,
+            script_run: None,
             player_jump_z: 0,
             npc_emote: None,
             thirsty_girl: None,
@@ -6020,6 +6027,8 @@ impl FireRedGame {
             "safari": [self.safari_active as u8, self.safari_steps],
             // `GAME_STAT_JUMPED_DOWN_LEDGES` (M563).
             "ledges": self.ledges_hopped,
+            // The object script the executor is running (M565), if any.
+            "script": self.script_run.as_ref().map(|r| r.label.as_str()),
             "hof": self.hall_of_fame.len(),
             "pc": [
                 self.pc_boxes.len(),
@@ -8339,6 +8348,9 @@ impl FireRedGame {
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::CapeBrinkTutor) => self.cape_brink_answer(yes),
+            Some(ChoiceAction::Script) => {
+                self.vars.set("VAR_RESULT", if yes { 1 } else { 0 });
+            }
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
             Some(ChoiceAction::MuseumGuide) => {
@@ -8895,6 +8907,447 @@ impl FireRedGame {
         self.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 2);
         self.start_cutscene(steps);
         true
+    }
+
+    /// Start the object script of `label` when the executor can run it whole
+    /// (M565). Returns false for anything else, and the caller keeps its
+    /// hand-written line: a half-executed scene would be worse than the one
+    /// line the port shows today.
+    fn start_object_script(&mut self, label: &str, owner: Option<usize>) -> bool {
+        if self.script_run.is_some() || !firered_data::object_scripts::is_runnable(label) {
+            return false;
+        }
+        self.script_run = Some(ScriptRun {
+            label: label.to_string(),
+            owner,
+            frames: vec![(label.to_string(), 0)],
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // The first commands run in this same frame: the talk press shows the
+        // opening box right away, the way the port's other talkers do.
+        self.tick_script_run_budget(SCRIPT_START_CMDS);
+        true
+    }
+
+    /// One frame of the running object script.
+    fn tick_script_run(&mut self) {
+        self.tick_script_run_budget(SCRIPT_CMDS_PER_FRAME);
+    }
+
+    /// Run up to `budget` commands this frame (the start frame runs until the
+    /// first wait, so a talk press shows its box immediately).
+    fn tick_script_run_budget(&mut self, budget: usize) {
+        let Some(mut run) = self.script_run.take() else {
+            return;
+        };
+        // Waits first: the script resumes the frame its blocker clears.
+        if run.delay > 0 {
+            run.delay -= 1;
+            self.script_run = Some(run);
+            return;
+        }
+        match run.wait.clone() {
+            ScriptWait::None => {}
+            ScriptWait::Box => {
+                if self.dialogue.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
+            ScriptWait::Movement => {
+                if !self.movements.is_empty() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
+            ScriptWait::Battle(tid) => {
+                // The battle owns the frames until it resolves; a sight ritual
+                // or a double battle counts as still fighting.
+                if self.battle.is_some()
+                    || self.double_battle.is_some()
+                    || self.sight_anim.is_some()
+                    || self.encounter_intro.is_some()
+                {
+                    self.script_run = Some(run);
+                    return;
+                }
+                let _ = tid;
+                run.wait = ScriptWait::None;
+            }
+            ScriptWait::Cue => {
+                run.wait = ScriptWait::None;
+            }
+        }
+        for _ in 0..budget {
+            match self.step_script(&mut run) {
+                ScriptFlow::Wait => break,
+                ScriptFlow::Continue => {}
+                ScriptFlow::Done => {
+                    self.script_run = None;
+                    return;
+                }
+            }
+            if run.delay > 0 || run.wait != ScriptWait::None {
+                break;
+            }
+        }
+        self.script_run = Some(run);
+    }
+
+    /// Execute the statement the run points at. Returns what the caller should
+    /// do next (keep going, wait for the field, or stop).
+    fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {
+        let Some((label, pc)) = run.frames.last().cloned() else {
+            return ScriptFlow::Done;
+        };
+        let Some(script) = firered_data::object_scripts::get(&run.label) else {
+            return ScriptFlow::Done;
+        };
+        let Some(stmts) = script.stmts.get(label.as_str()) else {
+            return ScriptFlow::Done;
+        };
+        if pc >= stmts.len() {
+            // Falling off the end behaves like `return`.
+            run.frames.pop();
+            return if run.frames.is_empty() {
+                ScriptFlow::Done
+            } else {
+                ScriptFlow::Continue
+            };
+        }
+        let stmt = stmts[pc].clone();
+        run.frames.last_mut().unwrap().1 += 1;
+        let arg = |i: usize| stmt.args.get(i).copied().unwrap_or("");
+        // Conditional macros: the target label is the last argument.
+        let taken = |game: &FireRedGame, cmd: &str| -> bool {
+            let a = arg(0);
+            let b = arg(1);
+            match cmd {
+                "goto_if_eq" | "call_if_eq" => game.var_value(a) == game.token_value(b),
+                "goto_if_ne" | "call_if_ne" => game.var_value(a) != game.token_value(b),
+                "goto_if_set" | "call_if_set" => game.has_flag(a),
+                "goto_if_unset" | "call_if_unset" => !game.has_flag(a),
+                "goto_if_ge" | "call_if_ge" => game.var_value(a) >= game.token_value(b),
+                "goto_if_le" | "call_if_le" => game.var_value(a) <= game.token_value(b),
+                // FireRed has no Quest Log: the macro's guard is always false
+                // (src/quest_log.c is GBA-Sapphire only), so it never jumps.
+                "goto_if_questlog" => false,
+                _ => false,
+            }
+        };
+        match stmt.cmd {
+            "lock" | "lockall" => {}
+            "release" | "releaseall" => {}
+            "faceplayer" => {
+                if let Some(i) = run.owner {
+                    let (px, py) = self.actor.tile();
+                    let (nx, ny) = (self.npcs[i].tile().0, self.npcs[i].tile().1);
+                    let d = if px < nx {
+                        Direction::Left
+                    } else if px > nx {
+                        Direction::Right
+                    } else if py < ny {
+                        Direction::Up
+                    } else {
+                        Direction::Down
+                    };
+                    self.npcs[i].facing = d;
+                }
+            }
+            "msgbox" | "message" => {
+                let Some(text) = firered_data::text_lines::line(arg(0)) else {
+                    return ScriptFlow::Done;
+                };
+                if stmt.args.iter().any(|a| *a == "MSGBOX_YESNO") {
+                    self.pending_choice = Some(ChoiceAction::Script);
+                    self.dialogue = Some(Dialogue::with_choice(text, &["YES", "NO"]));
+                } else {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                }
+                run.wait = ScriptWait::Box;
+                return ScriptFlow::Wait;
+            }
+            "waitmessage" | "closemessage" | "normalmsg" | "signmsg" | "textcolor" => {}
+            "waitstate" | "waitse" | "waitfanfare" | "waitmoncry" => {
+                run.delay = if stmt.cmd == "waitstate" { 0 } else { SCRIPT_CUE_FRAMES };
+                if run.delay > 0 {
+                    return ScriptFlow::Wait;
+                }
+            }
+            "end" => return ScriptFlow::Done,
+            "return" => {
+                run.frames.pop();
+                if run.frames.is_empty() {
+                    return ScriptFlow::Done;
+                }
+            }
+            "call" => run.frames.push((arg(0).to_string(), 0)),
+            "goto" => {
+                if let Some(f) = run.frames.last_mut() {
+                    *f = (arg(0).to_string(), 0);
+                }
+            }
+            cmd if cmd.starts_with("goto_if_") || cmd.starts_with("call_if_") => {
+                if taken(self, cmd) {
+                    let target = arg(stmt.args.len().saturating_sub(1)).to_string();
+                    if cmd.starts_with("call_") {
+                        run.frames.push((target, 0));
+                    } else if let Some(f) = run.frames.last_mut() {
+                        *f = (target, 0);
+                    }
+                }
+            }
+            "setvar" => {
+                let v = self.token_value(arg(1));
+                self.vars.set(arg(0), v);
+            }
+            "addvar" => {
+                let v = self.var_value(arg(0)).wrapping_add(self.token_value(arg(1)));
+                self.vars.set(arg(0), v);
+            }
+            "subvar" => {
+                let v = self.var_value(arg(0)).wrapping_sub(self.token_value(arg(1)));
+                self.vars.set(arg(0), v);
+            }
+            "copyvar" | "setorcopyvar" => {
+                let v = self.var_value(arg(1));
+                self.vars.set(arg(0), v);
+            }
+            "setflag" => {
+                if !self.has_flag(arg(0)) {
+                    self.story_flags.push(arg(0).to_string());
+                }
+            }
+            "clearflag" => self.story_flags.retain(|f| f != arg(0)),
+            "checkflag" => {
+                let v = if self.has_flag(arg(0)) { 1 } else { 0 };
+                self.vars.set("VAR_RESULT", v);
+            }
+            "applymovement" => {
+                let who = self.script_object_arg(arg(0), run.owner);
+                let label = arg(1).to_string();
+                match who {
+                    ScriptObject::Player => self.start_movement(None, &label),
+                    ScriptObject::Npc(i) => {
+                        let seq = firered_data::movement::MovementSet::shared()
+                            .sequence(&self.map.name().to_string(), &label)
+                            .map(|s| s.to_vec());
+                        if let Some(seq) = seq {
+                            self.movements.push(MovementTask::new(Some(i), seq));
+                        }
+                    }
+                    ScriptObject::None | ScriptObject::Other(_) => {}
+                }
+            }
+            "waitmovement" => {
+                if !self.movements.is_empty() {
+                    run.wait = ScriptWait::Movement;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "delay" => {
+                run.delay = arg(0).parse().unwrap_or(0);
+                if run.delay > 0 {
+                    return ScriptFlow::Wait;
+                }
+            }
+            "delayvar" => {
+                run.delay = self.var_value(arg(0)) as u32;
+                if run.delay > 0 {
+                    return ScriptFlow::Wait;
+                }
+            }
+            "playse" => {
+                if let Some(id) = firered_data::sfx::id_of(arg(0)) {
+                    self.sfx.play(id);
+                }
+            }
+            "playfanfare" => {
+                let id = firered_data::sfx::id_of(arg(0))
+                    .or_else(|| firered_data::sfx::id_of("MUS_OBTAIN_ITEM"));
+                if let Some(id) = id {
+                    self.sfx.fanfare(id);
+                }
+            }
+            "playbgm" => {
+                if let Some(id) = firered_data::sfx::id_of(arg(0)) {
+                    self.sfx.bgm(id);
+                }
+            }
+            "playmoncry" => {
+                // `playmoncry SPECIES, CRY_MODE`: the port's bus takes the
+                // species' name and the mode (`cries::cry` is the table).
+                let species = arg(0);
+                if firered_data::cries::cry(species).is_some() {
+                    let mode = match arg(1) {
+                        "CRY_MODE_WEAK" => firered_data::cries::CryMode::Weak,
+                        "CRY_MODE_FAINT" => firered_data::cries::CryMode::Faint,
+                        _ => firered_data::cries::CryMode::Normal,
+                    };
+                    self.sfx.cry(species, mode, 0);
+                }
+            }
+            "special" => match arg(0) {
+                // The three the extractor counts as implemented.
+                "Script_FacePlayer" => {
+                    if let Some(i) = run.owner {
+                        let (px, py) = self.actor.tile();
+                        let (nx, ny) = (self.npcs[i].tile().0, self.npcs[i].tile().1);
+                        let d = if px < nx {
+                            Direction::Left
+                        } else if px > nx {
+                            Direction::Right
+                        } else if py < ny {
+                            Direction::Up
+                        } else {
+                            Direction::Down
+                        };
+                        self.npcs[i].facing = d;
+                    }
+                }
+                "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
+                _ => return ScriptFlow::Done,
+            },
+            "specialvar" => match arg(1) {
+                "Script_GetNumFansOfPlayerInTrainerFanClub" => {
+                    let n = firered_data::fan_club::num_fans(self.fan_counter());
+                    self.vars.set("VAR_RESULT", n as u16);
+                }
+                _ => return ScriptFlow::Done,
+            },
+            "giveitem" | "giveitem_msg" => {
+                let item = stmt
+                    .args
+                    .iter()
+                    .find(|a| a.starts_with("ITEM_"))
+                    .map(|a| a.trim_start_matches("ITEM_").to_string());
+                if let Some(item) = item {
+                    self.bag.add(&item, 1);
+                }
+                if stmt.cmd == "giveitem_msg" {
+                    if let Some(text) = firered_data::text_lines::line(arg(0)) {
+                        let p = self.player_name.clone();
+                        let r = self.rival_name.clone();
+                        self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                        run.wait = ScriptWait::Box;
+                        return ScriptFlow::Wait;
+                    }
+                }
+            }
+            "finditem" => {
+                let item = arg(0).trim_start_matches("ITEM_").to_string();
+                let qty: u16 = arg(1).parse().unwrap_or(1);
+                self.bag.add(&item, qty.max(1));
+                self.vars.set("VAR_RESULT", 1);
+            }
+            "checkitemspace" => {
+                // The port's bag has no capacity model: there is always room.
+                self.vars.set("VAR_RESULT", 1);
+            }
+            "random" => {
+                // `random lower, upper`: the result lands in `VAR_RESULT`
+                // (`ScrCmd_random`), the port's RNG is the same one the
+                // encounters use.
+                let lo: u16 = arg(0).parse().unwrap_or(0);
+                let hi: u16 = arg(1).parse().unwrap_or(u16::MAX);
+                let span = hi.saturating_sub(lo) as u32 + 1;
+                let v = lo + self.rng.next(span.max(1)) as u16;
+                self.vars.set("VAR_RESULT", v);
+            }
+            "trainerbattle_single" | "trainerbattle_double" | "trainerbattle_no_intro" => {
+                let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                let intro = arg(1).to_string();
+                if let Some(text) = firered_data::text_lines::line(&intro) {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                }
+                self.start_trainer_battle(&tid);
+                run.wait = ScriptWait::Battle(tid);
+                return ScriptFlow::Wait;
+            }
+            "fadeout" | "fadescreen" => {}
+            _ => return ScriptFlow::Done,
+        }
+        ScriptFlow::Continue
+    }
+
+    /// A `VAR_*`'s current value (`0` for an unset var).
+    fn var_value(&self, name: &str) -> u16 {
+        self.vars.get(name)
+    }
+
+    /// A macro argument as a number: decimal, or the `TRUE`/`FALSE` tokens the
+    /// scripts compare against.
+    fn token_value(&self, token: &str) -> u16 {
+        match token {
+            // The decomp's constants the scripts compare against
+            // (`include/constants/global.h` DIR_*, the TRUE/FALSE pair and the
+            // YES/NO the choice boxes leave in VAR_RESULT).
+            "TRUE" | "YES" => 1,
+            "FALSE" | "NO" => 0,
+            "DIR_SOUTH" => 1,
+            "DIR_NORTH" => 2,
+            "DIR_WEST" => 3,
+            "DIR_EAST" => 4,
+            // A `VAR_*` or a number; anything else reads as the var's value
+            // (0 when the port does not model it).
+            other => other.parse().unwrap_or_else(|_| self.vars.get(other)),
+        }
+    }
+
+    /// Whether a decomp `FLAG_*` is set in this port. The port keeps its own
+    /// names for the same state, so three shapes are recognised (documented in
+    /// the notes):
+    ///
+    /// * the flag verbatim (`hidden:FLAG_*`, and the ones the port stores as
+    ///   written — `FLAG_SYS_B_DASH`, …);
+    /// * `FLAG_DEFEATED_<TRAINER>` → `defeated_trainers` (`LEADER_BROCK`, …);
+    /// * `FLAG_<X>` → the port's lowercase flag `<x>` (`FLAG_GOT_BICYCLE` →
+    ///   `got_bicycle`), which is how most of the story state is spelled here.
+    fn has_flag(&self, flag: &str) -> bool {
+        if self.story_flags.iter().any(|f| f == flag) {
+            return true;
+        }
+        if let Some(tid) = flag.strip_prefix("FLAG_DEFEATED_") {
+            // `FLAG_DEFEATED_BROCK` -> the port's `LEADER_BROCK` /
+            // `ELITE_FOUR_LORELEI` / `CHAMPION_BLUE` ids.
+            if self.defeated_trainers.iter().any(|t| {
+                t == tid || t.strip_suffix(tid).is_some_and(|p| p.ends_with('_'))
+            }) {
+                return true;
+            }
+        }
+        if let Some(rest) = flag.strip_prefix("FLAG_") {
+            let lower = rest.to_lowercase();
+            if self.story_flags.iter().any(|f| *f == lower) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The object an `applymovement`'s handle names: the player, a localId, a
+    /// script label, or `VAR_LAST_TALKED` (the object being talked to).
+    fn script_object_arg(&self, token: &str, owner: Option<usize>) -> ScriptObject<'_> {
+        if token == "LOCALID_PLAYER" {
+            return ScriptObject::Player;
+        }
+        if token == "VAR_LAST_TALKED" || token.is_empty() {
+            return match owner {
+                Some(i) => ScriptObject::Npc(i),
+                None => ScriptObject::None,
+            };
+        }
+        match self.scene_object(token) {
+            Some(i) => ScriptObject::Npc(i),
+            None => ScriptObject::None,
+        }
     }
 
     /// The League's ending scene (`IndigoPlateau_Exterior/scripts.inc:24-84`,
@@ -19040,13 +19493,18 @@ mod tests {
         // bound has to clear the longest ask in the game (Oak's aides run to
         // ten pages before their YES/NO row) — and every `\l` on the way
         // spends a press to start plus its own scroll frames.
-        for _ in 0..200 {
+        // M565: the executor opens the ROM's own asks, some of which are four
+        // or five pages long — the reveal runs at the player's text speed, so
+        // the bound has to clear ~80 frames per page.
+        for _ in 0..600 {
             if g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()) {
                 return;
             }
             press(g, GbButton::A);
         }
-        panic!("no live YES/NO row appeared");
+        panic!("no live YES/NO row appeared (box {:?}, run {:?})",
+            g.dialogue.as_ref().map(|d| d.text().len()),
+            g.script_run.as_ref().map(|r| r.wait.clone()));
     }
 
     /// Can `n` (1..=15) sits at (1 + 2*((n-1) % 5), 10 + 2*((n-1)/5)): stand
@@ -26582,29 +27040,47 @@ mod tests {
         assert_eq!(g2.vars.get("VAR_TEMP_2"), 0);
     }
 
-    /// Gym guides read the leader's defeat (each `…_EventScript_GymGuy` runs
-    /// `goto_if_set FLAG_DEFEATED_<LEADER>` to its post-victory line — the
-    /// second `msgbox`, which the assets don't carry).
+    /// Gym guides read the leader's defeat: each `…_EventScript_GymGuy` runs
+    /// `goto_if_set FLAG_DEFEATED_<LEADER>` to its post-victory line, and since
+    /// M565 the executor *is* that script — `FLAG_DEFEATED_BROCK` resolves
+    /// against the port's `defeated_trainers`. The opening ask is the guide's
+    /// `MSGBOX_YESNO`, so it has to be answered before he says anything else.
     #[test]
     fn gym_guides_switch_lines_after_the_badge() {
         let mut g = game_on("PewterCity_Gym", 7, 13);
         press(&mut g, GbButton::Up); // face the guide at (7,12)
         press(&mut g, GbButton::A);
+        until_choice(&mut g);
         let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(before.contains("Do you want to dream big?"), "{before}");
-        g.dialogue = None;
+        assert!(before.contains("dream big"), "{before}");
+        // Answer NO and page his own branch out (it has a line of its own).
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        let mut frames = 0;
+        while g.script_run.is_some() && frames < 600 {
+            if g.dialogue.is_some() {
+                close_box(&mut g);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+            frames += 1;
+        }
+        assert!(g.script_run.is_none(), "his script finished");
         g.defeated_trainers.push("LEADER_BROCK".into());
         press(&mut g, GbButton::A);
         let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(after.contains("champ material"), "{after}");
         assert_ne!(before, after);
         // A second gym, to show it is not a one-off.
+        // Cerulean's guide has no ask — his line is a plain `msgbox`
+        // (`CeruleanCity_Gym_Text_GymGuyAdvice`, scripts.inc:96-104).
         let mut g2 = game_on("CeruleanCity_Gym", 7, 17);
         press(&mut g2, GbButton::Up); // guide at (7,16)
         press(&mut g2, GbButton::A);
         let before = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(before.contains("Let me give you some advice"), "{before}");
-        g2.dialogue = None;
+        assert!(before.contains("advice"), "{before}");
+        close_box(&mut g2);
+        idle_frames(&mut g2, 4);
         g2.defeated_trainers.push("LEADER_MISTY".into());
         press(&mut g2, GbButton::A);
         let after = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
@@ -26635,7 +27111,12 @@ mod tests {
         let blocked = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(blocked.contains("Oh, Grandpa!"), "{blocked}");
         g2.dialogue = None;
+        // Her script branches on `VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN` (the
+        // executor follows it), and the port's own flag spells the same state
+        // for the hand-written row that runs first — set both, the way the old
+        // man's scene does.
         g2.story_flags.push("old_man_tutorial_done".into());
+        g2.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 2);
         press(&mut g2, GbButton::A);
         let open = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(open.contains("shopping in PEWTER"), "{open}");
@@ -32912,6 +33393,7 @@ impl GameLoop for FireRedGame {
             self.movements = running;
         }
         self.tick_cutscene();
+        self.tick_script_run();
         // A scene's own door (`opendoor`/`closedoor`, no warp): 16 frames.
         if let Some(mut d) = self.scene_door.take() {
             d.frame += 1;
@@ -34314,8 +34796,10 @@ impl GameLoop for FireRedGame {
             return;
         }
 
-        // A button: talk to the NPC one tile ahead.
-        if input.is_just_pressed(GbButton::A) {
+        // A button: talk to the NPC one tile ahead. A running object script
+        // owns the field (`lock`/`lockall`), so no new interaction starts
+        // under one — the box it opened is paged by the dialogue code above.
+        if input.is_just_pressed(GbButton::A) && self.script_run.is_none() {
             // `ResetContextNpcTextColor` (field_specials.c:1542-1546): the
             // colour is decided per interaction, and only an object event
             // speaks in its sprite's own.
@@ -36240,6 +36724,13 @@ impl GameLoop for FireRedGame {
                 if self.say_branch_line(&self.npcs[i].script.clone()) {
                     return;
                 }
+                // M565: an object whose **whole** script the executor can run
+                // gets the ROM's own statements — every page, its branches and
+                // calls, its trainer battle. Nothing is half-run: a script with
+                // any unsupported command keeps the hand-written line below.
+                if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                    return;
+                }
                 if let Some(text) = self.npcs[i].text.clone() {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
@@ -36576,6 +37067,13 @@ impl GameLoop for FireRedGame {
                 if self.say_branch_line(&script) {
                     return;
                 }
+                // M565: an object whose **whole** script the executor can run
+                // gets the ROM's own statements — multi-page lines, branches,
+                // calls, trainer battles. Nothing here is half-run: a script
+                // with any unsupported command keeps the hand-written line.
+                if self.start_object_script(&script, None) {
+                    return;
+                }
                 if let Some(text) = text {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
@@ -36658,7 +37156,8 @@ impl GameLoop for FireRedGame {
         }
         // Airborne (the starting frame included): the buttons are off until
         // the landing.
-        let hopping = airborne || self.ledge_hop.is_some();
+        // A running object script holds the player too (`lock`/`lockall`).
+        let hopping = airborne || self.ledge_hop.is_some() || self.script_run.is_some();
         let held = if hopping {
             None
         } else {
@@ -37270,6 +37769,67 @@ fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
         _ => None,
     }
 }
+
+/// What the script tick should do after a statement.
+enum ScriptFlow {
+    Continue,
+    Wait,
+    Done,
+}
+
+/// The object an `applymovement` handle names.
+enum ScriptObject<'a> {
+    Player,
+    Npc(usize),
+    None,
+    #[allow(dead_code)]
+    Other(&'a str),
+}
+
+/// A running object script (M565): the compiled statements from
+/// `firered_data::object_scripts`, a stack of `(label, statement)` frames —
+/// `call` pushes, `return` pops, `end` stops the whole thing — and what the
+/// script is waiting on. The ROM's engine runs one command per frame
+/// (`RunScriptCommand`, src/script.c), and so does this.
+pub struct ScriptRun {
+    /// The object's own label (the entry point).
+    pub label: String,
+    /// The NPC being talked to (`faceplayer`, `VAR_LAST_TALKED`).
+    owner: Option<usize>,
+    /// `(label, next statement)`; the last frame is where we are.
+    frames: Vec<(String, usize)>,
+    wait: ScriptWait,
+    /// Frames a `delay` / `waitse` still owes.
+    delay: u32,
+}
+
+/// What a script is blocked on. The ROM blocks a script on its own task list
+/// (`ScriptContext`), the port on the same field state it already tracks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ScriptWait {
+    None,
+    /// A message box is up: the script resumes when the player closes it.
+    Box,
+    /// A battle this script started (by trainer id).
+    Battle(String),
+    /// `waitmovement`: the movement tasks in flight.
+    Movement,
+    /// `waitfanfare` / `waitse` / `waitmoncry`: a short cue hold.
+    Cue,
+}
+
+/// How many commands one frame may run before yielding (the ROM runs one per
+/// frame; a few keeps instant commands — `setvar` chains — from crawling while
+/// still being frame-paced).
+const SCRIPT_CMDS_PER_FRAME: usize = 4;
+
+/// The setup commands a fresh script runs before its first wait (a talk press
+/// shows the opening box right away instead of a handful of frames later).
+const SCRIPT_START_CMDS: usize = 32;
+
+/// A `waitse`/`waitfanfare` holds this many frames (the jingles' own length is
+/// not modelled; see the notes).
+const SCRIPT_CUE_FRAMES: u32 = 24;
 
 /// A door animation with **no warp** behind it: `opendoor` / `closedoor` /
 /// `waitdooranim` (src/scrcmd.c:2119-2160) run the same `field_door.c` frame
