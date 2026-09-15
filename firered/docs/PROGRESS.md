@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M532：训练家粉丝俱乐部 + 粉末罐，分支台词表 105 → 144 行）**：
-467 个里程碑小节、532 轮迭代；本机测试 1030 全绿（app 812 + data 218；开
-`--features audio` 时 app 820），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M533：个体体型与记录系统，分支台词表 144 → 158 行）**：
+468 个里程碑小节、533 轮迭代；本机测试 1037 全绿（app 814 + data 223；开
+`--features audio` 时 app 822），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（144 行台词
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（158 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M532）做掉 M531 清单里最大的一簇：**黄金市的训练家粉丝俱乐部**。
+最近一轮（M533）把 M532 §6 里挂着的**个体体型**做掉：照
+`src/pokemon_size_record.c` 实现"性格字 + 个体值 → 16 位哈希 → 按
+`sBigMonSizeTable` 十六档换算成毫米 → 打印成英寸"这套公式（记录变量里存的是
+**哈希**不是尺寸，`CompareMonSize` 的四态是 1 异种/2 更小/3 新纪录/4 平局），
+再接上 FRLG 里唯二用它的两处记录员：**Route 12 钓鱼屋的巨鲤**
+（`Route12_FishingHouse/scripts.inc:30-100`，新纪录送 NET BALL）与
+**六岛水之步道的赫拉克罗斯**（`SixIsland_WaterPath_House1/scripts.inc:3-76`，
+送 NEST BALL），两处都跑 `special ChoosePartyMon` 的选择流程，两块墙上的记录牌
+在旗标前后分别显示"空白图表"或纪录。台词表因此 **144 → 158 行**（14 行）。
+
+上一轮（M532）做掉 M531 清单里最大的一簇：**黄金市的训练家粉丝俱乐部**。
 先定机制——它**确实是 RSE 那套的移植**（`src/trainer_fan_club.c` 整个文件、
 `VAR_FANCLUB_FAN_COUNTER` 打包 16 位状态、8 个 `FANCLUB_MEMBERn`、脚本里还留着
 `LilycoveCity_…_Movement_*` 的 RSE 死代码），触发点换成 FRLG 的名人堂
@@ -11394,3 +11404,47 @@ M531 的 notes 把"最大的一簇"挂在墙上：黄金市训练家粉丝俱乐
 - [] 下一刀：继续剧情/世界线——**巨鲤记录牌**（顺带把"个体体型"做出来，后面
   比雕/赫拉克罗斯的记录也是同一套），或**双打与联机地图**那类端口外的内容，
   或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`。
+
+## 里程碑（第五百三十三轮：个体体型与记录系统）
+
+M532 的 notes §6 把 Route 12 的巨鲤记录牌挂在"需要体型系统"上。这轮照
+`src/pokemon_size_record.c` 把它整根做出来。
+
+- **公式（逐条标行号）**：`GetMonSizeHash`（**pokemon_size_record.c:47-60**）用
+  性格字的低 16 位与六项个体值的**低半字节**做两个字节：
+  `hi = (atk^def)*hp ^ (personality & 0xFF)`、`lo = (spa^spd)*spe ^ (personality >> 8)`；
+  `TranslateBigMonSizeTableIndex`（**:62-72**）按 `sBigMonSizeTable`
+  （**:18-36**，十六档 `(unk0, unk2, unk4)`，从 290/1/0 到 1700/1/65510）找出档位；
+  `GetMonSize`（**:74-89**）= `图鉴身高(dm) × (unk0 + (hash-unk4)/unk2) / 10` 毫米；
+  `FormatMonSizeRecord`（**:91-102**，`UNITS_IMPERIAL`）= `×100/254` 之后打印成
+  **英寸一位小数**。`CompareMonSize`（**:104-144**）返回 1 异种/2 更小/
+  **3 新纪录（把哈希写回记录变量，:139）**/4 平局；记录初值 `DEFAULT_MAX_SIZE`
+  = **0**（**:9**），即表 0 档的最小尺寸。
+- **用它的地方只有两处**（`include/pokemon_size_record.h` 里 Seedot/Lotad 是 RSE
+  遗留声明、`GiveGiftRibbonToParty` 是缎带不是体型）：Route 12 的巨鲤
+  （`Route12_FishingHouse/scripts.inc:30-100`，NET BALL）与六岛水之步道的赫拉克罗斯
+  （`SixIsland_WaterPath_House1/scripts.inc:3-76`，NEST BALL）。
+- **数据层**：新 `firered-data::size_record`（表 + 哈希 + 换算 + 英寸格式化 +
+  四态比对 + 记录文本），5 条单元测试（含手算的哈希/尺寸/英寸边界值）。
+- **接线**：新 `PartyPick::SizeRecord(bool)` 复刻 `special ChoosePartyMon`；两处
+  记录员共用一个 `size_record_talk`（含脚本自己的"还没写过纪录时比不过也算新纪录"
+  直落），判定码进 `VAR_TEMP_1`（0 = 队伍没这个物种，1-4 与 `CompareMonSize`
+  同号），两块记录牌按旗标显示空白或纪录；`{STR_VAR_2}`/`{STR_VAR_3}` 由处理器填。
+- **台词表 144 → 158 行**（14 行：巨鲤 7 + 赫拉 7）。
+- **测试**：data 218 → **223**（体型 5 条）、app 812 → **814**（巨鲤全流程 1 条、
+  赫拉 1 条）；每条测试都用**具体哈希**断言（性格 0x1234 + 满个体 → 30.3 英寸 /
+  赫拉 50.5 英寸；哈希 0 → 10.2 英寸）。
+
+- [x] **1037 测试全绿**（app 814 + data 223；开 `--features audio` 时 app 822）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m533/`。
+- [ ] 未做：体型**没有**真机逐只比对（公式与常数逐值对表，但没有真机 A/B 的
+  英寸数）；`ChoosePartyMon` 的界面细节没逐帧比对；背包满的两条
+  （`…_NoRoomForNetBall`/`…_NoRoomForNestBall`）走不到（端口无容量模型）；
+  **粉末 12 项兑换表**（5 条，单机拿不到粉末）、粉丝俱乐部的**NPC 走位/换桌**与
+  **联机对战粉丝增减**仍是 M532 留下的未做项；RSE 遗留的 Seedot/Lotad 体型
+  声明在 FRLG 里没有调用点，未实现。
+- [] 下一刀：继续剧情/世界线——把 M532/M533 剩下的**粉末 12 项兑换表**（要一个
+  12 行滚动列表）或**粉丝俱乐部的成员换桌/走位**补上，或换个方向：把 `Cond`
+  扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`，或做双打与联机地图那类
+  端口外的内容。
