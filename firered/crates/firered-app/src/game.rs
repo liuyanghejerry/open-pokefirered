@@ -19,6 +19,7 @@ use firered_data::{
 use crate::double_battle::DoubleBattle;
 use dotzuki_engine::camera::{Camera, Vec2};
 use dotzuki_engine::overworld::actor::{OverworldActor, OverworldCollision};
+use dotzuki_engine::overworld::player_movement::direction_delta;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
@@ -5444,6 +5445,13 @@ pub struct FireRedGame {
     /// A scripted `player_run_*` is in flight: the actor runs instead of
     /// walking (`StartRunningAnim`, src/event_object_movement.c:5333-5337).
     pub player_script_run: bool,
+    /// A ledge hop in flight (`PlayerJumpLedge`): pixels + the `sJumpY_High`
+    /// arc, with the buttons off until it lands.
+    pub ledge_hop: Option<LedgeHop>,
+    /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
+    /// id 43): bumped in `CheckForObjectEventCollision` where the collision
+    /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
+    pub ledges_hopped: u32,
     /// How far up the screen the player's jump arc has it (`sJumpY_*`).
     pub player_jump_z: i32,
     /// An object's emote bubble: who, which emote, and how far into its
@@ -5752,6 +5760,8 @@ impl FireRedGame {
             player_script_dir: None,
             pending_cape_brink: None,
             player_script_run: false,
+            ledge_hop: None,
+            ledges_hopped: 0,
             player_jump_z: 0,
             npc_emote: None,
             thirsty_girl: None,
@@ -6581,6 +6591,7 @@ impl FireRedGame {
             vs_seeker_steps: self.vs_seeker_steps,
             rematch_wins: self.rematch_wins.clone(),
             escape_warp: self.escape_warp.clone(),
+            ledges_hopped: self.ledges_hopped,
         }
     }
 
@@ -6638,6 +6649,7 @@ impl FireRedGame {
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
         self.escape_warp = s.escape_warp.clone();
+        self.ledges_hopped = s.ledges_hopped;
         self.trainer_id = s.trainer_id;
         self.rematch_ready.clear();
         self.enter_map(&s.map, s.x, s.y);
@@ -8831,6 +8843,91 @@ impl FireRedGame {
         self.dialogue = Some(Dialogue::new(
             "That'll be ¥500, please!\\pWe only use a special kind of \nPOKé BALLS here.\\p{P} received 30 SAFARI BALLS\nfrom the attendant.",
         ));
+    }
+
+    /// The tile a ledge hop from `from` towards `dir` lands on: the near tile
+    /// has to be the matching `MB_JUMP_*` (`GetLedgeJumpDirection`,
+    /// src/event_object_movement.c:8303-8327 — it reads the behavior of the
+    /// tile being stepped *into*, src/field_player_avatar.c:568-576) and the
+    /// far tile has to be walkable. The ROM's own maps guarantee that second
+    /// half; the port checks it so a bad map cannot strand the player past a
+    /// wall (a failed check simply leaves the ledge a wall, as before).
+    fn ledge_hop_landing(&self, from: (i32, i32), dir: Direction) -> Option<(i32, i32)> {
+        let (dx, dy) = direction_delta(dir);
+        let (dx, dy) = (dx as i32, dy as i32);
+        let ledge = (from.0 + dx, from.1 + dy);
+        let land = (ledge.0 + dx, ledge.1 + dy);
+        if ledge_jump_direction(self.map.behavior_at(ledge.0, ledge.1)) != Some(dir) {
+            return None;
+        }
+        let in_bounds = land.0 >= 0
+            && land.1 >= 0
+            && land.0 < self.map.map_width() as i32
+            && land.1 < self.map.map_height() as i32;
+        if !in_bounds {
+            return None;
+        }
+        // The step over the ledge is measured from the ledge tile itself.
+        let collide = Collide {
+            registry: &self.registry,
+            map: &self.map,
+            events: &self.events,
+            npcs: &self.npcs,
+            can_surf: self.has_surf(),
+            from: ledge,
+        };
+        if collide.is_blocked(land.0, land.1) {
+            return None;
+        }
+        Some(land)
+    }
+
+    /// `PlayerJumpLedge(direction)` (src/field_player_avatar.c:905-909):
+    /// `PlaySE(SE_LEDGE)` and the `jump_2_*` action over the ledge. The stat
+    /// is bumped where the collision resolves
+    /// (`CheckForObjectEventCollision`, `:573-576`), i.e. right here.
+    fn start_ledge_hop(&mut self, dir: Direction, land: (i32, i32)) {
+        let (dx, dy) = direction_delta(dir);
+        let (ax, ay) = (self.actor.px(), self.actor.py());
+        self.actor.set_facing(dir);
+        self.ledge_hop = Some(LedgeHop {
+            dir,
+            from: (ax, ay),
+            // Two tiles: the ledge and the tile beyond it.
+            to: (
+                ax + dx as f32 * 2.0 * MT as f32,
+                ay + dy as f32 * 2.0 * MT as f32,
+            ),
+            land,
+            frame: 0,
+        });
+        self.ledges_hopped += 1;
+        self.sfx.play(firered_data::sfx::SE_LEDGE);
+    }
+
+    /// One airborne frame: the same arc the objects' `jump_2_*` draws
+    /// (`sJumpY_High`, `Npc::jump_z` on the player side). The tile the player
+    /// crosses mid-air is *not* an arrival — only the landing tile runs
+    /// [`Self::on_arrive`], so no warp, map edge or coordinate trigger can
+    /// fire over the ledge.
+    fn advance_ledge_hop(&mut self, mut hop: LedgeHop) {
+        hop.frame += 1;
+        let t = hop.frame as f32 / LEDGE_HOP_FRAMES as f32;
+        let (px, py) = (
+            hop.from.0 + (hop.to.0 - hop.from.0) * t,
+            hop.from.1 + (hop.to.1 - hop.from.1) * t,
+        );
+        let (ax, ay) = (self.actor.px(), self.actor.py());
+        self.actor.nudge(px - ax, py - ay);
+        self.player_jump_z = firered_data::movement::JumpDistance::Far.arc_y(hop.frame);
+        if hop.frame >= LEDGE_HOP_FRAMES {
+            self.player_jump_z = 0;
+            self.actor.place(hop.land.0, hop.land.1, hop.dir);
+            self.walk_parity = !self.walk_parity; // alternate legs next step
+            self.on_arrive(hop.land.0, hop.land.1);
+        } else {
+            self.ledge_hop = Some(hop);
+        }
     }
 
     /// `…_Movement_ForcePlayerExit` / `…_Movement_WalkDown`: one step back off
@@ -19636,6 +19733,7 @@ mod tests {
         // g is in SecretHouse — use a fresh game on Fuchsia instead.
         let mut g = FireRedGame::new("FuchsiaCity").unwrap();
         g.load_save(&SaveState {
+            ledges_hopped: 0,
             start_menu_opened: false,
             vars: Vec::new(),
             player_female: false,
@@ -35862,9 +35960,40 @@ impl GameLoop for FireRedGame {
         // reports its arrival tile — check standing warps / map edges there.
         // M560: a cutscene walk (`applymovement LOCALID_PLAYER`) forces the
         // direction and holds the buttons off.
-        let held = self
-            .player_script_dir
-            .or_else(|| Self::held_direction(input));
+        // Ledges (M563): `CheckForPlayerAvatarCollision` resolves a held step
+        // into a `MB_JUMP_*` tile as `COLLISION_LEDGE_JUMP`, and
+        // `PlayerNotOnBikeMoving` answers it with `PlayerJumpLedge(direction)`
+        // instead of a walk (src/field_player_avatar.c:478-495, 568-576).
+        // Not on the bike: the acro-bike ledge hop is a different path and
+        // stays out (`BikeInputHandler`, src/bike.c:170-210).
+        if self.ledge_hop.is_none() && self.movements.is_empty() && !self.bike_riding {
+            if let Some(d) = self
+                .player_script_dir
+                .or_else(|| Self::held_direction(input))
+            {
+                if !self.actor.is_moving() {
+                    if let Some(land) = self.ledge_hop_landing(self.actor.tile(), d) {
+                        self.start_ledge_hop(d, land);
+                    }
+                }
+            }
+        }
+        let held = match self.ledge_hop {
+            // Airborne: the buttons are off until the landing.
+            Some(_) => None,
+            None => self
+                .player_script_dir
+                .or_else(|| Self::held_direction(input)),
+        };
+        // The hop takes this frame's step: the tileset animations, the NPCs
+        // and the sight check below all keep running, only the walk does not.
+        let airborne = match self.ledge_hop.take() {
+            Some(hop) => {
+                self.advance_ledge_hop(hop);
+                self.ledge_hop.is_some()
+            }
+            None => false,
+        };
         // (`MovementTask::tick` runs at the top of the overworld input below.)
         // Cycling Road's downhill pull (`MetatileBehavior_IsCyclingRoadPullDownTile`,
         // src/metatile_behavior.c:668-681): riding the bike over Route 17's
@@ -35885,9 +36014,10 @@ impl GameLoop for FireRedGame {
         }
         // Northward current (ForcedMovement_Current) overrides held input;
         // ice sliding (ForcedMovement_Slip) only fills idle frames.
-        let dir = match self.current_push {
-            Some(d) => Some(d),
-            None => {
+        let dir = match (airborne, self.current_push) {
+            (true, _) => None,
+            (false, Some(d)) => Some(d),
+            (false, None) => {
                 if held.is_none() {
                     self.sliding_dir
                 } else {
@@ -35895,22 +36025,26 @@ impl GameLoop for FireRedGame {
                 }
             }
         };
-        if self.current_push.is_none() {
+        if !airborne && self.current_push.is_none() {
             if let Some(d) = dir {
                 self.sliding_dir = Some(d);
             }
         }
-        let arrived = self.actor.update(
-            dir,
-            &Collide {
-                registry: &self.registry,
-                map: &self.map,
-                events: &self.events,
-                npcs: &self.npcs,
-                can_surf: self.has_surf(),
-                from: self.actor.tile(),
-            },
-        );
+        let arrived = if airborne {
+            None // a hop's own landing calls `on_arrive`
+        } else {
+            self.actor.update(
+                dir,
+                &Collide {
+                    registry: &self.registry,
+                    map: &self.map,
+                    events: &self.events,
+                    npcs: &self.npcs,
+                    can_surf: self.has_surf(),
+                    from: self.actor.tile(),
+                },
+            )
+        };
         if let Some((x, y)) = arrived {
             // Ice check: if this tile is not ice, sliding stops.
             if self.map.behavior_at(x, y) != MB_ICE {
@@ -36458,6 +36592,29 @@ fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
         _ => None,
     }
 }
+
+/// One ledge hop in flight (`PlayerJumpLedge`, src/field_player_avatar.c:
+/// 905-909): `PlaySE(SE_LEDGE)` + `PlayerSetAnimId(GetJump2MovementAction(dir))`
+/// — the same `jump_2_*` the objects use (src/event_object_movement.c:
+/// 5816-5878), i.e. **two tiles in 32 frames** with the `sJumpY_High` arc
+/// (`firered_data::movement::JumpDistance::Far`).
+///
+/// The near tile is the ledge itself (never an arrival — no warp/coord
+/// trigger may fire mid-air), the far tile is where the player lands.
+struct LedgeHop {
+    dir: Direction,
+    /// Pixels the hop started from and the landing pixel (two tiles on).
+    from: (f32, f32),
+    to: (f32, f32),
+    /// The landing tile (the second one).
+    land: (i32, i32),
+    /// Frames elapsed; the frame `LEDGE_HOP_FRAMES` lands.
+    frame: u32,
+}
+
+/// The object-event `jump_2_*` action's `distanceToTime[JUMP_DISTANCE_FAR]`
+/// (src/event_object_movement.c:9091-9095): a ledge hop takes 32 frames.
+const LEDGE_HOP_FRAMES: u32 = 32; // `JumpDistance::Far.frames()`
 
 /// Trainer sight ritual (trainer_see.c sTrainerSeeFuncList, M273): the
 /// "!" pops over the trainer, then the trainer walks up to the player and
