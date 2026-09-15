@@ -758,7 +758,7 @@ impl PcMenu {
                 }
                 // SELECT opens the free-text naming keyboard (M349),
                 // pre-filled with the current box name.
-                if input.is_just_pressed(GbButton::Select) {
+        if input.is_just_pressed(GbButton::Select) {
                     self.renaming = Some(NameEntry::new_box(
                         &game.pc_boxes[game.pc_box_cursor].name,
                     ));
@@ -4695,6 +4695,8 @@ pub(crate) enum CutsceneStep {
     Se(&'static str),
     /// `playbgm` (the follow-me jingles).
     Bgm(&'static str),
+    /// `playfanfare` (the item jingles: `MUS_OBTAIN_KEY_ITEM` for the shoes).
+    Fanfare(&'static str),
     /// `delay N` — exactly N frames (`ScrCmd_delay`). The credits scene's
     /// beats are timed to the music this way (105, 100, 160, …).
     Delay(u32),
@@ -5224,10 +5226,26 @@ impl Collide<'_> {
     }
 }
 
+/// The collision view a **scripted** walk uses: nothing blocks, because the
+/// ROM's forced movements never ask the map — `MovementAction_WalkNormal*`
+/// walks the object's coords straight (`InitNpcForMovement` →
+/// `ShiftObjectEventCoords`, src/event_object_movement.c:5309-5323) and the
+/// scripts are written against that (the League's ending pushes the player
+/// *onto* the building wall beside the door, `Movement_PushPlayerOutOfWay`).
+struct ScriptedMove;
+
+impl OverworldCollision for ScriptedMove {
+    fn is_blocked(&self, _x: i32, _y: i32) -> bool {
+        false
+    }
+}
+
 impl OverworldCollision for Collide<'_> {
     fn is_blocked(&self, x: i32, y: i32) -> bool {
-        // NPCs occupy their tile (the decomp's object-event collision).
-        if self.npcs.iter().any(|n| n.tile() == (x, y)) {
+        // NPCs occupy their tile (the decomp's object-event collision) — but
+        // only the ones actually on the field: a hidden object (`addobject`
+        // not run yet, `FLAG_HIDE_*`) has no presence at all.
+        if self.npcs.iter().any(|n| !n.hidden && n.tile() == (x, y)) {
             return true;
         }
         let in_bounds = x >= 0
@@ -5471,6 +5489,9 @@ pub struct FireRedGame {
     pub camera_locked: bool,
     /// Frames a `CutsceneStep::Delay` still owes.
     pub cutscene_delay: u32,
+    /// `gDisableMapMusicChangeOnMapLoad = 2` (src/hall_of_fame.c:703): the next
+    /// `enter_map` leaves the music alone (the credits warp).
+    pub keep_music_on_map_load: bool,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5787,6 +5808,7 @@ impl FireRedGame {
             scene_door: None,
             camera_locked: false,
             cutscene_delay: 0,
+            keep_music_on_map_load: false,
             ledges_hopped: 0,
             player_jump_z: 0,
             npc_emote: None,
@@ -8789,23 +8811,150 @@ impl FireRedGame {
     /// `PewterCity_EventScript_AideGiveRunningShoes` (`scripts.inc:683-720`):
     /// the aide catches up, hands the shoes over and leaves. Shared by his own
     /// object script and the three walk-on tiles on his lane.
-    fn running_shoes_aide_scene(&mut self) -> bool {
+    fn running_shoes_aide_scene(&mut self, row: u16) -> bool {
         if self.running_shoes {
             self.dialogue = Some(Dialogue::new(
-                "Press the B Button to run.\\nBut only where there's room to run!",
+                "Press the B Button to run.\nBut only where there's room to run!",
             ));
             return true;
         }
+        const AIDE: &str = "PewterCity_EventScript_RunningShoesAide";
+        let aide = |label: &'static str| CutsceneStep::Move {
+            who: Some(AIDE.to_string()),
+            label,
+            wait: true,
+        };
+        let player = |label: &'static str| CutsceneStep::Move {
+            who: None,
+            label,
+            wait: true,
+        };
+        let mut steps = Vec::new();
+        // `VAR_TEMP_1` 1-3 (the three lane tiles, `:660-675`): he notices the
+        // player and turns down to them first (`…_AideNoticePlayer`).
+        if row != 0 {
+            steps.push(aide("Common_Movement_WalkInPlaceFasterDown"));
+        }
+        steps.extend([
+            CutsceneStep::Se("SE_PIN"),
+            aide("Common_Movement_ExclamationMark"),
+            aide("Common_Movement_Delay48"),
+            CutsceneStep::Say("Oh, {PLAYER}!\nI'm glad I caught up to you.\nI'm PROF. OAK's AIDE."),
+        ]);
+        // The four `…_AideApproachPlayerN` variants (`:732-758`): the lane
+        // tile the player came off decides whether he steps down to meet
+        // them, and the player always turns up to face him.
+        match row {
+            0 => steps.push(CutsceneStep::Delay(20)), // `delay 20` and nothing else
+            1 => steps.push(player("Common_Movement_WalkInPlaceFasterUp")),
+            2 => {
+                steps.push(aide("PewterCity_Movement_AideApproachPlayerMid"));
+                steps.push(player("Common_Movement_WalkInPlaceFasterUp"));
+            }
+            _ => {
+                steps.push(aide("PewterCity_Movement_AideApproachPlayerBottom"));
+                steps.push(player("Common_Movement_WalkInPlaceFasterUp"));
+            }
+        }
+        steps.extend([
+            CutsceneStep::Say("I've been asked to deliver this,\nso here you go."),
+            // `playfanfare MUS_OBTAIN_KEY_ITEM` + the received message.
+            CutsceneStep::Fanfare("MUS_OBTAIN_KEY_ITEM"),
+            CutsceneStep::Say("{PLAYER} received the\nRUNNING SHOES from the AIDE."),
+            CutsceneStep::Say(
+                "{PLAYER} switched shoes with the\nRUNNING SHOES.",
+            ),
+            // `special DisableMsgBoxWalkaway` + `signmsg` … `normalmsg`: the
+            // port's boxes never walk anyone away, so the pair is a no-op
+            // (see the notes).
+            CutsceneStep::Say(
+                "Press the B Button to run.\nBut only where there's room to run!",
+            ),
+            CutsceneStep::Say("Well, I must be going back to\nthe LAB.\nBye-bye!"),
+        ]);
+        // The four `…_AideExitN` walks (`:760-778`), then `delay 30` and the
+        // letter he left behind before he is removed.
+        let exit = match row {
+            1 => "PewterCity_Movement_AideExit1",
+            2 => "PewterCity_Movement_AideExit2",
+            3 => "PewterCity_Movement_AideExit3",
+            _ => "PewterCity_Movement_AideExit0",
+        };
+        steps.extend([
+            aide(exit),
+            CutsceneStep::Delay(30),
+            CutsceneStep::Say(
+                "There's a letter attached...\\pDear {PLAYER},\\pHere is a pair of RUNNING SHOES\\nfor my beloved challenger.\\pRemember, I'll always cheer for\\nyou! Don't ever give up!\\pFrom Mom",
+            ),
+            CutsceneStep::Remove(AIDE.into()),
+        ]);
         self.running_shoes = true;
         self.story_flags
             .push("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY".into());
-        self.dialogue = Some(Dialogue::new(&format!(
-            "Oh, {P}!\\nI'm glad I caught up to you.\\nI'm PROF. OAK's AIDE.\\pI've been asked to deliver this,\\nso here you go.\\p{P} received the\\nRUNNING SHOES from the AIDE.\\pPress the B Button to run.\\nBut only where there's room to run!\\pWell, I must be going back to\\nthe LAB.\\nBye-bye!\\pThere's a letter attached...\\pDear {P},\\pHere is a pair of RUNNING SHOES\\nfor my beloved challenger.\\pRemember, I'll always cheer for\\nyou! Don't ever give up!\\pFrom Mom",
-            P = self.player_name,
-        )));
-        self.npcs
-            .retain(|n| n.script != "PewterCity_EventScript_RunningShoesAide");
+        self.story_flags.push("FLAG_SYS_B_DASH".into());
+        self.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 2);
+        self.start_cutscene(steps);
         true
+    }
+
+    /// The League's ending scene (`IndigoPlateau_Exterior/scripts.inc:24-84`,
+    /// reached by `SetWarpsToRollCredits`, src/hall_of_fame.c:699-707): the
+    /// rival walks out of the League door and runs off, Oak follows him, the
+    /// player is pushed out of the doorway, watches them go, then runs off
+    /// down the plateau — and only then do the staff credits roll
+    /// (`special DoCredits`). The beats, their order and the delays are the
+    /// script's own (they are timed to the music).
+    fn start_credits_scene(&mut self) {
+        const RIVAL: &str = "LOCALID_CREDITS_RIVAL";
+        const OAK: &str = "LOCALID_CREDITS_PROF_OAK";
+        let door = |open| CutsceneStep::Door { x: 11, y: 6, open };
+        let player = |label: &'static str| CutsceneStep::Move {
+            who: None,
+            label,
+            wait: true,
+        };
+        let walker = |who: &str, label: &'static str| CutsceneStep::Move {
+            who: Some(who.to_string()),
+            label,
+            wait: true,
+        };
+        self.start_cutscene(vec![
+            CutsceneStep::Delay(105),
+            // Rival exits the building; the camera object locks the view.
+            door(true),
+            CutsceneStep::CameraLock(true),
+            CutsceneStep::Add(RIVAL.into()),
+            walker(RIVAL, "IndigoPlateau_Exterior_Movement_RivalExitBuilding"),
+            player("IndigoPlateau_Exterior_Movement_PushPlayerOutOfWay"),
+            door(false),
+            // The rival runs off.
+            player("IndigoPlateau_Exterior_Movement_PlayerWatchRivalLeave"),
+            walker(RIVAL, "IndigoPlateau_Exterior_Movement_RivalLeave"),
+            CutsceneStep::Delay(100),
+            // Oak exits the building.
+            door(true),
+            CutsceneStep::Add(OAK.into()),
+            walker(OAK, "IndigoPlateau_Exterior_Movement_OakExitBuilding"),
+            door(false),
+            CutsceneStep::Delay(160),
+            // Oak looks at the player, then walks off.
+            player("IndigoPlateau_Exterior_Movement_PlayerWatchOakLeave"),
+            walker(OAK, "IndigoPlateau_Exterior_Movement_OakLeave"),
+            CutsceneStep::Delay(100),
+            // The player leaves: right, down two, then turns to the League,
+            // turns back around and runs off (`player_run_down` x6).
+            player("IndigoPlateau_Exterior_Movement_PlayerBeginLeave"),
+            CutsceneStep::Delay(155),
+            player("IndigoPlateau_Exterior_Movement_PlayerFaceLeague"),
+            CutsceneStep::Delay(90),
+            player("IndigoPlateau_Exterior_Movement_PlayerTurnAround"),
+            player("IndigoPlateau_Exterior_Movement_PlayerLeave"),
+            CutsceneStep::CameraLock(false),
+            CutsceneStep::SetVar("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR", 0),
+            CutsceneStep::Remove(RIVAL.into()),
+            CutsceneStep::Remove(OAK.into()),
+            CutsceneStep::Credits,
+        ]);
     }
 
     /// The sapphire thief's drop-in and exit
@@ -9287,7 +9436,15 @@ impl FireRedGame {
             return false;
         }
         if script.starts_with("PewterCity_EventScript_RunningShoesAideTrigger") {
-            return self.running_shoes_aide_scene();
+            // `setvar VAR_TEMP_1, 1/2/3` per tile (`:661-675`).
+            let row = if script.ends_with("Top") {
+                1
+            } else if script.ends_with("Mid") {
+                2
+            } else {
+                3
+            };
+            return self.running_shoes_aide_scene(row);
         }
         // Pokémon Tower 5F's purified zone (scripts.inc:8-24): the zone
         // heals once, its exit ring re-arms it. Both are coord triggers whose
@@ -9679,6 +9836,17 @@ impl FireRedGame {
             CutsceneStep::Bgm(name) => {
                 if let Some(id) = firered_data::sfx::id_of(name) {
                     self.sfx.bgm(id);
+                }
+            }
+            CutsceneStep::Fanfare(name) => {
+                // `playfanfare`: the same cue the item pickups ring
+                // (`SfxSource::PlayFanfare`). `MUS_OBTAIN_KEY_ITEM` is the
+                // key-item jingle; the port falls back to the plain item one
+                // when the name is not in its table.
+                let id = firered_data::sfx::id_of(name)
+                    .or_else(|| firered_data::sfx::id_of("MUS_OBTAIN_ITEM"));
+                if let Some(id) = id {
+                    self.sfx.fanfare(id);
                 }
             }
             CutsceneStep::Wait(who) => {
@@ -12819,7 +12987,12 @@ impl FireRedGame {
                 // thief is spawned by the sapphire scene (`addobject
                 // LOCALID_DOTTED_HOLE_THIEF`, SixIsland_DottedHole_SapphireRoom
                 // /scripts.inc:14) and not before.
-                hidden: o.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"),
+                hidden: matches!(
+                    o.local_id.as_deref(),
+                    Some("LOCALID_DOTTED_HOLE_THIEF")
+                        | Some("LOCALID_CREDITS_RIVAL")
+                        | Some("LOCALID_CREDITS_PROF_OAK")
+                ),
                 local_id: o.local_id.clone(),
                 text: o.text.clone(),
                 tower_opponent: None,
@@ -12979,7 +13152,13 @@ impl FireRedGame {
                 }
             }
         }
-        self.map_banner = if self.map.show_map_name() {
+        // `FLAG_DONT_SHOW_MAP_NAME_POPUP` (hall_of_fame.c:701): the credits
+        // warp arrives without the name banner.
+        let banner_off = self
+            .story_flags
+            .iter()
+            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP");
+        self.map_banner = if self.map.show_map_name() && !banner_off {
             Some((banner_text(self.map.name()), 0))
         } else {
             None
@@ -13142,7 +13321,12 @@ impl FireRedGame {
         // (`Overworld_PlaySpecialMapMusic` → `GetCurrLocationDefaultMusic` →
         // `PlayNewMapMusic` → `MapMusicMain`'s `PlayBGM(sCurrentMapMusic)`,
         // src/overworld.c:996-1044, src/sound.c:75-88). `MUS_NONE` maps to
-        // `mus_dummy` in `SfxBus::bgm`.
+        // `mus_dummy` in `SfxBus::bgm`. `gDisableMapMusicChangeOnMapLoad = 2`
+        // (the credits warp, src/hall_of_fame.c:703) keeps the music that is
+        // already playing across the load.
+        if std::mem::take(&mut self.keep_music_on_map_load) {
+            return;
+        }
         let music = GameMap::music(map_name);
         let music = firered_data::sfx::id_of(music).unwrap_or(firered_data::sfx::MUS_NONE);
         self.sfx.bgm(music);
@@ -20790,6 +20974,130 @@ mod tests {
         assert!(ledges.contains(&(2, 5)), "the ledge row at y=5");
     }
 
+    /// 冠军战后直接接 M564：先 `SetWarpsToRollCredits` 把玩家丢到联盟门口
+    /// （(11,6) 那一格），过场跑完才起 `CreditsScreen`
+    /// （src/hall_of_fame.c:699-707 + IndigoPlateau_Exterior/scripts.inc:24-84）。
+    #[test]
+    fn the_champion_warps_to_the_league_door_and_the_scene_rolls() {
+        let mut g = champion_beaten();
+        // SetWarpsToRollCredits: var 1、无地图名 banner、人已经在门口那一格。
+        assert_eq!(g.map.name(), "IndigoPlateau_Exterior");
+        assert_eq!(g.actor.tile(), (11, 6), "warped onto the League door");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR"), 1);
+        assert!(g
+            .story_flags
+            .iter()
+            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP"));
+        assert!(g.map_banner.is_none(), "no name banner for this arrival");
+        assert!(g.cutscene.is_some(), "the ending scene is queued");
+        assert!(g.credits.is_none(), "credits wait for the scene");
+        assert_eq!(g.hall_of_fame.len(), 1, "the record is written first");
+        // Both walkers start hidden: `addobject` brings them out.
+        for id in ["LOCALID_CREDITS_RIVAL", "LOCALID_CREDITS_PROF_OAK"] {
+            let n = g
+                .npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some(id))
+                .expect("spawned");
+            assert!(n.hidden, "{id} waits off the field");
+        }
+        // Run it out: the scene's own beats and delays (~1500 frames).
+        let mut frames = 0;
+        while (g.cutscene.is_some() || g.credits.is_none()) && frames < 4000 {
+            idle_frames(&mut g, 1);
+            frames += 1;
+        }
+        assert!(g.credits.is_some(), "the staff roll starts after the scene");
+        assert_eq!(g.actor.tile(), (11, 14), "the player ran six tiles off");
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR"),
+            0,
+            "the scene resets its own var"
+        );
+        for id in ["LOCALID_CREDITS_RIVAL", "LOCALID_CREDITS_PROF_OAK"] {
+            assert!(
+                !g.npcs.iter().any(|n| n.local_id.as_deref() == Some(id)),
+                "{id} is removed at the end"
+            );
+        }
+        assert!(!g.camera_locked, "RemoveCameraObject releases the camera");
+    }
+
+    /// 过场的节拍：镜头锁住时地图不跟人（玩家被推到门边的墙上也不会滚屏）、
+    /// 两位走者按 `addobject` 出现、`player_run_*` 真的跑起来。
+    #[test]
+    fn the_credits_scene_beats_and_camera_lock() {
+        let mut g = game_on("IndigoPlateau_Exterior", 11, 6);
+        g.start_credits_scene();
+        // The scene opens with `delay 105` then the door (the delay's own
+        // frame is spent setting it, so the door starts on 106).
+        idle_frames(&mut g, 106);
+        assert!(g.scene_door.is_some(), "the door opens after the delay");
+        idle_frames(&mut g, 16);
+        assert!(g.camera_locked, "SpawnCameraObject parks the camera");
+        // The rival is added at the door and pushed a tile off; the player is
+        // forced one tile **left onto the wall** (`PushPlayerOutOfWay`).
+        let mut frames = 0;
+        while g.actor.tile() != (10, 6) && frames < 600 {
+            idle_frames(&mut g, 1);
+            frames += 1;
+        }
+        assert_eq!(g.actor.tile(), (10, 6), "pushed out of the doorway");
+        let rival = g
+            .npcs
+            .iter()
+            .find(|n| n.local_id.as_deref() == Some("LOCALID_CREDITS_RIVAL"))
+            .expect("the rival is on the field");
+        assert!(!rival.hidden);
+        // Parked camera: teleporting the player does not move it.
+        idle_frames(&mut g, 40);
+        let cam = (g.camera.position.x, g.camera.position.y);
+        g.teleport(4, 14);
+        idle_frames(&mut g, 40);
+        assert_eq!(
+            (g.camera.position.x, g.camera.position.y),
+            cam,
+            "the locked camera does not follow the player"
+        );
+        g.camera_locked = false;
+        idle_frames(&mut g, 40);
+        assert_ne!(
+            (g.camera.position.x, g.camera.position.y),
+            cam,
+            "released again it does"
+        );
+    }
+
+    /// 玩家一侧的终局跑位：`PlayerLeave` 的六条 `player_run_down` 让 actor 真的
+    /// 跑起来（`StartRunningAnim`，src/event_object_movement.c:5333-5337）。
+    #[test]
+    fn the_leaving_player_runs() {
+        let mut g = game_on("IndigoPlateau_Exterior", 11, 8);
+        g.start_cutscene(vec![CutsceneStep::Move {
+            who: None,
+            label: "IndigoPlateau_Exterior_Movement_PlayerLeave",
+            wait: true,
+        }]);
+        idle_frames(&mut g, 2); // the step starts the frame after the task
+        assert!(g.player_script_run, "the actor is running");
+        assert_eq!(g.player_script_dir, Some(Direction::Down));
+        let mut ran = 0;
+        let mut frames = 0;
+        while frames < 200 {
+            idle_frames(&mut g, 1);
+            frames += 1;
+            if g.player_script_run {
+                ran += 1;
+            }
+            if g.movements.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(g.actor.tile(), (11, 14), "six tiles down at 8 frames each");
+        assert!(ran >= 6, "the run flag rode every tile ({ran})");
+        assert!(!g.player_script_run, "and comes off with the last step");
+    }
+
     /// M564：`opendoor`/`closedoor` 是不带 warp 的门动画（src/scrcmd.c:
     /// 2119-2160，`field_door.c` 的 16 帧表：四拍各 4 帧），`waitdooranim`
     /// 就是队列等这 16 帧；`special SpawnCameraObject` 期间镜头不跟人。
@@ -27072,19 +27380,76 @@ mod tests {
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BROCK's looking for new"), "{text}");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 1, "scene moves on");
-        // The aide's row is on the same lane one column east.
+        // The aide's row is on the same lane one column east. He notices the
+        // player first (`!` + `Common_Movement_Delay48`, scripts.inc:684-690),
+        // so the first box lands ~110 frames in (M564).
         let mut g2 = game_on("PewterCity", 46, 24);
         g2.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 1);
         step(&mut g2, GbButton::Up, STEP); // onto (46,23)
+        assert!(g2.cutscene.is_some(), "the scene is a step queue now");
+        until_dialogue(&mut g2, 600);
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("RUNNING SHOES"), "{text}");
+        assert!(text.contains("caught up to you"), "{text}");
+        // Page the scene through: the shoes, then his exit walk.
+        let mut frames = 0;
+        while (g2.cutscene.is_some() || g2.dialogue.is_some()) && frames < 4000 {
+            if g2.dialogue.is_some() {
+                press(&mut g2, GbButton::A);
+            } else {
+                idle_frames(&mut g2, 1);
+            }
+            frames += 1;
+        }
         assert!(g2.running_shoes, "the shoes are handed over");
+        assert!(g2.story_flags.iter().any(|f| f == "FLAG_SYS_B_DASH"));
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 2, "the lane is done");
         assert!(!g2.npcs.iter().any(|n| n.script.contains("RunningShoesAide")));
         // …and without the guide's scene the aide's row is not armed.
         let mut g3 = game_on("PewterCity", 46, 24);
         step(&mut g3, GbButton::Up, STEP);
         assert!(g3.dialogue.is_none(), "aide row waits for VAR == 1");
         assert!(!g3.running_shoes);
+    }
+
+    /// M564：跑鞋助手的场景细节——`SE_PIN` 之后他头顶是真的 60 帧 `!` 气泡，
+    /// `Delay48` 走完才开口；按 VAR_TEMP_1（我们从小巷中段上来 → 2）他会先
+    /// `AideApproachPlayerMid` 走近一格，玩家原地转向他。
+    #[test]
+    fn the_running_shoes_aide_raises_the_bubble_and_walks_over() {
+        let mut g = game_on("PewterCity", 46, 24);
+        g.vars.set("VAR_MAP_SCENE_PEWTER_CITY", 1);
+        let aide = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("RunningShoesAide"))
+            .expect("the aide");
+        let from = g.npcs[aide].tile();
+        step(&mut g, GbButton::Up, STEP); // onto (46,23), the middle lane tile
+        // He turns down to the player, then the pin + bubble go up.
+        idle_frames(&mut g, 8);
+        assert_eq!(g.npcs[aide].facing, Direction::Down, "he turns to the player");
+        idle_frames(&mut g, 8);
+        assert!(
+            matches!(
+                g.npc_emote,
+                Some((Some(n), firered_data::emotes::Emote::Exclamation, _)) if n == aide
+            ),
+            "the exclamation bubble is the 60-frame emote: {:?}",
+            g.npc_emote
+        );
+        assert!(g.dialogue.is_none(), "the box waits for the Delay48");
+        until_dialogue(&mut g, 600);
+        // Closing that box runs `…_AideApproachPlayer3`'s walk: we came up the
+        // **bottom** lane tile (46,23), so he steps down two (`…Bottom`).
+        close_box(&mut g);
+        // `delay_4` + two walk tiles + the player's turn: ~60 frames.
+        idle_frames(&mut g, 80);
+        assert_eq!(
+            g.npcs[aide].tile(),
+            (from.0, from.1 + 2),
+            "AideApproachPlayerBottom walks him down the lane"
+        );
+        assert_eq!(g.actor.facing(), Direction::Up, "the player faces him");
     }
 
     /// The sign lady's lesson (PalletTown/scripts.inc:419-433): she only
@@ -27549,6 +27914,38 @@ mod tests {
         assert_eq!(g2.hall_of_fame.len(), 1);
     }
 
+    /// A game with the champion beaten: the A-mash that wins the fight also
+    /// opens the START menu, which would freeze the field — close it, like a
+    /// player would.
+    fn champion_beaten() -> FireRedGame {
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 80;
+            b.player.max_hp = 300;
+            b.player.hp = 300;
+            b.player.attack = 300;
+            b.player.sp_atk = 300;
+            b.player.speed = 300;
+            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        g.menu = None;
+        g.dialogue = None;
+        g
+    }
+
     /// M314: winning the championship rolls the staff credits
     /// (SetWarpsToRollCredits, hall_of_fame.c:699) — pages advance by
     /// hold or A, THE END waits for a button, and closing restores the
@@ -27756,31 +28153,16 @@ mod tests {
         assert!(mid > 100, "ground backdrop rendered ({mid} px)");
     }
 
+    #[test]
     fn champion_rolls_credits() {
         use dotzuki_engine::render_config::RenderConfig;
-        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
-        // Champion Blue — battle and win (same ritual as the HoF test).
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        if let Some(b) = g.battle.as_mut() {
-            b.player.level = 80;
-            b.player.max_hp = 300;
-            b.player.hp = 300;
-            b.player.attack = 300;
-            b.player.sp_atk = 300;
-            b.player.speed = 300;
-            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
-            b.debug_weaken_enemies(1);
-        }
-        let mut input = InputState::new();
-        for _ in 0..3000 {
-            input.begin_frame();
-            input.press(GbButton::A);
-            g.update(&input);
-            input.release(GbButton::A);
-            if g.battle.is_none() {
-                break;
-            }
+        // The champion fight, then the ending scene at the League door — the
+        // credits only start once that has played out (M564).
+        let mut g = champion_beaten();
+        let mut frames = 0;
+        while (g.cutscene.is_some() || g.credits.is_none()) && frames < 4000 {
+            idle_frames(&mut g, 1);
+            frames += 1;
         }
         assert!(g.credits.is_some(), "credits roll starts with the record");
         // The roll draws: black backdrop with white staff text on page 0.
@@ -29757,6 +30139,17 @@ mod tests {
         press(&mut g, GbButton::Right); // face the aide at (46,20)
         press(&mut g, GbButton::A);
         assert!(g.running_shoes, "aide gives the shoes");
+        assert!(g.cutscene.is_some(), "the handover is a scene (M564)");
+        // Page it through: he talks, walks off, and is removed at the end.
+        let mut frames = 0;
+        while (g.cutscene.is_some() || g.dialogue.is_some()) && frames < 4000 {
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+            frames += 1;
+        }
         assert!(
             !g.npcs.iter().any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
             "aide gone after the handover"
@@ -32992,9 +33385,24 @@ impl GameLoop for FireRedGame {
                         if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
                             self.story_flags.push("national_dex_ready".into());
                         }
-                        // SetWarpsToRollCredits (hall_of_fame.c:699): the
-                        // staff credits roll after the Hall of Fame entry.
-                        self.credits = Some(CreditsScreen::new());
+                        // `SetWarpsToRollCredits` (src/hall_of_fame.c:699-707):
+                        // scene var 1, no map-name popup, the music stays put
+                        // across the load, and the player is warped to the
+                        // League door at (11,6) — the ending scene there rolls
+                        // the credits (`…_EventScript_Credits`,
+                        // IndigoPlateau_Exterior/scripts.inc:24-84).
+                        self.vars.set("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR", 1);
+                        if !self
+                            .story_flags
+                            .iter()
+                            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP")
+                        {
+                            self.story_flags
+                                .push("FLAG_DONT_SHOW_MAP_NAME_POPUP".into());
+                        }
+                        self.keep_music_on_map_load = true;
+                        self.enter_map("IndigoPlateau_Exterior", 11, 6);
+                        self.start_credits_scene();
                     }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
@@ -35218,7 +35626,7 @@ impl GameLoop for FireRedGame {
                 // Pewter City aide: hands over the RUNNING SHOES (FRLG
                 // EventScript_AideGiveRunningShoes full text chain).
                 if self.npcs[i].script == "PewterCity_EventScript_RunningShoesAide" {
-                    self.running_shoes_aide_scene();
+                    self.running_shoes_aide_scene(0);
                     return;
                 }
                 // Trainer Tower roof master: one-time prize (random
@@ -36295,6 +36703,10 @@ impl GameLoop for FireRedGame {
         }
         let arrived = if hopping {
             None // a hop's own landing calls `on_arrive`
+        } else if self.player_script_dir.is_some() {
+            // A cutscene walk (`applymovement LOCALID_PLAYER`) is a forced
+            // movement: it walks where the script says, walls included.
+            self.actor.update(dir, &ScriptedMove)
         } else {
             self.actor.update(
                 dir,
