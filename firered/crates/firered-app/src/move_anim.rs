@@ -46,13 +46,20 @@
 //! - affine-anim-terminated templates (hit splats, ice crystals, anger
 //!   mark, poison bubble …) use their affine/anim table durations read off
 //!   the decomp data;
-//! - BlendBattleAnimPal / BlendColorCycle / ScaleMonAndRestore / SwayMon /
-//!   RotateMonSpriteToSide / TranslateMonElliptical / BlendMonInAndOut are
-//!   args-driven counters; self-destroying helpers
-//!   (SetPsychicBackground, StartSlidingBg, IsTargetPlayerSide, IsContest)
-//!   never block;
-//! - the long tail (327 sprite templates, ~100 visual tasks) falls back to
-//!   declared default lifetimes — a documented gap, now much smaller.
+//! - BlendBattleAnimPal / BlendBattleAnimPalExclude / BlendParticle /
+//!   BlendColorCycle / ScaleMonAndRestore / SwayMon / RotateMonSpriteToSide /
+//!   TranslateMonElliptical / BlendMonInAndOut / ShakeTargetBasedOnMovePower
+//!   OrDmg / ShakeTargetInPattern / MetallicShine / GrowAndShrink /
+//!   DeepInhale / StretchTargetUp / WindUpLunge / PainSplitMovement /
+//!   StatusClearedEffect / MoveSeismicTossBg are args-driven counters;
+//!   self-destroying helpers (SetPsychicBackground, StartSlidingBg,
+//!   SetGrayscaleOrOriginalPal, the music-note rainbow blends,
+//!   RemoveSpotlight, SetAllNonAttackersInvisiblity,
+//!   CopyPalUnfadedFromBackup, InvertScreenColor, the backup-pal buffer
+//!   alloc/free pair, IsTargetPlayerSide, IsContest) never block;
+//! - the long tail (273 sprite templates, 157 visual tasks after the M571
+//!   round) falls back to declared default lifetimes — a documented gap,
+//!   ordered by covered frames in `--move-anim-lifetime-audit`.
 
 use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 
@@ -1326,6 +1333,24 @@ impl<'a> MoveAnim<'a> {
             "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" => {
                 SpriteMachine::Fixed { total: 61, age: 0 }
             }
+            // AnimBowMon: args[0] picks the phase chain.  0 = Step1's
+            // TranslateSpriteLinearById leg (data[0] = 6) then Step1_Callback's
+            // four rotation frames (data[0] 0->4); 1 = Step2's four linear
+            // frames straight into Step4; 2 = Step3 counting data[0] past 8
+            // then Step3_Callback's three rotation frames; anything else is
+            // Step4 on the first step.
+            "gBowMonSpriteTemplate" => SpriteMachine::Fixed {
+                total: match arg(0) {
+                    0 => 13,
+                    1 => 7,
+                    2 => 13,
+                    _ => 1,
+                },
+                age: 0,
+            },
+            // AnimAbsorptionOrb_Step: destroyed on the first step that finds
+            // the args[3] countdown in data[0] already 0.
+            "gAbsorptionOrbSpriteTemplate" => SpriteMachine::Countdown { left: arg(3) },
             other => {
                 let _ = other;
                 self.last_sprite_default = true;
@@ -1452,13 +1477,67 @@ impl<'a> MoveAnim<'a> {
                 },
                 0,
             )
-        } else if name == "AnimTask_BlendBattleAnimPal" {
+        } else if name == "AnimTask_BlendBattleAnimPal"
+            || name == "AnimTask_BlendBattleAnimPalExclude"
+            || name == "AnimTask_BlendParticle"
+        {
             // AnimTask_BlendSpriteColor_Step2: one blendY step per
             // delay+1 frames (first step chained at init), destroyed on
-            // the step finding y == target: a1 + |a3−a2|×(a1+1).
+            // the step finding y == target: a1 + |a3−a2|×(a1+1).  All three
+            // inits funnel into `StartBlendAnimSpriteColor`, which reads
+            // args[1..4] as delay/start/end/colour.
             let delay = arg(1).max(0) as u32;
             let steps = (arg(3) - arg(2)).abs().max(0) as u32;
             (TaskMachine::Fixed { total: arg(1).max(0) as u32 + steps * (delay + 1), age: 0 }, steps * (delay + 1))
+        } else if name == "AnimTask_MetallicShine" {
+            // AnimTask_MetallicShine_Step: data[10] steps +4 a frame to 128
+            // (one 32-frame sweep), data[11] reaches 3 at the end of the
+            // third sweep and the task dies there.
+            (TaskMachine::Fixed { total: 96, age: 0 }, 96)
+        } else if name == "AnimTask_ShakeTargetBasedOnMovePowerOrDmg" {
+            // AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step mirrors the
+            // target once every args[1]+1 frames and destroys itself on the
+            // args[2]th mirror.  (The mirror count itself — move power or
+            // damage / 12 clamped to 16 — only scales, never times.)
+            let per = arg(1).max(0) as u32 + 1;
+            let total = arg(2).max(0) as u32 * per;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_ShakeTargetInPattern" {
+            // AnimTask_ShakeTargetInPattern: tShakeNum counts one shake a
+            // frame and the args[0]th shake destroys the task.
+            let total = arg(0).max(0) as u32;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_GrowAndShrink" {
+            // sGrowAndShrinkAffineAnimCmds: 12 + 24 + 12 frames of affine
+            // anim stepped by RunAffineAnimFromTaskData (+1 for the step
+            // that observes the end).
+            (TaskMachine::Fixed { total: 49, age: 0 }, 49)
+        } else if name == "AnimTask_DeepInhale" {
+            // sDeepInhaleAffineAnimCmds: 4 + 16 + 4 + 24 + 16 = 64 frames of
+            // affine anim, then the end-observing step destroys the task.
+            (TaskMachine::Fixed { total: 65, age: 0 }, 65)
+        } else if name == "AnimTask_StretchTargetUp" {
+            // Init prepares sAffineAnims_StretchBattlerUp (10 + 10 frames);
+            // the first step is that prep, the second starts the anim.
+            (TaskMachine::Fixed { total: 22, age: 0 }, 22)
+        } else if name == "AnimTask_WindUpLunge" {
+            // AnimTask_WindUpLunge_Step1 winds up for args[3] frames, Step2
+            // waits args[4] more before running the args[6]-frame lunge.
+            let total = arg(3).max(0) as u32 + arg(4).max(0) as u32 + arg(6).max(0) as u32;
+            (TaskMachine::Fixed { total, age: 0 }, total)
+        } else if name == "AnimTask_PainSplitMovement" {
+            // AnimTask_PainSplitMovement: the first step faces the mon, the
+            // following ones wait for data[1] to reach 13.
+            (TaskMachine::Fixed { total: 14, age: 0 }, 14)
+        } else if name == "AnimTask_StatusClearedEffect" {
+            // StartMonScrollingBgMask -> UpdateMonScrollingBgMask with
+            // numFadeSteps 10, fadeStepDelay 2, duration 30: 3 frames per
+            // fade step up (30), 30 frames held, 3 per step down (30).
+            (TaskMachine::Fixed { total: 90, age: 0 }, 90)
+        } else if name == "AnimTask_MoveSeismicTossBg" {
+            // AnimTask_MoveSeismicTossBg: data[0] counts to 120 before the
+            // task toggles the bg mode back and dies.
+            (TaskMachine::Fixed { total: 121, age: 0 }, 121)
         } else if name == "AnimTask_ScaleMonAndRestore" {
             // data[2] steps down, reversed, data[2] steps up, destroyed.
             let steps = arg(2).max(0) as u32;
@@ -1492,11 +1571,23 @@ impl<'a> MoveAnim<'a> {
             (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name == "AnimTask_SetPsychicBackground"
             || name == "AnimTask_StartSlidingBg"
+            || name == "AnimTask_SetGrayscaleOrOriginalPal"
+            || name == "AnimTask_MusicNotesRainbowBlend"
+            || name == "AnimTask_MusicNotesClearRainbowBlend"
+            || name == "AnimTask_RemoveSpotlight"
+            || name == "AnimTask_SetAllNonAttackersInvisiblity"
+            || name == "AnimTask_CopyPalUnfadedFromBackup"
+            || name == "AnimTask_InvertScreenColor"
+            || name == "AnimTask_AllocBackupPalBuffer"
+            || name == "AnimTask_FreeBackupPalBuffer"
+            || name == "AnimTask_FreeMusicNotesPals"
         {
-            // Self-destroying helpers: the init decrements the visual-task
-            // count again, so they never block waitforvisualfinish/end.
-            // Nothing is queued — gAnimVisualTaskCount nets to zero on the
-            // spawn frame.
+            // Self-destroying helpers: the init does its side effect (the
+            // grayscale swap, the rainbow palette allocs, the window reset,
+            // the palette-buffer copy, ...) and then destroys the task
+            // itself, so they never block waitforvisualfinish/end.  Nothing
+            // is queued — gAnimVisualTaskCount nets to zero on the spawn
+            // frame.
             self.pc += 1;
             return;
         } else if name == "AnimTask_IsTargetPlayerSide"
