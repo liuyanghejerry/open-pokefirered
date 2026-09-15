@@ -11499,7 +11499,10 @@ mod tests535 {
             // The control: the same probe 24 px off, aimed inwards so the
             // 64x64 canvas stays on the screen.
             let off = if ox + 24 + 63 < SCREEN_W { 24 } else { -24 };
-            let here = hits(0, 0);
+            // The player's own sprites carry the ROM's `y2 = 0` lift when no
+            // menu bounces them (see `tests540`), so the probe accepts the
+            // anchor and the pixel above it and takes the better count.
+            let here = hits(0, 0).max(hits(0, -1));
             let shifted = hits(off, 8);
             assert!(
                 here > 500,
