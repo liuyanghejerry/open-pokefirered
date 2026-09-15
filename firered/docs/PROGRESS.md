@@ -3,14 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M552：窗口像素缓冲 —— 控制码真生效）**：
-480 个里程碑小节、552 轮迭代；本机测试 1114 全绿（app 875 + data 239；开
-`--features audio` 时 app 883），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M553：控制码清零 —— FONT / BGM 暂停 / PALETTE 归位）**：
+481 个里程碑小节、553 轮迭代；本机测试 **1116** 全绿（app 877 + data 239；开
+`--features audio` 时 app 885），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M552）补上 M551 表里那 15 条"解析并携带"缺的前置——**窗口自己的像素
+最近一轮（M553）把 M552 表里仍是 Partial 的 5 条清干净，三档计数变成
+**Done 21 / Partial 0 / Noop 1 / Na 2**。①**`{FONT id}`/`{RESET_FONT}`**：照
+`subStruct->glyphId`（src/text.c:702-707）让文本真能切字体——`{FONT_SMALL}`
+之后按 `SmallFont` 取字形（8×16 格）、按小字体宽度表推进笔位、间距 0
+（原作 `gFonts[FONT_SMALL].letterSpacing = 0`），`{RESET_FONT}` 换回大字体；
+同族的 `FONT_NORMAL_COPY_*`/`FONT_MALE`/`FONT_FEMALE` 本来就是同一套美术
+（M551 验过三张 PNG 同 SHA）。②**`{PAUSE_MUSIC}`/`{RESUME_MUSIC}`**：给声音总线
+补 `m4aMPlayStop`/`m4aMPlayContinue` 的语义（`pause_bgm`/`resume_bgm`/
+`music_paused`，新 `PlayBGM` 清暂停），徽章台词那一页的 `bgm-pause` 端到端验过
+——顺带确认它后面那句 `{RESUME_MUSIC}` **在原作里就是空操作**（fanfare 已占了
+同一个播放器）。③**`{PALETTE}` 归位为 `Status::Noop`**：原作 `:699-701` 读掉参数
+就扔，端口一模一样（要改文字底色该用 `{HIGHLIGHT}`）。本轮在端口的真实屏上
+**没有可见变化**（对话文本里没有 `{FONT_*}`、BGM 是音频、PALETTE 原作无作用），
+证据是单测 + 两张逐像素相同的对照帧。详见 `docs/regression-m553/notes.md`。
+
+上一轮（M552）补上 M551 表里那 15 条"解析并携带"缺的前置——**窗口自己的像素
 缓冲**。原作打印机不是往屏幕画，是往 `gWindows[id].tileData` 画再拷 VRAM：
 `CopyGlyphToWindow`（`src/text_printer.c:186-200`）按
 `sFontHalfRowLookupTable`（`:156-173`，`colors[] = {bg, fg, shadow}`）写整格，
@@ -27,7 +42,7 @@ Partial 的 5 条（`FONT`/`RESET_FONT`/`PALETTE`/`PAUSE_MUSIC`/`RESUME_MUSIC`�
 `TEXT_COLOR_WHITE`（255）与 `TEXT_COLOR_DARK_GRAY`（98），与真机同源。
 详见 `docs/regression-m552/notes.md`。
 
-上一轮（M551）把 M550 notes 里剩下的三块一次做完。①**控制码**：照
+上上轮（M551）把 M550 notes 里剩下的三块一次做完。①**控制码**：照
 `src/text.c:638-800` 的字节流语义把 24 个 `EXT_CTRL_CODE_*` 全解出来
 （`text_codes::CODE_TABLE` 就是那张全表：参数个数、ROM 行号、端口状态），
 端到端生效的 7 条（`COLOR`/`SHADOW`/`COLOR_HIGHLIGHT_SHADOW`/`PAUSE`/
@@ -42,7 +57,7 @@ Partial 的 5 条（`FONT`/`RESET_FONT`/`PALETTE`/`PAUSE_MUSIC`/`RESUME_MUSIC`�
 条），对话盒逐字上色。③**命名键盘列位**按 `sPageColumnXPos` 接上（字母页
 三三 + 五、符号页六键 22px）。详见 `docs/regression-m551/notes.md`。
 
-上上轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
+更前一轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
 `CHAR_PROMPT_SCROLL`（`0xFA`，`characters.h:177` 原注释 "waits for button press
 and scrolls dialog"），端口此前当字面量打印（`\` 无字形画 8px 空档 + 一个 `l`）。
 现在照 `src/text.c` 的状态机：停靠 ↓ 等新按下（`RENDER_STATE_SCROLL_START`，
@@ -12749,3 +12764,57 @@ M551 的表里 24 个控制码只有 7 条端到端生效，其余是"解析并�
 - [] 下一刀：给 `SfxBus` 补暂停/续播（一次解锁 `PAUSE_MUSIC`/`RESUME_MUSIC`
       两条，徽章台词那三拍就完整了），或让对话盒能切小字体（解锁 `FONT`），
       或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百五十三轮：控制码清零 —— FONT / BGM 暂停 / PALETTE 归位）
+
+M552 的表里还剩 5 条 Partial：`FONT`/`RESET_FONT`、`PAUSE_MUSIC`/
+`RESUME_MUSIC`、`PALETTE`。这一轮全清，四档计数变成
+**Done 21 / Partial 0 / Noop 1 / Na 2**。
+
+- **`{FONT id}`/`{RESET_FONT}`**（src/text.c:702-707）：`EXT_CTRL_CODE_FONT` 换的是
+  打印机当前的字体（`subStruct->glyphId = 参数`），之后的字形、宽度、行高都按
+  那套走；`{RESET_FONT}` 回到窗口自己的。端口把**小字体**接进对话盒的打印路径：
+  `{FONT_SMALL}`（charmap `FONT_SMALL = FC 06 00`，id 0）之后按 `SmallFont` 取字形
+  （8×16 格）、按 `SmallFont::width` 推进笔位、间距 0（原作
+  `gFonts[FONT_SMALL].letterSpacing = 0`，new_menu_helpers.c:63-71），
+  `{RESET_FONT}` 换回 `LatinFont`（10px 格、spacing 1，:82-88）。同族的
+  `FONT_NORMAL_COPY_1/2`、`FONT_MALE/FEMALE`（1..5）仍是同一套拉丁美术
+  （M551 验过三张 PNG 同 SHA），切了看不见——那不是偷懒，是英文版的事实。
+  行距仍是端口自己的 16px 字形格（M550 记过：原作的 14/13 是它自己字模的
+  `maxLetterHeight`），切字体只改字形与笔位推进。
+- **`{PAUSE_MUSIC}`/`{RESUME_MUSIC}`**（:751-756）：给声音总线补上
+  `m4aMPlayStop`/`m4aMPlayContinue` 的语义——`SfxBus::pause_bgm()` 停住 BGM
+  播放器（日志记 `bgm-pause`，名字是**被停的那首歌**）、`resume_bgm()` 从原地
+  续播、`music_paused()` 查询；重复调用空操作，新的 `PlayBGM` 清暂停
+  （`MPlayStart` 在同一播放器换歌）。`--features audio` 关掉时同样可测（事件进
+  总线即可）。端到端：徽章台词那一页真的发出 `bgm-pause`，而它后面那句
+  `{RESUME_MUSIC}` **在原作里就是空操作**（`{PLAY_BGM}{MUS_OBTAIN_BADGE}` 已经把
+  徽章曲放在同一个播放器上），端口照做并在测试里写明。
+- **`{PALETTE}` 归位为 `Status::Noop`**：原作 `:699-701` 读了参数就扔，这是它的
+  全部行为；端口一模一样。想改文字底色要用 `{HIGHLIGHT}`（M552 已生效）。
+- **真实屏上没有可见变化**：对话文本里没有 `{FONT_*}` 用法（`{FONT_SMALL}` 的
+  4 处在游戏城那几屏与商店的 "IN BAG:" 条，各自渲染器早就直接调
+  `draw_text_small`），BGM 是音频，`{PALETTE}` 原作无作用——所以验收靠单测与
+  对照帧（`docs/regression-m553/` 两帧 before/after **逐像素相同** = 0 diff）。
+- **测试 +2**（app）+ data 计数更新：`pausing_the_bgm_stops_the_song_in_place`
+  （暂停/续播/重复调用/新 BGM 清暂停，撤销即红）、
+  `the_font_code_switches_the_glyph_set`（`WELCOME` 与 `{FONT_SMALL}WELCOME` 的
+  最后一列墨迹差 8px 以上、`{RESET_FONT}` 拉回；撤销即红）、徽章台词那条补上
+  `bgm-pause` 与"resume 是空操作"的断言。
+- **回归**：app **877 全绿**（875 + 2）、data **239 全绿**、`--features audio`
+  **885 全绿**；内容回归 **13/13**；playthrough **m01–m05**；visual oracle
+  **十九场景全部 pass**（十八个 0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1116 测试全绿**（app 877 + data 239；开 `--features audio` 时 app 885 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m553/`（notes + 两张对照帧 + `before/` + 并排图 +
+      `shots.py`/`compare.py`）。
+- [ ] 未做：**`gSpecialVar_TextColor`**（脚本 `textcolor N`，src/scrcmd.c:1258-1263
+      写、`field_specials.c:1551-1554` 读）——端口的脚本管线（converter → 地图
+      脚本 JSON）没有这条命令的通道，且端口数据里**没有任何脚本用它**
+      （`data/**/*.inc` 里 `textcolor` 0 处）；要接得先给转换器加一条脚本命令。
+      命名键盘仍没有键位美术（字符网格，列位已按 `sPageColumnXPos`）。
+      其余既有缺口照旧：`AI_CheckViability` 余下的 52 个入口、双打敌方用道具、
+      `hpNumbersNoBars`。
+- [] 下一刀：把 `textcolor` 这条脚本命令接进转换器与运行时（NPC 颜色的变量路径），
+      或回到别处的缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 / 音频曲目）。
