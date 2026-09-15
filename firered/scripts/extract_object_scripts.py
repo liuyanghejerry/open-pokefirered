@@ -49,6 +49,7 @@ SUPPORTED = frozenset(
     special specialvar
     giveitem giveitem_msg finditem checkitemspace
     trainerbattle_single trainerbattle_double trainerbattle_no_intro
+    trainerbattle_rematch trainerbattle_rematch_double
     waitstate fadeout fadescreen
     random
     """.split()
@@ -62,6 +63,8 @@ SPECIALS = frozenset(
     Script_FacePlayer
     Script_ClearHeldMovement
     QuestLog_CutRecording
+    ShouldTryRematchBattle
+    SetFlavorTextFlagFromSpecialVars
     """.split()
 )
 

@@ -25,7 +25,7 @@
    "TrainerTower_EventScript_DoPostBattleText"
   ]
  },
- "runnable": 754,
+ "runnable": 988,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -13218,7 +13218,7 @@
    }
   },
   "FiveIsland_MemorialPillar_EventScript_Chaz": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_MemorialPillar_EventScript_Chaz": [
      [
@@ -13280,7 +13280,7 @@
    }
   },
   "FiveIsland_MemorialPillar_EventScript_Harold": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_MemorialPillar_EventScript_Harold": [
      [
@@ -13551,7 +13551,7 @@
    }
   },
   "FiveIsland_MemorialPillar_EventScript_Milo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_MemorialPillar_EventScript_Milo": [
      [
@@ -13787,7 +13787,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Celina": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Celina": [
      [
@@ -13849,7 +13849,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Daisy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Daisy": [
      [
@@ -13911,7 +13911,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Destin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Destin": [
      [
@@ -13973,7 +13973,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Gillian": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Gillian": [
      [
@@ -14035,7 +14035,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Jacki": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Jacki": [
      [
@@ -14097,7 +14097,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Rayna": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Rayna": [
      [
@@ -14159,7 +14159,7 @@
    }
   },
   "FiveIsland_ResortGorgeous_EventScript_Toby": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_ResortGorgeous_EventScript_Toby": [
      [
@@ -15000,7 +15000,7 @@
    }
   },
   "FiveIsland_WaterLabyrinth_EventScript_Alize": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FiveIsland_WaterLabyrinth_EventScript_Alize": [
      [
@@ -24567,7 +24567,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Abigail": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Abigail": [
      [
@@ -24629,7 +24629,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Bryce": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Bryce": [
      [
@@ -24691,7 +24691,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Claire": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Claire": [
      [
@@ -24753,7 +24753,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Finn": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Finn": [
      [
@@ -24815,7 +24815,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Garrett": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Garrett": [
      [
@@ -24877,7 +24877,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Hugh": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Hugh": [
      [
@@ -24990,7 +24990,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Kia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Kia": [
      [
@@ -25054,7 +25054,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Maria": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Maria": [
      [
@@ -25116,7 +25116,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Mik": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Mik": [
      [
@@ -25180,7 +25180,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Sharon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Sharon": [
      [
@@ -25242,7 +25242,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Shea": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Shea": [
      [
@@ -25304,7 +25304,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Tanya": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Tanya": [
      [
@@ -25366,7 +25366,7 @@
    }
   },
   "OneIsland_KindleRoad_EventScript_Tommy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_KindleRoad_EventScript_Tommy": [
      [
@@ -26560,7 +26560,7 @@
    }
   },
   "OneIsland_TreasureBeach_EventScript_Amara": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "OneIsland_TreasureBeach_EventScript_Amara": [
      [
@@ -39703,7 +39703,7 @@
    }
   },
   "Route10_EventScript_Carol": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Carol": [
      [
@@ -39765,7 +39765,7 @@
    }
   },
   "Route10_EventScript_Clark": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Clark": [
      [
@@ -39827,7 +39827,7 @@
    }
   },
   "Route10_EventScript_Heidi": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Heidi": [
      [
@@ -39889,7 +39889,7 @@
    }
   },
   "Route10_EventScript_Herman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Herman": [
      [
@@ -39951,7 +39951,7 @@
    }
   },
   "Route10_EventScript_Mark": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Mark": [
      [
@@ -40013,7 +40013,7 @@
    }
   },
   "Route10_EventScript_Trent": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route10_EventScript_Trent": [
      [
@@ -40967,7 +40967,7 @@
    }
   },
   "Route11_EventScript_Bernie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Bernie": [
      [
@@ -41029,7 +41029,7 @@
    }
   },
   "Route11_EventScript_Braxton": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Braxton": [
      [
@@ -41091,7 +41091,7 @@
    }
   },
   "Route11_EventScript_Darian": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Darian": [
      [
@@ -41153,7 +41153,7 @@
    }
   },
   "Route11_EventScript_Dave": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Dave": [
      [
@@ -41215,7 +41215,7 @@
    }
   },
   "Route11_EventScript_Dillon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Dillon": [
      [
@@ -41277,7 +41277,7 @@
    }
   },
   "Route11_EventScript_Dirk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Dirk": [
      [
@@ -41339,7 +41339,7 @@
    }
   },
   "Route11_EventScript_Eddie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Eddie": [
      [
@@ -41401,7 +41401,7 @@
    }
   },
   "Route11_EventScript_Hugo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Hugo": [
      [
@@ -41514,7 +41514,7 @@
    }
   },
   "Route11_EventScript_Jasper": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Jasper": [
      [
@@ -41576,7 +41576,7 @@
    }
   },
   "Route11_EventScript_Yasu": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route11_EventScript_Yasu": [
      [
@@ -41638,7 +41638,7 @@
    }
   },
   "Route12_EventScript_Andrew": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Andrew": [
      [
@@ -41700,7 +41700,7 @@
    }
   },
   "Route12_EventScript_Chip": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Chip": [
      [
@@ -41762,7 +41762,7 @@
    }
   },
   "Route12_EventScript_Elliot": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Elliot": [
      [
@@ -41824,7 +41824,7 @@
    }
   },
   "Route12_EventScript_Gia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Gia": [
      [
@@ -41888,7 +41888,7 @@
    }
   },
   "Route12_EventScript_Hank": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Hank": [
      [
@@ -41984,7 +41984,7 @@
    }
   },
   "Route12_EventScript_Jes": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Jes": [
      [
@@ -42048,7 +42048,7 @@
    }
   },
   "Route12_EventScript_Justin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Justin": [
      [
@@ -42110,7 +42110,7 @@
    }
   },
   "Route12_EventScript_Luca": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Luca": [
      [
@@ -42172,7 +42172,7 @@
    }
   },
   "Route12_EventScript_Ned": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route12_EventScript_Ned": [
      [
@@ -43022,7 +43022,7 @@
    }
   },
   "Route13_EventScript_Alma": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Alma": [
      [
@@ -43084,7 +43084,7 @@
    }
   },
   "Route13_EventScript_Gwen": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Gwen": [
      [
@@ -43146,7 +43146,7 @@
    }
   },
   "Route13_EventScript_Jared": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Jared": [
      [
@@ -43208,7 +43208,7 @@
    }
   },
   "Route13_EventScript_Lola": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Lola": [
      [
@@ -43270,7 +43270,7 @@
    }
   },
   "Route13_EventScript_Perry": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Perry": [
      [
@@ -43332,7 +43332,7 @@
    }
   },
   "Route13_EventScript_Robert": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Robert": [
      [
@@ -43394,7 +43394,7 @@
    }
   },
   "Route13_EventScript_Sebastian": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Sebastian": [
      [
@@ -43456,7 +43456,7 @@
    }
   },
   "Route13_EventScript_Sheila": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Sheila": [
      [
@@ -43518,7 +43518,7 @@
    }
   },
   "Route13_EventScript_Susie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Susie": [
      [
@@ -43580,7 +43580,7 @@
    }
   },
   "Route13_EventScript_Valerie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route13_EventScript_Valerie": [
      [
@@ -43642,7 +43642,7 @@
    }
   },
   "Route14_EventScript_Beck": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Beck": [
      [
@@ -43704,7 +43704,7 @@
    }
   },
   "Route14_EventScript_Benny": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Benny": [
      [
@@ -43766,7 +43766,7 @@
    }
   },
   "Route14_EventScript_Carter": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Carter": [
      [
@@ -43828,7 +43828,7 @@
    }
   },
   "Route14_EventScript_Donald": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Donald": [
      [
@@ -43890,7 +43890,7 @@
    }
   },
   "Route14_EventScript_Gerald": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Gerald": [
      [
@@ -43952,7 +43952,7 @@
    }
   },
   "Route14_EventScript_Isaac": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Isaac": [
      [
@@ -44014,7 +44014,7 @@
    }
   },
   "Route14_EventScript_Jan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Jan": [
      [
@@ -44078,7 +44078,7 @@
    }
   },
   "Route14_EventScript_Kiri": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Kiri": [
      [
@@ -44142,7 +44142,7 @@
    }
   },
   "Route14_EventScript_Lukas": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Lukas": [
      [
@@ -44204,7 +44204,7 @@
    }
   },
   "Route14_EventScript_Malik": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Malik": [
      [
@@ -44266,7 +44266,7 @@
    }
   },
   "Route14_EventScript_Marlon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Marlon": [
      [
@@ -44328,7 +44328,7 @@
    }
   },
   "Route14_EventScript_Mitch": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route14_EventScript_Mitch": [
      [
@@ -44390,7 +44390,7 @@
    }
   },
   "Route15_EventScript_Alex": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Alex": [
      [
@@ -44452,7 +44452,7 @@
    }
   },
   "Route15_EventScript_Becky": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Becky": [
      [
@@ -44514,7 +44514,7 @@
    }
   },
   "Route15_EventScript_Celia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Celia": [
      [
@@ -44576,7 +44576,7 @@
    }
   },
   "Route15_EventScript_Chester": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Chester": [
      [
@@ -44638,7 +44638,7 @@
    }
   },
   "Route15_EventScript_Edwin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Edwin": [
      [
@@ -44700,7 +44700,7 @@
    }
   },
   "Route15_EventScript_Ernest": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Ernest": [
      [
@@ -44762,7 +44762,7 @@
    }
   },
   "Route15_EventScript_Grace": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Grace": [
      [
@@ -44841,7 +44841,7 @@
    }
   },
   "Route15_EventScript_Kindra": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Kindra": [
      [
@@ -44903,7 +44903,7 @@
    }
   },
   "Route15_EventScript_Mya": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Mya": [
      [
@@ -44967,7 +44967,7 @@
    }
   },
   "Route15_EventScript_Olivia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Olivia": [
      [
@@ -45029,7 +45029,7 @@
    }
   },
   "Route15_EventScript_Ron": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Ron": [
      [
@@ -45093,7 +45093,7 @@
    }
   },
   "Route15_EventScript_Yazmin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_EventScript_Yazmin": [
      [
@@ -45382,7 +45382,7 @@
    }
   },
   "Route16_EventScript_Camron": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Camron": [
      [
@@ -45444,7 +45444,7 @@
    }
   },
   "Route16_EventScript_Hideo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Hideo": [
      [
@@ -45506,7 +45506,7 @@
    }
   },
   "Route16_EventScript_Jed": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Jed": [
      [
@@ -45570,7 +45570,7 @@
    }
   },
   "Route16_EventScript_Koji": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Koji": [
      [
@@ -45632,7 +45632,7 @@
    }
   },
   "Route16_EventScript_Lao": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Lao": [
      [
@@ -45694,7 +45694,7 @@
    }
   },
   "Route16_EventScript_Lea": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Lea": [
      [
@@ -45758,7 +45758,7 @@
    }
   },
   "Route16_EventScript_Luke": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Luke": [
      [
@@ -45820,7 +45820,7 @@
    }
   },
   "Route16_EventScript_Ruben": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route16_EventScript_Ruben": [
      [
@@ -46536,7 +46536,7 @@
    }
   },
   "Route17_EventScript_Billy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Billy": [
      [
@@ -46598,7 +46598,7 @@
    }
   },
   "Route17_EventScript_Corey": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Corey": [
      [
@@ -46660,7 +46660,7 @@
    }
   },
   "Route17_EventScript_Isaiah": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Isaiah": [
      [
@@ -46722,7 +46722,7 @@
    }
   },
   "Route17_EventScript_Jamal": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Jamal": [
      [
@@ -46784,7 +46784,7 @@
    }
   },
   "Route17_EventScript_Jaxon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Jaxon": [
      [
@@ -46846,7 +46846,7 @@
    }
   },
   "Route17_EventScript_Nikolas": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Nikolas": [
      [
@@ -46908,7 +46908,7 @@
    }
   },
   "Route17_EventScript_Raul": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Raul": [
      [
@@ -46970,7 +46970,7 @@
    }
   },
   "Route17_EventScript_Virgil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Virgil": [
      [
@@ -47032,7 +47032,7 @@
    }
   },
   "Route17_EventScript_William": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_William": [
      [
@@ -47094,7 +47094,7 @@
    }
   },
   "Route17_EventScript_Zeek": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route17_EventScript_Zeek": [
      [
@@ -47462,7 +47462,7 @@
    }
   },
   "Route18_EventScript_Jacob": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route18_EventScript_Jacob": [
      [
@@ -47524,7 +47524,7 @@
    }
   },
   "Route18_EventScript_Ramiro": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route18_EventScript_Ramiro": [
      [
@@ -47586,7 +47586,7 @@
    }
   },
   "Route18_EventScript_Wilton": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route18_EventScript_Wilton": [
      [
@@ -47648,7 +47648,7 @@
    }
   },
   "Route19_EventScript_Alice": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Alice": [
      [
@@ -47710,7 +47710,7 @@
    }
   },
   "Route19_EventScript_Anya": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Anya": [
      [
@@ -47772,7 +47772,7 @@
    }
   },
   "Route19_EventScript_Axle": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Axle": [
      [
@@ -47834,7 +47834,7 @@
    }
   },
   "Route19_EventScript_Connie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Connie": [
      [
@@ -47896,7 +47896,7 @@
    }
   },
   "Route19_EventScript_David": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_David": [
      [
@@ -47958,7 +47958,7 @@
    }
   },
   "Route19_EventScript_Douglas": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Douglas": [
      [
@@ -48020,7 +48020,7 @@
    }
   },
   "Route19_EventScript_Lia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Lia": [
      [
@@ -48084,7 +48084,7 @@
    }
   },
   "Route19_EventScript_Luc": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Luc": [
      [
@@ -48148,7 +48148,7 @@
    }
   },
   "Route19_EventScript_Matthew": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Matthew": [
      [
@@ -48210,7 +48210,7 @@
    }
   },
   "Route19_EventScript_Reece": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Reece": [
      [
@@ -48272,7 +48272,7 @@
    }
   },
   "Route19_EventScript_Richard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Richard": [
      [
@@ -48334,7 +48334,7 @@
    }
   },
   "Route19_EventScript_Tony": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route19_EventScript_Tony": [
      [
@@ -48572,7 +48572,7 @@
    }
   },
   "Route20_EventScript_Barry": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Barry": [
      [
@@ -48670,7 +48670,7 @@
    }
   },
   "Route20_EventScript_Darrin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Darrin": [
      [
@@ -48732,7 +48732,7 @@
    }
   },
   "Route20_EventScript_Dean": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Dean": [
      [
@@ -48794,7 +48794,7 @@
    }
   },
   "Route20_EventScript_Irene": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Irene": [
      [
@@ -48856,7 +48856,7 @@
    }
   },
   "Route20_EventScript_Melissa": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Melissa": [
      [
@@ -48918,7 +48918,7 @@
    }
   },
   "Route20_EventScript_Missy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Missy": [
      [
@@ -48980,7 +48980,7 @@
    }
   },
   "Route20_EventScript_Nora": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Nora": [
      [
@@ -49042,7 +49042,7 @@
    }
   },
   "Route20_EventScript_Roger": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Roger": [
      [
@@ -49104,7 +49104,7 @@
    }
   },
   "Route20_EventScript_Shirley": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Shirley": [
      [
@@ -49166,7 +49166,7 @@
    }
   },
   "Route20_EventScript_Tiffany": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route20_EventScript_Tiffany": [
      [
@@ -49228,7 +49228,7 @@
    }
   },
   "Route21_North_EventScript_Ian": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_North_EventScript_Ian": [
      [
@@ -49292,7 +49292,7 @@
    }
   },
   "Route21_North_EventScript_Lil": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_North_EventScript_Lil": [
      [
@@ -49356,7 +49356,7 @@
    }
   },
   "Route21_North_EventScript_Ronald": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_North_EventScript_Ronald": [
      [
@@ -49418,7 +49418,7 @@
    }
   },
   "Route21_North_EventScript_Spencer": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_North_EventScript_Spencer": [
      [
@@ -49480,7 +49480,7 @@
    }
   },
   "Route21_North_EventScript_Wade": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_North_EventScript_Wade": [
      [
@@ -49542,7 +49542,7 @@
    }
   },
   "Route21_South_EventScript_Claude": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_South_EventScript_Claude": [
      [
@@ -49604,7 +49604,7 @@
    }
   },
   "Route21_South_EventScript_Jack": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_South_EventScript_Jack": [
      [
@@ -49666,7 +49666,7 @@
    }
   },
   "Route21_South_EventScript_Jerome": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_South_EventScript_Jerome": [
      [
@@ -49728,7 +49728,7 @@
    }
   },
   "Route21_South_EventScript_Nolan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_South_EventScript_Nolan": [
      [
@@ -49790,7 +49790,7 @@
    }
   },
   "Route21_South_EventScript_Roland": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route21_South_EventScript_Roland": [
      [
@@ -50918,7 +50918,7 @@
    }
   },
   "Route24_EventScript_Ali": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Ali": [
      [
@@ -50980,7 +50980,7 @@
    }
   },
   "Route24_EventScript_Cale": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Cale": [
      [
@@ -51042,7 +51042,7 @@
    }
   },
   "Route24_EventScript_Ethan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Ethan": [
      [
@@ -51121,7 +51121,7 @@
    }
   },
   "Route24_EventScript_Reli": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Reli": [
      [
@@ -51333,7 +51333,7 @@
    }
   },
   "Route24_EventScript_Shane": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Shane": [
      [
@@ -51395,7 +51395,7 @@
    }
   },
   "Route24_EventScript_Timmy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_Timmy": [
      [
@@ -51493,7 +51493,7 @@
    }
   },
   "Route25_EventScript_Chad": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Chad": [
      [
@@ -51555,7 +51555,7 @@
    }
   },
   "Route25_EventScript_Dan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Dan": [
      [
@@ -51617,7 +51617,7 @@
    }
   },
   "Route25_EventScript_Flint": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Flint": [
      [
@@ -51679,7 +51679,7 @@
    }
   },
   "Route25_EventScript_Franklin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Franklin": [
      [
@@ -51741,7 +51741,7 @@
    }
   },
   "Route25_EventScript_Haley": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Haley": [
      [
@@ -51820,7 +51820,7 @@
    }
   },
   "Route25_EventScript_Joey": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Joey": [
      [
@@ -51882,7 +51882,7 @@
    }
   },
   "Route25_EventScript_Kelsey": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Kelsey": [
      [
@@ -51962,7 +51962,7 @@
    }
   },
   "Route25_EventScript_Nob": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Nob": [
      [
@@ -52024,7 +52024,7 @@
    }
   },
   "Route25_EventScript_Wayne": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_EventScript_Wayne": [
      [
@@ -53207,7 +53207,7 @@
    }
   },
   "Route3_EventScript_Ben": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Ben": [
      [
@@ -53269,7 +53269,7 @@
    }
   },
   "Route3_EventScript_Calvin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Calvin": [
      [
@@ -53331,7 +53331,7 @@
    }
   },
   "Route3_EventScript_Colton": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Colton": [
      [
@@ -53393,7 +53393,7 @@
    }
   },
   "Route3_EventScript_Greg": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Greg": [
      [
@@ -53455,7 +53455,7 @@
    }
   },
   "Route3_EventScript_James": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_James": [
      [
@@ -53517,7 +53517,7 @@
    }
   },
   "Route3_EventScript_Janice": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Janice": [
      [
@@ -53579,7 +53579,7 @@
    }
   },
   "Route3_EventScript_Robin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Robin": [
      [
@@ -53641,7 +53641,7 @@
    }
   },
   "Route3_EventScript_Sally": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route3_EventScript_Sally": [
      [
@@ -53757,7 +53757,7 @@
    }
   },
   "Route4_EventScript_Crissy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route4_EventScript_Crissy": [
      [
@@ -55748,7 +55748,7 @@
    }
   },
   "Route6_EventScript_Elijah": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Elijah": [
      [
@@ -55810,7 +55810,7 @@
    }
   },
   "Route6_EventScript_Isabelle": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Isabelle": [
      [
@@ -55872,7 +55872,7 @@
    }
   },
   "Route6_EventScript_Jeff": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Jeff": [
      [
@@ -55934,7 +55934,7 @@
    }
   },
   "Route6_EventScript_Keigo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Keigo": [
      [
@@ -55996,7 +55996,7 @@
    }
   },
   "Route6_EventScript_Nancy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Nancy": [
      [
@@ -56058,7 +56058,7 @@
    }
   },
   "Route6_EventScript_Ricky": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route6_EventScript_Ricky": [
      [
@@ -56156,7 +56156,7 @@
    }
   },
   "Route8_EventScript_Aidan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Aidan": [
      [
@@ -56218,7 +56218,7 @@
    }
   },
   "Route8_EventScript_Andrea": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Andrea": [
      [
@@ -56280,7 +56280,7 @@
    }
   },
   "Route8_EventScript_Anne": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Anne": [
      [
@@ -56344,7 +56344,7 @@
    }
   },
   "Route8_EventScript_Eli": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Eli": [
      [
@@ -56408,7 +56408,7 @@
    }
   },
   "Route8_EventScript_Glenn": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Glenn": [
      [
@@ -56470,7 +56470,7 @@
    }
   },
   "Route8_EventScript_Jaren": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Jaren": [
      [
@@ -56532,7 +56532,7 @@
    }
   },
   "Route8_EventScript_Julia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Julia": [
      [
@@ -56594,7 +56594,7 @@
    }
   },
   "Route8_EventScript_Leslie": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Leslie": [
      [
@@ -56656,7 +56656,7 @@
    }
   },
   "Route8_EventScript_Megan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Megan": [
      [
@@ -56718,7 +56718,7 @@
    }
   },
   "Route8_EventScript_Paige": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Paige": [
      [
@@ -56780,7 +56780,7 @@
    }
   },
   "Route8_EventScript_Ricardo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Ricardo": [
      [
@@ -56842,7 +56842,7 @@
    }
   },
   "Route8_EventScript_Rich": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Rich": [
      [
@@ -56904,7 +56904,7 @@
    }
   },
   "Route8_EventScript_Stan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route8_EventScript_Stan": [
      [
@@ -56984,7 +56984,7 @@
    }
   },
   "Route9_EventScript_Alan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Alan": [
      [
@@ -57046,7 +57046,7 @@
    }
   },
   "Route9_EventScript_Alicia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Alicia": [
      [
@@ -57108,7 +57108,7 @@
    }
   },
   "Route9_EventScript_Brent": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Brent": [
      [
@@ -57170,7 +57170,7 @@
    }
   },
   "Route9_EventScript_Brice": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Brice": [
      [
@@ -57232,7 +57232,7 @@
    }
   },
   "Route9_EventScript_Caitlin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Caitlin": [
      [
@@ -57294,7 +57294,7 @@
    }
   },
   "Route9_EventScript_Chris": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Chris": [
      [
@@ -57356,7 +57356,7 @@
    }
   },
   "Route9_EventScript_Conner": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Conner": [
      [
@@ -57418,7 +57418,7 @@
    }
   },
   "Route9_EventScript_Drew": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Drew": [
      [
@@ -57514,7 +57514,7 @@
    }
   },
   "Route9_EventScript_Jeremy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route9_EventScript_Jeremy": [
      [
@@ -65513,7 +65513,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Eve": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Eve": [
      [
@@ -65577,7 +65577,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Jon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Jon": [
      [
@@ -65641,7 +65641,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Madeline": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Madeline": [
      [
@@ -65703,7 +65703,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Mason": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Mason": [
      [
@@ -65765,7 +65765,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Miah": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Miah": [
      [
@@ -65827,7 +65827,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_Entrance_EventScript_Nicolas": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_Entrance_EventScript_Nicolas": [
      [
@@ -65925,7 +65925,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Cyndy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Cyndy": [
      [
@@ -65987,7 +65987,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Evan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Evan": [
      [
@@ -66100,7 +66100,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Jackson": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Jackson": [
      [
@@ -66162,7 +66162,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Katelyn": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Katelyn": [
      [
@@ -66224,7 +66224,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Leroy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Leroy": [
      [
@@ -66286,7 +66286,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Lex": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Lex": [
      [
@@ -66350,7 +66350,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Michelle": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Michelle": [
      [
@@ -66412,7 +66412,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_EventScript_Nya": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_EventScript_Nya": [
      [
@@ -66828,7 +66828,7 @@
    }
   },
   "SevenIsland_TanobyRuins_EventScript_Benjamin": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TanobyRuins_EventScript_Benjamin": [
      [
@@ -66890,7 +66890,7 @@
    }
   },
   "SevenIsland_TanobyRuins_EventScript_Brandon": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TanobyRuins_EventScript_Brandon": [
      [
@@ -66952,7 +66952,7 @@
    }
   },
   "SevenIsland_TanobyRuins_EventScript_Clifford": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TanobyRuins_EventScript_Clifford": [
      [
@@ -67014,7 +67014,7 @@
    }
   },
   "SevenIsland_TanobyRuins_EventScript_Edna": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TanobyRuins_EventScript_Edna": [
      [
@@ -67076,7 +67076,7 @@
    }
   },
   "SevenIsland_TrainerTower_EventScript_Dario": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TrainerTower_EventScript_Dario": [
      [
@@ -67138,7 +67138,7 @@
    }
   },
   "SevenIsland_TrainerTower_EventScript_Rodette": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_TrainerTower_EventScript_Rodette": [
      [
@@ -70852,7 +70852,7 @@
    }
   },
   "SixIsland_GreenPath_EventScript_Jaclyn": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_GreenPath_EventScript_Jaclyn": [
      [
@@ -71295,7 +71295,7 @@
    }
   },
   "SixIsland_OutcastIsland_EventScript_Ava": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OutcastIsland_EventScript_Ava": [
      [
@@ -71359,7 +71359,7 @@
    }
   },
   "SixIsland_OutcastIsland_EventScript_Geb": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OutcastIsland_EventScript_Geb": [
      [
@@ -71440,7 +71440,7 @@
    }
   },
   "SixIsland_OutcastIsland_EventScript_Mymo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OutcastIsland_EventScript_Mymo": [
      [
@@ -71502,7 +71502,7 @@
    }
   },
   "SixIsland_OutcastIsland_EventScript_Nicole": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OutcastIsland_EventScript_Nicole": [
      [
@@ -71590,7 +71590,7 @@
    }
   },
   "SixIsland_OutcastIsland_EventScript_Tylor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_OutcastIsland_EventScript_Tylor": [
      [
@@ -72096,7 +72096,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_Daryl": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_Daryl": [
      [
@@ -72158,7 +72158,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_Foster": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_Foster": [
      [
@@ -72220,7 +72220,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_Hector": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_Hector": [
      [
@@ -72333,7 +72333,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_Larry": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_Larry": [
      [
@@ -72452,7 +72452,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_Stanly": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_Stanly": [
      [
@@ -72514,7 +72514,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Denise": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Denise": [
      [
@@ -72576,7 +72576,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Earl": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Earl": [
      [
@@ -72638,7 +72638,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Edward": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Edward": [
      [
@@ -72734,7 +72734,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Mia": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Mia": [
      [
@@ -72798,7 +72798,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Miu": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Miu": [
      [
@@ -72862,7 +72862,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Rose": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Rose": [
      [
@@ -72924,7 +72924,7 @@
    }
   },
   "SixIsland_WaterPath_EventScript_Samir": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_WaterPath_EventScript_Samir": [
      [
@@ -73556,7 +73556,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Alexis": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Alexis": [
      [
@@ -73618,7 +73618,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Amira": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Amira": [
      [
@@ -73680,7 +73680,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Joy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Joy": [
      [
@@ -73744,7 +73744,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Meg": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Meg": [
      [
@@ -73808,7 +73808,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Nikki": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Nikki": [
      [
@@ -73870,7 +73870,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Tisha": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Tisha": [
      [
@@ -73932,7 +73932,7 @@
    }
   },
   "ThreeIsland_BondBridge_EventScript_Violet": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BondBridge_EventScript_Violet": [
      [
@@ -85109,6 +85109,8 @@
   "textcolor",
   "trainerbattle_double",
   "trainerbattle_no_intro",
+  "trainerbattle_rematch",
+  "trainerbattle_rematch_double",
   "trainerbattle_single",
   "waitfanfare",
   "waitmessage",

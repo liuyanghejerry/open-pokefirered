@@ -184,7 +184,8 @@ mod tests {
     }
 
     /// An unsupported command anywhere in the closure takes the whole script
-    /// out (`trainerbattle_rematch` is the big one).
+    /// out — the HM field-effect family (`dofieldeffect`) is the next cut's
+    /// work, so it still declines every script that touches it.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -193,14 +194,21 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "trainerbattle_rematch") {
+                if stmts
+                    .iter()
+                    .any(|s| s.cmd == "dofieldeffect" || s.cmd == "setfieldeffectargument")
+                {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "a rematch script exists in the table");
-        assert!(!supported().contains(&"trainerbattle_rematch"));
+        assert!(found, "the HM field-effect scripts are in the table");
+        assert!(!supported().contains(&"dofieldeffect"));
+        assert!(!supported().contains(&"setfieldeffectargument"));
+        // The rematch family *is* supported since M566.
+        assert!(supported().contains(&"trainerbattle_rematch"));
+        assert!(supported().contains(&"trainerbattle_rematch_double"));
     }
 
     /// The closure really is followed: a `call` target's statements are in the
