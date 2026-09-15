@@ -47,6 +47,11 @@ use std::collections::VecDeque;
 
 use firered_data::sfx;
 
+/// The id a cry event carries when the species has no rendered sample (M554
+/// renders the whole dex, so this is the defensive path for names outside
+/// the pokedex).
+pub const NO_CRY: u16 = u16::MAX;
+
 /// How many of the most recent events the bus keeps (the debug server's
 /// window; `total` counts them all).
 pub const RECENT_CAP: usize = 64;
@@ -503,9 +508,12 @@ impl SfxBus {
     /// `PlayCry_Normal` / `PlayCry_ByMode` (src/sound.c:319-338): the call
     /// sites pass a species *name*, the bus wants `SpeciesToCryId`.
     pub fn cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
+        // A species outside the rendered table has no cry slot at all: the
+        // event still logs (the call happened) but with `NO_CRY` rather than
+        // a real id, so nothing plays and nothing is mislabelled.
         let id = firered_data::cries::cry(species)
             .map(|c| c.cry_id)
-            .unwrap_or(0);
+            .unwrap_or(NO_CRY);
         self.request(SfxRequest::cry(id, mode, pan))
     }
 
@@ -809,11 +817,12 @@ mod tests {
         assert_eq!(json["cry_mode"], "normal");
         assert_eq!(json["name"], "PIDGEY");
 
-        // A species outside the rendered roster still logs an event (the
-        // port's own roster is what has samples; this is the defensive path).
+        // A species outside the rendered table still logs an event (the
+        // call happened), but with no cry id to play.
         let e = bus.cry("MISSINGNO", CryMode::Normal, 0);
         assert_eq!(e.source, SfxSource::Cry);
-        assert_eq!(e.id, 0);
+        assert_eq!(e.id, NO_CRY);
+        assert_eq!(e.name, "UNKNOWN_SPECIES");
     }
 
     /// `FadeOutBGM`/`FadeInBGM` are not sound requests: they never enter the

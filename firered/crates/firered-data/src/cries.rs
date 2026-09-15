@@ -17,7 +17,9 @@ use crate::cries_gen::CRY_FILES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cry {
     pub species: &'static str,
-    /// `SpeciesToCryId` (src/pokemon.c:5234) — the id `PlayCry` takes.
+    /// The sample's index in `gCryTable` — what `PlayCryInternal` ends up
+    /// indexing after `species--` and `SpeciesToCryId` (src/sound.c:384-476,
+    /// src/pokemon.c:5234).
     pub cry_id: u16,
     /// The sample rate the GBA plays cries at (10512 Hz).
     pub rate: u32,
@@ -39,9 +41,7 @@ pub fn cries() -> &'static [Cry] {
     unsafe { std::mem::transmute::<&'static [crate::cries_gen::CryFile], &'static [Cry]>(CRY_FILES) }
 }
 
-/// `SpeciesToCryId`: below the OLD_UNOWN block the cry id is the species id
-/// (src/pokemon.c:5234-5243). The whole rendered roster is in that range, so
-/// this is just the name lookup; ids outside the roster answer `None`.
+/// One species' cry by name (the dex name, e.g. `"CHARMANDER"`).
 pub fn cry(species: &str) -> Option<&'static Cry> {
     cries().iter().find(|c| c.species == species)
 }
@@ -50,8 +50,8 @@ pub fn cry_of_id(id: u16) -> Option<&'static Cry> {
     cries().iter().find(|c| c.cry_id == id)
 }
 
-/// The species' name for an id (`Cry`'s own reverse lookup), for the event
-/// log's `name` field.
+/// The species' name for a `gCryTable` index, for the event log's `name`
+/// field.
 pub fn species_of_id(id: u16) -> Option<&'static str> {
     cry_of_id(id).map(|c| c.species)
 }
@@ -257,24 +257,40 @@ mod tests {
 
     #[test]
     fn the_roster_is_rendered_and_the_full_table_is_not() {
-        // The port renders the species its own data uses (~half the ROM's
-        // 388 samples); the index records both counts.
+        // M554 renders the whole national dex: every species with a sample
+        // (386 of the ROM's 388 files); the index records both counts.
         let n = roster_len();
-        assert!((150..=260).contains(&n), "roster {n}");
+        assert_eq!(n, 386, "the national dex minus NONE");
         let idx: serde_json::Value =
             serde_json::from_str(include_str!("../../../assets/cries/index.json")).unwrap();
         assert_eq!(idx["roster"], n as u64);
         assert_eq!(idx["total_species"], 388);
         assert_eq!(idx["cries"].as_array().unwrap().len(), n);
         for c in cries() {
-            assert!(c.species.chars().all(|ch| ch.is_ascii_uppercase() || ch == '_'));
-            assert!(c.cry_id > 0, "{} cry id", c.species);
+            // Dex names are upper-case (PORYGON2 keeps its digit).
+            assert!(c
+                .species
+                .chars()
+                .all(|ch| ch.is_ascii_uppercase() || ch == '_' || ch.is_ascii_digit()));
+            assert!(c.cry_id < 388, "{} cry id", c.species);
             assert!(cry(&c.species).is_some());
             assert_eq!(cry_of_id(c.cry_id).unwrap().species, c.species);
             assert_eq!(species_of_id(c.cry_id), Some(c.species));
         }
         assert!(cry("MISSINGNO").is_none());
-        assert!(cry_of_id(0).is_none(), "id 0 is the NONE dummy");
+        assert!(cry_of_id(500).is_none());
+        // The cry ids are the ROM's own `gCryTable` indices (what
+        // `PlayCryInternal` indexes after its `species--`):
+        // `SpeciesToCryId` is the identity below the OLD_UNOWN block, the
+        // block itself shares UNOWN's cry, and the Hoenn species come from
+        // include/constants/hoenn_cries.h.
+        assert_eq!(cry("BULBASAUR").unwrap().cry_id, 0);
+        assert_eq!(cry("UNOWN").unwrap().cry_id, 200);
+        assert_eq!(cry("CELEBI").unwrap().cry_id, 250);
+        assert_eq!(cry("TREECKO").unwrap().cry_id, 273, "CRY_TREECKO");
+        assert_eq!(cry("KECLEON").unwrap().cry_id, 251, "CRY_KECLEON");
+        assert_eq!(cry("CHIMECHO").unwrap().cry_id, 387, "the last Hoenn cry");
+        assert_eq!(cry_of_id(273).unwrap().species, "TREECKO");
     }
 
     #[test]
