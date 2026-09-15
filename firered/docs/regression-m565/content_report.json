@@ -1,112 +1,112 @@
 {
   "oracle_commit": "5fda11b",
   "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
-  "engine_commit": "c117a72c743efff4cc5a615fcfc452c080b4c730",
+  "engine_commit": "a49547fdc13c179c5f55860c341d6a363b824ed0",
   "calibration": false,
   "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
-  "wall_seconds": 14.805,
+  "wall_seconds": 14.731,
   "results": [
     {
       "id": "pallet-npc-dialogue-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.426
+      "wall_seconds": 0.417
     },
     {
       "id": "viridian-city-sign-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.29
+      "wall_seconds": 0.291
     },
     {
       "id": "viridian-itemball-potion-once-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.528
+      "wall_seconds": 0.52
     },
     {
       "id": "route2-itemball-ether-stack-merge-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.534
+      "wall_seconds": 0.495
     },
     {
       "id": "mart-buy-potion-and-insufficient-funds",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.397
+      "wall_seconds": 0.393
     },
     {
       "id": "league-endgame-ladder",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 4.412
+      "wall_seconds": 4.361
     },
     {
       "id": "warden-hm04-gold-teeth-chain",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.358
+      "wall_seconds": 0.362
     },
     {
       "id": "cinnabar-gym-quiz-door",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.729
+      "wall_seconds": 0.717
     },
     {
       "id": "vermilion-gym-trash-can-puzzle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 2.181
+      "wall_seconds": 2.175
     },
     {
       "id": "pewter-nidoran-call",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.337
+      "wall_seconds": 0.346
     },
     {
       "id": "bike-shop-flag-branch",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.321
+      "wall_seconds": 0.318
     },
     {
       "id": "credits-cutscene",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.937
+      "wall_seconds": 0.934
     },
     {
       "id": "route1-ledge-hop",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.281
+      "wall_seconds": 0.289
     },
     {
       "id": "route1-clerk-sample-potion",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.978
+      "wall_seconds": 0.982
     },
     {
       "id": "route14-twins-double-battle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.686
+      "wall_seconds": 0.709
     },
     {
       "id": "game-corner-prize-counters",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.726
+      "wall_seconds": 0.732
     },
     {
       "id": "game-corner-coin-counter",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.654
+      "wall_seconds": 0.651
     }
   ]
 }

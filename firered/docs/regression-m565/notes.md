@@ -108,6 +108,11 @@ python3 scripts/verify_story_text.py                             → 192 行两�
 ```
 
 报告抄在 `docs/regression-m565/{content,playthrough,visual}_report.json`。
+落盘后再在**最终提交 `a49547f`** 上把三个电池与两个审计脚本各复跑一遍
+（`engine_commit` 字段就是该提交），数字与上表逐项一致：content 17/17、
+playthrough m01–m05、visual 19 场景（18×0px + `summary_flip` 26px）+ 校准 3/3、
+`verify_script_coverage.py` 0 problems + 注错 3/3、`verify_story_text.py` 192 行
+两层 0 diff。
 
 ## 六、仍未做 / 有差的地方（如实说明）
 
