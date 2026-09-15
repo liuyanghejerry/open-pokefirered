@@ -154,19 +154,23 @@ MIMIC 不改这两处 ⇒ 它的复制只活在战斗里（与 M547 的结论一
 
 | 电池 | 输出目录 | 归档 |
 |---|---|---|
-| `content_regression.py` | `/tmp/m570-content` | `battery.log`（stdout）+ `content-report.json` |
-| `playthrough_frlg.py` | `/tmp/m570-play` | `battery.log` + `playthrough-report.json` |
-| `visual_oracle.py` | `/tmp/m570-vo` | `battery.log` + `oracle-report.json` |
+| `content_regression.py` | `/tmp/m570-content` | `battery.log`（stdout）+ `content_report.json` |
+| `playthrough_frlg.py` | `/tmp/m570-play` | `battery.log` + `playthrough_report.json` |
+| `visual_oracle.py` | `/tmp/m570-vo` | `battery.log` + `visual_report.json` |
+
+（首跑归档时用了连字符名 `content-report.json` / `playthrough-report.json` /
+`oracle-report.json`；主代理在**推送前提交 `7eac49d` 上复跑**后统一成与其它里程碑
+一致的**下划线名**并以那次运行覆盖——`engine_commit` 即该提交，数字逐项一致。）
 
 ### 5.2 数字
 
-- `content_regression.py`：**21/21 pass**（报告 `content-report.json`）
-- `playthrough_frlg.py`：**m01–m05 全 pass**（报告 `playthrough-report.json`；
+- `content_regression.py`：**21/21 pass**（报告 `content_report.json`）
+- `playthrough_frlg.py`：**m01–m05 全 pass**（报告 `playthrough_report.json`；
   m03/m05 各有一次 whiteout 重试后通过）
 - `visual_oracle.py`：**19 场景全部 pass**，18 个 **0px**、`summary_flip` 26px
   （0.0677%）——四个战斗场景 `battle_intro` / `battle_oaks_lab_rival` / `battle_moves` /
   `battle_sendout` 与 `double_battle` **全部 0px**，校准 3/3（报告
-  `oracle-report.json`）。本轮的改动（禁表、四招的抽取、SKETCH 写回）都发生在
+  `visual_report.json`）。本轮的改动（禁表、四招的抽取、SKETCH 写回）都发生在
   行动菜单之后的回合里，oracle 场景停在菜单之前，所以没有漂移。
 
 ---
