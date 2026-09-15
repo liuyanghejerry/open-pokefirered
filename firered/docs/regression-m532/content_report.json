@@ -1,0 +1,88 @@
+{
+  "oracle_commit": "5fda11b",
+  "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
+  "engine_commit": "e9c2de8aef6c0e60b691eb55a0ec08f6f0550bca",
+  "calibration": false,
+  "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
+  "wall_seconds": 33.185,
+  "results": [
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 21.127
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.276
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.499
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.5
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.389
+    },
+    {
+      "id": "league-endgame-ladder",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 3.879
+    },
+    {
+      "id": "warden-hm04-gold-teeth-chain",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.355
+    },
+    {
+      "id": "cinnabar-gym-quiz-door",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.72
+    },
+    {
+      "id": "vermilion-gym-trash-can-puzzle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 2.109
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.955
+    },
+    {
+      "id": "route14-twins-double-battle",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.68
+    },
+    {
+      "id": "game-corner-prize-counters",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.839
+    },
+    {
+      "id": "game-corner-coin-counter",
+      "attempt": 1,
+      "status": "pass",
+      "wall_seconds": 0.771
+    }
+  ]
+}

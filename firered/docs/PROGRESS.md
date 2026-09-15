@@ -3,14 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M531：屋顶售货机 + 口渴女孩，分支台词表 91 → 105 行）**：
-466 个里程碑小节、531 轮迭代；本机测试 1022 全绿（app 809 + data 213；开
-`--features audio` 时 app 817），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M532：训练家粉丝俱乐部 + 粉末罐，分支台词表 105 → 144 行）**：
+467 个里程碑小节、532 轮迭代；本机测试 1030 全绿（app 812 + data 218；开
+`--features audio` 时 app 820），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（105 行台词
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（144 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M531）把 M530 记下的"卡住台词的两个小系统"做掉：**百货楼顶的自动
+最近一轮（M532）做掉 M531 清单里最大的一簇：**黄金市的训练家粉丝俱乐部**。
+先定机制——它**确实是 RSE 那套的移植**（`src/trainer_fan_club.c` 整个文件、
+`VAR_FANCLUB_FAN_COUNTER` 打包 16 位状态、8 个 `FANCLUB_MEMBERn`、脚本里还留着
+`LilycoveCity_…_Movement_*` 的 RSE 死代码），触发点换成 FRLG 的名人堂
+（`data/scripts/hall_of_fame.inc:4`）/ 击败 Lance（`PokemonLeague_LancesRoom/
+scripts.inc:137-140`）/ 联机对战（`src/cable_club.c:782`），衰减是每 12 个游玩
+小时掉一个（`TryLoseFansFromPlayTime`）。端口把这条链整根接上：存档加
+`play_frames` 游玩时钟、名人堂送前三名粉丝并放下四个后到成员、进馆跑衰减与首遇
+场景、八个成员按各自的粉丝位说话（`Script_BufferFanClubTrainerName` 的
+对手名 / LT. SURGE / KOGA 都填进 `{STR_VAR_1}`）。顺带做了**树果粉末男**的
+粉末罐链（YES/NO + 树果袋判定 + POWDER JAR，新加 `Cond::LacksItem`）。台词表
+因此 **105 → 144 行**：粉丝俱乐部 36 行、粉末男 3 行。
+
+上一轮（M531）把 M530 记下的"卡住台词的两个小系统"做掉：**百货楼顶的自动
 售货机**（`…_VendingMachine`：三罐 ¥200/300/350、`multichoice 12, 0`、钱箱
 `showmoneybox 0, 0` 整段挂着、`SE_VEND`（id 99）与"罐子出现"那句、EXIT 的
 "Not thirsty!"）与**口渴女孩**（`CheckPlayerHasDrinks` 的 VAR_TEMP_1 位掩码、
@@ -11333,3 +11346,51 @@ M530 的 notes 把"第二条台词还剩约 30 条"归因到几个没做的小�
   成员位置做出来）或**树果粉末**（顺带能把树果袋用起来），也可以换个方向：
   把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`，或做百货楼顶
   剩下的 `CooltrainerM`、楼层的电梯小姐那类点位。
+
+## 里程碑（第五百三十二轮：训练家粉丝俱乐部）
+
+M531 的 notes 把"最大的一簇"挂在墙上：黄金市训练家粉丝俱乐部的 16 条第二台词。
+这轮先把**机制**定下来，再做掉它。
+
+- **机制判断（依据）**：FRLG 的粉丝俱乐部**就是 RSE 那套的移植**，不是 Two
+  Island 的 NPC、也不是 Fame Checker 的一部分——`src/trainer_fan_club.c`（347 行）
+  整文件是它，状态塞在 `VAR_FANCLUB_FAN_COUNTER`（低 7 位计时 / 位 7 首遇闩 /
+  位 8-15 八个成员位）与 `VAR_FANCLUB_LOSE_FAN_TIMER` 两个变量里，成员 ID 是
+  `FANCLUB_MEMBER1..8`（include/constants/trainer_fan_club.h）；地图脚本
+  `data/maps/SaffronCity_PokemonTrainerFanClub/scripts.inc` 里还留着 RSE 的死代码
+  `LilycoveCity_PokemonTrainerFanClub_Movement_*`（:69-88，注释 `leftover from RS`）。
+  与 RSE 的差别在触发点：**名人堂**（`data/scripts/hall_of_fame.inc:1-8` →
+  `Script_UpdateTrainerFanClubGameClear` 送 1-3 号粉丝 + 放下四个后到成员）、
+  **击败 Lance**（`PokemonLeague_LancesRoom/scripts.inc:137-140` 的
+  `Script_TryGainNewFanFromCounter`，+2，满 20 且粉丝 < 3 才加人）、**联机对战**
+  （`src/cable_club.c:782`）；丢失是**每 12 游玩小时一个**且 5 个以下停
+  （`TryLoseFansFromPlayTime`，trainer_fan_club.c:194-221）。
+- **数据层**：新 `firered-data::fan_club`（打包状态 + 增减顺序 + 计数器 + 时间
+  衰减 + `BufferFanClubTrainerName` 的三个 NPC 回落名），逐条照
+  `src/trainer_fan_club.c`，5 条单元测试。
+- **接线**：存档加 `play_frames`（端口自己的游玩时钟，折算成 `play_hours`）；
+  冠军战进名人堂时 `fan_club_game_clear()`；击败 Lance 时计数器 +2；进粉丝俱乐部
+  跑 OnTransition 衰减 + 场景变量 1 时的首遇场景；四个后到成员用
+  `hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_*` 开局藏起（`data/event_scripts.s:1033-1036`）；
+  八个成员一个处理器，先缓冲名字再把两个 `specialvar` 的结果写进
+  `VAR_TEMP_1`/`VAR_TEMP_2` 供台词表取行。
+- **台词表 105 → 144 行**：粉丝俱乐部 36 行（8 成员 × 4-5 条：未通关 / 粉丝 /
+  只有一个粉丝 / 唯一非粉丝 / 成员自己那句）、粉末男 3 行。
+- **树果粉末男**（`CeruleanCity_House5/scripts.inc:3-29`）：问句 + 树果袋判定
+  （端口按 `BERRY_POUCH` 道具，新加 `Cond::LacksItem`）+ POWDER JAR + DIRECT
+  CORNER 说明；**12 项兑换表没做**——粉末只有 Berry Crusher（无线联机）出。
+- **测试**：data 213 → **218**（粉丝俱乐部 5 条）、app 809 → **812**
+  （成员问答 1 条、时间衰减 1 条、粉末罐 1 条）；`verify_story_text.py` 144 行 0 diff。
+
+- [x] **1030 测试全绿**（app 812 + data 218；开 `--features audio` 时 app 820）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m532/`。
+- [ ] 未做：**Route 12 巨鲤记录牌**（6 条，需要 `src/pokemon_size_record.c` 的
+  体型系统：性格字 + 6 项个体值 → `sBigMonSizeTable` → 图鉴身高算出"XX.X 英寸"，
+  再配 `VAR_MAGIKARP_SIZE_RECORD` 与 `ChoosePartyMon`）；**粉末 12 项兑换表**
+  （5 条，单机拿不到粉末）；粉丝俱乐部的 **NPC 走位与成员换桌**
+  （`MeetFirstFans` 的 `Movement_FanApproachPlayer`、`UpdateFanMemberPositions`）；
+  **联机对战的粉丝增减**（无联机）；背包容量类约 8 条。
+- [] 下一刀：继续剧情/世界线——**巨鲤记录牌**（顺带把"个体体型"做出来，后面
+  比雕/赫拉克罗斯的记录也是同一套），或**双打与联机地图**那类端口外的内容，
+  或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`。
