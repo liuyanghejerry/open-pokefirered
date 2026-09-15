@@ -1261,6 +1261,11 @@ impl DoubleBattle {
     /// mirrors when the member is on the field).
     fn give_item_to_party(&mut self, dex: &Pokedex, name: &str, idx: usize) {
         let growth = firered_data::Growth::load();
+        // An on-field member: the live battler holds the battle's own state
+        // (HP, status and the PP its moves have spent) — sync the row the
+        // item applies to first, or a potion would see undamaged HP and an
+        // elixir unspent PP.
+        self.sync_party_row_from_live(idx);
         let Some(mon) = self.player_party.get_mut(idx) else {
             return;
         };
@@ -1352,6 +1357,7 @@ impl DoubleBattle {
     /// spends the battler's turn like every other battle item (M545's rule)
     /// and the bag comes back with the result line.
     fn apply_pp_item(&mut self, dex: &Pokedex, item: &str, idx: usize, slot: usize) {
+        self.sync_party_row_from_live(idx);
         let outcome = {
             let Some(mon) = self.player_party.get_mut(idx) else {
                 return;
@@ -4755,6 +4761,30 @@ impl DoubleBattle {
             _ => {}
         }
         true
+    }
+
+    /// The reverse of [`Self::store_battler`]: an on-field row takes the live
+    /// battler's HP, status and moves before an item is applied to it (the
+    /// battle is the one spending PP and taking damage).
+    fn sync_party_row_from_live(&mut self, idx: usize) {
+        let Some(active) = (0..2).find(|&s| self.slot_party_index[s] == idx) else {
+            return;
+        };
+        if idx >= self.player_party.len() {
+            return;
+        }
+        let b = &self.player[active];
+        let (hp, status, moves, ups) = (
+            b.mon.hp,
+            b.status.clone(),
+            b.mon.moves.clone(),
+            b.mon.pp_ups.clone(),
+        );
+        let m = &mut self.player_party[idx];
+        m.hp = hp;
+        m.status = Some(status);
+        m.moves = moves;
+        m.pp_ups = ups;
     }
 
     /// Copy the live battler's row back into its party slot: the session's
@@ -13818,9 +13848,11 @@ mod tests546 {
         assert!(b.pp_move.is_some());
         let with_window = frame(&b);
         // `draw_user_window` puts the frame seven pixels outside the
-        // template's own rect: (144,88)-(232,152) -> (137,81)-(238,158).
+        // template's own rect: (144,88)-(232,152) -> (137,81)-(238,158). The
+        // message band (rows 130+) swaps its own line, so the count is taken
+        // above it: the frame's top edge and the moves' rows.
         let changed = (137..239)
-            .flat_map(|x| (81..159).map(move |y| (x, y)))
+            .flat_map(|x| (81..130).map(move |y| (x, y)))
             .filter(|(x, y)| {
                 party_only.get_pixel(*x as u32, *y as u32)
                     != with_window.get_pixel(*x as u32, *y as u32)
