@@ -212,6 +212,204 @@ fn is_physical_type(type_name: &str) -> bool {
     )
 }
 
+/// The `AI_CV_MirrorMove_EncouragedMovesToMirror` list
+/// (data/battle_ai_scripts.s:862-903): the moves the AI wants to copy.
+fn mirror_move_encouraged(name: &str) -> bool {
+    matches!(
+        name,
+        "SLEEP_POWDER"
+            | "LOVELY_KISS"
+            | "SPORE"
+            | "HYPNOSIS"
+            | "SING"
+            | "GRASS_WHISTLE"
+            | "SHADOW_PUNCH"
+            | "SAND_ATTACK"
+            | "SMOKESCREEN"
+            | "TOXIC"
+            | "GUILLOTINE"
+            | "HORN_DRILL"
+            | "FISSURE"
+            | "SHEER_COLD"
+            | "CROSS_CHOP"
+            | "AEROBLAST"
+            | "CONFUSE_RAY"
+            | "SWEET_KISS"
+            | "SCREECH"
+            | "COTTON_SPORE"
+            | "SCARY_FACE"
+            | "FAKE_TEARS"
+            | "METAL_SOUND"
+            | "THUNDER_WAVE"
+            | "GLARE"
+            | "POISON_POWDER"
+            | "SHADOW_BALL"
+            | "DYNAMIC_PUNCH"
+            | "HYPER_BEAM"
+            | "EXTREME_SPEED"
+            | "THIEF"
+            | "COVET"
+            | "ATTRACT"
+            | "SWAGGER"
+            | "TORMENT"
+            | "FLATTER"
+            | "TRICK"
+            | "SUPERPOWER"
+            | "SKILL_SWAP"
+    )
+}
+
+/// `AI_CV_Encore_EncouragedMovesToEncore` (:1811-1874): encoring these
+/// effects strands the target on a move that does nothing useful.
+fn encore_encouraged(effect: &str) -> bool {
+    matches!(
+        effect,
+        "EFFECT_DREAM_EATER"
+            | "EFFECT_ATTACK_UP"
+            | "EFFECT_DEFENSE_UP"
+            | "EFFECT_SPEED_UP"
+            | "EFFECT_SPECIAL_ATTACK_UP"
+            | "EFFECT_HAZE"
+            | "EFFECT_ROAR"
+            | "EFFECT_CONVERSION"
+            | "EFFECT_TOXIC"
+            | "EFFECT_LIGHT_SCREEN"
+            | "EFFECT_REST"
+            | "EFFECT_SUPER_FANG"
+            | "EFFECT_SPECIAL_DEFENSE_UP_2"
+            | "EFFECT_CONFUSE"
+            | "EFFECT_POISON"
+            | "EFFECT_PARALYZE"
+            | "EFFECT_LEECH_SEED"
+            | "EFFECT_SPLASH"
+            | "EFFECT_ATTACK_UP_2"
+            | "EFFECT_ENCORE"
+            | "EFFECT_CONVERSION_2"
+            | "EFFECT_LOCK_ON"
+            | "EFFECT_HEAL_BELL"
+            | "EFFECT_MEAN_LOOK"
+            | "EFFECT_NIGHTMARE"
+            | "EFFECT_PROTECT"
+            | "EFFECT_SKILL_SWAP"
+            | "EFFECT_FORESIGHT"
+            | "EFFECT_PERISH_SONG"
+            | "EFFECT_SANDSTORM"
+            | "EFFECT_ENDURE"
+            | "EFFECT_SWAGGER"
+            | "EFFECT_ATTRACT"
+            | "EFFECT_SAFEGUARD"
+            | "EFFECT_RAIN_DANCE"
+            | "EFFECT_SUNNY_DAY"
+            | "EFFECT_BELLY_DRUM"
+            | "EFFECT_PSYCH_UP"
+            | "EFFECT_FUTURE_SIGHT"
+            | "EFFECT_FAKE_OUT"
+            | "EFFECT_STOCKPILE"
+            | "EFFECT_SPIT_UP"
+            | "EFFECT_SWALLOW"
+            | "EFFECT_HAIL"
+            | "EFFECT_TORMENT"
+            | "EFFECT_WILL_O_WISP"
+            | "EFFECT_CHARGE"
+            | "EFFECT_TRICK"
+            | "EFFECT_ROLE_PLAY"
+            | "EFFECT_INGRAIN"
+            | "EFFECT_RECYCLE"
+            | "EFFECT_KNOCK_OFF"
+            | "EFFECT_IMPRISON"
+            | "EFFECT_REFRESH"
+            | "EFFECT_GRUDGE"
+            | "EFFECT_TEETER_DANCE"
+            | "EFFECT_MUD_SPORT"
+            | "EFFECT_WATER_SPORT"
+            | "EFFECT_DRAGON_DANCE"
+            | "EFFECT_CAMOUFLAGE"
+    )
+}
+
+/// `AI_CV_ChangeSelfAbility_AbilitiesToEncourage` (:2503-2520) — SKILL_SWAP
+/// and ROLE_PLAY are worth it when the *other* side has one of these.
+fn ability_encouraged(ability: &str) -> bool {
+    matches!(
+        ability,
+        "SPEED_BOOST"
+            | "BATTLE_ARMOR"
+            | "SAND_VEIL"
+            | "STATIC"
+            | "FLASH_FIRE"
+            | "WONDER_GUARD"
+            | "EFFECT_SPORE"
+            | "SWIFT_SWIM"
+            | "HUGE_POWER"
+            | "RAIN_DISH"
+            | "CUTE_CHARM"
+            | "SHED_SKIN"
+            | "MARVEL_SCALE"
+            | "PURE_POWER"
+            | "CHLOROPHYLL"
+            | "SHIELD_DUST"
+    )
+}
+
+/// The `holdEffect` column the three item-aware CV scripts read — the ROM's
+/// `gItemEffectTable`/`ItemId_GetHoldEffect` (`HOLD_EFFECT_*`,
+/// include/constants/hold_effects.h). The port carries items by name, so the
+/// values those scripts actually test are spelled out here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiHoldEffect {
+    None,
+    CureSlp,
+    CureStatus,
+    RestoreHp,
+    EvasionUp,
+    Leftovers,
+    LightBall,
+    ThickClub,
+    ChoiceBand,
+    MachoBrace,
+    ConfuseBerry,
+}
+
+fn ai_hold_effect(name: Option<&str>) -> AiHoldEffect {
+    match name {
+        Some("CHESTO_BERRY") => AiHoldEffect::CureSlp,
+        Some("LUM_BERRY") => AiHoldEffect::CureStatus,
+        Some("ORAN_BERRY") | Some("SITRUS_BERRY") => AiHoldEffect::RestoreHp,
+        Some("LAX_INCENSE") => AiHoldEffect::EvasionUp,
+        Some("LEFTOVERS") => AiHoldEffect::Leftovers,
+        Some("LIGHT_BALL") => AiHoldEffect::LightBall,
+        Some("THICK_CLUB") => AiHoldEffect::ThickClub,
+        Some("CHOICE_BAND") => AiHoldEffect::ChoiceBand,
+        Some("MACHO_BRACE") => AiHoldEffect::MachoBrace,
+        Some("FIGY_BERRY") | Some("WIKI_BERRY") | Some("MAGO_BERRY") | Some("AGUAV_BERRY")
+        | Some("IAPAPA_BERRY") => AiHoldEffect::ConfuseBerry,
+        _ => AiHoldEffect::None,
+    }
+}
+
+/// `AI_CV_Thief_EncourageItemsToSteal` (:1977-1985).
+fn ai_hold_effect_stealable(name: Option<&str>) -> bool {
+    matches!(
+        ai_hold_effect(name),
+        AiHoldEffect::CureSlp
+            | AiHoldEffect::CureStatus
+            | AiHoldEffect::RestoreHp
+            | AiHoldEffect::EvasionUp
+            | AiHoldEffect::Leftovers
+            | AiHoldEffect::LightBall
+            | AiHoldEffect::ThickClub
+    )
+}
+
+/// `AI_CV_Trick_EffectsToEncourage` (:2472-2480): the five confuse berries,
+/// MACHO_BRACE and CHOICE_BAND.
+fn ai_hold_effect_trick_encouraged(e: AiHoldEffect) -> bool {
+    matches!(
+        e,
+        AiHoldEffect::MachoBrace | AiHoldEffect::ConfuseBerry | AiHoldEffect::ChoiceBand
+    )
+}
+
 /// `GetAI_ItemType` (battle_ai_switch_items.c:546-560) — the ROM tests
 /// FULL_RESTORE, then ITEM4_HEAL_HP, then ITEM3_STATUS_ALL, then the
 /// ITEM0/1/2 stat bits, then ITEM3_GUARD_SPEC, in that order. The port's item
@@ -3530,6 +3728,692 @@ impl Battle {
         let eff = chart.effectiveness(pokedex, mv.type_id, &self.player);
         let faster = self.ai_target_faster();
         match move_effect(mv) {
+            // ---- M557: the rest of the `AI_CV_*` family
+            // (data/battle_ai_scripts.s:653-776 dispatch). Each arm names its
+            // script label and line range; the RNG draws follow the script's
+            // `if_random_less_than` order and short-circuits. ----
+            // AI_CV_AlwaysHit (:1112-1127) — SWIFT / FEINT_ATTACK class.
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. }
+                if mv.effect == "EFFECT_ALWAYS_HIT" =>
+            {
+                if self.ai_foe_stage(StatKind::Evasion) > 10
+                    || self.ai_stage(StatKind::Accuracy) < 2
+                {
+                    1
+                } else if self.ai_foe_stage(StatKind::Evasion) > 8
+                    || self.ai_stage(StatKind::Accuracy) < 4
+                {
+                    if self.rng.next(256) < 100 { 0 } else { 1 }
+                } else {
+                    0
+                }
+            }
+            // AI_CV_MirrorMove (:844-859).
+            MoveEffect::MirrorMove => {
+                let mirrored = self
+                    .player_last_move_data(pokedex)
+                    .map(|m| m.name.clone())
+                    .unwrap_or_default();
+                let encouraged = mirror_move_encouraged(&mirrored);
+                if !faster && encouraged {
+                    if self.rng.next(256) < 128 { 0 } else { 2 }
+                } else if encouraged {
+                    0
+                } else if self.rng.next(256) < 80 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Haze (:1311-1348).
+            MoveEffect::Haze => {
+                let mine_high = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                    StatKind::Evasion,
+                ]
+                .iter()
+                .any(|k| self.ai_stage(*k) > 8);
+                let foe_low = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                    StatKind::Accuracy,
+                ]
+                .iter()
+                .any(|k| self.ai_foe_stage(*k) < 4);
+                let mut s = 0;
+                if mine_high || foe_low {
+                    if self.rng.next(256) >= 50 {
+                        s -= 3;
+                    }
+                }
+                if foe_low && self.rng.next(256) >= 50 {
+                    s += 3;
+                }
+                s
+            }
+            // AI_CV_Roar (:1357-1371).
+            MoveEffect::Roar => {
+                let foe_high = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                    StatKind::Evasion,
+                ]
+                .iter()
+                .any(|k| self.ai_foe_stage(*k) > 8);
+                if !foe_high {
+                    -3
+                } else if self.rng.next(256) >= 128 {
+                    2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Bide (:1350-1355).
+            MoveEffect::Bide => if hp > 90 { 0 } else { -2 },
+            // AI_CV_Conversion (:1373-1383): only a hurt user is refused
+            // outright; a healthy one is judged by the turn counter.
+            MoveEffect::Conversion => {
+                if hp <= 90 {
+                    -2
+                } else if self.battle_turn <= 1 {
+                    0 // AI_CV_Conversion2's `get_turn_count == 0`
+                } else if self.rng.next(256) < 200 {
+                    -2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_DestinyBond (:1910-1928).
+            MoveEffect::DestinyBond => {
+                let mut s = -1;
+                if faster {
+                    return s;
+                }
+                if hp > 70 {
+                    return s;
+                }
+                if self.rng.next(256) >= 128 {
+                    s += 1;
+                }
+                if hp > 50 {
+                    return s;
+                }
+                if self.rng.next(256) >= 128 {
+                    s += 1;
+                }
+                if hp > 30 {
+                    return s;
+                }
+                if self.rng.next(256) < 100 {
+                    return s;
+                }
+                s + 2
+            }
+            // AI_CV_Flail (:1930-1954).
+            MoveEffect::Flail => {
+                let mut s = 0;
+                if faster {
+                    if hp > 60 {
+                        return -1;
+                    }
+                    if hp > 40 {
+                        return 0;
+                    }
+                } else {
+                    if hp > 33 {
+                        return -1;
+                    }
+                    if hp > 20 {
+                        return 0;
+                    }
+                    if hp < 8 {
+                        s += 1; // :1934 → AI_CV_Flail_ScoreUp1
+                    }
+                }
+                // AI_CV_Flail3 (:1945-1947).
+                if self.rng.next(256) < 100 {
+                    s
+                } else {
+                    s + 1
+                }
+            }
+            // AI_CV_Thief (:1964-1975) over the hold-effect list at
+            // :1977-1985.
+            MoveEffect::Thief => {
+                if !ai_hold_effect_stealable(self.player.held_item.as_deref()) {
+                    -2
+                } else if self.rng.next(256) < 50 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Curse (:1987-2012): a Ghost user curses the foe, anything
+            // else boosts its own Defense line.
+            MoveEffect::Curse => {
+                let ghost = self
+                    .enemy
+                    .type_ids
+                    .iter()
+                    .any(|t| pokedex.type_name(*t) == Some("TYPE_GHOST"));
+                if ghost {
+                    if hp > 80 { 0 } else { -1 }
+                } else {
+                    let mut s = 0;
+                    if self.ai_stage(StatKind::Defense) > 9 {
+                        return 0;
+                    }
+                    if self.rng.next(256) >= 128 {
+                        s += 1;
+                    }
+                    if self.ai_stage(StatKind::Defense) > 7 {
+                        return s;
+                    }
+                    if self.rng.next(256) >= 128 {
+                        s += 1;
+                    }
+                    if self.ai_stage(StatKind::Defense) > 6 {
+                        return s;
+                    }
+                    if self.rng.next(256) < 128 {
+                        return s;
+                    }
+                    s + 1
+                }
+            }
+            // AI_CV_LockOn (:1898-1903).
+            MoveEffect::LockOn => {
+                if self.rng.next(256) < 128 { 0 } else { 2 }
+            }
+            // AI_CV_SleepTalk (:1905-1908).
+            MoveEffect::SleepTalk => 2,
+            // AI_CV_Protect (:2014-2060).
+            MoveEffect::Protect => self.ai_cv_protect(pokedex),
+            // AI_CV_Foresight (:2062-2079).
+            MoveEffect::Foresight => {
+                let ghost = self
+                    .enemy
+                    .type_ids
+                    .iter()
+                    .any(|t| pokedex.type_name(*t) == Some("TYPE_GHOST"));
+                if ghost || self.ai_stage(StatKind::Evasion) > 8 {
+                    if self.rng.next(256) < 80 { 0 } else { 2 }
+                } else {
+                    -2
+                }
+            }
+            // AI_CV_Endure (:2081-2094).
+            MoveEffect::Endure => {
+                if hp < 4 {
+                    -1
+                } else if hp >= 35 {
+                    0
+                } else if self.rng.next(256) < 70 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_BatonPass (:2096-2137).
+            MoveEffect::BatonPass => {
+                let stats = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                    StatKind::Evasion,
+                ];
+                let high = stats.iter().any(|k| self.ai_stage(*k) > 8);
+                if high {
+                    // :2104-2115: the HP gate depends on who moves first, and
+                    // BatonPass4's 31% draw follows either way.
+                    let gate = if faster { 70 } else { 60 };
+                    if hp > gate || self.rng.next(256) < 80 {
+                        0
+                    } else {
+                        2
+                    }
+                } else if !stats.iter().any(|k| self.ai_stage(*k) > 7) {
+                    // :2117-2123 → AI_CV_BatonPass_ScoreDown2.
+                    -2
+                } else if faster {
+                    // :2125-2131 AI_CV_BatonPass7/8.
+                    if hp < 70 { 0 } else { -2 }
+                } else if hp > 60 {
+                    -2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Pursuit (:2139-2157): the +1 only ever fires *after* the
+            // user's first turn (`if_not_equal 0, End`).
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. } if mv.effect == "EFFECT_PURSUIT" => {
+                if self.battle_turn <= 1 {
+                    0
+                } else {
+                    let ghost_or_psychic = self.player.type_ids.iter().any(|t| {
+                        matches!(
+                            pokedex.type_name(*t),
+                            Some("TYPE_GHOST") | Some("TYPE_PSYCHIC")
+                        )
+                    });
+                    if ghost_or_psychic && self.rng.next(256) >= 128 {
+                        1
+                    } else {
+                        0
+                    }
+                }
+            }
+            // AI_CV_RainDance (:2159-2182): a slower SWIFT_SWIM user takes the
+            // +1 route straight away (:2160-2162).
+            MoveEffect::SetWeather(1) => {
+                let swift = self.enemy.ability.as_deref() == Some("SWIFT_SWIM");
+                if !self.ai_user_faster() && swift {
+                    return 1;
+                }
+                if hp < 40 {
+                    return -1;
+                }
+                if matches!(self.weather, 2 | 3 | 4)
+                    || self.enemy.ability.as_deref() == Some("RAIN_DISH")
+                {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_SunnyDay (:2184-2200).
+            MoveEffect::SetWeather(2) => {
+                if hp < 40 {
+                    -1
+                } else if matches!(self.weather, 1 | 3 | 4) {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Hail (:2387-2403).
+            MoveEffect::SetWeather(4) => {
+                if hp < 40 {
+                    -1
+                } else if matches!(self.weather, 1 | 2 | 3) {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_BellyDrum (:2202-2210).
+            MoveEffect::BellyDrum => if hp < 90 { -2 } else { 0 },
+            // AI_CV_PsychUp (:2212-2241).
+            MoveEffect::PsychUp => {
+                let foe_high = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                    StatKind::Evasion,
+                ]
+                .iter()
+                .any(|k| self.ai_foe_stage(*k) > 8);
+                if !foe_high {
+                    return -2;
+                }
+                let mine_low = [
+                    StatKind::Attack,
+                    StatKind::Defense,
+                    StatKind::SpAtk,
+                    StatKind::SpDef,
+                ]
+                .iter()
+                .any(|k| self.ai_stage(*k) < 7);
+                if mine_low {
+                    // :2232-2234 AI_CV_PsychUp3.
+                    if self.rng.next(256) < 128 { 0 } else { 1 }
+                } else if self.ai_stage(StatKind::Evasion) < 7 {
+                    // :2225 AI_CV_PsychUp_ScoreUp1.
+                    1
+                } else if self.rng.next(256) < 50 {
+                    0
+                } else {
+                    -2
+                }
+            }
+            // AI_CV_MirrorCoat (:2243-2297) and AI_CV_Counter
+            // (:1725-1779).
+            MoveEffect::MirrorCoat => self.ai_cv_reflect_attack(pokedex, true),
+            MoveEffect::Counter => self.ai_cv_reflect_attack(pokedex, false),
+            // AI_CV_ChargeUpMove (:2310-2322) — SOLAR_BEAM, SKULL_BASH,
+            // RAZOR_WIND, SKY_ATTACK share the dispatch arm.
+            MoveEffect::SolarBeam | MoveEffect::ChargeUp => {
+                if matches!(eff, 2 | 5) || self.player_used_effect(pokedex, "EFFECT_PROTECT") {
+                    -2
+                } else if hp > 38 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_SemiInvulnerable (:2324-2366). The vanilla list swap
+            // between hail and sandstorm (:2329-2331) is kept as written.
+            MoveEffect::SemiInvul => {
+                if !self.player_used_effect(pokedex, "EFFECT_PROTECT") {
+                    return -1;
+                }
+                let mut encourage = self.player_toxic_turns > 0
+                    || self.player_cursed
+                    || self.player_seeded;
+                if !encourage && self.weather == 4 {
+                    encourage = self.enemy.type_ids.iter().any(|t| {
+                        matches!(
+                            pokedex.type_name(*t),
+                            Some("TYPE_GROUND") | Some("TYPE_ROCK") | Some("TYPE_STEEL")
+                        )
+                    });
+                }
+                if !encourage && self.weather == 3 {
+                    encourage = self
+                        .enemy
+                        .type_ids
+                        .iter()
+                        .any(|t| pokedex.type_name(*t) == Some("TYPE_ICE"));
+                }
+                if !encourage && !faster {
+                    // :2354-2359 — LOCK_ON answers the stall.
+                    let lock_on = self
+                        .player_last_move_data(pokedex)
+                        .is_some_and(|m| m.effect == "EFFECT_LOCK_ON");
+                    encourage = !lock_on;
+                }
+                if encourage && self.rng.next(256) >= 80 {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_FakeOut (:2374-2376).
+            MoveEffect::FakeOut => 2,
+            // AI_CV_SpitUp (:2378-2385).
+            MoveEffect::SpitUp => {
+                if self.enemy_stockpile < 2 || self.rng.next(256) < 80 {
+                    0
+                } else {
+                    2
+                }
+            }
+            // AI_CV_Facade (:2405-2411). The vanilla quirk is kept: the
+            // *target's* status is read, not the user's.
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. } if mv.effect == "EFFECT_FACADE" => {
+                if matches!(
+                    self.player_status,
+                    StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
+                ) || self.player_toxic_turns > 0
+                {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_FocusPunch (:2413-2436).
+            MoveEffect::FocusPunch => {
+                if matches!(eff, 2 | 5) {
+                    return -1;
+                }
+                if matches!(self.player_status, StatusCondition::Sleep(_)) {
+                    return 1;
+                }
+                let helpless =
+                    self.player_love > 0 || matches!(self.player_status, StatusCondition::Confusion(_));
+                if helpless {
+                    // :2429-2433 AI_CV_FocusPunch3 → ScoreUp1.
+                    return if self.rng.next(256) < 100 { 0 } else { 1 };
+                }
+                if self.battle_turn <= 1 || self.rng.next(256) < 100 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_SmellingSalt (:2438-2446).
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. }
+                if mv.effect == "EFFECT_SMELLINGSALT" =>
+            {
+                if matches!(self.player_status, StatusCondition::Paralysis) {
+                    1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Trick (:2448-2470) over the hold-effect lists at
+            // :2472-2484.
+            MoveEffect::Trick => {
+                let mine = ai_hold_effect(self.enemy.held_item.as_deref());
+                let theirs = ai_hold_effect(self.player.held_item.as_deref());
+                if mine == AiHoldEffect::ChoiceBand {
+                    // :2457-2461 AI_CV_Trick3.
+                    if theirs == AiHoldEffect::ChoiceBand {
+                        -3
+                    } else {
+                        5
+                    }
+                } else if ai_hold_effect_trick_encouraged(mine) {
+                    // :2463-2467 AI_CV_Trick4.
+                    if ai_hold_effect_trick_encouraged(theirs) {
+                        -3
+                    } else if self.rng.next(256) < 50 {
+                        0
+                    } else {
+                        2
+                    }
+                } else {
+                    -3
+                }
+            }
+            // AI_CV_ChangeSelfAbility (:2486-2501) — SKILL_SWAP / ROLE_PLAY.
+            MoveEffect::SkillSwap | MoveEffect::RolePlay => {
+                let mine = self
+                    .enemy
+                    .ability
+                    .as_deref()
+                    .is_some_and(ability_encouraged);
+                if mine {
+                    -1
+                } else if self.player.ability.as_deref().is_some_and(ability_encouraged) {
+                    if self.rng.next(256) < 50 { 0 } else { 2 }
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Superpower (:2522-2537) — the port's SelfAtkDefDown.
+            MoveEffect::SelfAtkDefDown => {
+                if matches!(eff, 2 | 5) || self.ai_stage(StatKind::Attack) < 6 {
+                    -1
+                } else if !faster {
+                    if hp < 60 { 0 } else { -1 }
+                } else if hp > 40 {
+                    -1
+                } else {
+                    0
+                }
+            }
+            // AI_CV_Overheat (:2719-2733) — SelfSpAtkDown2.
+            MoveEffect::SelfSpAtkDown2 => {
+                if matches!(eff, 2 | 5) {
+                    -1
+                } else if !faster {
+                    if hp > 60 { 0 } else { -1 }
+                } else if hp > 80 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_MagicCoat (:2539-2560).
+            MoveEffect::MagicCoat => {
+                let mut s = 0;
+                if !(foe_hp > 30 || self.rng.next(256) < 100) {
+                    s -= 1;
+                }
+                if self.battle_turn <= 1 {
+                    // AI_CV_MagicCoat2.
+                    return if self.rng.next(256) < 150 { s } else { s + 1 };
+                }
+                // AI_CV_MagicCoat4.
+                if self.rng.next(256) < 30 {
+                    s
+                } else {
+                    s - 1
+                }
+            }
+            // AI_CV_Recycle (:2562-2573) over the item list at :2575-2579.
+            MoveEffect::Recycle => {
+                let encouraged = self
+                    .enemy_last_consumed
+                    .as_deref()
+                    .is_some_and(|n| matches!(n, "CHESTO_BERRY" | "LUM_BERRY" | "STARF_BERRY"));
+                if !encouraged {
+                    -2
+                } else if self.rng.next(256) < 50 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Revenge (:2581-2593).
+            MoveEffect::Revenge => {
+                let helpless = matches!(self.player_status, StatusCondition::Sleep(_))
+                    || self.player_love > 0
+                    || matches!(self.player_status, StatusCondition::Confusion(_));
+                if helpless || self.rng.next(256) < 180 {
+                    -2
+                } else {
+                    2
+                }
+            }
+            // AI_CV_BrickBreak (:2595-2603): the foe's REFLECT is the point.
+            MoveEffect::BrickBreak => {
+                if self.player_reflect > 0 { 1 } else { 0 }
+            }
+            // AI_CV_KnockOff (:2605-2613).
+            MoveEffect::KnockOff => {
+                if foe_hp < 30 || self.battle_turn <= 1 || self.rng.next(256) < 180 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Endeavor (:2615-2631).
+            MoveEffect::Endeavor => {
+                if foe_hp < 70 {
+                    -1
+                } else if !faster {
+                    if hp > 40 { -1 } else { 1 }
+                } else if hp > 50 {
+                    -1
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Eruption (:2633-2647) — ERUPTION / WATER_SPOUT.
+            MoveEffect::HpScaled => {
+                if matches!(eff, 2 | 5) {
+                    -1
+                } else if !faster {
+                    if foe_hp > 50 { 0 } else { -1 }
+                } else if foe_hp > 70 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Imprison (:2649-2656).
+            MoveEffect::Imprison => {
+                if self.battle_turn <= 1 || self.rng.next(256) < 100 {
+                    0
+                } else {
+                    2
+                }
+            }
+            // AI_CV_Snatch (:2668-2699).
+            MoveEffect::Snatch => self.ai_cv_snatch(pokedex),
+            // AI_CV_MudSport (:2701-2717) / AI_CV_WaterSport (:2735-2751).
+            MoveEffect::Sport { electric } => {
+                let wants = self.player.type_ids.iter().any(|t| {
+                    pokedex.type_name(*t)
+                        == Some(if electric { "TYPE_ELECTRIC" } else { "TYPE_FIRE" })
+                });
+                if hp < 50 || !wants {
+                    -1
+                } else {
+                    1
+                }
+            }
+            // AI_CV_DragonDance (:2753-2764).
+            MoveEffect::MultiBoost { .. } if mv.effect == "EFFECT_DRAGON_DANCE" => {
+                if !faster {
+                    if hp > 50 {
+                        0
+                    } else if self.rng.next(256) < 70 {
+                        0
+                    } else {
+                        -1
+                    }
+                } else if self.rng.next(256) < 128 {
+                    0
+                } else {
+                    1
+                }
+            }
+            // AI_CV_Refresh (:2658-2666).
+            MoveEffect::Refresh => if foe_hp < 50 { -1 } else { 0 },
+            // AI_CV_SpeedDownFromChance (:1180-1196): only the three riders
+            // the script names reach AI_CV_SpeedDown.
+            MoveEffect::StatDownHit { stat: StatKind::Speed, .. }
+                if matches!(mv.name.as_str(), "ICY_WIND" | "ROCK_TOMB" | "MUD_SHOT") =>
+            {
+                if !faster {
+                    -3
+                } else if self.rng.next(256) >= 70 {
+                    2
+                } else {
+                    0
+                }
+            }
+            // AI_CV_VitalThrow (:1635-1646).
+            MoveEffect::Hit | MoveEffect::FlinchHit { .. } if mv.effect == "EFFECT_VITAL_THROW" => {
+                if faster || hp > 60 {
+                    0
+                } else if hp < 40 {
+                    if self.rng.next(256) < 50 { 0 } else { -1 }
+                } else if self.rng.next(256) < 180 {
+                    0
+                } else {
+                    -1
+                }
+            }
+            // AI_CV_Encore (:1793-1809) over the encouraged-effect list at
+            // :1811-1874.
+            MoveEffect::Encore => {
+                let stranded = self.player_disabled.is_some()
+                    || (!faster
+                        && self
+                            .player_last_move_data(pokedex)
+                            .is_some_and(|m| encore_encouraged(&m.effect)));
+                if stranded {
+                    // AI_CV_Encore2's `if_random_less_than 30, End` keeps the
+                    // score where it was; only the fall-through adds 3.
+                    if self.rng.next(256) < 30 { 0 } else { 3 }
+                } else {
+                    -2
+                }
+            }
+
             // AI_CV_Sleep (:778-788).
             MoveEffect::InflictStatus(StatusCondition::Sleep(_)) => {
                 let likes_sleep = self.player_used_effect(pokedex, "EFFECT_DREAM_EATER")
@@ -4159,6 +5043,167 @@ impl Battle {
             2
         } else {
             0
+        }
+    }
+
+    /// `if_user_faster` (the `if_would_go_first 0` macro).
+    fn ai_user_faster(&self) -> bool {
+        !self.ai_target_faster()
+    }
+
+    /// AI_CV_Protect (data/battle_ai_scripts.s:2014-2060): the consecutive
+    /// protect counter first, then the "the foe is in trouble / I am in
+    /// trouble" reads; the +2 is followed by the counter's own -1s.
+    fn ai_cv_protect(&mut self, pokedex: &Pokedex) -> i32 {
+        // :2015-2016 → AI_CV_Protect_ScoreDown2.
+        if self.enemy_protect_uses > 1 {
+            return -2;
+        }
+        let lock_on = self
+            .player_last_move_data(pokedex)
+            .is_some_and(|m| m.effect == "EFFECT_LOCK_ON");
+        // :2017-2024 → AI_CV_Protect3: LOCK_ON pierces the shield, so a foe
+        // that is about to fire one keeps the -2.
+        let mine_bad = self.enemy_toxic_turns > 0
+            || self.enemy_cursed
+            || self.enemy_perish > 0
+            || self.enemy_love > 0
+            || self.enemy_seeded
+            || self.enemy_yawn > 0
+            || self.player_used_effect(pokedex, "EFFECT_RESTORE_HP")
+            || self.player_used_effect(pokedex, "EFFECT_DEFENSE_CURL");
+        if mine_bad {
+            return if lock_on { -2 } else { 0 };
+        }
+        // :2025-2037 → AI_CV_Protect_ScoreUp2.
+        let foe_bad = self.player_toxic_turns > 0
+            || self.player_cursed
+            || self.player_perish > 0
+            || self.player_love > 0
+            || self.player_seeded
+            || self.player_yawn > 0
+            || !lock_on;
+        let mut s = if foe_bad { 2 } else { 0 };
+        // :2043-2049 AI_CV_Protect4: every use after the first is punished.
+        if self.enemy_protect_uses == 0 {
+            return s;
+        }
+        s -= 1;
+        if self.rng.next(256) < 128 {
+            return s;
+        }
+        s - 1
+    }
+
+    /// AI_CV_Counter (:1725-1779) / AI_CV_MirrorCoat (:2243-2297): one script
+    /// shape over the physical / special type lists.
+    fn ai_cv_reflect_attack(&mut self, pokedex: &Pokedex, special: bool) -> i32 {
+        // :1726-1728 / :2244-2246 — a helpless target cannot be hit back.
+        if matches!(self.player_status, StatusCondition::Sleep(_))
+            || self.player_love > 0
+            || matches!(self.player_status, StatusCondition::Confusion(_))
+        {
+            return -1;
+        }
+        let mut s = 0;
+        // :1729-1732 / :2247-2250.
+        if !(self.ai_hp_pct(false) > 30 || self.rng.next(256) < 10) {
+            s -= 1;
+        }
+        // :1733-1736 / :2251-2254.
+        if !(self.ai_hp_pct(false) > 50 || self.rng.next(256) < 100) {
+            s -= 1;
+        }
+        let power = self.player_last_move_power(pokedex);
+        let not_taunted = self.player_taunted == 0;
+        if power == 0 {
+            // :1755-1776 AI_CV_Counter5/6: no damaging last move — read the
+            // target's own typing instead.
+            if !(not_taunted || self.rng.next(256) >= 100) {
+                s += 1;
+            }
+            let typed = self
+                .player
+                .type_ids
+                .iter()
+                .any(|t| pokedex.type_name(*t).is_some_and(|n| is_physical_type(n) != special));
+            if typed || self.rng.next(256) < 50 {
+                return s;
+            }
+            return s - 1;
+        }
+        // :1738-1753 AI_CV_Counter3/4.
+        if !(not_taunted || self.rng.next(256) >= 100) {
+            s += 1;
+        }
+        let matching = self
+            .player_last_move_data(pokedex)
+            .is_some_and(|m| is_physical(m) != special);
+        if !matching {
+            return s - 1;
+        }
+        if self.rng.next(256) < 100 {
+            return s;
+        }
+        s + 1
+    }
+
+    /// AI_CV_Snatch (:2668-2699).
+    fn ai_cv_snatch(&mut self, pokedex: &Pokedex) -> i32 {
+        if self.battle_turn <= 1 {
+            return self.ai_cv_snatch3(); // :2669-2670
+        }
+        if self.rng.next(256) < 30 {
+            return 0;
+        }
+        if self.ai_target_faster() {
+            // :2678-2682 AI_CV_Snatch2: a healthy foe is not worth snatching
+            // from unless it can heal itself.
+            if self.ai_hp_pct(true) > 25 {
+                return self.ai_cv_snatch5();
+            }
+            if self.player_used_effect(pokedex, "EFFECT_RESTORE_HP")
+                || self.player_used_effect(pokedex, "EFFECT_DEFENSE_CURL")
+            {
+                return self.ai_cv_snatch3();
+            }
+            return self.ai_cv_snatch4();
+        }
+        // :2672-2676.
+        let to5 = self.ai_hp_pct(false) != 100
+            || self.ai_hp_pct(true) < 70
+            || self.rng.next(256) >= 60;
+        if to5 {
+            self.ai_cv_snatch5()
+        } else {
+            0
+        }
+    }
+
+    /// :2684-2687 — 58% → 0, else +2.
+    fn ai_cv_snatch3(&mut self) -> i32 {
+        if self.rng.next(256) < 150 {
+            0
+        } else {
+            2
+        }
+    }
+
+    /// :2689-2692 — 89% → Snatch5, else +1.
+    fn ai_cv_snatch4(&mut self) -> i32 {
+        if self.rng.next(256) < 230 {
+            self.ai_cv_snatch5()
+        } else {
+            1
+        }
+    }
+
+    /// :2694-2696 — 11% → 0, else -2.
+    fn ai_cv_snatch5(&mut self) -> i32 {
+        if self.rng.next(256) < 30 {
+            0
+        } else {
+            -2
         }
     }
 
@@ -17578,6 +18623,522 @@ mod tests {
             "the tray is empty"
         );
     }
+
+    /// M557: the second half of the `AI_CV_*` family. Each assertion pins the
+    /// script's own numbers (the arms in `ai_check_viability_penalty` name
+    /// their `data/battle_ai_scripts.s` line ranges). The CV pass runs alone
+    /// (`ai_flags = 2`), so a neutral move scores exactly 100.
+    #[test]
+    fn ai_cv_family_two_fixed_scores() {
+        let d = dex();
+        let c = chart();
+        // `fast`: the player leads (PIDGEY 45 vs RATTATA 10) → `faster` is
+        // true / `if_user_faster` false. `slow` flips both.
+        let mk = |player_level: u8, enemy_level: u8, moves: [&str; 2]| {
+            let party = vec![Mon::new(&d, "PIDGEY", player_level, &["TACKLE"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", enemy_level, &["TACKLE"])],
+                "TESTER".into(),
+                7,
+            );
+            b.ai_flags = 2; // CHECK_VIABILITY alone
+            b.enemy.moves = vec![(moves[0].into(), 30), (moves[1].into(), 30)];
+            b
+        };
+        let fast = |moves: [&str; 2]| mk(45, 10, moves);
+        let slow = |moves: [&str; 2]| mk(5, 40, moves);
+        let score_of = |b: &mut Battle, name: &str| -> i32 {
+            b.debug_ai_scores(&d, &c)
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, s)| s)
+                .unwrap()
+        };
+        // AI_CV_Bide (:1350-1355): -2 unless the user is above 90% HP.
+        let mut b = fast(["BIDE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "BIDE"), 100, "healthy bider");
+        let mut b = fast(["BIDE", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 2;
+        assert_eq!(score_of(&mut b, "BIDE"), 98, "hurt bider -2");
+        // AI_CV_BellyDrum (:2202-2210).
+        let mut b = fast(["BELLY_DRUM", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 2;
+        assert_eq!(score_of(&mut b, "BELLY_DRUM"), 98);
+        // AI_CV_Endure (:2081-2094).
+        let mut b = fast(["ENDURE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "ENDURE"), 100, "healthy: no nudge");
+        let mut b = fast(["ENDURE", "TACKLE"]);
+        b.enemy.hp = (b.enemy.max_hp / 50).max(1);
+        assert_eq!(score_of(&mut b, "ENDURE"), 99, "about to die -1");
+        // AI_CV_FakeOut (:2374-2376) / AI_CV_SleepTalk (:1905-1908): flat +2.
+        let mut b = fast(["FAKE_OUT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "FAKE_OUT"), 102);
+        let mut b = fast(["SLEEP_TALK", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SLEEP_TALK"), 102);
+        // AI_CV_Refresh (:2658-2666): the *foe's* HP is the gate.
+        let mut b = fast(["REFRESH", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "REFRESH"), 100);
+        b.player.hp = b.player.max_hp / 2;
+        assert_eq!(score_of(&mut b, "REFRESH"), 99, "hurt foe -1");
+        // AI_CV_Endeavor (:2615-2631).
+        let mut b = slow(["ENDEAVOR", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 4;
+        assert_eq!(score_of(&mut b, "ENDEAVOR"), 101, "hurt user, healthy foe: +1");
+        let mut b = fast(["ENDEAVOR", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "ENDEAVOR"), 99, "user leads but is hurt");
+        // AI_CV_BrickBreak (:2595-2603).
+        let mut b = slow(["BRICK_BREAK", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "BRICK_BREAK"), 100, "no screen up");
+        let mut b = slow(["BRICK_BREAK", "TACKLE"]);
+        b.player_reflect = 3;
+        assert_eq!(score_of(&mut b, "BRICK_BREAK"), 101, "the foe's REFLECT +1");
+        // AI_CV_Roar (:1357-1371) / AI_CV_Haze (:1311-1348): both read the
+        // foe's / the user's raised stats.
+        let mut b = slow(["ROAR", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "ROAR"), 97, "nothing boosted: -3");
+        let mut b = slow(["ROAR", "TACKLE"]);
+        b.player_stages.attack = 5;
+        assert!(matches!(score_of(&mut b, "ROAR"), 100 | 102), "a boosted foe");
+        let mut b = slow(["HAZE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "HAZE"), 100, "nothing to reset");
+        // AI_CV_MudSport/WaterSport (:2701-2717 / :2735-2751).
+        let electric = |moves: [&str; 2]| {
+            let party = vec![Mon::new(&d, "PIKACHU", 20, &["TACKLE"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 20, &["TACKLE"])],
+                "TESTER".into(),
+                7,
+            );
+            b.ai_flags = 2;
+            b.enemy.moves = vec![(moves[0].into(), 30), (moves[1].into(), 30)];
+            b
+        };
+        assert_eq!(score_of(&mut electric(["MUD_SPORT", "TACKLE"]), "MUD_SPORT"), 101,
+            "an Electric foe is worth the mud");
+        assert_eq!(score_of(&mut fast(["MUD_SPORT", "TACKLE"]), "MUD_SPORT"), 99,
+            "no Electric foe: -1");
+        assert_eq!(score_of(&mut electric(["WATER_SPORT", "TACKLE"]), "WATER_SPORT"), 99,
+            "no Fire foe: -1");
+        // AI_CV_DragonDance (:2753-2764): only the faster-target branch is
+        // deterministic.
+        let mut b = slow(["DRAGON_DANCE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "DRAGON_DANCE"), 100, "healthy user");
+        // AI_CV_Thief (:1964-1975) and AI_CV_Recycle (:2562-2573): the empty
+        // cases are the deterministic halves.
+        let mut b = fast(["THIEF", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "THIEF"), 98, "bare-handed foe: -2");
+        let mut b = fast(["RECYCLE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "RECYCLE"), 98, "nothing eaten: -2");
+        // AI_CV_Trick (:2448-2470): a Choice Band for a plain item is +5.
+        let mut b = fast(["TRICK", "TACKLE"]);
+        b.enemy.held_item = Some("CHOICE_BAND".into());
+        b.player.held_item = Some("LEFTOVERS".into());
+        assert_eq!(score_of(&mut b, "TRICK"), 105);
+        let mut b = fast(["TRICK", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "TRICK"), 97, "nothing to give: -3");
+        // AI_CV_Conversion (:1373-1383).
+        let mut b = fast(["CONVERSION", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "CONVERSION"), 100, "full HP, first turn");
+        let mut b = fast(["CONVERSION", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 2;
+        assert_eq!(score_of(&mut b, "CONVERSION"), 98, "hurt user -2");
+        // AI_CV_KnockOff (:2605-2613) / AI_CV_Imprison (:2649-2656): the first
+        // turn takes the deterministic path.
+        let mut b = fast(["KNOCK_OFF", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "KNOCK_OFF"), 100, "first turn");
+        let mut b = fast(["IMPRISON", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "IMPRISON"), 100, "first turn");
+        // AI_CV_Protect (:2014-2060): a fresh shield against a foe with no
+        // LOCK_ON is +2 (Protect4 returns early while the counter is 0).
+        let mut b = fast(["PROTECT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "PROTECT"), 102);
+        let mut b = fast(["PROTECT", "TACKLE"]);
+        b.enemy_protect_uses = 2;
+        assert_eq!(score_of(&mut b, "PROTECT"), 98, "a third shield in a row -2");
+        // AI_CV_Counter (:1725-1779) / AI_CV_MirrorCoat (:2243-2297): a
+        // helpless foe cannot be countered (-1).
+        let mut b = fast(["COUNTER", "TACKLE"]);
+        b.player_status = StatusCondition::Sleep(2);
+        assert_eq!(score_of(&mut b, "COUNTER"), 99);
+        let mut b = fast(["MIRROR_COAT", "TACKLE"]);
+        b.player_status = StatusCondition::Sleep(2);
+        assert_eq!(score_of(&mut b, "MIRROR_COAT"), 99);
+        // AI_CV_SemiInvulnerable (:2324-2366): -1 while the foe has no
+        // PROTECT to hide from.
+        let mut b = fast(["FLY", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "FLY"), 99);
+        // AI_CV_ChargeUpMove (:2310-2322). SOLAR_BEAM is 0.25× against a
+        // Flying target, so this board uses an Electric one (neutral) to
+        // reach the HP half of the script.
+        let neutral = |moves: [&str; 2]| {
+            let party = vec![Mon::new(&d, "PIKACHU", 20, &["TACKLE"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 20, &["TACKLE"])],
+                "TESTER".into(),
+                7,
+            );
+            b.ai_flags = 2;
+            b.enemy.moves = vec![(moves[0].into(), 30), (moves[1].into(), 30)];
+            b
+        };
+        let mut b = neutral(["SOLAR_BEAM", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SOLAR_BEAM"), 100, "healthy user");
+        let mut b = neutral(["SOLAR_BEAM", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 4;
+        assert_eq!(score_of(&mut b, "SOLAR_BEAM"), 99, "hurt user -1");
+        // …and the resisted case is the -2 arm.
+        let mut b = fast(["SOLAR_BEAM", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SOLAR_BEAM"), 98, "0.25× against the foe -2");
+        // AI_CV_SpitUp (:2378-2385).
+        let mut b = fast(["SPIT_UP", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SPIT_UP"), 100, "no stockpile");
+        // AI_CV_VitalThrow (:1635-1646) and AI_CV_AlwaysHit (:1112-1127).
+        let mut b = fast(["VITAL_THROW", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "VITAL_THROW"), 100, "the user leads");
+        let mut b = fast(["SWIFT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "SWIFT"), 100, "neutral accuracy/evasion");
+        // AI_CV_Foresight (:2062-2079): a non-Ghost seer sees nothing.
+        let mut b = fast(["FORESIGHT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "FORESIGHT"), 98);
+        // AI_CV_SpeedDownFromChance (:1180-1196): only ICY_WIND & co. reach
+        // the SpeedDown body — useless while the foe is already slower, worth
+        // +2 on 73% of the draws when it leads.
+        let mut b = slow(["ICY_WIND", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "ICY_WIND"), 97, "the user already leads: -3");
+        let mut icy = std::collections::BTreeSet::new();
+        for seed in 0..24u32 {
+            let party = vec![Mon::new(&d, "PIDGEY", 45, &["TACKLE"])];
+            let mut b = Battle::new_trainer(
+                &d,
+                party,
+                vec![Mon::new(&d, "RATTATA", 10, &["TACKLE"])],
+                "TESTER".into(),
+                seed,
+            );
+            b.ai_flags = 2;
+            b.enemy.moves = vec![("ICY_WIND".into(), 30), ("TACKLE".into(), 30)];
+            icy.insert(score_of(&mut b, "ICY_WIND"));
+        }
+        assert_eq!(
+            icy,
+            std::collections::BTreeSet::from([100, 102]),
+            "the foe leads: +2 (or the script's 27% no-op)"
+        );
+        // AI_CV_Pursuit (:2139-2157) and AI_CV_DestinyBond (:1910-1928).
+        let mut b = fast(["PURSUIT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "PURSUIT"), 100, "first turn: no nudge");
+        let mut b = fast(["DESTINY_BOND", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "DESTINY_BOND"), 99, "the foe leads: -1");
+        // AI_CV_BatonPass (:2096-2137): nothing raised, nothing to pass.
+        let mut b = fast(["BATON_PASS", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "BATON_PASS"), 98);
+        // AI_CV_Facade (:2405-2411) and AI_CV_SmellingSalt (:2438-2446): the
+        // Vanilla quirks — Facade reads the *foe's* status.
+        let mut b = fast(["FACADE", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "FACADE"), 100, "clean foe");
+        let mut b = fast(["FACADE", "TACKLE"]);
+        b.player_status = StatusCondition::Poison;
+        assert_eq!(score_of(&mut b, "FACADE"), 101, "a statused foe (the quirk)");
+        let mut b = fast(["SMELLING_SALT", "TACKLE"]);
+        b.player_status = StatusCondition::Paralysis;
+        assert_eq!(score_of(&mut b, "SMELLING_SALT"), 101);
+        // AI_CV_Eruption (:2633-2647) over the HpScaled family: the *foe's*
+        // HP is the gate (the user's own HP is what powers the move).
+        let mut b = slow(["ERUPTION", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "ERUPTION"), 100, "healthy foe");
+        let mut b = slow(["ERUPTION", "TACKLE"]);
+        b.player.hp = b.player.max_hp / 2;
+        assert_eq!(score_of(&mut b, "ERUPTION"), 99, "hurt foe: -1");
+        // AI_CV_Overheat (:2719-2733) / AI_CV_Superpower (:2522-2537): the
+        // self-drop is only worth it while the user is healthy.
+        let mut b = slow(["OVERHEAT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "OVERHEAT"), 100, "the user leads and is healthy");
+        let mut b = fast(["OVERHEAT", "TACKLE"]);
+        assert_eq!(score_of(&mut b, "OVERHEAT"), 100, "the foe leads: Overheat2, still healthy");
+        let mut b = slow(["OVERHEAT", "TACKLE"]);
+        b.enemy.hp = b.enemy.max_hp / 2;
+        assert_eq!(score_of(&mut b, "OVERHEAT"), 99, "hurt user, the user leads: -1");
+        let mut b = slow(["SUPERPOWER", "TACKLE"]);
+        b.enemy_stages.attack = -1; // < neutral +6 in the decomp's scale
+        assert_eq!(score_of(&mut b, "SUPERPOWER"), 99, "a lowered Attack -1");
+    }
+
+
+    /// M557: the same family where the scripts' own `if_random_less_than`
+    /// decides — the score *sets* across seeds are the assertion.
+    #[test]
+    fn ai_cv_family_two_seeded() {
+        let d = dex();
+        let c = chart();
+        // `scores(move, player_level, enemy_level, tweak)` scans seeds and
+        // returns every score the CV pass produced for that move.
+        let scores = |name: &str,
+                      player_level: u8,
+                      enemy_level: u8,
+                      tweak: &dyn Fn(&mut Battle)|
+         -> std::collections::BTreeSet<i32> {
+            let mut out = std::collections::BTreeSet::new();
+            for seed in 0..24u32 {
+                let party = vec![Mon::new(&d, "PIDGEY", player_level, &["TACKLE"])];
+                let mut b = Battle::new_trainer(
+                    &d,
+                    party,
+                    vec![Mon::new(&d, "RATTATA", enemy_level, &["TACKLE"])],
+                    "TESTER".into(),
+                    seed,
+                );
+                b.ai_flags = 2; // CHECK_VIABILITY alone
+                b.enemy.moves = vec![(name.into(), 30), ("TACKLE".into(), 30)];
+                tweak(&mut b);
+                out.insert(
+                    b.debug_ai_scores(&d, &c)
+                        .into_iter()
+                        .find(|(n, _)| n == name)
+                        .map(|(_, s)| s)
+                        .unwrap(),
+                );
+            }
+            out
+        };
+        let set = |v: &[i32]| v.iter().copied().collect::<std::collections::BTreeSet<i32>>();
+        // 45 vs 10: the player leads. 5 vs 40: the player trails.
+        let fast = 45;
+        let slow = 5;
+        // AI_CV_LockOn (:1898-1903).
+        assert_eq!(scores("LOCK_ON", fast, 10, &|_| {}), set(&[100, 102]));
+        // AI_CV_Encore (:1793-1809): a harmless last move is never worth
+        // encoring, and a leading target is refused outright.
+        assert_eq!(scores("ENCORE", fast, 10, &|_| {}), set(&[98]), "the foe leads: -2");
+        assert_eq!(
+            scores("ENCORE", slow, 40, &|b: &mut Battle| b.debug_set_player_last_move("TOXIC")),
+            set(&[100, 103]),
+            "a resisted setup move is worth +3 on 89% of the draws"
+        );
+        // AI_CV_MirrorMove (:844-859).
+        assert_eq!(
+            scores("MIRROR_MOVE", slow, 40, &|b: &mut Battle| b
+                .debug_set_player_last_move("TOXIC")),
+            set(&[100, 102])
+        );
+        assert_eq!(
+            scores("MIRROR_MOVE", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("TOXIC")),
+            set(&[100]),
+            "the foe leads: no +2"
+        );
+        assert_eq!(
+            scores("MIRROR_MOVE", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("TACKLE")),
+            set(&[99, 100]),
+            "nothing worth copying"
+        );
+        // AI_CV_ChangeSelfAbility (:2486-2501).
+        assert_eq!(
+            scores("SKILL_SWAP", fast, 10, &|b: &mut Battle| b.player.ability =
+                Some("WONDER_GUARD".into())),
+            set(&[100, 102])
+        );
+        assert_eq!(scores("SKILL_SWAP", fast, 10, &|_| {}), set(&[100]), "nothing to take");
+        assert_eq!(
+            scores("SKILL_SWAP", fast, 10, &|b: &mut Battle| b.enemy.ability =
+                Some("SPEED_BOOST".into())),
+            set(&[99]),
+            "my own ability is already good: -1"
+        );
+        // AI_CV_MagicCoat (:2539-2560): a hurt foe, past the first turn.
+        assert_eq!(
+            scores("MAGIC_COAT", fast, 10, &|b: &mut Battle| {
+                b.battle_turn = 3;
+                b.player.hp = b.player.max_hp / 5;
+            }),
+            set(&[98, 99])
+        );
+        // AI_CV_PsychUp (:2212-2241). A neutral stat counts as "less than 7"
+        // in the decomp's 0..12 scale, so the user's own line decides which
+        // of the three tails runs.
+        let foe_pumped = |b: &mut Battle| {
+            b.player_stages.attack = 5; // the foe is at +5
+            b.enemy_stages.attack = 2; // …and my own four are already up
+            b.enemy_stages.defense = 2;
+            b.enemy_stages.sp_atk = 2;
+            b.enemy_stages.sp_def = 2;
+        };
+        assert_eq!(
+            scores("PSYCH_UP", fast, 10, &|b: &mut Battle| {
+                foe_pumped(b);
+            }),
+            set(&[101]),
+            "only Evasion is still behind: +1"
+        );
+        assert_eq!(
+            scores("PSYCH_UP", fast, 10, &|b: &mut Battle| {
+                foe_pumped(b);
+                b.enemy_stages.evasion = 1;
+            }),
+            set(&[98, 100]),
+            "nothing left to copy: the 19% no-op or -2"
+        );
+        assert_eq!(scores("PSYCH_UP", fast, 10, &|_| {}), set(&[98]), "an unboosted foe -2");
+        // AI_CV_Curse (:1987-2012): the Ghost half is deterministic, the
+        // Defence half walks its own ladder.
+        let ghost_type = d.type_id("TYPE_GHOST").unwrap();
+        let ghost = |b: &mut Battle| b.enemy.type_ids = vec![ghost_type];
+        assert_eq!(scores("CURSE", fast, 10, &ghost), set(&[100]), "a Ghost at full health");
+        assert_eq!(
+            scores("CURSE", fast, 10, &|b: &mut Battle| {
+                ghost(b);
+                b.enemy.hp = b.enemy.max_hp / 2;
+            }),
+            set(&[99]),
+            "a hurt Ghost curses the foe"
+        );
+        assert_eq!(
+            scores("CURSE", fast, 10, &|_| {}),
+            set(&[100, 101, 102, 103]),
+            "a non-Ghost trades Speed for Defence, up to three points"
+        );
+        // AI_CV_SpitUp (:2378-2385) / AI_CV_Recycle (:2562-2573) /
+        // AI_CV_Thief (:1964-1975).
+        assert_eq!(
+            scores("SPIT_UP", fast, 10, &|b: &mut Battle| b.enemy_stockpile = 2),
+            set(&[100, 102])
+        );
+        assert_eq!(
+            scores("RECYCLE", fast, 10, &|b: &mut Battle| b.enemy_last_consumed =
+                Some("LUM_BERRY".into())),
+            set(&[100, 101])
+        );
+        assert_eq!(
+            scores("THIEF", fast, 10, &|b: &mut Battle| b.player.held_item =
+                Some("LEFTOVERS".into())),
+            set(&[100, 101])
+        );
+        // AI_CV_Pursuit (:2139-2157) past the first turn, and AI_CV_KnockOff
+        // (:2605-2613) / AI_CV_Imprison (:2649-2656) on turn 2.
+        let ghost_pursuit = |b: &mut Battle| {
+            b.battle_turn = 2;
+            b.player.type_ids = vec![ghost_type];
+        };
+        assert_eq!(scores("PURSUIT", fast, 10, &ghost_pursuit), set(&[100, 101]));
+        assert_eq!(
+            scores("KNOCK_OFF", fast, 10, &|b: &mut Battle| b.battle_turn = 2),
+            set(&[100, 101])
+        );
+        assert_eq!(
+            scores("IMPRISON", fast, 10, &|b: &mut Battle| b.battle_turn = 2),
+            set(&[100, 102])
+        );
+        // AI_CV_Roar (:1357-1371) against a boosted foe.
+        assert_eq!(
+            scores("ROAR", slow, 40, &|b: &mut Battle| b.player_stages.attack = 5),
+            set(&[100, 102])
+        );
+        // AI_CV_Foresight (:2062-2079): a Ghost seer has something to do.
+        assert_eq!(
+            scores("FORESIGHT", fast, 10, &|b: &mut Battle| b.enemy.type_ids = vec![ghost_type]),
+            set(&[100, 102]),
+            "a Ghost seer has something to do"
+        );
+        // AI_CV_Protect (:2014-2060): LOCK_ON pierces it, a statused foe does
+        // not.
+        assert_eq!(
+            scores("PROTECT", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("LOCK_ON")),
+            set(&[100]),
+            "nothing to shield against"
+        );
+        assert_eq!(
+            scores("PROTECT", fast, 10, &|b: &mut Battle| {
+                b.debug_set_player_last_move("LOCK_ON");
+                // The script's STATUS1_TOXIC_POISON, which this port keeps as
+                // the toxic accumulator (a plain poison leaves it at 0).
+                b.player_status = StatusCondition::Poison;
+                b.player_toxic_turns = 1;
+            }),
+            set(&[102]),
+            "a badly poisoned foe that cannot pierce it: +2"
+        );
+        // AI_CV_SemiInvulnerable (:2324-2366): the foe having used PROTECT
+        // opens the script; a poisoned foe is worth the stall.
+        assert_eq!(
+            scores("FLY", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("PROTECT")),
+            set(&[100])
+        );
+        assert_eq!(
+            scores("FLY", fast, 10, &|b: &mut Battle| {
+                b.debug_set_player_last_move("PROTECT");
+                b.player_toxic_turns = 1;
+            }),
+            set(&[100, 101])
+        );
+        // AI_CV_ChargeUpMove (:2310-2322): a foe with PROTECT in its history
+        // is the -2 arm.
+        assert_eq!(
+            scores("SOLAR_BEAM", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("PROTECT")),
+            set(&[98])
+        );
+        // AI_CV_Counter (:1725-1779) / AI_CV_MirrorCoat (:2243-2297): the last
+        // move's side decides.
+        assert_eq!(
+            scores("COUNTER", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("TACKLE")),
+            set(&[100, 101]),
+            "a physical last move can be countered"
+        );
+        assert_eq!(
+            scores("MIRROR_COAT", fast, 10, &|b: &mut Battle| b
+                .debug_set_player_last_move("TACKLE")),
+            set(&[99]),
+            "…and cannot be mirrored"
+        );
+        // AI_CV_FocusPunch (:2413-2436) and AI_CV_Endure (:2081-2094).
+        assert_eq!(
+            scores("FOCUS_PUNCH", fast, 10, &|b: &mut Battle| b.player_status =
+                StatusCondition::Sleep(2)),
+            set(&[101])
+        );
+        assert_eq!(scores("FOCUS_PUNCH", fast, 10, &|_| {}), set(&[100]), "turn 1");
+        assert_eq!(
+            scores("ENDURE", fast, 10, &|b: &mut Battle| b.enemy.hp = b.enemy.max_hp / 5),
+            set(&[100, 101])
+        );
+        // AI_CV_Flail (:1930-1954) and AI_CV_DestinyBond (:1910-1928).
+        assert_eq!(
+            scores("FLAIL", fast, 10, &|b: &mut Battle| b.enemy.hp = b.enemy.max_hp / 3),
+            set(&[100, 101])
+        );
+        // …and the same script's user-faster half wants the HP between 8%
+        // and 20% before the draw decides.
+        assert_eq!(
+            scores("REVERSAL", slow, 40, &|b: &mut Battle| b.enemy.hp = b.enemy.max_hp / 7),
+            set(&[100, 101])
+        );
+        assert_eq!(
+            scores("REVERSAL", slow, 40, &|b: &mut Battle| b.enemy.hp = b.enemy.max_hp / 3),
+            set(&[100]),
+            "32% is above the 20% line: nothing to gain yet"
+        );
+        assert_eq!(
+            scores("DESTINY_BOND", slow, 40, &|b: &mut Battle| b.enemy.hp =
+                b.enemy.max_hp / 5),
+            set(&[99, 100, 101, 102, 103]),
+            "the -1 opens, then each HP step adds a point (plus the last +2)"
+        );
+        // AI_CV_Snatch (:2668-2699) on turn 2.
+        assert_eq!(
+            scores("SNATCH", slow, 40, &|b: &mut Battle| b.battle_turn = 2),
+            set(&[98, 100])
+        );
+    }
+
 
     /// A soft A/B for the flat-model rewrite: with CHECK_BAD_MOVE alone the
     /// un-penalised moves all sit at 100, so the pick is a draw; the script's
