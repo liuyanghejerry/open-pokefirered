@@ -257,7 +257,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 |---|---|---|
 | 闪光调色板 | 391 | **0**（战斗里用金色 "S" 文字标记，`battle.rs:6426`） |
 | 训练家立绘 | 148（`gTrainerFrontPicTable` 全表，146 个源文件） | **148（M379）**（训练家战 Intro 画在敌方位） |
-| 道具图标 | 215 | **全部（M546）**：`assets/item_icons.bin`（215 个 24×24 图标 + 调色板，`scripts/gen_item_icons.py` 从 ROM 抽取），背包页（野外/战斗同一张，`battle.rs:draw_bag_page`）按 `CreateItemMenuIcon` 的 (8,124) 落位画光标项，CANCEL 行用 `sItemIconTable[ITEMS_COUNT]` 的返回箭头；商店/PC 箱仍是文字列表 |
+| 道具图标 | 215 | **215**：`assets/item_icons.bin`（215 个 24×24 图标 + 调色板，`scripts/gen_item_icons.py` 从 ROM 抽取，`item_icons.json` 把 376 个道具名映射到图标）——野外背包页自 M396–M399 起就按 `CreateItemMenuIcon` 的 (8,124) 画光标项、CANCEL 行用返回箭头；**战斗背包自 M546 起是同一张页**（共用 `battle.rs:draw_bag_page`），所以战斗里也画图标。商店/PC 箱仍是文字列表 |
 | 战斗背景 | 20 张屏幕（11 套图 + 12 种调色板） | **20（M379）**（`BattleSetup_GetTerrainId` 全规则） |
 | 战斗界面 | 45 | **2 张 HP 框美术 + 15 条元素 + 队伍球条托盘 + 文本框框体 + 阴影（M380/M381/M407）**（真 HP 框按原作 128 宽布局与文本槽位、HP 条三色九档、五种状态徽章、BG0 框体、脚下阴影、开局双方队伍球条；safari 血条框未接） |
 | UI 框体 | 60+ | **0**（文本框/菜单/名牌/训练家卡/区域图全程序化） |
