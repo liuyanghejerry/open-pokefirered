@@ -155,6 +155,19 @@ pub struct AnimSprite {
     pub age: u32,
     /// Destroy-decision state machine (decomp sprite callback port).
     machine: SpriteMachine,
+    /// This sprite's lifetime came from the declared fallback constants
+    /// rather than a ported callback (M571's audit ranks those).
+    default_lifetime: bool,
+}
+
+/// One entry of the spawn log the lifetime audit reads (M571): what was
+/// created and whether its lifetime was guessed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpawnRecord {
+    /// "sprite" or "task".
+    pub kind: &'static str,
+    pub name: String,
+    pub default_lifetime: bool,
 }
 
 /// Port of the decomp's software palette fade singleton
@@ -435,6 +448,10 @@ struct LiveTask {
     machine: TaskMachine,
     /// Counted lifetime estimate (observability; `Fixed` machines only).
     lifetime: u32,
+    /// The `createvisualtask` symbol this task came from.
+    name: String,
+    /// Its lifetime came from the declared fallback constant.
+    default_lifetime: bool,
 }
 
 /// Sound-task model: emits its remaining events on schedule, then destroys
@@ -515,6 +532,17 @@ pub struct MoveAnim<'a> {
     pub sprites: Vec<AnimSprite>,
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
+    /// Every sprite/task spawned so far with its lifetime provenance — the
+    /// M571 lifetime audit's input.
+    pub spawn_log: Vec<SpawnRecord>,
+    /// M571 audit knock: treat every un-ported lifetime as 0 (the
+    /// "no guessed defaults" counterfactual).
+    pub zero_all_defaults: bool,
+    /// M571 audit knock: treat these named templates/tasks as if their
+    /// lifetime were 0, everything else unchanged (per-template attribution).
+    pub zeroed: Vec<String>,
+    /// Set by `sprite_machine` when it fell through to the declared default.
+    last_sprite_default: bool,
 }
 
 impl<'a> MoveAnim<'a> {
@@ -554,6 +582,10 @@ impl<'a> MoveAnim<'a> {
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
+            spawn_log: Vec::new(),
+            zero_all_defaults: false,
+            zeroed: Vec::new(),
+            last_sprite_default: false,
         })
     }
 
@@ -1092,6 +1124,41 @@ impl<'a> MoveAnim<'a> {
         });
     }
 
+    /// Queue a visual task and note it in the spawn log (M571's audit reads
+    /// the log to rank the templates still running on guessed lifetimes).
+    fn push_task(
+        &mut self,
+        name: &str,
+        task: (TaskMachine, u32),
+        default_lifetime: bool,
+    ) {
+        self.spawn_log.push(SpawnRecord {
+            kind: "task",
+            name: name.to_string(),
+            default_lifetime,
+        });
+        self.visual_tasks.push(LiveTask {
+            machine: task.0,
+            lifetime: task.1,
+            name: name.to_string(),
+            default_lifetime,
+        });
+    }
+
+    /// The fallback lifetime for a template/task without a ported callback:
+    /// the declared default (by kind for sprites), or 0 while the audit asks
+    /// what the animation would cost without the guess
+    /// (`zero_all_defaults` / `zeroed`).
+    fn fallback_lifetime(&self, name: &str, is_sprite: bool) -> u32 {
+        if self.zero_all_defaults || self.zeroed.iter().any(|z| z == name) {
+            0
+        } else if is_sprite {
+            sprite_lifetime(name)
+        } else {
+            DEFAULT_SPRITE_LIFETIME
+        }
+    }
+
     fn jump(&mut self, label: &str) {
         if let Some(stream) = self.db.label(label) {
             self.entry = stream;
@@ -1127,6 +1194,12 @@ impl<'a> MoveAnim<'a> {
             _ => None,
         };
         let machine = self.sprite_machine(&template, &argv);
+        let default_lifetime = self.last_sprite_default;
+        self.spawn_log.push(SpawnRecord {
+            kind: "sprite",
+            name: template.clone(),
+            default_lifetime,
+        });
         self.sprites.push(AnimSprite {
             template,
             kind,
@@ -1137,6 +1210,7 @@ impl<'a> MoveAnim<'a> {
             tag: self.cur_tag,
             age: 0,
             machine,
+            default_lifetime,
         });
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.
@@ -1147,10 +1221,12 @@ impl<'a> MoveAnim<'a> {
     }
 
     /// Sprite destroy-decision machine by decomp template callback, driven
-    /// by the spawn argv (gBattleAnimArgs).  Unported templates fall back
-    /// to the declared default lifetimes by kind.
+    /// by the spawn argv (gBattleAnimArgs); unported templates fall back to
+    /// the declared default lifetimes and set `last_sprite_default` so the
+    /// caller can log them for the M571 audit.
     fn sprite_machine(&mut self, template: &str, argv: &[i32]) -> SpriteMachine {
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        self.last_sprite_default = false;
         match template {
             // Affine-anims_HitSplat (8 delay units, all variants).
             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" => {
@@ -1252,8 +1328,9 @@ impl<'a> MoveAnim<'a> {
             }
             other => {
                 let _ = other;
+                self.last_sprite_default = true;
                 SpriteMachine::Fixed {
-                    total: sprite_lifetime(template),
+                    total: self.fallback_lifetime(template, true),
                     age: 0,
                 }
             }
@@ -1275,7 +1352,7 @@ impl<'a> MoveAnim<'a> {
             // is Howl's).
             cry(self, firered_data::cries::CryMode::HighPitch, arg(0));
             let task = (TaskMachine::Fixed { total: 1, age: 0 }, 1);
-            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.push_task(&name, task, false);
             self.pc += 1;
             return;
         }
@@ -1299,7 +1376,7 @@ impl<'a> MoveAnim<'a> {
                 TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
                 CRY_HOLD_FRAMES,
             );
-            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.push_task(&name, task, false);
             self.pc += 1;
             return;
         }
@@ -1318,7 +1395,7 @@ impl<'a> MoveAnim<'a> {
                 TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
                 CRY_HOLD_FRAMES,
             );
-            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.push_task(&name, task, false);
             self.pc += 1;
             return;
         }
@@ -1333,7 +1410,7 @@ impl<'a> MoveAnim<'a> {
             let spilled = !self.cry_log.is_empty() || !self.pending_cries.is_empty();
             let total = if spilled { CRY_HOLD_FRAMES } else { 2 };
             let task = (TaskMachine::Fixed { total, age: 0 }, total);
-            self.visual_tasks.push(LiveTask { machine: task.0, lifetime: task.1 });
+            self.push_task(&name, task, false);
             self.pc += 1;
             return;
         }
@@ -1451,18 +1528,15 @@ impl<'a> MoveAnim<'a> {
             self.pc += 1;
             return;
         } else {
+            let total = self.fallback_lifetime(&name, false);
             (
-                TaskMachine::Fixed {
-                    total: DEFAULT_SPRITE_LIFETIME,
-                    age: 0,
-                },
-                DEFAULT_SPRITE_LIFETIME,
+                TaskMachine::Fixed { total, age: 0 },
+                total,
             )
         };
-        self.visual_tasks.push(LiveTask {
-            machine: task.0,
-            lifetime: task.1,
-        });
+        // Everything above returned early, so this is the fallback branch:
+        // the task's lifetime is the declared default.
+        self.push_task(&name, task, true);
         self.pc += 1;
     }
 

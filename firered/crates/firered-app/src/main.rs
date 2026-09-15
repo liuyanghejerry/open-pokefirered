@@ -110,6 +110,13 @@ struct Cli {
     #[arg(long, value_name = "OUT.json")]
     move_anim_audit: Option<PathBuf>,
 
+    /// M571 lifetime audit: for every move, measure how many frames the
+    /// declared default-lifetime fallbacks own — once by zeroing every
+    /// default at once (the per-move model_share), then once per fallback
+    /// template/task (the ranking that decides what to port next).
+    #[arg(long, value_name = "OUT.json")]
+    move_anim_lifetime_audit: Option<PathBuf>,
+
     /// Capture the ball-throw frame sequence into DIR: a wild battle, one
     /// POKE_BALL throw with a fixed seed, one PNG per frame plus
     /// meta.json (choreography phases + SFX trigger frames) — the
@@ -227,6 +234,142 @@ fn run_move_anim_audit(out: &PathBuf) {
     )
     .expect("write audit");
     println!("wrote move-anim audit for {n} moves to {}", out.display());
+}
+
+/// Run one move's animation to completion and report its frame count.
+fn move_anim_frames(
+    db: &firered_data::move_anims::MoveAnimsDb,
+    name: &str,
+    zero_all: bool,
+    zeroed: &[String],
+) -> Option<u32> {
+    let mut anim = crate::move_anim::MoveAnim::new(db, name, true, false, 0)?;
+    anim.zero_all_defaults = zero_all;
+    anim.zeroed = zeroed.to_vec();
+    let mut guard = 0;
+    while !anim.is_done() && guard < 2000 {
+        anim.tick();
+        guard += 1;
+    }
+    Some(anim.frame)
+}
+
+/// M571: how much of each move's planned duration is owned by the declared
+/// default lifetimes (the still-guessed sprite/task callbacks). Two questions
+/// are answered from the same run set:
+///
+/// - per move: `frames` with the defaults as declared, `no_default_frames`
+///   with *every* default zeroed, and `model_share = (frames -
+///   no_default_frames) / frames` — the share of the duration that exists
+///   only because of the guess;
+/// - per fallback name: the same delta with just that one template/task
+///   zeroed, summed over every move that spawns it — the ranking that says
+///   which callback to port next (frames owned, not spawn count).
+fn run_move_anim_lifetime_audit(out: &PathBuf) {
+    let db = firered_data::move_anims::MoveAnimsDb::shared();
+    let moves: Vec<&str> = db.move_names().to_vec();
+
+    // Pass 1: baseline + the all-defaults-zeroed counterfactual + the set of
+    // fallback names in play.
+    let mut base: Vec<(String, u32, u32)> = Vec::new();
+    let mut fallbacks: std::collections::BTreeMap<String, (&'static str, usize)> =
+        Default::default();
+    for name in &moves {
+        let Some(frames) = move_anim_frames(db, name, false, &[]) else {
+            continue;
+        };
+        let no_default = move_anim_frames(db, name, true, &[]).unwrap_or(frames);
+        let mut anim = crate::move_anim::MoveAnim::new(db, name, true, false, 0).expect("anim");
+        let mut guard = 0;
+        while !anim.is_done() && guard < 2000 {
+            anim.tick();
+            guard += 1;
+        }
+        for rec in &anim.spawn_log {
+            if rec.default_lifetime {
+                let e = fallbacks.entry(rec.name.clone()).or_insert((rec.kind, 0));
+                e.1 += 1;
+            }
+        }
+        base.push(((*name).to_string(), frames, no_default));
+    }
+
+    // Pass 2: one run per fallback name, zeroing only it.
+    let mut per_template: Vec<serde_json::Value> = Vec::new();
+    for (tname, (kind, spawns)) in &fallbacks {
+        let zeroed = vec![tname.clone()];
+        let mut covered = 0i64;
+        let mut touched = 0usize;
+        for (name, frames, _) in &base {
+            let Some(with) = move_anim_frames(db, name, false, &zeroed) else {
+                continue;
+            };
+            let delta = *frames as i64 - with as i64;
+            if delta != 0 {
+                covered += delta;
+                touched += 1;
+            }
+        }
+        per_template.push(serde_json::json!({
+            "name": tname,
+            "kind": kind,
+            "spawns": spawns,
+            "moves_touched": touched,
+            "covered_frames": covered,
+        }));
+    }
+    per_template.sort_by_key(|v| {
+        std::cmp::Reverse(v["covered_frames"].as_i64().unwrap_or(0))
+    });
+
+    let mut move_rows: Vec<serde_json::Value> = base
+        .iter()
+        .map(|(name, frames, no_default)| {
+            let model = (*frames).saturating_sub(*no_default);
+            let share = if *frames == 0 {
+                0.0
+            } else {
+                (model as f64) / (*frames as f64)
+            };
+            serde_json::json!({
+                "move": name,
+                "frames": frames,
+                "no_default_frames": no_default,
+                "model_frames": model,
+                "model_share": (share * 1000.0).round() / 1000.0,
+            })
+        })
+        .collect();
+    move_rows.sort_by_key(|v| {
+        std::cmp::Reverse(v["model_frames"].as_i64().unwrap_or(0))
+    });
+
+    let dominated = move_rows
+        .iter()
+        .filter(|v| v["model_share"].as_f64().unwrap_or(0.0) > 0.5)
+        .count();
+    let report = serde_json::json!({
+        "meta": {
+            "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)",
+            "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
+            "moves_total": move_rows.len(),
+            "fallback_names": per_template.len(),
+            "model_dominated_gt50": dominated,
+        },
+        "templates": per_template,
+        "moves": move_rows,
+    });
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&report).expect("json"),
+    )
+    .expect("write audit");
+    println!(
+        "wrote lifetime audit: {} moves, {} fallback names, {} model-dominated (>0.5)",
+        report["meta"]["moves_total"],
+        report["meta"]["fallback_names"],
+        dominated
+    );
 }
 
 fn run_move_anim_capture(move_name: &str, dir: &PathBuf) {
@@ -353,6 +496,10 @@ fn main() {
 
     if let Some(out) = &cli.move_anim_audit {
         run_move_anim_audit(out);
+        return;
+    }
+    if let Some(out) = &cli.move_anim_lifetime_audit {
+        run_move_anim_lifetime_audit(out);
         return;
     }
     if let Some(args) = &cli.move_anim {
