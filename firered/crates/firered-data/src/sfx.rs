@@ -264,6 +264,17 @@ pub const SE_EFFECTIVE: u16 = 13;
 pub const SE_SUPER_EFFECTIVE: u16 = 14;
 pub const SE_BALL_OPEN: u16 = 15;
 pub const SE_FAINT: u16 = 16;
+/// `SE_BALL_TRAY_ENTER` / `SE_BALL_TRAY_EXIT` / `SE_BALL_TRAY_BALL`
+/// (include/constants/songs.h): the battle-start party tray's own cues —
+/// `CreatePartyStatusSummarySprites` plays ENTER as the tray is built
+/// (src/battle_interface.c:1247), and each ball plays EXIT (an empty slot) or
+/// BALL (a mon's own ball) when its slide-off finishes (:1428-1432).
+/// `SE_EGG_HATCH` (include/constants/songs.h:100): the hatch scene's own cue
+/// (`SpriteCB_Egg_4`, src/daycare.c:2088-2091).
+pub const SE_EGG_HATCH: u16 = 106;
+pub const SE_BALL_TRAY_ENTER: u16 = 107;
+pub const SE_BALL_TRAY_EXIT: u16 = 109;
+pub const SE_BALL_TRAY_BALL: u16 = 108;
 pub const SE_BALL: u16 = 23;
 pub const SE_BIKE_HOP: u16 = 28;
 pub const SE_BALL_BOUNCE_1: u16 = 49;

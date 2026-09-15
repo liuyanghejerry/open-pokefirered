@@ -7165,6 +7165,9 @@ impl FireRedGame {
             }
             1 => {
                 if sc.t > 30 {
+                    // `SpriteCB_Egg_4` breaks the egg open with the hatch's
+                    // own cue once the fade is over (src/daycare.c:2088-2091).
+                    self.sfx.play(firered_data::sfx::SE_EGG_HATCH);
                     sc.phase = 2;
                     sc.t = 0;
                     sc.egg.cb = 0;
@@ -20619,6 +20622,16 @@ mod tests {
             g.tick_egg_hatch(&input);
         }
         assert_eq!(g.egg_hatch.as_ref().unwrap().phase, 2, "the egg chain runs");
+        // The break-open plays SE_EGG_HATCH (SpriteCB_Egg_4, daycare.c:2088-2091)
+        // and M556 rendered it.
+        let e = g
+            .sfx
+            .recent()
+            .iter()
+            .rev()
+            .find(|e| e.name == "SE_EGG_HATCH")
+            .expect("the hatch cue fired");
+        assert!(firered_data::sfx::se_for(e.id).is_some(), "and has a sample");
         // SpriteCB_Egg_0: the crack lands on the 15th shaken frame and
         // throws the first shell shard.
         for _ in 0..15 {

@@ -771,8 +771,8 @@ mod tests {
     }
 
     /// Only the rendered ids sound: a silent backend still reports `false`
-    /// for an id without a WAV (`SE_DEOXYS_MOVE` is in the table but has no
-    /// render), and the struct survives having no device at all.
+    /// for an id without a WAV (the bank still has unrendered ids), and the
+    /// struct survives having no device at all.
     #[test]
     fn only_the_rendered_ids_reach_the_mixer() {
         let out = AudioOut {
@@ -781,12 +781,17 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
-        // M555 rendered SE_SHOP and the rest of the app's call sites, so the
-        // unrendered example is one of the cues nobody asks for yet.
-        let unrendered = firered_data::sfx::id_of("SE_DEOXYS_MOVE").expect("a table name");
+        // The bank still has holes (M556 renders 223 of the 255 ids), so the
+        // unrendered example is derived rather than named — whichever id has
+        // no sample is the one the backend must refuse.
+        let unrendered = (1..firered_data::sfx::SE_COUNT)
+            .find(|id| firered_data::sfx::se_for(*id).is_none())
+            .expect("the SE bank still has unrendered ids");
+        assert!(firered_data::sfx::se_for(unrendered).is_none());
         assert!(
             !out.play_id(unrendered, 127, 0),
-            "SE_DEOXYS_MOVE is not one of the rendered SEs"
+            "{} has no sample",
+            firered_data::sfx::name_of(unrendered)
         );
         assert_eq!(out.active_voices(), 0);
         // se_select runs on SE2, se_door and se_ball_throw on SE1.

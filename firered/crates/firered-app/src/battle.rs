@@ -1654,6 +1654,23 @@ impl Battle {
         }
     }
 
+    /// The tray's exit cue. The ROM plays it *per ball*, when that ball's
+    /// slide-off finishes (`Task_HidePartyStatusSummary` →
+    /// `SpriteCB_SummaryBallIcon`, src/battle_interface.c:1428-1432, with pan
+    /// `isOpponent ? SOUND_PAN_ATTACKER : SOUND_PAN_TARGET`); the port fires
+    /// one per side as the slide starts — a documented approximation.
+    fn queue_tray_exit_se(&mut self, side: usize) {
+        self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+            firered_data::sfx::SE_BALL_TRAY_EXIT,
+            if side == 1 {
+                crate::sfx::SOUND_PAN_ATTACKER
+            } else {
+                crate::sfx::SOUND_PAN_TARGET
+            },
+            crate::sfx::SfxSource::Battle,
+        ));
+    }
+
     /// `PlayCry_ByMode(species, pan, mode)` for the mon that side sent out
     /// (or lost): pushed onto the same queue the game drains into its bus.
     fn queue_cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) {
@@ -2032,6 +2049,13 @@ impl Battle {
         if self.intro_frame >= INTRO_LEAD_FRAMES {
             if let Some((player, enemy)) = self.tray_pending.take() {
                 self.party_tray = Some(PartyTray::new(player, enemy));
+                // `CreatePartyStatusSummarySprites` plays the tray's entry cue
+                // as it is built (src/battle_interface.c:1247).
+                self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                    firered_data::sfx::SE_BALL_TRAY_ENTER,
+                    0,
+                    crate::sfx::SfxSource::Battle,
+                ));
             }
             // A wild battle's foe is never thrown (no `foe_sendout_t`): its
             // sprite slides in over the intro's lead-in instead, and the cry
@@ -2075,6 +2099,7 @@ impl Battle {
             if let Some(tray) = &mut self.party_tray {
                 tray.hide(1);
             }
+            self.queue_tray_exit_se(1);
             self.foe_sendout_t = Some(0);
         }
         if self.sendout_pending && typed_enough {
@@ -2082,6 +2107,7 @@ impl Battle {
             if let Some(tray) = &mut self.party_tray {
                 tray.hide(0);
             }
+            self.queue_tray_exit_se(0);
             self.sendout_t = Some(0);
         }
         // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
@@ -22275,6 +22301,44 @@ mod tests {
     /// records — the ball's `BallSfx` enum and the animation's
     /// `{frame, song, pan}` — while `take_sfx_requests` carries the ids (and
     /// pans) the bus stamps with the game frame.
+    /// M556: the party tray's own cues — `CreatePartyStatusSummarySprites`
+    /// plays `SE_BALL_TRAY_ENTER` as the tray is built
+    /// (src/battle_interface.c:1247), and each ball's slide-off plays
+    /// `SE_BALL_TRAY_EXIT` (:1428-1432; the port fires one per side as the
+    /// slide starts — see `queue_tray_exit_se`).
+    #[test]
+    fn the_party_tray_plays_its_own_cues() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "CHARMANDER", 20, &["SCRATCH"]),
+            Mon::new(&d, "RATTATA", 8, &["TACKLE"]),
+        ];
+        let foes = vec![Mon::new(&d, "PIDGEY", 10, &["TACKLE"])];
+        let mut b = Battle::new_trainer(&d, party, foes, "YOUNGSTER".into(), 21);
+        b.take_sfx_requests();
+        let mut input = InputState::new();
+        let mut names: Vec<&'static str> = Vec::new();
+        for _ in 0..600 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            b.update(&d, &c, &input);
+            input.release(GbButton::A);
+            for req in b.take_sfx_requests() {
+                names.push(firered_data::sfx::name_of(req.id));
+            }
+            if names.contains(&"SE_BALL_TRAY_EXIT") {
+                break;
+            }
+        }
+        assert!(names.contains(&"SE_BALL_TRAY_ENTER"), "{names:?}");
+        assert!(names.contains(&"SE_BALL_TRAY_EXIT"), "{names:?}");
+        for name in ["SE_BALL_TRAY_ENTER", "SE_BALL_TRAY_EXIT"] {
+            let id = firered_data::sfx::id_of(name).unwrap();
+            assert!(firered_data::sfx::se_for(id).is_some(), "{name} has a sample");
+        }
+    }
+
     /// M556: the player's low-HP beep — `HandleLowHpMusicChange` starts
     /// `SE_LOW_HEALTH` once when the bar reaches the red band and
     /// `m4aSongNumStop`s it when the bar leaves the band or the battle ends
