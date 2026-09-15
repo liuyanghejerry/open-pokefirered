@@ -3975,6 +3975,13 @@ def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
         parts = line.split()
         kind = parts[0]
         args = [a.strip() for a in " ".join(parts[1:]).split(",")]
+        if kind in ("voice_keysplit", "voice_keysplit_all"):
+            # The key decides the sub-program (the music renderer's own
+            # `resolve_voice`, sound/keysplit_tables.inc).
+            resolved = resolve_voice(ref, group, program, key)
+            if resolved is None:
+                continue
+            kind, args, _ = resolved
         off = ticks_to_samples(start)
         dur = max(ticks_to_samples(start + length) - off, 1)
         amp = 0.30 * master * vel
@@ -4076,22 +4083,59 @@ def render_se(ref: Path, label: str, volume: int, group: int) -> bytes:
     return bytes(out)
 
 
-def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
-    """Render a few SEs to assets/sfx/<label>.wav (see the section comment
-    above for what is faithful and what is not).
+# The SEs the port actually asks for (M555). Two groups, in this order:
+#
+#   * every `SE_*` the app crates name at a call site — the menus, the bag and
+#     PC, the shop, the balls, the field cues and the battle effect sounds the
+#     port already requests (before M555 only 7 of them had a sample, so the
+#     rest were silent);
+#   * the move-animation sounds, by how often the 356 move scripts play them
+#     (the `playse`/`panse` ids in assets/move_anims.json) — the battle's own
+#     hit/status cues.
+#
+# A rendered SE is what `AudioOut::play_id` finds by label: id → `lookup(id)`
+# → `wav(label)`, so adding the label here is the whole wiring.
+SFX_LABELS = [
+    # ── M511's own four-plus-three (the menu blip, the bump, the ball and
+    #    the bag/door/exp/faint cues the first milestone rendered) ──
+    "se_select", "se_wall_hit", "se_ball_throw", "se_bag_cursor",
+    "se_door", "se_exp", "se_faint",
+    # ── what the app requests today (M510/M511 call sites) ──
+    "se_use_item", "se_pc_login", "se_pc_off", "se_exit", "se_sliding_door",
+    "se_bike_bell", "se_effective", "se_not_effective", "se_super_effective",
+    "se_boo", "se_pin", "se_rain",
+    "se_ball_open", "se_ball", "se_ball_bounce_1", "se_ball_bounce_2",
+    "se_ball_bounce_3", "se_ball_bounce_4", "se_ball_trade", "se_save",
+    "se_fall", "se_flee", "se_failure", "se_contest_place", "se_escalator",
+    "se_rs_shop", "se_vend", "se_bag_pocket", "se_shop",
+    # ── the move animations' own sounds, by script frequency ──
+    "se_m_bubble2", "se_m_tail_whip", "se_m_horn_attack", "se_m_poison_powder",
+    "se_m_double_team", "se_m_minimize", "se_m_razor_wind2", "se_m_harden",
+    "se_m_comet_punch", "se_m_take_down", "se_m_swagger", "se_m_reflect",
+    "se_m_dizzy_punch", "se_m_supersonic", "se_m_strength", "se_m_barrier",
+    "se_m_ember", "se_m_hail", "se_m_gust", "se_m_mist", "se_m_psybeam2",
+    "se_m_thunderbolt2", "se_m_jump_kick", "se_m_psybeam", "se_bang",
+    "se_m_icy_wind", "se_m_mega_kick2", "se_m_scratch", "se_m_explosion",
+    "se_m_headbutt", "se_m_hydro_pump", "se_m_confuse_ray", "se_m_whirlpool",
+    "se_m_double_slap", "se_m_toxic", "se_m_string_shot", "se_m_wing_attack",
+    "se_m_surf", "se_m_bite",
+]
 
-    The three defaults are the port's most-used cues: the menu blip
-    (SE_SELECT), the wall bump (SE_WALL_HIT) and the ball throw
-    (SE_BALL_THROW) — one square-wave voice and one sample-based voice.
+
+def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
+    """Render the port's SEs to assets/sfx/<label>.wav (+ index.json; see the
+    section comment above for what is faithful and what is not).
+
+    [`SFX_LABELS`] is the set: the app's own call sites first, then the move
+    animations' sounds by how often the scripts play them. Each file is 16-bit
+    mono at the GBA's mixing rate, as long as the sequence itself.
     """
     dest = out_root / "sfx"
     dest.mkdir(parents=True, exist_ok=True)
     songs = json.loads((dest / "songs.json").read_text())["entries"]
     by_label = {s["label"]: s for s in songs}
-    for label in labels or [
-        "se_select", "se_wall_hit", "se_ball_throw",
-        "se_bag_cursor", "se_door", "se_exp", "se_faint",
-    ]:
+    index = []
+    for label in labels or SFX_LABELS:
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
@@ -4102,11 +4146,71 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
             w.setsampwidth(2)
             w.setframerate(SE_WAV_RATE)
             w.writeframes(pcm)
+        samples = len(pcm) // 2
+        # The rendered peak: 0 means the voicegroup's voices were all
+        # unsupported and the file is silence — the caller must not ship it.
+        peak = 0
+        for i in range(0, len(pcm), 2):
+            v = int.from_bytes(pcm[i : i + 2], "little", signed=True)
+            peak = max(peak, abs(v))
+        if peak == 0:
+            raise ValueError(f"{label}: the render came out silent")
+        index.append(
+            {
+                "label": label,
+                "name": e["name"],
+                "id": e["id"],
+                "player": e["player"],
+                "volume": e["volume"],
+                "voicegroup": e["voicegroup"],
+                "rate": SE_WAV_RATE,
+                "bytes": path.stat().st_size,
+                "samples": samples,
+                "seconds": round(samples / SE_WAV_RATE, 3),
+                "peak": peak,
+            }
+        )
         print(
-            f"sfx: {path.name} {len(pcm) // 2} samples "
-            f"({len(pcm) / 2 / SE_WAV_RATE:.2f} s) from {label}.mid "
+            f"sfx: {path.name} {samples} samples "
+            f"({samples / SE_WAV_RATE:.2f} s, peak {peak}) from {label}.mid "
             f"(voicegroup{e['voicegroup']:03d}, -V{e['volume']})"
         )
+    (dest / "index.json").write_text(
+        json.dumps(
+            {"count": len(index), "se_count": len(songs), "ses": index}, indent=1
+        )
+        + "\n"
+    )
+    print(f"sfx: {len(index)} of {len(songs)} SEs rendered")
+
+
+def write_sfx_gen(gen_dir: Path, out_root: Path) -> None:
+    """sfx_gen.rs — the rendered SEs embedded as Rust (one 16-bit mono WAV per
+    cue; the id/player/volume and the length live in assets/sfx/index.json,
+    which `firered_data::sfx` reads)."""
+    rel = os.path.relpath(out_root / "sfx", gen_dir).replace(os.sep, "/")
+    ses = json.loads((out_root / "sfx" / "index.json").read_text())["ses"]
+    lines = [
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "/// One rendered SE: the `gSongTable` label and its WAV bytes (16-bit",
+        "/// mono at `firered_data::sfx::WAV_RATE`).",
+        "pub struct SeFile {",
+        "    pub label: &'static str,",
+        "    pub wav: &'static [u8],",
+        "}",
+        "",
+        "pub static SE_FILES: &[SeFile] = &[",
+    ]
+    for e in ses:
+        lines += [
+            "    SeFile {",
+            f"        label: \"{e['label']}\",",
+            f"        wav: include_bytes!(\"{rel}/{e['label']}.wav\"),",
+            "    },",
+        ]
+    lines += ["];", ""]
+    (gen_dir / "sfx_gen.rs").write_text("\n".join(lines))
 
 
 # ── multi-track music rendering (M528) ─────────────────────────────────
@@ -4484,8 +4588,10 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
     return bytes(out), info
 
 
-# The journey's tracks (M554): the map headers' own `music` fields in the
-# order a player meets them, then the battle themes and the short cues.
+# The journey's tracks (M554, extended by M555): the map headers' own
+# `music` fields in the order a player meets them, then the battle themes and
+# the short cues — the world map's own `music` fields and the ROM's
+# `gMPlayTable` / `music_player_table.inc` player assignments decide the set.
 BGM_SONGS = [
     # Kanto, in story order
     "mus_pallet", "mus_route1", "mus_viridian_forest", "mus_pewter", "mus_route3",
@@ -4498,16 +4604,28 @@ BGM_SONGS = [
     "mus_heal", "mus_level_up", "mus_obtain_item", "mus_evolution", "mus_evolved",
     # the Sevii islands (the port's post-game maps use these)
     "mus_game_corner",
+    # M555: the second pass — title/intro, the maps between the first set's
+    # stops, the routes and buildings the port's own headers name, the
+    # "trainer saw you" stings, the endgame and the remaining short cues.
+    "mus_title", "mus_new_game_intro", "mus_oak", "mus_oak_lab",
+    "mus_route11", "mus_route24", "mus_cycling", "mus_surf",
+    "mus_lavender", "mus_poke_mansion", "mus_school",
+    "mus_caught",
+    "mus_encounter_boy", "mus_encounter_girl", "mus_encounter_rival",
+    "mus_encounter_rocket", "mus_encounter_gym_leader",
+    "mus_victory_gym_leader", "mus_vs_mewtwo", "mus_vs_legend",
+    "mus_obtain_badge", "mus_obtain_tmhm", "mus_obtain_key_item",
+    "mus_hall_of_fame", "mus_slots_jackpot", "mus_slots_win",
 ]
 
-# Size guardrails (M554): each loop fits under 1 MB and the set under 20 MB by
+# Size guardrails (M554): each loop fits under 1 MB and the set under 40 MB by
 # stepping the rate down (see `extract_bgm_wavs`) — the hard cap the milestone
-# sets is 1.5 MB a song, and the whole set's 29 loops land at ~19 MB.
+# sets is 1.5 MB a song, and the whole set's 54 loops land at ~33 MB.
 BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
 BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
-# (20 MB of *new* material: the four songs M528 already shipped are part of
-# the set too, so the cap on the whole directory sits a little above it.)
-BGM_TOTAL_BYTES_CAP = int(21.5 * 1024 * 1024)
+# (M555 renders ~12 MB of new material on top of M554's 20.9 MB, so the cap on
+# the whole directory sits at 40 MB.)
+BGM_TOTAL_BYTES_CAP = int(40 * 1024 * 1024)
 
 
 def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
@@ -4878,6 +4996,7 @@ def main() -> None:
         write_battle_gen(args.gen_src.parent, args.out)
         write_cry_gen(args.gen_src.parent, args.out)
         write_music_gen(args.gen_src.parent, args.out)
+        write_sfx_gen(args.gen_src.parent, args.out)
     print(f"converted {len(metas)} maps -> {args.out / 'maps'}")
     for m in metas:
         print(f"  {m['map_name']}: {m['map_width']}x{m['map_height']} "
