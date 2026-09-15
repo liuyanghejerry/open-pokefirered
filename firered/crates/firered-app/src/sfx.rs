@@ -849,15 +849,23 @@ mod tests {
             m.loop_seconds
         );
         assert!(m.loop_end_tick > m.loop_start_tick, "the loop is a real span");
-        // A song without a render still logs its request (silent). M555
-        // rendered the title and the rest of the journey's set, so the
-        // unrendered example is the credits' four-minute track.
+        // M573 rendered the last song, so every id in the table has a loop —
+        // the ending's four-minute track included.
         let e = bus.bgm(sfx::MUS_CREDITS).unwrap();
-        assert!(sfx::music_for(e.id).is_none(), "MUS_CREDITS has no render yet");
+        let credits = sfx::music_for(e.id).expect("the credits rendered");
+        assert_eq!(credits.id, sfx::MUS_CREDITS);
+        assert!(credits.loop_seconds > 249.0, "one loop is the whole piece");
+        // An id outside the table still logs its request (silent).
+        let e = bus.bgm(0xFFFE).unwrap();
+        assert!(sfx::music_for(e.id).is_none(), "0xFFFE is not a song");
+        assert_eq!(e.name, "UNKNOWN_SONG");
         // …and switching songs is two events on the same player.
         let e = bus.bgm(sfx::MUS_VS_WILD).unwrap();
         assert_eq!(e.starting_player(), Some(0), "music runs on the BGM player");
-        assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_CREDITS", "MUS_VS_WILD"]);
+        assert_eq!(
+            bus.names_on(e.frame),
+            vec!["MUS_PALLET", "MUS_CREDITS", "UNKNOWN_SONG", "MUS_VS_WILD"]
+        );
     }
 
     /// M556: the bus knows which cues *loop*. `loop_se` starts one on its own

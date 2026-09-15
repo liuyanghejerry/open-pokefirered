@@ -14215,6 +14215,17 @@ impl FireRedGame {
         // (the credits warp, src/hall_of_fame.c:703) keeps the music that is
         // already playing across the load.
         if std::mem::take(&mut self.keep_music_on_map_load) {
+            // The music survives the load — but `IndigoPlateau_Exterior`'s own
+            // ON_TRANSITION then replaces it: its `OnTransition` calls
+            // `…_EventScript_PlayCreditsMusic` when the scene var reads 1,
+            // which is `playbgm MUS_CREDITS, 0`
+            // (data/maps/IndigoPlateau_Exterior/scripts.inc:6-13). The Hall of
+            // Fame's theme hands over to the staff roll's here, on arrival.
+            if map_name == "IndigoPlateau_Exterior"
+                && self.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR") == 1
+            {
+                self.sfx.bgm(firered_data::sfx::MUS_CREDITS);
+            }
             return;
         }
         let music = GameMap::music(map_name);
@@ -22189,6 +22200,7 @@ mod tests {
         assert!(g.map_banner.is_none(), "no name banner for this arrival");
         assert!(g.cutscene.is_some(), "the ending scene is queued");
         assert!(g.credits.is_none(), "credits wait for the scene");
+
         assert_eq!(g.hall_of_fame.len(), 1, "the record is written first");
         // Both walkers start hidden: `addobject` brings them out.
         for id in ["LOCALID_CREDITS_RIVAL", "LOCALID_CREDITS_PROF_OAK"] {
@@ -22206,6 +22218,24 @@ mod tests {
             frames += 1;
         }
         assert!(g.credits.is_some(), "the staff roll starts after the scene");
+        // The scene's own script opens with `playbgm MUS_CREDITS, 0`
+        // (data/maps/IndigoPlateau_Exterior/scripts.inc:12) — and M573
+        // rendered the piece, so the ending is no longer silent.
+        let e = g
+            .sfx
+            .recent()
+            .iter()
+            .rev()
+            .find(|e| e.name == "MUS_CREDITS")
+            .expect("the ending asks for the credits theme");
+        let credits = firered_data::sfx::music_for(e.id).expect("and it has a loop");
+        assert_eq!(credits.id, firered_data::sfx::MUS_CREDITS);
+        assert!(credits.loop_seconds > 249.0, "one loop is the whole piece");
+        assert!(
+            credits.bytes > 7_000_000,
+            "the finale is the set's biggest file: {} bytes",
+            credits.bytes
+        );
         assert_eq!(g.actor.tile(), (11, 14), "the player ran six tiles off");
         assert_eq!(
             g.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR"),

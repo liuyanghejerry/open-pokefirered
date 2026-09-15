@@ -781,12 +781,9 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
-        // The bank still has holes (M556 renders 223 of the 255 ids), so the
-        // unrendered example is derived rather than named — whichever id has
-        // no sample is the one the backend must refuse.
-        let unrendered = (1..firered_data::sfx::SE_COUNT)
-            .find(|id| firered_data::sfx::se_for(*id).is_none())
-            .expect("the SE bank still has unrendered ids");
+        // M573 rendered the bank complete, so the id without a sample is one
+        // past the bank (`SE_COUNT` is the music bank's first id).
+        let unrendered = firered_data::sfx::SE_COUNT;
         assert!(firered_data::sfx::se_for(unrendered).is_none());
         assert!(
             !out.play_id(unrendered, 127, 0),
@@ -819,9 +816,13 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
+        // M573 rendered the last song in the table, so the unrendered case is
+        // an id outside it; the credits themselves start a voice now.
+        assert!(!out.play_music_id(0xFFFE), "0xFFFE is not a song");
+        assert!(!out.music_playing());
         assert!(
-            !out.play_music_id(firered_data::sfx::MUS_CREDITS),
-            "no render for MUS_CREDITS (a four-minute track, still out of the set)"
+            out.play_music_id(firered_data::sfx::MUS_CREDITS),
+            "the credits rendered (a 249 s loop)"
         );
         // M555 rendered the title theme, so it starts a voice like any other.
         assert!(out.play_music_id(firered_data::sfx::MUS_TITLE), "mus_title is rendered");
