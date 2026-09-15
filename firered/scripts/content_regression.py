@@ -641,6 +641,35 @@ def vermilion_trash_can_puzzle(s):
           f"first lock at press {first + 1}, {len(texts)} messages)")
 
 
+@case("route1-ledge-hop")
+def route1_ledge_hop(s):
+    """Route 1's ledge row (y=5, `MB_JUMP_SOUTH` 0x3B — 61 tiles on this map,
+    962 nationwide): a held Down from (2,4) hops the two tiles to (2,6) and
+    the stat counts it (`ledges` in the debug state). The ledge is one-way:
+    the same column walking north is a wall."""
+    g = s.g
+    g.cmd(cmd="warp", map="Route1", x=2, y=4)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(g.st().get("ledges") == 0, f"fresh save already hopped: {g.st().get('ledges')}")
+    # One press starts the hop; the arc itself is 32 frames of no input
+    # (the driver eats one queued button per *press* frame, so a single
+    # press is what "hold the direction" means here).
+    g.d.drive(["down"], frames=1)
+    g.step(32)
+    require(g.pos() == ("Route1", 2, 6),
+            f"ledge hop landed at {g.pos()} (expected Route1 (2,6))")
+    require(g.st().get("ledges") == 1, f"hop not counted: {g.st().get('ledges')}")
+    s.observe("hopped the ledge")
+    # One-way: pressing back up walks into the ledge and stays put.
+    g.d.drive(["up"], frames=1)
+    g.step(20)
+    require(g.pos() == ("Route1", 2, 6),
+            f"the ledge was climbed back: {g.pos()}")
+    require(g.st().get("ledges") == 1, "an impossible hop was counted")
+    s.observe("one-way")
+
+
 @case("route1-clerk-sample-potion")
 def route1_clerk(s):
     """Fixed-source Route1_EventScript_MartClerk: the sample POTION once
