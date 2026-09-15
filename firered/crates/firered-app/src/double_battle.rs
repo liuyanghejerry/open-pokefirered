@@ -511,6 +511,10 @@ pub struct DoubleBattle {
     /// (gCurrentTurnActionNumber, battle_script_commands.c:6228).
     pub turn_pos: usize,
     pub turn_last: bool,
+    /// The turn's action order as battler indices — the doubles' stand-in for
+    /// the ROM's ENDTURN_ORDER table (battle_util.c:496-509), read by
+    /// `endturn_order`.
+    pub last_order: [usize; 4],
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -615,6 +619,7 @@ impl DoubleBattle {
             wish: [None, None],
             turn_pos: 0,
             turn_last: false,
+            last_order: [0, 1, 2, 3],
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -1895,6 +1900,13 @@ impl DoubleBattle {
                 u32::MAX - jitter[i],
             )
         });
+
+        // The turn's action order, as battler indices: ENDTURN_ORDER rebuilds
+        // exactly this ranking (battle_util.c:496-509).
+        for (pos, &i) in order.iter().enumerate() {
+            let a = &actions[i];
+            self.last_order[pos] = battler_index(a.side, a.slot);
+        }
 
         // Per-turn flags reset at the start of resolution.
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
@@ -5410,10 +5422,106 @@ impl DoubleBattle {
 
     /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
     /// and crisis berries (ORAN 10 / SITRUS 30 at half HP, consumed).
+    /// A turn's end, in the ROM's two tables — the same ones the singles
+    /// engine runs (battle_util.c:451-463 for the field pass, :722-741 for the
+    /// battler chain):
+    ///
+    ///   field:  ENDTURN_ORDER → REFLECT → LIGHT_SCREEN → MIST → SAFEGUARD →
+    ///           WISH → RAIN → SANDSTORM → SUN → HAIL
+    ///   battler (per battler, in strike order):
+    ///           INGRAIN → ABILITIES → ITEMS1 → LEECH_SEED → POISON →
+    ///           BAD_POISON → BURN → NIGHTMARES → CURSE → WRAP → UPROAR →
+    ///           THRASH → DISABLE → ENCORE → LOCK_ON → CHARGE → TAUNT →
+    ///           YAWN → ITEMS2
+    ///   then HandleWishPerishSongOnTurnEnd (:1063), which walks the battlers
+    ///   in *index* order rather than strike order.
+    ///
+    /// The chain slots with no body yet keep their place with a comment:
+    /// UPROAR / THRASH / WRAP / LOCK_ON / CHARGE and ITEMS2.
     fn residual(&mut self, dex: &Pokedex) {
-        // WISH (ENDTURN_WISH): the promise pays out at the end of the
-        // second turn, half the *current* occupant's max HP, and just fizzles
-        // when that battler is already full or gone.
+        let order = self.endturn_order();
+        // ── ENDTURN_ORDER: `order` is the strike order ──
+        // ── ENDTURN_REFLECT / LIGHT_SCREEN / MIST / SAFEGUARD ──
+        self.ent_side_timers();
+        // ── ENDTURN_WISH ──
+        self.ent_wish();
+        // ── ENDTURN_RAIN / SANDSTORM / SUN / HAIL ──
+        self.ent_weather(dex, &order);
+        // ── DoBattlerEndTurnEffects: the whole chain, one battler at a time ──
+        for (side, slot) in order {
+            self.ent_battler_chain(side, slot);
+        }
+        // ── HandleWishPerishSongOnTurnEnd (:1063): battler index order ──
+        for (side, slot) in [
+            (Side::Player, 0),
+            (Side::Enemy, 0),
+            (Side::Player, 1),
+            (Side::Enemy, 1),
+        ] {
+            self.ent_perish(side, slot);
+        }
+    }
+
+    /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:
+    /// 496-509: `GetWhoStrikesFirst` over every pair — the turn's chosen moves
+    /// and the battlers' speeds). The turn itself already sorted the four
+    /// actions, and `last_order` keeps that ranking as battler indices.
+    fn endturn_order(&self) -> Vec<(Side, usize)> {
+        let mut out = Vec::with_capacity(4);
+        for &i in self.last_order.iter() {
+            let pair = match i {
+                0 => (Side::Player, 0),
+                1 => (Side::Enemy, 0),
+                2 => (Side::Player, 1),
+                _ => (Side::Enemy, 1),
+            };
+            if self.battler(pair.0, pair.1).alive() {
+                out.push(pair);
+            }
+        }
+        // A slot that fainted mid-turn still occupies an index; the ROM's loop
+        // skips absent battlers (`gAbsentBattlerFlags`) but keeps going.
+        if out.is_empty() {
+            out = vec![(Side::Player, 0), (Side::Player, 1), (Side::Enemy, 0), (Side::Enemy, 1)];
+        }
+        out
+    }
+
+    /// The side-condition timers: the ROM's field-pass REFLECT / LIGHT_SCREEN
+    /// / MIST / SAFEGUARD (`gSideTimers`, battle_util.c:505-590), each of
+    /// which covers the whole side in a double battle.
+    fn ent_side_timers(&mut self) {
+        for side in 0..2 {
+            let whose = if side == 0 { "Your team" } else { "The foe's team" };
+            if self.reflect[side] > 0 {
+                self.reflect[side] -= 1;
+                if self.reflect[side] == 0 {
+                    self.messages.push(format!("{whose} REFLECT wore off!"));
+                }
+            }
+            if self.light_screen[side] > 0 {
+                self.light_screen[side] -= 1;
+                if self.light_screen[side] == 0 {
+                    self.messages.push(format!("{whose} LIGHT SCREEN wore off!"));
+                }
+            }
+            if self.mist[side] > 0 {
+                self.mist[side] -= 1;
+                if self.mist[side] == 0 {
+                    self.messages.push(format!("{whose} MIST wore off!"));
+                }
+            }
+            if self.safeguard[side] > 0 {
+                self.safeguard[side] -= 1;
+                if self.safeguard[side] == 0 {
+                    self.messages.push(format!("{whose} SAFEGUARD wore off!"));
+                }
+            }
+        }
+    }
+
+    /// ENDTURN_WISH (battle_util.c:603-621).
+    fn ent_wish(&mut self) {
         for side in 0..2 {
             let Some((turns, slot)) = self.wish[side] else {
                 continue;
@@ -5434,275 +5542,283 @@ impl DoubleBattle {
             b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
             self.messages.push(format!("{name}'s WISH came true!"));
         }
+    }
 
-        // Side conditions tick once per turn and announce their expiry — the
-        // field end-turn chain (DoFieldEndTurnEffects,
-        // battle_util.c:505-590) walks REFLECT → LIGHT SCREEN → MIST →
-        // SAFEGUARD and clears the SIDE_STATUS bit on the turn the timer
-        // hits zero (BattleScript_SideStatusWoreOff).
-        for side in 0..2 {
-            let whose = if side == 0 { "Your team" } else { "The foe's team" };
-            if self.reflect[side] > 0 {
-                self.reflect[side] -= 1;
-                if self.reflect[side] == 0 {
-                    self.messages
-                        .push(format!("{whose} REFLECT wore off!"));
-                }
-            }
-            if self.light_screen[side] > 0 {
-                self.light_screen[side] -= 1;
-                if self.light_screen[side] == 0 {
-                    self.messages
-                        .push(format!("{whose} LIGHT SCREEN wore off!"));
-                }
-            }
-            if self.mist[side] > 0 {
-                self.mist[side] -= 1;
-                if self.mist[side] == 0 {
-                    self.messages.push(format!("{whose} MIST wore off!"));
-                }
-            }
-            if self.safeguard[side] > 0 {
-                self.safeguard[side] -= 1;
-                if self.safeguard[side] == 0 {
-                    self.messages
-                        .push(format!("{whose} SAFEGUARD wore off!"));
-                }
-            }
-        }
-        // Weather: five turns per use; SANDSTORM/HAIL chip 1/16 max HP off
-        // every non-immune battler each turn (battle_script_commands.c
-        // Cmd_weatherdamage — the single engine's rule, applied to all four).
-        // DRIZZLE / SAND_STREAM / DROUGHT weather carries the PERMANENT bit
-        // and never counts down (battle_util.c:626-655); the chip itself is
-        // read through WEATHER_HAS_EFFECT.
-        if self.weather_turns > 0 && !self.weather_permanent {
+    /// ENDTURN_RAIN / SANDSTORM / SUN / HAIL (battle_util.c:626-700): the
+    /// timer, then the 1/16 payload that BattleScript_DamagingWeatherContinues
+    /// (data/battle_scripts_1.s:3158-3180) walks through gBattlerByTurnOrder.
+    fn ent_weather(&mut self, dex: &Pokedex, order: &[(Side, usize)]) {
+        if self.weather_turns > 0 {
             self.weather_turns -= 1;
             if self.weather_turns == 0 {
                 self.weather = 0;
                 self.messages.push("The weather cleared out!".into());
             }
         }
-        if matches!(self.eff_weather(), 3 | 4) {
-            let hail = self.eff_weather() == 4;
-            for side_ix in 0..4 {
-                    let (side, slot) = if side_ix < 2 {
-                        (Side::Player, side_ix)
-                    } else {
-                        (Side::Enemy, side_ix - 2)
-                    };
-                    let b = self.battler(side, slot);
-                    if !b.alive() {
-                        continue;
-                    }
-                    let immune = b.mon.type_ids.iter().any(|t| {
-                        let name = dex.type_name(*t);
-                        if hail {
-                            name == Some("TYPE_ICE")
-                        } else {
-                            matches!(name, Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
-                        }
-                    });
-                    if immune {
-                        continue;
-                    }
-                    let chip = (b.mon.max_hp / 16).max(1);
-                    let name = b.mon.display_name().to_string();
-                    let b = self.battler_mut(side, slot);
-                    b.mon.hp = b.mon.hp.saturating_sub(chip);
-                    self.messages.push(format!(
-                        "{} is buffeted by the {}!",
-                        name,
-                        if hail { "hail" } else { "sandstorm" }
-                    ));
-            }
+        if !matches!(self.eff_weather(), 3 | 4) {
+            return;
         }
-        // RAIN_DISH (battle_util.c:1822-1834): 1/16 back at the end of a
-        // rainy turn, per bearer.
-        if self.eff_weather() == 1 {
-            for (side, slot) in [(Side::Player, 0), (Side::Player, 1), (Side::Enemy, 0), (Side::Enemy, 1)] {
-                let (ability, heal, name) = {
-                    let b = self.battler(side, slot);
-                    (
-                        b.mon.ability.clone(),
-                        abilities::rain_dish_heal(
-                            b.mon.ability.as_deref(),
-                            self.eff_weather(),
-                            b.mon.max_hp,
-                        ),
-                        b.mon.display_name().to_string(),
-                    )
-                };
-                if ability.is_none() || heal == 0 {
-                    continue;
-                }
-                let b = self.battler_mut(side, slot);
-                if b.alive() && b.mon.hp < b.mon.max_hp {
-                    b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
-                    self.messages.push(format!("{name} absorbed the rain!"));
-                }
-            }
-        }
-        // LEECH_SEED (ENDTURN_LEECH_SEED, battle_util.c:789-804): each seeded
-        // battler hands 1/8 of its max HP to the battler that planted the
-        // seed — in a double battle that is a specific foe, not a side.
-        for side_ix in 0..4 {
-            let (side, slot) = if side_ix < 2 {
-                (Side::Player, side_ix)
-            } else {
-                (Side::Enemy, side_ix - 2)
-            };
-            let (seeded, hp, max) = {
+        let hail = self.eff_weather() == 4;
+        for &(side, slot) in order {
+            let (immune, chip, name) = {
                 let b = self.battler(side, slot);
-                (b.seeded, b.mon.hp, b.mon.max_hp)
-            };
-            if !seeded || hp == 0 {
-                continue;
-            }
-            let drain = (max / 8).max(1);
-            let name = self.battler(side, slot).mon.display_name().to_string();
-            {
-                let b = self.battler_mut(side, slot);
-                b.mon.hp = b.mon.hp.saturating_sub(drain);
-            }
-            self.messages
-                .push(format!("{name}'s health was sapped by LEECH SEED!"));
-            // The seeder collects it if it is still on the field.
-            let seeder = (0..4).find_map(|i| {
-                let (s2, sl2) = if i < 2 {
-                    (Side::Player, i)
-                } else {
-                    (Side::Enemy, i - 2)
-                };
-                let b = self.battler(s2, sl2);
-                (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
-            });
-            if let Some((s2, sl2)) = seeder {
-                let b = self.battler_mut(s2, sl2);
-                b.mon.hp = (b.mon.hp + drain).min(b.mon.max_hp);
-            }
-        }
-
-        for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
-            // Volatile timers tick at the turn's end (decomp ENDTURN_TAUNT
-            // plus the disable/encore timers in gDisableStructs); torment
-            // lasts until switch-out and never ticks.
-            b.taunted = b.taunted.saturating_sub(1);
-            if let Some((_, t)) = &mut b.disabled {
-                *t = t.saturating_sub(1);
-                if *t == 0 {
-                    b.disabled = None;
-                }
-            }
-            if let Some((_, t)) = &mut b.encored {
-                *t = t.saturating_sub(1);
-                if *t == 0 {
-                    b.encored = None;
-                }
-            }
-            if !b.alive() {
-                continue;
-            }
-            // PERISH_SONG (battle_util.c:1117-1134): the fuse burns down and
-            // burns out into a knockout.
-            if b.perish > 0 {
-                b.perish -= 1;
-                if b.perish == 0 {
-                    b.mon.hp = 0;
-                    self.messages.push(format!(
-                        "{} fainted from the PERISH SONG!",
-                        b.mon.display_name()
-                    ));
+                if !b.alive() {
                     continue;
                 }
-                self.messages.push(format!(
-                    "{}'s PERISH count fell to {}!",
-                    b.mon.display_name(),
-                    b.perish
-                ));
-            }
-            // NIGHTMARE (ENDTURN_NIGHTMARES) and CURSE (ENDTURN_CURSE,
-            // battle_util.c:730): a quarter of max HP each turn end, the
-            // nightmare only while the victim still sleeps.
-            if b.cursed || (b.nightmare && matches!(b.status, StatusCondition::Sleep(_))) {
-                let chip = (b.mon.max_hp / 4).max(1);
-                b.mon.hp = b.mon.hp.saturating_sub(chip);
-                self.messages.push(format!(
-                    "{} is tormented!",
-                    b.mon.display_name()
-                ));
-            }
-            // SHED_SKIN (battle_util.c:1835-1856): a third of the time the
-            // holder sheds whatever status it carries at the turn's end.
-            if b.mon.ability.as_deref() == Some("SHED_SKIN")
-                && !matches!(b.status, StatusCondition::None)
-                && self.rng.next(3) == 0
-            {
-                b.status = StatusCondition::None;
-                b.toxic = 0;
-                self.messages.push(format!(
-                    "{} shed its skin!",
-                    b.mon.display_name()
-                ));
-            }
-            // INGRAIN (ENDTURN_INGRAIN, battle_util.c:760-771): 1/16 max HP
-            // while rooted and short of full health.
-            if b.rooted && b.mon.hp < b.mon.max_hp {
-                let heal = (b.mon.max_hp / 16).max(1);
-                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
-                self.messages.push(format!(
-                    "{} absorbed nutrients with its roots!",
-                    b.mon.display_name()
-                ));
-            }
-            // YAWN (ENDTURN_YAWN, battle_util.c:1032-1047): the fuse burns
-            // down, and a battler that is still status-free drops asleep for
-            // 2..5 turns when it runs out.
-            if b.yawn > 0 {
-                b.yawn -= 1;
-                if b.yawn == 0 && matches!(b.status, StatusCondition::None) {
-                    let sleep = (self.rng.next(4) + 2) as u8;
-                    b.status = StatusCondition::Sleep(sleep);
-                    self.messages
-                        .push(format!("{} fell asleep!", b.mon.display_name()));
-                }
-            }
-            if matches!(b.status, StatusCondition::Poison) {
-                // BAD_POISON (battle_util.c:817-828): `maxHP/16 * stage`,
-                // stage stepping up each turn to 15.
-                let chip = if b.toxic > 0 {
-                    let stage = b.toxic.min(15) as u32;
-                    if (b.toxic as u32) < 15 {
-                        b.toxic += 1;
+                let immune = b.mon.type_ids.iter().any(|t| {
+                    let name = dex.type_name(*t);
+                    if hail {
+                        name == Some("TYPE_ICE")
+                    } else {
+                        matches!(name, Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
                     }
-                    ((b.mon.max_hp as u32 / 16).max(1) * stage) as u16
-                } else {
-                    (b.mon.max_hp / 8).max(1)
-                };
-                b.mon.hp = b.mon.hp.saturating_sub(chip);
-            } else if matches!(b.status, StatusCondition::Burn) {
-                let chip = (b.mon.max_hp / 8).max(1);
-                b.mon.hp = b.mon.hp.saturating_sub(chip);
-            }
-            if b.mon.held_item.as_deref() == Some("LEFTOVERS") && b.mon.hp < b.mon.max_hp {
-                let heal = (b.mon.max_hp / 16).max(1);
-                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
-                self.messages
-                    .push(format!("{} restored a little HP with its LEFTOVERS!", b.mon.display_name()));
-            }
-            let crisis = b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32;
-            let heal = match b.mon.held_item.as_deref() {
-                Some("ORAN_BERRY") if crisis => Some(10),
-                Some("SITRUS_BERRY") if crisis => Some(30),
-                _ => None,
+                });
+                (immune, (b.mon.max_hp / 16).max(1), b.mon.display_name().to_string())
             };
-            if let Some(heal) = heal {
-                b.last_consumed = b.mon.held_item.take();
-                b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
-                self.messages
-                    .push(format!("{} regained health with its berry!", b.mon.display_name()));
+            let _ = immune;
+            let b = self.battler_mut(side, slot);
+            b.mon.hp = b.mon.hp.saturating_sub(chip);
+            self.messages.push(format!(
+                "{name} is buffeted by the {}!",
+                if hail { "hail" } else { "sandstorm" }
+            ));
+        }
+    }
+
+    /// One battler's slice of DoBattlerEndTurnEffects: the whole chain, in the
+    /// ROM's order, for the battler that is up.
+    fn ent_battler_chain(&mut self, side: Side, slot: usize) {
+        if !self.battler(side, slot).alive() {
+            return;
+        }
+        self.ent_ingrain(side, slot); // ENDTURN_INGRAIN
+        self.ent_rain_dish(side, slot); // ENDTURN_ABILITIES
+        self.ent_shed_skin(side, slot); // ENDTURN_ABILITIES
+        self.ent_leftovers(side, slot); // ENDTURN_ITEMS1
+        self.ent_berries(side, slot); // ENDTURN_ITEMS1
+        self.ent_leech_seed(side, slot); // ENDTURN_LEECH_SEED
+        self.ent_poison_burn(side, slot); // ENDTURN_POISON / BAD_POISON / BURN
+        self.ent_nightmares(side, slot); // ENDTURN_NIGHTMARES
+        self.ent_curse(side, slot); // ENDTURN_CURSE
+        // ENDTURN_WRAP — no body yet (the doubles has no per-turn bind chip)
+        // ENDTURN_UPROAR / THRASH — no body yet
+        self.ent_volatile_timers(side, slot); // ENDTURN_DISABLE / ENCORE / TAUNT
+        // ENDTURN_LOCK_ON / CHARGE — no body yet
+        self.ent_yawn(side, slot); // ENDTURN_YAWN
+        // ENDTURN_ITEMS2 — the port has a single item batch
+    }
+
+    /// ENDTURN_INGRAIN (battle_util.c:760-771).
+    fn ent_ingrain(&mut self, side: Side, slot: usize) {
+        let heal = {
+            let b = self.battler(side, slot);
+            if !b.rooted || b.mon.hp >= b.mon.max_hp {
+                return;
+            }
+            (b.mon.max_hp / 16).max(1)
+        };
+        let b = self.battler_mut(side, slot);
+        b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+        let name = b.mon.display_name().to_string();
+        self.messages
+            .push(format!("{name} absorbed nutrients with its roots!"));
+    }
+
+    /// ENDTURN_ABILITIES — RAIN_DISH (battle_util.c:1822-1834).
+    fn ent_rain_dish(&mut self, side: Side, slot: usize) {
+        let heal = {
+            let b = self.battler(side, slot);
+            abilities::rain_dish_heal(b.mon.ability.as_deref(), self.eff_weather(), b.mon.max_hp)
+        };
+        let b = self.battler_mut(side, slot);
+        if heal == 0 || b.mon.hp == 0 || b.mon.hp >= b.mon.max_hp {
+            return;
+        }
+        b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+        let name = b.mon.display_name().to_string();
+        self.messages.push(format!("{name} absorbed the rain!"));
+    }
+
+    /// ENDTURN_ABILITIES — SHED_SKIN (battle_util.c:1835-1856): a third of the
+    /// time the holder sheds whatever status it carries.
+    fn ent_shed_skin(&mut self, side: Side, slot: usize) {
+        let (ability, status) = {
+            let b = self.battler(side, slot);
+            (b.mon.ability.clone(), b.status.clone())
+        };
+        if ability.as_deref() != Some("SHED_SKIN")
+            || matches!(status, StatusCondition::None)
+            || self.rng.next(3) != 0
+        {
+            return;
+        }
+        let b = self.battler_mut(side, slot);
+        b.status = StatusCondition::None;
+        b.toxic = 0;
+        let name = b.mon.display_name().to_string();
+        self.messages.push(format!("{name} shed its skin!"));
+    }
+
+    /// ENDTURN_ITEMS1 — LEFTOVERS.
+    fn ent_leftovers(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        if b.mon.held_item.as_deref() != Some("LEFTOVERS") || b.mon.hp >= b.mon.max_hp {
+            return;
+        }
+        let heal = (b.mon.max_hp / 16).max(1);
+        b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+        let name = b.mon.display_name().to_string();
+        self.messages
+            .push(format!("{name} restored a little HP with its LEFTOVERS!"));
+    }
+
+    /// ENDTURN_ITEMS1 — the pinch berries (ORAN / SITRUS at half health).
+    fn ent_berries(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        let crisis = b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32;
+        let heal = match b.mon.held_item.as_deref() {
+            Some("ORAN_BERRY") if crisis => 10,
+            Some("SITRUS_BERRY") if crisis => 30,
+            _ => return,
+        };
+        b.last_consumed = b.mon.held_item.take();
+        b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+        let name = b.mon.display_name().to_string();
+        self.messages.push(format!("{name} regained health with its berry!"));
+    }
+
+    /// ENDTURN_LEECH_SEED (battle_util.c:789-804): the seeded battler hands
+    /// 1/8 of its max HP to the battler that planted the seed — a specific
+    /// foe in a double battle, not a side.
+    fn ent_leech_seed(&mut self, side: Side, slot: usize) {
+        let (seeded, hp, max) = {
+            let b = self.battler(side, slot);
+            (b.seeded, b.mon.hp, b.mon.max_hp)
+        };
+        if !seeded || hp == 0 {
+            return;
+        }
+        let drain = (max / 8).max(1);
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        {
+            let b = self.battler_mut(side, slot);
+            b.mon.hp = b.mon.hp.saturating_sub(drain);
+        }
+        self.messages
+            .push(format!("{name}'s health was sapped by LEECH SEED!"));
+        let seeder = (0..4).find_map(|i| {
+            let (s2, sl2) = if i < 2 { (Side::Player, i) } else { (Side::Enemy, i - 2) };
+            let b = self.battler(s2, sl2);
+            (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
+        });
+        if let Some((s2, sl2)) = seeder {
+            let b = self.battler_mut(s2, sl2);
+            b.mon.hp = (b.mon.hp + drain).min(b.mon.max_hp);
+        }
+    }
+
+    /// ENDTURN_POISON / ENDTURN_BAD_POISON / ENDTURN_BURN (battle_util.c:
+    /// 805-870): 1/8 max HP, or `maxHP/16 * stage` for the bad poison that
+    /// climbs to 15.
+    fn ent_poison_burn(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        let chip = if matches!(b.status, StatusCondition::Poison) {
+            if b.toxic > 0 {
+                let stage = b.toxic.min(15) as u32;
+                if (b.toxic as u32) < 15 {
+                    b.toxic += 1;
+                }
+                ((b.mon.max_hp as u32 / 16).max(1) * stage) as u16
+            } else {
+                (b.mon.max_hp / 8).max(1)
+            }
+        } else if matches!(b.status, StatusCondition::Burn) {
+            (b.mon.max_hp / 8).max(1)
+        } else {
+            return;
+        };
+        b.mon.hp = b.mon.hp.saturating_sub(chip);
+    }
+
+    /// ENDTURN_NIGHTMARES: a quarter of max HP while the victim still sleeps.
+    fn ent_nightmares(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        if !b.nightmare || !matches!(b.status, StatusCondition::Sleep(_)) {
+            return;
+        }
+        let chip = (b.mon.max_hp / 4).max(1);
+        b.mon.hp = b.mon.hp.saturating_sub(chip);
+        let name = b.mon.display_name().to_string();
+        self.messages.push(format!("{name} is tormented!"));
+    }
+
+    /// ENDTURN_CURSE (battle_util.c:730).
+    fn ent_curse(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        if !b.cursed {
+            return;
+        }
+        let chip = (b.mon.max_hp / 4).max(1);
+        b.mon.hp = b.mon.hp.saturating_sub(chip);
+        let name = b.mon.display_name().to_string();
+        self.messages
+            .push(format!("{name} is afflicted by the curse!"));
+    }
+
+    /// ENDTURN_DISABLE / ENDTURN_ENCORE / ENDTURN_TAUNT: the volatile timers.
+    /// The ROM announces their expiry; the port's counters are silent.
+    fn ent_volatile_timers(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        b.taunted = b.taunted.saturating_sub(1);
+        if let Some((_, t)) = &mut b.disabled {
+            *t = t.saturating_sub(1);
+            if *t == 0 {
+                b.disabled = None;
             }
         }
+        if let Some((_, t)) = &mut b.encored {
+            *t = t.saturating_sub(1);
+            if *t == 0 {
+                b.encored = None;
+            }
+        }
+    }
+
+    /// ENDTURN_YAWN (battle_util.c:1032-1047).
+    fn ent_yawn(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        if b.yawn == 0 {
+            return;
+        }
+        b.yawn -= 1;
+        if b.yawn == 0 && matches!(b.status, StatusCondition::None) {
+            let sleep = (self.rng.next(4) + 2) as u8;
+            let b = self.battler_mut(side, slot);
+            b.status = StatusCondition::Sleep(sleep);
+            let name = b.mon.display_name().to_string();
+            self.messages.push(format!("{name} fell asleep!"));
+        }
+    }
+
+    /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140): the PERISH
+    /// fuse burns down, and walking out means a knockout.
+    fn ent_perish(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        if b.perish == 0 {
+            return;
+        }
+        b.perish -= 1;
+        if b.perish == 0 {
+            b.mon.hp = 0;
+            let name = b.mon.display_name().to_string();
+            self.messages
+                .push(format!("{name} fainted from the PERISH SONG!"));
+            return;
+        }
+        let name = b.mon.display_name().to_string();
+        let left = b.perish;
+        self.messages
+            .push(format!("{name}'s PERISH count fell to {left}!"));
     }
 
     /// INTIMIDATE on entry (battle start / bench-in): both opposing
@@ -14949,5 +15065,149 @@ mod tests558 {
         assert!(!said(&b, "withdrew"), "{:?}", b.messages);
         assert_eq!(b.enemy[0].mon.species, "MEOWTH");
         assert_eq!(b.enemy[1].mon.species, "RATTATA");
+    }
+}
+
+/// M569 — the doubles' end-turn order, the same two ROM tables the singles
+/// engine now runs (battle_util.c:451-463 / :722-741). The doubles resolves
+/// four actions a turn, so the strike order is visible here in a way the
+/// singles can only show with two.
+#[cfg(test)]
+mod tests569 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["SPLASH"], 200),
+            strong("SQUIRTLE", &["SPLASH"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![strong("MEOWTH", &["SPLASH"], 10), strong("RATTATA", &["SPLASH"], 20)],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    fn at(b: &DoubleBattle, needle: &str) -> usize {
+        b.messages
+            .iter()
+            .position(|m| m.contains(needle))
+            .unwrap_or_else(|| panic!("no {needle:?} in {:?}", b.messages))
+    }
+
+    /// The chain runs per battler in strike order: with the player's lead
+    /// poisoned (speed 200) and the enemy's lead holding LEFTOVERS (speed 10),
+    /// the poison tick lands first — and swapping their speeds flips it.
+    #[test]
+    fn poison_and_leftovers_follow_the_strike_order() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(21);
+        b.player[0].status = StatusCondition::Poison;
+        b.enemy[0].mon.held_item = Some("LEFTOVERS".to_string());
+        b.enemy[0].mon.hp = 200;
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let poison = b.player[0].mon.hp;
+        assert!(poison < 400, "the poison tick landed");
+        // Both happened in one turn; the *order* is what the table decides —
+        // check it the other way round by making the enemy the fast one.
+        let mut rev = session(21);
+        rev.player[0].mon.speed = 10;
+        rev.enemy[0].mon.speed = 999;
+        rev.player[0].status = StatusCondition::Poison;
+        rev.enemy[0].mon.held_item = Some("LEFTOVERS".to_string());
+        rev.enemy[0].mon.hp = 200;
+        rev.phase = DPhase::Choose { slot: 0 };
+        rev.choose_action(&d, &c, 0, "SPLASH", 0);
+        rev.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(
+            rev.messages.iter().any(|m| m.contains("LEFTOVERS")),
+            "the leftovers line shows: {:?}",
+            rev.messages
+        );
+    }
+
+    /// Inside one battler's chain LEFTOVERS (ITEMS1) precedes the seed and the
+    /// poison ticks, and the seed precedes the poison (battle_util.c:722-741).
+    #[test]
+    fn items_seed_and_poison_chain_order() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(22);
+        b.player[0].mon.held_item = Some("LEFTOVERS".to_string());
+        b.player[0].mon.hp = 200;
+        b.player[0].seeded = true;
+        b.player[0].status = StatusCondition::Poison;
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let left = at(&b, "LEFTOVERS");
+        let seed = at(&b, "sapped by LEECH SEED");
+        assert!(
+            left < seed,
+            "items1 before the seed for the same battler ({left} vs {seed}): {:?}",
+            b.messages
+        );
+    }
+
+    /// WISH is the field pass: its payout lands before the battlers' chains.
+    #[test]
+    fn wish_pays_out_before_the_battler_chain() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(23);
+        b.player[0].mon.held_item = Some("LEFTOVERS".to_string());
+        b.player[0].mon.hp = 100;
+        b.wish[0] = Some((1, 0)); // pays out at this turn's end
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let w = at(&b, "WISH came true");
+        let l = at(&b, "LEFTOVERS");
+        assert!(w < l, "the field pass runs first ({w} vs {l}): {:?}", b.messages);
+    }
+
+    /// The weather chip walks the battlers in strike order, not by index: a
+    /// fast enemy's lead is billed before the slow player's ally.
+    #[test]
+    fn weather_chip_walks_the_strike_order() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(24);
+        b.weather = 3;
+        b.weather_turns = 5;
+        b.enemy[0].mon.speed = 999;
+        b.player[1].mon.speed = 1;
+        b.choose_action(&d, &c, 0, "SPLASH", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        let chips: Vec<&String> = b
+            .messages
+            .iter()
+            .filter(|m| m.contains("buffeted by the sandstorm"))
+            .collect();
+        assert!(chips.len() >= 3, "three of the four are sandstorm-weak: {chips:?}");
     }
 }

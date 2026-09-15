@@ -1520,6 +1520,10 @@ pub struct Battle {
     /// `B_ACTION_SWITCH`): it has no move action this turn at all — not even
     /// the "flinched!" line the flinch path prints.
     enemy_action_spent: bool,
+    /// Whether the player's action resolved first this turn — the singles'
+    /// stand-in for the ROM's ENDTURN_ORDER table (battle_util.c:496-509),
+    /// read by `endturn_order`.
+    last_player_first: bool,
     /// Must recharge next turn (HYPER_BEAM class; consumed on skip).
     player_recharging: bool,
     enemy_recharging: bool,
@@ -1969,6 +1973,7 @@ impl Battle {
             player_flinched: false,
             enemy_flinched: false,
             enemy_action_spent: false,
+            last_player_first: true,
             player_recharging: false,
             enemy_recharging: false,
             player_trapped: 0,
@@ -6261,6 +6266,7 @@ impl Battle {
                 p_speed > e_speed
             }
         };
+        self.last_player_first = player_first;
         let mut steps: Vec<Step> = Vec::new();
         steps.extend(item_steps);
         if let Some(switch_step) = switch_step {
@@ -9534,577 +9540,669 @@ impl Battle {
             }
         }
         // Weather timer + sandstorm/hail residual (1/16; non-immune types).
-        // MIST/SAFEGUARD timers tick down each turn (simplified: both
-        // sides tick every turn regardless of whose turn it is).
-        self.player_mist = self.player_mist.saturating_sub(1);
-        self.enemy_mist = self.enemy_mist.saturating_sub(1);
-        self.player_safeguard = self.player_safeguard.saturating_sub(1);
-        self.enemy_safeguard = self.enemy_safeguard.saturating_sub(1);
-        self.player_taunted = self.player_taunted.saturating_sub(1);
-        self.enemy_taunted = self.enemy_taunted.saturating_sub(1);
-        for (slot, _) in [(&mut self.player_disabled, ()), (&mut self.enemy_disabled, ())] {
-            if let Some((_, t)) = slot {
-                *t = t.saturating_sub(1);
-                if *t == 0 {
-                    *slot = None;
-                }
-            }
-        }
-        for (slot, _) in [(&mut self.player_encore, ()), (&mut self.enemy_encore, ())] {
-            if let Some((_, t)) = slot {
-                *t = t.saturating_sub(1);
-                if *t == 0 {
-                    *slot = None;
-                }
-            }
-        }
-        self.player_uproar = self.player_uproar.saturating_sub(1);
-        self.enemy_uproar = self.enemy_uproar.saturating_sub(1);
-        self.player_mud_sport = self.player_mud_sport.saturating_sub(1);
-        self.enemy_mud_sport = self.enemy_mud_sport.saturating_sub(1);
-        self.player_water_sport = self.player_water_sport.saturating_sub(1);
-        self.enemy_water_sport = self.enemy_water_sport.saturating_sub(1);
-        self.player_reflect = self.player_reflect.saturating_sub(1);
-        self.enemy_reflect = self.enemy_reflect.saturating_sub(1);
-        self.player_light_screen = self.player_light_screen.saturating_sub(1);
-        self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         // GRUDGE/DESTINY_BOND flags disarm at the end of the turn.
         self.player_grudge = false;
         self.enemy_grudge = false;
         self.player_destiny = false;
         self.enemy_destiny = false;
-        // ENDTURN_RAIN/SANDSTORM/SUN/HAIL (battle_util.c:626-700): a *timed*
-        // weather counts down; DRIZZLE / SAND_STREAM / DROUGHT carry the
-        // PERMANENT bit and skip the timer entirely.
-        if self.weather_turns > 0 && !self.weather_permanent {
-            self.weather_turns -= 1;
-            if self.weather_turns == 0 {
-                self.weather = 0;
-                steps.push(Step::ShowText("The weather cleared out!".into()));
-            }
+        // ── bookkeeping that is not part of the ROM's two tables ──
+// FUTURE_SIGHT timer: strike when it hits zero (fixed 100 dmg).
+if let Some((by_player, turns, dmg)) = self.future_shot {
+    if turns > 0 {
+        let turns = turns - 1;
+        if turns == 0 {
+            let target = if by_player { &mut self.enemy } else { &mut self.player };
+            target.hp = target.hp.saturating_sub(dmg);
+            steps.push(Step::ShowText("The future sight struck!".into()));
+            self.future_shot = None;
+        } else {
+            self.future_shot = Some((by_player, turns, dmg));
         }
-        // The damaging weathers are read through WEATHER_HAS_EFFECT: a
-        // CLOUD_NINE / AIR_LOCK holder on the field keeps the sky calm.
-        if matches!(self.eff_weather(), 3 | 4) {
-            for is_player in [false, true] {
-                let (hp, max_hp, type_ids) = if is_player {
-                    (self.player.hp, self.player.max_hp, self.player.type_ids.clone())
-                } else {
-                    (self.enemy.hp, self.enemy.max_hp, self.enemy.type_ids.clone())
-                };
-                let weather = self.eff_weather();
-                let immune = weather == 3
-                    && type_ids.iter().any(|t| {
-                        matches!(pokedex.type_name(*t), Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
-                    })
-                    || weather == 4
-                        && type_ids.iter().any(|t| pokedex.type_name(*t) == Some("TYPE_ICE"));
-                if hp > 0 && !immune {
-                    let dmg = (max_hp / 16).max(1);
-                    let new_hp = hp.saturating_sub(dmg);
-                    if is_player {
-                        self.player.hp = new_hp;
-                    } else {
-                        self.enemy.hp = new_hp;
-                    }
-                    steps.push(Step::SeedDrain { is_player, damage: dmg });
-                    if new_hp == 0 {
-                        steps.push(Step::Faint { enemy_fainted: !is_player });
-                        steps.push(Step::End(if is_player {
-                            BattleOutcome::Lost
-                        } else {
-                            BattleOutcome::Won
-                        }));
-                    }
-                }
-            }
+    }
+}
+// BIDE phase advance (charge turns).
+if self.bide_phase == 1 || self.bide_phase == 2 {
+    self.bide_phase += 1;
+}
+// Infatuation countdown.
+if self.player_love > 0 {
+    self.player_love -= 1;
+}
+if self.enemy_love > 0 {
+    self.enemy_love -= 1;
+}
+// Rampage timer: decrement; at 0 the user snaps into confusion.
+if self.rampage_turns > 0 {
+    self.rampage_turns -= 1;
+    if self.rampage_turns == 0 {
+        self.forced_move = None;
+        if !matches!(self.player_status, StatusCondition::Confusion(_)) {
+            self.player_status = StatusCondition::Confusion(2);
+            steps.push(Step::ShowText("It became confused!".into()));
         }
-        // RAIN_DISH (battle_util.c:1822-1834): 1/16 max HP back at the end of
-        // every rainy turn.
-        for is_player in [false, true] {
-            let (ability, hp, max_hp) = if is_player {
-                (self.player.ability.clone(), self.player.hp, self.player.max_hp)
+    }
+}
+// Confusion timer: decrement each turn; 0 = snapped out.
+for is_player in [false, true] {
+    let status = if is_player { self.player_status } else { self.enemy_status };
+    if let StatusCondition::Confusion(n) = status {
+        let name = if is_player {
+            self.player.display_name().to_string()
+        } else {
+            self.enemy.display_name().to_string()
+        };
+        if n <= 1 {
+            if is_player {
+                self.player_status = StatusCondition::None;
             } else {
-                (self.enemy.ability.clone(), self.enemy.hp, self.enemy.max_hp)
-            };
-            let heal = abilities::rain_dish_heal(ability.as_deref(), self.eff_weather(), max_hp);
-            if heal > 0 && hp > 0 && hp < max_hp {
-                if is_player {
-                    self.player.hp = (hp + heal).min(max_hp);
-                } else {
-                    self.enemy.hp = (hp + heal).min(max_hp);
-                }
-                let name = if is_player {
-                    self.player.display_name().to_string()
-                } else {
-                    self.enemy.display_name().to_string()
-                };
-                steps.push(Step::ShowText(format!("{name} absorbed the rain!")));
+                self.enemy_status = StatusCondition::None;
             }
-        }
-        // YAWN: the counter ticks each turn; the drowsy side falls asleep
-        // when it reaches zero (end of the turn after the yawning).
-        for is_player in [true, false] {
-            let ticks = if is_player { &mut self.player_yawn } else { &mut self.enemy_yawn };
-            if *ticks > 0 {
-                *ticks -= 1;
-                if *ticks == 0 {
-                    if is_player {
-                        if self.player_status.is_none() {
-                            self.player_status = StatusCondition::Sleep(2);
-                            steps.push(Step::ShowText("It fell asleep!".into()));
-                        }
-                    } else if self.enemy_status.is_none() {
-                        self.enemy_status = StatusCondition::Sleep(2);
-                        steps.push(Step::ShowText("The foe fell asleep!".into()));
-                    }
-                }
-            }
-        }
-        // FUTURE_SIGHT timer: strike when it hits zero (fixed 100 dmg).
-        if let Some((by_player, turns, dmg)) = self.future_shot {
-            if turns > 0 {
-                let turns = turns - 1;
-                if turns == 0 {
-                    let target = if by_player { &mut self.enemy } else { &mut self.player };
-                    target.hp = target.hp.saturating_sub(dmg);
-                    steps.push(Step::ShowText("The future sight struck!".into()));
-                    self.future_shot = None;
-                } else {
-                    self.future_shot = Some((by_player, turns, dmg));
-                }
-            }
-        }
-        // BIDE phase advance (charge turns).
-        if self.bide_phase == 1 || self.bide_phase == 2 {
-            self.bide_phase += 1;
-        }
-        // Hold-item berries: auto-consumed at turn end (status cure first,
-        // then HP crisis at <= 1/2 max — Gen3 berries trigger at half).
-        for is_player in [false, true] {
-            let (item, status, hp, max_hp) = if is_player {
-                (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
+            steps.push(Step::ShowText(format!(
+                "{} snapped out of its confusion!",
+                name
+            )));
+        } else {
+            let left = StatusCondition::Confusion(n - 1);
+            if is_player {
+                self.player_status = left;
             } else {
-                (self.enemy.held_item.clone(), self.enemy_status, self.enemy.hp, self.enemy.max_hp)
-            };
-            let Some(item) = item else { continue };
-            let status_cure = match item.as_str() {
-                "CHERI_BERRY" => matches!(status, StatusCondition::Paralysis),
-                "CHESTO_BERRY" => matches!(status, StatusCondition::Sleep(_)),
-                "PECHA_BERRY" => matches!(status, StatusCondition::Poison),
-                "RAWST_BERRY" => matches!(status, StatusCondition::Burn),
-                "ASPEAR_BERRY" => matches!(status, StatusCondition::Freeze),
-                "PERSIM_BERRY" => matches!(status, StatusCondition::Confusion(_)),
-                "LUM_BERRY" => !status.is_none(),
-                _ => false,
-            };
-            let crisis = hp > 0 && hp as u32 * 2 <= max_hp as u32;
-            let heal = if crisis {
-                match item.as_str() {
-                    "ORAN_BERRY" => 10,
-                    "SITRUS_BERRY" => 30,
-                    _ => 0,
-                }
-            } else {
-                0
-            };
-            // LEPPA_BERRY: restores 10 PP on the first exhausted move.
-            let mut pp_restored = false;
-            if item == "LEPPA_BERRY" {
-                let moves = if is_player { &self.player.moves } else { &self.enemy.moves };
-                if moves.iter().any(|(_, pp)| *pp == 0) {
-                    pp_restored = true;
-                }
-            }
-            if status_cure || heal > 0 || pp_restored {
-                if is_player {
-                    self.player_last_consumed = self.player.held_item.clone();
-                    self.player.held_item = None;
-                    if status_cure {
-                        self.player_status = StatusCondition::None;
-                    }
-                    if heal > 0 {
-                        self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
-                    }
-                    if pp_restored {
-                        if let Some((_, pp)) = self.player.moves.iter_mut().find(|(_, p)| *p == 0) {
-                            *pp = 10;
-                        }
-                    }
-                } else {
-                    self.enemy_last_consumed = self.enemy.held_item.clone();
-                    self.enemy.held_item = None;
-                    if status_cure {
-                        self.enemy_status = StatusCondition::None;
-                    }
-                    if heal > 0 {
-                        self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
-                    }
-                    if pp_restored {
-                        if let Some((_, pp)) = self.enemy.moves.iter_mut().find(|(_, p)| *p == 0) {
-                            *pp = 10;
-                        }
-                    }
-                }
-                steps.push(Step::ShowText(format!("It ate its {}!", item)));
+                self.enemy_status = left;
             }
         }
-        // Infatuation countdown.
-        if self.player_love > 0 {
-            self.player_love -= 1;
-        }
-        if self.enemy_love > 0 {
-            self.enemy_love -= 1;
-        }
-        // Rampage timer: decrement; at 0 the user snaps into confusion.
-        if self.rampage_turns > 0 {
-            self.rampage_turns -= 1;
-            if self.rampage_turns == 0 {
-                self.forced_move = None;
-                if !matches!(self.player_status, StatusCondition::Confusion(_)) {
-                    self.player_status = StatusCondition::Confusion(2);
-                    steps.push(Step::ShowText("It became confused!".into()));
-                }
-            }
-        }
-
-        // End of turn: poison/burn residual on both sides (survivors only).
-        // TOXIC escalates at 1/16 max per accumulated tick (cap 15).
-        for is_player in [false, true] {
-            let toxic_ticks = if is_player {
-                self.player_toxic_turns
-            } else {
-                self.enemy_toxic_turns
-            };
-            let (status, hp, max_hp) = if is_player {
-                (self.player_status, &mut self.player.hp, self.player.max_hp)
-            } else {
-                (self.enemy_status, &mut self.enemy.hp, self.enemy.max_hp)
-            };
-            let dmg = if toxic_ticks > 0 {
-                (max_hp as u32 * (toxic_ticks.min(15) as u32) / 16).max(1) as u16
-            } else {
-                residual_damage(status, max_hp)
-            };
-            if dmg > 0 && *hp > 0 {
-                if toxic_ticks > 0 && toxic_ticks < 15 {
-                    if is_player {
-                        self.player_toxic_turns += 1;
-                    } else {
-                        self.enemy_toxic_turns += 1;
-                    }
-                }
-                *hp = hp.saturating_sub(dmg);
-                steps.push(Step::Residual { is_player, damage: dmg, status });
-                if *hp == 0 {
-                    steps.push(Step::Faint { enemy_fainted: !is_player });
-                    steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
-                }
-            }
-        }
-        // End of turn: NIGHTMARE drains 1/4 max HP while the side sleeps.
-        for is_player in [false, true] {
-            let (asleep, flag, hp) = if is_player {
-                (matches!(self.player_status, StatusCondition::Sleep(_)), self.player_nightmare, &mut self.player.hp)
-            } else {
-                (matches!(self.enemy_status, StatusCondition::Sleep(_)), self.enemy_nightmare, &mut self.enemy.hp)
-            };
-            if asleep && flag && *hp > 0 {
-                let md = if is_player { self.player.max_hp } else { self.enemy.max_hp };
-                let dmg = (md / 4).max(1);
-                *hp = hp.saturating_sub(dmg);
-                steps.push(Step::ShowText("It is being tormented by its nightmare!".into()));
-                if *hp == 0 {
-                    steps.push(Step::Faint { enemy_fainted: !is_player });
-                    steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
-                }
-            }
-        }
-        // End of turn: CURSE drains 1/4 max HP from the cursed side.
-        for is_player in [false, true] {
-            let flag = if is_player { self.player_cursed } else { self.enemy_cursed };
-            if flag {
-                let (hp, md) = if is_player {
-                    (&mut self.player.hp, self.player.max_hp)
-                } else {
-                    (&mut self.enemy.hp, self.enemy.max_hp)
-                };
-                if *hp > 0 {
-                    let dmg = (md / 4).max(1);
-                    *hp = hp.saturating_sub(dmg);
-                    steps.push(Step::ShowText("It was cursed!".into()));
-                    if *hp == 0 {
-                        steps.push(Step::Faint { enemy_fainted: !is_player });
-                        steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
-                    }
-                }
-            }
-        }
-        // End of turn: INGRAIN recovers 1/16 max HP.
-        for is_player in [false, true] {
-            let rooted = if is_player { self.player_ingrain } else { self.enemy_ingrain };
-            if rooted {
-                let (hp, md) = if is_player {
-                    (&mut self.player.hp, self.player.max_hp)
-                } else {
-                    (&mut self.enemy.hp, self.enemy.max_hp)
-                };
-                if *hp > 0 && *hp < md {
-                    *hp = (*hp + (md / 16).max(1)).min(md);
-                    steps.push(Step::ShowText("It absorbed nutrition from its roots!".into()));
-                }
-            }
-        }
-        // End of turn: PERISH_SONG countdown; at zero the side faints.
-        for is_player in [false, true] {
-            let t = if is_player { &mut self.player_perish } else { &mut self.enemy_perish };
-            if *t > 0 {
-                *t -= 1;
-                if *t == 0 {
-                    if is_player {
-                        self.player.hp = 0;
-                        steps.push(Step::Faint { enemy_fainted: false });
-                        if self.party.iter().skip(1).any(|m| m.hp > 0) {
-                                                    // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
-                        if self.enemy_spikes > 0 {
-                            if let Some(m) = self.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
-                            }
-                        }
-                        steps.push(Step::AutoSwitchBackup);
-                        } else {
-                            steps.push(Step::End(BattleOutcome::Lost));
-                        }
-                    } else {
-                        self.enemy.hp = 0;
-                        self.note_enemy_fainted();
-                        steps.push(Step::Faint { enemy_fainted: true });
-                        if self.is_trainer && !self.enemy_queue.is_empty() {
-                            let next = self.enemy_queue.remove(0);
-                            let name = next.display_name().to_string();
-                            self.enemy = next;
-                            self.enemy_transformed = false;
-                            self.enemy_stages = StatStages::default();
-                            self.enemy_status = StatusCondition::None;
-                            self.enemy.hp = self.enemy.max_hp;
-                            steps.push(Step::ShowText(format!(
-                                "{} sent out {}!",
-                                self.trainer_name, name
-                            )));
-                        } else {
-                            steps.push(Step::End(BattleOutcome::Won));
-                        }
-                    }
-                }
-            }
-        }
-        // End of turn: WISH countdown; the wish comes true at zero.
-        for is_player in [false, true] {
-            let t = if is_player { &mut self.player_wish } else { &mut self.enemy_wish };
-            if *t > 0 {
-                *t -= 1;
-                if *t == 0 {
-                    let (hp, md) = if is_player {
-                        (&mut self.player.hp, self.player.max_hp)
-                    } else {
-                        (&mut self.enemy.hp, self.enemy.max_hp)
-                    };
-                    if *hp < md {
-                        *hp = (*hp + md / 2).min(md);
-                        steps.push(Step::ShowText("The wish came true!".into()));
-                    }
-                }
-            }
-        }
-        // End of turn: LEFTOVERS (HOLD_EFFECT_LEFTOVERS) recovers 1/16 max
-        // HP (battle_script_commands.c abilityendturn order: after WISH).
-        for is_player in [false, true] {
-            let leftovers = if is_player {
-                self.player.held_item.as_deref() == Some("LEFTOVERS")
-            } else {
-                self.enemy.held_item.as_deref() == Some("LEFTOVERS")
-            };
-            if leftovers {
-                let (hp, md) = if is_player {
-                    (&mut self.player.hp, self.player.max_hp)
-                } else {
-                    (&mut self.enemy.hp, self.enemy.max_hp)
-                };
-                if *hp > 0 && *hp < md {
-                    *hp = (*hp + (md / 16).max(1)).min(md);
-                    steps.push(Step::ShowText("It restored a little HP with its LEFTOVERS!".into()));
-                }
-            }
-        }
-        // End of turn: SPEED_BOOST raises Speed one stage (COUNTERGUARD/
-        // abilityendturn; not on the turn the mon switched in — approximated
-        // with the hurt flag: a mon that acted last turn gains the stage).
-        for is_player in [false, true] {
-            let boosted = if is_player {
-                self.player.ability.as_deref() == Some("SPEED_BOOST")
-            } else {
-                self.enemy.ability.as_deref() == Some("SPEED_BOOST")
-            };
-            if boosted {
-                let (stages, name) = if is_player {
-                    (&mut self.player_stages, self.player.species.clone())
-                } else {
-                    (&mut self.enemy_stages, self.enemy.species.clone())
-                };
-                if stages.modify(StatKind::Speed, 1) {
-                    steps.push(Step::StatChange { is_player_target: is_player, text: format!("{} rose!", "SPEED") });
-                    let _ = name;
-                }
-            }
-        }
+    }
+}
+        // ── ENDTURN_* tables (battle_util.c:451-463 / :722-741) ──
+        self.endturn_tables(pokedex, &mut steps);
         self.battle_turn += 1;
-        // SHED_SKIN (Gen3): 1/3 chance to shed its own status at turn end.
-        for is_player in [false, true] {
-            let ability = if is_player {
-                self.player.ability.clone()
-            } else {
-                self.enemy.ability.clone()
-            };
-            if ability.as_deref() != Some("SHED_SKIN") {
-                continue;
-            }
-            let status = if is_player { self.player_status } else { self.enemy_status };
-            if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
-                if is_player {
-                    self.player_status = StatusCondition::None;
-                } else {
-                    self.enemy_status = StatusCondition::None;
-                }
-                let name = if is_player {
-                    self.player.display_name().to_string()
-                } else {
-                    self.enemy.display_name().to_string()
-                };
-                steps.push(Step::ShowText(format!("{} sheds its skin!", name)));
-            }
-        }
-        // Confusion timer: decrement each turn; 0 = snapped out.
-        for is_player in [false, true] {
-            let status = if is_player { self.player_status } else { self.enemy_status };
-            if let StatusCondition::Confusion(n) = status {
-                let name = if is_player {
-                    self.player.display_name().to_string()
-                } else {
-                    self.enemy.display_name().to_string()
-                };
-                if n <= 1 {
-                    if is_player {
-                        self.player_status = StatusCondition::None;
-                    } else {
-                        self.enemy_status = StatusCondition::None;
-                    }
-                    steps.push(Step::ShowText(format!(
-                        "{} snapped out of its confusion!",
-                        name
-                    )));
-                } else {
-                    let left = StatusCondition::Confusion(n - 1);
-                    if is_player {
-                        self.player_status = left;
-                    } else {
-                        self.enemy_status = left;
-                    }
-                }
-            }
-        }
-        // TRAP: end of turn the bound victim loses 1/16 max HP.
-        for is_player in [false, true] {
-            let trapped = if is_player { self.player_trapped } else { self.enemy_trapped };
-            if trapped == 0 {
-                continue;
-            }
-            let (hp, max_hp) = if is_player {
-                (self.player.hp, self.player.max_hp)
-            } else {
-                (self.enemy.hp, self.enemy.max_hp)
-            };
-            if hp > 0 {
-                let dmg = (max_hp / 16).max(1);
-                let new_hp = hp.saturating_sub(dmg);
-                if is_player {
-                    self.player.hp = new_hp;
-                    self.player_trapped = trapped - 1;
-                } else {
-                    self.enemy.hp = new_hp;
-                    self.enemy_trapped = trapped - 1;
-                }
-                steps.push(Step::SeedDrain { is_player, damage: dmg });
-                if new_hp == 0 {
-                    steps.push(Step::Faint { enemy_fainted: !is_player });
-                    steps.push(Step::End(if is_player {
-                        BattleOutcome::Lost
-                    } else {
-                        BattleOutcome::Won
-                    }));
-                }
-            }
-        }
-        // LEECH_SEED: end of turn drains 1/8 max HP to the planter's side.
-        for is_player in [false, true] {
-            let seeded = if is_player { self.player_seeded } else { self.enemy_seeded };
-            if !seeded {
-                continue;
-            }
-            let (victim_hp, victim_max, planter_max) = if is_player {
-                (self.player.hp, self.player.max_hp, self.enemy.max_hp)
-            } else {
-                (self.enemy.hp, self.enemy.max_hp, self.player.max_hp)
-            };
-            let drain = (victim_max / 8).max(1);
-            if victim_hp > 0 {
-                let new_victim = victim_hp.saturating_sub(drain);
-                // LIQUID_OOZE (data/battle_scripts_1.s:3229): the *victim's*
-                // ooze turns the sap into damage on the planter.
-                let victim_ability = if is_player {
-                    self.player.ability.clone()
-                } else {
-                    self.enemy.ability.clone()
-                };
-                let ooze = abilities::liquid_ooze(victim_ability.as_deref());
-                let (new_planter, planter_name) = if ooze {
-                    let (hp, name) = if is_player {
-                        (self.enemy.hp, self.enemy.display_name().to_string())
-                    } else {
-                        (self.player.hp, self.player.display_name().to_string())
-                    };
-                    (hp.saturating_sub(drain), name)
-                } else if is_player {
-                    ((self.enemy.hp + drain).min(planter_max), String::new())
-                } else {
-                    ((self.player.hp + drain).min(planter_max), String::new())
-                };
-                if is_player {
-                    self.player.hp = new_victim;
-                    self.enemy.hp = new_planter;
-                } else {
-                    self.enemy.hp = new_victim;
-                    self.player.hp = new_planter;
-                }
-                if ooze {
-                    steps.push(Step::ShowText(format!(
-                        "{planter_name} sucked up the liquid ooze!"
-                    )));
-                } else {
-                    steps.push(Step::SeedDrain { is_player, damage: drain });
-                }
-                if new_victim == 0 {
-                    steps.push(Step::Faint { enemy_fainted: !is_player });
-                    steps.push(Step::End(if is_player {
-                        BattleOutcome::Lost
-                    } else {
-                        BattleOutcome::Won
-                    }));
-                }
-            }
-        }
         steps
+    }
+
+    /// ENDTURN_YAWN (battle_util.c:1032-1047).
+    fn ent_yawn(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let ticks = if is_player { &mut self.player_yawn } else { &mut self.enemy_yawn };
+if *ticks > 0 {
+    *ticks -= 1;
+    if *ticks == 0 {
+        if is_player {
+            if self.player_status.is_none() {
+                self.player_status = StatusCondition::Sleep(2);
+                steps.push(Step::ShowText("It fell asleep!".into()));
+            }
+        } else if self.enemy_status.is_none() {
+            self.enemy_status = StatusCondition::Sleep(2);
+            steps.push(Step::ShowText("The foe fell asleep!".into()));
+        }
+    }
+}
+    }
+
+    /// ENDTURN_ITEMS1 — the hold-item berries (status cure first, then the HP pinch).
+    fn ent_berries(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let (item, status, hp, max_hp) = if is_player {
+    (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
+} else {
+    (self.enemy.held_item.clone(), self.enemy_status, self.enemy.hp, self.enemy.max_hp)
+};
+let Some(item) = item else { return };
+let status_cure = match item.as_str() {
+    "CHERI_BERRY" => matches!(status, StatusCondition::Paralysis),
+    "CHESTO_BERRY" => matches!(status, StatusCondition::Sleep(_)),
+    "PECHA_BERRY" => matches!(status, StatusCondition::Poison),
+    "RAWST_BERRY" => matches!(status, StatusCondition::Burn),
+    "ASPEAR_BERRY" => matches!(status, StatusCondition::Freeze),
+    "PERSIM_BERRY" => matches!(status, StatusCondition::Confusion(_)),
+    "LUM_BERRY" => !status.is_none(),
+    _ => false,
+};
+let crisis = hp > 0 && hp as u32 * 2 <= max_hp as u32;
+let heal = if crisis {
+    match item.as_str() {
+        "ORAN_BERRY" => 10,
+        "SITRUS_BERRY" => 30,
+        _ => 0,
+    }
+} else {
+    0
+};
+// LEPPA_BERRY: restores 10 PP on the first exhausted move.
+let mut pp_restored = false;
+if item == "LEPPA_BERRY" {
+    let moves = if is_player { &self.player.moves } else { &self.enemy.moves };
+    if moves.iter().any(|(_, pp)| *pp == 0) {
+        pp_restored = true;
+    }
+}
+if status_cure || heal > 0 || pp_restored {
+    if is_player {
+        self.player_last_consumed = self.player.held_item.clone();
+        self.player.held_item = None;
+        if status_cure {
+            self.player_status = StatusCondition::None;
+        }
+        if heal > 0 {
+            self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
+        }
+        if pp_restored {
+            if let Some((_, pp)) = self.player.moves.iter_mut().find(|(_, p)| *p == 0) {
+                *pp = 10;
+            }
+        }
+    } else {
+        self.enemy_last_consumed = self.enemy.held_item.clone();
+        self.enemy.held_item = None;
+        if status_cure {
+            self.enemy_status = StatusCondition::None;
+        }
+        if heal > 0 {
+            self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
+        }
+        if pp_restored {
+            if let Some((_, pp)) = self.enemy.moves.iter_mut().find(|(_, p)| *p == 0) {
+                *pp = 10;
+            }
+        }
+    }
+    steps.push(Step::ShowText(format!("It ate its {}!", item)));
+}
+    }
+
+    /// ENDTURN_POISON / ENDTURN_BAD_POISON / ENDTURN_BURN (battle_util.c:805-870).
+    fn ent_poison_burn(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let toxic_ticks = if is_player {
+    self.player_toxic_turns
+} else {
+    self.enemy_toxic_turns
+};
+let (status, hp, max_hp) = if is_player {
+    (self.player_status, &mut self.player.hp, self.player.max_hp)
+} else {
+    (self.enemy_status, &mut self.enemy.hp, self.enemy.max_hp)
+};
+let dmg = if toxic_ticks > 0 {
+    (max_hp as u32 * (toxic_ticks.min(15) as u32) / 16).max(1) as u16
+} else {
+    residual_damage(status, max_hp)
+};
+if dmg > 0 && *hp > 0 {
+    if toxic_ticks > 0 && toxic_ticks < 15 {
+        if is_player {
+            self.player_toxic_turns += 1;
+        } else {
+            self.enemy_toxic_turns += 1;
+        }
+    }
+    *hp = hp.saturating_sub(dmg);
+    steps.push(Step::Residual { is_player, damage: dmg, status });
+    if *hp == 0 {
+        steps.push(Step::Faint { enemy_fainted: !is_player });
+        steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
+    }
+}
+    }
+
+    /// ENDTURN_NIGHTMARES.
+    fn ent_nightmares(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let (asleep, flag, hp) = if is_player {
+    (matches!(self.player_status, StatusCondition::Sleep(_)), self.player_nightmare, &mut self.player.hp)
+} else {
+    (matches!(self.enemy_status, StatusCondition::Sleep(_)), self.enemy_nightmare, &mut self.enemy.hp)
+};
+if asleep && flag && *hp > 0 {
+    let md = if is_player { self.player.max_hp } else { self.enemy.max_hp };
+    let dmg = (md / 4).max(1);
+    *hp = hp.saturating_sub(dmg);
+    steps.push(Step::ShowText("It is being tormented by its nightmare!".into()));
+    if *hp == 0 {
+        steps.push(Step::Faint { enemy_fainted: !is_player });
+        steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
+    }
+}
+    }
+
+    /// ENDTURN_CURSE.
+    fn ent_curse(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let flag = if is_player { self.player_cursed } else { self.enemy_cursed };
+if flag {
+    let (hp, md) = if is_player {
+        (&mut self.player.hp, self.player.max_hp)
+    } else {
+        (&mut self.enemy.hp, self.enemy.max_hp)
+    };
+    if *hp > 0 {
+        let dmg = (md / 4).max(1);
+        *hp = hp.saturating_sub(dmg);
+        steps.push(Step::ShowText("It was cursed!".into()));
+        if *hp == 0 {
+            steps.push(Step::Faint { enemy_fainted: !is_player });
+            steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
+        }
+    }
+}
+    }
+
+    /// ENDTURN_INGRAIN (battle_util.c:760-771).
+    fn ent_ingrain(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let rooted = if is_player { self.player_ingrain } else { self.enemy_ingrain };
+if rooted {
+    let (hp, md) = if is_player {
+        (&mut self.player.hp, self.player.max_hp)
+    } else {
+        (&mut self.enemy.hp, self.enemy.max_hp)
+    };
+    if *hp > 0 && *hp < md {
+        *hp = (*hp + (md / 16).max(1)).min(md);
+        steps.push(Step::ShowText("It absorbed nutrition from its roots!".into()));
+    }
+}
+    }
+
+    /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140) — the PERISH song runs out.
+    fn ent_perish(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let t = if is_player { &mut self.player_perish } else { &mut self.enemy_perish };
+if *t > 0 {
+    *t -= 1;
+    if *t == 0 {
+        if is_player {
+            self.player.hp = 0;
+            steps.push(Step::Faint { enemy_fainted: false });
+            if self.party.iter().skip(1).any(|m| m.hp > 0) {
+                                        // SPIKES: the incoming backup takes 1/8 (ground
+            // simplification; flying immunity not modelled).
+            if self.enemy_spikes > 0 {
+                if let Some(m) = self.party.iter_mut().skip(1).find(|m| m.hp > 0) {
+                    let dmg = (m.max_hp / 8).max(1);
+                    m.hp = m.hp.saturating_sub(dmg);
+                }
+            }
+            steps.push(Step::AutoSwitchBackup);
+            } else {
+                steps.push(Step::End(BattleOutcome::Lost));
+            }
+        } else {
+            self.enemy.hp = 0;
+            self.note_enemy_fainted();
+            steps.push(Step::Faint { enemy_fainted: true });
+            if self.is_trainer && !self.enemy_queue.is_empty() {
+                let next = self.enemy_queue.remove(0);
+                let name = next.display_name().to_string();
+                self.enemy = next;
+                self.enemy_transformed = false;
+                self.enemy_stages = StatStages::default();
+                self.enemy_status = StatusCondition::None;
+                self.enemy.hp = self.enemy.max_hp;
+                steps.push(Step::ShowText(format!(
+                    "{} sent out {}!",
+                    self.trainer_name, name
+                )));
+            } else {
+                steps.push(Step::End(BattleOutcome::Won));
+            }
+        }
+    }
+}
+    }
+
+    /// ENDTURN_WISH (battle_util.c:603-621) — field pass, strike order.
+    fn ent_wish(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let t = if is_player { &mut self.player_wish } else { &mut self.enemy_wish };
+if *t > 0 {
+    *t -= 1;
+    if *t == 0 {
+        let (hp, md) = if is_player {
+            (&mut self.player.hp, self.player.max_hp)
+        } else {
+            (&mut self.enemy.hp, self.enemy.max_hp)
+        };
+        if *hp < md {
+            *hp = (*hp + md / 2).min(md);
+            steps.push(Step::ShowText("The wish came true!".into()));
+        }
+    }
+}
+    }
+
+    /// ENDTURN_ITEMS1 — LEFTOVERS recovers 1/16 max HP.
+    fn ent_leftovers(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let leftovers = if is_player {
+    self.player.held_item.as_deref() == Some("LEFTOVERS")
+} else {
+    self.enemy.held_item.as_deref() == Some("LEFTOVERS")
+};
+if leftovers {
+    let (hp, md) = if is_player {
+        (&mut self.player.hp, self.player.max_hp)
+    } else {
+        (&mut self.enemy.hp, self.enemy.max_hp)
+    };
+    if *hp > 0 && *hp < md {
+        *hp = (*hp + (md / 16).max(1)).min(md);
+        steps.push(Step::ShowText("It restored a little HP with its LEFTOVERS!".into()));
+    }
+}
+    }
+
+    /// ENDTURN_ABILITIES — SPEED_BOOST.
+    fn ent_speed_boost(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let boosted = if is_player {
+    self.player.ability.as_deref() == Some("SPEED_BOOST")
+} else {
+    self.enemy.ability.as_deref() == Some("SPEED_BOOST")
+};
+if boosted {
+    let (stages, name) = if is_player {
+        (&mut self.player_stages, self.player.species.clone())
+    } else {
+        (&mut self.enemy_stages, self.enemy.species.clone())
+    };
+    if stages.modify(StatKind::Speed, 1) {
+        steps.push(Step::StatChange { is_player_target: is_player, text: format!("{} rose!", "SPEED") });
+        let _ = name;
+    }
+}
+    }
+
+    /// ENDTURN_ABILITIES — SHED_SKIN (battle_util.c:1835-1856).
+    fn ent_shed_skin(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let ability = if is_player {
+    self.player.ability.clone()
+} else {
+    self.enemy.ability.clone()
+};
+if ability.as_deref() != Some("SHED_SKIN") {
+    return;
+}
+let status = if is_player { self.player_status } else { self.enemy_status };
+if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
+    if is_player {
+        self.player_status = StatusCondition::None;
+    } else {
+        self.enemy_status = StatusCondition::None;
+    }
+    let name = if is_player {
+        self.player.display_name().to_string()
+    } else {
+        self.enemy.display_name().to_string()
+    };
+    steps.push(Step::ShowText(format!("{} sheds its skin!", name)));
+}
+    }
+
+    /// ENDTURN_WRAP — the trapping moves bite (battle_util.c:860-880).
+    fn ent_wrap(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let trapped = if is_player { self.player_trapped } else { self.enemy_trapped };
+if trapped == 0 {
+    return;
+}
+let (hp, max_hp) = if is_player {
+    (self.player.hp, self.player.max_hp)
+} else {
+    (self.enemy.hp, self.enemy.max_hp)
+};
+if hp > 0 {
+    let dmg = (max_hp / 16).max(1);
+    let new_hp = hp.saturating_sub(dmg);
+    if is_player {
+        self.player.hp = new_hp;
+        self.player_trapped = trapped - 1;
+    } else {
+        self.enemy.hp = new_hp;
+        self.enemy_trapped = trapped - 1;
+    }
+    steps.push(Step::SeedDrain { is_player, damage: dmg });
+    if new_hp == 0 {
+        steps.push(Step::Faint { enemy_fainted: !is_player });
+        steps.push(Step::End(if is_player {
+            BattleOutcome::Lost
+        } else {
+            BattleOutcome::Won
+        }));
+    }
+}
+    }
+
+    /// ENDTURN_LEECH_SEED (battle_util.c:789-804).
+    fn ent_leech_seed(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let seeded = if is_player { self.player_seeded } else { self.enemy_seeded };
+if !seeded {
+    return;
+}
+let (victim_hp, victim_max, planter_max) = if is_player {
+    (self.player.hp, self.player.max_hp, self.enemy.max_hp)
+} else {
+    (self.enemy.hp, self.enemy.max_hp, self.player.max_hp)
+};
+let drain = (victim_max / 8).max(1);
+if victim_hp > 0 {
+    let new_victim = victim_hp.saturating_sub(drain);
+    // LIQUID_OOZE (data/battle_scripts_1.s:3229): the *victim's*
+    // ooze turns the sap into damage on the planter.
+    let victim_ability = if is_player {
+        self.player.ability.clone()
+    } else {
+        self.enemy.ability.clone()
+    };
+    let ooze = abilities::liquid_ooze(victim_ability.as_deref());
+    let (new_planter, planter_name) = if ooze {
+        let (hp, name) = if is_player {
+            (self.enemy.hp, self.enemy.display_name().to_string())
+        } else {
+            (self.player.hp, self.player.display_name().to_string())
+        };
+        (hp.saturating_sub(drain), name)
+    } else if is_player {
+        ((self.enemy.hp + drain).min(planter_max), String::new())
+    } else {
+        ((self.player.hp + drain).min(planter_max), String::new())
+    };
+    if is_player {
+        self.player.hp = new_victim;
+        self.enemy.hp = new_planter;
+    } else {
+        self.enemy.hp = new_victim;
+        self.player.hp = new_planter;
+    }
+    if ooze {
+        steps.push(Step::ShowText(format!(
+            "{planter_name} sucked up the liquid ooze!"
+        )));
+    } else {
+        steps.push(Step::SeedDrain { is_player, damage: drain });
+    }
+    if new_victim == 0 {
+        steps.push(Step::Faint { enemy_fainted: !is_player });
+        steps.push(Step::End(if is_player {
+            BattleOutcome::Lost
+        } else {
+            BattleOutcome::Won
+        }));
+    }
+}
+    }
+
+    /// ENDTURN_ABILITIES — RAIN_DISH (battle_util.c:1822-1834).
+    fn ent_rain_dish(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+let (ability, hp, max_hp) = if is_player {
+    (self.player.ability.clone(), self.player.hp, self.player.max_hp)
+} else {
+    (self.enemy.ability.clone(), self.enemy.hp, self.enemy.max_hp)
+};
+let heal = abilities::rain_dish_heal(ability.as_deref(), self.eff_weather(), max_hp);
+if heal > 0 && hp > 0 && hp < max_hp {
+    if is_player {
+        self.player.hp = (hp + heal).min(max_hp);
+    } else {
+        self.enemy.hp = (hp + heal).min(max_hp);
+    }
+    let name = if is_player {
+        self.player.display_name().to_string()
+    } else {
+        self.enemy.display_name().to_string()
+    };
+    steps.push(Step::ShowText(format!("{name} absorbed the rain!")));
+}
+    }
+
+    /// ENDTURN_RAIN / SANDSTORM / SUN / HAIL (battle_util.c:626-700): a
+    /// *timed* weather counts down; DRIZZLE / SAND_STREAM / DROUGHT carry the
+    /// PERMANENT bit and skip the timer entirely.
+    fn ent_weather_timer(&mut self, steps: &mut Vec<Step>) {
+if self.weather_turns > 0 && !self.weather_permanent {
+    self.weather_turns -= 1;
+    if self.weather_turns == 0 {
+        self.weather = 0;
+        steps.push(Step::ShowText("The weather cleared out!".into()));
+    }
+}
+    }
+
+    /// The damaging weathers under WEATHER_HAS_EFFECT — the ROM's
+    /// BattleScript_DamagingWeatherContinues (data/battle_scripts_1.s:3158-3180)
+    /// walks gBattlerByTurnOrder, so one call per battler in strike order does
+    /// the same.
+    fn ent_weather_chip(&mut self, pokedex: &Pokedex, is_player: bool, steps: &mut Vec<Step>) {
+        if matches!(self.eff_weather(), 3 | 4) {
+    let (hp, max_hp, type_ids) = if is_player {
+        (self.player.hp, self.player.max_hp, self.player.type_ids.clone())
+    } else {
+        (self.enemy.hp, self.enemy.max_hp, self.enemy.type_ids.clone())
+    };
+    let weather = self.eff_weather();
+    let immune = weather == 3
+        && type_ids.iter().any(|t| {
+            matches!(pokedex.type_name(*t), Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
+        })
+        || weather == 4
+            && type_ids.iter().any(|t| pokedex.type_name(*t) == Some("TYPE_ICE"));
+    if hp > 0 && !immune {
+        let dmg = (max_hp / 16).max(1);
+        let new_hp = hp.saturating_sub(dmg);
+        if is_player {
+            self.player.hp = new_hp;
+        } else {
+            self.enemy.hp = new_hp;
+        }
+        steps.push(Step::SeedDrain { is_player, damage: dmg });
+        if new_hp == 0 {
+            steps.push(Step::Faint { enemy_fainted: !is_player });
+            steps.push(Step::End(if is_player {
+                BattleOutcome::Lost
+            } else {
+                BattleOutcome::Won
+            }));
+        }
+    }
+        }
+    }
+
+    /// The side-condition timers, the ROM's field-pass REFLECT / LIGHT_SCREEN /
+    /// MIST / SAFEGUARD (`gSideTimers`, battle_util.c:505-590) plus the chain's
+    /// silent counters (DISABLE / ENCORE / TAUNT / UPROAR / the sports). The
+    /// port ticks them without the ROM's "wore off" lines.
+    fn ent_side_timers(&mut self, steps: &mut Vec<Step>) {
+// Weather timer + sandstorm/hail residual (1/16; non-immune types).
+// MIST/SAFEGUARD timers tick down each turn (simplified: both
+// sides tick every turn regardless of whose turn it is).
+self.player_mist = self.player_mist.saturating_sub(1);
+self.enemy_mist = self.enemy_mist.saturating_sub(1);
+self.player_safeguard = self.player_safeguard.saturating_sub(1);
+self.enemy_safeguard = self.enemy_safeguard.saturating_sub(1);
+self.player_taunted = self.player_taunted.saturating_sub(1);
+self.enemy_taunted = self.enemy_taunted.saturating_sub(1);
+for (slot, _) in [(&mut self.player_disabled, ()), (&mut self.enemy_disabled, ())] {
+    if let Some((_, t)) = slot {
+        *t = t.saturating_sub(1);
+        if *t == 0 {
+            *slot = None;
+        }
+    }
+}
+for (slot, _) in [(&mut self.player_encore, ()), (&mut self.enemy_encore, ())] {
+    if let Some((_, t)) = slot {
+        *t = t.saturating_sub(1);
+        if *t == 0 {
+            *slot = None;
+        }
+    }
+}
+self.player_uproar = self.player_uproar.saturating_sub(1);
+self.enemy_uproar = self.enemy_uproar.saturating_sub(1);
+self.player_mud_sport = self.player_mud_sport.saturating_sub(1);
+self.enemy_mud_sport = self.enemy_mud_sport.saturating_sub(1);
+self.player_water_sport = self.player_water_sport.saturating_sub(1);
+self.enemy_water_sport = self.enemy_water_sport.saturating_sub(1);
+self.player_reflect = self.player_reflect.saturating_sub(1);
+self.enemy_reflect = self.enemy_reflect.saturating_sub(1);
+self.player_light_screen = self.player_light_screen.saturating_sub(1);
+self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
+        let _ = steps;
+    }
+
+    /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:496-509:
+    /// `GetWhoStrikesFirst` over every pair — the turn's chosen moves'
+    /// priorities, the battlers' speeds, a coin for a tie). The singles
+    /// resolves two actions a turn, so the table is the order they went in;
+    /// `plan_turn` records it in `last_player_first`.
+    fn endturn_order(&self) -> [bool; 2] {
+        if self.last_player_first {
+            [true, false]
+        } else {
+            [false, true]
+        }
+    }
+
+    /// A turn's end, in the ROM's two tables (battle_util.c:451-463 for the
+    /// field pass, :722-741 for the battler chain):
+    ///
+    ///   field:  ENDTURN_ORDER → REFLECT → LIGHT_SCREEN → MIST → SAFEGUARD →
+    ///           WISH → RAIN → SANDSTORM → SUN → HAIL
+    ///   battler (per battler, in strike order):
+    ///           INGRAIN → ABILITIES → ITEMS1 → LEECH_SEED → POISON →
+    ///           BAD_POISON → BURN → NIGHTMARES → CURSE → WRAP → UPROAR →
+    ///           THRASH → DISABLE → ENCORE → LOCK_ON → CHARGE → TAUNT →
+    ///           YAWN → ITEMS2
+    ///   then HandleWishPerishSongOnTurnEnd (:1063).
+    ///
+    /// The chain slots with no body yet keep their place with a comment: UPROAR,
+    /// DISABLE, ENCORE, LOCK_ON, CHARGE (their counters tick silently inside
+    /// `ent_side_timers`, so nothing is observable until the port emits the
+    /// "wore off" lines) and ITEMS2 (the port has one item batch).
+    fn endturn_tables(&mut self, pokedex: &Pokedex, steps: &mut Vec<Step>) {
+        let order = self.endturn_order();
+        // ── ENDTURN_ORDER: `order` is the strike order ──
+        // ── ENDTURN_REFLECT / LIGHT_SCREEN / MIST / SAFEGUARD ──
+        self.ent_side_timers(steps);
+        // ── ENDTURN_WISH ──
+        for is_player in order {
+            self.ent_wish(is_player, steps);
+        }
+        // ── ENDTURN_RAIN / SANDSTORM / SUN / HAIL ──
+        self.ent_weather_timer(steps);
+        for is_player in order {
+            self.ent_weather_chip(pokedex, is_player, steps);
+        }
+        // ── DoBattlerEndTurnEffects: the whole chain, one battler at a time ──
+        for is_player in order {
+            self.ent_ingrain(is_player, steps); // ENDTURN_INGRAIN
+            self.ent_rain_dish(is_player, steps); // ENDTURN_ABILITIES
+            self.ent_speed_boost(is_player, steps); // ENDTURN_ABILITIES
+            self.ent_shed_skin(is_player, steps); // ENDTURN_ABILITIES
+            self.ent_leftovers(is_player, steps); // ENDTURN_ITEMS1
+            self.ent_berries(is_player, steps); // ENDTURN_ITEMS1
+            self.ent_leech_seed(is_player, steps); // ENDTURN_LEECH_SEED
+            self.ent_poison_burn(is_player, steps); // ENDTURN_POISON / BAD_POISON / BURN
+            self.ent_nightmares(is_player, steps); // ENDTURN_NIGHTMARES
+            self.ent_curse(is_player, steps); // ENDTURN_CURSE
+            self.ent_wrap(is_player, steps); // ENDTURN_WRAP
+            // ENDTURN_UPROAR / THRASH — no body yet: the rampage timer ticks
+            // with the other silent counters outside the tables
+            // ENDTURN_DISABLE / ENCORE / LOCK_ON / CHARGE — no body yet
+            // ENDTURN_TAUNT — no body yet (silent counter)
+            self.ent_yawn(is_player, steps); // ENDTURN_YAWN
+            // ENDTURN_ITEMS2 — the port has a single item batch
+        }
+        // ── HandleWishPerishSongOnTurnEnd (:1063) ──
+        self.ent_perish(false, steps);
+        self.ent_perish(true, steps);
     }
 
     /// Use an item from the bag on the lead mon, or throw a ball. Consumes
@@ -17293,11 +17391,17 @@ mod tests {
             let before = b.enemy.hp;
             let steps = b.plan_turn(&d, &c, "TACKLE");
             let healed = b.enemy_status == StatusCondition::None;
-            assert!(steps.iter().any(|s| matches!(s, Step::Residual { .. })), "residual always applies");
+            let residual = steps.iter().any(|s| matches!(s, Step::Residual { .. }));
             if healed {
+                // ENDTURN_ABILITIES runs before ENDTURN_POISON (battle_util.c:
+                // 722-741), so a shed status never takes the poison tick —
+                // the old "residual always applies" assumption was the port's
+                // own order leaking into the test.
                 sheds += 1;
+                assert!(!residual, "nothing left to poison");
                 assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("sheds"))));
             } else {
+                assert!(residual, "the poison tick applies when it is not shed");
                 assert!(b.enemy.hp < before, "poison damages when not shed");
             }
         }
@@ -24275,5 +24379,118 @@ fn move_anim_tag_color(tag: i32) -> Rgba {
         58..=77 => Rgba::rgb(0x88, 0xD8, 0x60),   // grass family
         78..=97 => Rgba::rgb(0xF8, 0xD8, 0x58),   // electric family
         _ => Rgba::rgb(0xE8, 0xE8, 0xC0),
+    }
+}
+
+/// M569 — the end-of-turn order, pinned against the ROM's two tables
+/// (battle_util.c:451-463 field pass, :722-741 battler chain). Every test
+/// here reads the *sequence* of steps, which is the whole point of the
+/// exercise: the old port ran its blocks in an order of its own.
+#[cfg(test)]
+mod tests569 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn at(steps: &[Step], needle: &str) -> usize {
+        steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.contains(needle)))
+            .unwrap_or_else(|| panic!("no {needle:?} among {} steps", steps.len()))
+    }
+
+    fn residual_at(steps: &[Step], is_player: bool) -> usize {
+        steps
+            .iter()
+            .position(|s| matches!(s, Step::Residual { is_player: p, .. } if *p == is_player))
+            .unwrap_or_else(|| panic!("no residual for player={is_player}"))
+    }
+
+    fn test_battle(seed: u32) -> Battle {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
+        Battle::new(&d, party, "PIDGEOT", 28, seed)
+    }
+
+    /// ① The battler chain runs per battler, not per effect: the player's
+    /// poison tick sits *before* the enemy's LEFTOVERS when the player moves
+    /// first, and after it when the enemy does (ENDTURN_ITEMS1 belongs to the
+    /// enemy's own chain, ENDTURN_POISON to the player's).
+    #[test]
+    fn poison_and_leftovers_follow_the_strike_order() {
+        // Player first: poison (its own chain) then the enemy's leftovers.
+        let mut b = test_battle(11);
+        b.player.speed = 999;
+        b.enemy.speed = 1;
+        b.player_status = StatusCondition::Poison;
+        b.enemy.held_item = Some("LEFTOVERS".into());
+        b.enemy.hp = b.enemy.max_hp / 2;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let (p, l) = (residual_at(&steps, true), at(&steps, "LEFTOVERS"));
+        assert!(p < l, "player first: poison at {p} should beat leftovers at {l}");
+        // Enemy first: the enemy's chain (leftovers) runs first.
+        let mut b = test_battle(11);
+        b.player.speed = 1;
+        b.enemy.speed = 999;
+        b.player_status = StatusCondition::Poison;
+        b.enemy.held_item = Some("LEFTOVERS".into());
+        b.enemy.hp = b.enemy.max_hp / 2;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let (l, p) = (at(&steps, "LEFTOVERS"), residual_at(&steps, true));
+        assert!(l < p, "enemy first: leftovers at {l} should beat poison at {p}");
+    }
+
+    /// ② Inside one battler's chain, LEECH_SEED comes before POISON
+    /// (ENDTURN_LEECH_SEED, then ENDTURN_POISON at :722-741) — the seed's sap
+    /// lands before the poison tick on the same mon.
+    #[test]
+    fn leech_seed_precedes_poison_in_the_chain() {
+        let mut b = test_battle(12);
+        b.player.speed = 999;
+        b.player_seeded = true;
+        b.player_status = StatusCondition::Poison;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let seed = steps
+            .iter()
+            .position(|s| matches!(s, Step::SeedDrain { is_player: true, .. }))
+            .expect("the seed drains");
+        let p = residual_at(&steps, true);
+        assert!(seed < p, "leech seed at {seed} should beat poison at {p}");
+    }
+
+    /// ③ RAIN_DISH is an ENDTURN_ABILITIES item and LEFTOVERS an ENDTURN_ITEMS1
+    /// one, so for the same battler the rain heal comes first.
+    #[test]
+    fn rain_dish_heals_before_leftovers() {
+        let mut b = test_battle(13);
+        b.player.speed = 999;
+        b.player.ability = Some("RAIN_DISH".into());
+        b.player.held_item = Some("LEFTOVERS".into());
+        b.player.hp = b.player.max_hp / 2;
+        b.weather = 1;
+        b.weather_turns = 5;
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let (r, l) = (at(&steps, "absorbed the rain"), at(&steps, "LEFTOVERS"));
+        assert!(r < l, "rain dish at {r} should beat leftovers at {l}");
+    }
+
+    /// ④ WISH is the *field* pass (ENDTURN_WISH), so its payout lands before
+    /// any battler's chain — including LEFTOVERS.
+    #[test]
+    fn wish_pays_out_before_leftovers() {
+        let mut b = test_battle(14);
+        b.player.speed = 999;
+        b.player.held_item = Some("LEFTOVERS".into());
+        b.player.hp = b.player.max_hp / 2;
+        b.player_wish = 1; // the counter that pays out this turn
+        let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
+        let (w, l) = (at(&steps, "wish came true"), at(&steps, "LEFTOVERS"));
+        assert!(w < l, "wish at {w} should beat leftovers at {l}");
     }
 }
