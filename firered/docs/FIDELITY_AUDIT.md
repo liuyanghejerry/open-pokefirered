@@ -365,6 +365,14 @@ M379/M380 之后战斗视觉的已知缺口：
   副产品：对话盒内部颜色改成窗口调色板的 `TEXT_COLOR_WHITE`/`DARK_GRAY`，
   与真机同源。
 
+- ✅ **控制码清零（M553）**：M552 表里剩下的 5 条 Partial 全部清掉——
+  `{FONT id}`/`{RESET_FONT}` 让对话盒真能切到 `SmallFont`（8×16 格、宽度表、
+  letterSpacing 0，src/text.c:702-707 + `gFonts[FONT_SMALL]`）、
+  `{PAUSE_MUSIC}`/`{RESUME_MUSIC}` 在声音总线上补 `m4aMPlayStop`/
+  `m4aMPlayContinue`（:751-756，`SfxBus::pause_bgm`/`resume_bgm`）、
+  `{PALETTE}` 归位为"原作自己丢参数"（:699-701）。四档计数
+  **Done 21 / Partial 0 / Noop 1 / Na 2**（JPN/ENG 无意义），由单测钉死。
+
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。✅ **战斗场景整帧收敛（M392）**：`battle_oaks_lab_rival` **0.0%（0px）**——240×160 与 ROM 逐像素相同（背景 / 双方精灵 / 血条框全部字段 / 消息框 / 行动菜单窗框与光标）。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. ✅ **双打战斗界面已接（M428/M429 场地与框美术 + M535 布局与球条）**：四个 battler 的坐标取 `battle_anim_mons.c sBattlerCoords[IS_DOUBLE_BATTLE]`（玩家左 (32,80)、对手左 (200,40)、玩家右 (90,88)、对手右 (152,32)）；血条框用 doubles 专用美术（`healthbox_doubles_{player,opponent}.png`，各 128×32 = 原作的
