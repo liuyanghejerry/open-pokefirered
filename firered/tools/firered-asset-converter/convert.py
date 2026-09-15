@@ -2861,11 +2861,17 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
 
     # Doubles: both boxes are the opponent's 64x32 two-sprite layout
     # (healthbox_doubles_{player,opponent}.png are 128x32 sheets). The windows
-    # the ROM paints over them — the nickname (7 tiles at 1) and the level
-    # (3 at 32, UpdateNickInHealthbox/UpdateLvlInHealthbox) — hold scratch art
-    # in the sheets and are blanked to the panel fill like the singles boxes.
+    # the ROM paints over them — the nickname and the level
+    # (UpdateNickInHealthbox/UpdateLvlInHealthbox) — hold scratch art in the
+    # sheets and are blanked to the panel fill like the singles boxes. The two
+    # sides' windows sit at different tiles: the player's nickname starts at
+    # the main sprite's tile 2 with the level at 33 (battle_interface.c:1536,
+    # :779 — the same slots the singles player box uses), the opponent's at
+    # tile 1 and 32 (:1546, :784). Blanking the *player* sheet's tile 1 ate the
+    # left frame's edge (M538: 4 px of border the ROM shows) — so the doubles
+    # player, like the singles one, keeps tile 1.
     (dest / "healthbox_doubles_player.bin").write_bytes(
-        compose_healthbox("healthbox_doubles_player.png", 8, 4, 2, ((1, 7), (32, 3)))
+        compose_healthbox("healthbox_doubles_player.png", 8, 4, 2, ((2, 6), (33, 3)))
     )
     (dest / "healthbox_doubles_opponent.bin").write_bytes(
         compose_healthbox("healthbox_doubles_opponent.png", 8, 4, 2, ((1, 7), (32, 3)))
