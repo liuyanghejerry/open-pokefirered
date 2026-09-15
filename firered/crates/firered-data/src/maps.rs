@@ -251,6 +251,37 @@ impl GameMap {
             .unwrap_or(("MAP_TYPE_NONE", "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE"))
     }
 
+    /// The map name behind a `MAP_*` header id (`assets/maps/index.json`'s
+    /// `map_id`) — what a script's `warp MAP_X, x, y` names (M578). The
+    /// `formatwarp` macro writes the map group/number pair; the extractor
+    /// keeps the id, so this resolves it back.
+    pub fn name_of_map_id(map_id: &str) -> Option<&'static str> {
+        static LOOKUP: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> =
+            std::sync::OnceLock::new();
+        let lookup = LOOKUP.get_or_init(|| {
+            #[derive(serde::Deserialize)]
+            struct Entry {
+                name: String,
+                map_id: String,
+            }
+            #[derive(serde::Deserialize)]
+            struct Index {
+                maps: Vec<Entry>,
+            }
+            let idx: Index =
+                serde_json::from_str(include_str!("../../../assets/maps/index.json"))
+                    .expect("maps index parses");
+            idx.maps
+                .into_iter()
+                .map(|e| {
+                    let n: &'static str = Box::leak(e.name.into_boxed_str());
+                    (e.map_id, n)
+                })
+                .collect()
+        });
+        lookup.get(map_id).copied()
+    }
+
     /// Names of every embedded map, in asset-table order.
     pub fn available() -> Vec<&'static str> {
         MAP_ASSETS.iter().map(|f| f.name).collect()

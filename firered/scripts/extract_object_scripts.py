@@ -74,6 +74,14 @@ SUPPORTED = frozenset(
     showmonpic hidemonpic
     getplayerxy
     fadedefaultbgm
+    checkitem msgreceiveditem putitemaway
+    showmoneybox hidemoneybox updatemoneybox addmoney removemoney checkmoney
+    showcoinsbox hidecoinsbox updatecoinsbox
+    warp
+    opendoor closedoor waitdooranim
+    goto_if_defeated goto_if_not_defeated
+    call_if_defeated call_if_not_defeated
+    setobjectxyperm
     """.split()
 )
 
@@ -119,6 +127,9 @@ SPECIALS = frozenset(
     GetPCBoxToSendMon
     StartLegendaryBattle
     IsNationalPokedexEnabled
+    CloseLink
+    HelpSystem_Enable
+    HelpSystem_Disable
     """.split()
 )
 

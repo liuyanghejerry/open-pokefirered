@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1190,
+ "runnable": 1207,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -2500,7 +2500,7 @@
    }
   },
   "CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_Roof_EventScript_AskGiveAllDrinks": [
      [
@@ -4024,7 +4024,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_CoinsClerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_BoughtCoins": [
      [
@@ -5277,7 +5277,7 @@
    }
   },
   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkItems": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_PrizeRoom_EventScript_BagFull": [
      [
@@ -5742,7 +5742,7 @@
    }
   },
   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkMons": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_PrizeRoom_EventScript_Abra": [
      [
@@ -6838,7 +6838,7 @@
    }
   },
   "CeladonCity_GameCorner_PrizeRoom_EventScript_PrizeClerkTMs": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_PrizeRoom_EventScript_BagFull": [
      [
@@ -8781,7 +8781,7 @@
    }
   },
   "CeruleanCity_BikeShop_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_BikeShop_EventScript_AlreadyGotBicycle": [
      [
@@ -9080,7 +9080,7 @@
    }
   },
   "CeruleanCity_EventScript_Grunt": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_EventScript_Grunt": [
      [
@@ -32431,7 +32431,7 @@
    }
   },
   "MtEmber_Exterior_EventScript_Grunt1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_Exterior_EventScript_BattleGrunt1": [
      [
@@ -32587,7 +32587,7 @@
    }
   },
   "MtEmber_Exterior_EventScript_Grunt2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_Exterior_EventScript_BattleGrunt2": [
      [
@@ -33946,7 +33946,7 @@
    }
   },
   "MtMoon_B2F_EventScript_Miguel": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtMoon_B2F_EventScript_BattleMiguel": [
      [
@@ -49844,7 +49844,7 @@
    }
   },
   "PokemonTower_7F_EventScript_MrFuji": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonTower_7F_EventScript_MrFuji": [
      [
@@ -67057,7 +67057,7 @@
    }
   },
   "Route25_SeaCottage_EventScript_Bill": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route25_SeaCottage_EventScript_Bill": [
      [
@@ -69297,7 +69297,7 @@
    }
   },
   "Route4_PokemonCenter_1F_EventScript_MagikarpSalesman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_GetGiftMonPartySlot": [
      [
@@ -74922,7 +74922,7 @@
    }
   },
   "SaffronCity_CopycatsHouse_2F_EventScript_Copycat": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -91014,7 +91014,7 @@
    }
   },
   "ThreeIsland_EventScript_AntiBiker1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_AntiBiker1": [
      [
@@ -99757,7 +99757,7 @@
    }
   },
   "VermilionCity_EventScript_FerrySailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -101473,7 +101473,7 @@
    }
   },
   "VermilionCity_House1_EventScript_FishingGuru": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "VermilionCity_House1_EventScript_AlreadyGotOldRod": [
      [
@@ -105838,6 +105838,7 @@
  "supported": [
   "addcoins",
   "additem",
+  "addmoney",
   "addobject",
   "addvar",
   "applymovement",
@@ -105850,18 +105851,23 @@
   "bufferspeciesname",
   "bufferstdstring",
   "call",
+  "call_if_defeated",
   "call_if_eq",
   "call_if_ge",
   "call_if_le",
   "call_if_ne",
+  "call_if_not_defeated",
   "call_if_set",
   "call_if_unset",
   "checkcoins",
   "checkflag",
+  "checkitem",
   "checkitemspace",
+  "checkmoney",
   "checkpartymove",
   "checkplayergender",
   "clearflag",
+  "closedoor",
   "closemessage",
   "copyobjectxytoperm",
   "copyvar",
@@ -105882,42 +105888,53 @@
   "giveitem_msg",
   "givemon",
   "goto",
+  "goto_if_defeated",
   "goto_if_eq",
   "goto_if_ge",
   "goto_if_gt",
   "goto_if_le",
   "goto_if_lt",
   "goto_if_ne",
+  "goto_if_not_defeated",
   "goto_if_questlog",
   "goto_if_set",
   "goto_if_unset",
+  "hidecoinsbox",
+  "hidemoneybox",
   "hidemonpic",
   "incrementgamestat",
   "lock",
   "lockall",
   "message",
   "msgbox",
+  "msgreceiveditem",
   "multichoice",
   "normalmsg",
+  "opendoor",
   "playbgm",
   "playfanfare",
   "playmoncry",
   "playse",
   "pokemart",
+  "putitemaway",
   "random",
   "release",
   "releaseall",
   "removecoins",
   "removeitem",
+  "removemoney",
   "removeobject",
   "return",
   "setfieldeffectargument",
   "setflag",
   "setmetatile",
   "setmonmove",
+  "setobjectxyperm",
   "setorcopyvar",
   "setvar",
   "setwildbattle",
+  "showcoinsbox",
+  "showmoneybox",
   "showmonpic",
   "signmsg",
   "special",
@@ -105929,13 +105946,17 @@
   "trainerbattle_rematch",
   "trainerbattle_rematch_double",
   "trainerbattle_single",
+  "updatecoinsbox",
+  "updatemoneybox",
   "waitbuttonpress",
+  "waitdooranim",
   "waitfanfare",
   "waitfieldeffect",
   "waitmessage",
   "waitmoncry",
   "waitmovement",
   "waitse",
-  "waitstate"
+  "waitstate",
+  "warp"
  ]
 }

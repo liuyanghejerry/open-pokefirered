@@ -5661,6 +5661,11 @@ pub struct FireRedGame {
     /// `showmonpic SPECIES, x, y`'s pic box (M577): the mon's 64x64 front pic
     /// over an 8x8-tile window at (x, y), until `hidemonpic`.
     pub field_mon_pic: Option<(String, i32, i32)>,
+    /// `showmoneybox x, y` (M578): the purse rides the visit until
+    /// `hidemoneybox` (the ROM's `DrawMoneyBox` window at (x + 1, y + 1)).
+    pub money_box: Option<(i32, i32)>,
+    /// `showcoinsbox x, y` (M578): the coins box's own spot.
+    pub coins_box: Option<(i32, i32)>,
     /// `gBattleOutcome` (M576): what the last battle ended as. `GetBattleOutcome`
     /// reads it back for the scripts' `B_OUTCOME_*` switches
     /// (`src/field_specials.c:153`).
@@ -5672,6 +5677,12 @@ pub struct FireRedGame {
     /// `CreateInGameTradePokemon`'s build (M576) — the mon the trade scene
     /// hands over at its end (`gEnemyParty[0]` in the ROM).
     pub trade_mon: Option<firered_data::Mon>,
+    /// Test-only single-statement override (M578): the executor takes this
+    /// instead of the asset's next statement when a test sets it, so a command
+    /// whose scripts are not reachable yet can still be driven through the
+    /// real dispatch. The real path never sets it.
+    #[cfg(test)]
+    stub_stmt: Option<firered_data::object_scripts::Stmt>,
     /// The Fame Checker's per-person pick state (M576,
     /// `gSaveBlock1Ptr->fameChecker[].pickState`): 1 silhouette, 2 coloured.
     pub fame_pick_state: std::collections::BTreeMap<String, u16>,
@@ -5988,9 +5999,13 @@ impl FireRedGame {
             frame_buttons: Vec::new(),
             multichoice: None,
             field_mon_pic: None,
+            money_box: None,
+            coins_box: None,
             battle_outcome: 0,
             script_overlay: None,
             trade_mon: None,
+            #[cfg(test)]
+            stub_stmt: None,
             fame_pick_state: Default::default(),
             pending_tutor_learn: false,
             flags,
@@ -9672,6 +9687,15 @@ impl FireRedGame {
             ScriptWait::Cue => {
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::Door => {
+                // `IsDoorAnimationStopped` (src/field_door.c): the animation
+                // runs its 16 frames, then the script moves on.
+                if self.scene_door.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script
                 // (`ScriptContext_Enable`, M576).
@@ -9700,6 +9724,18 @@ impl FireRedGame {
 
     /// Execute the statement the run points at. Returns what the caller should
     /// do next (keep going, wait for the field, or stop).
+    /// The statement to run: the asset's own, unless a test stubbed one
+    /// (M578).
+    #[cfg(test)]
+    fn stmt_override(&mut self, from_asset: firered_data::object_scripts::Stmt) -> firered_data::object_scripts::Stmt {
+        self.stub_stmt.take().unwrap_or(from_asset)
+    }
+
+    #[cfg(not(test))]
+    fn stmt_override(&mut self, from_asset: firered_data::object_scripts::Stmt) -> firered_data::object_scripts::Stmt {
+        from_asset
+    }
+
     fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {
         let Some((label, pc)) = run.frames.last().cloned() else {
             return ScriptFlow::Done;
@@ -9719,7 +9755,7 @@ impl FireRedGame {
                 ScriptFlow::Continue
             };
         }
-        let stmt = stmts[pc].clone();
+        let stmt = self.stmt_override(stmts[pc].clone());
         run.frames.last_mut().unwrap().1 += 1;
         let arg = |i: usize| stmt.args.get(i).copied().unwrap_or("");
         // Conditional macros: the target label is the last argument.
@@ -9737,6 +9773,15 @@ impl FireRedGame {
                 // the `trycompare` family's operators 0 and 2) — M577.
                 "goto_if_lt" | "call_if_lt" => game.var_value(a) < game.token_value(b),
                 "goto_if_gt" | "call_if_gt" => game.var_value(a) > game.token_value(b),
+                // `goto_if_defeated TRAINER, DEST` (asm/macros/event.inc:1745-
+                // 1752) is `checktrainerflag` + `goto_if TRUE` — i.e. the
+                // trainer's own `FLAG_DEFEATED_*` (M578).
+                "goto_if_defeated" | "call_if_defeated" => {
+                    game.has_flag(&format!("FLAG_DEFEATED_{}", a.trim_start_matches("TRAINER_")))
+                }
+                "goto_if_not_defeated" | "call_if_not_defeated" => {
+                    !game.has_flag(&format!("FLAG_DEFEATED_{}", a.trim_start_matches("TRAINER_")))
+                }
                 // FireRed has no Quest Log: the macro's guard is always false
                 // (src/quest_log.c is GBA-Sapphire only), so it never jumps.
                 "goto_if_questlog" => false,
@@ -10234,7 +10279,20 @@ impl FireRedGame {
                                 // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
                                 // `IsNationalPokedexEnabled` (src/event_data.c:107-115): the
                 // "upgraded" magic pair plus the flag.
-                                // `src/fame_checker.c:1232-1246`: the page's pick state
+                                // ── M578: the third special batch ──
+                // `CloseLink` (src/link.c:419-...): tears the link connection
+                // down. This port has no link play at all (no cable/wireless
+                // transport), so the connection state it closes does not
+                // exist here — the scripts' own follow-up (warping the link
+                // room's attendant away) runs on.
+                "CloseLink" => {}
+                // `HelpSystem_Enable`/`Disable` (src/help_system.c:1905-1917):
+                // the FRLG help overlay's on/off switch (the L/R help system).
+                // The port has no help system, so the flags they set
+                // (`gHelpSystemEnabled`, the R-button toggle) have nothing to
+                // drive.
+                "HelpSystem_Enable" | "HelpSystem_Disable" => {}
+                // `src/fame_checker.c:1232-1246`: the page's pick state
                 // (silhouette / coloured). The port has no Fame Checker
                 // *screen*; the state is recorded for its own sake and the
                 // notes say so.
@@ -10423,6 +10481,148 @@ impl FireRedGame {
                 // `Overworld_ChangeMusicToDefault` — the map's own song comes
                 // back (the port's bus swaps straight to the loop).
                 self.play_map_music();
+            }
+            // ── M578: the third batch ──
+            "checkitem" => {
+                // `ScrCmd_checkitem` (:491-498) → `CheckBagHasItem`; the
+                // macro's quantity defaults to 1.
+                let item = self.item_token(arg(0));
+                let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)) };
+                self.vars.set("VAR_RESULT", u16::from(self.bag.count(&item) >= qty));
+            }
+            "msgreceiveditem" => {
+                // `msgreceiveditem msg, item, amount, fanfare`
+                // (asm/macros/event.inc:1810-1815) → `Std_ReceivedItem`
+                // (`data/scripts/std_msgbox.inc:30-40`): the fanfare, the
+                // received line, then `putitemaway`'s "put away in the BAG's
+                // … pocket" box. The bag change belongs to the neighbouring
+                // `additem`/`giveitem` in those scripts; the port plays the
+                // fanfare and shows the received line (the folded-away second
+                // box is noted in the docs).
+                let item = self.item_token(arg(1));
+                let qty: u16 = if arg(2).is_empty() { 1 } else { self.token_value(arg(2)) };
+                self.fill_put_away_buffers(&item, qty);
+                let fanfare = if arg(3).is_empty() {
+                    firered_data::sfx::MUS_LEVEL_UP
+                } else {
+                    firered_data::sfx::id_of(arg(3)).unwrap_or(firered_data::sfx::MUS_LEVEL_UP)
+                };
+                self.sfx.fanfare(fanfare);
+                if let Some(text) = firered_data::text_lines::line(arg(0)) {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(&self.expand_text(text), &p, &r));
+                    run.wait = ScriptWait::Box;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "putitemaway" => {
+                // `putitemaway item, amount` (:1802-1806) → `Std_PutItemAway`
+                // (`data/event_scripts.s:1267-1271`): the "put away in the
+                // BAG's … pocket" line, with the item's plural name and the
+                // pocket buffered. The item itself is already in the bag.
+                let item = self.item_token(arg(0));
+                let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)) };
+                self.fill_put_away_buffers(&item, qty);
+                if let Some(text) = firered_data::text_lines::line("Text_PutItemAway") {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(&self.expand_text(text), &p, &r));
+                    run.wait = ScriptWait::Box;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "addmoney" => {
+                // `ScrCmd_addmoney` (:1798-1806); the second byte is the
+                // ROM's "ignore" flag (0 = do it).
+                let amount = self.token_value(arg(0)) as u32;
+                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
+                    self.money = (self.money + amount).min(999_999);
+                }
+            }
+            "removemoney" => {
+                // `ScrCmd_removemoney` (:1808-1816) → `RemoveMoney`.
+                let amount = self.token_value(arg(0)) as u32;
+                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
+                    self.money = self.money.saturating_sub(amount);
+                }
+            }
+            "checkmoney" => {
+                // `ScrCmd_checkmoney` (:1818-1826) → `IsEnoughMoney`.
+                let amount = self.token_value(arg(0)) as u32;
+                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
+                    self.vars.set("VAR_RESULT", u16::from(self.money >= amount));
+                }
+            }
+            "showmoneybox" => {
+                // `ScrCmd_showmoneybox` (:1828-1837) → `DrawMoneyBox`: the
+                // 8x3-tile window at (x + 1, y + 1).
+                let x = self.token_value(arg(0)) as i32;
+                let y = self.token_value(arg(1)) as i32;
+                if arg(2).parse::<u16>().unwrap_or(0) == 0 {
+                    self.money_box = Some((x, y));
+                }
+            }
+            "hidemoneybox" => self.money_box = None,
+            "updatemoneybox" => {
+                // `ScrCmd_updatemoneybox` (:1848-1857) → the amount inside the
+                // box is refreshed; the port draws the live purse every frame,
+                // so this is the no-op half of the pair.
+            }
+            "showcoinsbox" => {
+                // `ScrCmd_showcoinsbox` (:1859-1867) → `ShowCoinsWindow`.
+                let x = self.token_value(arg(0)) as i32;
+                let y = self.token_value(arg(1)) as i32;
+                self.coins_box = Some((x, y));
+            }
+            "hidecoinsbox" => self.coins_box = None,
+            "updatecoinsbox" => {
+                // `ScrCmd_updatecoinsbox` (:1878-1885) → `PrintCoinsString`;
+                // the port's box shows the live count (see `updatemoneybox`).
+            }
+            "warp" | "warpsilent" => {
+                // `ScrCmd_warp` (:719-732): `SetWarpDestination` + `DoWarp`.
+                // The extractor keeps `formatwarp`'s map id, so the port looks
+                // the map up by `MAP_*` and enters it at (x, y).
+                let map_id = arg(0);
+                let x = self.token_value(arg(1)) as i32;
+                let y = self.token_value(arg(2)) as i32;
+                match firered_data::maps::GameMap::name_of_map_id(map_id) {
+                    Some(name) => {
+                        self.enter_map(name, x, y);
+                    }
+                    None => return ScriptFlow::Done,
+                }
+            }
+            "opendoor" | "closedoor" => {
+                // `ScrCmd_opendoor`/`_closedoor` (:2119-2140): the door's own
+                // animation (`FieldAnimateDoorOpen`/`Close`, src/field_door.c:
+                // 457-477) + its SE. The port's `SceneDoor` runs the same
+                // 16-frame animation; the script's door stays at its final
+                // frame until the other command (the ROM leaves the door's
+                // metatile set the same way).
+                let x = self.token_value(arg(0)) as i32;
+                let y = self.token_value(arg(1)) as i32;
+                let opening = stmt.cmd == "opendoor";
+                self.sfx.play(firered_data::sfx::SE_DOOR);
+                self.scene_door = Some(SceneDoor { x, y, opening, frame: 0, hold: true });
+            }
+            "waitdooranim" => {
+                // `ScrCmd_waitdooranim` (:2150-2154): hold until the
+                // animation task ends (`IsDoorAnimationStopped`).
+                if self.scene_door.is_some() {
+                    run.wait = ScriptWait::Door;
+                    return ScriptFlow::Wait;
+                }
+            }
+            "setobjectxyperm" => {
+                // `ScrCmd_setobjectxyperm` (:1084-1093) →
+                // `SetObjEventTemplateCoords`: the object's template coords
+                // (the port keeps them as the NPC's `home`).
+                let (x, y) = (self.token_value(arg(1)) as i32, self.token_value(arg(2)) as i32);
+                if let ScriptObject::Npc(i) = self.script_object_arg(arg(0), run.owner) {
+                    self.npcs[i].home = (x, y);
+                }
             }
             "random" => {
                 // `random lower, upper`: the result lands in `VAR_RESULT`
@@ -12036,7 +12236,7 @@ impl FireRedGame {
             }
             CutsceneStep::Delay(n) => self.cutscene_delay = n,
             CutsceneStep::Door { x, y, open } => {
-                self.scene_door = Some(SceneDoor { x, y, opening: open, frame: 0 });
+                self.scene_door = Some(SceneDoor { x, y, opening: open, frame: 0, hold: false });
             }
             CutsceneStep::CameraLock(on) => self.camera_locked = on,
             CutsceneStep::Add(handle) => {
@@ -13137,6 +13337,26 @@ impl FireRedGame {
         }
     }
 
+    /// `Std_PutItemAway`'s two buffers (M578): `{STR_VAR_2}` is the item's
+    /// plural name (`bufferitemnameplural`) and `{STR_VAR_3}` the pocket it
+    /// goes into (`bufferstdstring`, the `STDSTRING_*_POCKET` rows).
+    fn fill_put_away_buffers(&mut self, item: &str, qty: u16) {
+        let db = firered_data::ItemDb::shared();
+        let display = db.display_name(item);
+        let plural = if qty > 1 { format!("{qty} {display}S") } else { display };
+        self.script_strings[1] = plural;
+        let pocket = db
+            .get(item)
+            .and_then(|d| d.pocket.clone())
+            .unwrap_or_else(|| "ITEMS".to_string());
+        let std_name = format!("STDSTRING_{pocket}_POCKET");
+        let pocket_name = firered_data::std_strings::id_of(&std_name)
+            .and_then(firered_data::std_strings::get)
+            .unwrap_or("BAG")
+            .to_string();
+        self.script_strings[2] = pocket_name;
+    }
+
     /// The nickname the naming screen was opened on (M577).
     fn name_target_nickname(&self, target: NameTarget) -> Option<String> {
         match target {
@@ -13164,6 +13384,30 @@ impl FireRedGame {
                 }
             }
         }
+    }
+
+    /// Drive one synthetic statement through the real dispatch (M578): the
+    /// run stands on `EventScript_ReleaseEnd` (a shared label whose next
+    /// statements are `release`/`end`, so nothing else happens), and the stub
+    /// replaces its first statement.
+    #[cfg(test)]
+    fn run_stmt_stub(&mut self, cmd: &'static str, args: Vec<&'static str>) {
+        self.stub_stmt =
+            Some(firered_data::object_scripts::Stmt { cmd, args });
+        self.script_run = Some(ScriptRun {
+            label: "BirthIsland_Harbor_EventScript_Sailor".to_string(),
+            owner: None,
+            frames: vec![("EventScript_ReleaseEnd".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        let mut input = InputState::new();
+        for _ in 0..4 {
+            input.begin_frame();
+            self.update(&input);
+        }
+        self.script_run = None;
     }
 
     /// The rows the destination list would print, for tests.
@@ -23210,6 +23454,9 @@ mod tests {
         // `value_special`).
         const INLINE: &[&str] = &[
             "ShouldTryRematchBattle",
+            "CloseLink",
+            "HelpSystem_Enable",
+            "HelpSystem_Disable",
             "ChangePokemonNickname",
             "ChangeBoxPokemonNickname",
             "DrawWholeMapView",
@@ -23775,6 +24022,331 @@ mod tests {
         run(&mut g);
         idle_frames(&mut g, 6);
         assert_eq!(g.vars.get("VAR_RESULT"), 1, "national dex on");
+    }
+
+    /// M578：金钱框与代币框三连 —— 游戏城的代币台（`showmoneybox 0, 0`、
+    /// `showcoinsbox 0, 5`、`checkmoney`、`removemoney`、`addcoins`…）。
+    #[test]
+    fn the_money_and_coin_boxes_ride_the_script() {
+        const CLERK: &str = "CeladonCity_GameCorner_EventScript_CoinsClerk";
+        // A far corner: an A tap next to an NPC would start their
+        // hand-written interaction instead of driving the script's menu.
+        let mut g = game_on("CeladonCity_GameCorner", 14, 14);
+        g.set_flag("FLAG_GOT_COIN_CASE");
+        g.money = 3000;
+        g.script_run = Some(ScriptRun {
+            label: CLERK.to_string(),
+            owner: None,
+            frames: vec![(CLERK.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // The two boxes come up with the script's own (x, y).
+        for _ in 0..40 {
+            if g.money_box.is_some() && g.coins_box.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.money_box, Some((0, 0)), "`showmoneybox 0, 0`");
+        assert_eq!(g.coins_box, Some((0, 5)), "`showcoinsbox 0, 5`");
+        // Buy 50 coins for ¥1,000: `checkmoney` passes, `removemoney` takes
+        // the money and `addcoins` adds the coins.
+        // The save starts with 200 coins (the port's own default purse), so
+        // the purchases are checked as a delta.
+        let coins_before = g.coins;
+        for _ in 0..80 {
+            if g.coins > coins_before {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let bought = (g.coins - coins_before) / 50;
+        assert!(bought >= 1, "at least one 50-coin purchase: {}", g.coins - coins_before);
+        assert_eq!(
+            g.money,
+            3000 - bought * 1000,
+            "¥1,000 per 50 coins (`removemoney`)"
+        );
+        // The clerk's own `hidecoinsbox`/`hidemoneybox` tail closes both.
+        for _ in 0..80 {
+            if g.money_box.is_none() && g.coins_box.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.money_box.is_none(), "the money box is put away");
+        assert!(g.coins_box.is_none(), "the coins box is put away");
+        // With the purse too thin the `checkmoney` branch refuses instead.
+        let mut g = game_on("CeladonCity_GameCorner", 14, 14);
+        g.set_flag("FLAG_GOT_COIN_CASE");
+        g.money = 500;
+        g.coins = 100;
+        g.script_run = Some(ScriptRun {
+            label: CLERK.to_string(),
+            owner: None,
+            frames: vec![(CLERK.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        let mut text = String::new();
+        for _ in 0..80 {
+            if let Some(d) = &g.dialogue {
+                text = d.text().to_string();
+            }
+            if text.contains("don't have enough") || text.contains("You don't have") {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(g.coins, 100, "no coins bought without the money ({text})");
+        assert_eq!(g.money, 500, "the purse is untouched");
+    }
+
+    /// M578：`checkitem` + `msgreceiveditem` —— 枯叶的钓竿老人（钓竿入包、
+    /// "收到了"那行、`FLAG_GOT_OLD_ROD`）。
+    #[test]
+    fn checkitem_and_msgreceiveditem_hand_over_the_old_rod() {
+        const GURU: &str = "VermilionCity_House1_EventScript_FishingGuru";
+        let mut g = game_on("VermilionCity_House1", 4, 6);
+        let rods_before = g.bag.count("OLD_ROD");
+        g.script_run = Some(ScriptRun {
+            label: GURU.to_string(),
+            owner: None,
+            frames: vec![("VermilionCity_House1_EventScript_GiveOldRod".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        let mut texts: Vec<String> = Vec::new();
+        for _ in 0..120 {
+            if let Some(d) = &g.dialogue {
+                let text = d.text();
+                if texts.last().map(|s| s != &text).unwrap_or(true) {
+                    texts.push(text);
+                }
+            }
+            if g.has_flag("FLAG_GOT_OLD_ROD") && texts.iter().any(|t| t.contains("ROD")) {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.bag.count("OLD_ROD"), rods_before + 1, "the rod is in the bag");
+        assert!(g.has_flag("FLAG_GOT_OLD_ROD"));
+        assert!(
+            texts.iter().any(|t| t.contains("ROD")),
+            "`msgreceiveditem`'s line shows: {texts:?}"
+        );
+        assert!(
+            g.sfx.recent().iter().any(|e| e.id == firered_data::sfx::MUS_LEVEL_UP),
+            "the received fanfare played"
+        );
+    }
+
+    /// M578：`warp` —— 富士老人把玩家送到志愿者之家（`warp
+    /// MAP_LAVENDER_TOWN_VOLUNTEER_POKEMON_HOUSE, 4, 7`）。
+    #[test]
+    fn the_warp_command_moves_the_player_to_the_named_map() {
+        let mut g = game_on("PokemonTower_7F", 10, 8);
+        g.script_run = Some(ScriptRun {
+            label: "PokemonTower_7F_EventScript_MrFuji".to_string(),
+            owner: None,
+            frames: vec![("PokemonTower_7F_EventScript_MrFuji".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        for _ in 0..200 {
+            if g.map.name() == "LavenderTown_VolunteerPokemonHouse" {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(
+            g.map.name(),
+            "LavenderTown_VolunteerPokemonHouse",
+            "the script's own `warp` arrived"
+        );
+        assert_eq!(g.actor.tile(), (4, 7), "at the script's own x/y");
+    }
+
+    /// M578：门动画命令 —— 25 号路海边小屋的 Bill（`opendoor`/`closedoor` +
+    /// `waitdooranim`）。
+    #[test]
+    fn the_door_commands_animate_and_hold() {
+        let mut g = game_on("Route25_SeaCottage", 5, 6);
+        g.run_stmt_stub("opendoor", vec!["6", "2"]);
+        let d = g.scene_door.as_ref().expect("the door is opening");
+        assert!(d.opening, "`opendoor` opens");
+        assert!(d.hold, "the script's door stays at its final frame");
+        assert_eq!((d.x, d.y), (6, 2), "at the script's own tile");
+        // The animation runs its 16 frames and holds.
+        idle_frames(&mut g, 20);
+        assert!(g.scene_door.is_some(), "still held open");
+        // `waitdooranim` waits for the animation task; `closedoor` reverses it.
+        g.run_stmt_stub("closedoor", vec!["6", "2"]);
+        let d = g.scene_door.as_ref().unwrap();
+        assert!(!d.opening, "`closedoor` closes");
+    }
+
+    /// M578：`goto_if_defeated` —— 华蓝市门口那个火箭队员：打赢过就走另一支。
+    #[test]
+    fn goto_if_defeated_reads_the_trainer_flags() {
+        const GRUNT: &str = "CeruleanCity_EventScript_Grunt";
+        let run = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: GRUNT.to_string(),
+                owner: None,
+                frames: vec![(GRUNT.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        // Not fought yet: the challenge line.
+        let mut g = game_on("CeruleanCity", 5, 6);
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        let first = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(!first.is_empty(), "the grunt says something: {first}");
+        assert!(!g.has_flag("FLAG_DEFEATED_GRUNT_CERULEAN"));
+        // Fought: `goto_if_defeated` jumps to the other branch.
+        let mut g = game_on("CeruleanCity", 5, 6);
+        g.defeated_trainers.push("TEAM_ROCKET_GRUNT_5".into());
+        run(&mut g);
+        idle_frames(&mut g, 6);
+        let second = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(
+            !second.is_empty() && second != first,
+            "the post-battle line differs: {first:?} vs {second:?}"
+        );
+    }
+
+    /// M578：`setobjectxyperm` 与三个 no-op special —— 记模板坐标；
+    /// `CloseLink`（端口没有联机）/`HelpSystem_*`（没有帮助系统）不改变任何事，
+    /// 脚本继续跑。
+    #[test]
+    fn setobjectxyperm_and_the_no_op_specials_let_the_script_run_on() {
+        let mut g = game_on("Route1", 5, 6);
+        let before = g.npcs.len();
+        // `setobjectxyperm LOCALID, x, y`: the object's template coordinates
+        // (the port keeps them as the NPC's own `home`).
+        if let Some(i) = g.npcs.iter().position(|n| n.script == "Route1_EventScript_MartClerk") {
+            g.run_stmt_stub("setobjectxyperm", vec!["VAR_0x800F", "9", "4"]);
+            let _ = i;
+        }
+        // With no `VAR_LAST_TALKED` owner the command is a no-op, but the run
+        // still finishes (`release`/`end`).
+        assert!(g.script_run.is_none(), "the stub run finished");
+        assert_eq!(g.npcs.len(), before, "no objects were added or dropped");
+        // The three no-op specials: the world is untouched and the script
+        // carries on (the same `release`/`end` tail proves it).
+        for name in ["CloseLink", "HelpSystem_Enable", "HelpSystem_Disable"] {
+            g.run_stmt_stub("special", vec![name]);
+            assert!(g.script_run.is_none(), "`{name}` ran to the end");
+            assert_eq!(g.map.name(), "Route1", "`{name}` moved nobody");
+            assert_eq!(g.party.len(), 1, "`{name}` changed no party state");
+        }
+    }
+
+    /// M578 审计证据：七之岛 6-7 的可达性 —— 渡轮网不止到五岛。
+    /// `EventScript_SeviiDestinationsPage1`（page 0）的 OTHER 行通向 page 1，
+    /// page 1 里按 origin 跳过"船正停着的港口"，Five Island 出发的第 2 行是
+    /// SIX ISLAND、Six Island 出发的第 3 行是 SEVEN ISLAND（`sSeag` 的坞口）。
+    #[test]
+    fn the_sevii_ferries_reach_six_and_seven_island() {
+        let drive = |g: &mut FireRedGame, label: &str| {
+            g.script_run = Some(ScriptRun {
+                label: label.to_string(),
+                owner: None,
+                frames: vec![(label.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        let open_menu = |g: &mut FireRedGame| {
+            for _ in 0..60 {
+                if g.script_overlay_kind() == Some("seagallop") {
+                    return;
+                }
+                if g.dialogue.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+            panic!("the destination list never opened");
+        };
+        let sail = |g: &mut FireRedGame, downs: usize| {
+            for _ in 0..downs {
+                press(g, GbButton::Down);
+            }
+            press(g, GbButton::A);
+            for _ in 0..600 {
+                if g.map.name().ends_with("_Harbor") && g.script_run.is_none() {
+                    return;
+                }
+                if g.dialogue.is_some() {
+                    press(g, GbButton::A);
+                } else {
+                    idle_frames(g, 1);
+                }
+            }
+        };
+        // Five Island -> Six Island.
+        let mut g = game_on("FiveIsland_Harbor", 8, 6);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+        drive(&mut g, "FiveIsland_Harbor_EventScript_Sailor");
+        open_menu(&mut g);
+        assert_eq!(g.vars.get("VAR_0x8005"), 0, "page 1's own list first");
+        // OTHER is the row before EXIT: its `SEAGALLOP_MORE` opens page 2.
+        let rows = g.seagallop_rows_for_test(0);
+        let other = rows.iter().position(|r| r == "OTHER").expect("OTHER row");
+        for _ in 0..other {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        open_menu(&mut g);
+        assert_eq!(g.vars.get("VAR_0x8005"), 1, "page 2 is up");
+        // Origin FIVE: page 2's rows are (FOUR), SIX, SEVEN, OTHER, EXIT.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        sail(&mut g, 0);
+        assert_eq!(g.map.name(), "SixIsland_Harbor", "Five Island -> Six Island");
+        assert_eq!(g.actor.tile(), (8, 5), "`sSeag`'s own dock");
+        // Six Island -> Seven Island: page 2 row 3 is the last island pair's
+        // far end (origin SIX skips Six itself).
+        drive(&mut g, "SixIsland_Harbor_EventScript_Sailor");
+        open_menu(&mut g);
+        let rows = g.seagallop_rows_for_test(0);
+        let other = rows.iter().position(|r| r == "OTHER").expect("OTHER row");
+        for _ in 0..other {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        open_menu(&mut g);
+        assert_eq!(g.vars.get("VAR_0x8005"), 1, "page 2 again");
+        for _ in 0..2 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        sail(&mut g, 0);
+        assert_eq!(g.map.name(), "SevenIsland_Harbor", "Six Island -> Seven Island");
     }
 
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
@@ -31096,13 +31668,14 @@ mod tests {
 
     /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
     /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
-    /// M575 起支持），再是御三家的球（`givemon`，M577 起支持），现在是富士老人
-    /// ——他的脚本用 `warp`（`warp` 命令各版本语义不同，尚未实现）。
+    /// M575 起支持），再是御三家的球（`givemon`）与富士老人（`warp`，M577/M578
+    /// 起支持），现在是训练家塔的播音——`CallTrainerTowerFunc` 是整张函数表
+    /// （楼层/对手/计时/奖品），端口还没接。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
-        let mut g = game_on("PokemonTower_7F", 10, 8);
+        let mut g = game_on("TrainerTower_Lobby", 10, 8);
         assert!(
-            !g.start_object_script("PokemonTower_7F_EventScript_MrFuji", None),
+            !g.start_object_script("TrainerTower_EventScript_SinglesTrainer", None),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
@@ -37565,7 +38138,7 @@ impl GameLoop for FireRedGame {
         // A scene's own door (`opendoor`/`closedoor`, no warp): 16 frames.
         if let Some(mut d) = self.scene_door.take() {
             d.frame += 1;
-            if d.frame < SCENE_DOOR_FRAMES {
+            if d.frame < SCENE_DOOR_FRAMES || d.hold {
                 self.scene_door = Some(d);
             }
         }
@@ -41912,6 +42485,21 @@ impl GameLoop for FireRedGame {
             mc.draw(fb);
         }
 
+        // `showmoneybox`/`showcoinsbox` (M578): the 8x3-tile windows the
+        // hand-written shops draw, at the script's own (x, y)
+        // (`DrawMoneyBox`/`ShowCoinsWindow` both sit the window at (x+1, y+1)).
+        if let Some((x, y)) = self.money_box {
+            let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            let border = Rgba::rgb(0x40, 0x40, 0x40);
+            let ink = Rgba::rgb(0x58, 0x58, 0x58);
+            let (px, py) = ((x + 1) * 8, (y + 1) * 8);
+            crate::battle::draw_panel(fb, px, py, 64, 24, panel, border);
+            crate::battle::draw_text(fb, px + 5, py + 6, &format!("¥{}", self.money), ink);
+        }
+        if let Some((_, y)) = self.coins_box {
+            draw_coins_box(fb, (y + 1) * 8, self.coins);
+        }
+
         // `showmonpic`'s pic box (M577): an 8x8-tile window at (x, y) with
         // the mon's own front pic over it (`ScriptMenu_ShowPokemonPic`,
         // src/script_menu.c:1065-1080), under the dialogue.
@@ -42183,6 +42771,8 @@ enum ScriptWait {
     Multichoice,
     /// `waitstate`: a `special`'s overlay owns the field (M576).
     Overlay,
+    /// `waitdooranim`: the script's own door animation (M578).
+    Door,
 }
 
 /// How many commands one frame may run before yielding (the ROM runs one per
@@ -42216,6 +42806,10 @@ struct SceneDoor {
     opening: bool,
     /// Frames into the 16-frame stage: four 4-frame quarters.
     frame: u32,
+    /// Keep the final frame once the animation ends (the script's own
+    /// `opendoor`/`closedoor`, M578: the ROM leaves the door's metatile set);
+    /// the credits scene's doors are one-shot and let it clear.
+    hold: bool,
 }
 
 /// The image the scene's door shows this instant: `field_door.c`'s

@@ -261,10 +261,10 @@ mod tests {
     }
 
     /// An unsupported command anywhere in the closure takes the whole script
-    /// out. M577 brought the long tail in (`givemon`, the coin commands, the
-    /// pic boxes, `setmetatile`…), so the standing example is `warp` — the
-    /// command's semantics changed between versions and the port has no warp
-    /// from a script yet.
+    /// out. M578 brought the third batch in (the money/coin boxes, `warp`, the
+    /// door animation, `checkitem`…), so the standing example is the Trainer
+    /// Tower's `ttower_*` macros — they expand to `Special_CallTrainerTowerFunc`
+    /// and the port has not wired that function table yet.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -273,15 +273,15 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "warp") {
+                if stmts.iter().any(|s| s.cmd == "ttower_getspeech") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the warp scripts are in the table");
-        assert!(!supported().contains(&"warp"));
+        assert!(found, "the trainer tower scripts are in the table");
         assert!(!supported().contains(&"ttower_getspeech"));
+        assert!(!supported().contains(&"CallTrainerTowerFunc"));
         // The families M577 added *are* supported.
         for cmd in [
             "givemon",
