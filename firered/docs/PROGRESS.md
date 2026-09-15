@@ -3,14 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M550：`\l` 的窗口上滚 + 命名键盘符号页 —— 文本系统的两块老账）**：
-478 个里程碑小节、550 轮迭代；本机测试 1100 全绿（app 866 + data 234；开
-`--features audio` 时 app 874），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M551：控制码全表 + `{COLOR}` 一族 + NPC 台词颜色 + 键盘列位）**：
+479 个里程碑小节、551 轮迭代；本机测试 1110 全绿（app 871 + data 239；开
+`--features audio` 时 app 879），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
+最近一轮（M551）把 M550 notes 里剩下的三块一次做完。①**控制码**：照
+`src/text.c:638-800` 的字节流语义把 24 个 `EXT_CTRL_CODE_*` 全解出来
+（`text_codes::CODE_TABLE` 就是那张全表：参数个数、ROM 行号、端口状态），
+端到端生效的 7 条（`COLOR`/`SHADOW`/`COLOR_HIGHLIGHT_SHADOW`/`PAUSE`/
+`FILL_WINDOW`/`PLAY_BGM`/`PLAY_SE`），解析并携带的 15 条（`FONT`/`RESET_FONT`/
+`PALETTE`/`HIGHLIGHT`/`CLEAR`/`CLEAR_TO`/`SKIP`/`SHIFT_*`/`MIN_LETTER_SPACING`/
+`ESCAPE`/`WAIT_SE`/`PAUSE_UNTIL_PRESS`/`PAUSE_MUSIC`/`RESUME_MUSIC`），
+端口无意义的 2 条（`JPN`/`ENG`）。`{PLAY_BGM}{MUS_OBTAIN_BADGE}` 这种"参数自带
+一个 token"的写法也按流解码（小端 260）。②**`FONT_MALE`/`FONT_FEMALE` 的真身
+是颜色**：三张字模逐字节同 SHA、宽度表全等，英文版靠
+`AddTextPrinterDiffStyle` 按发言者的精灵给色——男 NPC 蓝、女 NPC 红、
+宝可梦/中性深灰；抽取器把 `sTextColorTable` 落成 `npc_text_colors.json`（152
+条），对话盒逐字上色。③**命名键盘列位**按 `sPageColumnXPos` 接上（字母页
+三三 + 五、符号页六键 22px）。详见 `docs/regression-m551/notes.md`。
+
+上一轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
 `CHAR_PROMPT_SCROLL`（`0xFA`，`characters.h:177` 原注释 "waits for button press
 and scrolls dialog"），端口此前当字面量打印（`\` 无字形画 8px 空档 + 一个 `l`）。
 现在照 `src/text.c` 的状态机：停靠 ↓ 等新按下（`RENDER_STATE_SCROLL_START`，
@@ -23,7 +38,7 @@ and scrolls dialog"），端口此前当字面量打印（`\` 无字形画 8px �
 （`!?♂♀/-`、`…“”‘'`，列数按 `sPageColumnCounts` 是 6），取键从字节索引改成
 字符索引。详见 `docs/regression-m550/notes.md`。
 
-上一轮（M549）修掉**跨屏的字体缺口：ASCII 撇号 `'` 一直没有字形**。根因不在
+上上轮（M549）修掉**跨屏的字体缺口：ASCII 撇号 `'` 一直没有字形**。根因不在
 字模、也不在宽度表，而在抽取器的 charmap 解析：`charmap.txt` 把撇号写成转义形式
 `'\'' = B4`（同一个码就是弯引号 `’`），`convert.py` 剥完引号后键长 2、被"单字符
 键"判定丢掉；同一段代码里的 `'=' = 35`（键本身就是分隔符）一起丢。读取器改成
@@ -35,7 +50,7 @@ ASCII 里真无字形的只剩原作 charmap 本来就没有的 14 个，已钉�
 `every_dialogue_character_has_a_glyph` 拿整条对话语料（>1000 条）当网。详见
 `docs/regression-m549/notes.md`。
 
-上上轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
+更前一轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
 `itemsNo`（`BattleAI_HandleItemUseBeforeAISetup`）、`ShouldUseItem` 的全套判据
 （1/4 血线 / "伤口大于药量" / ITEM3 位比对 / isFirstTurn / **队伍还大就不动靠后的
 槽**的预算规则 / `AI_ITEM_NOT_RECOGNIZABLE` 中止扫描）、`GetAI_ItemType` 的五类
@@ -12585,3 +12600,75 @@ M549 的 notes 留了两条老账：`\l`（71 处告示/台词用它，端口按
       `hpNumbersNoBars`。
 - [] 下一刀：把命名键盘的列位换成 `sPageColumnXPos` 的逐页表（纯数据 + 绘制），
       或补 `\f`/`\c` 一族控制码，或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百五十一轮：控制码全表 + `FONT_MALE/FONT_FEMALE` 的真身 + 键盘列位）
+
+M550 的 notes 留了三块：`\f`/`\c` 一族控制码、命名键盘的列位、`FONT_MALE`/
+`FONT_FEMALE`。三块都做完了，控制码的**全表**是本轮的产出之一。
+
+- **控制码（src/text.c:638-800 的字节流）**：`0xFC`（`EXT_CTRL_CODE_BEGIN`）
+  后面跟着码字节，每个码从流里吃掉自己的参数；`charmap.txt` 给这些字节串起了
+  名字，所以文本里的 `{NAME}` token 按同一套规则解码。两种写法都支持：
+  `{FONT_MALE}` 自带参数（`FC 06 04`），`{PLAY_BGM}{MUS_OBTAIN_BADGE}` 把参数
+  写成**下一个 token**（`04 01` → 小端 260 = 端口歌曲表里的 MUS_OBTAIN_BADGE）。
+  抽取器新增 `charmap_names.json`（559 条具名条目）与 `CHARMAP_NAMES`。
+- **全表**（`text_codes::CODE_TABLE`，notes 里逐条列了参数与行号）：24 个码中
+  **端到端生效 7 条**（`COLOR`/`SHADOW`/`COLOR_HIGHLIGHT_SHADOW`/`PAUSE`/
+  `FILL_WINDOW`/`PLAY_BGM`/`PLAY_SE`）、**解析并携带 15 条**
+  （`FONT`/`RESET_FONT`/`PALETTE`/`HIGHLIGHT`/`CLEAR`/`CLEAR_TO`/`SKIP`/
+  `SHIFT_RIGHT`/`SHIFT_DOWN`/`MIN_LETTER_SPACING`/`ESCAPE`/`WAIT_SE`/
+  `PAUSE_UNTIL_PRESS`/`PAUSE_MUSIC`/`RESUME_MUSIC`）、**端口无意义 2 条**
+  （`JPN`/`ENG`）。三档计数有单测钉死。
+- **颜色逐字**：原作印一个字换一次色（`:675-698` 重建半行查找表）。端口
+  `colors_at(base, 已印字数)` 从基色重放 `Page::events` 里它之前的颜色码，
+  再取**对话窗自己的 16 色调色板**（`graphics/text_window/stdpal_0.pal`）画字——
+  半行中途的 `{COLOR RED}` 只染它后面的字。
+- **`FONT_MALE`/`FONT_FEMALE` 的真身是颜色**：三张字模 PNG 逐字节同 SHA、三张
+  宽度表 512 项全等、`new_menu_helpers.c` 里 fg/bg/shadow 都是 2/1/3 —— 切字体
+  在英文版画面上什么都不会变。真身是 `AddTextPrinterDiffStyle`（:422-437）按
+  `ContextNpcGetTextColor()`（`field_specials.c:1548-1570`，先看脚本设的
+  `gSpecialVar_TextColor`，否则取被搭话对象的精灵 id 查 `sTextColorTable`，
+  `dynamic_placeholder_text_util.c:11-126`）给出的发言者颜色：**男 NPC 蓝、
+  女 NPC 红、宝可梦/中性深灰**，影子统一 LIGHT_GRAY。
+  （`data/maps/PalletTown_RivalsHouse/text.inc:64-70` 的 `#ifdef BUGFIX` 注释
+  写明"英文版该用颜色、日文版用字体"，所以端口把 `{FONT_MALE}` 当同一套字是对的。）
+  抽取器新增 `extract_npc_text_colors` → `assets/npc_text_colors.json`（152 条，
+  键是本端口的精灵名），`FireRedGame.speaker_color` 每次 A 键交互开头归中性
+  （`ResetContextNpcTextColor`），NPC 与其分支行按精灵上色。
+- **键盘列位**：`sPageColumnXPos`（`naming_screen.c:405-409`）——字母页
+  `{0,12,24,56,68,80,92,123}`（三三 + 五）、符号页 `{0,22,44,66,88,110}`。
+- **测试 +10**（data 5 / app 5）：24 个码的解码顺序与"已印字数"偏移、
+  真文本（Pewter 徽章）解出 `Font(2)→PauseMusic→PlayBgm(260)→Pause(0xFE)→
+  Pause(0x56)→ResumeMusic`、全表完整性与三档计数、精灵颜色表与 16 色调色板、
+  `{COLOR RED}{SHADOW GREEN}` 的框里三种颜色并存、`{PAUSE 5}` 卡帧与
+  `{FILL_WINDOW}` 抹窗、**徽章 BGM 端到端**（按一次 A 声音总线里就有
+  MUS_OBTAIN_BADGE）、真屏 sign lady 说红话、键盘列位表与画面上的 22px 键距。
+- **证据帧**（`docs/regression-m551/`，`before/` 是 M550 末的二进制）：
+  `1-lady`（灰→**红**）、`2-sign`（对照组：无发言者仍是深灰，颜色从端口写死的
+  0x58 换成调色板的 98）、`3-man`（灰→**蓝**）、`5-letters` 与 `4-symbols`
+  （等距网格→原作的键位表）。
+- **回归**：app **871 全绿**（866 + 5）、data **239 全绿**（234 + 5）、
+  `--features audio` **879 全绿**；内容回归 **13/13**；playthrough **m01–m05**；
+  visual oracle **十九场景全部 pass**（十八个 0px + `summary_flip` 26px）、
+  校准 3/3——与本轮前逐场景一致（那十九屏没有对话盒，也没有命名屏）。
+
+- [x] **1110 测试全绿**（app 871 + data 239；开 `--features audio` 时 app 879 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m551/`（notes 含控制码全表 + 五张现场帧 + `before/` +
+      并排图 + `shots.py`/`compare.py`）。
+- [ ] 未做：**控制码里"解析并携带但盒子不动"的 15 条**各有各的理由（都写在
+      notes 的表里）——`CLEAR`/`CLEAR_TO`/`SKIP`/`SHIFT_*` 要一个真正的窗口像素
+      缓冲（端口按行排版、逐字画到 framebuffer）；`HIGHLIGHT` 要对话盒改成
+      用字模格拼底（现在框自己画底）；`WAIT_SE` 要声音总线的时长；
+      `PAUSE_UNTIL_PRESS` 可以直接复用 `\l` 的停靠机制，但语料里没用到；
+      `PAUSE_MUSIC`/`RESUME_MUSIC` 要一个音频后端的暂停/续播 API（
+      `m4aMPlayStop`/`m4aMPlayContinue`）；`FONT`/`RESET_FONT` 只有一套拉丁字模，
+      切了看不见（`{FONT_SMALL}` 真要生效得让对话盒能切小字体）。
+      **`gSpecialVar_TextColor`**（脚本用 `special` 明确指定的发言者颜色）没接，
+      NPC 颜色只按精灵走。命名键盘的键位仍没有原作的键位美术（端口是一行行字符
+      网格，列位对了、键帽没画）。**M548 记的 FONT_MALE/FONT_FEMALE 两套整段
+      字体**即本轮的"颜色"结论：字模本来就只有一套，剩下的只是 `FONT_MALE` 是否
+      还要走"整段切换"，而那在英文版里没有可见效果。其余缺口照旧：
+      `AI_CheckViability` 余下的 52 个入口、双打敌方用道具、`hpNumbersNoBars`。
+- [] 下一刀：给控制码补"需要状态"的那几条（先做窗口像素缓冲的 `CLEAR`/
+      `SHIFT_*`，或音频后端的 pause/resume），或推进剧情脚本覆盖率 / 音频曲目。
