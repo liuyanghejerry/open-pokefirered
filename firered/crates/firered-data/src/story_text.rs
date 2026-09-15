@@ -134,6 +134,133 @@ pub static BRANCHES: &[Branch] = &[
         label: "CeruleanCity_House1_Text_TakeInterestInAllSortsOfThings",
         text: "You have no interest in BERRIES?\\pYoung one, it's important to take an\\ninterest in all sorts of things.$",
     },
+    // ── "There is no room in the BAG" ─────────────────────────────────────
+    //
+    // The scripts that hand an item over run `checkitemspace` first and jump
+    // to their own refusal label when it answers FALSE (src/item.c:167-199
+    // against the pocket capacities in include/constants/global.h:36-40). The
+    // port asks the bag the same way and keeps `checkitemspace`'s FALSE in
+    // VAR_RESULT, which is what these rows test.
+    Branch {
+        script: "VermilionCity_PokemonFanClub_EventScript_NoRoomForBikeVoucher",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "VermilionCity_PokemonFanClub_Text_MakeRoomForThis",
+        text: "Make room for this!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForDrink",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CeladonCity_DepartmentStore_Roof_Text_NoMoreRoomForStuff",
+        text: "There's no more room for stuff!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForReward",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CeladonCity_DepartmentStore_Roof_Text_DontHaveSpaceForThis",
+        text: "You don't have space for this!$",
+    },
+    Branch {
+        script: "SaffronCity_MrPsychicsHouse_EventScript_NoRoomForTM29",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "SaffronCity_MrPsychicsHouse_Text_YouveNoRoom",
+        text: "Where do you plan to put this?\\nYou've no room.$",
+    },
+    Branch {
+        script: "PewterCity_Gym_EventScript_NoRoomForTM39",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "PewterCity_Gym_Text_DontHaveRoomForThis",
+        text: "You don't have room for this.$",
+    },
+    Branch {
+        script: "CeruleanCity_Gym_EventScript_NoRoomForTM03",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CeruleanCity_Gym_Text_BetterMakeRoomForThis",
+        text: "You better make room for this!$",
+    },
+    Branch {
+        script: "VermilionCity_Gym_EventScript_NoRoomForTM34",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "VermilionCity_Gym_Text_MakeRoomInYourBag",
+        text: "Yo, kid, make room in your BAG!$",
+    },
+    Branch {
+        script: "CeladonCity_Gym_EventScript_NoRoomForTM19",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CeladonCity_Gym_Text_ShouldMakeRoomForThis",
+        text: "You should make room for this.$",
+    },
+    Branch {
+        script: "FuchsiaCity_Gym_EventScript_NoRoomForTM06",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "FuchsiaCity_Gym_Text_MakeSpaceForThis",
+        text: "Make space for this, child!$",
+    },
+    Branch {
+        script: "SaffronCity_Gym_EventScript_NoRoomForTM04",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "SaffronCity_Gym_Text_BagFullOfOtherItems",
+        text: "Your BAG is full of other items.$",
+    },
+    Branch {
+        script: "CinnabarIsland_Gym_EventScript_NoRoomForTM38",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CinnabarIsland_Gym_Text_MakeSpaceForThis",
+        text: "Make space for this, child!$",
+    },
+    Branch {
+        script: "ViridianCity_Gym_EventScript_NoRoomForTM26",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "ViridianCity_Gym_Text_YouDoNotHaveSpace",
+        text: "You do not have space for this!$",
+    },
+    Branch {
+        script: "SilphCo_11F_EventScript_NoRoomForMasterBall",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "SilphCo_11F_Text_YouHaveNoRoomForThis",
+        text: "You have no room for this.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NoRoomForSuperRod",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "Route12_FishingHouse_Text_NoRoomForGift",
+        text: "Oh, no!\\pI had a gift for you, but you have\\nno room for it.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NoRoomForNetBall",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "Route12_FishingHouse_Text_NoRoomForGift",
+        text: "Oh, no!\\pI had a gift for you, but you have\\nno room for it.$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_NoRoomForNestBall",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "SixIsland_WaterPath_House1_Text_YourBagIsFull",
+        text: "Your BAG is full.\\nMy reward won't fit.$",
+    },
+    Branch {
+        script: "LavenderTown_VolunteerPokemonHouse_EventScript_NoRoomForPokeFlute",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "LavenderTown_VolunteerPokemonHouse_Text_MustMakeRoomForThis",
+        text: "You must make room for this!$",
+    },
+    Branch {
+        script: "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "PalletTown_RivalsHouse_Text_DontHaveSpaceForThis",
+        text: "You don't have space for this in\\nyour BAG.$",
+    },
+    Branch {
+        script: "Aide_EventScript_NoRoomForItem",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "Aide_Text_DontHaveAnyRoomForItem",
+        text: "Oh! I see you don't have any\\nroom for the {STR_VAR_2}.$",
+    },
+    Branch {
+        script: "EventScript_BagIsFull",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "Text_TooBadBagFull",
+        text: "Too bad!\\nThe BAG is full…$",
+    },
     // ── The size-record keepers ──────────────────────────────────────────
     //
     // `Route12_FishingHouse/scripts.inc:30-100` (MAGIKARP) and

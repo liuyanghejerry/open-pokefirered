@@ -93,7 +93,8 @@
         "POKE_BALL",
         5
       ]
-    ]
+    ],
+    "kind": "Field"
   },
   "defeated_trainers": [],
   "picked_items": [],
@@ -201,7 +202,8 @@
     }
   ],
   "pc_items": {
-    "slots": []
+    "slots": [],
+    "kind": "Field"
   },
   "last_heal": [
     "PalletTown_PlayersHouse_1F",

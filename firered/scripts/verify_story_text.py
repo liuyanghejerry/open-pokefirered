@@ -36,6 +36,27 @@ BRANCH_OF = {
     "CeladonCity_GameCorner_EventScript_Fisher": ("FLAG_GOT_10_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_FisherAlreadyGotCoins"),
     # …and the same three scripts' coin-case-full branch.
     "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins": ("VAR_TEMP_1", "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins", "goto_if_ge"),
+    # `checkitemspace` refusals: every one of these is its own label.
+    "VermilionCity_PokemonFanClub_EventScript_NoRoomForBikeVoucher": ("VAR_RESULT", "VermilionCity_PokemonFanClub_EventScript_NoRoomForBikeVoucher", "goto_if_eq"),
+    "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForDrink": ("VAR_RESULT", "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForDrink", "goto_if_eq"),
+    "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForReward": ("VAR_RESULT", "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForReward", "goto_if_eq"),
+    "SaffronCity_MrPsychicsHouse_EventScript_NoRoomForTM29": ("VAR_RESULT", "SaffronCity_MrPsychicsHouse_EventScript_NoRoomForTM29", "goto_if_eq"),
+    "PewterCity_Gym_EventScript_NoRoomForTM39": ("VAR_RESULT", "PewterCity_Gym_EventScript_NoRoomForTM39", "goto_if_eq"),
+    "CeruleanCity_Gym_EventScript_NoRoomForTM03": ("VAR_RESULT", "CeruleanCity_Gym_EventScript_NoRoomForTM03", "goto_if_eq"),
+    "VermilionCity_Gym_EventScript_NoRoomForTM34": ("VAR_RESULT", "VermilionCity_Gym_EventScript_NoRoomForTM34", "goto_if_eq"),
+    "CeladonCity_Gym_EventScript_NoRoomForTM19": ("VAR_RESULT", "CeladonCity_Gym_EventScript_NoRoomForTM19", "goto_if_eq"),
+    "FuchsiaCity_Gym_EventScript_NoRoomForTM06": ("VAR_RESULT", "FuchsiaCity_Gym_EventScript_NoRoomForTM06", "goto_if_eq"),
+    "SaffronCity_Gym_EventScript_NoRoomForTM04": ("VAR_RESULT", "SaffronCity_Gym_EventScript_NoRoomForTM04", "goto_if_eq"),
+    "CinnabarIsland_Gym_EventScript_NoRoomForTM38": ("VAR_RESULT", "CinnabarIsland_Gym_EventScript_NoRoomForTM38", "goto_if_eq"),
+    "ViridianCity_Gym_EventScript_NoRoomForTM26": ("VAR_RESULT", "ViridianCity_Gym_EventScript_NoRoomForTM26", "goto_if_eq"),
+    "SilphCo_11F_EventScript_NoRoomForMasterBall": ("VAR_RESULT", "SilphCo_11F_EventScript_NoRoomForMasterBall", "goto_if_eq"),
+    "Route12_FishingHouse_EventScript_NoRoomForSuperRod": ("VAR_RESULT", "Route12_FishingHouse_EventScript_NoRoomForSuperRod", "goto_if_eq"),
+    "Route12_FishingHouse_EventScript_NoRoomForNetBall": ("VAR_RESULT", "Route12_FishingHouse_EventScript_NoRoomForNetBall", "goto_if_eq"),
+    "SixIsland_WaterPath_House1_EventScript_NoRoomForNestBall": ("VAR_RESULT", "SixIsland_WaterPath_House1_EventScript_NoRoomForNestBall", "goto_if_eq"),
+    "LavenderTown_VolunteerPokemonHouse_EventScript_NoRoomForPokeFlute": ("VAR_RESULT", "LavenderTown_VolunteerPokemonHouse_EventScript_NoRoomForPokeFlute", "goto_if_eq"),
+    "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap": ("VAR_RESULT", "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap", "goto_if_eq"),
+    "Aide_EventScript_NoRoomForItem": ("VAR_RESULT", "Aide_EventScript_NoRoomForItem", "goto_if_eq"),
+    "EventScript_BagIsFull": ("VAR_RESULT", "EventScript_BagIsFull", "goto_if_eq"),
     # The size-record keepers (`CompareMagikarpSize` / `CompareHeracrossSize`).
     "Route12_FishingHouse_EventScript_NoMagikarpInParty": ("VAR_RESULT", "Route12_FishingHouse_EventScript_NoMagikarpInParty", "goto_if_eq"),
     "Route12_FishingHouse_EventScript_NotMagikarp": ("VAR_RESULT", "Route12_FishingHouse_EventScript_NotMagikarp", "goto_if_eq"),
@@ -206,6 +227,26 @@ RUST_COND = {
     "PokemonTower_1F_EventScript_Woman2": 'Cond::PlayerMale',
     "CeruleanCity_House5_EventScript_BerryPowderMan": 'Cond::FlagSet("got_powder_jar")',
     "Route12_FishingHouse_EventScript_NoMagikarpInParty": 'Cond::VarEq("VAR_TEMP_1", 0)',
+    "VermilionCity_PokemonFanClub_EventScript_NoRoomForBikeVoucher": 'Cond::VarEq("VAR_RESULT", 0)',
+    "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForDrink": 'Cond::VarEq("VAR_RESULT", 0)',
+    "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForReward": 'Cond::VarEq("VAR_RESULT", 0)',
+    "SaffronCity_MrPsychicsHouse_EventScript_NoRoomForTM29": 'Cond::VarEq("VAR_RESULT", 0)',
+    "PewterCity_Gym_EventScript_NoRoomForTM39": 'Cond::VarEq("VAR_RESULT", 0)',
+    "CeruleanCity_Gym_EventScript_NoRoomForTM03": 'Cond::VarEq("VAR_RESULT", 0)',
+    "VermilionCity_Gym_EventScript_NoRoomForTM34": 'Cond::VarEq("VAR_RESULT", 0)',
+    "CeladonCity_Gym_EventScript_NoRoomForTM19": 'Cond::VarEq("VAR_RESULT", 0)',
+    "FuchsiaCity_Gym_EventScript_NoRoomForTM06": 'Cond::VarEq("VAR_RESULT", 0)',
+    "SaffronCity_Gym_EventScript_NoRoomForTM04": 'Cond::VarEq("VAR_RESULT", 0)',
+    "CinnabarIsland_Gym_EventScript_NoRoomForTM38": 'Cond::VarEq("VAR_RESULT", 0)',
+    "ViridianCity_Gym_EventScript_NoRoomForTM26": 'Cond::VarEq("VAR_RESULT", 0)',
+    "SilphCo_11F_EventScript_NoRoomForMasterBall": 'Cond::VarEq("VAR_RESULT", 0)',
+    "Route12_FishingHouse_EventScript_NoRoomForSuperRod": 'Cond::VarEq("VAR_RESULT", 0)',
+    "Route12_FishingHouse_EventScript_NoRoomForNetBall": 'Cond::VarEq("VAR_RESULT", 0)',
+    "SixIsland_WaterPath_House1_EventScript_NoRoomForNestBall": 'Cond::VarEq("VAR_RESULT", 0)',
+    "LavenderTown_VolunteerPokemonHouse_EventScript_NoRoomForPokeFlute": 'Cond::VarEq("VAR_RESULT", 0)',
+    "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap": 'Cond::VarEq("VAR_RESULT", 0)',
+    "Aide_EventScript_NoRoomForItem": 'Cond::VarEq("VAR_RESULT", 0)',
+    "EventScript_BagIsFull": 'Cond::VarEq("VAR_RESULT", 0)',
     "Route12_FishingHouse_EventScript_NotMagikarp": 'Cond::VarEq("VAR_TEMP_1", 1)',
     "Route12_FishingHouse_EventScript_NotRecordMagikarp": 'Cond::VarEq("VAR_TEMP_1", 2)',
     "Route12_FishingHouse_EventScript_NewRecordMagikarp": 'Cond::VarEq("VAR_TEMP_1", 3)',
@@ -434,6 +475,48 @@ def parse_texts(decomp, mapname):
     return {k: "".join(v) for k, v in out.items()}
 
 
+def parse_shared_script(decomp, label):
+    """A label with no map of its own: `data/scripts/*.inc` (the shared
+    `EventScript_BagIsFull` and the Oak-aide refusal live there)."""
+    for path in sorted((Path(decomp) / "data" / "scripts").glob("*.inc")):
+        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+        idx = [i for i, l in enumerate(lines) if l.rstrip().endswith("::")]
+        for k, i in enumerate(idx):
+            if lines[i].rstrip()[:-2].strip() != label:
+                continue
+            j = idx[k + 1] if k + 1 < len(idx) else len(lines)
+            return lines[i:j]
+    return None
+
+
+_SHARED_TEXTS = None
+
+
+def parse_shared_texts(decomp):
+    """Every `data/text/*.inc` label, merged (`Text_TooBadBagFull` and the
+    aide's own line live outside any map)."""
+    global _SHARED_TEXTS
+    if _SHARED_TEXTS is None:
+        out = {}
+        for path in sorted((Path(decomp) / "data" / "text").glob("*.inc")):
+            out.update(parse_texts_in(path))
+        _SHARED_TEXTS = out
+    return _SHARED_TEXTS
+
+
+def parse_texts_in(path):
+    out, cur = {}, None
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        if line.endswith("::"):
+            cur = line[:-2]
+            out[cur] = []
+        elif cur is not None and ".string" in line:
+            m = re.search(r'\.string\s+"(.*)"', line)
+            if m:
+                out[cur].append(m.group(1))
+    return {k: "".join(v) for k, v in out.items()}
+
+
 def map_of(script):
     """`<Map>_EventScript_<Name>` -> `<Map>` (longest prefix that has files)."""
     parts = script.split("_")
@@ -455,9 +538,13 @@ def check(decomp, rows=None):
         if (mapname, script) in seen and row["label"] == rows[0]["label"]:
             pass
         scripts = parse_scripts(decomp, mapname)
-        if script not in scripts:
-            diffs.append((script, "script not found in %s/scripts.inc" % mapname))
-            continue
+        shared = script not in scripts
+        if shared:
+            body = parse_shared_script(decomp, script)
+            if body is None:
+                diffs.append((script, "script not found in %s/scripts.inc" % mapname))
+                continue
+            scripts = {script: body}
         entry = BRANCH_OF.get(script, (None, None))
         cond, target = entry[0], entry[1]
         # the optional third entry names the decomp's own branch opcode
@@ -483,7 +570,7 @@ def check(decomp, rows=None):
         if msg is None:
             diffs.append((script, f"{target} has no msgbox"))
             continue
-        texts = parse_texts(decomp, mapname)
+        texts = parse_shared_texts(decomp) if shared else parse_texts(decomp, mapname)
         want = texts.get(msg)
         if want is None:
             diffs.append((script, f"text {msg} missing"))

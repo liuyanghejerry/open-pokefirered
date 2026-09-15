@@ -11247,7 +11247,7 @@ pub enum MenuAction {
     /// Use a bag slot on the CHOSEN party member (the FRLG mon chooser).
     BagUseOn(usize, usize),
     /// TOSS the bag slot's own stack (`Task_TossItem_Yes` → the item goes).
-    BagToss(usize, u8),
+    BagToss(usize, u16),
     /// The bag page's GIVE (`ITEMMENUACTION_GIVE` → `CB2_ChooseMonToGiveItem`):
     /// the party page picks the member to hand the slot's item to.
     BagGive(usize),
@@ -11376,11 +11376,11 @@ pub struct BagMenu {
 /// they live in the menu's state rather than the field's).
 enum TossStep {
     /// The amount picker (`AdjustQuantityAccordingToDPadInput`).
-    HowMany { qty: u8 },
+    HowMany { qty: u16 },
     /// `Task_TossItem_Confirm`: the YES/NO.
-    Confirm { qty: u8, yes: bool },
+    Confirm { qty: u16, yes: bool },
     /// `Task_TossItem_Yes`: the "Threw away …" line, one press from the toss.
-    Done { qty: u8 },
+    Done { qty: u16 },
 }
 
 /// `sContextMenuItems_Field[0]` — the ITEMS pocket's own four rows.
@@ -11407,7 +11407,7 @@ const BAG_WINDOWS: [(i32, i32, i32, i32); 5] = [
 /// `AdjustQuantityAccordingToDPadInput` (src/menu_helpers.c:169): up +1
 /// (wrapping to 1 past the cap), down -1 (wrapping to the cap at 0), right +10
 /// and left -10 clamped into [1, max].
-pub(crate) fn adjust_quantity(qty: u8, max: u8, dir: Direction) -> u8 {
+pub(crate) fn adjust_quantity(qty: u16, max: u16, dir: Direction) -> u16 {
     match dir {
         Direction::Up => {
             let v = qty + 1;
@@ -11456,7 +11456,7 @@ impl BagMenu {
     fn update(
         &mut self,
         input: &InputState,
-        count: u8,
+        count: u16,
         slot: usize,
         sfx: &mut crate::sfx::SfxBus,
     ) -> (bool, Option<MenuAction>) {
@@ -11583,7 +11583,7 @@ impl BagMenu {
 
     /// The own `×NNN` strip while the amount is being picked (`Task_TossItem_
     /// SelectMultiple`'s window 0 at the bag's (24,15) 5x4).
-    fn quantity(&self) -> Option<u8> {
+    fn quantity(&self) -> Option<u16> {
         match self.toss {
             Some(TossStep::HowMany { qty }) => Some(qty),
             _ => None,
@@ -11771,7 +11771,7 @@ impl StartMenu {
         bag: &'a firered_data::Bag,
         items: &firered_data::ItemDb,
         pocket: usize,
-    ) -> Vec<&'a (String, u8)> {
+    ) -> Vec<&'a (String, u16)> {
         bag.slots
             .iter()
             .filter(|(n, _)| Self::pocket_of(items, n) == pocket)
