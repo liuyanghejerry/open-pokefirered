@@ -4518,6 +4518,9 @@ pub struct FireRedGame {
     pub last_heal: Option<(String, i32, i32)>,
     /// Lifetime step counter (renewable hidden-item sampling).
     pub total_steps: u32,
+    /// Lifetime frame counter — the ROM's play clock (play_time.c), read as
+    /// whole hours by the fan club's decay (`TryLoseFansFromPlayTime`).
+    pub play_frames: u64,
     /// Hall of Fame records.
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
     /// Pokédex: seen / caught species ids.
@@ -4627,6 +4630,10 @@ pub struct FireRedGame {
     pub vending: Option<VendingMachine>,
     /// The rooftop's thirsty girl and her "give her which drink?" list.
     pub thirsty_girl: Option<ThirstyGirl>,
+    /// The fan club's first-fans scene is playing: its closing box is what
+    /// sets `VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB` to 2
+    /// (`…_EventScript_MeetFirstFans`, scripts.inc:63-66).
+    pub pending_fan_club_meet: bool,
     /// The slot machine the player is sitting at, if any
     /// (`playslotmachine`, src/slot_machine.c; M525).
     pub slots: Option<crate::slot_machine::SlotMachine>,
@@ -4864,6 +4871,7 @@ impl FireRedGame {
             egg_step_counter: 0,
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 0,
+            play_frames: 0,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
@@ -4914,6 +4922,7 @@ impl FireRedGame {
             coin_counter: None,
             vending: None,
             thirsty_girl: None,
+            pending_fan_club_meet: false,
             slots: None,
             pouch: None,
             mail_view: None,
@@ -4993,6 +5002,15 @@ impl FireRedGame {
         {
             self.story_flags
                 .push("hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN".into());
+        }
+        // The four fan-club members the Hall of Fame puts on the map start
+        // set (data/event_scripts.s:1033-1036) and
+        // `Script_UpdateTrainerFanClubGameClear` clears them.
+        for flag in Self::FAN_CLUB_HIDE_FLAGS {
+            let hidden = format!("hidden:{flag}");
+            if !self.story_flags.iter().any(|f| *f == hidden) {
+                self.story_flags.push(hidden);
+            }
         }
         self.intro = Some(IntroScene::new());
     }
@@ -5675,6 +5693,7 @@ impl FireRedGame {
             tower_records: self.tower_records.clone(),
             last_heal: self.last_heal.clone(),
             total_steps: self.total_steps,
+            play_frames: self.play_frames,
             hall_of_fame: self.hall_of_fame.clone(),
             dex_seen: self.dex_seen.clone(),
             dex_caught: self.dex_caught.clone(),
@@ -5717,6 +5736,7 @@ impl FireRedGame {
         self.tower_records = s.tower_records.clone();
         self.last_heal = s.last_heal.clone();
         self.total_steps = s.total_steps;
+        self.play_frames = s.play_frames;
         self.hall_of_fame = s.hall_of_fame.clone();
         self.dex_seen = s.dex_seen.clone();
         self.dex_caught = s.dex_caught.clone();
@@ -8288,11 +8308,112 @@ impl FireRedGame {
         }
     }
 
+    /// The packed fan-club var (`VAR_FANCLUB_FAN_COUNTER`).
+    fn fan_counter(&self) -> u16 {
+        self.vars.get(firered_data::fan_club::FAN_COUNTER_VAR)
+    }
+
+    fn set_fan_counter(&mut self, value: u16) {
+        self.vars
+            .set(firered_data::fan_club::FAN_COUNTER_VAR, value);
+    }
+
+    /// `VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB`.
+    fn fan_club_scene(&self) -> u16 {
+        self.vars
+            .get("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB")
+    }
+
+    /// Whole play hours since the save was started — the ROM's
+    /// `gSaveBlock2Ptr->playTimeHours` (play_time.c counts frames into
+    /// hours/minutes/seconds the same way).
+    fn play_hours(&self) -> u16 {
+        (self.play_frames / (60 * 3600)) as u16
+    }
+
+    /// `Script_UpdateTrainerFanClubGameClear` (trainer_fan_club.c:59-72),
+    /// run by `EventScript_SetDefeatedEliteFourFlagsVars`
+    /// (data/scripts/hall_of_fame.inc:4) the moment the player enters the
+    /// Hall of Fame: the first three fans, the four late members onto the map,
+    /// and the club's own scene var.
+    fn fan_club_game_clear(&mut self) {
+        let mut counter = self.fan_counter();
+        if !firered_data::fan_club::update_game_clear(&mut counter) {
+            return;
+        }
+        self.set_fan_counter(counter);
+        self.vars.set(
+            firered_data::fan_club::LOSE_FAN_TIMER_VAR,
+            self.play_hours(),
+        );
+        for flag in Self::FAN_CLUB_HIDE_FLAGS {
+            let hidden = format!("hidden:{flag}");
+            self.story_flags.retain(|f| *f != hidden);
+        }
+        self.vars
+            .set("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 1);
+    }
+
     /// [`Self::say_branch_line`] with the script's `bufferitemname`/`bufferstring`
     /// slots filled: a few rows carry the decomp's own `{STR_VAR_1}` /
     /// `{STR_VAR_2}` placeholders (`…_Text_DrinkCanPoppedOut` "A can of
     /// {STR_VAR_1} popped out!", `Text_ReceivedItemFromLittleGirl`), and the
     /// caller knows what the script buffered.
+    /// One of the club's eight members
+    /// (`SaffronCity_PokemonTrainerFanClub/scripts.inc:96-330`): the script
+    /// buffers the trainer it talks about (`Script_BufferFanClubTrainerName`,
+    /// `VAR_0x8004` = the member id), then walks
+    /// `VAR_MAP_SCENE_… == 0` → not a champion yet,
+    /// `IsFanClubMemberFanOfPlayer` → a fan (one fan left = OnlyFan), else
+    /// `GetNumFans… == 7` → the lone hold-out, else the "I was your fan
+    /// before" line. This port runs the same steps and asks `story_text` for
+    /// the line the script reaches; the two `specialvar`s land in `VAR_TEMP_1`
+    /// (0/1: is this member a fan?) and `VAR_TEMP_2` (how many fans there
+    /// are) so the rows can be keyed on them.
+    fn fan_club_member(&mut self, member: usize) {
+        let counter = self.fan_counter();
+        let scene = self.fan_club_scene();
+        let is_fan = firered_data::fan_club::is_fan(counter, member);
+        let fans = firered_data::fan_club::num_fans(counter);
+        self.vars.set("VAR_TEMP_1", if is_fan { 1 } else { 0 });
+        self.vars.set("VAR_TEMP_2", fans as u16);
+        let name = firered_data::fan_club::member_name(member, &self.rival_name);
+        let base = firered_data::fan_club::MEMBERS[member].script;
+        let key = if scene == 0 {
+            // `goto_if_eq VAR_MAP_SCENE_…, 0, …PlayerNotChampion`.
+            Some("PlayerNotChampion")
+        } else if is_fan {
+            if fans == 1 {
+                Some("OnlyFan")
+            } else {
+                Some("PlayersFan")
+            }
+        } else if fans == firered_data::fan_club::NUM_MEMBERS as u8 - 1 {
+            Some("OnlyNonFan")
+        } else {
+            None
+        };
+        let script = match key {
+            Some(suffix) => format!("{base}{suffix}"),
+            // The "I was your fan before" box is in the member's own body.
+            None => base.to_string(),
+        };
+        if !self.say_branch_line_buffers(&script, &[("STR_VAR_1", &name)]) {
+            if let Some(text) = self
+                .npcs
+                .iter()
+                .find(|n| n.script == script)
+                .and_then(|n| n.text.clone())
+            {
+                self.dialogue = Some(Dialogue::with_names(
+                    &text,
+                    &self.player_name,
+                    &self.rival_name,
+                ));
+            }
+        }
+    }
+
     fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {
         match self.branch_line(script) {
             Some(line) => {
@@ -10672,6 +10793,17 @@ impl FireRedGame {
          "VIRIDIAN POKéMON GYM\nLEADER: GIOVANNI\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
     ];
 
+    /// The four fan-club members the Hall of Fame puts on the map
+    /// (`FlagClear(FLAG_HIDE_SAFFRON_FAN_CLUB_*)`,
+    /// trainer_fan_club.c:66-69). They start hidden, so `spawn_npcs` keeps
+    /// them off until the club's game-clear latch is set.
+    const FAN_CLUB_HIDE_FLAGS: [&'static str; 4] = [
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+        "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+    ];
+
     /// The three Game Corner gamblers: (script, coins handed over, the
     /// decomp's `FLAG_GOT_*_COINS_FROM_GAMBLER`). Each one pays once
     /// (`CeladonCity_GameCorner/scripts.inc`: Fisher 4-26, Scientist 45-67,
@@ -10925,6 +11057,10 @@ impl FireRedGame {
                 // BILL greets you first; the human BILL appears once the Cell
                 // Separation System has run (FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE
                 // is set until then).
+                // The fan club's four late members (Rocker / Woman / Beauty
+                // / BlackBelt) ride the ordinary `hidden:` convention: their
+                // flags start hidden and `fan_club_game_clear` drops the
+                // entries (trainer_fan_club.c:66-69).
                 if flag == "FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE" {
                     let helped = story_flags.iter().any(|f| f == "helped_bill");
                     if !helped {
@@ -11204,6 +11340,36 @@ impl FireRedGame {
         }
         self.apply_tower_floor_npcs();
         self.dialogue = None;
+        // The fan club's own map scripts
+        // (`SaffronCity_PokemonTrainerFanClub/scripts.inc:1-84`):
+        // OnTransition runs `special Script_TryLoseFansFromPlayTime` (a fan is
+        // lost for every whole 12 play hours once the player has five), and
+        // OnFrame fires the first-fans scene while the club's scene var still
+        // reads 1 — `MeetFirstFans` ends by setting it to 2.
+        if map_name == "SaffronCity_PokemonTrainerFanClub" {
+            let mut counter = self.fan_counter();
+            let lose_timer = self
+                .vars
+                .get(firered_data::fan_club::LOSE_FAN_TIMER_VAR);
+            let timer = firered_data::fan_club::try_lose_from_play_time(
+                &mut counter,
+                self.play_hours(),
+                lose_timer,
+                &mut self.rng,
+            );
+            self.set_fan_counter(counter);
+            self.vars
+                .set(firered_data::fan_club::LOSE_FAN_TIMER_VAR, timer);
+            if self.fan_club_scene() == 1 {
+                self.pending_fan_club_meet = true;
+                let p = self.player_name.clone();
+                self.dialogue = Some(Dialogue::with_names(
+                    "Huh?\\nYou…\\pAre you maybe…\\n… …\\pYou are!\\nYou are {PLAYER}!\\pWe were just talking about you!\\pWe were talking about how an\\nincredibly good TRAINER appeared.\\pAnd that someone is you!\\nYou're so cool!\\pSo, we decided that we'll become\\nyour FAN CLUB!\\pWe all hope you'll keep battling\\nand show us how cool you are.\\pThat way, maybe other people will\\nbecome fans just like me.",
+                    &p,
+                    &self.rival_name,
+                ));
+            }
+        }
         // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
         // beating the lab rival hands over OAK'S PARCEL — the clerk calls the
         // player over and gives it (Text_YouCameFromPallet/TakeThisToProfOak).
@@ -16975,6 +17141,7 @@ mod tests {
             daycare: None,
             last_heal: None,
             total_steps: 0,
+            play_frames: 0,
             hall_of_fame: Vec::new(),
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
@@ -25136,6 +25303,127 @@ mod tests {
         assert!(yes.contains("refreshed and chipper"), "{yes}");
     }
 
+    /// The Saffron trainer fan club (`SaffronCity_PokemonTrainerFanClub/
+    /// scripts.inc:96-330` + src/trainer_fan_club.c): before the Hall of Fame
+    /// the four members on the map talk about trainers in general; entering
+    /// the Hall of Fame hands over the first three fans and puts the other
+    /// four members on the map, and the next visit plays the first-fans
+    /// scene. After that each member answers by its own fan flag.
+    #[test]
+    fn fan_club_members_answer_by_their_own_fan_flag() {
+        // A fresh save: the four late members are hidden (event_scripts.s:
+        // 1033-1036) and the club's scene var is 0.
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        for flag in FireRedGame::FAN_CLUB_HIDE_FLAGS {
+            let hidden = format!("hidden:{flag}");
+            if !g.story_flags.iter().any(|f| *f == hidden) {
+                g.story_flags.push(hidden);
+            }
+        }
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert!(
+            !g.npcs
+                .iter()
+                .any(|n| n.script.contains("BlackBelt") || n.script.contains("Beauty")),
+            "the late four are off the map"
+        );
+        press(&mut g, GbButton::Up); // the BATTLE GIRL at (7,13)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().unwrap().text();
+        assert!(
+            before.contains("TRAINERS are so cool when they're battling"),
+            "{before}"
+        );
+        close_dialogue(&mut g);
+
+        // The Hall of Fame runs Script_UpdateTrainerFanClubGameClear.
+        g.fan_club_game_clear();
+        assert_eq!(
+            firered_data::fan_club::num_fans(g.fan_counter()),
+            3,
+            "members 1-3 are fans"
+        );
+        assert_eq!(g.fan_club_scene(), 1, "the club's scene var");
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert!(
+            g.npcs.iter().any(|n| n.script.contains("Beauty")),
+            "the late four are on the map now"
+        );
+        let meet = g.dialogue.as_ref().expect("the first-fans scene").text();
+        assert!(meet.contains("we decided that we'll become"), "{meet}");
+        assert!(meet.contains("RED"), "the {{PLAYER}} token expands: {meet}");
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A); // the scene's own box closes onto scene 2
+        assert_eq!(g.fan_club_scene(), 2, "MeetFirstFans ends on 2");
+
+        // A fan with company: the "always cheering" line.
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let fan = g.dialogue.as_ref().unwrap().text();
+        assert!(fan.contains("I'll always be cheering for you!"), "{fan}");
+        close_dialogue(&mut g);
+
+        // A member who is *not* a fan, with three fans around (neither the
+        // lone-hold-out case nor a fan): her own line, with the buffered name
+        // (`Script_BufferFanClubTrainerName`: the rival here).
+        g.teleport(9, 10);
+        press(&mut g, GbButton::Down); // the WOMAN at (9,11)
+        press(&mut g, GbButton::A);
+        let middle = g.dialogue.as_ref().unwrap().text();
+        assert!(middle.contains("Recently, BLUE has been on fire."), "{middle}");
+        close_dialogue(&mut g);
+
+        // The Rocker buffers LT. SURGE instead of the rival.
+        g.teleport(7, 13);
+        press(&mut g, GbButton::Up); // the ROCKER at (7,12)
+        press(&mut g, GbButton::A);
+        let rocker = g.dialogue.as_ref().unwrap().text();
+        assert!(rocker.contains("LT. SURGE's cool, huh?"), "{rocker}");
+        close_dialogue(&mut g);
+
+        // With exactly one fan left, that fan gets the only-fan line.
+        let mut counter = 1 << (8 + 5);
+        g.set_fan_counter(counter);
+        assert_eq!(firered_data::fan_club::num_fans(g.fan_counter()), 1);
+        g.teleport(9, 10);
+        press(&mut g, GbButton::Down); // the WOMAN again
+        press(&mut g, GbButton::A);
+        let only = g.dialogue.as_ref().unwrap().text();
+        assert!(only.contains("If it isn't RED!"), "{only}");
+        assert!(only.contains("number-one-and-only fan"), "{only}");
+        close_dialogue(&mut g);
+    }
+
+    /// The club's OnTransition runs `Script_TryLoseFansFromPlayTime`
+    /// (`SaffronCity_PokemonTrainerFanClub/scripts.inc:83`): with five or more
+    /// fans, every whole 12 play hours since the recorded hour costs one.
+    #[test]
+    fn fan_club_decays_over_play_time() {
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        let mut counter = 0u16;
+        for member in 0..firered_data::fan_club::NUM_MEMBERS {
+            firered_data::fan_club::set_fan(&mut counter, member);
+        }
+        g.set_fan_counter(counter);
+        g.vars.set(firered_data::fan_club::LOSE_FAN_TIMER_VAR, 0);
+        assert_eq!(g.play_hours(), 0);
+        // 25 play hours: two fans go, and the hour is stamped.
+        g.play_frames = 25 * 60 * 3600;
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert_eq!(g.play_hours(), 25);
+        assert_eq!(firered_data::fan_club::num_fans(g.fan_counter()), 6);
+        assert_eq!(g.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR), 24);
+        // Eleven hours later nothing moves…
+        g.play_frames = 35 * 60 * 3600;
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert_eq!(firered_data::fan_club::num_fans(g.fan_counter()), 6);
+        // …and twelve hours past the stamp costs exactly one more.
+        g.play_frames = 36 * 60 * 3600;
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        assert_eq!(firered_data::fan_club::num_fans(g.fan_counter()), 5);
+        assert_eq!(g.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR), 36);
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -28001,6 +28289,9 @@ impl GameLoop for FireRedGame {
         // Sound events are stamped with this frame — the same clock the debug
         // protocol's traces number their records with (M510).
         self.sfx.frame_tick();
+        // The save's play clock (play_time.c): whole hours are what the fan
+        // club's decay reads.
+        self.play_frames = self.play_frames.saturating_add(1);
 
         // Tower run clock: every frame of play advances the timer.
         if let Some(tw) = &mut self.tower {
@@ -28405,6 +28696,21 @@ impl GameLoop for FireRedGame {
                             P = p,
                         ));
                     }
+                    // LT. SURGE's fan-club counter aside, beating LANCE is
+                    // what bumps the fan counter
+                    // (`PokemonLeague_LancesRoom_EventScript_DefeatedLance`,
+                    // scripts.inc:137-140: `setvar VAR_0x8004, 0` + `special
+                    // Script_TryGainNewFanFromCounter`).
+                    if tid == "ELITE_FOUR_LANCE" {
+                        let mut counter = self.fan_counter();
+                        firered_data::fan_club::try_gain_from_counter(
+                            &mut counter,
+                            0,
+                            self.fan_club_scene(),
+                            &mut self.rng,
+                        );
+                        self.set_fan_counter(counter);
+                    }
                     // Champion victory: write the Hall of Fame record, and the
                     // National Dex becomes available at Oak's lab.
                     if tid.starts_with("CHAMPION_") {
@@ -28415,6 +28721,12 @@ impl GameLoop for FireRedGame {
                             .map(|m| (m.species.clone(), m.level))
                             .collect();
                         self.hall_of_fame.push(record);
+                        // Entering the Hall of Fame also runs
+                        // `EventScript_SetDefeatedEliteFourFlagsVars`
+                        // (data/scripts/hall_of_fame.inc:1-8), whose
+                        // `Script_UpdateTrainerFanClubGameClear` hands the
+                        // club its first three fans.
+                        self.fan_club_game_clear();
                         // `PlayBGM(MUS_HALL_OF_FAME)` when the HOF screen
                         // takes over (src/hall_of_fame.c:353).
                         self.sfx.bgm(firered_data::sfx::MUS_HALL_OF_FAME);
@@ -29214,6 +29526,15 @@ impl GameLoop for FireRedGame {
                         }
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
+                    }
+                    // The fan club's first-fans scene ends by moving the
+                    // club's scene var to 2.
+                    else if self.pending_fan_club_meet {
+                        self.pending_fan_club_meet = false;
+                        self.vars.set(
+                            "VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB",
+                            2,
+                        );
                     }
                     // The Cerulean rival's intro ends by starting his battle.
                     else if let Some(tid) = self.pending_cerulean_rival.take() {
@@ -30940,6 +31261,13 @@ impl GameLoop for FireRedGame {
                         "You look tired. Would you like to\ntake a short rest?",
                         &["YES", "NO"],
                     ));
+                    return;
+                }
+                // The Saffron trainer fan club's eight members
+                // (`SaffronCity_PokemonTrainerFanClub/scripts.inc:96-330`):
+                // one flow, eight talkers.
+                if let Some(member) = firered_data::fan_club::member_of(&self.npcs[i].script) {
+                    self.fan_club_member(member);
                     return;
                 }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:

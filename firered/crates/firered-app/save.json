@@ -209,6 +209,7 @@
     6
   ],
   "total_steps": 1,
+  "play_frames": 32,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [],
