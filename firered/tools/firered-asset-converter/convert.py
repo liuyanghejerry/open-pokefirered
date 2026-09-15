@@ -4603,6 +4603,53 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
 CRY_WAV_RATE = 10512
 
 
+def cry_id_map(ref: Path, out_root: Path) -> dict[str, int]:
+    """`SpeciesToCryId` for every species name (national dex order).
+
+    Below `SPECIES_OLD_UNOWN_B` the cry id *is* the species id
+    (src/pokemon.c:5234-5237). The Hoenn block (national 252+) maps through
+    `sHoennSpeciesIdToCryId` (src/data/pokemon/cry_ids.h) to the `CRY_*`
+    constants of include/constants/hoenn_cries.h — the FRLG internal ids are
+    the national ones plus 25 for that range (`SPECIES_TREECKO` = 277 while
+    national TREECKO is 252, include/constants/species.h:286).
+    """
+    import re as _re
+
+    names = [s["name"] for s in json.loads((out_root / "pokedex.json").read_text())["species"]]
+    hoenn_const = dict(
+        _re.findall(
+            r"(CRY_\w+)\s*=\s*(\d+)",
+            (ref / "include" / "constants" / "hoenn_cries.h").read_text(),
+        )
+    )
+    table = _re.findall(
+        r"\[SPECIES_(\w+)\s*-\s*HOENN_MON_SPECIES_START\]\s*=\s*(CRY_\w+)",
+        (ref / "src" / "data" / "pokemon" / "cry_ids.h").read_text(),
+    )
+    hoenn_by_species = {sp: int(hoenn_const[cry]) for sp, cry in table}
+    out = {}
+    for i, name in enumerate(names):
+        if i == 0:
+            continue  # SPECIES_NONE
+        # `PlayCry` takes the *internal* species id and `PlayCryInternal`
+        # decrements it before `SpeciesToCryId`, so the table index is
+        # `SpeciesToCryId(internal - 1)`. The port's dex is in national order
+        # and FRLG's internal ids are the national ones plus 25 from Hoenn on
+        # (national TREECKO 252 is SPECIES_TREECKO 277).
+        internal = i if i <= 251 else i + 25
+        id0 = internal - 1
+        if id0 < 251:
+            out[name] = id0
+        elif id0 <= 275:
+            # The OLD_UNOWN block (internal 252..276) shares UNOWN's cry.
+            out[name] = 200
+        elif name in hoenn_by_species:
+            out[name] = hoenn_by_species[name]
+        else:
+            raise ValueError(f"{name} (national {i}) has no cry id")
+    return out
+
+
 def cry_roster(ref: Path, out_root: Path) -> list[str]:
     """The species the port's data actually uses, in dex order."""
     species = [s["name"] for s in json.loads((out_root / "pokedex.json").read_text())["species"]]
@@ -4639,9 +4686,10 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
     src_dir = ref / "sound" / "direct_sound_samples" / "cries"
     full_table = len(list(src_dir.glob("*.wav")))
     species = [s["name"] for s in json.loads((out_root / "pokedex.json").read_text())["species"]]
+    ids = cry_id_map(ref, out_root)
     index = []
     total = 0
-    for name in cry_roster(ref, out_root):
+    for name in [n for n in species if n in ids]:
         src = src_dir / f"{name.lower()}.wav"
         if not src.exists():
             raise ValueError(f"{name}: {src.name} is not in the checkout")
@@ -4662,9 +4710,9 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
         index.append(
             {
                 "species": name,
-                # `SpeciesToCryId` is the identity in the Kanto range, which
-                # is all the roster uses (src/pokemon.c:5234).
-                "cry_id": species.index(name),
+                # `SpeciesToCryId` (identity below the OLD_UNOWN block, the
+                # Hoenn table above it — see `cry_id_map`).
+                "cry_id": ids[name],
                 "rate": CRY_WAV_RATE,
                 "bits": 8,
                 "channels": 1,
