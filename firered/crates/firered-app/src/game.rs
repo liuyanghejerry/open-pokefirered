@@ -20732,6 +20732,164 @@ mod tests {
         assert!(ledges.contains(&(2, 5)), "the ledge row at y=5");
     }
 
+    /// M563：全国台阶格数与审计对上——东 0x38 = 39 格 / 9 图、西 0x39 = 41 / 8、
+    /// **北 0x3A = 0（原作地图里一格都没有）**、南 0x3B = 962 / 36，合计 **1042**
+    /// 格（`docs/FIDELITY_AUDIT.md` §3.4 的数字）。
+    #[test]
+    fn ledge_tiles_worldwide_match_the_audit() {
+        let reg = firered_data::MapRegistry::load_all();
+        let mut count = [0usize; 4];
+        let mut maps_with = [0usize; 4];
+        for name in reg.names() {
+            let Some(m) = reg.find(name) else { continue };
+            let (w, h) = (m.map_width() as i32, m.map_height() as i32);
+            let mut seen = [false; 4];
+            for y in 0..h {
+                for x in 0..w {
+                    let idx = match m.behavior_at(x, y) {
+                        MB_JUMP_EAST => 0,
+                        MB_JUMP_WEST => 1,
+                        MB_JUMP_NORTH => 2,
+                        MB_JUMP_SOUTH => 3,
+                        _ => continue,
+                    };
+                    count[idx] += 1;
+                    seen[idx] = true;
+                }
+            }
+            for (i, s) in seen.iter().enumerate() {
+                if *s {
+                    maps_with[i] += 1;
+                }
+            }
+        }
+        assert_eq!(count[0], 39, "MB_JUMP_EAST tiles");
+        assert_eq!(count[1], 41, "MB_JUMP_WEST tiles");
+        assert_eq!(count[2], 0, "MB_JUMP_NORTH: FRLG ships no north ledge");
+        assert_eq!(count[3], 962, "MB_JUMP_SOUTH tiles");
+        assert_eq!(count.iter().sum::<usize>(), 1042, "the audit's total");
+        assert_eq!(
+            (maps_with[0], maps_with[1], maps_with[2], maps_with[3]),
+            (9, 8, 0, 36),
+            "maps carrying each kind"
+        );
+    }
+
+    /// M563：真实按键的一次跳台阶——Route1 (2,4) 往南跨过 (2,5) 的
+    /// `MB_JUMP_SOUTH`，32 帧两格落到 (2,6)：起步就 `SE_LEDGE`、计数 +1，
+    /// 滞空不迈腿、也不落格（中途那一格不是到达，坐标触发器/warp 都不许响）。
+    #[test]
+    fn a_ledge_hop_crosses_two_tiles_in_thirty_two_frames() {
+        let mut g = game_on("Route1", 2, 4);
+        assert_eq!(g.actor.facing(), Direction::Down, "facing the ledge");
+        assert_eq!(g.map.behavior_at(2, 5), MB_JUMP_SOUTH, "the ledge itself");
+        let start = g.actor.tile();
+        assert_eq!(g.ledges_hopped, 0);
+        press(&mut g, GbButton::Down); // the held step resolves to a ledge hop
+        assert!(g.ledge_hop.is_some(), "airborne");
+        assert_eq!(g.ledges_hopped, 1, "GAME_STAT_JUMPED_DOWN_LEDGES");
+        assert!(
+            g.sfx.recent().iter().any(|e| e.name == "SE_LEDGE"),
+            "PlayerJumpLedge plays it: {:?}",
+            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+        );
+        assert_eq!(g.actor.tile(), start, "no arrival yet");
+        // Airborne: the buttons are dead, no legs, and the arc is up.
+        let held = InputState::new();
+        for _ in 0..8 {
+            g.update(&held);
+        }
+        assert!(g.ledge_hop.is_some(), "still in the air");
+        assert!(g.player_jump_z < 0, "the arc is up: {}", g.player_jump_z);
+        assert_eq!(g.actor.tile(), start, "the ledge tile is not an arrival");
+        assert!(
+            g.actor.py() > (start.1 * MT) as f32,
+            "the pixels are crossing the ledge"
+        );
+        assert_eq!(g.player_frame().0, 0, "down's standing frame, no legs");
+        // Frame 32 lands two tiles on.
+        idle_frames(&mut g, 24);
+        assert!(g.ledge_hop.is_none(), "landed");
+        assert_eq!(g.actor.tile(), (start.0, start.1 + 2), "two tiles down");
+        assert_eq!(g.player_jump_z, 0, "back on the ground");
+        // The ledge is one-way: back north is a wall.
+        press(&mut g, GbButton::Up);
+        idle_frames(&mut g, 24);
+        assert_eq!(g.actor.tile(), (start.0, start.1 + 2), "cannot climb back");
+        assert_eq!(g.ledges_hopped, 1, "and no hop was counted");
+    }
+
+    /// M563：东/西两个方向的真图例子（原作地图里北向台阶一格都没有，谓词那侧由
+    /// `ledge_behaviors_name_their_direction` 钉住），以及"方向不匹配照旧撞墙"。
+    #[test]
+    fn east_and_west_ledges_hop_their_own_way() {
+        // FuchsiaCity (27,32) east over (28,32) to (29,32).
+        let mut g = game_on("FuchsiaCity", 27, 32);
+        step(&mut g, GbButton::Right, 1 + 32);
+        assert_eq!(g.actor.tile(), (29, 32), "east hop");
+        assert_eq!(g.ledges_hopped, 1);
+        // FourIsland Icefall Cave (11,11) west over (10,11) to (9,11).
+        let mut g = game_on("FourIsland_IcefallCave_1F", 11, 11);
+        step(&mut g, GbButton::Left, 1 + 32);
+        assert_eq!(g.actor.tile(), (9, 11), "west hop");
+        assert_eq!(g.ledges_hopped, 1);
+        // Directions that do not match the tile's behavior never hop:
+        // Route1's ledge is a south one, so the query refuses the other three
+        // and a real press just walks (or stops at the wall).
+        let mut g = game_on("Route1", 2, 4);
+        for d in [Direction::Up, Direction::Left, Direction::Right] {
+            assert_eq!(
+                g.ledge_hop_landing((2, 4), d),
+                None,
+                "{d:?} is not the ledge's way"
+            );
+        }
+        press(&mut g, GbButton::Right);
+        idle_frames(&mut g, 20);
+        assert_eq!(g.actor.tile(), (3, 4), "a plain walk east");
+        assert_eq!(g.ledges_hopped, 0, "no hop counted");
+        // …and a plain wall is still a wall (no ledge behavior at all).
+        let mut g2 = game_on("Route1", 1, 4);
+        assert_eq!(ledge_jump_direction(g2.map.behavior_at(1, 5)), None);
+        press(&mut g2, GbButton::Down);
+        idle_frames(&mut g2, 20);
+        assert_eq!(g2.actor.tile(), (1, 4));
+        assert_eq!(g2.ledges_hopped, 0);
+    }
+
+    /// M563：落点封死时台阶照旧是墙（原作靠地图保证落点可走，端口自保）——
+    /// MtMoon_B2F (1,13) 南边的台阶落点 (1,15) 是墙。
+    #[test]
+    fn a_ledge_with_a_blocked_landing_stays_a_wall() {
+        let mut g = game_on("MtMoon_B2F", 1, 13);
+        assert_eq!(g.map.behavior_at(1, 14), MB_JUMP_SOUTH, "the ledge tile");
+        assert!(g.map.is_blocked(1, 15), "the far tile is a wall");
+        assert_eq!(g.ledge_hop_landing((1, 13), Direction::Down), None);
+        press(&mut g, GbButton::Down);
+        idle_frames(&mut g, 20);
+        assert_eq!(g.actor.tile(), (1, 13), "no hop");
+        assert_eq!(g.ledges_hopped, 0);
+        assert!(g.ledge_hop.is_none());
+    }
+
+    /// M563：计数进存档（`GAME_STAT_JUMPED_DOWN_LEDGES` 的等价物）。
+    #[test]
+    fn the_ledge_counter_rides_the_save() {
+        let mut g = game_on("Route1", 2, 4);
+        step(&mut g, GbButton::Down, 1 + 32);
+        assert_eq!(g.actor.tile(), (2, 6));
+        assert_eq!(g.ledges_hopped, 1);
+        let json = g.to_save().to_json();
+        let restored = firered_data::SaveState::from_json(&json).expect("save parses");
+        assert_eq!(restored.ledges_hopped, 1, "the stat is persisted");
+        // A save from before the field existed reads as zero.
+        let mut stripped: serde_json::Value = serde_json::from_str(&json).unwrap();
+        stripped.as_object_mut().unwrap().remove("ledges_hopped");
+        let old = firered_data::SaveState::from_json(&stripped.to_string())
+            .expect("old save parses");
+        assert_eq!(old.ledges_hopped, 0, "#[serde(default)] fills it in");
+    }
+
     fn dbg_miguel_press() {
         let mut g = game_on("MtMoon_B2F", 13, 10);
         press(&mut g, GbButton::Up);
@@ -35960,39 +36118,43 @@ impl GameLoop for FireRedGame {
         // reports its arrival tile — check standing warps / map edges there.
         // M560: a cutscene walk (`applymovement LOCALID_PLAYER`) forces the
         // direction and holds the buttons off.
+        // The hop takes this frame's step: the tileset animations, the NPCs
+        // and the sight check below all keep running, only the walk does not.
+        // Advancing first means the frame that *starts* the hop raises it
+        // (`PlayerJumpLedge` returns there without walking) and the action
+        // then lasts its full 32 frames.
+        let airborne = match self.ledge_hop.take() {
+            Some(hop) => {
+                self.advance_ledge_hop(hop);
+                true
+            }
+            None => false,
+        };
         // Ledges (M563): `CheckForPlayerAvatarCollision` resolves a held step
         // into a `MB_JUMP_*` tile as `COLLISION_LEDGE_JUMP`, and
         // `PlayerNotOnBikeMoving` answers it with `PlayerJumpLedge(direction)`
         // instead of a walk (src/field_player_avatar.c:478-495, 568-576).
         // Not on the bike: the acro-bike ledge hop is a different path and
         // stays out (`BikeInputHandler`, src/bike.c:170-210).
-        if self.ledge_hop.is_none() && self.movements.is_empty() && !self.bike_riding {
+        if !airborne && self.movements.is_empty() && !self.bike_riding && !self.actor.is_moving()
+        {
             if let Some(d) = self
                 .player_script_dir
                 .or_else(|| Self::held_direction(input))
             {
-                if !self.actor.is_moving() {
-                    if let Some(land) = self.ledge_hop_landing(self.actor.tile(), d) {
-                        self.start_ledge_hop(d, land);
-                    }
+                if let Some(land) = self.ledge_hop_landing(self.actor.tile(), d) {
+                    self.start_ledge_hop(d, land);
                 }
             }
         }
-        let held = match self.ledge_hop {
-            // Airborne: the buttons are off until the landing.
-            Some(_) => None,
-            None => self
-                .player_script_dir
-                .or_else(|| Self::held_direction(input)),
-        };
-        // The hop takes this frame's step: the tileset animations, the NPCs
-        // and the sight check below all keep running, only the walk does not.
-        let airborne = match self.ledge_hop.take() {
-            Some(hop) => {
-                self.advance_ledge_hop(hop);
-                self.ledge_hop.is_some()
-            }
-            None => false,
+        // Airborne (the starting frame included): the buttons are off until
+        // the landing.
+        let hopping = airborne || self.ledge_hop.is_some();
+        let held = if hopping {
+            None
+        } else {
+            self.player_script_dir
+                .or_else(|| Self::held_direction(input))
         };
         // (`MovementTask::tick` runs at the top of the overworld input below.)
         // Cycling Road's downhill pull (`MetatileBehavior_IsCyclingRoadPullDownTile`,
@@ -36014,7 +36176,7 @@ impl GameLoop for FireRedGame {
         }
         // Northward current (ForcedMovement_Current) overrides held input;
         // ice sliding (ForcedMovement_Slip) only fills idle frames.
-        let dir = match (airborne, self.current_push) {
+        let dir = match (hopping, self.current_push) {
             (true, _) => None,
             (false, Some(d)) => Some(d),
             (false, None) => {
@@ -36025,12 +36187,12 @@ impl GameLoop for FireRedGame {
                 }
             }
         };
-        if !airborne && self.current_push.is_none() {
+        if !hopping && self.current_push.is_none() {
             if let Some(d) = dir {
                 self.sliding_dir = Some(d);
             }
         }
-        let arrived = if airborne {
+        let arrived = if hopping {
             None // a hop's own landing calls `on_arrive`
         } else {
             self.actor.update(
