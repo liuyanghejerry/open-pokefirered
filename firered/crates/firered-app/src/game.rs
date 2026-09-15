@@ -569,7 +569,7 @@ pub(crate) struct PcMenu {
     give_item: Option<String>,
     /// The withdraw/deposit quantity prompt (`Task_ItemPcHandleWithdraw
     /// Multiple`): the item, its stack size and the number picked so far.
-    quantity: Option<(String, u8, u8)>,
+    quantity: Option<(String, u16, u16)>,
     /// Frames since the screen opened — the scroll arrows' sine clock
     /// (`SpriteCallback_ScrollIndicatorArrow`).
     frame: u32,
@@ -864,11 +864,19 @@ impl PcMenu {
                         // Move `qty` of the stack across.
                         for _ in 0..qty {
                             if from_pc {
+                                if !game.bag.add(&name, 1) {
+                                    self.message = "There is no more\nroom in the BAG.".into();
+                                    self.quantity = None;
+                                    return true;
+                                }
                                 game.pc_items.take(&name);
-                                game.bag.add(&name, 1);
                             } else {
+                                if !game.pc_items.add(&name, 1) {
+                                    self.message = "There's no room to\nstore items.".into();
+                                    self.quantity = None;
+                                    return true;
+                                }
                                 game.bag.take(&name);
-                                game.pc_items.add(&name, 1);
                             }
                         }
                         let shown = firered_data::ItemDb::shared().display_name(&name);
@@ -908,13 +916,19 @@ impl PcMenu {
                                 // InitWindow`).
                                 if let Some((name, count)) = rows.get(pick).cloned() {
                                     if count <= 1 {
+                                        // `AddBagItem` FALSE ->
+                                        // gText_NoMoreRoomInBag (src/item_pc.c:
+                                        // 903-912, src/strings.c:382).
+                                        if !game.bag.add(&name, 1) {
+                                            self.message = "There is no more\nroom in the BAG.".into();
+                                            return true;
+                                        }
                                         game.pc_items.take(&name);
-                                        game.bag.add(&name, 1);
                                         let shown = firered_data::ItemDb::shared()
                                             .display_name(&name);
                                         self.message = format!("Withdrawn {shown}!");
                                     } else {
-                                        self.quantity = Some((name, count, 1));
+                                        self.quantity = Some((name, count as u16, 1));
                                     }
                                 }
                                 self.submenu = None;
@@ -1003,12 +1017,18 @@ impl PcMenu {
                         // "Deposit how many {ITEM}(s)?" — single items move
                         // straight away.
                         if count <= 1 {
-                            game.bag.take(&name);
-                            game.pc_items.add(&name, 1);
-                            let shown = firered_data::ItemDb::shared().display_name(&name);
-                            self.message = format!("Stored {shown} in the PC.");
+                            // `AddPCItem` FALSE -> gText_NoRoomToStoreItems
+                            // (src/item_menu.c:2004-2019, the string at
+                            // src/strings.c:184).
+                            if !game.pc_items.add(&name, 1) {
+                                self.message = "There's no room to\nstore items.".into();
+                            } else {
+                                game.bag.take(&name);
+                                let shown = firered_data::ItemDb::shared().display_name(&name);
+                                self.message = format!("Stored {shown} in the PC.");
+                            }
                         } else {
-                            self.quantity = Some((name, count, 1));
+                            self.quantity = Some((name, count as u16, 1));
                         }
                     }
                 }
@@ -1295,7 +1315,7 @@ impl PcMenu {
                 crate::battle::draw_panel(fb, 56, 8, 152, 96, panel, border);
                 // Page 3 lists the PC's items (withdraw), page 4 the bag's
                 // (deposit) — the ROM's two screens.
-                let rows: Vec<(String, u8, bool)> = if self.page == 3 {
+                let rows: Vec<(String, u16, bool)> = if self.page == 3 {
                     pc_items
                         .slots
                         .iter()
@@ -2287,8 +2307,8 @@ pub(crate) struct ShopMenu {
 /// One mart quantity dialogue.
 struct ShopPrompt {
     item: String,
-    qty: u8,
-    max: u8,
+    qty: u16,
+    max: u16,
     /// The item's unit price.
     price: u32,
     /// SELL side (the price is the half-value payout).
@@ -2335,7 +2355,7 @@ impl ShopMenu {
 
     #[cfg(test)]
     /// The live amount dialogue as (item, how many, ceiling, sell side).
-    pub fn debug_prompt(&self) -> Option<(String, u8, u8, bool)> {
+    pub fn debug_prompt(&self) -> Option<(String, u16, u16, bool)> {
         self.prompt
             .as_ref()
             .map(|p| (p.item.clone(), p.qty, p.max, p.sell))
@@ -2348,7 +2368,7 @@ impl ShopMenu {
     fn sellable<'a>(
         bag: &'a firered_data::Bag,
         items: &firered_data::ItemDb,
-    ) -> Vec<&'a (String, u8)> {
+    ) -> Vec<&'a (String, u16)> {
         bag.slots
             .iter()
             .filter(|(n, _)| {
@@ -2443,7 +2463,7 @@ impl ShopMenu {
                         );
                     } else {
                         game.money -= total;
-                        game.bag.add(&p.item, p.qty);
+                        game.bag.add(&p.item, p.qty as u16);
                         self.message = "Here you are!\nThank you!".into();
                     }
                     // `BuyMenuSubtractMoney` / `Task_FinalizeSaleToShop`
@@ -2549,7 +2569,7 @@ impl ShopMenu {
                     99
                 } else {
                     (game.money / price).min(99).max(1)
-                } as u8;
+                } as u16;
                 self.prompt = Some(ShopPrompt {
                     item: name,
                     qty: 1,
@@ -3188,19 +3208,19 @@ enum PouchStage {
     /// The A menu (`CreateNormalContextMenu`): its own row.
     Menu { row: usize },
     /// `Task_Toss_SelectMultiple`: the berry's row and the amount picked so far.
-    TossHowMany { row: usize, qty: u8 },
+    TossHowMany { row: usize, qty: u16 },
     /// `Task_AskTossMultiple`: the YES/NO behind it.
-    TossConfirm { row: usize, qty: u8, yes: bool },
+    TossConfirm { row: usize, qty: u16, yes: bool },
     /// `Task_TossYes` → `Task_WaitButtonThenTossBerries`: the "Threw away" line,
     /// one press away from the berries going.
-    TossDone { row: usize, qty: u8 },
+    TossDone { row: usize, qty: u16 },
 }
 
 impl PouchMenu {
     /// The pocket's berries in the order the pouch lists them: the pocket was
     /// just sorted by `SortAndCountBerries`' own `SortAndCompactBagPocket`, so
     /// its slots already stand in item order.
-    fn rows(bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Vec<(String, u8)> {
+    fn rows(bag: &firered_data::Bag, items: &firered_data::ItemDb) -> Vec<(String, u16)> {
         bag.slots
             .iter()
             .filter(|(n, _)| {
@@ -3400,7 +3420,7 @@ impl PouchMenu {
     fn menu_action(
         &mut self,
         row: usize,
-        rows: &[(String, u8)],
+        rows: &[(String, u16)],
         game: &mut FireRedGame,
     ) -> bool {
         let Some((name, count)) = rows.get(self.cursor).cloned() else {
@@ -3874,8 +3894,17 @@ impl VendingMachine {
         }
         // `removemoney` + `updatemoneybox` + `playse SE_VEND` + the can line,
         // then `…_ChooseNewDrink` brings the list back for another round.
+        // `checkitemspace VAR_TEMP_0` -> `…_NoRoomForDrink`: the drink stays
+        // in the machine and the money stays in the wallet.
+        if !game.give_item_or(
+            item,
+            1,
+            "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForDrink",
+        ) {
+            self.stage = CounterStage::Result;
+            return;
+        }
         game.money -= price;
-        game.bag.add(item, 1);
         game.sfx.play(firered_data::sfx::SE_VEND);
         game.vars.set("VAR_TEMP_1", row as u16);
         self.stage = CounterStage::Greeting;
@@ -4005,8 +4034,16 @@ impl ThirstyGirl {
         }
         // Otherwise `removeitem` + `additem` + the fanfare, then the "received"
         // and the TM's own explanation — one run of message boxes.
+        // `checkitemspace VAR_0x8009` -> `…_NoRoomForReward`: the drink stays
+        // in the bag and the TM stays with her.
+        if !game.give_item_or(
+            tm,
+            1,
+            "CeladonCity_DepartmentStore_Roof_EventScript_NoRoomForReward",
+        ) {
+            return;
+        }
         game.bag.take(item);
-        game.bag.add(tm, 1);
         game.story_flags.push(flag.to_string());
         game.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
         let (yay, explain) = match drink {
@@ -7434,8 +7471,10 @@ impl FireRedGame {
                 }
                 // `msgbox …_Text_HaveJustTheThing` + `setflag FLAG_GOT_POWDER_
                 // JAR` + `giveitem ITEM_POWDER_JAR` + the DIRECT CORNER speech.
+                if !self.give_item_or("POWDER_JAR", 1, "EventScript_BagIsFull") {
+                    return;
+                }
                 self.story_flags.push("got_powder_jar".into());
-                self.bag.add("POWDER_JAR", 1);
                 self.notice = Some("Obtained the POWDER JAR!".into());
                 self.dialogue = Some(Dialogue::new(&format!(
                     "Ah, good! For you, then, I have\\njust the thing.\\p{P} received the POWDER JAR\\nfrom the man.\\pThere's something new on the second\\nfloor of POKéMON CENTERS, at the\\lDIRECT CORNER.\\pThey installed a Wireless Adapter\\nmachine for crushing BERRIES.\\pThis is where you come in.\\pI have a favor to ask, one that\\nI can entrust only to you.\\pCould you make BERRY POWDER for\\nme using that machine?\\pDon't forget, the machine is at the\\nDIRECT CORNER of POKéMON CENTERS.\\pI'll concoct medicine for you if\\nyou bring me some BERRY POWDER.\\pDon't forget, crush BERRIES into\\nBERRY POWDER and bring it to me.",
@@ -7690,7 +7729,9 @@ impl FireRedGame {
             )));
             return;
         }
-        self.bag.add(item, 1);
+        if !self.give_item_or(item, 1, "Aide_EventScript_NoRoomForItem") {
+            return;
+        }
         self.story_flags.push(flag.to_string());
         self.notice = Some(format!(
             "{P} received the {shown}\nfrom the AIDE.",
@@ -7745,7 +7786,13 @@ impl FireRedGame {
             self.dialogue = Some(Dialogue::new("Oh. Come back when you want to\nhear my story!"));
             return;
         }
-        self.bag.add("BIKE_VOUCHER", 1);
+        if !self.give_item_or(
+            "BIKE_VOUCHER",
+            1,
+            "VermilionCity_PokemonFanClub_EventScript_NoRoomForBikeVoucher",
+        ) {
+            return;
+        }
         self.story_flags.push("got_bike_voucher".into());
         self.notice = Some(format!(
             "{} received a BIKE VOUCHER\nfrom the CHAIRMAN.",
@@ -8337,6 +8384,20 @@ impl FireRedGame {
         }
     }
 
+    /// `checkitemspace` + `giveitem`: the ROM's pockets have hard slot counts
+    /// (src/item.c:167-263) and a script that runs out of room reaches its own
+    /// `…_NoRoomFor<Item>` label. The port asks the bag first; on a refusal it
+    /// puts `VAR_RESULT` to 0 (the `checkitemspace` FALSE) and prints that
+    /// label's line through `story_text`.
+    fn give_item_or(&mut self, item: &str, n: u16, no_room_script: &str) -> bool {
+        if self.bag.add(item, n) {
+            return true;
+        }
+        self.vars.set("VAR_RESULT", 0);
+        self.say_branch_line(no_room_script);
+        false
+    }
+
     /// The packed fan-club var (`VAR_FANCLUB_FAN_COUNTER`).
     fn fan_counter(&self) -> u16 {
         self.vars.get(firered_data::fan_club::FAN_COUNTER_VAR)
@@ -8412,6 +8473,11 @@ impl FireRedGame {
         } else {
             "got_record_setting_magikarp"
         };
+        let reward_no_room = if hera {
+            "SixIsland_WaterPath_House1_EventScript_NoRoomForNestBall"
+        } else {
+            "Route12_FishingHouse_EventScript_NoRoomForNetBall"
+        };
         let Some(member) = self.party.get(mon).cloned() else {
             return;
         };
@@ -8470,9 +8536,14 @@ impl FireRedGame {
         };
         let is_record = verdict == firered_data::size_record::Verdict::NewRecord;
         if is_record {
+            // `giveitem`'s own failure path: the record still counts, the
+            // reward is what the pocket refused.
+            let given = self.give_item_or(keeper.reward, 1, reward_no_room);
             self.vars.set(keeper.record_var, stored);
             self.story_flags.push(flag.into());
-            self.bag.add(keeper.reward, 1);
+            if !given {
+                return;
+            }
             self.notice = Some(format!("Obtained the {}!", keeper.reward.replace('_', " ")));
         }
         // The two lines of a new record (`msgbox …TakeThis` + `giveitem` +
@@ -10995,14 +11066,25 @@ impl FireRedGame {
     /// is Brock's alone, PewterCity_Gym/text.inc:34), then the received line
     /// `{PLAYER} received TM<N>\nfrom <LEADER>.` (PewterCity_Gym/text.inc:40,
     /// one per gym).
-    const LEADER_TMS: &[(&str, &str, &str, &str)] = &[
-        ("LEADER_BROCK", "TM39", "BROCK", "Wait!\nTake this with you.\\p"),
-        ("LEADER_MISTY", "TM03", "MISTY", ""),
-        ("LEADER_LT_SURGE", "TM34", "LT. SURGE", ""),
-        ("LEADER_ERIKA", "TM19", "ERIKA", ""),
-        ("LEADER_KOGA", "TM06", "KOGA", ""),
-        ("LEADER_SABRINA", "TM04", "SABRINA", ""),
-        ("LEADER_BLAINE", "TM38", "BLAINE", ""),
+    /// Each gym's own `checkitemspace ITEM_TM<N>` failure label
+    /// (`…_EventScript_NoRoomForTM<N>`) rides along as the fifth column.
+    const LEADER_TMS: &[(&str, &str, &str, &str, &str)] = &[
+        ("LEADER_BROCK", "TM39", "BROCK", "Wait!\nTake this with you.\\p",
+         "PewterCity_Gym_EventScript_NoRoomForTM39"),
+        ("LEADER_MISTY", "TM03", "MISTY", "",
+         "CeruleanCity_Gym_EventScript_NoRoomForTM03"),
+        ("LEADER_LT_SURGE", "TM34", "LT. SURGE", "",
+         "VermilionCity_Gym_EventScript_NoRoomForTM34"),
+        ("LEADER_ERIKA", "TM19", "ERIKA", "",
+         "CeladonCity_Gym_EventScript_NoRoomForTM19"),
+        ("LEADER_KOGA", "TM06", "KOGA", "",
+         "FuchsiaCity_Gym_EventScript_NoRoomForTM06"),
+        ("LEADER_SABRINA", "TM04", "SABRINA", "",
+         "SaffronCity_Gym_EventScript_NoRoomForTM04"),
+        ("LEADER_BLAINE", "TM38", "BLAINE", "",
+         "CinnabarIsland_Gym_EventScript_NoRoomForTM38"),
+        ("LEADER_GIOVANNI", "TM26", "GIOVANNI", "",
+         "ViridianCity_Gym_EventScript_NoRoomForTM26"),
     ];
 
     /// Lorelei's four-island doll collection: flag -> required Hall-of-Fame
@@ -19905,7 +19987,7 @@ mod tests {
             vitamins
                 .iter()
                 .map(|v| g.bag.count(v))
-                .sum::<u8>()
+                .sum::<u16>()
                 % 2
                 == 1
                 || vitamins.iter().all(|v| g.bag.count(v) <= 1),
@@ -25758,6 +25840,66 @@ mod tests {
         assert!(chart.contains("50.5 inches!"), "{chart}");
     }
 
+    /// The bag's own pockets are what `checkitemspace` tests
+    /// (src/item.c:167-199): the fan club chairman cannot hand his voucher
+    /// over to a full KEY ITEMS pocket, and it is his own refusal line that
+    /// comes up.
+    #[test]
+    fn the_chairman_needs_room_for_the_voucher() {
+        let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
+        // 30 distinct key items fill the pocket (include/constants/global.h:37).
+        let keys: Vec<String> = firered_data::ItemDb::shared()
+            .iter()
+            .filter(|i| i.pocket.as_deref() == Some("KEY_ITEMS") && i.name != "BIKE_VOUCHER")
+            .map(|i| i.name.clone())
+            .collect();
+        assert!(keys.len() >= firered_data::items::BAG_KEYITEMS_COUNT);
+        for name in keys.iter().take(firered_data::items::BAG_KEYITEMS_COUNT) {
+            assert!(g.bag.add(name, 1), "{name} fits");
+        }
+        assert!(!g.bag.can_add("BIKE_VOUCHER", 1), "the pocket is full");
+
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES — but there is no room
+        assert_eq!(g.bag.count("BIKE_VOUCHER"), 0, "nothing handed over");
+        assert!(
+            !g.story_flags.iter().any(|f| f == "got_bike_voucher"),
+            "and the story flag stays clear"
+        );
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("Make room for this!"), "{line}");
+
+        // Taking one key item out makes room, and the voucher goes through.
+        let freed = keys[0].clone();
+        g.bag.take(&freed);
+        g.dialogue = None;
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.bag.count("BIKE_VOUCHER"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "got_bike_voucher"));
+    }
+
+    /// A stack that is already at 999 cannot take another
+    /// (`quantity + count <= 999`, src/item.c:184/218) — the vending machine
+    /// says so with its own line.
+    #[test]
+    fn the_vending_machine_needs_room_for_the_can() {
+        let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
+        g.bag.add("FRESH_WATER", 999);
+        let money0 = g.money;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        page_vending(&mut g);
+        press(&mut g, GbButton::A); // FRESH WATER, ¥200
+        assert_eq!(g.bag.count("FRESH_WATER"), 999, "the can stayed inside");
+        assert_eq!(g.money, money0, "and the money stayed in the wallet");
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("There's no more room for stuff!"), "{line}");
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -29073,13 +29215,14 @@ impl GameLoop for FireRedGame {
                     }
                     // Gym leaders award their TM on the first win (decomp
                     // giveitem via FLAG_GOT_TM*; Giovanni gives nothing).
-                    if let Some((tm, who, lead)) = Self::LEADER_TMS
+                    if let Some((tm, who, lead, no_room)) = Self::LEADER_TMS
                         .iter()
                         .find(|(l, ..)| *l == tid)
-                        .map(|(_, tm, who, lead)| (*tm, *who, *lead))
+                        .map(|(_, tm, who, lead, no_room)| (*tm, *who, *lead, *no_room))
                     {
-                        if !self.story_flags.iter().any(|f| f == tm) {
-                            self.bag.add(tm, 1);
+                        if !self.story_flags.iter().any(|f| f == tm)
+                            && self.give_item_or(tm, 1, no_room)
+                        {
                             self.story_flags.push(tm.to_string());
                             // …_EventScript_GiveTM<N> runs as message boxes
                             // straight after the battle.
@@ -30212,7 +30355,13 @@ impl GameLoop for FireRedGame {
                             self.dialogue = Some(Dialogue::new(&text));
                         }
                     } else {
-                        self.bag.add("MASTER_BALL", 1);
+                        if !self.give_item_or(
+                            "MASTER_BALL",
+                            1,
+                            "SilphCo_11F_EventScript_NoRoomForMasterBall",
+                        ) {
+                            return;   // the PRESIDENT keeps it
+                        }
                         self.story_flags.push("master_ball".into());
                         self.notice = Some("Obtained MASTER BALL!".into());
                     }
@@ -30262,7 +30411,13 @@ impl GameLoop for FireRedGame {
                             "MR. FUJI: Has my POKé FLUTE\\nhelped you?",
                         ));
                     } else {
-                        self.bag.add("POKE_FLUTE", 1);
+                        if !self.give_item_or(
+                            "POKE_FLUTE",
+                            1,
+                            "LavenderTown_VolunteerPokemonHouse_EventScript_NoRoomForPokeFlute",
+                        ) {
+                            return;
+                        }
                         self.story_flags.push("poke_flute".into());
                         self.notice = Some("Obtained the POKE FLUTE!".into());
                         let text = "MR. FUJI: {P}…\\pYour POKéDEX quest is one that\\nrequires strong dedication.\\pWithout deep love for POKéMON,\\nyour quest may fail.\\pI'm not sure if this will help you,\\nbut I'd like you to have it.\\p{P} received a POKé FLUTE\\nfrom MR. FUJI.\\pUpon hearing the POKé FLUTE,\\nsleeping POKéMON will spring awake.\\pTry using it on POKéMON that are\\nsleeping obstacles.";
@@ -30894,8 +31049,14 @@ impl GameLoop for FireRedGame {
                         && self.story_flags.iter().any(|f| f == "parcel_delivered")
                     {
                         // EventScript_GiveTownMap: errand reward.
+                        if !self.give_item_or(
+                            "TOWN_MAP",
+                            1,
+                            "PalletTown_RivalsHouse_EventScript_NoRoomForTownMap",
+                        ) {
+                            return;
+                        }
                         self.story_flags.push("got_town_map".into());
-                        self.bag.add("TOWN_MAP", 1);
                         self.npcs.retain(|n| n.script != "PalletTown_RivalsHouse_EventScript_TownMap");
                         self.dialogue = Some(Dialogue::new(&format!(
                             "Grandpa asked you to run an\\nerrand?\\pGee, that's lazy of him.\\nHere, this will help you.\\p{P} received a TOWN MAP\\nfrom DAISY.\\pYou can use the TOWN MAP to find\\nout where you are, or check the\\lnames of places.",
@@ -31204,7 +31365,13 @@ impl GameLoop for FireRedGame {
                 }
                 if self.npcs[i].script == "Route12_FishingHouse_EventScript_FishingGuruBrother" {
                     if !self.story_flags.iter().any(|f| f == "rod_super") {
-                        self.bag.add("SUPER_ROD", 1);
+                        if !self.give_item_or(
+                            "SUPER_ROD",
+                            1,
+                            "Route12_FishingHouse_EventScript_NoRoomForSuperRod",
+                        ) {
+                            return;
+                        }
                         self.story_flags.push("rod_super".into());
                         self.notice = Some("Obtained SUPER ROD!".into());
                     } else if !self.party.iter().any(|m| m.species == "MAGIKARP") {
@@ -31582,7 +31749,13 @@ impl GameLoop for FireRedGame {
                         self.say_branch_line("SaffronCity_MrPsychicsHouse_EventScript_MrPsychic");
                         return;
                     }
-                    self.bag.add("TM29", 1);
+                    if !self.give_item_or(
+                        "TM29",
+                        1,
+                        "SaffronCity_MrPsychicsHouse_EventScript_NoRoomForTM29",
+                    ) {
+                        return;
+                    }
                     self.story_flags.push("got_tm29".into());
                     self.notice = Some(format!(
                         "{} received TM29\nfrom MR. PSYCHIC.",
@@ -31753,7 +31926,7 @@ impl GameLoop for FireRedGame {
                     .strip_prefix("ITEM_")
                     .map(|n| n.to_string())
                     .unwrap_or(item);
-                self.bag.add(&name, qty as u8);
+                self.bag.add(&name, qty as u16);
                 self.picked_items.push(flag);
                 self.notice = Some(format!("{} found {}!", self.player_name, name));
                 return;

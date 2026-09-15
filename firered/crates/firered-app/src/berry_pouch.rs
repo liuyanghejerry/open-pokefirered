@@ -31,7 +31,7 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 /// and the toss flow's own windows, when they are up.
 pub struct PouchScreen<'a> {
     /// (item name, quantity) of every berry the pouch holds.
-    pub rows: &'a [(String, u8)],
+    pub rows: &'a [(String, u16)],
     pub cursor: usize,
     /// The selected berry's description, or the CLOSE row's own line.
     pub description: &'a str,
@@ -41,7 +41,7 @@ pub struct PouchScreen<'a> {
     /// The line one of the flow's message windows prints, when one is up.
     pub message: Option<PouchMessage>,
     /// The toss flow's own `×NNN` strip (window 0), when it is up.
-    pub quantity: Option<u8>,
+    pub quantity: Option<u16>,
     /// The toss flow's YES/NO window (window 3) and its cursor.
     pub yes_no: Option<bool>,
 }
@@ -104,7 +104,7 @@ fn draw_variable_window(fb: &mut FrameBuffer, idx: usize) {
 
 impl<'a> PouchScreen<'a> {
     /// The plain list screen (the module's own tests build it directly).
-    fn plain(rows: &'a [(String, u8)], cursor: usize) -> Self {
+    fn plain(rows: &'a [(String, u16)], cursor: usize) -> Self {
         Self { rows, cursor, description: "", menu: None, message: None, quantity: None, yes_no: None }
     }
 
@@ -392,9 +392,9 @@ fn text_width(s: &str, spacing: i32) -> i32 {
 mod tests {
     use super::*;
 
-    fn rows(n: usize) -> Vec<(String, u8)> {
+    fn rows(n: usize) -> Vec<(String, u16)> {
         (0..n)
-            .map(|i| (format!("BERRY{i}"), (i + 1) as u8))
+            .map(|i| (format!("BERRY{i}"), (i + 1) as u16))
             .collect()
     }
 
