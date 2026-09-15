@@ -3,15 +3,34 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M572：招式动画三个框架级缺口——锚点坐标 / squash / 子弹精灵）**：
-508 个里程碑小节、572 轮迭代；本机测试 **1255** 全绿（app 994 + data 261；开
-`--features audio` 时 app 1004），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M573：音频缺口收干净——`MUS_CREDITS` 进库 / SE 255 / 叫声 388）**：
+509 个里程碑小节、573 轮迭代；本机测试 **1256** 全绿（app 995 + data 261；开
+`--features audio` 时 app 1005），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与`scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
 
-最近一轮（M572）把 M571 记下的三个"卡住一批头部模板"的**框架缺口**补上：
+最近一轮（M573）把音频的最后一截收干净：
+①**结局曲 `MUS_CREDITS` 进库**（在此之前通关是无声的）。它 249.2 s 的"一个循环"
+就是全曲（`.mid` 的 `[`/`]` 覆盖 0..11648 ticks），默认 1 MB 闸门会把它压到
+~1.5 kHz，于是按"优先保真、报出体积"给它**单独 8 MB 上限**，取采样率阶梯的顶档：
+**8 kHz 立体声 7 973 828 B（7.6 MiB）**、`rate_capped: false`；整集上限 55 → 64 MiB，
+现在 91 首 / 59.2 MiB。接线也是真缺口：M564 让音乐跨图延续，
+`playbgm MUS_CREDITS, 0` 从没发出去——现在 `enter_map` 里按原作 ON_TRANSITION
+补上（`VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR == 1` 时发 `PlayBGM(MUS_CREDITS)`）。
+②**SE 223 → 255（整库渲满）**：剩下的 32 个 id 全都有 MIDI，21 个是原作自己
+不播的死条目、11 个端口暂无系统（宝可梦笛七个音、天气床等），渲满后"任何请求
+都不会落到没有样本的 id"。
+③**叫声 386 → 388（整表渲满）**：差的是 `gCryTable` 第 265/268 项
+`Cry_Unused265/268`——有样本文件，但落在 OLD_UNOWN 段（整段指向未知图腾的 200 号），
+没有物种够得到；照样渲出来并在 index 标 `unreachable`。
+④**双打残血提示**（M556 记的缺口）：照 `HandleLowHpMusicChange` 的
+`battlerId ^ BIT_FLANK` 规则——一侧进红带且搭档没在响才起声、双方都出红带才停，
+`DoubleBattle::sync_low_hp_sound` 每帧判、战斗结束也停。
+详见 `docs/regression-m573/notes.md`（含**未能验证的部分**：听感）。
+
+上一轮（M572）把 M571 记下的三个"卡住一批头部模板"的**框架缺口**补上：
 **锚点坐标模型**（`sBattlerCoords` 单打档 (72,80)/(176,40) + 64×64 OAM 的
 centerToCornerVecY = -32 + `AnimCtx` 回调上下文）、**squash 挤压框架**
 （`SetSpriteSquashParams`/`RunSpriteSquash` 与 Eruption 的 32/5/6/24/8 帧链）、
@@ -14180,3 +14199,68 @@ M571 的 §6 把"再往下该做什么"写成了三个框架缺口。本轮三�
 - [] 下一刀：把 `gFlyingSandCrescent` 与硬件淡变收掉，再按
       `docs/regression-m572/template_ranking.txt` 的残留排序啃 24 帧档；
       或者掉头推进 v1.1 的其它战线（AI / 剧情脚本覆盖率 / 音频曲目）。
+
+## 里程碑（第五百七十三轮：音频缺口收干净 —— MUS_CREDITS 进库 / SE 255 / 叫声 388）
+
+M556 之后音频只剩三件事：结局曲没渲（**通关是无声的**）、SE 库差 32 个 id、
+叫声表差 2 个样本；外加 M556 记下的"双打残血提示"。这一轮全清。
+
+- **`MUS_CREDITS` 进库**（结局曲，全场最长）：
+  - 原作在 `IndigoPlateau_Exterior` 的 ON_TRANSITION 里 `playbgm MUS_CREDITS, 0`
+    （scripts.inc:6-13），由 `SetWarpsToRollCredits`（hall_of_fame.c:699-707）
+    把玩家送到联盟门口那一刻起响。`.mid` 的 `[`/`]` 是 `(0, 11648)` ticks =
+    整首 249.181 s，所以**一个循环就是全曲**。
+  - **取舍**：默认 1 MB 单曲闸门在这首上只能取 ~1.5 kHz（已经不是那首曲子），
+    于是按里程碑的"优先保真、报出体积"给它**单独 8 MB 上限**
+    （`convert.py::BGM_SONG_CAP_OVERRIDES`），取到阶梯顶档：**8 kHz 立体声、
+    7 973 828 B（7.6 MiB）、`rate_capped: false`**。没降单声道（省一半）是因为
+    其余 90 首都是立体声渲染、混音器按立体声声像播放，不该让这首破例；
+    整集上限 55 → 64 MiB，现在 **91 首 / 59.2 MiB**。`skipped` 名单清空。
+    转换器顺手加 **resume**（index 里有、WAV 也在的曲子不重渲），本轮只渲了这 1 首。
+  - **接线**（真缺口）：M564 让音乐跨图延续，`playbgm MUS_CREDITS, 0` 从没发出去；
+    现在 `enter_map` 的音乐段里按原作补上——目标是 `IndigoPlateau_Exterior` 且
+    `VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR == 1` 时发 `PlayBGM(MUS_CREDITS)`。
+  - 测试：过场测试扩断言（总线里有 MUS_CREDITS、循环 > 249 s、文件 > 7 MB）；
+    data 侧钉死它的 id/采样率/声道/`loop_start_tick`/`loop_end_tick`/秒数/字节。
+- **SE 223 → 255（整库渲满，本轮 +32 条 / 0.46 MiB）**：缺口逐个查清——
+  **21 条是原作自己也不播的死条目**（`SE_FU_ZAKU`、卡车/气球/轮盘/竞赛系列、
+  `SE_BRIDGE_WALK`、`SE_ICE_STAIRS`、`SE_ORB`…），**11 条端口暂无系统**
+  （宝可梦笛 `SE_NOTE_D…C_HIGH` 七个音、天气床 `SE_THUNDERSTORM`/`SE_DOWNPOUR`、
+  `SE_M_ENCORE2`、`SE_POKE_JUMP_SUCCESS`），id 0 是音乐库的 `MUS_DUMMY` 不算。
+  全都有 MIDI，因此全渲：**库满 255/255、4 440 400 B**，数据层断言 1..255 全有样本。
+- **叫声 386 → 388（整表渲满）**：差的两条是 `gCryTable` 第 265/268 项
+  `Cry_Unused265`/`Cry_Unused268`——**有各自的样本文件**，但落在 OLD_UNOWN 段
+  （251..275，原作整段指向未知图腾的 200 号叫声），**没有物种够得到**，
+  不是端口漏渲。照样渲出来（index 标 `unreachable: true`），`cry_of_id(265/268)`
+  能解析，全表 **388/388、3 166 881 B**。
+- **双打残血提示**（M556 记的缺口）：`HandleLowHpMusicChange` 的双打分支是
+  "一侧进红带且**搭档没在响**才起声；双方都出红带才停"
+  （`battlerId ^ BIT_FLANK`，battle_gfx_sfx_util.c:811-832）。
+  `DoubleBattle` 加 `low_hp_song: [bool; 2]` 与 `sync_low_hp_sound`，
+  `update_ui` 每帧判、`DPhase::Done` 也停；请求走既有 `pending_sfx` →
+  `LoopSe`/`LoopSeStop`（M556 建的循环 SE 语义）。
+- **测试 +1（app）+1（--features audio）**：`the_low_hp_beep_covers_both_player_battlers`
+  （起一次 / 不重起 / 搭档还红不停 / 都出红带才停 / 战斗结束停）、
+  `a_music_request_loops_on_the_bgm_player`（credits 能起声，表外 id 不能）；
+  过场测试扩写；data 侧 SE/叫声/BGM 三处断言按新数字改写。撤销即红。
+- **回归**：app **995 全绿**（994 + 1）、data **261 全绿**、`--features audio`
+  **1005 全绿**（1004 + 1）；内容回归 **21/21**；playthrough **m01–m05**；
+  visual oracle **十九场景 pass**（十八个 0px + `summary_flip` 26px）、校准 3/3。
+  报告归档 `docs/regression-m573/`（`content_report.json` / `playthrough_report.json`
+  / `visual_report.json` / `battery.log`）。
+
+- [x] **1256 测试全绿**（app 995 + data 261；开 `--features audio` 时 app 1005 全绿）；
+      内容回归 21/21、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m573/`（notes + 三份报告 + battery.log）。
+- [ ] 未做：**听感**（本机没有音频设备——`MUS_CREDITS` 是不是"那首曲子"、7.6 MiB
+      值不值，只能由人来听；能证的只是它合法、长度 = 11648 ticks = 249.181 s、
+      能被 `music_for(MUS_CREDITS)` 取到、结局过场真的请求了它）；`MUS_CREDITS`
+      会不会在"THE END"处停（原作那一段的停播点端口没有对应实现）；
+      新渲的 32 条 SE 与 2 条叫声没听过；双打残血提示是每帧轮询（原作挂血条动画
+      回调），起响的具体帧可能差几帧；宝可梦笛/天气床等有样本但端口没有系统；
+      `SE_LEDGE`/`SE_BIKE_HOP` 仍缺 `MB_JUMP_*` 台阶与越野跳机制。音频之外的
+      既有缺口照旧：`AI_CheckViability` 余下的入口、双打敌方用道具、
+      `hpNumbersNoBars`。
+- [] 下一刀：转回非音频的缺口（AI 的 CV 入口 / 双打敌方用道具 / `MB_JUMP_*`
+      台阶——顺带把 `SE_LEDGE`/`SE_BIKE_HOP` 接上），或给音频补"停播点"
+      （`m4aSongNumStop` 的其余用法、宝可梦笛的音阶）。

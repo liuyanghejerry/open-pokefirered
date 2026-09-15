@@ -20,7 +20,7 @@
 | AI | **~95% → ~97%**（估算，依据见 §3.3） | 分数模型 = 原作"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 判据、**CV 89/89 入口**（非伤害招槽覆盖 88.3%，其余 68 槽原作无入口）、换人 `ShouldSwitch` 五条链**（单打 + 双打）**、道具 `ShouldUseItem` 全规则（单打 + 双打）；余项是 `AI_CBM_*` 的 -12 分支因相性表折进吸收特性而不可达、`MAGNET_PULL` 钢判定（端口无该场效果）、CLEAR_BODY 族与 IMPRISON 的引擎侧旧账 |
 | 剧情脚本 | **~39%**（M519-M523 五刀 + M530–M534 + M559/M560；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **440** 条（M559 补了 14 个带逻辑标签；该数字按 M519 分类增量记账）；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 192 行 / 184 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）；M559 复测：可交谈且「有分支无台词」的脚本剩 89 条，其中 49 条已被端口处理器遮蔽、约 40 条按模式处理（游戏中心机器/垃圾桶/答题门），真正缺口是树果新闻人等零星几条。M560 起有 **applymovement 执行器**（`assets/movements.json`：M562 后共享 **21** 条 + 各图 **84** 条走位；逐帧 16/8/6/2 帧一格），已解锁皮特市道馆向导带路、博物馆讲解员带路、粉丝俱乐部欢迎三场过场；M561 补上 **NPC 踏步帧**（`Npc::script_step` → `NpcTakeStep` 的 Step 帧）与 **emote 气泡**（`assets/field_effects/emoticons.bin`：15 帧 ×16×16 RGBA，4/4/52 = 60 帧动画，`firered-data::emotes`），并把 **`waitmovement` 精确到对象**（`CutsceneStep::Wait`），又解锁真新镇标志牌女士转身念牌、皮特市博物馆柜台上/退场走位、常磐市路障推回三场；M562 补上 **`jump_*` 三档**（原地/一格/两格 = 16/16/32 帧 + 弧线，`Npc::jump_z`/`player_jump_z`）、**`slide_*`**（2 帧一格）、**`player_run_*`**（8 帧一格，玩家真的跑）与 `disable_anim`/`restore_anim`，解锁常磐市道馆门口的两格跳下台阶、DottedHole 蓝宝石房间小偷的 9 格滑落、Two Island 教招老人的原地跳 + 学终极招三场，并补掉博物馆"先转向柜台"与视力仪式 "!" 的 60 帧真气泡；仍缺 `jump_special_*`/`sJumpY_Low`、`acro_*`/水流/affine 与 `nurse_joy_bow`（护士精灵的 bow 帧）。口径与差距清单见 `regression-m519/notes.md` … `regression-m562/notes.md` |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
-| 音频 | **起步（M510–M512/M528/M529/M554/M555/M556）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ **223 个 SE**、**90 首 BGM 循环**（90/92）、386 个叫声离线渲染；招式/双打放出叫声、叫声压 BGM、野外中毒、PC 开机、蛋孵化、球条、残血提示音（唯一会循环的 SE）都已接；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
+| 音频 | **起步（M510–M512/M528/M529/M554–M556/M573）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ **255 个 SE（整库）**、**91 首 BGM 循环（整表）**、**388 个叫声（整表）** 离线渲染；招式/双打放出叫声、叫声压 BGM、野外中毒、PC 开机、蛋孵化、球条、残血提示音（唯一会循环的 SE，单打与双打都有）都已接，结局曲 `MUS_CREDITS` 也进库并接在通关过场上；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
 
 **三条最重要结论**
 
@@ -509,7 +509,7 @@ M379/M380 之后战斗视觉的已知缺口：
   的 M366 前旧口径（生成脚本已不在仓库、该文件自身行数与 meta 也不自洽），
   **与现在的数字不可直接比较**。
 
-### 4.3 音频：起步（M510–M512 音效 + M528 BGM + M529 叫声 + M554–M556 补满）——**默认构建仍然不发声**
+### 4.3 音频：数据齐了（M510–M512 音效 + M528 BGM + M529 叫声 + M554–M556/M573 收口）——**默认构建仍然不发声**
 
 - **数据**：`include/constants/songs.h` 的 347 个 id（256 SE + 91 音乐）已抽成
   `assets/sfx/songs.json`（含常量名、`gSongTable` 标签、RS 期旧名、player 槽、
@@ -521,14 +521,14 @@ M379/M380 之后战斗视觉的已知缺口：
   `MUS_NONE`/`gDisableMusic`。
 - **渲染**：`tools/firered-asset-converter/convert.py` 的 `extract_sfx_wavs` /
   `extract_bgm_wavs` 从 decomp 自己的 MIDI + voicegroup + 采样离线渲出
-  **223 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，3.77 MB）与 **90 首 BGM 循环**
+  **255 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，4.23 MB）与 **91 首 BGM 循环**
   （`assets/bgm/`，立体声；全部 multi-track + CC7/CC10 + keysplit +
   programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
   BGM 按玩家实际遇到的顺序选曲，每首只渲一个循环：先用 `midi_parse` 算长度，
   再从 `BGM_RATE_LADDER`（8000→2000 Hz）里取**满足单首 ≤ 1 MB 的最高采样率**，
-  整集闸门 55 MB——90 首合计 **51.6 MB**（M556 新增 35 首 / 16.7 MB；表里只剩
-  `mus_credits` 一首渲不出来：249 s 的循环在阶梯底 2000 Hz 也要 1.90 MB，
-  index 的 `skipped` 名单记着原因），
+  整集闸门 64 MB——91 首合计 **59.2 MB**（M573 补上结局曲：`mus_credits` 的
+  249 s 循环就是全曲，默认 1 MB 闸门会把它压到 ~1.5 kHz，故单独给 8 MB 上限，
+  取到阶梯顶档 **8 kHz 立体声 7.6 MiB**；`skipped` 名单已空），
   最长的常磐森林（105 s）压到 2000 Hz、月见山 2500 Hz、训练家战 3000 Hz、
   紫苑镇 3000 Hz（取舍见 `docs/regression-m554/notes.md` §1 与
   `regression-m555/notes.md` §1）。
@@ -539,17 +539,19 @@ M379/M380 之后战斗视觉的已知缺口：
 - **出声**：`audio` feature（**默认关**）用 cpal 打开默认输出设备，把 SE/循环
   混音播出（音量/声像/循环/淡出）。默认构建的依赖树里**没有**音频 crate
   （`Cargo.lock` 只在开 feature 时用到 cpal），回归脚本与截图路径也从不打开设备。
-- **覆盖**：SE **223/255**（菜单/背包/PC/商店/精灵球/招式/脚本演出，端口自己点名
-  的有 43 条，其余是 ROM 会播但端口还没系统的）、**BGM 90/92**（整个表只差
-  `mus_credits`；七座城、1/3 号道路系、森林、
+- **覆盖**：SE **255/255**（整库渲满：端口自己点名的 43 条 + 招式脚本 70 个音 +
+  ROM 代码/脚本会播的 + 原作自己也不播的 21 个死条目）、**BGM 91/91**（整个表，
+  含结局曲；七座城、1/3 号道路系、森林、
   月见山、道馆、馆主战、训练家战、四天王/冠军、Game Corner、宝可梦中心、
   进化/升级/回复、标题/开场、各城与道路、五个 encounter、名人堂、老虎机、
-  七岛六首、连线房间、教学电视、训练家塔等）、**叫声 386/388**（整张全国图鉴，`cry_id` 是
-  `gCryTable` 下标，Hoenn 段走 `sHoennSpeciesIdToCryId`；8-bit 10512 Hz 原样拷贝 +
+  七岛六首、连线房间、教学电视、训练家塔、**结局曲**等）、**叫声 388/388**（整张
+  `gCryTable`，`cry_id` 是它的下标，Hoenn 段走 `sHoennSpeciesIdToCryId`；
+  8-bit 10512 Hz 原样拷贝 +
   `PlayCryInternal` 的 13 种模式参数在播放时施加，见
-  `docs/regression-m529/notes.md`、`regression-m554/notes.md` §2 与
-  `regression-m556/notes.md`）；其余 32 个音效没有渲染（请求会进总线日志，
-  但不出声）。
+  `docs/regression-m529/notes.md`、`regression-m554/notes.md` §2、
+  `regression-m556/notes.md` 与 `regression-m573/notes.md`）；余下两个
+  "叫声"是 `gCryTable` 第 265/268 项 `Cry_Unused265/268`，没有物种够得到
+  （OLD_UNOWN 段整段指向未知图腾的 200 号），已渲并标 `unreachable`。
 - **调用点（M554–M556 补的七处）**：PC 终端开机的 `SE_PC_ON`
   （`EventScript_PC`，data/scripts/pc.inc:7-9）、蛋孵化敲壳的 `SE_EGG_HATCH`
   （`SpriteCB_Egg_4`，src/daycare.c:2088-2091）、对战开场球条的
@@ -557,7 +559,8 @@ M379/M380 之后战斗视觉的已知缺口：
   "每侧一次"的近似）、**残血提示 `SE_LOW_HEALTH`**（唯一会循环的 SE，
   `HandleLowHpMusicChange`，src/battle_gfx_sfx_util.c:811-832，进出红带起停）、
   野外中毒的 `SE_FIELD_POISON`（`FldEffPoison_Start`，src/fldeff_poison.c:33-37
-  → `game.rs` 的每步中毒循环）、招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
+  → `game.rs` 的每步中毒循环）、**结局曲**（`IndigoPlateau_Exterior` 的
+  ON_TRANSITION → `enter_map` 的音乐段）、招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
   `PlayDoubleCry` / `PlayCryWithEcho` / `WaitForCry` 四个任务 → `move_anim.rs` 的
   `cry_log` → `battle.rs` 解析成物种与 ±64/63 声像）、双打放出时的
   `PlayCry_ReleaseDouble`（`double_battle.rs`：`doubles`/`weak-doubles` 两声、
@@ -699,11 +702,13 @@ M522 notes 的记法作废）；`MB_SLIDE_*`（0x44-0x47）在火红**全库 0 �
 
 **P2 — 表现层**
 
-9. ✅ **音频起步（M510–M512 音效 / M528 BGM / M554–M556 补满）**：名表 + 事件总线
-   + 223 个 SE 与 90 首 BGM 循环、386 个叫声的离线渲染，招式动画/双打放出的叫声、
+9. ✅ **音频起步（M510–M512 音效 / M528 BGM / M554–M556 补满 / M573 收口）**：
+   名表 + 事件总线 + **255 个 SE（整库）与 91 首 BGM（整表）、388 个叫声（整表）**
+   的离线渲染，招式动画/双打放出的叫声、
    叫声压 BGM、野外中毒、PC 开机、蛋孵化、开场球条与**会循环的残血提示音**
    （`m4aSongNumStop` 语义）都已接，`audio` feature（默认关）用 cpal 出声；
-   曲库只差 `mus_credits`（249 s 装不下）、音效还剩 32 个没渲，听感未验证（§4.3）。
+   结局曲 `MUS_CREDITS` 也已进库（8 kHz 立体声 7.6 MiB，单独 8 MB 上限）并接在
+   通关过场上；列表只剩两条没有物种够得到的 `Cry_Unused*`，听感未验证（§4.3）。
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。✅ **队伍球条（M407）**：开局双方 6 颗球的滑入/淡出与托盘几何按 `CreatePartyStatusSummarySprites` 实现，美术从 `healthbox_elements.png` tile 66..69 与 `party_summary_bar.png` 提取（mGBA 逐帧反解，docs/regression-m407/）。✅ **血条框入场滑入（M408）**：`StartHealthboxSlideIn` 的 115px / 5px 每帧（23 帧）落地，框在开场消息期间不在屏上——开场帧因此与 ROM 同构（球条 + 立绘 + 消息框，无血条框），球条也回到框后（原作 OAM 顺序），docs/regression-m408/。✅ **玩家背影图（M412）与敌方位立绘（M413）的入场已接**：`PlayerHandleDrawTrainerPic` / `OpponentHandleDrawTrainerPic` 各自的 battler 坐标（(48,48) / (144,8)）与 `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入，逐像素对 ROM 开场帧校验（整帧 2103 → 1050px，余量是开场文案与抓帧年龄）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、开场的其余动画（BG 滑入 `DrawBattleEntryBackground`、宝可梦/精灵球的送出 `Task_DoPokeballSendOutAnim`、双打的两个框）。✅ **开场文案与打字机（M414）**：开场改用 `sText_Trainer1WantsToBattle` 原文（"{class} {name}\nwould like to battle!"）并逐字打印（实测 4 帧/字符 = OPTION 的 MID；第一次按 A 快进、第二次翻页）；同龄整帧比对 2103 → **465px**，余量是 harness 的对手名字（ROM 的驱动把 AAAAAAA 打进了对手命名界面）。✅ **开场序列（M415）**：原作先让两侧立绘滑入 120 帧、之后才出球条/血条框/消息，我们此前全从 frame 0 开始——已按此分两段（我方帧号 = ROM 的 tray age + 120），同龄整帧从 ~2000px 降到 **37~183px**（球条逐颗到位那一段是 ±1 帧）。
 11. ✅ **`fx_log` 接线（M424–M426）**：`setalpha`/`invisible`/`visible`/`fadetobg`/
     `changebg`/`restorebg` 全部接进渲染器 + 27 张特效背景素材；9 个无图工具模板不再画杂点。

@@ -1,0 +1,51 @@
+== M573 batteries (engine at de37c43)
+
+--- content_regression
+== game-corner-coin-counter attempt 1
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.65}
+== pewter-fatman-famechecker-page attempt 1
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.336}
+== mt-moon-famechecker-page attempt 1
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.304}
+== flag-driven-object-visibility attempt 1
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.269}
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.308}
+Report: /tmp/m573-content/report.json
+EXIT=0
+
+--- playthrough_frlg
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=7.8s
+[ok] m04 at ViridianCity_Mart (4,7) t=8.3s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.4s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05"]}
+EXIT=0
+
+--- visual_oracle
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_intro: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_oaks_lab_rival: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_sendout: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] menu_start: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] bag_open: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read_text: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m573-vo/report.json
+EXIT=0
