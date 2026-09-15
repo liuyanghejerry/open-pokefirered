@@ -20646,6 +20646,106 @@ mod tests {
         assert!(g.has_flag("hidden:FLAG_HIDE_MEWTWO"), "the prefix still resolves");
     }
 
+    /// M568：`finditem` 的语义就是"发道具 + 置**该对象自己的**旗标"
+    /// （asm/macros/event.inc:1793-1799 的注释、`Std_FindItem`），所以球在场与否
+    /// 由旗标规则决定；旧存档里按脚本 label 记的 `picked_items` 照旧认。
+    #[test]
+    fn an_item_ball_raises_its_own_flag() {
+        let mut g = game_on("MtMoon_1F", 4, 14);
+        let ball = g
+            .npcs
+            .iter()
+            .position(|n| n.item.as_deref() == Some("PARALYZE_HEAL"))
+            .expect("the ball is on the map");
+        let tile = g.npcs[ball].tile();
+        let flag = g.npcs[ball].object_flag.clone().expect("the ball's own flag");
+        let before = g.bag.count("PARALYZE_HEAL");
+        g.pick_up_item(ball, "PARALYZE_HEAL");
+        assert_eq!(g.bag.count("PARALYZE_HEAL"), before + 1);
+        assert_eq!(
+            g.flags.get(&flag),
+            Some(true),
+            "the ball's own flag is the pickup record: {flag}"
+        );
+        // It does not come back, and it rides the save.
+        let save = g.to_save();
+        assert!(!save.picked_items.iter().any(|s| s.contains("ParalyzeHeal")), "not written");
+        let mut g2 = FireRedGame::new("MtMoon_1F").unwrap();
+        g2.load_save(&save);
+        assert!(!on_field(&g2).any(|n| n.tile() == tile), "the ball stays gone");
+        // A save from before M568 (script list) still hides it.
+        let mut g3 = game_on("MtMoon_1F", 4, 14);
+        g3.picked_items.push("MtMoon_1F_EventScript_ItemParalyzeHeal".into());
+        g3.enter_map("MtMoon_1F", 4, 14);
+        assert!(!on_field(&g3).any(|n| n.tile() == tile), "the old record still counts");
+    }
+
+    /// M568：打过的训练家留在场上；再对话时脚本走
+    /// `EventScript_NoTrainerBattle` 那一支（跳过战斗、从下一条继续，M566 的执行器
+    /// 语义），所以既不重开战、也不是没反应。
+    #[test]
+    fn a_beaten_trainer_stays_and_talks_past_the_battle() {
+        const GRUNT: &str = "CeladonCity_GameCorner_EventScript_RocketGrunt";
+        let mut g = game_on("CeladonCity_GameCorner", 11, 3);
+        assert!(
+            on_field(&g).any(|n| n.script == GRUNT),
+            "the grunt is at his post"
+        );
+        g.defeated_trainers.push("TEAM_ROCKET_GRUNT_7".into());
+        g.enter_map("CeladonCity_GameCorner", 11, 3);
+        assert!(on_field(&g).any(|n| n.script == GRUNT), "he stays after the loss");
+        // Talking runs the script: `trainerbattle_single` sees the defeat and
+        // walks on to the line after it, with no second battle.
+        let owner = g.npcs.iter().position(|n| n.script == GRUNT);
+        assert!(g.start_object_script(GRUNT, owner));
+        assert!(g.battle.is_none(), "no second battle");
+        assert!(
+            g.dialogue.is_some(),
+            "the script's own post-battle line shows"
+        );
+    }
+
+    /// M568：新游戏把原作 `EventScript_ResetAllMapFlags` 的 **49** 条全置起来
+    /// （`src/new_game.c:149`）。
+    #[test]
+    fn a_fresh_save_sets_every_new_game_flag() {
+        let g = FireRedGame::new("PalletTown_PlayersHouse_2F").unwrap();
+        let list = firered_data::flags::Flags::shared().new_game_set();
+        assert_eq!(list.len(), 49, "the extracted list");
+        let missing: Vec<&str> = list
+            .iter()
+            .copied()
+            .filter(|f| g.flags.get(f) != Some(true))
+            .collect();
+        assert!(missing.is_empty(), "still down: {missing:?}");
+        // …and the status of their objects is decided by exactly those flags.
+        assert_eq!(g.flags.get("FLAG_HIDE_OAK_IN_PALLET_TOWN"), Some(true));
+    }
+
+    /// M568：揭示点端到端——走进那间屋子，被旗标压着的对象就上场了。两条：
+    /// 研究所里的大木（`PalletTown_ProfessorOaksLab/scripts.inc:63,207`）与冰瀑洞
+    /// Back 之后的 Lorelei 家（`FourIsland_IcefallCave_Back/scripts.inc:84`）。
+    #[test]
+    fn walking_into_the_room_reveals_its_objects() {
+        let mut g = game_on("PalletTown", 8, 9);
+        assert_eq!(g.flags.get("FLAG_HIDE_OAK_IN_HIS_LAB"), Some(true), "he waits");
+        g.enter_map("PalletTown_ProfessorOaksLab", 6, 4);
+        assert_eq!(g.flags.get("FLAG_HIDE_OAK_IN_HIS_LAB"), Some(false), "revealed");
+        assert!(
+            on_field(&g).any(|n| n.script == "PalletTown_ProfessorOaksLab_EventScript_ProfOak"),
+            "OAK is at his desk"
+        );
+
+        let mut g = game_on("FourIsland", 20, 20);
+        assert_eq!(g.flags.get("FLAG_HIDE_LORELEI_IN_HER_HOUSE"), Some(true));
+        g.enter_map("FourIsland_IcefallCave_Back", 20, 10);
+        g.enter_map("FourIsland_LoreleisHouse", 7, 5);
+        assert!(
+            on_field(&g).any(|n| n.script.contains("Lorelei")),
+            "LORELEI is home"
+        );
+    }
+
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
     #[test]
     fn vermilion_lavender_south_loop() {
