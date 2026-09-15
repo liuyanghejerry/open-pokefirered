@@ -448,6 +448,20 @@ def sprite_machine(env, template, argv):
     if template == "gVoltTackleBoltSpriteTemplate":
         # spawned by AnimTask_VoltTackleBolt, not by a script
         return ["fixed", 13, 0]
+    if template == "gSpinningSparkleSpriteTemplate":
+        return ["fixed", 16, 0]
+    if template == "gSpecialScreenSparkleSpriteTemplate":
+        return ["fixed", 21, 0]
+    if template == "gMagentaHeartSpriteTemplate":
+        return ["fixed", 60, 0]
+    if template == "gNeedleArmSpikeSpriteTemplate":
+        return ["count", arg(4)]
+    if template == "gSmallBubblePairSpriteTemplate":
+        return ["count", arg(2)]
+    if template == "gSparklingStarsSpriteTemplate":
+        return ["count", arg(5)]
+    if template == "gBreathPuffSpriteTemplate":
+        return ["count", 52]
     if template == "gEruptionLaunchRockSpriteTemplate":
         # spawned by AnimTask_EruptionLaunchRocks, not by a script
         return ["fixed", DEFAULT_SPRITE_LIFETIME, 0]

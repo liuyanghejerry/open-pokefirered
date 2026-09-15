@@ -1830,6 +1830,29 @@ impl<'a> MoveAnim<'a> {
             // AnimVoltTackleBolt: spawned by AnimTask_VoltTackleBolt, not by
             // a script, but registered so the audit never calls it a guess.
             "gVoltTackleBoltSpriteTemplate" => SpriteMachine::VoltBolt { left: 13 },
+            // AnimSpinningSparkle (battle_anim_mons.c:2188-2198 +
+            // sAnim_SpinningSparkle): five 3-frame cells then the stored
+            // DestroyAnimSprite.
+            "gSpinningSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 16, age: 0 },
+            // AnimWallSparkle (battle_anim_psychic.c:538-570): one position
+            // frame, then the 5+5+5+5-frame sAnim_SpecialScreenSparkle.
+            "gSpecialScreenSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            // AnimMagentaHeart (battle_anim_effects_2.c:3083-3094):
+            // destroyed on the 60th callback.
+            "gMagentaHeartSpriteTemplate" => SpriteMachine::Fixed { total: 60, age: 0 },
+            // AnimNeedleArmSpike_Step (battle_anim_effects_1.c:3758-3772):
+            // data[0] = args[4] counts down, destroyed on the call after it
+            // reaches 0.
+            "gNeedleArmSpikeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
+            // AnimSmallBubblePair_Step (battle_anim_water.c:789-798): the
+            // data[7] = args[2] counter runs out on the (args[2] + 1)th call.
+            "gSmallBubblePairSpriteTemplate" => SpriteMachine::Countdown { left: arg(2) },
+            // AnimSparklingStars (battle_anim_effects_1.c:4173-4213):
+            // data[0] = args[5] drives TranslateSpriteLinearFixedPoint into
+            // the stored DestroyAnimSprite.
+            "gSparklingStarsSpriteTemplate" => SpriteMachine::Countdown { left: arg(5) },
+            // AnimBreathPuff (battle_anim_effects_2.c:2255-2279): data[0] = 52.
+            "gBreathPuffSpriteTemplate" => SpriteMachine::Countdown { left: 52 },
             // AnimWavyMusicNotes (battle_anim_effects_1.c:5336-5383): the
             // note starts on the attacker's anchor and flies at the velocity
             // CalcVelocity derives from the target's anchor (x-offset factor
@@ -3125,5 +3148,31 @@ mod tests {
     fn volt_tackle_bolt_off_screen_variant() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_VoltTackleBolt",5,1]"#);
         assert_eq!(frames, 23, "seventeen calls = nine frames, + thirteen");
+    }
+    /// M572 unlocked a batch of sprite callbacks the anchor model made
+    /// readable: each row spawns the template alone and waits it out, so the
+    /// number is the ported lifetime plus the spawn frame.
+    #[test]
+    fn m572_unlocked_sprite_templates_hold_their_tables() {
+        for (spawn, frames) in [
+            // sAnim_SpinningSparkle: 5 x 3 frames + the end-observing step.
+            (r#"["createsprite","gSpinningSparkleSpriteTemplate",1,2,0,0]"#, 17),
+            // AnimWallSparkle: one position frame + 5+5+5+5 + the end step.
+            (r#"["createsprite","gSpecialScreenSparkleSpriteTemplate",1,2,0,0,0,0]"#, 22),
+            // AnimMagentaHeart: destroyed on its 60th callback.
+            (r#"["createsprite","gMagentaHeartSpriteTemplate",1,2,0,0]"#, 61),
+            // AnimNeedleArmSpike_Step: data[0] = args[4] then one more call.
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,10]"#, 12),
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,30]"#, 32),
+            // AnimSmallBubblePair_Step: the args[2] counter runs out.
+            (r#"["createsprite","gSmallBubblePairSpriteTemplate",1,2,0,0,10,0]"#, 12),
+            // AnimSparklingStars: data[0] = args[5] drives the translation.
+            (r#"["createsprite","gSparklingStarsSpriteTemplate",1,2,0,0,0,0,0,10,0,0]"#, 12),
+            // AnimBreathPuff: data[0] = 52.
+            (r#"["createsprite","gBreathPuffSpriteTemplate",1,2,0,0,0]"#, 54),
+        ] {
+            let got = spawn_end_frame(spawn);
+            assert_eq!(got, frames, "{spawn}");
+        }
     }
 }
