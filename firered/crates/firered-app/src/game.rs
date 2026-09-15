@@ -9874,7 +9874,7 @@ impl FireRedGame {
         }
         if script == "EventScript_SetExitingCyclingRoad" {
             self.vars.set("VAR_MAP_SCENE_ROUTE16", 0);
-            self.story_flags.retain(|f| f != "FLAG_SYS_ON_CYCLING_ROAD");
+            self.clear_flag("FLAG_SYS_ON_CYCLING_ROAD");
             return true;
         }
         // "No pedestrians on CYCLING ROAD": the gate houses' counter row
@@ -9985,8 +9985,7 @@ impl FireRedGame {
             // OAK steps out for the interception (the trigger clears
             // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line) and leads the
             // player into the lab (`PalletTown/EventScript_OakTrigger`).
-            self.story_flags
-                .retain(|f| f != "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN");
+            self.clear_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
             self.actor.set_facing(Direction::Down);
             self.dialogue = Some(Dialogue::new(
                 "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
@@ -12512,17 +12511,20 @@ impl FireRedGame {
                 .objects
                 .iter()
                 .find(|o| o.sprite_name() == "pushable_boulder" && (o.x, o.y) == spawn);
-            if let Some(o) = obj {
-                if let Some(flag) = &o.flag {
-                    let hidden = format!("hidden:{flag}");
-                    if !self.story_flags.iter().any(|f| f == &hidden) {
-                        self.story_flags.push(hidden);
-                    }
-                }
-                if let Some(reveal) = o.trainer_type.strip_prefix("FLAG_") {
-                    let reveal = format!("FLAG_{reveal}");
-                    self.story_flags.retain(|f| f != &format!("hidden:{reveal}"));
-                }
+            let (hide, reveal) = match obj {
+                Some(o) => (
+                    o.flag.clone(),
+                    o.trainer_type
+                        .strip_prefix("FLAG_")
+                        .map(|r| format!("FLAG_{r}")),
+                ),
+                None => (None, None),
+            };
+            if let Some(flag) = hide {
+                self.set_flag(&flag);
+            }
+            if let Some(reveal) = reveal {
+                self.clear_flag(&reveal);
             }
             self.npcs.remove(i);
             self.boulder_moves
@@ -12567,18 +12569,16 @@ impl FireRedGame {
     /// current stops for good once both of its drain boulders are present
     /// (both reveal markers visible).
     fn refresh_seafoam_currents(&mut self) {
-        let shown = |flags: &[&str], story: &[String]| {
-            flags
-                .iter()
-                .all(|f| !story.iter().any(|s| s == &format!("hidden:{f}")))
-        };
+        // "Shown" = the object's own flag is down (the marker spelling of an
+        // old save counts as up: `has_flag` resolves both).
         let story = self.story_flags.clone();
+        let shown = |flags: &[&str], me: &FireRedGame| flags.iter().all(|f| !me.has_flag(f));
         if shown(
             &[
                 "FLAG_HIDE_SEAFOAM_B3F_BOULDER_1",
                 "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2",
             ],
-            &story,
+            self,
         ) && !story.iter().any(|f| f == "seafoam_b3f_current_stopped")
         {
             self.story_flags.push("seafoam_b3f_current_stopped".into());
@@ -12588,7 +12588,7 @@ impl FireRedGame {
                 "FLAG_HIDE_SEAFOAM_B4F_BOULDER_1",
                 "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2",
             ],
-            &story,
+            self,
         ) && !story.iter().any(|f| f == "seafoam_b4f_current_stopped")
         {
             self.story_flags.push("seafoam_b4f_current_stopped".into());
@@ -13845,13 +13845,10 @@ impl FireRedGame {
                 .any(|s| s == "seafoam_b3f_current_stopped");
             if !b3f_stopped {
                 for f in Self::SEAFOAM_RESET_SHOW {
-                    self.story_flags.retain(|s| s != &format!("hidden:{f}"));
+                    self.clear_flag(f);
                 }
                 for f in Self::SEAFOAM_RESET_HIDE_B3F {
-                    let hidden = format!("hidden:{f}");
-                    if !self.story_flags.iter().any(|s| s == &hidden) {
-                        self.story_flags.push(hidden);
-                    }
+                    self.set_flag(f);
                 }
                 self.boulder_moves.retain(|b| {
                     !(b.map.starts_with("SeafoamIslands_1F")
@@ -13866,13 +13863,10 @@ impl FireRedGame {
                 .any(|s| s == "seafoam_b4f_current_stopped");
             if !b4f_stopped {
                 for f in Self::SEAFOAM_RESET_SHOW_B3F_STRENGTH {
-                    self.story_flags.retain(|s| s != &format!("hidden:{f}"));
+                    self.clear_flag(f);
                 }
                 for f in Self::SEAFOAM_RESET_HIDE_B4F {
-                    let hidden = format!("hidden:{f}");
-                    if !self.story_flags.iter().any(|s| s == &hidden) {
-                        self.story_flags.push(hidden);
-                    }
+                    self.set_flag(f);
                 }
                 self.boulder_moves
                     .retain(|b| !b.map.starts_with("SeafoamIslands_B3F"));
@@ -24988,10 +24982,9 @@ mod tests {
             "boulder fell through the hole"
         );
         assert_eq!(g.actor.tile(), (6, 17));
-        assert!(
-            g.story_flags
-                .iter()
-                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"),
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"),
+            Some(true),
             "source boulder hidden on this floor"
         );
         assert!(
@@ -25196,16 +25189,15 @@ mod tests {
         g.enter_map("SeafoamIslands_B3F", 6, 16);
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
         step(&mut g, GbButton::Down, STEP); // boulder into the hole
-        assert!(
-            !g.story_flags
-                .iter()
-                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1")
+        assert_ne!(
+            g.flags.get("FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+            Some(true),
+            "the dropped boulder's twin is out"
         );
         g.enter_map("Route20", 10, 10);
-        assert!(
-            g.story_flags
-                .iter()
-                .any(|f| f == "hidden:FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+        assert_eq!(
+            g.flags.get("FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"),
+            Some(true),
             "reset re-hides the drain boulder"
         );
         // Stopped current: the reset leaves the chain alone.
