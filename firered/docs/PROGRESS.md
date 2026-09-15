@@ -3,14 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M546：战斗内 BAG 换成原作画面 + PP 类道具的"选哪一招"）**：
-474 个里程碑小节、546 轮迭代；本机测试 1079 全绿（app 850 + data 229；开
-`--features audio` 时 app 858），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M547：战斗的 PP 与携带道具写回队伍）**：
+475 个里程碑小节、547 轮迭代；本机测试 1084 全绿（app 855 + data 229；开
+`--features audio` 时 app 863），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M546）把**战斗内背包的画面**换成原作那套：原作里战斗背包与野外是
+最近一轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
+**就是**队伍记录：`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完立刻
+`BtlController_EmitSetMonData`，控制器落到
+`SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`
+（`battle_controller_player.c:1933-1937`）；端口分成"战斗副本 + 队伍行"两份，所以
+收尾要显式同步。本轮给单打（`try_switch_with`、`finish`）与双打（`store_battler`、
+`finish_double`）都接上：新增共用的 `battle::sync_battle_pp`（**按招式名**把花掉的
+PP 写回、夹在队伍行自己的 `max_pp_with_bonus` 上限内），并把 `held_item`（TRICK
+交换、吃掉的树果）一并写回。**临时改动不写回**：MIMIC 换的是槽位的名字、TRANSFORM
+换的是整套招式/种族/特性，按名匹配带不回队伍行，`transformed` 的 battler 另外显式
+跳过（原作丢战斗副本，队伍保持原样）。五条新用例，三处撤销即红已验证；剩余一条
+1 点 PP 的勘误（MIMIC 那一槽）记在 `regression-m547/notes.md`。
+
+上一轮（M546）的账（历史）：把**战斗内背包的画面**换成原作那套：原作里战斗背包与野外是
 **同一个菜单**（`CB2_BagMenuFromBattle` → `GoToBagMenu(ITEMMENULOCATION_BATTLE)`，
 `item_menu.c:350-353`；`InitBagWindows` 只在 ITEMPC 位置换窗口组，`bag.c:199-203`），
 差别只有 A 菜单的行——`battleUsage != 0` 给 USE/CANCEL、否则只给 CANCEL
@@ -12276,3 +12289,56 @@ HP/状态/招式 PP 从 live battler 同步到队伍行**（战斗花掉的 PP �
 - [] 下一刀：把 PP（moves/pp_ups）写回接上——`Battle::finish` 与 `finish_double`
       按 `origin`/`slot_party_index` 把招式表一并写回，让战斗里花掉与补回的 PP 都
       持久化，然后才是敌方 AI 的道具使用。
+
+## 里程碑（第五百四十七轮：战斗结束把 PP 与携带道具写回队伍）
+
+**1. 度量（本轮的唯一调查项）**。原作只有一份数据：`gPlayerParty` 就是战斗读写
+的记录——`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完
+`gBattleMons[].pp` 立刻 `BtlController_EmitSetMonData`，控制器侧
+`SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`
+（`battle_controller_player.c:1933-1937`）；`PlayerHandleSetMonData` 的
+`REQUEST_PP_DATA_BATTLE`（`:1838-1880`）连 moves/PP/PP_BONUSES 一起写。端口分成
+两份（单打 `Battle::player` + `Battle::party`/`origin`；双打 `DoubleBattler` +
+`DoubleBattle::player_party`/`slot_party_index`），收尾点当时只写 `hp`/`status`：
+`Battle::try_switch_with`（`battle.rs:2722`）、`Battle::finish`（`:9039`）、
+`DoubleBattle::store_battler`（`double_battle.rs:4800`）、`game::finish_double`
+（`game.rs:9808`）——漏 `moves`（PP）与 `held_item`。逐条表见
+`regression-m547/notes.md`。
+
+**2. 写回规则**。新增共用 `battle::sync_battle_pp(dst, live_moves)`
+（`battle.rs:10427`）：**按招式名**把战斗里那份 PP 抄回队伍行，并夹在队伍行自己的
+`max_pp_with_bonus(基础 PP, pp_ups[slot])` 上限内（PP UP 加成是永久数据，只读）。
+调用点：单打 `try_switch_with`（换下带走 PP + `held_item`）、单打 `finish`
+（首发按 live、其余按 `origin`）、双打 `store_battler`、双打 `finish_double`
+（整份队伍行 + 在场两只 live 覆盖）。**临时改动不写回**：MIMIC 改的是槽位名字、
+TRANSFORM 改的是整套招式/种族/特性——按名匹配天然漏不进去，`transformed` 的
+battler 另外显式跳过（原作战斗副本在收场时丢弃）。
+
+**3. 测试**：`battle_pp_is_written_back_to_the_party`（单打 -1）、
+`doubles_battle_pp_is_written_back_to_the_party`（双打两只各 -1）、
+`a_mimic_copy_does_not_reach_the_party`（队伍仍是 MIMIC、副本 5 PP 不漏）、
+`switching_out_keeps_the_spent_pp`（换下保留）、
+`a_consumed_held_item_leaves_the_party`（吃掉的树果从队伍行消失）。撤销即红三处
+已验：`try_switch_with` / `finish` / `finish_double` 各自抽掉 ⇒ 对应用例 FAILED。
+
+**4. 未做完的细账**：MIMIC 那一槽的原作 PP 是 9（先用掉 1 点再换名），端口按名
+匹配留在 10——差 1 点，记在 notes 备查。
+
+**5. 验证**：`cargo test` **1084**（app 855 + data 229；基线 1079 + 新增 5）、
+`--features audio` 863、内容回归 13/13、playthrough m01–m05、视觉 oracle 十九场景
+（十八个 0px + `summary_flip` 带排除 26px，`SCENE_EXCLUDE` 未动）、校准 3/3。
+本轮是数据层写回、屏上没有新东西，证据帧仍以 `docs/regression-m546/` 为准。
+
+- [x] **1084 测试全绿**（app 855 + data 229；`--features audio` 863）；内容回归
+      13/13、playthrough m01–m05、oracle 十九场景原样、校准 3/3。
+- [x] 单打与双打都在收尾时写回 `moves`（PP）与 `held_item`；换下/倒下也会带走。
+- [x] 临时改动不写回（MIMIC/TRANSFORM 按名匹配 + `transformed` 显式跳过）；
+      PP 上限按队伍行自己的 PP UP 加成夹值。
+- [x] 五条新用例，三处撤销即红（已验）；`docs/regression-m547/` 的 notes 与
+      oracle report。
+- [ ] 未做：**MIMIC 槽位的 1 点 PP**（要在替换槽位前先写回该槽，属战斗脚本级细活）；
+      **单打药系/球的目标选择**（原作也开队伍界面）；**敌方 AI 用道具**；
+      `summary_flip` 的 26px 仍按 M542 的结论挂着。
+- [] 下一刀：接敌方 AI 的道具使用（`AI_ITEM_FULL_RESTORE`/`HEAL_HP`/
+      `CURE_CONDITION`/`X_STAT`/`GUARD_SPEC`，`battle_main.c:4173-4224`）到双打引擎
+      的回合流程；顺带把 MIMIC 那一槽的 PP 细活补上。
