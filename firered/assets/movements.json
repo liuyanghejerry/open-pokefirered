@@ -78,6 +78,22 @@
    "walk_up",
    "walk_up",
    "step_end"
+  ],
+  "Movement_JumpInPlaceDown": [
+   "jump_in_place_down",
+   "step_end"
+  ],
+  "Movement_JumpInPlaceLeft": [
+   "jump_in_place_left",
+   "step_end"
+  ],
+  "Movement_JumpInPlaceRight": [
+   "jump_in_place_right",
+   "step_end"
+  ],
+  "Movement_JumpInPlaceUp": [
+   "jump_in_place_up",
+   "step_end"
   ]
  },
  "maps": {
@@ -1662,6 +1678,79 @@
     "walk_down",
     "delay_8",
     "walk_left",
+    "step_end"
+   ]
+  },
+  "SixIsland_DottedHole_SapphireRoom": {
+   "SixIsland_DottedHole_SapphireRoom_MapScripts": [
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_PlayerWatchThiefExit": [
+    "delay_16",
+    "walk_in_place_faster_right",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitEastWest": [
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_up",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitNorth": [
+    "walk_fast_up",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_down",
+    "walk_fast_right",
+    "walk_fast_right",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefExitSouth": [
+    "walk_fast_down",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_right",
+    "walk_fast_up",
+    "walk_fast_right",
+    "walk_fast_right",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefFallIn": [
+    "face_down",
+    "disable_anim",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "slide_down",
+    "restore_anim",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefGetSapphireFromBelow": [
+    "walk_up",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefGetSapphireFromLeft": [
+    "walk_right",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefLookAtSapphireFromBelow": [
+    "walk_right",
+    "walk_right",
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "SixIsland_DottedHole_SapphireRoom_Movement_ThiefLookAtSapphireFromLeft": [
+    "walk_up",
+    "walk_up",
+    "walk_in_place_faster_right",
     "step_end"
    ]
   },

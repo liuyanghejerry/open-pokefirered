@@ -33,15 +33,25 @@ MAPS = [
     "ViridianCity",
     "PalletTown",
     "Route22",
+    "SixIsland_DottedHole_SapphireRoom",
 ]
 
-# The instruction families the executor understands (M560). Anything else is
-# dropped, and the label is flagged so the port never plays a half sequence.
+# The shared script files that define movement labels outside
+# `data/scripts/movement.inc`: the move tutors keep the teaching NPC's
+# `jump_in_place_*` poses in their own include (M562).
+SHARED_FILES = [
+    ("data", "scripts", "movement.inc"),
+    ("data", "scripts", "move_tutors.inc"),
+]
+
+# The instruction families the executor understands (M560/M562). Anything else
+# is dropped, and the label is flagged so the port never plays a half sequence.
 KNOWN_PREFIXES = (
     "face_", "walk_", "jump_", "delay_", "emote_", "set_invisible", "set_visible",
     "step_end", "lock_facing_direction", "unlock_facing_direction",
     "face_original_direction", "face_player", "face_away_player", "slide_",
-    "player_run_", "nurse_joy_bow", "reveal_trainer", "shake_head_or_walk_in_place",
+    "player_run_", "disable_anim", "restore_anim",
+    "nurse_joy_bow", "reveal_trainer", "shake_head_or_walk_in_place",
 )
 # …but not the bike-acrobatics / water-current / affine families.
 UNSUPPORTED = (
@@ -49,7 +59,7 @@ UNSUPPORTED = (
     "walk_down_start_affine", "glide_", "spin_", "fly_", "raise_hand",
     "jump_special_with_effect", "rock_smash_break", "cut_tree", "nurse_joy_bow",
     "enable_jump_landing_ground_effect", "disable_jump_landing_ground_effect",
-    "disable_anim", "restore_anim", "set_fixed_priority", "clear_fixed_priority",
+    "set_fixed_priority", "clear_fixed_priority",
     "reveal_trainer", "shake_head_or_walk_in_place", "start_anim_in_direction",
 )
 
@@ -80,8 +90,11 @@ def sequences(path, local_macros):
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
     cur = None
     for line in lines:
-        if line.rstrip().endswith("::"):
-            cur = line.rstrip()[:-2].strip()
+        head = line.rstrip()
+        # A label sits at column 0 and ends with `:` (movement.inc writes
+        # `Foo::`, move_tutors.inc's own labels only `Foo:`).
+        if head.endswith(":") and not line[:1].isspace():
+            cur = head.rstrip(":").strip()
             out[cur] = []
             continue
         if cur is None:
@@ -117,8 +130,12 @@ def keep(label, instructions):
 
 
 def collect(decomp):
-    common = sequences(Path(decomp) / "data" / "scripts" / "movement.inc", {})
-    common = {k: keep(k, v) for k, v in common.items()}
+    common = {}
+    for parts in SHARED_FILES:
+        path = Path(decomp).joinpath(*parts)
+        if not path.exists():
+            continue
+        common.update({k: keep(k, v) for k, v in sequences(path, {}).items()})
     common = {k: v for k, v in common.items() if v is not None and not k.startswith("@")}
     maps = {}
     for mapname in sorted(set(MAPS)):

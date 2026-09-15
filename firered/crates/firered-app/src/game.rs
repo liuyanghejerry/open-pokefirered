@@ -478,6 +478,9 @@ struct Npc {
     /// object wears the step frames while its task walks it. Kept apart from
     /// [`Npc::walking_to`] so the wander AI does not drive the same tile.
     script_step: bool,
+    /// How far up the screen a jump has the sprite (`sprite->y2`,
+    /// `sJumpY_*`); 0 on the ground.
+    jump_z: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4254,11 +4257,60 @@ pub(crate) struct MovementTask {
     /// A `waitmovement` is watching this task (the cutscene queue holds
     /// while it runs).
     waited: bool,
+    /// A jump in flight: its arc, the mid-air turn, and the direction it faces
+    /// on landing.
+    jump: Option<(firered_data::movement::JumpDistance, Option<Direction>)>,
 }
 
 impl MovementTask {
     fn new(target: Option<usize>, seq: Vec<firered_data::movement::Instruction>) -> Self {
-        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false, waited: false }
+        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false, waited: false, jump: None }
+    }
+
+    /// One tile of a walk / slide / run: the NPC is interpolated by the task
+    /// (`movement.c`'s `NpcTakeStep`), the player's step is the actor's own
+    /// (`player_script_dir`). `legs` wears the step frames (`script_step`);
+    /// a slide does not, a jump is in the air.
+    fn start_step(&mut self, game: &mut FireRedGame, dir: firered_data::movement::Dir, frames: u32, legs: bool) {
+        use firered_data::movement::Dir;
+        let (dx, dy) = match dir {
+            Dir::Down => (0, 1),
+            Dir::Up => (0, -1),
+            Dir::Left => (-1, 0),
+            Dir::Right => (1, 0),
+        };
+        self.timer = frames;
+        let d = match dir {
+            Dir::Down => Direction::Down,
+            Dir::Up => Direction::Up,
+            Dir::Left => Direction::Left,
+            Dir::Right => Direction::Right,
+        };
+        match self.target {
+            Some(i) => {
+                let (x, y) = Self::tile_of(game, Some(i));
+                // The step frames: `NpcTakeStep`'s own sprite anim
+                // (`SetSpriteDataForNormalStep` + the walk anims,
+                // src/event_object_movement.c:8857-8946) — `npc_frame` wears
+                // them while `script_step` is up, and the parity flip alternates
+                // the legs on chained steps.
+                if let Some(n) = game.npcs.get_mut(i) {
+                    if legs {
+                        n.script_step = true;
+                        n.walk_parity = !n.walk_parity;
+                    }
+                }
+                self.lerp = Some((
+                    (x * MT) as f32,
+                    (y * MT) as f32,
+                    ((x + dx) * MT) as f32,
+                    ((y + dy) * MT) as f32,
+                    frames,
+                    0,
+                ));
+            }
+            None => game.player_script_dir = Some(d),
+        }
     }
 
     #[cfg(test)]
@@ -4379,7 +4431,36 @@ impl MovementTask {
             }
             Instruction::Walk { dir, speed } => {
                 Self::set_facing(game, self.target, facing(dir));
-                self.timer = speed.frames();
+                self.start_step(game, dir, speed.frames(), true);
+            }
+            // `slide_*`: the same move at `MOVE_SPEED_FASTEST` with the sprites
+            // held (`MovementAction_Slide*`, src/event_object_movement.c:
+            // 6385-6448) — no legs.
+            Instruction::Slide(dir) => {
+                Self::set_facing(game, self.target, facing(dir));
+                self.start_step(
+                    game,
+                    dir,
+                    firered_data::movement::Speed::Fastest.frames(),
+                    false,
+                );
+            }
+            // `player_run_*`: `StartRunningAnim` (src/event_object_movement.c:
+            // 5333-5337) moves at `MOVE_SPEED_FAST_1` — the actor's own run.
+            Instruction::PlayerRun(dir) => {
+                Self::set_facing(game, self.target, facing(dir));
+                self.start_step(game, dir, firered_data::movement::Speed::Fast.frames(), true);
+                if self.target.is_none() {
+                    game.player_script_run = true;
+                }
+            }
+            // The arc families (`DoJumpSpriteMovement`, src/event_object_
+            // movement.c:9089-9121): `distance` tiles over 16 or 32 frames,
+            // the sprite lifted by `sJumpY_High` / `sJumpY_Normal`, and the
+            // paired in-place jumps turn at the top.
+            Instruction::Jump { dir, distance, turn } => {
+                Self::set_facing(game, self.target, facing(dir));
+                self.jump = Some((distance, turn.map(facing)));
                 match self.target {
                     Some(i) => {
                         let (x, y) = Self::tile_of(game, Some(i));
@@ -4389,28 +4470,47 @@ impl MovementTask {
                             Dir::Left => (-1, 0),
                             Dir::Right => (1, 0),
                         };
-                        // The step frames: `NpcTakeStep`'s own sprite anim
-                        // (`SetSpriteDataForNormalStep` + the walk anims,
-                        // src/event_object_movement.c:8857-8946) — `npc_frame`
-                        // wears them while `script_step` is up, and the parity
-                        // flip alternates the legs on chained steps.
+                        let t = distance.tiles();
                         if let Some(n) = game.npcs.get_mut(i) {
-                            n.script_step = true;
-                            n.walk_parity = !n.walk_parity;
+                            n.script_step = false; // in the air: no legs
                         }
+                        self.timer = distance.frames();
                         self.lerp = Some((
                             (x * MT) as f32,
                             (y * MT) as f32,
-                            ((x + dx) * MT) as f32,
-                            ((y + dy) * MT) as f32,
-                            speed.frames(),
+                            ((x + dx * t) * MT) as f32,
+                            ((y + dy * t) * MT) as f32,
+                            distance.frames(),
                             0,
                         ));
                     }
-                    None => game.player_script_dir = Some(facing(dir)),
+                    None => {
+                        // The player's own tile crossing is the actor's walk,
+                        // which is why an in-place jump must not ask for one.
+                        if !matches!(distance, firered_data::movement::JumpDistance::InPlace) {
+                            game.player_script_dir = Some(facing(dir));
+                        }
+                        let (dx, dy) = match dir {
+                            Dir::Down => (0, 1),
+                            Dir::Up => (0, -1),
+                            Dir::Left => (-1, 0),
+                            Dir::Right => (1, 0),
+                        };
+                        let t = distance.tiles() as f32;
+                        let (px, py) = (game.actor.px(), game.actor.py());
+                        self.timer = distance.frames();
+                        self.lerp = Some((
+                            px,
+                            py,
+                            px + dx as f32 * t * MT as f32,
+                            py + dy as f32 * t * MT as f32,
+                            distance.frames(),
+                            0,
+                        ));
+                    }
                 }
             }
-            Instruction::StepEnd | Instruction::Delay(_) => {}
+            Instruction::AnimPaused(_) | Instruction::StepEnd | Instruction::Delay(_) => {}
         }
     }
 
@@ -4450,6 +4550,26 @@ impl MovementTask {
                             n.py = py;
                         }
                     }
+                    // A jump's arc (`sJumpY_*`, src/event_object_movement.c:
+                    // 9050-9073) and the paired in-place jumps' mid-air turn
+                    // (`DoJumpInPlaceAnim`, `:6806-6814`).
+                    if let Some((distance, turn)) = self.jump {
+                        let (total, elapsed) = (*total, *elapsed);
+                        let z = distance.arc_y(elapsed);
+                        match self.target {
+                            Some(i) => {
+                                if let Some(n) = game.npcs.get_mut(i) {
+                                    n.jump_z = z;
+                                    if let Some(t) = turn {
+                                        if elapsed == total / 2 {
+                                            n.facing = t; // the paired ones turn over
+                                        }
+                                    }
+                                }
+                            }
+                            None => game.player_jump_z = z,
+                        }
+                    }
                 }
                 // The player's walk is the actor's own (the field drives it
                 // from `player_script_dir`); when the tile's frames are up the
@@ -4460,6 +4580,7 @@ impl MovementTask {
                         return true;
                     }
                     game.player_script_dir = None;
+                    game.player_script_run = false; // a run lasts one tile
                 } else {
                     self.timer -= 1;
                     if self.timer > 0 {
@@ -4478,8 +4599,12 @@ impl MovementTask {
                         n.py = ty;
                         n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
                         n.script_step = false; // back to the still frame
+                        n.jump_z = 0; // and back on the ground
                     }
                 }
+            }
+            if self.jump.take().is_some() {
+                game.player_jump_z = 0;
             }
             if let Instruction::StepEnd = instr {
                 return false;
@@ -5257,6 +5382,11 @@ pub struct FireRedGame {
     /// The player's forced step direction while a cutscene walk runs (the
     /// actor's own step animation; cleared on arrival).
     pub player_script_dir: Option<Direction>,
+    /// A scripted `player_run_*` is in flight: the actor runs instead of
+    /// walking (`StartRunningAnim`, src/event_object_movement.c:5333-5337).
+    pub player_script_run: bool,
+    /// How far up the screen the player's jump arc has it (`sJumpY_*`).
+    pub player_jump_z: i32,
     /// An object's emote bubble: who, which emote, and how far into its
     /// 60-frame animation it is (`firered_data::emotes::Emote::LIFETIME`).
     pub npc_emote: Option<(Option<usize>, firered_data::emotes::Emote, u32)>,
@@ -5561,6 +5691,8 @@ impl FireRedGame {
             movements: Vec::new(),
             cutscene: None,
             player_script_dir: None,
+            player_script_run: false,
+            player_jump_z: 0,
             npc_emote: None,
             thirsty_girl: None,
             pending_fan_club_meet: false,
@@ -12389,6 +12521,7 @@ impl FireRedGame {
                 cooldown: (o.x * 7 + o.y * 13) as u32 % 24 + 4,
                 walk_parity: false,
                 script_step: false,
+                jump_z: 0,
             });
         }
         (sprites, npcs)
@@ -14169,7 +14302,7 @@ impl FireRedGame {
         // 16×32 sprite: the lower 16px sits on the foot tile, the head extends
         // one tile up. Foot tile renders at (pos - cam); sprite top-left is 16px up.
         let screen_x = self.actor.px().round() as i32 - cam_x;
-        let screen_y = self.actor.py().round() as i32 - cam_y - MT;
+        let screen_y = self.actor.py().round() as i32 - cam_y - MT - self.player_jump_z;
         for fy in 0..PLAYER_FRAME_H {
             let py = screen_y + fy as i32;
             if py < 0 || py >= SCREEN_H {
@@ -14232,7 +14365,9 @@ impl FireRedGame {
                 continue;
             };
             let (frame, hflip) = self.npc_frame(npc);
-            self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py, cam_x, cam_y);
+            // A jump lifts the sprite (`sprite->y2`) without moving its tile.
+            let z = npc.jump_z as f32;
+            self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py - z, cam_x, cam_y);
         }
     }
 
@@ -28321,6 +28456,112 @@ mod tests {
         assert!(g.movements.is_empty());
     }
 
+    /// M562：`jump_2_*` 是 32 帧、两格的抛物线（`distanceToTime` /
+    /// `sJumpY_High`，src/event_object_movement.c:9050-9101）：先抬起来、
+    /// 半程换格、落格回到地面。
+    #[test]
+    fn a_far_jump_arcs_over_two_tiles() {
+        use firered_data::movement::{Dir, Instruction, JumpDistance};
+        let mut g = game_on("PewterCity", 33, 18);
+        let guide = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide");
+        let start = (g.npcs[guide].home.0, g.npcs[guide].home.1);
+        g.movements.push(MovementTask::new(
+            Some(guide),
+            vec![
+                Instruction::Jump { dir: Dir::Down, distance: JumpDistance::Far, turn: None },
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 1);
+        let n = &g.npcs[guide];
+        assert_eq!(n.facing, Direction::Down, "the jump faces its direction");
+        assert_eq!(n.jump_z, -4, "sJumpY_High's first step");
+        assert!(!n.script_step, "no legs in the air");
+        idle_frames(&mut g, 11); // frame 12 = i >> 1 = 6, the top of the arc
+        assert_eq!(g.npcs[guide].jump_z, -12, "the high arc's top");
+        assert_eq!(
+            (g.npcs[guide].home.0, g.npcs[guide].home.1),
+            start,
+            "the tile changes at the halfway mark, not before"
+        );
+        idle_frames(&mut g, 20); // frame 32: landed
+        let n = &g.npcs[guide];
+        assert_eq!(n.jump_z, 0, "back on the ground");
+        assert_eq!((n.home.0, n.home.1), (start.0, start.1 + 2), "two tiles down");
+        assert!(g.movements.is_empty());
+    }
+
+    /// M562：`slide_*` 是 `MOVE_SPEED_FASTEST` 的一格（2 帧），滑的时候不迈腿；
+    /// `player_run_*` 让玩家跑起来（`StartRunningAnim` = `MOVE_SPEED_FAST_1`，
+    /// 8 帧一格），跑完把强制步与跑步标记都放下。
+    #[test]
+    fn slides_glide_and_the_players_run_is_forced() {
+        use firered_data::movement::{Dir, Instruction};
+        let mut g = game_on("PewterCity", 33, 18);
+        let guide = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide");
+        let start = (g.npcs[guide].home.0, g.npcs[guide].home.1);
+        g.movements.push(MovementTask::new(
+            Some(guide),
+            vec![Instruction::Slide(Dir::Left), Instruction::StepEnd],
+        ));
+        idle_frames(&mut g, 1);
+        assert!(!g.npcs[guide].script_step, "a slide is not a step");
+        idle_frames(&mut g, 2);
+        assert_eq!(
+            (g.npcs[guide].home.0, g.npcs[guide].home.1),
+            (start.0 - 1, start.1),
+            "one tile in two frames"
+        );
+        // The player's own run: forced direction + the actor's run animation.
+        let start = g.actor.tile();
+        g.movements.push(MovementTask::new(
+            None,
+            vec![
+                Instruction::PlayerRun(Dir::Down),
+                Instruction::PlayerRun(Dir::Down),
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 1);
+        assert_eq!(g.player_script_dir, Some(Direction::Down));
+        assert!(g.player_script_run, "the actor is running");
+        idle_frames(&mut g, 16);
+        assert_eq!(g.actor.tile(), (start.0, start.1 + 2), "two tiles in 16 frames");
+        assert!(!g.player_script_run, "the run comes off with the step");
+        assert_eq!(g.player_script_dir, None);
+        assert!(g.movements.is_empty());
+
+        // The player's own jump: the arc rides `player_jump_z` while the
+        // actor walks the tile.
+        use firered_data::movement::JumpDistance;
+        let start = g.actor.tile();
+        g.movements.push(MovementTask::new(
+            None,
+            vec![
+                Instruction::Jump {
+                    dir: Dir::Up,
+                    distance: JumpDistance::Normal,
+                    turn: None,
+                },
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 6);
+        assert_eq!(g.player_jump_z, -10, "sJumpY_Normal at frame 6");
+        idle_frames(&mut g, 11);
+        assert_eq!(g.player_jump_z, 0, "the arc comes off on landing");
+        assert_eq!(g.actor.tile(), (start.0, start.1 - 1), "one tile up");
+        assert!(g.movements.is_empty());
+    }
+
     /// M561：`waitmovement <对象>` 只等它点名的那个对象
     /// （asm/macros/event.inc:616-628）。两条走位同时在飞时，队列跟着被点名的
     /// 那条走：短的那条走完，场面就往下走，哪怕长的那条还没落格。
@@ -35286,6 +35527,8 @@ impl GameLoop for FireRedGame {
         self.actor.set_running(
             (self.running_shoes && input.is_held(GbButton::B))
                 || self.bike_riding
+                // A scripted `player_run_*` (`StartRunningAnim`).
+                || self.player_script_run
                 // Spin arrows take their forced step at MOVE_SPEED_FAST_1
                 // (= running, 2 px a frame): `InitSpin(..., MOVE_SPEED_FAST_1)`
                 // in MovementAction_Spin*_Step0 (src/event_object_movement.c:

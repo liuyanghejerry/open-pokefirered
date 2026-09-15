@@ -81,6 +81,18 @@ pub enum Instruction {
     /// `delay_N`: N frames of nothing (`Common_Movement_Delay48` is three
     /// `delay_16`s).
     Delay(u8),
+    /// `jump_2_*` / `jump_*` / `jump_in_place_*`: the arc families. `turn` is
+    /// the paired `jump_in_place_down_up` family's mid-air turn.
+    Jump { dir: Dir, distance: JumpDistance, turn: Option<Dir> },
+    /// `slide_*`: a normal move at the fastest speed with the sprite held
+    /// (`MovementAction_Slide*`, src/event_object_movement.c:6385-6448).
+    Slide(Dir),
+    /// `player_run_*`: the player's own run (`StartRunningAnim`,
+    /// src/event_object_movement.c:5333-5337 — `MOVE_SPEED_FAST_1`).
+    PlayerRun(Dir),
+    /// `disable_anim` / `restore_anim`: hold / resume the sprite animation
+    /// (`sprite->animPaused`); the sapphire thief falls inside a held anim.
+    AnimPaused(bool),
     /// `emote_*`: the bubble goes up; the sequence runs on.
     Emote(Emote),
     /// `face_player` / `face_away_player` / `face_original_direction`.
@@ -93,6 +105,67 @@ pub enum Instruction {
     StepEnd,
 }
 
+/// How far a `jump_*` goes (`JUMP_DISTANCE_*`,
+/// src/event_object_movement.c:9089-9101).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JumpDistance {
+    /// `jump_in_place_*`: 16 frames, no tile crossed.
+    InPlace,
+    /// `jump_*`: 16 frames, one tile.
+    Normal,
+    /// `jump_2_*`: 32 frames, two tiles — one on the way up, one on landing.
+    Far,
+}
+
+impl JumpDistance {
+    /// `distanceToTime` (src/event_object_movement.c:9091-9095). A far jump's
+    /// 32 frames are read into 16 arc steps (`distanceToShift`, `:9096-9100`).
+    pub fn frames(self) -> u32 {
+        match self {
+            JumpDistance::Far => 32,
+            _ => 16,
+        }
+    }
+
+    /// `distanceToShift`: a far jump reads the arc table every other frame.
+    pub fn shift(self) -> u32 {
+        match self {
+            JumpDistance::Far => 1,
+            _ => 0,
+        }
+    }
+
+    /// How many tiles the object crosses. `sJumpInitDisplacements` shifts the
+    /// coords one tile when the jump *starts* (`InitJump`,
+    /// src/event_object_movement.c:5716-5739), and `sJumpDisplacements`
+    /// (`src/data/object_events/movement_action_func_tables.h:763-773`) shifts
+    /// the far jump's second tile at the halfway mark.
+    pub fn tiles(self) -> i32 {
+        match self {
+            JumpDistance::InPlace => 0,
+            JumpDistance::Normal => 1,
+            JumpDistance::Far => 2,
+        }
+    }
+
+    /// The arc's y offset `i` frames into the jump (`sJumpY_High` /
+    /// `sJumpY_Normal`, src/event_object_movement.c:9050-9073) — negative is
+    /// up the screen. In-place and the two-tile jump use the high arc, the
+    /// one-tile jump the normal one (`InitJumpRegular(…, JUMP_TYPE_*)`,
+    /// `:5816-5878` and `:6810-6876`).
+    pub fn arc_y(self, i: u32) -> i32 {
+        const HIGH: [i32; 16] =
+            [-4, -6, -8, -10, -11, -12, -12, -12, -11, -10, -9, -8, -6, -4, 0, 0];
+        const NORMAL: [i32; 16] =
+            [-2, -4, -6, -8, -9, -10, -10, -10, -9, -8, -6, -5, -3, -2, 0, 0];
+        let table = match self {
+            JumpDistance::Normal => NORMAL,
+            _ => HIGH,
+        };
+        table[(i >> self.shift()).min(15) as usize]
+    }
+}
+
 impl Instruction {
     /// How many frames this instruction takes. A walk is one tile at the
     /// instruction's speed, everything else is instant except the delays.
@@ -102,6 +175,12 @@ impl Instruction {
                 speed.frames()
             }
             Instruction::Delay(n) => n as u32,
+            Instruction::Jump { distance, .. } => distance.frames(),
+            // `MovementAction_Slide*` moves at `MOVE_SPEED_FASTEST`, the run at
+            // `MOVE_SPEED_FAST_1` (src/event_object_movement.c:5333-5337,
+            // 6385-6448).
+            Instruction::Slide(_) => Speed::Fastest.frames(),
+            Instruction::PlayerRun(_) => Speed::Fast.frames(),
             _ => 0,
         }
     }
@@ -149,6 +228,44 @@ impl Instruction {
         }
         if name == "set_visible" {
             return Some(SetVisible(true));
+        }
+        if name == "disable_anim" {
+            return Some(AnimPaused(true));
+        }
+        if name == "restore_anim" {
+            return Some(AnimPaused(false));
+        }
+        // The arc families (asm/macros/movement.inc:27, 83-92): the paired
+        // in-place ones turn at the top of the arc (`DoJumpInPlaceAnim`,
+        // src/event_object_movement.c:6806-6814).
+        if let Some(rest) = name.strip_prefix("jump_in_place_") {
+            if let Some((a, b)) = rest.split_once('_') {
+                return Some(Jump {
+                    dir: dir(a)?,
+                    distance: JumpDistance::InPlace,
+                    turn: Some(dir(b)?),
+                });
+            }
+            return dir(rest).map(|d| Jump {
+                dir: d,
+                distance: JumpDistance::InPlace,
+                turn: None,
+            });
+        }
+        if let Some(rest) = name.strip_prefix("jump_2_") {
+            return dir(rest).map(|d| Jump { dir: d, distance: JumpDistance::Far, turn: None });
+        }
+        if let Some(rest) = name.strip_prefix("jump_") {
+            return dir(rest).map(|d| Jump { dir: d, distance: JumpDistance::Normal, turn: None });
+        }
+        if let Some(rest) = name.strip_prefix("slide_") {
+            return dir(rest).map(Slide);
+        }
+        if let Some(rest) = name.strip_prefix("player_run_") {
+            // `player_run_down` and the `..._slow` pair (both move at
+            // `MOVE_SPEED_FAST_1`; the slow pair only changes the anim).
+            let rest = rest.strip_suffix("_slow").unwrap_or(rest);
+            return dir(rest).map(PlayerRun);
         }
         if let Some(rest) = name.strip_prefix("walk_in_place_") {
             // `walk_in_place_slow_down`, `..._normal_up`, `..._fast_left`,
@@ -304,6 +421,57 @@ mod tests {
         assert_eq!(Instruction::parse("acro_wheelie_face_down"), None, "unsupported family");
     }
 
+    /// The arc families, the slide and the player's run: each frame count comes
+    /// off the ROM's own tables (src/event_object_movement.c:9050-9101 for the
+    /// arcs, `:5333-5337` and `:6385-6448` for the run and the slide).
+    #[test]
+    fn jump_slide_and_run_parse_with_the_roms_timings() {
+        use Instruction::*;
+        assert_eq!(
+            Instruction::parse("jump_2_down"),
+            Some(Jump { dir: Dir::Down, distance: JumpDistance::Far, turn: None })
+        );
+        assert_eq!(
+            Instruction::parse("jump_up"),
+            Some(Jump { dir: Dir::Up, distance: JumpDistance::Normal, turn: None })
+        );
+        assert_eq!(
+            Instruction::parse("jump_in_place_left"),
+            Some(Jump { dir: Dir::Left, distance: JumpDistance::InPlace, turn: None })
+        );
+        assert_eq!(
+            Instruction::parse("jump_in_place_down_up"),
+            Some(Jump { dir: Dir::Down, distance: JumpDistance::InPlace, turn: Some(Dir::Up) }),
+            "the paired in-place jump turns at the top of the arc"
+        );
+        // `distanceToTime` / `distanceToShift` / the displacement tables.
+        assert_eq!(JumpDistance::Far.frames(), 32);
+        assert_eq!(JumpDistance::Far.tiles(), 2, "one tile up, one on landing");
+        assert_eq!(JumpDistance::Far.shift(), 1);
+        assert_eq!(JumpDistance::Normal.frames(), 16);
+        assert_eq!(JumpDistance::Normal.tiles(), 1);
+        assert_eq!(JumpDistance::InPlace.frames(), 16);
+        assert_eq!(JumpDistance::InPlace.tiles(), 0);
+        // The arcs: `sJumpY_High` read every other frame, `sJumpY_Normal` every
+        // frame, both ending on 0.
+        assert_eq!(JumpDistance::Far.arc_y(0), -4);
+        assert_eq!(JumpDistance::Far.arc_y(12), -12, "the top, i>>1 = 6");
+        assert_eq!(JumpDistance::Far.arc_y(26), -4, "i>>1 = 13");
+        assert_eq!(JumpDistance::Far.arc_y(32), 0, "landing");
+        assert_eq!(JumpDistance::Normal.arc_y(0), -2);
+        assert_eq!(JumpDistance::Normal.arc_y(6), -10);
+        assert_eq!(JumpDistance::Normal.arc_y(15), 0);
+        // The slide is the fastest move, the run `MOVE_SPEED_FAST_1`.
+        assert_eq!(Instruction::parse("slide_right"), Some(Slide(Dir::Right)));
+        assert_eq!(Instruction::parse("slide_right").unwrap().frames(), 2);
+        assert_eq!(Instruction::parse("player_run_down"), Some(PlayerRun(Dir::Down)));
+        assert_eq!(Instruction::parse("player_run_down_slow"), Some(PlayerRun(Dir::Down)));
+        assert_eq!(Instruction::parse("player_run_down").unwrap().frames(), 8);
+        assert_eq!(Instruction::parse("disable_anim"), Some(AnimPaused(true)));
+        assert_eq!(Instruction::parse("restore_anim"), Some(AnimPaused(false)));
+        assert_eq!(Instruction::parse("disable_anim").unwrap().frames(), 0);
+    }
+
     /// The extracted table carries the sequences the port's cutscenes use —
     /// and the map-file macros (PewterCity's `walk_to_gym`) came out inlined.
     #[test]
@@ -352,5 +520,57 @@ mod tests {
         assert_eq!(gym.last(), Some(&Instruction::StepEnd));
         // A label the extractor dropped (unsupported family) stays out.
         assert!(set.sequence("ViridianCity", "ViridianCity_Movement_WalkDown").is_some());
+    }
+
+    /// M562：新补的族在抽出来的表里——道馆门口的两格跳、DottedHole 小偷的
+    /// 滑落（`disable_anim` 夹着九条 `slide_down`）、教招 NPC 的四种原地跳。
+    #[test]
+    fn the_table_carries_the_new_families() {
+        let set = MovementSet::shared();
+        let ledge = set
+            .sequence("ViridianCity", "ViridianCity_Movement_JumpDownLedge")
+            .expect("the gym-door hop");
+        assert_eq!(
+            ledge,
+            [
+                Instruction::Jump { dir: Dir::Down, distance: JumpDistance::Far, turn: None },
+                Instruction::StepEnd
+            ]
+            .as_slice()
+        );
+        let fall = set
+            .sequence(
+                "SixIsland_DottedHole_SapphireRoom",
+                "SixIsland_DottedHole_SapphireRoom_Movement_ThiefFallIn",
+            )
+            .expect("the thief's fall");
+        let mut want = vec![
+            Instruction::Face(Dir::Down),
+            Instruction::AnimPaused(true),
+        ];
+        want.extend(std::iter::repeat(Instruction::Slide(Dir::Down)).take(9));
+        want.push(Instruction::AnimPaused(false));
+        want.push(Instruction::StepEnd);
+        assert_eq!(fall, want.as_slice());
+        // The tutors' own jump labels live in `data/scripts/move_tutors.inc`,
+        // which the extractor now reads alongside `movement.inc`.
+        for (label, dir) in [
+            ("Movement_JumpInPlaceDown", Dir::Down),
+            ("Movement_JumpInPlaceUp", Dir::Up),
+            ("Movement_JumpInPlaceLeft", Dir::Left),
+            ("Movement_JumpInPlaceRight", Dir::Right),
+        ] {
+            assert_eq!(
+                set.sequence("TwoIsland_CapeBrink_House", label),
+                Some(
+                    [
+                        Instruction::Jump { dir, distance: JumpDistance::InPlace, turn: None },
+                        Instruction::StepEnd
+                    ]
+                    .as_slice()
+                ),
+                "{label}"
+            );
+        }
     }
 }
