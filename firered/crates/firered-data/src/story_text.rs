@@ -28,6 +28,10 @@ pub enum Cond {
     /// The bag holds this item id (decomp `checkitem`); the port keys a few
     /// repeat lines on the item itself (HM01 after the captain, HM02/HM03 …).
     HasItem(&'static str),
+    /// `checkplayergender` came back MALE (`!FireRedGame::player_female`).
+    /// The port's new-game intro never asks, so it is always the male branch
+    /// these scripts take; female-only lines are not transcribed.
+    PlayerMale,
 }
 
 /// What a condition is evaluated against.
@@ -36,6 +40,8 @@ pub struct CondCtx<'a> {
     pub defeated_trainers: &'a [String],
     pub vars: &'a VarStore,
     pub bag: &'a Bag,
+    /// What `checkplayergender` would answer.
+    pub player_male: bool,
 }
 
 impl Cond {
@@ -47,6 +53,7 @@ impl Cond {
             Cond::VarEq(v, n) => ctx.vars.get(v) == n,
             Cond::VarGe(v, n) => ctx.vars.get(v) >= n,
             Cond::HasItem(item) => ctx.bag.count(item) > 0,
+            Cond::PlayerMale => ctx.player_male,
         }
     }
 }
@@ -95,6 +102,24 @@ pub static BRANCHES: &[Branch] = &[
         cond: Cond::TrainerDefeated("LEADER_ERIKA"),
         label: "CeladonCity_GameCorner_Text_RareMonsForCoins",
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
+    },
+    Branch {
+        // `checkplayergender` -> MALE (`PokemonTower_1F/scripts.inc:21-33`):
+        // this port plays the male hero, so the "girl" line the asset carries
+        // never shows.
+        script: "PokemonTower_1F_EventScript_Woman2",
+        cond: Cond::PlayerMale,
+        label: "PokemonTower_1F_Text_ComeToPayRespectsSon",
+        text: "Did you come to pay respects?\\pBless your POKéMON-loving heart,\\nson.$",
+    },
+    Branch {
+        // The S.S. ANNE room 6 lady's refusal (`SSAnne_1F_Room6/scripts.inc:
+        // 15-28`): her "no thanks" runs `…_DeclineHeal`, whose own
+        // `checkplayergender` picks "brother" for the male hero.
+        script: "SSAnne_1F_Room6_EventScript_DeclineHealMale",
+        cond: Cond::PlayerMale,
+        label: "SSAnne_1F_Room6_Text_SorryYouLookLikeMyBrother",
+        text: "Oh, I'm sorry for fussing over you.\\nYou look like my little brother…$",
     },
     Branch {
         // The gamblers' `checkcoins` guard comes first: a coin case near
@@ -758,7 +783,13 @@ mod tests {
     fn ctx<'a>(flags: &'a [String], defeated: &'a [String], vars: &'a VarStore) -> CondCtx<'a> {
         static BAG: std::sync::OnceLock<Bag> = std::sync::OnceLock::new();
         let bag = BAG.get_or_init(Bag::starter);
-        CondCtx { story_flags: flags, defeated_trainers: defeated, vars, bag }
+        CondCtx {
+            story_flags: flags,
+            defeated_trainers: defeated,
+            vars,
+            bag,
+            player_male: true,
+        }
     }
 
     /// Every gym guide flips to its post-victory line once that leader is down.
@@ -834,6 +865,7 @@ mod tests {
                 defeated_trainers: &none,
                 vars: &vars,
                 bag: &bag,
+                player_male: true,
             };
             assert!(branch_text(script, &ctx).is_none(), "no HM01 yet");
         }
@@ -843,6 +875,7 @@ mod tests {
             defeated_trainers: &none,
             vars: &vars,
             bag: &bag,
+            player_male: true,
         };
         assert!(branch_text(script, &ctx).is_some(), "HM01 in the bag");
     }
