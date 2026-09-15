@@ -1,0 +1,75 @@
+# M571 真机对照（ROM 侧数据来自 docs/audits/2026-09-13/move-anim-semantics/）
+# delta = ROM 实测 - 解释器计划；正 = 计划偏短，负 = 偏长
+
+## 14 招精测（anim_len_14moves.txt）
+move           ROM    M571前计划   前delta    M571后计划   后delta     判定
+POUND           30         15      +15         15      +15     不变
+SCRATCH         29         25       +4         25       +4     不变
+TACKLE          38         23      +15         23      +15     不变
+EMBER           69         71       -2         71       -2     不变
+GROWL           70         95      -25         95      -25     不变
+THUNDERBOLT   >320        217        ?        217        ?      -
+FIRE_PUNCH      98         89       +9         89       +9     不变
+ICE_PUNCH      179        157      +22        157      +22     不变
+DIG            194        216      -22        216      -22     不变
+SOLAR_BEAM     104        100       +4        100       +4     不变
+ABSORB         202        174      +28        185      +17     变好
+LEECH_SEED     140        115      +25        115      +25     不变
+SWORDS_DANCE    66         56      +10         56      +10     不变
+PSYCHIC        140        135       +5        135       +5     不变
+# 合计：变好 1、不变 12、变差 0
+
+## top50（anim_len_top50.txt，48/50 有量到）
+HARDEN         ROM= 100 前计划=  30 前delta= +70 后计划=  97 后delta=  +3 
+IRON_DEFENSE   ROM= 101 前计划=  30 前delta= +71 后计划=  97 后delta=  +4 
+FAKE_OUT       ROM=  29 前计划=  97 前delta= -68 后计划=  94 后delta= -65 
+SNATCH         ROM=  51 前计划=  26 前delta= +25 后计划=  27 后delta= +24 
+RAZOR_WIND     ROM=  45 前计划=  29 前delta= +16 后计划=  29 后delta= +16 
+BIND           ROM=  41 前计划=  41 前delta=  +0 后计划=  41 后delta=  +0 
+WRAP           ROM=  37 前计划=  37 前delta=  +0 后计划=  37 后delta=  +0 
+TAIL_WHIP      ROM=  76 前计划=  64 前delta= +12 后计划=  64 后delta= +12 
+GROWTH         ROM=  83 前计划=  67 前delta= +16 后计划=  67 后delta= +16 
+DIG            ROM= 194 前计划= 216 前delta= -22 后计划= 216 后delta= -22 
+CONFUSION      ROM= 140 前计划= 135 前delta=  +5 后计划= 135 后delta=  +5 
+PSYCHIC        ROM= 140 前计划= 135 前delta=  +5 后计划= 135 后delta=  +5 
+MINIMIZE       ROM= 152 前计划=  71 前delta= +81 后计划=  71 后delta= +81 
+WITHDRAW       ROM=  75 前计划=  26 前delta= +49 后计划=  26 后delta= +49 
+HAZE           ROM= 200 前计划= 158 前delta= +42 后计划= 158 后delta= +42 
+BIDE           ROM=  64 前计划=  64 前delta=  +0 后计划=  64 后delta=  +0 
+MIRROR_MOVE    ROM=  29 前计划=  15 前delta= +14 后计划=  15 后delta= +14 
+SKULL_BASH     ROM= 113 前计划= 103 前delta= +10 后计划= 103 后delta= +10 
+SKY_ATTACK     ROM= 145 前计划= 110 前delta= +35 后计划= 110 后delta= +35 
+TRANSFORM      ROM= 105 前计划=  50 前delta= +55 后计划=  50 后delta= +55 
+FLASH          ROM=  63 前计划=  26 前delta= +37 后计划=  26 后delta= +37 
+ACID_ARMOR     ROM= 115 前计划=  29 前delta= +86 后计划=  29 后delta= +86 
+SUBSTITUTE     ROM=  86 前计划=  26 前delta= +60 后计划=  26 后delta= +60 
+NIGHTMARE      ROM=  29 前计划= 152 前delta=-123 后计划= 152 后delta=-123 
+CURSE          ROM= 175 前计划= 271 前delta= -96 后计划= 271 后delta= -96 
+SPITE          ROM= 216 前计划= 205 前delta= +11 后计划= 205 后delta= +11 
+MAGNITUDE      ROM= 174 前计划= 107 前delta= +67 后计划= 107 后delta= +67 
+FUTURE_SIGHT   ROM= 112 前计划= 107 前delta=  +5 后计划= 107 后delta=  +5 
+FOCUS_PUNCH    ROM= 120 前计划= 141 前delta= -21 后计划= 141 后delta= -21 
+ROLE_PLAY      ROM= 143 前计划= 126 前delta= +17 后计划= 126 后delta= +17 
+SECRET_POWER   ROM=  98 前计划= 114 前delta= -16 后计划= 114 后delta= -16 
+EXTRASENSORY   ROM= 157 前计划= 196 前delta= -39 后计划= 196 后delta= -39 
+MUDDY_WATER    ROM= 143 前计划=  26 前delta=+117 后计划=  26 后delta=+117 
+MIST           ROM= 323 前计划= 298 前delta= +25 后计划= 298 后delta= +25 
+POWDER_SNOW    ROM= 293 前计划= 206 前delta= +87 后计划= 206 后delta= +87 
+COSMIC_POWER   ROM= 239 前计划= 250 前delta= -11 后计划= 250 后delta= -11 
+ICE_BEAM       ROM= 199 前计划= 162 前delta= +37 后计划= 162 后delta= +37 
+HYPER_BEAM     ROM= 279 前计划= 224 前delta= +55 后计划= 224 后delta= +55 
+SMOG           ROM= 302 前计划= 249 前delta= +53 后计划= 249 后delta= +53 
+AURORA_BEAM    ROM= 214 前计划= 218 前delta=  -4 后计划= 218 后delta=  -4 
+SUPER_FANG     ROM= 199 前计划= 225 前delta= -26 后计划= 225 后delta= -26 
+DOUBLE_EDGE    ROM= 140 前计划= 121 前delta= +19 后计划= 121 后delta= +19 
+PSYBEAM        ROM= 159 前计划= 164 前delta=  -5 后计划= 164 后delta=  -5 
+PSYWAVE        ROM= 203 前计划= 199 前delta=  +4 后计划= 199 后delta=  +4 
+TICKLE         ROM= 204 前计划= 151 前delta= +53 后计划= 151 后delta= +53 
+RAIN_DANCE     ROM= 186 前计划= 186 前delta=  +0 后计划= 186 后delta=  +0 
+SPORE          ROM= 203 前计划= 174 前delta= +29 后计划= 174 后delta= +29 
+GRASS_WHISTLE  ROM= 220 前计划= 163 前delta= +57 后计划= 114 后delta=+106 变差
+# n=48 中位差 前 +16.0 → 后 +13.0
+# 平均差 前 +18.6 → 后 +16.9
+# |delta|<=10: 前 11 → 后 13
+# |delta|<=30: 前 26 → 后 28
+# |delta|<=45: 前 31 → 后 33

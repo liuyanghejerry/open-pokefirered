@@ -1,0 +1,465 @@
+# M571 模板排序（按覆盖帧数 = 只把该模板的兜底生命期置 0 时的跨招总帧差）
+# 不是出现次数：出现次数多的模板可能一帧都不占用（覆盖 0）
+# 全部 442 个兜底名字，合计覆盖 4930 帧（占 356 招总帧数 40954 的 12.0%）
+# 工具：./target/release/firered-app --move-anim-lifetime-audit OUT.json
+
+  1  180 cum=  3.7% sprite spawns= 12 moves= 4 gBowMonSpriteTemplate                                M571后=0
+  2  104 cum=  5.8% task   spawns=  9 moves= 7 AnimTask_ShakeTargetBasedOnMovePowerOrDmg            M571后=0
+  3   99 cum=  7.8% task   spawns= 14 moves= 4 AnimTask_SetGrayscaleOrOriginalPal                   M571后=0
+  4   96 cum=  9.7% task   spawns=  6 moves= 4 AnimTask_MetallicShine                               M571后=0
+  5   96 cum= 11.7% task   spawns=  5 moves= 1 AnimTask_VoltTackleBolt                              M571后=96
+  6   94 cum= 13.6% sprite spawns= 80 moves= 5 gAbsorptionOrbSpriteTemplate                         M571后=0
+  7   83 cum= 15.3% task   spawns= 12 moves= 4 AnimTask_BlendBattleAnimPalExclude                   M571后=0
+  8   72 cum= 16.7% task   spawns=  3 moves= 3 AnimTask_MusicNotesClearRainbowBlend                 M571后=0
+  9   72 cum= 18.2% task   spawns=  3 moves= 3 AnimTask_MusicNotesRainbowBlend                      M571后=0
+ 10   48 cum= 19.1% task   spawns=  4 moves= 2 AnimTask_BlendParticle                               M571后=0
+ 11   48 cum= 20.1% task   spawns=  3 moves= 1 AnimTask_DeepInhale                                  M571后=0
+ 12   48 cum= 21.1% task   spawns=  2 moves= 1 AnimTask_EruptionLaunchRocks                         M571后=48
+ 13   48 cum= 22.1% task   spawns=  2 moves= 2 AnimTask_GrowAndShrink                               M571后=0
+ 14   48 cum= 23.0% task   spawns=  4 moves= 2 AnimTask_HardwarePaletteFade                         M571后=48
+ 15   48 cum= 24.0% task   spawns=  2 moves= 2 AnimTask_RemoveSpotlight                             M571后=0
+ 16   48 cum= 25.0% task   spawns=  2 moves= 1 AnimTask_SetAllNonAttackersInvisiblity               M571后=0
+ 17   48 cum= 26.0% task   spawns=  2 moves= 2 AnimTask_StatusClearedEffect                         M571后=0
+ 18   48 cum= 26.9% task   spawns=  4 moves= 2 AnimTask_WindUpLunge                                 M571后=0
+ 19   48 cum= 27.9% sprite spawns= 14 moves= 2 gFlyingSandCrescentSpriteTemplate                    M571后=48
+ 20   48 cum= 28.9% sprite spawns=  6 moves= 2 gMagentaHeartSpriteTemplate                          M571后=48
+ 21   48 cum= 29.9% sprite spawns= 40 moves= 2 gNeedleArmSpikeSpriteTemplate                        M571后=48
+ 22   48 cum= 30.8% sprite spawns= 16 moves= 2 gSmallBubblePairSpriteTemplate                       M571后=48
+ 23   48 cum= 31.8% sprite spawns=  4 moves= 2 gSparklingStarsSpriteTemplate                        M571后=48
+ 24   48 cum= 32.8% sprite spawns= 12 moves= 2 gSpecialScreenSparkleSpriteTemplate                  M571后=48
+ 25   48 cum= 33.8% sprite spawns=  2 moves= 2 gSpinningSparkleSpriteTemplate                       M571后=48
+ 26   44 cum= 34.6% sprite spawns=  2 moves= 2 gBreathPuffSpriteTemplate                            M571后=44
+ 27   44 cum= 35.5% sprite spawns=  2 moves= 2 gJumpKickSpriteTemplate                              M571后=44
+ 28   44 cum= 36.4% sprite spawns= 32 moves= 2 gWebThreadSpriteTemplate                             M571后=44
+ 29   43 cum= 37.3% task   spawns=  2 moves= 2 AnimTask_SlideOffScreen                              M571后=43
+ 30   43 cum= 38.2% sprite spawns=  6 moves= 2 gLinearStingerSpriteTemplate                         M571后=43
+ 31   42 cum= 39.0% task   spawns=  2 moves= 1 AnimTask_CopyPalUnfadedFromBackup                    M571后=0
+ 32   40 cum= 39.8% sprite spawns= 30 moves= 2 gEndureEnergySpriteTemplate                          M571后=40
+ 33   39 cum= 40.6% sprite spawns=  6 moves= 2 gEyeSparkleSpriteTemplate                            M571后=39
+ 34   38 cum= 41.4% sprite spawns= 24 moves= 2 gWavyMusicNotesSpriteTemplate                        M571后=38
+ 35   36 cum= 42.1% task   spawns=  6 moves= 1 AnimTask_PainSplitMovement                           M571后=0
+ 36   35 cum= 42.8% task   spawns= 18 moves= 4 AnimTask_InvertScreenColor                           M571后=0
+ 37   32 cum= 43.5% task   spawns=  5 moves= 3 AnimTask_ShakeTargetInPattern                        M571后=0
+ 38   32 cum= 44.1% sprite spawns=  4 moves= 1 gSlideMonToOffsetAndBackSpriteTemplate               M571后=32
+ 39   29 cum= 44.7% sprite spawns= 14 moves= 2 gWaterBubbleSpriteTemplate                           M571后=29
+ 40   28 cum= 45.3% sprite spawns= 12 moves= 2 gRockFragmentSpriteTemplate                          M571后=28
+ 41   24 cum= 45.8% task   spawns=  1 moves= 1 AnimTask_AcidArmor                                   M571后=24
+ 42   24 cum= 46.3% task   spawns=  1 moves= 1 AnimTask_AirCutterProjectile                         M571后=24
+ 43   24 cum= 46.8% task   spawns=  1 moves= 1 AnimTask_AllocBackupPalBuffer                        M571后=0
+ 44   24 cum= 47.2% task   spawns=  2 moves= 1 AnimTask_AttackerFadeFromInvisible                   M571后=24
+ 45   24 cum= 47.7% task   spawns=  1 moves= 1 AnimTask_AttackerStretchAndDisappear                 M571后=24
+ 46   24 cum= 48.2% task   spawns=  2 moves= 1 AnimTask_BlendNonAttackerPalettes                    M571后=24
+ 47   24 cum= 48.7% task   spawns=  2 moves= 1 AnimTask_CreateSurfWave                              M571后=24
+ 48   24 cum= 49.2% task   spawns=  1 moves= 1 AnimTask_CurseStretchingBlackBg                      M571后=24
+ 49   24 cum= 49.7% task   spawns=  2 moves= 1 AnimTask_DigDownMovement                             M571后=24
+ 50   24 cum= 50.2% task   spawns=  1 moves= 1 AnimTask_FakeOut                                     M571后=24
+ 51   24 cum= 50.6% task   spawns=  1 moves= 1 AnimTask_FlailMovement                               M571后=24
+ 52   24 cum= 51.1% task   spawns=  1 moves= 1 AnimTask_Flash                                       M571后=24
+ 53   24 cum= 51.6% task   spawns=  3 moves= 1 AnimTask_FlashAnimTagWithColor                       M571后=24
+ 54   24 cum= 52.1% task   spawns=  1 moves= 1 AnimTask_FreeBackupPalBuffer                         M571后=0
+ 55   24 cum= 52.6% task   spawns=  1 moves= 1 AnimTask_FreeMusicNotesPals                          M571后=0
+ 56   24 cum= 53.1% task   spawns=  1 moves= 1 AnimTask_FrozenIceCube                               M571后=24
+ 57   24 cum= 53.6% task   spawns=  3 moves= 1 AnimTask_GetRolloutCounter                           M571后=24
+ 58   24 cum= 54.1% task   spawns=  1 moves= 1 AnimTask_GlareEyeDots                                M571后=24
+ 59   24 cum= 54.5% task   spawns=  1 moves= 1 AnimTask_IsPowerOver99                               M571后=24
+ 60   24 cum= 55.0% task   spawns=  1 moves= 1 AnimTask_MonToSubstitute                             M571后=24
+ 61   24 cum= 55.5% task   spawns=  1 moves= 1 AnimTask_RolePlaySilhouette                          M571后=24
+ 62   24 cum= 56.0% task   spawns=  1 moves= 1 AnimTask_Rollout                                     M571后=24
+ 63   24 cum= 56.5% task   spawns=  2 moves= 1 AnimTask_SetCamouflageBlend                          M571后=24
+ 64   24 cum= 57.0% task   spawns=  1 moves= 1 AnimTask_ShakeAndSinkMon                             M571后=24
+ 65   24 cum= 57.5% task   spawns=  9 moves= 1 AnimTask_ShakeBattleTerrain                          M571后=24
+ 66   24 cum= 58.0% task   spawns=  1 moves= 1 AnimTask_ShockWaveLightning                          M571后=24
+ 67   24 cum= 58.4% task   spawns=  1 moves= 1 AnimTask_SlackOffSquish                              M571后=24
+ 68   24 cum= 58.9% task   spawns=  1 moves= 1 AnimTask_SmellingSaltsSquish                         M571后=24
+ 69   24 cum= 59.4% task   spawns=  1 moves= 1 AnimTask_TormentAttacker                             M571后=24
+ 70   24 cum= 59.9% task   spawns=  1 moves= 1 AnimTask_WaterSpoutRain                              M571后=24
+ 71   24 cum= 60.4% task   spawns=  1 moves= 1 AnimTask_Withdraw                                    M571后=24
+ 72   24 cum= 60.9% task   spawns=  3 moves= 1 SoundTask_AdjustPanningVar                           M571后=24
+ 73   24 cum= 61.4% sprite spawns=  5 moves= 1 gAssistPawprintSpriteTemplate                        M571后=24
+ 74   24 cum= 61.8% sprite spawns=  1 moves= 1 gBlackBallSpriteTemplate                             M571后=24
+ 75   24 cum= 62.3% sprite spawns=  2 moves= 1 gBlendThinRingExpandingSpriteTemplate                M571后=24
+ 76   24 cum= 62.8% sprite spawns=  1 moves= 1 gBlockXSpriteTemplate                                M571后=24
+ 77   24 cum= 63.3% sprite spawns=  1 moves= 1 gBounceBallShrinkSpriteTemplate                      M571后=24
+ 78   24 cum= 63.8% sprite spawns=  1 moves= 1 gCoinThrowSpriteTemplate                             M571后=24
+ 79   24 cum= 64.3% sprite spawns=  1 moves= 1 gConfuseRayBallSpiralSpriteTemplate                  M571后=24
+ 80   24 cum= 64.8% sprite spawns=  1 moves= 1 gDevilSpriteTemplate                                 M571后=24
+ 81   24 cum= 65.3% sprite spawns=  1 moves= 1 gDiveBallSpriteTemplate                              M571后=24
+ 82   24 cum= 65.7% sprite spawns=  1 moves= 1 gDragonRageFireSpitSpriteTemplate                    M571后=24
+ 83   24 cum= 66.2% sprite spawns=  1 moves= 1 gEggThrowSpriteTemplate                              M571后=24
+ 84   24 cum= 66.7% sprite spawns=  8 moves= 1 gFallingFeatherSpriteTemplate                        M571后=24
+ 85   24 cum= 67.2% sprite spawns=  5 moves= 1 gFastFlyingMusicNotesSpriteTemplate                  M571后=24
+ 86   24 cum= 67.7% sprite spawns= 45 moves= 1 gFireBlastCrossSpriteTemplate                        M571后=24
+ 87   24 cum= 68.2% sprite spawns=  7 moves= 1 gFireSpiralOutwardSpriteTemplate                     M571后=24
+ 88   24 cum= 68.7% sprite spawns=  1 moves= 1 gFlyBallUpSpriteTemplate                             M571后=24
+ 89   24 cum= 69.1% sprite spawns=  3 moves= 1 gGuardRingSpriteTemplate                             M571后=24
+ 90   24 cum= 69.6% sprite spawns= 13 moves= 1 gIceGroundSpikeSpriteTemplate                        M571后=24
+ 91   24 cum= 70.1% sprite spawns=  1 moves= 1 gKarateChopSpriteTemplate                            M571后=24
+ 92   24 cum= 70.6% sprite spawns= 16 moves= 1 gLargeFlameScatterSpriteTemplate                     M571后=25
+ 93   24 cum= 71.1% sprite spawns=  1 moves= 1 gLeechLifeNeedleSpriteTemplate                       M571后=24
+ 94   24 cum= 71.6% sprite spawns=  9 moves= 1 gLetterZSpriteTemplate                               M571后=24
+ 95   24 cum= 72.1% sprite spawns=  1 moves= 1 gMistBallSpriteTemplate                              M571后=24
+ 96   24 cum= 72.6% sprite spawns=  1 moves= 1 gOctazookaBallSpriteTemplate                         M571后=24
+ 97   24 cum= 73.0% sprite spawns=  4 moves= 1 gPinkHeartSpriteTemplate                             M571后=24
+ 98   24 cum= 73.5% sprite spawns= 15 moves= 1 gPoisonPowderParticleSpriteTemplate                  M571后=24
+ 99   24 cum= 74.0% sprite spawns=  3 moves= 1 gRazorWindTornadoSpriteTemplate                      M571后=24
+100   24 cum= 74.5% sprite spawns=  1 moves= 1 gRecycleSpriteTemplate                               M571后=24
+101   24 cum= 75.0% sprite spawns=  3 moves= 1 gReflectSparkleSpriteTemplate                        M571后=24
+102   24 cum= 75.5% sprite spawns=  1 moves= 1 gRevengeSmallScratchSpriteTemplate                   M571后=24
+103   24 cum= 76.0% sprite spawns= 18 moves= 1 gRoarNoiseLineSpriteTemplate                         M571后=0
+104   24 cum= 76.5% sprite spawns=  1 moves= 1 gShadowBallSpriteTemplate                            M571后=24
+105   24 cum= 76.9% sprite spawns=  1 moves= 1 gSharpenSphereSpriteTemplate                         M571后=24
+106   24 cum= 77.4% sprite spawns=  3 moves= 1 gSleepLetterZSpriteTemplate                          M571后=24
+107   24 cum= 77.9% sprite spawns= 15 moves= 1 gSleepPowderParticleSpriteTemplate                   M571后=24
+108   24 cum= 78.4% sprite spawns= 11 moves= 1 gSludgeProjectileSpriteTemplate                      M571后=24
+109   24 cum= 78.9% sprite spawns=  1 moves= 1 gSpiderWebSpriteTemplate                             M571后=24
+110   24 cum= 79.4% sprite spawns=  3 moves= 1 gStringWrapSpriteTemplate                            M571后=24
+111   24 cum= 79.9% sprite spawns= 15 moves= 1 gStunSporeParticleSpriteTemplate                     M571后=24
+112   24 cum= 80.3% sprite spawns=  8 moves= 1 gTearDropSpriteTemplate                              M571后=24
+113   24 cum= 80.8% sprite spawns=  1 moves= 1 gVoltTackleOrbSlideSpriteTemplate                    M571后=24
+114   24 cum= 81.3% sprite spawns=  3 moves= 1 gWaterGunDropletSpriteTemplate                       M571后=24
+115   24 cum= 81.8% sprite spawns=  1 moves= 1 gWaterGunProjectileSpriteTemplate                    M571后=24
+116   24 cum= 82.3% sprite spawns=  1 moves= 1 gWishStarSpriteTemplate                              M571后=24
+117   24 cum= 82.8% sprite spawns=  3 moves= 1 gYawnCloudSpriteTemplate                             M571后=24
+118   23 cum= 83.2% sprite spawns=  5 moves= 1 gWaterPulseBubbleSpriteTemplate                      M571后=23
+119   22 cum= 83.7% task   spawns=  1 moves= 1 AnimTask_MoonlightEndFade                            M571后=22
+120   21 cum= 84.1% sprite spawns=  1 moves= 1 gArmThrustHandSpriteTemplate                         M571后=21
+121   21 cum= 84.5% sprite spawns=  6 moves= 1 gFalseSwipePositionedSliceSpriteTemplate             M571后=21
+122   21 cum= 85.0% sprite spawns=  4 moves= 1 gMetalSoundSpriteTemplate                            M571后=21
+123   21 cum= 85.4% sprite spawns=  6 moves= 1 gSupersonicRingSpriteTemplate                        M571后=21
+124   20 cum= 85.8% sprite spawns= 14 moves= 1 gPowderSnowSnowballSpriteTemplate                    M571后=20
+125   20 cum= 86.2% sprite spawns=  1 moves= 1 gRockBlastRockSpriteTemplate                         M571后=20
+126   19 cum= 86.6% sprite spawns=  3 moves= 1 gEmberFlareSpriteTemplate                            M571后=19
+127   18 cum= 87.0% task   spawns=  2 moves= 1 AnimTask_AttackerFadeToInvisible                     M571后=18
+128   18 cum= 87.3% task   spawns= 12 moves= 2 SoundTask_PlaySE1WithPanning                         M571后=18
+129   18 cum= 87.7% sprite spawns= 24 moves= 1 gOverheatFlameSpriteTemplate                         M571后=18
+130   17 cum= 88.0% task   spawns=  1 moves= 1 AnimTask_MoveTargetMementoShadow                     M571后=17
+131   17 cum= 88.4% sprite spawns=  8 moves= 2 gGrantingStarsSpriteTemplate                         M571后=17
+132   17 cum= 88.7% sprite spawns= 35 moves= 1 gPowerAbsorptionOrbSpriteTemplate                    M571后=17
+133   17 cum= 89.1% sprite spawns=  1 moves= 1 gRevengeBigScratchSpriteTemplate                     M571后=17
+134   17 cum= 89.4% sprite spawns= 18 moves= 1 gSmallDriftingBubblesSpriteTemplate                  M571后=17
+135   17 cum= 89.8% sprite spawns= 16 moves= 1 gSparkElectricityFlashingSpriteTemplate              M571后=17
+136   17 cum= 90.1% sprite spawns=  4 moves= 1 gSunlightRaySpriteTemplate                           M571后=17
+137   17 cum= 90.4% sprite spawns=  1 moves= 1 gWeatherBallUpSpriteTemplate                         M571后=17
+138   16 cum= 90.8% task   spawns=  3 moves= 1 AnimTask_StretchTargetUp                             M571后=0
+139   16 cum= 91.1% sprite spawns=  3 moves= 1 gHornHitSpriteTemplate                               M571后=52
+140   15 cum= 91.4% task   spawns=  1 moves= 1 AnimTask_ImprisonOrbs                                M571后=15
+141   15 cum= 91.7% sprite spawns= 40 moves= 1 gAuroraBeamRingSpriteTemplate                        M571后=15
+142   14 cum= 92.0% sprite spawns=  6 moves= 2 gElectricPuffSpriteTemplate                          M571后=14
+143   14 cum= 92.3% sprite spawns=  1 moves= 1 gFallingCoinSpriteTemplate                           M571后=14
+144   14 cum= 92.6% sprite spawns=  4 moves= 1 gFistFootRandomPosSpriteTemplate                     M571后=14
+145   14 cum= 92.8% sprite spawns=  5 moves= 1 gSwallowBlueOrbSpriteTemplate                        M571后=14
+146   13 cum= 93.1% sprite spawns=  5 moves= 1 gAcidPoisonDropletSpriteTemplate                     M571后=13
+147   13 cum= 93.4% sprite spawns=  3 moves= 1 gIngrainOrbSpriteTemplate                            M571后=13
+148   13 cum= 93.6% sprite spawns=  1 moves= 1 gMimicOrbSpriteTemplate                              M571后=13
+149   13 cum= 93.9% sprite spawns=  2 moves= 2 gSlidingKickSpriteTemplate                           M571后=13
+150   12 cum= 94.1% task   spawns=  2 moves= 2 AnimTask_AttackerPunchWithTrace                      M571后=12
+151   12 cum= 94.4% task   spawns=  1 moves= 1 AnimTask_ExtremeSpeedMonReappear                     M571后=12
+152   12 cum= 94.6% task   spawns=  1 moves= 1 AnimTask_RotateMonToSideAndRestore                   M571后=12
+153   12 cum= 94.9% sprite spawns=  1 moves= 1 gBarrierWallSpriteTemplate                           M571后=12
+154   12 cum= 95.1% sprite spawns= 11 moves= 1 gDragonBreathFireSpriteTemplate                      M571后=12
+155   12 cum= 95.4% sprite spawns=  2 moves= 1 gFurySwipesSpriteTemplate                            M571后=12
+156   12 cum= 95.6% sprite spawns=  1 moves= 1 gMagicCoatWallSpriteTemplate                         M571后=12
+157   11 cum= 95.8% task   spawns=  1 moves= 1 AnimTask_ShockWaveProgressingBolt                    M571后=11
+158   11 cum= 96.0% sprite spawns=  1 moves= 1 gMegahornHornSpriteTemplate                          M571后=11
+159   10 cum= 96.2% sprite spawns= 16 moves= 1 gMudsportMudSpriteTemplate                           M571后=10
+160   10 cum= 96.5% sprite spawns=  3 moves= 1 gThunderWaveSpriteTemplate                           M571后=10
+161    9 cum= 96.6% sprite spawns=  1 moves= 1 gRedHeartProjectileSpriteTemplate                    M571后=9
+162    8 cum= 96.8% task   spawns=  1 moves= 1 AnimTask_ConversionAlphaBlend                        M571后=8
+163    8 cum= 97.0% task   spawns=  3 moves= 1 AnimTask_TraceMonBlended                             M571后=8
+164    8 cum= 97.1% sprite spawns= 10 moves= 1 gBulletSeedSpriteTemplate                            M571后=8
+165    8 cum= 97.3% sprite spawns=  2 moves= 1 gCrossImpactSpriteTemplate                           M571后=8
+166    8 cum= 97.4% sprite spawns= 17 moves= 1 gGoldRingSpriteTemplate                              M571后=8
+167    8 cum= 97.6% sprite spawns=  1 moves= 1 gProtectSpriteTemplate                               M571后=8
+168    8 cum= 97.8% sprite spawns=  1 moves= 1 gTauntFingerSpriteTemplate                           M571后=8
+169    7 cum= 97.9% task   spawns=  1 moves= 1 AnimTask_MeditateStretchAttacker                     M571后=7
+170    7 cum= 98.1% task   spawns=  1 moves= 1 AnimTask_MoveSeismicTossBg                           M571后=0
+171    7 cum= 98.2% sprite spawns=  3 moves= 1 gMonEdgeHitSplatSpriteTemplate                       M571后=7
+172    6 cum= 98.3% sprite spawns= 30 moves= 1 gHydroCannonBeamSpriteTemplate                       M571后=6
+173    6 cum= 98.4% sprite spawns=  1 moves= 1 gVineWhipSpriteTemplate                              M571后=6
+174    6 cum= 98.6% sprite spawns=  1 moves= 1 gWeatherBallNormalDownSpriteTemplate                 M571后=6
+175    5 cum= 98.7% task   spawns=  2 moves= 1 AnimTask_SetAttackerInvisibleWaitForSignal           M571后=5
+176    5 cum= 98.8% sprite spawns=  9 moves= 1 gTwisterLeafSpriteTemplate                           M571后=5
+177    5 cum= 98.9% sprite spawns=  2 moves= 1 gViceGripSpriteTemplate                              M571后=5
+178    5 cum= 99.0% sprite spawns= 24 moves= 1 gWaterBubbleProjectileSpriteTemplate                 M571后=5
+179    4 cum= 99.0% task   spawns=  1 moves= 1 AnimTask_VoltTackleAttackerReappear                  M571后=4
+180    4 cum= 99.1% sprite spawns=  2 moves= 1 gClampJawSpriteTemplate                              M571后=4
+181    4 cum= 99.2% sprite spawns= 12 moves= 1 gClawSlashSpriteTemplate                             M571后=4
+182    4 cum= 99.3% sprite spawns= 12 moves= 1 gDizzyPunchDuckSpriteTemplate                        M571后=4
+183    4 cum= 99.4% sprite spawns=  1 moves= 1 gLeerSpriteTemplate                                  M571后=4
+184    4 cum= 99.5% sprite spawns=  1 moves= 1 gSlamHitSpriteTemplate                               M571后=4
+185    4 cum= 99.5% sprite spawns= 16 moves= 1 gStockpileAbsorptionOrbSpriteTemplate                M571后=4
+186    4 cum= 99.6% sprite spawns=  5 moves= 1 gSwiftStarSpriteTemplate                             M571后=4
+187    3 cum= 99.7% sprite spawns=  1 moves= 1 gAirCutterSliceSpriteTemplate                        M571后=3
+188    3 cum= 99.7% sprite spawns= 13 moves= 1 gIceBeamInnerCrystalSpriteTemplate                   M571后=3
+189    2 cum= 99.8% task   spawns=  5 moves= 2 AnimTask_ElectricBolt                                M571后=2
+190    2 cum= 99.8% sprite spawns= 25 moves= 1 gFallingRockSpriteTemplate                           M571后=2
+191    2 cum= 99.9% sprite spawns=  5 moves= 1 gHandleInvertHitSplatSpriteTemplate                  M571后=2
+192    2 cum= 99.9% sprite spawns=  6 moves= 1 gSharpTeethSpriteTemplate                            M571后=2
+193    2 cum= 99.9% sprite spawns=  6 moves= 1 gSilverWindSmallSparkSpriteTemplate                  M571后=2
+194    2 cum=100.0% sprite spawns=  2 moves= 1 gSpinningBoneSpriteTemplate                          M571后=2
+195    1 cum=100.0% sprite spawns= 40 moves= 1 gAirWaveCrescentSpriteTemplate                       M571后=1
+196    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_AlphaFadeIn                                 M571后=0
+197    0 cum=100.0% task   spawns=  3 moves= 0 AnimTask_AnimateGustTornadoPalette                   M571后=0
+198    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_BarrageBall                                 M571后=0
+199    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_BlendBackground                             M571后=0
+200    0 cum=100.0% task   spawns= 76 moves= 0 AnimTask_BlendBattleAnimPal                          M571后=0
+201    0 cum=100.0% task   spawns= 41 moves= 0 AnimTask_BlendColorCycle                             M571后=0
+202    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_BlendColorCycleByTag                        M571后=0
+203    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_BlendColorCycleExclude                      M571后=0
+204    0 cum=100.0% task   spawns= 13 moves= 0 AnimTask_BlendMonInAndOut                            M571后=0
+205    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_BlendPalInAndOutByTag                       M571后=0
+206    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_Conversion2AlphaBlend                       M571后=0
+207    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_CopyPalFadedToUnfaded                       M571后=0
+208    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_CopyPalUnfadedToBackup                      M571后=0
+209    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_CreateRaindrops                             M571后=0
+210    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_CreateSpotlight                             M571后=0
+211    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_CycleMagicalLeafPal                         M571后=0
+212    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_DefenseCurlDeformMon                        M571后=24
+213    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_DestinyBondWhiteShadow                      M571后=0
+214    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_DoubleTeam                                  M571后=0
+215    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_DragonDanceWaver                            M571后=0
+216    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_DrillPeckHitSplats                          M571后=0
+217    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_ElectricChargingParticles                   M571后=0
+218    0 cum=100.0% task   spawns=  3 moves= 0 AnimTask_ExtrasensoryDistortion                      M571后=0
+219    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_ExtremeSpeedImpact                          M571后=0
+220    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_FacadeColorBlend                            M571后=0
+221    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_FadeScreenToWhite                           M571后=0
+222    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetBattleTerrain                            M571后=0
+223    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetFrustrationPowerLevel                    M571后=0
+224    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetFuryCutterHitCount                       M571后=0
+225    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetReturnPowerLevel                         M571后=0
+226    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetSeismicTossDamageLevel                   M571后=0
+227    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetTargetIsAttackerPartner                  M571后=0
+228    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetTargetSide                               M571后=0
+229    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GetWeather                                  M571后=0
+230    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GrowAndGrayscale                            M571后=0
+231    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_GrudgeFlames                                M571后=0
+232    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_Hail                                        M571后=0
+233    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_HazeScrollingFog                            M571后=0
+234    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_HeartsBackground                            M571后=0
+235    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_HelpingHandAttackerMovement                 M571后=0
+236    0 cum=100.0% task   spawns= 11 moves= 0 AnimTask_HorizontalShake                             M571后=0
+237    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_InitAttackerFadeFromInvisible               M571后=0
+238    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_InitMementoShadow                           M571后=0
+239    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_IsFuryCutterHitRight                        M571后=0
+240    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_IsHealingMove                               M571后=0
+241    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_LeafBlade                                   M571后=0
+242    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_LoadMusicNotesPals                          M571后=0
+243    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_LoadSandstormBackground                     M571后=0
+244    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MementoHandleBg                             M571后=0
+245    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_Minimize                                    M571后=0
+246    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MistBallFog                                 M571后=0
+247    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MorningSunLightBeam                         M571后=0
+248    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MoveAttackerMementoShadow                   M571后=0
+249    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MoveHeatWaveTargets                         M571后=0
+250    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_MoveSkyUppercutBg                           M571后=0
+251    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_NightShadeClone                             M571后=0
+252    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_NightmareClone                              M571后=0
+253    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_OdorSleuthMovement                          M571后=0
+254    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_PositionFissureBgOnBattler                  M571后=0
+255    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_RapinSpinMonElevation                       M571后=0
+256    0 cum=100.0% task   spawns=  4 moves= 0 AnimTask_RockMonBackAndForth                         M571后=0
+257    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_RotateAuroraRingColors                      M571后=0
+258    0 cum=100.0% task   spawns= 10 moves= 0 AnimTask_RotateMonSpriteToSide                       M571后=0
+259    0 cum=100.0% task   spawns= 21 moves= 0 AnimTask_ScaleMonAndRestore                          M571后=0
+260    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_ScaryFace                                   M571后=0
+261    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SeismicTossBgAccelerateDownAtEnd            M571后=0
+262    0 cum=100.0% task   spawns=113 moves= 0 AnimTask_ShakeMon                                    M571后=0
+263    0 cum=100.0% task   spawns=119 moves= 0 AnimTask_ShakeMon2                                   M571后=0
+264    0 cum=100.0% task   spawns= 23 moves= 0 AnimTask_ShakeMonInPlace                             M571后=0
+265    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_ShrinkTargetCopy                            M571后=0
+266    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SketchDrawMon                               M571后=0
+267    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_SkillSwap                                   M571后=0
+268    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SmokescreenImpact                           M571后=0
+269    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SpeedDust                                   M571后=0
+270    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SpitUpDeformMon                             M571后=0
+271    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SpiteTargetShadow                           M571后=0
+272    0 cum=100.0% task   spawns=  3 moves= 0 AnimTask_Splash                                      M571后=0
+273    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SporeDoubleBattle                           M571后=0
+274    0 cum=100.0% task   spawns=  2 moves= 0 AnimTask_SquishAndSweatDroplets                      M571后=0
+275    0 cum=100.0% task   spawns=  5 moves= 0 AnimTask_StartSinAnimTimer                           M571后=0
+276    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_StockpileDeformMon                          M571后=0
+277    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_StretchAttackerUp                           M571后=0
+278    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_SwallowDeformMon                            M571后=0
+279    0 cum=100.0% task   spawns= 10 moves= 0 AnimTask_SwayMon                                     M571后=0
+280    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_TeeterDanceMovement                         M571后=0
+281    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_Teleport                                    M571后=0
+282    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_ThrashMoveMonHorizontal                     M571后=0
+283    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_ThrashMoveMonVertical                       M571后=0
+284    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_TransformMon                                M571后=0
+285    0 cum=100.0% task   spawns=  4 moves= 0 AnimTask_TranslateMonElliptical                      M571后=0
+286    0 cum=100.0% task   spawns= 15 moves= 0 AnimTask_TranslateMonEllipticalRespectSide           M571后=0
+287    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_TransparentCloneGrowAndShrink               M571后=0
+288    0 cum=100.0% task   spawns=  3 moves= 0 AnimTask_UproarDistortion                            M571后=0
+289    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_WaterSport                                  M571后=0
+290    0 cum=100.0% task   spawns=  1 moves= 0 AnimTask_WaterSpoutLaunch                            M571后=0
+291    0 cum=100.0% task   spawns=  1 moves= 0 GetIsDoomDesireHitTurn                               M571后=10
+292    0 cum=100.0% task   spawns=  6 moves= 0 SoundTask_PlaySE2WithPanning                         M571后=0
+293    0 cum=100.0% sprite spawns=  3 moves= 0 gAcidPoisonBubbleSpriteTemplate                      M571后=0
+294    0 cum=100.0% sprite spawns= 20 moves= 0 gAncientPowerRockSpriteTemplate                      M571后=0
+295    0 cum=100.0% sprite spawns=  1 moves= 0 gAngelSpriteTemplate                                 M571后=0
+296    0 cum=100.0% sprite spawns=  2 moves= 0 gAromatherapyBigFlowerSpriteTemplate                 M571后=0
+297    0 cum=100.0% sprite spawns=  7 moves= 0 gAromatherapySmallFlowerSpriteTemplate               M571后=0
+298    0 cum=100.0% sprite spawns=  1 moves= 0 gBatonPassPokeballSpriteTemplate                     M571后=0
+299    0 cum=100.0% sprite spawns=  6 moves= 0 gBellyDrumHandSpriteTemplate                         M571后=0
+300    0 cum=100.0% sprite spawns=  1 moves= 0 gBentSpoonSpriteTemplate                             M571后=0
+301    0 cum=100.0% sprite spawns= 14 moves= 0 gBlizzardIceCrystalSpriteTemplate                    M571后=0
+302    0 cum=100.0% sprite spawns=  1 moves= 0 gBonemerangSpriteTemplate                            M571后=0
+303    0 cum=100.0% sprite spawns=  2 moves= 0 gClappingHand2SpriteTemplate                         M571后=0
+304    0 cum=100.0% sprite spawns=  2 moves= 0 gClappingHandSpriteTemplate                          M571后=0
+305    0 cum=100.0% sprite spawns=  1 moves= 0 gConfuseRayBallBounceSpriteTemplate                  M571后=0
+306    0 cum=100.0% sprite spawns=  4 moves= 0 gConstrictBindingSpriteTemplate                      M571后=0
+307    0 cum=100.0% sprite spawns= 16 moves= 0 gConversion2SpriteTemplate                           M571后=0
+308    0 cum=100.0% sprite spawns= 16 moves= 0 gConversionSpriteTemplate                            M571后=0
+309    0 cum=100.0% sprite spawns=  2 moves= 0 gCrossChopHandSpriteTemplate                         M571后=0
+310    0 cum=100.0% sprite spawns=  1 moves= 0 gCurseGhostSpriteTemplate                            M571后=0
+311    0 cum=100.0% sprite spawns=  1 moves= 0 gCurseNailSpriteTemplate                             M571后=0
+312    0 cum=100.0% sprite spawns=  3 moves= 0 gCuttingSliceSpriteTemplate                          M571后=0
+313    0 cum=100.0% sprite spawns=  2 moves= 0 gDirtMoundSpriteTemplate                             M571后=0
+314    0 cum=100.0% sprite spawns= 32 moves= 0 gDirtPlumeSpriteTemplate                             M571后=0
+315    0 cum=100.0% sprite spawns=  1 moves= 0 gDiveWaterSplashSpriteTemplate                       M571后=0
+316    0 cum=100.0% sprite spawns=  6 moves= 0 gDragonDanceOrbSpriteTemplate                        M571后=0
+317    0 cum=100.0% sprite spawns=  8 moves= 0 gDragonRageFirePlumeSpriteTemplate                   M571后=0
+318    0 cum=100.0% sprite spawns=  1 moves= 0 gEllipticalGustSpriteTemplate                        M571后=0
+319    0 cum=100.0% sprite spawns=  3 moves= 0 gEmberSpriteTemplate                                 M571后=0
+320    0 cum=100.0% sprite spawns=  6 moves= 0 gEruptionFallingRockSpriteTemplate                   M571后=0
+321    0 cum=100.0% sprite spawns=  1 moves= 0 gFalseSwipeSliceSpriteTemplate                       M571后=0
+322    0 cum=100.0% sprite spawns=  2 moves= 0 gFangSpriteTemplate                                  M571后=0
+323    0 cum=100.0% sprite spawns= 15 moves= 0 gFireBlastRingSpriteTemplate                         M571后=0
+324    0 cum=100.0% sprite spawns= 32 moves= 0 gFirePlumeSpriteTemplate                             M571后=22
+325    0 cum=100.0% sprite spawns= 42 moves= 0 gFireSpinSpriteTemplate                              M571后=0
+326    0 cum=100.0% sprite spawns=  4 moves= 0 gFireSpiralInwardSpriteTemplate                      M571后=0
+327    0 cum=100.0% sprite spawns= 22 moves= 0 gFlamethrowerFlameSpriteTemplate                     M571后=0
+328    0 cum=100.0% sprite spawns=  1 moves= 0 gFlatterSpotlightSpriteTemplate                      M571后=0
+329    0 cum=100.0% sprite spawns=  1 moves= 0 gFocusPunchFistSpriteTemplate                        M571后=0
+330    0 cum=100.0% sprite spawns=  1 moves= 0 gFollowMeFingerSpriteTemplate                        M571后=0
+331    0 cum=100.0% sprite spawns=  1 moves= 0 gForesightMagnifyingGlassSpriteTemplate              M571后=0
+332    0 cum=100.0% sprite spawns=  9 moves= 0 gFrenzyPlantRootSpriteTemplate                       M571后=0
+333    0 cum=100.0% sprite spawns= 15 moves= 0 gGreenStarSpriteTemplate                             M571后=0
+334    0 cum=100.0% sprite spawns=  1 moves= 0 gGrowingChargeOrbSpriteTemplate                      M571后=0
+335    0 cum=100.0% sprite spawns=  1 moves= 0 gGrowingShockWaveOrbSpriteTemplate                   M571后=0
+336    0 cum=100.0% sprite spawns=  2 moves= 0 gGuillotineSpriteTemplate                            M571后=0
+337    0 cum=100.0% sprite spawns=  4 moves= 0 gGustToTargetSpriteTemplate                          M571后=0
+338    0 cum=100.0% sprite spawns= 12 moves= 0 gHealBellMusicNoteSpriteTemplate                     M571后=0
+339    0 cum=100.0% sprite spawns=  2 moves= 0 gHelpingHandClapSpriteTemplate                       M571后=0
+340    0 cum=100.0% sprite spawns=  8 moves= 0 gHiddenPowerOrbScatterSpriteTemplate                 M571后=0
+341    0 cum=100.0% sprite spawns=  6 moves= 0 gHiddenPowerOrbSpriteTemplate                        M571后=0
+342    0 cum=100.0% sprite spawns=  1 moves= 0 gHydroCannonChargeSpriteTemplate                     M571后=0
+343    0 cum=100.0% sprite spawns= 44 moves= 0 gHydroPumpOrbSpriteTemplate                          M571后=0
+344    0 cum=100.0% sprite spawns= 52 moves= 0 gHyperBeamOrbSpriteTemplate                          M571后=0
+345    0 cum=100.0% sprite spawns=  2 moves= 0 gHyperVoiceRingSpriteTemplate                        M571后=0
+346    0 cum=100.0% sprite spawns=  1 moves= 0 gIceBallChunkSpriteTemplate                          M571后=0
+347    0 cum=100.0% sprite spawns= 24 moves= 0 gIceBeamOuterCrystalSpriteTemplate                   M571后=0
+348    0 cum=100.0% sprite spawns=  4 moves= 0 gIceCrystalSpiralInwardLarge                         M571后=0
+349    0 cum=100.0% sprite spawns=  4 moves= 0 gIceCrystalSpiralInwardSmall                         M571后=0
+350    0 cum=100.0% sprite spawns=  3 moves= 0 gIcicleSpearSpriteTemplate                           M571后=0
+351    0 cum=100.0% sprite spawns=  4 moves= 0 gIngrainRootSpriteTemplate                           M571后=0
+352    0 cum=100.0% sprite spawns=  6 moves= 0 gJaggedMusicNoteSpriteTemplate                       M571后=0
+353    0 cum=100.0% sprite spawns=  2 moves= 0 gKinesisZapEnergySpriteTemplate                      M571后=0
+354    0 cum=100.0% sprite spawns=  1 moves= 0 gKnockOffStrikeSpriteTemplate                        M571后=0
+355    0 cum=100.0% sprite spawns=  3 moves= 0 gLargeFlameSpriteTemplate                            M571后=19
+356    0 cum=100.0% sprite spawns=  3 moves= 0 gLeechSeedSpriteTemplate                             M571后=0
+357    0 cum=100.0% sprite spawns=  1 moves= 0 gLickSpriteTemplate                                  M571后=0
+358    0 cum=100.0% sprite spawns=  1 moves= 0 gLightScreenWallSpriteTemplate                       M571后=0
+359    0 cum=100.0% sprite spawns= 18 moves= 0 gLightningSpriteTemplate                             M571后=0
+360    0 cum=100.0% sprite spawns=  4 moves= 0 gLockOnMoveTargetSpriteTemplate                      M571后=0
+361    0 cum=100.0% sprite spawns=  1 moves= 0 gLockOnTargetSpriteTemplate                          M571后=0
+362    0 cum=100.0% sprite spawns=  1 moves= 0 gMeanLookEyeSpriteTemplate                           M571后=0
+363    0 cum=100.0% sprite spawns=  2 moves= 0 gMegaPunchKickSpriteTemplate                         M571后=0
+364    0 cum=100.0% sprite spawns=  3 moves= 0 gMeteorMashStarSpriteTemplate                        M571后=0
+365    0 cum=100.0% sprite spawns=  1 moves= 0 gMetronomeFingerSpriteTemplate                       M571后=0
+366    0 cum=100.0% sprite spawns=  1 moves= 0 gMilkBottleSpriteTemplate                            M571后=0
+367    0 cum=100.0% sprite spawns=  1 moves= 0 gMirrorCoatWallSpriteTemplate                        M571后=0
+368    0 cum=100.0% sprite spawns=  7 moves= 0 gMistCloudSpriteTemplate                             M571后=0
+369    0 cum=100.0% sprite spawns=  1 moves= 0 gMoonSpriteTemplate                                  M571后=0
+370    0 cum=100.0% sprite spawns=  5 moves= 0 gMoonlightSparkleSpriteTemplate                      M571后=0
+371    0 cum=100.0% sprite spawns=  2 moves= 0 gMovementWavesSpriteTemplate                         M571后=0
+372    0 cum=100.0% sprite spawns= 22 moves= 0 gMudShotOrbSpriteTemplate                            M571后=0
+373    0 cum=100.0% sprite spawns= 23 moves= 0 gOutrageFlameSpriteTemplate                          M571后=0
+374    0 cum=100.0% sprite spawns=  6 moves= 0 gPainSplitProjectileSpriteTemplate                   M571后=0
+375    0 cum=100.0% sprite spawns=  1 moves= 0 gPencilSpriteTemplate                                M571后=0
+376    0 cum=100.0% sprite spawns=  1 moves= 0 gPerishSongMusicNote2SpriteTemplate                  M571后=0
+377    0 cum=100.0% sprite spawns= 16 moves= 0 gPerishSongMusicNoteSpriteTemplate                   M571后=0
+378    0 cum=100.0% sprite spawns=  2 moves= 0 gPersistHitSplatSpriteTemplate                       M571后=0
+379    0 cum=100.0% sprite spawns=  3 moves= 0 gPetalDanceBigFlowerSpriteTemplate                   M571后=0
+380    0 cum=100.0% sprite spawns= 10 moves= 0 gPetalDanceSmallFlowerSpriteTemplate                 M571后=0
+381    0 cum=100.0% sprite spawns=  3 moves= 0 gPinMissileSpriteTemplate                            M571后=0
+382    0 cum=100.0% sprite spawns=  6 moves= 0 gPoisonGasCloudSpriteTemplate                        M571后=0
+383    0 cum=100.0% sprite spawns=  1 moves= 0 gPresentSpriteTemplate                               M571后=0
+384    0 cum=100.0% sprite spawns=  1 moves= 0 gPsychoBoostOrbSpriteTemplate                        M571后=0
+385    0 cum=100.0% sprite spawns= 12 moves= 0 gPsywaveRingSpriteTemplate                           M571后=0
+386    0 cum=100.0% sprite spawns=  1 moves= 0 gQuestionMarkSpriteTemplate                          M571后=0
+387    0 cum=100.0% sprite spawns=  9 moves= 0 gRandomPosHitSplatSpriteTemplate                     M571后=0
+388    0 cum=100.0% sprite spawns=  1 moves= 0 gRapidSpinSpriteTemplate                             M571后=0
+389    0 cum=100.0% sprite spawns=  4 moves= 0 gRazorLeafCutterSpriteTemplate                       M571后=0
+390    0 cum=100.0% sprite spawns= 20 moves= 0 gRazorLeafParticleSpriteTemplate                     M571后=0
+391    0 cum=100.0% sprite spawns=  8 moves= 0 gRedHeartRisingSpriteTemplate                        M571后=0
+392    0 cum=100.0% sprite spawns=  2 moves= 0 gRedXSpriteTemplate                                  M571后=0
+393    0 cum=100.0% sprite spawns=  1 moves= 0 gReflectWallSpriteTemplate                           M571后=0
+394    0 cum=100.0% sprite spawns=  6 moves= 0 gReversalOrbSpriteTemplate                           M571后=0
+395    0 cum=100.0% sprite spawns=  8 moves= 0 gRockScatterSpriteTemplate                           M571后=0
+396    0 cum=100.0% sprite spawns=  4 moves= 0 gRockTombRockSpriteTemplate                          M571后=0
+397    0 cum=100.0% sprite spawns=  2 moves= 0 gScreechRingSpriteTemplate                           M571后=0
+398    0 cum=100.0% sprite spawns= 12 moves= 0 gShakeMonOrTerrainSpriteTemplate                     M571后=0
+399    0 cum=100.0% sprite spawns= 23 moves= 0 gSignalBeamGreenOrbSpriteTemplate                    M571后=0
+400    0 cum=100.0% sprite spawns= 23 moves= 0 gSignalBeamRedOrbSpriteTemplate                      M571后=0
+401    0 cum=100.0% sprite spawns=  6 moves= 0 gSilverWindBigSparkSpriteTemplate                    M571后=0
+402    0 cum=100.0% sprite spawns=  6 moves= 0 gSilverWindMediumSparkSpriteTemplate                 M571后=0
+403    0 cum=100.0% sprite spawns=  2 moves= 0 gSlashSliceSpriteTemplate                            M571后=0
+404    0 cum=100.0% sprite spawns=  6 moves= 0 gSlowFlyingMusicNotesSpriteTemplate                  M571后=0
+405    0 cum=100.0% sprite spawns= 12 moves= 0 gSludgeBombHitParticleSpriteTemplate                 M571后=0
+406    0 cum=100.0% sprite spawns=  1 moves= 0 gSmellingSaltExclamationSpriteTemplate               M571后=0
+407    0 cum=100.0% sprite spawns=  2 moves= 0 gSmellingSaltsHandSpriteTemplate                     M571后=0
+408    0 cum=100.0% sprite spawns=  7 moves= 0 gSmogCloudSpriteTemplate                             M571后=0
+409    0 cum=100.0% sprite spawns=  6 moves= 0 gSnoreZSpriteTemplate                                M571后=0
+410    0 cum=100.0% sprite spawns=  2 moves= 0 gSoftBoiledEggSpriteTemplate                         M571后=0
+411    0 cum=100.0% sprite spawns=  3 moves= 0 gSonicBoomSpriteTemplate                             M571后=0
+412    0 cum=100.0% sprite spawns=  6 moves= 0 gSparkElectricitySpriteTemplate                      M571后=0
+413    0 cum=100.0% sprite spawns=  3 moves= 0 gSpikesSpriteTemplate                                M571后=0
+414    0 cum=100.0% sprite spawns=  2 moves= 0 gSpinningHandOrFootSpriteTemplate                    M571后=0
+415    0 cum=100.0% sprite spawns=  8 moves= 0 gSpitUpOrbSpriteTemplate                             M571后=0
+416    0 cum=100.0% sprite spawns= 18 moves= 0 gSporeParticleSpriteTemplate                         M571后=0
+417    0 cum=100.0% sprite spawns=  1 moves= 0 gSpotlightSpriteTemplate                             M571后=0
+418    0 cum=100.0% sprite spawns= 12 moves= 0 gSprayWaterDropletSpriteTemplate                     M571后=3
+419    0 cum=100.0% sprite spawns=  1 moves= 0 gStompFootSpriteTemplate                             M571后=0
+420    0 cum=100.0% sprite spawns=  1 moves= 0 gSuperFangSpriteTemplate                             M571后=0
+421    0 cum=100.0% sprite spawns=  1 moves= 0 gSuperpowerFireballSpriteTemplate                    M571后=0
+422    0 cum=100.0% sprite spawns=  1 moves= 0 gSuperpowerOrbSpriteTemplate                         M571后=0
+423    0 cum=100.0% sprite spawns=  5 moves= 0 gSuperpowerRockSpriteTemplate                        M571后=0
+424    0 cum=100.0% sprite spawns= 24 moves= 0 gSweetScentPetalSpriteTemplate                       M571后=0
+425    0 cum=100.0% sprite spawns= 18 moves= 0 gSwirlingDirtSpriteTemplate                          M571后=0
+426    0 cum=100.0% sprite spawns= 24 moves= 0 gSwirlingSnowballSpriteTemplate                      M571后=0
+427    0 cum=100.0% sprite spawns=  1 moves= 0 gSwordsDanceBladeSpriteTemplate                      M571后=0
+428    0 cum=100.0% sprite spawns=  1 moves= 0 gTailGlowOrbSpriteTemplate                           M571后=0
+429    0 cum=100.0% sprite spawns=  2 moves= 0 gThoughtBubbleSpriteTemplate                         M571后=0
+430    0 cum=100.0% sprite spawns=  1 moves= 0 gThunderboltOrbSpriteTemplate                        M571后=0
+431    0 cum=100.0% sprite spawns=  1 moves= 0 gTriAttackTriangleSpriteTemplate                     M571后=0
+432    0 cum=100.0% sprite spawns=  2 moves= 0 gTrickBagSpriteTemplate                              M571后=0
+433    0 cum=100.0% sprite spawns=  3 moves= 0 gTwisterRockSpriteTemplate                           M571后=0
+434    0 cum=100.0% sprite spawns=  3 moves= 0 gUproarRingSpriteTemplate                            M571后=0
+435    0 cum=100.0% sprite spawns=  3 moves= 0 gWaterPulseRingSpriteTemplate                        M571后=0
+436    0 cum=100.0% sprite spawns= 18 moves= 0 gWhirlpoolSpriteTemplate                             M571后=0
+437    0 cum=100.0% sprite spawns=  6 moves= 0 gWhirlwindLineSpriteTemplate                         M571后=0
+438    0 cum=100.0% sprite spawns=  1 moves= 0 gWhiteHaloSpriteTemplate                             M571后=0
+439    0 cum=100.0% sprite spawns=  6 moves= 0 gWillOWispFireSpriteTemplate                         M571后=0
+440    0 cum=100.0% sprite spawns=  4 moves= 0 gWillOWispOrbSpriteTemplate                          M571后=0
+441    0 cum=100.0% sprite spawns=  1 moves= 0 gZapCannonBallSpriteTemplate                         M571后=0
+442    0 cum=100.0% sprite spawns=  8 moves= 0 gZapCannonSparkSpriteTemplate                        M571后=0
+
+# 覆盖曲线（M571 前）：
+#   top  1:   180 帧 ( 3.7%)
+#   top  2:   284 帧 ( 5.8%)
+#   top  5:   575 帧 (11.7%)
+#   top 10:   944 帧 (19.1%)
+#   top 20:  1424 帧 (28.9%)
+#   top 25:  1664 帧 (33.8%)
+#   top 32:  1964 帧 (39.8%)
+#   top 40:  2233 帧 (45.3%)
+#   top 50:  2473 帧 (50.2%)
+#   top 60:  2713 帧 (55.0%)
+#   top 80:  3193 帧 (64.8%)
+#   top100:  3673 帧 (74.5%)
+#   top125:  4250 帧 (86.2%)
+#   top150:  4641 帧 (94.1%)
+#   top200:  4930 帧 (100.0%)
+#   top442:  4930 帧 (100.0%)
