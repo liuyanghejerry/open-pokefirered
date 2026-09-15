@@ -5258,6 +5258,16 @@ impl FireRedGame {
                 "foe_sendout": b.foe_sendout_t,
             });
         }
+        if let Some(d) = &self.double_battle {
+            v["dbattle"] = json!({
+                "phase": d.debug_phase(),
+                "hp": [d.player[0].mon.hp, d.player[1].mon.hp],
+                "max": [d.player[0].mon.max_hp, d.player[1].mon.max_hp],
+                "foe_hp": [d.enemy[0].mon.hp, d.enemy[1].mon.hp],
+                "trainer": d.trainer_name,
+                "msg": d.bag_msg.clone().unwrap_or_default(),
+            });
+        }
         if let Some(i) = &self.intro {
             v["intro"] = json!({
                 "page": i.page, "shown": i.revealed,

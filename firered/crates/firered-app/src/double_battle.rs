@@ -884,6 +884,30 @@ impl DoubleBattle {
         self.after_action(dex, chart, slot);
     }
 
+    /// A one-word view of which screen owns the input right now, for the
+    /// debug server's `dbattle` block (the single battle's `debug_phase`).
+    pub fn debug_phase(&self) -> &'static str {
+        // The item's target screen rides on top of the bag (the ROM swaps the
+        // party menu in and returns to the bag afterwards).
+        if self.item_picking.is_some() {
+            "item_target"
+        } else if self.bag_picking {
+            "bag"
+        } else if self.bench_picking {
+            "party"
+        } else if self.picking_target {
+            "target"
+        } else {
+            match self.phase {
+                DPhase::Intro => "intro",
+                DPhase::Choose { slot: 0 } => "choose0",
+                DPhase::Choose { .. } => "choose1",
+                DPhase::Resolve => "resolve",
+                DPhase::Done => "done",
+            }
+        }
+    }
+
     /// Advance one page of resolution messages; false when the phase
     /// changed (back to Choose, or Done when the battle is over).
     pub fn page(&mut self) -> bool {
@@ -5836,6 +5860,12 @@ impl DoubleBattle {
         if let Some(t) = &mut self.bounce_t {
             *t = t.saturating_add(1);
         }
+        // The party rows behind the two actives mirror their live battlers:
+        // the party screen (switches, bag items) and the session's write-back
+        // both read `player_party`, and it has to show the HP the bars do.
+        for slot in 0..2 {
+            self.store_battler(slot);
+        }
         // The target cursor's blink runs while it is up (SpriteCB_BlinkVisible
         // toggles the sprite every 8 frames).
         if self.picking_target {
@@ -6292,6 +6322,12 @@ impl DoubleBattle {
         match self.phase {
             DPhase::Intro => self.messages.get(self.intro_page).cloned(),
             DPhase::Choose { .. } if !self.entry_done() => self.intro_last.clone(),
+            // The bag's own line sits in the box while the list is up
+            // (`DisplayItemMessageInBag`, item_use.c:775): the item's result
+            // or its refusal, until the next input clears it.
+            DPhase::Choose { .. } if self.bag_picking && self.bag_msg.is_some() => {
+                self.bag_msg.clone()
+            }
             DPhase::Choose { .. } if self.menu_msg.is_some() => self.menu_msg.clone(),
             DPhase::Choose { slot } if self.entry_done() => {
                 Some(format!("What will\n{} do?", self.player[slot].mon.display_name()))
@@ -13164,6 +13200,11 @@ mod tests545 {
             b.bag_msg.as_deref().unwrap().contains("HP was restored"),
             "the ROM's own line: {:?}",
             b.bag_msg
+        );
+        assert!(
+            b.box_text().unwrap().contains("HP was restored"),
+            "and the box carries it ({:?})",
+            b.box_text()
         );
         assert!(b.bag_picking, "and the bag is back up");
     }
