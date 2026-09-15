@@ -254,6 +254,15 @@ pub const SE_SHOP: u16 = 248;
 /// DepartmentStore_Roof/scripts.inc:255).
 pub const SE_VEND: u16 = 99;
 pub const SE_WALL_HIT: u16 = 7;
+/// `SE_M_STRENGTH` (include/constants/songs.h:212): `ShakeScreen`'s own cue
+/// (`PlaySE(SE_M_STRENGTH)`, src/field_specials.c:476).
+pub const SE_M_STRENGTH: u16 = 207;
+/// `SE_ELEVATOR` (include/constants/songs.h:86): the car's rumble
+/// (`AnimateElevator`, src/field_specials.c:1089).
+pub const SE_ELEVATOR: u16 = 82;
+/// `SE_DING_DONG` (include/constants/songs.h:70): the arrival chime
+/// (`Task_ElevatorShake`, src/field_specials.c:1083).
+pub const SE_DING_DONG: u16 = 66;
 /// `SE_LOW_HEALTH` (include/constants/songs.h:87): the battle's low-HP beep.
 /// It *loops* until `m4aSongNumStop` (`HandleLowHpMusicChange`,
 /// src/battle_gfx_sfx_util.c:811-832; src/battle_controller_player.c:803-840).
@@ -665,6 +674,9 @@ mod tests {
             (SE_SHOP, "SE_SHOP"),
             (SE_VEND, "SE_VEND"),
             (SE_WALL_HIT, "SE_WALL_HIT"),
+            (SE_M_STRENGTH, "SE_M_STRENGTH"),
+            (SE_ELEVATOR, "SE_ELEVATOR"),
+            (SE_DING_DONG, "SE_DING_DONG"),
             (SE_BIKE_BELL, "SE_BIKE_BELL"),
             (SE_NOT_EFFECTIVE, "SE_NOT_EFFECTIVE"),
             (SE_EFFECTIVE, "SE_EFFECTIVE"),

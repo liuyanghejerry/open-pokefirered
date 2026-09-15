@@ -83,6 +83,11 @@ SUPPORTED = frozenset(
     goto_if_defeated goto_if_not_defeated
     call_if_defeated call_if_not_defeated
     setobjectxyperm
+    playslotmachine
+    braillemessage
+    getbraillestringwidth
+    setdynamicwarp
+    trainerbattle_earlyrival
     """.split()
 )
 
@@ -133,6 +138,17 @@ SPECIALS = frozenset(
     HelpSystem_Disable
     CallTrainerTowerFunc
     ReadTrainerTowerAndValidate
+    SetHiddenItemFlag
+    SetSeenMon
+    ShakeScreen
+    SetVermilionTrashCans
+    GetRandomSlotMachineId
+    GetElevatorFloor
+    DrawElevatorCurrentFloorWindow
+    CloseElevatorCurrentFloorWindow
+    InitElevatorFloorSelectMenuPos
+    AnimateElevator
+    BrailleCursorToggle
     """.split()
 )
 
@@ -280,6 +296,15 @@ def expand_global(name, args, consts={}):
         return famechecker(args, consts)
     if name in TT_FUNCS:
         return ttower_macro(name, args)
+    if name == "braillemessage_wait":
+        # `setvar VAR_0x8006, 0` + the braille box + the width into
+        # VAR_0x8004 + the cursor-wait helper (asm/macros/event.inc:1845-1848).
+        return [
+            ["setvar", ["VAR_0x8006", "0"]],
+            ["braillemessage", [args[0]]],
+            ["getbraillestringwidth", [args[0]]],
+            ["call", ["EventScript_BrailleCursorWaitButton"]],
+        ]
     f = GLOBAL_MACROS.get(name)
     return f(args) if f else None
 
