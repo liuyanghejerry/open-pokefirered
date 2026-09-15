@@ -116,7 +116,22 @@ programmable wave 音色、`[`/`]` 循环点，并把渲染出来的循环接进
 - **8000 Hz 的降采样**：高频会有混叠、采样类音色偏闷（这是为了每首 ≤1.5 MB
   的取舍，见第二节）。
 
-## 六、缺口 / 未做
+## 六、证据
+
+```text
+cargo test -p firered-data -p firered-app
+  → app 795 passed（M527 793 + 2）/ data 209 passed（M527 208 + 1）
+cargo test -p firered-app --features audio
+  → app 802 passed（795 + 7 条 audio 单测）
+cargo build -p firered-app / --features audio
+  → 都通过（默认构建不含 cpal）
+python3 scripts/content_regression.py --output /tmp/m528-content   → 13/13
+python3 scripts/playthrough_frlg.py --output /tmp/m528-play        → m01–m05 pass
+python3 scripts/visual_oracle.py --output /tmp/m528-vo             → 18/18、校准 3/3
+python3 -c "import convert; convert.extract_bgm_wavs(ref, assets)"  → 四首（见第二节表格）
+```
+
+## 七、缺口 / 未做
 
 - 92 首曲子里只渲了 **4 首**；`MUS_TITLE`/`MUS_CREDITS`/`MUS_HEAL` 等常用曲目
   仍然只记事件不出声。**叫声（`PlayCry`）没有渲染也没有播放**（M510–M528 一直
