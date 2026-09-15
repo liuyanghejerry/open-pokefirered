@@ -5478,6 +5478,12 @@ impl DoubleBattle {
                     self.menu_msg = None;
                 }
                 if self.picking_target {
+                    // Opening the target picker ends the commanded battler's
+                    // own bounce (HandleInputChooseMove hands over with
+                    // `EndBounceEffect(gActiveBattler, BOUNCE_HEALTHBOX)` and
+                    // `…, BOUNCE_MON`, battle_controller_player.c:315-317); the
+                    // B branch below starts it again.
+                    self.bounce_t = None;
                     // The D-pad walks the target cycle (HandleInputChooseTarget,
                     // battle_controller_player.c:319: up/left backwards,
                     // down/right forwards). This engine's cycle covers the two
@@ -5500,6 +5506,10 @@ impl DoubleBattle {
                     if b {
                         self.picking_target = false;
                         self.pending_move = None;
+                        // Back to the move list: the battler's own bounce
+                        // restarts (the ROM's DoBounceEffect pair in the B
+                        // branch, battle_controller_player.c:351-352).
+                        self.bounce_t = Some(0);
                     }
                     return true;
                 }
@@ -11332,7 +11342,11 @@ mod tests535 {
         b.enemy[0].status = StatusCondition::Paralysis;
         at_menu(&mut b);
         let fb = frame(&b);
-        let ink = crate::battle::MENU_INK;
+        // The boxes print in healthbox.pal's own ink
+        // (AddTextPrinterAndCreateWindowOnHealthbox's color[] = {2, 1, 3});
+        // M537 moved the doubles path off the action menu's MENU_INK.
+        let hb = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK);
+        let ink = Rgba::new(hb[0], hb[1], hb[2], 255);
         let first_ink_x = |x0: i32, x1: i32, y0: i32, y1: i32| {
             (x0..x1).find(|&x| (y0..y1).any(|y| px(&fb, x, y) == ink))
         };
