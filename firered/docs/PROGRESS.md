@@ -3,12 +3,21 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M537：双打 oracle 场景从 3179px 收到 343px）**：
-471 个里程碑小节、537 轮迭代；本机测试 1057 全绿（app 828 + data 229；开
+**当前状态（M538：双打 oracle 从 343px 收到 253px）**：
+471 个里程碑小节、538 轮迭代；本机测试 1057 全绿（app 828 + data 229；开
 `--features audio` 时 app 836），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差
-26px = 0.07% + `double_battle` **343px = 0.89%**，校准 3/3），外加
+26px = 0.07% + `double_battle` **253px = 0.66%**，校准 3/3），外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M538）把 M537 留的两处各拆到像素：① 双打玩家框左缘的 ~4px 框线是
+**美术提取错位**——`convert.py` 按对手的窗口号（昵称 tile 1、等级 tile 32）给两片
+doubles 美术都清了字，而玩家的窗口在 tile 2 / 33，tile 1 正是框线，被清成填充色；
+改成 `((2,6),(32,4))` 重新生成 `healthbox_doubles_player.bin` 后，玩家两框的
+202px 归零。② 右立绘（现 253px 的全部）定位到**端口侧**：端口左立绘与 ROM 逐像素
+相同，右立绘差 ~237px 且平移/缩放/调色板/送出都不解释它（诊断性改动均已回退），
+但端口两只用的是同一张美术与同一条代码——下一步要 ROM 侧 OAM 图块对照或从端口
+绘制路径上找那只独有的差异。详见 `docs/regression-m538/notes.md`。
 
 最近一轮（M537）把 M536 留下的 3179px 逐块收到 343px：双打血条框的**框摆动**
 （`DoBounceEffect` 的 `y2 = Sin(index,1)+1`、框 128 起/立绘 192 起、每帧 +7，只在
@@ -11699,3 +11708,47 @@ M536 把第 19 个 oracle 场景 `double_battle` 接进来时留了 3179px = 8.2
   依 `regression-m449/450` 的送出时序），预计能把右焰那一块吃掉；再重对
   `healthbox_doubles_player` 的左框提取；之后收 `summary_flip` 的 26px 或给双打接
   BAG（单打的背包流程可复用）。
+
+## 里程碑（第五百三十八轮：双打 oracle 从 343px 收到 253px——左框美术提取勘误）
+
+M537 留了两处（右立绘 ~250px、玩家框左框 ~90px），本轮各拆到像素：
+
+1. **玩家框左缘 ~4px 框线（已修，202px → 0）**：`tools/firered-asset-converter/
+   convert.py` 给两片 doubles 美术都按**对手**的窗口号清字——昵称 7 格 @ tile 1、
+   等级 3 格 @ tile 32。但玩家的昵称窗在**主精灵的 tile 2**（美术 x16，
+   `UpdateNickInHealthbox` battle_interface.c:1536）、等级在 tile 33（:779，与单打
+   玩家框同一组槽位），**tile 1 正是玩家框左缘的框线**：被清成填充色后，ROM 帧
+   x 135..138 的深绿框线在端口变成奶油底。改成 `((2,6),(32,4))`（tile 32 是等级的
+   「备用格」，单打玩家框也清它——不清会露出该格的 `Lv` 草稿，被 tests535 抓到）
+   并重新生成 `healthbox_doubles_player.bin`；生成脚本先按**原参数**跑出与提交版
+   逐字节相同的结果，再改参数重跑，确保只差该窗口（同一提交里改了 converter 与
+   素材，两者一致）。
+2. **右立绘（253px，未修）**：把双方**各自帧内**的左右两只按美术原点差 (58,8)
+   对齐后量：ROM 自己左右差 232px、端口自己左右差 455px，而端口的**左**立绘与
+   ROM 的左**逐像素相同**（0px）——即差在端口的**右**那一只。已排除：平移（dx/dy
+   ±3 全扫最好就是 (0,0)）、缩放/送出（把「emergence 已结束」分支强制成直接
+   `blit_mon` 的诊断改动，px 不变，已回退）、调色板（两侧用色集合相同）、素材
+   （`graphics/pokemon/*/back.png` 是 64×64 单帧，端口取的就是它）。端口两只走
+   同一张美术与同一条绘制代码，因此这 455 vs 232 的差本身是个**端口侧的疑点**；
+   下一步：mGBA dump 两个玩家槽的 OAM 图块与端口渲染逐像素对照，或从 `draw_field`
+   里那只独有的输入（`sendout_blend`/`sendout_emergence` 的 per-slot 分支）继续二分。
+
+**oracle**：19 场景，十七个 0px、`summary_flip` 26px = 0.0677%、
+`double_battle` **253px = 0.6589%**（`needs_review`，如实报；距 0.5% 门限差 61px），
+校准三态 0/0/64px 全 ok，其余 18 个场景一个像素未动。**电池**：`cargo test`
+**828 / 229**（`--features audio` 836）全绿、内容回归 13/13、playthrough m01–m05。
+逐条证据见 `docs/regression-m538/notes.md`。
+
+- [x] **1057 测试全绿**（app 828 + data 229；`--features audio` 836）；内容回归
+      13/13、playthrough m01–m05。
+- [x] 玩家框左缘的框线提取勘误（converter + 素材同步改，附生成脚本的自校验）。
+- [ ] 未做：`double_battle` 仍差 **61px 过 0.5% 门限**，全部在**玩家右侧立绘**
+      （253px）：端口左立绘与 ROM 逐像素相同、右立绘差 ~237px 且非平移/非缩放/
+      非调色板；端口两只同美术同代码这一事实本身还没解释清楚。另：双打菜单的
+      **BAG 槽**仍无落点（M537 记）；`summary_flip` 的 26px（M465 记的 EXP 条
+      相位）未动。
+- [] 下一刀：接着 M538 §1 的疑点做——在 mGBA 里 dump `double` savestate 的
+  `gBattlerSpriteIds[0]`/`[2]` 两个 OAM 图块（`oam.tileNum` + 32 B/行）与端口
+  渲染逐像素比对，确认 ROM 的两只是否真的同图；同时在端口 `draw_field` 里把
+  右侧那只的每个输入（art/origin/blend/scale/rise）逐个与左侧对齐二分，找出
+  那 455 vs 232 的来源。
