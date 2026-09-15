@@ -4251,11 +4251,14 @@ pub(crate) struct MovementTask {
     lerp: Option<(f32, f32, f32, f32, u32, u32)>,
     /// The first instruction is begun on the task's first tick.
     started: bool,
+    /// A `waitmovement` is watching this task (the cutscene queue holds
+    /// while it runs).
+    waited: bool,
 }
 
 impl MovementTask {
     fn new(target: Option<usize>, seq: Vec<firered_data::movement::Instruction>) -> Self {
-        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false }
+        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false, waited: false }
     }
 
     #[cfg(test)]
@@ -4499,8 +4502,14 @@ impl MovementTask {
 /// `setflag`, so the port runs them off this queue: a step is taken when
 /// nothing is moving and no box is up, which is `waitmovement`'s own rule.
 pub(crate) enum CutsceneStep {
-    /// `applymovement`: `who` is the object's script label, `None` the player.
-    Move { who: Option<String>, label: &'static str },
+    /// `applymovement`: `who` is the object's script label, `None` the
+    /// player. `wait` is the `waitmovement 0` that follows it — and
+    /// [`CutsceneStep::Wait`] is the one that names an object.
+    Move { who: Option<String>, label: &'static str, wait: bool },
+    /// `waitmovement <object>` (asm/macros/event.inc:616-628): block until
+    /// *that* object's walk is over. `None` is the macro's `0`
+    /// (`LOCALID_NONE`: the last object an `applymovement` moved).
+    Wait(Option<String>),
     /// `msgbox …` — blocks until the box is closed.
     Say(&'static str),
     /// `playse`.
@@ -8097,10 +8106,12 @@ impl FireRedGame {
                         CutsceneStep::Move {
                             who: Some(guide.clone()),
                             label: "PewterCity_Movement_GuideWalkToMuseumSouth",
+                            wait: true,
                         },
                         CutsceneStep::Move {
                             who: None,
                             label: "PewterCity_Movement_PlayerWalkToMuseumSouth",
+                            wait: true,
                         },
                         CutsceneStep::Say(
                             "This is it, the MUSEUM.\\pYou have to pay to get in, but it's\\nworth it!",
@@ -8108,6 +8119,7 @@ impl FireRedGame {
                         CutsceneStep::Move {
                             who: Some(guide.clone()),
                             label: "PewterCity_Movement_MuseumGuideExit",
+                            wait: true,
                         },
                         CutsceneStep::Remove(guide),
                         CutsceneStep::Flag("hidden:FLAG_HIDE_PEWTER_MUSEUM_GUIDE".into()),
@@ -8783,23 +8795,28 @@ impl FireRedGame {
                     CutsceneStep::Move {
                         who: None,
                         label: "PewterCity_Movement_PlayerWaitForGuideEast",
+                        wait: true,
                     },
                     CutsceneStep::Move {
                         who: Some(guide.clone()),
                         label: "PewterCity_Movement_GuideMoveToLeadEast",
+                        wait: true,
                     },
                     CutsceneStep::Move {
                         who: None,
                         label: "PewterCity_Movement_PlayerWalkToGymEast",
+                        wait: true,
                     },
                     CutsceneStep::Move {
                         who: Some(guide.clone()),
                         label: "PewterCity_Movement_GuideWalkToGymEast",
+                        wait: true,
                     },
                     CutsceneStep::Say("Go take on BROCK!"),
                     CutsceneStep::Move {
                         who: Some(guide.clone()),
                         label: "PewterCity_Movement_GymGuideExit",
+                        wait: true,
                     },
                     CutsceneStep::Remove(guide),
                     CutsceneStep::Flag("hidden:FLAG_HIDE_PEWTER_CITY_GYM_GUIDE".into()),
@@ -9132,7 +9149,10 @@ impl FireRedGame {
     /// The cutscene clock: the next step runs once the field is quiet again
     /// (no movement in flight, no box up) — `waitmovement` + `closemessage`.
     fn tick_cutscene(&mut self) {
-        if !self.movements.is_empty() || self.dialogue.is_some() {
+        // The queue holds while a *waited-on* walk runs or a box is up — the
+        // ROM's `waitmovement` only waits for the object it names, so an
+        // un-waited `applymovement` does not stop the next step.
+        if self.movements.iter().any(|t| t.waited) || self.dialogue.is_some() {
             return;
         }
         let Some(mut cs) = self.cutscene.take() else {
@@ -9145,7 +9165,18 @@ impl FireRedGame {
             return;
         };
         match step {
-            CutsceneStep::Move { who, label } => self.start_movement(who.as_deref(), label),
+            CutsceneStep::Move { who, label, wait } => {
+                self.start_movement(who.as_deref(), label);
+                if wait {
+                    // `waitmovement 0` (the macro's default): the scene does
+                    // not go on until the object finishes. The flag rides the
+                    // task, and `tick_cutscene` holds the queue while any task
+                    // still has it set.
+                    if let Some(task) = self.movements.last_mut() {
+                        task.waited = true;
+                    }
+                }
+            }
             CutsceneStep::Say(text) => {
                 let p = self.player_name.clone();
                 let r = self.rival_name.clone();
@@ -9159,6 +9190,23 @@ impl FireRedGame {
             CutsceneStep::Bgm(name) => {
                 if let Some(id) = firered_data::sfx::id_of(name) {
                     self.sfx.bgm(id);
+                }
+            }
+            CutsceneStep::Wait(who) => {
+                // `waitmovement <object>`: hold the queue on that object's
+                // task; `None` is the last one an `applymovement` started.
+                let target = match who {
+                    Some(script) => self.npcs.iter().position(|n| n.script == script),
+                    None => self.movements.last().and_then(|t| t.target),
+                };
+                if let Some(target) = target {
+                    if let Some(task) = self
+                        .movements
+                        .iter_mut()
+                        .find(|t| t.target == Some(target))
+                    {
+                        task.waited = true;
+                    }
                 }
             }
             CutsceneStep::Remove(script) => self.npcs.retain(|n| n.script != script),
@@ -12499,24 +12547,29 @@ impl FireRedGame {
                     CutsceneStep::Move {
                         who: Some(girl.clone()),
                         label: "Common_Movement_WalkInPlaceFasterDown",
+                        wait: true,
                     },
                     CutsceneStep::Se("SE_PIN"),
                     CutsceneStep::Move {
                         who: Some(girl.clone()),
                         label: "Common_Movement_ExclamationMark",
+                        wait: true,
                     },
                     CutsceneStep::Move {
                         who: Some(girl.clone()),
                         label: "Common_Movement_Delay48",
+                        wait: true,
                     },
                     CutsceneStep::Say("Huh?\\nYou…"),
                     CutsceneStep::Move {
                         who: Some(girl),
                         label: "SaffronCity_PokemonTrainerFanClub_Movement_FanApproachPlayer",
+                        wait: true,
                     },
                     CutsceneStep::Move {
                         who: None,
                         label: "Common_Movement_WalkInPlaceFasterRight",
+                        wait: true,
                     },
                     CutsceneStep::Say(
                         "Are you maybe…\\n… …\\pYou are!\\nYou are {PLAYER}!\\pWe were just talking about you!\\pWe were talking about how an\\nincredibly good TRAINER appeared.\\pAnd that someone is you!\\nYou're so cool!\\pSo, we decided that we'll become\\nyour FAN CLUB!\\pWe all hope you'll keep battling\\nand show us how cool you are.\\pThat way, maybe other people will\\nbecome fans just like me.",
@@ -28096,6 +28149,96 @@ mod tests {
         };
         assert_eq!(frame, 2, "left's standing frame");
         assert!(g.movements.is_empty());
+    }
+
+    /// M561：`waitmovement <对象>` 只等它点名的那个对象
+    /// （asm/macros/event.inc:616-628）。两条走位同时在飞时，队列跟着被点名的
+    /// 那条走：短的那条走完，场面就往下走，哪怕长的那条还没落格。
+    #[test]
+    fn waitmovement_holds_the_queue_on_its_own_object() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        fn two_walkers(g: &mut FireRedGame) {
+            let guide = g
+                .npcs
+                .iter()
+                .position(|n| n.script == "PewterCity_EventScript_GymGuide")
+                .expect("the gym guide");
+            let museum = g
+                .npcs
+                .iter()
+                .position(|n| n.script == "PewterCity_EventScript_MuseumGuide")
+                .expect("the museum guide");
+            // The guide's slow step is 16 frames, the museum guide's is 8.
+            g.movements.push(MovementTask::new(
+                Some(guide),
+                vec![
+                    Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                    Instruction::StepEnd,
+                ],
+            ));
+            g.movements.push(MovementTask::new(
+                Some(museum),
+                vec![
+                    Instruction::Walk { dir: Dir::Down, speed: Speed::Fast },
+                    Instruction::StepEnd,
+                ],
+            ));
+        }
+
+        // The scene names the quick walker: it goes on while the slow one
+        // still has seven tiles' worth of frames to run.
+        let mut g = game_on("PewterCity", 33, 18);
+        two_walkers(&mut g);
+        g.start_cutscene(vec![
+            CutsceneStep::Wait(Some("PewterCity_EventScript_MuseumGuide".into())),
+            CutsceneStep::Say("the quick one is done"),
+        ]);
+        idle_frames(&mut g, 1); // the wait step is taken
+        assert_eq!(
+            g.movements.iter().filter(|t| t.waited).count(),
+            1,
+            "only the named walk is watched"
+        );
+        idle_frames(&mut g, 6); // tick 7: the quick walk is still running
+        assert!(g.dialogue.is_none(), "the field is still busy");
+        idle_frames(&mut g, 1); // tick 8: it lands
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).as_deref(),
+            Some("the quick one is done"),
+            "the scene waits on its own object, not on every walk"
+        );
+        assert_eq!(g.movements.len(), 1, "the slow walker is still going");
+
+        // The control: naming the slow one holds the queue to frame 16.
+        let mut g = game_on("PewterCity", 33, 18);
+        two_walkers(&mut g);
+        g.start_cutscene(vec![
+            CutsceneStep::Wait(Some("PewterCity_EventScript_GymGuide".into())),
+            CutsceneStep::Say("the slow one is done"),
+        ]);
+        idle_frames(&mut g, 15);
+        assert!(g.dialogue.is_none(), "the slow walker still has a frame to go");
+        assert!(g.movements.len() == 1, "the quick walk is long over");
+        idle_frames(&mut g, 1);
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).as_deref(),
+            Some("the slow one is done")
+        );
+
+        // `waitmovement 0` — the macro's default — is the object the last
+        // `applymovement` started: the quick walker again.
+        let mut g = game_on("PewterCity", 33, 18);
+        two_walkers(&mut g);
+        g.start_cutscene(vec![
+            CutsceneStep::Wait(None),
+            CutsceneStep::Say("the last one is done"),
+        ]);
+        idle_frames(&mut g, 8);
+        assert_eq!(
+            g.dialogue.as_ref().map(|d| d.text()).as_deref(),
+            Some("the last one is done")
+        );
+        assert_eq!(g.movements.len(), 1, "the slow walker is still going");
     }
 
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
