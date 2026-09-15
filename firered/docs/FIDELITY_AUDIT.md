@@ -8,7 +8,7 @@
 
 ## 0. 结论速览
 
-**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，M565 开出**批量文本通道**（`assets/text/lines.json`：4401 条可打印台词逐字节）与**线性对象脚本执行器**（1250 个带脚本对象里 754 条 runnable 由脚本自己驱动），音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
+**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，M565 开出**批量文本通道**（`assets/text/lines.json`：4401 → **4445** 条可打印台词逐字节）与**线性对象脚本执行器**（1250 个带脚本对象里 754 → **1043** 条 runnable 由脚本自己驱动），M566 先把"静默半执行"的口子堵上（表外目标在抽取阶段就判不可跑、运行时整体中止）再收 rematch 族（+234）、`famechecker` 与 `switch`/`case`、`checkplayergender`、`copyobjectxytoperm`、`setwildbattle`+`dowildbattle`（+55），音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
 
 | 层 | 还原度 | 一句话依据 |
 |---|---|---|
@@ -269,18 +269,36 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
 
 - **M565：线性对象脚本执行器**（不是完整 VM，但不再是"零解释器"）：
   `scripts/extract_object_scripts.py` 把 decomp 的 `scripts.inc` 编译成语句表
-  （`assets/scripts/objects.json`：**1250** 个带脚本的对象 → 编译 **1246**、
-  **754 runnable**，支持 **61** 个命令），`firered-data::object_scripts` 加载，
+  （`assets/scripts/objects.json`：**1250** 个带脚本的对象 → 编译 **1250**（M566
+  全部进表）、**1043 runnable**（M566），支持 **67** 个命令），
+  `firered-data::object_scripts` 加载，
   `game.rs` 的 `ScriptRun` 在运行时按栈执行（`call`/`return`/`goto`/
   `goto_if_*`/`msgbox`(含 YES/NO)/`applymovement`/`trainerbattle_*`/`setvar`/
-  `setflag`/`playse` 族/`special` 那三个…）。**只有闭包里每条命令都支持才接管**，
+  `setflag`/`playse` 族/`special` 那五个…）。**只有闭包里每条命令都支持才接管**，
   其余整条回退到手写那句（不半执行）；`goto_if_questlog` 恒不跳（火红没有
   Quest Log）。覆盖数字与自检见 `scripts/verify_script_coverage.py`（0 problems、
-  注错校准 3/3）与 `docs/regression-m565/notes.md`。
-- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`trainerbattle_rematch`
-  （208 条脚本）、秘传技字段效果 `setfieldeffectargument`/`checkpartymove`/
-  `dofieldeffect`（~200）、`bufferpartymonnick`（147）、`famechecker`（80）、
-  `switch`/`case`（77）、`multichoice`（40）。
+  注错校准 3/3）、`docs/regression-m565/notes.md` 与 `docs/regression-m566/notes.md`。
+- **M566 的三刀**：①**表外目标**不再被静默跳过——`call`/`goto`/`goto_if_*` 指向
+  表外标签的对象脚本在抽取阶段就判 `runnable=false`（清单进资产
+  `out_of_table_calls`，现 **0** 条），运行时碰到表外目标**整体中止**；②**rematch
+  族**（`trainerbattle_rematch`/`_double` + `specialvar ShouldTryRematchBattle`）
+  754 → **988**；③**famechecker 与小族**（`famechecker` 展开成宏自己的
+  `setvar`×2 + `special SetFlavorTextFlagFromSpecialVars`、`switch`/`case` 跳表、
+  `checkplayergender`、`copyobjectxytoperm`、`setwildbattle`+`dowildbattle`）
+  988 → **1043**。③ 顺带修掉三处**解析级**半执行：`data/scripts/*.inc` 的单冒号
+  标签 `Foo:`、地图 `.macro` 体被当成上一段的语句、**落穿**（一段末尾继续执行下
+  一个标签，尾巴现在抄进表里）。
+- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：秘传技字段效果
+  `dofieldeffect`（24 条脚本）/`waitfieldeffect`（21）/`setfieldeffectargument`
+  （4）/`checkpartymove`（3）——**只补这一族只多 1 条 runnable**；`multichoice`
+  （44）、`removeobject`（35）、`bufferspeciesname`（26）、`incrementgamestat`
+  （22）、`pokemart`（20）、`waitbuttonpress`（19）与 buffered 名字族；
+  `special`/`specialvar` 只认 5 个名字（其余名字让整条脚本停下，不半执行）；
+  `setwildbattle` 的第三参（持有物）被忽略、`GetBattleOutcome` 没实现（所以
+  `dowildbattle` 之后那条脚本干净结束，不走 `B_OUTCOME_*` 分支）；Fame Checker 屏
+  自己的 pick-state（`UpdatePickStateFromSpecialVar8005` 的剪影/彩色图标）没建模；
+  隐藏的"杂志架"对象（`FLAG_HIDE_POSTGAME_GOSSIPERS` 那批，`graphics_id 0`）在
+  端口没生成，它们的 `famechecker` 脚本跑不到。
 - 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
   本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
 - **以下是 M565 之前记的根因，保留作背景；过时的数字已就地更新**：
@@ -290,11 +308,12 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
     `finditem`/`giveitem`、`pokemart` 标签，`tools/firered-asset-converter/convert.py:484-632`）
     ——**M565 起另有 `assets/scripts/objects.json` 的完整语句表**，执行器读它。
   - 剧情原先全靠 `game.rs` 的 2315 行手写 `if` 链、**67 个脚本标签** vs 资产里 1611 个
-    ——**M565 起 754 条对象脚本由执行器接管**，手写链退为回退路径。
+    ——**M566 起 1043 条对象脚本由执行器接管**，手写链退为回退路径。
   - 旗标现为 **97 个 `FLAG_*`**（原作 320 个，多为 `FLAG_HIDE_*`）；`set_block`
     **14 处**（原作 `setmetatile` 533 处，两个数字都随每轮生长）。
-  - 无对象显隐系统 → 曾记"476 个对象（29%）无任何交互"：M560/M565 起逐步接管，
-    剩下的多是**碎岩/推石/砍树**这类秘传技字段效果与 `trainerbattle_rematch`。
+  - 无对象显隐系统 → 曾记"476 个对象（29%）无任何交互"：M560/M565/M566 起逐步接管
+    （M566 把 `trainerbattle_rematch` 与 `famechecker` 两族收进执行器），剩下的多是
+    **碎岩/推石/砍树**这类秘传技字段效果与 `multichoice` 菜单型脚本。
 
 ### 3.6 其它可玩性断路（已逐个确认）
 

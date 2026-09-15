@@ -3,13 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M565：批量文本通道 + 线性对象脚本执行器）**：
-501 个里程碑小节、565 轮迭代；本机测试 **1186** 全绿（app 931 + data 255；开
-`--features audio` 时 app 941），另有三个电池：内容回归 **17/17**、playthrough
+**当前状态（M566：脚本执行器——rematch / famechecker / 小族 + "绝不半执行"加固）**：
+502 个里程碑小节、566 轮迭代；本机测试 **1196** 全绿（app 939 + data 257；开
+`--features audio` 时 app 949），另有三个电池：内容回归 **19/19**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M566）把执行器从 **754 拉到 1043 runnable**（命令 61 → 67），并先把
+"静默半执行"的口子堵上。**①加固**：`call`/`goto`/`goto_if_*` 指向**表外**标签的
+对象脚本在抽取阶段就判 `runnable=false`（清单进资产 `out_of_table_calls`），运行时
+碰到表外目标**整体中止**，不下半句。**②rematch 族**：`trainerbattle_rematch`/
+`_double` + `specialvar ShouldTryRematchBattle`（`data/scripts/trainers.inc` 里 200
+多条训练家脚本的通用尾巴）→ 754 → **988**。**③famechecker 与小族**：`famechecker`
+展开成宏自己的 `setvar`×2 + `special SetFlavorTextFlagFromSpecialVars`（页面记进
+端口 Fame Checker 屏读的 `fame_{KEY}_{page}`）、`switch`/`case` 跳表、
+`checkplayergender`（性别进 `VAR_RESULT`）、`copyobjectxytoperm`、
+`setwildbattle`+`dowildbattle`（真开一场，打完从下一条继续）→ 988 → **1043**。
+③ 顺带修掉三处**解析级**半执行：`data/scripts/*.inc` 的单冒号标签 `Foo:` 以前被
+当成语句（正是 ① 那 5 条"表外目标"的真正来源，修完 5 → **0**）、地图自己的
+`.macro` 体不再算成上一个标签的语句、**落穿**（一段末尾继续执行下一个标签）现在把
+下一段的尾巴抄进表里。
 
 最近一轮（M565）打 `§3.5` 的头号缺口——"没有脚本解释器"。开出两条通道：
 **①批量文本**：`scripts/extract_texts.py` 把 356 个 text.inc / scripts.inc 里的
@@ -13633,3 +13648,94 @@ M560 抽表时把 `jump_*`/`slide_*`/`player_run_*` 记成"未支持"，`disable
   端口已经有昵称/招式名，成本主要在参数 token 的解析），或做 **`switch`/`case`**
   与 `multichoice` 让菜单型脚本也能接管；也可以转去 **`famechecker`**（80 条，
   端口已有 FameChecker 数据）或继续剧情长尾（树果新闻人、更多 `!`+靠近场景）。
+
+## 里程碑（第五百六十六轮：执行器——rematch / famechecker / 小族 + "绝不半执行"）
+
+M565 把执行器立起来（754 runnable）。这轮先把"静默半执行"的口子逐个堵上，再收三族：
+VS SEEKER 再战、`famechecker`（连 `switch`/`case`、`checkplayergender`、
+`copyobjectxytoperm`、`setwildbattle`+`dowildbattle`）。**754 → 1043 runnable**。
+
+- **①加固（表外目标）**：抽取阶段把 `call`/`goto`/`goto_if_*`/`call_if_*` 的
+  **表外**目标收集起来，有一条就 `runnable=false`（清单写进资产
+  `out_of_table_calls`）；运行时碰到表外目标**整体中止**（`ScriptFlow::Done`），
+  不下半句。顺带修两处漏网：`data/event_scripts.s` 里的共享片段（`EventScript_
+  ReleaseEnd` 等）没被扫；语句的**行内注释**（`call Foo @ Player only has starter`）
+  被当成参数。
+- **②rematch 族（754 → 988）**：支持集加 `trainerbattle_rematch`/
+  `trainerbattle_rematch_double` 与 `specialvar ShouldTryRematchBattle`——后者是
+  `data/scripts/trainers.inc:2329-2340` 那条通用尾巴（`trainerbattle_single` →
+  `specialvar VAR_RESULT, ShouldTryRematchBattle` → `goto_if_eq VAR_RESULT, TRUE,
+  …Rematch`），200 多条训练家脚本都长这样。运行时：打过的训练家走原作
+  `EventScript_NoTrainerBattle` = `gotopostbattlescript`（**跳过战斗、从下一条
+  接着跑**）；`trainerbattle_rematch` 没被 VS SEEKER 标记就同 `EventScript_
+  NoRematchBattle`（不开战、继续跑），标记了就按 `sRematches` 的**下一档**开战
+  （`RematchTable::next_stage`，src/battle_setup.c:816-822）并清标记；`_double`
+  还要两只 `hp>0`（`HasEnoughMonsForDoubleBattle`），不够只说宏第四参那句。
+  `specialvar ShouldTryRematchBattle` 按 `vs_seeker.c:1013-1020`（标记过或已再战过）
+  读该次脚本最后一次 `trainerbattle*` 的对手——`ScriptRun` 因此多了 `last_trainer`
+  （= `gTrainerBattleOpponent_A`）。
+- **③famechecker 与小族（988 → 1043）**：
+  * 抽取器把**全局宏**展开成真命令（`asm/macros/event.inc`）：`switch VAR` →
+    `copyvar VAR_0x8000, VAR`（:1765-1767）；`case N, DEST` → `compare` +
+    `goto_if_eq` 折成端口的三参 `goto_if_eq VAR_0x8000, N, DEST`（:1769-1772）；
+    `famechecker P, I[, F]` → 宏自己的 `setvar VAR_0x8004` / `setvar VAR_0x8005` /
+    `special`（:1824-1829），`FAMECHECKER_*` 从 `include/constants/fame_checker.h`
+    解成数字（运行时看到的仍是原作那套变量传递）。
+  * 支持集 += `checkplayergender`（`VAR_RESULT` = 性别，MALE 0 / FEMALE 1，并把
+    这两个 token 加进 `token_value`）、`copyobjectxytoperm`（对象的 `home` 挪到它
+    站的格子）、`setwildbattle`+`dowildbattle`（存参数 + 真开一场，打完从下一条
+    继续；宏的第三参持有物没有脚本用）。
+  * `special SetFlavorTextFlagFromSpecialVars`（fame_checker.c:1222-1230）读
+    VAR_0x8004/VAR_0x8005，记下端口 Fame Checker 屏读的 `fame_{KEY}_{page}`——与
+    手写通道同一个旗标；手写通道按"搭话的标签"记（`grants_for`），执行器记的是
+    **脚本自己跑到的那一页**（道馆主战后、`…TeaWomanMentionDaisy` 这类分支只有它
+    能给）。三参形式（道馆主的 `FCPICKSTATE_*` + `UpdatePickStateFromSpecialVar8005`）
+    照原样展开但那个 special 没进支持集，所以那些脚本仍回退。
+  * 三处**解析级**半执行一并修掉：`data/scripts/*.inc` 的单冒号标签 `Foo:` 以前被
+    当成语句（① 那 5 条"表外目标"的真正来源，修完 5 → **0**）；地图自己的 `.macro`
+    体不再算成上一个标签的语句；**落穿**（一段末尾继续执行下一个标签）现在把下一
+    段的尾巴抄进表里——`TrainerTower_Lobby/scripts.inc:111-115` 那类（`msgbox`
+    结尾 + 下一段的 `release; end`）不会再停在两段之间。
+- **数字**（`scripts/verify_script_coverage.py`，0 problems、注错校准 3/3）：
+  带脚本对象 **1250** → 编译 **1250**（全部）、runnable 754 → **1043**、支持命令
+  61 → **67**、编译标签 **3281**、语料文本 4401 → **4445**、runnable 引用到的文本
+  688 → **1000**、表外目标 5 → **0**。
+- **测试**：app 931 → **939**、data 255 → **257**——famechecker 记页、性别两态、
+  `switch`/`case` 跳表（四个 case 各自只跳自己那格）、`setwildbattle`+
+  `dowildbattle` 真打一场（33 帧 intro 后真 `Battle`，打完脚本继续）、
+  `copyobjectxytoperm` 挪 `home`；data 侧钉"落穿带尾巴"和"runnable 脚本不许跳出
+  自己的帧表"。旧断言 `an_unsupported_command_falls_back_whole` 原以胖男人为例
+  （`famechecker` 不支持），他现在能跑（原作那句话照说 + 记页），例子换成护士的
+  `multichoice`，并在同一条里补上他接管的正面断言。
+- **电池**：`content_regression.py` 新增 `pewter-fatman-famechecker-page`
+  （执行器接管胖男人的脚本、原作那句 + `fame_BROCK_2`）与 `mt-moon-famechecker-page`
+  （月见山 1F 那位既没手写行也没手写处理器的说话人，页只有执行器能给）→ **19/19**；
+  playthrough m01–m05、visual oracle 十九场景（18×0px + `summary_flip` 26px）与
+  校准 3/3 照旧。`verify_script_coverage.py` 现在也报"表外目标"条数；它的
+  `--calibrate` 第 1 个注入故障改用 `dofieldeffect`（原来的 `trainerbattle_rematch`
+  在本轮已成支持命令，注进去等于没注，校准曾掉到 2/3）。证据
+  `docs/regression-m566/notes.md`。
+
+- [x] **1196 测试全绿**（app 939 + data 257；开 `--features audio` 时 app 949）
+      + 三电池：内容回归 **19/19**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m566/`。
+- [ ] 未做：**秘传技字段效果族照旧回退**——`dofieldeffect` 24 条脚本、
+  `waitfieldeffect` 21、`setfieldeffectargument` 4、`checkpartymove` 3（合计 52 行
+  挡路 / 24 条脚本）；**只补这一族只多 1 条 runnable**（`EventScript_StrengthBoulder`），
+  其余 23 条同时卡在别的命令上。其余挡路的族：`multichoice`(44)、`removeobject`(35)、
+  `bufferspeciesname`(26)、`incrementgamestat`(22)、`pokemart`(20)、`waitbuttonpress`(19)、
+  buffered 名字族（`buffernumberstring` 16 / `bufferitemname` 11 / `bufferboxname` 7）；
+  `special`/`specialvar` 只认 5 个名字；`setwildbattle` 的第三参（持有物）被忽略、
+  `GetBattleOutcome` 没实现（`dowildbattle` 之后那条脚本干净结束，不走 `B_OUTCOME_*`
+  分支）；Fame Checker 屏的 pick-state（原作 `UpdatePickStateFromSpecialVar8005`
+  的剪影/彩色图标）没建模；隐藏的"杂志架"对象（`FLAG_HIDE_POSTGAME_GOSSIPERS` /
+  `FLAG_HIDE_FAME_CHECKER_*` 那批，`graphics_id 0`）在端口没生成，它们的
+  `famechecker` 脚本跑不到；`waitse`/`waitfanfare`/`waitmoncry` 用固定 24 帧近似、
+  `fadeout/fadescreen/waitstate` 是 no-op；`random` 用端口自己的 RNG；`flag` 映射是
+  启发式；文本通道的**按键提示/系统菜单字符串**（`src/**/*.c` 里的）仍没进语料。
+- [] 下一刀：**秘传技字段效果族**（`setfieldeffectargument`/`checkpartymove`/
+  `dofieldeffect`/`waitfieldeffect` —— 52 行挡路、24 条脚本；它自己也只解 1 条，
+  要连带 `bufferspeciesname` 与那几个 `special` 一起做才收得回局面），或
+  **`multichoice` + `removeobject`** 让护士/商店/人物显隐这类脚本接管（`switch`/
+  `case` 已经展开好了，护士族就卡在 `multichoice` 那一步），或继续剧情长尾
+  （树果新闻人、更多 `!`+靠近场景）。
