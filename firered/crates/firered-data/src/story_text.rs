@@ -187,6 +187,22 @@ pub static BRANCHES: &[Branch] = &[
         text: "Our CHAIRMAN really does adore his\\nPOKéMON.\\pBut the person who is most liked by\\nPOKéMON is DAISY, I think.$",
     },
     Branch {
+        // The club regulars' mutual-look lines: each one's "spoke last"
+        // marker is a temp flag
+        // (`VermilionCity_PokemonFanClub/scripts.inc:1-2`), so these two flip
+        // only while both are in the room.
+        script: "VermilionCity_PokemonFanClub_EventScript_Woman",
+        cond: Cond::VarEq("FLAG_TEMP_3", 1),
+        label: "VermilionCity_PokemonFanClub_Text_SeelFarMoreAttractive",
+        text: "Oh, dear!\\pMy SEEL is far more attractive.\\nBy double, I would say.$",
+    },
+    Branch {
+        script: "VermilionCity_PokemonFanClub_EventScript_FatMan",
+        cond: Cond::VarEq("FLAG_TEMP_2", 1),
+        label: "VermilionCity_PokemonFanClub_Text_PikachuTwiceAsCute",
+        text: "Humph!\\pMy PIKACHU is twice as cute as\\nthat one!$",
+    },
+    Branch {
         script: "Route11_EastEntrance_2F_EventScript_LeftBinoculars",
         cond: Cond::FlagSet("woke_up_route12_snorlax"),
         label: "Route11_EastEntrance_2F_Text_WhatABreathtakingView",

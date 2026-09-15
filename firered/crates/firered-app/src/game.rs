@@ -3979,6 +3979,10 @@ enum ChoiceAction {
     /// The Safari Zone counter's "play for ¥500?"
     /// (`FuchsiaCity_SafariZone_Entrance_EventScript_AskEnterSafariZone`).
     SafariEntry,
+    /// The Pokémon Fan Club chairman's "did you come visit to hear about my
+    /// POKéMON?" — YES runs his story and the BIKE VOUCHER comes out of it
+    /// (`VermilionCity_PokemonFanClub_EventScript_Chairman`).
+    FanClubChairman,
     /// A plain `MSGBOX_YESNO` NPC whose two replies live in
     /// `firered_data::story_text` (`is_question` scripts): the answer lands in
     /// `VAR_RESULT`, which is what those rows are keyed on.
@@ -7068,6 +7072,7 @@ impl FireRedGame {
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
+            Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
             Some(ChoiceAction::StoryQuestion(script)) => {
                 // `MSGBOX_YESNO` answers land in VAR_RESULT: 1 for YES, 2 for
                 // NO (this port keeps 0 = "not answered", see story_text.rs).
@@ -7339,6 +7344,29 @@ impl FireRedGame {
         self.money -= price;
         self.vars.set(Self::MUSEUM_TICKET_VAR, 1);
         self.dialogue = Some(Dialogue::new("Right, ¥50!\nThank you!"));
+    }
+
+    /// The Fan Club chairman's answer
+    /// (`VermilionCity_PokemonFanClub/scripts.inc:11-35`): NO is
+    /// `…_Text_ComeBackToHearStory`, YES runs `…_Text_ChairmansStory` and the
+    /// BIKE VOUCHER comes with it (`setflag FLAG_GOT_BIKE_VOUCHER` +
+    /// `giveitem_msg`, then `…_Text_ExplainBikeVoucher`). The decomp's
+    /// `checkitemspace ITEM_BIKE_VOUCHER` has no counterpart — this port's bag
+    /// has no capacity model, so `…_Text_MakeRoomForThis` is unreachable.
+    fn fan_club_chairman_answer(&mut self, yes: bool) {
+        if !yes {
+            self.dialogue = Some(Dialogue::new("Oh. Come back when you want to\nhear my story!"));
+            return;
+        }
+        self.bag.add("BIKE_VOUCHER", 1);
+        self.story_flags.push("got_bike_voucher".into());
+        self.notice = Some(format!(
+            "{} received a BIKE VOUCHER\nfrom the CHAIRMAN.",
+            self.player_name,
+        ));
+        self.dialogue = Some(Dialogue::new(
+            "Good!\\nThen listen up!\\pMy favorite RAPIDASH…\\pIt's…cute…lovely…smart… \\nplus…amazing…you think so?…\\loh yes…it's…stunning…\\lkindly…love it!\\pHug it…when…sleeping…warm\\nand cuddly…spectacular…\\lravishing…\\l…Oops! Look at the time!\\lI kept you too long!\\pThanks for hearing me out!\\nI want you to have this!\\pTake that BIKE VOUCHER to the\\nBIKE SHOP in CERULEAN CITY.\\pExchange that for a BICYCLE\\nfree of charge!\\pDon't worry, my favorite FEAROW\\nwill FLY me anywhere I need to go.\\pSo, I have no need for a BICYCLE.\\pI hope you like cycling!",
+        ));
     }
 
     /// The Safari counter's answer: YES runs the same `checkmoney 500` +
@@ -24349,21 +24377,19 @@ mod tests {
         ), "dex opens after grant");
     }
 
-    /// Bicycle chain: fan-club chairman gives the voucher, the Cerulean
-    /// clerk exchanges it for the MACH BIKE; B toggles riding at run speed.
+    /// Bicycle chain: fan-club chairman asks about his POKéMON, tells the
+    /// story, gives the voucher; the Cerulean clerk exchanges it for the MACH
+    /// BIKE; B toggles riding at run speed.
     #[test]
     fn bike_voucher_to_mach_bike() {
         let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
         press(&mut g, GbButton::Up); // chairman at (5,4)
         press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES — the story, and the voucher with it
         assert_eq!(g.bag.count("BIKE_VOUCHER"), 1, "voucher given");
         // Close the chairman's speech, then head to the bike shop.
-        for _ in 0..10 {
-            press(&mut g, GbButton::A);
-            if g.dialogue.is_none() {
-                break;
-            }
-        }
+        close_dialogue(&mut g);
         // Walk to the Cerulean bike shop via a save hand-off (mapping the
         // entrance position).
         let mut s = g.to_save();
@@ -24414,6 +24440,130 @@ mod tests {
         g2.load_save(&save);
         assert!(g2.got_bike);
         assert!(!g2.bike_riding, "parked after entering a map");
+    }
+
+    /// Fan-club chairman (`VermilionCity_PokemonFanClub/scripts.inc:7-35`):
+    /// the BIKE VOUCHER rides out of his story, and the story only comes out
+    /// of a YES. A NO is `…_Text_ComeBackToHearStory`; once the voucher is
+    /// gone he only says `…_Text_DidntComeToSeeAboutMonsAgain`.
+    #[test]
+    fn fan_club_chairman_asks_then_hands_over_the_voucher() {
+        let mut g = game_on("VermilionCity_PokemonFanClub", 5, 5);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(
+            g.dialogue.as_ref().unwrap().text().contains("hear about"),
+            "the ask comes first"
+        );
+        until_choice(&mut g);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
+        press(&mut g, GbButton::Down); // cursor to NO
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("BIKE_VOUCHER"), 0, "a NO gives nothing");
+        assert!(!g.story_flags.iter().any(|f| f == "got_bike_voucher"));
+        assert!(g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .text()
+            .contains("Come back when you want"));
+        close_dialogue(&mut g);
+
+        // Asking again and answering YES runs the story, voucher and all.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.bag.count("BIKE_VOUCHER"), 1, "voucher given");
+        assert!(g.story_flags.iter().any(|f| f == "got_bike_voucher"));
+        let story = g.dialogue.as_ref().unwrap().text();
+        assert!(story.contains("My favorite RAPIDASH"), "{story}");
+        assert!(story.contains("BIKE SHOP in CERULEAN CITY"), "{story}");
+        assert!(story.contains("I hope you like cycling!"), "{story}");
+        close_dialogue(&mut g);
+
+        // From then on he only remembers his mons ({PLAYER} and all).
+        press(&mut g, GbButton::A);
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("Did you come see me about my"), "{line}");
+        assert!(line.contains("RED"), "the {{PLAYER}} token expands: {line}");
+    }
+
+    /// The club's WOMAN and FAT MAN brag until they hear each other
+    /// (`scripts.inc:51-91`). Their "spoke last" markers are temp flags
+    /// (SPOKE_TO_WOMAN_LAST = FLAG_TEMP_2, SPOKE_TO_FAT_MAN_LAST =
+    /// FLAG_TEMP_3): talking to one makes the *other* barb, and the barb
+    /// clears the marker, so each barb needs the other to have spoken since.
+    #[test]
+    fn fan_club_regulars_trade_barbs_once_each() {
+        let mut g = game_on("VermilionCity_PokemonFanClub", 3, 5);
+        press(&mut g, GbButton::Right); // the WOMAN at (4,5)
+        press(&mut g, GbButton::A);
+        let own = g.dialogue.as_ref().unwrap().text();
+        assert!(own.contains("I just adore my SEEL"), "{own}");
+        assert_eq!(g.vars.get("FLAG_TEMP_2"), 1, "SPOKE_TO_WOMAN_LAST set");
+        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "the fat man has not spoken");
+        close_dialogue(&mut g);
+
+        // The FAT MAN answers her brag with his own mon, and his answer
+        // clears her marker (SPOKE_TO_WOMAN_LAST) without setting his.
+        g.teleport(8, 5);
+        press(&mut g, GbButton::Left); // the FAT MAN at (7,5)
+        press(&mut g, GbButton::A);
+        let barb = g.dialogue.as_ref().unwrap().text();
+        assert!(barb.contains("My PIKACHU is twice as cute"), "{barb}");
+        assert_eq!(g.vars.get("FLAG_TEMP_2"), 0, "SPOKE_TO_WOMAN_LAST cleared");
+        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "the barb is not a brag");
+        close_dialogue(&mut g);
+
+        // A second pass at him, with her marker gone, is his own brag — and
+        // that one sets SPOKE_TO_FAT_MAN_LAST.
+        press(&mut g, GbButton::A);
+        let brag = g.dialogue.as_ref().unwrap().text();
+        assert!(brag.contains("Won't you admire my PIKACHU's"), "{brag}");
+        assert_eq!(g.vars.get("FLAG_TEMP_3"), 1, "SPOKE_TO_FAT_MAN_LAST set");
+        close_dialogue(&mut g);
+
+        // …so she answers him in kind, clearing his marker.
+        g.teleport(3, 5);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        let answer = g.dialogue.as_ref().unwrap().text();
+        assert!(answer.contains("My SEEL is far more attractive"), "{answer}");
+        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0, "SPOKE_TO_FAT_MAN_LAST cleared");
+        close_dialogue(&mut g);
+
+        // A map load wipes the temp block (`ClearTempFieldEventData`), so
+        // both are back to bragging about their own mon.
+        g.enter_map("VermilionCity_PokemonFanClub", 3, 5);
+        assert_eq!(g.vars.get("FLAG_TEMP_2"), 0, "temp flags do not survive a load");
+        assert_eq!(g.vars.get("FLAG_TEMP_3"), 0);
+        press(&mut g, GbButton::Right);
+        press(&mut g, GbButton::A);
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("I just adore my SEEL"), "{again}");
+    }
+
+    /// The club's PIKACHU and SEEL call
+    /// `playmoncry SPECIES_X, CRY_MODE_NORMAL` before their line
+    /// (`scripts.inc:93-111`).
+    #[test]
+    fn fan_club_mon_greet_with_a_cry() {
+        let mut g = game_on("VermilionCity_PokemonFanClub", 8, 6);
+        press(&mut g, GbButton::Left); // PIKACHU at (7,6)
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.last().map(|e| e.name), Some("PIKACHU"));
+        assert_eq!(g.sfx.last().and_then(|e| e.cry_mode), Some("normal"));
+        assert!(g.sfx.names_on(f).contains(&"PIKACHU"), "{:?}", g.sfx.names_on(f));
+        assert!(g.dialogue.as_ref().unwrap().text().contains("PIKACHU: Chu! Pikachu!"));
+        close_dialogue(&mut g);
+
+        g.teleport(3, 6);
+        press(&mut g, GbButton::Right); // SEEL at (4,6)
+        let f = tap_frame(&mut g, GbButton::A);
+        assert_eq!(g.sfx.last().map(|e| e.name), Some("SEEL"));
+        assert_eq!(g.sfx.last().and_then(|e| e.cry_mode), Some("normal"));
+        assert!(g.sfx.names_on(f).contains(&"SEEL"), "{:?}", g.sfx.names_on(f));
+        assert!(g.dialogue.as_ref().unwrap().text().contains("SEEL: Kyuoo!"));
     }
 
     /// Hall of Fame room: Oak reads the champion record (or the empty line).
@@ -29146,21 +29296,63 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
-                // Fan-club chairman: hears your story and hands over the
-                // BIKE VOUCHER once (FRLG Vermilion City_PokemonFanClub).
+                // Fan-club chairman: he asks whether the player came to hear
+                // about his POKéMON, tells the story, and the BIKE VOUCHER
+                // comes out of it (VermilionCity_PokemonFanClub/scripts.inc:
+                // 7-35). The yes/no is the script's own `MSGBOX_YESNO`, so the
+                // two replies are the `VAR_RESULT` rows in `story_text`.
                 if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Chairman" {
                     if self.bag.count("BIKE_VOUCHER") > 0
                         || self.story_flags.iter().any(|f| f == "got_bike_voucher")
                     {
+                        self.say_branch_line("VermilionCity_PokemonFanClub_EventScript_Chairman");
+                    } else {
+                        let ask = self.npcs[i].text.clone().unwrap_or_default();
+                        self.pending_choice = Some(ChoiceAction::FanClubChairman);
+                        self.dialogue = Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+                    }
+                    return;
+                }
+                // The club regulars: the WOMAN and the FAT MAN trade barbs
+                // about their own mon. Each one's "spoke last" marker is a
+                // *temp* flag (SPOKE_TO_WOMAN_LAST = FLAG_TEMP_2,
+                // SPOKE_TO_FAT_MAN_LAST = FLAG_TEMP_3 — scripts.inc:1-2), so
+                // the lines only flip while both stay in the room; the map
+                // loader wipes the temp block on every load.
+                if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Woman" {
+                    if self.vars.get("FLAG_TEMP_3") != 0 {
+                        self.say_branch_line("VermilionCity_PokemonFanClub_EventScript_Woman");
+                        self.vars.set("FLAG_TEMP_3", 0);
+                    } else {
                         if let Some(text) = self.npcs[i].text.clone() {
                             self.dialogue = Some(Dialogue::new(&text));
                         }
+                        self.vars.set("FLAG_TEMP_2", 1);
+                    }
+                    return;
+                }
+                if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_FatMan" {
+                    if self.vars.get("FLAG_TEMP_2") != 0 {
+                        self.say_branch_line("VermilionCity_PokemonFanClub_EventScript_FatMan");
+                        self.vars.set("FLAG_TEMP_2", 0);
                     } else {
-                        self.bag.add("BIKE_VOUCHER", 1);
-                        self.story_flags.push("got_bike_voucher".into());
-                        self.dialogue = Some(Dialogue::new(
-                            "CHAIRMAN: I was hoping to speak with you... \\pYou received a BIKE VOUCHER! \\pGo to the BIKE SHOP in CERULEAN CITY and exchange it for your bike.",
-                        ));
+                        if let Some(text) = self.npcs[i].text.clone() {
+                            self.dialogue = Some(Dialogue::new(&text));
+                        }
+                        self.vars.set("FLAG_TEMP_3", 1);
+                    }
+                    return;
+                }
+                // The club's PIKACHU and SEEL: `playmoncry SPECIES_X,
+                // CRY_MODE_NORMAL` before their line (scripts.inc:93-111).
+                if self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Pikachu"
+                    || self.npcs[i].script == "VermilionCity_PokemonFanClub_EventScript_Seel"
+                {
+                    let species =
+                        if self.npcs[i].script.ends_with("Pikachu") { "PIKACHU" } else { "SEEL" };
+                    self.sfx.cry(species, firered_data::cries::CryMode::Normal, 0);
+                    if let Some(text) = self.npcs[i].text.clone() {
+                        self.dialogue = Some(Dialogue::new(&text));
                     }
                     return;
                 }
