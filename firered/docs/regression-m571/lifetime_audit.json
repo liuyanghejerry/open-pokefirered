@@ -1,7 +1,7 @@
 {
   "meta": {
     "definition": "model_share = (frames - no_default_frames) / frames, where no_default_frames runs the same script with every fallback lifetime zeroed; per-template covered_frames zeroes that one fallback only",
-    "fallback_names": 430,
+    "fallback_names": 404,
     "model_dominated_gt50": 20,
     "moves_total": 356,
     "purpose": "how much of each move's planned duration is owned by the declared default lifetimes (un-ported sprite/task callbacks)"
@@ -3758,57 +3758,8 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_BlendBattleAnimPal",
-      "spawns": 76
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendBattleAnimPalExclude",
-      "spawns": 12
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendColorCycle",
-      "spawns": 41
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendColorCycleByTag",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendColorCycleExclude",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendMonInAndOut",
-      "spawns": 13
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_BlendPalInAndOutByTag",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_BlendParticle",
-      "spawns": 4
     },
     {
       "covered_frames": 0,
@@ -3851,13 +3802,6 @@
       "moves_touched": 0,
       "name": "AnimTask_CycleMagicalLeafPal",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_DeepInhale",
-      "spawns": 3
     },
     {
       "covered_frames": 0,
@@ -3989,13 +3933,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_GrowAndShrink",
-      "spawns": 2
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_GrudgeFlames",
       "spawns": 1
     },
@@ -4026,13 +3963,6 @@
       "moves_touched": 0,
       "name": "AnimTask_HelpingHandAttackerMovement",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_HorizontalShake",
-      "spawns": 11
     },
     {
       "covered_frames": 0,
@@ -4094,13 +4024,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_MetallicShine",
-      "spawns": 6
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_Minimize",
       "spawns": 1
     },
@@ -4136,13 +4059,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_MoveSeismicTossBg",
-      "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_MoveSkyUppercutBg",
       "spawns": 1
     },
@@ -4166,13 +4082,6 @@
       "moves_touched": 0,
       "name": "AnimTask_OdorSleuthMovement",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_PainSplitMovement",
-      "spawns": 6
     },
     {
       "covered_frames": 0,
@@ -4206,20 +4115,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_RotateMonSpriteToSide",
-      "spawns": 10
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ScaleMonAndRestore",
-      "spawns": 21
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_ScaryFace",
       "spawns": 2
     },
@@ -4229,41 +4124,6 @@
       "moves_touched": 0,
       "name": "AnimTask_SeismicTossBgAccelerateDownAtEnd",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ShakeMon",
-      "spawns": 113
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ShakeMon2",
-      "spawns": 119
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ShakeMonInPlace",
-      "spawns": 23
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ShakeTargetBasedOnMovePowerOrDmg",
-      "spawns": 9
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_ShakeTargetInPattern",
-      "spawns": 5
     },
     {
       "covered_frames": 0,
@@ -4346,13 +4206,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_StatusClearedEffect",
-      "spawns": 2
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_StockpileDeformMon",
       "spawns": 1
     },
@@ -4367,22 +4220,8 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_StretchTargetUp",
-      "spawns": 3
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_SwallowDeformMon",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_SwayMon",
-      "spawns": 10
     },
     {
       "covered_frames": 0,
@@ -4423,20 +4262,6 @@
       "covered_frames": 0,
       "kind": "task",
       "moves_touched": 0,
-      "name": "AnimTask_TranslateMonElliptical",
-      "spawns": 4
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_TranslateMonEllipticalRespectSide",
-      "spawns": 15
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
       "name": "AnimTask_TransparentCloneGrowAndShrink",
       "spawns": 1
     },
@@ -4460,13 +4285,6 @@
       "moves_touched": 0,
       "name": "AnimTask_WaterSpoutLaunch",
       "spawns": 1
-    },
-    {
-      "covered_frames": 0,
-      "kind": "task",
-      "moves_touched": 0,
-      "name": "AnimTask_WindUpLunge",
-      "spawns": 4
     },
     {
       "covered_frames": 0,

@@ -1,24 +1,26 @@
 {
  "meta": {
   "purpose": "M571 重算：每招的计划时长里有多少是被“未移植、只能兜底”的默认生命期决定的",
-  "definition": "model_share = (frames - no_default_frames) / frames；no_default_frames 是把所有兜底生命期置 0 后重跑同一脚本得到的帧数",
+  "definition": "model_share = (frames - no_default_frames) / frames；no_default_frames 是把所有兜底生命期置 0 后重跑同一脚本得到的帧数；fallback_names 只统计真正走兜底分支的模板/任务（M571（六）修掉“已移植任务被标成兜底”的记账 bug 后重算）",
   "incomparable": "docs/audits/2026-09-12/move-animation-capture/model_sensitivity.json 的 model_dominated_gt50=227 是 M366 之前那套模型的旧口径（该文件自身行数与 meta 也不自洽），与本次口径不同，不可直接比较",
   "before_this_round": {
    "model_dominated_gt50": 34,
-   "fallback_names": 442,
+   "fallback_names": 428,
+   "names_owning_frames": 195,
    "covered_frames": 4930,
    "model_frame_share": 0.1384
   },
   "after_this_round": {
    "model_dominated_gt50": 20,
-   "fallback_names": 430
+   "fallback_names": 404
   },
   "moves_total": 356,
   "totals": {
    "frames": 41099,
    "model_frames": 4141,
    "model_frame_share": 0.1008,
-   "covered_frames_sum": 3645
+   "covered_frames_sum": 3645,
+   "names_owning_frames": 175
   },
   "fully_deterministic_moves": 167
  },

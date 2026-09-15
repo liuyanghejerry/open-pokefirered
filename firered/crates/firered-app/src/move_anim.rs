@@ -550,6 +550,9 @@ pub struct MoveAnim<'a> {
     pub zeroed: Vec<String>,
     /// Set by `sprite_machine` when it fell through to the declared default.
     last_sprite_default: bool,
+    /// Set by `cmd_createvisualtask`'s final branch — the ported `else if`
+    /// arms in front of it share the same tail, so they say so explicitly.
+    last_task_default: bool,
 }
 
 impl<'a> MoveAnim<'a> {
@@ -593,6 +596,7 @@ impl<'a> MoveAnim<'a> {
             zero_all_defaults: false,
             zeroed: Vec::new(),
             last_sprite_default: false,
+            last_task_default: false,
         })
     }
 
@@ -1440,6 +1444,7 @@ impl<'a> MoveAnim<'a> {
             return;
         }
 
+        self.last_task_default = false;
         let task = if name.starts_with("AnimTask_ShakeMon")
             || name == "AnimTask_HorizontalShake"
             || name == "AnimTask_ShakeMonInPlace"
@@ -1619,15 +1624,16 @@ impl<'a> MoveAnim<'a> {
             self.pc += 1;
             return;
         } else {
+            self.last_task_default = true;
             let total = self.fallback_lifetime(&name, false);
             (
                 TaskMachine::Fixed { total, age: 0 },
                 total,
             )
         };
-        // Everything above returned early, so this is the fallback branch:
-        // the task's lifetime is the declared default.
-        self.push_task(&name, task, true);
+        // Only the final branch above is the declared default; the ported
+        // arms in front of it land here too, so the flag is set there.
+        self.push_task(&name, task, self.last_task_default);
         self.pc += 1;
     }
 
