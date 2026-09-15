@@ -1,0 +1,5 @@
+sprite  18 at ( 58, 66) tile  422 pal 2: paramIdx  4 PA   256 PB     0 PC     0 PD   256
+sprite  19 at (  0, 58) tile  358 pal 0: paramIdx  1 PA   256 PB     0 PC     0 PD   256
+sprite  20 at (168, 20) tile  526 pal 1: paramIdx  2 PA   256 PB     0 PC     0 PD   256
+sprite  21 at (120, 16) tile  590 pal 3: paramIdx  3 PA   256 PB     0 PC     0 PD   256
+OAM[3..34] affine params: 0100 4064 40CB 5515 0000 404B 409F 5500 0000 404B 40BF 5504 0100 402C 4018 5519 0100 402C 4038 551D 0000 002C 0008 5521 0000 4013 4024 5508 0100 4013 4044 550C
