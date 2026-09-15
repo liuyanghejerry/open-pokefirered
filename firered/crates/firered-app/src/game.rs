@@ -4348,6 +4348,10 @@ struct Dialogue {
     /// `{PAUSE_UNTIL_PRESS}` parked the printer: `RENDER_STATE_WAIT` holds it
     /// until A/B turns up (`TextPrinterWait`, :569-585, :859-862).
     wait_press: bool,
+    /// `{WAIT_SE}` frames the printer still owes the running sound effect
+    /// (`RENDER_STATE_WAIT_SE`, :718-720, :902-905 — the game fills it from the
+    /// SE's own length in `gSongTable`).
+    se_wait: u32,
     /// How many of the page's control codes have run.
     controls_done: usize,
     /// SE/BGM codes the printer reached; the game's sound bus fires them.
@@ -4377,6 +4381,7 @@ impl Dialogue {
             cursor: 0,
             pause: 0,
             wait_press: false,
+            se_wait: 0,
             controls_done: 0,
             audio: Vec::new(),
         }
@@ -4421,9 +4426,12 @@ impl Dialogue {
                 | Control::Clear(_)
                 | Control::ClearTo(_)
                 | Control::Jpn
-                | Control::Eng
-                | Control::WaitSe => {}
-                Control::PlayBgm(_) | Control::PlaySe(_) | Control::PauseMusic | Control::ResumeMusic => {
+                | Control::Eng => {}
+                Control::PlayBgm(_)
+                | Control::PlaySe(_)
+                | Control::PauseMusic
+                | Control::ResumeMusic
+                | Control::WaitSe => {
                     self.audio.push(control);
                 }
             }
@@ -4539,6 +4547,12 @@ impl Dialogue {
             // RENDER_STATE_PAUSE: `{PAUSE n}` counts down and the printer does
             // nothing else (src/text.c:708-712, :906-911).
             self.pause -= 1;
+            return false;
+        }
+        if self.se_wait > 0 {
+            // RENDER_STATE_WAIT_SE: the printer waits the sound out
+            // (src/text.c:718-720, :902-905).
+            self.se_wait -= 1;
             return false;
         }
         if self.scroll_running || self.scroll_wait().is_some() || self.wait_press {
@@ -4822,6 +4836,9 @@ pub struct FireRedGame {
     /// menu_helpers.c:237-243, then `AddTextPrinterDiffStyle`'s palette table,
     /// new_menu_helpers.c:422-437). Signs and scripted scenes stay neutral.
     speaker_color: firered_data::SpeakerColor,
+    /// How long the last SE a text fired sounds, in frames (the `gSongTable`
+    /// row's own length) — what the next `{WAIT_SE}` waits out.
+    last_se_frames: u32,
     /// OPTION battle animation on/off.
     pub battle_anim: bool,
     /// Last direction while sliding on MB_ICE (kept as forced input until
@@ -5158,6 +5175,7 @@ impl FireRedGame {
             flash_active: false,
             text_speed: 1,
             speaker_color: firered_data::SpeakerColor::Neutral,
+            last_se_frames: 0,
             battle_anim: true,
             sliding_dir: None,
             current_push: None,
@@ -13565,6 +13583,9 @@ impl FireRedGame {
         // what a real window buffer makes cheap and idempotent.
         let mut pen_y = 5 - d.scroll_px;
         let mut min_spacing = 0i32;
+        // `{ESCAPE n}`: the *next* glyph is 0x100 + n rather than a character
+        // (src/text.c:736-739).
+        let mut escaped: Option<u16> = None;
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
@@ -13602,12 +13623,19 @@ impl FireRedGame {
                         Control::ShiftRight(x) | Control::Skip(x) => pen_x = x as i32,
                         Control::ShiftDown(y) => pen_y = y as i32 - d.scroll_px,
                         Control::MinLetterSpacing(n) => min_spacing = n as i32,
+                        Control::Escape(n) => escaped = Some(0x100 | n as u16),
                         _ => {}
                     }
                 }
-                let Some(code) = LatinFont::code_char(ch) else {
-                    pen_x += 8;
-                    continue;
+                let code = match escaped.take() {
+                    Some(code) => code,
+                    None => match LatinFont::code_char(ch) {
+                        Some(code) => code,
+                        None => {
+                            pen_x += 8;
+                            continue;
+                        }
+                    },
                 };
                 win.put_glyph(
                     pen_x,
@@ -17283,6 +17311,76 @@ mod tests {
         }
         assert!(d.finished_page());
         assert_eq!(d.revealed, d.page_len, "the rest printed");
+    }
+
+    /// `{ESCAPE n}` prints glyph `0x100 + n` in place of the character after it
+    /// (src/text.c:736-739) — the same extended glyph the charmap's `{LV_2}`
+    /// spells — and `{WAIT_SE}` holds the printer for the SE's own length
+    /// (`RENDER_STATE_WAIT_SE` until `!IsSEPlaying`, src/text.c:718-720,
+    /// :902-905).
+    #[test]
+    fn the_escape_and_wait_se_codes() {
+        // The escaped glyph is the LV ligature, whose advance differs from the
+        // `X` it replaces — so the `Q` after it lands elsewhere.
+        let x_code = firered_data::LatinFont::code(b'X').unwrap();
+        let ligature = firered_data::LV_GLYPH;
+        assert_ne!(
+            firered_data::LatinFont::width(ligature),
+            firered_data::LatinFont::width(x_code),
+            "the test needs two different advances"
+        );
+        let g = game_on("PalletTown", 8, 9);
+        let last_ink = |text: &str| -> i32 {
+            let mut d = Dialogue::new(text);
+            for _ in 0..60 {
+                d.tick(1);
+            }
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw_dialogue(&mut fb, &d);
+            let box_y = SCREEN_H - 2 * 16 - 12;
+            let mut right = 0;
+            for y in box_y + 1..SCREEN_H - 1 {
+                for x in 1..SCREEN_W - 1 {
+                    let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [98, 98, 98] {
+                        right = right.max(x);
+                    }
+                }
+            }
+            right
+        };
+        let plain = last_ink("XQ");
+        let escaped = last_ink("{ESCAPE 0x05}XQ");
+        assert_ne!(
+            escaped, plain,
+            "the escape swapped in the ligature (its advance moved `Q`)"
+        );
+
+        // `{WAIT_SE}` holds the printer while the sound runs, then lets go: the
+        // code reaches the game (which knows the SE's length), the game hands
+        // it back as frames, and the printer sits on them.
+        let mut d = Dialogue::new("AB{WAIT_SE}CD");
+        for _ in 0..2 {
+            d.tick(1);
+        }
+        assert_eq!(d.revealed, 2);
+        assert!(
+            d.take_audio().contains(&Control::WaitSe),
+            "the code is the game's to resolve"
+        );
+        d.se_wait = 5;
+        for _ in 0..5 {
+            d.tick(1);
+        }
+        assert_eq!(d.revealed, 2, "the wait holds the printer");
+        d.tick(1);
+        assert!(d.revealed > 2, "and then it prints on");
     }
 
     /// The badge text's fanfare, end to end: a box whose text carries
@@ -31121,6 +31219,15 @@ impl GameLoop for FireRedGame {
                     }
                     Control::PlaySe(id) => {
                         self.sfx.play(id);
+                        // How long that SE sounds (gSongTable's own frame
+                        // count) — what `{WAIT_SE}` then waits out.
+                        self.last_se_frames =
+                            firered_data::sfx::lookup(id).map(|s| s.frames).unwrap_or(0);
+                    }
+                    Control::WaitSe => {
+                        if let Some(d) = self.dialogue.as_mut() {
+                            d.se_wait = self.last_se_frames;
+                        }
                     }
                     _ => {}
                 }
