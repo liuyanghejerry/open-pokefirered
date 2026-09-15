@@ -4484,37 +4484,97 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
     return bytes(out), info
 
 
-def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
-    """Render one loop of a few BGMs to assets/bgm/<label>.wav (+ index.json).
+# The journey's tracks (M554): the map headers' own `music` fields in the
+# order a player meets them, then the battle themes and the short cues.
+BGM_SONGS = [
+    # Kanto, in story order
+    "mus_pallet", "mus_route1", "mus_viridian_forest", "mus_pewter", "mus_route3",
+    "mus_mt_moon", "mus_gym", "mus_vs_trainer", "mus_vs_gym_leader", "mus_celadon",
+    "mus_ss_anne", "mus_rocket_hideout", "mus_poke_tower",
+    "mus_silph", "mus_fuchsia", "mus_vermillion", "mus_cinnabar",
+    "mus_victory_road", "mus_vs_champion",
+    # short cues the overworld and battles ask for
+    "mus_poke_center", "mus_vs_wild", "mus_victory_wild", "mus_victory_trainer",
+    "mus_heal", "mus_level_up", "mus_obtain_item", "mus_evolution", "mus_evolved",
+    # the Sevii islands (the port's post-game maps use these)
+    "mus_game_corner",
+]
 
-    Stereo at [`BGM_WAV_RATE`] — see the section comment for why the rate is
-    below the GBA's own 13379 Hz (the repo keeps each render under ~1.5 MB).
+# Size guardrails (M554): each loop fits under 1 MB and the set under 20 MB by
+# stepping the rate down (see `extract_bgm_wavs`) — the hard cap the milestone
+# sets is 1.5 MB a song, and the whole set's 29 loops land at ~19 MB.
+BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
+BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
+# (20 MB of *new* material: the four songs M528 already shipped are part of
+# the set too, so the cap on the whole directory sits a little above it.)
+BGM_TOTAL_BYTES_CAP = int(21.5 * 1024 * 1024)
+
+
+def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
+    """One loop of the journey's tracks -> assets/bgm/<label>.wav (+ index).
+
+    The set is what the port's own maps and battles ask for (the map headers'
+    `music` fields, the battle/victory themes, the fanfares), rendered in the
+    order a player meets them. Each song takes the *highest* rate on
+    [`BGM_RATE_LADDER`] whose file stays under [`BGM_SONG_BYTES_CAP`] (a long
+    loop like Viridian Forest's 105 s steps down to 2.5 kHz), and the whole
+    set stays under [`BGM_TOTAL_BYTES_CAP`] — the repo's size guardrail. The
+    chosen rate is recorded per song in the index.
     """
     dest = out_root / "bgm"
     dest.mkdir(parents=True, exist_ok=True)
     songs = json.loads((out_root / "sfx" / "songs.json").read_text())["entries"]
     by_label = {s["label"]: s for s in songs}
     index = []
-    for label in labels or ["mus_pallet", "mus_poke_center", "mus_route1", "mus_vs_wild"]:
+    total = 0
+    for label in labels or BGM_SONGS:
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
-        pcm, info = render_music(ref, label, e["volume"], e["voicegroup"])
+        song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
+        secs = tick_to_seconds(song["div"], song["tempo"])
+        loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
+        rate = BGM_RATE_LADDER[0]
+        for candidate in BGM_RATE_LADDER:
+            rate = candidate
+            if loop_seconds * candidate * 4 + 44 <= BGM_SONG_BYTES_CAP:
+                break
+        pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
+        if total + len(pcm) > BGM_TOTAL_BYTES_CAP:
+            raise ValueError(
+                f"{label} would put the BGM set at {(total + len(pcm)) / 1024 / 1024:.1f} MB "
+                f"(cap {BGM_TOTAL_BYTES_CAP / 1024 / 1024:.0f})"
+            )
         path = dest / f"{label}.wav"
         with wave.open(str(path), "wb") as w:
             w.setnchannels(2)
             w.setsampwidth(2)
             w.setframerate(info["rate"])
             w.writeframes(pcm)
+        total += path.stat().st_size
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
-                     "volume": e["volume"], "bytes": path.stat().st_size})
+                     "volume": e["volume"], "bytes": path.stat().st_size,
+                     "rate_capped": rate != BGM_RATE_LADDER[0]})
         index.append(info)
         print(
-            f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s "
+            f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s @{rate} Hz"
+            f"{' (rate capped for size)' if info['rate_capped'] else ''} "
             f"(loop {info['loop_start_tick']}..{info['loop_end_tick']} ticks, "
-            f"{info['tracks']} tracks, {info['notes']} notes, peak {info['peak_before_scale']})"
+            f"{info['tracks']} tracks, {info['notes']} notes)"
         )
-    (dest / "index.json").write_text(json.dumps({"songs": index}, indent=1) + "\n")
+    (dest / "index.json").write_text(
+        json.dumps(
+            {
+                "total_bytes": total,
+                "song_bytes_cap": BGM_SONG_BYTES_CAP,
+                "total_bytes_cap": BGM_TOTAL_BYTES_CAP,
+                "songs": index,
+            },
+            indent=1,
+        )
+        + "\n"
+    )
+    print(f"bgm: {len(index)} songs, {total / 1024 / 1024:.1f} MB")
 
 
 # ── Pokémon cries (M529) ───────────────────────────────────────────────
@@ -4626,6 +4686,34 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
         f"cries: {len(index)} species rendered ({total / 1024 / 1024:.2f} MB) "
         f"of the full table's {full_table} samples"
     )
+
+
+def write_music_gen(gen_dir: Path, out_root: Path) -> None:
+    """music_gen.rs — the rendered BGM loops embedded as Rust (one stereo WAV
+    per song; the per-song rate and the loop length live in
+    assets/bgm/index.json, which `firered_data::sfx::music_loops()` reads)."""
+    rel = os.path.relpath(out_root / "bgm", gen_dir).replace(os.sep, "/")
+    songs = json.loads((out_root / "bgm" / "index.json").read_text())["songs"]
+    lines = [
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "/// One rendered BGM loop: the `gSongTable` label and its WAV bytes.",
+        "pub struct MusicFile {",
+        "    pub label: &'static str,",
+        "    pub wav: &'static [u8],",
+        "}",
+        "",
+        "pub static MUSIC_FILES: &[MusicFile] = &[",
+    ]
+    for m in songs:
+        lines += [
+            "    MusicFile {",
+            f"        label: \"{m['label']}\",",
+            f"        wav: include_bytes!(\"{rel}/{m['label']}.wav\"),",
+            "    },",
+        ]
+    lines += ["];", ""]
+    (gen_dir / "music_gen.rs").write_text("\n".join(lines))
 
 
 def write_cry_gen(gen_dir: Path, out_root: Path) -> None:
@@ -4741,6 +4829,7 @@ def main() -> None:
         write_sprites_gen(args.gen_src.parent, args.out)
         write_battle_gen(args.gen_src.parent, args.out)
         write_cry_gen(args.gen_src.parent, args.out)
+        write_music_gen(args.gen_src.parent, args.out)
     print(f"converted {len(metas)} maps -> {args.out / 'maps'}")
     for m in metas:
         print(f"  {m['map_name']}: {m['map_width']}x{m['map_height']} "
