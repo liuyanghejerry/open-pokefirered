@@ -55,6 +55,12 @@ pub mod flags;
 pub mod game_stats;
 /// The decomp's `multichoice` lists (M575).
 pub mod multichoice;
+/// The decomp's in-game trades (M576).
+pub mod ingame_trades;
+/// The decomp's move-tutor moves and learnsets (M576).
+pub mod tutor_learnsets;
+/// The Seagallop crossing's art (M576).
+pub mod seagallop;
 /// The decomp's `STDSTRING_*` script strings (M574) — the `gText_*` literals
 /// that live in C source rather than the text corpus.
 pub mod std_strings;

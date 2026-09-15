@@ -84,6 +84,20 @@ SPECIALS = frozenset(
     SetUsedPkmnCenterQuestLogEvent
     IsPlayerNotInTrainerTowerLobby
     BufferUnionRoomPlayerName
+    DisableMsgBoxWalkaway
+    ChoosePartyMon
+    ChooseMonForMoveTutor
+    GetBattleOutcome
+    GetInGameTradeSpeciesInfo
+    CreateInGameTradePokemon
+    DoInGameTradeScene
+    GetTradeSpecies
+    DrawSeagallopDestinationMenu
+    GetSelectedSeagallopDestination
+    GetSeagallopNumber
+    IsPlayerLeftOfVermilionSailor
+    DoSeagallopFerryScene
+    UpdatePickStateFromSpecialVar8005
     """.split()
 )
 
