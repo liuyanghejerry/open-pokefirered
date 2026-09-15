@@ -123,4 +123,108 @@ pub static MUSIC_FILES: &[MusicFile] = &[
         label: "mus_game_corner",
         wav: include_bytes!("../../../assets/bgm/mus_game_corner.wav"),
     },
+    MusicFile {
+        label: "mus_title",
+        wav: include_bytes!("../../../assets/bgm/mus_title.wav"),
+    },
+    MusicFile {
+        label: "mus_new_game_intro",
+        wav: include_bytes!("../../../assets/bgm/mus_new_game_intro.wav"),
+    },
+    MusicFile {
+        label: "mus_oak",
+        wav: include_bytes!("../../../assets/bgm/mus_oak.wav"),
+    },
+    MusicFile {
+        label: "mus_oak_lab",
+        wav: include_bytes!("../../../assets/bgm/mus_oak_lab.wav"),
+    },
+    MusicFile {
+        label: "mus_route11",
+        wav: include_bytes!("../../../assets/bgm/mus_route11.wav"),
+    },
+    MusicFile {
+        label: "mus_route24",
+        wav: include_bytes!("../../../assets/bgm/mus_route24.wav"),
+    },
+    MusicFile {
+        label: "mus_cycling",
+        wav: include_bytes!("../../../assets/bgm/mus_cycling.wav"),
+    },
+    MusicFile {
+        label: "mus_surf",
+        wav: include_bytes!("../../../assets/bgm/mus_surf.wav"),
+    },
+    MusicFile {
+        label: "mus_lavender",
+        wav: include_bytes!("../../../assets/bgm/mus_lavender.wav"),
+    },
+    MusicFile {
+        label: "mus_poke_mansion",
+        wav: include_bytes!("../../../assets/bgm/mus_poke_mansion.wav"),
+    },
+    MusicFile {
+        label: "mus_school",
+        wav: include_bytes!("../../../assets/bgm/mus_school.wav"),
+    },
+    MusicFile {
+        label: "mus_caught",
+        wav: include_bytes!("../../../assets/bgm/mus_caught.wav"),
+    },
+    MusicFile {
+        label: "mus_encounter_boy",
+        wav: include_bytes!("../../../assets/bgm/mus_encounter_boy.wav"),
+    },
+    MusicFile {
+        label: "mus_encounter_girl",
+        wav: include_bytes!("../../../assets/bgm/mus_encounter_girl.wav"),
+    },
+    MusicFile {
+        label: "mus_encounter_rival",
+        wav: include_bytes!("../../../assets/bgm/mus_encounter_rival.wav"),
+    },
+    MusicFile {
+        label: "mus_encounter_rocket",
+        wav: include_bytes!("../../../assets/bgm/mus_encounter_rocket.wav"),
+    },
+    MusicFile {
+        label: "mus_encounter_gym_leader",
+        wav: include_bytes!("../../../assets/bgm/mus_encounter_gym_leader.wav"),
+    },
+    MusicFile {
+        label: "mus_victory_gym_leader",
+        wav: include_bytes!("../../../assets/bgm/mus_victory_gym_leader.wav"),
+    },
+    MusicFile {
+        label: "mus_vs_mewtwo",
+        wav: include_bytes!("../../../assets/bgm/mus_vs_mewtwo.wav"),
+    },
+    MusicFile {
+        label: "mus_vs_legend",
+        wav: include_bytes!("../../../assets/bgm/mus_vs_legend.wav"),
+    },
+    MusicFile {
+        label: "mus_obtain_badge",
+        wav: include_bytes!("../../../assets/bgm/mus_obtain_badge.wav"),
+    },
+    MusicFile {
+        label: "mus_obtain_tmhm",
+        wav: include_bytes!("../../../assets/bgm/mus_obtain_tmhm.wav"),
+    },
+    MusicFile {
+        label: "mus_obtain_key_item",
+        wav: include_bytes!("../../../assets/bgm/mus_obtain_key_item.wav"),
+    },
+    MusicFile {
+        label: "mus_hall_of_fame",
+        wav: include_bytes!("../../../assets/bgm/mus_hall_of_fame.wav"),
+    },
+    MusicFile {
+        label: "mus_slots_jackpot",
+        wav: include_bytes!("../../../assets/bgm/mus_slots_jackpot.wav"),
+    },
+    MusicFile {
+        label: "mus_slots_win",
+        wav: include_bytes!("../../../assets/bgm/mus_slots_win.wav"),
+    },
 ];

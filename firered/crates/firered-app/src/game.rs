@@ -29687,6 +29687,65 @@ mod tests {
         assert_eq!(g.dialogue.as_ref().unwrap().page, 1, "second page");
     }
 
+    /// M555: the SEs the port actually plays have samples behind them. The
+    /// actions below are the common ones — a menu cursor, a dialogue page, a
+    /// door, the bag — and every `PlaySE` they fire resolves to a rendered
+    /// `se_*.wav` (`AudioOut::play_id`'s own path: id → `lookup(id)` →
+    /// `wav(label)`), so the cue is not silent.
+    #[test]
+    fn the_ses_the_port_plays_have_samples() {
+        use firered_data::sfx;
+        let mut g = game_on("PalletTown", 8, 9);
+        g.sfx.clear();
+        // The start menu's cursor (SE_SELECT, the port's most-used cue).
+        tap_frame(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        tap_frame(&mut g, GbButton::Down);
+        tap_frame(&mut g, GbButton::B);
+        // …and the bag's own paging cue.
+        tap_frame(&mut g, GbButton::Start);
+        pump_menu(&mut g);
+        tap_frame(&mut g, GbButton::Down); // POKéMON row → BAG
+        tap_frame(&mut g, GbButton::Down);
+        tap_frame(&mut g, GbButton::A);
+        tap_frame(&mut g, GbButton::Right); // pocket change (SE_BAG_POCKET)
+        let mut played: Vec<(u16, &'static str)> = g
+            .sfx
+            .recent()
+            .iter()
+            .filter(|e| matches!(e.source, crate::sfx::SfxSource::PlaySe | crate::sfx::SfxSource::PannedSe))
+            .map(|e| (e.id, e.name))
+            .collect();
+        // A door: SE_DOOR (src/field_door.c:510).
+        let mut g2 = game_on("PalletTown", 6, 8);
+        g2.sfx.clear();
+        let mut input = InputState::new();
+        input.begin_frame();
+        input.press(GbButton::Up);
+        while g2.warp_anim.is_none() && g2.sfx.frame() < 40 {
+            input.begin_frame();
+            g2.update(&input);
+        }
+        played.extend(
+            g2.sfx
+                .recent()
+                .iter()
+                .filter(|e| matches!(e.source, crate::sfx::SfxSource::PlaySe | crate::sfx::SfxSource::PannedSe))
+                .map(|e| (e.id, e.name)),
+        );
+        assert!(!played.is_empty(), "the actions played something");
+        played.sort();
+        played.dedup();
+        for (id, name) in &played {
+            assert!(
+                sfx::se_for(*id).is_some(),
+                "{name} (id {id}) has no rendered sample"
+            );
+        }
+        assert!(played.iter().any(|(_, n)| *n == "SE_SELECT"), "{played:?}");
+        assert!(played.iter().any(|(_, n)| *n == "SE_DOOR"), "{played:?}");
+    }
+
     #[test]
     fn door_and_stair_warps_fire_their_own_se() {
         // A door plays `PlaySE(GetDoorSoundEffect(x, y))` — SE_DOOR for the
@@ -29945,6 +30004,61 @@ mod tests {
             ev("growl-1"),
             ev("growl-2")
         );
+    }
+
+    /// M555: the maps the port can walk into all have a rendered BGM loop —
+    /// the header's `music` id resolves to a `mus_*` WAV, so an entry really
+    /// sounds instead of landing on an unrendered id. The handful of maps
+    /// outside the set are the ones whose songs are not rendered yet (the
+    /// Sevii post-game islands, the link rooms, the Trainer Tower and the
+    /// slow-pallet variant), plus MUS_NONE (silence).
+    #[test]
+    fn every_maps_music_id_has_a_rendered_loop() {
+        use firered_data::maps::GameMap;
+        use firered_data::sfx;
+        const UNRENDERED: [&str; 11] = [
+            "MUS_NONE", "MUS_SEVII_123", "MUS_SEVII_45", "MUS_SEVII_67",
+            "MUS_SEVII_CAVE", "MUS_SEVII_DUNGEON", "MUS_SEVII_ROUTE",
+            "MUS_SLOW_PALLET", "MUS_TRAINER_TOWER", "MUS_NET_CENTER",
+            "MUS_UNION_ROOM",
+        ];
+        let maps = GameMap::available();
+        assert!(maps.len() > 400, "{} maps", maps.len());
+        let mut ids = std::collections::BTreeSet::new();
+        let mut covered = 0usize;
+        let mut gaps: Vec<(String, String)> = Vec::new();
+        for m in maps {
+            let name = GameMap::music(m);
+            if !ids.insert(name) {
+                continue;
+            }
+            if name == "MUS_NONE" {
+                // `PlayBGM(MUS_NONE)` becomes mus_dummy (silence), not a loop.
+                gaps.push((m.to_string(), name.to_string()));
+                continue;
+            }
+            let id = sfx::id_of(name).unwrap_or_else(|| panic!("{name} is a song id"));
+            match sfx::music_for(id) {
+                Some(_) => covered += 1,
+                None => {
+                    assert!(
+                        UNRENDERED.contains(&name),
+                        "{m} wants {name}, which has no rendered loop"
+                    );
+                    gaps.push((m.to_string(), name.to_string()));
+                }
+            }
+        }
+        // 24 of the maps' 35 distinct ids sound; the rest are the documented
+        // gaps above (MUS_NONE is silence by definition).
+        assert!(covered >= 24, "only {covered} map ids render: {gaps:?}");
+        for name in [
+            "MUS_LAVENDER", "MUS_OAK_LAB", "MUS_ROUTE11", "MUS_ROUTE24",
+            "MUS_POKE_MANSION", "MUS_CELADON", "MUS_GYM", "MUS_POKE_CENTER",
+        ] {
+            let id = sfx::id_of(name).unwrap();
+            assert!(sfx::music_for(id).is_some(), "{name} has no loop");
+        }
     }
 
     #[test]

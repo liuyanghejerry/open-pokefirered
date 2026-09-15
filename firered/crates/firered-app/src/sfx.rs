@@ -779,13 +779,15 @@ mod tests {
             m.loop_seconds
         );
         assert!(m.loop_end_tick > m.loop_start_tick, "the loop is a real span");
-        // A song without a render still logs its request (silent).
-        let e = bus.bgm(sfx::MUS_TITLE).unwrap();
-        assert!(sfx::music_for(e.id).is_none(), "MUS_TITLE has no render yet");
+        // A song without a render still logs its request (silent). M555
+        // rendered the title and the rest of the journey's set, so the
+        // unrendered example is the credits' four-minute track.
+        let e = bus.bgm(sfx::MUS_CREDITS).unwrap();
+        assert!(sfx::music_for(e.id).is_none(), "MUS_CREDITS has no render yet");
         // …and switching songs is two events on the same player.
         let e = bus.bgm(sfx::MUS_VS_WILD).unwrap();
         assert_eq!(e.starting_player(), Some(0), "music runs on the BGM player");
-        assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_TITLE", "MUS_VS_WILD"]);
+        assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_CREDITS", "MUS_VS_WILD"]);
     }
 
     /// M529: a `PlayCry` request names the species (`SpeciesToCryId`), the

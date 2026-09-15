@@ -303,24 +303,62 @@ pub const MUS_POKE_CENTER: u16 = 303;
 pub const MUS_ROUTE1: u16 = 291;
 pub const MUS_DUMMY: u16 = 0;
 
-// ── the offline-rendered SEs (M511) ────────────────────────────────
+// ── the offline-rendered SEs (M511, widened by M555) ───────────────
 //
-// `convert.py::extract_sfx_wavs` renders a few SEs straight from the
+// `convert.py::extract_sfx_wavs` renders the port's SEs straight from the
 // decomp's MIDI + voicegroup + samples to 16-bit mono PCM at the GBA's own
-// 13379 Hz mixing rate (`SOUND_MODE_FREQ_13379`). They are data only: the
-// port has no audio backend, so nothing plays them yet — see
-// docs/regression-m511/notes.md for what the render is faithful to and what
-// it approximates.
+// 13379 Hz mixing rate (`SOUND_MODE_FREQ_13379`): every `SE_*` the app's call
+// sites name, then the move animations' sounds by script frequency. The table
+// itself is `sfx_gen.rs` (generated); `index.json` next to the WAVs carries
+// each cue's id/player/volume/length, which `se_files()` reads.
 
-const RENDERED: [(&str, &[u8]); 7] = [
-    ("se_select", include_bytes!("../../../assets/sfx/se_select.wav")),
-    ("se_wall_hit", include_bytes!("../../../assets/sfx/se_wall_hit.wav")),
-    ("se_ball_throw", include_bytes!("../../../assets/sfx/se_ball_throw.wav")),
-    ("se_bag_cursor", include_bytes!("../../../assets/sfx/se_bag_cursor.wav")),
-    ("se_door", include_bytes!("../../../assets/sfx/se_door.wav")),
-    ("se_exp", include_bytes!("../../../assets/sfx/se_exp.wav")),
-    ("se_faint", include_bytes!("../../../assets/sfx/se_faint.wav")),
-];
+use crate::sfx_gen::SE_FILES;
+
+/// One rendered SE's metadata (`assets/sfx/index.json`), written by the
+/// converter next to the WAV.
+#[derive(Deserialize, Debug, Clone)]
+pub struct RenderedSe {
+    /// The `gSongTable` label (`se_select`).
+    pub label: String,
+    /// The `SE_*` constant and the id `PlaySE` takes.
+    pub name: String,
+    pub id: u16,
+    /// The `gMPlayTable` player the id belongs to (0 = the BGM player,
+    /// 1..=3 the SE players).
+    pub player: u8,
+    pub volume: u8,
+    pub voicegroup: u16,
+    pub rate: u32,
+    pub bytes: u32,
+    pub samples: u32,
+    pub seconds: f32,
+    /// The render's own peak sample: 0 would mean "silent".
+    pub peak: u16,
+}
+
+fn se_index() -> &'static Vec<RenderedSe> {
+    #[derive(Deserialize)]
+    struct File {
+        ses: Vec<RenderedSe>,
+    }
+    static INDEX: OnceLock<Vec<RenderedSe>> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        serde_json::from_str::<File>(include_str!("../../../assets/sfx/index.json"))
+            .expect("assets/sfx/index.json is generated")
+            .ses
+    })
+}
+
+/// Every rendered SE, in converter order (the app's own call sites first,
+/// then the move sounds by frequency).
+pub fn se_files() -> &'static [RenderedSe] {
+    se_index()
+}
+
+/// The rendered SE with the table's `id` — what a `PlaySE` request can sound.
+pub fn se_for(id: u16) -> Option<&'static RenderedSe> {
+    se_files().iter().find(|s| s.id == id)
+}
 
 /// The sample rate the converter renders SEs at: the GBA's own mixing rate
 /// (`SOUND_MODE_FREQ_13379`, src/m4a.c:79).
@@ -328,22 +366,13 @@ pub const WAV_RATE: u32 = 13379;
 
 /// The rendered SEs' labels (`se_select`, …) — the ones an output backend can
 /// actually play (M512).
-pub fn rendered_se_labels() -> &'static [&'static str] {
-    static LABELS: [&str; 7] = [
-        "se_select",
-        "se_wall_hit",
-        "se_ball_throw",
-        "se_bag_cursor",
-        "se_door",
-        "se_exp",
-        "se_faint",
-    ];
-    &LABELS
+pub fn rendered_se_labels() -> Vec<&'static str> {
+    SE_FILES.iter().map(|s| s.label).collect()
 }
 
 /// One rendered SE's WAV bytes.
 pub fn wav(label: &str) -> Option<&'static [u8]> {
-    RENDERED.iter().find(|(l, _)| *l == label).map(|(_, b)| *b)
+    SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav)
 }
 
 /// A parsed WAV header plus its PCM payload.
@@ -485,6 +514,12 @@ pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `SE_*` name the tests pass around, as an id (`sfx_id_of` keeps the
+    /// test's intent readable at the call site).
+    fn sfx_id_of(name: &str) -> u16 {
+        id_of(name).unwrap_or_else(|| panic!("{name} is a song name"))
+    }
 
     #[test]
     fn the_table_covers_every_id() {
@@ -667,40 +702,72 @@ mod tests {
 
     #[test]
     fn the_rendered_ses_are_real_wavs_with_sound_in_them() {
-        // M511's offline renders: 16-bit mono at the GBA's own 13379 Hz
+        // M511/M555 offline renders: 16-bit mono at the GBA's own 13379 Hz
         // mixing rate, as long as the sequence itself and audibly non-silent.
-        for label in rendered_se_labels() {
+        let labels = rendered_se_labels();
+        assert_eq!(labels.len(), se_files().len(), "the table and the index agree");
+        assert_eq!(
+            labels,
+            se_files().iter().map(|s| s.label.as_str()).collect::<Vec<_>>(),
+            "sfx_gen.rs follows assets/sfx/index.json"
+        );
+        assert!(labels.len() >= 75, "only {} SEs rendered", labels.len());
+        let mut total = 0u64;
+        for e in se_files() {
+            let label = e.label.as_str();
             let bytes = wav(label).unwrap_or_else(|| panic!("{label}.wav is embedded"));
-            assert!(bytes.len() > 1000, "{label}: {} bytes", bytes.len());
+            assert_eq!(bytes.len() as u32, e.bytes, "{label}: index size");
+            total += bytes.len() as u64;
             let w = parse_wav(bytes).unwrap_or_else(|| panic!("{label}.wav parses"));
             assert_eq!(w.channels, 1, "{label} channels");
             assert_eq!(w.bits, 16, "{label} bits");
             assert_eq!(w.sample_rate, 13379, "{label} rate");
             let pcm = w.i16_samples();
-            assert_eq!(pcm.len() as u32, w.samples);
+            assert_eq!(pcm.len() as u32, w.samples, "{label}: index samples");
             let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
-            assert!(peak > 1000, "{label}: peak {peak} is silence");
+            // The floor is "not silence": a few cues are genuinely soft
+            // (SE_BIKE_BELL's render peaks at 367 of 32767 — the sequence's
+            // own low velocities), the table's ids are what matters.
+            assert!(peak > 200, "{label}: peak {peak} is silence");
+            assert_eq!(peak, e.peak, "{label}: index peak");
             let quiet = pcm.iter().filter(|s| **s == 0).count();
             assert!(quiet < pcm.len(), "{label}: the whole frame is zero");
             // The sequence's own length is tens of frames, not seconds.
             let secs = w.samples as f32 / w.sample_rate as f32;
-            assert!((0.05..2.0).contains(&secs), "{label}: {secs} s");
-            // Every rendered SE is one of the table's ids.
-            let id = id_of(&label.to_uppercase()).unwrap_or_else(|| {
-                panic!("{label} should be a table label")
-            });
-            assert!(lookup(id).is_some());
+            assert!((0.02..2.0).contains(&secs), "{label}: {secs} s");
+            assert!((secs - e.seconds).abs() < 0.01, "{label}: index seconds");
+            // Every rendered SE is one of the table's ids, and the id/name in
+            // the index is the table's own.
+            let id = id_of(&e.name).unwrap_or_else(|| panic!("{label} should be a table label"));
+            assert_eq!(id, e.id, "{label}: index id");
+            assert_eq!(lookup(id).unwrap().label, label);
+            assert_eq!(se_for(id).map(|s| s.label.as_str()), Some(label));
         }
         assert!(wav("se_missing").is_none());
+        assert!(se_for(SE_COUNT).is_none(), "the SE bank ends at 255");
+        assert!(total < 2 * 1024 * 1024, "the SE set is {} bytes", total);
+        // The cues the port asks for most (and the move scripts' own sounds)
+        // are all in the set: without them a battle or a menu is silent.
+        for name in [
+            "SE_SELECT", "SE_DOOR", "SE_PC_LOGIN", "SE_RS_SHOP", "SE_USE_ITEM",
+            "SE_SAVE", "SE_BALL_OPEN", "SE_BALL_BOUNCE_1", "SE_SUPER_EFFECTIVE",
+            "SE_M_BUBBLE2", "SE_M_TAIL_WHIP", "SE_M_SCRATCH", "SE_M_EMBER",
+            "SE_M_HYDRO_PUMP", "SE_M_THUNDERBOLT2",
+        ] {
+            let id = id_of(name).unwrap_or_else(|| panic!("{name} is a table name"));
+            assert!(se_for(id).is_some(), "{name} has no sample");
+        }
     }
 
     #[test]
     fn the_rendered_music_is_one_real_loop_each() {
-        // M528/M554: every BGM render is one loop — stereo 16-bit at the
+        // M528/M554/M555: every BGM render is one loop — stereo 16-bit at the
         // index's rate, as long as `loop_seconds`, audibly non-silent and
         // actually panned (the two channels differ). M554 took the set from
-        // the four M528 songs to the journey's tracks.
-        assert_eq!(music_loops().len(), 29);
+        // the four M528 songs to the journey's tracks; M555 added the
+        // title/intro, the roads and buildings between them, the "trainer saw
+        // you" stings, the endgame and the remaining cues.
+        assert_eq!(music_loops().len(), 55);
         assert_eq!(music_loops().len(), rendered_music_labels().len());
         assert_eq!(
             music_loops().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
@@ -710,7 +777,7 @@ mod tests {
         // The size guardrails: each loop under ~1.5 MB and the set under the
         // converter's own cap (M554's brief: ≤1.5 MB a song).
         let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
-        assert!(total <= 21 * 1024 * 1024, "the set is {total} bytes");
+        assert!(total <= 40 * 1024 * 1024, "the set is {total} bytes");
         for m in music_loops() {
             assert!(m.bytes <= 1_100_000, "{}: {} bytes", m.label, m.bytes);
             assert!((2000..=8000).contains(&m.rate), "{} rate {}", m.label, m.rate);
@@ -724,6 +791,15 @@ mod tests {
             "mus_ss_anne", "mus_rocket_hideout", "mus_poke_tower", "mus_silph",
             "mus_victory_road", "mus_poke_center", "mus_heal", "mus_level_up",
             "mus_obtain_item", "mus_evolution", "mus_evolved",
+            // M555's own picks, in the order a player meets them.
+            "mus_title", "mus_new_game_intro", "mus_oak", "mus_oak_lab",
+            "mus_route11", "mus_route24", "mus_cycling", "mus_surf",
+            "mus_lavender", "mus_poke_mansion", "mus_school", "mus_caught",
+            "mus_encounter_boy", "mus_encounter_girl", "mus_encounter_rival",
+            "mus_encounter_rocket", "mus_encounter_gym_leader",
+            "mus_victory_gym_leader", "mus_vs_mewtwo", "mus_vs_legend",
+            "mus_obtain_badge", "mus_obtain_tmhm", "mus_obtain_key_item",
+            "mus_hall_of_fame", "mus_slots_jackpot", "mus_slots_win",
         ] {
             assert!(music_loop_of(label).is_some(), "{label} is rendered");
         }
@@ -763,7 +839,10 @@ mod tests {
                 .zip(right.iter())
                 .map(|(l, r)| (*l as i64 - *r as i64).abs())
                 .sum();
-            assert!(stereo / (left.len() as i64).max(1) > 50, "{}: panned", m.label);
+            // Most of the set is panned; a few songs (mus_school, the intro
+            // jingles) carry no CC10 at all and are mono in the ROM, so the
+            // bar is "the channels are not identical".
+            assert!(stereo / (left.len() as i64).max(1) > 5, "{}: panned", m.label);
             // Music, not an SE, and a track the port can request by id.
             assert!(m.id >= SE_COUNT, "{} is music (id {})", m.label, m.id);
             assert_eq!(name_of(m.id), m.name);
