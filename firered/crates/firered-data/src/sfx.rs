@@ -228,6 +228,9 @@ pub const SE_SELECT: u16 = 5;
 pub const SE_WIN_OPEN: u16 = 6;
 pub const SE_EXIT: u16 = 9;
 pub const SE_LEDGE: u16 = 10;
+/// `SE_FIELD_POISON` (include/constants/songs.h:76): the field-poison flash's
+/// cue (`FldEffPoison_Start`, src/fldeff_poison.c:33-37).
+pub const SE_FIELD_POISON: u16 = 72;
 pub const SE_SLIDING_DOOR: u16 = 18;
 pub const SE_BOO: u16 = 22;
 /// `SE_M_RAZOR_WIND2` (include/constants/songs.h:158): the spin arrows'
@@ -711,7 +714,7 @@ mod tests {
             se_files().iter().map(|s| s.label.as_str()).collect::<Vec<_>>(),
             "sfx_gen.rs follows assets/sfx/index.json"
         );
-        assert!(labels.len() >= 75, "only {} SEs rendered", labels.len());
+        assert!(labels.len() >= 76, "only {} SEs rendered", labels.len());
         let mut total = 0u64;
         for e in se_files() {
             let label = e.label.as_str();

@@ -720,7 +720,7 @@ mod tests {
     }
 
     /// Only the rendered ids sound: a silent backend still reports `false`
-    /// for an id without a WAV (`SE_SHOP` is logged by the bus but has no
+    /// for an id without a WAV (`SE_DEOXYS_MOVE` is in the table but has no
     /// render), and the struct survives having no device at all.
     #[test]
     fn only_the_rendered_ids_reach_the_mixer() {
@@ -730,9 +730,12 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
+        // M555 rendered SE_SHOP and the rest of the app's call sites, so the
+        // unrendered example is one of the cues nobody asks for yet.
+        let unrendered = firered_data::sfx::id_of("SE_DEOXYS_MOVE").expect("a table name");
         assert!(
-            !out.play_id(firered_data::sfx::SE_SHOP, 127, 0),
-            "SE_SHOP is not one of the rendered SEs"
+            !out.play_id(unrendered, 127, 0),
+            "SE_DEOXYS_MOVE is not one of the rendered SEs"
         );
         assert_eq!(out.active_voices(), 0);
         // se_select runs on SE2, se_door and se_ball_throw on SE1.
@@ -760,8 +763,13 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
-        assert!(!out.play_music_id(firered_data::sfx::MUS_TITLE), "no render for MUS_TITLE");
-        assert!(!out.music_playing());
+        assert!(
+            !out.play_music_id(firered_data::sfx::MUS_CREDITS),
+            "no render for MUS_CREDITS (a four-minute track, still out of the set)"
+        );
+        // M555 rendered the title theme, so it starts a voice like any other.
+        assert!(out.play_music_id(firered_data::sfx::MUS_TITLE), "mus_title is rendered");
+        assert!(out.music_playing());
         assert!(out.play_music_id(firered_data::sfx::MUS_PALLET), "mus_pallet is rendered");
         assert!(out.music_playing());
         assert_eq!(out.active_voices(), 1);

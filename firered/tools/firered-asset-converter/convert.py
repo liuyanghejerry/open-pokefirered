@@ -4107,7 +4107,7 @@ SFX_LABELS = [
     "se_ball_open", "se_ball", "se_ball_bounce_1", "se_ball_bounce_2",
     "se_ball_bounce_3", "se_ball_bounce_4", "se_ball_trade", "se_save",
     "se_fall", "se_flee", "se_failure", "se_contest_place", "se_escalator",
-    "se_rs_shop", "se_vend", "se_bag_pocket", "se_shop",
+    "se_rs_shop", "se_vend", "se_bag_pocket", "se_shop", "se_field_poison",
     # ── the move animations' own sounds, by script frequency ──
     "se_m_bubble2", "se_m_tail_whip", "se_m_horn_attack", "se_m_poison_powder",
     "se_m_double_team", "se_m_minimize", "se_m_razor_wind2", "se_m_harden",
