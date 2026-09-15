@@ -3,13 +3,23 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M571：招式动画生命期第二批——按覆盖帧数排序移植头部模板）**：
-507 个里程碑小节、571 轮迭代；本机测试 **1245** 全绿（app 984 + data 261；开
-`--features audio` 时 app 994），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M572：招式动画三个框架级缺口——锚点坐标 / squash / 子弹精灵）**：
+508 个里程碑小节、572 轮迭代；本机测试 **1255** 全绿（app 994 + data 261；开
+`--features audio` 时 app 1004），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
-与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+与`scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M572）把 M571 记下的三个"卡住一批头部模板"的**框架缺口**补上：
+**锚点坐标模型**（`sBattlerCoords` 单打档 (72,80)/(176,40) + 64×64 OAM 的
+centerToCornerVecY = -32 + `AnimCtx` 回调上下文）、**squash 挤压框架**
+（`SetSpriteSquashParams`/`RunSpriteSquash` 与 Eruption 的 32/5/6/24/8 帧链）、
+**任务中途创建精灵的子弹通道**（`spawned` + `alive` 存活计数，Volt Tackle 每帧
+一对螺栓）。框架落地后收掉 11 个头部名字：兜底覆盖帧 **3645 → 3088（−15.3%）**、
+`model_share > 0.5` 的招式 **20 → 19**、默认帧占比 **10.08% → 8.65%**、
+完全确定招式 167 → **184**；**GRASS_WHISTLE 回归修好**（delta +106 → **+57**）、
+14 招精测零退步、top50 中位差仍 **+13**。详见 `docs/regression-m572/notes.md`。
 
 最近一轮（M571）给解释器装上**生命期归因**：逐个把兜底的默认生命期置 0 再跑
 356 招，得到每个兜底名字真正占用的帧数（**按覆盖帧数排序，不按出现次数**——
@@ -14100,3 +14110,73 @@ ASSIST（双打量表上是 5/138）。本轮把它收干净，并把单打那�
       跟踪类精灵；再按 `template_ranking.txt` 的残留排序继续啃 48 帧档。
       或者掉头把 squash 框架与子弹精灵补上，收掉 `AnimTask_EruptionLaunchRocks`
       与 `AnimTask_VoltTackleBolt`。
+
+## 里程碑（第五百七十二轮：招式动画的三个框架级缺口——锚点坐标 / squash / 子弹精灵）
+
+M571 的 §6 把"再往下该做什么"写成了三个框架缺口。本轮三个都补上，并按
+`template_ranking.txt` 收掉被它们卡住的头部模板；顺带把 M571 记下的
+**GRASS_WHISTLE 回归**（delta +106）修回 +57。
+
+- **① 锚点坐标模型**（提交 `ab8cfac`）：`BattlerAnchor` = `sBattlerCoords[IS_DOUBLE_BATTLE]`
+  的单打档（玩家左 (72,80)、对手左 (176,40)）+ 64×64 battler OAM 的
+  `centerToCornerVecY = -32`，提供 `coord_x`/`coord_y`/`pic_offset_y`
+  （`GetBattlerSpriteFinal_Y` 的 a3 变体：玩家背图 +8、封顶 104）/`pic_top_y`。
+  **`AnimCtx`** 把回调能碰的活状态收成一处：淡变单例、两个锚点、任务创建精灵的
+  列表、存活计数；`SpriteMachine::step`/`TaskMachine::step` 改签名，
+  **Lunge/Dip 改成直接写锚点 x2/y2**（`TranslateSpriteLinearById` 原样），
+  渲染侧的 `mon_sprite_offsets()` 改读锚点。随后移植
+  **`AnimTask_SlideOffScreen`**（`battle_anim_mon_movement.c:626-672`，含两个
+  搭档变体在单打里 init 即销毁）与 **`gWavyMusicNotesSpriteTemplate`**
+  （`effects_1.c:5336-5410` + `CalcVelocity`）。后者就是 GRASS_WHISTLE 的根因：
+  音符从玩家锚点 (72,88) 飞向对手 (176,40)，`velocX = 40`（1/16 像素每帧），
+  第 74 步越过 x = 256 出屏。
+- **② squash + 子弹**（提交 `b124f71`）：`Squash` 逐字移植
+  `BattleAnimHelper_SetSpriteSquashParams`/`RunSpriteSquash`
+  （`battle_anim_mons.c:1831-1866`）；`AnimTask_EruptionLaunchRocks`
+  （`battle_anim_fire.c:754-875`）按状态机移植（**case 0 与 case 1 的贯穿**、
+  t1/t2/t3 各自阈值、敌方 y++ 写锚点、32/5/6/24/8 帧链、case 6 等岩石清空），
+  七颗岩石连同 `sEruptionLaunchRockSpeeds`、每三帧一次的平方发射加速、出屏判定
+  一并移植。子弹通道 = `AnimCtx` 的 `spawned`（任务中途 `CreateSprite`，
+  帧末并入、下一帧才跑第一次回调）+ `awaited`（精灵死亡回减的存活计数，
+  即 decomp 的 `gTasks[..].data[idx]--`）；`AnimTask_VoltTackleBolt`
+  （`battle_anim_electric.c:985-1076`）按 case 0/1/2 移植，**每帧一对**螺栓
+  （`||` 短路）、头位置每次 +16px、越过目标才收尾，螺栓精灵活 13 次回调。
+- **③ 解锁的头批模板**（提交 `4efa163`）：坐标模型让七个"只差瞄准"的回调可以
+  直接读——`gNeedleArmSpike`（args[4]）、`gSmallBubblePair`（args[2]）、
+  `gSparklingStars`（args[5]）、`gSpecialScreenSparkle`（1 + 5×4 帧动画表）、
+  `gSpinningSparkle`（5×3 + 1）、`gMagentaHeart`（第 60 次回调）、
+  `gBreathPuff`（data[0] = 52）。
+- **④ 量测归档**（提交 `2f0c0d9`）：`docs/regression-m572/{lifetime_audit.json,
+  template_ranking.txt, model_sensitivity.json, real_machine_compare.txt,
+  move_anim_selftest.txt, notes.md}`。
+- **数字**：本轮的 11 个名字在 M571 末的覆盖帧之和正好 **557**，
+  即兜底覆盖帧 **3645 → 3088（−15.3%）**；走兜底路径的名字 **404 → 393**
+  （真占帧数的 **175 → 164**）、`model_share > 0.5` **20 → 19**、
+  默认帧占比 **10.08% → 8.65%**、完全确定招式 **167 → 184**。
+- **真机对照**：14 招精测**逐条不变**（零退步）；top50（48/50）**中位差 +13 → +13**、
+  平均 **+16.9 → +16.0**、±10 内 **13 → 14**、没有一招变差；
+  **GRASS_WHISTLE 114 → 163（ROM 220，delta +106 → +57）**、SING 99 → 148、
+  ROAR 113 → 137。
+- **回归**：app **994 全绿**（基线 984 + 10）、data **261 全绿**
+  （开 `--features audio` 时 app 1004）；差分自测**三层全 PASS**
+  （356 招 frames + SFX 逐条相同，并修掉复算器里 "C 除法截断 vs Python 向下取整"
+  的真实差异）；三电池全跑（`rm -rf` 输出目录）：内容回归 **21/21**、
+  playthrough **m01–m05 全 pass**、visual oracle **19 场景全 pass**
+  （18 个 0px + `summary_flip` 26px）+ 校准 3/3，**报告归档在
+  `docs/regression-m572/`**（`battery.log` + 三份 JSON）。
+
+- [x] **1255 测试全绿**（app 994 + data 261；开 `--features audio` 时 app 1004），
+      内容回归 21/21、playthrough m01–m05、visual oracle 十九场景 0px + 校准 3/3，
+      差分 `--selftest` 三层 PASS。证据 `docs/regression-m572/notes.md`
+      （三个框架各自的 decomp 行号 + 建模取舍 + 11 个名字的覆盖帧账 + 10 条新测试
+      + 撤销验证 + 电池报告归档）。
+- [ ] 未做：**图片 y_offset 的物种分量**（`pic_offset_y` 现在只有 ±8 与封顶，
+      没算 species 的 y_offset/elevation；本轮目标里没有一招的生命期依赖它，
+      但"精灵停在猴图上"这类几何需要）；**`gFlyingSandCrescentSpriteTemplate`（48）**
+      ——出屏判定与 x2 累进都已在手，只差写成步进机；**`AnimTask_HardwarePaletteFade`
+      （48）**——硬件淡变的步进/收尾与软件淡变单例不同，要单独一个单例模型；
+      24 帧档（约 100 个一次性多相动画）仍按排序表躺着，单个只值 24 帧；
+      双打档的 `sBattlerCoords[TRUE]` 四槽没有建模（招式动画只在单打里跑）。
+- [] 下一刀：把 `gFlyingSandCrescent` 与硬件淡变收掉，再按
+      `docs/regression-m572/template_ranking.txt` 的残留排序啃 24 帧档；
+      或者掉头推进 v1.1 的其它战线（AI / 剧情脚本覆盖率 / 音频曲目）。
