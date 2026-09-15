@@ -323,9 +323,15 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
     南缘障碍特例照 `TemplateIsObstacleAndVisibleFromConnectingMap` + `SetHideObstacleFlag`
     （:1428-1471），脚本侧有 `addobject`（不看旗标放人）/`removeobject`（拿走 + 立
     旗标）。`spawn_npcs` 的手写在场特例 **21 → 6 条**（删 17、留 4、新增 2 条一般
-    规则），细节与保留理由见 `docs/regression-m567/notes.md`。剩下的缺口：新游戏的
-    49 条 `FLAG_HIDE_*` 只应用了 16 条（其余要每个场景补 `addobject`）、174 个道具球
-    仍走端口自己的账、`FLAG_DEFEATED_*`/`FLAG_HIDDEN_ITEM_*` 没接进数值层。
+    规则），细节与保留理由见 `docs/regression-m567/notes.md`。
+    **M568 把它收尾**：新游戏的 **49 条 `FLAG_HIDE_*` 全开**（覆盖 76 个对象，揭示点
+    实现 42 条，缺 5 条——Deoxys 与四本隐形书架杂志，见 `docs/regression-m568/notes.md`）、
+    **190 个道具球**（174 个带旗标）改成"拾取 = 置该对象自己的旗标"（`Std_FindItem`），
+    183 个隐藏道具一并进旗标层，`picked_items` 退役（只读、旧存档兼容）；**打过的训练家
+    留在场上**（删 `defeated.contains(tid) → continue`，450 个训练家对象照旗标规则）。
+    剩下的缺口：`FLAG_DEFEATED_*`（trainer 段）没接进数值层（端口另有一份
+    `defeated_trainers`）、Cinnabar/双岛那 8 条揭示了是"进图即揭"的近似、`addobject`
+    只放人不新建对象。
 
 ### 3.6 其它可玩性断路（已逐个确认）
 

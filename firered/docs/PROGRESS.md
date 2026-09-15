@@ -3,13 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M567：通用对象显隐系统——旗标驱动的在场）**：
-503 个里程碑小节、567 轮迭代；本机测试 **1204** 全绿（app 945 + data 259；开
-`--features audio` 时 app 955），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M568：在场语义收尾——道具球 / 打过的训练家 / 新游戏 49 条旗标）**：
+504 个里程碑小节、568 轮迭代；本机测试 **1208** 全绿（app 949 + data 259；开
+`--features audio` 时 app 959），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M568）把 M567 笔记里点名的三块"在场语义"收掉：**道具球**（190 个带
+`item` 的对象里 174 个带唯一旗标）改成"拾取 = 置**该对象自己的**旗标"
+（`finditem` 宏的注释和 `Std_FindItem` 就是这个意思），隐藏道具（183 个 bg spot）
+一并进旗标层，`picked_items` **退役**（只读、旧存档兼容）；**打过的训练家留在
+场上**——删掉 `defeated.contains(tid) → continue`（450 个训练家对象里 432 个
+`TRAINER_TYPE_NORMAL`、64 个带旗标），再对话走 `EventScript_NoTrainerBattle`
+（跳过战斗、脚本继续），视线挑战也补上"场上的才能看见你"；**新游戏 49 条旗标
+全开**（`EventScript_ResetAllMapFlags`，覆盖 76 个对象），旗标压着的对象改成
+"建好但不上场"等 `addobject` 放人，**揭示点实现 42 条**（进研究所/冰瀑洞 Back/
+打赢 BROCK/Giovanni 掉 LIFT KEY 与 SILPH SCOPE（`STORY_ITEMS_GATED` 特例退休）/
+Lostelle 救援/名人堂…），仍缺 5 条（Deoxys 与四本隐身书架杂志）并在 notes 列清。
 
 最近一轮（M567）打 §3.5 的另一处结构缺口"**引擎没有对象显隐系统**"：资产里 **1648**
 个对象事件有 **605** 个（36%）带非零 `flag`（**320** 个唯一旗标），原来只有一串手写
@@ -13823,4 +13835,57 @@ VS SEEKER 再战、`famechecker`（连 `switch`/`case`、`checkplayergender`、
 - [] 下一刀：**把 49 条新游戏旗标全开**（给每个场景补 `addobject`/`clearflag`，
   这是显隐系统剩下的大头，也让剧情观感与原作一致），或把 **174 个道具球 +
   `FLAG_DEFEATED_*`** 接进数值层（顺带让"打败的训练家留在原地"与原作对齐），或回到
+  执行器长尾（秘传技字段效果族 / `multichoice` / `pokemart`）。
+
+## 里程碑（第五百六十八轮：在场语义收尾——道具球 / 打过的训练家 / 新游戏 49 条旗标）
+
+M567 把在场做成旗标驱动（605 个对象、320 个旗标），这轮把笔记里点名的三块收掉。
+
+- **道具球接旗标层**：`finditem` 的语义就是"发道具 + 置**该对象自己的**旗标"
+  （`asm/macros/event.inc:1793-1799` 的注释、`Std_FindItem` 的
+  `FlagSet(GetObjectEventFlagIdByObjectEventId(...))`）。190 个带 `item` 的对象里
+  **174 个带唯一旗标**，全部改成拾取即置旗标（持久旗标，换图不复活）；MtMoon 的
+  化石对、DottedHole 的宝石、以及 **183 个隐藏道具**（`FLAG_HIDDEN_ITEM_*`）一并
+  进旗标层；`picked_items` **退役**（只读，用作旧存档兼容）。可再生的隐藏道具改成
+  按旗标重掷（`SampleRenewableItemFlags` 的 10/30/60%）。
+- **打过的训练家留在场上**：删掉 `spawn_npcs` 的 `defeated.contains(tid) → continue`。
+  原作 `EventScript_NoTrainerBattle`（`data/scripts/trainer_battle.inc`）只让脚本跳过
+  战斗、从下一条继续（M566 的执行器已实现），对象本身不消失。450 个带 `trainer_id`
+  的对象（432 个 `TRAINER_TYPE_NORMAL`、**64 个带旗标**）：带旗标的照旗标规则
+  （Team Rocket 那一批在 Silph/Hideout/五岛仓库的剧情里照旧离场），其余留在地上、
+  再对话走战后台词。视线挑战也补上"场上的才能看见你"。
+- **新游戏 49 条旗标全开**（原作 `EventScript_ResetAllMapFlags` =
+  `data/event_scripts.s:1012-1062`，`src/new_game.c:149` 调用，覆盖 **76** 个对象）；
+  旗标压着的对象改成"**建好但不上场**"（`hidden`：碰撞/交互/两个调试快照都跳过），
+  等脚本的 `addobject` 放人——三个 `addobject`-only 的 localID 特例因此删掉。
+  **揭示点实现 42 条**：进研究所（大木）、拦截（真新镇大木 + 研究所那条）、塔 7F
+  护送（Mr. Fuji）、打赢 BROCK（跑鞋助手）、Hideout 的 Giovanni 战（LIFT KEY +
+  SILPH SCOPE，`STORY_ITEMS_GATED` 特例退休）、冰瀑洞 Back（Lorelei 家）、
+  Lost Cave Room10（Selphy 与管家）、Lostelle 救援（她回家）、三岛暴走族（独行者
+  同进退）、名人堂（幕后闲话团 19 人 + 四名粉丝俱乐部晚期成员 + 八个娃娃），以及
+  四条脚本无对手（Route22/SS Anne/Cerulean 的对手、名人堂房的大木）与 Cinnabar/
+  双岛那 8 条"进图即揭"的近似。**仍缺 5 条**：Deoxys（端口没做三角之后的战斗）与
+  四本 Fame Checker 杂志（对象是 `graphics_id 0` 的隐形书架，端口没生成）。
+- **测试**：app 945 → **949**（4 条新：道具球置旗标 + 旧账兼容、打过的训练家留下并
+  走战后台词、49 条逐条查、两个揭示点端到端）；`on_field()` 助手替掉 81 处枚举断言、
+  8 条测试补揭示点前置、4 条 `picked_items` 断言改旗标——理由都写在行内（"原作里
+  这个对象此时确实不在场上/确实在"）。
+- **电池**：三电池全跑（`rm -rf` 输出目录）；visual oracle 里 `pallet_outdoor` 一度
+  差 224px（我们多站了一个大木），照原作 `PalletTown/scripts.inc:215` 在拦截末尾
+  `setflag FLAG_HIDE_OAK_IN_PALLET_TOWN` 后回到 0px。证据
+  `docs/regression-m568/notes.md`。
+
+- [x] **1208 测试全绿**（app 949 + data 259；开 `--features audio` 时 app 959）
+      + 三电池：内容回归 **21/21**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m568/`。
+- [ ] 未做：**揭示点缺 5 条**（Deoxys 与四本隐形书架杂志）；Cinnabar/双岛的 **8 条
+  揭示是近似**（"进图即揭"，原作各有更细的后期条件）；**`addobject` 只放人不新建**
+  （模板全在地图装载时建好，只是不上场）；**16 个没旗标的道具球**仍走 `picked_items`
+  兼容路径；**`FLAG_DEFEATED_*`（trainer 段 0x500-0x7FF）没接进数值层**（端口的
+  `defeated_trainers` 仍是另一份账）；隐藏道具可再生的"每 1500 步"节流仍是近似；
+  执行器长尾照旧（秘传技字段效果族、`multichoice`、`pokemart`；`special`/`specialvar`
+  只认 5 个名字）。
+- [] 下一刀：**把揭示点补齐**（Deoxys 的三角后续 + 四本杂志的对象生成，顺带把
+  Cinnabar/双岛那 8 条近似换成原作的精确条件），或把 **`FLAG_DEFEATED_*` 接进数值层**
+  （训练家段与 `defeated_trainers` 合一，BGM/图鉴/名册都能直接读旗标），或回到
   执行器长尾（秘传技字段效果族 / `multichoice` / `pokemart`）。
