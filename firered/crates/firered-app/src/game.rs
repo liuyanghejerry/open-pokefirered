@@ -17390,6 +17390,8 @@ mod tests {
     #[test]
     fn the_badge_text_fires_its_fanfare() {
         let mut g = game_on("PewterCity_Gym", 20, 20);
+        // The gym's music is what `{PAUSE_MUSIC}` stops (`m4aMPlayStop`).
+        g.sfx.bgm(firered_data::sfx::MUS_PALLET);
         g.dialogue = Some(Dialogue::new(
             "{PLAYER} received the BOULDERBADGE\\nfrom BROCK!{PAUSE_MUSIC}{PLAY_BGM}\
 {MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}",
@@ -17404,6 +17406,14 @@ mod tests {
             g.dialogue.as_ref().is_some_and(|d| d.pause > 0),
             "and `{{PAUSE 0xFE}}` holds the printer afterwards"
         );
+        // `{PAUSE_MUSIC}` rides the same page and stops the BGM player where
+        // it is (src/text.c:751-753). The `{RESUME_MUSIC}` that follows the
+        // fanfare is a no-op here — and in the ROM too: `PlayBGM` already put
+        // the fanfare on that same player, so `m4aMPlayContinue` has nothing
+        // stopped to carry on.
+        let sources: Vec<&str> = g.sfx.recent().iter().map(|e| e.source.name()).collect();
+        assert!(sources.contains(&"bgm-pause"), "the music stops: {sources:?}");
+        assert!(!g.sfx.music_paused(), "and the fanfare took the player over");
     }
 
     /// M551: an NPC's line takes its sprite's colour — the English release's
@@ -31228,6 +31238,14 @@ impl GameLoop for FireRedGame {
                         if let Some(d) = self.dialogue.as_mut() {
                             d.se_wait = self.last_se_frames;
                         }
+                    }
+                    // `m4aMPlayStop` / `m4aMPlayContinue` on the BGM player
+                    // (src/text.c:751-756).
+                    Control::PauseMusic => {
+                        self.sfx.pause_bgm();
+                    }
+                    Control::ResumeMusic => {
+                        self.sfx.resume_bgm();
                     }
                     _ => {}
                 }

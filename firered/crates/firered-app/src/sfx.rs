@@ -81,6 +81,12 @@ pub enum SfxSource {
     /// `PlayCry_Normal` / `PlayCry_ByMode` — a species' cry (M529). The id
     /// is `SpeciesToCryId`, not a song id.
     Cry,
+    /// `m4aMPlayStop(&gMPlayInfo_BGM)` — `EXT_CTRL_CODE_PAUSE_MUSIC`
+    /// (src/text.c:751-753): the BGM player goes quiet where it is.
+    BgmPause,
+    /// `m4aMPlayContinue(&gMPlayInfo_BGM)` — `EXT_CTRL_CODE_RESUME_MUSIC`
+    /// (:754-756): the song picks up from where it was stopped.
+    BgmResume,
 }
 
 impl SfxSource {
@@ -95,6 +101,8 @@ impl SfxSource {
             SfxSource::BallAnim => "ball-anim",
             SfxSource::Battle => "battle",
             SfxSource::Cry => "cry",
+            SfxSource::BgmPause => "bgm-pause",
+            SfxSource::BgmResume => "bgm-resume",
         }
     }
 }
@@ -209,6 +217,9 @@ pub struct SfxBus {
     /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
     /// instead of the song while set.
     music_disabled: bool,
+    /// `{PAUSE_MUSIC}` stopped the BGM player (`m4aMPlayStop`): the song is
+    /// still loaded, just silent (`{RESUME_MUSIC}` continues it).
+    music_paused: bool,
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
     /// itself works identically either way.
@@ -267,6 +278,9 @@ impl SfxBus {
     /// src/sound.c:568-575).
     pub fn bgm_request(&mut self, id: u16) -> SfxEvent {
         let id = if id == sfx::MUS_NONE { sfx::MUS_DUMMY } else { id };
+        // A new song replaces the stopped one (`MPlayStart` on the same
+        // player), so the pause no longer applies.
+        self.music_paused = false;
         self.request(SfxRequest::bgm(id))
     }
 
@@ -280,6 +294,57 @@ impl SfxBus {
     /// `PlayFanfareByFanfareNum(num)`: the `FANFARE_*` table's own song.
     pub fn fanfare_num(&mut self, num: u8) -> Option<SfxEvent> {
         sfx::fanfare(num).map(|f| self.fanfare(f.song_id))
+    }
+
+    /// `m4aMPlayStop(&gMPlayInfo_BGM)` — what `EXT_CTRL_CODE_PAUSE_MUSIC`
+    /// does (src/text.c:751-753): the BGM player stops where it is, keeping
+    /// the song so a later `m4aMPlayContinue` can carry on from there.
+    /// Returns the event it logged (`None` = nothing was playing to stop).
+    pub fn pause_bgm(&mut self) -> Option<SfxEvent> {
+        if self.music_paused {
+            return None; // `m4aMPlayStop` on a stopped player does nothing
+        }
+        let (id, _) = self.players[0].current?;
+        self.music_paused = true;
+        Some(self.log_bgm_control(SfxSource::BgmPause, id))
+    }
+
+    /// `m4aMPlayContinue(&gMPlayInfo_BGM)` — `EXT_CTRL_CODE_RESUME_MUSIC`
+    /// (:754-756). `None` = the music was not paused.
+    pub fn resume_bgm(&mut self) -> Option<SfxEvent> {
+        if !self.music_paused {
+            return None;
+        }
+        self.music_paused = false;
+        let id = self.players[0].current.map(|(id, _)| id).unwrap_or(sfx::MUS_NONE);
+        Some(self.log_bgm_control(SfxSource::BgmResume, id))
+    }
+
+    /// Whether the BGM is stopped where it stands (`{PAUSE_MUSIC}`).
+    pub fn music_paused(&self) -> bool {
+        self.music_paused
+    }
+
+    /// The log entry a pause/resume leaves, without touching the players: the
+    /// song keeps its slot either way (`m4aMPlayStop` stops the player, it
+    /// does not clear what it was playing).
+    fn log_bgm_control(&mut self, source: SfxSource, id: u16) -> SfxEvent {
+        let event = SfxEvent {
+            frame: self.frame,
+            id,
+            name: sfx::name_of(id),
+            pan: 0,
+            volume: sfx::lookup(id).map(|s| s.volume).unwrap_or(0),
+            source,
+            started: source == SfxSource::BgmResume,
+            cry_mode: None,
+        };
+        self.total = self.total.wrapping_add(1);
+        self.recent.push_back(event);
+        if self.recent.len() > RECENT_CAP {
+            self.recent.pop_front();
+        }
+        event
     }
 
     /// `gDisableMusic` (src/sound.c:66): while set, `PlayBGM` asks for
@@ -548,6 +613,31 @@ mod tests {
         assert_eq!(e.name, "UNKNOWN_SONG");
         assert!(e.started, "an unknown id has no gate to fail");
         assert_eq!(bus.total(), 1);
+    }
+
+    /// `{PAUSE_MUSIC}` / `{RESUME_MUSIC}` are `m4aMPlayStop` /
+    /// `m4aMPlayContinue` on the BGM player (src/text.c:751-756): the song
+    /// stops where it is and carries on from there — so the player keeps its
+    /// slot, the log names the song both ways, and a new `PlayBGM` clears the
+    /// pause.
+    #[test]
+    fn pausing_the_bgm_stops_the_song_in_place() {
+        let mut bus = SfxBus::new();
+        assert!(bus.pause_bgm().is_none(), "nothing playing, nothing to stop");
+        assert!(bus.bgm(sfx::MUS_PALLET).is_some());
+        let paused = bus.pause_bgm().expect("the playing song stops");
+        assert_eq!(paused.source, SfxSource::BgmPause);
+        assert_eq!(paused.name, "MUS_PALLET", "the log names what was stopped");
+        assert!(bus.music_paused());
+        assert!(bus.pause_bgm().is_none(), "already stopped");
+        let resumed = bus.resume_bgm().expect("and carries on");
+        assert_eq!(resumed.source, SfxSource::BgmResume);
+        assert!(!bus.music_paused());
+        assert!(bus.resume_bgm().is_none(), "not paused any more");
+        // A new song replaces the stopped one: the pause is over.
+        bus.pause_bgm();
+        bus.bgm(sfx::MUS_HEAL);
+        assert!(!bus.music_paused());
     }
 
     #[test]
