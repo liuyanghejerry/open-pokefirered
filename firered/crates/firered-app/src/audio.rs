@@ -46,6 +46,9 @@ struct Voice {
     channels: u16,
     /// A music loop rewinds instead of ending.
     looping: bool,
+    /// The song id this voice was started for (0 when the caller had none):
+    /// `m4aSongNumStop(id)` frees exactly these voices (M556).
+    song: u16,
     /// A reversed sample (`PlayCryInternal`'s `reverse`, CRY_MODE_ECHO_START
     /// / CRY_MODE_GROWL_1): the read cursor walks backwards from the end.
     reverse: bool,
@@ -194,6 +197,7 @@ impl Mixer {
             player,
             channels,
             looping: false,
+            song: 0,
             reverse,
             hold,
             release,
@@ -219,6 +223,36 @@ impl Mixer {
         if let Some(v) = self.voices.last_mut() {
             v.looping = true;
         }
+    }
+
+    /// A *looping* SE (M556): `PlaySE(SE_LOW_HEALTH)` keeps beeping until the
+    /// game stops it — the voice rewinds instead of ending, and remembers the
+    /// song id so [`Self::stop_song`] can free it.
+    pub fn play_loop(
+        &mut self,
+        pcm: &'static [u8],
+        volume: u8,
+        pan: i8,
+        player: u8,
+        device_rate: u32,
+        source_rate: u32,
+        channels: u16,
+        song: u16,
+    ) {
+        self.play(pcm, volume, pan, player, device_rate, source_rate, channels);
+        if let Some(v) = self.voices.last_mut() {
+            v.looping = true;
+            v.song = song;
+        }
+    }
+
+    /// `m4aSongNumStop(id)`: the song's own voices leave the mix. Returns how
+    /// many were sounding (0 when the song was not playing — the ROM's call
+    /// is a no-op then too).
+    pub fn stop_song(&mut self, song: u16) -> usize {
+        let before = self.voices.len();
+        self.voices.retain(|v| v.song != song || v.song == 0);
+        before - self.voices.len()
     }
 
     /// A cry (M529): the species' sample with `PlayCryInternal`'s
@@ -571,6 +605,23 @@ impl AudioOut {
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
         m.play(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1);
         true
+    }
+
+    /// Start a *looping* SE id (M556): the voice rewinds until
+    /// [`Self::stop_id`] — `PlaySE(SE_LOW_HEALTH)` keeps beeping
+    /// (`HandleLowHpMusicChange`, src/battle_gfx_sfx_util.c:811-832).
+    pub fn play_loop_id(&self, id: u16, volume: u8, pan: i8) -> bool {
+        let Some(name) = sfx::lookup(id) else { return false };
+        let Some(pcm) = sfx::wav(name.label) else { return false };
+        let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
+        m.play_loop(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1, id);
+        true
+    }
+
+    /// `m4aSongNumStop(id)`: the id's voices leave the mix. Whether anything
+    /// was sounding is the caller's business (the bus logs it).
+    pub fn stop_id(&self, id: u16) -> usize {
+        self.mixer.lock().unwrap_or_else(|e| e.into_inner()).stop_song(id)
     }
 
     /// Play one `MUS_*` id's rendered loop, if it has one (M528). The loop
@@ -938,6 +989,40 @@ mod tests {
         let ((pl, pr), (dl, dr)) = checked.expect("an unclipped frame to compare");
         assert!((dl - pl * 85.0 / 256.0).abs() < 1e-6, "{dl} vs {pl}");
         assert!(dr.abs() <= pr.abs() + 1e-6, "{dr} vs {pr}");
+    }
+
+    /// M556: a looping SE keeps sounding past the end of its own file (the
+    /// voice rewinds — `PlaySE(SE_LOW_HEALTH)` beeps until
+    /// `m4aSongNumStop`), and the stop takes it out of the mix.
+    #[test]
+    fn a_looping_se_rewinds_until_stopped() {
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: sfx::WAV_RATE,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        let id = firered_data::sfx::SE_LOW_HEALTH;
+        assert!(out.play_loop_id(id, 100, 0), "the beep is rendered");
+        assert_eq!(out.active_voices(), 1);
+        let frames = firered_data::sfx::se_for(id).unwrap().samples;
+        // Well past the file's own length: still sounding, and still loud —
+        // a one-shot voice would have ended long ago.
+        let mut peak = 0.0f32;
+        {
+            let mut m = out.mixer.lock().unwrap();
+            for _ in 0..(frames * 3 + 1_000) {
+                let (l, r) = m.next_frame();
+                peak = peak.max(l.abs()).max(r.abs());
+            }
+        }
+        assert!(out.active_voices() >= 1, "the loop is still up");
+        assert!(peak > 0.01, "and audible: {peak}");
+
+        // `m4aSongNumStop(id)` frees it (and reports that it did).
+        assert_eq!(out.stop_id(id), 1, "one voice was cut");
+        assert_eq!(out.active_voices(), 0, "gone");
+        assert_eq!(out.stop_id(id), 0, "stopping again cuts nothing");
     }
 
     /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step
