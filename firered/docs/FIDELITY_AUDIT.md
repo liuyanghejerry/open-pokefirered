@@ -134,8 +134,8 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - **同速玩家必胜** — **✅ 已修（M371）**：`battle_main.c:3509` 的 `Random() & 1` 掷币已落地（同速同优先度时两侧都可能领先，24 种子实测两侧均有）。
 - **无徽章能力加成** — **✅ 已修（M371）**：`ShouldGetStatBadgeBoost`（`pokemon.c:2381/2440-2446`）落地——BADGE01 攻 / BADGE05 防 / BADGE07 双特攻防 ×110/100，且只作用于玩家一侧；单打伤害分支与 AI 估算共用。
 - **伤害随机数仅单打** — **✅ 已修（M372）**：双打路径现在同样调用 `damage_spread`（命中后、会心前，逐击一次 RNG）。
-- **回合末顺序不同**：原作有固定 field/battler 两段次序（`battle_util.c:450-1050`），本仓库顺序自定（中毒/剩饭同回合时可见）。
-- Hidden Power 固定 60；Spikes 不判飞行/浮游；`wonder_guard_blocks` 连 0 威力变化招也挡（原作 `&& power` 门槛）。
+- **回合末顺序** — **✅ 已对齐（M569）**：两套引擎都改成原作那两张表驱动——场地段 `battle_util.c:451-463`（ENDTURN_ORDER 行动顺序 → REFLECT → LIGHT_SCREEN → MIST → SAFEGUARD → WISH → RAIN → SANDSTORM → SUN → HAIL），逐只段 `:722-741`（**按行动顺序逐只跑完整条链** INGRAIN → ABILITIES → ITEMS1 → LEECH_SEED → POISON → BAD_POISON → BURN → NIGHTMARES → CURSE → WRAP → UPROAR → THRASH → DISABLE → ENCORE → LOCK_ON → CHARGE → TAUNT → YAWN → ITEMS2），最后 `HandleWishPerishSongOnTurnEnd`（`:1063`，按 battler 序号）。**仍缺的段**（只留位置 + 注释）：UPROAR / THRASH / WRAP / LOCK_ON / CHARGE 无实体（双打没有每回合束缚伤害、单打的暴走计时在表外的记账区）、ITEMS2（只有一批道具）、DISABLE/ENCORE/TAUNT 的过期播报（端口是静默计数）。证据 `regression-m569/notes.md`（8 个顺序敏感测试）。
+- **三个小勘误 — ✅ 已修（M569）**：**HIDDEN_POWER** 现在按个体值算威力（30..70）与属性（`Cmd_hiddenpowercalc`，`battle_script_commands.c:8503-8535`，含跳过 NORMAL/MYSTERY 的那一步），两套引擎共用 `battle::hidden_power`；**Spikes** 在入场结算处跳过飞行系与 LEVITATE（`Cmd_switchineffects`，`:4971-4975`），单打 10 处 + 双打 1 处都走共用的 `battle::spikes_catch`；**`wonder_guard_blocks`** 补回 `&& power` 门槛（`:1554-1556`），0 威力变化招不再被奇迹守护挡下。
 - ✅ **PROTECT/ENDURE 连开衰减已修（M376）**：`sProtectSuccessRates`（100/50/25/12.5%）+ 非保护招重置计数 + 回合最后行动者必失败；**全招式 PP 耗尽转 STRUGGLE**（`AreAllMovesUnusable`）也已补（原先卡在 "No PP left"）。
 
 ### 3.2 双打（~45% → **~55%**（M515）→ **~65%**（M516 状态招）→ **~80%**（M517/M518 特性 + M526 钩子与第三批）→ **~85%**（M527 收尾））

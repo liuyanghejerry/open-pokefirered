@@ -3,13 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M568：在场语义收尾——道具球 / 打过的训练家 / 新游戏 49 条旗标）**：
-504 个里程碑小节、568 轮迭代；本机测试 **1208** 全绿（app 949 + data 259；开
-`--features audio` 时 app 959），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M569：回合末结算按原作两张表 + 三个小勘误）**：
+505 个里程碑小节、569 轮迭代；本机测试 **1220** 全绿（app 960 + data 260；开
+`--features audio` 时 app 970），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M569）把 `FIDELITY_AUDIT` §3.1 点名的**回合末结算顺序**整条对齐：原作有
+固定的 field/battler 两段表（`battle_util.c:451-463` 与 `:722-741`），本仓库此前是
+"各自为政的块"。现在**单打与双打都表驱动**——场地段按 ENDTURN_ORDER（行动顺序）→
+REFLECT → LIGHT_SCREEN → MIST → SAFEGUARD → WISH → RAIN → SANDSTORM → SUN → HAIL，
+逐只段**按行动顺序逐只跑完整条链**（INGRAIN → ABILITIES → ITEMS1 → LEECH_SEED →
+POISON → BAD_POISON → BURN → NIGHTMARES → CURSE → WRAP → … → YAWN → ITEMS2），
+最后才是灭亡歌（原作用 battler 序号）。8 个顺序敏感测试钉住（中毒 vs 剩饭按行动顺序
+两侧互换、同一只的寄生先于中毒、雨天回复先于剩饭、许愿先于任何一只的链），改写 1 条
+旧断言（`shed_skin` 成功时不该再吃毒伤——那是端口旧顺序漏进测试的）。同轮三个勘误：
+**HIDDEN_POWER 按个体值算威力与属性**、**Spikes 入场跳过飞行系与 LEVITATE**、
+**奇迹守护补回 `&& power`**（0 威力变化招不再被挡）。详见 `docs/regression-m569/notes.md`。
 
 最近一轮（M568）把 M567 笔记里点名的三块"在场语义"收掉：**道具球**（190 个带
 `item` 的对象里 174 个带唯一旗标）改成"拾取 = 置**该对象自己的**旗标"
@@ -13889,3 +13901,50 @@ M567 把在场做成旗标驱动（605 个对象、320 个旗标），这轮把�
   Cinnabar/双岛那 8 条近似换成原作的精确条件），或把 **`FLAG_DEFEATED_*` 接进数值层**
   （训练家段与 `defeated_trainers` 合一，BGM/图鉴/名册都能直接读旗标），或回到
   执行器长尾（秘传技字段效果族 / `multichoice` / `pokemart`）。
+
+## 里程碑（第五百六十九轮：回合末结算按原作两张表 + 三个小勘误）
+
+`FIDELITY_AUDIT` §3.1 里"回合末顺序不同：原作有固定 field/battler 两段次序
+（`battle_util.c:450-1050`），本仓库顺序自定（中毒/剩饭同回合时可见）"是本轮的目标；
+顺带把同一节另外三条"固定 60 / 不判浮空 / 连 0 威力也挡"的勘误一起收掉。
+逐条 decomp 行号、缺段清单与测试映射见 `docs/regression-m569/notes.md`。
+
+- **① 两张表驱动（单打）**（提交 `3b48afa`）：场地段按 `battle_util.c:451-463` ——
+  ENDTURN_ORDER（`GetWhoStrikesFirst` 排行动顺序）→ REFLECT → LIGHT_SCREEN → MIST →
+  SAFEGUARD → WISH → RAIN → SANDSTORM → SUN → HAIL；逐只段按 `:722-741` **按行动顺序
+  逐只跑完整条链**（INGRAIN → ABILITIES → ITEMS1 → LEECH_SEED → POISON → BAD_POISON →
+  BURN → NIGHTMARES → CURSE → WRAP → … → YAWN → ITEMS2），最后
+  `HandleWishPerishSongOnTurnEnd`（`:1063`）。原来那 14 个"各自为政的块"抽成 `ent_*`
+  方法，由新的 `endturn_tables` 调用；行动顺序由 `plan_turn` 记进 `last_player_first`。
+- **② 双打同表**（同一提交）：`residual` 重写成同两张表，行动顺序取 `resolve_turn`
+  已排好的 `last_order`（四个 battler 下标）；沙暴/冰雹的 1/16 逐只按行动顺序
+  （原作 `BattleScript_DamagingWeatherContinues` 走 `gBattlerByTurnOrder`）；灭亡歌
+  循环改成 battler 序号顺序。
+- **③ 缺哪几段**（只留位置 + 注释，没假装实现）：UPROAR / THRASH / LOCK_ON / CHARGE
+  无实体，**双打没有每回合束缚（WRAP）伤害**，ITEMS2 只有一批道具，
+  DISABLE / ENCORE / TAUNT 会 tick 但**静默**（原作播报 "wore off"，端口还没这些文案）。
+- **④ 顺序敏感测试 8 个**：①中毒与剩饭谁先按行动顺序（两侧互换验证）②同一只的
+  LEECH_SEED 先于 POISON③RAIN_DISH（ABILITIES）先于 LEFTOVERS（ITEMS1）④WISH
+  （场地段）先于任何一只的链 —— 单打 4 + 双打 4。**改写 1 条旧断言**（不是放宽）：
+  `shed_skin_cures_status_randomly` 原先断言"residual 一定出现"，那是端口旧顺序漏进
+  测试；按原作 ABILITIES 先于 POISON，蜕皮成功就不该再吃毒伤，两个方向都已钉住。
+- **⑤ 三个勘误**（提交 `7d859d0`）：**HIDDEN_POWER** 按个体值算威力（30..70）与属性
+  （`Cmd_hiddenpowercalc`，`battle_script_commands.c:8503-8535`，含跳过 NORMAL/MYSTERY
+  的那一步），两套引擎共用新的 `battle::hidden_power`（双打此前只打 1 点）；
+  **Spikes** 入场跳过飞行系与 LEVITATE（`Cmd_switchineffects`，`:4971-4975`），
+  单打 10 处 + 双打 1 处共用 `battle::spikes_catch`；**`wonder_guard_blocks`** 补回
+  `&& power`（`:1554-1556`），0 威力变化招不再被奇迹守护挡下。
+- **回归**：app **960 全绿**（基线 949 + 11）、data **260 全绿**（+1）、
+  `--features audio` 见下；三电池见文末。
+
+- [x] **1220 测试全绿**（app 960 + data 260；开 `--features audio` 时 app 970），
+      内容回归 21/21、playthrough m01–m05、visual oracle 十九场景 0px + 校准 3/3。
+      证据 `docs/regression-m569/notes.md`（两张表逐条行号 + 缺段清单 + 8 个顺序测试 +
+      3 个勘误的测试映射）。
+- [ ] 未做：**链里还缺 UPROAR / THRASH / LOCK_ON / CHARGE 四段实体**、
+  **双打没有 WRAP 的每回合 1/16**、ITEMS2（第二批携带物）、DISABLE / ENCORE / TAUNT
+  的"wore off"过期播报；`ENDTURN_ORDER` 在回合末的**重新掷币**没复刻（端口沿用本回合
+  排好的顺序，仅"两只同速且链上有顺序敏感效果"时可观察）；双打的甜蜜球/束缚动画未接。
+- [] 下一刀：把链里缺的四段实体补齐（UPROAR 的连锁打断睡眠、THRASH 的暴走与混乱、
+  LOCK_ON / CHARGE 的回合计时），或给双打补 WRAP 类每回合掉血 + ITEMS2 的第二批道具
+  （光粉/气势头带那批），或掉头推进剧情脚本覆盖率 / 音频曲目 / 战斗画面剩下的部分。
