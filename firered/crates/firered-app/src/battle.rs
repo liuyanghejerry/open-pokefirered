@@ -1709,7 +1709,15 @@ pub struct Battle {
     /// RAMPAGE lock: the player is forced into this move for the remaining
     /// turns (0 = not raging).
     forced_move: Option<String>,
-    rampage_turns: u8,
+    /// The enemy's own rampage lock (the port used to lock only the player).
+    enemy_forced_move: Option<String>,
+    player_rampage: u8,
+    enemy_rampage: u8,
+    /// `HITMARKER_UNABLE_TO_USE_MOVE` per side: the end-turn chain's UPROAR and
+    /// THRASH entries cancel their locks when the bearer lost the turn
+    /// (battle_util.c:930-948, :973-976).
+    player_couldnt_move: bool,
+    enemy_couldnt_move: bool,
     /// SEMI_INVULNERABLE lock: phase 0 = preparing (evasive), 1 = release
     /// turn, 2 = none.
     invuln_lock: Option<String>,
@@ -2086,7 +2094,11 @@ impl Battle {
             player_flash_fire: false,
             enemy_flash_fire: false,
             forced_move: None,
-            rampage_turns: 0,
+            enemy_forced_move: None,
+            player_rampage: 0,
+            enemy_rampage: 0,
+            player_couldnt_move: false,
+            enemy_couldnt_move: false,
             invuln_lock: None,
             invuln_phase: 2,
             phase: BattlePhase::Intro,
@@ -6234,6 +6246,10 @@ impl Battle {
                 enemy_move = en.clone();
             }
         }
+        // RAMPAGE lock, enemy side (the ROM's gLockedMoves covers both).
+        if let Some(f) = &self.enemy_forced_move.clone() {
+            enemy_move = f.clone();
+        }
         if let Some((pn, _)) = &self.player_encore.clone() {
             if player_move_effective != *pn {
                 player_move_effective = pn.clone();
@@ -6271,6 +6287,9 @@ impl Battle {
             }
         };
         self.last_player_first = player_first;
+        // HITMARKER_UNABLE_TO_USE_MOVE is per turn.
+        self.player_couldnt_move = false;
+        self.enemy_couldnt_move = false;
         let mut steps: Vec<Step> = Vec::new();
         steps.extend(item_steps);
         if let Some(switch_step) = switch_step {
@@ -6384,6 +6403,16 @@ impl Battle {
                 // Mobility (sleep/freeze/paralysis) consumes the strike.
                 if !(asleep && (snore_effect || st_effect)) {
                     if let Err(blocked) = b.check_mobility(attacker_is_player) {
+                        // HITMARKER_UNABLE_TO_USE_MOVE: the end-turn chain reads
+                        // it to cancel an UPROAR or THRASH lock
+                        // (battle_util.c:930-948, :973-976).
+                        if matches!(blocked, Step::Immobile { .. }) {
+                            if attacker_is_player {
+                                b.player_couldnt_move = true;
+                            } else {
+                                b.enemy_couldnt_move = true;
+                            }
+                        }
                         steps.push(blocked);
                         return;
                     }
@@ -6393,8 +6422,10 @@ impl Battle {
                 if recharging {
                     if attacker_is_player {
                         b.player_recharging = false;
+                        b.player_couldnt_move = true;
                     } else {
                         b.enemy_recharging = false;
+                        b.enemy_couldnt_move = true;
                     }
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true });
                     steps.push(Step::ShowText("It's recharging!".into()));
@@ -7115,17 +7146,36 @@ impl Battle {
                 }
                 return;
             }
-            // UPROAR: lock the user into the (noisy) move for 3 turns.
+            // UPROAR: the shout locks its user in for 2..5 turns. The ROM's
+            // script sets the lock (`MOVE_EFFECT_UPROAR`,
+            // battle_script_commands.c:2440-2454) and then **hits** either way
+            // (`jumpifstatus2 BS_ATTACKER, STATUS2_MULTIPLETURNS,
+            // BattleScript_UproarHit`, data/battle_scripts_1.s:2068-2077) — the
+            // port used to swallow the damage on the locked turns.
             if matches!(move_effect(&mv), MoveEffect::Uproar) {
-                let u = if attacker_is_player { &mut b.player_uproar } else { &mut b.enemy_uproar };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                if *u == 0 {
-                    *u = 3;
-                    steps.push(Step::ShowText("It began an UPROAR!".into()));
+                let fresh = if attacker_is_player {
+                    b.player_uproar == 0
                 } else {
-                    steps.push(Step::ShowText("But it failed!".into()));
+                    b.enemy_uproar == 0
+                };
+                if fresh {
+                    // STATUS2_UPROAR_TURN((Random() & 3) + 2) — 2..5 turns.
+                    let turns = 2 + b.rng.next(4) as u8;
+                    if attacker_is_player {
+                        b.player_uproar = turns;
+                    } else {
+                        b.enemy_uproar = turns;
+                    }
+                    // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
+                    // (battle_message.c:166, BattleScript_MoveEffectUproar).
+                    let name = if attacker_is_player {
+                        b.player.display_name().to_string()
+                    } else {
+                        b.enemy.display_name().to_string()
+                    };
+                    steps.push(Step::ShowText(format!("{name} caused an UPROAR!")));
                 }
-                return;
+                // fall through: the shout lands its damage this turn too
             }
             // RAGE: while raging, each hit taken raises Attack one stage.
             if matches!(move_effect(&mv), MoveEffect::Rage) {
@@ -9551,12 +9601,15 @@ impl Battle {
                         }
                     }
                 }
-                if matches!(move_effect(&mv), MoveEffect::Rampage)
-                    && attacker_is_player
-                    && b.rampage_turns == 0
-                {
-                    b.forced_move = Some(mv_name.clone());
-                    b.rampage_turns = 2 + b.rng.next(2) as u8;
+                if matches!(move_effect(&mv), MoveEffect::Rampage) {
+                    let turns = 2 + b.rng.next(2) as u8;
+                    if attacker_is_player && b.player_rampage == 0 {
+                        b.forced_move = Some(mv_name.clone());
+                        b.player_rampage = turns;
+                    } else if !attacker_is_player && b.enemy_rampage == 0 {
+                        b.enemy_forced_move = Some(mv_name.clone());
+                        b.enemy_rampage = turns;
+                    }
                 }
                 if matches!(move_effect(&mv), MoveEffect::Recharge) {
                     if attacker_is_player {
@@ -9770,17 +9823,6 @@ if self.player_love > 0 {
 }
 if self.enemy_love > 0 {
     self.enemy_love -= 1;
-}
-// Rampage timer: decrement; at 0 the user snaps into confusion.
-if self.rampage_turns > 0 {
-    self.rampage_turns -= 1;
-    if self.rampage_turns == 0 {
-        self.forced_move = None;
-        if !matches!(self.player_status, StatusCondition::Confusion(_)) {
-            self.player_status = StatusCondition::Confusion(2);
-            steps.push(Step::ShowText("It became confused!".into()));
-        }
-    }
 }
 // Confusion timer: decrement each turn; 0 = snapped out.
 for is_player in [false, true] {
@@ -10127,6 +10169,120 @@ if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
 }
     }
 
+    /// ENDTURN_UPROAR (battle_util.c:904-950): the racket wakes every sleeping
+    /// battler on the field that can hear it, and the shouter either keeps
+    /// going or runs out.
+    fn ent_uproar(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let turns = if is_player { self.player_uproar } else { self.enemy_uproar };
+        if turns == 0 {
+            return;
+        }
+        for sleeper in [true, false] {
+            let status = if sleeper { self.player_status } else { self.enemy_status };
+            let ability = if sleeper {
+                self.player.ability.clone()
+            } else {
+                self.enemy.ability.clone()
+            };
+            if matches!(status, StatusCondition::Sleep(_))
+                && ability.as_deref() != Some("SOUNDPROOF")
+            {
+                let name = if sleeper {
+                    self.player.display_name().to_string()
+                } else {
+                    self.enemy.display_name().to_string()
+                };
+                if sleeper {
+                    self.player_status = StatusCondition::None;
+                    self.player_nightmare = false;
+                } else {
+                    self.enemy_status = StatusCondition::None;
+                    self.enemy_nightmare = false;
+                }
+                steps.push(Step::ShowText(format!("{name} woke up in the UPROAR!")));
+            }
+        }
+        let couldnt = if is_player { self.player_couldnt_move } else { self.enemy_couldnt_move };
+        let name = if is_player {
+            self.player.display_name().to_string()
+        } else {
+            self.enemy.display_name().to_string()
+        };
+        let left = turns - 1;
+        if is_player {
+            self.player_uproar = left;
+        } else {
+            self.enemy_uproar = left;
+        }
+        if couldnt || left == 0 {
+            // Ran out (or lost the turn): the shout ends.
+            if is_player {
+                self.player_uproar = 0;
+                self.forced_move = None;
+            } else {
+                self.enemy_uproar = 0;
+                self.enemy_forced_move = None;
+            }
+            steps.push(Step::ShowText(format!("{name} calmed down.")));
+        } else {
+            steps.push(Step::ShowText(format!("{name} is making an UPROAR!")));
+        }
+    }
+
+    /// ENDTURN_THRASH (battle_util.c:953-1000): the rampage counter drops, a
+    /// lost turn cancels the lock outright, and reaching zero without a
+    /// confusion leaves the bearer confused from the fatigue.
+    fn ent_thrash(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let left = if is_player { self.player_rampage } else { self.enemy_rampage };
+        if left == 0 {
+            return;
+        }
+        let couldnt = if is_player { self.player_couldnt_move } else { self.enemy_couldnt_move };
+        let name = if is_player {
+            self.player.display_name().to_string()
+        } else {
+            self.enemy.display_name().to_string()
+        };
+        if couldnt {
+            if is_player {
+                self.player_rampage = 0;
+                self.forced_move = None;
+            } else {
+                self.enemy_rampage = 0;
+                self.enemy_forced_move = None;
+            }
+            return;
+        }
+        let left = left - 1;
+        if is_player {
+            self.player_rampage = left;
+        } else {
+            self.enemy_rampage = left;
+        }
+        if left == 0 {
+            let already = if is_player {
+                matches!(self.player_status, StatusCondition::Confusion(_))
+            } else {
+                matches!(self.enemy_status, StatusCondition::Confusion(_))
+            };
+            if is_player {
+                self.forced_move = None;
+            } else {
+                self.enemy_forced_move = None;
+            }
+            if !already {
+                if is_player {
+                    self.player_status = StatusCondition::Confusion(2);
+                } else {
+                    self.enemy_status = StatusCondition::Confusion(2);
+                }
+                steps.push(Step::ShowText(format!(
+                    "{name} became confused due to fatigue!"
+                )));
+            }
+        }
+    }
+
     /// ENDTURN_WRAP — the trapping moves bite (battle_util.c:860-880).
     fn ent_wrap(&mut self, is_player: bool, steps: &mut Vec<Step>) {
 let trapped = if is_player { self.player_trapped } else { self.enemy_trapped };
@@ -10324,8 +10480,6 @@ for (slot, _) in [(&mut self.player_encore, ()), (&mut self.enemy_encore, ())] {
         }
     }
 }
-self.player_uproar = self.player_uproar.saturating_sub(1);
-self.enemy_uproar = self.enemy_uproar.saturating_sub(1);
 self.player_mud_sport = self.player_mud_sport.saturating_sub(1);
 self.enemy_mud_sport = self.enemy_mud_sport.saturating_sub(1);
 self.player_water_sport = self.player_water_sport.saturating_sub(1);
@@ -10393,8 +10547,8 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.ent_nightmares(is_player, steps); // ENDTURN_NIGHTMARES
             self.ent_curse(is_player, steps); // ENDTURN_CURSE
             self.ent_wrap(is_player, steps); // ENDTURN_WRAP
-            // ENDTURN_UPROAR / THRASH — no body yet: the rampage timer ticks
-            // with the other silent counters outside the tables
+            self.ent_uproar(is_player, steps); // ENDTURN_UPROAR
+            self.ent_thrash(is_player, steps); // ENDTURN_THRASH
             // ENDTURN_DISABLE / ENCORE / LOCK_ON / CHARGE — no body yet
             // ENDTURN_TAUNT — no body yet (silent counter)
             self.ent_yawn(is_player, steps); // ENDTURN_YAWN
@@ -18026,14 +18180,15 @@ mod tests {
             if !steps.iter().any(|s| matches!(s, Step::Attack { move_name, damage, .. } if move_name == "THRASH" && *damage > 0)) {
                 continue;
             }
-            assert!(b.rampage_turns > 0, "raging");
+            assert!(b.player_rampage > 0, "raging");
             assert_eq!(b.forced_move.as_deref(), Some("THRASH"));
             // Second turn: force THRASH despite the request, then the timer
-            // reaches zero and confusion follows.
+            // reaches zero (ENDTURN_THRASH, battle_util.c:953-1000) and the
+            // fatigue confusion follows.
             let steps2 = b.plan_turn(&d, &c, "TACKLE");
             let forced = steps2.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "THRASH"));
             assert!(forced, "locked into THRASH");
-            if b.rampage_turns == 0 {
+            if b.player_rampage == 0 {
                 assert!(steps2.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("confused"))), "confusion at end");
                 assert!(b.forced_move.is_none(), "lock cleared");
             }
@@ -21252,12 +21407,18 @@ mod tests {
         b.enemy_status = StatusCondition::Sleep(3);
         b.player.speed = 200;
         let steps = b.plan_turn(&d, &c, "UPROAR");
-        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It began an UPROAR!")), "uproar text");
-        assert_eq!(b.player_uproar, 2, "3 set, ticked to 2");
+        assert!(
+            steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX caused an UPROAR!")),
+            "STRINGID_PKMNCAUSEDUPROAR"
+        );
+        // STATUS2_UPROAR_TURN((Random() & 3) + 2) is 2..5 (battle_script_commands
+        // .c:2445), and ENDTURN_UPROAR burns one off at the turn's end.
+        let set = b.player_uproar;
+        assert!((1..=4).contains(&set), "2..5 minus the end-turn tick: {set}");
         let steps = b.plan_turn(&d, &c, "TACKLE");
         // The forced shout still plays; the enemy loses HP to the damage.
         assert!(steps.iter().any(|st| matches!(st, Step::Attack { move_name, .. } if move_name == "UPROAR")), "forced uproar");
-        assert_eq!(b.player_uproar, 1, "ticked to 1");
+        assert_eq!(b.player_uproar, set - 1, "one more tick");
         // RAGE: the player is hit and its Attack rises one stage.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["RAGE"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);

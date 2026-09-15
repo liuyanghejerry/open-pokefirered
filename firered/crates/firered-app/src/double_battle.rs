@@ -80,8 +80,10 @@ pub struct DoubleBattler {
     pub last_consumed: Option<String>,
     /// Volatile confusion turns (2..5; 50% self-hit per turn).
     pub confusion: u8,
-    /// Trapping move turns remaining (WRAP/BIND class; 1/16 chip).
+    /// Trapping move turns remaining (WRAP/BIND class; 1/16 chip) plus the
+    /// move that tied it up (`gBattleStruct->wrappedMove`).
     pub bound: u8,
+    pub wrap_move: Option<String>,
     /// MEAN_LOOK-style escape prevention.
     pub trapped: bool,
     /// CHARGE consumed by the next electric move (damage ×2).
@@ -203,6 +205,14 @@ pub struct DoubleBattler {
     /// switch-out clear does (`&= ~(STATUS1_PSN_ANY | STATUS1_TOXIC_COUNTER)`,
     /// battle_util.c:2736/2879).
     pub toxic: u8,
+    /// UPROAR's lock (`STATUS2_UPROAR_TURN`, Cmd_setuproar at
+    /// battle_script_commands.c:2440-2454): 2..5 turns, broken when the bearer
+    /// loses a turn. The end-turn entry wakes sleepers and counts it down
+    /// (battle_util.c:904-950).
+    pub uproar: u8,
+    /// `HITMARKER_UNABLE_TO_USE_MOVE` for this turn: the UPROAR and THRASH
+    /// entries cancel their locks with it (battle_util.c:930-948, :973-976).
+    pub couldnt_move: bool,
     /// SKETCH's permanent move change (`copymovepermanently`): the game layer
     /// writes this slot over the party row on the way out.
     pub sketched: Option<(usize, String, u8)>,
@@ -234,6 +244,7 @@ impl DoubleBattler {
             last_consumed: None,
             confusion: 0,
             bound: 0,
+            wrap_move: None,
             trapped: false,
             charge: false,
             flinched: false,
@@ -278,6 +289,8 @@ impl DoubleBattler {
             stockpile: 0,
             always_hit: false,
             toxic: 0,
+            uproar: 0,
+            couldnt_move: false,
             sketched: None,
             truant_slack: false,
             yawn: 0,
@@ -1968,6 +1981,8 @@ impl DoubleBattle {
             // view and matches the single engine's phase clear.
             b.protected = false;
             b.endured = false;
+            // HITMARKER_UNABLE_TO_USE_MOVE is per turn.
+            b.couldnt_move = false;
         }
 
         // TRUANT flips its counter as the turn opens (battle_util.c:1868-1870);
@@ -2162,6 +2177,7 @@ impl DoubleBattle {
                 self.messages.push(format!("{name} must recharge!"));
                 let b = self.battler_mut(action.side, action.slot);
                 b.recharging = false;
+                b.couldnt_move = true;
                 continue;
             }
             let flinched = self.battler(action.side, action.slot).flinched;
@@ -2170,6 +2186,7 @@ impl DoubleBattle {
                 self.messages.push(format!("{name} flinched!"));
                 let b = self.battler_mut(action.side, action.slot);
                 b.flinched = false;
+                b.couldnt_move = true;
                 continue;
             }
             // CANCELLER_TRUANT (battle_util.c:1338-1345): a slacking
@@ -2184,10 +2201,15 @@ impl DoubleBattle {
                     .display_name()
                     .to_string();
                 self.messages.push(format!("{name} is loafing around!"));
+                // HITMARKER_UNABLE_TO_USE_MOVE: ENDTURN_UPROAR / THRASH read it.
+                self.battler_mut(action.side, action.slot).couldnt_move = true;
                 self.faint_pass(dex);
                 continue;
             }
-            if !self.immobile(&action) {
+            if self.immobile(&action) {
+                // A full-turn immobility is HITMARKER_UNABLE_TO_USE_MOVE too.
+                self.battler_mut(action.side, action.slot).couldnt_move = true;
+            } else {
                 self.execute_action(dex, chart, &action);
             }
             self.faint_pass(dex);
@@ -2705,6 +2727,22 @@ impl DoubleBattle {
                 "A bell chimed!".into()
             });
             return;
+        }
+
+        // UPROAR (MOVE_EFFECT_UPROAR, battle_script_commands.c:2440-2454):
+        // the shout sets its own 2..5-turn lock the first time and then keeps
+        // hitting (`jumpifstatus2 BS_ATTACKER, STATUS2_MULTIPLETURNS,
+        // BattleScript_UproarHit`, data/battle_scripts_1.s:2068-2077).
+        if let MoveEffect::Uproar = move_effect(mv) {
+            if self.battler(action.side, action.slot).uproar == 0 {
+                let turns = 2 + self.rng.next(4) as u8;
+                self.battler_mut(action.side, action.slot).uproar = turns;
+                // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
+                // (battle_message.c:166).
+                self.messages
+                    .push(format!("{actor_name} caused an UPROAR!"));
+            }
+            // fall through: the shout lands its damage this turn too
         }
 
         // MUD_SPORT / WATER_SPORT (Cmd_settypebasedhalvers,
@@ -4314,6 +4352,7 @@ impl DoubleBattle {
                 let turns = (2 + self.rng.next(4)) as u8;
                 let d = self.battler_mut(foe_side, target);
                 d.bound = turns;
+                d.wrap_move = Some(action.move_name.clone());
                 let dname = d.mon.display_name().to_string();
                 self.messages
                     .push(format!("{dname} was bound by {}!", action.move_name));
@@ -5549,6 +5588,7 @@ impl DoubleBattle {
                     let turns = (2 + self.rng.next(4)) as u8;
                     let d = self.battler_mut(foe_side, target_slot);
                     d.bound = turns;
+                    d.wrap_move = Some(mv.name.clone());
                 }
             }
             MoveEffect::StatUpHit { stat, stages } => {
@@ -5890,8 +5930,9 @@ impl DoubleBattle {
         self.ent_poison_burn(side, slot); // ENDTURN_POISON / BAD_POISON / BURN
         self.ent_nightmares(side, slot); // ENDTURN_NIGHTMARES
         self.ent_curse(side, slot); // ENDTURN_CURSE
-        // ENDTURN_WRAP — no body yet (the doubles has no per-turn bind chip)
-        // ENDTURN_UPROAR / THRASH — no body yet
+        self.ent_wrap(side, slot); // ENDTURN_WRAP
+        self.ent_uproar(side, slot); // ENDTURN_UPROAR
+        self.ent_thrash(side, slot); // ENDTURN_THRASH
         self.ent_volatile_timers(side, slot); // ENDTURN_DISABLE / ENCORE / TAUNT
         // ENDTURN_LOCK_ON / CHARGE — no body yet
         self.ent_yawn(side, slot); // ENDTURN_YAWN
@@ -6053,6 +6094,117 @@ impl DoubleBattle {
         let name = b.mon.display_name().to_string();
         self.messages
             .push(format!("{name} is afflicted by the curse!"));
+    }
+
+    /// ENDTURN_WRAP (battle_util.c:872-903): the bind bites for 1/16 of the
+    /// victim's max HP while the counter still has turns on it, and the ROM
+    /// prints the move that tied it up (`gBattleStruct->wrappedMove`) when it
+    /// finally slips free.
+    fn ent_wrap(&mut self, side: Side, slot: usize) {
+        let (bound, hp, wrap_move) = {
+            let b = self.battler(side, slot);
+            (b.bound, b.mon.hp, b.wrap_move.clone())
+        };
+        if bound == 0 || hp == 0 {
+            return;
+        }
+        let left = bound - 1;
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        {
+            let b = self.battler_mut(side, slot);
+            b.bound = left;
+        }
+        if left > 0 {
+            let chip = (self.battler(side, slot).mon.max_hp / 16).max(1);
+            let b = self.battler_mut(side, slot);
+            b.mon.hp = b.mon.hp.saturating_sub(chip);
+            // STRINGID_PKMNHURTBY = "{X} is hurt by {MOVE}!"
+            let what = wrap_move.unwrap_or_else(|| "the bind".to_string());
+            self.messages.push(format!("{name} is hurt by {what}!"));
+        } else {
+            // STRINGID_PKMNFREEDFROM = "{X} was freed from {MOVE}!"
+            let what = wrap_move.unwrap_or_else(|| "the bind".to_string());
+            self.messages
+                .push(format!("{name} was freed from {what}!"));
+        }
+    }
+
+    /// ENDTURN_UPROAR (battle_util.c:904-950): the racket wakes every sleeping
+    /// battler that can hear it (SOUNDPROOF is the exception), then the
+    /// shouter keeps going or runs out of breath.
+    fn ent_uproar(&mut self, side: Side, slot: usize) {
+        if self.battler(side, slot).uproar == 0 {
+            return;
+        }
+        for (s2, sl2) in [
+            (Side::Player, 0),
+            (Side::Player, 1),
+            (Side::Enemy, 0),
+            (Side::Enemy, 1),
+        ] {
+            let (asleep, soundproof, name) = {
+                let b = self.battler(s2, sl2);
+                (
+                    matches!(b.status, StatusCondition::Sleep(_)),
+                    b.mon.ability.as_deref() == Some("SOUNDPROOF"),
+                    b.mon.display_name().to_string(),
+                )
+            };
+            if !asleep || soundproof {
+                continue;
+            }
+            let b = self.battler_mut(s2, sl2);
+            b.status = StatusCondition::None;
+            b.nightmare = false;
+            // STRINGID_PKMNWOKEUPINUPROAR = "{X} woke up in the UPROAR!"
+            self.messages
+                .push(format!("{name} woke up in the UPROAR!"));
+        }
+        let couldnt = self.battler(side, slot).couldnt_move;
+        let left = self.battler(side, slot).uproar - 1;
+        self.battler_mut(side, slot).uproar = left;
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        if couldnt || left == 0 {
+            self.battler_mut(side, slot).uproar = 0;
+            // STRINGID_PKMNCALMEDDOWN = "{X} calmed down."
+            self.messages.push(format!("{name} calmed down."));
+        } else {
+            // STRINGID_PKMNMAKINGUPROAR = "{X} is making an UPROAR!"
+            self.messages
+                .push(format!("{name} is making an UPROAR!"));
+        }
+    }
+
+    /// ENDTURN_THRASH (battle_util.c:953-1000): the rampage counter drops, a
+    /// lost turn ends the rampage, and running out without a confusion leaves
+    /// the bearer confused from the fatigue.
+    fn ent_thrash(&mut self, side: Side, slot: usize) {
+        let left = self.battler(side, slot).rampage_left;
+        if left == 0 {
+            return;
+        }
+        let couldnt = self.battler(side, slot).couldnt_move;
+        if couldnt {
+            self.battler_mut(side, slot).rampage_left = 0;
+            return;
+        }
+        let left = left - 1;
+        self.battler_mut(side, slot).rampage_left = left;
+        if left > 0 {
+            return;
+        }
+        let (already, name) = {
+            let b = self.battler(side, slot);
+            (b.confusion > 0, b.mon.display_name().to_string())
+        };
+        if already {
+            return;
+        }
+        let turns = (2 + self.rng.next(4)) as u8;
+        self.battler_mut(side, slot).confusion = turns;
+        // STRINGID_PKMNFATIGUECONFUSION = "{X} became confused due to fatigue!"
+        self.messages
+            .push(format!("{name} became confused due to fatigue!"));
     }
 
     /// ENDTURN_DISABLE / ENDTURN_ENCORE / ENDTURN_TAUNT: the volatile timers.
