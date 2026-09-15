@@ -38,12 +38,10 @@ use std::collections::BTreeMap;
 pub const SPECIAL_VARS_START: u16 = 0x8000;
 
 /// Whether a var lives in the temp block — zeroed by `ClearTempFieldEventData`
-/// on every map load. That is the `VAR_TEMP_*` family and the `VAR_0x8xxx`
-/// special vars; everything else is save-block state.
+/// on every map load. That is the `VAR_TEMP_*` family alone; the `VAR_0x8xxx`
+/// special vars are *scratch*, not temp (see [`is_scratch`]).
 pub fn is_temp(name: &str) -> bool {
     name.starts_with("VAR_TEMP_")
-        || name.starts_with("VAR_0x8")
-        || name.starts_with("VAR_FACING")
         // The temp *flag* block shares the loader's wipe
         // (`ClearTempFieldEventData` memsets `flags + TEMP_FLAGS_START/8` right
         // next to the temp vars, src/event_data.c:49-56), so `FLAG_TEMP_*`
@@ -51,11 +49,25 @@ pub fn is_temp(name: &str) -> bool {
         || name.starts_with("FLAG_TEMP_")
 }
 
+/// Whether a var lives in `gSpecialVars` (`SPECIAL_VARS_START` 0x8000 up to
+/// `SPECIAL_VARS_END` 0x8014): `VAR_0x8004..`, `VAR_FACING`, `VAR_RESULT`,
+/// `VAR_LAST_TALKED`… `GetVarPointer` hands those back as
+/// `gSpecialVars[idx - SPECIAL_VARS_START]` (`src/event_data.c:185-214`), a
+/// separate EWRAM array that `ClearTempFieldEventData` **never touches** — so
+/// they are not saved, but they *do* survive a map load (M576: the Seagallop
+/// crossing reads `VAR_0x8006` back after the warp, which only works if the
+/// block outlives the map).
+pub fn is_scratch(name: &str) -> bool {
+    name.starts_with("VAR_0x8") || name.starts_with("VAR_FACING")
+}
+
 /// The `VAR_*` store: save-block vars plus the temp block the map loader wipes.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VarStore {
     saved: BTreeMap<String, u16>,
     temp: BTreeMap<String, u16>,
+    /// `gSpecialVars` (0x8000+): scratch — not saved, not wiped by a map load.
+    scratch: BTreeMap<String, u16>,
 }
 
 impl VarStore {
@@ -67,6 +79,8 @@ impl VarStore {
     pub fn get(&self, name: &str) -> u16 {
         if is_temp(name) {
             self.temp.get(name).copied().unwrap_or(0)
+        } else if is_scratch(name) {
+            self.scratch.get(name).copied().unwrap_or(0)
         } else {
             self.saved.get(name).copied().unwrap_or(0)
         }
@@ -76,6 +90,8 @@ impl VarStore {
     pub fn set(&mut self, name: &str, value: u16) {
         if is_temp(name) {
             self.temp.insert(name.to_string(), value);
+        } else if is_scratch(name) {
+            self.scratch.insert(name.to_string(), value);
         } else {
             self.saved.insert(name.to_string(), value);
         }
@@ -91,13 +107,15 @@ impl VarStore {
     pub fn clear(&mut self, name: &str) {
         if is_temp(name) {
             self.temp.remove(name);
+        } else if is_scratch(name) {
+            self.scratch.remove(name);
         } else {
             self.saved.remove(name);
         }
     }
 
-    /// Save-side view: only the persisted vars (the temp block is deliberate
-    /// scratch, exactly like `gSpecialVars`).
+    /// Save-side view: only the persisted vars (the temp block and
+    /// `gSpecialVars` are both scratch).
     pub fn saved_pairs(&self) -> Vec<(String, u16)> {
         self.saved.iter().map(|(k, v)| (k.clone(), *v)).collect()
     }
@@ -135,8 +153,10 @@ mod tests {
         assert_eq!(v.get("VAR_MAP_SCENE_ROUTE16"), 1);
         v.clear_temp();
         assert_eq!(v.get("VAR_TEMP_1"), 0, "TEMP_VARS_START block is wiped");
-        assert_eq!(v.get("VAR_0x8008"), 0, "gSpecialVars scratch is wiped");
-        assert_eq!(v.get("VAR_FACING"), 0, "VAR_FACING is a special var");
+        // `gSpecialVars` is EWRAM scratch, *not* part of the wipe: M576's
+        // Seagallop crossing reads `VAR_0x8006` back after the warp.
+        assert_eq!(v.get("VAR_0x8008"), 4, "gSpecialVars survives the wipe");
+        assert_eq!(v.get("VAR_FACING"), 2, "VAR_FACING is a special var");
         assert_eq!(v.get("FLAG_TEMP_2"), 0, "temp flags share the wipe");
         assert_eq!(v.get("VAR_MAP_SCENE_ROUTE16"), 1, "map scene var persists");
     }

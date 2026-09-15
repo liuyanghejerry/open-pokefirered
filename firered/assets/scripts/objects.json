@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1104,
+ "runnable": 1150,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -416,7 +416,7 @@
    }
   },
   "BirthIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "BirthIsland_Harbor_EventScript_Sailor": [
      [
@@ -1941,7 +1941,7 @@
    }
   },
   "CeladonCity_DepartmentStore_3F_EventScript_CounterTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_3F_EventScript_CounterTutor": [
      [
@@ -3734,7 +3734,7 @@
    }
   },
   "CeladonCity_EventScript_SoftboiledTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_EventScript_SoftboiledTutor": [
      [
@@ -7357,7 +7357,7 @@
    }
   },
   "CeladonCity_Gym_EventScript_Erika": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_Gym_EventScript_Erika": [
      [
@@ -9825,7 +9825,7 @@
    }
   },
   "CeruleanCity_Gym_EventScript_Misty": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_Gym_EventScript_GiveTM03": [
      [
@@ -10430,7 +10430,7 @@
    }
   },
   "CeruleanCity_House3_EventScript_Dontae": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_House3_EventScript_AlreadyTraded": [
      [
@@ -12660,7 +12660,7 @@
    }
   },
   "CinnabarIsland_Gym_EventScript_Blaine": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_Gym_EventScript_Blaine": [
      [
@@ -15304,7 +15304,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_AlreadyTraded": [
      [
@@ -15592,7 +15592,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Lounge_EventScript_Clifton": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Lounge_EventScript_Clifton": [
      [
@@ -15880,7 +15880,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_Lounge_EventScript_Norma": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_Lounge_EventScript_Norma": [
      [
@@ -16122,7 +16122,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_MetronomeTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_ResearchRoom_EventScript_MetronomeTutor": [
      [
@@ -20310,7 +20310,7 @@
    }
   },
   "FiveIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -24274,7 +24274,7 @@
    }
   },
   "FourIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -25020,7 +25020,7 @@
    }
   },
   "FourIsland_House1_EventScript_BodySlamTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_BodySlamDeclined": [
      [
@@ -28209,7 +28209,7 @@
    }
   },
   "FuchsiaCity_EventScript_SubstituteTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -28579,7 +28579,7 @@
    }
   },
   "FuchsiaCity_Gym_EventScript_Koga": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_Gym_EventScript_GiveTM06": [
      [
@@ -32229,7 +32229,7 @@
    }
   },
   "MtEmber_Exterior_EventScript_ExplosionTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -34909,7 +34909,7 @@
    }
   },
   "NavelRock_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -35282,7 +35282,7 @@
    }
   },
   "OneIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -45212,7 +45212,7 @@
    }
   },
   "PewterCity_EventScript_RunningShoesAide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -45724,7 +45724,7 @@
    }
   },
   "PewterCity_Gym_EventScript_Brock": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_Gym_EventScript_Brock": [
      [
@@ -46615,7 +46615,7 @@
    }
   },
   "PewterCity_Museum_1F_EventScript_SeismicTossTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -49927,7 +49927,7 @@
    }
   },
   "PowerPlant_EventScript_Electrode1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -50099,7 +50099,7 @@
    }
   },
   "PowerPlant_EventScript_Electrode2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -51023,7 +51023,7 @@
    }
   },
   "RockTunnel_B1F_EventScript_RockSlideTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -51665,7 +51665,7 @@
    }
   },
   "RocketHideout_B4F_EventScript_Giovanni": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "RocketHideout_B4F_EventScript_Giovanni": [
      [
@@ -53296,7 +53296,7 @@
    }
   },
   "Route11_EastEntrance_2F_EventScript_Turner": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChooseMonForInGameTrade": [
      [
@@ -54851,7 +54851,7 @@
    }
   },
   "Route12_EventScript_Snorlax": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_AwakenSnorlax": [
      [
@@ -58499,7 +58499,7 @@
    }
   },
   "Route16_EventScript_Snorlax": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_AwakenSnorlax": [
      [
@@ -59791,7 +59791,7 @@
    }
   },
   "Route18_EastEntrance_2F_EventScript_Haden": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChooseMonForInGameTrade": [
      [
@@ -67794,7 +67794,7 @@
    }
   },
   "Route2_House_EventScript_Reyley": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChooseMonForInGameTrade": [
      [
@@ -68832,7 +68832,7 @@
    }
   },
   "Route4_EventScript_MegaKickTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -69034,7 +69034,7 @@
    }
   },
   "Route4_EventScript_MegaPunchTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -77179,7 +77179,7 @@
    }
   },
   "SaffronCity_Gym_EventScript_Sabrina": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_Gym_EventScript_GiveTM04": [
      [
@@ -79776,7 +79776,7 @@
    }
   },
   "SevenIsland_EventScript_SwordsDanceTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -79978,7 +79978,7 @@
    }
   },
   "SevenIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -83852,7 +83852,7 @@
    }
   },
   "SilphCo_2F_EventScript_ThunderWaveTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -87038,7 +87038,7 @@
    }
   },
   "SixIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -92233,7 +92233,7 @@
    }
   },
   "ThreeIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -96251,7 +96251,7 @@
    }
   },
   "TwoIsland_Harbor_EventScript_Sailor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CancelSail": [
      [
@@ -99127,7 +99127,7 @@
    }
   },
   "UndergroundPath_NorthEntrance_EventScript_Saige": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChooseMonForInGameTrade": [
      [
@@ -101303,7 +101303,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_LtSurge": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "VermilionCity_Gym_EventScript_GiveTM34": [
      [
@@ -101611,7 +101611,7 @@
    }
   },
   "VermilionCity_House2_EventScript_Elyssa": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChooseMonForInGameTrade": [
      [
@@ -103252,7 +103252,7 @@
    }
   },
   "VictoryRoad_2F_EventScript_DoubleEdgeTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -103810,7 +103810,7 @@
    }
   },
   "ViridianCity_EventScript_DreamEaterTutor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CanOnlyBeLearnedOnce": [
      [
@@ -104537,7 +104537,7 @@
    }
   },
   "ViridianCity_Gym_EventScript_Giovanni": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ViridianCity_Gym_EventScript_Giovanni": [
      [

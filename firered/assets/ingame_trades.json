@@ -1,0 +1,267 @@
+{
+ "count": 9,
+ "source": "pret/pokefirered src/data/ingame_trades.h (FireRed branch) + include/constants/trade.h",
+ "trades": {
+  "0": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    5,
+    30,
+    5
+   ],
+   "held_item": "NONE",
+   "ivs": [
+    20,
+    15,
+    17,
+    24,
+    23,
+    22
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_MR_MIME",
+   "nickname": "MIMIEN",
+   "ot_gender": "MALE",
+   "ot_id": 1985,
+   "ot_name": "REYLEY",
+   "personality": 40110,
+   "requested_species": "ABRA",
+   "sheen": 10,
+   "species": "MR_MIME"
+  },
+  "1": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    30,
+    5,
+    5,
+    5
+   ],
+   "held_item": "FAB_MAIL",
+   "ivs": [
+    18,
+    17,
+    18,
+    22,
+    25,
+    21
+   ],
+   "mail_num": 0,
+   "name": "INGAME_TRADE_JYNX",
+   "nickname": "ZYNX",
+   "ot_gender": "MALE",
+   "ot_id": 36728,
+   "ot_name": "DONTAE",
+   "personality": 1233792541,
+   "requested_species": "POLIWHIRL",
+   "sheen": 10,
+   "species": "JYNX"
+  },
+  "2": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    5,
+    5,
+    30
+   ],
+   "held_item": "TINY_MUSHROOM",
+   "ivs": [
+    22,
+    18,
+    25,
+    19,
+    15,
+    22
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_NIDORAN",
+   "nickname": "MS. NIDO",
+   "ot_gender": "FEMALE",
+   "ot_id": 63184,
+   "ot_name": "SAIGE",
+   "personality": 1284967305,
+   "requested_species": "NIDORAN_M",
+   "sheen": 10,
+   "species": "NIDORAN_F"
+  },
+  "3": {
+   "ability_num": 0,
+   "conditions": [
+    30,
+    5,
+    5,
+    5,
+    5
+   ],
+   "held_item": "STICK",
+   "ivs": [
+    20,
+    25,
+    21,
+    24,
+    15,
+    20
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_FARFETCHD",
+   "nickname": "CH'DING",
+   "ot_gender": "MALE",
+   "ot_id": 8810,
+   "ot_name": "ELYSSA",
+   "personality": 353977303,
+   "requested_species": "SPEAROW",
+   "sheen": 10,
+   "species": "FARFETCHD"
+  },
+  "4": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    30,
+    5,
+    5
+   ],
+   "held_item": "NONE",
+   "ivs": [
+    22,
+    25,
+    18,
+    19,
+    22,
+    15
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_NIDORINOA",
+   "nickname": "NINA",
+   "ot_gender": "MALE",
+   "ot_id": 13637,
+   "ot_name": "TURNER",
+   "personality": 15649301,
+   "requested_species": "NIDORINO",
+   "sheen": 10,
+   "species": "NIDORINA"
+  },
+  "5": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    5,
+    5,
+    30
+   ],
+   "held_item": "NONE",
+   "ivs": [
+    24,
+    19,
+    21,
+    15,
+    23,
+    21
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_LICKITUNG",
+   "nickname": "MARC",
+   "ot_gender": "MALE",
+   "ot_id": 1239,
+   "ot_name": "HADEN",
+   "personality": 1158875307,
+   "requested_species": "GOLDUCK",
+   "sheen": 10,
+   "species": "LICKITUNG"
+  },
+  "6": {
+   "ability_num": 1,
+   "conditions": [
+    30,
+    5,
+    5,
+    5,
+    5
+   ],
+   "held_item": "NONE",
+   "ivs": [
+    19,
+    16,
+    18,
+    25,
+    25,
+    19
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_ELECTRODE",
+   "nickname": "ESPHERE",
+   "ot_gender": "MALE",
+   "ot_id": 50298,
+   "ot_name": "CLIFTON",
+   "personality": 104075286,
+   "requested_species": "RAICHU",
+   "sheen": 10,
+   "species": "ELECTRODE"
+  },
+  "7": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    30,
+    5,
+    5
+   ],
+   "held_item": "STARDUST",
+   "ivs": [
+    22,
+    17,
+    25,
+    16,
+    23,
+    20
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_TANGELA",
+   "nickname": "TANGENY",
+   "ot_gender": "FEMALE",
+   "ot_id": 60042,
+   "ot_name": "NORMA",
+   "personality": 1551363322,
+   "requested_species": "VENONAT",
+   "sheen": 10,
+   "species": "TANGELA"
+  },
+  "8": {
+   "ability_num": 0,
+   "conditions": [
+    5,
+    5,
+    5,
+    5,
+    30
+   ],
+   "held_item": "NONE",
+   "ivs": [
+    24,
+    15,
+    22,
+    16,
+    23,
+    22
+   ],
+   "mail_num": 255,
+   "name": "INGAME_TRADE_SEEL",
+   "nickname": "SEELOR",
+   "ot_gender": "MALE",
+   "ot_id": 9853,
+   "ot_name": "GARETT",
+   "personality": 1210887305,
+   "requested_species": "PONYTA",
+   "sheen": 10,
+   "species": "SEEL"
+  }
+ }
+}

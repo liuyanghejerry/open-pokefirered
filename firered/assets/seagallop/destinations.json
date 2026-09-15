@@ -1,0 +1,15 @@
+{
+ "destinations": [
+  "VERMILION",
+  "ONE ISLAND",
+  "TWO ISLAND",
+  "THREE ISLAND",
+  "FOUR ISLAND",
+  "FIVE ISLAND",
+  "SIX ISLAND",
+  "SEVEN ISLAND"
+ ],
+ "exit": "EXIT",
+ "other": "OTHER",
+ "source": "pret/pokefirered src/script_menu.c:664-673 + src/strings.c"
+}
