@@ -20,7 +20,7 @@
 | AI | **~85%**（估算，依据见 §3.3） | 分数模型 = 原作"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 判据、CV 38/90 入口（非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链、**道具走 `ShouldUseItem` 全规则**（托盘/预算/类型分类/原作页面）；余项集中在 CV 边角与双打敌方道具 |
 | 剧情脚本 | **~37%**（M519-M523 五刀 + M530–M534；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **454** 条；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 178 行 / 170 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）。口径与差距清单见 `regression-m519/notes.md` … `regression-m534/notes.md` |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
-| 音频 | **起步（M510–M512/M528/M529/M554/M555）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ 76 个 SE、55 首 BGM 循环、386 个叫声离线渲染；招式动画/双打放出叫声、叫声压 BGM、野外中毒音已接；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
+| 音频 | **起步（M510–M512/M528/M529/M554/M555/M556）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ **223 个 SE**、**90 首 BGM 循环**（90/92）、386 个叫声离线渲染；招式/双打放出叫声、叫声压 BGM、野外中毒、PC 开机、蛋孵化、球条、残血提示音（唯一会循环的 SE）都已接；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
 
 **三条最重要结论**
 
@@ -399,7 +399,7 @@ M379/M380 之后战斗视觉的已知缺口：
   battler 与 BG 层的滚动耦合（跟背景一起晃的招式）。
 - 时长：**227/356 招（64%）的动画时长 >50% 由模型常量决定**（项目自己的 `docs/audits/2026-09-12/.../model_sensitivity.json`），即"待真机校准清单"。
 
-### 4.3 音频：起步（M510–M512 音效 + M528 BGM + M529 叫声 + M554/M555 铺开）——**默认构建仍然不发声**
+### 4.3 音频：起步（M510–M512 音效 + M528 BGM + M529 叫声 + M554–M556 补满）——**默认构建仍然不发声**
 
 - **数据**：`include/constants/songs.h` 的 347 个 id（256 SE + 91 音乐）已抽成
   `assets/sfx/songs.json`（含常量名、`gSongTable` 标签、RS 期旧名、player 槽、
@@ -411,32 +411,43 @@ M379/M380 之后战斗视觉的已知缺口：
   `MUS_NONE`/`gDisableMusic`。
 - **渲染**：`tools/firered-asset-converter/convert.py` 的 `extract_sfx_wavs` /
   `extract_bgm_wavs` 从 decomp 自己的 MIDI + voicegroup + 采样离线渲出
-  **76 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，0.79 MB）与 **55 首 BGM 循环**
+  **223 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，3.77 MB）与 **90 首 BGM 循环**
   （`assets/bgm/`，立体声；全部 multi-track + CC7/CC10 + keysplit +
   programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
   BGM 按玩家实际遇到的顺序选曲，每首只渲一个循环：先用 `midi_parse` 算长度，
   再从 `BGM_RATE_LADDER`（8000→2000 Hz）里取**满足单首 ≤ 1 MB 的最高采样率**，
-  整集闸门 40 MB——55 首合计 **34.8 MB**（M555 新增 26 首 / 14.0 MB），
+  整集闸门 55 MB——90 首合计 **51.6 MB**（M556 新增 35 首 / 16.7 MB；表里只剩
+  `mus_credits` 一首渲不出来：249 s 的循环在阶梯底 2000 Hz 也要 1.90 MB，
+  index 的 `skipped` 名单记着原因），
   最长的常磐森林（105 s）压到 2000 Hz、月见山 2500 Hz、训练家战 3000 Hz、
   紫苑镇 3000 Hz（取舍见 `docs/regression-m554/notes.md` §1 与
   `regression-m555/notes.md` §1）。
-  SE 的集合是"app 的每个 `SE_*` 调用点 + 招式脚本里最常用的 39 个"，
-  索引在 `assets/sfx/index.json`、表由 `write_sfx_gen` 生成。
+  SE 的集合是三条并集：app 的每个 `SE_*` 调用点、ROM 的 C 代码 `PlaySE` 到的
+  每个 id、ROM 的脚本 `playse` 到的每个 id（另加招式脚本的全部 70 个音）；
+  索引在 `assets/sfx/index.json`、表由 `write_sfx_gen` 生成。唯一会循环的
+  `se_low_health` 会把 WAV 补零到它自己的循环长度（0.6 s）。
 - **出声**：`audio` feature（**默认关**）用 cpal 打开默认输出设备，把 SE/循环
   混音播出（音量/声像/循环/淡出）。默认构建的依赖树里**没有**音频 crate
   （`Cargo.lock` 只在开 feature 时用到 cpal），回归脚本与截图路径也从不打开设备。
-- **覆盖**：SE **76/255**（菜单/背包/PC/商店/精灵球的调用点，加招式脚本最常用的
-  39 个 `SE_M_*`）、**BGM 55/92**（七座城、1/3 号道路系、森林、
+- **覆盖**：SE **223/255**（菜单/背包/PC/商店/精灵球/招式/脚本演出，端口自己点名
+  的有 43 条，其余是 ROM 会播但端口还没系统的）、**BGM 90/92**（整个表只差
+  `mus_credits`；七座城、1/3 号道路系、森林、
   月见山、道馆、馆主战、训练家战、四天王/冠军、Game Corner、宝可梦中心、
-  进化/升级/回复、标题/开场、各城与道路、五个 encounter、名人堂、老虎机等；
-  另有 **36 首真曲子 + `mus_dummy` 静音占位**未渲，含 `mus_credits`（249 s）、
-  `mus_sevii_*` 六首、连线房间、教学电视）、**叫声 386/388**（整张全国图鉴，`cry_id` 是
+  进化/升级/回复、标题/开场、各城与道路、五个 encounter、名人堂、老虎机、
+  七岛六首、连线房间、教学电视、训练家塔等）、**叫声 386/388**（整张全国图鉴，`cry_id` 是
   `gCryTable` 下标，Hoenn 段走 `sHoennSpeciesIdToCryId`；8-bit 10512 Hz 原样拷贝 +
   `PlayCryInternal` 的 13 种模式参数在播放时施加，见
-  `docs/regression-m529/notes.md` 与 `regression-m554/notes.md` §2）；其余 179 个
-  音效没有渲染（请求会进总线日志，但不出声）。
-- **调用点（M554/M555 补的四处）**：野外中毒的 `SE_FIELD_POISON`
-  （`FldEffPoison_Start`，src/fldeff_poison.c:33-37 → `game.rs` 的每步中毒循环）、招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
+  `docs/regression-m529/notes.md`、`regression-m554/notes.md` §2 与
+  `regression-m556/notes.md`）；其余 32 个音效没有渲染（请求会进总线日志，
+  但不出声）。
+- **调用点（M554–M556 补的七处）**：PC 终端开机的 `SE_PC_ON`
+  （`EventScript_PC`，data/scripts/pc.inc:7-9）、蛋孵化敲壳的 `SE_EGG_HATCH`
+  （`SpriteCB_Egg_4`，src/daycare.c:2088-2091）、对战开场球条的
+  `SE_BALL_TRAY_ENTER`/`EXIT`（src/battle_interface.c:1247/:1428-1432，EXIT 是
+  "每侧一次"的近似）、**残血提示 `SE_LOW_HEALTH`**（唯一会循环的 SE，
+  `HandleLowHpMusicChange`，src/battle_gfx_sfx_util.c:811-832，进出红带起停）、
+  野外中毒的 `SE_FIELD_POISON`（`FldEffPoison_Start`，src/fldeff_poison.c:33-37
+  → `game.rs` 的每步中毒循环）、招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
   `PlayDoubleCry` / `PlayCryWithEcho` / `WaitForCry` 四个任务 → `move_anim.rs` 的
   `cry_log` → `battle.rs` 解析成物种与 ±64/63 声像）、双打放出时的
   `PlayCry_ReleaseDouble`（`double_battle.rs`：`doubles`/`weak-doubles` 两声、
@@ -578,10 +589,11 @@ M522 notes 的记法作废）；`MB_SLIDE_*`（0x44-0x47）在火红**全库 0 �
 
 **P2 — 表现层**
 
-9. ✅ **音频起步（M510–M512 音效 / M528 BGM / M554 铺开）**：名表 + 事件总线 + 7 个
-   SE 与 29 首 BGM 循环、386 个叫声的离线渲染，招式动画/双打放出的叫声与叫声压
-   BGM 已接，`audio` feature（默认关）用 cpal 出声；其余 63 首曲目与 248 个音效
-   未渲染，听感未验证（§4.3）。
+9. ✅ **音频起步（M510–M512 音效 / M528 BGM / M554–M556 补满）**：名表 + 事件总线
+   + 223 个 SE 与 90 首 BGM 循环、386 个叫声的离线渲染，招式动画/双打放出的叫声、
+   叫声压 BGM、野外中毒、PC 开机、蛋孵化、开场球条与**会循环的残血提示音**
+   （`m4aSongNumStop` 语义）都已接，`audio` feature（默认关）用 cpal 出声；
+   曲库只差 `mus_credits`（249 s 装不下）、音效还剩 32 个没渲，听感未验证（§4.3）。
 10. ✅ **战斗背景 + 训练家立绘（M379）**：20 张背景按 `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` 全规则选择（顺带修好 NATURE_POWER/SECRET_POWER/CAMOUFLAGE 的 terrain 一直吃 GRASS），148 张立绘在训练家战 Intro 显示。✅ **战斗界面贴图（M380）**：消息框 BG0 框体、HP 条三色九档元素、五种状态徽章、脚下阴影、面板与文字色（`healthbox.pal` / `sBattleTextColors[B_WIN_MSG]`）。两个里程碑共用 `scripts/verify_battle_art.py`（独立重合成，**0 diffs**）。✅ **队伍球条（M407）**：开局双方 6 颗球的滑入/淡出与托盘几何按 `CreatePartyStatusSummarySprites` 实现，美术从 `healthbox_elements.png` tile 66..69 与 `party_summary_bar.png` 提取（mGBA 逐帧反解，docs/regression-m407/）。✅ **血条框入场滑入（M408）**：`StartHealthboxSlideIn` 的 115px / 5px 每帧（23 帧）落地，框在开场消息期间不在屏上——开场帧因此与 ROM 同构（球条 + 立绘 + 消息框，无血条框），球条也回到框后（原作 OAM 顺序），docs/regression-m408/。✅ **玩家背影图（M412）与敌方位立绘（M413）的入场已接**：`PlayerHandleDrawTrainerPic` / `OpponentHandleDrawTrainerPic` 各自的 battler 坐标（(48,48) / (144,8)）与 `SpriteCB_TrainerSlideIn` 的 240px@2px/帧滑入，逐像素对 ROM 开场帧校验（整帧 2103 → 1050px，余量是开场文案与抓帧年龄）。⏳ 剩余：HP 框真图（需按 128 宽重排面板）、开场的其余动画（BG 滑入 `DrawBattleEntryBackground`、宝可梦/精灵球的送出 `Task_DoPokeballSendOutAnim`、双打的两个框）。✅ **开场文案与打字机（M414）**：开场改用 `sText_Trainer1WantsToBattle` 原文（"{class} {name}\nwould like to battle!"）并逐字打印（实测 4 帧/字符 = OPTION 的 MID；第一次按 A 快进、第二次翻页）；同龄整帧比对 2103 → **465px**，余量是 harness 的对手名字（ROM 的驱动把 AAAAAAA 打进了对手命名界面）。✅ **开场序列（M415）**：原作先让两侧立绘滑入 120 帧、之后才出球条/血条框/消息，我们此前全从 frame 0 开始——已按此分两段（我方帧号 = ROM 的 tray age + 120），同龄整帧从 ~2000px 降到 **37~183px**（球条逐颗到位那一段是 ±1 帧）。
 11. ✅ **`fx_log` 接线（M424–M426）**：`setalpha`/`invisible`/`visible`/`fadetobg`/
     `changebg`/`restorebg` 全部接进渲染器 + 27 张特效背景素材；9 个无图工具模板不再画杂点。

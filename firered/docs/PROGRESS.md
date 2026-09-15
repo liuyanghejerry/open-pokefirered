@@ -3,14 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M555：继续铺开音频 —— BGM 55 首 / SE 76 条 / 野外中毒接线）**：
-491 个里程碑小节、555 轮迭代；本机测试 **1122** 全绿（app 883 + data 239；开
-`--features audio` 时 app 892），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M556：音频补满 —— BGM 90 首 / SE 223 条 / 循环残血提示音）**：
+492 个里程碑小节、556 轮迭代；本机测试 **1127** 全绿（app 887 + data 240；开
+`--features audio` 时 app 897），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M555）把音频库继续铺开：①**BGM 29 → 55 首**（标题/开场、大木与
+最近一轮（M556）把曲库与音效库推到底并补上"循环 SE"的语义：
+①**BGM 55 → 90 首**（整个表只差 `mus_credits`——249 s 的循环在 2000 Hz 阶梯底
+仍要 1.90 MB，按里程碑"说明并跳过"记进 index 的 `skipped`），本轮新增 35 首 /
+16.7 MB、整集 51.6 MB；425 张图的 35 个 music id 现在 34 个能出声。
+②**SE 76 → 223 条**：选法改成三条并集——app 的调用点、ROM 的 C 代码 `PlaySE`
+到的 id、**ROM 的脚本 `playse` 到的 id**（PC 开机、老虎机这些只在
+data/**/*.inc 里），再加招式脚本全部 70 个音。
+③**循环 SE 的语义 + 残血提示音**：原作 `HandleLowHpMusicChange` 在玩家血条进红带
+时 `PlaySE(SE_LOW_HEALTH)`、出红带或战斗结束 `m4aSongNumStop`——端口在混音器
+（`Mixer::play_loop`/`stop_song`）、总线（`SfxSource::LoopSe`/`LoopSeStop`、
+`SfxBus::loop_se`/`stop_se`）与战斗（`sync_low_hp_sound`，红带才算：空血条是
+`Empty` 档不响）三层把"循环 + 停"建起来，`se_low_health` 的 WAV 补零到它自己的
+0.6 s 循环，回绕即原作的循环。④新调用点：PC 开机 `SE_PC_ON`、蛋孵化
+`SE_EGG_HATCH`、开场球条 `SE_BALL_TRAY_ENTER/EXIT`。详见
+`docs/regression-m556/notes.md`（含**未能验证的部分**：听感）。
+
+上一轮（M555）把音频库继续铺开：①**BGM 29 → 55 首**（标题/开场、大木与
 研究所、11/24 号道路、自行车道、冲浪、紫苑镇、宝可梦屋、学校、捕获成功、五个
 "训练家看见你"的短曲、馆主胜利、超梦/传说、徽章/招式机/关键道具、名人堂、
 老虎机），仍是"每首一个循环 + 单曲 1 MB 闸门 + 采样率阶梯"，本轮新增 14.0 MB、
@@ -12981,3 +12997,70 @@ M554 把音管道铺到 29 首曲 / 386 个叫声 / 7 条 SE。这一轮把曲�
       采样率还是换编码），或给总线补 `m4aSongNumStop` 的循环 SE 语义把
       `SE_LOW_HEALTH` 接上；也可以转回非音频的缺口（AI 的 52 个 CV 入口 /
       双打敌方用道具 / `MB_JUMP_*` 台阶）。
+
+## 里程碑（第五百五十六轮：音频补满 —— BGM 90 首 + SE 223 条 + 循环 SE 语义）
+
+M555 结束时曲库 55/92、音效 76/255，"会循环的 SE"还没有语义。这一轮把曲库推到
+只剩一首、音效翻近三倍，并把残血提示音从数据层接到战斗里。
+
+- **BGM 55 → 90 首**（`BGM_SONGS` 补完剩下的 35 首，本轮新增 16.7 MB，整集
+  51.6 MB）：开场/结局短句、道具与升级家族、事件与设施（笛子/吉格利/必可梦跳跳/
+  教学电视/慢板新叶/训练家塔/连线房间）、**七岛六首**、代欧奇希斯两首、RS 版
+  对战两首。单曲仍是 1 MB 闸门、阶梯 8000→2000 Hz；**`mus_credits` 明确跳过**
+  （249 s 循环在阶梯底也要 1.90 MB），原因写进 `assets/bgm/index.json` 的
+  `skipped`，数据层断言它被记名。渲染器另修：voicegroup 表尾的 `.align`/`.include`
+  指示会被当成 voice 而报错（`mus_sevii_67` 撞上），现在当"这一格没有音"。
+  请求点本来就在（进图 `game.rs:11966-11973` 等）——**425 张图的 35 个 music id
+  现在 34 个能出声**（M555 是 24 个），白名单只剩 `MUS_NONE`。
+- **SE 76 → 223 条**（本轮新增 147 条，整集 3.77 MB）：选法改成三条并集——
+  ①app 自己会请求的每个 `SE_*`；②**ROM 的 C 代码** `PlaySE`/`m4aSongNumStart`
+  到的每个 id；③**ROM 的脚本** `playse SE_*` 到的每个 id（PC 开机、老虎机、
+  告示牌这些只出现在 `data/**/*.inc`，前两轮都漏了）；再加招式脚本全部 70 个音。
+  端口自己点名的有 43 条，其余是 ROM 会播、端口还没有对应系统的（竞赛/卡片/
+  气球/隐藏基地…）——渲好放着，系统接上就能响。
+- **循环 SE 的语义（本轮的重点）**：原作的残血提示是**会循环到被叫停**的 SE——
+  `HandleLowHpMusicChange`（src/battle_gfx_sfx_util.c:811-832）在玩家血条进红带时
+  `PlaySE(SE_LOW_HEALTH)`、出红带或战斗结束时
+  `m4aSongNumStop(SE_LOW_HEALTH)`（BattleStopLowHpSound，battle_main.c:1470/:3937）。
+  照 `pause_bgm` 的路子分三层建起来：
+  - 混音器 `audio.rs`：`Voice` 记 `song` id、`Mixer::play_loop` 起回绕声部、
+    `Mixer::stop_song(id)` 摘掉并报告摘了几个、`AudioOut::play_loop_id`/`stop_id`；
+  - 总线 `sfx.rs`：`SfxSource::LoopSe`/`LoopSeStop`（`loop-se`/`loop-se-stop`）、
+    `SfxBus::loop_se`/`stop_se`、`SfxRequest::loop_se`/`stop_loop_se`——
+    `request()` 里"停"是释放播放器而不是占用；
+  - 战斗 `battle.rs`：`low_hp_song` + `sync_low_hp_sound` 每帧照血条等级起停，
+    战斗结束也停；红带才算（`hp_bar_level` 五档，刚倒下的空血条是 `Empty`）。
+  - 数据层：`battle::hp_bar_level`（照 `GetScaledHPFraction` 的"还活着至少一像素"）、
+    `sfx::loops(id)`、`SE_LOW_HEALTH = 83`；`se_low_health` 的 WAV 在转换器里
+    补零到 MIDI 自己的循环长度（0.6 s），混音器回绕即原作的循环。
+- **新写的调用点**：PC 终端开机 `SE_PC_ON`（data/scripts/pc.inc:7-9，原先错用了
+  存储画面的 `SE_PC_LOGIN`）、蛋孵化敲壳 `SE_EGG_HATCH`
+  （src/daycare.c:2088-2091）、对战开场球条 `SE_BALL_TRAY_ENTER`/`EXIT`
+  （src/battle_interface.c:1247/:1428-1432，EXIT 是"每侧一次"的近似）。
+- **测试 +4（app）+1（data）+1（--features audio）**：
+  `the_low_hp_beep_loops_until_the_bar_leaves_the_red`（满血不响→红带响一次→
+  回血停→再起→战斗结束停）、`a_looping_se_starts_and_stops_by_hand`、
+  `a_looping_se_rewinds_until_stopped`（跑到文件三倍仍在响）、
+  `the_pc_terminal_boots_with_its_own_cue`、`the_party_tray_plays_its_own_cues`、
+  蛋孵化补断言；data 侧 SE 扩到 223 条（含"唯一会循环的是 se_low_health、
+  文件长度 = 循环长度"）、BGM 扩到 90 首（含 skipped 名单）、血条五档。
+  撤销即红。
+- **回归**：app **887 全绿**（883 + 4）、data **240 全绿**、`--features audio`
+  **897 全绿**（892 + 5）；内容回归 **13/13**；playthrough **m01–m05**；
+  visual oracle **十九场景全部 pass**（十八个 0px + `summary_flip` 26px）、
+  校准 3/3。证据 `docs/regression-m556/notes.md`。
+
+- [x] **1127 测试全绿**（app 887 + data 240；开 `--features audio` 时 app 897 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m556/notes.md`（清单与体积、循环 SE 语义、行号、
+      听感未验证、缺口）。
+- [ ] 未做：**听感**（本机没有音频设备——这一轮把曲库推满、音效翻近三倍、新建了
+      "循环 + 停"这条路，但一首曲子、一条音效、一次残血提示都没听过）；SE 仍
+      223/255（剩下 32 条多在端口没有的系统里）；BGM 还差 `mus_credits` 一首
+      （249 s 装不下）；`SE_LEDGE`/`SE_BIKE_HOP` 有样本但端口没有 `MB_JUMP_*`
+      台阶与越野跳的机制；残血提示的双打分支（搭档在响就不重复起）没建模；
+      球条 EXIT 是"每侧一次"的近似（原作逐球）。既有缺口照旧：
+      `AI_CheckViability` 余下的 52 个入口、双打敌方用道具、`hpNumbersNoBars`。
+- [] 下一刀：给音频收尾（`mus_credits` 换更省的编码，或补 `SE_LEDGE`/`SE_BIKE_HOP`
+      需要的台阶机制），或转回非音频缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 /
+      剩余 32 条 SE 背后的系统：竞赛、卡片、气球）。
