@@ -28,6 +28,10 @@ pub enum Cond {
     /// The bag holds this item id (decomp `checkitem`); the port keys a few
     /// repeat lines on the item itself (HM01 after the captain, HM02/HM03 …).
     HasItem(&'static str),
+    /// The bag does **not** hold this item (the inverse of [`Cond::HasItem`],
+    /// for the `goto_if_unset FLAG_SYS_GOT_BERRY_POUCH` family the port keys
+    /// on the pouch item).
+    LacksItem(&'static str),
     /// `checkplayergender` came back MALE (`!FireRedGame::player_female`).
     /// The port's new-game intro never asks, so it is always the male branch
     /// these scripts take; female-only lines are not transcribed.
@@ -53,6 +57,7 @@ impl Cond {
             Cond::VarEq(v, n) => ctx.vars.get(v) == n,
             Cond::VarGe(v, n) => ctx.vars.get(v) >= n,
             Cond::HasItem(item) => ctx.bag.count(item) > 0,
+            Cond::LacksItem(item) => ctx.bag.count(item) == 0,
             Cond::PlayerMale => ctx.player_male,
         }
     }
@@ -102,6 +107,32 @@ pub static BRANCHES: &[Branch] = &[
         cond: Cond::TrainerDefeated("LEADER_ERIKA"),
         label: "CeladonCity_GameCorner_Text_RareMonsForCoins",
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
+    },
+    Branch {
+        // The berry-powder man (`CeruleanCity_House5/scripts.inc:3-29`):
+        // with the POWDER JAR in hand every visit starts at the exchange
+        // counter's own line.
+        script: "CeruleanCity_House5_EventScript_BerryPowderMan",
+        cond: Cond::FlagSet("got_powder_jar"),
+        label: "CeruleanCity_House1_Text_HaveYouBroughtBerryPowder",
+        text: "Er-hem! Have you brought me some\\nBERRY POWDER?$",
+    },
+    Branch {
+        // …and without a BERRY POUCH he refuses to believe the player has
+        // any BERRIES at all (`goto_if_unset FLAG_SYS_GOT_BERRY_POUCH`,
+        // scripts.inc:10 — the port's pouch is the BERRY_POUCH item).
+        script: "CeruleanCity_House5_EventScript_NoBerries",
+        cond: Cond::LacksItem("BERRY_POUCH"),
+        label: "CeruleanCity_House1_Text_WhyMustYouLieNoBerries",
+        text: "Why must you lie to me?\\pHow many BERRIES do you have?\\nNot a one!$",
+    },
+    Branch {
+        // The "any interest in BERRIES?" answer (`goto_if_eq VAR_RESULT, NO`,
+        // scripts.inc:9; the port answers NO with VAR_RESULT 2).
+        script: "CeruleanCity_House5_EventScript_NoInterestInBerries",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "CeruleanCity_House1_Text_TakeInterestInAllSortsOfThings",
+        text: "You have no interest in BERRIES?\\pYoung one, it's important to take an\\ninterest in all sorts of things.$",
     },
     // ── The Saffron Pokémon Trainer Fan Club ─────────────────────────────
     //
