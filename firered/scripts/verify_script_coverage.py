@@ -116,9 +116,10 @@ def main():
     if "--calibrate" in sys.argv:
         hits = 0
         # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (the HM field-effect
-        # family is the standing example), or the injection proves nothing.
-        fault = "dofieldeffect"
+        # name one the runtime really does not carry (`multichoice` is the
+        # standing example since M574 took the rest of the list), or the
+        # injection proves nothing.
+        fault = "multichoice"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"

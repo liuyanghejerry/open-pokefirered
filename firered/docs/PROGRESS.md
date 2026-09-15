@@ -3,9 +3,9 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M573：音频缺口收干净——`MUS_CREDITS` 进库 / SE 255 / 叫声 388）**：
-509 个里程碑小节、573 轮迭代；本机测试 **1256** 全绿（app 995 + data 261；开
-`--features audio` 时 app 1005），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M574：挡路榜清扫第一批——缓冲族 / waitbuttonpress / pokemart / gamestat / 秘传技字段效果）**：
+510 个里程碑小节、574 轮迭代；本机测试 **1265** 全绿（app 1001 + data 264；开
+`--features audio` 时 app 1011），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
@@ -73,6 +73,18 @@ POISON → BAD_POISON → BURN → NIGHTMARES → CURSE → WRAP → … → YAW
 旧断言（`shed_skin` 成功时不该再吃毒伤——那是端口旧顺序漏进测试的）。同轮三个勘误：
 **HIDDEN_POWER 按个体值算威力与属性**、**Spikes 入场跳过飞行系与 LEVITATE**、
 **奇迹守护补回 `&& power`**（0 威力变化招不再被挡）。详见 `docs/regression-m569/notes.md`。
+
+最近一轮（M574）清扫挡路榜第一批：把线性执行器（M565 起）最挡路的几族命令补上，
+**runnable 1049 → 1080**、支持命令 69 → **85**、runnable 脚本能引到的台词 1010 →
+**1034**。五块：**字符串缓冲族**（`gStringVar1..3` 的七个 `buffer*`：物种/道具/数字串/
+队伍昵称/箱子名/招式名/`STDSTRING_*`，都从端口已有的表取数；打印侧新增
+`expand_text`，`{STR_VAR_n}` 与 `{PLAYER}`/`{RIVAL}` 一起在脚本台词上展开）、
+**`waitbuttonpress`**（等一次按下，关框那一按算花掉）、**`pokemart`**（开转换器早抽好的
+`events.marts` 那张表，同一个商店 UI，脚本等它关掉）、**`incrementgamestat`/
+`getgamestat`**（`game_stat.h` 的 52 个计数建通用表 + 进存档，端口自己的
+`ledges_hopped` 并进 43 号）、**秘传技字段效果族**（`checkpartymove` 写真结果、
+`setfieldeffectargument` 进槽位、`dofieldeffect` 只认三种障碍效果，其余整体停下）。
+`multichoice`（79 条挡路）、`givemon`、`case` 按计划留给下一刀。
 
 最近一轮（M568）把 M567 笔记里点名的三块"在场语义"收掉：**道具球**（190 个带
 `item` 的对象里 174 个带唯一旗标）改成"拾取 = 置**该对象自己的**旗标"
@@ -14264,3 +14276,59 @@ M556 之后音频只剩三件事：结局曲没渲（**通关是无声的**）�
 - [] 下一刀：转回非音频的缺口（AI 的 CV 入口 / 双打敌方用道具 / `MB_JUMP_*`
       台阶——顺带把 `SE_LEDGE`/`SE_BIKE_HOP` 接上），或给音频补"停播点"
       （`m4aSongNumStop` 的其余用法、宝可梦笛的音阶）。
+
+
+## 里程碑（第五百七十四轮：挡路榜清扫第一批——五族命令进执行器）
+
+M565–M568 把执行器立起来、接上对象显隐之后，非 runnable 的对象脚本还剩 **201** 条，
+挡路的是几族"系统"命令。这轮补上五块（`multichoice`（44 条挡路，含整个护士族）、
+`givemon`、`case` 留给下一刀）。
+
+- **字符串缓冲族**（`src/scrcmd.c:1588-1704`）：`gStringVar1..3` 落在
+  `script_strings`（暂存，不进存档，与原作一致）；七个 `buffer*` 命令从端口已有的表取
+  数（`SPECIES_*`→pokedex、`ITEM_*`→items 的 `CopyItemName` 名字、`MOVE_*`→招式表、
+  队伍昵称→`GetMonNickname`、箱子名→PC 箱、数字串→左对齐十进制、`STDSTRING_*`→新表）；
+  打印侧 `expand_text` 把 `{STR_VAR_n}` 与 `{PLAYER}`/`{RIVAL}` 一起展开（语料 M565 起
+  就逐字节留着占位符）。`STDSTRING_*` 的 29 条文本在 **`src/strings.c` 的 C 源码**里，
+  不在 `data/**/*.inc` 语料里——新抽取器 `extract_std_strings.py` → `assets/std_strings.json`
+  单独补上这个缺口。
+- **`waitbuttonpress`**：`ScriptWait::Button`，等一次按下（每帧取输入边沿）；
+  关掉对话框的那一按算花掉，所以脚本在同一帧走到等待时不会顺手被满足。
+- **`pokemart <label>`**：label 就是转换器早抽进 `events.marts` 的物品表（柜台手写路径
+  一直用它），执行器开同一个 `ShopMenu`，`ScriptWait::Shop` 让脚本等商店关掉再往下走；
+  表缺失/为空 → 整体停下。
+- **`incrementgamestat`/`getgamestat`**：`include/constants/game_stat.h` 的 **52** 个
+  `GAME_STAT_*` 抽成 `assets/game_stats.json`（id 即下标），
+  `firered-data::game_stats::GameStats` 是那个数组；存档存非零计数（名字+数值），
+  **旧存档的 `ledges_hopped` 读档时并进 `GAME_STAT_JUMPED_DOWN_LEDGES`**（原作的 43 号）。
+- **秘传技字段效果族**：`checkpartymove MOVE_X` 真做（`VAR_RESULT` = 槽位或
+  `PARTY_SIZE`（补进 `token_value`）、`VAR_0x8004` = 物种）、`setfieldeffectargument`
+  进槽位、`dofieldeffect` **只认三种障碍效果**（CUT/ROCK SMASH/STRENGTH——它们各自的
+  脚本会跟上 `applymovement`+`removeobject`，端口照跑），其余（SURF/WATERFALL/DIVE/
+  FLASH…）整体停下而不是假装做过；`waitfieldeffect` 空转。顺带 `addobject`/
+  `removeobject` 认 `VAR_LAST_TALKED`。
+- **数字**（`scripts/verify_script_coverage.py`）：runnable 1049 → **1080**（+31）、
+  支持命令 69 → **85**、runnable 引到的台词 1010 → **1034**；非 runnable 201 → 178，
+  剩下最挡路的是 `special`（126）/`specialvar`（90）/`multichoice`（44）。
+- **测试**：app 995 → **1001**、data 261 → **264**（缓冲族四条 + 占位符替换、
+  徽章守卫端到端、`waitbuttonpress` 等待、`pokemart` 开表并买一件、gamestat 进存档、
+  秘传技字段效果三命令）。旧 data 断言里"仍不支持"的例子从 `dofieldeffect` 换成
+  `multichoice`；`verify_script_coverage.py --calibrate` 的第 1 个注入故障同理改
+  `multichoice`（它自己那条保护断言先炸出来了）。
+- **电池**：三电池全跑，报告归档 `docs/regression-m574/`（含 `battery.log`）：
+  content **21/21**、playthrough m01–m05、visual oracle 十九场景（18×0px +
+  `summary_flip` 26px）、校准 3/3。
+
+- [x] **1265 测试全绿**（app 1001 + data 264；开 `--features audio` 时 app 1011）
+      + 三电池：内容回归 21/21、playthrough m01–m05、visual oracle 19 场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m574/`。
+- [ ] 未做：**`multichoice`（44 条挡路，护士/商店/菜单型脚本）、`givemon`、`case`**
+  仍未支持；`special`/`specialvar` 的未实现名字仍是最大一族（126/90），只认 5 个名字；
+  长尾 `goto_if_lt`(13)/`getpartysize`(9)/`removeitem`(9)/`additem`(8)/`setmetatile`(8)/
+  `checkcoins`(7)/`hidemonpic`·`showmonic`(各 6)；秘传技字段效果只映射了三种障碍
+  （SURF/WATERFALL/DIVE/FLASH 等脚本仍停下）；`bufferstring`（字面文本标签）没做；
+  语料仍缺 `src/**/*.c` 里其它系统串（本轮只补了 `gStdStringPtrs` 那 29 条）。
+- [] 下一刀：**`multichoice` + 护士族**（Pokémon Center 全族 20 条脚本都卡在
+  `multichoice` 上，配套 `dofieldeffect FLDEFF_POKECENTER_HEAL` 与治疗流程），
+  顺手把长尾里便宜的几个（`goto_if_lt`/`getpartysize`/`additem`/`removeitem`）一起收；
+  或者转去补 `special`/`specialvar` 的实现清单（126/90 条脚本的最大一族）。
