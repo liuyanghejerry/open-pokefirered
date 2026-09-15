@@ -2871,7 +2871,7 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
     # left frame's edge (M538: 4 px of border the ROM shows) — so the doubles
     # player, like the singles one, keeps tile 1.
     (dest / "healthbox_doubles_player.bin").write_bytes(
-        compose_healthbox("healthbox_doubles_player.png", 8, 4, 2, ((2, 6), (33, 3)))
+        compose_healthbox("healthbox_doubles_player.png", 8, 4, 2, ((2, 6), (32, 4)))
     )
     (dest / "healthbox_doubles_opponent.bin").write_bytes(
         compose_healthbox("healthbox_doubles_opponent.png", 8, 4, 2, ((1, 7), (32, 3)))
