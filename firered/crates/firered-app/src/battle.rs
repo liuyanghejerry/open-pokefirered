@@ -351,6 +351,74 @@ fn ability_encouraged(ability: &str) -> bool {
     )
 }
 
+/// `AI_itemFlags` for a cure item (battle_ai_switch_items.c:602-631): which
+/// of the statuses the item's ITEM3 bits cover the mon actually has.
+pub fn ai_cure_flags(name: &str, status: StatusCondition) -> u8 {
+    use crate::bag_use::CureSpec;
+    let Some(spec) = crate::bag_use::cure_spec(name) else { return 0 };
+    let covers = |kind: &str| match spec {
+        CureSpec::All => true,
+        CureSpec::Single(k) => k == kind,
+    };
+    let mut bits = 0u8;
+    match status {
+        StatusCondition::Sleep(_) if covers("SLEEP") => bits |= ai_item_flags::SLEEP,
+        StatusCondition::Poison if covers("POISON") => bits |= ai_item_flags::POISON,
+        StatusCondition::Burn if covers("BURN") => bits |= ai_item_flags::BURN,
+        StatusCondition::Freeze if covers("FREEZE") => bits |= ai_item_flags::FREEZE,
+        StatusCondition::Paralysis if covers("PARALYSIS") => bits |= ai_item_flags::PARALYSIS,
+        StatusCondition::Confusion(_) if covers("CONFUSION") => bits |= ai_item_flags::CONFUSION,
+        _ => {}
+    }
+    bits
+}
+
+/// `AI_itemFlags` for an X item (battle_ai_switch_items.c:632-654) — the
+/// LOWEST set bit is the stat the message names.
+pub fn ai_x_stat_flags(name: &str) -> u8 {
+    if name == "DIRE_HIT" {
+        return ai_item_flags::DIRE_HIT;
+    }
+    match crate::bag_use::x_stat_kind(name) {
+        Some(StatKind::Attack) => ai_item_flags::X_ATTACK,
+        Some(StatKind::Defense) => ai_item_flags::X_DEFEND,
+        Some(StatKind::Speed) => ai_item_flags::X_SPEED,
+        Some(StatKind::SpAtk) => ai_item_flags::X_SPATK,
+        Some(StatKind::Accuracy) => ai_item_flags::X_ACCURACY,
+        _ => 0,
+    }
+}
+
+/// `HandleAction_UseItem`'s `MULTISTRING_CHOOSER` for a cured status
+/// (battle_main.c:4178-4193) over `gTrainerItemCuredStatusStringIds`
+/// (battle_message.c:1195-1203): confusion is reported alone when it is the
+/// only thing cured, and otherwise the flags shift down to their lowest set
+/// bit.
+pub fn ai_cure_message_line(flags: u8, mon: &str, item: &str) -> (String, String) {
+    const SUFFIX: [&str; 6] = [
+        "snapped it out of confusion!",
+        "cured paralysis!",
+        "defrosted it!",
+        "healed its burn!",
+        "cured poison!",
+        "woke it from its sleep!",
+    ];
+    let mut shift = 0usize;
+    let mut bits = flags;
+    if bits & ai_item_flags::CONFUSION != 0 {
+        if bits & 0x3E != 0 {
+            shift = 5;
+        }
+    } else {
+        while bits & 1 == 0 && shift < 7 {
+            bits >>= 1;
+            shift += 1;
+        }
+    }
+    let suffix = SUFFIX.get(shift).copied().unwrap_or(SUFFIX[0]);
+    (format!("{mon}'s {item}"), suffix.to_string())
+}
+
 /// The `holdEffect` column the three item-aware CV scripts read — the ROM's
 /// `gItemEffectTable`/`ItemId_GetHoldEffect` (`HOLD_EFFECT_*`,
 /// include/constants/hold_effects.h). The port carries items by name, so the
@@ -415,6 +483,10 @@ fn ai_hold_effect_trick_encouraged(e: AiHoldEffect) -> bool {
 /// ITEM0/1/2 stat bits, then ITEM3_GUARD_SPEC, in that order. The port's item
 /// table carries those effects as derived fields (heal amount / cure mask /
 /// the X-item names), so the same order is expressed over them.
+pub fn ai_item_type_of(name: &str, item: &firered_data::items::ItemData) -> AiItemType {
+    ai_item_type(name, item)
+}
+
 fn ai_item_type(name: &str, _item: &firered_data::items::ItemData) -> AiItemType {
     if name == "FULL_RESTORE" {
         return AiItemType::FullRestore;
@@ -1070,6 +1142,127 @@ pub enum AiItemType {
     /// No AI use case: `ShouldUseItem` aborts the whole scan on one of these
     /// (:655-656) — the ROM returns FALSE immediately.
     NotRecognizable,
+}
+
+/// Everything `ShouldUseItem` reads that is *not* engine-specific: the two
+/// battle engines (single and double) each build one of these from their own
+/// battler state.
+pub struct AiItemContext<'a> {
+    /// The battler that would drink it (`gBattleMons[gActiveBattler]`).
+    pub mon: &'a Mon,
+    /// Its battle-side status mirror.
+    pub status: StatusCondition,
+    /// Living party members behind it — the ROM's `validMons`
+    /// (battle_ai_switch_items.c:568-573 walks the whole party).
+    pub valid_mons: usize,
+    /// `gDisableStructs[battler].isFirstTurn` (this port's stand-in is the
+    /// battle's first turn, the same one Fake Out uses).
+    pub first_turn: bool,
+    /// The side's MIST timer (`gSideTimers[side].mistTimer`).
+    pub mist: u8,
+    /// The trainer's four-slot tray (`BATTLE_HISTORY->trainerItems`).
+    pub slots: &'a TrainerItems,
+}
+
+/// `ShouldUseItem` (battle_ai_switch_items.c:562-674): walk the tray in slot
+/// order, apply the budget rule and each item class's own trigger, and return
+/// the slot it would spend. No RNG — every branch is a threshold.
+pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
+    let db = firered_data::ItemDb::load();
+    let items_no = ctx.slots.no() as i32;
+    for i in 0..MAX_TRAINER_ITEMS {
+        // :578 — later slots are only worth spending while the party is
+        // small: `if (i && validMons > (itemsNo - i) + 1) continue;`
+        if i > 0 && ctx.valid_mons as i32 > (items_no - i as i32) + 1 {
+            continue;
+        }
+        let Some(name) = ctx.slots.name(i).map(|n| n.to_string()) else { continue };
+        let Some(item) = db.get(&name) else { continue };
+        let kind = ai_item_type(&name, &item);
+        let hp = ctx.mon.hp;
+        let max_hp = ctx.mon.max_hp.max(1);
+        let should_use = match kind {
+            // :587-593 — AI_ITEM_FULL_RESTORE.
+            AiItemType::FullRestore => hp != 0 && hp < max_hp / 4,
+            // :594-601 — AI_ITEM_HEAL_HP: below a quarter, or the wound is
+            // bigger than the potion (the ROM's own, backwards-looking test:
+            // `maxHP - hp > itemEffects[paramOffset]`).
+            AiItemType::HealHp => match crate::bag_use::hp_heal(&name) {
+                None => false,
+                Some(spec) => {
+                    let healed = match spec {
+                        crate::bag_use::HealSpec::Fixed(n) => n,
+                        crate::bag_use::HealSpec::Full => u16::MAX,
+                    };
+                    hp != 0 && (hp < max_hp / 4 || max_hp - hp > healed)
+                }
+            },
+            // :602-631 — AI_ITEM_CURE_CONDITION: any status the item's ITEM3
+            // bits cover (the flags pick the message).
+            AiItemType::CureCondition => ai_cure_flags(&name, ctx.status) != 0,
+            // :632-654 — AI_ITEM_X_STAT / GUARD_SPEC only on the first turn.
+            AiItemType::XStat => ctx.first_turn,
+            AiItemType::GuardSpec => ctx.first_turn && ctx.mist == 0,
+            // :655-656 — the ROM aborts the whole scan here.
+            AiItemType::NotRecognizable => return None,
+        };
+        if should_use {
+            return Some((i, kind));
+        }
+    }
+    None
+}
+
+/// The medicine half of an AI item use: the shared bag table
+/// (`PokemonUseItemEffects`) on a copy of the battler, with the battle-side
+/// status mirror folded in first (mid-battle that mirror is the live status).
+/// `None` = the table refused and the tray keeps the item.
+pub fn apply_ai_medicine(name: &str, mon: &Mon, status: StatusCondition) -> Option<Mon> {
+    let growth = firered_data::Growth::load();
+    let dex = Pokedex::load();
+    let mut copy = mon.clone();
+    copy.status = status_option(status);
+    match crate::bag_use::apply_item_to_pokemon(name, &mut copy, &growth, &dex) {
+        crate::bag_use::ItemApplyOutcome::Used { .. } => Some(copy),
+        _ => None,
+    }
+}
+
+/// The ROM's item page for the *opponent* (`BattleScript_AIUse*`,
+/// data/battle_scripts_2.s:134-169): the effect line under the
+/// "{trainer} / used {item}!" page both engines print first.
+pub fn ai_item_effect_page(
+    mon_name: &str,
+    display: &str,
+    kind: AiItemType,
+    flags: u8,
+) -> (String, String) {
+    match kind {
+        AiItemType::FullRestore | AiItemType::HealHp => {
+            (format!("{mon_name}'s {display}"), "restored health!".to_string())
+        }
+        AiItemType::CureCondition => ai_cure_message_line(flags, mon_name, display),
+        AiItemType::XStat => {
+            if flags & ai_item_flags::DIRE_HIT != 0 {
+                // gText_PkmnUsedXToGetPumped ("to hustle!").
+                (format!("{mon_name} used"), format!("{display} to hustle!"))
+            } else {
+                let stat = match flags {
+                    ai_item_flags::X_ATTACK => StatKind::Attack,
+                    ai_item_flags::X_DEFEND => StatKind::Defense,
+                    ai_item_flags::X_SPEED => StatKind::Speed,
+                    ai_item_flags::X_SPATK => StatKind::SpAtk,
+                    _ => StatKind::Accuracy,
+                };
+                (
+                    format!("Using {display}, the {}", crate::bag_use::x_stat_label(stat)),
+                    format!("of {mon_name} rose!"),
+                )
+            }
+        }
+        AiItemType::GuardSpec => (format!("{mon_name} became"), "shrouded in MIST!".to_string()),
+        AiItemType::NotRecognizable => (String::new(), String::new()),
+    }
 }
 
 /// `gBattleStruct->AI_itemFlags` (battle_ai_switch_items.c:599-654) — which
@@ -5517,83 +5710,17 @@ impl Battle {
         None
     }
 
-    /// The `AI_itemFlags` bits for the tray's cure items
-    /// (battle_ai_switch_items.c:602-631): which statuses the item covers that
-    /// the active mon actually has.
+    /// The `AI_itemFlags` bits for the tray's cure items — see the free
+    /// `ai_cure_flags` below.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn ai_cure_flags(&self, name: &str) -> u8 {
-        use crate::bag_use::CureSpec;
-        let Some(spec) = crate::bag_use::cure_spec(name) else { return 0 };
-        let covers = |kind: &str| match spec {
-            CureSpec::All => true,
-            CureSpec::Single(k) => k == kind,
-        };
-        let mut bits = 0u8;
-        match self.enemy_status {
-            StatusCondition::Sleep(_) if covers("SLEEP") => {
-                bits |= ai_item_flags::SLEEP;
-            }
-            StatusCondition::Poison if covers("POISON") => {
-                bits |= ai_item_flags::POISON;
-            }
-            StatusCondition::Burn if covers("BURN") => bits |= ai_item_flags::BURN,
-            StatusCondition::Freeze if covers("FREEZE") => bits |= ai_item_flags::FREEZE,
-            StatusCondition::Paralysis if covers("PARALYSIS") => {
-                bits |= ai_item_flags::PARALYSIS;
-            }
-            StatusCondition::Confusion(_) if covers("CONFUSION") => {
-                bits |= ai_item_flags::CONFUSION;
-            }
-            _ => {}
-        }
-        bits
+        ai_cure_flags(name, self.enemy_status)
     }
 
-    /// The `AI_itemFlags` for the tray's X items (battle_ai_switch_items.c:
-    /// 632-654) — the LOWEST set bit is the stat the message names.
+    /// `AI_itemFlags` for the tray's X items — see the free `ai_x_stat_flags`.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn ai_x_stat_flags(&self, name: &str) -> u8 {
-        if name == "DIRE_HIT" {
-            return ai_item_flags::DIRE_HIT;
-        }
-        match crate::bag_use::x_stat_kind(name) {
-            Some(StatKind::Attack) => ai_item_flags::X_ATTACK,
-            Some(StatKind::Defense) => ai_item_flags::X_DEFEND,
-            Some(StatKind::Speed) => ai_item_flags::X_SPEED,
-            Some(StatKind::SpAtk) => ai_item_flags::X_SPATK,
-            Some(StatKind::Accuracy) => ai_item_flags::X_ACCURACY,
-            _ => 0,
-        }
-    }
-
-    /// `HandleAction_UseItem`'s `MULTISTRING_CHOOSER` for a cured status
-    /// (battle_main.c:4178-4193) over `gTrainerItemCuredStatusStringIds`
-    /// (battle_message.c:1195-1203): confusion is reported alone when it is
-    /// the only thing cured, and otherwise the flags shift down to their
-    /// lowest set bit.
-    fn ai_cure_message_line(flags: u8, mon: &str, item: &str) -> (String, String) {
-        const SUFFIX: [&str; 6] = [
-            "snapped it out of confusion!",
-            "cured paralysis!",
-            "defrosted it!",
-            "healed its burn!",
-            "cured poison!",
-            "woke it from its sleep!",
-        ];
-        let mut shift = 0usize;
-        let mut bits = flags;
-        if bits & ai_item_flags::CONFUSION != 0 {
-            if bits & 0x3E == 0 {
-                shift = 0;
-            } else {
-                shift = 5;
-            }
-        } else {
-            while bits & 1 == 0 && shift < 7 {
-                bits >>= 1;
-                shift += 1;
-            }
-        }
-        let suffix = SUFFIX.get(shift).copied().unwrap_or(SUFFIX[0]);
-        (format!("{mon}'s {item}"), suffix.to_string())
+        ai_x_stat_flags(name)
     }
 
     /// `ShouldUseItem`'s effect half: `Cmd_useitemonopponent`
@@ -5682,35 +5809,7 @@ impl Battle {
             Step::ShowText(String::new()),
             Step::ShowTextPage(trainer, format!("used {display}!")),
         ];
-        let effect = match kind {
-            AiItemType::FullRestore | AiItemType::HealHp => {
-                (format!("{mon}'s {display}"), "restored health!".to_string())
-            }
-            AiItemType::CureCondition => Self::ai_cure_message_line(flags, &mon, &display),
-            AiItemType::XStat => {
-                if flags & ai_item_flags::DIRE_HIT != 0 {
-                    // gText_PkmnUsedXToGetPumped ("to hustle!").
-                    (format!("{mon} used"), format!("{display} to hustle!"))
-                } else {
-                    let stat = match flags {
-                        ai_item_flags::X_ATTACK => StatKind::Attack,
-                        ai_item_flags::X_DEFEND => StatKind::Defense,
-                        ai_item_flags::X_SPEED => StatKind::Speed,
-                        ai_item_flags::X_SPATK => StatKind::SpAtk,
-                        _ => StatKind::Accuracy,
-                    };
-                    (
-                        format!("Using {display}, the {}", crate::bag_use::x_stat_label(stat)),
-                        format!("of {mon} rose!"),
-                    )
-                }
-            }
-            AiItemType::GuardSpec => (
-                format!("{mon} became"),
-                "shrouded in MIST!".to_string(),
-            ),
-            AiItemType::NotRecognizable => return Vec::new(),
-        };
+        let effect = ai_item_effect_page(&mon, &display, kind, flags);
         steps.push(Step::ShowTextPage(effect.0, effect.1));
         // The heal's HP bar crawls from where it was (healthbarupdate).
         if old_hp != self.enemy.hp {
