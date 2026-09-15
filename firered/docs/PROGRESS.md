@@ -3,14 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M545：双打 BAG 已接——道具相位 + 目标规则 + 回合归属）**：
-473 个里程碑小节、545 轮迭代；本机测试 1074 全绿（app 845 + data 229；开
-`--features audio` 时 app 853），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M546：战斗内 BAG 换成原作画面 + PP 类道具的"选哪一招"）**：
+474 个里程碑小节、546 轮迭代；本机测试 1079 全绿（app 850 + data 229；开
+`--features audio` 时 app 858），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M545）把双打行动菜单的 **BAG** 接通：`B_ACTION_USE_ITEM` →
+最近一轮（M546）把**战斗内背包的画面**换成原作那套：原作里战斗背包与野外是
+**同一个菜单**（`CB2_BagMenuFromBattle` → `GoToBagMenu(ITEMMENULOCATION_BATTLE)`，
+`item_menu.c:350-353`；`InitBagWindows` 只在 ITEMPC 位置换窗口组，`bag.c:199-203`），
+差别只有 A 菜单的行——`battleUsage != 0` 给 USE/CANCEL、否则只给 CANCEL
+（`item_menu.c:1344-1358`），没有 TOSS/GIVE/REGISTER。端口把野外那张背包页
+（BG + 背包精灵 + 口袋标签 + 列表 + 说明窗 + 图标 + 箭头）抽成 `draw_bag_page`，
+**野外/单打/双打三处共用**，并给战斗侧加了 `BattleBag` 状态机与消息窗 5；M545 的
+占位列表删掉。同轮接了 **PP 类道具的"选哪一招"**：ETHER 族照 `ItemUseCB_TryRestorePP`
+（`party_menu.c:4591-4616`）先开队伍界面再开招式窗（`ShowMoveSelectWindow`，
+`sMoveSelectWindowTemplate` (144,88)-(232,152)，一行一招，文案 "Restore which
+move?"），ELIXIR 族跳过窗口，**PP UP / PP MAX 的 `battleUsage=0` 照原作禁掉**；
+单打与双打走同一套组件（单打新加 `item_party`/`item_move` 两级子状态，双打用 M545
+的队伍界面 + `pp_move`）。**新发现一条旧账**：两个引擎战后都只写回 hp/status，
+`moves`（PP）不写回——战斗里花的/补的 PP 战后都回到战前值，留待下一刀。
+
+上一轮（M545）的账（历史）：把双打行动菜单的 **BAG** 接通：`B_ACTION_USE_ITEM` →
 `PlayerHandleChooseItem` → `CB2_BagMenuFromBattle`（`battle_controller_player.c:2456-2461`），
 端口把单打的背包列表抽成共用的 `draw_bag_list`，道具目标照原作分三档——球（训练家战
 `BattleScript_TrainerBallBlock` 挡下）、X 系/DIRE HIT/GUARD SPEC **落在正在被指挥的那只**
@@ -12201,3 +12216,63 @@ M437 的两条旧用例与 `game.rs` 的导航用例按新环改了期望（Righ
       `BattlePhase::MoveSelect` 那套 PP 选择器），并把敌方 AI 的道具使用
       （`AI_ITEM_FULL_RESTORE`/`HEAL_HP`/`CURE_CONDITION`/`X_STAT`/`GUARD_SPEC`）
       接到双打引擎的回合流程里。
+
+## 里程碑（第五百四十六轮：战斗内 BAG 的原作画面 + PP 类道具的"选哪一招"）
+
+**1. 战斗背包与野外是同一个菜单（原作依据）**。`CB2_BagMenuFromBattle`
+（`item_menu.c:350-353` → `GoToBagMenu(ITEMMENULOCATION_BATTLE=5, …)`）——
+`InitBagWindows`（`bag.c:199-203`）只在 ITEMMENULOCATION_ITEMPC(=3) 时换窗口组，
+战斗与野外共用 `sDefaultBagWindowsStd`；差别全在 A 菜单：`OpenContextMenu`
+（`item_menu.c:1342-1360`）对战斗位置只给 USE/CANCEL（`battleUsage != 0`）或
+CANCEL 一行，没有 TOSS/GIVE/REGISTER，SELECT 整理口袋也是野外专属（`:1059`）；
+USE → `Task_ItemMenuAction_BattleUse` → `ItemId_GetBattleFunc`（`:1686-1697`）；
+结果行印在消息窗 5（`DisplayItemMessageInBag`，`:1018-1025`；窗 5 = tiles
+(17,9) 12×4 = 屏幕 (136,72)-(232,104)）。
+
+**2. 端口**。野外那张背包页（BG + 背包精灵 + 口袋标签 + 列表 + 说明窗 + 图标 +
+箭头）从 `StartMenu` 抽成 `battle.rs:draw_bag_page`，**野外/单打/双打三处共用**
+（`bag_open` 场景仍 0px）；新增 `BattleBag`（口袋/光标/A 菜单/消息行）与
+`draw_battle_bag`，单打 `BattlePhase::BagMenu` 与双打 BAG 都整屏换成它（原作就是
+整屏换，`SetCB2ToReshowScreenAfterMenu2` 回来）；M545 的占位列表 `draw_bag_list`
+删除。双打 M545 的相位/回合规则不动，只把结果行挪进背包消息窗。
+
+**3. PP 类道具的选招菜单**。ETHER 族照 `ItemUseCB_TryRestorePP`
+（`party_menu.c:4591-4616`）：单招恢复的（`ITEM4_HEAL_PP_ONE`）先队伍界面再
+`ShowMoveSelectWindow`（`:4548-4571`，`sMoveSelectWindowTemplate` (144,88)-(232,152)
+一行一招、光标只走非空槽，文案 `PARTY_MSG_RESTORE_WHICH_MOVE` "Restore which
+move?"），A → `SetSelectedMoveForPPItem`（`:4618-4626`）结算，失败留道具留窗
+（`:4687-4695`），B → `ReturnToUseOnWhichMon`（`:4628-4634`）；ELIXIR/MAX_ELIXIR
+的 `HEAL_PP_ALL` 直接以槽 0 结算。**PP UP / PP MAX 的 `battleUsage` 是 0**
+（`src/data/items.json`）——战斗背包只给 CANCEL，照原作禁掉（`ItemUseCB_PPUp`
+的"Boost which move's PP?"是野外队伍界面的流程）。组件是 `party_menu::MoveWindow`，
+单打（`item_party`/`item_move` 两级子状态）与双打（`pp_move` 子状态）共用；结算
+走单打那张效果表 `bag_use::finish_move_choice`，并且**用道具前把在场者的
+HP/状态/招式 PP 从 live battler 同步到队伍行**（战斗花掉的 PP 才是真值）。
+
+**4. 测试**：`tests546` 五条（选招只回那一招、B 退两级、ELIXIR 跳过窗口、PP UP
+被拒、招式窗的绘制范围）+ 改写的三处旧用例（单打 ETHER 的 MoveSelect → 队伍界面
++ 招式窗、`game::battle_ether_restores_pp` 的按键、M545 那批的 `battle_bag_use`
+助手走口袋+A 菜单）。撤销即红已验证：`wants_move` 恒 false ⇒ 2 条 FAILED；
+招式窗不画 ⇒ 绘制用例 FAILED。
+
+**5. 验证**：`cargo test` **1079**（app 850 + data 229；基线 1074 + 新增 5）、
+`--features audio` 858、内容回归 13/13、playthrough m01–m05、视觉 oracle 十九场景
+（十八个 0px + `summary_flip` 带排除 26px，`SCENE_EXCLUDE` 未动）、校准 3/3。
+截图见 `docs/regression-m546/{1-battle-bag,2-bag-menu,3-which-move,4-pp-restored}.png`
+（M545 那两张背包图是占位时代，已在 M546 notes 里注明）。
+
+- [x] **1079 测试全绿**（app 850 + data 229；`--features audio` 858）；内容回归
+      13/13、playthrough m01–m05、oracle 十九场景原样（`bag_open` 仍 0px）、校准 3/3。
+- [x] 战斗背包 = 野外那张背包页（抽成共用 `draw_bag_page`），单打/双打整屏换、
+      战斗 A 菜单只给 USE/CANCEL、结果行进消息窗 5。
+- [x] PP 类道具的"选哪一招"：队伍界面 → 招式窗（`sMoveSelectWindowTemplate`），
+      单打双打同一套组件；ELIXIR 族跳过；PP UP/PP MAX 照原作禁掉。
+- [x] 五条 `tests546` + 三处旧用例改写；两条撤销即红（已验）；`docs/regression-m546/`
+      的 notes 与四张证据帧。
+- [ ] 未做：**PP 的跨战斗写回**（`Battle::finish` / `finish_double` 只写 hp/status，
+      战斗里花的与补的 PP 战后都回到战前值——原作 PP 是存档数据）；**单打药系/球的
+      目标选择**（原作单打也先开队伍界面，单打引擎还没有那张屏；双打侧 M545 已全接）；
+      **敌方 AI 用道具**；`summary_flip` 的 26px 仍按 M542 的结论挂着。
+- [] 下一刀：把 PP（moves/pp_ups）写回接上——`Battle::finish` 与 `finish_double`
+      按 `origin`/`slot_party_index` 把招式表一并写回，让战斗里花掉与补回的 PP 都
+      持久化，然后才是敌方 AI 的道具使用。
