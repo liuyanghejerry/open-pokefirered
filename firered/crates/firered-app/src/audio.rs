@@ -46,6 +46,15 @@ struct Voice {
     channels: u16,
     /// A music loop rewinds instead of ending.
     looping: bool,
+    /// A reversed sample (`PlayCryInternal`'s `reverse`, CRY_MODE_ECHO_START
+    /// / CRY_MODE_GROWL_1): the read cursor walks backwards from the end.
+    reverse: bool,
+    /// A cry's `length`/`release` (frames of output): the voice is held for
+    /// `hold` frames, then fades at `release`/256 a frame — the ROM's held
+    /// `TIE` note then its `xRELE` (src/m4a_tables.c:259-287).
+    hold: u32,
+    release: u32,
+    age: u32,
     /// A running fade, in output frames: the ROM's `FadeOutBody`
     /// (src/m4a.c:692-762) moves the volume a quarter step every `speed`
     /// game frames, so a speed-4 fade-out is 16 frames and goes 64 → 48 →
@@ -136,18 +145,45 @@ impl Mixer {
         source_rate: u32,
         channels: u16,
     ) {
+        self.play_voice(pcm, volume, pan, player, device_rate, source_rate, channels, 1.0, false, 0, 0);
+    }
+
+    /// The full voice push: `pitch_rate` is an extra playback-rate factor
+    /// (cries use it for `SetPokemonCryPitch`), `reverse` plays the sample
+    /// backwards, and `hold`/`release` (frames) are the cry's own envelope.
+    #[allow(clippy::too_many_arguments)]
+    fn play_voice(
+        &mut self,
+        pcm: &'static [u8],
+        volume: u8,
+        pan: i8,
+        player: u8,
+        device_rate: u32,
+        source_rate: u32,
+        channels: u16,
+        pitch_rate: f32,
+        reverse: bool,
+        hold: u32,
+        release: u32,
+    ) {
         let Some(samples) = decode(pcm) else { return };
         let (gain_l, gain_r) = gains(volume, pan);
         self.voices.retain(|v| v.player != player);
+        let channels = channels.max(1);
+        let frames = samples.len() / channels as usize;
         self.voices.push(Voice {
             samples,
-            pos: 0.0,
-            step: source_rate as f32 / device_rate.max(1) as f32,
+            pos: if reverse { frames.saturating_sub(1) as f32 } else { 0.0 },
+            step: source_rate as f32 / device_rate.max(1) as f32 * pitch_rate,
             gain_l,
             gain_r,
             player,
-            channels: channels.max(1),
+            channels,
             looping: false,
+            reverse,
+            hold,
+            release,
+            age: 0,
             fade: None,
         });
     }
@@ -171,6 +207,59 @@ impl Mixer {
         }
     }
 
+    /// A cry (M529): the species' sample with `PlayCryInternal`'s
+    /// parameters — the mode's pitch (`semis`), volume, held length and
+    /// release, plus its chorus as a second, detuned copy
+    /// (`SetPokemonCryChorus`, src/m4a.c:1745-1756).
+    #[allow(clippy::too_many_arguments)]
+    pub fn play_cry(
+        &mut self,
+        pcm: &'static [u8],
+        params: firered_data::cries::CryParams,
+        pan: i8,
+        semis: f32,
+        device_rate: u32,
+        source_rate: u32,
+    ) {
+        // The cry players are a two-voice pool: the oldest is the one
+        // `SetPokemonCryTone` steals.
+        let cries = self.voices.iter().filter(|v| v.player == CRY_PLAYER).count();
+        if cries >= MAX_CRY_VOICES {
+            if let Some(pos) = self.voices.iter().position(|v| v.player == CRY_PLAYER) {
+                self.voices.remove(pos);
+            }
+        }
+        let frames_per_game_frame = device_rate as f32 / 60.0;
+        let hold = (params.length as f32 * frames_per_game_frame).round() as u32;
+        // `xRELE` is a *rate*: the note's volume falls by `release/256` a
+        // frame once the held length runs out, so a big value (225 on the
+        // doubles/faint modes) is an almost instant cut and 0 holds until the
+        // sample ends (the `CRY_MODE_NORMAL` case: its 140-frame hold is
+        // longer than the sample, so the sample itself decides).
+        let release = if params.release > 0 {
+            (256.0 / params.release as f32).round().max(1.0) as u32
+        } else {
+            0
+        };
+        let pitch = 2.0f32.powf(semis / 12.0);
+        for chorus in 0..if params.chorus > 0 { 2 } else { 1 } {
+            let extra = if chorus == 1 { 2.0f32.powf(params.chorus_semitones() / 12.0) } else { 1.0 };
+            self.play_voice(
+                pcm,
+                params.volume,
+                pan,
+                CRY_PLAYER,
+                device_rate,
+                source_rate,
+                channels_of(pcm),
+                pitch * extra,
+                params.reverse,
+                hold,
+                release,
+            );
+        }
+    }
+
     /// `m4aMPlayFadeOut` / `m4aMPlayFadeIn` (src/m4a.c:202-230 + the tick in
     /// `FadeOutBody`, src/m4a.c:692-762): the BGM's volume moves a quarter
     /// step every `speed` game frames. `speed` arrives in game frames and is
@@ -189,17 +278,39 @@ impl Mixer {
         let mut r = 0.0;
         self.voices.retain_mut(|v| {
             v.tick_fade();
-            let g = v.fade_gain();
+            // The cry's own length/release (frames of output): after `hold`
+            // the voice fades over `release` and then ends (the ROM's tie +
+            // xRELE, src/m4a_tables.c:259-287).
+            let mut g = v.fade_gain();
+            if v.hold > 0 || v.release > 0 {
+                v.age += 1;
+                if v.age > v.hold {
+                    let over = v.age - v.hold;
+                    if over > v.release {
+                        return false;
+                    }
+                    if v.release > 0 {
+                        g *= 1.0 - over as f32 / v.release as f32;
+                    }
+                }
+            }
             let (a, b) = v.frame();
             l += a * g;
             r += b * g;
-            v.pos += v.step;
             let end = v.samples.len() as f32 / v.channels.max(1) as f32;
-            if v.pos >= end {
-                if v.looping {
-                    v.pos -= end;
-                } else {
+            if v.reverse {
+                v.pos -= v.step;
+                if v.pos < 0.0 {
                     return false;
+                }
+            } else {
+                v.pos += v.step;
+                if v.pos >= end {
+                    if v.looping {
+                        v.pos -= end;
+                    } else {
+                        return false;
+                    }
                 }
             }
             // A finished fade-out drops the voice (the player is paused).
@@ -230,12 +341,25 @@ impl Mixer {
 /// The `gMPlayTable` slot music runs on (0 = BGM, `PlayBGM`'s own player).
 const BGM_PLAYER: u8 = 0;
 
+/// The slot cries run on: not a `gMPlayTable` row at all, but m4a's own cry
+/// players (`gPokemonCryMusicPlayers`) — they never cut the BGM or an SE.
+const CRY_PLAYER: u8 = 4;
+
+/// `MAX_POKEMON_CRIES` (`include/gba/m4a_internal.h:377`): two cry voices.
+const MAX_CRY_VOICES: usize = 2;
+
 /// `volume`/`pan` → per-channel gains: linear panning, the song's `VOL`
 /// scale times the module's master.
 fn gains(volume: u8, pan: i8) -> (f32, f32) {
     let v = MASTER * (volume.min(127) as f32 / 127.0);
     let p = (pan.clamp(-64, 63) as f32) / 64.0;
     (v * (1.0 - p.max(0.0)), v * (1.0 + p.min(0.0)))
+}
+
+/// A WAV payload's channel count (the SEs are mono, the BGM loops stereo and
+/// the cries the GBA's own 8-bit mono).
+fn channels_of(pcm: &'static [u8]) -> u16 {
+    firered_data::sfx::parse_wav(pcm).map(|w| w.channels).unwrap_or(1)
 }
 
 /// Decode a rendered SE: 16-bit mono PCM out of a `parse_wav`-checked file.
@@ -254,12 +378,26 @@ pub fn decode(pcm: &'static [u8]) -> Option<&'static [i16]> {
             return Some(*samples);
         }
     }
-    if pcm.len() % 2 != 0 {
-        return None;
-    }
-    let mut buf = Vec::with_capacity(pcm.len() / 2);
-    for c in pcm.chunks_exact(2) {
-        buf.push(i16::from_le_bytes([c[0], c[1]]));
+    // Only the `data` chunk is audio: at 8-bit the RIFF header would
+    // otherwise be decoded as 44 samples of noise, at 16-bit as 22.
+    let parsed = firered_data::sfx::parse_wav(pcm);
+    let (bits, payload) = match &parsed {
+        Some(w) => (w.bits, w.pcm),
+        None => (16, pcm),
+    };
+    let mut buf = Vec::with_capacity(payload.len());
+    if bits == 8 {
+        // The cries are the GBA's own 8-bit unsigned samples: 128 is zero.
+        for b in payload.iter() {
+            buf.push(((*b as i16) - 128) << 8);
+        }
+    } else {
+        if payload.len() % 2 != 0 {
+            return None;
+        }
+        for c in payload.chunks_exact(2) {
+            buf.push(i16::from_le_bytes([c[0], c[1]]));
+        }
     }
     let leaked: &'static [i16] = Box::leak(buf.into_boxed_slice());
     if let Ok(mut cache) = CACHE.lock() {
@@ -402,6 +540,30 @@ impl AudioOut {
             self.device_rate,
             loop_.rate,
             loop_.channels,
+        );
+        true
+    }
+
+    /// `PlayCry_Normal` / `PlayCry_ByMode` (M529): the species' sample on
+    /// one of m4a's *cry* players with the mode's own parameters.
+    ///
+    /// `MAX_POKEMON_CRIES` is 2 (`include/gba/m4a_internal.h:377`), and
+    /// `SetPokemonCryTone` picks a free player — else the one whose clock has
+    /// run longest (src/m4a.c:1660-1700) — so at most two cries sound at
+    /// once and the oldest is cut when a third arrives. Cries never touch the
+    /// BGM or the SE voices: they live on their own players.
+    pub fn play_cry_id(&self, cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> bool {
+        let Some(cry) = firered_data::cries::cry_of_id(cry_id) else { return false };
+        let params = mode.params();
+        let semis = params.pitch_semitones();
+        let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
+        m.play_cry(
+            cry.wav,
+            params,
+            pan,
+            semis,
+            self.device_rate,
+            cry.rate,
         );
         true
     }
@@ -569,6 +731,69 @@ mod tests {
         assert!(out.play_music_id(firered_data::sfx::MUS_VS_WILD));
         assert_eq!(out.active_voices(), 1, "the BGM player was restarted");
         assert!(out.music_playing());
+    }
+
+    /// M529: a cry plays the species' own sample with the mode's pitch (the
+    /// sample lasts longer when the pitch is lower), and `CRY_MODE_DOUBLES`'
+    /// short `length` cuts it (`PlayCryInternal`'s length = held frames,
+    /// src/sound.c:396-402).
+    #[test]
+    fn a_cry_plays_with_its_modes_pitch_and_length() {
+        use firered_data::cries::{cry_of_id, CryMode};
+        // Device rate == the sample rate, so one output frame is one sample
+        // and the numbers below are the sample's own.
+        let cry = cry_of_id(firered_data::cries::cry("BULBASAUR").unwrap().cry_id).unwrap();
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: cry.rate,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        let frames = |mode: CryMode| -> u64 {
+            let mut m = out.mixer.lock().unwrap();
+            let held = m.frames();
+            m.play_cry(
+                cry.wav,
+                mode.params(),
+                0,
+                mode.params().pitch_semitones(),
+                cry.rate,
+                cry.rate,
+            );
+            while m.frames() - held < 40_000 && m.active() > 0 {
+                m.next_frame();
+            }
+            m.frames() - held
+        };
+        let normal = frames(CryMode::Normal);
+        // NORMAL's 140-frame hold is longer than the sample (0.78 s), so the
+        // sample itself decides: one frame per sample.
+        assert!(
+            (normal as i64 - cry.frames as i64).abs() < 8,
+            "normal {normal} vs sample {}",
+            cry.frames
+        );
+        // DOUBLES holds for 20 game frames = 20 * rate/60 samples.
+        let doubles = frames(CryMode::Doubles);
+        let expect = 20 * cry.rate as u64 / 60;
+        assert!(
+            (doubles as i64 - expect as i64).abs() < 200,
+            "doubles {doubles} vs {expect}"
+        );
+        // FAINT is ~3.19 semitones down: the same sample lasts longer.
+        let faint = frames(CryMode::Faint);
+        assert!(faint > normal, "faint {faint} vs normal {normal}");
+        let ratio = faint as f32 / normal as f32;
+        let want = 2.0f32.powf(3.1875 / 12.0);
+        assert!((ratio - want).abs() < 0.02, "faint ratio {ratio} vs {want}");
+
+        // `reverse` (`CRY_MODE_ECHO_START`): the first frame is the sample's
+        // last value (8-bit unsigned flipped into a voice).
+        let mut m = out.mixer.lock().unwrap();
+        m.play_cry(cry.wav, CryMode::EchoStart.params(), 0, 0.0, cry.rate, cry.rate);
+        let (l, _) = m.next_frame();
+        let last = cry.wav[cry.wav.len() - 1] as f32 - 128.0;
+        assert!(l.signum() == last.signum(), "reversed sample: {l} vs {last}");
     }
 
     /// `FadeOutBGM(4)` / `FadeInBGM(4)`: the volume moves a quarter step

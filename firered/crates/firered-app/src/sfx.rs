@@ -78,6 +78,9 @@ pub enum SfxSource {
     BallAnim,
     /// A battle cue outside the animations: effectiveness, faint, exp.
     Battle,
+    /// `PlayCry_Normal` / `PlayCry_ByMode` — a species' cry (M529). The id
+    /// is `SpeciesToCryId`, not a song id.
+    Cry,
 }
 
 impl SfxSource {
@@ -91,6 +94,7 @@ impl SfxSource {
             SfxSource::MoveAnim => "move-anim",
             SfxSource::BallAnim => "ball-anim",
             SfxSource::Battle => "battle",
+            SfxSource::Cry => "cry",
         }
     }
 }
@@ -102,27 +106,36 @@ pub struct SfxRequest {
     pub id: u16,
     pub pan: Option<i8>,
     pub source: SfxSource,
+    /// The `CRY_MODE_*` a cry request carries (M529).
+    pub cry_mode: Option<firered_data::cries::CryMode>,
 }
 
 impl SfxRequest {
     /// `PlaySE(id)`.
     pub fn se(id: u16) -> Self {
-        Self { id, pan: None, source: SfxSource::PlaySe }
+        Self { id, pan: None, source: SfxSource::PlaySe, cry_mode: None }
     }
 
     /// A `playsound`/`PlaySE*WithPanning` cue.
     pub fn panned(id: u16, pan: i8, source: SfxSource) -> Self {
-        Self { id, pan: Some(pan), source }
+        Self { id, pan: Some(pan), source, cry_mode: None }
     }
 
     /// `PlayBGM(id)`.
     pub fn bgm(id: u16) -> Self {
-        Self { id, pan: None, source: SfxSource::PlayBgm }
+        Self { id, pan: None, source: SfxSource::PlayBgm, cry_mode: None }
     }
 
     /// `PlayFanfare(id)`.
     pub fn fanfare(id: u16) -> Self {
-        Self { id, pan: None, source: SfxSource::PlayFanfare }
+        Self { id, pan: None, source: SfxSource::PlayFanfare, cry_mode: None }
+    }
+
+    /// `PlayCry_Normal(species, pan)` / `PlayCry_ByMode(species, pan, mode)`
+    /// (M529): `id` is `SpeciesToCryId`, and the mode's parameters ride
+    /// along in `cry_mode`.
+    pub fn cry(cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> Self {
+        Self { id: cry_id, pan: Some(pan), source: SfxSource::Cry, cry_mode: Some(mode) }
     }
 }
 
@@ -144,6 +157,9 @@ pub struct SfxEvent {
     /// False when `MPlayStart`'s priority gate dropped the request (the
     /// player was busy with something at least as important).
     pub started: bool,
+    /// For a cry: the `CRY_MODE_*` the call passed (`PlayCry_ByMode`'s own
+    /// argument, M529). `None` for everything else.
+    pub cry_mode: Option<&'static str>,
 }
 
 impl SfxEvent {
@@ -157,7 +173,7 @@ impl SfxEvent {
     /// `{"frame": 12, "id": 5, "name": "SE_SELECT", "pan": 0, "volume": 80,
     ///   "source": "play-se", "started": true}`.
     pub fn json(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "frame": self.frame,
             "id": self.id,
             "name": self.name,
@@ -165,7 +181,11 @@ impl SfxEvent {
             "volume": self.volume,
             "source": self.source.name(),
             "started": self.started,
-        })
+        });
+        if let Some(mode) = self.cry_mode {
+            v["cry_mode"] = serde_json::json!(mode);
+        }
+        v
     }
 }
 
@@ -320,7 +340,16 @@ impl SfxBus {
     }
 
     /// The single funnel: apply `MPlayStart`'s gate, then log the event.
+    ///
+    /// A cry (M529) is its own kind of request: it runs on m4a's *cry*
+    /// players, not on `gMPlayTable` (`gPokemonCryMusicPlayers`, at most
+    /// `MAX_POKEMON_CRIES` = 2 at a time, `SetPokemonCryTone`, src/m4a.c:
+    /// 1660-1700), so it never goes through the priority gate and never cuts
+    /// the BGM or an SE.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
+        if req.source == SfxSource::Cry {
+            return self.log_cry(req);
+        }
         let song = sfx::lookup(req.id);
         let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
         let priority = song.map(|s| s.priority).unwrap_or(0);
@@ -365,6 +394,7 @@ impl SfxBus {
             volume,
             source: req.source,
             started,
+            cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
         self.recent.push_back(event);
@@ -372,6 +402,46 @@ impl SfxBus {
             self.recent.pop_front();
         }
         event
+    }
+
+    /// A cry's own path through the funnel: the species' id, the mode's
+    /// parameters, and (with the backend) the sample.
+    fn log_cry(&mut self, req: SfxRequest) -> SfxEvent {
+        let mode = req.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal);
+        let params = mode.params();
+        let pan = req.pan.unwrap_or(0);
+        #[cfg(feature = "audio")]
+        if let Some(audio) = &self.audio {
+            audio.play_cry_id(req.id, mode, pan);
+        }
+        let event = SfxEvent {
+            frame: self.frame,
+            id: req.id,
+            name: firered_data::cries::species_of_id(req.id).unwrap_or("UNKNOWN_SPECIES"),
+            pan,
+            volume: params.volume,
+            source: SfxSource::Cry,
+            // A cry always starts: its own player set is separate from the
+            // song players the gate guards (MAX_POKEMON_CRIES = 2, handled by
+            // the backend).
+            started: true,
+            cry_mode: Some(mode.name()),
+        };
+        self.total = self.total.wrapping_add(1);
+        self.recent.push_back(event);
+        while self.recent.len() > RECENT_CAP {
+            self.recent.pop_front();
+        }
+        event
+    }
+
+    /// `PlayCry_Normal` / `PlayCry_ByMode` (src/sound.c:319-338): the call
+    /// sites pass a species *name*, the bus wants `SpeciesToCryId`.
+    pub fn cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
+        let id = firered_data::cries::cry(species)
+            .map(|c| c.cry_id)
+            .unwrap_or(0);
+        self.request(SfxRequest::cry(id, mode, pan))
     }
 
     /// `MPlayStart`'s gate (src/m4a.c:611-666): a request starts when the
@@ -618,6 +688,42 @@ mod tests {
         let e = bus.bgm(sfx::MUS_VS_WILD).unwrap();
         assert_eq!(e.starting_player(), Some(0), "music runs on the BGM player");
         assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_TITLE", "MUS_VS_WILD"]);
+    }
+
+    /// M529: a `PlayCry` request names the species (`SpeciesToCryId`), the
+    /// mode it was called with, and the pan the call passed.
+    #[test]
+    fn a_cry_request_names_the_species_and_its_mode() {
+        use firered_data::cries::CryMode;
+        let mut bus = SfxBus::new();
+        bus.frame_tick();
+        let e = bus.cry("CHARMANDER", CryMode::Faint, -25);
+        assert_eq!(e.source, SfxSource::Cry);
+        assert_eq!(e.name, "CHARMANDER");
+        assert_eq!(e.cry_mode, Some("faint"));
+        assert_eq!(e.pan, -25);
+        assert_eq!(e.volume, 120, "CRY_VOLUME");
+        assert!(e.started, "a cry runs on its own players, never gated");
+        let cry = firered_data::cries::cry("CHARMANDER").unwrap();
+        assert_eq!(e.id, cry.cry_id, "SpeciesToCryId");
+        // The mode's own parameters ride along (CRY_MODE_FAINT is lower).
+        assert!((CryMode::Faint.params().pitch_semitones() + 3.1875).abs() < 1e-4);
+
+        // The wild send-out's call: `PlayCry_Normal(species, 25)`.
+        let e = bus.cry("PIDGEY", CryMode::Normal, 25);
+        assert_eq!(e.cry_mode, Some("normal"));
+        assert_eq!(e.id, firered_data::cries::cry("PIDGEY").unwrap().cry_id);
+        // The debug state carries the mode too.
+        let json = e.json();
+        assert_eq!(json["source"], "cry");
+        assert_eq!(json["cry_mode"], "normal");
+        assert_eq!(json["name"], "PIDGEY");
+
+        // A species outside the rendered roster still logs an event (the
+        // port's own roster is what has samples; this is the defensive path).
+        let e = bus.cry("MISSINGNO", CryMode::Normal, 0);
+        assert_eq!(e.source, SfxSource::Cry);
+        assert_eq!(e.id, 0);
     }
 
     /// `FadeOutBGM`/`FadeInBGM` are not sound requests: they never enter the

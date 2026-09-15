@@ -269,8 +269,9 @@ pub struct EggHatchScene {
     pub mon_y2: i32,
 }
 
-/// The cry `PlayCry_Normal`/`IsCryFinished` waits out before the message —
-/// a frame-count stand-in: the engine has no audio (docs/regression-m477).
+/// The cry `PlayCry_Normal`/`IsCryFinished` waits out before the message when
+/// the species has no rendered sample (M529 waits the sample's own length
+/// instead; this is the pre-M529 frame-count stand-in, docs/regression-m477).
 const EGG_HATCH_CRY_FRAMES: u32 = 60;
 /// The MUS_EVOLVED fanfare the message box waits on (`IsFanfareTaskInactive`).
 const EGG_HATCH_FANFARE_FRAMES: u32 = 150;
@@ -6366,6 +6367,9 @@ impl FireRedGame {
                 // `PlayBGM(MUS_EVOLVED)`).
                 if ev.t == 1 {
                     self.sfx.bgm(firered_data::sfx::MUS_EVOLUTION);
+                    // …and the mon's own cry as the scene opens
+                    // (`PlayCry_Normal(preEvoSpecies, 0)`, src/evolution_scene.c:686).
+                    self.sfx.cry(&ev.from, firered_data::cries::CryMode::Normal, 0);
                 }
                 if ev.t > 150 {
                     ev.phase = 1;
@@ -6394,8 +6398,11 @@ impl FireRedGame {
                     if let Some(item) = consume_item {
                         self.bag.take(&item);
                     }
-                    // The "evolved!" fanfare (evolution_scene.c:777).
+                    // The "evolved!" fanfare (evolution_scene.c:777) and the
+                    // new form's cry (`PlayCry_Normal(postEvoSpecies, 0)`,
+                    // src/evolution_scene.c:768).
                     self.sfx.fanfare(firered_data::sfx::MUS_EVOLVED);
+                    self.sfx.cry(&to, firered_data::cries::CryMode::Normal, 0);
                     self.notice = Some(format!("Congratulations! Your {} evolved into {}!", from, to));
                     return false;
                 }
@@ -6532,10 +6539,18 @@ impl FireRedGame {
                     sc.t = 0;
                 }
             }
-            // state 3/4: PlayCry_Normal then IsCryFinished. The engine has
-            // no audio, so the cry's own length stands in as a frame count.
+            // state 3/4: `PlayCry_Normal(species, 0)` then `IsCryFinished`
+            // (src/daycare.c:1913-1918). The wait is the cry's own sample
+            // length when it has one (M529), the old frame-count stand-in
+            // otherwise (docs/regression-m477).
             3 => {
-                if sc.t > EGG_HATCH_CRY_FRAMES {
+                if sc.t == 1 {
+                    self.sfx.cry(&sc.species, firered_data::cries::CryMode::Normal, 0);
+                }
+                let wait = firered_data::cries::cry(&sc.species)
+                    .map(|c| (c.seconds() * 60.0).ceil() as u32)
+                    .unwrap_or(EGG_HATCH_CRY_FRAMES);
+                if sc.t > wait {
                     sc.phase = 4;
                     sc.t = 0;
                 }
@@ -27007,6 +27022,69 @@ mod tests {
         assert!(bumps.len() >= 2, "the bump repeats while held: {bumps:?}");
         assert_eq!(bumps[1] - bumps[0], BUMP_FRAMES, "one cue per bump cycle");
         assert_eq!(dir, g.actor.facing(), "the push faces the obstacle");
+    }
+
+    #[test]
+    fn the_battle_cries_on_sendout_and_faint() {
+        // M529: `Task_PlayCryWhenReleasedFromBall` (src/pokeball.c:680-702)
+        // cries for the released mon, and `playfaintcry`
+        // (data/battle_scripts_1.s:2801-2812) cries again when it goes down —
+        // both through the game's bus.
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 5));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        assert!(g.battle.is_some(), "the battle started");
+
+        // The intro's message box drives the send-outs (the cry lands when
+        // the ball opens, `FOE_BALL_OPEN`), so march through it and then look
+        // at what the bus saw.
+        g.sfx.clear();
+        march_to_menu(&mut g);
+        let cried = |name: &str| {
+            g.sfx
+                .recent()
+                .iter()
+                .find(|e| e.source == crate::sfx::SfxSource::Cry && e.name == name)
+                .copied()
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{name} cried: {:?}",
+                        g.sfx.recent().iter().map(|e| (e.name, e.source.name())).collect::<Vec<_>>()
+                    )
+                })
+        };
+        let foe = cried("PIDGEY");
+        assert_eq!(foe.cry_mode, Some("normal"), "a healthy mon cries NORMAL");
+        assert_eq!(foe.pan, 25, "the foe side pans +25");
+        assert_eq!(foe.id, firered_data::cries::cry("PIDGEY").unwrap().cry_id);
+        let lead = cried("CHARMANDER");
+        assert_eq!(lead.pan, -25, "the player's side pans -25");
+        assert_eq!(lead.volume, 120, "CRY_VOLUME");
+
+        // The faint: `PlayCry_ByMode(…, ±25, CRY_MODE_FAINT)`.
+        g.sfx.clear();
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        g.party[0].moves[0] = ("SCRATCH".into(), 25);
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        let faint = g
+            .sfx
+            .recent()
+            .iter()
+            .find(|e| e.source == crate::sfx::SfxSource::Cry && e.cry_mode == Some("faint"))
+            .unwrap_or_else(|| {
+                panic!(
+                    "the fainting foe cries: {:?}",
+                    g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(faint.name, "PIDGEY");
+        assert_eq!(faint.pan, 25, "the foe's faint cry pans +25");
     }
 
     #[test]
