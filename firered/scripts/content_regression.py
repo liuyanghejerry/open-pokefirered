@@ -641,6 +641,88 @@ def vermilion_trash_can_puzzle(s):
           f"first lock at press {first + 1}, {len(texts)} messages)")
 
 
+@case("trainer-tower-single-floor")
+def trainer_tower_single_floor(s):
+    """M579: the Trainer Tower's one special (`CallTrainerTowerFunc`) and its
+    scripts drive the whole tower — the lobby's entry tile asks
+    (`TrainerTower_Lobby_EventScript_EntryTrigger`), the mode list starts the
+    challenge (`StartTrainerTowerChallenge`), the floor's approach row walks
+    the trainer in and fights (`ttower_dobattle`), and the win's switch runs
+    `ttower_clearedfloor`. The case drives exactly that, with a party that can
+    take the floor trainer down."""
+    g = s.g
+    # The floor trainer's own mons are built at the player's highest level
+    # (`GetPartyMaxLevel`) with their table IVs/EVs, so the party has to be
+    # able to win with A-mashing (the default FIGHT + move 1 flow).
+    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100,
+          moves=["PSYCHIC", "ICE_BEAM", "THUNDERBOLT", "RECOVER"])
+    g.cmd(cmd="give_pokemon", species="ZAPDOS", level=100,
+          moves=["THUNDERBOLT", "DRILL_PECK", "THUNDER_WAVE", "ROOST"])
+    g.cmd(cmd="warp", map="TrainerTower_Lobby", x=9, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(g.st()["tower"] is None, "a run already exists on entry")
+    # Walk onto the counter tile (9,7): the entry trigger opens.
+    # The walk pages the greeting boxes out on its own (`nav_to` does that);
+    # what is left are the lists and the "get set" box — A through them all the
+    # way a player would.
+    g.nav_to(9, 7)
+    s.observe("greeting paged")
+    for _ in range(24):
+        if g.st()["tower"] is not None:
+            break
+        g.d.press("a")
+        g.step(16)
+    g.step(30)
+    tower = g.st()["tower"]
+    require(tower is not None, "the challenge never started")
+    require(tower["mode"] == 0, f"mode is {tower['mode']}, wanted SINGLE")
+    require(tower["floor"] == 1, f"starts on floor {tower['floor']}")
+    require(not tower["spoke_to_owner"], "the run starts unspoken")
+    s.observe("challenge started")
+    # Onto the floor. The stairs are the lobby's (9,2) warp (the walk above
+    # covers the real route; the tower's own floor is entered directly here so
+    # the case stays about the scripts, not the stairs) — the row's own tile is
+    # one step west of (11,13).
+    g.cmd(cmd="warp", map="TrainerTower_1F", x=11, y=13)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(g.st()["map"] == "TrainerTower_1F", f"map is {g.st()['map']}")
+    g.face("left")
+    g.d.press("left")
+    g.step(30)
+    require(g.st().get("script") == "TrainerTower_EventScript_SingleBattleTrigger",
+            f"the row did not take over: {g.st().get('script')}")
+    # The approach (`Common_Movement_ExclamationMark` + `Delay48` + the walk)
+    # and the intro box: mash A through both, the way a player would.
+    for _ in range(40):
+        if g.in_battle_chain():
+            break
+        g.d.press("a")
+        g.step(16)
+    require(g.in_battle_chain(), f"the fight never came: {g.st()['mode']}")
+    s.observe("floor battle")
+    # Fight it out with A (the tower's own fight, not `battle_loop`: the
+    # script's own continuation runs the moment the battle resolves).
+    for _ in range(600):
+        if not g.in_battle_chain():
+            break
+        g.d.press("a")
+        g.step(8)
+    require(not g.in_battle_chain(), f"the fight never ended: {g.st()['mode']}")
+    for _ in range(60):
+        if g.st()["tower"]["floors_cleared"] == 1:
+            break
+        g.d.press("a")
+        g.step(8)
+    tower = g.st()["tower"]
+    require(tower["floors_cleared"] == 1,
+            f"the floor did not count: {tower}")
+    require(tower["floor"] == 2, f"the run is on floor {tower['floor']}")
+    require(tower["clock_frames"] > 0, "the run clock never ticked")
+    s.observe("floor cleared")
+
+
 @case("pewter-nidoran-call")
 def pewter_nidoran_call(s):
     """The executor runs whole object scripts (M565): the house boy's script
