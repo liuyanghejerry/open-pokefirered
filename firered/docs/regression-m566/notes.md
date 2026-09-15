@@ -138,8 +138,9 @@ python3 scripts/verify_story_text.py                             → 192 行两�
 （`bedroom` … `double_battle` 全 0px，`summary_flip` 26px = 0.0677%，带排除带）、
 校准三态 `rom_self_zero` / `ours_self_zero` / `injection_detected` **3/3**、
 `verify_script_coverage.py` 0 problems + 3/3、`verify_story_text.py` 两相位 0 diff。
-报告抄在 `docs/regression-m566/{content,playthrough,visual}_report.json`
-（`engine_commit` = `a56af643`，即本轮的代码提交；文档提交不改行为）。
+报告抄在 `docs/regression-m566/{content,playthrough,visual}_report.json`，且三电池与
+两个审计脚本在**本轮最后一个提交**（`555af08`，文档提交）上又各复跑了一遍，数字
+与上表逐项一致——`engine_commit` 字段就是那个提交。
 
 ## 七、仍未做 / 有差的地方（如实说明）
 
