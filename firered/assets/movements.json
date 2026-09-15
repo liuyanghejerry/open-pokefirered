@@ -94,6 +94,42 @@
   "Movement_JumpInPlaceUp": [
    "jump_in_place_up",
    "step_end"
+  ],
+  "TrainerTower_Movement_BottomKnockoutTrainerApproach": [
+   "walk_up",
+   "walk_up",
+   "step_end"
+  ],
+  "TrainerTower_Movement_DoublesTrainer1FaceDown": [
+   "face_down",
+   "step_end"
+  ],
+  "TrainerTower_Movement_DoublesTrainer2OutOfWay": [
+   "walk_right",
+   "step_end"
+  ],
+  "TrainerTower_Movement_LastKnockoutTrainerOutOfWay": [
+   "walk_up",
+   "face_down",
+   "step_end"
+  ],
+  "TrainerTower_Movement_PushPlayerBack": [
+   "walk_left",
+   "step_end"
+  ],
+  "TrainerTower_Movement_RightKnockoutTrainerApproach": [
+   "walk_left",
+   "walk_left",
+   "step_end"
+  ],
+  "TrainerTower_Movement_SingleTrainerApproach": [
+   "walk_left",
+   "step_end"
+  ],
+  "TrainerTower_Movement_TopKnockoutTrainerApproach": [
+   "walk_down",
+   "walk_down",
+   "step_end"
   ]
  },
  "maps": {

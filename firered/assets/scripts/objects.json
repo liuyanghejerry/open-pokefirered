@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1207,
+ "runnable": 1213,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -93858,13 +93858,27 @@
    }
   },
   "TrainerTower_EventScript_DoublesTrainer1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_DoPostBattleText": [
      [
-      "ttower_getspeech",
+      "setvar",
       [
+       "VAR_0x8004",
+       "1"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
        "TRAINER_TOWER_TEXT_AFTER"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
       ]
      ],
      [
@@ -93934,8 +93948,24 @@
     ],
     "TrainerTower_EventScript_SpeakToDoublesTrainer1": [
      [
-      "ttower_getchallengetype",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "3"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
+       "FALSE"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -93985,7 +94015,7 @@
    }
   },
   "TrainerTower_EventScript_DoublesTrainer2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_DoublesTrainer2": [
      [
@@ -94008,9 +94038,23 @@
       ]
      ],
      [
-      "ttower_getspeech",
+      "setvar",
       [
+       "VAR_0x8004",
+       "1"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
        "TRAINER_TOWER_TEXT_AFTER"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
       ]
      ],
      [
@@ -94039,13 +94083,27 @@
    }
   },
   "TrainerTower_EventScript_KnockoutTrainer": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_DoPostBattleText": [
      [
-      "ttower_getspeech",
+      "setvar",
       [
+       "VAR_0x8004",
+       "1"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
        "TRAINER_TOWER_TEXT_AFTER"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
       ]
      ],
      [
@@ -94101,7 +94159,7 @@
    }
   },
   "TrainerTower_EventScript_Owner": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -94138,8 +94196,17 @@
       []
      ],
      [
-      "ttower_getownerstate",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "7"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -94179,8 +94246,17 @@
       ]
      ],
      [
-      "ttower_giveprize",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "8"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -94279,8 +94355,17 @@
       ]
      ],
      [
-      "ttower_giveprize",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "8"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -94373,8 +94458,17 @@
     ],
     "TrainerTower_Roof_EventScript_CheckFinalTime": [
      [
-      "ttower_checkfinaltime",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "9"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -94422,8 +94516,17 @@
     ],
     "TrainerTower_Roof_EventScript_GivePrize": [
      [
-      "ttower_giveprize",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "8"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -94648,13 +94751,27 @@
    }
   },
   "TrainerTower_EventScript_SinglesTrainer": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_EventScript_DoPostBattleText": [
      [
-      "ttower_getspeech",
+      "setvar",
       [
+       "VAR_0x8004",
+       "1"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
        "TRAINER_TOWER_TEXT_AFTER"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
       ]
      ],
      [
@@ -94724,8 +94841,24 @@
     ],
     "TrainerTower_EventScript_SpeakToSinglesTrainer": [
      [
-      "ttower_getchallengetype",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "3"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8005",
+       "FALSE"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "copyvar",
@@ -95215,7 +95348,7 @@
    }
   },
   "TrainerTower_Lobby_EventScript_Receptionist": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "TrainerTower_Lobby_EventScript_Receptionist": [
      [
@@ -95227,8 +95360,17 @@
       []
      ],
      [
-      "ttower_getbeatchallenge",
-      []
+      "setvar",
+      [
+       "VAR_0x8004",
+       "20"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CallTrainerTowerFunc"
+      ]
      ],
      [
       "goto_if_eq",

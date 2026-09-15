@@ -39,10 +39,12 @@ MAPS = [
 
 # The shared script files that define movement labels outside
 # `data/scripts/movement.inc`: the move tutors keep the teaching NPC's
-# `jump_in_place_*` poses in their own include (M562).
+# `jump_in_place_*` poses in their own include (M562), and the Trainer Tower's
+# floor cutscenes keep theirs with the tower's own scripts (M579).
 SHARED_FILES = [
     ("data", "scripts", "movement.inc"),
     ("data", "scripts", "move_tutors.inc"),
+    ("data", "scripts", "trainer_tower.inc"),
 ]
 
 # The instruction families the executor understands (M560/M562). Anything else

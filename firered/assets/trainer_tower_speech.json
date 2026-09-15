@@ -1,0 +1,489 @@
+{
+ "floors": {
+  "Double_1": [
+   {
+    "after": "I WILL TRY\nTO GET BETTER",
+    "before": "I AM GOING TO\nTRY HARD !",
+    "lose": "WAAAH !",
+    "name": "JEN & KIRA",
+    "win": "EHEHE YAY"
+   },
+   {
+    "after": "WE HAVE TO\nWORK BETTER",
+    "before": "LET'S TRY HARD\n!",
+    "lose": "WAAAH !",
+    "name": "JEN & KIRA",
+    "win": "GIGGLE …"
+   }
+  ],
+  "Double_2": [
+   {
+    "after": "ALL I DO\nIS LOSE …",
+    "before": "WE'RE USING THAT\nSTRATEGY OKAY ?",
+    "lose": "AWW ! THAT WAS\nREALLY TERRIBLE !",
+    "name": "JO & HALEY",
+    "win": "YAY WE WON\n! SORRY !"
+   },
+   {
+    "after": "HAHAHA … WE'RE\nTOTALLY USELESS …",
+    "before": "YOU YOU YOU\nBETTER NOT WIN",
+    "lose": "WIMPY … WE\nWERE WEAK …",
+    "name": "JO & HALEY",
+    "win": "YOU'RE NOT JOKING\n? WE WON"
+   }
+  ],
+  "Double_3": [
+   {
+    "after": "BIG BROTHER FIGHT\n!",
+    "before": "MY BIG BROTHER\nIS REALLY AWESOME",
+    "lose": "MY BIG BROTHER\nISN'T AWESOME ?",
+    "name": "RIC & RENE",
+    "win": "MY BIG BROTHER\nIS TOO AWESOME"
+   },
+   {
+    "after": "I WILL DO\nMY BEST !",
+    "before": "I AM REALLY AWESOME\n!",
+    "lose": "HUH?  I AM\nNOT VERY AWESOME ?",
+    "name": "RIC & RENE",
+    "win": "I AM TOO AWESOME\n!"
+   }
+  ],
+  "Double_4": [
+   {
+    "after": "MY GIRL ISN'T\nSHAKY SHE IS LOVEY-DOVEY",
+    "before": "OUR ? WILL\nMAKE YOU SHAKY",
+    "lose": "I AM ALL SHAKY\n…",
+    "name": "ISAC & MAG",
+    "win": "FEELING SHAKY HUH?"
+   },
+   {
+    "after": "I AM LOVEY-DOVEY FOR\nHIM NOT SHAKY",
+    "before": "MY POKéMON DOESN'T\nGET ALL SHAKY",
+    "lose": "HUH? YOU LEFT\nME FEELING SHAKY",
+    "name": "ISAC & MAG",
+    "win": "SEE ? I\nDIDN'T LIE !"
+   }
+  ],
+  "Double_5": [
+   {
+    "after": "I AM DISAPPOINTED BUT\nYOU WIN …",
+    "before": "I CAN'T LOSE\nTO YOU HERE",
+    "lose": "UNBELIEVABLE …",
+    "name": "JOS & ANNE",
+    "win": "VERY WELL DONE\n! GOOD BATTLE"
+   },
+   {
+    "after": "HOW COULD I\nLOSE THIS ?",
+    "before": "HERE GOES !! GET\nREADY TO LOSE",
+    "lose": "LOST ?! YOU\nMUST BE JOKING !",
+    "name": "JOS & ANNE",
+    "win": "PERFECT ! WE\nGET THE WIN"
+   }
+  ],
+  "Double_6": [
+   {
+    "after": "WHO ARE YOU\n?",
+    "before": "I AM SO LOST\nIN LOVEY-DOVEY HAPPINESS",
+    "lose": "AIYEEH !! YOU'RE\nNOT SERIOUS ?",
+    "name": "EMY & ALEK",
+    "win": "OH OH HE\nIS REALLY AWESOME"
+   },
+   {
+    "after": "WAIT … WHO\nARE YOU ?",
+    "before": "I AM GIDDY WITH\nLOVEY-DOVEY JOY !!",
+    "lose": "WAAAH !! YOU\nCAN'T BE SERIOUS",
+    "name": "EMY & ALEK",
+    "win": "SIGH … MY\nGIRL IS CUTE"
+   }
+  ],
+  "Double_7": [
+   {
+    "after": "THIS ? HAS\nME FEELING SHAKY",
+    "before": "IT'S GOING TO\nGET AWFULLY COLD",
+    "lose": "I CAN'T WIN IN\nTHIS ? …",
+    "name": "AXE & REN",
+    "win": "THAT'S THAT MAN\nI AM COLD !"
+   },
+   {
+    "after": "SISTER I NEED\nSOMETHING HOT PLEASE",
+    "before": "OUR SWIFT SWIM LEFT\nME FEELING COLD",
+    "lose": "I AM HUNGRY FOR\nANY HOT EATS",
+    "name": "AXE & REN",
+    "win": "I WON BUT\nI AM NOT HOT"
+   }
+  ],
+  "Double_8": [
+   {
+    "after": "WON'T YOU GET\nLOST PLEASE ?",
+    "before": "YOU'RE OUR OPPONENT\n? PUSHOVER HAHAHA",
+    "lose": "YOU'RE SERIOUS AREN'T\nYOU FRIEND ?",
+    "name": "GEB&MEGAN",
+    "win": "HAHAHA SORRY MY\nFRIEND TOUGH LOSS"
+   },
+   {
+    "after": "WE NEED TO\nTRAIN SOME MORE",
+    "before": "YOU'RE OUR FOE\n? GIGGLE …",
+    "lose": "MY WORD THIS\nIS JUST INCREDIBLE",
+    "name": "GEB&MEGAN",
+    "win": "GIGGLE … I AM\nSO SORRY"
+   }
+  ],
+  "Double_Unused1": [
+   {
+    "after": "EXCUSE ME BUT YOU'RE\nALL TOO STRONG",
+    "before": "ABSOLUTELY WE'RE GOING\nTO WIN !",
+    "lose": "AWW ! WAAAH\n!!",
+    "name": "LISA&LEAH",
+    "win": "YEAH, YEAH !!"
+   },
+   {
+    "after": "YOU SHOULD NOT\n? ON CHILDREN",
+    "before": "CAN WE WIN\n? IT'S EXCITING",
+    "lose": "AWW ! WAAAH\n!!",
+    "name": "LISA&LEAH",
+    "win": "YEAH, YEAH !! YOU\nMAKE ME HAPPY"
+   }
+  ],
+  "Double_Unused2": [
+   {
+    "after": "MY INVINCIBLE STRATEGY\nWAS DESTROYED …",
+    "before": "HERE GOES MY DIGITAL\nROMANTIC HERO STRATEGY",
+    "lose": "MY PERFECT STRATEGY\nWAS ? ?",
+    "name": "NIA & CARL",
+    "win": "THAT'S THE DIGITAL\nHYPER MODE POWER"
+   },
+   {
+    "after": "GO ON PLEASE\n! TCH …",
+    "before": "MASTER COMPLETE FASHION\nSYSTEM START !",
+    "lose": "OKAY ! ?\nRUN AWAY SYSTEM START",
+    "name": "NIA & CARL",
+    "win": "THAT'S IT! THE POWER\nOF OUR SYSTEM"
+   }
+  ],
+  "Double_Unused3": [
+   {
+    "after": "YOU'RE JUST A LITTLE\nKID AHAHA !",
+    "before": "WELCOME TO OUR\nLOVEY-DOVEY ? ?",
+    "lose": "I NEED TO\nLOSE MY ?",
+    "name": "KATI & GEB",
+    "win": "LALALA LALALA OUR\nLOVEY-DOVEY LALALA LIFE"
+   },
+   {
+    "after": "YOU HAVE TIME\nTO TALK ?",
+    "before": "I AM PLUS YOU'RE\nMINUS LOVEY-DOVEY MAGNET PULL",
+    "lose": "HIS CRY HAS\nCUTE CHARM TOO !",
+    "name": "KATI & GEB",
+    "win": "DON'T STOP OUR\nLOVEY-DOVEY LOCOMOTIVE !"
+   }
+  ],
+  "Knockout_1": [
+   {
+    "after": "DARN ! I\nDON'T GET IT",
+    "before": "DON'T MAKE ME\nGIGGLE YOU PUSHOVER",
+    "lose": "YOU WERE READY\nTO ROCK !",
+    "name": "JORDY",
+    "win": "WHAT A LITTLE PUSHOVER\nYOU ARE !"
+   },
+   {
+    "after": "I AM BEAT I\nNEED A NAP",
+    "before": "IT'S SLEEP TIME\nFOR CHILDREN !",
+    "lose": "WHY DID YOU\nCRUSH ME ?",
+    "name": "ERNEST",
+    "win": "NOT GUTSY ENOUGH"
+   },
+   {
+    "after": "I AM GOING TO\nWIN NEXT TIME",
+    "before": "YAHOO ! HERE I COME\nTO SWARM YOU",
+    "lose": "WHAT WAS THAT\n?",
+    "name": "GABRIEL",
+    "win": "I AM INVINCIBLE YOU\nGOT THAT ?"
+   }
+  ],
+  "Knockout_2": [
+   {
+    "after": "OH, YEAH ! THAT'S\nPRETTY EXCELLENT !",
+    "before": "MY POKéMON ARE\nFULL OF POWER",
+    "lose": "YOU GOT ME\nWITH YOUR ?",
+    "name": "MIKE",
+    "win": "WHAT'S UP? WHERE IS\nYOUR POWER ?"
+   },
+   {
+    "after": "YOU ANGER ME\nBUT YOU'RE TOUGH",
+    "before": "I WILL WIN\n!!",
+    "lose": "ARRGH !!",
+    "name": "REBECCA",
+    "win": "IT'S TOO BAD\nBUT I AM OVERWHELMING"
+   },
+   {
+    "after": "I HAVE TO\nTRAIN SOME MORE",
+    "before": "THIS IS WHERE\nYOU STOP !",
+    "lose": "WHY COULDN'T I\nBEAT YOU ?",
+    "name": "NICOLAS",
+    "win": "YOU'RE TOO WEAK TO\nEVER BEAT ME"
+   }
+  ],
+  "Knockout_3": [
+   {
+    "after": "YOU'RE TOO STRONG",
+    "before": "LET'S BATTLE I\nWON'T LOSE !",
+    "lose": "OH? ……… DID\nI LOSE ?",
+    "name": "CAMRYN",
+    "win": "I SAID THAT\nI WOULD WIN"
+   },
+   {
+    "after": "I ? THINGS\nWITH REFRESHING ?",
+    "before": "THIS ? YOU\nLIKE IT ?",
+    "lose": "THAT WASN'T GOOD\n?",
+    "name": "NATALIA",
+    "win": "WASN'T THAT NICE\n?"
+   },
+   {
+    "after": "YOU HAVE PURE POWER\nTHAT IS NATURAL",
+    "before": "TOO BAD IT'S\nOVER FOR YOU",
+    "lose": "THIS IS HARD\nTO BELIEVE …",
+    "name": "KATHLEEN",
+    "win": "SORRY …"
+   }
+  ],
+  "Knockout_4": [
+   {
+    "after": "I DON'T ?\nYOU BUT …",
+    "before": "TAKE THINGS EASY\n… THAT'S IMPORTANT",
+    "lose": "OOPS YOU GOT\nAN EASY WIN",
+    "name": "BRENNAN",
+    "win": "YOU LOSE IF\nYOU GIVE UP !"
+   },
+   {
+    "after": "FASHION APPEAL WON'T\nGET ME WINS",
+    "before": "MY FISHING FASHION\nAPPEAL IS FANTASTIC",
+    "lose": "UH-OH … I\nSEE I LOST",
+    "name": "KADEN",
+    "win": "MY FANTASTIC FASHION\nAPPEAL WINS OUT"
+   },
+   {
+    "after": "I AM SORRY THAT\nI WAS YOUR OPPONENT",
+    "before": "HMM ? ARE\nYOU SKILLED ?",
+    "lose": "YOU TRULY ARE\nA MASTER TRAINER",
+    "name": "EMANUEL",
+    "win": "I SEE I\nWASN'T RIGHT …"
+   }
+  ],
+  "Knockout_5": [
+   {
+    "after": "HEY ! THE\nGROUND IS SLIMY",
+    "before": "I AM THE GROUP\nLEADER !",
+    "lose": "I AM NO LEADER\nIT'S A LITTLE LIE",
+    "name": "MAURA",
+    "win": "WHAT AM I\nLEADER OF ?"
+   },
+   {
+    "after": "YOU ? ME\nAS IF I AM NOTHING",
+    "before": "I AM REALLY THE\nNO. 1 TRAINER HERE",
+    "lose": "NEXT TIME I\nWILL BE OVERWHELMING",
+    "name": "MIKAELA",
+    "win": "NEVER SAID WHAT\nI AM NO. 1 AT"
+   },
+   {
+    "after": "WHOAH ! I AM\nDROOLING ALL OVER",
+    "before": "I AM THE ?\nWORLD LEADER !",
+    "lose": "I CAN'T DRINK\nANY MORE DRINKS",
+    "name": "FLINT",
+    "win": "I'VE WON THIS\n? MATCH !"
+   }
+  ],
+  "Knockout_6": [
+   {
+    "after": "ELECTRIC ! IT'S\nA NATURAL POWER",
+    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
+    "lose": "ELECTRIC ABOUT MY\nDIGITAL TELEVISION I AM",
+    "name": "BEN",
+    "win": "STATIC IS ELECTRIC\nYES IT IS"
+   },
+   {
+    "after": "ELECTRIC ! IT'S\nA TREASURE !",
+    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
+    "lose": "ELECTRIC ! IT'S\nABOUT WIRELESS LINK",
+    "name": "CAMDEN",
+    "win": "A ? IS\nELECTRIC TOO !"
+   },
+   {
+    "after": "ALL TOGETHER NOW\n! ? ?",
+    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
+    "lose": "ELECTRIC ! ?\n? ? !!",
+    "name": "ZACKERY",
+    "win": "? IS ELECTRIC\nYOU KNOW ?"
+   }
+  ],
+  "Knockout_7": [
+   {
+    "after": "YOU'RE A NICE\nTRAINER THANK YOU !",
+    "before": "I AM A LITTLE POKéMON\nGIRL HERE I COME !",
+    "lose": "OH, DEAR … I\nCOULDN'T WIN …",
+    "name": "PRISCILLA",
+    "win": "WAAAH ! DID\nI WIN ?"
+   },
+   {
+    "after": "HOHOHO THANK YOU FOR\nAN AMUSING BATTLE",
+    "before": "HELLO THERE I AM\nA POKéMON LADY",
+    "lose": "YOU'RE BETTER THAN\nA POKéMON LADY",
+    "name": "CHARLOTTE",
+    "win": "OH MY MY\n… I AM SORRY"
+   },
+   {
+    "after": "NICE BATTLE THANKS\nFOR ENTERTAINING ME",
+    "before": "A POKéMON HEROINE\nTHAT'S WHAT I AM",
+    "lose": "WHY ?! YOU\nSHOULD NOT LIE",
+    "name": "SHANIA",
+    "win": "AHAHA NO WAY\nYOU'RE TOO WEAK SERIOUSLY"
+   }
+  ],
+  "Knockout_8": [
+   {
+    "after": "DON'T EVER POISON\nTHE GREEN WORLD",
+    "before": "THE GREEN WORLD\nIS IMPORTANT ISN'T IT?",
+    "lose": "BE KIND TO\nTHE GREEN WORLD",
+    "name": "CHELSEA",
+    "win": "YOU TAKE THE\nLOSS"
+   },
+   {
+    "after": "? AND RESUSCITATE\nTHE GREEN WORLD",
+    "before": "I ? THE\nGREAT GREEN WORLD",
+    "lose": "? THE GREEN\nWORLD",
+    "name": "TRENTON",
+    "win": "TAKE THAT ! THE\nLOSS IS YOURS"
+   },
+   {
+    "after": "I AM TIRED AFTER\nTHAT EXCITING MATCH",
+    "before": "LET'S HAVE AN\nEXCITING TIME HERE",
+    "lose": "YOU'RE STRONG THAT WAS\nWILD AND EXCITING",
+    "name": "ALBERT",
+    "win": "YOU'RE TOO WEAK TO\nMAKE THINGS EXCITING"
+   }
+  ],
+  "Mixed_1": [
+   {
+    "after": "YOU'RE TOO STRONG\nTODAY THAT'S ALL",
+    "before": "I AM NOT ABOUT\nTO LOSE TODAY",
+    "lose": "I WAS CONFUSED ABOUT\nTHINGS I THINK",
+    "name": "ALLYSON",
+    "win": "YES !! I\nADORE MYSELF TODAY"
+   }
+  ],
+  "Mixed_2": [
+   {
+    "after": "I WILL MAKE\nTHE ? HALL OF FAME",
+    "before": "THIS POWER IS\nNOW COMPLETE !",
+    "lose": "HERE IT IS ! ?\n! … WHAT",
+    "name": "LORENZO",
+    "win": "NO KEEN EYE CAN\nSTOP MY POWER"
+   }
+  ],
+  "Mixed_3": [
+   {
+    "after": "? SPIRALING\nSPIRALING ?",
+    "before": "HERE IT IS ? DON'T\n? ME !",
+    "lose": "? ? ELECTRIC\n? SPIRALING AROUND",
+    "name": "OWEN",
+    "win": "ACCEPT MY ?\nOF ? !"
+   }
+  ],
+  "Mixed_5": [
+   {
+    "after": "OKAY MY AWESOME\nBROTHER FIGHT FIGHT",
+    "before": "I AM GOING TO\nTRY MY BEST",
+    "lose": "SIGH … THAT'S\nHOW IT GOES",
+    "name": "KAT & KIPP",
+    "win": "WAY TO GO\nMY AWESOME BROTHER"
+   },
+   {
+    "after": "WAAAH WAAAH OH\nBIG SISTER !",
+    "before": "FUFUFU … WE\nNEVER LOSE !",
+    "lose": "WHAT HUH? ARE\nYOU JOKING ?",
+    "name": "KAT & KIPP",
+    "win": "FUFUFU … WE'RE\nTOO STRONG TO LOSE"
+   }
+  ],
+  "Single_1": [
+   {
+    "after": "OKAY I CONCEDE\n… I LOST",
+    "before": "LET'S GET WITH\nIT RIGHT AWAY",
+    "lose": "IT'S ALL OVER\n… I SURRENDER",
+    "name": "ALBERTO",
+    "win": "YO !! YOU\nGIVE UP NOW EH?"
+   }
+  ],
+  "Single_2": [
+   {
+    "after": "POISON IS A\nTERRIBLE ? ISN'T IT?",
+    "before": "POISON IS JUST\nSO AWFUL ISN'T IT?",
+    "lose": "HUH? OUR POISON\nDIDN'T WORK ?",
+    "name": "BRANDON",
+    "win": "SEE ? ISN'T\nPOISON TERRIBLE ?"
+   }
+  ],
+  "Single_3": [
+   {
+    "after": "WANT TO PARTY\nSOME MORE ?",
+    "before": "LET'S HAVE AN\n? PARTY !",
+    "lose": "NICE ? THERE\n! YOU'RE PERFECT",
+    "name": "JARRETT",
+    "win": "CONGRATS FOR YOUR\nLOSS PARTY KID"
+   }
+  ],
+  "Single_4": [
+   {
+    "after": "TCH TCH YOU'RE\nTOO STRONG",
+    "before": "AHAHA YOU'RE NOT\nGOING ANYWHERE !",
+    "lose": "HIYAH !! DONE\nIN TOTALLY !!",
+    "name": "COLE",
+    "win": "ALL RIGHT ! BYE-BYE\n!"
+   }
+  ],
+  "Single_5": [
+   {
+    "after": "THE WAY POKéMON\nMATCH UP IS IMPORTANT",
+    "before": "MY POKéMON ARE\nSCARY STRONG !",
+    "lose": "YOUR POKéMON ARE\nWAY TOO STRONG !",
+    "name": "JOEY",
+    "win": "WERE MY POKéMON\nTOO MUCH ?"
+   }
+  ],
+  "Single_6": [
+   {
+    "after": "NICE WORK YOU\n! YOU'RE FABULOUS",
+    "before": "I AM PRETTY HAPPY\nWITH MY TOUGHNESS",
+    "lose": "YOU SHOCKED ME\nOUT OF HAPPINESS",
+    "name": "BRADEN",
+    "win": "WROOOAAR!  SERIOUSLY\nI WON ?"
+   }
+  ],
+  "Single_7": [
+   {
+    "after": "I WILL STOP\nBEING A ?",
+    "before": "I AM A ?\n! GIVE ME SOMETHING",
+    "lose": "EEK !! I AM\nSORRY I SURRENDER",
+    "name": "JAC",
+    "win": "YOU'VE GOT NOTHING\nTHAT I WANT"
+   }
+  ],
+  "Single_8": [
+   {
+    "after": "MY POKéMON HAVE\nMY TRUST FOREVER",
+    "before": "I WANT SOMETHING\nIN ? !",
+    "lose": "I NEED SOMETHING\nIN ? …",
+    "name": "LILY",
+    "win": "I BELIEVE IN\nMY POKéMON !"
+   }
+  ],
+  "Single_Unused": [
+   {
+    "after": "THIS IS A\nDREAM NOTHING MORE",
+    "before": "LOOK AT MY\nPOKéMON ? !",
+    "lose": "THIS IS AN\nAWFUL ? …!",
+    "name": "MILY",
+    "win": "ISN'T IT INCREDIBLE\n? POKéMON POWER"
+   }
+  ]
+ },
+ "source": "pret/pokefirered src/trainer_tower_sets.c easy-chat speeches"
+}
