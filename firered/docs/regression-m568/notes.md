@@ -122,6 +122,11 @@ python3 scripts/verify_story_text.py                             → 192 行两�
 visual 十九场景（18 × 0px + `summary_flip` 26px = 0.0677%）、校准 3/3、
 `verify_script_coverage.py` 0 problems + 3/3、`verify_story_text.py` 两相位 0 diff。
 报告抄在 `docs/regression-m568/{content,playthrough,visual}_report.json`。
+主代理随后在**推送前提交 `ada53cf` 上又复跑一遍**（`engine_commit` 现即该提交）：
+content **21/21**、playthrough m01–m05、visual 19 场景（18×0px + `summary_flip`
+26px，含 `pallet_outdoor` 0px）+ 校准 3/3、`verify_script_coverage.py` **1049
+runnable / 69 命令 / 0 problems** + 注错 3/3、`verify_story_text.py` 192 行两相位
+0 diff、data 259 全绿——逐项一致。
 
 **电池抓到的一个真 bug**（记在这儿）：visual oracle 的 `pallet_outdoor` 一开始差
 224px——我们多画了一个大木。根因是 M568 让"旗标压着的对象"照样建出 `Npc`
