@@ -3,14 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M543：双打收尾——换人球条已接，目标四格循环/BAG 未做）**：
-471 个里程碑小节、543 轮迭代；本机测试 1060 全绿（app 831 + data 229；开
-`--features audio` 时 app 839），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M544：双打目标扩到己方 + 四格循环已接，BAG 未做）**：
+472 个里程碑小节、544 轮迭代；本机测试 1065 全绿（app 836 + data 229；开
+`--features audio` 时 app 844），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M543）做双打画面的收尾：**换人时的球条**接上了——原作
+最近一轮（M544）把双打的**目标**从"对手槽位 0/1"扩到**四只**：原作控制器交回给引擎的
+本来就是四只里的一只（`gMultiUsePlayerCursor`，`battle_controller_player.c:339-346`），
+`gBattlerTarget` 之后被整条效果链读——端口给 `Action` 加 `target_side`（`target` 仍是
+槽位，归哪一侧由它定）、`pick_target` 改返回 `(Side, usize)`、**30 处**效果与伤害分支
+改用交回的那一侧（伤害落点、状态与能力变化族、PSYCH_UP / TRICK / PAIN_SPLIT / ENCORE /
+TAUNT / BIND / ATTRACT / TRANSFORM / SWAGGER / MEMENTO / ROLE_PLAY / SKILL_SWAP /
+MIRROR_MOVE / ROAR…，PP 计费的 `PressureScope::Target` 同样读那一格）。光标改成
+`sTargetIdentities`（`:171`）的四格环（LEFT/UP 往前、RIGHT/DOWN 往后，跳过被指挥的那只
+（`MOVE_TARGET_USER_OR_SELECTED` 例外）与缺席/倒下的，`:381`），选中者眨眼之外，它那只
+血条框接上 `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`（`:326`）的 ±1px 摆动。
+`tests544` 五条（四格环顺序、跳过倒下者、**指向搭档的攻击真打到搭档**、指向搭档的状态招
+真改搭档、眨眼+摆动），抽掉两条新规则即红。**BAG 槽仍未做**（双打没有背包相位）。
+
+上一轮（M543）的账（历史）：做双打画面的收尾，**换人时的球条**接上了——原作
 `CreatePartyStatusSummarySprites`（`battle_interface.c:1078-1135`）是按 battler 建的，
 双打的差别只有一处：换人时**对手那条的 y = 16**（开场是 40，`:1103-1113`），而**没换人
 的那一侧根本不建**；端口给 `PartyTray` 加了 `foe_bar_y` 与 `show_switch_tray(side)`
@@ -12041,3 +12054,69 @@ OPPONENT_LEFT}；LEFT/UP 往前、RIGHT/DOWN 往后（`:357-419`），跳过不�
       跳过自己/缺席），再把 `Action.target` 与伤害派发扩到"己方目标"，补一条
       "光标能走到搭档、且打自己的招式被跳过"的单测；之后移植单打的背包流程给双打
       的 BAG 槽。
+
+## 里程碑（第五百四十四轮：双打目标扩到己方——四格循环 + 30 处派发改按选中的那一侧）
+
+**1. 己方目标接进引擎（已实现，含 2 条"打到搭档"的撤销即红单测）**。原作里目标从来
+不是"对手 0/1"：`HandleInputChooseTarget` 的 A 把 `gMultiUsePlayerCursor`（**四只里的
+一只**）连同招式下标一起交回（`src/battle_controller_player.c:339-346`），这个 id 就是
+`gBattlerTarget`，之后整条效果脚本链都读它——所以"打搭档"和"打对手"本来就是同一条
+管线，差的只有那一个变量。端口为此：
+
+- `Action` 增 `target_side: Side`（`:299-321`）：`target` 仍是槽位，**归哪一侧由它定**；
+  换人动作里 `target` 还是队伍下标；
+- 新入口 `choose_action_at(dex, chart, slot, move, side, slot_)`（`:775`），旧的
+  `choose_action(...)` 变成它的 `Side::Player.other()` 薄壳——**337 处既有调用点不动**；
+- `pick_target` 改返回 `(Side, usize)`（`:3569`），并且**己方目标直取**：FOLLOW_ME /
+  LIGHTNING_ROD / MOVE_TARGET_RANDOM 都是"打对面"才有的改向
+  （`HandleAction_UseMove`，`battle_main.c:4026-4115`），交回来的 id 就是目标本身；
+- **30 处**效果/伤害分支改用交回的那一侧：伤害落点（`strike(dex, chart, action,
+  tgt_side, target, …)`）、状态与能力变化族（`BattleScript_EffectStatDown`）、
+  PSYCH_UP / FLATTER / SWAGGER / MEMENTO / TICKLE(MultiDrop) / SKILL_SWAP / ROLE_PLAY /
+  FORESIGHT / LOCK_ON / MEAN_LOOK / NIGHTMARE / CURSE / TRICK / PAIN_SPLIT /
+  TRANSFORM / ATTRACT / ENCORE / TAUNT / TORMENT / DISABLE / BIND / MIRROR_MOVE / ROAR；
+- `Cmd_ppreduce` 的 `PressureScope::Target` 分支同样读那一格（`:1451`）；
+- 抢夺 / 魔法外衣反弹 / `NATURE_POWER` / `MIRROR_MOVE` 的派生动作各自带上目标侧。
+  留在 `side.other()` 的是本来就该指对面的：BIDE 还击、SNATCH/MAGIC_COAT 的持有者、
+  SPIKES 落点、`TARGET_BOTH`/`FOES_AND_ALLY` 的横扫与压力计费另两个分支。
+
+**2. 四格循环（已实现，含 5 条单测）**。`TARGET_IDENTITIES`（`:64`）= 原作的
+`sTargetIdentities`（`battle_controller_player.c:171`）：PL, PR, OR, OL；
+LEFT/UP 往前、RIGHT/DOWN 往后（`:319`/`:360`）；每步跳过**被指挥的那只**（除非招式带
+`MOVE_TARGET_USER_OR_SELECTED`，`:378-390`）与**缺席/倒下的**（`:381`；端口用
+`alive()`）；环长 4，转满一圈没得选就停在原地。开在对面 LEFT、它缺席时对面 RIGHT
+（`:493-497`）。选中标记：精灵每 8 帧翻转一次 `invisible`
+（`SpriteCB_ShowAsMoveTarget`/`SpriteCB_BlinkVisible`，`battle_main.c:2020-2034`），
+外加**它那只血条框**按 `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`
+（`:326`，`y2 = Sin(index,1)+1`，`battle_main.c:2160-2170`）摆 ±1px、其余三只停摆
+（`:331-337`）——两只己方背影也参与眨眼（此前只有对手正面）。
+
+**3. 测试（`tests544`，五条）**：四格环顺序（含"自己永不出现"）、跳过倒下者、
+**指向搭档的攻击真打到搭档**（SCRATCH 掉搭档 HP、自己与两只对手满血）、
+**指向搭档的状态招真改搭档**（SAND_ATTACK 掉搭档命中、对手不动）、眨眼 + 摆动
+（`target_bounce_off` 走满 {-1,0,+1}）。**撤销即红**已人工验证：把己方目标强制回
+`Side::Player.other()` ⇒ 两条打搭档的 FAILED；去掉"跳过被指挥的那只" ⇒ 五条全 FAILED。
+M437 的两条旧用例与 `game.rs` 的导航用例按新环改了期望（Right 现在落在搭档、
+`default_target()` 变成表下标）。
+
+**4. 验证**：`cargo test` **1065**（app 836 + data 229；基线 1060 + 新增 5），
+`--features audio`、内容回归 13/13、playthrough m01–m05、视觉 oracle 十九场景
+（十八个 0px + `summary_flip` 带排除 26px，`SCENE_EXCLUDE` 未动）、校准 3/3。
+截图见 `docs/regression-m544/target-*.png`（同伴的那几张是 M544 新做的标记）。
+
+- [x] **1065 测试全绿**（app 836 + data 229；`--features audio` 844）；内容回归
+      13/13、playthrough m01–m05、oracle 十九场景原样、校准 3/3。
+- [x] 引擎：`Action.target_side` + `pick_target → (Side, usize)` + 30 处派发改按选中
+      的那一侧（伤害落点、状态/能力变化、PP 计费的目标分支）。
+- [x] UI：四格环（含跳过自己/缺席）+ 选中者眨眼（两只己方背影也参与）+
+      血条框 delta 15 的 ±1px 摆动。
+- [x] 五条 `tests544` 单测，两条新规则抽掉即红（已验）；`docs/regression-m544/`
+      的 notes 与目标指示截图。
+- [ ] 未做：**BAG 槽**（双打没有背包相位，要移植单打的背包流程并接双打的道具目标
+      选择）；`MOVE_TARGET_USER_OR_SELECTED` 那条跳过规则**没有招式可触发**
+      （火红 386 条招的 `target` 里没有这个位，只有代码路径没有用例）；敌方 AI 的
+      目标仍恒为玩家侧（原作里"给搭档 HELPING_HAND"的敌方配合未建模）；
+      `summary_flip` 的 26px 仍按 M542 的结论挂着。
+- [] 下一刀：把 BAG 槽接进双打——单打背包流程搬进双打引擎，且在双打里道具要能指向
+      四只里任意一只（原作 `HandleInputChooseItem` 后同样走目标选择器），顺带把
+      "给搭档用道具"接进 M544 刚铺好的 `Action.target_side`。
