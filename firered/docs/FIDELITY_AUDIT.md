@@ -321,7 +321,8 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   `TryTutorSelectedMon` 的三档：学不会/已会停在菜单、有空位直接教、四招走"换哪一招"
   页；教招表 `sTutorMoves` + `sTutorLearnsets` 387 物种位图）、`GetBattleOutcome`
   （新增 `gBattleOutcome`，捕获 7 / 胜 1 / 负 2 / 逃 4）、交换四连
-  （`sInGameTrades` 9 条 + `Get/ Create/Do` 三个 special + 交易场景 + 换队）、
+  （`sInGameTrades` 9 条 + `GetInGameTradeSpeciesInfo` / `GetTradeSpecies` /
+  `CreateInGameTradePokemon` / `DoInGameTradeScene` 四个 special + 交易场景 + 换队）、
   渡船五连（目的地列表、行→`SEAGALLOP_*`、HI-SPEED 号、`x < 24`、
   `sSeag` 的坞口 warp 与海面/渡轮/尾迹动画）、`UpdatePickStateFromSpecialVar8005`
   （**只记录条目**——端口没有 Fame Checker 屏幕，状态进 `fame_pick_state` 可读回）。
