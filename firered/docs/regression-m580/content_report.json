@@ -1,34 +1,34 @@
 {
   "oracle_commit": "5fda11b",
   "oracle_repository": "pret/pokefirered (local reference checkout /Users/liuyanghe02/develop/pokefirered)",
-  "engine_commit": "8aec2f3a4dadc3c2e0944f5f1a0fedf9b08a788a",
+  "engine_commit": "b9f78e17ad99a17f2b610611d4d7cfe635c78308",
   "calibration": false,
   "setup": "fresh headless overworld, documented debug setup (warp/give_item/set_money), real-input navigation and interaction",
-  "wall_seconds": 18.233,
+  "wall_seconds": 19.976,
   "results": [
     {
       "id": "pallet-npc-dialogue-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.434
+      "wall_seconds": 0.472
     },
     {
       "id": "viridian-city-sign-parity",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.304
+      "wall_seconds": 0.314
     },
     {
       "id": "viridian-itemball-potion-once-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.554
+      "wall_seconds": 0.638
     },
     {
       "id": "route2-itemball-ether-stack-merge-reload",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.553
+      "wall_seconds": 0.573
     },
     {
       "id": "mart-buy-potion-and-insufficient-funds",
@@ -40,109 +40,109 @@
       "id": "league-endgame-ladder",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 4.542
+      "wall_seconds": 4.84
     },
     {
       "id": "warden-hm04-gold-teeth-chain",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.37
+      "wall_seconds": 0.404
     },
     {
       "id": "cinnabar-gym-quiz-door",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.74
+      "wall_seconds": 0.734
     },
     {
       "id": "vermilion-gym-trash-can-puzzle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 2.163
+      "wall_seconds": 2.457
     },
     {
       "id": "trainer-tower-single-floor",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 1.206
+      "wall_seconds": 1.223
     },
     {
       "id": "mt-ember-braille-slab",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.338
+      "wall_seconds": 0.333
     },
     {
       "id": "pewter-nidoran-call",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.366
+      "wall_seconds": 0.388
     },
     {
       "id": "bike-shop-flag-branch",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.356
+      "wall_seconds": 0.369
     },
     {
       "id": "credits-cutscene",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.999
+      "wall_seconds": 1.033
     },
     {
       "id": "route1-ledge-hop",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.3
+      "wall_seconds": 0.312
     },
     {
       "id": "route1-clerk-sample-potion",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.992
+      "wall_seconds": 1.272
     },
     {
       "id": "route14-twins-double-battle",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.755
+      "wall_seconds": 0.801
     },
     {
       "id": "game-corner-prize-counters",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.742
+      "wall_seconds": 0.852
     },
     {
       "id": "game-corner-coin-counter",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.671
+      "wall_seconds": 0.771
     },
     {
       "id": "pewter-fatman-famechecker-page",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.367
+      "wall_seconds": 0.448
     },
     {
       "id": "mt-moon-famechecker-page",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.345
+      "wall_seconds": 0.322
     },
     {
       "id": "flag-driven-object-visibility",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.296
+      "wall_seconds": 0.324
     },
     {
       "id": "cut-tree-grows-back-with-the-map",
       "attempt": 1,
       "status": "pass",
-      "wall_seconds": 0.336
+      "wall_seconds": 0.381
     }
   ]
 }
