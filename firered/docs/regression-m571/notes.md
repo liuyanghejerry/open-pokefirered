@@ -176,7 +176,16 @@ top50（48/50 有量到）：**中位差 +16 → +13**，平均 +18.6 → +16.9�
 
 ## 7. 电池与证据
 
-见下方"电池"一节（三份 report + `battery.log` 同目录归档）。
+三电池全跑（每次先 `rm -rf` 输出目录）：
+
+| 电池 | 结果 |
+|---|---|
+| `content_regression.py` | **21/21 pass**（wall 25.4s） |
+| `playthrough_frlg.py` | **m01–m05 全 pass**（Route 1 草丛两次 whiteout 重试后过） |
+| `visual_oracle.py` | **19 场景全 pass**：18 个 **0px** + `summary_flip` **26px（0.0677%）**，校准 **3/3**（ROM 自比对 0px、端口自比对 0px、注入 64px 被抓） |
+
+逐条明细见 `battery.log`，原始 JSON 为 `content_report.json` /
+`playthrough_report.json` / `visual_report.json`。
 
 | 产物 | 内容 |
 |---|---|

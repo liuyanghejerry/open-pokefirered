@@ -3,13 +3,22 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M570：「调用另一招」五招 + 状态招空转归零）**：
-506 个里程碑小节、570 轮迭代；本机测试 **1231** 全绿（app 970 + data 261；开
-`--features audio` 时 app 980），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M571：招式动画生命期第二批——按覆盖帧数排序移植头部模板）**：
+507 个里程碑小节、571 轮迭代；本机测试 **1245** 全绿（app 984 + data 261；开
+`--features audio` 时 app 994），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M571）给解释器装上**生命期归因**：逐个把兜底的默认生命期置 0 再跑
+356 招，得到每个兜底名字真正占用的帧数（**按覆盖帧数排序，不按出现次数**——
+出现 8 次的 `gZapCannonSparkSpriteTemplate` 占 0 帧，出现 12 次的
+`gBowMonSpriteTemplate` 占 180 帧），再照 decomp 源码逐个移植头部 22 个模板：
+覆盖帧 4930 → 3645（**-26.1%**）、兜底名字 442 → 430、`model_share > 0.5` 的
+招式 **34 → 20**、全体默认帧占比 **13.8% → 10.1%**；14 招精测零退步（ABSORB 变好）、
+top50 中位差 **+16 → +13**（HARDEN +70 → +3）。详见
+`docs/regression-m571/notes.md`。
 
 最近一轮（M570）把 §3.2 点名的最后一族空转招式收干净：**禁表进 `firered-data`**
 （`sMovesForbiddenToCopy`，`battle_script_commands.c:707-729`，**含两个哨兵的分段**——
@@ -14017,3 +14026,76 @@ ASSIST（双打量表上是 5/138）。本轮把它收干净，并把单打那�
       整份，端口两份记录在换人时同步）。
 - [] 下一刀：把状态招剩下的边角（限制掩码的完整版、双打后备与队伍行的单源化）收掉，
   或掉头推进 AI 的道具/CV 余项、剧情脚本覆盖率、音频曲目。
+
+## 里程碑（第五百七十一轮：招式动画生命期第二批——按覆盖帧数排序移植头部模板）
+
+`FIDELITY_AUDIT` §4.2 记的"227/356 招的时长由模型常量决定"是 M366 前那套旧口径
+（生成脚本已不在仓库里）。本轮先把**口径本身**做成可复算的工具，再按它给的排序
+逐条移植。方法与数字见 `docs/regression-m571/notes.md`。
+
+- **① 生命期归因埋点**（提交 `31d6303`）：`AnimSprite`/`LiveTask`/`SpawnRecord`
+  记下每一次 `createsprite`/`createvisualtask` 是走了**真移植**还是**兜底默认**，
+  新增反事实开关 `zero_all_defaults`/`zeroed`；新 CLI
+  `--move-anim-lifetime-audit OUT.json` 给出两件事：**每个兜底名字的覆盖帧数**
+  （只把该名字置 0 时的跨招总帧差，按它降序 = 该移植谁）与**每招的
+  `model_share = (frames − 全兜底置 0 的帧数)/frames`**。验证埋点零行为改变：
+  与 HEAD 各构建一次 release、各跑一次 `--move-anim-audit`，356 招逐字节相同。
+- **② 头部 22 个模板移植**（提交 `17eeb4b`）：按 decomp 源码逐个算出真实生命期。
+  精灵侧 2 个（`gBowMonSpriteTemplate` 四变体相链 13/7/13/1、
+  `gAbsorptionOrbSpriteTemplate` = args[3] 倒计时），任务侧 20 个——其中
+  **10 个是"init 里做完副作用就 `DestroyAnimVisualTask`"的即时任务**
+  （grayscale 切换、音符彩虹调色板、聚光灯复位、非攻击者隐藏、调色板备份拷贝、
+  反色、备份缓冲分配/释放、音符调色板释放），它们此前每个都顶着 25 帧兜底，
+  是零风险纯赚；其余 10 个是参数/表驱动计数（MetallicShine 3×32、
+  ShakeTargetBasedOnMovePowerOrDmg = a2×(a1+1)、ShakeTargetInPattern = a0、
+  GrowAndShrink 12+24+12、DeepInhale 4+16+4+24+16、StretchTargetUp 1+10+10+1、
+  WindUpLunge = a3+a4+a6、PainSplitMovement 1+13、StatusClearedEffect 30+30+30、
+  MoveSeismicTossBg 120+1），另有两条经 `StartBlendAnimSpriteColor` 的
+  （BlendBattleAnimPalExclude / BlendParticle）与已移植的 BlendBattleAnimPal 同式。
+- **③ 14 条新单测**（提交 `fad886c`）：`spawn_end_frame` 把单个 spawn 单独跑完、
+  断言尾部 SE 落在第几帧，每条都是该模板的"撤销即红"探针（人工把
+  MetallicShine / BowMon / 即时名单各改回去一次，三条都 FAILED，改回即绿）。
+- **④ 量测与归档**：`docs/regression-m571/{lifetime_audit.json,
+  template_ranking.txt, model_sensitivity.json, real_machine_compare.txt,
+  move_anim_selftest.txt}`——排序方法、442 个名字的完整排序与覆盖曲线、
+  新口径重算（并写明与旧 227 不可比）、14 招 + top50 的真机对照。
+- **⑤ 差分镜像**：`scripts/move_animation_differential.py` 同步全部新规则，并补上
+  此前**完全缺失**的 `SoundTask_*` 时间模型（`CRY_HOLD_FRAMES = 45`、
+  `WaitForCry` 的 spilled 分支）——Python 复算器从落后 63 招降到 **0 招**，
+  `--selftest` 三层全 PASS（356 招 frames + SFX 逐条相同）。
+- **数字**：兜底名字 442 → **430**（精灵 275 → 273、任务 167 → 157）、覆盖帧数
+  4930 → **3645**（覆盖掉 26.1%，占 356 招总帧 40954 的 12.0% → 8.9%）、
+  `model_share > 0.5` 的招式 **34 → 20**、全体默认帧占比 **13.8% → 10.1%**、
+  167 招完全由确定模型决定。
+- **真机对照**（ROM 侧 `docs/audits/2026-09-13/move-anim-semantics/`）：14 招精测
+  **零退步**（ABSORB 174 → 185，delta +28 → +17；其余 12 招不变、THUNDERBOLT 仍在
+  窗口上限外）；top50（48/50 量到）**中位差 +16 → +13**、平均 +18.6 → +16.9、
+  ±10 内 11 → 13 招、±30 内 26 → 28、±45 内 31 → 33。最大赢家 HARDEN
+  delta +70 → +3、IRON_DEFENSE +71 → +4。**唯一变差 GRASS_WHISTLE**（delta +57 →
+  +106）：拿掉两个即时任务后暴露真正撑住时长的是
+  `gWavyMusicNotesSpriteTemplate`——它的生命期由**锚点几何**决定（速度 =
+  |目标 x − 攻击者 x|/40 帧，出屏才销毁），解释器还没有坐标模型。
+- **回归**：app **984 全绿**（基线 970 + 14）、data **261 全绿**；三电池全跑
+  （`rm -rf` 输出目录）：内容回归 **21/21**、playthrough **m01–m05 全 pass**、
+  visual oracle **19 场景全 pass**（18 个 0px、`summary_flip` 仍 26px）+ 校准 3/3，
+  **报告归档在 `docs/regression-m571/`**（`battery.log` + 三份 JSON）。
+
+- [x] **1245 测试全绿**（app 984 + data 261），内容回归 21/21、playthrough m01–m05、
+      visual oracle 十九场景 0px + 校准 3/3；差分 `--selftest` 三层全 PASS。
+      证据 `docs/regression-m571/notes.md`（排序方法 + 覆盖曲线 + 22 条移植的
+      decomp 行号 + 14 条"撤销即红"单测 + 真机对照 + 电池报告归档）。
+- [ ] 未做：**头部还剩 12 个模板没移植**（按残留覆盖帧：`AnimTask_VoltTackleBolt`
+      96、`AnimTask_EruptionLaunchRocks` / `AnimTask_HardwarePaletteFade` /
+      7 个 48 帧精灵模板（FlyingSandCrescent / MagentaHeart / NeedleArmSpike /
+      SmallBubblePair / SparklingStars / SpecialScreenSparkle / SpinningSparkle）
+      各 48、`AnimTask_SlideOffScreen` 43），以及 24 帧档约 100 个名字——
+      它们各自卡在**三个框架级缺口**上：**锚点坐标模型**（音符/出屏/跟踪类）、
+      **squash 挤压框架**（EruptionLaunchRocks）、**子弹精灵**（VoltTackle）。
+      `AnimTask_HardwarePaletteFade` 是另一回事：现有 `PaletteFade` 是**软件**
+      淡变模型，硬件淡变的步进与收尾（`UpdateBlendRegisters`）不同，直接复用会算错。
+      另：GRASS_WHISTLE/SING 的时长仍偏短（同上，等坐标模型）。
+- [] 下一刀：先补**锚点坐标模型**（攻击者/目标 sprite 的 x/y 与
+      `GetBattlerSpriteCoord`），它一次解锁音符、`AnimTask_SlideOffScreen`、多个
+      跟踪类精灵；再按 `template_ranking.txt` 的残留排序继续啃 48 帧档。
+      或者掉头把 squash 框架与子弹精灵补上，收掉 `AnimTask_EruptionLaunchRocks`
+      与 `AnimTask_VoltTackleBolt`。
