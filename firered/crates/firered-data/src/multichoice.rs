@@ -16,6 +16,10 @@ const MC_JSON: &str = include_str!("../../../assets/multichoice.json");
 /// (`SCR_MENU_CANCEL`, `include/constants/menu.h:4`).
 pub const SCR_MENU_CANCEL: u16 = 127;
 
+/// What `ScriptMenu_Multichoice` clears `gSpecialVar_Result` to as the window
+/// opens (`SCR_MENU_UNSET`, `include/constants/menu.h:5`).
+pub const SCR_MENU_UNSET: u16 = 255;
+
 #[derive(serde::Deserialize)]
 struct Raw {
     lists: std::collections::BTreeMap<String, Entry>,
@@ -98,6 +102,7 @@ mod tests {
         assert_eq!(id_of("MULTICHOICE_YES_NO"), Some(0));
         assert!(items_of_name("MULTICHOICE_NOPE").is_empty());
         assert_eq!(SCR_MENU_CANCEL, 127);
+        assert_eq!(SCR_MENU_UNSET, 255);
         // Every list has at least one row (the extractor would report a
         // missing text label instead).
         for id in 0..count() {
