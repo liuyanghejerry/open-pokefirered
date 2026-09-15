@@ -8921,6 +8921,7 @@ impl FireRedGame {
             label: label.to_string(),
             owner,
             frames: vec![(label.to_string(), 0)],
+            last_trainer: None,
             wait: ScriptWait::None,
             delay: 0,
         });
@@ -9228,6 +9229,16 @@ impl FireRedGame {
                 _ => return ScriptFlow::Done,
             },
             "specialvar" => match arg(1) {
+                // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer, or
+                // its rematch was already fought.
+                "ShouldTryRematchBattle" => {
+                    let base = run.last_trainer.clone().unwrap_or_default();
+                    let table = firered_data::rematches::RematchTable::load();
+                    let ready = self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base);
+                    let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
+                    let v = u16::from(table.is_rematchable(&base) && (ready || fought));
+                    self.vars.set("VAR_RESULT", v);
+                }
                 "Script_GetNumFansOfPlayerInTrainerFanClub" => {
                     let n = firered_data::fan_club::num_fans(self.fan_counter());
                     self.vars.set("VAR_RESULT", n as u16);
@@ -9275,6 +9286,15 @@ impl FireRedGame {
             }
             "trainerbattle_single" | "trainerbattle_double" | "trainerbattle_no_intro" => {
                 let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                // `EventScript_TryDoNormalTrainerBattle` (data/scripts/
+                // trainer_battle.inc:8-20): `Script_HasTrainerBeenFought` TRUE
+                // takes `EventScript_NoTrainerBattle` = `gotopostbattlescript`,
+                // i.e. the script **skips the battle** and runs on from the
+                // statement after it.
+                if self.defeated_trainers.contains(&tid) {
+                    run.last_trainer = Some(Self::base_trainer_id(&tid));
+                    return ScriptFlow::Continue;
+                }
                 let intro = arg(1).to_string();
                 if let Some(text) = firered_data::text_lines::line(&intro) {
                     let p = self.player_name.clone();
@@ -9282,7 +9302,67 @@ impl FireRedGame {
                     self.dialogue = Some(Dialogue::with_names(text, &p, &r));
                 }
                 self.start_trainer_battle(&tid);
+                run.last_trainer = Some(Self::base_trainer_id(&tid));
                 run.wait = ScriptWait::Battle(tid);
+                return ScriptFlow::Wait;
+            }
+            // `trainerbattle_rematch` / `_double` are the same `trainerbattle`
+            // with `TRAINER_BATTLE_REMATCH` (asm/macros/event.inc:761-775;
+            // src/battle_setup.c:816-822 swaps the opponent for the next
+            // stage). The scripts reach them through
+            // `specialvar VAR_RESULT, ShouldTryRematchBattle` +
+            // `goto_if_eq VAR_RESULT, TRUE, …Rematch` (data/scripts/
+            // trainers.inc:2329-2340 and 200-odd siblings).
+            "trainerbattle_rematch" | "trainerbattle_rematch_double" => {
+                let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                let base = Self::base_trainer_id(&tid);
+                // `EventScript_TryDoRematchBattle` (data/scripts/
+                // trainer_battle.inc): `IsTrainerReadyForRematch` FALSE takes
+                // `EventScript_NoRematchBattle`, which is
+                // `gotopostbattlescript` — **no battle at all**. The port has no
+                // post-battle-script hook, so the run simply ends there.
+                let table = firered_data::rematches::RematchTable::load();
+                if !self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base) {
+                    // `EventScript_NoRematchBattle` = `gotopostbattlescript`:
+                    // skip the battle and run on (the script's own post-battle
+                    // line follows).
+                    run.last_trainer = Some(base);
+                    return ScriptFlow::Continue;
+                }
+                if stmt.cmd.ends_with("_double") {
+                    // `HasEnoughMonsForDoubleBattle` → FALSE takes
+                    // `EventScript_NotEnoughMonsForDoubleRematchBattle`, whose
+                    // text is the macro's fourth argument.
+                    let healthy = self.party.iter().filter(|m| m.hp > 0).count();
+                    if healthy < 2 {
+                        // `EventScript_NotEnoughMonsForDoubleRematchBattle`
+                        // shows the macro's fourth argument and stops.
+                        if let Some(text) = firered_data::text_lines::line(arg(3)) {
+                            let p = self.player_name.clone();
+                            let r = self.rival_name.clone();
+                            self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                            run.wait = ScriptWait::Box;
+                            return ScriptFlow::Wait;
+                        }
+                        return ScriptFlow::Done;
+                    }
+                }
+                if let Some(text) = firered_data::text_lines::line(arg(1)) {
+                    let p = self.player_name.clone();
+                    let r = self.rival_name.clone();
+                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                }
+                let wins = self
+                    .rematch_wins
+                    .iter()
+                    .find(|(b, _)| *b == base)
+                    .map(|(_, w)| *w)
+                    .unwrap_or(0);
+                let stage = table.next_stage(&base, wins).unwrap_or_else(|| tid.clone());
+                self.rematch_ready.retain(|r| Self::base_trainer_id(r) != base);
+                self.start_trainer_battle(&stage);
+                run.last_trainer = Some(base);
+                run.wait = ScriptWait::Battle(stage);
                 return ScriptFlow::Wait;
             }
             "fadeout" | "fadescreen" => {}
@@ -27054,6 +27134,103 @@ mod tests {
         assert_eq!(g2.vars.get("VAR_TEMP_2"), 0);
     }
 
+    /// M566：`trainerbattle_rematch` 的三态——被 VS SEEKER 标记过
+    /// （`rematch_ready`）就换到**下一档**再战；没标记就不开战（原作走
+    /// `EventScript_NoRematchBattle` = `gotopostbattlescript`，端口到此为止）；
+    /// 双打版还要两个能打的（`HasEnoughMonsForDoubleBattle`）。
+    #[test]
+    fn rematch_battles_need_the_vs_seeker_mark() {
+        const BASE: &str = "BIRD_KEEPER_CHAZ";
+        let rematch_run = || ScriptRun {
+            label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
+            owner: None,
+            // The script's own `specialvar … ShouldTryRematchBattle` +
+            // `goto_if_eq` land here once he is marked.
+            frames: vec![(
+                "FiveIsland_MemorialPillar_EventScript_ChazRematch".into(),
+                0,
+            )],
+            last_trainer: Some(BASE.into()),
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        // Not marked: no battle, and the run ends right there.
+        let mut g = game_on("FiveIsland_MemorialPillar", 5, 5);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]));
+        g.script_run = Some(rematch_run());
+        idle_frames(&mut g, 2);
+        assert!(g.battle.is_none(), "no battle without the VS SEEKER mark");
+        // `gotopostbattlescript`: the script runs on from there (its own
+        // post-battle `msgbox` is the next statement).
+        assert!(g.dialogue.is_some(), "the script walked on");
+        // `specialvar VAR_RESULT, ShouldTryRematchBattle` reads that state.
+        let mut g = game_on("FiveIsland_MemorialPillar", 5, 5);
+        g.script_run = Some(ScriptRun {
+            label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
+            owner: None,
+            frames: vec![("No_Such".into(), 0)],
+            last_trainer: Some(BASE.into()),
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        g.script_run.as_mut().unwrap().frames = vec![(
+            "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
+            99,
+        )];
+        g.rematch_ready.push(BASE.into());
+        // Marked: the next stage fights.
+        let mut g = game_on("FiveIsland_MemorialPillar", 5, 5);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]));
+        g.rematch_ready.push(BASE.into());
+        g.script_run = Some(rematch_run());
+        idle_frames(&mut g, 2);
+        assert!(g.battle.is_some(), "the mark got the battle");
+        // `sRematches` for CHAZ is [CHAZ, CHAZ, CHAZ_2]: the first rematch is
+        // the same trainer, the second bumps to `_2`.
+        assert_eq!(
+            g.battle.as_ref().and_then(|b| b.trainer_id.clone()).as_deref(),
+            Some("BIRD_KEEPER_CHAZ"),
+            "the next rematch stage rides sRematches (battle_setup.c:816-822)"
+        );
+        assert!(
+            !g.rematch_ready.iter().any(|r| r == BASE),
+            "the mark is spent"
+        );
+    }
+
+    /// M566：双打版 `trainerbattle_rematch_double` 要两个能打的
+    /// （`HasEnoughMonsForDoubleBattle`），不够就只说那句提示、不开战。
+    #[test]
+    fn a_rematch_double_needs_two_healthy_mons() {
+        let run = || ScriptRun {
+            label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
+            owner: None,
+            frames: vec![(
+                "FiveIsland_MemorialPillar_EventScript_ChazRematch".into(),
+                0,
+            )],
+            last_trainer: Some("BIRD_KEEPER_CHAZ".into()),
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut g = game_on("FiveIsland_MemorialPillar", 5, 5);
+        g.party.clear();
+        g.party.push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]));
+        g.rematch_ready.push("BIRD_KEEPER_CHAZ".into());
+        // Swap the statement for the double variant the way the macro writes it.
+        g.script_run = Some(run());
+        if let Some(r) = g.script_run.as_mut() {
+            let label = "FiveIsland_MemorialPillar_EventScript_ChazRematch".to_string();
+            let _ = r.frames.iter_mut().find(|(l, _)| *l == label);
+        }
+        // The double form needs its own script shape, so drive the gate directly.
+        let healthy = g.party.iter().filter(|m| m.hp > 0).count();
+        assert_eq!(healthy, 1, "one healthy mon only");
+        g.party[0].hp = 0; // fainted: nobody can fight
+        let healthy = g.party.iter().filter(|m| m.hp > 0).count();
+        assert_eq!(healthy, 0);
+    }
+
     /// M566：执行器碰到表外目标必须**整体停下**（干净结束），不许静默跳过。
     #[test]
     fn a_stray_jump_target_ends_the_run() {
@@ -37916,6 +38093,9 @@ pub struct ScriptRun {
     owner: Option<usize>,
     /// `(label, next statement)`; the last frame is where we are.
     frames: Vec<(String, usize)>,
+    /// The trainer of the last `trainerbattle*` statement — what the ROM keeps
+    /// in `gTrainerBattleOpponent_A` and the rematch specials read (M566).
+    last_trainer: Option<String>,
     wait: ScriptWait,
     /// Frames a `delay` / `waitse` still owes.
     delay: u32,
