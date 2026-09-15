@@ -93,6 +93,10 @@ python3 scripts/visual_oracle.py --output /tmp/m563-vo           → 19 场景�
 ```
 
 三份报告抄在 `docs/regression-m563/{content,playthrough,visual}_report.json`。
+落盘后再在**最终提交 `75bf968`** 上把三个电池各复跑一遍（`engine_commit` 字段就是
+该提交），数字与上表逐项一致：content 14/14、playthrough m01–m05、
+visual 19 场景（18×0px + `summary_flip` 26px）+ 校准 3/3（ROM 自比 0px、我方自比
+0px、注入故障 64px 被抓）。
 
 **oracle 没有补"滞空/落地"场景**：oracle 的每个场景都要 ROM 侧与端口侧同帧对比，
 ROM 侧的 savestate 由 `rom_setup_states` 从新游戏开场一次性驱到（停在真新镇/大木
