@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 367,
+ "runnable": 458,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "runnable": false,
@@ -2474,7 +2474,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine0": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -2620,7 +2620,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -2766,7 +2766,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine10": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -2912,7 +2912,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine11": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3058,7 +3058,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine12": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3204,7 +3204,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine13": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3350,7 +3350,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine14": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3496,7 +3496,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine16": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3642,7 +3642,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine17": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3788,7 +3788,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine19": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -3934,7 +3934,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4080,7 +4080,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine20": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4226,7 +4226,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine21": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4372,7 +4372,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4518,7 +4518,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine5": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4664,7 +4664,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine6": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4810,7 +4810,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine7": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -4956,7 +4956,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine8": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -5102,7 +5102,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_SlotMachine9": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DontPlaySlotMachine": [
      [
@@ -13096,7 +13096,7 @@
    }
   },
   "FuchsiaCity_EventScript_ChanseySign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_ChanseySign": [
      [
@@ -13164,7 +13164,7 @@
    }
   },
   "FuchsiaCity_EventScript_FossilMonSign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_FossilMonSign": [
      [
@@ -13307,7 +13307,7 @@
    }
   },
   "FuchsiaCity_EventScript_KangaskhanSign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_KangaskhanSign": [
      [
@@ -13357,7 +13357,7 @@
    }
   },
   "FuchsiaCity_EventScript_LaprasSign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_LaprasSign": [
      [
@@ -13443,7 +13443,7 @@
    }
   },
   "FuchsiaCity_EventScript_SlowpokeSign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_SlowpokeSign": [
      [
@@ -13493,7 +13493,7 @@
    }
   },
   "FuchsiaCity_EventScript_VoltorbSign": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "FuchsiaCity_EventScript_VoltorbSign": [
      [
@@ -15138,7 +15138,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleABC": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleABC": [
      [
@@ -15167,7 +15167,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleComma": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleComma": [
      [
@@ -15196,7 +15196,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleDEF": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleDEF": [
      [
@@ -15225,7 +15225,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleGHI": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleGHI": [
      [
@@ -15254,7 +15254,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleJKL": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleJKL": [
      [
@@ -15283,7 +15283,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleMNO": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleMNO": [
      [
@@ -15312,7 +15312,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BraillePQRS": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BraillePQRS": [
      [
@@ -15341,7 +15341,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BraillePeriod": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BraillePeriod": [
      [
@@ -15370,7 +15370,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleTUV": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleTUV": [
      [
@@ -15399,7 +15399,7 @@
    }
   },
   "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "MtEmber_RubyPath_B4F_EventScript_BrailleWXYZ": [
      [
@@ -15428,8 +15428,43 @@
    }
   },
   "MtEmber_RubyPath_B5F_EventScript_BrailleMessage": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
+    "EventScript_BrailleCursorWaitButton": [
+     [
+      "special",
+      [
+       "BrailleCursorToggle"
+      ]
+     ],
+     [
+      "waitbuttonpress",
+      []
+     ],
+     [
+      "playse",
+      [
+       "SE_SELECT"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "1"
+      ]
+     ],
+     [
+      "special",
+      [
+       "BrailleCursorToggle"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "MtEmber_RubyPath_B5F_EventScript_BrailleMessage": [
      [
       "lockall",
@@ -15443,45 +15478,178 @@
       ]
      ],
      [
-      "braillemessage_wait",
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Everything"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Everything"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_HasMeaning1"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_HasMeaning1"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Existence"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Existence"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_HasMeaning2"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_HasMeaning2"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_BeingAlive"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_BeingAlive"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_HasMeaning3"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_HasMeaning3"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_HaveDreams"
+      ]
+     ],
+     [
+      "getbraillestringwidth",
+      [
+       "Braille_Text_HaveDreams"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
       ]
      ],
      [
@@ -19452,7 +19620,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerLeft": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
      [
@@ -20114,7 +20282,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerMid": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
      [
@@ -20776,7 +20944,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_RivalBattleTriggerRight": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PalletTown_ProfessorOaksLab_EventScript_EndRivalBattle": [
      [
@@ -33580,7 +33748,7 @@
    }
   },
   "Route15_WestEntrance_2F_EventScript_LeftBinoculars": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route15_WestEntrance_2F_EventScript_LeftBinoculars": [
      [
@@ -36004,7 +36172,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerBottom": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
      [
@@ -36321,7 +36489,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerMid": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
      [
@@ -36638,7 +36806,7 @@
    }
   },
   "Route22_EventScript_EarlyRivalTriggerTop": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route22_EventScript_EarlyRival": [
      [
@@ -47478,7 +47646,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -47719,7 +47887,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -47960,7 +48128,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -48201,7 +48369,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch4": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -48442,7 +48610,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch5": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -48683,7 +48851,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch6": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -48924,7 +49092,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_TanobyKey_EventScript_Switch7": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SevenIsland_SevaultCanyon_TanobyKey_EventScript_PuzzleSolved": [
      [
@@ -49201,7 +49369,7 @@
    }
   },
   "SilphCo_10F_EventScript_Door": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -50625,7 +50793,7 @@
    }
   },
   "SilphCo_11F_EventScript_Door": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -52481,7 +52649,7 @@
    }
   },
   "SilphCo_2F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -53887,7 +54055,7 @@
    }
   },
   "SilphCo_2F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -55311,7 +55479,7 @@
    }
   },
   "SilphCo_3F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -56717,7 +56885,7 @@
    }
   },
   "SilphCo_3F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -58141,7 +58309,7 @@
    }
   },
   "SilphCo_4F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -59547,7 +59715,7 @@
    }
   },
   "SilphCo_4F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -60971,7 +61139,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -62377,7 +62545,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -63783,7 +63951,7 @@
    }
   },
   "SilphCo_5F_EventScript_Door3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -65261,7 +65429,7 @@
    }
   },
   "SilphCo_6F_EventScript_Door": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -66685,7 +66853,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -68091,7 +68259,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -69497,7 +69665,7 @@
    }
   },
   "SilphCo_7F_EventScript_Door3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -71539,7 +71707,7 @@
    }
   },
   "SilphCo_8F_EventScript_Door": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -72963,7 +73131,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -74369,7 +74537,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -75775,7 +75943,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -77181,7 +77349,7 @@
    }
   },
   "SilphCo_9F_EventScript_Door4": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_DoorUnlocked": [
      [
@@ -79395,7 +79563,7 @@
    }
   },
   "SixIsland_DottedHole_B1F_EventScript_BrailleUp": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B1F_EventScript_BrailleUp": [
      [
@@ -79424,7 +79592,7 @@
    }
   },
   "SixIsland_DottedHole_B2F_EventScript_BrailleLeft": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B2F_EventScript_BrailleLeft": [
      [
@@ -79453,7 +79621,7 @@
    }
   },
   "SixIsland_DottedHole_B3F_EventScript_BrailleRight": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B3F_EventScript_BrailleRight": [
      [
@@ -79482,7 +79650,7 @@
    }
   },
   "SixIsland_DottedHole_B4F_EventScript_BrailleDown": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_B4F_EventScript_BrailleDown": [
      [
@@ -79511,8 +79679,43 @@
    }
   },
   "SixIsland_DottedHole_SapphireRoom_EventScript_BrailleMessage": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
+    "EventScript_BrailleCursorWaitButton": [
+     [
+      "special",
+      [
+       "BrailleCursorToggle"
+      ]
+     ],
+     [
+      "waitbuttonpress",
+      []
+     ],
+     [
+      "playse",
+      [
+       "SE_SELECT"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "1"
+      ]
+     ],
+     [
+      "special",
+      [
+       "BrailleCursorToggle"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "SixIsland_DottedHole_SapphireRoom_EventScript_BrailleMessage": [
      [
       "lockall",
@@ -79526,93 +79729,378 @@
       ]
      ],
      [
-      "braillemessage_wait",
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_LetTheTwo"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_LetTheTwo"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Glittering"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Glittering"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Stones"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Stones"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_OneInRed"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_OneInRed"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_OneInBlue"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_OneInBlue"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_ConnectThe"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_ConnectThe"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Past"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Past"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_TwoFriends"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_TwoFriends"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_Sharing"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_Sharing"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_PowerOpen"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_PowerOpen"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_AWindowTo"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_AWindowTo"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_ANewWorld"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_ANewWorld"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_ThatGlows"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_ThatGlows"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_TheNext"
       ]
      ],
      [
-      "braillemessage_wait",
+      "getbraillestringwidth",
+      [
+       "Braille_Text_TheNext"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
+      ]
+     ],
+     [
+      "setvar",
+      [
+       "VAR_0x8006",
+       "0"
+      ]
+     ],
+     [
+      "braillemessage",
       [
        "Braille_Text_WorldWaits"
+      ]
+     ],
+     [
+      "getbraillestringwidth",
+      [
+       "Braille_Text_WorldWaits"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BrailleCursorWaitButton"
       ]
      ],
      [
@@ -79691,7 +80179,7 @@
    }
   },
   "SixIsland_RuinValley_EventScript_DottedHoleDoor": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_RuinValley_EventScript_DottedHoleDoor": [
      [
@@ -92249,7 +92737,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan1": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -92809,7 +93297,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan10": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -93369,7 +93857,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan11": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -93929,7 +94417,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan12": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -94489,7 +94977,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan13": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -95049,7 +95537,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan14": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -95609,7 +96097,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan15": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -96169,7 +96657,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -96729,7 +97217,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan3": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -97289,7 +97777,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan4": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -97849,7 +98337,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan5": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -98409,7 +98897,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan6": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -98969,7 +99457,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan7": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -99529,7 +100017,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan8": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -100089,7 +100577,7 @@
    }
   },
   "VermilionCity_Gym_EventScript_TrashCan9": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [

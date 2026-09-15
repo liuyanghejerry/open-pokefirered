@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1213,
+ "runnable": 1215,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -73203,7 +73203,7 @@
    }
   },
   "SSAnne_2F_Room1_EventScript_Gentleman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SSAnne_2F_Room1_EventScript_Gentleman": [
      [
@@ -86208,7 +86208,7 @@
    }
   },
   "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SixIsland_DottedHole_SapphireRoom_EventScript_PlayerFaceThiefDown": [
      [
@@ -105984,6 +105984,7 @@
   "addobject",
   "addvar",
   "applymovement",
+  "braillemessage",
   "bufferboxname",
   "bufferitemname",
   "bufferleadmonspeciesname",
@@ -106023,6 +106024,7 @@
   "fadeout",
   "fadescreen",
   "finditem",
+  "getbraillestringwidth",
   "getgamestat",
   "getpartysize",
   "getplayerxy",
@@ -106057,6 +106059,7 @@
   "playfanfare",
   "playmoncry",
   "playse",
+  "playslotmachine",
   "pokemart",
   "putitemaway",
   "random",
@@ -106067,6 +106070,7 @@
   "removemoney",
   "removeobject",
   "return",
+  "setdynamicwarp",
   "setfieldeffectargument",
   "setflag",
   "setmetatile",
@@ -106084,6 +106088,7 @@
   "subvar",
   "textcolor",
   "trainerbattle_double",
+  "trainerbattle_earlyrival",
   "trainerbattle_no_intro",
   "trainerbattle_rematch",
   "trainerbattle_rematch_double",
