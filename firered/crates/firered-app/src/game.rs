@@ -12653,6 +12653,9 @@ impl FireRedGame {
         let (px, py) = self.actor.tile();
         for (i, npc) in self.npcs.iter().enumerate() {
             let Some(tid) = npc.trainer_id.clone() else { continue };
+            if npc.hidden {
+                continue; // off the field: nothing to see with
+            }
             if npc.trainer_type != "TRAINER_TYPE_NORMAL" || npc.sight == 0 {
                 continue;
             }
@@ -13457,6 +13460,29 @@ impl FireRedGame {
             // `PalletTown_ProfessorOaksLab/scripts.inc:63,207` (the starter and
             // National-Dex scenes `addobject` him).
             "PalletTown_ProfessorOaksLab" => &["FLAG_HIDE_OAK_IN_HIS_LAB"],
+            // The scriptless story rivals: the reference `addobject`s them from
+            // the trigger tile the port stands them on
+            // (`Route22/scripts.inc:27`, `SSAnne_2F_Corridor/scripts.inc:27`,
+            // `CeruleanCity/scripts.inc:40`,
+            // `PokemonLeague_ChampionsRoom/scripts.inc:67`).
+            "Route22" => &["FLAG_HIDE_ROUTE_22_RIVAL"],
+            "SSAnne_2F_Corridor" => &["FLAG_HIDE_SS_ANNE_RIVAL"],
+            "CeruleanCity" => &["FLAG_HIDE_CERULEAN_RIVAL"],
+            "PokemonLeague_ChampionsRoom" => &["FLAG_HIDE_OAK_IN_CHAMP_ROOM"],
+            // Cinnabar's post-game arrivals and Two Island's crowd: the port has
+            // no scene for those beats, so standing there is the reveal.
+            "CinnabarIsland" => &[
+                "FLAG_HIDE_CINNABAR_BILL",
+                "FLAG_HIDE_CINNABAR_SEAGALLOP",
+            ],
+            "CinnabarIsland_PokemonCenter_1F" => &["FLAG_HIDE_CINNABAR_POKECENTER_BILL"],
+            "TwoIsland" => &[
+                "FLAG_HIDE_TWO_ISLAND_WOMAN",
+                "FLAG_HIDE_TWO_ISLAND_BEAUTY",
+                "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
+            ],
+            "TwoIsland_JoyfulGameCorner" => &["FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER"],
+            "FourIsland" => &["FLAG_HIDE_FOUR_ISLAND_RIVAL"],
             // `FourIsland_IcefallCave_Back/scripts.inc:84`.
             "FourIsland_IcefallCave_Back" => &["FLAG_HIDE_LORELEI_IN_HER_HOUSE"],
             // `FiveIsland_LostCave_Room10/scripts.inc:36-41` (SetSelphyFound).
@@ -15735,6 +15761,11 @@ impl FireRedGame {
 
     fn draw_npcs(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
         for npc in &self.npcs {
+            // Off the field: the map is holding this template back until a
+            // scene's `addobject` runs (the reference never built the sprite).
+            if npc.hidden {
+                continue;
+            }
             let Some((_, sheet)) = self.sprites.iter().find(|(name, _)| *name == npc.sprite_name)
             else {
                 continue;
@@ -35815,17 +35846,12 @@ impl GameLoop for FireRedGame {
                     // scene: MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB 6,12).
                     if self.pending_oak_lab_warp {
                         self.pending_oak_lab_warp = false;
-                        // Oak walks the player into the lab and stays there
-                        // (PalletTown/scripts.inc sets FLAG_HIDE_OAK_IN_PALLET_TOWN
-                        // before the warp).
-                        if !self
-                            .story_flags
-                            .iter()
-                            .any(|f| f == "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN")
-                        {
-                            self.story_flags
-                                .push("hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN".into());
-                        }
+                        // Oak walks the player into the lab and stays there:
+                        // the trigger re-sets his town flag before the warp
+                        // (`PalletTown/scripts.inc:215 setflag FLAG_HIDE_OAK_IN_
+                        // PALLET_TOWN`), so he is not standing in the street when
+                        // the player comes back out.
+                        self.set_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
                         self.enter_map("PalletTown_ProfessorOaksLab", 6, 12);
                         self.actor.set_facing(Direction::Up);
                     }
