@@ -103,6 +103,236 @@ pub static BRANCHES: &[Branch] = &[
         label: "CeladonCity_GameCorner_Text_RareMonsForCoins",
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
     },
+    // ── The Saffron Pokémon Trainer Fan Club ─────────────────────────────
+    //
+    // `SaffronCity_PokemonTrainerFanClub/scripts.inc:96-330`: each of the
+    // eight members walks the same script — `VAR_MAP_SCENE_SAFFRON_CITY_
+    // POKEMON_TRAINER_FAN_CLUB == 0` (not a champion yet, the four members
+    // that are on the map before the Hall of Fame only), then
+    // `Script_IsFanClubMemberFanOfPlayer`, then
+    // `Script_GetNumFansOfPlayerInTrainerFanClub == 7` (the lone hold-out),
+    // and the member's own "I was your fan before" box otherwise. The port
+    // re-runs those steps and lands the two `specialvar`s in VAR_TEMP_1
+    // (fan: 0/1) and VAR_TEMP_2 (fan count), which is what these rows test.
+    // Every line also carries the buffered name `{STR_VAR_1}`
+    // (`Script_BufferFanClubTrainerName`: the rival, LT. SURGE for the Rocker,
+    // KOGA for the Beauty).
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayerNotChampion",
+        cond: Cond::VarEq("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_TrainersCoolWhenBattling",
+        text: "I think TRAINERS are so cool when\\nthey're battling.\\pDon't you think so, too?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_AlwaysCheerForYou",
+        text: "I'll always be cheering for you!\\pGo, {PLAYER}, go!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_IllAlwaysBelieveInYou",
+        text: "I'll always believe in you,\\n{PLAYER}.\\pPlease show the others what you're\\nlike when you battle seriously.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_EveryonesYourFanButICantBe",
+        text: "Oh!\\n{PLAYER}!\\pEveryone's been all excited about\\nyou recently.\\pI can understand why.\\nI know that you're strong.\\pBut, do you know what?\\pOnce I became {STR_VAR_1}'s fan,\\nI can't just stop being a fan.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirl",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WasYourFanNotAnymore",
+        text: "I'm sorry.\\nI was your fan before.\\pBut now, you seem to have lost\\nthe drive you had before.\\pLately, I think {STR_VAR_1} has been\\na lot cooler.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_YoungsterPlayerNotChampion",
+        cond: Cond::VarEq("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_BrocksLastWordOnCool",
+        text: "BROCK's the last word on cool,\\nend of story!\\pNow there's a guy who I want to\\nbe like!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_YoungsterPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_CanYouAutographShorts",
+        text: "Oh! It's {PLAYER}!\\nToo cool!\\pOh!\\nOh, yeah!\\pCan you autograph something?\\nHow about my shorts?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_YoungsterOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_CountingOnYou",
+        text: "However hot it's been…\\pAnd however cold it may get…\\pI've always believed in, and worn,\\nshorts!\\pI'm counting on you to keep\\nwinning!\\pI believe in you just as much as\\nI believe in shorts!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_YoungsterOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_BrocksFanToBitterEnd",
+        text: "…  …\\p…  …\\nI'm BROCK's fan!\\pEven if I were his only fan,\\nI swear it on my rock-hard will,\\land on my shorts!\\pI'll be his fan to the bitter end!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_Youngster",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_BrocksMyHero",
+        text: "BROCK's my hero!\\nHe's a man among men!\\pHeheh, I got my mom to do\\nsomething for me.\\pI got her to embroider “BROCK”\\non my shorts!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_GentlemanPlayerNotChampion",
+        cond: Cond::VarEq("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_YoullBeTalkedAboutIfYouKeepWinning",
+        text: "All of us gathered here are fans\\nof POKéMON TRAINERS.\\pThe way they look in battle…\\nThey are the picture of coolness.\\pPerhaps you will be talked about\\nhere, too, if you keep winning.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_GentlemanPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_HadPleasureOfWatchingYouBattle",
+        text: "{PLAYER}, I've had the pleasure of\\nwatching you battle.\\pIt brings back sweet memories of\\nmy own long-lost youth.\\pMay you continue to find success.\\nYou have a fan in me!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_GentlemanOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_NeverSeenTrainerOfYourMagnificence",
+        text: "I have journeyed far and wide\\nacross the lands.\\pBut never have I seen a TRAINER\\nof your magnificence.\\pTake courage in your abilities\\nand keep battling on!\\pMake that a promise to me,\\nmy young idol!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_GentlemanOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_YouveStillAWaysToGo",
+        text: "Ah, so you are the much-\\ntalked-about {PLAYER}.\\pYou certainly do have the look of\\na winner.\\pBut for me to accept you as\\na true POKéMON great…\\p… …\\pYou've still a ways to go!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_Gentleman",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_HmmAndYouAre",
+        text: "Hmm…\\nAnd you are?\\pWere you hoping to sign up for\\na membership in our FAN CLUB?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayerNotChampion",
+        cond: Cond::VarEq("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_CanIBecomeCoolTrainerOneDay",
+        text: "I wonder if I can become a cool\\nTRAINER one day?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WantToBeLikeYouOneDay",
+        text: "It's {PLAYER}!\\nIt's {PLAYER}!\\pI want to be like {PLAYER} one day!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_EveryoneButMeStoppedBeingYourFan",
+        text: "Everyone stopped being {PLAYER}'s\\nfan…\\pBut that means I can have {PLAYER}\\nall to myself!\\pYay! Go for it!\\nMy one and only {PLAYER}!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WontStopBeingSabrinasFan",
+        text: "Even if I'm the only one, I won't\\nstop being SABRINA's fan.\\pMy dream is to be like SABRINA,\\ncute, but cool.\\pI want to be a psychic girl just\\nlike her!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirl",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WantToBeLikeSabrina",
+        text: "Do you know what?\\nI want to be like SABRINA!\\pI want to be a psychic girl just\\nlike her!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_RockerPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_TheWayYouBattleIsCool",
+        text: "Oh, man, oh, man!\\nCool! Too cool!\\p…Huh?\\nNo, not you.\\pJust the way you battle.\\nThat's cool.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_RockerOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_ImOnlyOneLeftOfYourFans",
+        text: "Yo, {PLAYER}!\\pLooks like I'm the only one left\\nout of your fans.\\pBut, you know, I like being an only\\nfan… It's less stressful.\\pKeep up and at it!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_RockerOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_ImLoneTrainerFan",
+        text: "Huh, can you believe it?\\nEveryone turned into your fans.\\pSo after all we've been through,\\nI'm the lone {STR_VAR_1} fan?\\pEh, being the one and only\\n{STR_VAR_1} fan's my style, anyway.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_Rocker",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_LoveWayTrainerTalks",
+        text: "{STR_VAR_1}'s cool, huh?\\nI love the way he talks.\\pI'd really relish a chance to meet\\nhim in person once.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_WomanPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_AdoreWayYouBattle",
+        text: "Oh, my goodness!\\nIs it really you, {PLAYER}?\\pI have to tell you, I adore the\\nway you battle.\\pI hope you'll keep at it.\\nI'll be your number one fan!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_WomanOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_ImYourNumberOneFan",
+        text: "Oh, my goodness!\\nIf it isn't {PLAYER}!\\pIt's so disappointing… I realized\\nI'm your number-one-and-only fan!\\pWell, it can't be helped!\\nLet me cheer you on, at least!\\pHurray, hurray, {PLAYER}!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_WomanOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_EveryoneTalksAboutYou",
+        text: "Oh, hello!\\nIf it isn't {PLAYER}!\\pLately, all everyone talks about\\nis you.\\pI'm feeling lonesome because I\\nprefer {STR_VAR_1}.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_Woman",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_TrainerHasBeenOnFire",
+        text: "Recently, {STR_VAR_1} has been on\\nfire.\\pThe way he battles… It's just \\nthe way that I like it!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BeautyPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_YouReallyAreAmazing",
+        text: "Amazing!\\n{PLAYER}, you really are amazing!\\pInstead of just watching, maybe\\nI should become a TRAINER, too.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BeautyOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_ImYourOnlyFan",
+        text: "I'm your only fan…\\nSigh… This is lonely…\\pCan't you try harder and make the\\nothers take notice of you?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BeautyOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_BelieveInMasterWithAllMyHeart",
+        text: "I believe in Master {STR_VAR_1}\\nwith all my heart.\\pEven if I am the only one to\\nbelieve in him.\\pI won't ever feel lonesome, though.\\pNot if I keep thinking about Master\\n{STR_VAR_1}.$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WhyCantOthersSeeMastersDignity",
+        text: "Master {STR_VAR_1} is so dignified…\\nHe is so my type.\\pWhy can't the others see the\\ndignity he simply oozes?$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBeltPlayersFan",
+        cond: Cond::VarGe("VAR_TEMP_2", 2),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_YourBattleStyleIsEducational",
+        text: "Hiyah!\\pYour battling style is most\\neducational.\\pI hope that you will keep plugging\\naway at success, hiyah!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBeltOnlyFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 1),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_WontStopBeingYourFan",
+        text: "Instead of just watching others\\nbattle, battle yourself!\\p…My DOJO's MASTER chewed me out\\nlike that…\\pBut I won't let that stop me from\\nbeing your fan!\\pI can't stop being your fan!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBeltOnlyNonFan",
+        cond: Cond::VarEq("VAR_TEMP_2", 7),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_NeverBeFanOfAnyoneButMaster",
+        text: "Hiyah! I respect my MASTER at the\\nFIGHTING DOJO.\\pI will never become a fan of\\nanyone other than my MASTER!\\pI will even sneak out of the DOJO\\nto spread word of his greatness.\\pHiyah!$",
+    },
+    Branch {
+        script: "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBelt",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SaffronCity_PokemonTrainerFanClub_Text_OnlyMasterHasMyRespect",
+        text: "Hiyah! There is but one TRAINER\\nwho has my respect.\\pAnd that is none other than my\\nMASTER at the FIGHTING DOJO.\\pYou should become a fan of my\\nMASTER like me! Hiyah!$",
+    },
     Branch {
         // `checkplayergender` -> MALE (`PokemonTower_1F/scripts.inc:21-33`):
         // this port plays the male hero, so the "girl" line the asset carries

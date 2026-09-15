@@ -161,6 +161,11 @@ pub struct SaveState {
     /// sampling (renewable_hidden_items.c).
     #[serde(default)]
     pub total_steps: u32,
+    /// Lifetime frame counter — `gSaveBlock2Ptr->playTimeHours` in the ROM is
+    /// the hour hand of the same clock (play_time.c); the fan club's
+    /// `TryLoseFansFromPlayTime` reads it.
+    #[serde(default)]
+    pub play_frames: u64,
     /// The roaming legendary beast (gSaveBlock1Ptr->roamer), active only
     /// after the post-game Network Machine scene.
     #[serde(default)]
@@ -287,6 +292,7 @@ mod tests {
             smashed_rocks: vec![],
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 77,
+            play_frames: 0,
             roamer: Some(crate::roamer::RoamerState {
                 species: "RAIKOU".into(),
                 level: crate::roamer::ROAMER_LEVEL,
