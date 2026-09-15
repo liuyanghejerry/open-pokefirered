@@ -723,6 +723,33 @@ def trainer_tower_single_floor(s):
     s.observe("floor cleared")
 
 
+@case("mt-ember-braille-slab")
+def mt_ember_braille_slab(s):
+    """M580: the braille slabs are signs whose scripts run through the new
+    trigger channel. `Braille_Text_ABC` is the "ABC" slab on Mt Ember's ruby
+    path (a bg event at (3..5, 7)); `braillemessage` prints the corpus' own
+    `.braille` text, which is what the case compares byte for byte."""
+    g = s.g
+    g.cmd(cmd="warp", map="MtEmber_RubyPath_B4F", x=4, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.d.press("a")
+    g.step(6)
+    text = g.interact()
+    require(text == "ABC", f"the slab's own text: {text!r}")
+    s.observe("ABC slab read")
+    # The slab's script is `lockall; braillemessage; waitbuttonpress;
+    # releaseall; end` — the box and then a button edge end it.
+    g.cmd(cmd="skip_dialogue")
+    g.step(10)
+    g.d.press("a")
+    g.step(20)
+    g.d.press("a")
+    g.step(20)
+    s.observe("slab box closed")
+
+
 @case("pewter-nidoran-call")
 def pewter_nidoran_call(s):
     """The executor runs whole object scripts (M565): the house boy's script

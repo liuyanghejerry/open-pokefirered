@@ -3,28 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M579：训练家塔接成可达可玩）**：
-515 个里程碑小节、579 轮迭代；本机测试 **1303** 全绿（app 1033 + data 270），另有
-三个电池：内容回归 **22/22**（含新加的塔场景）、playthrough m01–m05、visual oracle
-**十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差 26px = 0.07%），
-校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障
-校准 3/3）与 `scripts/verify_script_coverage.py`（覆盖数字 **1213 runnable / 122 命令 /
-42 个 special 名字**、0 problems、注错校准 3/3；另报触发器第二张表 **367/491**）。
+**当前状态（M580：触发器通道吃下四族 + 电梯）**：
+516 个里程碑小节、580 轮迭代；本机测试 **1308** 全绿（app 1038 + data 270），另有
+三个电池：内容回归 **23/23**（含塔与盲文两场新场景）、playthrough m01–m05、
+visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、
+最差 26px = 0.07%），校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
+两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
+**1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
+另一张 **coord/bg 触发器表 458/491**）。
 
-最近一轮（M579）把**训练家塔**整块接上：`asm/macros/trainer_tower.inc` 的 21 条
-`ttower_*` 宏在抽取阶段展开成 `setvar VAR_0x8004, N` + `special CallTrainerTowerFunc`，
-端口按 `sTrainerTowerFunctions`（src/trainer_tower.c:328-349）把 **21 项全落地**
-（楼层初始化/播音/开战/挑战类型/清层/计时/主人状态/奖品/最终时间/挑战状态/结果板开关/
-双打资格/层数/坐标音乐），新增 `gStringVar4` 缓冲与 `Special` 白名单两项
-（`CallTrainerTowerFunc`、`ReadTrainerTowerAndValidate`）。**runnable 1207 → 1213**、
-special 名字 40 → **42**、非 runnable 43 → **37**、可引台词 1430 → **1439**；新增
-**coord/bg 触发器脚本表**（`assets/scripts/triggers.json`，**367/491 runnable**），
-塔的大厅入口触发与楼层战斗行是第一批用户。塔的 12 条对象脚本 **12/12** 可跑，触发器
-**6/8**。三种模式：单打**端到端**（入口 → 选类型 → 上楼 → 触发行开打 → 清层 → 屋顶
-领奖）、双打一楼端到端（双打引擎）、击倒一楼三连战端到端。结果板
-`ShowResultsBoard`/`CloseResultsBoard` 按项目画法落地（原作那两处循环的越界读没有照抄，
-已记进 notes）。测试 +4（app 1029 → **1033**），改写 2 条（按原作的模型：奖品只在屋顶、
-选怪走 `BuildEnemyParty`）。详见 `docs/regression-m579/notes.md`。
+最近一轮（M580）把 M579 开出的**触发器通道**从 367/491 推到 **458/491（93.3%）**：
+四族适配器一次做掉——**隐藏道具/图鉴/震屏**（`SetHiddenItemFlag` 按号置旗、
+`SetSeenMon` 进图鉴 seen、`ShakeScreen` 照 `Task_ShakeScreen` 的翻转/帧数，镜头 pan
+进渲染）、**垃圾桶/盲文**（`SetVermilionTrashCans` 与端口 M368 谜题共享状态 +
+`VAR_TEMP_0/1`；`braillemessage` 直接印语料里的 39 条 `.braille` 原文，逐字节对）、
+**老虎机**（`playslotmachine` 开 M525 的机器会话、`GetRandomSlotMachineId` 走同一张
+22 行表；Game Corner 手写 YES/NO 退场，19 条牌子脚本自己驱动）、**earlyrival**
+（`trainerbattle_earlyrival` 不走 intro，`CB2_EndTrainerBattle` 的布尔语义 + HEAL_AFTER
+回血）；顺便把**电梯族**（`setdynamicwarp` + 楼层窗口四件套 + `AnimateElevator` 的
+`sElevatorAnimationDuration`）接进端口的电梯菜单。对象脚本 1213 → **1215**、命令
+122 → **127**、special 名字 42 → **53**、可引台词 1439 → **1443**；sign（bg event）
+也走第二张表。测试 +5（app 1033 → **1038**），改写 1 条（老虎机按脚本路径 +
+`FLAG_GOT_COIN_CASE`）。**联机族**（`EnterColosseumPlayerSpot`/`EnterTradeSeat`…）、
+Safari 族、相机对象与博物馆画框**明确不做**。详见 `docs/regression-m580/notes.md`。
 
 最近一轮（M577）把挡路榜第二批扫掉：**命令长尾 15 个 + special 第二批 13 个**。
 **runnable 1150 → 1190**、支持命令 86 → **101**、认的 special 名字 24 → **37**、
@@ -14684,3 +14685,56 @@ M578 之后 §5 只剩训练家塔这一个大块挂着"已实现但不可达"�
       顺带把触发器表的 runnable 比例抬一截；`hideobjectat` 是塔里那台记录板之外的
       Cable Club 一族，端口没有联机，要按"联机族整片不做"的口径处理），或先把
       `ListMenu`/`Field_AskSaveTheGame` 两个"只差它"的 special 收掉。
+
+## 里程碑（第五百八十轮：触发器通道吃下四族 + 电梯）
+
+M579 开出的第二张脚本表（coord/bg 触发器）当时 367/491。这轮把挡在它前面最厚的四族
+做掉，**458/491（93.3%）**。
+
+- **隐藏道具/图鉴/震屏**（+34）：`SetHiddenItemFlag`（按号置旗，与隐藏道具 bg_event
+  读的名字同号）、`SetSeenMon`（全国编号 → 图鉴 seen）、`ShakeScreen`
+  （`Task_ShakeScreen` 的翻转/帧数照抄，镜头 pan 进渲染 + `ScriptWait::Shake`）；
+  顺带把 `dofieldeffect FLDEFF_SMILEY_FACE_ICON` 一族接进端口的 emote 气泡
+  （老虎机脚本开机器前要冒笑脸，否则整条脚本会干净地停住）。
+- **垃圾桶/盲文**（+30）：`SetVermilionTrashCans` 与端口的 M368 谜题共享
+  `vermilion_switches` 与 `VAR_TEMP_0/1`，"两道锁都开"认 ROM flag 与端口标记两条拼写；
+  `braillemessage` 直接印语料里的 39 条 `.braille` 原文（逐字节），
+  `getbraillestringwidth` 写宽度，`braillemessage_wait` 宏在抽取期展开，
+  `BrailleCursorToggle` 是有依据的 no-op（端口没有光标精灵）。
+- **老虎机**（+19）：`playslotmachine` 开 M525 的 `SlotMachine` 会话
+  （`ScriptOverlay::Slots` 不吃帧，机器自己读输入），`GetRandomSlotMachineId` 走同一张
+  22 行表；Game Corner 的手写 YES/NO 退场，19 条牌子脚本自己驱动。
+- **earlyrival**（+6）：`trainerbattle_earlyrival` 不走 intro、`VAR_RESULT` 是"玩家是否
+  被打倒"的布尔、flags 的 `RIVAL_BATTLE_HEAL_AFTER` 决定输了自己回血还是白屏。
+- **电梯族**（并集里顺手）：`setdynamicwarp`（`MAP_DYNAMIC` 的目的地，优先于 origin
+  回程）+ `GetElevatorFloor` / 楼层窗口开关 / 列表初始行 / `AnimateElevator`
+  （`sElevatorAnimationDuration` 逐行照抄，3 帧一翻 + SE_ELEVATOR → SE_DING_DONG）。
+- **接线**：sign（bg event）的通用分支从 `start_object_script` 换成 `start_script`
+  （同时查两张表）——垃圾桶/盲文/老虎机这一批标签现在真跑。
+- **数字**：触发器 367 → **458/491**，对象脚本 1213 → **1215**，命令 122 → **127**，
+  special 名字 42 → **53**，可引台词 1439 → **1443**；非 runnable 对象 37 → 35、
+  触发器 124 → 33。
+- **测试 +5**（app 1033 → **1038**）：隐藏道具旗标/图鉴/震屏、盲文逐字节与宽度、
+  垃圾桶与老虎机命令、earlyrival 两档、电梯 setdynamicwarp/窗口/摇梯；改写 1 条
+  （老虎机按脚本路径 + `FLAG_GOT_COIN_CASE` 才是原作的门）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m580/`（含
+  `battery.log`）：content **23/23**（新增 Mt Ember 盲文板一场）、playthrough
+  m01–m05、visual oracle 十九场景（18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1308 测试全绿**（app 1038 + data 270），三电池：内容回归 23/23（含塔与盲文
+      两场）、playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px
+      带排除）、校准 3/3。证据 `docs/regression-m580/`。
+- [ ] 未做：触发器侧还剩 **33** 条，挡路的以**联机族**为主
+      （`EnterColosseumPlayerSpot` 6、`ChooseHalfPartyForBattle` 4、`TryBecomeLinkLeader`/
+      `TryJoinLinkGroup`/`SavePlayerParty` 等）——端口没有线缆/无线传输层，按口径不做；
+      其余是 Safari 族（`EnterSafariMode` 3）、相机对象族（`SpawnCameraObject`/
+      `RemoveCameraObject` 各 2）、博物馆化石画框 2/2、`multichoicedefault` 3（列表 UI
+      变体）、`setweather`/`doweather`、`fadeinbgm`/`fadeoutbgm`。对象侧剩 **35** 条：
+      `hideobjectat` 3、`seteventmon` 2、`messageautoscroll` 2、`Field_AskSaveTheGame` 4
+      （只差它 1）、`IsWirelessAdapterConnected` 3、`ListMenu` 2（只差它 2）…
+      近似点：盲文用 ASCII 印（无点字字体）、`BrailleCursorToggle` no-op、垃圾桶牌子
+      仍走手写分支、电梯列表仍由端口的 `ElevatorMenu` 提供而非 `special ListMenu`。
+- [] 下一刀：**列表 UI 那一刀**（`multichoicedefault` + `special ListMenu` 一起做，
+      电梯选层、Silph 的 11 层列表、记录板的 `ShowBattleRecords` 都是它，触发器与对象
+      两侧同时收 8–10 条），或先扫对象侧便宜的
+      （`hideobjectat`/`seteventmon`/`messageautoscroll`/`giveegg`/`savebgm`/`fadeoutbgm`）。
