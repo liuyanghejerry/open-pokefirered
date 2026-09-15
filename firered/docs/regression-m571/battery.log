@@ -1,4 +1,4 @@
-M571 三电池报告（2026-09-16，输出目录先 rm -rf）
+M571 三电池报告（2026-09-16，输出目录先 rm -rf；在最终 HEAD a95f6f9 上复跑）
 
 命令：
   rm -rf /tmp/m571-content /tmp/m571-play /tmp/m571-vo
@@ -7,8 +7,7 @@ M571 三电池报告（2026-09-16，输出目录先 rm -rf）
   python3 scripts/visual_oracle.py      --output /tmp/m571-vo
 
 === 1. 内容回归 content_regression.py ===
-  engine_commit fad886cda1d7f728224a7a4ae5b3aa675d5e9839
-  21 场景，pass 21，calibration False，wall 25.394s
+  engine_commit a95f6f9  21 场景，pass 21，calibration False，wall 25.981s
     pass pallet-npc-dialogue-parity
     pass viridian-city-sign-parity
     pass viridian-itemball-potion-once-reload
@@ -32,14 +31,13 @@ M571 三电池报告（2026-09-16，输出目录先 rm -rf）
     pass cut-tree-grows-back-with-the-map
 
 === 2. playthrough_frlg.py ===
-  status pass  reached None
-  error None  wall 11.5
+  status pass  reached None  error None
 
 === 3. visual_oracle.py ===
-  19 场景，calibration_ok True，wall 97.8s
+  19 场景，calibration_ok True，wall 98.1s
     pass bedroom                   0px (0.0000%) offset=[0, 0] bbox=None
     pass house_1f                  0px (0.0000%) offset=[0, 0] bbox=None
-    pass pallet_outdoor            0px (0.0000%) offset=[0, 0] bbox=None 排除带 [[32, 96, 112, 160]] 内 0px
+    pass pallet_outdoor            0px (0.0000%) offset=[0, 0] bbox=None  排除带 [[32, 96, 112, 160]] 内 0px
     pass battle_intro              0px (0.0000%) offset=[0, 0] bbox=None
     pass battle_oaks_lab_rival     0px (0.0000%) offset=[0, 0] bbox=None
     pass battle_moves              0px (0.0000%) offset=[0, 0] bbox=None
@@ -54,7 +52,7 @@ M571 三电池报告（2026-09-16，输出目录先 rm -rf）
     pass summary_skills            0px (0.0000%) offset=[0, 0] bbox=None
     pass summary_moves             0px (0.0000%) offset=[0, 0] bbox=None
     pass summary_moves_info        0px (0.0000%) offset=[0, 0] bbox=None
-    pass summary_flip             26px (0.0677%) offset=[0, 0] bbox=[60, 32, 184, 160] 排除带 [[150, 126, 240, 138]] 内 0px
+    pass summary_flip             26px (0.0677%) offset=[0, 0] bbox=[60, 32, 184, 160]  排除带 [[150, 126, 240, 138]] 内 0px
     pass double_battle             0px (0.0000%) offset=[0, 0] bbox=None
   校准 rom_self_zero=0px ours_self_zero=0px injection_detected=64px bbox=[100, 70, 108, 78]
 
