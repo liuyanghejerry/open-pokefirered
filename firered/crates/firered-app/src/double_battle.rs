@@ -341,6 +341,10 @@ pub struct DoubleBattle {
     /// The send-out's last line, kept in the box while the four boxes walk
     /// in (the ROM leaves it up behind the slide-in).
     pub intro_last: Option<String>,
+    /// The action menu's own line, shown in the box until the next input:
+    /// RUN's refusal in a trainer battle (`BattleScript_PrintCantRunFromTrainer`
+    /// prints sText_NoRunningFromTrainers, battle_message.c:332).
+    pub menu_msg: Option<String>,
     /// Each side's send-out clock (frames since its balls left the hand):
     /// the player's starts on the "Go! ..." page, the foes' on their
     /// "come on!" line (the ROM throws each active's ball together —
@@ -481,6 +485,7 @@ impl DoubleBattle {
             intro_pages,
             intro_t: 0,
             intro_last: None,
+            menu_msg: None,
             sendout: [None, None],
             party_tray: Some(party_tray),
             phase: DPhase::Intro,
@@ -5462,6 +5467,16 @@ impl DoubleBattle {
             }
             DPhase::Choose { slot } => {
                 let moves = self.player[slot].mon.moves.clone();
+                // The refusal line ("No! There's no running…") lives in the box
+                // until the next input, like the ROM's printed message.
+                if a || b
+                    || input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    self.menu_msg = None;
+                }
                 if self.picking_target {
                     // The D-pad walks the target cycle (HandleInputChooseTarget,
                     // battle_controller_player.c:319: up/left backwards,
@@ -5528,21 +5543,45 @@ impl DoubleBattle {
                     return true;
                 }
                 if self.action_list {
-                    // FIGHT / SWITCH.
-                    if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
+                    // FIGHT / BAG / POKéMON / RUN — the ROM's 2x2 grid.
+                    // HandleInputChooseAction walks it by toggling the cursor's
+                    // bit 0 (the column) on LEFT/RIGHT and bit 2 (the row) on
+                    // UP/DOWN (battle_controller_player.c:246-300), so the four
+                    // slots are FIGHT 0, BAG 1, POKéMON 2, RUN 3.
+                    if input.is_just_pressed(GbButton::Left) && self.cursor & 1 == 1 {
                         self.cursor -= 1;
                     }
-                    if input.is_just_pressed(GbButton::Down) && self.cursor == 0 {
-                        self.cursor = 1;
+                    if input.is_just_pressed(GbButton::Right) && self.cursor & 1 == 0 {
+                        self.cursor += 1;
+                    }
+                    if input.is_just_pressed(GbButton::Up) && self.cursor >= 2 {
+                        self.cursor -= 2;
+                    }
+                    if input.is_just_pressed(GbButton::Down) && self.cursor < 2 {
+                        self.cursor += 2;
                     }
                     if a {
-                        if self.cursor == 0 {
-                            self.action_list = false;
-                            self.cursor = 0;
-                        } else {
-                            self.bench_picking = true;
-                            self.bench_t = 0;
-                            self.cursor = 0;
+                        match self.cursor {
+                            0 => {
+                                self.action_list = false;
+                                self.cursor = 0;
+                            }
+                            // BAG: the doubles engine has no bag of its own yet
+                            // — the cursor reaches the slot, the press is inert.
+                            1 => {}
+                            2 => {
+                                self.bench_picking = true;
+                                self.bench_t = 0;
+                                self.cursor = 0;
+                            }
+                            // RUN: refused in a trainer battle (battle_main.c:
+                            // 3243 -> BattleScript_PrintCantRunFromTrainer,
+                            // battle_message.c:332).
+                            _ => {
+                                self.menu_msg = Some(
+                                    "No! There's no running\nfrom a TRAINER battle!".to_string(),
+                                );
+                            }
                         }
                     }
                     return true;
@@ -5680,6 +5719,7 @@ impl DoubleBattle {
         match self.phase {
             DPhase::Intro => self.messages.get(self.intro_page).cloned(),
             DPhase::Choose { .. } if !self.entry_done() => self.intro_last.clone(),
+            DPhase::Choose { .. } if self.menu_msg.is_some() => self.menu_msg.clone(),
             DPhase::Choose { slot } if self.entry_done() => {
                 Some(format!("What will\n{} do?", self.player[slot].mon.display_name()))
             }
@@ -6010,7 +6050,7 @@ impl DoubleBattle {
                 crate::battle::draw_status_badge(fb, ox + stat_x, oy + 16, status);
             }
             crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp);
-            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + 24, oy + 16);
+            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16);
         }
     }
 
@@ -6089,13 +6129,16 @@ impl DoubleBattle {
                 if self.action_list {
                     // The ROM's action-menu window (B_WIN_ACTION_MENU), the
                     // same 2x2 window a single battle opens over the message
-                    // box; this engine's two actions sit at the frame's
-                    // columns (x 136/192) and rows (y 122/138) with the cursor
-                    // at x 129.
+                    // box; the four actions sit at the frame's columns
+                    // (x 136/192) and rows (y 122/138), and the cursor — a ▶
+                    // pasted into the window's BG at tile
+                    // `(16 + 7*(cursor&1), 35 + (cursor&2))`
+                    // (ActionSelectionCreateCursorAt battle_controller_player.c
+                    // :1448) — rides the item's own cell.
                     crate::battle::draw_battle_menu_window(fb);
                     let menu_ink = crate::battle::MENU_INK;
                     let menu_shadow = crate::battle::MENU_INK_SHADOW;
-                    for (i, label) in ["FIGHT", "SWITCH"].iter().enumerate() {
+                    for (i, label) in ["FIGHT", "BAG", "POKéMON", "RUN"].iter().enumerate() {
                         let col = (i % 2) as i32;
                         let row = (i / 2) as i32;
                         crate::battle::draw_text_shadow_ls(
@@ -6108,7 +6151,12 @@ impl DoubleBattle {
                             0,
                         );
                     }
-                    crate::battle::draw_menu_cursor(fb, 129, 124 + (self.cursor as i32 / 2) * 16);
+                    let cursor = self.cursor as i32;
+                    crate::battle::draw_menu_cursor(
+                        fb,
+                        129 + 56 * (cursor & 1),
+                        124 + 16 * (cursor >> 1),
+                    );
                 } else {
                     crate::battle::draw_move_list(
                         fb,
