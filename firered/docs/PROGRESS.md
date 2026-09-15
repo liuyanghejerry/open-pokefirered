@@ -3,12 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M528：BGM 渲染第一刀 —— 多轨乐曲 + 循环播放）**：
-463 个里程碑小节、528 轮迭代；本机测试 1004 全绿（app 795 + data 209；开
-`--features audio` 时 app 802），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M529：宝可梦的叫声 —— 渲染花名册 + 接线）**：
+464 个里程碑小节、529 轮迭代；本机测试 1010 全绿（app 797 + data 213；开
+`--features audio` 时 app 805），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
 最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
 0 diff、注入故障校准 3/3）。
+
+最近一轮（M529）补上**叫声**（`PlayCry`）——M510 的调用点普查里唯一整块没接的
+声音：渲染侧 `convert.py::extract_cry_wavs` 把**花名册**（野生表 ∪ 训练家队伍 ∪
+端口点名的 fixture，共 **188 / 全表 388**）的采样渲成 `assets/cries/*.wav`
+（**8-bit 单声道 10512 Hz = ROM 自己数据的逐字节拷贝**，合计 1.50 MB，中位
+8.1 KB）+ `assets/cries/index.json` + 生成的 `cries_gen.rs`；模式差异不进资源
+——`PlayCryInternal`（src/sound.c:374-482）的 13 种 `CRY_MODE_*`
+（length/release/pitch/chorus/volume/reverse）在数据层做成 `CryMode`/`CryParams`
+表，`pitch_semitones()` 复刻 `SetPokemonCryPitch`（FAINT = −3.1875 半音），
+播放时由 mixer 施加（音高改步长、length 后按 `xRELE` 速率淡出、chorus 叠第二条、
+ECHO/GROWL 倒放、最多两条并发——`MAX_POKEMON_CRIES` = 2）。接线七处：野生开场
+敌方（battle_main.c:1891-1902）、双方放出（pokeball.c:680-702，
+NORMAL/WEAK 照 `ShouldPlayNormalMonCry`）、双方濒死（±25、CRY_MODE_FAINT）、
+摘要页（pokemon_summary_screen.c:5183-5188）、孵蛋（daycare.c:1913-1918，
+等待时长改用样本自身长度）、进化（evolution_scene.c:686/768）、标题
+（TITLE_SPECIES = CHARIZARD，title_screen.c:31/708-716）。**听感未验证**（只证明
+采样与 ROM 逐字节相同、模式参数逐值对表、播放时长/音高的数学对、设备能开）。
 
 最近一轮（M528）把 M511–M512 的渲染器从**单旋律 SE** 扩到**多轨乐曲**：
 `convert.py` 新增完整 MIDI 解析（每轨音符 + CC7 音量 / CC10 声像时间线 + tempo +
@@ -11138,3 +11155,57 @@ M510–M512 之后音频只剩"曲子"这块空地：渲染器只会渲单旋律
       `MUS_VICTORY_*` 渲出来（短、贵在流程上常用），或做 `PlayCry`（388 个叫声
       采样本来就在 `sound/direct_sound_samples/cries/`，是最短的一条真出声路径），
       或让渲染器支持 CC1/pitch bend 与混响，或回去推进双打"调用另一招"那族。
+
+## 里程碑（第五百二十九轮：宝可梦的叫声）
+
+M510 的调用点普查里唯一整块没接的声音就是 `PlayCry`：战斗里放出/濒死、摘要页、
+孵蛋、进化、标题画面都会叫，而端口一直只有"帧数替身"（`EGG_HATCH_CRY_FRAMES`）。
+
+- **渲染**（`convert.py::extract_cry_wavs`）：叫声不是序列而是**一个采样**
+  ——`sound/cry_tables.inc` 的 `cry Cry_<Species>` → `direct_sound_samples/cries/
+  <species>.bin`，播放参数来自 `PlayCryInternal`（src/sound.c:374-482）。
+  checkout 里的采样本来就是 **8-bit 单声道 10512 Hz**（GBA 的叫声率），所以资源
+  保持 8-bit：**那就是 ROM 自己数据的逐字节拷贝**（转 16-bit 只让体积翻倍）。
+  花名册取"本端口真正会用到的"（野生表 ∪ 训练家队伍 ∪ 端口点名的 fixture）=
+  **188 / 全表 388 个采样**，合计 **1.50 MB**（中位 8.1 KB、最长 2.238 s）；
+  写 `assets/cries/index.json`（两个计数 + 每条的 cry_id/帧数/时长/字节/峰值）
+  并生成 `cries_gen.rs` 的 `include_bytes!` 表。cry_id 用 `SpeciesToCryId`
+  （src/pokemon.c:5234：Kanto 段恒等）。
+- **模式表**（`firered-data::cries`）：13 种 `CRY_MODE_*` → `CryParams{length,
+  release, pitch, volume, chorus, reverse}` 逐值照 `PlayCryInternal`；
+  `pitch_semitones()` 复刻 `SetPokemonCryPitch`（15360 = 原调、FAINT =
+  −3.1875 半音）；`should_play_normal`/`mode_for` 照 `ShouldPlayNormalMonCry`
+  （有异常或血条黄及以下 → WEAK）。**模式差异不进资源**：一份采样服务所有模式，
+  参数在播放时施加。
+- **播放**（`audio` feature）：叫声跑在 m4a 自己的 cry player 上（不是
+  `gMPlayTable`），所以**不走优先级门、不顶掉 BGM/SE**，最多两条并发
+  （`MAX_POKEMON_CRIES` = 2，第三条抢最旧的，`SetPokemonCryTone`，src/m4a.c:
+  1660-1700）；音高乘到采样步长上（`MidiKeyToFreq` 的等音律曲线），`length`
+  帧之后按 `xRELE` 的**速率**（每帧 release/256）淡出，`chorus` 再叠一条升
+  `chorus/64` 半音的采样，ECHO_START/GROWL_1 倒放。
+  顺带修了 M512 的一个老 bug：`decode` 之前把**整个 WAV（含 44 字节头）**当采样
+  解，16-bit 的 SE 一直白放 22 个头部样本；现在只解 `data` chunk 并支持 8-bit。
+- **接线七处**（各标行号）：野生开场敌方（battle_main.c:1891-1902，pan +25）、
+  双方放出（pokeball.c:680-702，pan ∓25，NORMAL/WEAK 按健康度）、双方濒死
+  （battle_scripts_1.s:2801-2812 → battle_controller_player.c:2696-2699 /
+  opponent.c:1611-1616，CRY_MODE_FAINT）、摘要页打开
+  （pokemon_summary_screen.c:5183-5188）、孵蛋（daycare.c:1913-1918，等待时长
+  改用样本自身长度）、进化（evolution_scene.c:686/768）、标题
+  （TITLE_SPECIES = CHARIZARD，title_screen.c:31/708-716）。
+- **测试**：data 213（+4：花名册/全表计数、每个 WAV 合法非静音、模式表逐值、
+  健康度判定）；app 797（+2：事件带物种/模式/pan、战斗里放出声与濒死声都进
+  总线）；`--features audio` 时 app 805（+8，新增 `a_cry_plays_with_its_modes_
+  pitch_and_length`：NORMAL 播满样本、DOUBLES 被 20 帧截断、FAINT 更长、
+  reverse 从末尾开始）。
+
+- [x] **1010 测试全绿**（app 797 + data 213；开 `--features audio` 时 app 805）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m529/`。
+- [ ] 未做：叫声只覆盖 **188/388**（Hoenn 段要查 `sHoennSpeciesIdToCryId`）；
+  招式动画里的 cry（Howl/Roar/Growl/Hyper Voice 的 HIGH_PITCH/ROAR/GROWL/ECHO
+  族）没接；`PlayCry_ReleaseDouble`（双打轮叫）与双打画面没做；叫声期间压低
+  BGM（`m4aMPlayVolumeControl(…, 85)` + `Task_DuckBGMForPokemonCry`）没做；
+  xRELE 的确切单位与 chorus 的两轨语义只有近似；**听感未验证**。
+- [] 下一刀：把叫声铺满全表（388 个、约 3 MB，或按需渲染），或做 BGM ducking
+  与 `PlayCry_ReleaseDouble`，或回到白名单里剩下的曲子/音效（`MUS_HEAL`、
+  `SE_WIN_OPEN` 一类），或推进双打"调用另一招"那族。
