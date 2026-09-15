@@ -163,6 +163,93 @@ impl SmallFont {
     }
 }
 
+/// A window's own pixel buffer — the layer the ROM's printer paints into and
+/// only then copies to VRAM.
+///
+/// `CopyGlyphToWindow` (`src/text_printer.c:186-200`) writes each glyph cell's
+/// four shades through `sFontHalfRowLookupTable` (`:156-173`, `colors[] =
+/// {bg, fg, shadow}`), so a cell's 0- and 3-shade pixels come out as the
+/// *background* colour (`sFontHalfRowOffsets`, `:16-30`, folds 3 onto 0) and
+/// its body/shadow as fg/shadow. `ClearTextSpan` and `FillWindowPixelBuffer`
+/// (`src/text.c:757-784`, `:748-750`) wipe spans of the same buffer. The
+/// values stored are palette *indices* (`TEXT_COLOR_*`), which is what makes
+/// `{COLOR}`/`{HIGHLIGHT}`/`{SHADOW}` and the window's own palette matter —
+/// the port paints the dialogue box through one of these instead of straight
+/// onto the framebuffer (M552).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextWindow {
+    w: usize,
+    h: usize,
+    idx: Vec<u8>,
+}
+
+impl TextWindow {
+    pub fn new(w: usize, h: usize, fill: u8) -> Self {
+        Self { w, h, idx: vec![fill; w * h] }
+    }
+
+    pub fn width(&self) -> usize {
+        self.w
+    }
+
+    pub fn height(&self) -> usize {
+        self.h
+    }
+
+    /// `FillWindowPixelBuffer(window, PIXEL_FILL(color))` (src/window.c:369).
+    pub fn fill(&mut self, value: u8) {
+        self.idx.fill(value);
+    }
+
+    /// One pixel, bounds-checked (glyphs run off the window's edge).
+    pub fn set(&mut self, x: i32, y: i32, value: u8) {
+        if x < 0 || y < 0 || x as usize >= self.w || y as usize >= self.h {
+            return;
+        }
+        self.idx[y as usize * self.w + x as usize] = value;
+    }
+
+    pub fn at(&self, x: usize, y: usize) -> u8 {
+        self.idx.get(y * self.w + x).copied().unwrap_or(0)
+    }
+
+    /// `FillWindowPixelRect` (src/window.c:349-367) — the wipe behind
+    /// `ClearTextSpan` (`src/text.c:757-784`) and the letter-spacing padding
+    /// (`:841-850`).
+    pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, value: u8) {
+        for yy in y..y + h {
+            for xx in x..x + w {
+                self.set(xx, yy, value);
+            }
+        }
+    }
+
+    /// `CopyGlyphToWindow` for one code: the whole cell, every shade mapped
+    /// through the lookup table (0/3 -> bg, 1 -> fg, 2 -> shadow).
+    pub fn put_glyph(
+        &mut self,
+        x: i32,
+        y: i32,
+        w: usize,
+        h: usize,
+        fg: u8,
+        bg: u8,
+        shadow: u8,
+        shade: impl Fn(usize, usize) -> u8,
+    ) {
+        for gy in 0..h {
+            for gx in 0..w {
+                let value = match shade(gx, gy) {
+                    1 => fg,
+                    2 => shadow,
+                    _ => bg,
+                };
+                self.set(x + gx as i32, y + gy as i32, value);
+            }
+        }
+    }
+}
+
 /// A page of dialogue: raw text with the decomp's inline escapes
 /// (`\n` line break, `\p` paragraph/page break, `\l` scroll, `$` end).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -717,8 +804,8 @@ mod tests {
         assert_eq!(arg_count(0x0B), 2, "PLAY_BGM's song id");
         assert_eq!(arg_count(0x0F), 0, "FILL_WINDOW takes none");
         let count = |want: Status| CODE_TABLE.iter().filter(|c| c.status == want).count();
-        assert_eq!(count(Status::Done), 7, "the codes the box runs end to end");
-        assert_eq!(count(Status::Partial), 15, "read and carried, box does not act");
+        assert_eq!(count(Status::Done), 15, "the codes the box runs end to end");
+        assert_eq!(count(Status::Partial), 7, "read and carried, box does not act");
         assert_eq!(count(Status::Na), 2, "JPN/ENG: the port has one width set");
     }
 }

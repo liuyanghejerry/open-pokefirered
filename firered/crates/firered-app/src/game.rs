@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use crate::battle::Battle;
 use firered_data::text_codes::Control;
+use firered_data::TextWindow;
 use firered_data::{
     resolve_connection, EncounterRng, EncounterTables, GameMap, GameText, LayerType, LatinFont,
     MapEvents, MapRegistry, Mon, Page, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
@@ -4344,9 +4345,9 @@ struct Dialogue {
     cursor: usize,
     /// `{PAUSE n}` frames the printer still owes (src/text.c:708-712, :906-911).
     pause: u8,
-    /// `{FILL_WINDOW}` wiped the window: glyphs printed before this count are
-    /// gone (src/text.c:748-750).
-    cleared: usize,
+    /// `{PAUSE_UNTIL_PRESS}` parked the printer: `RENDER_STATE_WAIT` holds it
+    /// until A/B turns up (`TextPrinterWait`, :569-585, :859-862).
+    wait_press: bool,
     /// How many of the page's control codes have run.
     controls_done: usize,
     /// SE/BGM codes the printer reached; the game's sound bus fires them.
@@ -4375,7 +4376,7 @@ impl Dialogue {
             choice: None,
             cursor: 0,
             pause: 0,
-            cleared: 0,
+            wait_press: false,
             controls_done: 0,
             audio: Vec::new(),
         }
@@ -4399,8 +4400,13 @@ impl Dialogue {
                 // *rendering* has to act on.
                 Control::Color(_) | Control::Highlight(_) | Control::Shadow(_)
                 | Control::ColorHighlightShadow(..) => {}
-                Control::FillWindow => self.cleared = self.revealed,
+                // `{FILL_WINDOW}` and the other geometry codes are applied to
+                // the window's pixel buffer while it is painted
+                // ([`Self::draw_dialogue`]), so the printer only records that
+                // they ran.
+                Control::FillWindow => {}
                 Control::Pause(n) => self.pause = self.pause.max(n),
+                Control::PauseUntilPress => self.wait_press = true,
                 // The glyph sets this port can switch between are the same art
                 // (docs/regression-m551), and the rest has no window buffer to
                 // act on: parsed, carried, and deliberately inert.
@@ -4416,7 +4422,6 @@ impl Dialogue {
                 | Control::ClearTo(_)
                 | Control::Jpn
                 | Control::Eng
-                | Control::PauseUntilPress
                 | Control::WaitSe => {}
                 Control::PlayBgm(_) | Control::PlaySe(_) | Control::PauseMusic | Control::ResumeMusic => {
                     self.audio.push(control);
@@ -4536,10 +4541,10 @@ impl Dialogue {
             self.pause -= 1;
             return false;
         }
-        if self.scroll_running || self.scroll_wait().is_some() {
-            // RENDER_STATE_SCROLL(_START): the printer is not on a glyph —
-            // the scroll runs, or the printer waits for the player's press
-            // (src/text.c:872-899).
+        if self.scroll_running || self.scroll_wait().is_some() || self.wait_press {
+            // RENDER_STATE_SCROLL(_START) / RENDER_STATE_WAIT: the printer is
+            // not on a glyph — the scroll runs, or it waits for the player's
+            // press (src/text.c:859-862, :872-899).
             return false;
         }
         if !self.finished_page() {
@@ -4563,6 +4568,12 @@ impl Dialogue {
         if self.scroll_running {
             // The running scroll owns the printer and reads no input
             // (src/text.c:881-899): the press does nothing at all.
+            return true;
+        }
+        if self.wait_press {
+            // `TextPrinterWait` returned: the printer goes back to the glyphs
+            // (src/text.c:859-862).
+            self.wait_press = false;
             return true;
         }
         if self.scroll_wait().is_some() {
@@ -4594,7 +4605,6 @@ impl Dialogue {
             self.scroll_px = 0;
             self.scroll_running = false;
             self.controls_done = 0;
-            self.cleared = 0;
             true
         } else {
             false
@@ -13513,6 +13523,14 @@ impl FireRedGame {
 
     /// FRLG-style dialogue box: white rounded panel at the bottom, two text
     /// lines, typewriter reveal, down-arrow when more pages remain.
+    ///
+    /// The text is not painted straight onto the screen: it goes through the
+    /// window's own pixel buffer first, the way the ROM's printer writes into
+    /// `gWindows[id].tileData` and only then copies it to VRAM (M552). That is
+    /// what makes `CLEAR`/`CLEAR_TO`/`SHIFT_RIGHT`/`SHIFT_DOWN`/`SKIP`/`MIN_
+    /// LETTER_SPACING`/`HIGHLIGHT` observable at all, and it is why a glyph
+    /// cell's 0/3-shade pixels carry the *background* colour
+    /// (`sFontHalfRowLookupTable`, src/text_printer.c:156-173).
     fn draw_dialogue(&self, fb: &mut FrameBuffer, d: &Dialogue) {
         // Box: full width, 2 lines tall (glyphs are 16px), bottom of screen.
         let box_y = SCREEN_H - 2 * 16 - 12;
@@ -13525,63 +13543,108 @@ impl FireRedGame {
             }
         }
 
-        // Text: the window's two rows, 8px x-offsets, revealed char by char.
-        // A `\l` scrolls the page's earlier lines up out of the box
-        // (scrolls_done picks the row that is in the first one now), and the
-        // running scroll rides the content up with it — src/text.c:872-899,
-        // where `ScrollWindow` moves the window's own pixels and the box's
-        // border is not part of it, so anything lifted past the interior is
-        // clipped rather than drawn over the frame.
+        // The colours an NPC line opens with (`AddTextPrinterDiffStyle`,
+        // new_menu_helpers.c:422-437): the speaker's colour, a WHITE
+        // background and a LIGHT_GRAY shadow.
+        let (base_ink, base_bg, base_shadow) = (
+            self.speaker_color.color(),
+            firered_data::text_codes::color::WHITE,
+            firered_data::text_codes::color::LIGHT_GRAY,
+        );
+        let win_w = (SCREEN_W - 2) as usize;
+        let win_h = (SCREEN_H - box_y - 2) as usize;
+        let mut win = TextWindow::new(win_w, win_h, base_bg);
         let page = d.current();
         let top = d.top_line();
-        // The printer's own colours: `TEXT_COLOR_*` indices into the dialog
-        // window's palette (`text_codes::WINDOW_PALETTE`), replayed per glyph
-        // so a `{COLOR …}` only recolours what follows it.
-        let rgb = |c: u8| {
-            let v = firered_data::text_codes::text_color_rgb(c);
-            Rgba::rgb(v[0], v[1], v[2])
-        };
-        // The line opens in its speaker's colour (`AddTextPrinterDiffStyle`,
-        // new_menu_helpers.c:422-437): blue for a male NPC, red for a female,
-        // DARK_GRAY for mons, signs and everything neutral — with the box's own
-        // LIGHT_GRAY shadow.
-        let base = (self.speaker_color.color(), firered_data::text_codes::color::LIGHT_GRAY);
+        let mut fg = base_ink;
+        let mut bgc = base_bg;
+        let mut shadow = base_shadow;
+        let mut events = page.events.iter().peekable();
+        // The pen has run to the page's end only once it has been revealed;
+        // the printer replays everything up to there every frame, which is
+        // what a real window buffer makes cheap and idempotent.
+        let mut pen_y = 5 - d.scroll_px;
+        let mut min_spacing = 0i32;
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
             let shown = d.revealed.saturating_sub(before).min(line.chars().count());
-            let mut pen_x = 8i32;
-            let pen_y = box_y + 6 + row as i32 * 16 - d.scroll_px;
+            let mut pen_x = 7i32;
             for (i, ch) in line.chars().take(shown).enumerate() {
-                if before + i < d.cleared {
-                    // `{FILL_WINDOW}` wiped these glyphs off the window
-                    // (src/text.c:748-750); only what printed after it shows.
-                    continue;
+                // Every control the printer has passed by now (src/text.c:638-800).
+                while let Some((at, control)) = events.peek() {
+                    if *at > before + i {
+                        break;
+                    }
+                    let control = *control;
+                    events.next();
+                    match control {
+                        Control::Color(c) => fg = c,
+                        Control::Highlight(c) => bgc = c,
+                        Control::Shadow(c) => shadow = c,
+                        Control::ColorHighlightShadow(c, b, s) => {
+                            fg = c;
+                            bgc = b;
+                            shadow = s;
+                        }
+                        Control::FillWindow => win.fill(bgc),
+                        Control::Clear(width) => {
+                            win.fill_rect(pen_x, pen_y, width as i32, 16, bgc);
+                            pen_x += width as i32;
+                        }
+                        Control::ClearTo(x) => {
+                            let width = x as i32 - pen_x;
+                            if width > 0 {
+                                win.fill_rect(pen_x, pen_y, width, 16, bgc);
+                                pen_x = x as i32;
+                            }
+                        }
+                        Control::ShiftRight(x) | Control::Skip(x) => pen_x = x as i32,
+                        Control::ShiftDown(y) => pen_y = y as i32 - d.scroll_px,
+                        Control::MinLetterSpacing(n) => min_spacing = n as i32,
+                        _ => {}
+                    }
                 }
                 let Some(code) = LatinFont::code_char(ch) else {
                     pen_x += 8;
                     continue;
                 };
-                let colors = d.colors_at(base, before + i);
-                for gy in 0..firered_data::font::GLYPH_H {
-                    for gx in 0..firered_data::font::GLYPH_W {
-                        let shade = LatinFont::shade(code, gx, gy);
-                        // 1 = the body, 2 the drop shadow; 0 and 3 are the
-                        // glyph cell's own background, which this port's box
-                        // paints itself (M551: `{HIGHLIGHT}` is read but the
-                        // box art is not made of glyph cells).
-                        let c = match shade {
-                            1 => rgb(colors.0),
-                            2 => rgb(colors.1),
-                            _ => continue,
-                        };
-                        let (px, py) = (pen_x + gx as i32, pen_y + gy as i32);
-                        if (0..SCREEN_W).contains(&px) && (box_y + 1..SCREEN_H - 1).contains(&py) {
-                            fb.set_pixel(px as u32, py as u32, c);
-                        }
+                win.put_glyph(
+                    pen_x,
+                    pen_y,
+                    firered_data::font::GLYPH_W,
+                    firered_data::font::GLYPH_H,
+                    fg,
+                    bgc,
+                    shadow,
+                    |gx, gy| LatinFont::shade(code, gx, gy),
+                );
+                let advance = LatinFont::width(code) as i32;
+                if min_spacing > 0 {
+                    // `EXT_CTRL_CODE_MIN_LETTER_SPACING` (`src/text.c:841-850`):
+                    // the glyph takes `minSpacing` pixels, the padding wiped.
+                    pen_x += advance;
+                    let pad = min_spacing - advance;
+                    if pad > 0 {
+                        win.fill_rect(pen_x, pen_y, pad, 16, bgc);
+                        pen_x += pad;
                     }
+                } else {
+                    pen_x += advance + 1;
                 }
-                pen_x += LatinFont::width(code) as i32 + 1;
+            }
+        }
+
+        // `CopyWindowToVram`: the buffer goes to the screen through the
+        // window's own palette (`stdpal_0.pal`, `WINDOW_PALETTE`).
+        for wy in 0..win_h {
+            for wx in 0..win_w {
+                let v = firered_data::text_codes::text_color_rgb(win.at(wx, wy));
+                fb.set_pixel(
+                    (wx + 1) as u32,
+                    (wy + box_y as usize + 1) as u32,
+                    Rgba::rgb(v[0], v[1], v[2]),
+                );
             }
         }
 
@@ -17051,7 +17114,6 @@ mod tests {
             d.tick(1);
         }
         assert!(d.finished_page());
-        assert_eq!(d.cleared, 5, "the wipe lands after `first`");
         let g = game_on("PalletTown", 8, 9);
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(
@@ -17068,7 +17130,159 @@ mod tests {
         };
         // `second` starts at x = 8 + 5 glyph advances; `first`'s own pixels
         // are gone from the row.
-        assert_eq!(ink_of(8, box_y + 10), [248, 248, 248], "the wiped line is empty");
+        assert_eq!(
+            ink_of(8, box_y + 10),
+            [255, 255, 255],
+            "the wiped line is the window's own background (`TEXT_COLOR_WHITE`)"
+        );
+    }
+
+    /// M552: with the window pixel buffer in place the geometry codes are
+    /// observable — `{SHIFT_RIGHT}`/`{SKIP}` move the pen, `{SHIFT_DOWN}`
+    /// drops it, `{CLEAR n}` wipes the span the pen is on, and
+    /// `{MIN_LETTER_SPACING}` floors the advance (`src/text.c:740-750`,
+    /// :757-787, :841-850).
+    #[test]
+    fn the_window_codes_move_the_pen_and_wipe_spans() {
+        let g = game_on("PalletTown", 8, 9);
+        /// The box interior as `(x, y) -> colour` around the window's origin:
+        /// window (0,0) is screen (1, box_y + 1), and the pen starts at 7/5.
+        let rows = |text: &str| -> Vec<(i32, i32, [u8; 3])> {
+            let mut d = Dialogue::new(text);
+            for _ in 0..200 {
+                d.tick(1);
+            }
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw_dialogue(&mut fb, &d);
+            let box_y = SCREEN_H - 2 * 16 - 12;
+            let mut out = Vec::new();
+            for y in 0..(SCREEN_H - box_y - 2) {
+                for x in 0..(SCREEN_W - 2) {
+                    let i = ((y + box_y + 1) as usize * SCREEN_W as usize + (x + 1) as usize) * 4;
+                    let px = [fb.data[i], fb.data[i + 1], fb.data[i + 2]];
+                    // The down arrow lives in the box's bottom-right corner
+                    // (it is not the printer's doing): skip its band.
+                    let arrow = x > 200 && y > 25;
+                    if px != [255, 255, 255] && !arrow {
+                        out.push((x, y, px));
+                    }
+                }
+            }
+            out
+        };
+        let ink = [98, 98, 98]; // TEXT_COLOR_DARK_GRAY: a neutral speaker
+
+        // `{SHIFT_RIGHT 60}`: the second glyph lands at window x = 60.
+        let marks = rows("A{SHIFT_RIGHT 60}B");
+        assert!(marks.iter().any(|(x, y, c)| *y < 16 && *x >= 7 && *x < 20 && *c == ink));
+        assert!(
+            marks.iter().any(|(x, y, c)| *y < 16 && (60..70).contains(x) && *c == ink),
+            "`B` sits where SHIFT_RIGHT put it"
+        );
+        assert!(
+            marks.iter().all(|(_, y, _)| *y < 21),
+            "and nothing dropped below the pen's own row (its cell is 16px tall)"
+        );
+
+        // `{SHIFT_DOWN 20}`: the next glyph prints 20px lower.
+        let marks = rows("A{SHIFT_DOWN 20}B");
+        assert!(
+            marks.iter().any(|(_, y, _)| *y >= 25),
+            "`B` moved down with its whole cell"
+        );
+
+        // `{CLEAR 30}` wipes the span it lands on and moves the pen past it
+        // (`src/text.c:757-766`: `ClearTextSpan(width); currentX += width`), so
+        // `ABCDE` disappears and `F` prints on the far side of the wipe.
+        let marks = rows("ABCDE{SHIFT_RIGHT 7}{CLEAR 30}F");
+        let row0: Vec<i32> = marks.iter().filter(|(_, y, _)| *y < 16).map(|(x, _, _)| *x).collect();
+        assert!(
+            !row0.iter().any(|x| (7..37).contains(x)),
+            "the wiped `ABCDE` is gone ({row0:?})"
+        );
+        assert!(
+            row0.iter().any(|x| (37..48).contains(x)),
+            "`F` prints past the wipe ({row0:?})"
+        );
+
+        // `{MIN_LETTER_SPACING 20}`: two glyphs 20px apart, not width + 1.
+        let marks = rows("AB{CLEAR 0}");
+        let first_row: Vec<i32> = {
+            let mut xs: Vec<i32> = marks.iter().filter(|(_, y, _)| *y < 16).map(|(x, _, _)| *x).collect();
+            xs.sort_unstable();
+            xs.dedup();
+            xs
+        };
+        assert!(first_row.iter().any(|x| (7..20).contains(x)), "`A` at 7");
+        let spaced = rows("{MIN_LETTER_SPACING 20}AB");
+        let mut xs: Vec<i32> = spaced.iter().filter(|(_, y, _)| *y < 16).map(|(x, _, _)| *x).collect();
+        xs.sort_unstable();
+        xs.dedup();
+        assert!(
+            xs.iter().any(|x| (27..40).contains(x)),
+            "`B` is a whole 20px along, not 7px: {xs:?}"
+        );
+    }
+
+    /// The glyph cell's own background is the highlight colour
+    /// (`sFontHalfRowLookupTable`, src/text_printer.c:156-173: shade 0 and 3
+    /// come out as `bgColor`) — so `{HIGHLIGHT}` really recolours the cell.
+    #[test]
+    fn the_highlight_code_paints_the_glyph_cells() {
+        let g = game_on("PalletTown", 8, 9);
+        let mut d = Dialogue::new("A{HIGHLIGHT RED}B");
+        for _ in 0..40 {
+            d.tick(1);
+        }
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(0, 0, 0),
+        );
+        g.draw_dialogue(&mut fb, &d);
+        let box_y = SCREEN_H - 2 * 16 - 12;
+        let at = |x: i32, y: i32| {
+            let i = ((y + box_y + 1) as usize * SCREEN_W as usize + (x + 1) as usize) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        // The pen starts at window x = 7 and `A` advances 7px, so `B`'s cell
+        // (drawn second, overlapping) covers 14..30: x 9 is `A`'s background,
+        // x 19 `B`'s. `A` keeps the opening WHITE, `B` takes the highlight.
+        // The pen starts at window (7, 5) and `A` advances 7px, so `B`'s cell
+        // starts at x 14. Both cells' last rows are pure background
+        // (`latin_normal`'s capitals end at cell row 11), so window y 19 shows
+        // each cell's own background: `A` keeps the opening WHITE, `B` — drawn
+        // second — takes the highlight the code set.
+        assert_eq!(at(7, 19), [255, 255, 255], "`A`'s cell background is WHITE");
+        assert_eq!(at(14, 19), [230, 8, 8], "`B`'s cell background is the highlight");
+    }
+
+    /// `{PAUSE_UNTIL_PRESS}` parks the printer until A/B turns up
+    /// (`RENDER_STATE_WAIT` / `TextPrinterWait`, src/text.c:713-717, :859-862) —
+    /// the same hold `\p` and `\l` use, but mid-line and without an arrow.
+    #[test]
+    fn the_pause_until_press_code_holds_and_releases() {
+        let mut d = Dialogue::new("AB{PAUSE_UNTIL_PRESS}CD");
+        for _ in 0..200 {
+            d.tick(1);
+        }
+        assert_eq!(d.revealed, 2, "the printer stopped at the code");
+        assert!(d.wait_press, "and is parked");
+        assert!(d.advance(), "the box stays open");
+        assert!(!d.wait_press, "the press released it");
+        for _ in 0..200 {
+            d.tick(1);
+        }
+        assert!(d.finished_page());
+        assert_eq!(d.revealed, d.page_len, "the rest printed");
     }
 
     /// The badge text's fanfare, end to end: a box whose text carries

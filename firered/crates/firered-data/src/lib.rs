@@ -71,7 +71,7 @@ pub use encounters::{EncounterRng, EncounterTables, LandMons, WildMon};
 pub use events::{
     resolve_connection, ConnectDir, Connection, MapEvents, ObjectEvent, WarpEvent,
 };
-pub use font::{GameText, LatinFont, Page, SmallFont, LV_GLYPH, NO_GLYPH, PP_GLYPH, SMALL_GLYPH_H, SMALL_GLYPH_W};
+pub use font::{GameText, LatinFont, Page, SmallFont, TextWindow, LV_GLYPH, NO_GLYPH, PP_GLYPH, SMALL_GLYPH_H, SMALL_GLYPH_W};
 pub use text_codes::{
     npc_text_color, CodeInfo, Control, SpeakerColor, Status, CODE_TABLE,
 };
