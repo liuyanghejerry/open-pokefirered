@@ -3,14 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M529：宝可梦的叫声 —— 渲染花名册 + 接线）**：
-464 个里程碑小节、529 轮迭代；本机测试 1010 全绿（app 797 + data 213；开
-`--features audio` 时 app 805），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M530：枯叶市粉丝俱乐部 + 分支台词表 80 → 91 行）**：
+465 个里程碑小节、530 轮迭代；本机测试 1017 全绿（app 804 + data 213；开
+`--features audio` 时 app 812），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（80 行台词
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（91 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M529）补上**叫声**（`PlayCry`）——M510 的调用点普查里唯一整块没接的
+最近一轮（M530）先补**枯叶市宝可梦粉丝俱乐部**（原作唯一给自行车券的剧情点）：
+会长从"对话即发券"改成脚本自己的 `MSGBOX_YESNO`（YES 讲故事 + 发券，NO
+`ComeBackToHearStory`，重访 `DidntComeToSeeAboutMonsAgain`），女 / 胖男用
+`SPOKE_TO_WOMAN_LAST` / `SPOKE_TO_FAT_MAN_LAST` = `FLAG_TEMP_2` / `FLAG_TEMP_3`
+互看换词（本轮把 `FLAG_TEMP_*` 并进端口的临时变量块，依据
+`ClearTempFieldEventData`，src/event_data.c:49-56），皮卡丘 / 海豹的
+`playmoncry SPECIES_*, CRY_MODE_NORMAL` 接到 M529 的叫声总线。顺带把
+**分支台词表 80 → 91 行**：赌徒赠币（10/20/20，需 COIN CASE）、Mr. Psychic 的
+TM29、Silph 的拉普拉斯重访、电视爷爷的徽章问句（`FLAG_BADGE01_GET` 在脚本最前，
+拿到徽章后只问 TEACHY TV）与 BILL 电脑的 favorite-mon 列表；校验器新增
+`EXTRA_TEXT_LABELS`（同一 NPC 的兄弟标签里的文本仍逐字节比对）。
+
+上一轮（M529）补上**叫声**（`PlayCry`）——M510 的调用点普查里唯一整块没接的
 声音：渲染侧 `convert.py::extract_cry_wavs` 把**花名册**（野生表 ∪ 训练家队伍 ∪
 端口点名的 fixture，共 **188 / 全表 388**）的采样渲成 `assets/cries/*.wav`
 （**8-bit 单声道 10512 Hz = ROM 自己数据的逐字节拷贝**，合计 1.50 MB，中位
@@ -11209,3 +11221,52 @@ M510 的调用点普查里唯一整块没接的声音就是 `PlayCry`：战斗�
 - [] 下一刀：把叫声铺满全表（388 个、约 3 MB，或按需渲染），或做 BGM ducking
   与 `PlayCry_ReleaseDouble`，或回到白名单里剩下的曲子/音效（`MUS_HEAL`、
   `SE_WIN_OPEN` 一类），或推进双打"调用另一招"那族。
+
+## 里程碑（第五百三十轮：枯叶市粉丝俱乐部 + 分支台词表 91 行）
+
+枯叶市宝可梦粉丝俱乐部是原作里唯一给**自行车券**的剧情点，端口原来只有
+"对话即发券"（没有问句、没有故事）。这轮照 `data/maps/VermilionCity_
+PokemonFanClub/scripts.inc:1-119` 补齐，并把 M521/M522 留下的"第二条台词"再续
+一批（台词表 80 → 91 行）。
+
+- **会长**（:7-35）：`MSGBOX_YESNO`（YES 走 `ChairmansStory` → `checkitemspace`
+  → `setflag FLAG_GOT_BIKE_VOUCHER` → `giveitem_msg` → `ExplainBikeVoucher`，
+  NO 走 `ComeBackToHearStory`），重访走 `DidntComeToSeeAboutMonsAgain` 分支行。
+  端口新增 `ChoiceAction::FanClubChairman` + `fan_club_chairman_answer`；
+  `checkitemspace` 一支不可达（端口背包没有容量模型，与 M522 的 Oak 助手同）。
+- **女 / 胖男互看**（:51-91）：`SPOKE_TO_WOMAN_LAST` / `SPOKE_TO_FAT_MAN_LAST`
+  = `FLAG_TEMP_2` / `FLAG_TEMP_3`（:1-2）。实测语义：换词只在"对方说完而自己
+  还没回应"时出现，换完清对方的标记、不设自己的。端口用**临时变量块**存这两个
+  旗标——本轮把 `FLAG_TEMP_*` 并进 `vars.rs::is_temp`，依据
+  `ClearTempFieldEventData`（**src/event_data.c:49-56**）把 flags 的 temp 段与
+  vars 的 temp 段一起清，端口每次 `enter_map` 调 `clear_temp()`，"出房间再回来
+  复位"因此与原作一致。
+- **皮卡丘 / 海豹**（:93-111）：`playmoncry SPECIES_*, CRY_MODE_NORMAL` 接到
+  M529 的叫声总线（事件带物种名与模式）。
+- **台词表 80 → 91 行**（`crates/firered-data/src/story_text.rs`，逐条标
+  decomp 行号）：粉丝俱乐部 2 行、玉虹游戏中心三个赌徒 3 行（10/20/20 枚币，
+  需 COIN CASE）、Mr. Psychic 的 TM29 1 行、Silph 拉普拉斯重访 1 行、
+  **电视爷爷**的徽章问句 + 两个回答 3 行（`goto_if_set FLAG_BADGE01_GET` 在脚本
+  最前，拿到灰色徽章后他只问 TEACHY TV——这是本轮修掉的一处行为缺口）、
+  BILL 电脑的 favorite-mon 列表 1 行（原来错用了 BILL 自己的台词）。
+  校验器新增 `EXTRA_TEXT_LABELS`：同一 NPC 的兄弟标签里的文本照旧**逐字节**
+  比对，只放宽"从哪找"。
+- **澄清**：用户举例的 `ScriptGetFavoriteMonMetaInfo` 在 FRLG 反编译里**不存在**
+  （Emerald 的 special，全库 0 命中）；FRLG 的会长讲的是固定的 RAPIDASH/FEAROW，
+  端口照 FRLG 实现。
+- **测试**：app 797 → **804**（+7：粉丝俱乐部三条、赌徒、Mr. Psychic、电视爷爷、
+  BILL 电脑）；data 213 不变；`--features audio` 时 app 812。
+  `scripts/verify_story_text.py` → **91 行 0 diff**、校准 3/3。
+
+- [x] **1017 测试全绿**（app 804 + data 213；开 `--features audio` 时 app 812）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m530/`。
+- [ ] 未做：台词表里剩下约 30 条"第二条台词"都卡在**缺系统**上——百货楼顶的
+  售货机 + 口渴女孩（需要 3–4 项 multichoice UI 与 TMs 16/20/33）、赌徒的币满
+  三行（需要 `checkcoins`/MAX_COINS）、Route 12 钓鱼屋的巨鲤记录牌（需要体型
+  记录）、**训练家粉丝俱乐部**（16 条：需要粉丝计数 + 8 个成员位置 + 时间衰减）、
+  树果粉末男、各处性别问答（端口只有男主角）；会长的 `checkitemspace` 与
+  会众的 `applymovement` 转身也没做；TradeCenter 的 2 条联机触发器仍在范围外。
+- [] 下一刀：继续剧情/世界线——**百货楼顶的售货机 + 口渴女孩**（最便宜的一大块，
+  11 条台词、含三张 TM）、或**训练家粉丝俱乐部**（16 条，但要先做粉丝计数与
+  成员位置），或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`。
