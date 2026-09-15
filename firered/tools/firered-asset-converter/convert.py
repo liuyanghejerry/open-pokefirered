@@ -501,22 +501,25 @@ def extract_font(ref: Path, out_root: Path) -> None:
     seg = src.split("sFontSmallLatinGlyphWidths[] =")[1].split("};")[0]
     (fdir / "small_widths.bin").write_bytes(bytes(int(x) for x in re.findall(r"\d+", seg)))
 
-    # charmap.txt: 'X' = HEX -> byte code
+    # charmap.txt: 'X' = HEX -> byte code. The key is a quoted literal, and two
+    # of them do not survive a plain split on "=": `'\''` (the ASCII apostrophe,
+    # B4) is escaped like the decomp's own scanner writes it, and `'='` (35)
+    # *contains* the separator. So the key is taken off the front of the line
+    # first, escapes and all, and only then is the code read.
     charmap = {}
     for line in (ref / "charmap.txt").read_text().splitlines():
         line = line.split("#")[0].strip()
-        if "=" not in line:
+        m = re.match(r"^'((?:\\.|[^'\\])*)'\s*=\s*([0-9A-Fa-f]+)", line) or re.match(
+            r'^"((?:\\.|[^"\\])*)"\s*=\s*([0-9A-Fa-f]+)', line
+        )
+        if not m:
             continue
-        ch, code = (s.strip() for s in line.split("=", 1))
-        if len(ch) >= 3 and ch[0] == "'" and ch[-1] == "'":
-            ch = ch[1:-1]
-        elif ch.startswith('"') and ch.endswith('"'):
-            ch = ch[1:-1]
+        # Only the escapes that can spell a key survive (`\'` -> `'`, `\"`, `\\`);
+        # the control escapes (`\n`, `\p`, `\l`) stay two characters and are
+        # dropped by the single-character test below, as they always were.
+        ch = re.sub(r"\\([\\'\"])", r"\1", m.group(1))
         if len(ch) == 1:
-            try:
-                charmap[ch] = int(code, 16)
-            except ValueError:
-                pass
+            charmap[ch] = int(m.group(2), 16)
     (fdir / "charmap.json").write_text(json.dumps(charmap, indent=1) + "\n")
 
 
