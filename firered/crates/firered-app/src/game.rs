@@ -8750,10 +8750,13 @@ impl FireRedGame {
     /// human one and hands over the S.S. TICKET (with FLAG_HIDE_NUGGET_BRIDGE_
     /// ROCKET / FLAG_SYS_NOT_SOMEONES_PC alongside it).
     fn bill_pc_interact(&mut self) {
-        if self.story_flags.iter().any(|f| f == "helped_bill") {
-            self.dialogue = Some(Dialogue::new(
-                "BILL: Feel like checking out some\nof my rare POKéMON on my PC?\\pGo on, check out my PC.",
-            ));
+        // `Route25_SeaCottage/scripts.inc:97-105`: with the S.S. TICKET in
+        // hand the PC opens BILL's favorite-mon list
+        // (`…_Text_BillsFavoriteMonList`, row in `story_text`); while he is
+        // stuck in the teleporter the separator runs; before that the machine
+        // just shows the teleporter.
+        if self.story_flags.iter().any(|f| f == "got_ss_ticket") {
+            self.dialogue = Some(Dialogue::new("BILL's favorite POKéMON list!"));
             return;
         }
         if !self.story_flags.iter().any(|f| f == "bill_in_teleporter") {
@@ -10303,6 +10306,16 @@ impl FireRedGame {
          "CINNABAR POKéMON GYM\nLEADER: BLAINE\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
         ("ViridianCity_Gym", "LEADER_GIOVANNI",
          "VIRIDIAN POKéMON GYM\nLEADER: GIOVANNI\\pWINNING TRAINERS:\n{RIVAL}, {PLAYER}"),
+    ];
+
+    /// The three Game Corner gamblers: (script, coins handed over, the
+    /// decomp's `FLAG_GOT_*_COINS_FROM_GAMBLER`). Each one pays once
+    /// (`CeladonCity_GameCorner/scripts.inc`: Fisher 4-26, Scientist 45-67,
+    /// Gentleman 69-91).
+    const GAMBLERS: &[(&str, u32, &str)] = &[
+        ("CeladonCity_GameCorner_EventScript_Fisher", 10, "got_10_coins_from_gambler"),
+        ("CeladonCity_GameCorner_EventScript_Scientist", 20, "got_20_coins_from_gambler"),
+        ("CeladonCity_GameCorner_EventScript_Gentleman", 20, "got_20_coins_from_gambler_2"),
     ];
 
     /// Oak's AIDES hand a reward over once the POKéDEX holds enough species:
@@ -16791,12 +16804,15 @@ mod tests {
         );
         assert!(g.story_flags.iter().any(|f| f == "lapras_given"));
         assert!(g.dex_caught.iter().any(|s| s == "LAPRAS"));
-        // Second talk: no duplicate, original worker line instead.
+        // Second talk: no duplicate, and the branch line (the port's row for
+        // `SilphCo_7F_Text_RocketBossWentToBoardroom`).
         press(&mut g, GbButton::A);
         assert!(
             g.party.iter().filter(|m| m.species == "LAPRAS").count() == 1,
             "no duplicate Lapras"
         );
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("TEAM ROCKET's BOSS went to the"), "{again}");
     }
 
     /// Silph Co 11F: scriptless Giovanni's sight battle (his walk-on trigger
@@ -24566,6 +24582,120 @@ mod tests {
         assert!(g.dialogue.as_ref().unwrap().text().contains("SEEL: Kyuoo!"));
     }
 
+    /// The Game Corner's gamblers (`CeladonCity_GameCorner/scripts.inc`: the
+    /// FISHER pays 10 coins, the SCIENTIST and GENTLEMAN 20 each): the coins
+    /// need the COIN CASE, come once per gambler, and leave him with his
+    /// "already got" line.
+    #[test]
+    fn game_corner_gamblers_pay_once_each() {
+        let mut g = game_on("CeladonCity_GameCorner", 4, 8);
+        let paid_from = g.coins;
+        press(&mut g, GbButton::Up); // the FISHER at (4,7)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, paid_from, "no COIN CASE, no coins");
+        assert!(g
+            .dialogue
+            .as_ref()
+            .unwrap()
+            .text()
+            .contains("Don't have the COIN CASE!"));
+        close_dialogue(&mut g);
+        g.bag.add("COIN_CASE", 1);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, paid_from + 10, "the FISHER's 10 coins");
+        assert!(g.story_flags.iter().any(|f| f == "got_10_coins_from_gambler"));
+        let paid = g.dialogue.as_ref().unwrap().text();
+        assert!(paid.contains("Kid, do you want to play?"), "{paid}");
+        assert!(paid.contains("RED received 10 COINS"), "{paid}");
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, paid_from + 10, "he pays once");
+        let after = g.dialogue.as_ref().unwrap().text();
+        assert!(after.contains("Wins seem to come and go."), "{after}");
+        close_dialogue(&mut g);
+
+        // The SCIENTIST and the GENTLEMAN pay 20 each.
+        g.teleport(13, 8);
+        press(&mut g, GbButton::Up); // the SCIENTIST at (13,7)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, paid_from + 30, "the SCIENTIST's 20");
+        close_dialogue(&mut g);
+        g.teleport(16, 9);
+        press(&mut g, GbButton::Down); // the GENTLEMAN at (16,10)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.coins, paid_from + 50, "the GENTLEMAN's 20");
+        assert!(g.story_flags.iter().any(|f| f == "got_20_coins_from_gambler_2"));
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        let reels = g.dialogue.as_ref().unwrap().text();
+        assert!(reels.contains("watch the reels"), "{reels}");
+        assert_eq!(g.coins, paid_from + 50, "no second payment");
+    }
+
+    /// Mr. Psychic (`SaffronCity_MrPsychicsHouse/scripts.inc:4-19`): the first
+    /// talk hands TM29 over, every one after that explains it.
+    #[test]
+    fn mr_psychic_hands_over_tm29_once() {
+        let mut g = game_on("SaffronCity_MrPsychicsHouse", 7, 5);
+        press(&mut g, GbButton::Up); // MR. PSYCHIC at (7,4)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("TM29"), 1, "TM29 handed over");
+        assert!(g.story_flags.iter().any(|f| f == "got_tm29"));
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("You wanted this!"), "{line}");
+        assert!(line.contains("RED received TM29"), "{line}");
+        assert!(line.contains("TM29 is PSYCHIC"), "{line}");
+        close_dialogue(&mut g);
+
+        press(&mut g, GbButton::A);
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("You already know, don't you?"), "{again}");
+        assert_eq!(g.bag.count("TM29"), 1, "no second TM");
+    }
+
+    /// Viridian's TEACHY TV man once the BOULDER BADGE is his
+    /// (`ViridianCity/scripts.inc:262-283`): the badge ask replaces every
+    /// tutorial line, and its two replies are the `VAR_RESULT` rows.
+    #[test]
+    fn viridian_teachy_tv_man_asks_after_the_badge() {
+        let mut g = game_on("ViridianCity", 21, 7);
+        // Before the badge his tutorial line plays as before.
+        press(&mut g, GbButton::Up); // the old man at (21,6)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().unwrap().text();
+        assert!(before.contains("TEACHY TV") || before.contains("POKéDEX"), "{before}");
+        close_dialogue(&mut g);
+        // With the badge he only asks about the TV.
+        g.defeated_trainers.push("LEADER_BROCK".into());
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        let ask = g.dialogue.as_ref().unwrap().text();
+        assert!(ask.contains("is my old TEACHY TV"), "{ask}");
+        press(&mut g, GbButton::A); // YES
+        let yes = g.dialogue.as_ref().unwrap().text();
+        assert!(yes.contains("It's my grandson on the show!"), "{yes}");
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down); // cursor to NO
+        press(&mut g, GbButton::A);
+        let no = g.dialogue.as_ref().unwrap().text();
+        assert!(no.contains("too busy to not even"), "{no}");
+    }
+
+    /// BILL's PC once the S.S. TICKET is in hand (`Route25_SeaCottage/
+    /// scripts.inc:97-105`): it opens his favorite-mon list instead of
+    /// showing the teleporter.
+    #[test]
+    fn bills_pc_opens_the_favorite_mon_list() {
+        let mut g = game_on("Route25_SeaCottage", 4, 6);
+        g.story_flags.push("got_ss_ticket".into());
+        press(&mut g, GbButton::Up); // the PC (a background event) at (4,5)
+        press(&mut g, GbButton::A);
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("BILL's favorite POKéMON list!"), "{line}");
+    }
+
     /// Hall of Fame room: Oak reads the champion record (or the empty line).
     #[test]
     fn hall_of_fame_room_displays_record() {
@@ -28653,6 +28783,9 @@ impl GameLoop for FireRedGame {
                         || self.npcs[i].is_captain
                         || self.npcs[i].script.contains("MrFuji")
                         || self.npcs[i].script.contains("TeaWoman")
+                        // MR. PSYCHIC's TM29 is his own scene (he explains
+                        // it on every later visit).
+                        || self.npcs[i].script.contains("MrPsychic")
                         // Berry Forest Lostelle: her IAPAPA BERRY is the
                         // post-battle rescue reward, not a ground pick.
                         || self
@@ -28794,8 +28927,14 @@ impl GameLoop for FireRedGame {
                 // Silph employee: one-time LAPRAS Lv25 (FRLG SilphCo 7F).
                 if self.npcs[i].is_lapras_guy {
                     if self.story_flags.iter().any(|f| f == "lapras_given") {
-                        if let Some(text) = self.npcs[i].text.clone() {
-                            self.dialogue = Some(Dialogue::new(&text));
+                        // Already got LAPRAS: the second line is the row in
+                        // `story_text` (`…_Text_RocketBossWentToBoardroom`).
+                        if !self
+                            .say_branch_line("SilphCo_7F_EventScript_LaprasGuy")
+                        {
+                            if let Some(text) = self.npcs[i].text.clone() {
+                                self.dialogue = Some(Dialogue::new(&text));
+                            }
                         }
                     } else if self.party.len() >= 6 {
                         self.notice = Some("Your party is full — no room for LAPRAS!".into());
@@ -29532,6 +29671,18 @@ impl GameLoop for FireRedGame {
                 // pre-dex he stands by the road; post-tutorial he repeats the
                 // weakening advice.
                 if self.npcs[i].script == "ViridianCity_EventScript_TutorialOldMan" {
+                    // `goto_if_set FLAG_BADGE01_GET, …_AskIfTeachyTVHelpful`
+                    // comes first (ViridianCity/scripts.inc:262-267): with the
+                    // BOULDER BADGE in hand he only asks about the TEACHY TV,
+                    // and its two replies are the `VAR_RESULT` rows in
+                    // `story_text`.
+                    if self.defeated_trainers.iter().any(|t| t == "LEADER_BROCK") {
+                        let ask = "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache…\\pIncidentally, is my old TEACHY TV\\nhelping you?";
+                        self.pending_choice =
+                            Some(ChoiceAction::StoryQuestion(self.npcs[i].script.clone()));
+                        self.dialogue = Some(Dialogue::with_choice(ask, &["YES", "NO"]));
+                        return;
+                    }
                     if self.story_flags.iter().any(|f| f == "old_man_tutorial_done") {
                         if self.story_flags.iter().any(|f| f == "got_teachy_tv") {
                             self.dialogue = Some(Dialogue::new(
@@ -30061,6 +30212,57 @@ impl GameLoop for FireRedGame {
                             return;
                         }
                     }
+                }
+                // The Game Corner's gamblers (`CeladonCity_GameCorner/
+                // scripts.inc`: Fisher 4-26, Scientist 45-67, Gentleman
+                // 69-91): each hands over coins once, and only to a player
+                // carrying the COIN CASE. The coin-cap check is skipped —
+                // this port's coin box has no full state.
+                if let Some((_, amount, flag)) = Self::GAMBLERS
+                    .iter()
+                    .find(|(s, ..)| *s == self.npcs[i].script)
+                {
+                    if self.story_flags.iter().any(|f| f == flag) {
+                        self.say_branch_line(&self.npcs[i].script.clone());
+                        return;
+                    }
+                    if self.bag.count("COIN_CASE") == 0 {
+                        self.dialogue = Some(Dialogue::new("Oops!\nDon't have the COIN CASE!"));
+                        return;
+                    }
+                    self.coins += amount;
+                    self.story_flags.push((*flag).to_string());
+                    self.notice = Some(format!(
+                        "{} received {amount} COINS\nfrom the man.",
+                        self.player_name,
+                    ));
+                    let ask = self.npcs[i].text.clone().unwrap_or_default();
+                    self.dialogue = Some(Dialogue::new(&format!(
+                        "{ask}\\p{player} received {amount} COINS\nfrom the man.",
+                        player = self.player_name,
+                    )));
+                    return;
+                }
+                // Mr. Psychic (SaffronCity_MrPsychicsHouse/scripts.inc:4-19):
+                // he hands over TM29 the moment he is first spoken to, and
+                // explains it from then on (`FLAG_GOT_TM29_FROM_MR_PSYCHIC`).
+                if self.npcs[i].script == "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic" {
+                    if self.story_flags.iter().any(|f| f == "got_tm29") {
+                        self.say_branch_line("SaffronCity_MrPsychicsHouse_EventScript_MrPsychic");
+                        return;
+                    }
+                    self.bag.add("TM29", 1);
+                    self.story_flags.push("got_tm29".into());
+                    self.notice = Some(format!(
+                        "{} received TM29\nfrom MR. PSYCHIC.",
+                        self.player_name,
+                    ));
+                    self.dialogue = Some(Dialogue::with_names(
+                        "…Wait! Don't say a word!\\pYou wanted this!\\p{PLAYER} received TM29\\nfrom MR. PSYCHIC.\\pYou already know, don't you?\\nTM29 is PSYCHIC.\\pIt's an attack that may also lower\\nthe target's special stats.",
+                        &self.player_name,
+                        &self.rival_name,
+                    ));
+                    return;
                 }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
                 // ask the question (the asset's own first msgbox) and look the
