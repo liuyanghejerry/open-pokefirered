@@ -717,8 +717,8 @@ mod tests {
         assert_eq!(arg_count(0x0B), 2, "PLAY_BGM's song id");
         assert_eq!(arg_count(0x0F), 0, "FILL_WINDOW takes none");
         let count = |want: Status| CODE_TABLE.iter().filter(|c| c.status == want).count();
-        assert_eq!(count(Status::Done), 10, "the codes the box runs");
-        assert_eq!(count(Status::Partial), 12, "read and carried, box does not act");
+        assert_eq!(count(Status::Done), 7, "the codes the box runs end to end");
+        assert_eq!(count(Status::Partial), 15, "read and carried, box does not act");
         assert_eq!(count(Status::Na), 2, "JPN/ENG: the port has one width set");
     }
 }
