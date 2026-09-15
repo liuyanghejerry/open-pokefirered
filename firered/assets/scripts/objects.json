@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1150,
+ "runnable": 1190,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -1263,7 +1263,7 @@
    }
   },
   "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall": [
      [
@@ -4072,7 +4072,7 @@
       "goto_if_ge",
       [
        "VAR_TEMP_1",
-       "(MAX_COINS + 1) - 500",
+       "9500",
        "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
       ]
      ],
@@ -4124,7 +4124,7 @@
       "goto_if_ge",
       [
        "VAR_TEMP_1",
-       "(MAX_COINS + 1) - 50",
+       "9950",
        "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
       ]
      ],
@@ -4399,7 +4399,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_Fisher": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_FaceSlotMachine": [
      [
@@ -4467,7 +4467,7 @@
       "goto_if_ge",
       [
        "VAR_TEMP_1",
-       "(MAX_COINS + 1) - 10",
+       "9990",
        "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins"
       ]
      ],
@@ -4579,7 +4579,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_Gentleman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_FaceSlotMachine": [
      [
@@ -4671,7 +4671,7 @@
       "goto_if_ge",
       [
        "VAR_TEMP_1",
-       "(MAX_COINS + 1) - 20",
+       "9980",
        "CeladonCity_GameCorner_EventScript_GentlemanNoRoomForCoins"
       ]
      ],
@@ -4945,7 +4945,7 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_Scientist": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_FaceSlotMachine": [
      [
@@ -5037,7 +5037,7 @@
       "goto_if_ge",
       [
        "VAR_TEMP_1",
-       "(MAX_COINS + 1) - 20",
+       "9980",
        "CeladonCity_GameCorner_EventScript_ScientistNoRoomForCoins"
       ]
      ],
@@ -8522,7 +8522,7 @@
    }
   },
   "CeruleanCave_B1F_EventScript_Mewtwo": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCave_B1F_EventScript_DefeatedMewtwo": [
      [
@@ -10866,7 +10866,7 @@
      [
       "giveitem",
       [
-       "REWARD_ITEM",
+       "VAR_0x8008",
        "4"
       ]
      ],
@@ -10903,7 +10903,7 @@
      [
       "giveitem",
       [
-       "REWARD_ITEM"
+       "VAR_0x8008"
       ]
      ],
      [
@@ -10939,7 +10939,7 @@
      [
       "giveitem",
       [
-       "REWARD_ITEM",
+       "VAR_0x8008",
        "4"
       ]
      ],
@@ -10976,7 +10976,7 @@
      [
       "giveitem",
       [
-       "REWARD_ITEM"
+       "VAR_0x8008"
       ]
      ],
      [
@@ -11045,21 +11045,21 @@
      [
       "specialvar",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "WonderNews_GetRewardInfo"
       ]
      ],
      [
       "copyvar",
       [
-       "REWARD_ITEM",
+       "VAR_0x8008",
        "VAR_RESULT"
       ]
      ],
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_NONE",
        "CeruleanCity_House4_EventScript_NoNews"
       ]
@@ -11067,7 +11067,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_RECV_SMALL",
        "CeruleanCity_House4_EventScript_Reward_RecvSmall"
       ]
@@ -11075,7 +11075,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_RECV_BIG",
        "CeruleanCity_House4_EventScript_Reward_RecvBig"
       ]
@@ -11083,7 +11083,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_WAITING",
        "CeruleanCity_House4_EventScript_Waiting"
       ]
@@ -11091,7 +11091,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_SENT_SMALL",
        "CeruleanCity_House4_EventScript_Reward_SentSmall"
       ]
@@ -11099,7 +11099,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_SENT_BIG",
        "CeruleanCity_House4_EventScript_Reward_SentBig"
       ]
@@ -11107,7 +11107,7 @@
      [
       "goto_if_eq",
       [
-       "REWARD_TYPE",
+       "VAR_0x8004",
        "NEWS_REWARD_AT_MAX",
        "CeruleanCity_House4_EventScript_AtMax"
       ]
@@ -13811,7 +13811,7 @@
    }
   },
   "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_FossilScientist": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_CheckAddDomeFossilToList": [
      [
@@ -14622,7 +14622,7 @@
       "goto_if_eq",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "HELIX_FOSSIL",
+       "1",
        "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_GiveOmanyte"
       ]
      ],
@@ -14630,7 +14630,7 @@
       "goto_if_eq",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "DOME_FOSSIL",
+       "2",
        "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_GiveKabuto"
       ]
      ],
@@ -14638,7 +14638,7 @@
       "goto_if_eq",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "OLD_AMBER",
+       "3",
        "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_GiveAerodactyl"
       ]
      ],
@@ -14897,7 +14897,7 @@
       "setvar",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "DOME_FOSSIL"
+       "2"
       ]
      ],
      [
@@ -14974,7 +14974,7 @@
       "setvar",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "HELIX_FOSSIL"
+       "1"
       ]
      ],
      [
@@ -15051,7 +15051,7 @@
       "setvar",
       [
        "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL",
-       "OLD_AMBER"
+       "3"
       ]
      ],
      [
@@ -17835,7 +17835,7 @@
       [
        "9",
        "3",
-       "METATILE_PokemonCenter_Floor_ShadeLeft",
+       "709",
        "0"
       ]
      ],
@@ -19408,7 +19408,7 @@
       [
        "5",
        "3",
-       "METATILE_PokemonCenter_Floor_ShadeLeft",
+       "709",
        "0"
       ]
      ],
@@ -19600,7 +19600,7 @@
       "setvar",
       [
        "VAR_RESULT",
-       "FALSE"
+       "0"
       ]
      ],
      [
@@ -22841,7 +22841,7 @@
      [
       "setflag",
       [
-       "SHOWN_REQUESTED_MON"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -22924,7 +22924,7 @@
      [
       "goto_if_set",
       [
-       "SHOWN_REQUESTED_MON",
+       "FLAG_TEMP_2",
        "FiveIsland_ResortGorgeous_House_EventScript_JustFulfilledRequest"
       ]
      ],
@@ -23107,7 +23107,7 @@
      [
       "setflag",
       [
-       "SHOWN_REQUESTED_MON"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -29938,7 +29938,7 @@
    }
   },
   "FuchsiaCity_WardensHouse_EventScript_Warden": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -30341,7 +30341,7 @@
    }
   },
   "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "IndigoPlateau_PokemonCenter_1F_EventScript_CheckSeviiIslandComplete": [
      [
@@ -32898,7 +32898,7 @@
    }
   },
   "MtEmber_Summit_EventScript_Moltres": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_MonFlewAway": [
      [
@@ -34347,7 +34347,7 @@
      [
       "setvar",
       [
-       "GAVE_PROFILE",
+       "VAR_TEMP_1",
        "TRUE"
       ]
      ],
@@ -34393,7 +34393,7 @@
      [
       "setvar",
       [
-       "GAVE_PROFILE",
+       "VAR_TEMP_1",
        "TRUE"
       ]
      ],
@@ -34552,7 +34552,7 @@
      [
       "goto_if_eq",
       [
-       "GAVE_PROFILE",
+       "VAR_TEMP_1",
        "TRUE",
        "EventScript_AlreadyGaveProfile"
       ]
@@ -38070,7 +38070,7 @@
       [
        "14",
        "4",
-       "METATILE_PokemonCenter_NetworkMachine_ScreenLeft_On",
+       "858",
        "1"
       ]
      ],
@@ -38079,7 +38079,7 @@
       [
        "15",
        "4",
-       "METATILE_PokemonCenter_NetworkMachine_ScreenRight_On",
+       "859",
        "1"
       ]
      ],
@@ -38094,7 +38094,7 @@
       [
        "13",
        "4",
-       "METATILE_PokemonCenter_NetworkMachine_Ruby",
+       "861",
        "1"
       ]
      ],
@@ -38109,7 +38109,7 @@
       [
        "16",
        "4",
-       "METATILE_PokemonCenter_NetworkMachine_Sapphire",
+       "863",
        "1"
       ]
      ],
@@ -38676,7 +38676,7 @@
      [
       "goto_if_eq",
       [
-       "SIGN_LADY_READY",
+       "VAR_TEMP_2",
        "TRUE",
        "PalletTown_EventScript_SignLadyStartShowSign"
       ]
@@ -38956,7 +38956,7 @@
      [
       "setvar",
       [
-       "SIGN_LADY_READY",
+       "VAR_TEMP_2",
        "FALSE"
       ]
      ],
@@ -39373,7 +39373,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -39447,28 +39447,28 @@
      [
       "setvar",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0"
       ]
      ],
      [
       "setvar",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "SPECIES_BULBASAUR"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_SPECIES",
+       "VAR_TEMP_3",
        "SPECIES_CHARMANDER"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_ID",
+       "VAR_TEMP_4",
        "LOCALID_CHARMANDER_BALL"
       ]
      ],
@@ -39541,7 +39541,7 @@
      [
       "givemon",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "5"
       ]
      ],
@@ -39549,14 +39549,14 @@
       "copyvar",
       [
        "VAR_STARTER_MON",
-       "PLAYER_STARTER_NUM"
+       "VAR_TEMP_1"
       ]
      ],
      [
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "PLAYER_STARTER_SPECIES"
+       "VAR_TEMP_2"
       ]
      ],
      [
@@ -39711,7 +39711,7 @@
      [
       "showmonpic",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "10",
        "3"
       ]
@@ -39725,7 +39725,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur"
       ]
@@ -39733,7 +39733,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle"
       ]
@@ -39741,7 +39741,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander"
       ]
@@ -39802,7 +39802,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander"
       ]
@@ -39810,7 +39810,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur"
       ]
@@ -39818,7 +39818,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle"
       ]
@@ -39844,7 +39844,7 @@
      [
       "removeobject",
       [
-       "RIVAL_STARTER_ID"
+       "VAR_TEMP_4"
       ]
      ],
      [
@@ -39857,7 +39857,7 @@
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "RIVAL_STARTER_SPECIES"
+       "VAR_TEMP_3"
       ]
      ],
      [
@@ -39981,7 +39981,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_CharmanderBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -40055,28 +40055,28 @@
      [
       "setvar",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2"
       ]
      ],
      [
       "setvar",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "SPECIES_CHARMANDER"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_SPECIES",
+       "VAR_TEMP_3",
        "SPECIES_SQUIRTLE"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_ID",
+       "VAR_TEMP_4",
        "LOCALID_SQUIRTLE_BALL"
       ]
      ],
@@ -40149,7 +40149,7 @@
      [
       "givemon",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "5"
       ]
      ],
@@ -40157,14 +40157,14 @@
       "copyvar",
       [
        "VAR_STARTER_MON",
-       "PLAYER_STARTER_NUM"
+       "VAR_TEMP_1"
       ]
      ],
      [
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "PLAYER_STARTER_SPECIES"
+       "VAR_TEMP_2"
       ]
      ],
      [
@@ -40319,7 +40319,7 @@
      [
       "showmonpic",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "10",
        "3"
       ]
@@ -40333,7 +40333,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur"
       ]
@@ -40341,7 +40341,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle"
       ]
@@ -40349,7 +40349,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander"
       ]
@@ -40410,7 +40410,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander"
       ]
@@ -40418,7 +40418,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur"
       ]
@@ -40426,7 +40426,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle"
       ]
@@ -40452,7 +40452,7 @@
      [
       "removeobject",
       [
-       "RIVAL_STARTER_ID"
+       "VAR_TEMP_4"
       ]
      ],
      [
@@ -40465,7 +40465,7 @@
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "RIVAL_STARTER_SPECIES"
+       "VAR_TEMP_3"
       ]
      ],
      [
@@ -40769,7 +40769,7 @@
      [
       "setflag",
       [
-       "SHOWED_OAK_COMPLETE_DEX"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -42150,7 +42150,7 @@
      [
       "goto_if_set",
       [
-       "SHOWED_OAK_COMPLETE_DEX",
+       "FLAG_TEMP_2",
        "PalletTown_ProfessorOaksLab_EventScript_OakJustShownCompleteDex"
       ]
      ],
@@ -43427,7 +43427,7 @@
    }
   },
   "PalletTown_ProfessorOaksLab_EventScript_SquirtleBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -43527,7 +43527,7 @@
      [
       "givemon",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "5"
       ]
      ],
@@ -43535,14 +43535,14 @@
       "copyvar",
       [
        "VAR_STARTER_MON",
-       "PLAYER_STARTER_NUM"
+       "VAR_TEMP_1"
       ]
      ],
      [
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "PLAYER_STARTER_SPECIES"
+       "VAR_TEMP_2"
       ]
      ],
      [
@@ -43697,7 +43697,7 @@
      [
       "showmonpic",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "10",
        "3"
       ]
@@ -43711,7 +43711,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur"
       ]
@@ -43719,7 +43719,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle"
       ]
@@ -43727,7 +43727,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander"
       ]
@@ -43788,7 +43788,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "0",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander"
       ]
@@ -43796,7 +43796,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur"
       ]
@@ -43804,7 +43804,7 @@
      [
       "goto_if_eq",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "2",
        "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle"
       ]
@@ -43830,7 +43830,7 @@
      [
       "removeobject",
       [
-       "RIVAL_STARTER_ID"
+       "VAR_TEMP_4"
       ]
      ],
      [
@@ -43843,7 +43843,7 @@
       "bufferspeciesname",
       [
        "STR_VAR_1",
-       "RIVAL_STARTER_SPECIES"
+       "VAR_TEMP_3"
       ]
      ],
      [
@@ -43976,28 +43976,28 @@
      [
       "setvar",
       [
-       "PLAYER_STARTER_NUM",
+       "VAR_TEMP_1",
        "1"
       ]
      ],
      [
       "setvar",
       [
-       "PLAYER_STARTER_SPECIES",
+       "VAR_TEMP_2",
        "SPECIES_SQUIRTLE"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_SPECIES",
+       "VAR_TEMP_3",
        "SPECIES_BULBASAUR"
       ]
      ],
      [
       "setvar",
       [
-       "RIVAL_STARTER_ID",
+       "VAR_TEMP_4",
        "LOCALID_BULBASAUR_BALL"
       ]
      ],
@@ -44102,7 +44102,7 @@
      [
       "goto_if_eq",
       [
-       "RECEIVED_TOWN_MAP",
+       "VAR_TEMP_1",
        "TRUE",
        "PalletTown_RivalsHouse_EventScript_PleaseGiveMonsRest"
       ]
@@ -44803,7 +44803,7 @@
    }
   },
   "PewterCity_EventScript_GymGuide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_EventScript_GymGuide": [
      [
@@ -44954,7 +44954,7 @@
    }
   },
   "PewterCity_EventScript_MuseumGuide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PewterCity_EventScript_CheckedOutMuseum": [
      [
@@ -47388,7 +47388,7 @@
    }
   },
   "PokemonLeague_AgathasRoom_EventScript_Agatha": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_AgathasRoom_EventScript_Agatha": [
      [
@@ -47686,7 +47686,7 @@
       [
        "6",
        "1",
-       "METATILE_PokemonLeague_Door_Top_Open",
+       "654",
        "1"
       ]
      ],
@@ -47695,7 +47695,7 @@
       [
        "6",
        "2",
-       "METATILE_PokemonLeague_Door_Mid_Open",
+       "662",
        "0"
       ]
      ],
@@ -47707,7 +47707,7 @@
    }
   },
   "PokemonLeague_BrunosRoom_EventScript_Bruno": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_BrunosRoom_EventScript_Battle": [
      [
@@ -48114,7 +48114,7 @@
       [
        "6",
        "1",
-       "METATILE_PokemonLeague_Door_Top_Open",
+       "654",
        "1"
       ]
      ],
@@ -48123,7 +48123,7 @@
       [
        "6",
        "2",
-       "METATILE_PokemonLeague_Door_Mid_Open",
+       "662",
        "0"
       ]
      ],
@@ -48162,7 +48162,7 @@
       [
        "6",
        "4",
-       "METATILE_PokemonLeague_Door_Top_Open",
+       "654",
        "1"
       ]
      ],
@@ -48171,7 +48171,7 @@
       [
        "6",
        "5",
-       "METATILE_PokemonLeague_Door_Mid_Open",
+       "662",
        "0"
       ]
      ],
@@ -48439,7 +48439,7 @@
    }
   },
   "PokemonLeague_LoreleisRoom_EventScript_Lorelei": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_EventScript_OpenDoor": [
      [
@@ -48490,7 +48490,7 @@
       [
        "6",
        "1",
-       "METATILE_PokemonLeague_Door_Top_Open",
+       "654",
        "1"
       ]
      ],
@@ -48499,7 +48499,7 @@
       [
        "6",
        "2",
-       "METATILE_PokemonLeague_Door_Mid_Open",
+       "662",
        "0"
       ]
      ],
@@ -50356,7 +50356,7 @@
    }
   },
   "PowerPlant_EventScript_Zapdos": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_MonFlewAway": [
      [
@@ -52445,7 +52445,7 @@
    }
   },
   "Route10_PokemonCenter_1F_EventScript_Aide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Aide_EventScript_DeclineCheckMons": [
      [
@@ -52563,7 +52563,7 @@
       "goto_if_lt",
       [
        "VAR_0x8006",
-       "REQUIRED_OWNED_MONS",
+       "20",
        "Aide_EventScript_HaventCaughtEnough"
       ]
      ],
@@ -52636,7 +52636,7 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "REQUIRED_OWNED_MONS"
+       "20"
       ]
      ],
      [
@@ -53087,7 +53087,7 @@
    }
   },
   "Route11_EastEntrance_2F_EventScript_Aide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Aide_EventScript_DeclineCheckMons": [
      [
@@ -53205,7 +53205,7 @@
       "goto_if_lt",
       [
        "VAR_0x8006",
-       "REQUIRED_CAUGHT_MONS",
+       "30",
        "Aide_EventScript_HaventCaughtEnough"
       ]
      ],
@@ -53278,7 +53278,7 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "REQUIRED_CAUGHT_MONS"
+       "30"
       ]
      ],
      [
@@ -57790,7 +57790,7 @@
    }
   },
   "Route15_WestEntrance_2F_EventScript_Aide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Aide_EventScript_DeclineCheckMons": [
      [
@@ -57908,7 +57908,7 @@
       "goto_if_lt",
       [
        "VAR_0x8006",
-       "REQUIRED_CAUGHT_MONS",
+       "50",
        "Aide_EventScript_HaventCaughtEnough"
       ]
      ],
@@ -57981,7 +57981,7 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "REQUIRED_CAUGHT_MONS"
+       "50"
       ]
      ],
      [
@@ -58908,7 +58908,7 @@
    }
   },
   "Route16_NorthEntrance_2F_EventScript_Aide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Aide_EventScript_DeclineCheckMons": [
      [
@@ -59026,7 +59026,7 @@
       "goto_if_lt",
       [
        "VAR_0x8006",
-       "REQUIRED_CAUGHT_MONS",
+       "40",
        "Aide_EventScript_HaventCaughtEnough"
       ]
      ],
@@ -59099,7 +59099,7 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "REQUIRED_CAUGHT_MONS"
+       "40"
       ]
      ],
      [
@@ -61031,7 +61031,7 @@
    }
   },
   "Route1_EventScript_MartClerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_BagIsFull": [
      [
@@ -67071,7 +67071,7 @@
      [
       "goto_if_set",
       [
-       "RETURN_AFTER_SS_TICKET",
+       "FLAG_TEMP_3",
        "Route25_SeaCottage_EventScript_BillGoLookAtPC"
       ]
      ],
@@ -67221,7 +67221,7 @@
      [
       "setflag",
       [
-       "BILL_IN_TELEPORTER"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -67533,7 +67533,7 @@
    }
   },
   "Route2_EastBuilding_EventScript_Aide": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Aide_EventScript_DeclineCheckMons": [
      [
@@ -67651,7 +67651,7 @@
       "goto_if_lt",
       [
        "VAR_0x8006",
-       "REQUIRED_SEEN_MONS",
+       "10",
        "Aide_EventScript_HaventCaughtEnough"
       ]
      ],
@@ -67724,7 +67724,7 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "REQUIRED_SEEN_MONS"
+       "10"
       ]
      ],
      [
@@ -69787,7 +69787,7 @@
      [
       "removemoney",
       [
-       "MAGIKARP_PRICE"
+       "500"
       ]
      ],
      [
@@ -69874,7 +69874,7 @@
      [
       "checkmoney",
       [
-       "MAGIKARP_PRICE"
+       "500"
       ]
      ],
      [
@@ -75387,7 +75387,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_HitmonchanBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -75966,7 +75966,7 @@
    }
   },
   "SaffronCity_Dojo_EventScript_HitmonleeBall": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -78165,7 +78165,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty": [
      [
@@ -78215,7 +78215,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_BeautyOnlyNonFan"
       ]
      ],
@@ -78300,7 +78300,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBelt": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBelt": [
      [
@@ -78350,7 +78350,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_BlackBeltOnlyNonFan"
       ]
      ],
@@ -78435,7 +78435,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirl": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirl": [
      [
@@ -78493,7 +78493,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlOnlyNonFan"
       ]
      ],
@@ -78594,7 +78594,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_Gentleman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_Gentleman": [
      [
@@ -78652,7 +78652,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_GentlemanOnlyNonFan"
       ]
      ],
@@ -78753,7 +78753,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirl": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirl": [
      [
@@ -78811,7 +78811,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyNonFan"
       ]
      ],
@@ -78967,7 +78967,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_Rocker": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_Rocker": [
      [
@@ -79017,7 +79017,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_RockerOnlyNonFan"
       ]
      ],
@@ -79102,7 +79102,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_Woman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_Woman": [
      [
@@ -79152,7 +79152,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_WomanOnlyNonFan"
       ]
      ],
@@ -79237,7 +79237,7 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_EventScript_Youngster": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_Youngster": [
      [
@@ -79295,7 +79295,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "(NUM_TRAINER_FAN_CLUB_MEMBERS - 1)",
+       "7",
        "SaffronCity_PokemonTrainerFanClub_EventScript_YoungsterOnlyNonFan"
       ]
      ],
@@ -79464,7 +79464,7 @@
    }
   },
   "SeafoamIslands_B4F_EventScript_Articuno": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_MonFlewAway": [
      [
@@ -80912,7 +80912,7 @@
      [
       "goto_if_eq",
       [
-       "TRAINER_VISITING",
+       "VAR_TEMP_1",
        "TRUE",
        "SevenIsland_House_Room1_EventScript_TrainerVisiting"
       ]
@@ -82666,7 +82666,7 @@
    }
   },
   "SevenIsland_SevaultCanyon_House_EventScript_ChanseyDanceMan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_OutOfCenterPartyHeal": [
      [
@@ -82752,7 +82752,7 @@
      [
       "goto_if_set",
       [
-       "DID_CHANSEY_DANCE",
+       "FLAG_TEMP_2",
        "SevenIsland_SevaultCanyon_House_EventScript_AlreadyDanced"
       ]
      ],
@@ -82901,7 +82901,7 @@
      [
       "setflag",
       [
-       "DID_CHANSEY_DANCE"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -85159,7 +85159,7 @@
    }
   },
   "SilphCo_7F_EventScript_LaprasGuy": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ChangePokemonNickname": [
      [
@@ -90876,7 +90876,7 @@
    }
   },
   "ThreeIsland_DunsparceTunnel_EventScript_Prospector": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_DunsparceTunnel_EventScript_NoRoomForNugget": [
      [
@@ -91455,7 +91455,7 @@
    }
   },
   "ThreeIsland_EventScript_AntiBiker2": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_AntiBiker2": [
      [
@@ -91805,7 +91805,7 @@
    }
   },
   "ThreeIsland_EventScript_Biker": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_EventScript_Biker": [
      [
@@ -97071,7 +97071,7 @@
      [
       "call_if_set",
       [
-       "HAS_BIG_MUSHROOM",
+       "FLAG_TEMP_2",
        "TwoIsland_House_EventScript_SetHasBothMushrooms"
       ]
      ],
@@ -97090,7 +97090,7 @@
      [
       "call_if_set",
       [
-       "HAS_TINY_MUSHROOMS",
+       "FLAG_TEMP_3",
        "TwoIsland_House_EventScript_SetHasBothMushrooms"
       ]
      ],
@@ -97138,14 +97138,14 @@
      [
       "goto_if_set",
       [
-       "HAS_BIG_MUSHROOM",
+       "FLAG_TEMP_2",
        "TwoIsland_House_EventScript_CheckAlsoHasTinyMushrooms"
       ]
      ],
      [
       "goto_if_set",
       [
-       "HAS_TINY_MUSHROOMS",
+       "FLAG_TEMP_3",
        "TwoIsland_House_EventScript_CheckAlsoHasBigMushroom"
       ]
      ],
@@ -97246,21 +97246,21 @@
      [
       "goto_if_set",
       [
-       "HAS_BOTH_MUSHROOMS",
+       "FLAG_TEMP_4",
        "TwoIsland_House_EventScript_ChooseMushroom"
       ]
      ],
      [
       "goto_if_set",
       [
-       "HAS_BIG_MUSHROOM",
+       "FLAG_TEMP_2",
        "TwoIsland_House_EventScript_GiveBigMushroom"
       ]
      ],
      [
       "goto_if_set",
       [
-       "HAS_TINY_MUSHROOMS",
+       "FLAG_TEMP_3",
        "TwoIsland_House_EventScript_GiveTinyMushrooms"
       ]
      ],
@@ -97430,25 +97430,25 @@
      [
       "clearflag",
       [
-       "HAS_BIG_MUSHROOM"
+       "FLAG_TEMP_2"
       ]
      ],
      [
       "clearflag",
       [
-       "HAS_TINY_MUSHROOMS"
+       "FLAG_TEMP_3"
       ]
      ],
      [
       "clearflag",
       [
-       "HAS_BOTH_MUSHROOMS"
+       "FLAG_TEMP_4"
       ]
      ],
      [
       "goto_if_set",
       [
-       "CHECKED_MUSHROOMS",
+       "FLAG_TEMP_1",
        "TwoIsland_House_EventScript_CheckPlayerHasMushrooms"
       ]
      ],
@@ -97461,7 +97461,7 @@
      [
       "setflag",
       [
-       "CHECKED_MUSHROOMS"
+       "FLAG_TEMP_1"
       ]
      ],
      [
@@ -97497,7 +97497,7 @@
      [
       "setflag",
       [
-       "HAS_BIG_MUSHROOM"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -97509,7 +97509,7 @@
      [
       "setflag",
       [
-       "HAS_BOTH_MUSHROOMS"
+       "FLAG_TEMP_4"
       ]
      ],
      [
@@ -97521,7 +97521,7 @@
      [
       "setflag",
       [
-       "HAS_TINY_MUSHROOMS"
+       "FLAG_TEMP_3"
       ]
      ],
      [
@@ -98060,7 +98060,7 @@
       [
        "5",
        "3",
-       "METATILE_GameCorner_CheckeredFloor_ShadeLeft",
+       "737",
        "0"
       ]
      ],
@@ -100144,7 +100144,7 @@
       "setvar",
       [
        "VAR_RESULT",
-       "FALSE"
+       "0"
       ]
      ],
      [
@@ -100157,7 +100157,7 @@
       "setvar",
       [
        "VAR_RESULT",
-       "TRUE"
+       "1"
       ]
      ],
      [
@@ -102584,7 +102584,7 @@
       "goto_if_eq",
       [
        "VAR_RESULT",
-       "FALSE",
+       "0",
        "EventScript_BagIsFull"
       ]
      ],
@@ -102772,7 +102772,7 @@
      [
       "goto_if_set",
       [
-       "SPOKE_TO_WOMAN_LAST",
+       "FLAG_TEMP_2",
        "VermilionCity_PokemonFanClub_EventScript_FatManSpokeToWoman"
       ]
      ],
@@ -102802,7 +102802,7 @@
      [
       "setflag",
       [
-       "SPOKE_TO_FAT_MAN_LAST"
+       "FLAG_TEMP_3"
       ]
      ],
      [
@@ -102841,7 +102841,7 @@
      [
       "clearflag",
       [
-       "SPOKE_TO_WOMAN_LAST"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -102958,7 +102958,7 @@
      [
       "goto_if_set",
       [
-       "SPOKE_TO_FAT_MAN_LAST",
+       "FLAG_TEMP_3",
        "VermilionCity_PokemonFanClub_EventScript_WomanSpokeToFatMan"
       ]
      ],
@@ -102988,7 +102988,7 @@
      [
       "setflag",
       [
-       "SPOKE_TO_WOMAN_LAST"
+       "FLAG_TEMP_2"
       ]
      ],
      [
@@ -103027,7 +103027,7 @@
      [
       "clearflag",
       [
-       "SPOKE_TO_FAT_MAN_LAST"
+       "FLAG_TEMP_3"
       ]
      ],
      [
@@ -105836,6 +105836,8 @@
  },
  "source": "pret/pokefirered data/maps/*/scripts.inc + data/scripts/*.inc",
  "supported": [
+  "addcoins",
+  "additem",
   "addobject",
   "addvar",
   "applymovement",
@@ -105854,6 +105856,7 @@
   "call_if_ne",
   "call_if_set",
   "call_if_unset",
+  "checkcoins",
   "checkflag",
   "checkitemspace",
   "checkpartymove",
@@ -105868,20 +105871,27 @@
   "dowildbattle",
   "end",
   "faceplayer",
+  "fadedefaultbgm",
   "fadeout",
   "fadescreen",
   "finditem",
   "getgamestat",
+  "getpartysize",
+  "getplayerxy",
   "giveitem",
   "giveitem_msg",
+  "givemon",
   "goto",
   "goto_if_eq",
   "goto_if_ge",
+  "goto_if_gt",
   "goto_if_le",
+  "goto_if_lt",
   "goto_if_ne",
   "goto_if_questlog",
   "goto_if_set",
   "goto_if_unset",
+  "hidemonpic",
   "incrementgamestat",
   "lock",
   "lockall",
@@ -105897,13 +105907,18 @@
   "random",
   "release",
   "releaseall",
+  "removecoins",
+  "removeitem",
   "removeobject",
   "return",
   "setfieldeffectargument",
   "setflag",
+  "setmetatile",
+  "setmonmove",
   "setorcopyvar",
   "setvar",
   "setwildbattle",
+  "showmonpic",
   "signmsg",
   "special",
   "specialvar",

@@ -261,8 +261,10 @@ mod tests {
     }
 
     /// An unsupported command anywhere in the closure takes the whole script
-    /// out. M575 brought the list menus in, so the standing example is
-    /// `givemon` — the mon-granting family the next cut takes.
+    /// out. M577 brought the long tail in (`givemon`, the coin commands, the
+    /// pic boxes, `setmetatile`…), so the standing example is `warp` — the
+    /// command's semantics changed between versions and the port has no warp
+    /// from a script yet.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -271,29 +273,34 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "givemon") {
+                if stmts.iter().any(|s| s.cmd == "warp") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the givemon scripts are in the table");
-        assert!(!supported().contains(&"givemon"));
-        // The families M574 added *are* supported.
+        assert!(found, "the warp scripts are in the table");
+        assert!(!supported().contains(&"warp"));
+        assert!(!supported().contains(&"ttower_getspeech"));
+        // The families M577 added *are* supported.
         for cmd in [
-            "bufferspeciesname",
-            "buffernumberstring",
-            "bufferitemname",
-            "bufferpartymonnick",
-            "bufferboxname",
-            "bufferstdstring",
-            "waitbuttonpress",
-            "pokemart",
-            "incrementgamestat",
-            "checkpartymove",
-            "dofieldeffect",
+            "givemon",
+            "getpartysize",
+            "additem",
+            "removeitem",
+            "setmetatile",
+            "checkcoins",
+            "addcoins",
+            "removecoins",
+            "showmonpic",
+            "hidemonpic",
+            "setmonmove",
+            "getplayerxy",
+            "fadedefaultbgm",
+            "goto_if_lt",
+            "goto_if_gt",
         ] {
-            assert!(supported().contains(&cmd), "{cmd} is supported since M574");
+            assert!(supported().contains(&cmd), "{cmd} is supported since M577");
         }
         // The rematch family *is* supported since M566.
         assert!(supported().contains(&"trainerbattle_rematch"));
