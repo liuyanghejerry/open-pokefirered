@@ -1,0 +1,94 @@
+== M578 batteries (final: cf55c34 + 校准故障改 ttower_getspeech) ==
+-- content_regression.py
+== pallet-npc-dialogue-parity attempt 1
+{"id": "pallet-npc-dialogue-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.43}
+== viridian-city-sign-parity attempt 1
+{"id": "viridian-city-sign-parity", "attempt": 1, "status": "pass", "wall_seconds": 0.322}
+== viridian-itemball-potion-once-reload attempt 1
+{"id": "viridian-itemball-potion-once-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.535}
+== route2-itemball-ether-stack-merge-reload attempt 1
+{"id": "route2-itemball-ether-stack-merge-reload", "attempt": 1, "status": "pass", "wall_seconds": 0.511}
+== mart-buy-potion-and-insufficient-funds attempt 1
+{"id": "mart-buy-potion-and-insufficient-funds", "attempt": 1, "status": "pass", "wall_seconds": 0.401}
+== league-endgame-ladder attempt 1
+    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)
+{"id": "league-endgame-ladder", "attempt": 1, "status": "pass", "wall_seconds": 4.403}
+== warden-hm04-gold-teeth-chain attempt 1
+    (gibberish question -> GOLD TEETH -> HM04 received)
+{"id": "warden-hm04-gold-teeth-chain", "attempt": 1, "status": "pass", "wall_seconds": 0.365}
+== cinnabar-gym-quiz-door attempt 1
+    (quiz prompt captured; door 1 opened, 17 steps in)
+{"id": "cinnabar-gym-quiz-door", "attempt": 1, "status": "pass", "wall_seconds": 0.737}
+== vermilion-gym-trash-can-puzzle attempt 1
+    (solved after 12 can presses; first lock at press 5, 12 messages)
+{"id": "vermilion-gym-trash-can-puzzle", "attempt": 1, "status": "pass", "wall_seconds": 2.179}
+== pewter-nidoran-call attempt 1
+{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.363}
+== bike-shop-flag-branch attempt 1
+{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.361}
+== credits-cutscene attempt 1
+{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 0.934}
+== route1-ledge-hop attempt 1
+{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.284}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 0.976}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.703}
+== game-corner-prize-counters attempt 1
+{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.742}
+== game-corner-coin-counter attempt 1
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.659}
+== pewter-fatman-famechecker-page attempt 1
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.338}
+== mt-moon-famechecker-page attempt 1
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.302}
+== flag-driven-object-visibility attempt 1
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.277}
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.326}
+Report: /tmp/m578-content/report.json
+-- playthrough_frlg.py
+[ok] m01 at PalletTown_PlayersHouse_2F (6,6) t=0.4s
+[ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.9s
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=8.1s
+[ok] m04 at ViridianCity_Mart (4,7) t=8.7s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.9s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05"]}
+-- visual_oracle.py
+[setup] driving the ROM new-game intro + the Oak-lab chain (one-time, ~90s)...
+[setup] done, stability diff 0px
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_intro: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_oaks_lab_rival: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_sendout: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] menu_start: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] bag_open: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read_text: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m578-vo/report.json
+-- verify_script_coverage.py
+object scripts: 1250 seen, 1250 compiled, 1207 runnable (122 supported commands)
+text labels in the corpus: 4445
+runnable scripts reach 1430 text labels; 91 of the runnable scripts are already answered by hand in game.rs
+scripts declined for out-of-table call/goto targets: 0 (0 targets)
+story_text rows reproducible from the corpus: 192 (0 problems)
+-- verify_script_coverage.py --calibrate
+calibration: 3/3 injected faults detected
+-- verify_story_text.py
+story_text rows checked: 192, diffs: 0
+corpus rows checked: 192, diffs: 0

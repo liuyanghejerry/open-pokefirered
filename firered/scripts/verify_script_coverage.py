@@ -116,9 +116,10 @@ def main():
     if "--calibrate" in sys.argv:
         hits = 0
         # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (`warp` is the standing
-        # example since M577 took `givemon`), or the injection proves nothing.
-        fault = "warp"
+        # name one the runtime really does not carry (`ttower_getspeech` is the
+        # standing example since M578 took the money/coin boxes and `warp`), or
+        # the injection proves nothing.
+        fault = "ttower_getspeech"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"
