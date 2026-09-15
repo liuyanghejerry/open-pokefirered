@@ -5595,6 +5595,9 @@ pub struct FireRedGame {
     /// A wild encounter fired this step: (species, level). Consumed by the
     /// battle screen.
     pub pending_encounter: Option<(String, u8)>,
+    /// `setwildbattle SPECIES, LEVEL` (species, level) waiting for the script's
+    /// `dowildbattle` — the ROM's `gScriptedWildBattle*` globals.
+    scripted_wild: Option<(String, u8)>,
     /// The pending encounter is the roaming beast (bypasses the species
     /// roll; battle end syncs HP/status back and relocates it).
     pub pending_roamer: bool,
@@ -5848,6 +5851,7 @@ impl FireRedGame {
             encounter_intro: None,
             sight_anim: None,
             pending_encounter: None,
+            scripted_wild: None,
             pending_roamer: false,
             roamer_battle: false,
             roamer_via_connection: false,
@@ -9143,6 +9147,12 @@ impl FireRedGame {
                 let v = if self.has_flag(arg(0)) { 1 } else { 0 };
                 self.vars.set("VAR_RESULT", v);
             }
+            "checkplayergender" => {
+                // `ScrCmd_checkplayergender`: VAR_RESULT = the save's
+                // playerGender — MALE 0, FEMALE 1 (include/constants/global.h),
+                // which is the pair the scripts compare against next.
+                self.vars.set("VAR_RESULT", u16::from(self.player_female));
+            }
             "applymovement" => {
                 let who = self.script_object_arg(arg(0), run.owner);
                 let label = arg(1).to_string();
@@ -9163,6 +9173,17 @@ impl FireRedGame {
                 if !self.movements.is_empty() {
                     run.wait = ScriptWait::Movement;
                     return ScriptFlow::Wait;
+                }
+            }
+            "copyobjectxytoperm" => {
+                // `ScrCmd_copyobjectxytoperm` (src/scrcmd.c):
+                // `CopyObjectXyToPerm` writes the object's current tile into its
+                // initial coordinates, so a later map load puts it back where it
+                // stands now. The port's NPCs carry that as `home` — the tile
+                // their wandering is measured from.
+                if let ScriptObject::Npc(i) = self.script_object_arg(arg(0), run.owner) {
+                    let tile = self.npcs[i].tile();
+                    self.npcs[i].home = tile;
                 }
             }
             "delay" => {
@@ -9208,7 +9229,7 @@ impl FireRedGame {
                 }
             }
             "special" => match arg(0) {
-                // The three the extractor counts as implemented.
+                // The specials the extractor counts as implemented.
                 "Script_FacePlayer" => {
                     if let Some(i) = run.owner {
                         let (px, py) = self.actor.tile();
@@ -9226,6 +9247,26 @@ impl FireRedGame {
                     }
                 }
                 "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
+                // `famechecker PERSON, INDEX` (asm/macros/event.inc:1824-1829)
+                // puts the person in VAR_0x8004 and the page in VAR_0x8005 and
+                // calls this (fame_checker.c:1222-1230). The port's own Fame
+                // Checker screen reads `fame_{KEY}_{page}`, the same flag the
+                // hand-written channel pushes (`FameChecker::grants_for`), so
+                // recording it is the whole effect here — the pick-state update
+                // that follows is screen chrome and the port shows the page
+                // itself instead.
+                "SetFlavorTextFlagFromSpecialVars" => {
+                    let person = self.vars.get("VAR_0x8004") as usize;
+                    let page = self.vars.get("VAR_0x8005") as usize;
+                    if let Some((key, _)) = firered_data::fame_checker::PEOPLE.get(person) {
+                        if page < 6 {
+                            let flag = format!("fame_{key}_{page}");
+                            if !self.story_flags.iter().any(|f| *f == flag) {
+                                self.story_flags.push(flag);
+                            }
+                        }
+                    }
+                }
                 _ => return ScriptFlow::Done,
             },
             "specialvar" => match arg(1) {
@@ -9283,6 +9324,30 @@ impl FireRedGame {
                 let span = hi.saturating_sub(lo) as u32 + 1;
                 let v = lo + self.rng.next(span.max(1)) as u16;
                 self.vars.set("VAR_RESULT", v);
+            }
+            "setwildbattle" => {
+                // `ScrCmd_setwildbattle` (src/scrcmd.c): stash what the next
+                // `dowildbattle` builds its mon from. The macro's optional
+                // third argument is the held item (asm/macros/event.inc:1433-
+                // 1438, ITEM_NONE unless given) — no script in the corpus uses
+                // it and the port's wild mons carry no item.
+                self.scripted_wild = Some((
+                    arg(0).trim_start_matches("SPECIES_").to_string(),
+                    arg(1).parse().unwrap_or(5),
+                ));
+            }
+            "dowildbattle" => {
+                // `ScrCmd_dowildbattle` (src/scrcmd.c:1945-1950):
+                // `StartScriptedWildBattle()` then `ScriptContext_Stop()` — the
+                // battle runs on its own and the field re-enables the script
+                // when it is over, so the run waits the same way it does for a
+                // `trainerbattle*` (the statement after it runs next).
+                let Some((species, level)) = self.scripted_wild.clone() else {
+                    return ScriptFlow::Done;
+                };
+                self.pending_encounter = Some((species, level));
+                run.wait = ScriptWait::Battle(String::new());
+                return ScriptFlow::Wait;
             }
             "trainerbattle_single" | "trainerbattle_double" | "trainerbattle_no_intro" => {
                 let tid = arg(0).trim_start_matches("TRAINER_").to_string();
@@ -9381,10 +9446,11 @@ impl FireRedGame {
     fn token_value(&self, token: &str) -> u16 {
         match token {
             // The decomp's constants the scripts compare against
-            // (`include/constants/global.h` DIR_*, the TRUE/FALSE pair and the
-            // YES/NO the choice boxes leave in VAR_RESULT).
-            "TRUE" | "YES" => 1,
-            "FALSE" | "NO" => 0,
+            // (`include/constants/global.h` — the DIR_* pair, MALE/FEMALE,
+            // which is what `checkplayergender` leaves in VAR_RESULT, the
+            // TRUE/FALSE pair and the YES/NO the choice boxes leave there).
+            "TRUE" | "YES" | "FEMALE" => 1,
+            "FALSE" | "NO" | "MALE" => 0,
             "DIR_SOUTH" => 1,
             "DIR_NORTH" => 2,
             "DIR_WEST" => 3,
@@ -27253,6 +27319,192 @@ mod tests {
         assert!(g.dialogue.is_none(), "and nothing half-ran");
     }
 
+    /// M566：`famechecker PERSON, PAGE`（asm/macros/event.inc:1824-1829）编译成
+    /// 宏自己的三条语句——`setvar VAR_0x8004, <person>`、`setvar VAR_0x8005,
+    /// <page>`、`special SetFlavorTextFlagFromSpecialVars`——执行器把那一页记成
+    /// 端口 Fame Checker 屏读的 `fame_{KEY}_{page}` 旗标（fame_checker.c:1222-
+    /// 1230）。手写通道只按"搭话的标签"记（`FameChecker::grants_for`），这条测
+    /// 的是脚本自己跑到的那一页。
+    #[test]
+    fn the_famechecker_special_records_the_page_it_ran() {
+        let mut g = game_on("CeladonCity_Condominiums_2F", 3, 3);
+        assert!(
+            !g.story_flags.iter().any(|f| f == "fame_ERIKA_5"),
+            "the page starts unrecorded"
+        );
+        assert!(g.start_object_script(
+            "CeladonCity_Condominiums_2F_EventScript_PokemonJournalErika",
+            None
+        ));
+        assert!(
+            g.story_flags.iter().any(|f| f == "fame_ERIKA_5"),
+            "the ran page is recorded: {:?}",
+            g.story_flags
+        );
+        // The macro's two `setvar`s are what the special reads.
+        assert_eq!(g.vars.get("VAR_0x8004"), 5, "FAMECHECKER_ERIKA");
+        assert_eq!(g.vars.get("VAR_0x8005"), 5, "page 5");
+    }
+
+    /// M566：`checkplayergender` 把性别写进 `VAR_RESULT`（MALE 0 / FEMALE 1），
+    /// 脚本接着用它分流——PokemonTower 1F 的女人（`…Woman2` →
+    /// `…Woman2MalePlayer`）对男孩、女孩说不同的话。端口演男主角，所以男号那句
+    /// 由 `story_text` 的手写行先答（`Cond::PlayerMale`，执行器轮不到）；女号
+    /// 手写行不匹配，落到执行器手上，脚本自己 `checkplayergender` 之后走女孩那
+    /// 一支——两条路给出同一个剧本的两句话。
+    #[test]
+    fn checkplayergender_picks_the_scripts_own_branch() {
+        let mut g = game_on("PokemonTower_1F", 7, 9);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.script_run.is_none(), "the hand-written row answered the male hero");
+        let boy = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(boy.ends_with("son."), "{boy}");
+
+        let mut g = game_on("PokemonTower_1F", 7, 9);
+        g.player_female = true;
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("PokemonTower_1F_EventScript_Woman2"),
+            "no row matches the girl, so the executor runs the script"
+        );
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "FEMALE");
+        let girl = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(girl.ends_with("girl."), "{girl}");
+        assert_ne!(boy, girl, "the two branches are the script's own lines");
+    }
+
+    /// M566：`switch VAR` / `case N, DEST` 是跳表——`switch` 是
+    /// `copyvar VAR_0x8000, VAR`，每个 `case` 是
+    /// `goto_if_eq VAR_0x8000, N, DEST`（asm/macros/event.inc:1765-1772），所以只有
+    /// 等于 N 的那一条会跳（BirthIsland 三角：0/1/2/3 → 未解/未解/代欧奇希斯/未解）。
+    #[test]
+    fn the_switch_case_table_jumps_to_the_matching_case() {
+        const TRIANGLE: &str = "BirthIsland_Exterior_EventScript_Triangle";
+        let script =
+            firered_data::object_scripts::get(TRIANGLE).expect("the triangle is in the table");
+        let stmts = script.stmts.get(TRIANGLE).expect("its own frame");
+        let copyvar = stmts
+            .iter()
+            .position(|s| s.cmd == "copyvar")
+            .expect("`switch VAR_RESULT`");
+        for (value, dest) in [
+            (0u16, "BirthIsland_Exterior_EventScript_NotSolved1"),
+            (1, "BirthIsland_Exterior_EventScript_NotSolved2"),
+            (2, "BirthIsland_Exterior_EventScript_Deoxys"),
+            (3, "BirthIsland_Exterior_EventScript_NotSolved3"),
+        ] {
+            let mut g = game_on("BirthIsland_Exterior", 10, 10);
+            g.vars.set("VAR_RESULT", value);
+            let mut run = ScriptRun {
+                label: TRIANGLE.into(),
+                owner: None,
+                frames: vec![(TRIANGLE.into(), copyvar)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            };
+            // `switch`, then the cases in order: the run lands on the one that
+            // matches and nowhere else.
+            for _ in 0..stmts.len() {
+                if let Some((label, _)) = run.frames.last() {
+                    if label != TRIANGLE {
+                        break;
+                    }
+                }
+                g.step_script(&mut run);
+            }
+            assert_eq!(
+                run.frames.last().map(|(l, _)| l.as_str()),
+                Some(dest),
+                "VAR_RESULT {value} takes its own case"
+            );
+        }
+    }
+
+    /// M566：`setwildbattle SPECIES, LEVEL` 存好参数，`dowildbattle` 真开一场
+    /// （`ScrCmd_dowildbattle`, src/scrcmd.c:1945-1950：`StartScriptedWildBattle`
+    /// 之后 `ScriptContext_Stop`，战斗结束后脚本从下一条继续）——PowerPlant 的
+    /// 顽皮弹（`setwildbattle SPECIES_ELECTRODE, 34` … `dowildbattle`）。
+    #[test]
+    fn setwildbattle_and_dowildbattle_start_a_real_battle() {
+        const ELECTRODE: &str = "PowerPlant_EventScript_Electrode1";
+        let mut g = game_on("PowerPlant", 30, 39);
+        g.party
+            .push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 40, &["SCRATCH"]));
+        // The script is not in the runnable set yet (its `specialvar
+        // GetBattleOutcome` is not implemented), so the run is driven from its
+        // own label the way the executor would.
+        g.script_run = Some(ScriptRun {
+            label: ELECTRODE.into(),
+            owner: None,
+            frames: vec![(ELECTRODE.into(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // `waitse`/`delay 40`/`waitmoncry` hold the run a while before the
+        // battle starts.
+        idle_frames(&mut g, 200);
+        assert!(g.has_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"), "the script set it");
+        let seen = g
+            .battle
+            .as_ref()
+            .map(|b| (b.enemy.species.clone(), b.enemy.level))
+            .or_else(|| g.pending_encounter.clone());
+        assert_eq!(
+            seen,
+            Some(("ELECTRODE".to_string(), 34)),
+            "the scripted wild battle is the mon the script asked for"
+        );
+        // The battle ends: the script runs on from the statement after
+        // `dowildbattle` (`clearflag` …), which is the proof it waited.
+        g.battle = None;
+        idle_frames(&mut g, 4);
+        assert!(
+            !g.has_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"),
+            "the script resumed past the battle"
+        );
+    }
+
+    /// M566：`copyobjectxytoperm LOCALID_X` 把对象的**当前**格子写成它的永久位置
+    /// （`ScrCmd_copyobjectxytoperm` → `CopyObjectXyToPerm`），端口的 NPC 用
+    /// `home` 存那一格（游走半径就是按它算的）——MtMoon 的 MIGUEL 被挪去拿化石后
+    /// 就是这条语句把他钉在新位置上。
+    #[test]
+    fn copyobjectxytoperm_moves_an_objects_home_to_where_it_stands() {
+        const FOSSIL: &str = "MtMoon_B2F_EventScript_DomeFossil";
+        let script =
+            firered_data::object_scripts::get(FOSSIL).expect("the fossil is in the table");
+        let stmt = script
+            .stmts
+            .get(FOSSIL)
+            .expect("its own frame")
+            .iter()
+            .position(|s| s.cmd == "copyobjectxytoperm")
+            .expect("`copyobjectxytoperm LOCALID_MIGUEL`");
+        let mut g = game_on("MtMoon_B2F", 13, 8);
+        let i = g
+            .npcs
+            .iter()
+            .position(|n| n.local_id.as_deref() == Some("LOCALID_MIGUEL"))
+            .expect("MIGUEL stands in the cave");
+        g.npcs[i].home = (99, 99);
+        let tile = g.npcs[i].tile();
+        let mut run = ScriptRun {
+            label: FOSSIL.into(),
+            owner: Some(i),
+            frames: vec![(FOSSIL.into(), stmt)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        g.step_script(&mut run);
+        assert_eq!(g.npcs[i].home, tile, "home moved to the current tile");
+    }
+
     /// M565：可跑完的对象脚本由执行器接管——`call` 到共享脚本（小男孩的
     /// "DoNidoranCry" 再 `call EventScript_RestorePrevTextColor`）也照走。
     #[test]
@@ -27284,16 +27536,37 @@ mod tests {
         assert!(g.script_run.is_none(), "the script finished");
     }
 
-    /// M565：不支持的命令 → **整条**回退，不是半执行——胖男人的脚本里有
-    /// `famechecker`，执行器不碰它，端口照旧给手写那句。
+    /// M565：不支持的命令 → **整条**回退，不是半执行。原来拿胖男人当例子（他的
+    /// 脚本里有 `famechecker`）；M566 起 `famechecker` 编译成宏自己的三条语句，
+    /// 他的脚本由执行器接管（原作那句话照说，外加记下 Fame Checker 那一页），
+    /// 所以例子换成仍然不支持的一家——Pokémon Center 护士的脚本用
+    /// `multichoice`（下一刀），执行器不碰它，端口照旧走自己的治疗流程。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 10, 4);
+        assert!(
+            !g.start_object_script("ViridianCity_PokemonCenter_1F_EventScript_Nurse", None),
+            "the executor declines a script it cannot run whole"
+        );
+        assert!(g.script_run.is_none(), "nothing half-ran");
+
+        // The fat man, taken over since M566: the script's own line, and the
+        // page it records while running.
         let mut g = game_on("PewterCity", 21, 29); // the fat man at (21,28)
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(g.script_run.is_none(), "the executor declined the script");
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("PewterCity_EventScript_FatMan"),
+            "the executor runs his script now"
+        );
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(!text.is_empty(), "the hand-written line is still shown");
+        assert!(text.contains("BROCK"), "the script's own line: {text:?}");
+        assert!(
+            g.story_flags.iter().any(|f| f == "fame_BROCK_2"),
+            "and the special recorded the page: {:?}",
+            g.story_flags
+        );
     }
 
     /// M565：`trainerbattle_single` 的语句——执行器开战，战斗结束后继续跑脚本

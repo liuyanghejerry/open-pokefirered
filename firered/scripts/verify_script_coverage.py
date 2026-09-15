@@ -115,11 +115,17 @@ def main():
 
     if "--calibrate" in sys.argv:
         hits = 0
-        # 1: a runnable script grows an unsupported command.
+        # 1: a runnable script grows an unsupported command. The fault has to
+        # name one the runtime really does not carry (the HM field-effect
+        # family is the standing example), or the injection proves nothing.
+        fault = "dofieldeffect"
+        assert fault not in set(
+            scripts["supported"]
+        ), "calibration fault 1 must be an unsupported command"
         bad = json.loads(json.dumps(scripts))
         victim = next(k for k, v in bad["scripts"].items() if v["runnable"])
         first = next(iter(bad["scripts"][victim]["stmts"]))
-        bad["scripts"][victim]["stmts"][first].insert(0, ["trainerbattle_rematch", []])
+        bad["scripts"][victim]["stmts"][first].insert(0, [fault, []])
         hits += 1 if check(bad, texts, rows)[1] else 0
         # 2: a `msgbox` names a label the corpus does not have.
         bad = json.loads(json.dumps(scripts))
@@ -159,6 +165,13 @@ def main():
         "runnable scripts reach %d text labels; %d of the runnable scripts are "
         "already answered by hand in game.rs"
         % (numbers["runnable_text_labels"], numbers["runnable_hand_written"])
+    )
+    # M566: scripts held back because a `call`/`goto` leaves the table (the
+    # runtime stops a run at such a target, so the extractor declines them).
+    declined = scripts.get("out_of_table_calls", {})
+    print(
+        "scripts declined for out-of-table call/goto targets: %d (%d targets)"
+        % (len(declined), sum(len(v) for v in declined.values()))
     )
     print(
         "story_text rows reproducible from the corpus: %d (%d problems)"
