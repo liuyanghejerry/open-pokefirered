@@ -3,14 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M577：挡路榜清扫第二批——命令长尾 + special 第二批）**：
-513 个里程碑小节、577 轮迭代；本机测试 **1292** 全绿（app 1022 + data 270；开
-`--features audio` 时 app **1032**），另有
+**当前状态（M578：挡路榜第三批 + 审计口径重算）**：
+514 个里程碑小节、578 轮迭代；本机测试 **1299** 全绿（app 1029 + data 270），另有
 三个电池：内容回归 **21/21**、playthrough m01–m05、visual oracle **十九**场景全部
 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
-与`scripts/verify_script_coverage.py`（覆盖数字 **1190 runnable / 101 命令 / 37 个
+与`scripts/verify_script_coverage.py`（覆盖数字 **1207 runnable / 122 命令 / 40 个
 special 名字**、0 problems、注错校准 3/3）。
+
+最近一轮（M578）把挡路榜第三批做掉，并把审计口径重算：**runnable 1190 → 1207**、
+支持命令 101 → **122**、special 名字 37 → **40**、可引台词 1341 → **1430**、
+非 runnable 60 → **43**。命令 21 个：item 族（`checkitem`/`msgreceiveditem`/
+`putitemaway`）、**金钱六连**（`addmoney`/`removemoney`/`checkmoney` +
+`showmoneybox`/`hidemoneybox`/`updatemoneybox`）、**代币箱三连**、`warp`/`warpsilent`
+（新增 `GameMap::name_of_map_id` 反查 `MAP_*`）、**门动画三连**
+（`opendoor`/`closedoor`/`waitdooranim`，`SceneDoor` 加 `hold` 让脚本这道门留在末帧）、
+`goto_if_defeated` 两向、`setobjectxyperm`；special 3 个全是**有依据的 no-op**
+（`CloseLink`：端口没有联机；`HelpSystem_Enable/Disable`：没有帮助系统）。
+没做：`ttower_getspeech` 一族（`CallTrainerTowerFunc` 的整张函数表）。
+**审计**：§5 分域表**十行由 ❌/⚠️ 改判 ✅**（Bill 船票、S.S. Anne 闸口、枯叶/红莲道馆、
+园长家 HM04、卡比兽、常磐道馆、联盟终局、五岛仓库→蓝宝石、七之岛 6-7——每行都带可复跑
+的测试/回归场景），训练家塔一行**保留 ❌**（塔的楼层 NPC 与函数表都没接，没有任何测试
+能走到）；§0 四行重算（文本 4445 条语料 / 可引 1430、对象脚本 runnable 1207/1250、
+单打 ~85%、双打补 M569/M570），§7 的"通用脚本解释器是唯一现实路径"改成**已落地**
+（M565 起的线性执行器）。测试 +7（app 1022 → 1029），既有断言改写 1 条。
+详见 `docs/regression-m578/notes.md`。
 
 最近一轮（M577）把挡路榜第二批扫掉：**命令长尾 15 个 + special 第二批 13 个**。
 **runnable 1150 → 1190**、支持命令 86 → **101**、认的 special 名字 24 → **37**、
@@ -14548,3 +14565,54 @@ M576 之后非 runnable 的对象脚本剩 **100** 条，挡路集中在命令�
       代币台的手写柜台并到脚本路径，顺便收 `vending`/`prize`/`coin counter` 的
       重复实现），或先做 `warp` 与门的动画（`opendoor`/`waitdooranim`）解锁联盟
       与训练家塔那批脚本。
+
+
+## 里程碑（第五百七十八轮：挡路榜第三批 + 审计口径重算）
+
+M577 之后非 runnable 的对象脚本剩 **60** 条。这轮把挡路榜第三批做掉，并回头把
+`docs/FIDELITY_AUDIT.md` 里早就修好却还挂着 ❌ 的行逐行复核、过期数字按实测重算。
+
+- **命令 +21**：item 族（`checkitem`/`msgreceiveditem`/`putitemaway`）、**金钱六连**
+  （`addmoney`/`removemoney`/`checkmoney` + `showmoneybox`/`hidemoneybox`/
+  `updatemoneybox`，`DrawMoneyBox` 的 (x+1, y+1) 8×3 窗口）、**代币箱三连**
+  （`showcoinsbox`/`hidecoinsbox`/`updatecoinsbox`）、`warp`/`warpsilent`
+  （`SetWarpDestination`+`DoWarp`；抽取器留 `MAP_*`，新增
+  `GameMap::name_of_map_id` 反查）、**门动画三连**（`opendoor`/`closedoor`/
+  `waitdooranim`；`SceneDoor` 加 `hold`，脚本这道门留在末帧，番剧那两扇照旧一次性）、
+  `goto_if_defeated`/`goto_if_not_defeated`、`setobjectxyperm`。
+- **special +3，全是有依据的 no-op**：`CloseLink`（`src/link.c:419`，端口没有联机）、
+  `HelpSystem_Enable`/`HelpSystem_Disable`（`src/help_system.c:1905-1917`，没有帮助系统）。
+- **没做（如实记）**：`ttower_getspeech` 一族 4 条 —— 宏展开成
+  `special CallTrainerTowerFunc`，是整张函数表（楼层/对手/计时/奖品），端口只有
+  无头挑战核心 `trainer_tower.rs`。
+- **审计 §5**：十行 ❌/⚠️ → ✅（海边小屋 Bill、S.S. Anne 闸口、枯叶/红莲道馆、
+  园长家 HM04、12-15 号路卡比兽、常磐道馆 + Giovanni、冠军之路/联盟/四天王/名人堂/滚屏、
+  五岛仓库→蓝宝石、七之岛 6-7），每行写明证据（测试名或回归场景名）；**训练家塔保留 ❌**
+  （没有任何测试能走到，理由写进表）。
+- **审计 §0**：文本行改成"语料 4445 条 / 脚本能引 1430 条"（口径写明）；
+  剧情脚本行改成"**对象脚本 runnable 1207/1250（96.6%）**"（两个口径分开写）；
+  单打 **~80% → ~85%**（补 M569 的回合末顺序与三条勘误）；双打行补 M569/M570。
+  §7 第 14 条改成"已落地（M565 起的线性执行器）"，§3.5 数字更新到 1207/122/40。
+- **测试 +7**（app 1022 → **1029**）：金钱/代币框端到端、`checkitem`+`msgreceiveditem`、
+  `warp`、门动画、`goto_if_defeated`、`setobjectxyperm` + 三个 no-op、
+  **七之岛 6-7 的渡轮可达性**（同时是 §5 的证据）。为"脚本还到不了"的命令加了
+  test-only 的单语句注入（`stub_stmt` + `run_stmt_stub`，走真 dispatch）。
+  既有断言改写 1 条（回退例子 `warp` → `ttower_*`，data 侧与 `--calibrate` 同步）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m578/`（含
+  `battery.log`）：content **21/21**、playthrough m01–m05、visual oracle 十九场景
+  （18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1299 测试全绿**（app 1029 + data 270），三电池：内容回归 21/21、
+      playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px 带排除）、
+      校准 3/3。证据 `docs/regression-m578/`。
+- [ ] 未做：做完这批剩 **43** 条非 runnable，top10 —— ① `ttower_getspeech` 一族 4
+      ② `hideobjectat` 3 ③ `seteventmon` 2 ④ `messageautoscroll` 2
+      ⑤ `ttower_getchallengetype` 2 ⑥ `trywondercardscript` 1 ⑦ `savebgm`/`fadeoutbgm`
+      各 1 ⑧ `setwarp`/`warpspinenter` 各 1 ⑨ `giveegg` 1 ⑩ `ttower_giveprize` 等 1；
+      special 侧 `ListMenu` 2（只差它）、`Field_AskSaveTheGame` 4（只差它 1）、
+      `IsWirelessAdapterConnected` 3；**只差 special 的脚本 28 条**、special 名字还缺
+      **97 个**；`msgreceiveditem` 的第二个框（`putitemaway` 的那行独立 msgbox）在端口
+      折掉了（命令本身有，单独调用会出）；训练家塔整块（函数表 + 楼层 NPC）没做。
+- [] 下一刀：**训练家塔整块**（宏表 → `CallTrainerTowerFunc` 函数表 → 楼层 NPC 摆放，
+  一条线收 5–6 条 + 把 `trainer_tower.rs` 从无头核心接进地图），或先扫命令长尾里便宜的
+  （`hideobjectat`/`seteventmon`/`messageautoscroll`/`giveegg`/`savebgm` 六七个一条线）。
