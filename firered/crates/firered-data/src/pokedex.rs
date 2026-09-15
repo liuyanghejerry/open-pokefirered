@@ -229,6 +229,22 @@ impl Pokedex {
     }
 }
 
+/// The name every message prints for a species. The ROM's own species-name
+/// table (`gSpeciesNames`, src/data/text/species_names.h:31/34) carries the
+/// gender glyphs for the two Nidoran — `NIDORAN♀` / `NIDORAN♂` — because the
+/// names are the only thing telling the pair apart; this port's species keys
+/// are the `SPECIES_*` constants (`NIDORAN_F` / `NIDORAN_M`), so the draw path
+/// maps them back. `UpdateNickInHealthbox` skips the *separate* gender symbol
+/// when the nickname is one of these two names (battle_interface.c:1503), so a
+/// box prints the glyph exactly once.
+pub fn species_display_name(species: &str) -> &str {
+    match species {
+        "NIDORAN_M" => "NIDORAN♂",
+        "NIDORAN_F" => "NIDORAN♀",
+        other => other,
+    }
+}
+
 /// `GetGenderFromSpeciesAndPersonality` (pokemon.c:2733) against the cached
 /// species table — the draw path cannot afford a full `Pokedex::load()`.
 pub fn gender_of(species: &str, personality: u32) -> Gender {
@@ -441,7 +457,7 @@ impl Mon {
     /// this.
     pub fn display_name(&self) -> &str {
         if self.nickname.is_empty() {
-            &self.species
+            species_display_name(&self.species)
         } else {
             &self.nickname
         }
