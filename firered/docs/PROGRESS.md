@@ -3,12 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M560：`applymovement` 走位执行器）**：
-496 个里程碑小节、560 轮迭代；本机测试 **1152** 全绿（app 909 + data 243；开
-`--features audio` 时 app 919），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M561：NPC 踏步帧 / emote 气泡 / `waitmovement` 精确化）**：
+497 个里程碑小节、561 轮迭代；本机测试 **1159** 全绿（app 913 + data 246；开
+`--features audio` 时 app 923），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M561）把 M560 notes 里点名的三条欠账补上。**气泡**：抽
+`graphics/misc/emoticons.png` 成 `assets/field_effects/emoticons.bin`（15 帧
+×16×16 RGBA），`firered-data::emotes` 出五型 + `LIFETIME = 4+4+52 = 60` +
+`frame_at`（`src/trainer_see.c:581-680`），`Applymovement` 的 `emote_*` 现在真的
+在对象头顶 16px 画 16×16 气泡。**踏步帧**：`Npc::script_step` 让走位期间换
+`NpcTakeStep` 的 Step 帧（腿部按 `walk_parity` 交替，落格回站立帧），刻意不复用
+漫游的 `walking_to`（否则两套驱动会拉同一格）。**`waitmovement`**：任务带
+`waited` 标志、`CutsceneStep` 新增 `Wait(Option<对象>)`，队列只等被点名的那个
+（`waitmovement 0` = 最后一个 `applymovement` 的对象）。并再解锁三场过场：
+真新镇标志牌女士的转身念牌（`PalletTown/scripts.inc:419-424`）、皮特市博物馆
+售票口的柜台走近与退场走位（`PewterCity_Museum_1F/scripts.inc:34-133`）、
+常磐市路障的推回走位（`ViridianCity/scripts.inc:188-199`）。
 
 最近一轮（M560）补上 M559 notes 点名的**结构性缺口**——`applymovement` 走位
 执行器。测量：`asm/macros/movement.inc` 的 172 条宏、`src/event_object_movement.c`
@@ -13324,3 +13337,54 @@ M559 的 notes 把"没有多步走位执行器"记成结构性缺口：原作几
 - [] 下一刀：继续剧情长尾——把**剩下的走位场景**接上（`/tmp/m559_scan.py` 的候选
   里还有讲解员以外的招呼/推开/列队场景），或做**气泡与 NPC 踏步帧**让过场看得
   更像原作，或回到 M559 记的**树果新闻人**。
+
+## 里程碑（第五百六十一轮：NPC 踏步帧 / emote 气泡 / `waitmovement` 精确化）
+
+M560 的 notes 把三条欠账写在"没能验证"里：气泡不画、NPC 走位是滑行、
+`waitmovement` 等的是"所有在飞的走位"。这轮逐条补上，并用执行器又解锁三场过场。
+
+- **气泡**：`MovementAction_Emote*` 起的是 `FLDEFF_*_ICON`（`src/event_object_movement.c:
+  7068-7100`），图形是 `graphics/misc/emoticons.png`（48×80 = 3×5 个 16×16 帧），
+  帧表 `sSpriteImages_Emoticons`（`src/trainer_see.c:581-598`，感叹号 0-2、X 3-5、
+  双感叹 6-8、笑脸 9-11、问号 12-14），动画 `sAnimCmd_*`（`:604-638`）是
+  **4 / 4 / 52** —— 一个气泡活 **60 帧**。`scripts/extract_emoticons.py` 抽成
+  `assets/field_effects/emoticons.bin`（15360 B RGBA）+ `emoticons.json`（带
+  `--check`），`firered-data::emotes` 出 `Emote`/`LIFETIME`/`FRAME_TICKS`/
+  `frame_at`/`from_effect`/`EmoteSheet`；app 侧 `npc_emote` 带 emote 与时钟，
+  `draw` 在对象格中心上方 16px 逐像素贴 16×16（alpha 0 跳过）。
+- **踏步帧**：`NpcTakeStep`（`src/event_object_movement.c:8933-8946`）走一格播
+  Step1/Step2。端口给 `Npc` 加 `script_step`（**不复用** `walking_to`——那是漫游
+  AI 的驱动字段，两套一起点会抢同一格），`MovementTask::begin` 的 Walk/WalkInPlace
+  置位并按 `walk_parity` 交替两腿，落格或任务退休时清掉；`npc_frame` 见到标志就
+  回步帧（Down 0/3/4、Up 1/5/6、Left 2/7/8、Right 2/7/8 + hflip）。
+- **`waitmovement <对象>`**：任务带 `waited` 标志，`CutsceneStep` 拆成
+  `Move { who, label, wait }` + 新的 `Wait(Option<String>)`（`None` = 宏里的 0 =
+  最后一个 `applymovement` 的对象，asm/macros/event.inc:616-628）；`tick_cutscene`
+  的门改成"有被 waitmovement 盯上的任务在飞或对话框还在"。M560 的三场过场逐个
+  补 `wait: true`，行为不变。
+- **再解锁三场过场**：真新镇标志牌女士触发场景（`PalletTown/scripts.inc:419-424`，
+  她原地踏步转身 + 玩家转向，之后才念 TRAINER TIPS）、皮特市博物馆售票口
+  （`PewterCity_Museum_1F/scripts.inc:34-133`，三个门 `setvar VAR_TEMP_1` 记位、
+  YES 付钱后 `ApproachCounter{Left,Mid,Right}` 走到柜台 + `SE_SHOP`、NO/钱不够
+  则 `ForcePlayerExit` 走回）、常磐市路障（`ViridianCity/scripts.inc:188-199`，
+  `ViridianCity_Movement_WalkDown` 推回一格）。
+- **测试**：data 243 → **246**（帧表/动画/effect id），app 909 → **913**
+  （气泡 60 帧动画、踏步帧、`waitmovement` 只等点名的对象、标志牌女士"先转身后
+  开口"的逐帧顺序；改写博物馆售票与常磐路障两个旧测试到"走位后落点"）。
+- **证据**：`docs/regression-m561/notes.md` + 两张截图（`emote_bubble.png`、
+  `npc_step_frames.png`，由 `cargo test -p firered-app capture_m561_shots --
+  --ignored` 走游戏自己的 `draw` 生成）。
+
+- [x] **1159 测试全绿**（app 913 + data 246；开 `--features audio` 时 app 923）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m561/`。
+- [ ] 未做：**常磐市道馆门的 `jump_2_down`**（`ViridianCity_Movement_JumpDownLedge`，
+  道馆门口仍是被瞬移一格；`jump_*` 家族解析得到但执行器没有专门实现）；
+  **博物馆三个门里"先转向柜台"那一小步**（`Common_Movement_WalkInPlaceFasterRight`
+  夹在选项框之前，需要"先走位再开框"的新步骤类型）；视力仪式那条老路径的 "!"
+  仍是 M273 的 32 帧近似（同一张贴图、节拍不同）；气泡不参与引擎 OAM 排序、
+  悬浮偏移没抄 `SpriteCB_TrainerIcons` 的逐帧表（1px 级差）。
+- [] 下一刀：**把 `jump_*`/`slide_*`/`player_run_*` 补成真指令**（顺带解掉道馆门
+  与自行车坡），或继续剧情长尾——皮特市 Oak 助手的招呼场景
+  （`PewterCity/scripts.inc:660-720`：他先冒感叹号再走过来，端口现在是一句话
+  了事），或 M559 记的**树果新闻人**。

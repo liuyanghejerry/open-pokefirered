@@ -1,0 +1,223 @@
+{
+  "milestones": [
+    {
+      "id": "m01",
+      "wall_seconds": 0.4,
+      "snapshot": {
+        "map": "PalletTown_PlayersHouse_2F",
+        "x": 6,
+        "y": 6,
+        "money": 3000,
+        "party": [],
+        "flags": [
+          "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped"
+        ],
+        "bag": [],
+        "dex": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "m02",
+      "wall_seconds": 1.9,
+      "snapshot": {
+        "map": "PalletTown_ProfessorOaksLab",
+        "x": 5,
+        "y": 5,
+        "money": 3080,
+        "party": [
+          {
+            "hp": 22,
+            "id": 4,
+            "lv": 7,
+            "max": 22,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [],
+        "dex": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m03",
+      "wall_seconds": 7.8,
+      "snapshot": {
+        "map": "ViridianCity",
+        "x": 24,
+        "y": 39,
+        "money": 2960,
+        "party": [
+          {
+            "hp": 11,
+            "id": 4,
+            "lv": 8,
+            "max": 24,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m04",
+      "wall_seconds": 8.4,
+      "snapshot": {
+        "map": "ViridianCity_Mart",
+        "x": 4,
+        "y": 7,
+        "money": 2960,
+        "party": [
+          {
+            "hp": 11,
+            "id": 4,
+            "lv": 8,
+            "max": 24,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "parcel_scene",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [
+          "OAKS_PARCELx1"
+        ],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "id": "m05",
+      "wall_seconds": 11.5,
+      "snapshot": {
+        "map": "PalletTown_ProfessorOaksLab",
+        "x": 6,
+        "y": 4,
+        "money": 2896,
+        "party": [
+          {
+            "hp": 24,
+            "id": 4,
+            "lv": 8,
+            "max": 24,
+            "moves": [
+              "SCRATCH",
+              "GROWL",
+              "EMBER"
+            ],
+            "sp": "CHARMANDER"
+          }
+        ],
+        "flags": [
+          "beat_rival_in_oaks_lab",
+          "got_pokedex",
+          "hidden:FLAG_HIDE_OAK_IN_PALLET_TOWN",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+          "hidden:FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+          "oak_intercept_done",
+          "oak_intro_seen",
+          "parcel_delivered",
+          "parcel_scene",
+          "pika_intro_seen",
+          "rival_starter_SQUIRTLE",
+          "seafoam_b3f_current_stopped",
+          "seafoam_b4f_current_stopped",
+          "starter_CHARMANDER",
+          "starter_chosen"
+        ],
+        "bag": [
+          "POKE_BALLx5"
+        ],
+        "dex": [
+          4,
+          1
+        ]
+      }
+    }
+  ],
+  "engine_commit": "4fb4986e278205dd4d9f22fc92cc36ee82e5103b",
+  "status": "pass",
+  "error": null,
+  "wall_seconds": 11.5
+}
