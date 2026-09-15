@@ -134,6 +134,99 @@ pub static BRANCHES: &[Branch] = &[
         label: "CeruleanCity_House1_Text_TakeInterestInAllSortsOfThings",
         text: "You have no interest in BERRIES?\\pYoung one, it's important to take an\\ninterest in all sorts of things.$",
     },
+    // ── The size-record keepers ──────────────────────────────────────────
+    //
+    // `Route12_FishingHouse/scripts.inc:30-100` (MAGIKARP) and
+    // `SixIsland_WaterPath_House1/scripts.inc:3-76` (HERACROSS): the keeper
+    // measures the monster the player shows (`special CompareMagikarpSize` /
+    // `CompareHeracrossSize`, src/pokemon_size_record.c:104-144) and branches
+    // on the verdict 1..4 — the port keeps that number in VAR_TEMP_1 (0 = the
+    // party has no such monster at all) — and the wall chart prints the record
+    // while FLAG_GOT_RECORD_SETTING_* is set.
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NoMagikarpInParty",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "Route12_FishingHouse_Text_TryFishingBringMeMagikarp",
+        text: "Hello there, {PLAYER}!\\nHave you been fishing?\\pTry fishing with the SUPER ROD in\\nany body of water.\\pYou'll find different POKéMON in\\ndifferent places.\\pOh, and don't forget to bring me\\ngigantic MAGIKARP.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NotMagikarp",
+        cond: Cond::VarEq("VAR_TEMP_1", 1),
+        label: "Route12_FishingHouse_Text_DoesntLookLikeMagikarp",
+        text: "Uh… That doesn't look much like\\na MAGIKARP.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NotRecordMagikarp",
+        cond: Cond::VarEq("VAR_TEMP_1", 2),
+        label: "Route12_FishingHouse_Text_HmmXInchesDoesntMeasureUp",
+        text: "Hmm…\\nThis one is {STR_VAR_2} inches long.\\pIt doesn't measure up to the\\n{STR_VAR_3}-inch one you brought before.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_NewRecordMagikarp",
+        cond: Cond::VarEq("VAR_TEMP_1", 3),
+        label: "Route12_FishingHouse_Text_WhoaXInchesTakeThis",
+        text: "… … …Whoa!\\n{STR_VAR_2} inches!\\pYou have a rare appreciation for\\nthe fine, poetic aspects of fishing!\\pYou must take this.\\nI insist!$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_TieRecordMagikarp",
+        cond: Cond::VarEq("VAR_TEMP_1", 4),
+        label: "Route12_FishingHouse_Text_HuhXInchesSameSizeAsLast",
+        text: "Huh?\\n{STR_VAR_2} inches?\\pThis is the same size as the one\\nI saw before.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_MagikarpRecordSign",
+        cond: Cond::FlagUnset("got_record_setting_magikarp"),
+        label: "Route12_FishingHouse_Text_BlankChartOfSomeSort",
+        text: "It's a blank chart of some sort.\\pIt has spaces for writing in\\nrecords of some kind.$",
+    },
+    Branch {
+        script: "Route12_FishingHouse_EventScript_MagikarpRecordSignRecordSet",
+        cond: Cond::FlagSet("got_record_setting_magikarp"),
+        label: "Route12_FishingHouse_Text_MostGiganticMagikarpXInches",
+        text: "The most gigantic MAGIKARP\\nI have ever witnessed…\\p{STR_VAR_3} inches!$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_NoHeracrossInParty",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "SixIsland_WaterPath_House1_Text_LoveItNeedItHeracross",
+        text: "Hera, hera, HERACROSS!\\nBig and shiny, it's the bug boss!\\lLove it, need it, HERACROSS!$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_ShownNonHeracross",
+        cond: Cond::VarEq("VAR_TEMP_1", 1),
+        label: "SixIsland_WaterPath_House1_Text_ThisWontDo",
+        text: "Oh, no! This won't do!\\pHERACROSS looks much more macho\\nand cool, and has a lovely horn!$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_ShownSmallHeracross",
+        cond: Cond::VarEq("VAR_TEMP_1", 2),
+        label: "SixIsland_WaterPath_House1_Text_ItsXInchesYInchesWasBiggest",
+        text: "Oh, it's just {STR_VAR_2} inches.\\nThe HERACROSS before was bigger.\\pIt was {STR_VAR_3} inches, the biggest\\nHERACROSS you've brought me.$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_ShownBigHeracross",
+        cond: Cond::VarEq("VAR_TEMP_1", 3),
+        label: "SixIsland_WaterPath_House1_Text_ItsXInchesDeserveReward",
+        text: "Eeeek, it's {STR_VAR_2} inches!\\nI've never seen anything like this!\\lYou deserve a reward!$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_ShownTiedHeracross",
+        cond: Cond::VarEq("VAR_TEMP_1", 4),
+        label: "SixIsland_WaterPath_House1_Text_ItsXInchesSameAsBefore",
+        text: "Huh? This {STR_VAR_2}-inch measurement…\\nOh, boo! It's the same as before.$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_SizeRecord",
+        cond: Cond::FlagUnset("got_nest_ball_from_water_path_house_1"),
+        label: "SixIsland_WaterPath_House1_Text_BlankChartOfSomeSort",
+        text: "It's a blank chart of some sort.\\pIt has spaces for writing in\\nrecords of some kind.$",
+    },
+    Branch {
+        script: "SixIsland_WaterPath_House1_EventScript_SizeRecordNonEmpty",
+        cond: Cond::FlagSet("got_nest_ball_from_water_path_house_1"),
+        label: "SixIsland_WaterPath_House1_Text_BiggestHeracrossIsXInches",
+        text: "The biggest HERACROSS that I have\\never seen measured so far is:\\p{STR_VAR_3} inches!$",
+    },
     // ── The Saffron Pokémon Trainer Fan Club ─────────────────────────────
     //
     // `SaffronCity_PokemonTrainerFanClub/scripts.inc:96-330`: each of the

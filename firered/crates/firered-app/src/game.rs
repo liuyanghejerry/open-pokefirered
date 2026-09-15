@@ -8388,6 +8388,127 @@ impl FireRedGame {
     /// `{STR_VAR_2}` placeholders (`…_Text_DrinkCanPoppedOut` "A can of
     /// {STR_VAR_1} popped out!", `Text_ReceivedItemFromLittleGirl`), and the
     /// caller knows what the script buffered.
+    /// A record keeper measures the member the player picks
+    /// (`Route12_FishingHouse/scripts.inc:30-53` for the MAGIKARP,
+    /// `SixIsland_WaterPath_House1/scripts.inc:3-31` for the HERACROSS): the
+    /// greeting goes up with the party menu, `CompareMonSize` answers, and
+    /// the script's own four-way branch follows — including its guard that a
+    /// "no bigger than the record" result is a *new* record while
+    /// `FLAG_GOT_RECORD_SETTING_*` is still clear.
+    fn size_record_talk(&mut self, hera: bool, mon: usize) {
+        self.menu = None;
+        // `copyvar VAR_RESULT, VAR_0x8004` + `goto_if_ge VAR_RESULT,
+        // PARTY_SIZE, …_CancelShowMon`: backing out says nothing.
+        if mon == usize::MAX {
+            return;
+        }
+        let keeper = if hera {
+            firered_data::size_record::HERACROSS_KEEPER
+        } else {
+            firered_data::size_record::MAGIKARP_KEEPER
+        };
+        let flag = if hera {
+            "got_nest_ball_from_water_path_house_1"
+        } else {
+            "got_record_setting_magikarp"
+        };
+        let Some(member) = self.party.get(mon).cloned() else {
+            return;
+        };
+        let record = self.vars.get(keeper.record_var);
+        let (mut verdict, stored, new_text, old_text) =
+            firered_data::size_record::compare(keeper, &member, record);
+        // `…_NotRecordMagikarp` / `…_ShownSmallHeracross` fall through to the
+        // new-record branch while the keeper has never written a record.
+        if !self.story_flags.iter().any(|f| f == flag) {
+            if matches!(
+                verdict,
+                firered_data::size_record::Verdict::Smaller
+                    | firered_data::size_record::Verdict::Tie
+            ) {
+                verdict = firered_data::size_record::Verdict::NewRecord;
+            }
+        }
+        // `specialvar VAR_RESULT, CompareMagikarpSize` / `CompareHeracrossSize`:
+        // the port keeps the verdict in VAR_TEMP_1, the same numbering the
+        // decomp's `goto_if_eq VAR_RESULT, N` chain uses.
+        self.vars.set(
+            "VAR_TEMP_1",
+            match verdict {
+                firered_data::size_record::Verdict::WrongMon => 1,
+                firered_data::size_record::Verdict::Smaller => 2,
+                firered_data::size_record::Verdict::NewRecord => 3,
+                firered_data::size_record::Verdict::Tie => 4,
+            },
+        );
+        let script = match (hera, verdict) {
+            (_, firered_data::size_record::Verdict::WrongMon) => {
+                if hera {
+                    "SixIsland_WaterPath_House1_EventScript_ShownNonHeracross"
+                } else {
+                    "Route12_FishingHouse_EventScript_NotMagikarp"
+                }
+            }
+            (false, firered_data::size_record::Verdict::Smaller) => {
+                "Route12_FishingHouse_EventScript_NotRecordMagikarp"
+            }
+            (false, firered_data::size_record::Verdict::Tie) => {
+                "Route12_FishingHouse_EventScript_TieRecordMagikarp"
+            }
+            (true, firered_data::size_record::Verdict::Smaller) => {
+                "SixIsland_WaterPath_House1_EventScript_ShownSmallHeracross"
+            }
+            (true, firered_data::size_record::Verdict::Tie) => {
+                "SixIsland_WaterPath_House1_EventScript_ShownTiedHeracross"
+            }
+            (false, firered_data::size_record::Verdict::NewRecord) => {
+                "Route12_FishingHouse_EventScript_NewRecordMagikarp"
+            }
+            (true, firered_data::size_record::Verdict::NewRecord) => {
+                "SixIsland_WaterPath_House1_EventScript_ShownBigHeracross"
+            }
+        };
+        let is_record = verdict == firered_data::size_record::Verdict::NewRecord;
+        if is_record {
+            self.vars.set(keeper.record_var, stored);
+            self.story_flags.push(flag.into());
+            self.bag.add(keeper.reward, 1);
+            self.notice = Some(format!("Obtained the {}!", keeper.reward.replace('_', " ")));
+        }
+        // The two lines of a new record (`msgbox …TakeThis` + `giveitem` +
+        // `msgbox …LookForwardToGreaterRecords`) ride one box.
+        let after = if is_record {
+            if hera {
+                "\\pI want to see a much, much bigger\\nHERACROSS than that one.\\pOh, how I adore them, big\\nHERACROSS!"
+            } else {
+                "\\pI'll look forward to seeing greater\\nrecords from you!"
+            }
+        } else {
+            ""
+        };
+        let line = self
+            .branch_line(script)
+            .map(|line| line.to_string())
+            .unwrap_or_default();
+        if line.is_empty() {
+            return;
+        }
+        // `{STR_VAR_2}` is the monster that was just measured, `{STR_VAR_3}`
+        // the record already on the books (`FormatMonSizeRecord`), and the
+        // new-record scripts print their follow-up box right after.
+        let text = format!(
+            "{line}{after}",
+            after = if is_record { after } else { "" },
+        )
+        .replace("{STR_VAR_2}", &new_text)
+        .replace("{STR_VAR_3}", &old_text);
+        self.dialogue = Some(Dialogue::with_names(
+            &text,
+            &self.player_name,
+            &self.rival_name,
+        ));
+    }
+
     /// One of the club's eight members
     /// (`SaffronCity_PokemonTrainerFanClub/scripts.inc:96-330`): the script
     /// buffers the trainer it talks about (`Script_BufferFanClubTrainerName`,
@@ -25498,6 +25619,145 @@ mod tests {
         assert!(greet.contains("Have you brought me some"), "{greet}");
     }
 
+    /// The Route 12 fishing house (`Route12_FishingHouse/scripts.inc:30-100`):
+    /// the FISHING GURU's brother measures the party's MAGIKARP
+    /// (`CompareMagikarpSize`, src/pokemon_size_record.c:104-144), keeps the
+    /// biggest one in `VAR_MAGIKARP_SIZE_RECORD` and pays a NET BALL for a
+    /// new record; the chart on the wall prints it.
+    #[test]
+    fn magikarp_size_record_flow() {
+        let mut g = game_on("Route12_FishingHouse", 4, 5);
+        g.story_flags.push("rod_super".into());
+
+        // The chart starts blank (`…_MagikarpRecordSign`).
+        g.teleport(9, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let blank = g.dialogue.as_ref().unwrap().text();
+        assert!(blank.contains("It's a blank chart of some sort."), "{blank}");
+        close_dialogue(&mut g);
+
+        // No MAGIKARP in the party: he asks for one.
+        g.teleport(4, 5);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let none = g.dialogue.as_ref().unwrap().text();
+        assert!(none.contains("Try fishing with the SUPER ROD"), "{none}");
+        close_dialogue(&mut g);
+
+        // A big MAGIKARP: personality 0x1234, perfect IVs → hash 0x3412 =
+        // 13,330 → 30.3 inches. A new record, and the NET BALL with it.
+        let mut karp = firered_data::Mon::new(&g.pokedex, "MAGIKARP", 20, &["SPLASH"]);
+        karp.personality = 0x1234;
+        karp.ivs = [15; 6];
+        karp.hp = karp.max_hp;
+        g.party = vec![karp];
+        press(&mut g, GbButton::A);
+        // The measuring greeting rides the party screen's own message
+        // (`special ChoosePartyMon`), with {PLAYER} expanded.
+        let greet = g.menu.as_ref().expect("the party pick").message.clone();
+        assert!(greet.contains("Allow me to see it, quick!"), "{greet}");
+        assert!(greet.contains("RED"), "the {{PLAYER}} token expands: {greet}");
+        press(&mut g, GbButton::A); // pick the lead
+        let whoa = g.dialogue.as_ref().unwrap().text();
+        assert!(whoa.contains("Whoa!"), "{whoa}");
+        assert!(whoa.contains("30.3 inches!"), "{whoa}");
+        assert!(whoa.contains("look forward to seeing greater"), "{whoa}");
+        assert_eq!(g.bag.count("NET_BALL"), 1, "a new record pays");
+        assert_eq!(
+            g.vars.get(firered_data::size_record::MAGIKARP_RECORD_VAR),
+            13_330,
+            "the record var keeps the hash, not the size"
+        );
+        assert!(g.story_flags.iter().any(|f| f == "got_record_setting_magikarp"));
+        close_dialogue(&mut g);
+
+        // The same monster again: the tie line, no second reward.
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        let tie = g.dialogue.as_ref().unwrap().text();
+        assert!(tie.contains("This is the same size as the one"), "{tie}");
+        assert!(tie.contains("30.3 inches?"), "{tie}");
+        assert_eq!(g.bag.count("NET_BALL"), 1, "no second NET BALL");
+        close_dialogue(&mut g);
+
+        // A small one (hash 0 → 10.2 inches) does not measure up.
+        let mut small = firered_data::Mon::new(&g.pokedex, "MAGIKARP", 20, &["SPLASH"]);
+        small.personality = 0;
+        small.ivs = [0; 6];
+        small.hp = small.max_hp;
+        g.party = vec![small];
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        let small_line = g.dialogue.as_ref().unwrap().text();
+        assert!(small_line.contains("This one is 10.2 inches long"), "{small_line}");
+        assert!(small_line.contains("30.3-inch one you brought before"), "{small_line}");
+        close_dialogue(&mut g);
+
+        // A party with a MAGIKARP in it opens the measuring screen, and
+        // picking something else is turned away (`…_NotMagikarp`).
+        g.party.push(firered_data::Mon::new(
+            &g.pokedex,
+            "CHARMANDER",
+            5,
+            &["SCRATCH"],
+        ));
+        press(&mut g, GbButton::A);
+        assert_eq!(g.menu.as_ref().unwrap().party_cursor, 0);
+        press(&mut g, GbButton::Down); // the CHARMANDER in slot 2
+        press(&mut g, GbButton::A);
+        let wrong = g.dialogue.as_ref().unwrap().text();
+        assert!(wrong.contains("doesn't look much like"), "{wrong}");
+        close_dialogue(&mut g);
+
+        // …and the chart now carries the record.
+        g.teleport(9, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let chart = g.dialogue.as_ref().unwrap().text();
+        assert!(chart.contains("The most gigantic MAGIKARP"), "{chart}");
+        assert!(chart.contains("30.3 inches!"), "{chart}");
+    }
+
+    /// Six Island Water Path's HERACROSS lover
+    /// (`SixIsland_WaterPath_House1/scripts.inc:3-76`): the same measuring
+    /// scene with its own record var, NEST BALL and chart.
+    #[test]
+    fn heracross_size_record_flow() {
+        let mut g = game_on("SixIsland_WaterPath_House1", 3, 5);
+        press(&mut g, GbButton::Up); // the BEAUTY at (3,4)
+        press(&mut g, GbButton::A);
+        let none = g.dialogue.as_ref().unwrap().text();
+        assert!(none.contains("Love it, need it, HERACROSS!"), "{none}");
+        close_dialogue(&mut g);
+
+        let mut bug = firered_data::Mon::new(&g.pokedex, "HERACROSS", 20, &["TACKLE"]);
+        bug.personality = 0x1234;
+        bug.ivs = [15; 6];
+        bug.hp = bug.max_hp;
+        g.party = vec![bug];
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // pick the lead
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("Eeeek, it's 50.5 inches!"), "{line}");
+        assert!(line.contains("You deserve a reward!"), "{line}");
+        assert!(line.contains("much, much bigger"), "{line}");
+        assert_eq!(g.bag.count("NEST_BALL"), 1);
+        assert_eq!(
+            g.vars.get(firered_data::size_record::HERACROSS_RECORD_VAR),
+            13_330
+        );
+        close_dialogue(&mut g);
+
+        // The wall chart follows the same flag.
+        g.teleport(9, 2);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let chart = g.dialogue.as_ref().unwrap().text();
+        assert!(chart.contains("The biggest HERACROSS"), "{chart}");
+        assert!(chart.contains("50.5 inches!"), "{chart}");
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -29247,6 +29507,10 @@ impl GameLoop for FireRedGame {
                         }
                         Some(crate::battle::MenuAction::PartyPickChosen(kind, mon)) => {
                             match kind {
+                                crate::battle::PartyPick::SizeRecord(hera) => {
+                                    self.size_record_talk(hera, mon);
+                                    None
+                                }
                                 crate::battle::PartyPick::MoveDeleter => {
                                     self.deleter_picked(mon)
                                 }
@@ -30943,8 +31207,36 @@ impl GameLoop for FireRedGame {
                         self.bag.add("SUPER_ROD", 1);
                         self.story_flags.push("rod_super".into());
                         self.notice = Some("Obtained SUPER ROD!".into());
-                    } else if let Some(text) = self.npcs[i].text.clone() {
-                        self.dialogue = Some(Dialogue::new(&text));
+                    } else if !self.party.iter().any(|m| m.species == "MAGIKARP") {
+                        // `setvar VAR_0x8004, SPECIES_MAGIKARP` +
+                        // `DoesPlayerPartyContainSpecies` → FALSE. The
+                        // answer rides VAR_TEMP_1 (0), the same slot the
+                        // comparison verdicts below use.
+                        self.vars.set("VAR_TEMP_1", 0);
+                        self.say_branch_line("Route12_FishingHouse_EventScript_NoMagikarpInParty");
+                    } else {
+                        // `special GetMagikarpSizeRecordInfo` + the greeting,
+                        // then `special ChoosePartyMon`.
+                        let message = format!(
+                            "Oh? {P}?\\nWhy, if it isn't a MAGIKARP!\\pAllow me to see it, quick!",
+                            P = self.player_name,
+                        );
+                        self.open_party_pick(crate::battle::PartyPick::SizeRecord(false), &message);
+                    }
+                    return;
+                }
+                // Six Island Water Path's HERACROSS lover
+                // (`SixIsland_WaterPath_House1/scripts.inc:3-31`): the same
+                // measuring scene, with a NEST BALL for a new record.
+                if self.npcs[i].script == "SixIsland_WaterPath_House1_EventScript_Beauty" {
+                    if !self.party.iter().any(|m| m.species == "HERACROSS") {
+                        self.vars.set("VAR_TEMP_1", 0);
+                        self.say_branch_line("SixIsland_WaterPath_House1_EventScript_NoHeracrossInParty");
+                    } else {
+                        self.open_party_pick(
+                            crate::battle::PartyPick::SizeRecord(true),
+                            "Eeeeek!\\nThat's a HERACROSS!\\pPlease, please, may I measure how\\nbig it is?",
+                        );
                     }
                     return;
                 }
@@ -31664,6 +31956,42 @@ impl GameLoop for FireRedGame {
                             return;
                         }
                     }
+                }
+                // The two record charts (`Route12_FishingHouse/scripts.inc:
+                // 90-100` and `SixIsland_WaterPath_House1/scripts.inc:64-76`):
+                // blank until the keeper has written a record, then the
+                // biggest one, printed through the same size formula.
+                if script == "Route12_FishingHouse_EventScript_MagikarpRecordSign"
+                    || script == "SixIsland_WaterPath_House1_EventScript_SizeRecord"
+                {
+                    let hera = script.contains("Heracross") || script.contains("SizeRecord");
+                    let keeper = if hera {
+                        firered_data::size_record::HERACROSS_KEEPER
+                    } else {
+                        firered_data::size_record::MAGIKARP_KEEPER
+                    };
+                    let flag = if hera {
+                        "got_nest_ball_from_water_path_house_1"
+                    } else {
+                        "got_record_setting_magikarp"
+                    };
+                    let set = self.story_flags.iter().any(|f| f == flag);
+                    let key = match (hera, set) {
+                        (false, false) => "Route12_FishingHouse_EventScript_MagikarpRecordSign",
+                        (false, true) => {
+                            "Route12_FishingHouse_EventScript_MagikarpRecordSignRecordSet"
+                        }
+                        (true, false) => "SixIsland_WaterPath_House1_EventScript_SizeRecord",
+                        (true, true) => {
+                            "SixIsland_WaterPath_House1_EventScript_SizeRecordNonEmpty"
+                        }
+                    };
+                    let record = firered_data::size_record::record_size_text(
+                        keeper,
+                        self.vars.get(keeper.record_var),
+                    );
+                    self.say_branch_line_buffers(key, &[("STR_VAR_3", &record)]);
+                    return;
                 }
                 // The rooftop vending machines (`CeladonCity_DepartmentStore_
                 // Roof/scripts.inc:200-283`): the machine's own line opens the
