@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M557：AI 线收尾 —— CV 全部入口 + 双打敌方道具）**：
-493 个里程碑小节、557 轮迭代；本机测试 **1133** 全绿（app 893 + data 240；开
-`--features audio` 时 app 903），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M558：AI 线收尾 —— 双打敌方换人）**：
+494 个里程碑小节、558 轮迭代；本机测试 **1142** 全绿（app 902 + data 240；开
+`--features audio` 时 app 912），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M558）把 AI 线最后一条结构性缺口收掉：**双打敌方的换人**。
+`ShouldSwitch`（`battle_ai_switch_items.c:302-356`）的双打读法整条接进
+`double_battle.rs`——门看**整侧**的 SHADOW_TAG·ARENA_TRAP，`availableToSwitch`
+还要排除搭档本回合已挑的那一行（:337-338），四条链里 WonderGuard 在双打直接跳过
+（:39-40），否决的"手上有超效招"覆盖**两只**对手，`FindMonWithFlagsAndSuperEffective`
+（:236-300）的反击对象取 `gLastHitBy`（最后打我的那只）；挑人走与单打**共享**的
+`best_switch_in`，对手由 `Random() & BIT_FLANK` 在玩家两只里抽（:437-448）；
+`AI_TrySwitchOrUseItem` 的顺序是**换人优先于道具**，换人即该 battler 的
+`B_ACTION_SWITCH`（换出/换进 + SPIKES/天气·TRACE/威吓/球条，当回合不出招）。
+新增 `DoubleBattler::last_hit_move` / `last_hit_by`。详见
+`docs/regression-m558/notes.md`。
 
 最近一轮（M557）把 AI 线的最后两条尾巴收掉：**①CV 入口 38 → 89 全部补完**
 （`data/battle_ai_scripts.s:653-776` 分派表里 89 个 `AI_CV_*` 现在逐个有实现；
@@ -13135,3 +13147,63 @@ M514/M517/M518 在差距清单里留了两条：`AI_CheckViability` 还有 52 �
       双打 AI 的目标选择/伤害启发式仍是本端口自己的一套（M515 只对齐了掷币）。
 - [] 下一刀：双打 AI 的换人相位（与 M557 的道具相位对称），或按
       FIDELITY_AUDIT 的下一大块推进（剧情脚本覆盖率 / 音频曲目 / 双打招式语义）。
+
+---
+
+## 里程碑（第五百五十八轮：AI 线收尾 —— 双打敌方换人）
+
+M557 记的"AI 线只剩双打换人"这一条。原作 `ShouldSwitch`
+（`src/battle_ai_switch_items.c:302-356`）的双打分支与
+`GetMostSuitableMonToSwitchInto`（:428-544）的双打对手选择，这一轮按
+`AI_TrySwitchOrUseItem`（:358-400）的顺序整条接进
+`firered/crates/firered-app/src/double_battle.rs`。
+
+- **门与计数**（:308-343）：缠绕（`bound`）/ 逃脱阻止（`trapped`）/ 扎根（`rooted`）/
+  **对方整侧**的 SHADOW_TAG·ARENA_TRAP；`availableToSwitch` 数的是"活着、不在场、
+  也不是搭档本回合已挑的那一行"（:337-338）——端口的 `enemy_bench` 天然是
+  "队伍减在场两只"，只需再排掉搭档的保留行。MAGNET_PULL 的钢判定与单打同样跳过
+  （端口无该场效果）。
+- **四条链**（:344-347）：`ShouldSwitchIfPerishSong`(:17-30) →
+  `ShouldSwitchIfWonderGuard`(:32-80，**双打 :39-40 直接 FALSE**，端口整条跳过) →
+  `FindMonThatAbsorbsOpponentsMove`(:82-144) → `ShouldSwitchIfNaturalCure`(:146-174)。
+- **否决与最后一击**（:349-353）：`HasSuperEffectiveMoveAgainstOpponents(FALSE)`
+  在双打里查**两只**对手（:200-219，缺席跳过）、`AreStatsRaised`；随后
+  `FindMonWithFlagsAndSuperEffective(0, 2)` → `(5, 3)`，反击判定只打
+  `gLastHitBy[gActiveBattler]`（最后命中我的那只，:283）。
+- **挑人**（:437-448）：`opposingBattler = Random() & BIT_FLANK` 在玩家两只里抽一只
+  （缺席翻边），随后是与单打**同一个** `best_switch_in`（类型排序 → 必须有超效招，
+  否则作废重挑 → 伤害兜底）。三个函数（`best_switch_in` / `mon_has_se_move` /
+  `stats_raised`）本轮从单打方法体里抽成 `battle.rs` 的模块级 pub fn，单打改为委托
+  （行为不变，893 条旧测试仍绿）。
+- **落地**（`resolve_turn`）：换人优先于道具（:364-399），换人即该 battler 的
+  `B_ACTION_SWITCH`，在他的出手顺位上执行——与玩家侧同构：交换 bench 行、原作
+  `sText_Trainer1WithdrewPkmn`/`sText_Trainer1SentOutPkmn`（`battle_message.c:410/391`）
+  两行、`spikes_bill` / `entry_abilities` / `entry_intimidate` / `show_switch_tray`，
+  然后 `continue`（**当回合不出招**）。
+- **新状态**：`DoubleBattler::last_hit_move` / `last_hit_by`（= `gLastLandedMoves` /
+  `gLastHitBy`，`battle_script_commands.c:4261-4281`），在伤害落地处与
+  `last_hit_type` 一起写。
+- **测试**（`tests558` 九条）：末日换人换进"类型更优的那只"（PSYDUCK 20 对
+  PIDGEY 5）、被克制换走（flags=5 支）、换人当回合不出招、搭档照常出手、
+  空后备不换、扎根/对方 SHADOW_TAG 不换（同盘无门则换）、两只同回合换人不撞行、
+  换人优先于道具（托盘不动）、健康不换。**撤销即红**两次：判定整体
+  `return None` → 7 条红（两条反向对照仍绿）；`pick_switch_in` 换成"取第一行" →
+  只有"换成谁"那条红。
+- **回归**：app **902 全绿**（基线 893 + 9）、data **240 全绿**、
+  `--features audio` **912 全绿**；内容回归 **13/13**；playthrough **m01–m05 全过**；
+  visual oracle **十九场景 pass**（含 `double_battle` 0px）、校准 3/3、排除区未动
+  （`summary_flip` 仍 26px）。
+
+- [x] **1142 测试全绿**（app 902 + data 240；开 `--features audio` 时 app 912 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m558/notes.md`（规则逐条行号 + 双打/单打差异 + 测试映射 +
+      撤销即红记录）。
+- [ ] 未做：`MAGNET_PULL` 的钢判定（端口无该场效果，单打同样跳过）；
+      `last_hit_move` 只在伤害路径写（原作状态招也算"落地"，端口在"上次挨的是状态招"
+      时会看到更早的伤害招）；换人者在本回合动作落地前被打倒时那条待执行换人不丢弃
+      （玩家侧同一处理，原作会丢弃）；玩家侧手动换人缺 `entry_abilities`（天气族/TRACE，
+      敌方这条已走）；单打换人消息仍是端口自创措辞（本轮只改双打）；
+      玩家的道具相位与敌方 `AI_itemType` 复位不存状态（行为等价，调试视图看不到）；
+      CV 那 68 个无入口的槽位原作就没有。
+- [] 下一刀：FIDELITY_AUDIT 的下一大块（剧情脚本覆盖率 / 音频曲目 / 双打招式语义），
+      或收"被击倒者动作丢弃"这条与玩家侧共用的旧账。
