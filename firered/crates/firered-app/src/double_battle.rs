@@ -16231,4 +16231,50 @@ mod tests581 {
             "the tie really flips ({player_first} vs {enemy_first})"
         );
     }
+
+    /// ENDTURN_WRAP (battle_util.c:869-900): only the bound battler is bitten
+    /// (1/16), and the tick that empties the counter announces the escape
+    /// instead of biting again — the unbound partner pays nothing.
+    #[test]
+    fn wrap_chips_the_bound_battler_only() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(51);
+        // The foes do nothing, so the only HP movement is the bind's.
+        b.enemy[0].mon.moves = vec![("SPLASH".to_string(), 40)];
+        b.enemy[1].mon.moves = vec![("SPLASH".to_string(), 40)];
+        b.player[0].bound = 2;
+        b.player[0].wrap_move = Some("WRAP".into());
+        let bound_before = b.player[0].mon.hp;
+        let free_before = b.player[1].mon.hp;
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(
+            b.player[0].mon.hp,
+            bound_before - (b.player[0].mon.max_hp / 16).max(1),
+            "1/16 bite"
+        );
+        assert_eq!(b.player[1].mon.hp, free_before, "the free partner is untouched");
+        assert!(
+            b.messages.iter().any(|m| m.contains("is hurt by WRAP!")),
+            "{}",
+            b.messages.join(" | ")
+        );
+        assert_eq!(b.player[0].bound, 1, "one turn left");
+        // The emptying tick frees it and bites no more.
+        let hp_before = b.player[0].mon.hp;
+        while matches!(b.phase, DPhase::Resolve) {
+            b.page();
+        }
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert_eq!(b.player[0].bound, 0, "bind over");
+        assert_eq!(b.player[0].mon.hp, hp_before, "the last tick does not bite");
+        // STRINGID_PKMNFREEDFROM = "{X} was freed from {MOVE}!"
+        assert!(
+            b.messages.iter().any(|m| m.contains("was freed from WRAP!")),
+            "{}",
+            b.messages.join(" | ")
+        );
+    }
 }

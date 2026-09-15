@@ -3,14 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M580：触发器通道吃下四族 + 电梯）**：
-516 个里程碑小节、580 轮迭代；本机测试 **1308** 全绿（app 1038 + data 270），另有
-三个电池：内容回归 **23/23**（含塔与盲文两场新场景）、playthrough m01–m05、
+**当前状态（M581：回合末表补完）**：
+517 个里程碑小节、581 轮迭代；本机测试 **1320** 全绿（app 1050 + data 270），另有
+三个电池：内容回归 **23/23**、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、
 最差 26px = 0.07%），校准 3/3，外加 `scripts/verify_story_text.py`（192 行台词 0 diff、
 两层校验、注入故障校准 3/3）与 `scripts/verify_script_coverage.py`（对象脚本
 **1215/1250 runnable / 127 命令 / 53 个 special 名字**、0 problems、注错校准 3/3；
 另一张 **coord/bg 触发器表 458/491**）。
+
+最近一轮（M581）把 M569 留下的**回合末空段全部补完**（单打与双打同一套表）：
+**UPROAR / THRASH** 有了实体（锁长 `2 + Random()%4`、锁定期照打伤害、失去回合直接
+断锁、THRASH 归零转疲劳混乱）、**WRAP** 双打补上每回合 1/16 与挣脱播报、单打改成
+"先递减再咬"并补 `{X} was freed from {MOVE}!`；**LOCK_ON / CHARGE** 从一次性旗标改成
+**两回合的钟**（`STATUS3_ALWAYS_HITS_TURN(2)` / `chargeTimer`，只在回合末递减，
+用招不消耗；CHARGE 的脚本没有失败分支，文案对齐 `{X} began charging power!`）；
+**DISABLE / ENCORE 到期播报**（`{X} is disabled no more!` / `{X}'s ENCORE ended!`）
+落地，**TAUNT 保持静默**（ROM 里根本没有到期文案）；**ITEMS1 / ITEMS2** 按
+`ItemBattleEffects(…, moveTurn)` 拆成两趟（HP/PP/树果走 `!moveTurn` 门，状态治疗树果
+两趟都查——被 YAWN 睡着的当回合末就吃 CHESTO 醒）；**ENDTURN_ORDER** 不再复用出招
+顺序，改按 `GetWhoStrikesFirst`（优先度 → QUICK_CLAW 每回合单次掷骰 → 现读速度 →
+同速**新掷币**）重排。测试 +12（app 1038 → **1050**），改写 2 条旧断言，详见
+`docs/regression-m581/notes.md`。
 
 最近一轮（M580）把 M579 开出的**触发器通道**从 367/491 推到 **458/491（93.3%）**：
 四族适配器一次做掉——**隐藏道具/图鉴/震屏**（`SetHiddenItemFlag` 按号置旗、
@@ -14721,20 +14735,53 @@ M579 开出的第二张脚本表（coord/bg 触发器）当时 367/491。这轮�
   `battery.log`）：content **23/23**（新增 Mt Ember 盲文板一场）、playthrough
   m01–m05、visual oracle 十九场景（18×0px + `summary_flip` 26px）、校准 3/3。
 
-- [x] **1308 测试全绿**（app 1038 + data 270），三电池：内容回归 23/23（含塔与盲文
-      两场）、playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px
-      带排除）、校准 3/3。证据 `docs/regression-m580/`。
-- [ ] 未做：触发器侧还剩 **33** 条，挡路的以**联机族**为主
-      （`EnterColosseumPlayerSpot` 6、`ChooseHalfPartyForBattle` 4、`TryBecomeLinkLeader`/
-      `TryJoinLinkGroup`/`SavePlayerParty` 等）——端口没有线缆/无线传输层，按口径不做；
-      其余是 Safari 族（`EnterSafariMode` 3）、相机对象族（`SpawnCameraObject`/
-      `RemoveCameraObject` 各 2）、博物馆化石画框 2/2、`multichoicedefault` 3（列表 UI
-      变体）、`setweather`/`doweather`、`fadeinbgm`/`fadeoutbgm`。对象侧剩 **35** 条：
-      `hideobjectat` 3、`seteventmon` 2、`messageautoscroll` 2、`Field_AskSaveTheGame` 4
-      （只差它 1）、`IsWirelessAdapterConnected` 3、`ListMenu` 2（只差它 2）…
-      近似点：盲文用 ASCII 印（无点字字体）、`BrailleCursorToggle` no-op、垃圾桶牌子
-      仍走手写分支、电梯列表仍由端口的 `ElevatorMenu` 提供而非 `special ListMenu`。
+## 里程碑（第五百八十一轮：回合末表补完）
+
+M569 把两套引擎都改成原作那两张表驱动之后，逐只链里还留着五处"只有位置和注释"的空段，
+这轮全部落地，单打与双打同一套表。细节与逐条 decomp 行号见 `docs/regression-m581/notes.md`。
+
+- **UPROAR / THRASH 实体**：锁长 = `2 + Random()%4`（`Cmd_setuproar`，`battle_script_commands.c:2440-2454`）、
+  锁定期**照打伤害**、`couldnt_move`（失去回合）直接断锁（`battle_util.c:904-1000`）；
+  THRASH 归零且未混乱时转疲劳混乱（`STRINGID_PKMNFATIGUECONFUSION`）。两端都改成每侧记账
+  （原来只有玩家侧）。
+- **LOCK_ON / CHARGE 计时**：`Cmd_setalwayshitflag`（`:7758-7765`）挂的是
+  `STATUS3_ALWAYS_HITS_TURN(2)`、`Cmd_setcharge`（`:8709-8714`）挂 `chargeTimer=2`，
+  两者都**只在回合末递减**（`battle_util.c:1017-1026`），用招本身不消耗；CHARGE 的脚本
+  没有失败分支（`data/battle_scripts_1.s:2292-2301`），重复使用即重新武装，文案改成
+  ROM 的 `{X} began charging power!`。
+- **DISABLE / ENCORE 到期播报 + TAUNT 静默**：`{X} is disabled no more!`
+  （`STRINGID_PKMNMOVEDISABLEDNOMORE`）与 `{X}'s ENCORE ended!`
+  （`STRINGID_PKMNENCOREENDED`）按脚本落地，并补上 ROM 的两个静默出口（招已不在招式表 /
+  该招 PP=0）；**TAUNT 到期 ROM 里没有文案**（`battle_util.c:1027-1031` 只递减），端口
+  同样不播。三槽从 `ent_side_timers` 拆成逐只链上的独立函数。
+- **ITEMS1 / ITEMS2 两趟**：`ItemBattleEffects(ITEMEFFECT_NORMAL, battler, moveTurn)`
+  的 `moveTurn` 形参落地（`battle_util.c:780-788`）——HP/PP/口味/能力树果都带
+  `&& !moveTurn` 门，状态治疗树果没有，于是 ITEMS2 是它们的第二次机会（被 YAWN 睡着的
+  当回合末立刻吃 CHESTO）。双打此前没有状态树果，这轮按单打口径补齐。
+- **ENDTURN_ORDER 重掷**：原作在场地段开头按 `GetWhoStrikesFirst` 重排一遍
+  （`battle_util.c:485-509`，`battle_main.c:3400-3522`：优先度 → QUICK_CLAW 的每回合
+  单次掷骰 → 现读有效速度 → 同速 `Random()&1`）。端口不再复用出招顺序：单打记下双方的
+  有效选择与 QUICK_CLAW 掷骰，双打记下每只所选招的优先度，回合末各自重排，同速**新掷币**。
+- **单打 WRAP 收尾对齐**：改成"先递减、还有剩余才咬"，清空那一 tick 播
+  `{X} was freed from {MOVE}!`（`battle_util.c:869-900`），n 回合的束缚从咬 n 次变成 n-1 次。
+- **测试 +12**（app 1038 → **1050**）：单打 8 条（钟的两步走、四条到期/静默播报、
+  ITEMS2 二次机会、同速重掷可翻转、WRAP 咬与挣脱、链序 WRAP<UPROAR<THRASH<ENCORE、
+  YAWN 最后播报）+ 双打 4 条（到期播报、ITEMS2 解 YAWN 睡眠、同速重掷、WRAP 只咬被绑者）；
+  改写 2 条旧断言（LOCK_ON / CHARGE 不再"打一下就消耗"）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m581/`（含
+  `battery.log`）：content **23/23**、playthrough m01–m05、visual oracle 十九场景
+  （18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1320 测试全绿**（app 1050 + data 270），三电池：内容回归 23/23、
+      playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px
+      带排除）、校准 3/3。证据 `docs/regression-m581/`。
+- [ ] 未做：回合末表本身已无空段，剩下的是**口径外的一小族**——`ITEMEFFECT_NORMAL` 里
+      与状态树果同门（无 `moveTurn` 门）的 **WHITE_HERB / MENTAL_HERB** 端口没有战斗语义
+      （`ITEMEFFECT_MOVE_END` 那一侧也没做）；UPROAR 只做计时与文案，叫声/动画等表现层
+      不动。脚本侧与 M580 相同：触发器剩 **33** 条（联机族按口径不做）、对象侧剩 **35** 条
+      （`hideobjectat` 3、`seteventmon` 2、`messageautoscroll` 2、`Field_AskSaveTheGame` 4、
+      `ListMenu` 2…）。
 - [] 下一刀：**列表 UI 那一刀**（`multichoicedefault` + `special ListMenu` 一起做，
       电梯选层、Silph 的 11 层列表、记录板的 `ShowBattleRecords` 都是它，触发器与对象
-      两侧同时收 8–10 条），或先扫对象侧便宜的
-      （`hideobjectat`/`seteventmon`/`messageautoscroll`/`giveegg`/`savebgm`/`fadeoutbgm`）。
+      两侧同时收 8–10 条），或先把 White Herb / Mental Herb 这一小族道具补进
+      `ITEMEFFECT_NORMAL` 与 `ITEMEFFECT_MOVE_END`。
