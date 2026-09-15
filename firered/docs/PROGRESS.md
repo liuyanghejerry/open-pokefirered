@@ -3,14 +3,23 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M533：个体体型与记录系统，分支台词表 144 → 158 行）**：
-468 个里程碑小节、533 轮迭代；本机测试 1037 全绿（app 814 + data 223；开
-`--features audio` 时 app 822），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M534：背包容量模型，分支台词表 158 → 178 行）**：
+469 个里程碑小节、534 轮迭代；本机测试 1044 全绿（app 816 + data 228；开
+`--features audio` 时 app 824），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（158 行台词
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（178 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M533）把 M532 §6 里挂着的**个体体型**做掉：照
+最近一轮（M534）把 M531–M533 notes 里反复出现的**背包容量**补上：五只口袋按原作
+的槽位数（**ITEMS 42 / KEY ITEMS 30 / POKé BALLS 13 / TM CASE 58 / BERRY POUCH
+43**，include/constants/global.h:36-40；PC 道具箱 30，:35）与每格 **999** 上限
+（src/item.c:184/218/396）判定，`Bag::add` 照 `AddBagItem`（src/item.c:201-263）
+收了 TM CASE 与 BERRY POUCH 的随行规则；12 处脚本赠礼改成先问 `can_add`，满了就
+走各自的 `…_NoRoomFor*` 台词、道具与旗标都不动，PC 存/取两端也换成原作的
+"There's no room to store items." / "There is no more room in the BAG."。
+台词表 **158 → 178 行**（20 条 `checkitemspace` 拒绝行）。
+
+上一轮（M533）把 M532 §6 里挂着的**个体体型**做掉：照
 `src/pokemon_size_record.c` 实现"性格字 + 个体值 → 16 位哈希 → 按
 `sBigMonSizeTable` 十六档换算成毫米 → 打印成英寸"这套公式（记录变量里存的是
 **哈希**不是尺寸，`CompareMonSize` 的四态是 1 异种/2 更小/3 新纪录/4 平局），
@@ -11448,3 +11457,47 @@ M532 的 notes §6 把 Route 12 的巨鲤记录牌挂在"需要体型系统"上�
   12 行滚动列表）或**粉丝俱乐部的成员换桌/走位**补上，或换个方向：把 `Cond`
   扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`，或做双打与联机地图那类
   端口外的内容。
+
+## 里程碑（第五百三十四轮：背包容量模型）
+
+M531–M533 的 notes 里反复挂着"背包容量类台词走不到（端口没有容量模型）"。这轮
+照 `gBagPockets` 把它做出来。
+
+- **容量表（行号）**：`BAG_ITEMS_COUNT` 42 / `BAG_KEYITEMS_COUNT` 30 /
+  `BAG_POKEBALLS_COUNT` 13 / `BAG_TMHM_COUNT` 58 / `BAG_BERRIES_COUNT` 43
+  （**include/constants/global.h:36-40**，数组在 include/global.h:778-782），
+  PC 道具箱 `PC_ITEMS_COUNT` 30（**:35**）；每格 **999**
+  （`quantity + count <= 999`，**src/item.c:184、:218、:396**）。
+- **规则**：`BagPocketGetFirstEmptySlot`（:86-98）、`CheckBagHasSpace`（:167-199，
+  FR/LG 只认一摞）、`AddBagItem`（:201-263，含 TM CASE / BERRY POUCH 两条随行
+  规则）、`RemoveBagItem`（:265-292）、PC 侧 `AddPCItem`（:385-414）。
+- **数据结构**：`Bag` 的计数 u8 → **u16**、加 `BagKind { Field, Pc }`（PC 是 30 槽
+  平表）、`add` 返回 **bool**、新 `can_add`/`pocket_capacity`；老存档
+  （无 `kind`、u8 计数）用 `#[serde(default)]` 照旧读入。连带把背包列表/丢弃/商店
+  数量/树果袋行类型统一到 u16（纯类型改动）。
+- **接线**：新 `give_item_or(item, n, no_room_script)`，12 处脚本赠礼改用它
+  （会长自行车券、售货机饮料、口渴女孩的 TM、Mr. Psychic 的 TM29、**八位道馆主
+  各自的 TM**、Silph 总裁的 MASTER BALL、Route 12 的钓竿与 NET BALL、六岛的
+  NEST BALL、Oak 助手奖品、粉末罐、Mr. Fuji 的 POKé FLUTE、Daisy 的 TOWN MAP）；
+  PC 存/取两端换成原作的 "There's no room to store items."
+  （src/item_menu.c:2004-2019）与 "There is no more room in the BAG."
+  （src/item_pc.c:903-912）。
+- **台词表 158 → 178 行**（20 条 `checkitemspace` 拒绝行，条件统一
+  `Cond::VarEq("VAR_RESULT", 0)`）；校验器顺带扩到 `data/scripts/*.inc` 与
+  `data/text/*.inc` 的共享标签（`EventScript_BagIsFull` / `Aide_EventScript_…`）。
+- **测试**：data 223 → **228**（口袋容量、999 上限、满口袋拒绝新道具、TM 盒/树果袋
+  随行、PC 30 格与老存档），app 814 → **816**（会长满口袋拒发券 + 腾位后正常、
+  售货机 999 上限拒卖）。
+
+- [x] **1044 测试全绿**（app 816 + data 228；开 `--features audio` 时 app 824）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m534/`。
+- [ ] 未做：商店"买不下"的界面反馈没实测（端口没有购买失败的专用对话框）；
+  战斗中捡拾/偷窃的道具没有容量判定（那些路径端口本来就没有）；端口的 `Bag`
+  仍是"稀疏列表 + 容量计数"而不是定长 996 个 `ItemSlot` 数组（容量与 999 规则
+  照原作，槽位顺序只在排序后一致）；**粉末 12 项兑换表**（单机拿不到粉末）、
+  粉丝俱乐部的**成员换桌/走位**与**联机粉丝增减**仍是 M532 留下的未做项。
+- [] 下一刀：继续剧情/系统线——**商店容量反馈**（买满时的对话框 + `Task_ConfirmBuy`
+  的失败分支），或把 `Bag` 换成定长槽位以对齐槽位顺序，或回到 M532 的**粉末兑换表**
+  （要一个 12 行滚动列表），或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍
+  `text_fallback`。
