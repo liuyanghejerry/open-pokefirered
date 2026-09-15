@@ -969,6 +969,9 @@ pub struct Battle {
     pub intro_frame: u32,
     /// A wild battle's foe cried once its intro slide landed (M529).
     wild_intro_cry: bool,
+    /// The player's active mon is beeping its low-HP cue
+    /// (`gBattleSpritesDataPtr->battlerData[player].lowHpSong`).
+    low_hp_song: bool,
     /// Frames into the healthbox entry slide (StartHealthboxSlideIn): None
     /// while the intro message holds the boxes off-screen, then 0..23 for the
     /// 115-px slide at 5 px/frame. Each side slides in with its own send-out.
@@ -1437,6 +1440,7 @@ impl Battle {
             tray_pending: None,
             intro_frame: 0,
             wild_intro_cry: false,
+            low_hp_song: false,
             box_entry: None,
             foe_box_entry: None,
             bounce_t: None,
@@ -1625,6 +1629,29 @@ impl Battle {
     /// game's own event shape (M511) — the game feeds them to its `SfxBus`.
     pub fn take_sfx_requests(&mut self) -> Vec<crate::sfx::SfxRequest> {
         std::mem::take(&mut self.pending_sfx)
+    }
+
+    /// `HandleLowHpMusicChange` (src/battle_gfx_sfx_util.c:811-832): the
+    /// *player's* own mon beeps while its healthbar sits in the red band, and
+    /// the beep stops when the bar climbs back out — or when the battle ends
+    /// (`BattleStopLowHpSound`, src/battle_main.c:1470, :3937). Only the red
+    /// band beeps: a fainted mon's bar is *empty* (`HP_BAR_EMPTY`, a separate
+    /// reading), so a faint never starts it. The enemy's side never beeps:
+    /// the ROM only runs this from the player's controller.
+    fn sync_low_hp_sound(&mut self) {
+        let red = firered_data::battle::hp_bar_level(self.player.hp, self.player.max_hp)
+            == firered_data::battle::HpBarLevel::Red;
+        if red && self.outcome.is_none() {
+            if !self.low_hp_song {
+                self.low_hp_song = true;
+                self.pending_sfx
+                    .push(crate::sfx::SfxRequest::loop_se(firered_data::sfx::SE_LOW_HEALTH));
+            }
+        } else if self.low_hp_song {
+            self.low_hp_song = false;
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::stop_loop_se(firered_data::sfx::SE_LOW_HEALTH));
+        }
     }
 
     /// `PlayCry_ByMode(species, pan, mode)` for the mon that side sent out
@@ -1989,9 +2016,13 @@ impl Battle {
                 self.finish_ball_throw();
             }
             self.tick_hp_scroll();
+            self.sync_low_hp_sound();
             return;
         }
         self.tick_hp_scroll();
+        // The low-HP beep follows the player's healthbar every frame
+        // (`HandleLowHpMusicChange` runs off the bar's own animation).
+        self.sync_low_hp_sound();
 
         // The intro's lead-in: the trainer pictures slide in first; the tray
         // (and with it the greeting) starts once they have landed.
@@ -22244,6 +22275,86 @@ mod tests {
     /// records — the ball's `BallSfx` enum and the animation's
     /// `{frame, song, pan}` — while `take_sfx_requests` carries the ids (and
     /// pans) the bus stamps with the game frame.
+    /// M556: the player's low-HP beep — `HandleLowHpMusicChange` starts
+    /// `SE_LOW_HEALTH` once when the bar reaches the red band and
+    /// `m4aSongNumStop`s it when the bar leaves the band or the battle ends
+    /// (src/battle_gfx_sfx_util.c:811-832, src/battle_main.c:1470/:3937).
+    #[test]
+    fn the_low_hp_beep_loops_until_the_bar_leaves_the_red() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 20, &["SCRATCH"])];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 4);
+        settle_intro(&mut b, &d, &c);
+        b.take_sfx_requests();
+        let mut input = InputState::new();
+        // Healthy: silence.
+        for _ in 0..5 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        assert!(b.take_sfx_requests().is_empty(), "no beep at full HP");
+
+        // Into the red band (20 % of 40 = 8 HP or less)…
+        b.player.hp = 8;
+        for _ in 0..5 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        let reqs = b.take_sfx_requests();
+        let starts: Vec<_> = reqs
+            .iter()
+            .filter(|r| r.source == crate::sfx::SfxSource::LoopSe)
+            .collect();
+        assert_eq!(starts.len(), 1, "the beep starts once: {reqs:?}");
+        assert_eq!(starts[0].id, firered_data::sfx::SE_LOW_HEALTH);
+        assert!(
+            firered_data::sfx::loops(starts[0].id),
+            "and the cue is a looping one"
+        );
+
+        // …back out of it: the stop.
+        b.player.hp = 20;
+        for _ in 0..3 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        let reqs = b.take_sfx_requests();
+        assert_eq!(
+            reqs.iter().filter(|r| r.source == crate::sfx::SfxSource::LoopSeStop).count(),
+            1,
+            "the beep stops once: {reqs:?}"
+        );
+
+        // Into the red again, then the battle ends: `BattleStopLowHpSound`.
+        b.player.hp = 4;
+        for _ in 0..3 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        assert_eq!(
+            b.take_sfx_requests()
+                .iter()
+                .filter(|r| r.source == crate::sfx::SfxSource::LoopSe)
+                .count(),
+            1,
+            "the second red band starts it again"
+        );
+        b.outcome = Some(BattleOutcome::Won);
+        for _ in 0..3 {
+            input.begin_frame();
+            b.update(&d, &c, &input);
+        }
+        assert_eq!(
+            b.take_sfx_requests()
+                .iter()
+                .filter(|r| r.source == crate::sfx::SfxSource::LoopSeStop)
+                .count(),
+            1,
+            "the battle's end silences it"
+        );
+    }
+
     #[test]
     fn the_battle_queues_its_cues_in_the_bus_shape() {
         let d = dex();

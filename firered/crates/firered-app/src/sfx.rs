@@ -92,6 +92,12 @@ pub enum SfxSource {
     /// `m4aMPlayContinue(&gMPlayInfo_BGM)` — `EXT_CTRL_CODE_RESUME_MUSIC`
     /// (:754-756): the song picks up from where it was stopped.
     BgmResume,
+    /// `PlaySE` for a cue that *loops* until stopped (M556): the battle's
+    /// low-HP beep (`HandleLowHpMusicChange`, src/battle_gfx_sfx_util.c:811-832).
+    LoopSe,
+    /// `m4aSongNumStop(id)` (include/m4a.h:13) — the low-HP beep's stop
+    /// (src/battle_controller_player.c:803-840, battle_main.c:1470/3937).
+    LoopSeStop,
 }
 
 impl SfxSource {
@@ -108,6 +114,8 @@ impl SfxSource {
             SfxSource::Cry => "cry",
             SfxSource::BgmPause => "bgm-pause",
             SfxSource::BgmResume => "bgm-resume",
+            SfxSource::LoopSe => "loop-se",
+            SfxSource::LoopSeStop => "loop-se-stop",
         }
     }
 }
@@ -127,6 +135,16 @@ impl SfxRequest {
     /// `PlaySE(id)`.
     pub fn se(id: u16) -> Self {
         Self { id, pan: None, source: SfxSource::PlaySe, cry_mode: None }
+    }
+
+    /// `PlaySE(id)` for a cue that loops until stopped (M556).
+    pub fn loop_se(id: u16) -> Self {
+        Self { id, pan: None, source: SfxSource::LoopSe, cry_mode: None }
+    }
+
+    /// `m4aSongNumStop(id)` — the stop half of a looping cue.
+    pub fn stop_loop_se(id: u16) -> Self {
+        Self { id, pan: None, source: SfxSource::LoopSeStop, cry_mode: None }
     }
 
     /// A `playsound`/`PlaySE*WithPanning` cue.
@@ -267,6 +285,48 @@ impl SfxBus {
     /// the same request with a pan (±64 = attacker/target).
     pub fn play_panned(&mut self, id: u16, pan: i8) -> SfxEvent {
         self.request(SfxRequest::panned(id, pan, SfxSource::PannedSe))
+    }
+
+    /// `PlaySE(id)` for a cue that loops until stopped (M556) — the battle's
+    /// low-HP beep: the ROM starts it once and calls `m4aSongNumStop` when the
+    /// bar leaves the red band or the battle ends.
+    pub fn loop_se(&mut self, id: u16) -> SfxEvent {
+        self.request(SfxRequest { id, pan: None, source: SfxSource::LoopSe, cry_mode: None })
+    }
+
+    /// `m4aSongNumStop(id)` (include/m4a.h:13): the song goes quiet *now* and
+    /// its player is free again. Logged even when nothing was playing — the
+    /// ROM's call happens either way (`started` says whether it cut a voice).
+    pub fn stop_se(&mut self, id: u16) -> SfxEvent {
+        let song = sfx::lookup(id);
+        let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
+        let was_playing = self.players[player].current.map(|(cur, _)| cur) == Some(id);
+        if was_playing {
+            self.players[player].current = None;
+            self.players[player].free_at = self.frame;
+        }
+        #[cfg(feature = "audio")]
+        if let Some(audio) = &self.audio {
+            audio.stop_id(id);
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = player;
+        let event = SfxEvent {
+            frame: self.frame,
+            id,
+            name: sfx::name_of(id),
+            pan: 0,
+            volume: song.map(|s| s.volume).unwrap_or(0),
+            source: SfxSource::LoopSeStop,
+            started: was_playing,
+            cry_mode: None,
+        };
+        self.total = self.total.wrapping_add(1);
+        self.recent.push_back(event);
+        while self.recent.len() > RECENT_CAP {
+            self.recent.pop_front();
+        }
+        event
     }
 
     /// `PlayBGM(id)`: `MUS_NONE` becomes `mus_dummy` (id 0) and
@@ -420,6 +480,11 @@ impl SfxBus {
         if req.source == SfxSource::Cry {
             return self.log_cry(req);
         }
+        // A stop is not a start: `m4aSongNumStop` frees the player instead of
+        // taking it (the game queues both through the same drain).
+        if req.source == SfxSource::LoopSeStop {
+            return self.stop_se(req.id);
+        }
         let song = sfx::lookup(req.id);
         let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
         let priority = song.map(|s| s.priority).unwrap_or(0);
@@ -450,6 +515,11 @@ impl SfxBus {
             if let Some(audio) = &self.audio {
                 match req.source {
                     SfxSource::PlayBgm if audio.play_music_id(req.id) => {}
+                    // A looping cue rewinds on the device until it is stopped
+                    // (`m4aSongNumStop`), the one-shot path ends on its own.
+                    SfxSource::LoopSe => {
+                        audio.play_loop_id(req.id, volume, pan);
+                    }
                     _ => {
                         audio.play_id(req.id, volume, pan);
                     }
@@ -788,6 +858,48 @@ mod tests {
         let e = bus.bgm(sfx::MUS_VS_WILD).unwrap();
         assert_eq!(e.starting_player(), Some(0), "music runs on the BGM player");
         assert_eq!(bus.names_on(e.frame), vec!["MUS_PALLET", "MUS_CREDITS", "MUS_VS_WILD"]);
+    }
+
+    /// M556: the bus knows which cues *loop*. `loop_se` starts one on its own
+    /// player (`MPlayStart` restarts it, so a second start does not stack),
+    /// and `stop_se` is `m4aSongNumStop`: it frees the player and logs the
+    /// stop, saying whether anything was actually cut.
+    #[test]
+    fn a_looping_se_starts_and_stops_by_hand() {
+        let mut bus = SfxBus::new();
+        bus.frame_tick();
+        let id = firered_data::sfx::SE_LOW_HEALTH;
+        assert!(firered_data::sfx::loops(id), "the low-HP beep is the looping one");
+        assert!(
+            !firered_data::sfx::loops(firered_data::sfx::SE_SELECT),
+            "a one-shot cue is not"
+        );
+
+        let e = bus.loop_se(id);
+        assert_eq!(e.source, SfxSource::LoopSe);
+        assert_eq!(e.source.name(), "loop-se");
+        assert_eq!(e.name, "SE_LOW_HEALTH");
+        assert!(e.started, "the player was free");
+
+        // A second start replaces the voice rather than stacking.
+        let e = bus.loop_se(id);
+        assert!(e.started);
+        assert_eq!(bus.names_on(e.frame), vec!["SE_LOW_HEALTH", "SE_LOW_HEALTH"]);
+
+        let e = bus.stop_se(id);
+        assert_eq!(e.source, SfxSource::LoopSeStop);
+        assert_eq!(e.source.name(), "loop-se-stop");
+        assert!(e.started, "it cut the sounding voice");
+        // …and stopping a silent cue is the ROM's own no-op.
+        let e = bus.stop_se(id);
+        assert!(!e.started, "nothing was playing");
+
+        // The queued shape the battle uses goes through the same funnel.
+        let e = bus.request(SfxRequest::loop_se(id));
+        assert_eq!(e.source, SfxSource::LoopSe);
+        let e = bus.request(SfxRequest::stop_loop_se(id));
+        assert_eq!(e.source, SfxSource::LoopSeStop);
+        assert!(e.started);
     }
 
     /// M529: a `PlayCry` request names the species (`SpeciesToCryId`), the
