@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 const SCRIPTS_JSON: &str = include_str!("../../../assets/scripts/objects.json");
+const TRIGGERS_JSON: &str = include_str!("../../../assets/scripts/triggers.json");
 
 /// One asm-macro call: the command and its argument tokens, as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +112,88 @@ pub fn get(label: &str) -> Option<&'static Script> {
 /// Whether the executor may take this object's script over.
 pub fn is_runnable(label: &str) -> bool {
     get(label).map(|s| s.runnable).unwrap_or(false)
+}
+
+/// The second table (M579): the coord-event / bg-event scripts
+/// (`assets/scripts/triggers.json`). A coord event runs by the label its own
+/// map data carries (`GetCoordEventScriptAtPosition`,
+/// src/field_control_avatar.c:1044-1062), so the port needs these compiled to
+/// run the Trainer Tower's lobby entry trigger and its floor battle rows.
+fn trigger_tables() -> &'static Tables {
+    static TABLES: OnceLock<Tables> = OnceLock::new();
+    TABLES.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct RawStmt(Vec<serde_json::Value>);
+        #[derive(serde::Deserialize)]
+        struct RawScript {
+            runnable: bool,
+            stmts: HashMap<String, Vec<RawStmt>>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Raw {
+            triggers: usize,
+            compiled: usize,
+            runnable: usize,
+            scripts: HashMap<String, RawScript>,
+        }
+        let raw: Raw = serde_json::from_str(TRIGGERS_JSON).expect("trigger scripts parse");
+        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let scripts = raw
+            .scripts
+            .into_iter()
+            .map(|(label, rs)| {
+                let stmts = rs
+                    .stmts
+                    .into_iter()
+                    .map(|(k, list)| {
+                        let stmts = list
+                            .into_iter()
+                            .map(|RawStmt(parts)| {
+                                let cmd = parts[0].as_str().unwrap_or_default().to_string();
+                                let args = parts
+                                    .get(1)
+                                    .and_then(|v| v.as_array())
+                                    .map(|list| {
+                                        list.iter()
+                                            .map(|v| {
+                                                leak(v.as_str().unwrap_or_default().to_string())
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                                Stmt { cmd: leak(cmd), args }
+                            })
+                            .collect();
+                        (leak(k), stmts)
+                    })
+                    .collect();
+                (leak(label), Script { runnable: rs.runnable, stmts })
+            })
+            .collect();
+        Tables {
+            scripts,
+            supported: Vec::new(),
+            objects: raw.triggers,
+            compiled: raw.compiled,
+            runnable: raw.runnable,
+        }
+    })
+}
+
+/// The compiled script behind a coord event's (or a sign's) label.
+pub fn get_trigger(label: &str) -> Option<&'static Script> {
+    trigger_tables().scripts.get(label)
+}
+
+/// Whether the executor may take this trigger's script over.
+pub fn is_trigger_runnable(label: &str) -> bool {
+    get_trigger(label).map(|s| s.runnable).unwrap_or(false)
+}
+
+/// `(trigger scripts seen, compiled, runnable)`.
+pub fn trigger_stats() -> (usize, usize, usize) {
+    let t = trigger_tables();
+    (t.objects, t.compiled, t.runnable)
 }
 
 /// `(object scripts seen, compiled, runnable)` — the coverage numbers.
@@ -261,10 +344,10 @@ mod tests {
     }
 
     /// An unsupported command anywhere in the closure takes the whole script
-    /// out. M578 brought the third batch in (the money/coin boxes, `warp`, the
-    /// door animation, `checkitem`…), so the standing example is the Trainer
-    /// Tower's `ttower_*` macros — they expand to `Special_CallTrainerTowerFunc`
-    /// and the port has not wired that function table yet.
+    /// out. M579 expanded the Trainer Tower's `ttower_*` macros into their
+    /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`, so the standing
+    /// example is now the Cable Club's `hideobjectat` family — those scripts
+    /// are still short a command, and the tower's are in.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -273,15 +356,34 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "ttower_getspeech") {
+                if stmts.iter().any(|s| s.cmd == "hideobjectat") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the trainer tower scripts are in the table");
-        assert!(!supported().contains(&"ttower_getspeech"));
-        assert!(!supported().contains(&"CallTrainerTowerFunc"));
+        assert!(found, "the Cable Club scripts are in the table");
+        assert!(!supported().contains(&"hideobjectat"));
+        assert!(!supported().contains(&"ttower_getspeech"), "expanded, not a command");
+        // M579: the tower's own scripts *are* runnable now — every trainer,
+        // the receptionist, the owner and the lobby entry trigger.
+        for label in [
+            "TrainerTower_EventScript_SinglesTrainer",
+            "TrainerTower_EventScript_DoublesTrainer1",
+            "TrainerTower_EventScript_KnockoutTrainer",
+            "TrainerTower_EventScript_Owner",
+            "TrainerTower_Lobby_EventScript_Receptionist",
+        ] {
+            assert!(is_runnable(label), "{label} runs since M579");
+        }
+        assert!(is_runnable("TrainerTower_Lobby_EventScript_Receptionist"), "the receptionist runs");
+        // The lobby's own trigger scripts came in with the second table.
+        assert!(is_trigger_runnable("TrainerTower_Lobby_EventScript_EntryTrigger"));
+        assert!(is_trigger_runnable("TrainerTower_EventScript_SingleBattleTrigger"));
+        let (triggers, compiled, runnable) = trigger_stats();
+        assert!(triggers > 400, "trigger scripts: {triggers}");
+        assert_eq!(compiled, triggers, "every trigger script compiles");
+        assert!(runnable > 0 && runnable < compiled, "runnable: {runnable}");
         // The families M577 added *are* supported.
         for cmd in [
             "givemon",

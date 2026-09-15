@@ -25,12 +25,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "assets" / "scripts" / "objects.json"
+TRIGGERS = ROOT / "assets" / "scripts" / "triggers.json"
 TEXTS = ROOT / "assets" / "text" / "lines.json"
 GAME = ROOT / "crates" / "firered-app" / "src" / "game.rs"
 TABLE = ROOT / "crates" / "firered-data" / "src" / "story_text.rs"
 
 # The commands whose arguments name a text label.
 TEXT_CMDS = ("msgbox", "message", "giveitem_msg")
+
+# The script string buffers: `msgbox gStringVar4` prints what a `special`
+# filled (`BufferTowerOpponentSpeech` and friends), not a corpus label.
+STRING_VARS = ("gStringVar1", "gStringVar2", "gStringVar3", "gStringVar4")
 
 
 def control_targets(cmd, args):
@@ -64,7 +69,7 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
             for cmd, args in stmts:
                 if cmd not in supported:
                     problems.append(f"{label}: unsupported command {cmd} in a runnable script")
-                if cmd in TEXT_CMDS and args:
+                if cmd in TEXT_CMDS and args and args[0] not in STRING_VARS:
                     if args[0] in lines:
                         reachable_texts.add(args[0])
                     else:
@@ -116,10 +121,10 @@ def main():
     if "--calibrate" in sys.argv:
         hits = 0
         # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (`ttower_getspeech` is the
-        # standing example since M578 took the money/coin boxes and `warp`), or
-        # the injection proves nothing.
-        fault = "ttower_getspeech"
+        # name one the runtime really does not carry (`hideobjectat` is the
+        # standing example since M579 took the tower's `ttower_*`), or the
+        # injection proves nothing.
+        fault = "hideobjectat"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"
@@ -159,6 +164,21 @@ def main():
             numbers["compiled"],
             numbers["runnable"],
             numbers["supported_commands"],
+        )
+    )
+    # M579: the second table — the coord-event / bg-event (sign) scripts the
+    # extractor compiles alongside the object ones (`assets/scripts/triggers.json`).
+    triggers = json.loads(TRIGGERS.read_text())
+    tower = [k for k in triggers["scripts"] if "TrainerTower" in k]
+    tower_run = sum(1 for k in tower if triggers["scripts"][k]["runnable"])
+    print(
+        "trigger scripts: %d seen, %d compiled, %d runnable; Trainer Tower %d/%d"
+        % (
+            triggers["triggers"],
+            triggers["compiled"],
+            triggers["runnable"],
+            tower_run,
+            len(tower),
         )
     )
     print("text labels in the corpus: %d" % numbers["text_labels"])

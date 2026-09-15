@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "scripts"
 INDEX = OUT / "objects.json"
+TRIGGERS = OUT / "triggers.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
 # The commands the runtime implements. Anything else makes a script fall back.
@@ -130,6 +131,8 @@ SPECIALS = frozenset(
     CloseLink
     HelpSystem_Enable
     HelpSystem_Disable
+    CallTrainerTowerFunc
+    ReadTrainerTowerAndValidate
     """.split()
 )
 
@@ -159,6 +162,64 @@ GLOBAL_MACROS = {
     "switch": lambda a: [["copyvar", ["VAR_0x8000", a[0]]]],
     "case": lambda a: case_macro(a),
 }
+
+# `asm/macros/trainer_tower.inc` — the whole tower is one `special`: each macro
+# puts a `TRAINER_TOWER_FUNC_*` id in VAR_0x8004 and calls
+# `CallTrainerTowerFunc`, which dispatches on it (src/trainer_tower.c:328-349,
+# the `sTrainerTowerFunctions` table). Expanding them here (M579) is what makes
+# the tower's object scripts real commands instead of one opaque macro.
+TT_FUNCS = {
+    "ttower_initfloor": 0,
+    "ttower_getspeech": 1,
+    "ttower_dobattle": 2,
+    "ttower_getchallengetype": 3,
+    "ttower_clearedfloor": 4,
+    "ttower_isfloorcleared": 5,
+    "ttower_startchallenge": 6,
+    "ttower_getownerstate": 7,
+    "ttower_giveprize": 8,
+    "ttower_checkfinaltime": 9,
+    "ttower_resumetimer": 10,
+    "ttower_setlost": 11,
+    "ttower_getchallengestatus": 12,
+    "ttower_gettime": 13,
+    "ttower_showresults": 14,
+    "ttower_closeresults": 15,
+    "ttower_checkdoubles": 16,
+    "ttower_getnumfloors": 17,
+    "ttower_shouldexit": 18,
+    "ttower_encountermusic": 19,
+    "ttower_getbeatchallenge": 20,
+}
+
+
+def ttower_macro(name, args):
+    """One `ttower_*` invocation as its `setvar`s plus the dispatching
+    `special`, read off `asm/macros/trainer_tower.inc`. The macros whose body
+    carries extra arguments (`getspeech`'s speech/trainer, `dobattle`'s unused
+    VAR_0x8005) spell them out; the rest is the two-statement shape."""
+    func = TT_FUNCS.get(name)
+    if func is None:
+        return None
+    call = ["special", ["CallTrainerTowerFunc"]]
+    head = ["setvar", ["VAR_0x8004", str(func)]]
+    if name == "ttower_getspeech":
+        out = [head, ["setvar", ["VAR_0x8005", args[0]]]] if args else [head]
+        # `.if \trainer >= VARS_START … copyvar … .elseif \trainer != 0xFF
+        # setvar` (:10-15): a var name rides through, a literal is written —
+        # and the default 0xFF means "leave VAR_0x8006 alone".
+        if len(args) > 1 and args[1] != "0xFF":
+            out.append(
+                ["copyvar" if args[1].startswith("VAR_") else "setvar",
+                 ["VAR_0x8006", args[1]]]
+            )
+        out.append(call)
+        return out
+    if name == "ttower_dobattle":
+        return [head, ["setvar", ["VAR_0x8005", "0"]], call]
+    if name == "ttower_getchallengetype":
+        return [head, ["setvar", ["VAR_0x8005", "FALSE"]], call]
+    return [head, call]
 
 
 def fame_constants(decomp: Path):
@@ -217,6 +278,8 @@ def expand_global(name, args, consts={}):
     """A global macro's statements, or None when it is not one."""
     if name == "famechecker":
         return famechecker(args, consts)
+    if name in TT_FUNCS:
+        return ttower_macro(name, args)
     f = GLOBAL_MACROS.get(name)
     return f(args) if f else None
 
@@ -461,30 +524,52 @@ def main():
                     missing.add(target)
         return seen
 
-    kept = {}
-    runnable = 0
-    for label in sorted(set(objects)):
-        if label not in scripts:
-            continue
-        missing: set = set()
-        reach = closed(label, set(), missing)
-        if missing:
-            missing_targets[label] = missing
-        ok = not missing
-        for r in reach:
-            for cmd, cargs in scripts[r]:
-                if cmd not in SUPPORTED:
-                    ok = False
+    def compile_labels(labels) -> tuple[dict, int]:
+        """The `runnable` closure of every label: the port may only take a
+        script over when every command — and every `special` — in it is one it
+        implements."""
+        kept: dict = {}
+        runnable = 0
+        for label in sorted(set(labels)):
+            if label not in scripts:
+                continue
+            missing: set = set()
+            reach = closed(label, set(), missing)
+            if missing:
+                missing_targets[label] = missing
+            ok = not missing
+            for r in reach:
+                for cmd, cargs in scripts[r]:
+                    if cmd not in SUPPORTED:
+                        ok = False
+                        break
+                    if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS):
+                        ok = False
+                        break
+                if not ok:
                     break
-                if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS):
-                    ok = False
-                    break
-            if not ok:
-                break
-        stmts = {r: scripts[r] for r in reach}
-        kept[label] = {"runnable": ok, "stmts": stmts}
-        if ok:
-            runnable += 1
+            stmts = {r: scripts[r] for r in reach}
+            kept[label] = {"runnable": ok, "stmts": stmts}
+            if ok:
+                runnable += 1
+        return kept, runnable
+
+    kept, runnable = compile_labels(objects)
+
+    # M579: the coord-event (trigger) and bg-event (sign) scripts, in their own
+    # table. A coord event runs by the label its own map data carries
+    # (`GetCoordEventScriptAtPosition`, src/field_control_avatar.c:1044-1062),
+    # so the port needs the compiled form to run the Trainer Tower's lobby
+    # entry trigger and its floor battle rows. The object-script numbers above
+    # stay the headline; this file is the second table.
+    triggers = []
+    for path in sorted((decomp / "data" / "maps").glob("*/map.json")):
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        for c in data.get("coord_events", []) + data.get("bg_events", []):
+            label = c.get("script") or ""
+            if label and label not in ("0", "0x0"):
+                triggers.append(label)
+    trigger_table, trigger_runnable = compile_labels(triggers)
 
     data = {
         "source": "pret/pokefirered data/maps/*/scripts.inc + data/scripts/*.inc",
@@ -496,15 +581,28 @@ def main():
         "scripts": kept,
     }
     text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True)
+    trigger_data = {
+        "source": "pret/pokefirered data/maps/*/map.json coord_events + bg_events",
+        "triggers": len(set(triggers)),
+        "compiled": len(trigger_table),
+        "runnable": trigger_runnable,
+        "scripts": trigger_table,
+    }
+    trigger_text = json.dumps(trigger_data, indent=1, ensure_ascii=False, sort_keys=True)
     if "--check" in sys.argv:
         have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
         if have.strip() != text.strip():
             print("object scripts are stale — re-run without --check")
             return 1
+        have_t = TRIGGERS.read_text(encoding="utf-8") if TRIGGERS.exists() else ""
+        if have_t.strip() != trigger_text.strip():
+            print("trigger scripts are stale — re-run without --check")
+            return 1
         print("object scripts are up to date")
         return 0
     OUT.mkdir(parents=True, exist_ok=True)
     INDEX.write_text(text + "\n", encoding="utf-8")
+    TRIGGERS.write_text(trigger_text + "\n", encoding="utf-8")
     print(
         "wrote %s: %d object scripts, %d runnable (%d compiled labels, "
         "%d scripts declined for out-of-table call/goto targets)"
@@ -515,6 +613,10 @@ def main():
             sum(len(v["stmts"]) for v in kept.values()),
             len(missing_targets),
         )
+    )
+    print(
+        "wrote %s: %d trigger scripts, %d runnable (%d compiled labels)"
+        % (TRIGGERS.name, len(set(triggers)), trigger_runnable, len(trigger_table))
     )
     return 0
 
