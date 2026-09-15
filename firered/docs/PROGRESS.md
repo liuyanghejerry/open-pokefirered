@@ -3,14 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M540：双打 oracle 十九场景全部 0px）**：
-471 个里程碑小节、540 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
+**当前状态（M541：`summary_flip` 的 26px 已拆到帧，未修）**：
+471 个里程碑小节、541 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
 `--features audio` 时 app 837），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M540）把 `double_battle` 的最后 253px 收到 **0px**：根因是「伙伴位少了
+最近一轮（M541）只做测量：`summary_flip` 是唯一还非零的场景，报告值 26px 是在
+`SCENE_EXCLUDE` 的带 (150,126)-(240,138) 之外统计的；本轮不过滤该带逐帧量了 40 帧，
+最差帧是 **f11 = 380px = 0.99%**（x 180..234、行 128..134 —— EXP 条那一行），另有
+f09 26px、f10 1px、f29 2px、f30/f31 各 16px。f11 的成因：按「与稳态帧不同的到达范围」
+量条子，ROM 的 EXP 条在 f11 **还差 60px 没滑到位**，端口只差 5px ⇒ 端口的条子滑入
+比原作**早约一帧**。原作规则在 `PokeSum_FlipPages_SlideHpExpBarsIn`
+（`pokemon_summary_screen.c:3027-3055`：EXP 11 片 @156+8i、HP 9 片 @172+8i，每帧左移
+60px、逐片 clamp），端口的 `summary.rs:1180-1190` 是按帧计数近似（k==1 画 HP 2 片、
+k>=2 画满、k>=3 画 EXP 整条）。本轮**没改代码**（拿掉排除带会让场景 380px，且初始
+x 与 f09 的 HP 5px 差还没读清，凭猜测改会打散共用同一套条子绘制的 `summary_info`/
+`summary_skills`）——证据与行号见 `docs/regression-m541/notes.md`。
+
+上一轮（M540）的账（历史）：把 `double_battle` 的最后 253px 收到 **0px**：根因是「伙伴位少了
 ROM 的 `y2 = 0` 抬升」——原作 `DoBounceEffect` 的 `y2 = Sin(index,1)+1`，没有 bounce
 跑时 `y2` 钉在 0，即比美术标定位（`y2 = 1`）高一像素；单打的 `bounce_off` 早就实现
 了这条（`None -> -1`），双打只把它给了「正在被指挥」的那一格，伙伴那格写死 0，于是
@@ -11871,3 +11883,45 @@ running the ROM pins y2 = 0, i.e. one pixel up」）。双打的绘制只把该�
 - [] 下一刀：把 `summary_flip` 的 26px 收掉（EXP 条的相位对齐，回归 m465 有逐帧
   依据），或给双打接 BAG（复用单打 `BattlePhase::BagMenu` 的流程）——两件都能让
   「除相位类场景外全部 0px」变成「全部 0px」。
+
+## 里程碑（第五百四十一轮：summary_flip 的 26px——拆到帧，未修）
+
+`summary_flip` 是十九个 oracle 场景里唯一还非零的（报告值 **26px = 0.0677%**，且该值
+是在 `SCENE_EXCLUDE` 的带 (150,126)-(240,138) 之外统计的）。本轮按「先测量再改」把它
+拆到帧、拆到像素，**结论是拿掉排除带后差距远不止 26px**，因此没有改代码、也没有移除
+排除带——离「十九场景全部 0px」还差一刀。
+
+**逐帧（40 帧序列，不过滤排除带）**：f09 = 26px（就是报告里那 26px，主要在 HP 条那
+行）、f10 = 1px、**f11 = 380px = 0.99%**（x 180..234、行 128..134 —— EXP 条那一行
+的整块）、f29 = 2px、f30/f31 = 各 16px，其余 34 帧 0px。
+
+**f11 的成因**：按「与稳态帧（f14+）逐像素不同」量条子的到达范围（行 131 = EXP、
+行 35 = HP）——ROM 的 EXP 条在 f11 **还差 60px 没滑到位**（180..239 未到），端口的
+条子**只差 5px**（235..239）⇒ 端口的滑入比原作**早约一帧**（60px/帧 × 1 ≈ 55px）。
+原作规则：`PokeSum_FlipPages_SlideHpExpBarsIn`（`src/pokemon_summary_screen.c:
+3027-3055`，调用点 `:3113`）——**EXP 条 11 片**（目标 x = 156 + 8i）、**HP 条 9 片**
+（目标 172 + 8i），**每帧左移 60 像素**、每片到自己的目标即**逐片 clamp**。端口
+`crates/firered-app/src/summary.rs:1180-1190` 目前是按帧计数**近似**（`k == 1` 画 HP
+2 片、`k >= 2` 画满 9 片、`k >= 3` 才画 EXP 整条），不是逐片滑入。
+
+**为什么没直接改**：初始 x（滑入前每片的位置）没从原作读到（`sHpBarObjs->xpos` 的初值
+在 `CreateHpBarObjs`/`ShowOrHideHpExpBarObjs` 一带），且 f09 的 HP 行还有 5px 差
+（ROM 179..239 对端口 184..239），说明不止「早一帧」这么简单；凭猜测改会打散现在
+0px 的 `summary_info`/`summary_skills`（它们与翻页共用同一套条子绘制）。
+
+**oracle**：十九场景里其余仍 0px（含 `double_battle`）、`summary_flip` 报告值不变
+（26px = 0.0677%，带排除）、校准 3/3。**本轮无代码改动**，测试 1058（app 829 +
+data 229；`--features audio` 837）与三个电池与 M540 相同。
+
+- [x] **1058 测试全绿**（app 829 + data 229；`--features audio` 837）；内容回归
+      13/13、playthrough m01–m05。
+- [x] `summary_flip` 逐帧拆解与成因定位（f11 的 380px = EXP 条滑入早一帧；带排除后
+      的 26px 来自 f09 的 HP 行）。
+- [ ] 未做：`summary_flip` 的排除带还没能拿掉——需要先把原作的**逐片滑入**做出来
+      （11 + 9 片、60px/帧、逐片 clamp，含初始 x），并把 f09 的 HP 行 5px 与
+      f30/f31 的各 16px 一并收掉；另外双打菜单 BAG 槽、双打换人球条与目标选择
+      四格循环仍未接（M537/M540 记）。
+- [] 下一刀：读 `CreateHpBarObjs`/`ShowOrHideHpExpBarObjs`（`pokemon_summary_screen.c`）
+  拿到每片滑入前的初始 x，照 `SlideHpExpBarsIn` 把端口的近似换成逐片 60px 滑入
+  （先拿 f11 对齐），再收 f09/f30/f31，最后把 `visual_oracle.py` 的
+  `SCENE_EXCLUDE["summary_flip"]` 一行删掉，让十九场景全部 0px。
