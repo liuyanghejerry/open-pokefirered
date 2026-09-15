@@ -4182,6 +4182,20 @@ SFX_LABELS = [
     "se_m_dragon_rage", "se_m_sing", "se_m_perish_song", "se_m_screech",
     "se_m_bubble_beam", "se_m_solar_beam", "se_m_detect", "se_m_charge",
     "se_m_tri_attack", "se_m_attract2", "se_m_grasswhistle", "se_m_heat_wave",
+    # ── M573: the last 32 ids in the SE bank. Every one has a MIDI in the
+    #    checkout, so the bank renders complete (255/255): the leftovers the
+    #    ROM's own code never plays (RS-era contest/truck/balloon cues), the
+    #    Poké Flute's seven notes, the weather beds, and the few the port has
+    #    no system for yet. ~0.4 MB, and no request can land on a missing
+    #    sample any more.
+    "se_fu_zaku", "se_contest_condition_lose", "se_ice_stairs", "se_truck_stop",
+    "se_truck_unload", "se_truck_door", "se_berry_blender", "se_note_d",
+    "se_note_e", "se_note_f", "se_note_g", "se_note_a",
+    "se_note_b", "se_note_c_high", "se_bridge_walk", "se_balloon_blue",
+    "se_balloon_yellow", "se_thunderstorm", "se_downpour", "se_roulette_ball",
+    "se_roulette_ball2", "se_taillow_wing_flap", "se_contest_heart", "se_contest_curtain_rise",
+    "se_contest_icon_change", "se_contest_icon_clear", "se_intro_blast", "se_orb",
+    "se_pokenav_off", "se_dex_search", "se_m_encore2", "se_poke_jump_success",
 ]
 
 
@@ -4722,14 +4736,27 @@ BGM_SONGS = [
     "mus_sevii_cave", "mus_sevii_dungeon",
     "mus_vs_deoxys", "mus_encounter_deoxys", "mus_rs_vs_trainer",
     "mus_rs_vs_gym_leader",
+    # M573: the ending. `MUS_CREDITS` is the longest piece in the game (249 s
+    # in one loop, the whole song) and it plays as the credits roll
+    # (`IndigoPlateau_Exterior`'s `playbgm MUS_CREDITS, 0`,
+    # data/maps/IndigoPlateau_Exterior/scripts.inc:12). Its own cap below lets
+    # it keep the full-rung rate instead of being downsampled to nothing.
+    "mus_credits",
 ]
 
 # Songs the milestone's size guardrail cannot hold (M556). `mus_credits` loops
 # for 249 s: even the ladder's 2000 Hz floor renders 1.90 MB, over the 1 MB
 # per-song cap (and it would take ~1.5 kHz to fit 1.5 MB, i.e. useless audio).
 # The index records them so the data layer can assert the gap by name.
-BGM_SKIPPED = {
-    "mus_credits": "249 s loop: 1.90 MB at the 2000 Hz floor",
+# M573 emptied it: `mus_credits` renders under its own cap below.
+BGM_SKIPPED: dict[str, str] = {}
+
+# Per-song cap overrides (M573). The default 1 MB cap keeps a 249 s song at
+# ~1.5 kHz, which is not the piece any more — the credits are the one place
+# the milestone's "prefer fidelity, report the bytes" rule applies, so this
+# song gets 8 MB (enough for the ladder's top rung, 8 kHz stereo: 7.97 MB).
+BGM_SONG_CAP_OVERRIDES = {
+    "mus_credits": 8 * 1024 * 1024,
 }
 
 # Size guardrails (M554): each loop fits under 1 MB and the set under 40 MB by
@@ -4737,40 +4764,61 @@ BGM_SKIPPED = {
 # sets is 1.5 MB a song, and the whole set's 54 loops land at ~33 MB.
 BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
 BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
-# (M555 added ~14 MB on top of M554's 20.9 MB; M556 adds the last 35 songs'
-# ~17 MB, so the cap on the whole directory sits at 55 MB — the *round's* own
-# guardrail is 25 MB of new material, which the index records song by song.)
-BGM_TOTAL_BYTES_CAP = int(55 * 1024 * 1024)
+# (M555 added ~14 MB on top of M554's 20.9 MB; M556 added the last 35 songs'
+# ~17 MB; M573 adds the credits' 7.6 MB, so the cap on the whole directory sits
+# at 64 MB — the *round's* own guardrail is 25 MB of new material, which the
+# index records song by song.)
+BGM_TOTAL_BYTES_CAP = int(64 * 1024 * 1024)
 
 
-def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None) -> None:
+def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
+                     resume: bool = True) -> None:
     """One loop of the journey's tracks -> assets/bgm/<label>.wav (+ index).
 
     The set is what the port's own maps and battles ask for (the map headers'
     `music` fields, the battle/victory themes, the fanfares), rendered in the
     order a player meets them. Each song takes the *highest* rate on
-    [`BGM_RATE_LADDER`] whose file stays under [`BGM_SONG_BYTES_CAP`] (a long
-    loop like Viridian Forest's 105 s steps down to 2.5 kHz), and the whole
-    set stays under [`BGM_TOTAL_BYTES_CAP`] — the repo's size guardrail. The
-    chosen rate is recorded per song in the index.
+    [`BGM_RATE_LADDER`] whose file stays under its cap (the default
+    [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for the credits) —
+    a long loop like Viridian Forest's 105 s steps down to 2.5 kHz — and the
+    whole set stays under [`BGM_TOTAL_BYTES_CAP`], the repo's size guardrail.
+    The chosen rate is recorded per song in the index.
+
+    `resume` keeps the songs the index already has whose WAV is on disk: a
+    re-run only renders what changed (M573 added the credits without touching
+    the other 90 renders).
     """
     dest = out_root / "bgm"
     dest.mkdir(parents=True, exist_ok=True)
     songs = json.loads((out_root / "sfx" / "songs.json").read_text())["entries"]
     by_label = {s["label"]: s for s in songs}
+    previous = {}
+    if resume and (dest / "index.json").exists():
+        for row in json.loads((dest / "index.json").read_text())["songs"]:
+            previous[row["label"]] = row
     index = []
     total = 0
     for label in labels or dict.fromkeys(BGM_SONGS):
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
+        old = previous.get(label)
+        if (
+            old is not None
+            and (dest / f"{label}.wav").exists()
+            and old["bytes"] == (dest / f"{label}.wav").stat().st_size
+        ):
+            index.append(old)
+            total += old["bytes"]
+            continue
         song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
         secs = tick_to_seconds(song["div"], song["tempo"])
         loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
+        cap = BGM_SONG_CAP_OVERRIDES.get(label, BGM_SONG_BYTES_CAP)
         rate = BGM_RATE_LADDER[0]
         for candidate in BGM_RATE_LADDER:
             rate = candidate
-            if loop_seconds * candidate * 4 + 44 <= BGM_SONG_BYTES_CAP:
+            if loop_seconds * candidate * 4 + 44 <= cap:
                 break
         pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
         if total + len(pcm) > BGM_TOTAL_BYTES_CAP:
@@ -4787,7 +4835,8 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
         total += path.stat().st_size
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
                      "volume": e["volume"], "bytes": path.stat().st_size,
-                     "rate_capped": rate != BGM_RATE_LADDER[0]})
+                     "rate_capped": rate != BGM_RATE_LADDER[0],
+                     "song_bytes_cap": cap})
         index.append(info)
         print(
             f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s @{rate} Hz"
@@ -4800,6 +4849,9 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
             {
                 "total_bytes": total,
                 "song_bytes_cap": BGM_SONG_BYTES_CAP,
+                "song_cap_overrides": [
+                    {"label": k, "bytes": v} for k, v in BGM_SONG_CAP_OVERRIDES.items()
+                ],
                 "total_bytes_cap": BGM_TOTAL_BYTES_CAP,
                 "skipped": [{"label": k, "reason": v} for k, v in BGM_SKIPPED.items()],
                 "songs": index,
@@ -4916,6 +4968,16 @@ def cry_roster(ref: Path, out_root: Path) -> list[str]:
     return sorted(used, key=lambda n: order[n])
 
 
+# The two cries no species reaches (M573). `gCryTable` has 388 entries and its
+# 265th and 268th are `Cry_Unused265` / `Cry_Unused268` — real samples in the
+# checkout (`sound/direct_sound_samples/cries/unused_265.wav`), but they sit in
+# the OLD_UNOWN block (251..275), which the whole game maps to the Unown's own
+# cry 200 (`cry_id_map`), so nothing plays them. Rendering them keeps the bank
+# complete: `cry_of_id(265)`/`(268)` resolve, and the index says they are
+# unreachable by species.
+CRY_EXTRA_SAMPLES = [("UNUSED_265", 265), ("UNUSED_268", 268)]
+
+
 def extract_cry_wavs(ref: Path, out_root: Path) -> None:
     """The roster's cries -> assets/cries/<SPECIES>.wav (+ index.json)."""
     dest = out_root / "cries"
@@ -4926,7 +4988,8 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
     ids = cry_id_map(ref, out_root)
     index = []
     total = 0
-    for name in [n for n in species if n in ids]:
+    entries = [(n, ids[n]) for n in species if n in ids] + CRY_EXTRA_SAMPLES
+    for name, cry_id in entries:
         src = src_dir / f"{name.lower()}.wav"
         if not src.exists():
             raise ValueError(f"{name}: {src.name} is not in the checkout")
@@ -4949,7 +5012,7 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
                 "species": name,
                 # `SpeciesToCryId` (identity below the OLD_UNOWN block, the
                 # Hoenn table above it — see `cry_id_map`).
-                "cry_id": ids[name],
+                "cry_id": cry_id,
                 "rate": CRY_WAV_RATE,
                 "bits": 8,
                 "channels": 1,
@@ -4958,6 +5021,7 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
                 "bytes": path.stat().st_size,
                 "peak": peak,
                 "source": f"cries/{name.lower()}.wav",
+                "unreachable": name.startswith("UNUSED_"),
             }
         )
         total += path.stat().st_size
