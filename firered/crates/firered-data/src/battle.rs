@@ -1156,7 +1156,55 @@ pub fn wonder_guard_blocks(dex: &crate::pokedex::Pokedex, chart: &TypeChart, mv:
     if defender.ability.as_deref() != Some("WONDER_GUARD") {
         return false;
     }
-    chart.effectiveness(dex, mv.type_id, defender) <= 10
+    // The ROM's guard also requires `gBattleMoves[move].power`
+    // (battle_script_commands.c:1554-1556): a status move walks right past
+    // WONDER_GUARD's line.
+    mv.power != 0 && chart.effectiveness(dex, mv.type_id, defender) <= 10
+}
+
+/// The switch-in SPIKES bill's gate (Cmd_switchineffects,
+/// src/battle_script_commands.c:4971-4975): the hurt lands on everything that
+/// walks in *except* a Flying-type and anything holding LEVITATE — the entry
+/// hazard never touches a floater.
+pub fn spikes_catch(
+    dex: &crate::pokedex::Pokedex,
+    ability: Option<&str>,
+    type_ids: &[u8],
+) -> bool {
+    if ability == Some("LEVITATE") {
+        return false;
+    }
+    let flying = dex.type_id("TYPE_FLYING");
+    !type_ids.iter().any(|t| Some(*t) == flying)
+}
+
+/// HIDDEN_POWER's IV-derived power and type — `Cmd_hiddenpowercalc`,
+/// src/battle_script_commands.c:8503-8535 (the FR/LG revision: bit 1 of each
+/// IV feeds the power, bit 0 the type, both read HP / Atk / Def / Spe / SpA /
+/// SpD). Returns (power 30..70, TYPE_* id) — the type id skips NORMAL and
+/// MYSTERY, so it lands in 1..=17 with TYPE_NORMAL never produced.
+pub fn hidden_power(ivs: &[u8; 6]) -> (u8, u8) {
+    let power_bits = u32::from((ivs[0] & 2) >> 1)
+        | u32::from(ivs[1] & 2)
+        | u32::from((ivs[2] & 2) << 1)
+        | u32::from((ivs[3] & 2) << 2)
+        | u32::from((ivs[4] & 2) << 3)
+        | u32::from((ivs[5] & 2) << 4);
+    let type_bits = u32::from(ivs[0] & 1)
+        | u32::from((ivs[1] & 1) << 1)
+        | u32::from((ivs[2] & 1) << 2)
+        | u32::from((ivs[3] & 1) << 3)
+        | u32::from((ivs[4] & 1) << 4)
+        | u32::from((ivs[5] & 1) << 5);
+
+    let power = (40 * power_bits / 63 + 30) as u8;
+    // NUMBER_OF_MON_TYPES (18) - 3 keeps NORMAL and MYSTERY out of the range.
+    let mut type_id = ((18 - 3) * type_bits / 63 + 1) as u8;
+    if type_id >= 9 {
+        // TYPE_MYSTERY is skipped by the ROM's `if (type >= TYPE_MYSTERY) type++`.
+        type_id += 1;
+    }
+    (power, type_id)
 }
 
 /// `GetHPBarLevel` (src/battle_interface.c:2165-2184): the healthbar's five
@@ -1234,6 +1282,46 @@ mod tests {
         let mut rat = Mon::new(&d, "RATTATA", 5, &[]);
         rat.ability = None;
         assert!(!wonder_guard_blocks(&d, &c, &normal, &rat));
+        // The ROM's guard carries a `&& power` term
+        // (battle_script_commands.c:1554-1556): a 0-power status move walks
+        // straight past it even when its type would be "not very effective".
+        let mut status = normal.clone();
+        status.power = 0;
+        assert!(
+            !wonder_guard_blocks(&d, &c, &status, &shed),
+            "a status move is never stopped by WONDER_GUARD"
+        );
+    }
+
+    /// HIDDEN_POWER reads bit 1 of every IV for the power and bit 0 for the
+    /// type (Cmd_hiddenpowercalc, src/battle_script_commands.c:8503-8535).
+    #[test]
+    fn hidden_power_follows_the_ivs() {
+        // All 31s: every power bit and every type bit is set → the maximum
+        // power and the last type in the table (DARK, id 17).
+        assert_eq!(hidden_power(&[31; 6]), (70, 17));
+        // All 0s: no bits at all → the minimum power, and type id 1 (the
+        // first slot after NORMAL is skipped by the `+ 1`).
+        assert_eq!(hidden_power(&[0; 6]), (30, 1));
+        // Bit 1 of HP alone is the lowest power step; no type bit is set.
+        assert_eq!(hidden_power(&[2, 0, 0, 0, 0, 0]), (30, 1));
+        // Bit 0 of SpD is typeBits 32 → (15*32)/63 + 1 = 8 (STEEL).
+        assert_eq!(hidden_power(&[0, 0, 0, 0, 0, 1]), (30, 8));
+        // Bit 0 of Atk (2) plus bit 0 of SpD (32) is typeBits 34 →
+        // (15*34)/63 + 1 = 9, which the ROM bumps past TYPE_MYSTERY to 10
+        // (FIRE) — the only hole in the mapping.
+        assert_eq!(hidden_power(&[0, 1, 0, 0, 0, 1]), (30, 10));
+        // Every IV spread lands in the legal type range and never on NORMAL
+        // or MYSTERY.
+        for a in [0u8, 1, 2, 3, 17, 31] {
+            for b in [0u8, 7, 31] {
+                let ivs = [a, b, a ^ b, b, a, 31 - a];
+                let (power, type_id) = hidden_power(&ivs);
+                assert!((30..=70).contains(&power), "power {power} for {ivs:?}");
+                assert!((1..=17).contains(&type_id), "type {type_id} for {ivs:?}");
+                assert_ne!(type_id, 9, "TYPE_MYSTERY is skipped");
+            }
+        }
     }
 
     #[test]
