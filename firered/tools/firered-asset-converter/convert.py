@@ -971,6 +971,56 @@ def extract_marts(ref: Path, out_root: Path, metas: list[dict]) -> None:
             ev_path.write_text(json.dumps(ev, indent=1) + "\n")
 
 
+def extract_npc_text_colors(ref: Path, out_root: Path) -> None:
+    """NPC text colours -> `npc_text_colors.json`: `{OBJ_EVENT_GFX_X: COLOR}`.
+
+    The English release changes an NPC line's *colour* where the Japanese
+    builds switched fonts (`AddTextPrinterDiffStyle`, new_menu_helpers.c:422-437:
+    FONT_MALE + TEXT_COLOR_BLUE for male speakers, FONT_FEMALE + TEXT_COLOR_RED
+    for female, FONT_NORMAL + TEXT_COLOR_DARK_GRAY for mons and neutral).
+    Which side of that a speaker takes comes from its sprite:
+    `sTextColorTable` (dynamic_placeholder_text_util.c:11-126) stores two
+    nibbles per *pair* of graphics ids — low nibble for the even id — and
+    `GetColorFromTextColorTable` (:128-137) reads them back.
+
+    Keyed by the *asset sprite name* this port uses for an object event
+    (`OBJ_EVENT_GFX_WOMAN_1` -> `woman_1`, `ObjectEvent::sprite_name`), so the
+    NPC record's own `sprite_name` looks the colour up directly.
+    """
+    constants = (ref / "include" / "constants" / "event_objects.h").read_text()
+    ids = {
+        m.group(1): int(m.group(2))
+        for m in re.finditer(r"#define\s+(OBJ_EVENT_GFX_[A-Z0-9_]+)\s+(\d+)\b", constants)
+    }
+    src = (ref / "src" / "dynamic_placeholder_text_util.c").read_text()
+    body = src.split("sTextColorTable[] =")[1].split("};")[0]
+    names = {"NPC_TEXT_COLOR_MALE": "MALE", "NPC_TEXT_COLOR_FEMALE": "FEMALE",
+             "NPC_TEXT_COLOR_MON": "NEUTRAL", "NPC_TEXT_COLOR_NEUTRAL": "NEUTRAL"}
+    colors = {}
+    for line in body.splitlines():
+        m = re.match(
+            r"\[\s*(OBJ_EVENT_GFX_[A-Z0-9_]+)\s*/\s*2\s*\]\s*=\s*COLORS\(\s*"
+            r"(NPC_TEXT_COLOR_[A-Z_]+)\s*,\s*(NPC_TEXT_COLOR_[A-Z_]+)\s*\)",
+            line.strip(),
+        )
+        if not m:
+            continue
+        base = ids.get(m.group(1))
+        if base is None:
+            continue
+        # The table's index is `graphicsId / 2` and the two nibbles are the
+        # even and the odd id of that pair.
+        colors[m.group(1).removeprefix("OBJ_EVENT_GFX_").lower()] = names[m.group(2)]
+        # The odd twin is the *next* `#define`, whatever it is called.
+        for name, value in ids.items():
+            key = name.removeprefix("OBJ_EVENT_GFX_").lower()
+            if value == base + 1 and key not in colors:
+                colors[key] = names[m.group(3)]
+    (out_root / "npc_text_colors.json").write_text(
+        json.dumps(dict(sorted(colors.items())), indent=1) + "\n"
+    )
+
+
 def write_font_gen(gen_dir: Path, out_root: Path) -> None:
     """font_gen.rs — embedded 2bpp glyphs, widths, and the ASCII->code table."""
     fdir = out_root / "font"

@@ -4332,16 +4332,6 @@ struct Dialogue {
     choice: Option<Vec<String>>,
     /// Highlighted choice row.
     cursor: usize,
-    /// The printer's opening colours — `TEXT_COLOR_*` indices into the dialog
-    /// window's own palette (`text_codes::WINDOW_PALETTE`). An NPC line opens
-    /// with the speaker's colour (`AddTextPrinterDiffStyle`,
-    /// new_menu_helpers.c:422-437: BLUE for male NPCs, RED for female,
-    /// DARK_GRAY for mons/neutral), a LIGHT_GRAY shadow and a WHITE
-    /// background; `{COLOR}`/`{SHADOW}`/`{HIGHLIGHT}` move them mid-text
-    /// ([`Self::colors_at`] replays them per glyph).
-    base_ink: u8,
-    base_highlight: u8,
-    base_shadow: u8,
     /// `{PAUSE n}` frames the printer still owes (src/text.c:708-712, :906-911).
     pause: u8,
     /// `{FILL_WINDOW}` wiped the window: glyphs printed before this count are
@@ -4361,12 +4351,6 @@ const SCROLL_LINE_PX: i32 = 16;
 
 impl Dialogue {
     fn new(text: &str) -> Self {
-        Self::with_speaker(text, firered_data::SpeakerColor::Neutral)
-    }
-
-    /// The same, with the speaker's own text colour — the port's half of the
-    /// gender fonts (`AddTextPrinterDiffStyle`, new_menu_helpers.c:422-437).
-    fn with_speaker(text: &str, speaker: firered_data::SpeakerColor) -> Self {
         let pages = GameText::new(text).pages();
         let page_len = pages.first().map(|p| p.char_len()).unwrap_or(0);
         Self {
@@ -4380,9 +4364,6 @@ impl Dialogue {
             scroll_running: false,
             choice: None,
             cursor: 0,
-            base_ink: speaker.color(),
-            base_highlight: firered_data::text_codes::color::WHITE,
-            base_shadow: firered_data::text_codes::color::LIGHT_GRAY,
             pause: 0,
             cleared: 0,
             controls_done: 0,
@@ -4439,11 +4420,12 @@ impl Dialogue {
         std::mem::take(&mut self.audio)
     }
 
-    /// `(body, shadow)` in force after every control up to glyph `at`: the
-    /// ROM paints each glyph as it prints, so a `{COLOR …}` halfway along a
-    /// line only recolours what follows it (src/text.c:675-698).
-    fn colors_at(&self, at: usize) -> (u8, u8) {
-        let (mut ink, mut shadow) = (self.base_ink, self.base_shadow);
+    /// `(body, shadow)` in force after every control up to glyph `at`, opening
+    /// from `base` — the speaker's colour and the box's own shadow. The ROM
+    /// paints each glyph as it prints, so a `{COLOR …}` halfway along a line
+    /// only recolours what follows it (src/text.c:675-698).
+    fn colors_at(&self, base: (u8, u8), at: usize) -> (u8, u8) {
+        let (mut ink, mut shadow) = base;
         for (offset, control) in &self.pages[self.page].events {
             if *offset > at {
                 break;
@@ -4815,6 +4797,11 @@ pub struct FireRedGame {
     pub flash_active: bool,
     /// OPTION text speed (0 SLOW / 1 MID / 2 FAST).
     pub text_speed: u8,
+    /// The colour the open dialogue prints in — the speaker's own, from its
+    /// sprite (`ContextNpcGetTextColor` -> `GetDialogBoxFontId`,
+    /// menu_helpers.c:237-243, then `AddTextPrinterDiffStyle`'s palette table,
+    /// new_menu_helpers.c:422-437). Signs and scripted scenes stay neutral.
+    speaker_color: firered_data::SpeakerColor,
     /// OPTION battle animation on/off.
     pub battle_anim: bool,
     /// Last direction while sliding on MB_ICE (kept as forced input until
@@ -5150,6 +5137,7 @@ impl FireRedGame {
             start_menu_opened: false,
             flash_active: false,
             text_speed: 1,
+            speaker_color: firered_data::SpeakerColor::Neutral,
             battle_anim: true,
             sliding_dir: None,
             current_push: None,
@@ -8891,6 +8879,16 @@ impl FireRedGame {
     }
 
     fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {
+        // A branch line belongs to the NPC whose script it is, so it speaks in
+        // that sprite's colour too.
+        if let Some(gfx) = self
+            .npcs
+            .iter()
+            .find(|n| n.script == script)
+            .map(|n| n.sprite_name.clone())
+        {
+            self.speaker_color = firered_data::npc_text_color(&gfx);
+        }
         match self.branch_line(script) {
             Some(line) => {
                 let mut text = line.to_string();
@@ -13533,6 +13531,11 @@ impl FireRedGame {
             let v = firered_data::text_codes::text_color_rgb(c);
             Rgba::rgb(v[0], v[1], v[2])
         };
+        // The line opens in its speaker's colour (`AddTextPrinterDiffStyle`,
+        // new_menu_helpers.c:422-437): blue for a male NPC, red for a female,
+        // DARK_GRAY for mons, signs and everything neutral — with the box's own
+        // LIGHT_GRAY shadow.
+        let base = (self.speaker_color.color(), firered_data::text_codes::color::LIGHT_GRAY);
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
@@ -13549,7 +13552,7 @@ impl FireRedGame {
                     pen_x += 8;
                     continue;
                 };
-                let colors = d.colors_at(before + i);
+                let colors = d.colors_at(base, before + i);
                 for gy in 0..firered_data::font::GLYPH_H {
                     for gx in 0..firered_data::font::GLYPH_W {
                         let shade = LatinFont::shade(code, gx, gy);
@@ -17001,14 +17004,18 @@ mod tests {
         assert!(has([213, 213, 205]), "the opening LIGHT_GRAY shadow is still there");
         // The colour codes are not printed as glyphs.
         assert!(pixels.iter().filter(|p| **p == [230, 8, 8]).count() > 20);
-        // A speaker's own colour is what the box opens with.
-        g.dialogue = Some(Dialogue::with_speaker(
-            "hello",
-            firered_data::SpeakerColor::Female,
-        ));
+        // A speaker's own colour is what the box opens with
+        // (`AddTextPrinterDiffStyle`): a female sprite speaks RED, a male BLUE.
+        g.dialogue = Some(Dialogue::new("hello"));
+        g.speaker_color = firered_data::SpeakerColor::Female;
         press(&mut g, GbButton::A);
         let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
         assert!(pixels.iter().any(|p| *p == [230, 8, 8]), "a female NPC speaks red");
+        g.dialogue = Some(Dialogue::new("hello"));
+        g.speaker_color = firered_data::SpeakerColor::Male;
+        press(&mut g, GbButton::A);
+        let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        assert!(pixels.iter().any(|p| *p == [49, 82, 205]), "a male NPC speaks blue");
     }
 
     /// `{PAUSE n}` holds the typewriter for n frames (src/text.c:708-712,
@@ -17074,6 +17081,44 @@ mod tests {
         assert!(
             g.dialogue.as_ref().is_some_and(|d| d.pause > 0),
             "and `{{PAUSE 0xFE}}` holds the printer afterwards"
+        );
+    }
+
+    /// M551: an NPC's line takes its sprite's colour — the English release's
+    /// stand-in for the Japanese gender fonts (`GetDialogBoxFontId` ->
+    /// `AddTextPrinterDiffStyle`, menu_helpers.c:237-243, new_menu_helpers.c:422-437).
+    /// Pallet Town's sign lady is `OBJ_EVENT_GFX_WOMAN_1` (female -> RED); the
+    /// sign she stands by is neutral (DARK_GRAY).
+    #[test]
+    fn an_npc_speaks_in_its_sprites_colour() {
+        let mut g = game_on("PalletTown", 3, 11);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.dialogue.is_some(), "the sign lady talks");
+        assert_eq!(
+            g.speaker_color,
+            firered_data::SpeakerColor::Female,
+            "WOMAN_1 is a female sprite"
+        );
+        press(&mut g, GbButton::A);
+        let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        assert!(
+            pixels.iter().any(|p| *p == [230, 8, 8]),
+            "her line prints in TEXT_COLOR_RED"
+        );
+        assert!(
+            !pixels.iter().any(|p| *p == [98, 98, 98]),
+            "and not in the neutral grey"
+        );
+        close_dialogue(&mut g);
+        // The next interaction re-decides it (`ResetContextNpcTextColor`):
+        // facing nothing at all leaves the context neutral.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.speaker_color,
+            firered_data::SpeakerColor::Neutral,
+            "an interaction with no speaker is neutral"
         );
     }
 
@@ -30817,6 +30862,10 @@ impl GameLoop for FireRedGame {
 
         // A button: talk to the NPC one tile ahead.
         if input.is_just_pressed(GbButton::A) {
+            // `ResetContextNpcTextColor` (field_specials.c:1542-1546): the
+            // colour is decided per interaction, and only an object event
+            // speaks in its sprite's own.
+            self.speaker_color = firered_data::SpeakerColor::Neutral;
             // Elevator maps: the pad's A opens the floor-select menu.
             if let Some(menu) = ElevatorMenu::new(self.map.name()) {
                 self.elevator_menu = Some(menu);
@@ -30874,6 +30923,10 @@ impl GameLoop for FireRedGame {
             let (tx, ty) = self.actor.tile();
             let (fx, fy) = (tx + dx, ty + dy);
             if let Some(i) = self.npcs.iter().position(|n| n.tile() == (fx, fy)) {
+                // The speaker's colour rides its sprite (`sTextColorTable`) —
+                // the English release's stand-in for the Japanese fonts.
+                self.speaker_color =
+                    firered_data::npc_text_color(&self.npcs[i].sprite_name);
                 // NPC turns to face the player, and the player's own facing
                 // lands in VAR_FACING (`Cmd_faceplayer` writes
                 // `gSpecialVar_Facing`): DIR_SOUTH 1 / DIR_NORTH 2 /

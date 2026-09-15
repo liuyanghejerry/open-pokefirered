@@ -72,7 +72,9 @@ pub use events::{
     resolve_connection, ConnectDir, Connection, MapEvents, ObjectEvent, WarpEvent,
 };
 pub use font::{GameText, LatinFont, Page, SmallFont, LV_GLYPH, NO_GLYPH, PP_GLYPH, SMALL_GLYPH_H, SMALL_GLYPH_W};
-pub use text_codes::{CodeInfo, Control, SpeakerColor, Status, CODE_TABLE};
+pub use text_codes::{
+    npc_text_color, CodeInfo, Control, SpeakerColor, Status, CODE_TABLE,
+};
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
 pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;

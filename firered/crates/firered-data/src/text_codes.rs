@@ -340,3 +340,74 @@ impl SpeakerColor {
         }
     }
 }
+
+/// `npc_text_colors.json`: which `SpeakerColor` each `OBJ_EVENT_GFX_*` sprite
+/// speaks in, straight out of `sTextColorTable` (`dynamic_placeholder_text_util.c`).
+fn npc_text_colors() -> &'static std::collections::HashMap<String, SpeakerColor> {
+    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, SpeakerColor>> =
+        std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let raw: std::collections::HashMap<String, String> = serde_json::from_str(include_str!(
+            "../../../assets/npc_text_colors.json"
+        ))
+        .expect("npc_text_colors.json parses");
+        raw.into_iter()
+            .map(|(name, color)| {
+                let color = match color.as_str() {
+                    "MALE" => SpeakerColor::Male,
+                    "FEMALE" => SpeakerColor::Female,
+                    _ => SpeakerColor::Neutral,
+                };
+                (name, color)
+            })
+            .collect()
+    })
+}
+
+/// The colour an NPC's sprite speaks in (`OBJ_EVENT_GFX_LASS` -> female ->
+/// TEXT_COLOR_RED). A sprite the table does not carry is neutral, exactly as
+/// `GetColorFromTextColorTable`'s out-of-range branch (`:133-134`) is.
+pub fn npc_text_color(graphics_id: &str) -> SpeakerColor {
+    npc_text_colors()
+        .get(graphics_id)
+        .copied()
+        .unwrap_or(SpeakerColor::Neutral)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sprite table is the ROM's own: the pairs decode to their two
+    /// genders, and a sprite it does not carry is neutral.
+    #[test]
+    fn sprites_speak_in_their_own_colour() {
+        assert_eq!(npc_text_color("youngster"), SpeakerColor::Male);
+        assert_eq!(npc_text_color("lass"), SpeakerColor::Female);
+        assert_eq!(npc_text_color("woman_1"), SpeakerColor::Female);
+        assert_eq!(npc_text_color("little_boy"), SpeakerColor::Male);
+        assert_eq!(
+            npc_text_color("little_girl"),
+            SpeakerColor::Female,
+            "the odd twin of the pair the C table stores"
+        );
+        assert_eq!(npc_text_color("not_a_sprite"), SpeakerColor::Neutral);
+        assert_eq!(SpeakerColor::Neutral.color(), color::DARK_GRAY);
+        assert_eq!(SpeakerColor::Male.color(), color::BLUE);
+        assert_eq!(SpeakerColor::Female.color(), color::RED);
+        assert!(npc_text_colors().len() > 100, "the whole table came over");
+    }
+
+    /// The palette is the dialog window's own (`stdpal_0.pal`).
+    #[test]
+    fn the_window_palette_matches_the_roms() {
+        assert_eq!(text_color_rgb(color::WHITE), [255, 255, 255]);
+        assert_eq!(text_color_rgb(color::DARK_GRAY), [98, 98, 98]);
+        assert_eq!(text_color_rgb(color::LIGHT_GRAY), [213, 213, 205]);
+        assert_eq!(text_color_rgb(color::RED), [230, 8, 8]);
+        assert_eq!(text_color_rgb(color::BLUE), [49, 82, 205]);
+        assert_eq!(text_color_rgb(color::GREEN), [32, 156, 8]);
+        // The dynamic colours are the last six.
+        assert_eq!(text_color_rgb(0xF), [74, 115, 164]);
+    }
+}
