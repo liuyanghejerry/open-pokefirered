@@ -17,7 +17,7 @@
 | 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
 | 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
 | 双打 | **~45% → ~55% → ~65% → ~70% → ~75% → ~80% → ~85%**（M515 第一刀 + M516 状态招 + M517/M518 特性两刀 + M526/M527 受击钩子与状态招收尾；**画面 M535**） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **5/138**、训练家状态招槽 **0/580**（只剩 MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST 这一族「调用另一招」）；特性从 3 个（显式接线，含共用核心 17）补到 **27 个显式 / 45 个可达**、单打 42 → **59 → 70**（M517 第一刀 + M518 天气族/挡招反伤族/每目标 PP，见 `regression-m517/notes.md`、`regression-m518/notes.md`）；**受击钩子**（COLOR_CHANGE / ROUGH_SKIN / 接触异常族 / CUTE_CHARM）已接（M526），另一半（SYNCHRONIZE / TRUANT / SHED_SKIN + KING’S ROCK / SHELL BELL）与 FORESIGHT 类型半场、TOXIC 剧毒计数见 `regression-m527/notes.md`；**画面**（M535，`regression-m535/notes.md`）：四个血条框按 `InitBattlerHealthboxCoords` 的双打档落位、玩家侧槽位内缩 8px 的勘误、两侧队伍球条、四个立绘锚点；仍未接 START 的血条↔数字切换。**目标四格循环已接（M544）**：控制器吐回给引擎的本来就是**四只里的一只**（`gMultiUsePlayerCursor`，`battle_controller_player.c:339-346`），不是"对手 0/1"——端口给 `Action` 加 `target_side`（`Action.target` 仍是槽位，但归哪一侧由它定）、`pick_target` 改返回 `(Side, usize)`、30 处效果/伤害分支改用交回的那一侧（伤害 `strike` 的目标侧、状态与能力变化、PSYCH_UP/TRICK/PAIN_SPLIT/ENCORE/TAUNT/BIND… 逐条行号见 `regression-m544/notes.md`）；光标改成 `sTargetIdentities`（`:171`）的四格环（LEFT/UP 往前、RIGHT/DOWN 往后，跳过被指挥的那只（`MOVE_TARGET_USER_OR_SELECTED` 例外）与缺席/倒下的，`:381`），选中者眨眼（`SpriteCB_ShowAsMoveTarget`，`battle_main.c:2020`）外，其血条框接上 `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`（`:326`）的 ±1px 摆动、其余框停摆（`:331-337`）。**BAG 槽已接（M545）**：行动菜单按 BAG → `PlayerHandleChooseItem` 交背包（`battle_controller_player.c:2456-2461`），端口复用单打那条列表（抽成 `battle.rs:draw_bag_list`，两边同一块面板）；道具目标按 `battleUseFunc` 分三档——球（训练家战 `BattleScript_TrainerBallBlock`，`battle_scripts_2.s:116-122`）、`BattleUseFunc_StatBooster` 的 X 系/DIRE HIT/GUARD SPEC **落在正在被指挥的那只**（`item_use.c:757` 读 `gBattlerPartyIndexes[gBattlerInMenuId]`，不开队伍界面）、`ITEM_TYPE_PARTY_MENU` 的药系开**双打队伍界面**（`GetPartyLayoutFromBattleType`，`party_menu.c:5823-5830`；提示 `PARTY_MSG_USE_ON_WHICH_MON`）——搭档与后备都能选，原作对搭档无额外限制；药效整条走单打的 `crate::bag_use::apply_item_to_pokemon`，消息用原作自己的行。**回合归属**：用道具不立刻交棒，关背包时才把这一只的动作落成 `B_ACTION_USE_ITEM`（`battle_main.c:3295-3306`），轮到它时什么都不做只吃回合（`BattleScript_PlayerUseItem` = `moveendcase 15; end`，`battle_scripts_2.s:130-132`）。顺带修掉"live battler 与队伍行不同步"的旧账（换人/倒下时 `store_battler` 回写、`finish_double` 写回整份队伍）。九条单测（`tests545`），见 `regression-m545/notes.md`。**战斗背包已换原作画面（M546）**：背包与野外是同一个菜单（`InitBagWindows` 只在 ITEMPC 位置换窗口组，`bag.c:199-203`），端口把野外那张页抽成共用的 `draw_bag_page`，战斗侧只改 A 菜单的行（USE/CANCEL，`item_menu.c:1344-1358`）与结果行的落点（消息窗 5）；PP 类道具的"选哪一招"（队伍界面 → `ShowMoveSelectWindow`）同轮接上，PP UP/PP MAX 因 `battleUsage=0` 照原作禁掉——见 `regression-m546/notes.md`。**PP 与携带道具的写回已接（M547）**：收尾时按招式名把战斗里花的 PP 写回队伍行（夹在队伍行自己的 PP UP 上限内），`held_item` 一并写回；MIMIC/TRANSFORM 这类临时改动按名匹配 + `transformed` 显式跳过，不落回队伍——见 `regression-m547/notes.md`。**换人球条已接（M543）**：`CreatePartyStatusSummarySprites`（`battle_interface.c:1078-1135`）按 battler 建，双打换人时对手那条的 y = 16（开场 40，`:1103-1113`）、没换人的一侧根本不建——端口的 `PartyTray` 加 `foe_bar_y` + 双打 `show_switch_tray(side)`（玩家换人 40 / 对手换人 16），两条单测，见 `regression-m543/notes.md`。**双打已进 oracle（M536）并收到 343px（M537）**：第 19 个场景 `double_battle` 把 Route 12 的 Young Couple Gia & Jes（本作唯一一场二对二）驱动到行动菜单帧逐像素比对——ROM 侧不搬玩家、改写飞行中的 `sWarpDestination`（EWRAM `0x02031DBC`）让实验室出口垫子的门把目的地换成 Route 12，引擎自己装载地图；M537 再逐块收：框摆动 `DoBounceEffect`（`y2 = Sin(index,1)+1`，框 128 起/立绘 192 起、每帧 +7，只在被指挥的那一格）、框内文字改回 healthbox.pal 的 `color[]={2,1,3}`（并修 `HP` 标签玩家侧错 8px）、行动菜单补成 ROM 四格 FIGHT/BAG/POKéMON/RUN（光标走 2×2，RUN 按原作拒绝）、Nidoran 名字带 `♂/♀` 字形；**3179px = 8.28% → 343px = 0.89%（M537）→ 253px = 0.66%（M538）**（十七个场景 0px、`summary_flip` 26px 不变，校准 3/3），每块配单测（`tests537` 六条 + data 一条）。M538 修掉双打玩家框左缘 4px 的框线（`convert.py` 把玩家的昵称/等级窗口按对手的 tile 号清字，吃掉了 tile 1 的框线——改成 `((2,6),(32,4))` 重新生成素材）。M540 **归零（0px = 0.0%，过门限）**：根因是伙伴位少了 ROM 的 `y2 = 0` 抬升——原作 `DoBounceEffect` 的 `y2 = Sin(index,1)+1`，没有 bounce 跑时钉在 0（比美术标定位 `y2 = 1` 高一像素）；单打的 `bounce_off` 早就有这条，双打只把它给了被指挥的那一格，伙伴那格写死 0 ⇒ 恒低 1px（被指挥的那只被该帧 bounce −1 抵消，所以一直 0px）。一行修 + `tests540` 撤销即红单测；血条框不吃这条抬升。十九个 oracle 场景现全部 0px（除 `summary_flip` 的带排除 26px；M541 拆帧确认拿掉排除带后最差帧是 f11 的 380px = 0.99% —— EXP 条滑入比原作早约一帧，端口 `summary.rs:1180-1190` 是逐帧近似而非原作的逐片 60px 滑入；M542 把原作的初始 x 读了出来（`PokeSum_SetHpExpBarCoordsFullRight` `pokemon_summary_screen.c:1534/1539`：EXP `396+8i`、HP `412+8i`，到位 `156+8i`/`172+8i` ⇒ 两串同距 240px），但按它实现的三版实测都比现状差（f10 由 1px 变 195–681px）⇒ 回退，说明条子的帧计数与页面 task 的 case 不同源（见 `regression-m541/notes.md`、`regression-m542/notes.md`））——见 `regression-m540/notes.md`（M539 的 OAM/仿射 dump 与逐条排除在 `regression-m539/notes.md`）。**M536 修掉**：双打血条框缺的性别符号与端口落点选水格导致战斗地形调色板整屏错（17516px → 3179px） |
-| AI | **~75%**（估算，依据见 §3.3） | 分数模型已是原作的"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 个判据、CV 38/90 个入口（有 CV 入口的非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链；道具 AI 与 CV 余项仍简化 |
+| AI | **~85%**（估算，依据见 §3.3） | 分数模型 = 原作"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 判据、CV 38/90 入口（非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链、**道具走 `ShouldUseItem` 全规则**（托盘/预算/类型分类/原作页面）；余项集中在 CV 边角与双打敌方道具 |
 | 剧情脚本 | **~37%**（M519-M523 五刀 + M530–M534；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **454** 条；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 178 行 / 170 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）。口径与差距清单见 `regression-m519/notes.md` … `regression-m534/notes.md` |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
 | 音频 | **起步（M510–M512/M528/M529）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ 7 个 SE、4 首 BGM 循环、188 个叫声离线渲染；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
@@ -162,7 +162,7 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - ✅ **战斗背包的原作画面 + PP 类道具的"选哪一招"（M546）**（逐条行号与截图见 `regression-m546/notes.md`）：战斗背包与野外是**同一个菜单**（`InitBagWindows` 只在 ITEMMENULOCATION_ITEMPC 换窗口组，`bag.c:199-203`；战斗位置只改 A 菜单的行，`item_menu.c:1344-1358`），端口把野外那张背包页抽成 `battle.rs:draw_bag_page` 三处共用（野外 `bag_open` 仍 0px），新增 `BattleBag`/`draw_battle_bag` 与消息窗 5（`DisplayItemMessageInBag`，`:1018-1025`），单打与双打都整屏换；M545 的占位列表删除。**PP 类道具**照 `ItemUseCB_TryRestorePP`（`party_menu.c:4591-4616`）先队伍界面再 `ShowMoveSelectWindow`（`:4548-4571`，`sMoveSelectWindowTemplate` (144,88)-(232,152)，一行一招，"Restore which move?"），ELIXIR 族跳过窗口，**PP UP / PP MAX 的 `battleUsage=0` 照原作禁掉**；单打（`item_party`/`item_move`）与双打（`pp_move`）共用 `party_menu::MoveWindow`，结算走 `bag_use::finish_move_choice`。五条单测（`tests546`），两条撤销即红已验证。**剩余**：单打药系/球的目标选择（原作也开队伍界面，单打引擎还没有那张屏）；敌方 AI 不用道具。
 - ✅ **PP 与携带道具写回队伍（M547）**（逐条行号与度量表见 `regression-m547/notes.md`）：原作里战斗读写的**就是**队伍记录——`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完立刻 `BtlController_EmitSetMonData`，控制器落 `SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`（`battle_controller_player.c:1933-1937`）；端口分"战斗副本 + 队伍行"两份，收尾时显式同步：新增共用 `battle::sync_battle_pp`（按招式名写回、夹在队伍行自己的 `max_pp_with_bonus` 上限内），单打 `try_switch_with`（`battle.rs:2722`）与 `finish`（`:9039`）、双打 `store_battler`（`double_battle.rs:4800`）与 `game::finish_double`（`game.rs:9808`）都写回 `moves`（PP）与 `held_item`（TRICK 交换、吃掉的树果）。**临时改动不写回**：MIMIC 改的是槽位名字、TRANSFORM 改的是整套招式/种族/特性——按名匹配天然漏不进去，`transformed` 的 battler 另外显式跳过（原作收场时丢弃战斗副本）。五条单测，三处撤销即红已验证。**剩余**：MIMIC 那一槽的原作 PP 是 9、端口留 10（差 1 点，见 notes §3）。
 
-### 3.3 AI（~25% → **~75%**，M513 第一刀 + M514 第二刀）
+### 3.3 AI（~25% → **~85%**，M513 第一刀 + M514 第二刀 + M548 道具）
 
 原作是 1970 行脚本解释器 + 3259 行 AI 脚本、9 个旗标；本仓库是
 `battle.rs:2513-4130`（评分 / 惩罚 / CV / 换人四组函数）的打分器。
@@ -204,16 +204,25 @@ Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原�
 - **换人 AI 走原作流程**（`battle_ai_switch_items.c`）：`ShouldSwitch`(:302-356) 的门 +
   五条链（灭亡歌/奇妙守护/吸收特性/自然回复/被抵抗的上一招）+ `GetMostSuitableMonToSwitchInto`
   (:428-544) 的类型排序与"必须有超效招，否则作废重挑"；旗标门去掉（原作对所有训练家生效）。
+- **道具 AI 走 `ShouldUseItem` 全规则（M548）**：`BattleAI_HandleItemUseBeforeAISetup`
+  (:262-286) 的 4 槽托盘 + `itemsNo`、`:580` 的"队伍还大就不动靠后的槽"预算规则、
+  `GetAI_ItemType`(:546-560) 的五类分类（含 `AI_ITEM_NOT_RECOGNIZABLE` 中止扫描的 quirk）、
+  逐类的使用判据（1/4 血线 / 伤口大于药量 / ITEM3 位比对 / isFirstTurn）与
+  `AI_itemFlags`；效果经 `Cmd_useitemonopponent`(:6050-6056) 对应的**玩家侧同一张表**
+  （`bag_use::apply_item_to_pokemon`），消息照原作三条一页
+  （`data/battle_scripts_2.s:134-169`）。实测：742 行训练家只有 60 行带道具
+  （FULL_RESTORE/HYPER_POTION/FULL_HEAL/SUPER_POTION 四种），X 道具与护身符无人携带。
 
 **仍未接**：`AI_CheckViability` 还有 52 个入口没做（64 个槽位：保护/佯攻/扎根/吼叫/
-雨天晴天冰雹/泥巴水运动/追击/抢夺…）；道具 AI 仍是名字表（缺 `GetAI_ItemType` 的效果
-类型表与数量预算，:562-674）；`AI_CBM_*` 的 -12 分支因 `TypeChart` 把吸收特性折进相性 0
+雨天晴天冰雹/泥巴水运动/追击/抢夺…）；**双打敌方不会用道具**（`double_battle.rs` 的
+AI 自成一套，没有道具行动相位）；`AI_CBM_*` 的 -12 分支因 `TypeChart` 把吸收特性折进相性 0
 而不可达；CLEAR_BODY/WHITE_SMOKE/KEEN_EYE/HYPER_CUTTER 的阻挡（AI 与引擎都缺，需同步）；
 引擎的 IMPRISON 门过宽；`if_has_move_with_effect AI_TARGET` 的"招式槽 × 历史槽"配对 quirk
 未复刻；双打 AI 的**目标**已按原作掷币（M515，`battle_ai_script_commands.c:316-323`），
 但 `AI_CBM_*` 的双打分派仍未逐条核对（原作 `AI_DoubleBattle` 在火红是空脚本，故双打沿用本逻辑）。
 **量化方式**：可达旗标脚本 3/3 落地、分数模型一致、非伤害招 CV 覆盖 87.5%、换人闭环、
-余项集中在 CV 边角与道具 → 取 ~75%（估算；差距清单在 `docs/regression-m514/notes.md` §5）。
+道具闭环（规则+效果+消息，M548 见 `docs/regression-m548/notes.md`）→ 取 ~85%
+（估算；余项见 m514 §5 与 m548 §6）。
 
 ### 3.4 移动/碰撞（结构性缺口）
 
