@@ -8440,23 +8440,46 @@ impl FireRedGame {
     }
 
     /// The ticket answer: money short of ¥50 is the decomp's
-    /// `…_Text_DontHaveEnoughMoney`, a NO is `…_Text_ComeAgain`; both push the
-    /// player one tile back down (`…_Movement_ForcePlayerExit`).
+    /// `…_Text_DontHaveEnoughMoney`, a NO is `…_Text_ComeAgain`; both close the
+    /// box and then walk the player one tile back out
+    /// (`…_Movement_ForcePlayerExit` + `waitmovement 0`, `:63-70` / `:104-110`).
     fn museum_ticket_answer(&mut self, yes: bool) {
         let price = 50u32;
         if !yes {
             self.dialogue = Some(Dialogue::new("Come again!"));
-            self.push_player_back(Direction::Up);
+            self.start_museum_exit_walk();
             return;
         }
         if self.money < price {
             self.dialogue = Some(Dialogue::new("You don't have enough money."));
-            self.push_player_back(Direction::Up);
+            self.start_museum_exit_walk();
             return;
         }
         self.money -= price;
         self.vars.set(Self::MUSEUM_TICKET_VAR, 1);
-        self.dialogue = Some(Dialogue::new("Right, ¥50!\nThank you!"));
+        // Paid: the player walks up to the counter first
+        // (`…_EventScript_PlayerApproachCounter*`, `:88-103`), the till rings,
+        // then the clerk hands the ticket over.
+        let label = match self.vars.get("VAR_TEMP_1") {
+            0 => "PewterCity_Museum_1F_Movement_ApproachCounterLeft",
+            1 => "PewterCity_Museum_1F_Movement_ApproachCounterMid",
+            _ => "PewterCity_Museum_1F_Movement_ApproachCounterRight",
+        };
+        self.start_cutscene(vec![
+            CutsceneStep::Move { who: None, label, wait: true },
+            CutsceneStep::Se("SE_SHOP"),
+            CutsceneStep::Say("Right, ¥50!\nThank you!"),
+        ]);
+    }
+
+    /// `…_Movement_ForcePlayerExit`: the box closes, then the player steps
+    /// back down off the counter row.
+    fn start_museum_exit_walk(&mut self) {
+        self.start_cutscene(vec![CutsceneStep::Move {
+            who: None,
+            label: "PewterCity_Museum_1F_Movement_ForcePlayerExit",
+            wait: true,
+        }]);
     }
 
     /// The Fan Club chairman's answer
@@ -8613,7 +8636,15 @@ impl FireRedGame {
             self.dialogue = Some(Dialogue::new(
                 "This is private property!\nYou can't come in here!",
             ));
-            self.push_player_back(Direction::Up);
+            // The old man shoos the player back off the row: once the box is
+            // closed the player walks down a tile
+            // (`ViridianCity_Movement_WalkDown` + `waitmovement 0`,
+            // ViridianCity/scripts.inc:188-199).
+            self.start_cutscene(vec![CutsceneStep::Move {
+                who: None,
+                label: "ViridianCity_Movement_WalkDown",
+                wait: true,
+            }]);
             return true;
         }
         if script == "ViridianCity_EventScript_GymDoorLocked" {
@@ -8691,7 +8722,17 @@ impl FireRedGame {
         }
         // The museum's three counter tiles (PewterCity_Museum_1F/scripts.inc:
         // 34-56): the ¥50 ask, gated on VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F.
+        // Each doorway's own label stashes which tile it was
+        // (`setvar VAR_TEMP_1, 0/1/2`, `:33-56`) — the counter walk reads it.
         if script.starts_with("PewterCity_Museum_1F_EventScript_EntranceTrigger") {
+            let row = if script.ends_with("Left") {
+                0
+            } else if script.ends_with("Mid") {
+                1
+            } else {
+                2
+            };
+            self.vars.set("VAR_TEMP_1", row);
             self.museum_ticket_ask();
             return true;
         }
@@ -8880,9 +8921,24 @@ impl FireRedGame {
         if script == "PalletTown_EventScript_SignLadyTrigger" {
             self.vars.set("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY", 1);
             self.story_flags.push("FLAG_PALLET_LADY_NOT_BLOCKING_SIGN".into());
-            self.dialogue = Some(Dialogue::new(
-                "Look, look!\\pI copied what it said on one of\nthose TRAINER TIPS signs!\\pTRAINER TIPS!\\pPress START to open the MENU!",
-            ));
+            // She turns to the player and the player turns to her, then she
+            // reads the sign out loud (`PalletTown_EventScript_SignLadyTrigger`
+            // scripts.inc:419-424 + `…_SignLadyShowSign`, `:428-442`).
+            self.start_cutscene(vec![
+                CutsceneStep::Move {
+                    who: Some("PalletTown_EventScript_SignLady".into()),
+                    label: "Common_Movement_WalkInPlaceFasterRight",
+                    wait: true,
+                },
+                CutsceneStep::Move {
+                    who: None,
+                    label: "Common_Movement_WalkInPlaceFasterLeft",
+                    wait: true,
+                },
+                CutsceneStep::Say(
+                    "Look, look!\\pI copied what it said on one of\nthose TRAINER TIPS signs!\\pTRAINER TIPS!\\pPress START to open the MENU!",
+                ),
+            ]);
             return true;
         }
         // The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
@@ -20159,12 +20215,17 @@ mod tests {
         step(&mut g, GbButton::Down, STEP); // onto (22,11)
         let d = g.dialogue.as_ref().expect("road blocked");
         assert!(d.text().contains("private property!"), "{}", d.text());
+        assert_eq!(g.actor.tile(), (22, 11), "still on the row");
         for _ in 0..20 {
             if g.dialogue.is_none() {
                 break;
             }
             press(&mut g, GbButton::A);
         }
+        // The old man's `ViridianCity_Movement_WalkDown` shoos the player one
+        // tile back down (scripts.inc:193-199).
+        idle_frames(&mut g, 20);
+        assert_eq!(g.actor.tile(), (22, 12), "walked back off the row");
         // Gym doorstep: locked without badges.
         g.teleport(36, 10);
         step(&mut g, GbButton::Down, STEP); // onto (36,11)
@@ -25323,9 +25384,10 @@ mod tests {
     }
 
     /// The Pewter Museum charges ¥50 at the door
-    /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`, scripts.inc:58-90):
-    /// YES pays and records the ticket, a NO or an empty wallet walks the
-    /// player back out the way they came.
+    /// (`PewterCity_Museum_1F_EventScript_EntranceTrigger`, scripts.inc:58-113):
+    /// YES pays, then the player walks up to the counter; a NO or an empty
+    /// wallet closes the box and walks the player back out the way they came
+    /// (`…_Movement_ForcePlayerExit`).
     #[test]
     fn pewter_museum_ticket_gate() {
         let mut g = game_on("PewterCity_Museum_1F", 13, 6);
@@ -25335,8 +25397,13 @@ mod tests {
         press(&mut g, GbButton::A); // YES
         assert_eq!(g.money, money - 50, "the ticket costs ¥50");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY_MUSEUM_1F"), 1);
+        // The counter walk runs before the clerk's line (VAR_TEMP_1 says
+        // which doorway was used: the middle one walks right one tile).
+        until_dialogue(&mut g, 60);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Right, ¥50!"), "{text}");
+        assert_eq!(g.actor.tile(), (14, 5), "walked up to the counter");
+        assert!(g.movements.is_empty(), "and stopped there");
         // Paid once: walking the tile again is free and silent.
         let mut g2 = game_on("PewterCity_Museum_1F", 13, 6);
         g2.money = 10;
@@ -25344,18 +25411,23 @@ mod tests {
         until_choice(&mut g2);
         press(&mut g2, GbButton::A); // YES, but the wallet is short
         assert_eq!(g2.money, 10, "no money taken");
-        assert!(g2.actor.tile() == (13, 6), "pushed back out");
         let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("You don't have enough money"), "{text}");
+        assert_eq!(g2.actor.tile(), (13, 5), "still on the counter row");
+        close_box(&mut g2);
+        idle_frames(&mut g2, 20); // the exit walk
+        assert_eq!(g2.actor.tile(), (13, 6), "walked back down and out");
         // A refusal is `…_Text_ComeAgain`.
         let mut g3 = game_on("PewterCity_Museum_1F", 14, 6);
         step(&mut g3, GbButton::Up, STEP);
         until_choice(&mut g3);
         press(&mut g3, GbButton::Down);
         press(&mut g3, GbButton::A); // NO
-        assert!(g3.actor.tile() == (14, 6), "pushed back out");
         let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("Come again!"), "{text}");
+        close_box(&mut g3);
+        idle_frames(&mut g3, 20);
+        assert_eq!(g3.actor.tile(), (14, 6), "walked back down and out");
     }
 
     /// Vermilion's Oak AIDE only shows up after LT. SURGE falls
@@ -26249,15 +26321,55 @@ mod tests {
             .map(|n| n.tile());
         assert_eq!(lady, Some((12, 2)), "she waits by the route entrance");
         step(&mut g, GbButton::Up, STEP);
+        until_dialogue(&mut g, 60);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("I copied what it said"), "{text}");
         assert!(text.contains("Press START to open the MENU!"), "{text}");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY"), 1);
+        // The scene opens with the pair turning to each other and both
+        // walk-in-place steps are done by the time the box is up.
+        assert_eq!(
+            g.npcs
+                .iter()
+                .find(|n| n.script == "PalletTown_EventScript_SignLady")
+                .map(|n| n.facing),
+            Some(Direction::Right),
+            "she faces the player"
+        );
+        assert_eq!(g.actor.facing(), Direction::Left, "the player faces her");
+        assert!(g.movements.is_empty(), "the turn is over");
         // Once shown the tile stays quiet.
         g.dialogue = None;
         g.enter_map("PalletTown", 13, 3);
         step(&mut g, GbButton::Up, STEP);
         assert!(g.dialogue.is_none(), "the scene runs once");
+    }
+
+    /// The lesson's own order (`PalletTown_EventScript_SignLadyTrigger`,
+    /// scripts.inc:419-424): the lady takes a step on the spot facing the
+    /// player, the player turns to her, and only then does she read the sign.
+    #[test]
+    fn the_sign_lady_scene_turns_the_pair_before_the_line() {
+        let mut g = game_on("PalletTown", 13, 3);
+        g.start_menu_opened = true;
+        g.enter_map("PalletTown", 13, 3);
+        assert!(g.run_coord_script("PalletTown_EventScript_SignLadyTrigger"));
+        let lady = g
+            .npcs
+            .iter()
+            .position(|n| n.script == "PalletTown_EventScript_SignLady")
+            .expect("the sign lady");
+        idle_frames(&mut g, 2); // the step runs from the frame after it starts
+        assert!(g.npcs[lady].script_step, "she steps on the spot");
+        assert_eq!(g.npcs[lady].facing, Direction::Right);
+        assert!(g.dialogue.is_none(), "the line waits for the turn");
+        idle_frames(&mut g, 6); // her 6-frame step is over, the player's began
+        assert!(!g.npcs[lady].script_step, "her step is over");
+        assert_eq!(g.actor.facing(), Direction::Left, "now the player turns");
+        assert!(g.dialogue.is_none(), "and still no line");
+        until_dialogue(&mut g, 30);
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("I copied what it said"), "{text}");
     }
 
     /// The Safari Zone counter row (`FuchsiaCity_SafariZone_Entrance/
