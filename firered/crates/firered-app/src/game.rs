@@ -418,6 +418,12 @@ struct Npc {
     px: f32,
     py: f32,
     facing: Direction,
+    /// The facing the map spawned it with (decomp `MOVEMENT_TYPE_FACE_*`), for
+    /// `face_original_direction` / `Common_Movement_FaceOriginalDirection`.
+    home_facing: Direction,
+    /// `set_invisible` / `set_visible` (a cutscene-only switch; the port's
+    /// object visibility otherwise rides the `hidden:` story flags).
+    hidden: bool,
     /// Decomp dialogue for A-button interaction (first msgbox of its script).
     text: Option<String>,
     /// Movement type (MOVEMENT_TYPE_*): wander/look/axis/fixed.
@@ -4226,6 +4232,251 @@ fn counter_stage_name(stage: CounterStage) -> &'static str {
 /// scripts.inc:233-387). The three `…UnusableSlotMachineN` signs are not
 /// machines — they print their own text — and neither is
 /// `…SlotMachineNoCoinCase`.
+/// One `applymovement` run (M560): the object it drives (`None` = the player),
+/// the extracted instruction list, and the frame clock. The ROM's
+/// `waitmovement` is the caller's wait — a task runs until its `step_end`, and
+/// the field input is held off while it is.
+pub(crate) struct MovementTask {
+    /// Index into `FireRedGame::npcs`; `None` drives the player.
+    target: Option<usize>,
+    seq: Vec<firered_data::movement::Instruction>,
+    cursor: usize,
+    /// Frames the current instruction still needs (walks and delays).
+    timer: u32,
+    /// NPC walk interpolation: from-px, from-py, to-px, to-py, frames, done.
+    lerp: Option<(f32, f32, f32, f32, u32, u32)>,
+    /// The first instruction is begun on the task's first tick.
+    started: bool,
+}
+
+impl MovementTask {
+    fn new(target: Option<usize>, seq: Vec<firered_data::movement::Instruction>) -> Self {
+        Self { target, seq, cursor: 0, timer: 0, lerp: None, started: false }
+    }
+
+    #[cfg(test)]
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    #[cfg(test)]
+    pub fn target(&self) -> Option<usize> {
+        self.target
+    }
+
+    fn tile_of(game: &FireRedGame, target: Option<usize>) -> (i32, i32) {
+        match target {
+            Some(i) => game.npcs.get(i).map(|n| n.tile()).unwrap_or((0, 0)),
+            None => game.actor.tile(),
+        }
+    }
+
+    fn set_facing(game: &mut FireRedGame, target: Option<usize>, d: Direction) {
+        match target {
+            Some(i) => {
+                if let Some(n) = game.npcs.get_mut(i) {
+                    n.facing = d;
+                }
+            }
+            None => game.actor.set_facing(d),
+        }
+    }
+
+    /// Start the instruction at the cursor: turns and visibility land at once,
+    /// walks interpolate (NPC) or hand the actor a forced direction (player),
+    /// delays just wait.
+    fn begin(&mut self, game: &mut FireRedGame) {
+        use firered_data::movement::{Dir, Instruction};
+        let Some(instr) = self.seq.get(self.cursor).copied() else {
+            self.timer = 0;
+            return;
+        };
+        self.timer = instr.frames();
+        let facing = |d: Dir| match d {
+            Dir::Down => Direction::Down,
+            Dir::Up => Direction::Up,
+            Dir::Left => Direction::Left,
+            Dir::Right => Direction::Right,
+        };
+        match instr {
+            Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
+            Instruction::WalkInPlace { dir, .. } => {
+                Self::set_facing(game, self.target, facing(dir))
+            }
+            Instruction::FacePlayer => {
+                let (px, py) = game.actor.tile();
+                let (nx, ny) = Self::tile_of(game, self.target);
+                let d = if px < nx {
+                    Direction::Left
+                } else if px > nx {
+                    Direction::Right
+                } else if py < ny {
+                    Direction::Up
+                } else {
+                    Direction::Down
+                };
+                Self::set_facing(game, self.target, d);
+            }
+            Instruction::FaceAwayPlayer => {
+                let (px, py) = game.actor.tile();
+                let (nx, ny) = Self::tile_of(game, self.target);
+                let d = if px < nx {
+                    Direction::Right
+                } else if px > nx {
+                    Direction::Left
+                } else if py < ny {
+                    Direction::Down
+                } else {
+                    Direction::Up
+                };
+                Self::set_facing(game, self.target, d);
+            }
+            Instruction::FaceOriginalDirection => {
+                if let Some(i) = self.target {
+                    let f = game.npcs[i].home_facing;
+                    game.npcs[i].facing = f;
+                }
+            }
+            Instruction::Emote(_) => {
+                // `MovementAction_Emote*` starts an emotion sprite over the
+                // object and lets the sequence run straight on.
+                game.npc_emote = Some((self.target, 48));
+            }
+            Instruction::SetVisible(v) => {
+                if let Some(i) = self.target {
+                    game.npcs[i].hidden = !v;
+                }
+            }
+            Instruction::Walk { dir, speed } => {
+                Self::set_facing(game, self.target, facing(dir));
+                self.timer = speed.frames();
+                match self.target {
+                    Some(i) => {
+                        let (x, y) = Self::tile_of(game, Some(i));
+                        let (dx, dy) = match dir {
+                            Dir::Down => (0, 1),
+                            Dir::Up => (0, -1),
+                            Dir::Left => (-1, 0),
+                            Dir::Right => (1, 0),
+                        };
+                        self.lerp = Some((
+                            (x * MT) as f32,
+                            (y * MT) as f32,
+                            ((x + dx) * MT) as f32,
+                            ((y + dy) * MT) as f32,
+                            speed.frames(),
+                            0,
+                        ));
+                    }
+                    None => game.player_script_dir = Some(facing(dir)),
+                }
+            }
+            Instruction::StepEnd | Instruction::Delay(_) => {}
+        }
+    }
+
+    /// One frame. Returns false once `step_end` is reached.
+    fn tick(&mut self, game: &mut FireRedGame) -> bool {
+        use firered_data::movement::Instruction;
+        if !self.started {
+            self.started = true;
+            self.begin(game);
+        }
+        loop {
+            if self.cursor >= self.seq.len() {
+                return false;
+            }
+            if self.timer > 0 {
+                if let Some((fx, fy, tx, ty, total, elapsed)) = self.lerp.as_mut() {
+                    *elapsed += 1;
+                    let t = *elapsed as f32 / (*total).max(1) as f32;
+                    let (px, py) = (*fx + (*tx - *fx) * t, *fy + (*ty - *fy) * t);
+                    if let Some(i) = self.target {
+                        if let Some(n) = game.npcs.get_mut(i) {
+                            n.px = px;
+                            n.py = py;
+                        }
+                    }
+                }
+                // The player's walk is the actor's own (the field drives it
+                // from `player_script_dir`); when the tile's frames are up the
+                // forced direction comes off and the next instruction starts.
+                if game.player_script_dir.is_some() {
+                    self.timer -= 1;
+                    if self.timer > 0 {
+                        return true;
+                    }
+                    game.player_script_dir = None;
+                } else {
+                    self.timer -= 1;
+                    if self.timer > 0 {
+                        return true;
+                    }
+                }
+            }
+            let Some(instr) = self.seq.get(self.cursor).copied() else {
+                return false;
+            };
+            // Land the walk that just finished.
+            if let Some((_, _, tx, ty, ..)) = self.lerp.take() {
+                if let Some(i) = self.target {
+                    if let Some(n) = game.npcs.get_mut(i) {
+                        n.px = tx;
+                        n.py = ty;
+                        n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
+                    }
+                }
+            }
+            if let Instruction::StepEnd = instr {
+                return false;
+            }
+            self.cursor += 1;
+            if self.cursor >= self.seq.len() {
+                return false;
+            }
+            self.begin(game);
+            if self.timer == 0 && self.lerp.is_none() && game.player_script_dir.is_none() {
+                continue; // instant instruction: same frame
+            }
+            return true;
+        }
+    }
+}
+
+/// One step of a hand-written cutscene (M560). The ROM's scenes are chains
+/// of `msgbox` / `applymovement` + `waitmovement` / `removeobject` /
+/// `setflag`, so the port runs them off this queue: a step is taken when
+/// nothing is moving and no box is up, which is `waitmovement`'s own rule.
+pub(crate) enum CutsceneStep {
+    /// `applymovement`: `who` is the object's script label, `None` the player.
+    Move { who: Option<String>, label: &'static str },
+    /// `msgbox …` — blocks until the box is closed.
+    Say(&'static str),
+    /// `playse`.
+    Se(&'static str),
+    /// `playbgm` (the follow-me jingles).
+    Bgm(&'static str),
+    /// `removeobject` (by the object's script label).
+    Remove(String),
+    /// `setflag`.
+    Flag(String),
+    /// `setvar`.
+    SetVar(&'static str, u16),
+}
+
+/// A running cutscene: its steps and the map it started on (a warp ends it).
+pub(crate) struct Cutscene {
+    steps: std::collections::VecDeque<CutsceneStep>,
+    map: String,
+}
+
+impl Cutscene {
+    #[cfg(test)]
+    pub fn remaining(&self) -> usize {
+        self.steps.len()
+    }
+}
+
 fn is_slot_machine_script(script: &str) -> bool {
     let Some(n) = script.strip_prefix("CeladonCity_GameCorner_EventScript_SlotMachine") else {
         return false;
@@ -4934,6 +5185,22 @@ pub struct FireRedGame {
     pub coin_counter: Option<CoinCounter>,
     /// The rooftop vending machines (`…_EventScript_VendingMachine`).
     pub vending: Option<VendingMachine>,
+    /// Running `applymovement`s (M560): several may be in flight at once —
+    /// the ROM applies the guide's walk and the player's in the same instant
+    /// and `waitmovement 0` waits for the last — and the field input is held
+    /// off until every one of them has reached its `step_end`.
+    pub movements: Vec<MovementTask>,
+    /// A cutscene's remaining steps (M560): the hand-written scenes are the
+    /// ROM's `msgbox` / `applymovement` / `waitmovement` / `removeobject`
+    /// chains, so they run off this little queue.
+    pub cutscene: Option<Cutscene>,
+    /// The player's forced step direction while a cutscene walk runs (the
+    /// actor's own step animation; cleared on arrival).
+    pub player_script_dir: Option<Direction>,
+    /// An object's emote bubble: (which NPC, frames left). The port does not
+    /// draw the bubble yet (M560 notes), but the ROM's scenes time their
+    /// pauses around it.
+    pub npc_emote: Option<(Option<usize>, u32)>,
     /// The rooftop's thirsty girl and her "give her which drink?" list.
     pub thirsty_girl: Option<ThirstyGirl>,
     /// The fan club's first-fans scene is playing: its closing box is what
@@ -5232,6 +5499,10 @@ impl FireRedGame {
             prize_menu: None,
             coin_counter: None,
             vending: None,
+            movements: Vec::new(),
+            cutscene: None,
+            player_script_dir: None,
+            npc_emote: None,
             thirsty_girl: None,
             pending_fan_club_meet: false,
             slots: None,
@@ -7763,7 +8034,34 @@ impl FireRedGame {
                 if yes {
                     self.say_branch_line("PewterCity_EventScript_CheckedOutMuseum");
                 } else {
-                    self.say_branch_line("PewterCity_EventScript_MuseumGuide");
+                    // NO is `PewterCity_EventScript_MuseumGuide`'s scene
+                    // (scripts.inc:63-100): he walks the player to the
+                    // museum, says his piece and goes back inside. The four
+                    // facing variants pick which `*_Movement_*` pair runs;
+                    // this port always has the player face him from the
+                    // south (the only approach in the map's layout).
+                    let guide = "PewterCity_EventScript_MuseumGuide".to_string();
+                    self.start_cutscene(vec![
+                        CutsceneStep::Say("Really?\\nYou absolutely have to go!"),
+                        CutsceneStep::Bgm("MUS_FOLLOW_ME"),
+                        CutsceneStep::Move {
+                            who: Some(guide.clone()),
+                            label: "PewterCity_Movement_GuideWalkToMuseumSouth",
+                        },
+                        CutsceneStep::Move {
+                            who: None,
+                            label: "PewterCity_Movement_PlayerWalkToMuseumSouth",
+                        },
+                        CutsceneStep::Say(
+                            "This is it, the MUSEUM.\\pYou have to pay to get in, but it's\\nworth it!",
+                        ),
+                        CutsceneStep::Move {
+                            who: Some(guide.clone()),
+                            label: "PewterCity_Movement_MuseumGuideExit",
+                        },
+                        CutsceneStep::Remove(guide),
+                        CutsceneStep::Flag("hidden:FLAG_HIDE_PEWTER_MUSEUM_GUIDE".into()),
+                    ]);
                 }
             }
             Some(ChoiceAction::GroomAsk) => {
@@ -8422,9 +8720,40 @@ impl FireRedGame {
                 && !self.defeated_trainers.iter().any(|t| t == "LEADER_BROCK")
             {
                 self.story_flags.push("pewter_gym_guide_done".into());
-                self.dialogue = Some(Dialogue::new(
-                    "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!\\pIf you have the right stuff,\\ngo take on BROCK!",
-                ));
+                // `PewterCity_EventScript_GymGuide` (scripts.inc:12-36): the
+                // guide walks the player to the gym door and then leaves —
+                // `applymovement` pairs with `waitmovement 0` between them,
+                // and the exit walk ends with `removeobject`.
+                let guide = "PewterCity_EventScript_GymGuide".to_string();
+                self.start_cutscene(vec![
+                    CutsceneStep::Say(
+                        "You're a TRAINER, right?\\pBROCK's looking for new\\nchallengers. Follow me!",
+                    ),
+                    CutsceneStep::Bgm("MUS_FOLLOW_ME"),
+                    CutsceneStep::Move {
+                        who: None,
+                        label: "PewterCity_Movement_PlayerWaitForGuideEast",
+                    },
+                    CutsceneStep::Move {
+                        who: Some(guide.clone()),
+                        label: "PewterCity_Movement_GuideMoveToLeadEast",
+                    },
+                    CutsceneStep::Move {
+                        who: None,
+                        label: "PewterCity_Movement_PlayerWalkToGymEast",
+                    },
+                    CutsceneStep::Move {
+                        who: Some(guide.clone()),
+                        label: "PewterCity_Movement_GuideWalkToGymEast",
+                    },
+                    CutsceneStep::Say("Go take on BROCK!"),
+                    CutsceneStep::Move {
+                        who: Some(guide.clone()),
+                        label: "PewterCity_Movement_GymGuideExit",
+                    },
+                    CutsceneStep::Remove(guide),
+                    CutsceneStep::Flag("hidden:FLAG_HIDE_PEWTER_CITY_GYM_GUIDE".into()),
+                ]);
                 return true;
             }
             return false;
@@ -8721,6 +9050,74 @@ impl FireRedGame {
         self.vars.set("VAR_RESULT", 0);
         self.say_branch_line(no_room_script);
         false
+    }
+
+    /// Start a cutscene's step queue (M560).
+    fn start_cutscene(&mut self, steps: Vec<CutsceneStep>) {
+        let map = self.map.name().to_string();
+        self.cutscene = Some(Cutscene { steps: steps.into(), map });
+    }
+
+    /// `applymovement` (M560): the object's script label or the player, plus
+    /// the extracted `*_Movement_*` label. Unknown labels leave the field
+    /// alone (the port never plays a half sequence).
+    fn start_movement(&mut self, who: Option<&str>, label: &str) {
+        let map = self.map.name().to_string();
+        let Some(seq) = firered_data::movement::MovementSet::shared()
+            .sequence(&map, label)
+            .map(|s| s.to_vec())
+        else {
+            return;
+        };
+        let target = match who {
+            None => None,
+            Some(script) => match self.npcs.iter().position(|n| n.script == script) {
+                Some(i) => Some(i),
+                None => return,
+            },
+        };
+        self.movements.push(MovementTask::new(target, seq));
+    }
+
+    /// The cutscene clock: the next step runs once the field is quiet again
+    /// (no movement in flight, no box up) — `waitmovement` + `closemessage`.
+    fn tick_cutscene(&mut self) {
+        if !self.movements.is_empty() || self.dialogue.is_some() {
+            return;
+        }
+        let Some(mut cs) = self.cutscene.take() else {
+            return;
+        };
+        if cs.map != self.map.name() {
+            return; // a warp moved on; the scene is dropped
+        }
+        let Some(step) = cs.steps.pop_front() else {
+            return;
+        };
+        match step {
+            CutsceneStep::Move { who, label } => self.start_movement(who.as_deref(), label),
+            CutsceneStep::Say(text) => {
+                let p = self.player_name.clone();
+                let r = self.rival_name.clone();
+                self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+            }
+            CutsceneStep::Se(name) => {
+                if let Some(id) = firered_data::sfx::id_of(name) {
+                    self.sfx.play(id);
+                }
+            }
+            CutsceneStep::Bgm(name) => {
+                if let Some(id) = firered_data::sfx::id_of(name) {
+                    self.sfx.bgm(id);
+                }
+            }
+            CutsceneStep::Remove(script) => self.npcs.retain(|n| n.script != script),
+            CutsceneStep::Flag(flag) => self.story_flags.push(flag),
+            CutsceneStep::SetVar(name, value) => self.vars.set(name, value),
+        }
+        if !cs.steps.is_empty() {
+            self.cutscene = Some(cs);
+        }
     }
 
     /// The packed fan-club var (`VAR_FANCLUB_FAN_COUNTER`).
@@ -11804,6 +12201,8 @@ impl FireRedGame {
                 px: bpx,
                 py: bpy,
                 facing: if let Some(t) = story { t.4 } else { start_facing },
+                home_facing: if let Some(t) = story { t.4 } else { start_facing },
+                hidden: false,
                 text: o.text.clone(),
                 tower_opponent: None,
                 movement,
@@ -12040,13 +12439,42 @@ impl FireRedGame {
             self.vars
                 .set(firered_data::fan_club::LOSE_FAN_TIMER_VAR, timer);
             if self.fan_club_scene() == 1 {
-                self.pending_fan_club_meet = true;
-                let p = self.player_name.clone();
-                self.dialogue = Some(Dialogue::with_names(
-                    "Huh?\\nYou…\\pAre you maybe…\\n… …\\pYou are!\\nYou are {PLAYER}!\\pWe were just talking about you!\\pWe were talking about how an\\nincredibly good TRAINER appeared.\\pAnd that someone is you!\\nYou're so cool!\\pSo, we decided that we'll become\\nyour FAN CLUB!\\pWe all hope you'll keep battling\\nand show us how cool you are.\\pThat way, maybe other people will\\nbecome fans just like me.",
-                    &p,
-                    &self.rival_name,
-                ));
+                // `…_EventScript_MeetFirstFans` (scripts.inc:9-32) as a step
+                // queue: the BATTLE GIRL turns in place, the pin + `!` go up
+                // (with `Common_Movement_Delay48`'s three delays), then she
+                // walks over and the player turns to face her.
+                let girl = "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirl".to_string();
+                self.start_cutscene(vec![
+                    CutsceneStep::Move {
+                        who: Some(girl.clone()),
+                        label: "Common_Movement_WalkInPlaceFasterDown",
+                    },
+                    CutsceneStep::Se("SE_PIN"),
+                    CutsceneStep::Move {
+                        who: Some(girl.clone()),
+                        label: "Common_Movement_ExclamationMark",
+                    },
+                    CutsceneStep::Move {
+                        who: Some(girl.clone()),
+                        label: "Common_Movement_Delay48",
+                    },
+                    CutsceneStep::Say("Huh?\\nYou…"),
+                    CutsceneStep::Move {
+                        who: Some(girl),
+                        label: "SaffronCity_PokemonTrainerFanClub_Movement_FanApproachPlayer",
+                    },
+                    CutsceneStep::Move {
+                        who: None,
+                        label: "Common_Movement_WalkInPlaceFasterRight",
+                    },
+                    CutsceneStep::Say(
+                        "Are you maybe…\\n… …\\pYou are!\\nYou are {PLAYER}!\\pWe were just talking about you!\\pWe were talking about how an\\nincredibly good TRAINER appeared.\\pAnd that someone is you!\\nYou're so cool!\\pSo, we decided that we'll become\\nyour FAN CLUB!\\pWe all hope you'll keep battling\\nand show us how cool you are.\\pThat way, maybe other people will\\nbecome fans just like me.",
+                    ),
+                    CutsceneStep::SetVar(
+                        "VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB",
+                        2,
+                    ),
+                ]);
             }
         }
         // Viridian Mart parcel scene (FRLG OnFrame): the first visit after
@@ -17730,6 +18158,18 @@ mod tests {
             firered_data::SpeakerColor::Neutral,
             "an interaction with no speaker is neutral"
         );
+    }
+
+    /// Run idle frames until a message box is up (a cutscene's own playback,
+    /// M560): the movements and the steps between them take real frames.
+    fn until_dialogue(g: &mut FireRedGame, budget: u32) {
+        for _ in 0..budget {
+            if g.dialogue.is_some() {
+                return;
+            }
+            idle_frames(g, 1);
+        }
+        panic!("no message box appeared within {budget} frames");
     }
 
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
@@ -25659,6 +26099,7 @@ mod tests {
     fn pewter_guide_then_aide_arm_each_other() {
         let mut g = game_on("PewterCity", 42, 24);
         step(&mut g, GbButton::Up, STEP); // onto (42,23) — the guide's row
+        idle_frames(&mut g, 2); // the cutscene's first box (M560)
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(text.contains("BROCK's looking for new"), "{text}");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 1, "scene moves on");
@@ -26891,14 +27332,35 @@ mod tests {
             g.npcs.iter().any(|n| n.script.contains("Beauty")),
             "the late four are on the map now"
         );
-        let meet = g.dialogue.as_ref().expect("the first-fans scene").text();
+        // `MeetFirstFans` plays as movement steps now (M560): the BATTLE GIRL
+        // turns and emotes first, then the "Huh? You…" box.
+        assert!(g.cutscene.is_some(), "the scene is queued");
+        until_dialogue(&mut g, 400);
+        let first = g.dialogue.as_ref().unwrap().text();
+        assert!(first.contains("Huh?"), "{first}");
+        close_dialogue(&mut g);
+        // …then she walks over and the long speech lands.
+        until_dialogue(&mut g, 600);
+        let meet = g.dialogue.as_ref().unwrap().text();
         assert!(meet.contains("we decided that we'll become"), "{meet}");
         assert!(meet.contains("RED"), "the {{PLAYER}} token expands: {meet}");
         close_dialogue(&mut g);
-        press(&mut g, GbButton::A); // the scene's own box closes onto scene 2
+        idle_frames(&mut g, 4); // the closing `setvar` step
         assert_eq!(g.fan_club_scene(), 2, "MeetFirstFans ends on 2");
+        assert!(g.movements.is_empty(), "nothing left running");
+        // The approach walk landed her next to the player (7,13) at (7,11).
+        assert_eq!(
+            g.npcs
+                .iter()
+                .find(|n| n.script.contains("CrushGirl"))
+                .map(|n| n.tile()),
+            Some((6, 15)),
+            "two down, one left of her spawn (7,13)"
+        );
 
-        // A fan with company: the "always cheering" line.
+        // A fan with company: the "always cheering" line. She walked over
+        // during the welcome, so the player goes to her.
+        g.teleport(6, 16);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         let fan = g.dialogue.as_ref().unwrap().text();
@@ -27216,22 +27678,52 @@ mod tests {
     /// 139-157`).
     #[test]
     fn museum_guide_and_the_old_amber() {
-        // The guide: NO is his own line, YES is the fossils line.
+        // The guide's YES is the fossils line.
         let mut g = game_on("PewterCity", 33, 18);
         press(&mut g, GbButton::Up); // the guide at (33,17)
-        press(&mut g, GbButton::A);
-        until_choice(&mut g);
-        press(&mut g, GbButton::Down); // NO
-        press(&mut g, GbButton::A);
-        let no = g.dialogue.as_ref().unwrap().text();
-        assert!(no.contains("You absolutely have to go!"), "{no}");
-        close_dialogue(&mut g);
         press(&mut g, GbButton::A);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
         let yes = g.dialogue.as_ref().unwrap().text();
         assert!(yes.contains("Weren't those fossils from MT. MOON"), "{yes}");
         close_dialogue(&mut g);
+
+        // …and NO runs his lead-to-the-museum walk (M560): he walks the
+        // player there, says his piece and goes back inside.
+        let mut g = game_on("PewterCity", 33, 18);
+        let start = g.actor.tile();
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 2); // the scene's first step runs next frame
+        let no = g.dialogue.as_ref().unwrap().text();
+        assert!(no.contains("You absolutely have to go!"), "{no}");
+        assert!(g.cutscene.is_some(), "the lead walk is queued");
+        close_dialogue(&mut g);
+        // The walk pair (guide + player) blocks the field: no input lands and
+        // the movement is running.
+        idle_frames(&mut g, 4);
+        assert!(!g.movements.is_empty(), "both walkers are in flight");
+        until_dialogue(&mut g, 2000); // the pair + the museum line
+        let museum = g.dialogue.as_ref().unwrap().text();
+        assert!(museum.contains("This is it, the MUSEUM."), "{museum}");
+        close_dialogue(&mut g);
+        idle_frames(&mut g, 600); // his exit walk
+        assert!(g.movements.is_empty(), "the exit walk is over");
+        assert!(g.cutscene.is_none(), "the scene is done");
+        assert_ne!(g.actor.tile(), start, "the player walked with him");
+        assert!(
+            !g.npcs
+                .iter()
+                .any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
+            "he goes back inside"
+        );
+        assert!(g
+            .story_flags
+            .iter()
+            .any(|f| f == "hidden:FLAG_HIDE_PEWTER_MUSEUM_GUIDE"));
 
         // The scientist hits the OLD AMBER over once and hides the display.
         let mut g = game_on("PewterCity_Museum_1F", 21, 4);
@@ -27382,6 +27874,85 @@ mod tests {
         assert_eq!(tile(&g, "CrushGirl"), Some((5, 2)));
         assert_eq!(tile(&g, "Youngster"), Some((7, 4)));
         assert_eq!(tile(&g, "Gentleman"), Some((2, 2)));
+    }
+
+    /// M560：走位执行器本身 —— 每帧步进、16 帧一格、`waitmovement` 的等待、
+    /// 结束落点与朝向。
+    #[test]
+    fn movement_task_walks_a_tile_in_sixteen_frames() {
+        let mut g = game_on("PewterCity", 33, 18);
+        let girl = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide is on the map");
+        let (x0, y0) = g.npcs[girl].tile();
+        // A hand-made sequence: turn, walk left twice, walk up, end.
+        use firered_data::movement::{Dir, Instruction, Speed};
+        g.movements.push(MovementTask::new(
+            Some(girl),
+            vec![
+                Instruction::Face(Dir::Left),
+                Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                Instruction::Walk { dir: Dir::Up, speed: Speed::Normal },
+                Instruction::StepEnd,
+            ],
+        ));
+        // The turn is instant, and the first tile lands on the 16th frame.
+        idle_frames(&mut g, 2);
+        assert_eq!(g.actor.tile(), (33, 18), "the player stays put");
+        assert!(
+            g.npcs[girl].px < (x0 * MT) as f32 && g.npcs[girl].px > ((x0 - 1) * MT) as f32,
+            "the walk is under way (interpolating): px={}",
+            g.npcs[girl].px
+        );
+        idle_frames(&mut g, 14);
+        assert_eq!(g.npcs[girl].tile(), (x0 - 1, y0), "one tile after 16 frames");
+        // …and the whole sequence ends on its `step_end`, having walked three.
+        idle_frames(&mut g, 60);
+        assert_eq!(g.npcs[girl].tile(), (x0 - 2, y0 - 1));
+        assert_eq!(g.npcs[girl].facing, Direction::Up, "the last walk's facing");
+        assert!(g.movements.is_empty(), "the task retired itself");
+    }
+
+    /// M560：`applymovement` 在飞的时候，方向键与 A 都不生效（`waitmovement`
+    /// + `lock`），玩家的脚本走位则由执行器自己驱动。
+    #[test]
+    fn a_running_movement_owns_the_field() {
+        let mut g = game_on("PewterCity", 33, 18);
+        let girl = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide");
+        use firered_data::movement::{Dir, Instruction, Speed};
+        g.movements.push(MovementTask::new(
+            Some(girl),
+            vec![
+                Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                Instruction::StepEnd,
+            ],
+        ));
+        let start = g.actor.tile();
+        // Walking into the guide's tile is ignored while the task runs.
+        press(&mut g, GbButton::Left);
+        assert_eq!(g.actor.tile(), start, "the buttons are dead");
+        // The player's own scripted walk comes from the executor instead.
+        g.movements.clear();
+        g.movements.push(MovementTask::new(
+            None,
+            vec![
+                Instruction::Walk { dir: Dir::Down, speed: Speed::Normal },
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 1); // the task starts on its first tick
+        assert_eq!(g.player_script_dir, Some(Direction::Down));
+        idle_frames(&mut g, 18);
+        assert_eq!(g.actor.tile(), (start.0, start.1 + 1), "the player walked");
+        assert_eq!(g.player_script_dir, None, "the forced step comes off");
+        assert!(g.movements.is_empty());
     }
 
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
@@ -30586,6 +31157,24 @@ impl GameLoop for FireRedGame {
         // Sound events are stamped with this frame — the same clock the debug
         // protocol's traces number their records with (M510).
         self.sfx.frame_tick();
+        // M560: a running `applymovement` advances one frame per frame and
+        // takes the buttons away — the ROM's `waitmovement` blocks the script
+        // and `lock`/`lockall` freeze the field. The forced player walk is the
+        // one direction the task itself feeds (`player_script_dir`).
+        let idle = InputState::new();
+        let input = if self.movements.is_empty() { input } else { &idle };
+        if !self.movements.is_empty() {
+            let mut running = std::mem::take(&mut self.movements);
+            running.retain_mut(|task| task.tick(self));
+            self.movements = running;
+        }
+        self.tick_cutscene();
+        // The emote bubble's own clock (`MovementAction_Emote*`).
+        if let Some((who, frames)) = self.npc_emote.take() {
+            if frames > 1 {
+                self.npc_emote = Some((who, frames - 1));
+            }
+        }
         // The save's play clock (play_time.c): whole hours are what the fan
         // club's decay reads.
         self.play_frames = self.play_frames.saturating_add(1);
@@ -33739,6 +34328,7 @@ impl GameLoop for FireRedGame {
                 // The Pewter Museum's greeter (`PewterCity/scripts.inc:
                 // 63-100`): his own YES/NO, answered through the rows.
                 if self.npcs[i].script == "PewterCity_EventScript_MuseumGuide" {
+                    // (the NO answer below runs the guide's lead walk, M560)
                     self.pending_choice = Some(ChoiceAction::MuseumGuide);
                     self.dialogue = Some(Dialogue::with_choice(
                         "Did you check out the MUSEUM?",
@@ -34248,7 +34838,12 @@ impl GameLoop for FireRedGame {
 
         // Drive the player through the generic overworld actor. A completed step
         // reports its arrival tile — check standing warps / map edges there.
-        let held = Self::held_direction(input);
+        // M560: a cutscene walk (`applymovement LOCALID_PLAYER`) forces the
+        // direction and holds the buttons off.
+        let held = self
+            .player_script_dir
+            .or_else(|| Self::held_direction(input));
+        // (`MovementTask::tick` runs at the top of the overworld input below.)
         // Cycling Road's downhill pull (`MetatileBehavior_IsCyclingRoadPullDownTile`,
         // src/metatile_behavior.c:668-681): riding the bike over Route 17's
         // slope tiles the bike rolls south on its own, and only holding Up
