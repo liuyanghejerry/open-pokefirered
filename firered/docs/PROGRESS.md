@@ -3,12 +3,23 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M562：走位指令族补齐 jump / slide / player_run）**：
-498 个里程碑小节、562 轮迭代；本机测试 **1164** 全绿（app 916 + data 248；开
-`--features audio` 时 app 926），另有三个电池：内容回归 13/13、playthrough m01–m05、
-visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
-26px = 0.07%），校准 3/3，外加
+**当前状态（M563：玩家跳台阶 ledge hop）**：
+499 个里程碑小节、563 轮迭代；本机测试 **1170** 全绿（app 922 + data 248；开
+`--features audio` 时 app 932），另有三个电池：内容回归 **14/14**、playthrough
+m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
+40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M563）做掉 `docs/FIDELITY_AUDIT.md` §3.4 点名的"下一块的入口"：0x38–0x3B
+四个台阶 behavior（全国 **1042** 格 / 37 图）此前是硬墙。按原作补上判定与玩家跳
+台阶：`ledge_jump_direction`（`GetLedgeJumpDirection` 的谓词表，
+src/event_object_movement.c:8303-8327）+ `ledge_hop_landing`（近格对方向、远格可走
+——原作靠地图保证，端口自保），玩家按住方向对着台阶就走 `PlayerJumpLedge`
+（src/field_player_avatar.c:905-909）：`SE_LEDGE` + `jump_2_*` 的 **32 帧两格
+弧线**（复用 M562 的 `sJumpY_High` 与 `player_jump_z`）、滞空不迈腿、按键冻结、
+**只在落格调一次 `on_arrive`**（中途那格是台阶本身）；计数
+`GAME_STAT_JUMPED_DOWN_LEDGES`（game_stat.h:47）进 SaveState。`is_blocked` 仍保持
+"墙"语义（NPC/寻路/BFS 照旧）。全国实测：东 39 / 西 41 / 北 **0** / 南 962 格。
 
 最近一轮（M562）把 M560/M561 notes 点名的**指令族欠账**补上：三档 `jump_*`
 （原地/一格/两格 = 16/16/32 帧，弧线 `sJumpY_High`/`sJumpY_Normal`，半程推 FAR 的
@@ -13451,3 +13462,45 @@ M560 抽表时把 `jump_*`/`slide_*`/`player_run_*` 记成"未支持"，`disable
   ×6 再滚字幕），把 `player_run_*` 用上；或继续剧情长尾——皮特市 Oak 助手的
   招呼场景（`PewterCity/scripts.inc:660-720`，他先冒感叹号再走过来），
   或 M559 记的**树果新闻人**。
+
+## 里程碑（第五百六十三轮：玩家跳台阶 ledge hop）
+
+`docs/FIDELITY_AUDIT.md` §3.4 记的"下一块的入口"：0x38–0x3B 四个台阶 behavior
+（全国 **1042** 格 / 37 图）在端口是硬墙，玩家撞上去只响 `SE_WALL_HIT`。这轮按原作
+做成两格跳下——M562 刚把 `jump_2_*`（32 帧、两格、`sJumpY_High` 弧线）建好，正好复用。
+
+- **判定**（`include/constants/metatile_behaviors.h:47-50`、
+  `src/metatile_behavior.c:32-62`、`src/event_object_movement.c:8303-8327`）：
+  `ledge_jump_direction` 把目标格的 behavior 翻成方向（谓词表 + `index > DIR_EAST`
+  折回）；`ledge_hop_landing` 另外要求远格在界内且不被 `Collide` 挡——原作靠地图
+  保证台阶后面可走，端口自保。`is_blocked` 仍是"墙"（NPC/寻路/BFS 不变）。
+- **玩家**（`src/field_player_avatar.c:478-495`、`:905-909`）：按住方向对上台阶即
+  `start_ledge_hop`——`SE_LEDGE`、计数 +1（原作在 `CheckForObjectEventCollision`
+  里加，`:573-576`）、32 帧 `nudge` 插值两格 + `player_jump_z` 走同一条弧线；滞空
+  不迈腿、按键冻结，世界照常跑；**落格那一帧**才 `place()` + `on_arrive()`
+  （中途那格是台阶本身，坐标触发器/warp 都不许响）。不在自行车上才跳（acro 版不做）。
+- **计数**：`GAME_STAT_JUMPED_DOWN_LEDGES`（`include/constants/game_stat.h:47` id 43）
+  → `ledges_hopped`，进 `SaveState`（`#[serde(default)]`，旧档读 0），调试状态多一个
+  `ledges` 字段供电池取证。
+- **全国格数实测**：东 39 格 / 9 图、西 41 / 8、**北 0（原作地图里一格都没有）**、
+  南 962 / 36 = **1042** 格；Route1 的 61 格 `0x3B` 在 `y=5`。
+- **测试**：app 916 → **922**（谓词与全国格数、Route1 端到端 32 帧两格 + 计数 +
+  单向、东西两个真图例子、落点封死、计数进存档），data 248 不变。
+- **电池**：`content_regression.py` 新增场景 **`route1-ledge-hop`**（真实按键跳下、
+  `ledges` = 1、反向不跳）→ **14/14**；playthrough m01–m05、visual oracle 十九场景
+  与校准 3/3 照旧。证据 `docs/regression-m563/notes.md`。
+
+- [x] **1170 测试全绿**（app 922 + data 248；开 `--features audio` 时 app 932）
+      + 三电池：内容回归 **14/14**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m563/`。
+- [ ] 未做：**骑行/越野车跳台阶**（`src/bike.c:170-210`、`PlayerLedgeHoppingWheelie`
+  `field_player_avatar.c:970-974`——本仓库没有越野车）；**NPC 不跳台阶**（原作只有
+  玩家那条路径转跳跃，端口一致）；**北向台阶行为测不到**（原作地图 `0x3A` 是 0 格，
+  只有谓词测试）；跳跃中途的格子归属按线性插值（落点与帧数一致，`actor.tile()`
+  仍报起点）；visual oracle 没补"滞空/落地"场景（ROM 侧没有对应 savestate，见
+  notes §4）。
+- [] 下一刀：**联盟门口的冠军离场**（`IndigoPlateau_Exterior` 的
+  `…_EventScript_Credits`：对手/大木走出、玩家被推开、`player_run_down` ×6 再滚
+  字幕，把 M562 的 `player_run_*` 用上），或继续剧情长尾——皮特市 Oak 助手的招呼
+  场景（`PewterCity/scripts.inc:660-720`，先冒感叹号再走过来），或 M559 记的
+  **树果新闻人**；碰撞层还剩下的入口是**骑行 acro** 与 **NPC 走位的层间限制**。

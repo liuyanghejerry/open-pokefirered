@@ -5970,6 +5970,8 @@ impl FireRedGame {
             "tspeed": self.text_speed,
             "anim": self.battle_anim,
             "safari": [self.safari_active as u8, self.safari_steps],
+            // `GAME_STAT_JUMPED_DOWN_LEDGES` (M563).
+            "ledges": self.ledges_hopped,
             "hof": self.hall_of_fame.len(),
             "pc": [
                 self.pc_boxes.len(),
