@@ -27507,6 +27507,64 @@ mod tests {
         assert!(yes.contains("refreshed and chipper"), "{yes}");
     }
 
+    /// M561 截图（手动跑）：`cargo test -p firered-app capture_m561_shots --
+    /// --ignored`。两张图走的是游戏自己的 `draw`（与 debug 协议的
+    /// `capture_frame` 同一条路径）：
+    ///
+    /// * `emote_bubble.png` —— 粉丝俱乐部欢迎场景里，BATTLE GIRL 头顶的
+    ///   `Common_Movement_ExclamationMark` 气泡（第三帧，52 帧的那一段）；
+    /// * `npc_step_frames.png` —— 同场景她走向玩家时的迈腿帧
+    ///   （`NpcTakeStep` 的 Step 帧，脚本走位期间 `script_step` 置位）。
+    #[test]
+    #[ignore]
+    fn capture_m561_shots() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/regression-m561");
+        let dir = dir.as_path();
+        std::fs::create_dir_all(dir).unwrap();
+        let mut g = game_on("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        g.fan_club_game_clear();
+        g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
+        let girl = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("CrushGirl"))
+            .expect("the battle girl");
+        let shot = |g: &mut FireRedGame, name: &str| {
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::BLACK,
+            );
+            g.draw(&mut fb);
+            fb.save_png(&dir.join(name)).unwrap();
+        };
+        // The bubble: it pops on `Common_Movement_ExclamationMark` and holds
+        // its third frame for the 48-frame delay behind it.
+        let mut waited = 0;
+        while g.npc_emote.is_none() && waited < 400 {
+            idle_frames(&mut g, 1);
+            waited += 1;
+        }
+        assert!(g.npc_emote.is_some(), "the bubble went up");
+        idle_frames(&mut g, 12);
+        shot(&mut g, "emote_bubble.png");
+        // The step frames: once the "Huh?" box is closed she walks over
+        // (`…_Movement_FanApproachPlayer`), two legs alternating.
+        until_dialogue(&mut g, 200);
+        close_dialogue(&mut g);
+        let mut waited = 0;
+        while !g.npcs[girl].script_step && waited < 400 {
+            idle_frames(&mut g, 1);
+            waited += 1;
+        }
+        idle_frames(&mut g, 6); // mid-step
+        assert!(g.npcs[girl].script_step, "she is crossing a tile");
+        shot(&mut g, "npc_step_frames.png");
+    }
+
     /// The Saffron trainer fan club (`SaffronCity_PokemonTrainerFanClub/
     /// scripts.inc:96-330` + src/trainer_fan_club.c): before the Hall of Fame
     /// the four members on the map talk about trainers in general; entering
