@@ -2004,9 +2004,10 @@ impl IntroScene {
 
 /// Name-entry overlay (FRLG naming screen): three keyboard pages
 /// (UPPER / LOWER / SYMBOLS) cycled by the PAGE key, plus DEL (backspace)
-/// and END (OK) buttons — decomp `sKeyboardChars` / `sButtonKeyRoles`.
-/// The Latin font has no ♂♀/quote glyphs, so the symbols page keeps the
-/// renderable subset of the reference layout.
+/// and END (OK) buttons — decomp `sKeyboardChars` / `sButtonKeyRoles`. The
+/// symbols page carries the reference's own keys, the glyph-only ones
+/// (`♂ ♀ … “ ” ‘ '`) included: the Latin font has always had them, and M549
+/// fixed the charmap reader that kept them out of the table.
 pub(crate) struct NameEntry {
     /// Cursor (row, col). Rows 0..4 are the keyboard, row 4 holds the
     /// PAGE / DEL / END buttons.
@@ -2021,14 +2022,18 @@ pub(crate) struct NameEntry {
     max: usize,
 }
 
-/// Keyboard pages in decomp order (sKeyboardChars): rows are padded to the
-/// widest row so the flat column count matches the reference's 8-column
-/// letter pages.
-const KB_PAGES: [[&str; 4]; 3] = [
-    ["ABCDEF .", "GHIJKL ,", "MNOPQRS ", "TUVWXYZ "], // letters upper
-    ["abcdef .", "ghijkl ,", "mnopqrs ", "tuvwxyz "], // letters lower
-    ["01234   ", "56789   ", "!? -/   ", ". ,     "], // symbols
+/// Keyboard pages in decomp order (`sKeyboardChars`, naming_screen.c:378-392).
+/// The rows are the reference's own, in its own order; no padding — a page's
+/// width is `KB_PAGE_COLS`, and a short row's last column is simply an empty
+/// key (the C table's zero entries).
+const KB_PAGES: [&[&str; 4]; 3] = [
+    &["ABCDEF .", "GHIJKL ,", "MNOPQRS", "TUVWXYZ"], // letters upper
+    &["abcdef .", "ghijkl ,", "mnopqrs", "tuvwxyz"], // letters lower
+    &["01234", "56789", "!?♂♀/-", "…“”‘'"],           // symbols
 ];
+/// `sPageColumnCounts` (naming_screen.c:396-403): the letter pages are eight
+/// columns wide, the symbols page six.
+const KB_PAGE_COLS: [usize; 3] = [8, 8, 6];
 /// Bottom button row (decomp KEY_ROLE_PAGE / BACKSPACE / OK).
 const BUTTONS: [&str; 3] = ["PAGE", "DEL", "END"];
 /// Page indices in decomp KBPAGE_* order (upper -> lower -> symbols cycle).
@@ -2089,8 +2094,14 @@ impl NameEntry {
         if self.rival { "BLUE" } else { "RED" }
     }
 
+    /// The keys the cursor's row holds: a keyboard page's own column count
+    /// (`sPageColumnCounts`), or the three buttons.
     fn row_len(&self) -> usize {
-        if self.row < 4 { 8 } else { BUTTONS.len() }
+        if self.row < 4 {
+            KB_PAGE_COLS[self.page]
+        } else {
+            BUTTONS.len()
+        }
     }
 
     fn move_right(&mut self) {
@@ -2141,7 +2152,13 @@ impl NameEntry {
                     _ => Some(()), // END
                 };
             }
-            let ch = KB_PAGES[self.page][self.row].as_bytes()[self.col] as char;
+            // The key at the cursor, by *character*: the symbols page holds
+            // multi-byte glyphs (`♂ ♀ … “ ” ‘ '`), which the old byte index
+            // could not reach.
+            let ch = KB_PAGES[self.page][self.row]
+                .chars()
+                .nth(self.col)
+                .unwrap_or(' ');
             if ch != ' ' && self.name.chars().count() < self.max {
                 self.name.push(ch);
             }
@@ -26967,6 +26984,103 @@ mod tests {
         g2.load_save(&save);
         assert_eq!(g2.player_name, "RED");
         assert_eq!(g2.rival_name, "BLUE");
+    }
+
+    /// M550: the naming keyboard's pages are the reference's own
+    /// (`sKeyboardChars`, naming_screen.c:378-392) — including the SYMBOLS
+    /// page's glyph keys (`!?♂♀/-`, `…“”‘'`), which the port used to trim
+    /// because its byte-indexed rows could not hold them, and because the
+    /// apostrophe had no charmap entry until M549. Every key on every page is
+    /// something the font can actually print.
+    #[test]
+    fn the_naming_keyboard_pages_are_the_reference_layout() {
+        assert_eq!(KB_PAGES.len(), 3, "UPPER / LOWER / SYMBOLS");
+        assert_eq!(KB_PAGE_COLS, [8, 8, 6], "sPageColumnCounts");
+        assert_eq!(
+            KB_PAGES[KB_PAGE_SYMBOLS],
+            &["01234", "56789", "!?♂♀/-", "…“”‘'"],
+            "the symbols page is the reference's four rows"
+        );
+        assert_eq!(KB_PAGES[KB_PAGE_UPPER][0], "ABCDEF .");
+        assert_eq!(KB_PAGES[KB_PAGE_LOWER][0], "abcdef .");
+        for (page, rows) in KB_PAGES.iter().enumerate() {
+            for (r, row) in rows.iter().enumerate() {
+                assert!(
+                    row.chars().count() <= KB_PAGE_COLS[page],
+                    "page {page} row {r} is wider than the page's columns"
+                );
+                for ch in row.chars() {
+                    if ch == ' ' {
+                        continue;
+                    }
+                    assert!(
+                        firered_data::LatinFont::code_char(ch).is_some(),
+                        "keyboard key {ch:?} has no glyph"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The SYMBOLS page types its own glyphs: page to it, walk to the
+    /// apostrophe (row 3, the last key) and press A — the key that used to
+    /// push a byte-indexed stray instead of `'`.
+    #[test]
+    fn the_symbols_page_types_its_glyphs() {
+        let mut g = fresh_game("PalletTown", 6, 8);
+        g.start_intro();
+        for _ in 0..120 {
+            press(&mut g, GbButton::A);
+            if g.intro.as_ref().unwrap().name_entry.is_some() {
+                break;
+            }
+        }
+        fn entry(g: &FireRedGame) -> &NameEntry {
+            g.intro.as_ref().unwrap().name_entry.as_ref().unwrap()
+        }
+        assert!(entry(&g).name().is_empty());
+        // PAGE twice: UPPER -> LOWER -> SYMBOLS.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        assert_eq!(entry(&g).page, KB_PAGE_SYMBOLS);
+        assert_eq!(entry(&g).row, 4, "the cursor sits on the button row");
+        assert_eq!(entry(&g).col, 0);
+        // Back up to the keyboard: row 3, column 0 is the ellipsis.
+        press(&mut g, GbButton::Up);
+        assert_eq!((entry(&g).row, entry(&g).col), (3, 0));
+        press(&mut g, GbButton::A);
+        assert_eq!(entry(&g).name(), "…");
+        // The apostrophe is the fifth key of that row (`… “ ” ‘ '`), right
+        // before the page's empty sixth column.
+        for _ in 0..4 {
+            press(&mut g, GbButton::Right);
+        }
+        assert_eq!((entry(&g).row, entry(&g).col), (3, 4));
+        press(&mut g, GbButton::A);
+        assert_eq!(entry(&g).name(), "…'");
+        // The sixth key of the five-key row is empty: it types nothing …
+        press(&mut g, GbButton::Right);
+        assert_eq!((entry(&g).row, entry(&g).col), (3, 5));
+        press(&mut g, GbButton::A);
+        assert_eq!(entry(&g).name(), "…'");
+        // … and the next Right wraps to the button row below (the keyboard's
+        // rows run 0..3 and the PAGE/DEL/END row is the fourth).
+        press(&mut g, GbButton::Right);
+        assert_eq!((entry(&g).row, entry(&g).col), (4, 0), "the button row is next");
+        press(&mut g, GbButton::Down);
+        assert_eq!((entry(&g).row, entry(&g).col), (0, 0), "and back to the top");
+        // Row 2 is `!?♂♀/-`: the gender signs are keys of their own.
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::Down);
+        for _ in 0..2 {
+            press(&mut g, GbButton::Right);
+        }
+        assert_eq!((entry(&g).row, entry(&g).col), (2, 2));
+        press(&mut g, GbButton::A);
+        assert_eq!(entry(&g).name(), "…'♂");
     }
 
     /// Naming screen keyboard: PAGE cycles pages, DEL removes a character,
