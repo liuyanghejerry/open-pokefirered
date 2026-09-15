@@ -51,6 +51,11 @@ pub mod size_record;
 pub mod silph_doors;
 /// The decomp's `FLAG_*` table and the flag store (M567).
 pub mod flags;
+/// The decomp's `GAME_STAT_*` counters (M574).
+pub mod game_stats;
+/// The decomp's `STDSTRING_*` script strings (M574) — the `gText_*` literals
+/// that live in C source rather than the text corpus.
+pub mod std_strings;
 /// The decomp's compiled object scripts (M565).
 pub mod object_scripts;
 pub mod story_text;
