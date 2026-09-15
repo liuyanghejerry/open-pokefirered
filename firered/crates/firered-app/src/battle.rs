@@ -2725,9 +2725,19 @@ impl Battle {
         }        if self.party[idx].hp == 0 {
             return Err(format!("slot {idx} has no HP"));
         }
-        // Write the outgoing mon's battle state back into the party slot.
+        // Write the outgoing mon's battle state back into the party slot: HP
+        // and status as ever, plus the PP the battle spent and its held item
+        // (a TRICK swap or an eaten berry) — a switched-out mon keeps both,
+        // which is what the ROM's single party record gives for free. A
+        // TRANSFORM copy is dropped here instead (the flag is cleared below,
+        // and the ROM's battle mon is discarded on the way out).
         self.party[0].hp = self.player.hp;
         self.party[0].status = Some(self.player_status);
+        if !self.player_transformed {
+            let live = self.player.moves.clone();
+            sync_battle_pp(&mut self.party[0], &live);
+        }
+        self.party[0].held_item = self.player.held_item.clone();
         // NATURAL_CURE: the outgoing mon sheds its status (Gen3).
         if self.party[0].ability.as_deref() == Some("NATURAL_CURE") {
             self.party[0].status = None;
@@ -9035,12 +9045,28 @@ impl Battle {
         if let Some(first) = self.party.first_mut() {
             first.hp = self.player.hp;
             first.status = Some(self.player_status);
+            // The active's own copy: PP and held item too (the party record
+            // *is* the battle's mon in the ROM — `gPlayerParty` is what
+            // `Cmd_ppreduce` writes, battle_script_commands.c:1123-1144).
+            // A TRANSFORM clone is skipped: the ROM discards the battle mon
+            // and the party keeps its own moveset.
+            if !self.player_transformed {
+                let live = self.player.moves.clone();
+                sync_battle_pp(first, &live);
+            }
+            first.held_item = self.player.held_item.clone();
         }
         for (s, src) in self.party.iter().enumerate() {
             if let Some(&g) = self.origin.get(s) {
+                // Slot 0's row was just brought up to the live copy above;
+                // the rest carry their own battle state (a switch-out copies
+                // it in `try_switch_with`). PP by move name and the held item
+                // ride along — the ROM's party record is the battle's mon.
                 if let Some(dst) = party.get_mut(g) {
                     dst.hp = src.hp;
                     dst.status = src.status;
+                    sync_battle_pp(dst, &src.moves);
+                    dst.held_item = src.held_item.clone();
                 }
             }
         }
@@ -10385,6 +10411,34 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
 /// The callers place it on the ROM's own window — (168,72) for the field's
 /// `DisplayYesNoMenuDefaultYes`, (168,64) for the learn-move screen's own
 /// `sMoveRelearnerYesNoMenuTemplate` at (21,8).
+/// The battle's own PP back into a party row, matched by **move name** — the
+/// ROM's battle menu reads and writes `gPlayerParty` itself (`MON_DATA_PP1 +
+/// slot` through `Cmd_ppreduce`, battle_script_commands.c:1123-1144), so a
+/// spent PP is a write to the party record. This port keeps two copies, so the
+/// battle's wins here — except for the temporary morphs, which the ROM reverts
+/// when the battler leaves the field and never persists at all (the battle mon
+/// is discarded): MIMIC renames the slot it copied into, TRANSFORM replaces the
+/// whole moveset, and neither matches its own row by name, so nothing leaks
+/// (`Cmd_mimic` battle_script_commands.c, `Cmd_transformdataexecution`).
+///
+/// The stored value is clamped to the row's own ceiling, which carries the
+/// *permanent* PP-Up bonuses (`CalculatePPWithBonus`, src/pokemon.c:3898) —
+/// those live in `pp_ups` and are not touched here.
+pub(crate) fn sync_battle_pp(
+    dst: &mut firered_data::Mon,
+    live_moves: &[(String, u8)],
+) {
+    let dex = Pokedex::shared();
+    for (slot, (name, pp)) in dst.moves.iter_mut().enumerate() {
+        let Some((_, live)) = live_moves.iter().find(|(n, _)| n == name) else {
+            continue;
+        };
+        let base = dex.move_(name).map(|m| m.pp).unwrap_or(*pp);
+        let cap = crate::bag_use::max_pp_with_bonus(base, *dst.pp_ups.get(slot).unwrap_or(&0));
+        *pp = (*live).min(cap);
+    }
+}
+
 /// The bag page's chrome, list and description — the ROM's own screen. The
 /// field bag and the battle bag are the *same* menu: `InitBagWindows` swaps its
 /// window set only for the ITEMPC location (`if (gBagMenuState.location != 3)`,
@@ -17301,6 +17355,58 @@ mod tests {
         }).unwrap_or(0);
         // GRASS vs 0.5x effectiveness: keep a 4x floor (200 power vs 20).
         assert!(rev as u32 >= full as u32 * 4, "reversal at 1hp hits hard ({rev} vs {full})");
+    }
+
+    /// M547: the battle's PP is written back to the party record, but a
+    /// MIMIC copy is not — the ROM writes `gBattleMons`' slot and discards the
+    /// battle mon at the end, so the party keeps its own MIMIC slot and the PP
+    /// that slot had (`Cmd_ppreduce` → `SetMonData(MON_DATA_PP1 + n)`,
+    /// battle_script_commands.c:1147-1162, battle_controller_player.c:1933-1937).
+    #[test]
+    fn a_mimic_copy_does_not_reach_the_party() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MIMIC", "TACKLE"])];
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy.moves = vec![("GROWL".into(), 30), ("GUST".into(), 20)];
+        b.plan_turn(&d, &c, "MIMIC");
+        assert_eq!(b.player.moves[0].0, "GUST", "the copy landed in battle");
+        let mut party = party;
+        let mut bag = firered_data::Bag::default();
+        b.finish(&mut party, &mut bag);
+        assert_eq!(party[0].moves[0].0, "MIMIC", "the party keeps its own slot");
+        assert_ne!(party[0].moves[0].1, 5, "the copy's 5 PP did not leak");
+        assert!(
+            party[0].moves[0].1 >= 9,
+            "and the slot's own PP stands ({})",
+            party[0].moves[0].1
+        );
+    }
+
+    /// M547: a switched-out mon keeps the PP it spent (the party row is the
+    /// battle's own record in the ROM) — the port copies it out with HP and
+    /// status when the mon leaves the field.
+    #[test]
+    fn switching_out_keeps_the_spent_pp() {
+        let d = dex();
+        let c = chart();
+        let party = vec![
+            Mon::new(&d, "CHARMANDER", 20, &["SCRATCH"]),
+            Mon::new(&d, "SQUIRTLE", 20, &["TACKLE"]),
+        ];
+        let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
+        settle_intro(&mut b, &d, &c);
+        let before = b.player.moves[0].1;
+        b.player.moves[0].1 -= 1; // one move spent
+        b.try_switch_with(1, false).expect("the swap lands");
+        assert_eq!(
+            b.party[1].moves[0].1,
+            before - 1,
+            "the outgoing mon's row kept the spent PP"
+        );
     }
 
     /// MIMIC/SKETCH: the user's slot becomes the target's last move;

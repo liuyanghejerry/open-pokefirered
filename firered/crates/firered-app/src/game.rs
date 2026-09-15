@@ -9808,26 +9808,36 @@ impl FireRedGame {
     fn finish_double(&mut self, db: DoubleBattle) {
         // The whole party first — bag items reach the bench too (a potion on
         // a benched mon, a REVIVE), and each member's row already holds the
-        // battle's own bookkeeping for those — then the two actives over the
-        // top from their live battlers.
+        // battle's own bookkeeping for those (spent PP included, M547) — then
+        // the two actives over the top from their live battlers.
         for (i, mon) in db.player_party.iter().enumerate() {
             if i >= self.party.len() {
                 break;
             }
             self.party[i].hp = mon.hp;
             self.party[i].status = mon.status.clone();
+            self.party[i].held_item = mon.held_item.clone();
+            crate::battle::sync_battle_pp(&mut self.party[i], &mon.moves);
         }
         for slot in 0..2 {
             let idx = db.slot_party_index[slot];
-            self.party[idx].hp = db.player[slot].mon.hp;
+            let live = &db.player[slot];
+            self.party[idx].hp = live.mon.hp;
             self.party[idx].status = if matches!(
-                db.player[slot].status,
+                live.status,
                 firered_data::StatusCondition::None
             ) {
                 None
             } else {
-                Some(db.player[slot].status.clone())
+                Some(live.status.clone())
             };
+            self.party[idx].held_item = live.mon.held_item.clone();
+            // The battle's own PP: written over the party record, except for a
+            // TRANSFORM copy (the ROM's battle mon is discarded and the party
+            // keeps its own moveset).
+            if !live.transformed {
+                crate::battle::sync_battle_pp(&mut self.party[idx], &live.mon.moves);
+            }
         }
         // Item consumption is visible to the outer state (the single battle
         // does the same on its way out).
@@ -14075,6 +14085,121 @@ mod tests {
         // After a Lv2 Pidgey fight at worst the lead may faint — but Lost
         // restores HP (whiteout), so the party is always walkable again.
         assert!(lead.hp > 0 || lead.hp == lead.max_hp);
+    }
+
+    /// M547: the PP a battle spends lands in the party record. The ROM writes
+    /// it the moment the move goes off — `Cmd_ppreduce` decrements
+    /// `gBattleMons[].pp` and emits `BtlController_EmitSetMonData`, whose
+    /// handler does `SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot)`
+    /// (battle_script_commands.c:1147-1162, battle_controller_player.c:
+    /// 1933-1937). This port keeps a battle copy and a party copy, so the
+    /// write-back is explicit.
+    #[test]
+    fn battle_pp_is_written_back_to_the_party() {
+        let mut g = game_on("Route1", 10, 6);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1; // one hit ends it
+        }
+        let before = g.party[0].moves[0].1;
+        assert!(before > 0, "the lead has PP to spend");
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        assert!(g.battle.is_none(), "the battle closed");
+        assert_eq!(
+            g.party[0].moves[0].1,
+            before - 1,
+            "the spent PP is in the party row"
+        );
+    }
+
+    /// A held item spent in battle (an eaten berry) is gone from the party
+    /// afterwards — the same write-back covers `held_item`.
+    #[test]
+    fn a_consumed_held_item_leaves_the_party() {
+        let mut g = game_on("Route1", 10, 6);
+        g.party[0].held_item = Some("ORAN_BERRY".into());
+        g.party[0].max_hp = 200;
+        g.party[0].hp = 60;
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.enemy.hp = 1;
+            b.player.hp = 60;
+            b.player.max_hp = 200;
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        assert!(g.battle.is_none(), "the battle closed");
+        // The crisis berry fired at the turn's end (half HP or below).
+        assert_eq!(
+            g.party[0].held_item, None,
+            "the eaten berry left the party row"
+        );
+    }
+
+    /// The doubles engine's half: a spent PP reaches `g.party` through
+    /// `finish_double`.
+    #[test]
+    fn doubles_battle_pp_is_written_back_to_the_party() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        // Both actives outrun and outlast the couple's level-24 Nidoran, so
+        // their own actions get to run (a fainted battler's action is skipped,
+        // along with its PP).
+        for m in g.party.iter_mut().take(2) {
+            m.speed = 200;
+            m.max_hp = 300;
+            m.hp = 300;
+        }
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        for _ in 0..4 {
+            press(&mut g, GbButton::A); // the send-out's pages
+        }
+        let before: Vec<u8> = g.party.iter().take(2).map(|m| m.moves[0].1).collect();
+        // Both foes at 1 HP: one hit each ends the battle.
+        {
+            let db = g.double_battle.as_mut().unwrap();
+            for e in db.enemy.iter_mut() {
+                e.mon.hp = 1;
+            }
+        }
+        let c = firered_data::TypeChart::load();
+        {
+            let d = &g.pokedex;
+            let db = g.double_battle.as_mut().unwrap();
+            db.choose_action(d, &c, 0, "SCRATCH", 0);
+            db.choose_action(d, &c, 1, "TACKLE", 0);
+        }
+        for _ in 0..40 {
+            if g.double_battle.is_none() {
+                break;
+            }
+            let done = g.double_battle.as_ref().unwrap().phase
+                == crate::double_battle::DPhase::Done;
+            if done {
+                let db = g.double_battle.take().unwrap();
+                g.finish_double(db);
+                break;
+            }
+            g.double_battle.as_mut().unwrap().page();
+        }
+        assert!(g.double_battle.is_none(), "session closed");
+        for (i, pp) in before.iter().enumerate() {
+            assert_eq!(
+                g.party[i].moves[0].1,
+                pp - 1,
+                "slot {i}'s spent PP is in the party row"
+            );
+        }
     }
 
     #[test]

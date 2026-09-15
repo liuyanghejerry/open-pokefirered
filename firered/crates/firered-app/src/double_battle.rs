@@ -4774,32 +4774,50 @@ impl DoubleBattle {
             return;
         }
         let b = &self.player[active];
-        let (hp, status, moves, ups) = (
+        let (hp, status, moves) = (
             b.mon.hp,
             b.status.clone(),
-            b.mon.moves.clone(),
-            b.mon.pp_ups.clone(),
+            // A TRANSFORM copy's moveset is the *target's*: the row keeps its
+            // own (the ROM reverts the copy when the battler changes out).
+            if b.transformed {
+                None
+            } else {
+                Some(b.mon.moves.clone())
+            },
         );
         let m = &mut self.player_party[idx];
         m.hp = hp;
         m.status = Some(status);
-        m.moves = moves;
-        m.pp_ups = ups;
+        if let Some(moves) = moves {
+            m.moves = moves;
+        }
     }
 
     /// Copy the live battler's row back into its party slot: the session's
     /// `player_party` is what it writes back to the save, and the live
-    /// `DoubleBattler` is the only copy that sees damage, status and items.
-    /// Called whenever a mon leaves the field (switch-out, faint).
+    /// `DoubleBattler` is the only copy that sees damage, status, spent PP
+    /// and items. Called whenever a mon leaves the field (switch-out, faint).
     fn store_battler(&mut self, slot: usize) {
         let idx = self.slot_party_index[slot];
         if idx >= self.player_party.len() {
             return;
         }
+        let transformed = self.player[slot].transformed;
         let b = &self.player[slot];
+        let (hp, status, held) = (
+            b.mon.hp,
+            b.status.clone(),
+            b.mon.held_item.clone(),
+        );
+        let live_moves = (!transformed).then(|| b.mon.moves.clone());
         let mon = &mut self.player_party[idx];
-        mon.hp = b.mon.hp;
-        mon.status = Some(b.status.clone());
+        mon.hp = hp;
+        mon.status = Some(status);
+        mon.held_item = held;
+        // Spent PP rides the party row; a TRANSFORM copy's moveset does not.
+        if let Some(live) = live_moves {
+            crate::battle::sync_battle_pp(mon, &live);
+        }
     }
 
     /// After each action: mark fainted actives, pull replacements from the
