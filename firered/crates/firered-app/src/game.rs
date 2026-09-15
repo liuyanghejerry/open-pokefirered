@@ -4232,6 +4232,10 @@ enum ChoiceAction {
     /// POKéMON?" — YES runs his story and the BIKE VOUCHER comes out of it
     /// (`VermilionCity_PokemonFanClub_EventScript_Chairman`).
     FanClubChairman,
+    /// The S.S. ANNE room 6 lady offers a short rest
+    /// (`SSAnne_1F_Room6_EventScript_Woman`): YES heals the party, NO reaches
+    /// her gender-picked refusal.
+    SsnRestAsk,
     /// The rooftop's thirsty girl asks for a drink
     /// (`CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl`): YES opens
     /// her "give her which drink?" list, NO is the script's silent
@@ -7389,6 +7393,16 @@ impl FireRedGame {
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
+            Some(ChoiceAction::SsnRestAsk) => {
+                if yes {
+                    self.heal_party();
+                    self.dialogue = Some(Dialogue::new(
+                        "I'm glad to see that everyone is\nlooking refreshed and chipper.",
+                    ));
+                } else {
+                    self.say_branch_line("SSAnne_1F_Room6_EventScript_DeclineHealMale");
+                }
+            }
             Some(ChoiceAction::ThirstyGirlAsk) => {
                 if yes {
                     // `message …_Text_GiveWhichDrink` + `multichoice`, with
@@ -8251,6 +8265,9 @@ impl FireRedGame {
             defeated_trainers: &self.defeated_trainers,
             vars: &self.vars,
             bag: &self.bag,
+            // `checkplayergender`: the port's intro never asks, so the hero
+            // is male (`gSaveBlock2Ptr->playerGender` 0).
+            player_male: !self.player_female,
         };
         firered_data::story_text::branch_text(script, &ctx).map(|b| b.line())
     }
@@ -25081,6 +25098,44 @@ mod tests {
         assert!(lemonade.contains("REFLECT"), "{lemonade}");
     }
 
+    /// `checkplayergender` branches (`PokemonTower_1F/scripts.inc:21-33`,
+    /// `SSAnne_1F_Room6/scripts.inc:15-28`): the port plays the male hero, so
+    /// the "son" / "brother" lines are the ones it says.
+    #[test]
+    fn gender_branches_pick_the_male_lines() {
+        // The Pokémon Tower lady: the asset carries the "girl" line, the row
+        // gives the male one.
+        let mut g = game_on("PokemonTower_1F", 7, 9);
+        press(&mut g, GbButton::Up); // the lady at (7,8)
+        press(&mut g, GbButton::A);
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("Bless your POKéMON-loving heart, son."), "{line}");
+        close_dialogue(&mut g);
+
+        // The S.S. ANNE room 6 lady: YES rests the party, NO gives her
+        // gender-picked apology.
+        let mut g = game_on("SSAnne_1F_Room6", 3, 6);
+        g.party[0].hp = 1;
+        press(&mut g, GbButton::Up); // the lady at (3,5)
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        let no = g.dialogue.as_ref().unwrap().text();
+        assert!(no.contains("You look like my little brother…"), "{no}");
+        assert_eq!(g.party[0].hp, 1, "a refusal heals nothing");
+        close_dialogue(&mut g);
+
+        // …and YES does put the party up.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.party[0].hp, g.party[0].max_hp, "the short rest heals");
+        let yes = g.dialogue.as_ref().unwrap().text();
+        assert!(yes.contains("refreshed and chipper"), "{yes}");
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -30871,6 +30926,20 @@ impl GameLoop for FireRedGame {
                             &["YES", "NO"],
                         ));
                     }
+                    return;
+                }
+                // The S.S. ANNE room 6 lady (`SSAnne_1F_Room6/scripts.inc:
+                // 4-28`): YES puts the party up for a short rest
+                // (`EventScript_OutOfCenterPartyHeal`), NO runs
+                // `…_DeclineHeal`, whose `checkplayergender` picks the
+                // "brother" line for this port's hero (the row in
+                // `story_text`).
+                if self.npcs[i].script == "SSAnne_1F_Room6_EventScript_Woman" {
+                    self.pending_choice = Some(ChoiceAction::SsnRestAsk);
+                    self.dialogue = Some(Dialogue::with_choice(
+                        "You look tired. Would you like to\ntake a short rest?",
+                        &["YES", "NO"],
+                    ));
                     return;
                 }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:

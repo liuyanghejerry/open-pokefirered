@@ -36,6 +36,9 @@ BRANCH_OF = {
     "CeladonCity_GameCorner_EventScript_Fisher": ("FLAG_GOT_10_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_FisherAlreadyGotCoins"),
     # …and the same three scripts' coin-case-full branch.
     "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins": ("VAR_TEMP_1", "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins", "goto_if_ge"),
+    # `checkplayergender` branches (the port plays the male hero).
+    "PokemonTower_1F_EventScript_Woman2": ("VAR_RESULT", "PokemonTower_1F_EventScript_Woman2MalePlayer", "goto_if_eq"),
+    "SSAnne_1F_Room6_EventScript_DeclineHealMale": ("VAR_RESULT", "SSAnne_1F_Room6_EventScript_DeclineHealMale", "goto_if_eq"),
     "CeladonCity_GameCorner_EventScript_ScientistNoRoomForCoins": ("VAR_TEMP_1", "CeladonCity_GameCorner_EventScript_ScientistNoRoomForCoins", "goto_if_ge"),
     "CeladonCity_GameCorner_EventScript_GentlemanNoRoomForCoins": ("VAR_TEMP_1", "CeladonCity_GameCorner_EventScript_GentlemanNoRoomForCoins", "goto_if_ge"),
     "CeladonCity_GameCorner_EventScript_Scientist": ("FLAG_GOT_20_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_ScientistAlreadyGotCoins"),
@@ -143,6 +146,8 @@ RUST_COND = {
     "CeladonCity_GameCorner_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_ERIKA")',
     "CeladonCity_GameCorner_EventScript_Fisher": 'Cond::FlagSet("got_10_coins_from_gambler")',
     "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins": 'Cond::VarGe("VAR_TEMP_1", 9990)',
+    "PokemonTower_1F_EventScript_Woman2": 'Cond::PlayerMale',
+    "SSAnne_1F_Room6_EventScript_DeclineHealMale": 'Cond::PlayerMale',
     "CeladonCity_GameCorner_EventScript_ScientistNoRoomForCoins": 'Cond::VarGe("VAR_TEMP_1", 9980)',
     "CeladonCity_GameCorner_EventScript_GentlemanNoRoomForCoins": 'Cond::VarGe("VAR_TEMP_1", 9980)',
     "CeladonCity_GameCorner_EventScript_Scientist": 'Cond::FlagSet("got_20_coins_from_gambler")',
