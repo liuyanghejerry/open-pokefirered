@@ -111,10 +111,52 @@ class PaletteFade:
                 self.y = max(self.y - self.delta_y, self.target)
 
 
-def sprite_step(m, fade_active):
+# ── M572 anchor model (mirror of move_anim.rs BattlerAnchor / AnimCtx) ──
+# sBattlerCoords[FALSE]'s centres, indexed [player, enemy]; x2/y2 are the
+# sprite's own offsets, which the mon-move callbacks and several tasks move.
+PLAYER_ANCHOR = (72, 80)
+ENEMY_ANCHOR = (176, 40)
+DISPLAY_WIDTH = 240
+DISPLAY_HEIGHT = 160
+
+
+def new_battlers():
+    return [
+        {"x": PLAYER_ANCHOR[0], "y": PLAYER_ANCHOR[1], "x2": 0, "y2": 0},
+        {"x": ENEMY_ANCHOR[0], "y": ENEMY_ANCHOR[1], "x2": 0, "y2": 0},
+    ]
+
+
+def anchor_slot(env, side):
+    """The script-side id (ANIM_ATTACKER 0 / ANIM_TARGET 1) → its slot."""
+    return env["tgt"] if side == 1 else env["atk"]
+
+
+def anchor(env, side):
+    return env["battlers"][anchor_slot(env, side)]
+
+
+def pic_offset_y(env, side, is_player):
+    """BATTLER_COORD_Y_PIC_OFFSET (GetBattlerSpriteFinal_Y, a3 TRUE)."""
+    a = anchor(env, side)
+    return min(a["y"] + (8 if is_player else 0), 104)
+
+
+def wavy_note_velocity(dx, dy, speed_factor):
+    """AnimWavyMusicNotes_CalcVelocity: sixteenths of a pixel a frame."""
+    factor = -speed_factor if dx < 0 else speed_factor
+    x2 = dx * 256
+    time = x2 // factor if factor else 0
+    if time == 0:
+        time = 1
+    return (x2 // time if time else 0, (dy * 256) // time if time else 0)
+
+
+def sprite_step(m, env):
     """One sprite-callback step; returns False when DestroyAnimSprite fired.
     Machine forms mirror move_anim.rs SpriteMachine."""
     k = m[0]
+    fade_active = env["fade"][0] is not None and env["fade"][0].active
     if k == "count":
         if m[1] > 0:
             m[1] -= 1
@@ -123,12 +165,22 @@ def sprite_step(m, fade_active):
     if k == "lunge":
         if m[2] > 0:
             m[2] -= 1
+            a = anchor(env, m[6])
+            if m[5]:
+                a["y2"] += m[4]
+            else:
+                a["x2"] += m[4]
             return True
         if not m[3]:
             m[3] = True
             m[2] = m[1]
             return True
         return False
+    if k == "note":
+        m[1] += m[3]
+        m[2] += m[4]
+        sx, sy = m[1] >> 4, m[2] >> 4
+        return -16 <= sx <= DISPLAY_WIDTH + 16 and -16 <= sy <= DISPLAY_HEIGHT - 32
     if k == "fixed":
         m[2] += 1
         return m[2] < m[1]
@@ -149,9 +201,15 @@ def sprite_step(m, fade_active):
     raise AssertionError(f"unknown sprite machine {k}")
 
 
-def task_step(m, fade):
+def task_step(m, env):
     """One task run; returns False when DestroyAnimVisualTask fired."""
+    fade = env["fade"]
     k = m[0]
+    if k == "slide":
+        a = anchor(env, m[1])
+        a["x2"] += m[2]
+        x = a["x"] + a["x2"]
+        return -32 <= x <= DISPLAY_WIDTH + 32
     if k == "shake":
         sh = m[1]
         if sh["phase"] == 0:
@@ -180,9 +238,11 @@ def task_step(m, fade):
     raise AssertionError(f"unknown task machine {k}")
 
 
-def sprite_machine(fade, template, argv):
+def sprite_machine(env, template, argv):
     """Sprite destroy-decision machine by decomp template callback
     (mirror of move_anim.rs sprite_machine)."""
+    fade = env["fade"]
+
     def arg(i):
         return argv[i] if i < len(argv) else 0
 
@@ -203,7 +263,9 @@ def sprite_machine(fade, template, argv):
     if template in ("gSandAttackDirtSpriteTemplate", "gMudSlapMudSpriteTemplate",
                     "gTealAlertSpriteTemplate", "gWeatherBallDownSpriteTemplate"):
         m = ["count", arg(2)]
-        sprite_step(m, False)  # init chains the first step
+        # init chains the first step (counters only; it reads no live state)
+        if m[1] > 0:
+            m[1] -= 1
         return m
     if template == "gBlackSmokeSpriteTemplate":
         return ["count", arg(4)]
@@ -211,8 +273,23 @@ def sprite_machine(fade, template, argv):
         return ["count", arg(4)]
     if template == "gSlideMonToOriginalPosSpriteTemplate":
         return ["count", arg(2)]
-    if template in ("gHorizontalLungeSpriteTemplate", "gVerticalDipSpriteTemplate"):
-        return ["lunge", arg(0), arg(0), False]
+    if template == "gHorizontalLungeSpriteTemplate":
+        vel = arg(1) if env["attacker_is_player"] else -arg(1)
+        # [kind, leg, left, reversed, vel, vertical, side]
+        return ["lunge", arg(0), arg(0), False, vel, False, 0]
+    if template == "gVerticalDipSpriteTemplate":
+        return ["lunge", arg(0), arg(0), False, arg(1), True,
+                0 if arg(2) == 0 else 1]
+    if template == "gWavyMusicNotesSpriteTemplate":
+        # battle_anim_effects_1.c:5336-5383 — the note starts on the
+        # attacker's anchor and flies at the target-derived velocity.
+        from_a = anchor(env, 0)
+        f = (from_a["x"],
+             pic_offset_y(env, 0, env["attacker_is_player"]))
+        t = (anchor(env, 1)["x"],
+             pic_offset_y(env, 1, env["target_is_player"]))
+        vx, vy = wavy_note_velocity(t[0] - f[0], t[1] - f[1], 40)
+        return ["note", f[0] << 4, f[1] << 4, vx, vy]
     if template == "gRedHeartBurstSpriteTemplate":
         return ["fixed", 41, 0]
     if template == "gHealingBlueStarSpriteTemplate":
@@ -246,11 +323,22 @@ def sprite_machine(fade, template, argv):
     return ["fixed", sprite_lifetime(template), 0]
 
 
-def task_machine(fade, name, argv, attacker_is_player=True):
+def task_machine(env, name, argv):
     """Visual-task machine by decomp task function (mirror of
     move_anim.rs cmd_createvisualtask). Returns (machine, lifetime)."""
+    fade = env["fade"]
+    attacker_is_player = env["attacker_is_player"]
+
     def arg(i):
         return argv[i] if i < len(argv) else 0
+
+    if name == "AnimTask_SlideOffScreen":
+        # battle_anim_mon_movement.c:626-672; the partner cases need a
+        # visible partner (a single battle has none), so nothing queues.
+        if arg(0) not in (0, 1):
+            return (None, 0)
+        speed = -arg(1) if env["target_is_player"] else arg(1)
+        return (["slide", arg(0), speed], 0)
 
     # the animations' own cries (src/battle_anim_sound_tasks.c): the task
     # stands in for the cry player, so it holds the anim for its duration.
@@ -382,6 +470,16 @@ class PyInterpreter:
         bargs = [0] * 16   # gBattleAnimArgs
         fade = [None]      # gPaletteFade singleton
         bg_fade = [None]   # Task_FadeToBg {out_done, in_done}
+        # M572 anchor model: [player, enemy] battler sprites; in this
+        # single-battle harness the script's target is always the enemy.
+        env = {
+            "fade": fade,
+            "battlers": new_battlers(),
+            "attacker_is_player": attacker_is_player,
+            "target_is_player": not attacker_is_player,
+            "atk": 0 if attacker_is_player else 1,
+            "tgt": 1 if attacker_is_player else 0,
+        }
 
         def jump(name):
             nonlocal entry_name, stream, pc, active
@@ -396,15 +494,16 @@ class PyInterpreter:
             nonlocal sprites, visual_tasks, sound_tasks, sfx
             if fade[0] is not None:
                 fade[0].update()
-            fade_active = fade[0] is not None and fade[0].active
-            sprites = [s for s in sprites if sprite_step(s[0], fade_active)]
+            sprites = [s for s in sprites if sprite_step(s[0], env)]
             keep = []
             for t in visual_tasks:
-                if task_step(t[0], fade):
+                if task_step(t[0], env):
                     keep.append(t)
                 elif t[0][0] == "shake":
                     pass
             visual_tasks = keep
+            # sprites a task created this frame first step next frame
+            sprites.extend(env.pop("spawned", []))
             for st in sound_tasks:
                 if st["remaining"] > 0 and st["next"] <= frame:
                     sfx.append((st["next"], st["song"], st["pan"]))
@@ -445,7 +544,7 @@ class PyInterpreter:
                 template = args[0]
                 side = num(args[1])
                 argv = [num(v) for v in args[3:]]
-                machine = sprite_machine(fade, template, argv)
+                machine = sprite_machine(env, template, argv)
                 sprites.append([machine, sprite_kind(template), side, template])
                 for i, v in enumerate(argv[:16]):
                     bargs[i] = v
@@ -453,7 +552,7 @@ class PyInterpreter:
             elif op == "createvisualtask":
                 name = args[0]
                 argv = [num(v) for v in args[2:]]
-                machine, _life = task_machine(fade, name, argv)
+                machine, _life = task_machine(env, name, argv)
                 if machine is not None and machine[0] == "query":
                     bargs[7] = machine[1]
                 elif machine is not None:

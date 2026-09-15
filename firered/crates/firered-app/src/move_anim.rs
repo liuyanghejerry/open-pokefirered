@@ -261,6 +261,111 @@ struct BgFade {
     in_done: u32,
 }
 
+/// M572 anchor model — one battler sprite (`gBattlerSpriteIds[...]`).
+/// `x`/`y` are `sBattlerCoords[FALSE]`'s centre for the side's position;
+/// `x2`/`y2` are the sprite's own offsets, which `TranslateSpriteLinearById`
+/// (DoHorizontalLunge/DoVerticalDip) and several tasks accumulate.  The
+/// battler sprite is a 64x64 OAM (`gOamData_BattlerPlayer` /
+/// `gOamData_BattlerOpponent`), so `CalcCenterToCornerVec` lands on the
+/// sCenterToCornerVecTable square/64x64 entry (-32, -32).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BattlerAnchor {
+    pub x: i32,
+    pub y: i32,
+    pub x2: i32,
+    pub y2: i32,
+}
+
+/// sCenterToCornerVecTable[SPRITE_SHAPE(64x64)][SPRITE_SIZE(64x64)][1].
+const BATTLE_MON_CENTER_TO_CORNER_Y: i32 = -32;
+/// `GetBattlerSpriteFinal_Y`'s clamp: DISPLAY_HEIGHT - MON_PIC_HEIGHT + 8.
+const MON_PIC_BOTTOM_CAP: i32 = 104;
+const DISPLAY_WIDTH: i32 = 240;
+const DISPLAY_HEIGHT: i32 = 160;
+
+impl BattlerAnchor {
+    /// `BATTLER_COORD_X` / `BATTLER_COORD_X_2`: the sprite's centre x.
+    pub fn coord_x(&self) -> i32 {
+        self.x
+    }
+
+    /// `BATTLER_COORD_Y`.
+    pub fn coord_y(&self) -> i32 {
+        self.y
+    }
+
+    /// `BATTLER_COORD_Y_PIC_OFFSET` — `GetBattlerSpriteFinal_Y(battler,
+    /// species, TRUE)`: the centre plus the picture offset, +8 for the
+    /// player's back pic and clamped to 104.  The party species' own
+    /// y_offset and the elevation are not modelled (no target callback's
+    /// lifetime depends on them — see the M572 notes).
+    pub fn pic_offset_y(&self, is_player: bool) -> i32 {
+        let y = self.y + if is_player { 8 } else { 0 };
+        y.min(MON_PIC_BOTTOM_CAP)
+    }
+
+    /// `BATTLER_COORD_Y_PIC_OFFSET_DEFAULT` (`a3` FALSE: no +8, no clamp).
+    pub fn pic_offset_y_default(&self) -> i32 {
+        self.y
+    }
+
+    /// `gSprites[..].y + y2 + centerToCornerVecY` — the picture's top edge
+    /// (GetEruptionLaunchRockInitialYPos).
+    pub fn pic_top_y(&self) -> i32 {
+        self.y + self.y2 + BATTLE_MON_CENTER_TO_CORNER_Y
+    }
+}
+
+/// What a callback may touch besides its own data: the palette-fade
+/// singleton, the two battler anchors, and the sprite list a task creates
+/// into (decomp tasks call `CreateSprite` mid-life).
+struct AnimCtx<'a> {
+    fade: &'a mut Option<PaletteFade>,
+    battlers: &'a mut [BattlerAnchor; 2],
+    spawned: &'a mut Vec<AnimSprite>,
+    /// Where the script's attacker / target live in `battlers`.
+    attacker_slot: usize,
+    target_slot: usize,
+}
+
+impl AnimCtx<'_> {
+    fn fade_active(&self) -> bool {
+        self.fade.as_ref().is_some_and(|f| f.active)
+    }
+
+    /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).
+    fn anchor_mut(&mut self, side: i32) -> &mut BattlerAnchor {
+        let slot = if side == ANIM_TARGET {
+            self.target_slot
+        } else {
+            self.attacker_slot
+        };
+        &mut self.battlers[slot]
+    }
+
+    fn anchor(&self, side: i32) -> &BattlerAnchor {
+        let slot = if side == ANIM_TARGET {
+            self.target_slot
+        } else {
+            self.attacker_slot
+        };
+        &self.battlers[slot]
+    }
+}
+
+/// AnimWavyMusicNotes_CalcVelocity (battle_anim_effects_1.c:5365-5379):
+/// `xSpeedFactor` frames' worth of travel `time`, then the per-frame
+/// velocities in sixteenths of a pixel.
+fn wavy_note_velocity(dx: i32, dy: i32, speed_factor: i32) -> (i32, i32) {
+    let factor = if dx < 0 { -speed_factor } else { speed_factor };
+    let x2 = dx * 256;
+    let mut time = x2 / factor;
+    if time == 0 {
+        time = 1;
+    }
+    (x2 / time, (dy * 256) / time)
+}
+
 /// Sprite destroy-decision machines (decomp sprite callback ports).
 /// `step()` is one callback invocation; it runs once per frame starting the
 /// frame after spawn (CreateSpriteAndAnimate runs the init callback and
@@ -274,20 +379,23 @@ enum SpriteMachine {
     /// frame), AnimBlackSmoke.  Destroyed on the first step finding the
     /// counter 0.
     Countdown { left: i32 },
-    /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById moves
-    /// the anchor mon by vel px per frame for `leg` frames, then the
-    /// Reverse*Direction callback flips vel and mirrors back.  `pos`
-    /// tracks the current mon displacement (decomp x2/y2).
+    /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById adds vel
+    /// to the anchor mon's x2/y2 for `leg` frames, then the
+    /// Reverse*Direction callback flips vel and mirrors back.
     Lunge {
         leg: i32,
         left: i32,
         reversed: bool,
         vel: i32,
-        pos: i32,
         vertical: bool,
         /// Which mon the decomp moves: attacker for Lunge, args[2] for Dip.
         target_side: i32,
     },
+    /// AnimWavyMusicNotes_Step: a note flies from the attacker's anchor at a
+    /// fixed velocity (sixteenths of a pixel a frame) and dies once it leaves
+    /// the screen — x outside [-16, 256], y outside [-16, 128]
+    /// (battle_anim_effects_1.c:5381-5410).
+    MusicNote { x: i32, y: i32, vx: i32, vy: i32 },
     /// Affine/anim-table terminated templates (RunStoredCallbackWhenAffine
     /// AnimEnds / AnimSpriteOnMonPos) — fixed table durations.
     Fixed { total: u32, age: u32 },
@@ -303,7 +411,7 @@ enum SpriteMachine {
 
 impl SpriteMachine {
     /// Runs one callback step; returns false when DestroyAnimSprite fired.
-    fn step(&mut self, fade_active: bool) -> bool {
+    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             SpriteMachine::Countdown { left } => {
                 if *left > 0 {
@@ -313,10 +421,22 @@ impl SpriteMachine {
                     false
                 }
             }
-            SpriteMachine::Lunge { leg, left, reversed, vel, pos, .. } => {
+            SpriteMachine::Lunge {
+                leg,
+                left,
+                reversed,
+                vel,
+                vertical,
+                target_side,
+            } => {
                 if *left > 0 {
                     *left -= 1;
-                    *pos += *vel;
+                    let anchor = ctx.anchor_mut(*target_side);
+                    if *vertical {
+                        anchor.y2 += *vel;
+                    } else {
+                        anchor.x2 += *vel;
+                    }
                     true
                 } else if !*reversed {
                     *reversed = true;
@@ -335,7 +455,7 @@ impl SpriteMachine {
                 *count += 1;
                 *count < 31
             }
-            SpriteMachine::FadeBound => fade_active,
+            SpriteMachine::FadeBound => ctx.fade_active(),
             SpriteMachine::ComplexBlend { wait, blends, delay } => {
                 if *wait > 0 {
                     *wait -= 1;
@@ -346,8 +466,17 @@ impl SpriteMachine {
                     true
                 } else {
                     // Step2: destroy once the fade singleton is idle.
-                    fade_active
+                    ctx.fade_active()
                 }
+            }
+            SpriteMachine::MusicNote { x, y, vx, vy } => {
+                *x += *vx;
+                *y += *vy;
+                let (sx, sy) = (*x >> 4, *y >> 4);
+                sx >= -16
+                    && sx <= DISPLAY_WIDTH + 16
+                    && sy >= -16
+                    && sy <= DISPLAY_HEIGHT - 32
             }
         }
     }
@@ -412,16 +541,27 @@ enum TaskMachine {
         delay: i32,
     },
     Fixed { total: u32, age: u32 },
+    /// AnimTask_SlideOffScreen: slides args[0]'s battler by `speed` px a
+    /// frame (writing its x2) and destroys the task once the sprite leaves
+    /// the screen — x + x2 outside [-32, DISPLAY_WIDTH + 32]
+    /// (battle_anim_mon_movement.c:626-672).
+    SlideOffScreen { side: i32, speed: i32 },
 }
 
 impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
-    fn step(&mut self, fade: &mut Option<PaletteFade>) -> bool {
+    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             TaskMachine::Shake(shake) => shake.step(),
             TaskMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
+            }
+            TaskMachine::SlideOffScreen { side, speed } => {
+                let anchor = ctx.anchor_mut(*side);
+                anchor.x2 += *speed;
+                let x = anchor.x + anchor.x2;
+                x >= -32 && x <= DISPLAY_WIDTH + 32
             }
             TaskMachine::ColorCycle {
                 cycles_left,
@@ -430,7 +570,7 @@ impl TaskMachine {
                 target,
                 delay,
             } => {
-                if fade.as_ref().is_some_and(|f| f.active) {
+                if ctx.fade_active() {
                     return true;
                 }
                 if *cycles_left == 0 {
@@ -442,7 +582,7 @@ impl TaskMachine {
                     (*initial, *target)
                 };
                 let to = if *cycles_left == 1 { 0 } else { to };
-                *fade = Some(PaletteFade::new(*delay, from, to));
+                *ctx.fade = Some(PaletteFade::new(*delay, from, to));
                 *restore = !*restore;
                 *cycles_left -= 1;
                 true
@@ -532,6 +672,9 @@ pub struct MoveAnim<'a> {
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
     hidden: [bool; 2],
+    /// M572 anchor model: the two battler sprites' geometry, indexed
+    /// [player, enemy].  Single-battle `sBattlerCoords` only.
+    pub battlers: [BattlerAnchor; 2],
     /// The effect background `changebg`/`fadetobg` switched to (an index into
     /// gBattleAnimBackgroundTable); None while the field's own background is
     /// up (also after `restorebg`).
@@ -588,6 +731,18 @@ impl<'a> MoveAnim<'a> {
             fx_log: Vec::new(),
             blend_eva: None,
             hidden: [false, false],
+            battlers: [
+                BattlerAnchor {
+                    x: firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
+                    y: firered_data::battle_bg::PLAYER_LEFT_CENTER.1,
+                    ..Default::default()
+                },
+                BattlerAnchor {
+                    x: firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
+                    y: firered_data::battle_bg::OPPONENT_LEFT_CENTER.1,
+                    ..Default::default()
+                },
+            ],
             bg: None,
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
@@ -673,29 +828,37 @@ impl<'a> MoveAnim<'a> {
         out
     }
 
-    /// Current Lunge/Dip mon displacement (decomp TranslateSpriteLinearById
-    /// writing the anchor mon's x2/y2): (enemy_dx, enemy_dy, player_dx,
-    /// player_dy).
+    /// Current mon displacement — the two battler anchors' own x2/y2, which
+    /// TranslateSpriteLinearById (Lunge/Dip) and the screen-slide tasks
+    /// write: (enemy_dx, enemy_dy, player_dx, player_dy).  `battlers[0]` is
+    /// the player, `[1]` the enemy.
     pub fn mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
-        let mut out = (0, 0, 0, 0);
-        for s in &self.sprites {
-            let SpriteMachine::Lunge {
-                pos, vertical, target_side, ..
-            } = &s.machine
-            else {
-                continue;
-            };
-            let to_player = (*target_side == ANIM_TARGET) == self.target_is_player;
-            let (dx, dy) = if *vertical { (0, *pos) } else { (*pos, 0) };
-            if to_player {
-                out.2 += dx;
-                out.3 += dy;
-            } else {
-                out.0 += dx;
-                out.1 += dy;
-            }
+        (
+            self.battlers[1].x2,
+            self.battlers[1].y2,
+            self.battlers[0].x2,
+            self.battlers[0].y2,
+        )
+    }
+
+    /// The script-side anchor (ANIM_ATTACKER / ANIM_TARGET) of a battler.
+    pub fn anchor(&self, side: i32) -> &BattlerAnchor {
+        let slot = if side == ANIM_TARGET {
+            if self.target_is_player { 0 } else { 1 }
+        } else if self.attacker_is_player {
+            0
+        } else {
+            1
+        };
+        &self.battlers[slot]
+    }
+
+    /// `GetAnimBattlerSpriteId(args[0])`: which slot the script names.
+    fn anchor_side_of(&self, arg: i32) -> Option<i32> {
+        match arg {
+            ANIM_ATTACKER | ANIM_TARGET => Some(arg),
+            _ => None,
         }
-        out
     }
 
     pub fn sprites(&self) -> &[AnimSprite] {
@@ -757,42 +920,59 @@ impl<'a> MoveAnim<'a> {
         if let Some(f) = &mut self.palette_fade {
             f.update();
         }
-        let fade_active = self.palette_fade.as_ref().is_some_and(|f| f.active);
-
         // Sprite callbacks: DestroyAnimSprite frees the visual-task count.
+        // They run before the tasks (AnimateSprites before RunTasks) and both
+        // may touch the fade singleton, the battler anchors and the sprite
+        // list a task creates into — hence the ctx.
         let frame = self.frame;
-        self.sprites.retain_mut(|s| {
-            let alive = s.machine.step(fade_active);
-            if alive {
-                s.age += 1;
-            }
-            alive
-        });
-
-        // Visual tasks: shake machines also emit their mirror polarity.
-        let mut shake_events: Vec<FxEvent> = Vec::new();
+        let attacker_slot = if self.attacker_is_player { 0 } else { 1 };
+        let target_slot = if self.target_is_player { 0 } else { 1 };
         let mut fade = self.palette_fade.take();
-        self.visual_tasks.retain_mut(|t| {
-            let alive = t.machine.step(&mut fade);
-            if alive {
-                if let TaskMachine::Shake(shake) = &t.machine {
-                    if shake.on {
-                        shake_events.push(FxEvent {
-                            frame,
-                            kind: FxKind::ShakeMon {
-                                side: shake.side as u8,
-                                amp_x: shake.amp_x,
-                                amp_y: shake.amp_y,
-                                on: shake.on,
-                            },
-                        });
+        let mut battlers = self.battlers;
+        let mut spawned: Vec<AnimSprite> = Vec::new();
+        {
+            let mut ctx = AnimCtx {
+                fade: &mut fade,
+                battlers: &mut battlers,
+                spawned: &mut spawned,
+                attacker_slot,
+                target_slot,
+            };
+            self.sprites.retain_mut(|s| {
+                let alive = s.machine.step(&mut ctx);
+                if alive {
+                    s.age += 1;
+                }
+                alive
+            });
+
+            // Visual tasks: shake machines also emit their mirror polarity.
+            let mut shake_events: Vec<FxEvent> = Vec::new();
+            self.visual_tasks.retain_mut(|t| {
+                let alive = t.machine.step(&mut ctx);
+                if alive {
+                    if let TaskMachine::Shake(shake) = &t.machine {
+                        if shake.on {
+                            shake_events.push(FxEvent {
+                                frame,
+                                kind: FxKind::ShakeMon {
+                                    side: shake.side as u8,
+                                    amp_x: shake.amp_x,
+                                    amp_y: shake.amp_y,
+                                    on: shake.on,
+                                },
+                            });
+                        }
                     }
                 }
-            }
-            alive
-        });
+                alive
+            });
+            self.fx_log.extend(shake_events);
+        }
         self.palette_fade = fade;
-        self.fx_log.extend(shake_events);
+        self.battlers = battlers;
+        // Sprites a task created this frame first step next frame.
+        self.sprites.append(&mut spawned);
 
         // Sound tasks fire their scheduled events.
         let due: Vec<SfxEvent> = self
@@ -1273,7 +1453,12 @@ impl<'a> MoveAnim<'a> {
             | "gTealAlertSpriteTemplate"
             | "gWeatherBallDownSpriteTemplate" => {
                 let mut m = SpriteMachine::Countdown { left: arg(2) };
-                m.step(false); // the immediate sprite->callback(sprite) call
+                // the immediate sprite->callback(sprite) call in the init
+                if let SpriteMachine::Countdown { left } = &mut m {
+                    if *left > 0 {
+                        *left -= 1;
+                    }
+                }
                 m
             }
             // AnimBlackSmoke_Step (data[1] = args[4]).
@@ -1296,7 +1481,6 @@ impl<'a> MoveAnim<'a> {
                     left: arg(0),
                     reversed: false,
                     vel,
-                    pos: 0,
                     vertical: false,
                     target_side: ANIM_ATTACKER,
                 }
@@ -1308,9 +1492,28 @@ impl<'a> MoveAnim<'a> {
                     left: arg(0),
                     reversed: false,
                     vel: arg(1),
-                    pos: 0,
                     vertical: true,
                     target_side: side,
+                }
+            }
+            // AnimWavyMusicNotes (battle_anim_effects_1.c:5336-5383): the
+            // note starts on the attacker's anchor and flies at the velocity
+            // CalcVelocity derives from the target's anchor (x-offset factor
+            // 40), dying when it leaves the screen.
+            "gWavyMusicNotesSpriteTemplate" => {
+                let from = self.anchor(ANIM_ATTACKER);
+                let to = self.anchor(ANIM_TARGET);
+                let (fx, fy) = (
+                    from.coord_x(),
+                    from.pic_offset_y(self.attacker_is_player),
+                );
+                let (tx, ty) = (to.coord_x(), to.pic_offset_y(self.target_is_player));
+                let (vx, vy) = wavy_note_velocity(tx - fx, ty - fy, 40);
+                SpriteMachine::MusicNote {
+                    x: fx << 4,
+                    y: fy << 4,
+                    vx,
+                    vy,
                 }
             }
             // AnimParticleBurst: data[3] += 3/frame, destroyed past 120.
@@ -1543,6 +1746,22 @@ impl<'a> MoveAnim<'a> {
             // AnimTask_MoveSeismicTossBg: data[0] counts to 120 before the
             // task toggles the bg mode back and dies.
             (TaskMachine::Fixed { total: 121, age: 0 }, 121)
+        } else if name == "AnimTask_SlideOffScreen" {
+            // battle_anim_mon_movement.c:626-672.  args[0] names the battler
+            // (ANIM_ATK_PARTNER / ANIM_DEF_PARTNER need a visible partner —
+            // a single battle has none — and anything else is invalid; both
+            // destroy the task inside the init, so nothing queues).
+            // data[1] = (target is not the player) ? args[1] : -args[1].
+            match self.anchor_side_of(arg(0)) {
+                Some(side) => {
+                    let speed = if self.target_is_player { -arg(1) } else { arg(1) };
+                    (TaskMachine::SlideOffScreen { side, speed }, 0)
+                }
+                None => {
+                    self.pc += 1;
+                    return;
+                }
+            }
         } else if name == "AnimTask_ScaleMonAndRestore" {
             // data[2] steps down, reversed, data[2] steps up, destroyed.
             let steps = arg(2).max(0) as u32;
@@ -2360,4 +2579,82 @@ mod tests {
         }
     }
 
+    /// M572 anchor model: the battler sprites carry sBattlerCoords' centres
+    /// ((72, 80) for the player's left slot, (176, 40) for the enemy's) and
+    /// a 64x64 OAM's centre-to-corner vector, and the script-side ids map
+    /// onto them through the battle's sides.
+    #[test]
+    fn battler_anchors_carry_the_script_sides() {
+        let d = db(r#"{"E":[["end"]]}"#);
+        // Player attacks: ANIM_ATTACKER is the player, ANIM_TARGET the foe.
+        let a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        assert_eq!((a.anchor(ANIM_ATTACKER).coord_x(), a.anchor(ANIM_ATTACKER).coord_y()), (72, 80));
+        assert_eq!((a.anchor(ANIM_TARGET).coord_x(), a.anchor(ANIM_TARGET).coord_y()), (176, 40));
+        // The player's back pic sits eight pixels lower (a3 TRUE) and is
+        // clamped to 104; the enemy's front pic is not.
+        assert_eq!(a.anchor(ANIM_ATTACKER).pic_offset_y(true), 88);
+        assert_eq!(a.anchor(ANIM_TARGET).pic_offset_y(false), 40);
+        assert_eq!(a.anchor(ANIM_ATTACKER).pic_top_y(), 80 - 32);
+        // The enemy attacks: the same two sprites, swapped roles.
+        let b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        assert_eq!(b.anchor(ANIM_ATTACKER).coord_x(), 176);
+        assert_eq!(b.anchor(ANIM_TARGET).coord_x(), 72);
+        // GetBattlerSpriteFinal_Y's clamp.
+        let mut c = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        c.battlers[1].y = 120;
+        assert_eq!(c.anchor(ANIM_ATTACKER).pic_offset_y(false), 104);
+    }
+
+    /// M572 / AnimTask_SlideOffScreen (battle_anim_mon_movement.c:626-672):
+    /// args[0]'s battler slides args[1] px a frame and the task dies once its
+    /// sprite passes DISPLAY_WIDTH + 32.  The foe starts on x = 176, so two
+    /// px a frame needs 49 steps.
+    #[test]
+    fn slide_off_screen_walks_the_target_off() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,1,2]"#);
+        assert_eq!(frames, 50, "176 + 2*49 > 272");
+        // The player's own slot (x = 72) sliding the other way needs 27
+        // steps: 72 - 4*27 = -36 < -32.
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,0,-4]"#);
+        assert_eq!(frames, 28, "72 - 4*27 < -32");
+    }
+
+    /// The partner cases need a visible partner and anything else is
+    /// invalid: both destroy the task inside the init, so nothing queues.
+    #[test]
+    fn slide_off_screen_ignores_the_partner_cases() {
+        for which in [2, 3, 7] {
+            let got = spawn_end_frame(&format!(
+                r#"["createvisualtask","AnimTask_SlideOffScreen",2,{which},2]"#
+            ));
+            assert_eq!(got, 1, "args[0]={which} must not block");
+        }
+    }
+
+    /// M572 / AnimWavyMusicNotes (battle_anim_effects_1.c:5336-5410): the
+    /// note flies from the attacker's anchor (72, 88) at CalcVelocity's
+    /// fixed 40 sixteenths a frame and dies once it passes x = 256.
+    #[test]
+    fn wavy_music_note_lives_until_it_leaves_the_screen() {
+        let frames = spawn_end_frame(
+            r#"["createsprite","gWavyMusicNotesSpriteTemplate",1,2,7,1,0]"#,
+        );
+        assert_eq!(frames, 75, "x = (72 << 4) + 40n > 256 << 4 at n = 74");
+    }
+
+    /// The M571 regression: with the note sprites modelled, GRASS_WHISTLE's
+    /// twelve notes hold the animation to 163 frames (the instant rainbow
+    /// tasks alone had left it at 114 while the notes' 25-frame default
+    /// could not reach the ROM's 220).
+    #[test]
+    fn grass_whistle_runs_its_notes_out() {
+        let db = MoveAnimsDb::shared();
+        let mut anim = MoveAnim::new(db, "GRASS_WHISTLE", true, false, 0).unwrap();
+        let (frames, _) = run(&mut anim, 2000);
+        assert_eq!(frames, 163);
+        assert!(
+            anim.sprites.is_empty(),
+            "every note must have flown off screen"
+        );
+    }
 }
