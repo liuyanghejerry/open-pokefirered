@@ -49,6 +49,8 @@ pub mod save;
 pub mod sfx;
 pub mod size_record;
 pub mod silph_doors;
+/// The decomp's `FLAG_*` table and the flag store (M567).
+pub mod flags;
 /// The decomp's compiled object scripts (M565).
 pub mod object_scripts;
 pub mod story_text;
