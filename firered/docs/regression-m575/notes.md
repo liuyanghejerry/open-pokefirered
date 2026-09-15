@@ -156,11 +156,13 @@ FALSE | (TRUE << 1)` → `switch VAR_RESULT`（0 → 治疗、1 与 `SCR_MENU_CA
 
 （M565 起这条测试的注释就写着"例子换过两次"，这轮是第三次，注释里已列全。）
 
-## 六、三电池（提交 ③，`HEAD = 413db2e`）
+## 六、三电池（`HEAD = 626d7e6`）
 
-三个电池先 `rm -rf` 输出目录再全跑，原始输出进 `battery.log`，报告抄进本目录：
+三个电池先 `rm -rf` 输出目录再全跑，原始输出进 `battery.log`（抬头记的就是这次
+626d7e6 的跑），报告抄进本目录；引擎代码那三块提交的最后一个（`413db2e`）上一次
+跑得同样结果，本目录里的报告是**最终 HEAD 上复跑**的那一份：
 
-- 内容回归 **21/21** 全过（`content_report.json`，`engine_commit = 413db2e`；
+- 内容回归 **21/21** 全过（`content_report.json`，`engine_commit = 626d7e6`；
   含 `game-corner-prize-counters`、`game-corner-coin-counter` 这两个和
   `multichoice` 有关的场景——它们仍走手写柜台，未受影响）。
 - playthrough **m01–m05** 全过（`playthrough_report.json`）。
