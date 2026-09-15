@@ -118,4 +118,14 @@ python3 scripts/verify_script_coverage.py --calibrate            → 3/3
 python3 scripts/verify_story_text.py                             → 192 行两层都 0 diff
 ```
 
+实跑结果（最终提交 `41ac978`）：content **21/21**、playthrough `m01–m05`、
+visual 十九场景（18 × 0px + `summary_flip` 26px = 0.0677%）、校准 3/3、
+`verify_script_coverage.py` 0 problems + 3/3、`verify_story_text.py` 两相位 0 diff。
 报告抄在 `docs/regression-m568/{content,playthrough,visual}_report.json`。
+
+**电池抓到的一个真 bug**（记在这儿）：visual oracle 的 `pallet_outdoor` 一开始差
+224px——我们多画了一个大木。根因是 M568 让"旗标压着的对象"照样建出 `Npc`
+（`hidden`），而 `draw_npcs` 没跳过 `hidden`（M567 里这些对象根本不在 `npcs` 里，
+所以没暴露）。渲染器补上过滤后该场景回到 0px；顺带按原作
+`PalletTown/scripts.inc:215` 在拦截末尾重新置起 `FLAG_HIDE_OAK_IN_PALLET_TOWN`
+（他把玩家带进研究所后就该从街上消失）。
