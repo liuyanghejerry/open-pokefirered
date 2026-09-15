@@ -98,6 +98,32 @@ const MB_IMPASSABLE_NORTHWEST: u16 = 0x35;
 const MB_IMPASSABLE_SOUTHEAST: u16 = 0x36;
 const MB_IMPASSABLE_SOUTHWEST: u16 = 0x37;
 
+/// Ledge metatiles (constants/metatile_behaviors.h:47-50): a tile that may be
+/// jumped *off* in that compass direction — `MetatileBehavior_IsJumpEast` and
+/// its three siblings are plain equality tests
+/// (src/metatile_behavior.c:32-62), and `GetLedgeJumpDirection`
+/// (src/event_object_movement.c:8303-8327) reads the behavior of the tile the
+/// player is stepping *into*.
+const MB_JUMP_EAST: u16 = 0x38;
+const MB_JUMP_WEST: u16 = 0x39;
+const MB_JUMP_NORTH: u16 = 0x3A;
+const MB_JUMP_SOUTH: u16 = 0x3B;
+
+/// Which way a ledge tile lets the player jump: the function table in
+/// `GetLedgeJumpDirection` (src/event_object_movement.c:8305-8310) pairs each
+/// `MB_JUMP_*` with its own direction — `DIR_SOUTH`/`DIR_NORTH`/`DIR_WEST`/
+/// `DIR_EAST` in that order, returned as the value the direction index holds
+/// (`index + 1`, same order).
+fn ledge_jump_direction(behavior: u16) -> Option<Direction> {
+    match behavior {
+        MB_JUMP_SOUTH => Some(Direction::Down),
+        MB_JUMP_NORTH => Some(Direction::Up),
+        MB_JUMP_WEST => Some(Direction::Left),
+        MB_JUMP_EAST => Some(Direction::Right),
+        _ => None,
+    }
+}
+
 /// `MetatileBehavior_IsEastBlocked` (metatile_behavior.c:544) and the three
 /// siblings: the tile refuses to be crossed along that compass edge.
 fn blocks_east(b: u16) -> bool {
@@ -20584,6 +20610,30 @@ mod tests {
     }
 
 #[test]
+    /// M563：四个台阶 behavior 各自对应一个方向
+    /// （`GetLedgeJumpDirection` 的表，src/event_object_movement.c:8305-8310），
+    /// 其余 behavior 不跳。顺便钉住 Route1 的 `MB_JUMP_SOUTH` 格数——审计
+    /// （`docs/FIDELITY_AUDIT.md` §3.4）点名的是 61 格。
+    #[test]
+    fn ledge_behaviors_name_their_direction() {
+        assert_eq!(ledge_jump_direction(0x3B), Some(Direction::Down), "MB_JUMP_SOUTH");
+        assert_eq!(ledge_jump_direction(0x3A), Some(Direction::Up), "MB_JUMP_NORTH");
+        assert_eq!(ledge_jump_direction(0x39), Some(Direction::Left), "MB_JUMP_WEST");
+        assert_eq!(ledge_jump_direction(0x38), Some(Direction::Right), "MB_JUMP_EAST");
+        for other in [0x00u16, 0x10, 0x2C, 0x37, 0x3C, 0x66] {
+            assert_eq!(ledge_jump_direction(other), None, "{other:#04x} is no ledge");
+        }
+        // Route1 carries the ledge row the audit counted.
+        let g = game_on("Route1", 10, 20);
+        let (w, h) = (g.map.map_width() as i32, g.map.map_height() as i32);
+        let ledges: Vec<(i32, i32)> = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .filter(|(x, y)| ledge_jump_direction(g.map.behavior_at(*x, *y)) == Some(Direction::Down))
+            .collect();
+        assert_eq!(ledges.len(), 61, "Route1's MB_JUMP_SOUTH tiles");
+        assert!(ledges.contains(&(2, 5)), "the ledge row at y=5");
+    }
+
     fn dbg_miguel_press() {
         let mut g = game_on("MtMoon_B2F", 13, 10);
         press(&mut g, GbButton::Up);
