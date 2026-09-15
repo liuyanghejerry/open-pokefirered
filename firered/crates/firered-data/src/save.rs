@@ -56,6 +56,10 @@ pub struct SaveState {
     /// Object scripts of ground items already picked up (item balls, fossils).
     #[serde(default)]
     pub picked_items: Vec<String>,
+    /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47, id
+    /// 43): every ledge hop the player has committed (M563).
+    #[serde(default)]
+    pub ledges_hopped: u32,
     /// Money (₽). New game starts with 3,000 (FRLG default).
     #[serde(default = "default_money")]
     pub money: u32,
@@ -243,6 +247,7 @@ mod tests {
         bag.take("POKE_BALL");
         bag.add("GREAT_BALL", 2);
         SaveState {
+            ledges_hopped: 3,
             map: "Route1".into(),
             x: 12,
             y: 6,
