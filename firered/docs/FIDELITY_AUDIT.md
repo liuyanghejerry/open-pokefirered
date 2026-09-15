@@ -8,7 +8,7 @@
 
 ## 0. 结论速览
 
-**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
+**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，M565 开出**批量文本通道**（`assets/text/lines.json`：4401 条可打印台词逐字节）与**线性对象脚本执行器**（1250 个带脚本对象里 754 条 runnable 由脚本自己驱动），音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
 
 | 层 | 还原度 | 一句话依据 |
 |---|---|---|
@@ -113,6 +113,12 @@
 | 图鉴说明 | 只保留第一行，15336/39211 字符 = 39%（380/384 是逐字前缀） |
 
 Rust 源码内的 134 条自撰对白中：11 条逐字、48 条 ≥50% 由原作多条消息拼接（`…`→`...`、`\l`→`\n`、`{PLAYER}`→`{P}`），75 条为战斗/UI 新写。
+
+**M565 起的批量通道**：`assets/text/lines.json`（`scripts/extract_texts.py`）把
+`data/maps/*/text.inc` + `data/text/*.inc` + `data/scripts/*.inc` 里 **5801** 个
+`Label::`（可打印 **4401**、盲文 39）逐字节存下，`firered-data::text_lines` 供
+`get(label)`/`line(label)`；脚本执行器就从这里取词。手写的 192 行分支表照旧是
+"哪一句"的权威，并由 `verify_story_text.py` 的第二相位钉住与语料逐字节一致（0 diff）。
 
 ---
 
@@ -259,9 +265,24 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   - **实现**：`ledge_jump_direction`（`GetLedgeJumpDirection` 的谓词表，`event_object_movement.c:8303-8327`；四个谓词是单值相等，`metatile_behavior.c:32-62`）+ `ledge_hop_landing`（近格对方向、远格可走）；玩家侧 `LedgeHop` 状态按 `PlayerJumpLedge`（`field_player_avatar.c:905-909`）播 `jump_2_*`——**32 帧两格 + `sJumpY_High` 弧线**，起步 `SE_LEDGE`、计数 `GAME_STAT_JUMPED_DOWN_LEDGES`（`game_stat.h:47`）、只在落格调一次 `on_arrive`（中途那格是台阶本身，不许触发坐标触发器/warp）。`is_blocked` 保持"墙"语义不变（NPC/寻路/BFS 照旧）。
   - **仍未做**：骑行/越野车版跳台阶（`src/bike.c:170-210`、`PlayerLedgeHoppingWheelie` `field_player_avatar.c:970-974`，本仓库无越野车）；NPC 自己不跳（原作对象事件也走碰撞，只有玩家这条路径）。
 
-### 3.5 无脚本解释器（剧情层根因）
+### 3.5 脚本解释器（M565 起有线性执行器）
 
-- 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；本仓库**没有任何 VM**（`scr_cmd`/ScriptContext 零命中）。
+- **M565：线性对象脚本执行器**（不是完整 VM，但不再是"零解释器"）：
+  `scripts/extract_object_scripts.py` 把 decomp 的 `scripts.inc` 编译成语句表
+  （`assets/scripts/objects.json`：**1250** 个带脚本的对象 → 编译 **1246**、
+  **754 runnable**，支持 **61** 个命令），`firered-data::object_scripts` 加载，
+  `game.rs` 的 `ScriptRun` 在运行时按栈执行（`call`/`return`/`goto`/
+  `goto_if_*`/`msgbox`(含 YES/NO)/`applymovement`/`trainerbattle_*`/`setvar`/
+  `setflag`/`playse` 族/`special` 那三个…）。**只有闭包里每条命令都支持才接管**，
+  其余整条回退到手写那句（不半执行）；`goto_if_questlog` 恒不跳（火红没有
+  Quest Log）。覆盖数字与自检见 `scripts/verify_script_coverage.py`（0 problems、
+  注错校准 3/3）与 `docs/regression-m565/notes.md`。
+- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`trainerbattle_rematch`
+  （208 条脚本）、秘传技字段效果 `setfieldeffectargument`/`checkpartymove`/
+  `dofieldeffect`（~200）、`bufferpartymonnick`（147）、`famechecker`（80）、
+  `switch`/`case`（77）、`multichoice`（40）。
+- 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
+  本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
 - 228 个 `coord_events` 只被解析成一堆 `serde_json::Value`（`firered-data/src/events.rs:152`，全库唯一出现处），**零消费**。
 - 资产转换器只保留每对象的 4 件事：首条 `msgbox`、`trainerbattle_single` id、`finditem`/`giveitem`、`pokemart` 标签（`tools/firered-asset-converter/convert.py:484-632`）；`setflag`/`checkflag`/`applymovement`/`setmetatile`/`special` 全丢。
 - 结果：剧情靠 `game.rs:16335-18650` 的 2315 行手写 `if` 链，**67 个脚本标签** vs 资产里 **1611 个**；**25 个 `FLAG_*`** vs 原作 320 个 `FLAG_HIDE_*` 隐藏旗标；**12 处 `set_block`** vs 原作 533 处 `setmetatile`。

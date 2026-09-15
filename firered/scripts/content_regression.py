@@ -641,6 +641,58 @@ def vermilion_trash_can_puzzle(s):
           f"first lock at press {first + 1}, {len(texts)} messages)")
 
 
+@case("pewter-nidoran-call")
+def pewter_nidoran_call(s):
+    """The executor runs whole object scripts (M565): the house boy's script
+    opens with a `msgbox` and then `call`s a shared label that plays a cry and
+    shows a second line — the port used to stop after the first box."""
+    g = s.g
+    g.cmd(cmd="warp", map="PewterCity_House1", x=5, y=4)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.d.press("a")
+    g.step(4)
+    require(g.st().get("script") == "PewterCity_House1_EventScript_LittleBoy",
+            f"the executor did not take the script: {g.st().get('script')}")
+    first = g.interact()
+    require("NIDORAN" in first, f"first line changed: {first!r}")
+    s.observe("first box")
+    # The `call`'s own line follows ("…NIDORAN: Nidoran…" style): one more box.
+    second = g.interact()
+    require(second and second != first, f"the called label's line is missing: {second!r}")
+    s.observe("called label's line")
+    # Close that box: the script's remaining `waitmoncry` (a 24-frame cue),
+    # `call EventScript_RestorePrevTextColor`, `release` and `end` then run out.
+    g.cmd(cmd="skip_dialogue")
+    g.step(60)
+    require(g.st().get("script") is None, "the script did not finish")
+
+
+@case("bike-shop-flag-branch")
+def bike_shop_flag_branch(s):
+    """`goto_if_set FLAG_GOT_BICYCLE` picks the youngster's second line: the
+    port stores that state as the lowercase `got_bicycle` story flag, which is
+    what the executor resolves the ROM's flag name against (M565)."""
+    g = s.g
+    g.cmd(cmd="warp", map="CeruleanCity_BikeShop", x=9, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.d.press("a")
+    g.step(4)
+    before = g.interact()
+    require("way expensive" in before, f"the pre-flag line changed: {before!r}")
+    s.observe("before the flag")
+    g.cmd(cmd="set_flag", name="got_bicycle", value=True)
+    g.d.press("a")
+    g.step(4)
+    after = g.interact()
+    require("BIKE is really cool" in after,
+            f"the flag branch did not fire: {after!r}")
+    s.observe("after the flag")
+
+
 @case("credits-cutscene")
 def credits_cutscene(s):
     """The ending chain runs end to end (M564): beating the champion warps
