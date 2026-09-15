@@ -3,15 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M536：双打进 oracle——改写飞行中的 warp + 第 19 个场景）**：
-471 个里程碑小节、536 轮迭代；本机测试 1050 全绿（app 822 + data 228；开
-`--features audio` 时 app 830），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M537：双打 oracle 场景从 3179px 收到 343px）**：
+471 个里程碑小节、537 轮迭代；本机测试 1057 全绿（app 828 + data 229；开
+`--features audio` 时 app 836），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差
-26px = 0.07% + 新场景 `double_battle` **3179px = 8.28%**（如实报，不是 0；构成见
-`docs/regression-m536/notes.md` §4），校准 3/3），外加 `scripts/verify_story_text.py`
-（178 行台词 0 diff、注入故障校准 3/3）。
+26px = 0.07% + `double_battle` **343px = 0.89%**，校准 3/3），外加
+`scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M536）把 M535 留下的「双打没有 oracle 场景」补上。ROM 侧到不了 Route 12
+最近一轮（M537）把 M536 留下的 3179px 逐块收到 343px：双打血条框的**框摆动**
+（`DoBounceEffect` 的 `y2 = Sin(index,1)+1`、框 128 起/立绘 192 起、每帧 +7，只在
+被指挥的那一格上跑）、框内文字改回 **healthbox.pal** 的 `color[]={2,1,3}`（此前误用
+行动菜单的 MENU_INK，且 `HP` 标签在玩家侧错 8px）、行动菜单补成 ROM 的**四格
+FIGHT / BAG / POKéMON / RUN**（光标走 2×2，RUN 按原作拒绝，BAG 槽可达但双打引擎还
+没有背包）、Nidoran 的名字印成 **`NIDORAN♂` / `NIDORAN♀`**（ROM 的名字自带字形，
+且 `UpdateNickInHealthbox` 对这两条名字不再补单独的符号）。每一块都配了撤销即红的
+单测（`tests537` 六条 + `firered-data` 一条）。剩下的 343px 是两处**美术/动画**面：
+玩家右侧立绘的尾焰（ROM 每只精灵有两帧动画、左右两只相位差 ~25 帧，端口只画一张
+固定美术）与双打玩家框左框 ~4px 的美术提取差——清单见
+`docs/regression-m537/notes.md` §4。
+
+上一轮（M536）的账（历史）：把 M535 留下的「双打没有 oracle 场景」补上。ROM 侧到不了 Route 12
 （十张图 + Poké Flute），于是不搬玩家、搬目的地：`sWarpDestination`
 （`overworld.c:97` 的 EWRAM 静态，实测 `0x02031DBC`）在走出实验室出口垫子时被新命令
 `stamp_warp` 每帧改成 Route 12 `(18,64)`，引擎按自己的路装载地图（tileset、layout、
@@ -21,7 +32,7 @@ object events 全是真的），再 `party_copy` 把 starter 复制成两只（`
 （`double_battle.rs`，`UpdateNickInHealthbox` 的 CHAR_MALE/CHAR_FEMALE 分支），
 以及端口侧落点选水格导致战斗地形调色板整屏错（17516px → 3179px）的驱动问题。
 
-上一轮（M535）的账（历史）：M428/M429 已经把双打
+更早（M535）的账（历史）：M428/M429 已经把双打
 场地和两片 doubles 血条框美术接上，这轮逐条量坐标时发现**玩家侧两个框的内容整体
 错位 8px**：原作 `UpdateNickInHealthbox` 给玩家框贴昵称是主精灵 tile 2（美术 x16）、
 给敌人框是 tile 1（x8，battle_interface.c:1536/1546），等级域同样是玩家 x72..95
@@ -11637,3 +11648,54 @@ CHAR_MALE/CHAR_FEMALE 分支，`battle_interface.c:1518-1529`；`double_battle.r
   「训练家战不能逃」的原文，BAG 要接线）；之后物种名的 `♂/♀`（数据管线里
   Nidoran 的两个名字）与 `summary_flip` 的 26px 各自收一刀。
 
+
+## 里程碑（第五百三十七轮：双打 oracle 从 3179px 收到 343px——三块 + 单测）
+
+M536 把第 19 个 oracle 场景 `double_battle` 接进来时留了 3179px = 8.28%，notes §4
+拆成三块；本轮逐块收，每块配撤销即红的单测。
+
+**逐块下降**：3179px(8.28%) →（框内文字改 healthbox.pal 的 `color[]={2,1,3}`）
+2830px →（`HP` 标签用上算好却没用、写死 `ox+24` 的 `hp_label_x`）
+**1042px** →（行动菜单补成四格）**468px** →（Nidoran 名字带字形）**343px = 0.89%**。
+
+1. **框摆动**（`DoBounceEffect`，`battle_controller_player.c:219` /
+   `battle_main.c:2091`）：`y2 = Sin(index, 1) + 1`，框 index 128 起、立绘 192 起，
+   每帧 +7（`SpriteCB_BounceEffect` `:2160-2168`），动作提交时 `EndBounceEffect`
+   钉回；打开目标选择时那一对 bounce 结束（`:315-317`）、B 退回招式表时重开
+   （`:351-352`）。端口照单打的 `bounce_t` 建模（`bounce_index` 提为 `pub(crate)`），
+   只作用在被指挥的那一格；偏移取 `y2 - 1`（＝裸正弦）——双打两片美术是在框静止
+   （`y2 = 1`）时量的，实测换成 `y2` 反而 343 → 864px，故回退。
+2. **行动菜单四格**：LEFT/RIGHT 翻光标的 bit 0（列）、UP/DOWN 翻 bit 2（行）
+   （`:246-300`），四格 = FIGHT 0 / BAG 1 / POKéMON 2 / RUN 3；光标是贴进窗口 BG 的
+   ▶，tile `(16 + 7*(cursor&1), 35 + (cursor&2))`（`ActionSelectionCreateCursorAt`
+   `:1448`）⇒ x 129/185、y 124/140。RUN 按 `sText_NoRunningFromTrainers`
+   （`battle_message.c:332`）拒绝（`box_text()` 优先显示 `menu_msg`，下一次输入收回）；
+   **BAG 槽可达但按下无动作**——双打引擎还没有自己的背包。
+3. **Nidoran 的 `♂/♀`**：ROM 的物种名表就是 `NIDORAN♀`/`NIDORAN♂`
+   （`src/data/text/species_names.h:31/34`），且 `UpdateNickInHealthbox`
+   （`battle_interface.c:1503`）只在昵称等于这两条名字时才不再补单独的符号。端口在
+   `firered-data` 增 `species_display_name()`，`Mon::display_name()` 走它。
+4. **单测**：`tests537` 六条（四格与光标走格、2×2 走位、RUN 拒绝、框摆动逐像素平移
+   比对、框内用 healthbox 调色板、Nidoran 名字）+ `firered-data` 一条（映射与昵称
+   优先）。另按新墨水修正了 `tests535` 的昵称槽位断言（它此前按 MENU_INK 找墨）。
+
+**oracle**：19 场景，十七个 0px、`summary_flip` 26px = 0.0677%、
+`double_battle` **343px = 0.89%**（`needs_review`，如实报不是 0），校准三态
+0/0/64px 全 ok，其余 18 个场景一个像素未动。**电池**：`cargo test` **828 / 229**
+（`--features audio` 836）全绿、内容回归 13/13、playthrough m01–m05。
+逐条坐标与剩余差异见 `docs/regression-m537/notes.md`（`report.json` + 三联图 +
+两帧图同目录）。
+
+- [x] **1057 测试全绿**（app 828 + data 229；`--features audio` 836）；内容回归
+      13/13、playthrough m01–m05。
+- [x] `double_battle` 从 3179px 收到 **343px = 0.89%**（三块逐块落表并各带单测）。
+- [ ] 未做：`double_battle` 还没到 0——剩下的 343px 是两处**美术/动画**面：
+      (a) 玩家右侧立绘的尾焰 ~250px：ROM 的每只 battle 精灵有**两帧动画**、左右两只
+      的时钟相差 ~25 帧（送出时序），端口 `icons.back_for` 只给一张固定美术；
+      (b) 玩家两个框左边框 ~4px 宽的一条 ~90px：双打玩家美术左框比 ROM 窄（提取差，
+      非坐标）。另：`summary_flip` 的 26px（M465 记的 EXP 条相位）仍未动；
+      BAG 在双打里没有落点。
+- [] 下一刀：先给战斗立绘接两帧动画（`back_for` 加帧参数 + 每只自己的相位起点，
+  依 `regression-m449/450` 的送出时序），预计能把右焰那一块吃掉；再重对
+  `healthbox_doubles_player` 的左框提取；之后收 `summary_flip` 的 26px 或给双打接
+  BAG（单打的背包流程可复用）。
