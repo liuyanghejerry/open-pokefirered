@@ -366,13 +366,7 @@ pub struct Wav {
 // — see this module's `music_loops` docs and the notes for why the rate is
 // below the GBA's own 13379).
 
-const RENDERED_MUSIC: [(&str, &[u8]); 4] = [
-    ("mus_pallet", include_bytes!("../../../assets/bgm/mus_pallet.wav")),
-    ("mus_poke_center", include_bytes!("../../../assets/bgm/mus_poke_center.wav")),
-    ("mus_route1", include_bytes!("../../../assets/bgm/mus_route1.wav")),
-    ("mus_vs_wild", include_bytes!("../../../assets/bgm/mus_vs_wild.wav")),
-];
-
+use crate::music_gen::MUSIC_FILES;
 /// One rendered loop's metadata (`assets/bgm/index.json`), written by the
 /// converter next to the WAV.
 #[derive(Deserialize, Debug, Clone)]
@@ -427,12 +421,12 @@ pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
 
 /// One rendered loop's WAV bytes.
 pub fn music_wav(label: &str) -> Option<&'static [u8]> {
-    RENDERED_MUSIC.iter().find(|(l, _)| *l == label).map(|(_, b)| *b)
+    MUSIC_FILES.iter().find(|m| m.label == label).map(|m| m.wav)
 }
 
-pub fn rendered_music_labels() -> &'static [&'static str] {
-    static LABELS: [&str; 4] = ["mus_pallet", "mus_poke_center", "mus_route1", "mus_vs_wild"];
-    &LABELS
+/// The rendered songs' labels, in converter (journey) order.
+pub fn rendered_music_labels() -> Vec<&'static str> {
+    MUSIC_FILES.iter().map(|m| m.label).collect()
 }
 
 impl Wav {
@@ -702,10 +696,37 @@ mod tests {
 
     #[test]
     fn the_rendered_music_is_one_real_loop_each() {
-        // M528: every BGM render is one loop — stereo 16-bit at the index's
-        // rate, as long as `loop_seconds`, audibly non-silent and actually
-        // panned (the two channels differ).
-        assert_eq!(music_loops().len(), 4);
+        // M528/M554: every BGM render is one loop — stereo 16-bit at the
+        // index's rate, as long as `loop_seconds`, audibly non-silent and
+        // actually panned (the two channels differ). M554 took the set from
+        // the four M528 songs to the journey's tracks.
+        assert_eq!(music_loops().len(), 29);
+        assert_eq!(music_loops().len(), rendered_music_labels().len());
+        assert_eq!(
+            music_loops().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
+            rendered_music_labels(),
+            "the generated table and the index agree, in journey order"
+        );
+        // The size guardrails: each loop under ~1.5 MB and the set under the
+        // converter's own cap (M554's brief: ≤1.5 MB a song).
+        let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
+        assert!(total <= 21 * 1024 * 1024, "the set is {total} bytes");
+        for m in music_loops() {
+            assert!(m.bytes <= 1_100_000, "{}: {} bytes", m.label, m.bytes);
+            assert!((2000..=8000).contains(&m.rate), "{} rate {}", m.label, m.rate);
+        }
+        // The journey's set: the towns, routes, dungeons, battles and cues a
+        // player meets, and the ones M528 shipped are all still here.
+        for label in [
+            "mus_pallet", "mus_pewter", "mus_viridian_forest", "mus_mt_moon",
+            "mus_gym", "mus_vs_trainer", "mus_vs_gym_leader", "mus_vs_champion",
+            "mus_celadon", "mus_fuchsia", "mus_vermillion", "mus_cinnabar",
+            "mus_ss_anne", "mus_rocket_hideout", "mus_poke_tower", "mus_silph",
+            "mus_victory_road", "mus_poke_center", "mus_heal", "mus_level_up",
+            "mus_obtain_item", "mus_evolution", "mus_evolved",
+        ] {
+            assert!(music_loop_of(label).is_some(), "{label} is rendered");
+        }
         for m in music_loops() {
             let bytes = music_wav(&m.label)
                 .unwrap_or_else(|| panic!("{} wav is embedded", m.label));
@@ -746,8 +767,9 @@ mod tests {
             // Music, not an SE, and a track the port can request by id.
             assert!(m.id >= SE_COUNT, "{} is music (id {})", m.label, m.id);
             assert_eq!(name_of(m.id), m.name);
-            assert!(m.tracks >= 6, "{}: {} tracks", m.label, m.tracks);
-            assert!(m.notes > 200, "{}: {} notes", m.label, m.notes);
+            // The short cues (fanfares) are small pieces; the songs are not.
+            assert!(m.tracks >= 2, "{}: {} tracks", m.label, m.tracks);
+            assert!(m.notes >= 20, "{}: {} notes", m.label, m.notes);
             assert!(music_for(m.id).is_some());
         }
         assert!(music_for(SE_SELECT).is_none(), "an SE id is not a loop");

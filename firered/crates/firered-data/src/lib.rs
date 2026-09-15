@@ -93,6 +93,7 @@ pub use maps::{
 };
 
 mod cries_gen;
+mod music_gen;
 mod maps_gen;
 mod font_gen;
 mod sprites_gen;
