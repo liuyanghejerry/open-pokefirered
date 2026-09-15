@@ -6454,18 +6454,25 @@ impl Battle {
                     return;
                 }
                 if mv_name == "METRONOME" {
-                    const FORBIDDEN: &[&str] = &[
-                        "METRONOME", "STRUGGLE", "SKETCH", "MIMIC", "COUNTER",
-                        "MIRROR_COAT", "PROTECT", "DETECT", "ENDURE",
-                        "DESTINY_BOND", "SLEEP_TALK", "THIEF", "FOLLOW_ME",
-                        "SNATCH", "HELPING_HAND", "COVET", "TRICK", "FOCUS_PUNCH",
-                    ];
-                    let choices: Vec<&firered_data::MoveData> = pokedex
-                        .all_moves()
-                        .filter(|m| !FORBIDDEN.contains(&m.name.as_str()))
-                        .collect();
-                    let pick = choices[b.rng.next(choices.len() as u32) as usize];
-                    mv = pick.clone();
+                    // Cmd_metronome (battle_script_commands.c:7519-7548): roll
+                    // an id, re-roll past MOVES_COUNT, re-roll again while the
+                    // move sits in the forbidden table — the ROM's own loop,
+                    // so the RNG draws land where the ROM spends them (the
+                    // old port drew one uniform index from the legal set).
+                    loop {
+                        let id = (b.rng.next(0x200)) + 1;
+                        if id >= pokedex.moves_count() {
+                            continue;
+                        }
+                        let Some(candidate) = pokedex.move_by_id(id) else {
+                            continue;
+                        };
+                        if firered_data::battle::metronome_forbidden(&candidate.name) {
+                            continue;
+                        }
+                        mv = candidate.clone();
+                        break;
+                    }
                 }
                 // NATURE_POWER: becomes the terrain's attack (decomp
                 // sNaturePowerMoves + Cmd_callterrainattack); PP and the
@@ -7117,18 +7124,36 @@ impl Battle {
                 } else {
                     b.enemy.moves.clone()
                 };
-                let others: Vec<String> = own_moves
-                    .iter()
-                    .filter(|(n, pp)| n != "SLEEP_TALK" && *pp > 0)
-                    .map(|(n, _)| n.clone())
+                // Cmd_trychoosesleeptalkmove (battle_script_commands.c:
+                // 7866-7902): the unusable slots are
+                // IsInvalidForSleepTalkOrAssist, FOCUS_PUNCH, UPROAR and the
+                // two-turn moves — and *not* the 0-PP ones (the limitation
+                // mask is `~MOVE_LIMITATION_PP`, so a spent move can still be
+                // called). The pick is `Random() & 3` re-rolled until it lands
+                // on a usable slot.
+                let usable: Vec<usize> = (0..own_moves.len())
+                    .filter(|&i| {
+                        let (n, _) = &own_moves[i];
+                        !firered_data::battle::invalid_for_sleep_talk_or_assist(n)
+                            && n != "FOCUS_PUNCH"
+                            && n != "UPROAR"
+                            && !pokedex
+                                .move_(n)
+                                .map(|m| firered_data::battle::is_two_turn_move(&m.effect))
+                                .unwrap_or(false)
+                    })
                     .collect();
-                if others.is_empty() {
+                if usable.is_empty() {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
-                let pick = &others[b.rng.next(others.len() as u32) as usize];
-                let Some(talked) = pokedex.move_(pick).cloned() else {
+                let mut slot = b.rng.next(4) as usize & 3;
+                while !usable.contains(&slot) {
+                    slot = b.rng.next(4) as usize & 3;
+                }
+                let pick = own_moves.get(slot).map(|(n, _)| n.clone()).unwrap_or_default();
+                let Some(talked) = pokedex.move_(&pick).cloned() else {
                     return;
                 };
                 mv = talked;
@@ -7502,21 +7527,57 @@ impl Battle {
                 steps.push(Step::ShowText("It took aim!".into()));
                 return;
             }
-            // MIMIC/SKETCH: replace the user's slot with the target's last
-            // move (5 PP, like the decomp's copy with a capped PP).
+            // MIMIC / SKETCH (Cmd_mimicattackcopy, battle_script_commands.c:
+            // 7478-7516): copy the *target's last move* into this slot. The
+            // gates are the ROM's — the last move must exist and not sit in
+            // the MIMIC segment of sMovesForbiddenToCopy, the user must not be
+            // Transformed, and the move must not already be on the moveset.
+            // The copied PP is `min(the move's own PP, 5)`.
             if matches!(move_effect(&mv), MoveEffect::Mimic) {
-                let copied = {
-                    let target_moves = if attacker_is_player { &b.enemy.moves } else { &b.player.moves };
-                    target_moves.last().map(|(n, _)| n.clone())
-                };
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                if let Some(copy) = copied {
-                    let own = if attacker_is_player { &mut b.player.moves } else { &mut b.enemy.moves };
-                    if let Some(slot) = own.iter_mut().find(|(n, _)| *n == mv_name) {
-                        *slot = (copy, 5);
-                        steps.push(Step::ShowText("learned the move!".into()));
-                    } else {
-                        steps.push(Step::ShowText("But it failed!".into()));
+                let last = if attacker_is_player {
+                    b.enemy_last_move.clone()
+                } else {
+                    b.player_last_move.clone()
+                };
+                let transformed = if attacker_is_player {
+                    b.player_transformed
+                } else {
+                    b.enemy_transformed
+                };
+                let copy = last.filter(|name| {
+                    name != "NONE" && !firered_data::battle::mimic_forbidden(name) && !transformed
+                });
+                let Some(copy) = copy else {
+                    steps.push(Step::ShowText("But it failed!".into()));
+                    return;
+                };
+                let pp = pokedex
+                    .move_(&copy)
+                    .map(|m| m.pp.min(5))
+                    .unwrap_or(5);
+                let own = if attacker_is_player { &mut b.player.moves } else { &mut b.enemy.moves };
+                if own.iter().any(|(n, _)| *n == copy) {
+                    // Already knows it: the ROM bails out of the copy.
+                    steps.push(Step::ShowText("But it failed!".into()));
+                    return;
+                }
+                if let Some(slot) = own.iter_mut().position(|(n, _)| *n == mv_name) {
+                    own[slot] = (copy.clone(), pp);
+                    steps.push(Step::ShowText("learned the move!".into()));
+                    if mv_name == "SKETCH" {
+                        // SKETCH is the permanent one (`copymovepermanently`
+                        // writes MON_DATA_MOVE1 + pos): the party row is what
+                        // `finish` hands back, so the slot is rewritten there
+                        // as well — a MIMIC copy stays in the battle only.
+                        if attacker_is_player {
+                            if let Some(row) = b.party.first_mut() {
+                                if slot < row.moves.len() {
+                                    row.moves[slot] = (copy.clone(), pp);
+                                }
+                            }
+                        }
+                        steps.push(Step::ShowText("SKETCH was learned permanently!".into()));
                     }
                 } else {
                     steps.push(Step::ShowText("But it failed!".into()));
@@ -20036,6 +20097,7 @@ mod tests {
         b.enemy.max_hp = 500;
         b.enemy_status = StatusCondition::Sleep(3);
         b.enemy.moves = vec![("GROWL".into(), 30), ("GUST".into(), 20)];
+        b.enemy_last_move = Some("GUST".into());
         b.plan_turn(&d, &c, "MIMIC");
         assert_eq!(b.player.moves[0].0, "GUST", "the copy landed in battle");
         let mut party = party;
@@ -20086,6 +20148,9 @@ mod tests {
         b.enemy.max_hp = 500;
         b.enemy_status = StatusCondition::Sleep(3);
         b.enemy.moves = vec![("GROWL".into(), 30), ("GUST".into(), 20)];
+        // Cmd_mimicattackcopy copies gLastMoves[target] — the move the target
+        // actually used last, not the tail of its moveset.
+        b.enemy_last_move = Some("GUST".into());
         b.plan_turn(&d, &c, "MIMIC");
         assert_eq!(b.player.moves[0], ("GUST".into(), 5), "slot replaced with 5 PP");
         assert_eq!(b.player.moves[1], ("TACKLE".into(), b.player.moves[1].1), "other slot untouched");
@@ -20096,6 +20161,7 @@ mod tests {
         b.enemy.max_hp = 500;
         b.enemy_status = StatusCondition::Sleep(3);
         b.enemy.moves = vec![("EMBER".into(), 25)];
+        b.enemy_last_move = Some("EMBER".into());
         b.plan_turn(&d, &c, "SKETCH");
         assert_eq!(b.player.moves[0], ("EMBER".into(), 5), "sketch copies too");
         // RAPID_SPIN: a hit clears the user's own bind and leech seed.
