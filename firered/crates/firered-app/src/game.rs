@@ -5737,9 +5737,19 @@ impl FireRedGame {
         // whose objects nothing in the port re-places starts hidden — the whole
         // 49 sit in `assets/flags.json` for the round that teaches each scene
         // its `addobject` (see `NEW_GAME_HIDDEN`).
+        // All 49 of them (M568): every one of these objects is brought in by a
+        // scene's `addobject`/`clearflag`, which is what makes "off the field"
+        // mean the same thing here as in the reference.
         let mut flags = firered_data::flags::FlagSet::new();
-        for flag in Self::NEW_GAME_HIDDEN {
+        for flag in firered_data::flags::Flags::shared().new_game_set() {
             flags.set(flag);
+        }
+        for flag in Self::revealed_on_entry(map_name) {
+            flags.clear(flag);
+        }
+        if map_name == "ThreeIsland" && flags.get("FLAG_HIDE_THREE_ISLAND_BIKERS") != Some(true)
+        {
+            flags.clear("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
         }
         let state = SpawnState {
             defeated: &[],
@@ -5941,8 +5951,8 @@ impl FireRedGame {
         // the story's initial hide flags, which `new()` already put into the
         // flag store — mirror them into the readable list too, so the debug
         // dump shows them.
-        for flag in Self::NEW_GAME_HIDDEN {
-            if !self.story_flags.iter().any(|f| f == flag) {
+        for flag in firered_data::flags::Flags::shared().new_game_set() {
+            if !self.story_flags.iter().any(|f| f == *flag) {
                 self.story_flags.push((*flag).to_string());
             }
         }
@@ -6079,7 +6089,10 @@ impl FireRedGame {
             "boxed": self.pc_boxes.iter().map(|b| b.mons.len()).collect::<Vec<_>>(),
             "vss": self.vs_seeker_steps,
             "rematches": self.rematch_wins.len(),
-            "npcs": self.npcs.iter().map(|n| json!({
+            // On the field only: an object the map is holding back (its flag
+            // is up, waiting for a scene's `addobject`) is not part of the
+            // visible state.
+            "npcs": self.npcs.iter().filter(|n| !n.hidden).map(|n| json!({
                 "x": r1(n.px), "y": r1(n.py), "d": dir(n.facing),
             })).collect::<Vec<_>>(),
         });
@@ -6447,6 +6460,9 @@ impl FireRedGame {
         json!(self
             .npcs
             .iter()
+            // Off-field objects (a flag is up and no scene has run `addobject`
+            // yet) are not part of what a player can see or walk into.
+            .filter(|n| !n.hidden)
             .map(|n| json!({
                 "script": n.script,
                 "sprite": n.sprite_name,
@@ -10011,8 +10027,10 @@ impl FireRedGame {
             self.story_flags.push("oak_intercept_done".into());
             // OAK steps out for the interception (the trigger clears
             // FLAG_HIDE_OAK_IN_PALLET_TOWN before his line) and leads the
-            // player into the lab (`PalletTown/EventScript_OakTrigger`).
+            // player into the lab (`PalletTown/EventScript_OakTrigger`, which
+            // also clears FLAG_HIDE_OAK_IN_HIS_LAB — PalletTown/scripts.inc:213).
             self.clear_flag("FLAG_HIDE_OAK_IN_PALLET_TOWN");
+            self.clear_flag("FLAG_HIDE_OAK_IN_HIS_LAB");
             self.actor.set_facing(Direction::Down);
             self.dialogue = Some(Dialogue::new(
                 "OAK: Hey! Wait!\\nDon't go out!\\pOAK: It's unsafe!\\nWild POKéMON live in tall grass!\\pYou need your own POKéMON for\\nyour protection.\\pI know!\\nHere, come with me!",
@@ -10738,6 +10756,9 @@ impl FireRedGame {
         for flag in Self::FAN_CLUB_HIDE_FLAGS {
             self.clear_flag(flag);
         }
+        // The whole post-game gossip crowd arrives with the Hall of Fame
+        // (`data/scripts/hall_of_fame.inc:2` clears the one flag they share).
+        self.clear_flag("FLAG_HIDE_POSTGAME_GOSSIPERS");
         self.vars
             .set("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 1);
     }
@@ -13010,12 +13031,6 @@ impl FireRedGame {
         "TM28 contains TOMBSTONY?",
     ];
 
-    /// Item balls that stay hidden until their story battle is won
-    /// (FLAG_HIDE_* in the decomp): (map, x, y, required defeated trainer).
-    const STORY_ITEMS_GATED: &[(&str, i32, i32, &str)] = &[
-        ("RocketHideout_B4F", 20, 5, "BOSS_GIOVANNI"),
-    ];
-
     /// Victory Road floor switches (FRLG): a boulder landing on the
     /// MB_STRENGTH_BUTTON tile (HandleBoulderActivateVictoryRoadSwitch runs the
     /// coord-event script) swaps the RockBarrier metatiles for the open
@@ -13432,6 +13447,29 @@ impl FireRedGame {
         "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
     ];
 
+    /// Flags the port reveals by **walking into the room** whose scene brings
+    /// the object in. The reference does it inside those scenes
+    /// (`clearflag`/`addobject`); the port's scenes are hand-written, so the
+    /// entry is the reveal. Everything else stays hidden until its own beat
+    /// (`BROCK` → the running-shoes aide, the tower rescue → FUJI, …).
+    fn revealed_on_entry(map_name: &str) -> &'static [&'static str] {
+        match map_name {
+            // `PalletTown_ProfessorOaksLab/scripts.inc:63,207` (the starter and
+            // National-Dex scenes `addobject` him).
+            "PalletTown_ProfessorOaksLab" => &["FLAG_HIDE_OAK_IN_HIS_LAB"],
+            // `FourIsland_IcefallCave_Back/scripts.inc:84`.
+            "FourIsland_IcefallCave_Back" => &["FLAG_HIDE_LORELEI_IN_HER_HOUSE"],
+            // `FiveIsland_LostCave_Room10/scripts.inc:36-41` (SetSelphyFound).
+            // The port has no Lost Cave chain, so her house counts too.
+            "FiveIsland_LostCave_Room10" | "FiveIsland_ResortGorgeous_House" => &[
+                "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
+                "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
+                "FLAG_HIDE_SELPHYS_BUTLER",
+            ],
+            _ => &[],
+        }
+    }
+
     /// The "not yet" flags a fresh save starts with: the subset of the
     /// reference's `EventScript_ResetAllMapFlags` list
     /// (`assets/flags.json`'s `new_game_set`) whose objects the port's own
@@ -13680,55 +13718,44 @@ impl FireRedGame {
             let story = Self::STORY_TRAINERS
                 .iter()
                 .find(|t| t.0 == map_name && t.1 == o.x && t.2 == o.y);
-            // The scripts bring these in with `addobject`
-            // (`TrySpawnObjectEvent`, src/event_object_movement.c:1653-1662 —
-            // it never looks at the flag), so the template is built here and
-            // stays off the field until the command runs.
-            let addobject_only = matches!(
-                o.local_id.as_deref(),
-                Some("LOCALID_DOTTED_HOLE_THIEF")
-                    | Some("LOCALID_CREDITS_RIVAL")
-                    | Some("LOCALID_CREDITS_PROF_OAK")
-            );
             // The decomp's visibility test (TrySpawnObjectEvents,
-            // src/event_object_movement.c:1792-1813): out of view or flagged
-            // out means no object. `story_flags` still carries the marker
-            // spelling of a set flag from older saves.
-            if !addobject_only {
+            // src/event_object_movement.c:1792-1813): a template whose flag is
+            // set does not get an object event. The port builds it anyway and
+            // keeps it off the field (`hidden`), because the scripts bring
+            // those objects in with `addobject` (`TrySpawnObjectEvent`,
+            // :1653-1662 — it never looks at the flag), and M568 opens the
+            // reference's whole 49-flag new-game list. `story_flags` still
+            // carries the marker spelling of a set flag from older saves.
+            let mut off_field = match &o.flag {
+                Some(flag) => {
+                    flags.get(flag) == Some(true)
+                        || story_flags
+                            .iter()
+                            .any(|f| *f == format!("hidden:{flag}"))
+                }
+                None => false,
+            };
+            if edge_obstacle(o) {
                 if let Some(flag) = &o.flag {
-                    let hidden_flag = format!("hidden:{flag}");
-                    if flags.get(flag) == Some(true)
-                        || story_flags.iter().any(|f| *f == hidden_flag)
-                    {
-                        continue;
-                    }
+                    parked_flags.push(flag.clone());
                 }
-                if edge_obstacle(o) {
-                    if let Some(flag) = &o.flag {
-                        parked_flags.push(flag.clone());
-                    }
-                    continue;
-                }
+                off_field = true;
             }
-            if let Some(tid) = &o.trainer_id {
-                if defeated.contains(tid) {
-                    continue;
-                }
-            }
+            // A beaten trainer **stays where they stand** (M568): the ROM only
+            // stops the battle (`EventScript_NoTrainerBattle` = the script runs
+            // on from the statement after `trainerbattle_*`, which the executor
+            // does since M566) — the object leaves only if its own flag goes up
+            // (a scene's `removeobject`/`setflag`).
+            //
             // Legacy: saves written before M568 kept one-time pickups as a
             // list of scripts. Pickups raise the object's own `FLAG_HIDE_*`
             // now (`Std_FindItem`), so the list is only read, never written.
             if picked.contains(&o.script) {
                 continue;
             }
-            // Story-gated item balls: hidden until the related battle is won.
-            if o.item.is_some()
-                && Self::STORY_ITEMS_GATED.iter().any(|(m, x, y, tid)| {
-                    *m == map_name && *x == o.x && *y == o.y && !defeated.iter().any(|d| d == tid)
-                })
-            {
-                continue;
-            }
+            // Story-gated item balls (the Hideout's SILPH SCOPE) are the flag
+            // rule now: their own `FLAG_HIDE_*` is one of the new-game ones and
+            // the winning scene clears it (`STORY_ITEMS_GATED` retired, M568).
             // Cut trees and rock-smash rocks carry `FLAG_TEMP_1x` in the map
             // data, so the flag rule above already covers them — and because
             // the temp block is wiped on every map load, they grow back when
@@ -13802,11 +13829,11 @@ impl FireRedGame {
                 py: bpy,
                 facing: if let Some(t) = story { t.4 } else { start_facing },
                 home_facing: if let Some(t) = story { t.4 } else { start_facing },
-                // `addobject`-only objects wait off the field: the DottedHole
-                // thief is spawned by the sapphire scene (`addobject
-                // LOCALID_DOTTED_HOLE_THIEF`, SixIsland_DottedHole_SapphireRoom
-                // /scripts.inc:14) and not before.
-                hidden: addobject_only,
+                // Off the field until a scene's `addobject` puts it out
+                // (`TrySpawnObjectEvent`): the DottedHole thief is brought in
+                // by the sapphire scene (SixIsland_DottedHole_SapphireRoom
+                // /scripts.inc:14), the credits pair by the League's ending.
+                hidden: off_field,
                 object_flag: o.flag.clone(),
                 local_id: o.local_id.clone(),
                 text: o.text.clone(),
@@ -13913,6 +13940,17 @@ impl FireRedGame {
         // ride is still running (they are armed on 0, see the coord gate).
         if map_name == "SeafoamIslands_B4F" && from_map == "SeafoamIslands_B3F" {
             self.vars.set("VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F", 1);
+        }
+        // Reveal points (M568): walking into the room whose scene brings an
+        // object in (`revealed_on_entry` documents each one).
+        for flag in Self::revealed_on_entry(map_name) {
+            self.clear_flag(flag);
+        }
+        // Three Island: the lone biker stands with the gang (`TwoIsland_Joyful
+        // GameCorner/scripts.inc:89` is the reference's own clear), so he only
+        // comes out while the gang is still there.
+        if map_name == "ThreeIsland" && !self.has_flag("FLAG_HIDE_THREE_ISLAND_BIKERS") {
+            self.clear_flag("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
         }
         // Route16/18 gate houses: OnTransition arms the pedestrian check only
         // while the player still has no bicycle
@@ -16349,6 +16387,14 @@ mod tests {
         }
     }
 
+    /// The NPCs actually on the field. Since M568 every template becomes an
+    /// `Npc`, but one whose flag is up sits off it (`hidden`) until a scene's
+    /// `addobject` brings it out — so "is this object here?" means
+    /// `on_field(g).any(...)`, not `on_field(&g).any(...)`.
+    fn on_field<'a>(g: &'a FireRedGame) -> impl Iterator<Item = &'a Npc> {
+        g.npcs.iter().filter(|n| !n.hidden)
+    }
+
     /// Run `n` frames with nothing held (the slot machine's own clock, M525).
     fn idle_frames(g: &mut FireRedGame, n: u32) {
         let mut input = InputState::new();
@@ -18365,7 +18411,7 @@ mod tests {
         assert_eq!(g.bag.count("PARALYZE_HEAL"), 2, "picked up");
         assert!(g.bag.count("PARALYZE_HEAL") == 2);
         // Object removed from the NPC list.
-        assert!(!g.npcs.iter().any(|n| n.item == Some("PARALYZE_HEAL".into())));
+        assert!(!on_field(&g).any(|n| n.item == Some("PARALYZE_HEAL".into())));
         // Save + reload: still gone, bag stays.
         let save = g.to_save();
         assert_eq!(
@@ -18376,7 +18422,7 @@ mod tests {
         let mut g2 = FireRedGame::new("MtMoon_1F").unwrap();
         g2.load_save(&save);
         assert_eq!(g2.bag.count("PARALYZE_HEAL"), 2);
-        assert!(!g2.npcs.iter().any(|n| n.item == Some("PARALYZE_HEAL".into())));
+        assert!(!on_field(&g2).any(|n| n.item == Some("PARALYZE_HEAL".into())));
     }
 
     /// Defeating a trainer persists: one rematch attempt later, the NPC talks
@@ -20078,13 +20124,13 @@ mod tests {
         }
         assert!(g.menu.is_none(), "the START menu is closed");
         assert!(
-            g.npcs.iter().any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
             "the boulder starts at (11,6)"
         );
         g.teleport(10, 6);
         step(&mut g, GbButton::Right, STEP);
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
+            !on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
             "the boulder moved east out of the doorway"
         );
         // The alcove is open: the candy ball is now reachable (the ball
@@ -20107,11 +20153,11 @@ mod tests {
     fn bill_hands_over_the_ss_ticket() {
         let mut g = game_on("Route25_SeaCottage", 10, 7);
         assert!(
-            g.npcs.iter().any(|n| n.tile() == (10, 6)),
+            on_field(&g).any(|n| n.tile() == (10, 6)),
             "the POKéMON-shaped BILL is here first"
         );
         assert!(
-            !g.npcs.iter().any(|n| n.tile() == (7, 5)),
+            !on_field(&g).any(|n| n.tile() == (7, 5)),
             "the human BILL is hidden until the separator runs"
         );
         press(&mut g, GbButton::Up);
@@ -20147,11 +20193,11 @@ mod tests {
         // Re-entering the map swaps the sprites.
         g.enter_map("Route25_SeaCottage", 7, 6);
         assert!(
-            g.npcs.iter().any(|n| n.tile() == (7, 5)),
+            on_field(&g).any(|n| n.tile() == (7, 5)),
             "human BILL stands in the cottage"
         );
         assert!(
-            !g.npcs.iter().any(|n| n.tile() == (10, 6)),
+            !on_field(&g).any(|n| n.tile() == (10, 6)),
             "the POKéMON-shaped BILL is gone"
         );
     }
@@ -20422,7 +20468,7 @@ mod tests {
         g.enter_map("CeruleanCity", 26, 33);
         assert_eq!(g.flags.get("FLAG_TEMP_13"), Some(false));
         assert!(
-            g.npcs.iter().any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
             "the tree grew back with the map"
         );
     }
@@ -20434,13 +20480,13 @@ mod tests {
     fn an_object_with_its_flag_up_is_off_the_map() {
         let mut g = game_on("CeruleanCave_B1F", 34, 3);
         assert!(
-            g.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            on_field(&g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
             "MEWTWO stands there with `FLAG_HIDE_MEWTWO` down"
         );
         g.set_flag("FLAG_HIDE_MEWTWO");
         g.enter_map("CeruleanCave_B1F", 34, 3);
         assert!(
-            !g.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            !on_field(&g).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
             "the flag keeps it off the map"
         );
         // The flag rides the save: a reload keeps it away too.
@@ -20448,13 +20494,13 @@ mod tests {
         let mut g2 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g2.load_save(&save);
         assert!(
-            !g2.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
+            !on_field(&g2).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"),
             "the saved flag keeps it away"
         );
         // `clearflag` (what a scene would do) puts it back.
         g2.clear_flag("FLAG_HIDE_MEWTWO");
         g2.enter_map("CeruleanCave_B1F", 34, 3);
-        assert!(g2.npcs.iter().any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"));
+        assert!(on_field(&g2).any(|n| n.script == "CeruleanCave_B1F_EventScript_Mewtwo"));
     }
 
     /// M567：TEMP 旗标随每次换图清零（`ClearTempFieldEventData`，
@@ -20474,7 +20520,7 @@ mod tests {
         );
         assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(true), "save-block flag stays");
         assert!(
-            g.npcs.iter().any(|n| n.is_cut_tree && n.tile() == (26, 32)),
+            on_field(&g).any(|n| n.is_cut_tree && n.tile() == (26, 32)),
             "the tree is back"
         );
     }
@@ -20502,7 +20548,7 @@ mod tests {
             let (_, npcs, parked) = FireRedGame::spawn_npcs("CeladonCity", &g.events, &state);
             let tree = npcs
                 .iter()
-                .any(|n| n.is_cut_tree && n.tile() == (40, 35));
+                .any(|n| !n.hidden && n.is_cut_tree && n.tile() == (40, 35));
             (tree, parked)
         };
         // The tree at (40,35) sits in the south band (height 40).
@@ -20523,12 +20569,14 @@ mod tests {
     fn addobject_forces_an_object_out_despite_its_flag() {
         let mut g = game_on("SixIsland_DottedHole_SapphireRoom", 3, 3);
         g.set_flag("FLAG_HIDE_DOTTED_HOLE_SCIENTIST");
+        g.enter_map("SixIsland_DottedHole_SapphireRoom", 3, 3);
         let thief = |g: &FireRedGame| {
             g.npcs
                 .iter()
-                .any(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+                .position(|n| n.local_id.as_deref() == Some("LOCALID_DOTTED_HOLE_THIEF"))
+                .map(|i| g.npcs[i].hidden)
         };
-        assert!(thief(&g), "the template is built (waiting off the field)");
+        assert_eq!(thief(&g), Some(true), "the template waits off the field");
         assert!(
             g.npcs
                 .iter()
@@ -20554,9 +20602,9 @@ mod tests {
     fn removeobject_takes_the_object_and_its_tile_out() {
         let mut g = game_on("MtMoon_B2F", 13, 9);
         let tile = (13, 11);
-        assert!(g.npcs.iter().any(|n| n.tile() == tile), "MIGUEL stands there");
+        assert!(on_field(&g).any(|n| n.tile() == tile), "MIGUEL stands there");
         g.remove_object("LOCALID_MIGUEL");
-        assert!(!g.npcs.iter().any(|n| n.tile() == tile), "he is gone");
+        assert!(!on_field(&g).any(|n| n.tile() == tile), "he is gone");
         assert_eq!(g.flags.get("FLAG_HIDE_MIGUEL"), None, "his template carries no flag");
         // A template *with* a flag leaves it behind.
         let mut g = game_on("CeruleanCave_B1F", 34, 3);
@@ -20564,7 +20612,7 @@ mod tests {
         assert_eq!(g.flags.get("FLAG_HIDE_MEWTWO"), Some(true));
         // The tile is walkable now that nothing stands on it.
         let mut g = game_on("MtMoon_B2F", 13, 12);
-        assert!(g.npcs.iter().any(|n| n.tile() == tile));
+        assert!(on_field(&g).any(|n| n.tile() == tile));
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.actor.tile(), (13, 12), "an occupied NPC tile blocks");
         g.remove_object("LOCALID_MIGUEL");
@@ -21122,7 +21170,7 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "rival battle must finish");
-        assert!(!g.npcs.iter().any(|n| n.sprite_name == "blue"), "rival left");
+        assert!(!on_field(&g).any(|n| n.sprite_name == "blue"), "rival left");
         // Viridian Gym: Giovanni (badge gate: preseed the other seven wins).
         let mut g2 = game_on("ViridianCity", 36, 11);
         for b in ["LEADER_BROCK","LEADER_MISTY","LEADER_SURGE","LEADER_KOGA","LEADER_ERIKA","LEADER_SABRINA","LEADER_BLAINE"] {
@@ -21204,7 +21252,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "rival battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "RIVAL_SILPH_CHARMANDER"));
-        assert!(!g.npcs.iter().any(|n| n.sprite_name == "blue"), "rival left");
+        assert!(!on_field(&g).any(|n| n.sprite_name == "blue"), "rival left");
         dismiss_learn_prompt(&mut g);
         // Silph employee at (0,7): one-time LAPRAS Lv25.
         g.teleport(1, 7);
@@ -21259,7 +21307,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Giovanni battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "BOSS_GIOVANNI_2"));
-        assert!(!g.npcs.iter().any(|n| n.sprite_name == "giovanni"), "Giovanni left");
+        assert!(!on_field(&g).any(|n| n.sprite_name == "giovanni"), "Giovanni left");
         // The Saffron rockets scattered flag is set by the victory.
         assert!(
             g.story_flags.iter().any(|f| f == "saffron_rockets_gone"),
@@ -21293,8 +21341,8 @@ mod tests {
     #[test]
     fn saffron_rockets_scatter_after_giovanni() {
         let mut g = game_on("SaffronCity", 44, 24); // near (44,22)/(45,22) civilians
-        let before_rockets = g.npcs.iter().filter(|n| n.sprite_name == "rocket_m").count();
-        let before_civs = g.npcs.iter().filter(|n| n.sprite_name == "man").count();
+        let before_rockets = on_field(&g).filter(|n| n.sprite_name == "rocket_m").count();
+        let before_civs = on_field(&g).filter(|n| n.sprite_name == "man").count();
         // At least one civilian is missing before the flag (hidden set).
         // And the rockets are present.
         assert!(before_rockets > 0, "rockets before");
@@ -21306,8 +21354,8 @@ mod tests {
         let saved = g.to_save();
         let mut g2 = FireRedGame::new("SaffronCity").unwrap();
         g2.load_save(&saved);
-        let after_rockets = g2.npcs.iter().filter(|n| n.sprite_name == "rocket_m").count();
-        let after_civs = g2.npcs.iter().filter(|n| n.sprite_name == "man").count();
+        let after_rockets = on_field(&g2).filter(|n| n.sprite_name == "rocket_m").count();
+        let after_civs = on_field(&g2).filter(|n| n.sprite_name == "man").count();
         assert_eq!(after_rockets, 0, "rockets scattered");
         assert!(after_civs > before_civs as usize, "civilians returned");
     }
@@ -21379,7 +21427,7 @@ mod tests {
         assert_eq!(g.map.name(), "RocketHideout_B4F");
         // The Silph Scope ball is gated until Giovanni falls.
         assert!(
-            !g.npcs.iter().any(|n| n.item.as_deref() == Some("SILPH_SCOPE")),
+            !on_field(&g).any(|n| n.item.as_deref() == Some("SILPH_SCOPE")),
             "scope hidden before the boss"
         );
         // Giovanni sight battle (he faces the approach corridor).
@@ -21414,7 +21462,7 @@ mod tests {
         let mut g2 = FireRedGame::new("RocketHideout_B4F").unwrap();
         g2.load_save(&g.to_save());
         assert!(
-            g2.npcs.iter().any(|n| n.item.as_deref() == Some("SILPH_SCOPE")),
+            on_field(&g2).any(|n| n.item.as_deref() == Some("SILPH_SCOPE")),
             "scope appears after Giovanni"
         );
         g2.teleport(20, 6);
@@ -21536,14 +21584,14 @@ mod tests {
         assert!(g.battle.is_none(), "Mewtwo battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "mewtwo_fought"));
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "mewtwo"),
+            !on_field(&g).any(|n| n.sprite_name == "mewtwo"),
             "Mewtwo left the cave"
         );
         // Reload: still gone (FLAG_FOUGHT_MEWTWO equivalent).
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
         let mut g1 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g1.load_save(&restored);
-        assert!(!g1.npcs.iter().any(|n| n.sprite_name == "mewtwo"));
+        assert!(!on_field(&g1).any(|n| n.sprite_name == "mewtwo"));
         // Celio (One Island PC): RUBY -> RAINBOW PASS, one time.
         let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
         g2.bag.add("RUBY", 1);
@@ -22024,7 +22072,7 @@ mod tests {
         );
         for id in ["LOCALID_CREDITS_RIVAL", "LOCALID_CREDITS_PROF_OAK"] {
             assert!(
-                !g.npcs.iter().any(|n| n.local_id.as_deref() == Some(id)),
+                !on_field(&g).any(|n| n.local_id.as_deref() == Some(id)),
                 "{id} is removed at the end"
             );
         }
@@ -22405,7 +22453,7 @@ mod tests {
         assert_eq!(g.bag.count("TM28"), 1, "TM28 recovered");
         assert!(g.story_flags.iter().any(|f| f == "cerulean_tm28_returned"));
         assert!(
-            !g.npcs.iter().any(|n| n.script == "CeruleanCity_EventScript_Grunt"),
+            !on_field(&g).any(|n| n.script == "CeruleanCity_EventScript_Grunt"),
             "grunt left the yard"
         );
     }
@@ -23055,11 +23103,11 @@ mod tests {
         g.teleport(5, 5);
         // Base dolls present; MEOWTH (25 clears) hidden.
         assert!(
-            g.npcs.iter().any(|n| n.sprite_name == "slowpoke"),
+            on_field(&g).any(|n| n.sprite_name == "slowpoke"),
             "base dolls visible"
         );
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "meowth"),
+            !on_field(&g).any(|n| n.sprite_name == "meowth"),
             "meowth hidden without clears"
         );
         // 25 record entries -> MEOWTH appears; LAPRAS still hidden.
@@ -23070,11 +23118,11 @@ mod tests {
         let mut g2 = FireRedGame::new("FourIsland_LoreleisHouse").unwrap();
         g2.load_save(&restored);
         assert!(
-            g2.npcs.iter().any(|n| n.sprite_name == "meowth"),
+            on_field(&g2).any(|n| n.sprite_name == "meowth"),
             "meowth appears at 25 clears"
         );
         assert!(
-            !g2.npcs.iter().any(|n| n.sprite_name == "lapras"),
+            !on_field(&g2).any(|n| n.sprite_name == "lapras"),
             "lapras still hidden"
         );
     }
@@ -23644,6 +23692,11 @@ mod tests {
     #[test]
     fn fuji_gives_the_poke_flute() {
         let mut g = game_on("LavenderTown_VolunteerPokemonHouse", 3, 4);
+        // He is at home only after the tower rescue (M568: the house flag is
+        // one of the new-game ones; `PokemonTower_7F/scripts.inc:9` clears it
+        // on the escort).
+        g.clear_flag("FLAG_HIDE_POKEHOUSE_FUJI");
+        g.enter_map("LavenderTown_VolunteerPokemonHouse", 3, 4);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("POKE_FLUTE"), 1, "the flute lands in the bag");
@@ -23734,7 +23787,7 @@ mod tests {
         // And the SNORLAX is gone from the map on re-entry.
         g.enter_map("Route12", 14, 71);
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "snorlax"),
+            !on_field(&g).any(|n| n.sprite_name == "snorlax"),
             "no SNORLAX left on Route 12"
         );
 
@@ -23753,7 +23806,7 @@ mod tests {
         );
         g.enter_map("Route16", 31, 14);
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "snorlax"),
+            !on_field(&g).any(|n| n.sprite_name == "snorlax"),
             "no SNORLAX left on Route 16"
         );
     }
@@ -23837,7 +23890,7 @@ mod tests {
         press(&mut g, GbButton::Right); // face the rock (37,1)
         press(&mut g, GbButton::A);
         assert!(
-            g.npcs.iter().any(|n| n.sprite_name == "rock_smash_rock"),
+            on_field(&g).any(|n| n.sprite_name == "rock_smash_rock"),
             "rock holds without ROCK SMASH"
         );
         assert!(
@@ -23851,9 +23904,7 @@ mod tests {
         g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
         press(&mut g, GbButton::A);
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
+            !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "that rock smashed"
         );
         assert_eq!(
@@ -23867,9 +23918,7 @@ mod tests {
         let mut g2 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g2.load_save(&restored);
         assert!(
-            g2.npcs
-                .iter()
-                .any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
+            on_field(&g2).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "rocks grow back with the map"
         );
     }
@@ -24896,7 +24945,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Lugia battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "lugia_fought"));
-        assert!(!g.npcs.iter().any(|n| n.sprite_name == "lugia"), "Lugia gone");
+        assert!(!on_field(&g).any(|n| n.sprite_name == "lugia"), "Lugia gone");
         // Ho-Oh on the summit (script 0x0, tile-keyed).
         let mut g2 = game_on("NavelRock_Summit", 9, 7);
         press(&mut g2, GbButton::Up); // face Ho-Oh (9,6)
@@ -24930,7 +24979,7 @@ mod tests {
         }
         assert!(g2.battle.is_none(), "Ho-Oh battle must finish");
         assert!(g2.story_flags.iter().any(|f| f == "hooh_fought"));
-        assert!(!g2.npcs.iter().any(|n| n.sprite_name == "ho_oh"), "Ho-Oh gone");
+        assert!(!on_field(&g2).any(|n| n.sprite_name == "ho_oh"), "Ho-Oh gone");
     }
 
     /// Ice sliding (decomp ForcedMovement_Slip): stepping onto MB_ICE keeps
@@ -25000,9 +25049,7 @@ mod tests {
         // Without STRENGTH: nothing moves (silent, FRLG-like).
         step(&mut g, GbButton::Down, 3);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 17)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 17)),
             "boulder unmoved without STRENGTH"
         );
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
@@ -25010,9 +25057,7 @@ mod tests {
         // The one-tile push landed on the hole at (6,18): the boulder fell
         // through and left this floor; the player stepped in behind.
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 18)),
+            !on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (6, 18)),
             "boulder fell through the hole"
         );
         assert_eq!(g.actor.tile(), (6, 17));
@@ -25030,9 +25075,7 @@ mod tests {
         // B4F now shows the fallen boulder at its drain tile (8,18).
         g.enter_map("SeafoamIslands_B4F", 8, 19);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (8, 18)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (8, 18)),
             "B4F boulder revealed at the drain"
         );
         // One drain plugged is not enough: the current still runs.
@@ -25051,17 +25094,13 @@ mod tests {
         let mut g = game_on("MtEmber_Exterior", 21, 45);
         step(&mut g, GbButton::Right, 3);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
             "boulder unmoved without STRENGTH"
         );
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
         step(&mut g, GbButton::Right, STEP);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
             "boulder moved exactly one tile"
         );
         // Persisted: the save records the move and reload restores it.
@@ -25075,9 +25114,7 @@ mod tests {
         let mut g3 = FireRedGame::new("MtEmber_Exterior").unwrap();
         g3.load_save(&restored);
         assert!(
-            g3.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
+            on_field(&g3).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
             "boulder position restored on reload"
         );
     }
@@ -25089,17 +25126,13 @@ mod tests {
         let mut g = game_on("VictoryRoad_3F", 34, 18);
         step(&mut g, GbButton::Left, 3);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (33, 18)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (33, 18)),
             "boulder unmoved without STRENGTH"
         );
         g.party[0].moves.push(("STRENGTH".to_string(), 15));
         step(&mut g, GbButton::Left, STEP);
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (32, 18)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (32, 18)),
             "boulder moved exactly one tile"
         );
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
@@ -25135,9 +25168,7 @@ mod tests {
             "switch pressed"
         );
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (20, 16)),
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (20, 16)),
             "boulder rests on the button"
         );
         assert!(!g.map.is_blocked(12, 14) && !g.map.is_blocked(12, 15));
@@ -25314,7 +25345,7 @@ mod tests {
         assert!(g.battle.is_none(), "Articuno battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "articuno_fought"));
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "articuno"),
+            !on_field(&g).any(|n| n.sprite_name == "articuno"),
             "Articuno gone"
         );
         let mut g2 = game_on("MtEmber_Summit", 9, 7);
@@ -25349,7 +25380,7 @@ mod tests {
         }
         assert!(g2.battle.is_none(), "Moltres battle must finish");
         assert!(g2.story_flags.iter().any(|f| f == "moltres_fought"));
-        assert!(!g2.npcs.iter().any(|n| n.sprite_name == "moltres"), "Moltres gone");
+        assert!(!on_field(&g2).any(|n| n.sprite_name == "moltres"), "Moltres gone");
     }
 
     /// Power Plant: the one-time Zapdos (Lv50) and the two disguised
@@ -25389,7 +25420,7 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Zapdos battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "zapdos_fought"));
-        assert!(!g.npcs.iter().any(|n| n.sprite_name == "zapdos"), "Zapdos gone");
+        assert!(!on_field(&g).any(|n| n.sprite_name == "zapdos"), "Zapdos gone");
         // Disguised Electrode at (30,38): one-time battle too.
         let mut g2 = game_on("PowerPlant", 30, 39);
         press(&mut g2, GbButton::Up);
@@ -25422,7 +25453,7 @@ mod tests {
         assert!(g2.battle.is_none(), "Electrode battle must finish");
         assert!(g2.story_flags.iter().any(|f| f == "electrode1_fought"));
         assert!(
-            !g2.npcs.iter().any(|n| n.item.is_some() && n.script.contains("Electrode1")),
+            !on_field(&g2).any(|n| n.item.is_some() && n.script.contains("Electrode1")),
             "electrode one gone"
         );
     }
@@ -25613,18 +25644,14 @@ mod tests {
         // The ruby waits at the end of the dig (RubyPath B5F).
         let mut g2 = game_on("MtEmber_RubyPath_B5F", 7, 8);
         assert!(
-            g2.npcs
-                .iter()
-                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
+            on_field(&g2).any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
             "ruby present"
         );
         press(&mut g2, GbButton::Up); // face the gem (7,7)
         press(&mut g2, GbButton::A);
         assert_eq!(g2.bag.count("RUBY"), 1, "ruby picked up");
         assert!(
-            !g2.npcs
-                .iter()
-                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
+            !on_field(&g2).any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
             "gem removed"
         );
         // Persistence: the pickup survives a save round-trip.
@@ -25633,9 +25660,7 @@ mod tests {
         g3.load_save(&save);
         assert_eq!(g3.bag.count("RUBY"), 1);
         assert!(
-            !g3.npcs
-                .iter()
-                .any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby")
+            !on_field(&g3).any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby")
         );
     }
 
@@ -25675,9 +25700,7 @@ mod tests {
         // — not standing in the pit.
         assert_eq!(thief_tile(&g2), Some((5, 9)));
         assert!(
-            g2.npcs
-                .iter()
-                .all(|n| n.local_id.as_deref() != Some("LOCALID_DOTTED_HOLE_THIEF")
+            on_field(&g2).all(|n| n.local_id.as_deref() != Some("LOCALID_DOTTED_HOLE_THIEF")
                     || n.hidden),
             "the thief is hidden until the scene drops him in"
         );
@@ -25692,9 +25715,7 @@ mod tests {
         );
         assert!(g2.bag.count("SAPPHIRE") == 0, "gem stolen before the bag");
         assert!(
-            !g2.npcs
-                .iter()
-                .any(|n| n.script
+            !on_field(&g2).any(|n| n.script
                     == "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire"),
             "gem object removed"
         );
@@ -25787,9 +25808,7 @@ mod tests {
         assert!(g.battle.is_none(), "deoxys battle finishes");
         assert!(g.story_flags.iter().any(|f| f == "deoxys_fought"));
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.script == "BirthIsland_Exterior_EventScript_Triangle"),
+            !on_field(&g).any(|n| n.script == "BirthIsland_Exterior_EventScript_Triangle"),
             "triangle removed"
         );
     }
@@ -25831,9 +25850,7 @@ mod tests {
         // The scene warped straight home to the game corner (FRLG warp 6,6).
         assert_eq!(g.map.name(), "TwoIsland_JoyfulGameCorner");
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"),
+            on_field(&g).any(|n| n.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"),
             "Lostelle waits at home"
         );
         // Her father celebrates now.
@@ -25848,9 +25865,7 @@ mod tests {
         let mut g3 = FireRedGame::new("ThreeIsland_BerryForest").unwrap();
         g3.load_save(&save);
         assert!(
-            !g3.npcs
-                .iter()
-                .any(|n| n.script == "ThreeIsland_BerryForest_EventScript_Lostelle"),
+            !on_field(&g3).any(|n| n.script == "ThreeIsland_BerryForest_EventScript_Lostelle"),
             "forest spot empty after rescue"
         );
     }
@@ -25863,8 +25878,7 @@ mod tests {
         let mut g = game_on("ThreeIsland", 8, 25);
         // Fresh town: 7 biker objects around (six in town + Biker6 south).
         let bikers = |g: &FireRedGame| {
-            g.npcs
-                .iter()
+            on_field(g)
                 .filter(|n| n.script.starts_with("ThreeIsland_EventScript_Biker"))
                 .count()
         };
@@ -26091,7 +26105,7 @@ mod tests {
     fn dunsparce_prospector_nugget() {
         let mut g = game_on("ThreeIsland_DunsparceTunnel", 5, 3);
         // Pre-Dex he stands by the west wall (6,3), flavor talk only.
-        assert!(g.npcs.iter().any(|n| n.script
+        assert!(on_field(&g).any(|n| n.script
             == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
             && n.tile() == (6, 3)));
         press(&mut g, GbButton::Right); // face him
@@ -26113,7 +26127,7 @@ mod tests {
         let mut g2 = FireRedGame::new("ThreeIsland_DunsparceTunnel").unwrap();
         g2.load_save(&save);
         assert!(
-            g2.npcs.iter().any(|n| n.script
+            on_field(&g2).any(|n| n.script
                 == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
                 && n.tile() == (23, 2)),
             "prospector back at the dig"
@@ -26501,9 +26515,7 @@ mod tests {
         ));
         g.apply_tower_floor_npcs();
         assert!(
-            g.npcs
-                .iter()
-                .any(|n| n.script == "TrainerTower_EventScript_DoublesTrainer1"
+            on_field(&g).any(|n| n.script == "TrainerTower_EventScript_DoublesTrainer1"
                     && n.tower_opponent.is_some()),
             "doubles slot marked"
         );
@@ -26663,12 +26675,12 @@ mod tests {
         let mut g2 = FireRedGame::new("SevenIsland_SevaultCanyon_TanobyKey").unwrap();
         g2.load_save(&save);
         assert!(
-            g2.npcs.iter().any(|n| n.sprite_name == "pushable_boulder"
+            on_field(&g2).any(|n| n.sprite_name == "pushable_boulder"
                 && n.tile() == (7, 2)),
             "stone 1 rests at the solved ring"
         );
         assert!(
-            !g2.npcs.iter().any(|n| n.sprite_name == "pushable_boulder"
+            !on_field(&g2).any(|n| n.sprite_name == "pushable_boulder"
                 && n.tile() == (7, 6)),
             "original press spot empty"
         );
@@ -27362,10 +27374,10 @@ mod tests {
         assert_eq!(g.bag.count("DOME_FOSSIL"), 1, "the dome fossil is ours");
         assert_eq!(g.bag.count("HELIX_FOSSIL"), 0, "and not both");
         assert!(
-            !g.npcs.iter().any(|n| n.script.contains("EventScript_HelixFossil")),
+            !on_field(&g).any(|n| n.script.contains("EventScript_HelixFossil")),
             "MIGUEL takes the helix fossil"
         );
-        assert!(!g.npcs.iter().any(|n| n.script.contains("EventScript_DomeFossil")));
+        assert!(!on_field(&g).any(|n| n.script.contains("EventScript_DomeFossil")));
         assert!(g.story_flags.iter().any(|f| f == "FLAG_GOT_DOME_FOSSIL"));
         assert!(g.story_flags.iter().any(|f| f == "got_fossil_from_mt_moon"));
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
@@ -27375,7 +27387,7 @@ mod tests {
         let save = g.to_save();
         let mut g2 = FireRedGame::new("MtMoon_B2F").unwrap();
         g2.load_save(&save);
-        assert!(!g2.npcs.iter().any(|n| n.script.contains("Fossil")));
+        assert!(!on_field(&g2).any(|n| n.script.contains("Fossil")));
         // A NO leaves the pair alone (EventScript_DontTakeFossil).
         let mut g3 = game_on("MtMoon_B2F", 14, 8);
         press(&mut g3, GbButton::Up); // face the HELIX FOSSIL at (14,7)
@@ -27384,7 +27396,7 @@ mod tests {
         press(&mut g3, GbButton::Down);
         press(&mut g3, GbButton::A); // NO
         assert_eq!(g3.bag.count("HELIX_FOSSIL"), 0);
-        assert!(g3.npcs.iter().any(|n| n.script.contains("EventScript_HelixFossil")));
+        assert!(on_field(&g3).any(|n| n.script.contains("EventScript_HelixFossil")));
     }
 
     /// Gym statues carry two boards: the plain one from the map's sign text,
@@ -27545,7 +27557,7 @@ mod tests {
     fn vermilion_oaks_aide_points_at_route2() {
         let mut g = game_on("VermilionCity", 25, 8);
         assert!(
-            !g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
+            !on_field(&g).any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
             "no AIDE before the badge"
         );
         g.defeated_trainers.push("LEADER_LT_SURGE".into());
@@ -27554,7 +27566,7 @@ mod tests {
         let map = g.map.name().to_string();
         g.enter_map(&map, 25, 8);
         assert!(
-            g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
+            on_field(&g).any(|n| n.script == "VermilionCity_EventScript_OaksAide"),
             "the AIDE turns up once SURGE is beaten"
         );
         press(&mut g, GbButton::Up); // face him at (25,7)
@@ -27567,7 +27579,7 @@ mod tests {
         assert!(text.contains("ROUTE 2"), "{text}");
         // …and he leaves for good.
         g.enter_map(&map, 25, 8);
-        assert!(!g.npcs.iter().any(|n| n.script == "VermilionCity_EventScript_OaksAide"));
+        assert!(!on_field(&g).any(|n| n.script == "VermilionCity_EventScript_OaksAide"));
     }
 
     /// The variable layer's two lifetimes, in the engine: the temp block is
@@ -28847,7 +28859,7 @@ mod tests {
         assert!(g2.running_shoes, "the shoes are handed over");
         assert!(g2.story_flags.iter().any(|f| f == "FLAG_SYS_B_DASH"));
         assert_eq!(g2.vars.get("VAR_MAP_SCENE_PEWTER_CITY"), 2, "the lane is done");
-        assert!(!g2.npcs.iter().any(|n| n.script.contains("RunningShoesAide")));
+        assert!(!on_field(&g2).any(|n| n.script.contains("RunningShoesAide")));
         // …and without the guide's scene the aide's row is not armed.
         let mut g3 = game_on("PewterCity", 46, 24);
         step(&mut g3, GbButton::Up, STEP);
@@ -29299,8 +29311,12 @@ mod tests {
         g.teleport(3, 7);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "FourIsland_IcefallCave_Back");
-        // Lorelei's house: talk (story text, no battle).
+        // Lorelei's house: talk (story text, no battle). She is at home only
+        // once the Back chamber's scene has played (M568) — the walk above is
+        // that beat, and this is a fresh game, so it repeats the clear.
         let mut g2 = game_on("FourIsland_LoreleisHouse", 7, 5);
+        g2.clear_flag("FLAG_HIDE_LORELEI_IN_HER_HOUSE");
+        g2.enter_map("FourIsland_LoreleisHouse", 7, 5);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
         assert!(g2.dialogue.is_some(), "Lorelei talks about the island");
@@ -29702,7 +29718,7 @@ mod tests {
             "flag set"
         );
         assert!(
-            !g.npcs.iter().any(|n| n.script == "PalletTown_ProfessorOaksLab_EventScript_Rival"),
+            !on_field(&g).any(|n| n.script == "PalletTown_ProfessorOaksLab_EventScript_Rival"),
             "rival gone after the win"
         );
     }
@@ -30197,9 +30213,7 @@ mod tests {
         }
         g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.script.contains("BlackBelt") || n.script.contains("Beauty")),
+            !on_field(&g).any(|n| n.script.contains("BlackBelt") || n.script.contains("Beauty")),
             "the late four are off the map"
         );
         press(&mut g, GbButton::Up); // the BATTLE GIRL at (7,13)
@@ -30221,7 +30235,7 @@ mod tests {
         assert_eq!(g.fan_club_scene(), 1, "the club's scene var");
         g.enter_map("SaffronCity_PokemonTrainerFanClub", 7, 14);
         assert!(
-            g.npcs.iter().any(|n| n.script.contains("Beauty")),
+            on_field(&g).any(|n| n.script.contains("Beauty")),
             "the late four are on the map now"
         );
         // `MeetFirstFans` plays as movement steps now (M560): the BATTLE GIRL
@@ -30607,9 +30621,7 @@ mod tests {
         assert!(g.cutscene.is_none(), "the scene is done");
         assert_ne!(g.actor.tile(), start, "the player walked with him");
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
+            !on_field(&g).any(|n| n.script == "PewterCity_EventScript_MuseumGuide"),
             "he goes back inside"
         );
         assert_eq!(
@@ -30620,19 +30632,14 @@ mod tests {
 
         // The scientist hits the OLD AMBER over once and hides the display.
         let mut g = game_on("PewterCity_Museum_1F", 21, 4);
-        let had_display = g
-            .npcs
-            .iter()
-            .any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber");
+        let had_display = on_field(&g).any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber");
         assert!(had_display, "the amber is on display first");
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         assert_eq!(g.bag.count("OLD_AMBER"), 1);
         assert!(g.story_flags.iter().any(|f| f == "got_old_amber"));
         assert!(
-            !g.npcs
-                .iter()
-                .any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber"),
+            !on_field(&g).any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber"),
             "the display is gone"
         );
         close_dialogue(&mut g);
@@ -31580,6 +31587,11 @@ mod tests {
     #[test]
     fn running_shoes_aide_then_dash() {
         let mut g = game_on("PewterCity", 45, 20);
+        // The aide turns up once BROCK has fallen (M568: PewterCity_Gym/
+        // scripts.inc:18 clears his flag).
+        g.defeated_trainers.push("LEADER_BROCK".into());
+        g.clear_flag("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY");
+        g.enter_map("PewterCity", 45, 20);
         press(&mut g, GbButton::Right); // face the aide at (46,20)
         press(&mut g, GbButton::A);
         assert!(g.running_shoes, "aide gives the shoes");
@@ -31595,7 +31607,7 @@ mod tests {
             frames += 1;
         }
         assert!(
-            !g.npcs.iter().any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
+            !on_field(&g).any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
             "aide gone after the handover"
         );
         let save = g.to_save();
@@ -31603,7 +31615,7 @@ mod tests {
         g2.load_save(&save);
         assert!(g2.running_shoes, "shoes persist");
         assert!(
-            !g2.npcs.iter().any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
+            !on_field(&g2).any(|n| n.sprite_name == "scientist" && n.tile() == (46, 20)),
             "aide not re-spawned"
         );
         // Dash: hold B + Right — running shoes are MOVE_SPEED_FAST_1
@@ -34707,6 +34719,9 @@ impl GameLoop for FireRedGame {
                             self.hide_object_with_script("ThreeIsland_BerryForest_EventScript_Lostelle");
                             self.set_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST");
                             self.clear_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE");
+                            // `CinnabarIsland/scripts.inc:75`: she is home from
+                            // here on.
+                            self.clear_flag("FLAG_HIDE_LOSTELLE_IN_HER_HOME");
                             self.bag.add("IAPAPA_BERRY", 1);
                             self.enter_map("TwoIsland_JoyfulGameCorner", 6, 6);
                             self.notice = Some(
@@ -34874,6 +34889,24 @@ impl GameLoop for FireRedGame {
                         self.keep_music_on_map_load = true;
                         self.enter_map("IndigoPlateau_Exterior", 11, 6);
                         self.start_credits_scene();
+                    }
+                    // BROCK's fall puts Pewter's running-shoes aide on the
+                    // street (PewterCity_Gym/scripts.inc:18 `clearflag
+                    // FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY`).
+                    if tid == "LEADER_BROCK" {
+                        self.clear_flag("FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY");
+                    }
+                    // The Hideout's Giovanni drops the LIFT KEY and the SILPH
+                    // SCOPE where he stood (`RocketHideout_B4F/scripts.inc:31,
+                    // :56` — `addobject` on both, right after the battle).
+                    if tid == "BOSS_GIOVANNI" {
+                        // The flags are the persistent half: the reference
+                        // `addobject`s both objects, the port's rule then keeps
+                        // them there across a reload.
+                        self.clear_flag("FLAG_HIDE_LIFT_KEY");
+                        self.clear_flag("FLAG_HIDE_SILPH_SCOPE");
+                        self.add_object("LOCALID_LIFT_KEY");
+                        self.add_object("LOCALID_SILPH_SCOPE");
                     }
                     // LT. SURGE's fall brings Vermilion's Oak AIDE out: the
                     // gym script's own `clearflag FLAG_HIDE_VERMILION_CITY_
@@ -35860,7 +35893,14 @@ impl GameLoop for FireRedGame {
                 }
             let (tx, ty) = self.actor.tile();
             let (fx, fy) = (tx + dx, ty + dy);
-            if let Some(i) = self.npcs.iter().position(|n| n.tile() == (fx, fy)) {
+            // Off-field objects do not answer: a flag is up and no scene has
+            // run `addobject` for them yet (`TrySpawnObjectEvents` never built
+            // the sprite in the reference either).
+            if let Some(i) = self
+                .npcs
+                .iter()
+                .position(|n| !n.hidden && n.tile() == (fx, fy))
+            {
                 // The speaker's colour rides its sprite (`sTextColorTable`) —
                 // the English release's stand-in for the Japanese fonts.
                 self.speaker_color =
@@ -36135,6 +36175,9 @@ impl GameLoop for FireRedGame {
                 // escorts you to his house (FRLG warp), where the flute waits.
                 if self.npcs[i].script == "PokemonTower_7F_EventScript_MrFuji" {
                     if self.story_flags.iter().any(|f| f == "marowak_calmed") {
+                        // `PokemonTower_7F/scripts.inc:9` clears the house flag
+                        // before the escort warp, so he is there when we land.
+                        self.clear_flag("FLAG_HIDE_POKEHOUSE_FUJI");
                         self.enter_map("LavenderTown_VolunteerPokemonHouse", 4, 7);
                     } else if let Some(text) = self.npcs[i].text.clone() {
                         self.dialogue = Some(Dialogue::new(&text));
