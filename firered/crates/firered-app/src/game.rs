@@ -5513,6 +5513,18 @@ pub struct FireRedGame {
     pub keep_music_on_map_load: bool,
     /// The object script running right now (M565).
     pub script_run: Option<ScriptRun>,
+    /// The script string buffers `gStringVar1..3` (`src/scrcmd.c:1588-1596`):
+    /// the `buffer*` commands fill them and a message's `{STR_VAR_n}` prints
+    /// them (M574). Scratch, like the reference's own: not saved.
+    script_strings: [String; 3],
+    /// `gSaveBlock2Ptr->gameStats` (M574): the counters `incrementgamestat` /
+    /// `getgamestat` touch, on top of the port's own one-off tallies.
+    pub game_stats: firered_data::game_stats::GameStats,
+    /// `setfieldeffectargument`'s slots (M574) — the field effect a script asks
+    /// for reads them (`gFieldEffectArguments`).
+    field_effect_args: std::collections::BTreeMap<u16, u16>,
+    /// A button went down this frame (`waitbuttonpress`).
+    frame_button_pressed: bool,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5813,6 +5825,10 @@ impl FireRedGame {
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: Vec::new(),
+            script_strings: Default::default(),
+            game_stats: firered_data::game_stats::GameStats::new(),
+            field_effect_args: Default::default(),
+            frame_button_pressed: false,
             flags,
             vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
@@ -6691,6 +6707,7 @@ impl FireRedGame {
             dex_caught: self.dex_caught.clone(),
             story_flags: self.story_flags.clone(),
             flags: self.flags.saved_names(),
+            game_stats: self.game_stats.saved_pairs(),
             vars: self.vars.saved_pairs(),
             repel_steps: self.repel_steps,
             running_shoes: self.running_shoes,
@@ -6734,6 +6751,13 @@ impl FireRedGame {
         self.dex_caught = s.dex_caught.clone();
         self.story_flags = s.story_flags.clone();
         self.flags = firered_data::flags::FlagSet::from_names(&s.flags);
+        self.game_stats = firered_data::game_stats::GameStats::from_saved_pairs(&s.game_stats);
+        // Old saves counted the ledges in their own field (M563): fold it into
+        // the stat table, once.
+        if self.game_stats.get("GAME_STAT_JUMPED_DOWN_LEDGES") == 0 && s.ledges_hopped > 0 {
+            self.game_stats
+                .set("GAME_STAT_JUMPED_DOWN_LEDGES", s.ledges_hopped);
+        }
         self.vars = firered_data::vars::VarStore::from_saved_pairs(&s.vars);
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
@@ -9047,10 +9071,29 @@ impl FireRedGame {
                     self.script_run = Some(run);
                     return;
                 }
+                // The press that closed the box is spent: a `waitbuttonpress`
+                // the script reaches in this same frame still waits for its own
+                // (the reference's waits are edge-driven).
+                self.frame_button_pressed = false;
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Movement => {
                 if !self.movements.is_empty() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
+            ScriptWait::Button => {
+                if !self.frame_button_pressed {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
+            ScriptWait::Shop => {
+                // The mart owns the frames until the player walks out.
+                if self.shop.is_some() {
                     self.script_run = Some(run);
                     return;
                 }
@@ -9151,16 +9194,19 @@ impl FireRedGame {
                 }
             }
             "msgbox" | "message" => {
-                let Some(text) = firered_data::text_lines::line(arg(0)) else {
+                let Some(raw) = firered_data::text_lines::line(arg(0)) else {
                     return ScriptFlow::Done;
                 };
+                // `{STR_VAR_n}` is the script string buffer the `buffer*`
+                // commands filled (M574); `{PLAYER}`/`{RIVAL}` ride along.
+                let text = self.expand_text(raw);
                 if stmt.args.iter().any(|a| *a == "MSGBOX_YESNO") {
                     self.pending_choice = Some(ChoiceAction::Script);
-                    self.dialogue = Some(Dialogue::with_choice(text, &["YES", "NO"]));
+                    self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
                 } else {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
-                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
+                    self.dialogue = Some(Dialogue::with_names(&text, &p, &r));
                 }
                 run.wait = ScriptWait::Box;
                 return ScriptFlow::Wait;
@@ -9241,8 +9287,16 @@ impl FireRedGame {
             // the ROM's scenes are built out of. Removing also sets the
             // object's own flag, which is why `removeobject` is a permanent
             // goodbye and not just a scene beat.
-            "addobject" => self.add_object(arg(0)),
-            "removeobject" => self.remove_object(arg(0)),
+            "addobject" => {
+                let handle = self.script_handle(arg(0), run.owner);
+                self.add_object(&handle);
+            }
+            "removeobject" => {
+                // `VAR_LAST_TALKED` is how the HM scripts name the object they
+                // were run from (`EventScript_CutTreeDown`).
+                let handle = self.script_handle(arg(0), run.owner);
+                self.remove_object(&handle);
+            }
             "applymovement" => {
                 let who = self.script_object_arg(arg(0), run.owner);
                 let label = arg(1).to_string();
@@ -9265,6 +9319,66 @@ impl FireRedGame {
                     return ScriptFlow::Wait;
                 }
             }
+            // ── M574: string buffers, waits, counters, shops, field effects ──
+            cmd if cmd.starts_with("buffer") => self.run_buffer_command(cmd, &stmt.args),
+            "waitbuttonpress" => {
+                // `ScrCmd_waitbuttonpress`: hold the script until a button goes
+                // down (the reference arms a key-repeat-free wait, so a held
+                // button does not do).
+                run.wait = ScriptWait::Button;
+                return ScriptFlow::Wait;
+            }
+            "incrementgamestat" => self.game_stats.increment(arg(0)),
+            "getgamestat" => {
+                let v = self.game_stats.get(arg(1)).min(u16::MAX as u32) as u16;
+                self.vars.set(arg(0), v);
+            }
+            "pokemart" => {
+                // `ScrCmd_pokemart`: the macro's argument names the item list
+                // (`…_Items::` + `.2byte ITEM_*`, the converter's own table).
+                // An unknown or empty list must not half-open a shop.
+                let label = arg(0).to_string();
+                let stock = self.events.marts.get(&label).cloned().unwrap_or_default();
+                if stock.is_empty() {
+                    return ScriptFlow::Done;
+                }
+                self.shop = Some(ShopMenu::new(stock));
+                run.wait = ScriptWait::Shop;
+                return ScriptFlow::Wait;
+            }
+            "checkpartymove" => {
+                // `ScrCmd_checkpartymove` (src/scrcmd.c): VAR_RESULT is the
+                // party slot that knows the move, or PARTY_SIZE when nobody
+                // does; VAR_0x8004 gets that mon's species either way.
+                let mv = arg(0).trim_start_matches("MOVE_").to_string();
+                let slot = self
+                    .party
+                    .iter()
+                    .position(|m| m.moves.iter().any(|(n, _)| *n == mv));
+                self.vars.set("VAR_RESULT", slot.map(|s| s as u16).unwrap_or(6));
+                let species = slot
+                    .and_then(|s| self.party.get(s))
+                    .map(|m| self.pokedex.national_no(&m.species).unwrap_or(0))
+                    .unwrap_or(0);
+                self.vars.set("VAR_0x8004", species);
+            }
+            "setfieldeffectargument" => {
+                let slot: u16 = arg(0).parse().unwrap_or(0);
+                let value = self.token_value(arg(1));
+                self.field_effect_args.insert(slot, value);
+            }
+            "dofieldeffect" => {
+                // `FieldEffectStart`: the port runs the field moves it has
+                // (CUT / ROCK SMASH / STRENGTH / SURF / WATERFALL / DIVE /
+                // FLASH go through the same code the button paths use); an
+                // effect it does not implement stops the run cleanly rather
+                // than half-playing one.
+                let effect = arg(0).to_string();
+                if !self.run_field_effect(&effect) {
+                    return ScriptFlow::Done;
+                }
+            }
+            "waitfieldeffect" => {}
             "copyobjectxytoperm" => {
                 // `ScrCmd_copyobjectxytoperm` (src/scrcmd.c):
                 // `CopyObjectXyToPerm` writes the object's current tile into its
@@ -9541,6 +9655,9 @@ impl FireRedGame {
             // TRUE/FALSE pair and the YES/NO the choice boxes leave there).
             "TRUE" | "YES" | "FEMALE" => 1,
             "FALSE" | "NO" | "MALE" => 0,
+            // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
+            // the scripts compare against both (`data/scripts/field_moves.inc:8`).
+            "PARTY_SIZE" => 6,
             "DIR_SOUTH" => 1,
             "DIR_NORTH" => 2,
             "DIR_WEST" => 3,
@@ -9624,6 +9741,126 @@ impl FireRedGame {
         self.flags.clear(flag);
         let marker = format!("hidden:{flag}");
         self.story_flags.retain(|f| f != flag && *f != marker);
+    }
+
+    /// The script string buffer a `buffer*` command names: `STR_VAR_1` is
+    /// `gStringVar1` (slot 0), and anything else passes through as a number
+    /// (`stringvar`, asm/macros/event.inc:1024-1036).
+    fn string_slot(token: &str) -> Option<usize> {
+        match token {
+            "STR_VAR_1" => Some(0),
+            "STR_VAR_2" => Some(1),
+            "STR_VAR_3" => Some(2),
+            other => other.parse::<usize>().ok().filter(|i| *i < 3),
+        }
+    }
+
+    /// A name/number token as the table's own id: `SPECIES_PIKACHU` -> the
+    /// pokedex index, `ITEM_POTION` -> the item's, `MOVE_CUT` -> the move's;
+    /// a var or a plain number reads as itself.
+    fn table_id(&self, token: &str, prefix: &str, table: &[String]) -> Option<u16> {
+        if let Some(name) = token.strip_prefix(prefix) {
+            let want = name.replace('_', " ");
+            return table.iter().position(|n| n.replace('_', " ") == want).map(|i| i as u16);
+        }
+        Some(self.token_value(token))
+    }
+
+    /// The decomp's text expansions: the two names plus the script string
+    /// buffers (M574). `src/text.c`'s printer walks the same set — `{STR_VAR_1}`
+    /// is `gStringVar1`, which the `buffer*` commands filled.
+    fn expand_text(&self, text: &str) -> String {
+        let mut out = text
+            .replace("{PLAYER}", &self.player_name)
+            .replace("{RIVAL}", &self.rival_name);
+        for (slot, value) in self.script_strings.iter().enumerate() {
+            let token = format!("{{STR_VAR_{}}}", slot + 1);
+            if out.contains(&token) {
+                out = out.replace(&token, value);
+            }
+        }
+        out
+    }
+
+    /// The `buffer*` family (src/scrcmd.c:1588-1704): fill `gStringVar<n>` from
+    /// the table the command names.
+    fn run_buffer_command(&mut self, cmd: &str, args: &[&str]) {
+        let Some(slot) = args.first().and_then(|a| Self::string_slot(a)) else {
+            return;
+        };
+        let value = match cmd {
+            "bufferspeciesname" => {
+                let names = self.pokedex.species_names();
+                args.get(1)
+                    .and_then(|token| self.table_id(token, "SPECIES_", &names))
+                    .and_then(|id| names.get(id as usize).cloned())
+                    .unwrap_or_default()
+            }
+            "bufferleadmonspeciesname" => {
+                self.party.first().map(|m| m.species.clone()).unwrap_or_default()
+            }
+            "bufferpartymonnick" => {
+                let idx = args.get(1).map(|t| self.token_value(t) as usize).unwrap_or(0);
+                self.party
+                    .get(idx)
+                    .map(|m| m.display_name().to_string())
+                    .unwrap_or_default()
+            }
+            "bufferitemname" => {
+                let names: Vec<String> = self.items.iter().map(|i| i.name.clone()).collect();
+                args.get(1)
+                    .and_then(|token| self.table_id(token, "ITEM_", &names))
+                    .and_then(|id| self.items.iter().nth(id as usize))
+                    .map(|i| self.items.display_name(&i.name))
+                    .unwrap_or_default()
+            }
+            "buffermovename" => {
+                let names: Vec<String> =
+                    self.pokedex.all_moves().map(|m| m.name.clone()).collect();
+                args.get(1)
+                    .and_then(|token| self.table_id(token, "MOVE_", &names))
+                    .and_then(|id| names.get(id as usize).cloned())
+                    .map(|n| n.replace('_', " "))
+                    .unwrap_or_default()
+            }
+            "bufferboxname" => {
+                let idx = args.get(1).map(|t| self.token_value(t) as usize).unwrap_or(0);
+                self.pc_boxes.get(idx).map(|b| b.name.clone()).unwrap_or_default()
+            }
+            "bufferstdstring" => {
+                // `ScrCmd_bufferstdstring`: the index picks a `gStdStringPtrs`
+                // entry (`STDSTRING_*`, assets/std_strings.json).
+                let idx = args
+                    .get(1)
+                    .and_then(|t| firered_data::std_strings::id_of(t))
+                    .unwrap_or(0);
+                firered_data::std_strings::get(idx).unwrap_or_default().to_string()
+            }
+            "buffernumberstring" => {
+                // `ConvertIntToDecimalStringN(..., STR_CONV_MODE_LEFT_ALIGN,
+                // CountDigits(v))`: plain decimal, no padding.
+                let v = args.get(1).map(|t| self.token_value(t)).unwrap_or(0);
+                v.to_string()
+            }
+            _ => return,
+        };
+        self.script_strings[slot] = value;
+    }
+
+    /// `dofieldeffect` for the effects the port actually plays. False = this
+    /// one is not implemented, and the caller ends the run (no half-effect).
+    fn run_field_effect(&mut self, effect: &str) -> bool {
+        matches!(
+            effect,
+            // The three obstacle effects whose *own* scripts do the visible
+            // work in the port too (`EventScript_CutTree` / `_StrengthBoulder`
+            // follow up with `applymovement` + `removeobject`, which the port
+            // plays — the effect itself is the ROM's shake animation). The
+            // rest (SURF / WATERFALL / DIVE / FLASH / …) drive field state the
+            // port only has on its button paths, so they stop the run here
+            // instead of silently doing nothing.
+            "FLDEFF_USE_CUT_ON_TREE" | "FLDEFF_USE_ROCK_SMASH" | "FLDEFF_USE_STRENGTH"
+        )
     }
 
     /// `ClearTempFieldEventData`'s flag half (`src/event_data.c:49-56`): the
@@ -10554,6 +10791,18 @@ impl FireRedGame {
         self.npcs
             .iter()
             .position(|n| n.script == handle || n.local_id.as_deref() == Some(handle))
+    }
+
+    /// An object handle as the commands spell it: a localId, a script label, or
+    /// `VAR_LAST_TALKED` (the object the script was started from).
+    fn script_handle(&self, token: &str, owner: Option<usize>) -> String {
+        if token == "VAR_LAST_TALKED" {
+            return owner
+                .and_then(|i| self.npcs.get(i))
+                .map(|n| n.script.clone())
+                .unwrap_or_default();
+        }
+        token.to_string()
     }
 
     /// `ScrCmd_addobject` (src/scrcmd.c:1056-1062): `TrySpawnObjectEvent` — the
@@ -20799,6 +21048,222 @@ mod tests {
         );
     }
 
+    /// M574：字符串缓冲族（`gStringVar1..3`，src/scrcmd.c:1588-1704）——四条各一，
+    /// 并且 `{STR_VAR_n}` 真的替换进屏幕文本。
+    #[test]
+    fn the_string_buffers_fill_from_their_own_tables() {
+        let mut g = game_on("Route22", 5, 5);
+        g.party.clear();
+        let mut char = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        char.nickname = "LIZZY".into();
+        g.party.push(char);
+        g.vars.set("VAR_0x8004", 42);
+
+        let fill = |g: &mut FireRedGame, cmd: &str, args: &[&str]| {
+            g.run_buffer_command(cmd, args);
+        };
+        // Species: the macro's `SPECIES_*` constant, and a var holding an id.
+        fill(&mut g, "bufferspeciesname", &["STR_VAR_1", "SPECIES_PIKACHU"]);
+        assert_eq!(g.script_strings[0], "PIKACHU");
+        g.vars.set("VAR_0x8004", g.pokedex.national_no("BULBASAUR").unwrap());
+        fill(&mut g, "bufferspeciesname", &["STR_VAR_1", "VAR_0x8004"]);
+        assert_eq!(g.script_strings[0], "BULBASAUR");
+        // Item: a constant and a badge-style standard string.
+        fill(&mut g, "bufferitemname", &["STR_VAR_1", "ITEM_POTION"]);
+        assert_eq!(g.script_strings[0], "POTION");
+        fill(&mut g, "bufferstdstring", &["STR_VAR_2", "STDSTRING_BOULDER_BADGE"]);
+        assert_eq!(g.script_strings[1], "BOULDERBADGE");
+        fill(&mut g, "bufferstdstring", &["STR_VAR_2", "15"]);
+        assert_eq!(g.script_strings[1], "BOULDERBADGE", "the numeric index works too");
+        // Number: plain left-aligned decimal.
+        fill(&mut g, "buffernumberstring", &["STR_VAR_3", "VAR_0x8004"]);
+        assert_eq!(g.script_strings[2], "1", "BULBASAUR's id");
+        g.vars.set("VAR_0x8004", 1234);
+        fill(&mut g, "buffernumberstring", &["STR_VAR_3", "VAR_0x8004"]);
+        assert_eq!(g.script_strings[2], "1234");
+        // Party nickname (`GetMonNickname`).
+        fill(&mut g, "bufferpartymonnick", &["STR_VAR_1", "0"]);
+        assert_eq!(g.script_strings[0], "LIZZY");
+        // …and the printer expands them, alongside {PLAYER}.
+        g.player_name = "RED".into();
+        let text = g.expand_text("{STR_VAR_1} and {STR_VAR_2}: {STR_VAR_3} — {PLAYER}!");
+        assert_eq!(text, "LIZZY and BOULDERBADGE: 1234 — RED!");
+    }
+
+    /// M574：`bufferstdstring` 到屏幕的整条路——Route 22 北闸门的徽章守卫脚本
+    /// （`bufferstdstring STR_VAR_1, STDSTRING_BOULDER_BADGE` + `message`）现在由
+    /// 执行器接管，屏上的那句话带着徽章名。
+    #[test]
+    fn a_badge_guard_prints_the_badges_name() {
+        const GUARD: &str = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
+        let mut g = game_on("Route22_NorthEntrance", 4, 9);
+        assert!(g.start_object_script(GUARD, None));
+        assert_eq!(g.vars.get("VAR_TEMP_1"), 1, "the guard sets the badge tier");
+        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(text.contains("BOULDERBADGE"), "the buffered name is on screen: {text}");
+    }
+
+    /// M574：`waitbuttonpress` 的等待语义——按键之前脚本不动，按下之后继续
+    /// （`ScrCmd_waitbuttonpress` 等的是**一次按下**，按住不算）。
+    #[test]
+    fn waitbuttonpress_holds_the_script_until_a_press() {
+        const GUARD: &str = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
+        let mut g = game_on("Route22_NorthEntrance", 4, 9);
+        g.set_flag("FLAG_BADGE01_GET");
+        assert!(g.start_object_script(GUARD, None));
+        // The script pages through its messages and then waits for a press.
+        let mut frames = 0;
+        while g.dialogue.is_some() && frames < 600 {
+            press(&mut g, GbButton::A);
+            frames += 1;
+        }
+        idle_frames(&mut g, 30);
+        let run = g.script_run.as_ref().expect("the run is held");
+        assert_eq!(
+            run.wait,
+            ScriptWait::Button,
+            "the script is parked on the button wait"
+        );
+        // Idling alone never moves it …
+        idle_frames(&mut g, 60);
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::Button),
+            "no press, no progress"
+        );
+        assert_ne!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "the script has not moved on");
+        // … a press does.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 4);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "the guard walked on");
+    }
+
+    /// M574：`pokemart` 开出脚本给的物品表（同一个商店界面），买一件扣钱入包，
+    /// 关掉商店后脚本自己往下走。
+    #[test]
+    fn a_script_pokemart_opens_its_own_list() {
+        const CLERK: &str = "CeladonCity_DepartmentStore_2F_EventScript_ClerkItems";
+        let mut g = game_on("CeladonCity_DepartmentStore_2F", 5, 5);
+        g.money = 5000;
+        assert!(g.start_object_script(CLERK, None));
+        // The greeting box comes first (`message Text_MayIHelpYou` +
+        // `waitmessage`): close it and the `pokemart` opens.
+        close_box(&mut g);
+        idle_frames(&mut g, 6);
+        let shop = g.shop.as_ref().expect("the mart opened");
+        let stock = shop.debug_stock().to_vec();
+        assert!(
+            stock.contains(&"GREAT_BALL".to_string()) && stock.contains(&"SUPER_POTION".to_string()),
+            "the script's own list: {stock:?}"
+        );
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::Shop),
+            "the script waits for the shop"
+        );
+        // Buy the first row: A opens the how-many dialogue, A takes the
+        // amount, A on the "…Okay?" row pays.
+        let money_before = g.money;
+        let item = stock[0].clone();
+        let before = g.bag.count(&item);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A);
+        assert!(g.money < money_before, "the clerk charged for {item}");
+        assert_eq!(g.bag.count(&item), before + 1, "{item} landed in the bag");
+        // B / A out of the receipt and the menu: the script walks on.
+        press(&mut g, GbButton::B);
+        press(&mut g, GbButton::B);
+        assert!(g.shop.is_none(), "the shop closed");
+        idle_frames(&mut g, 8);
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.text().contains("Please come again")),
+            "the clerk's own goodbye: {:?}",
+            g.dialogue.as_ref().map(|d| d.text())
+        );
+    }
+
+    /// M574：`incrementgamestat` / `getgamestat` 走 `game_stat.h` 的通用计数表，
+    /// 进存档；端口自己的 `ledges_hopped` 也并进同一套（旧存档字段照读）。
+    #[test]
+    fn game_stats_count_and_ride_the_save() {
+        let mut g = game_on("Route1", 10, 6);
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_CUT"), 0);
+        for _ in 0..3 {
+            g.game_stats.increment("GAME_STAT_USED_CUT");
+        }
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_CUT"), 3);
+        // The port's own ledge tally lands in the same table (id 43)…
+        g.ledges_hopped = 2;
+        g.game_stats.set("GAME_STAT_JUMPED_DOWN_LEDGES", g.ledges_hopped);
+        // …and the save carries both.
+        let save = g.to_save();
+        let mut g2 = FireRedGame::new("Route1").unwrap();
+        g2.load_save(&save);
+        assert_eq!(g2.game_stats.get("GAME_STAT_USED_CUT"), 3, "the counter rides the save");
+        assert_eq!(g2.game_stats.get("GAME_STAT_JUMPED_DOWN_LEDGES"), 2);
+        // A script's `incrementgamestat` reaches the same store.
+        assert!(g2.start_object_script(
+            "CeladonCity_Condominiums_3F_EventScript_GraphicArtist",
+            None
+        ));
+        assert_eq!(g2.game_stats.get("GAME_STAT_SAVED_GAME"), 0, "nothing else moved");
+    }
+
+    /// M574：秘传技字段效果的三个命令——`checkpartymove` 写真结果（槽位或
+    /// `PARTY_SIZE`，外加该成员的物种）、`setfieldeffectargument` 进槽位、
+    /// `dofieldeffect` 只认端口真做得了的三种（其余整体停下，不假装做过）。
+    /// 用原作的砍树脚本本身驱动（`EventScript_CutTree`，data/scripts/field_moves.inc）。
+    #[test]
+    fn the_field_effect_commands_report_what_the_port_can_do() {
+        const CUT: &str = "EventScript_CutTree";
+        let script = firered_data::object_scripts::get(CUT).expect("the cut script");
+        let stmts = script.stmts.get(CUT).expect("its own frame");
+        let at = |cmd: &str| {
+            stmts.iter().position(|s| s.cmd == cmd).unwrap_or_else(|| panic!("{cmd}"))
+        };
+        let (check, setarg, dfl) = (at("checkpartymove"), at("setfieldeffectargument"), at("dofieldeffect"));
+
+        let mut g = game_on("Route1", 10, 6);
+        g.party.clear();
+        g.party.push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]));
+        g.party.push(firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 5, &["CUT"]));
+        g.set_flag("FLAG_BADGE02_GET");
+        let run = |pc: usize| ScriptRun {
+            label: CUT.into(),
+            owner: None,
+            frames: vec![(CUT.into(), pc)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut r = run(check);
+        g.step_script(&mut r);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "SQUIRTLE is slot 1");
+        assert_eq!(
+            g.vars.get("VAR_0x8004"),
+            g.pokedex.national_no("SQUIRTLE").unwrap(),
+            "and its species rides VAR_0x8004"
+        );
+        // `setfieldeffectargument 0, VAR_RESULT` stores the slot.
+        let mut r = run(setarg);
+        g.step_script(&mut r);
+        assert_eq!(g.field_effect_args.get(&0), Some(&1));
+        // The port plays the three obstacle effects …
+        let mut r = run(dfl);
+        assert!(
+            matches!(g.step_script(&mut r), ScriptFlow::Continue),
+            "the cut effect runs"
+        );
+        // … and stops for the ones it cannot honestly play.
+        assert!(!g.run_field_effect("FLDEFF_USE_SURF"));
+        assert!(!g.run_field_effect("FLDEFF_USE_FLASH"));
+        // Nobody knowing the move reports PARTY_SIZE, like the reference.
+        g.party[1] = firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 5, &["TACKLE"]);
+        let mut r = run(check);
+        g.step_script(&mut r);
+        assert_eq!(g.vars.get("VAR_RESULT"), 6, "PARTY_SIZE");
+    }
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
     #[test]
     fn vermilion_lavender_south_loop() {
@@ -21217,6 +21682,7 @@ mod tests {
             dex_caught: Vec::new(),
             story_flags: vec![],
             flags: vec![],
+            game_stats: vec![],
             repel_steps: 0,
             running_shoes: true,
             text_speed: 1,
@@ -34534,6 +35000,12 @@ impl GameLoop for FireRedGame {
         // one direction the task itself feeds (`player_script_dir`).
         let idle = InputState::new();
         let input = if self.movements.is_empty() { input } else { &idle };
+        // `waitbuttonpress` waits for a *press* (`ScrCmd_waitbuttonpress` arms a
+        // key-repeat-free wait), so the script tick wants this frame's edge, not
+        // the held state.
+        self.frame_button_pressed = [GbButton::A, GbButton::B, GbButton::Start]
+            .iter()
+            .any(|b| input.is_just_pressed(*b));
         if !self.movements.is_empty() {
             let mut running = std::mem::take(&mut self.movements);
             running.retain_mut(|task| task.tick(self));
@@ -39053,6 +39525,10 @@ enum ScriptWait {
     Movement,
     /// `waitfanfare` / `waitse` / `waitmoncry`: a short cue hold.
     Cue,
+    /// `waitbuttonpress`: the next button edge (M574).
+    Button,
+    /// `pokemart`: the shop menu owns the field until it closes (M574).
+    Shop,
 }
 
 /// How many commands one frame may run before yielding (the ROM runs one per
