@@ -43,7 +43,13 @@ HIT_SPLAT_LIFETIME = 8
 MON_MOVE_LIFETIME = 9
 BG_FADE_LIFETIME = 25
 BLEND_LIFETIME = 13
+CRY_HOLD_FRAMES = 45
 MON_MOVE_TOKENS = ("Lunge", "Dip", "SlideMon", "Sway", "ScaleMon")
+
+# Whether the run in progress played any cry (`cry_log`/`pending_cries` in
+# the Rust port) — SoundTask_WaitForCry holds for CRY_HOLD_FRAMES once one
+# has.  Reset by PyInterpreter.run.
+_CRY_SEEN = [False]
 
 
 def sprite_lifetime(template: str) -> int:
@@ -231,6 +237,12 @@ def sprite_machine(fade, template, argv):
         return ["fixed", 121, 0]
     if template in ("gThinRingExpandingSpriteTemplate", "gThinRingShrinkingSpriteTemplate"):
         return ["fixed", 61, 0]
+    if template == "gBowMonSpriteTemplate":
+        # AnimBowMon: args[0] picks the phase chain (Step1 6 linear + 4
+        # rotation, Step2 4 linear, Step3 9 + 3 rotation, else Step4 now).
+        return ["fixed", {0: 13, 1: 7, 2: 13}.get(arg(0), 1), 0]
+    if template == "gAbsorptionOrbSpriteTemplate":
+        return ["count", arg(3)]
     return ["fixed", sprite_lifetime(template), 0]
 
 
@@ -240,6 +252,17 @@ def task_machine(fade, name, argv, attacker_is_player=True):
     def arg(i):
         return argv[i] if i < len(argv) else 0
 
+    # the animations' own cries (src/battle_anim_sound_tasks.c): the task
+    # stands in for the cry player, so it holds the anim for its duration.
+    if name == "SoundTask_PlayCryHighPitch":
+        _CRY_SEEN[0] = True
+        return (["fixed", 1, 0], 1)
+    if name in ("SoundTask_PlayDoubleCry", "SoundTask_PlayCryWithEcho"):
+        _CRY_SEEN[0] = True
+        return (["fixed", CRY_HOLD_FRAMES, 0], CRY_HOLD_FRAMES)
+    if name == "SoundTask_WaitForCry":
+        total = CRY_HOLD_FRAMES if _CRY_SEEN[0] else 2
+        return (["fixed", total, 0], total)
     if name.startswith("AnimTask_ShakeMon") or name in (
         "AnimTask_HorizontalShake", "AnimTask_ShakeMonInPlace"
     ):
@@ -259,11 +282,38 @@ def task_machine(fade, name, argv, attacker_is_player=True):
         if fade[0] is None or not fade[0].active:
             fade[0] = PaletteFade(arg(1), 0, arg(4))
         return (["colorcycle", max(cycles - 1, 0), True, arg(3), arg(4), arg(1)], 0)
-    if name == "AnimTask_BlendBattleAnimPal":
+    if name in ("AnimTask_BlendBattleAnimPal", "AnimTask_BlendBattleAnimPalExclude",
+                "AnimTask_BlendParticle"):
+        # All three inits funnel into StartBlendAnimSpriteColor, which reads
+        # args[1..4] as delay/start/end/colour for AnimTask_BlendSpriteColor_Step2.
         delay = max(arg(1), 0)
         steps = max(abs(arg(3) - arg(2)), 0)
         total = max(arg(1), 0) + steps * (delay + 1)
         return (["fixed", total, 0], total)
+    if name == "AnimTask_MetallicShine":
+        return (["fixed", 96, 0], 96)
+    if name == "AnimTask_ShakeTargetBasedOnMovePowerOrDmg":
+        per = max(arg(1), 0) + 1
+        total = max(arg(2), 0) * per
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_ShakeTargetInPattern":
+        total = max(arg(0), 0)
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_GrowAndShrink":
+        return (["fixed", 49, 0], 49)
+    if name == "AnimTask_DeepInhale":
+        return (["fixed", 65, 0], 65)
+    if name == "AnimTask_StretchTargetUp":
+        return (["fixed", 22, 0], 22)
+    if name == "AnimTask_WindUpLunge":
+        total = max(arg(3), 0) + max(arg(4), 0) + max(arg(6), 0)
+        return (["fixed", total, 0], total)
+    if name == "AnimTask_PainSplitMovement":
+        return (["fixed", 14, 0], 14)
+    if name == "AnimTask_StatusClearedEffect":
+        return (["fixed", 90, 0], 90)
+    if name == "AnimTask_MoveSeismicTossBg":
+        return (["fixed", 121, 0], 121)
     if name == "AnimTask_ScaleMonAndRestore":
         steps = max(arg(2), 0)
         return (["fixed", 2 * steps + 1, 0], 2 * steps + 1)
@@ -287,7 +337,12 @@ def task_machine(fade, name, argv, attacker_is_player=True):
         per = max(arg(3), 0) + 1
         total = 2 * steps * per * reps + 1
         return (["fixed", total, 0], total)
-    if name in ("AnimTask_SetPsychicBackground", "AnimTask_StartSlidingBg"):
+    if name in ("AnimTask_SetPsychicBackground", "AnimTask_StartSlidingBg",
+                "AnimTask_SetGrayscaleOrOriginalPal", "AnimTask_MusicNotesRainbowBlend",
+                "AnimTask_MusicNotesClearRainbowBlend", "AnimTask_RemoveSpotlight",
+                "AnimTask_SetAllNonAttackersInvisiblity", "AnimTask_CopyPalUnfadedFromBackup",
+                "AnimTask_InvertScreenColor", "AnimTask_AllocBackupPalBuffer",
+                "AnimTask_FreeBackupPalBuffer", "AnimTask_FreeMusicNotesPals"):
         return (None, 0)  # self-destroying: never queued
     if name in ("AnimTask_IsTargetPlayerSide", "AnimTask_GetAttackerSide",
                 "AnimTask_IsContest", "AnimTask_IsTargetSameSide"):
@@ -310,6 +365,7 @@ class PyInterpreter:
         self.label_order = label_order or list(labels)
 
     def run(self, entry, attacker_is_player=True, turn=0, max_frames=2000):
+        _CRY_SEEN[0] = False
         entry_name = entry
         stream = self.labels[entry]
         pc = 0
