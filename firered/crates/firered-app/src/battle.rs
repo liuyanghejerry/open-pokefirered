@@ -1523,10 +1523,19 @@ pub struct Battle {
     /// `B_ACTION_SWITCH`): it has no move action this turn at all — not even
     /// the "flinched!" line the flinch path prints.
     enemy_action_spent: bool,
-    /// Whether the player's action resolved first this turn — the singles'
-    /// stand-in for the ROM's ENDTURN_ORDER table (battle_util.c:496-509),
-    /// read by `endturn_order`.
+    /// Whether the player's action resolved first this turn. The fallback for
+    /// `endturn_order` when the turn left no move choices behind.
     last_player_first: bool,
+    /// The moves each side picked this turn (`gChosenMoveByBattler`): the
+    /// end-turn pass rebuilds the strike order from these (battle_util.c:
+    /// 485-509), not from the order the turn actually ran in.
+    turn_player_move: Option<String>,
+    turn_enemy_move: Option<String>,
+    /// The turn's QUICK_CLAW draw per side. The ROM rolls it once per turn
+    /// (`gRandomTurnNumber`) and both the strike order and ENDTURN_ORDER read
+    /// the same roll.
+    player_quick_claw: bool,
+    enemy_quick_claw: bool,
     /// Must recharge next turn (HYPER_BEAM class; consumed on skip).
     player_recharging: bool,
     enemy_recharging: bool,
@@ -1993,6 +2002,10 @@ impl Battle {
             enemy_flinched: false,
             enemy_action_spent: false,
             last_player_first: true,
+            turn_player_move: None,
+            turn_enemy_move: None,
+            player_quick_claw: false,
+            enemy_quick_claw: false,
             player_recharging: false,
             enemy_recharging: false,
             player_trapped: 0,
@@ -6272,12 +6285,19 @@ impl Battle {
         // Priority (QUICK_ATTACK class) beats speed; ties fall to speed.
         let p_prio = pokedex.move_(&player_move_effective).map(|m| m.priority).unwrap_or(0);
         let e_prio = pokedex.move_(&enemy_move).map(|m| m.priority).unwrap_or(0);
+        // The turn's choices are on record: ENDTURN_ORDER rebuilds the strike
+        // order from `gChosenMoveByBattler` (battle_util.c:485-509).
+        self.turn_player_move = Some(player_move_effective.clone());
+        self.turn_enemy_move = Some(enemy_move.clone());
         // QUICK_CLAW: 20% (param 20) to move first regardless of speed
-        // (decomp GetWhoStrikesFirst: the roll sets speed to UINT_MAX).
+        // (decomp GetWhoStrikesFirst: the roll sets speed to UINT_MAX). The
+        // ROM draws it once per turn (`gRandomTurnNumber`) and both orders
+        // read that same draw.
         let p_quick_held = self.player.held_item.as_deref() == Some("QUICK_CLAW");
         let e_quick_held = self.enemy.held_item.as_deref() == Some("QUICK_CLAW");
-        let p_quick = p_quick_held && self.rng.next(100) < 20;
-        let e_quick = e_quick_held && self.rng.next(100) < 20;
+        self.player_quick_claw = p_quick_held && self.rng.next(100) < 20;
+        self.enemy_quick_claw = e_quick_held && self.rng.next(100) < 20;
+        let (p_quick, e_quick) = (self.player_quick_claw, self.enemy_quick_claw);
         let player_first = if p_prio != e_prio {
             p_prio > e_prio
         } else if p_quick != e_quick {
@@ -9884,8 +9904,12 @@ if *ticks > 0 {
 }
     }
 
-    /// ENDTURN_ITEMS1 — the hold-item berries (status cure first, then the HP pinch).
-    fn ent_berries(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+    /// ENDTURN_ITEMS1 / ENDTURN_ITEMS2 — `ItemBattleEffects(ITEMEFFECT_NORMAL,
+    /// battler, moveTurn)` (battle_util.c:780-788). The `move_turn` flag is
+    /// the ROM's own: every HP / PP / flavour / stat branch carries
+    /// `&& !moveTurn`, so the second pass only re-checks the status berries
+    /// (and WHITE_HERB / MENTAL_HERB, which the port does not model).
+    fn ent_items(&mut self, is_player: bool, move_turn: bool, steps: &mut Vec<Step>) {
 let (item, status, hp, max_hp) = if is_player {
     (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
 } else {
@@ -9903,7 +9927,7 @@ let status_cure = match item.as_str() {
     _ => false,
 };
 let crisis = hp > 0 && hp as u32 * 2 <= max_hp as u32;
-let heal = if crisis {
+let heal = if crisis && !move_turn {
     match item.as_str() {
         "ORAN_BERRY" => 10,
         "SITRUS_BERRY" => 30,
@@ -9914,7 +9938,7 @@ let heal = if crisis {
 };
 // LEPPA_BERRY: restores 10 PP on the first exhausted move.
 let mut pp_restored = false;
-if item == "LEPPA_BERRY" {
+if item == "LEPPA_BERRY" && !move_turn {
     let moves = if is_player { &self.player.moves } else { &self.enemy.moves };
     if moves.iter().any(|(_, pp)| *pp == 0) {
         pp_restored = true;
@@ -10593,13 +10617,37 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
         let _ = steps;
     }
 
-    /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:496-509:
-    /// `GetWhoStrikesFirst` over every pair — the turn's chosen moves'
-    /// priorities, the battlers' speeds, a coin for a tie). The singles
-    /// resolves two actions a turn, so the table is the order they went in;
-    /// `plan_turn` records it in `last_player_first`.
-    fn endturn_order(&self) -> [bool; 2] {
-        if self.last_player_first {
+    /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:
+    /// 485-509: a fresh `GetWhoStrikesFirst` pass over the pair — the turn's
+    /// chosen moves' priorities, the QUICK_CLAW draw, the battlers' *current*
+    /// effective speeds, and a new coin whenever they tie). The turn's own
+    /// order is not reused: a same-speed pair can resolve its residuals the
+    /// other way round, and a speed change during the turn counts here.
+    fn endturn_order(&mut self, pokedex: &Pokedex) -> [bool; 2] {
+        let player_first = match (&self.turn_player_move, &self.turn_enemy_move) {
+            (Some(p_move), Some(e_move)) => {
+                let p_prio = pokedex.move_(p_move).map(|m| m.priority).unwrap_or(0);
+                let e_prio = pokedex.move_(e_move).map(|m| m.priority).unwrap_or(0);
+                if p_prio != e_prio {
+                    p_prio > e_prio
+                } else if self.player_quick_claw != self.enemy_quick_claw {
+                    self.player_quick_claw
+                } else {
+                    let (p_speed, e_speed) = (self.eff_speed(true), self.eff_speed(false));
+                    if p_speed == e_speed {
+                        // battle_main.c:3509 `Random() & 1` — the player is
+                        // battler1, so an odd roll hands the turn to the enemy.
+                        self.rng.next(2) == 0
+                    } else {
+                        p_speed > e_speed
+                    }
+                }
+            }
+            // No choices on record (a bag turn, a switch): keep the order the
+            // turn itself ran in.
+            _ => self.last_player_first,
+        };
+        if player_first {
             [true, false]
         } else {
             [false, true]
@@ -10618,11 +10666,15 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
     ///           YAWN → ITEMS2
     ///   then HandleWishPerishSongOnTurnEnd (:1063).
     ///
-    /// The only chain slot still without a body is ITEMS2 (the port keeps one
-    /// item batch); LOCK_ON / CHARGE / TAUNT tick silently inside their own
-    /// slot functions — the ROM prints nothing for any of the three.
+    /// ITEMS1 and ITEMS2 are the ROM's two `ItemBattleEffects(ITEMEFFECT_NORMAL,
+    /// battler, moveTurn)` passes (:780-788): the second one carries moveTurn
+    /// = TRUE, which switches off every HP / PP / flavour / stat branch, so it
+    /// is a second chance for the status berries alone (a mon slept by YAWN a
+    /// moment earlier is cured here). LOCK_ON / CHARGE / TAUNT tick silently
+    /// inside their own slot functions — the ROM prints nothing for any of the
+    /// three.
     fn endturn_tables(&mut self, pokedex: &Pokedex, steps: &mut Vec<Step>) {
-        let order = self.endturn_order();
+        let order = self.endturn_order(pokedex);
         // ── ENDTURN_ORDER: `order` is the strike order ──
         // ── ENDTURN_REFLECT / LIGHT_SCREEN / MIST / SAFEGUARD ──
         self.ent_side_timers(steps);
@@ -10642,7 +10694,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.ent_speed_boost(is_player, steps); // ENDTURN_ABILITIES
             self.ent_shed_skin(is_player, steps); // ENDTURN_ABILITIES
             self.ent_leftovers(is_player, steps); // ENDTURN_ITEMS1
-            self.ent_berries(is_player, steps); // ENDTURN_ITEMS1
+            self.ent_items(is_player, false, steps); // ENDTURN_ITEMS1
             self.ent_leech_seed(is_player, steps); // ENDTURN_LEECH_SEED
             self.ent_poison_burn(is_player, steps); // ENDTURN_POISON / BAD_POISON / BURN
             self.ent_nightmares(is_player, steps); // ENDTURN_NIGHTMARES
@@ -10656,7 +10708,7 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.ent_charge(is_player, steps); // ENDTURN_CHARGE
             self.ent_taunt(is_player, steps); // ENDTURN_TAUNT
             self.ent_yawn(is_player, steps); // ENDTURN_YAWN
-            // ENDTURN_ITEMS2 — the port has a single item batch
+            self.ent_items(is_player, true, steps); // ENDTURN_ITEMS2
         }
         // ── HandleWishPerishSongOnTurnEnd (:1063) ──
         self.ent_perish(false, steps);
@@ -25415,6 +25467,79 @@ mod tests581 {
                 .iter()
                 .any(|s| matches!(s, Step::ShowText(t) if t.to_lowercase().contains("taunt"))),
             "no taunt line anywhere"
+        );
+    }
+
+    fn residual_at(steps: &[Step], is_player: bool) -> usize {
+        steps
+            .iter()
+            .position(|s| matches!(s, Step::Residual { is_player: p, .. } if *p == is_player))
+            .unwrap_or_else(|| panic!("no residual for player={is_player}"))
+    }
+
+    /// ENDTURN_ITEMS1 / ENDTURN_ITEMS2 (battle_util.c:780-788): the second item
+    /// pass runs with moveTurn set, which switches off the pinch berries but
+    /// leaves the status berries — so a mon slept by YAWN a moment earlier
+    /// eats its CHESTO right there at the chain's tail.
+    #[test]
+    fn items2_is_the_status_berrys_second_chance() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(31);
+        b.player.held_item = Some("CHESTO_BERRY".into());
+        b.player_yawn = 1;
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert!(b.player_status.is_none(), "the berry woke it again");
+        assert_eq!(b.player.held_item, None, "berry eaten");
+        assert_eq!(b.player_last_consumed.as_deref(), Some("CHESTO_BERRY"));
+        let asleep_at = at(&steps, "It fell asleep!");
+        let berry_at = at(&steps, "It ate its CHESTO_BERRY!");
+        assert!(
+            asleep_at < berry_at,
+            "YAWN at {asleep_at} should beat ITEMS2's berry at {berry_at}"
+        );
+    }
+
+    /// ENDTURN_ORDER (battle_util.c:485-509) is a fresh `GetWhoStrikesFirst`
+    /// pass, coin included: on a speed tie the residuals can run in the other
+    /// order than the strikes did, and both orders show up across seeds.
+    #[test]
+    fn endturn_order_rerolls_a_speed_tie() {
+        let d = dex();
+        let c = chart();
+        let (mut player_first, mut enemy_first, mut disagreed) = (0usize, 0usize, 0usize);
+        for seed in 0..40u32 {
+            let mut b = test_battle(seed);
+            b.player.speed = 50;
+            b.enemy.speed = 50;
+            b.player_status = StatusCondition::Poison;
+            b.enemy.held_item = Some("LEFTOVERS".into());
+            b.enemy.hp = b.enemy.max_hp / 2;
+            let steps = b.plan_turn(&d, &c, "SLASH");
+            let strike_player_first = steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { attacker_is_player, .. } => Some(*attacker_is_player),
+                    _ => None,
+                })
+                .expect("both sides strike");
+            let residual_player_first = residual_at(&steps, true) < at(&steps, "LEFTOVERS");
+            if residual_player_first {
+                player_first += 1;
+            } else {
+                enemy_first += 1;
+            }
+            if residual_player_first != strike_player_first {
+                disagreed += 1;
+            }
+        }
+        assert!(
+            player_first > 0 && enemy_first > 0,
+            "the tie really flips ({player_first} vs {enemy_first})"
+        );
+        assert!(
+            disagreed > 0,
+            "the end-turn coin is drawn again, not copied from the strike order"
         );
     }
 }

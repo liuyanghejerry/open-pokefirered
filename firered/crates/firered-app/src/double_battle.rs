@@ -57,6 +57,16 @@ fn battler_index(side: Side, slot: usize) -> usize {
     }
 }
 
+/// The inverse of `battler_index`.
+fn battler_at(index: usize) -> (Side, usize) {
+    match index {
+        0 => (Side::Player, 0),
+        1 => (Side::Enemy, 0),
+        2 => (Side::Player, 1),
+        _ => (Side::Enemy, 1),
+    }
+}
+
 /// `sTargetIdentities` (battle_controller_player.c:171): the ring the target
 /// cursor walks — player left, player right, opponent right, opponent left.
 /// LEFT/UP step one entry back and RIGHT/DOWN one forward
@@ -538,10 +548,12 @@ pub struct DoubleBattle {
     /// (gCurrentTurnActionNumber, battle_script_commands.c:6228).
     pub turn_pos: usize,
     pub turn_last: bool,
-    /// The turn's action order as battler indices — the doubles' stand-in for
-    /// the ROM's ENDTURN_ORDER table (battle_util.c:496-509), read by
-    /// `endturn_order`.
+    /// The turn's action order as battler indices, in the order the actions
+    /// resolved.
     pub last_order: [usize; 4],
+    /// The priority of each battler's chosen move this turn, by battler index
+    /// (`gChosenMoveByBattler` feeding ENDTURN_ORDER's GetWhoStrikesFirst).
+    pub turn_priority: [i32; 4],
     rng: EncounterRng,
     pending: [Option<Action>; 2],
 }
@@ -648,6 +660,7 @@ impl DoubleBattle {
             turn_pos: 0,
             turn_last: false,
             last_order: [0, 1, 2, 3],
+            turn_priority: [0; 4],
             rng: EncounterRng::new(seed),
             pending: [None, None],
         };
@@ -1964,11 +1977,16 @@ impl DoubleBattle {
             )
         });
 
-        // The turn's action order, as battler indices: ENDTURN_ORDER rebuilds
-        // exactly this ranking (battle_util.c:496-509).
+        // The turn's action order, as battler indices, and the priority each
+        // action ran at: ENDTURN_ORDER rebuilds the order from these
+        // (battle_util.c:485-509 reads `gChosenMoveByBattler` again).
         for (pos, &i) in order.iter().enumerate() {
             let a = &actions[i];
             self.last_order[pos] = battler_index(a.side, a.slot);
+        }
+        for a in actions.iter() {
+            self.turn_priority[battler_index(a.side, a.slot)] =
+                dex.move_(&a.move_name).map(|m| m.priority).unwrap_or(0) as i32;
         }
 
         // Per-turn flags reset at the start of resolution.
@@ -5799,28 +5817,58 @@ impl DoubleBattle {
     }
 
     /// The strike order the ROM rebuilds as ENDTURN_ORDER (battle_util.c:
-    /// 496-509: `GetWhoStrikesFirst` over every pair — the turn's chosen moves
-    /// and the battlers' speeds). The turn itself already sorted the four
-    /// actions, and `last_order` keeps that ranking as battler indices.
-    fn endturn_order(&self) -> Vec<(Side, usize)> {
-        let mut out = Vec::with_capacity(4);
-        for &i in self.last_order.iter() {
-            let pair = match i {
-                0 => (Side::Player, 0),
-                1 => (Side::Enemy, 0),
-                2 => (Side::Player, 1),
-                _ => (Side::Enemy, 1),
-            };
-            if self.battler(pair.0, pair.1).alive() {
-                out.push(pair);
+    /// 485-509: battler indices seeded in index order, then a fresh
+    /// `GetWhoStrikesFirst` selection sort — the turn's chosen-move
+    /// priorities, the battlers' *current* effective speeds, and a new coin
+    /// whenever a pair ties on both). The strike order itself is not reused,
+    /// so a same-speed pair can run its residuals the other way round.
+    fn endturn_order(&mut self) -> Vec<(Side, usize)> {
+        let mut order: Vec<usize> = (0..4)
+            .filter(|&i| {
+                let (side, slot) = battler_at(i);
+                self.battler(side, slot).alive()
+            })
+            .collect();
+        for i in 0..order.len().saturating_sub(1) {
+            for j in (i + 1)..order.len() {
+                if self.rival_strikes_first(order[i], order[j]) {
+                    order.swap(i, j);
+                }
             }
         }
         // A slot that fainted mid-turn still occupies an index; the ROM's loop
         // skips absent battlers (`gAbsentBattlerFlags`) but keeps going.
-        if out.is_empty() {
-            out = vec![(Side::Player, 0), (Side::Player, 1), (Side::Enemy, 0), (Side::Enemy, 1)];
+        if order.is_empty() {
+            return vec![
+                (Side::Player, 0),
+                (Side::Player, 1),
+                (Side::Enemy, 0),
+                (Side::Enemy, 1),
+            ];
         }
-        out
+        order.iter().map(|&i| battler_at(i)).collect()
+    }
+
+    /// `GetWhoStrikesFirst(a, b, FALSE) != 0` (battle_main.c:3400-3522): does
+    /// `b` strike before `a`? Priorities first, then effective speed, then a
+    /// fresh coin when the two tie — the same comparison the turn's own sort
+    /// uses, minus the cached jitter.
+    fn rival_strikes_first(&mut self, a: usize, b: usize) -> bool {
+        let (pa, pb) = (self.turn_priority[a], self.turn_priority[b]);
+        if pa != pb {
+            return pb > pa;
+        }
+        let (sa, sb) = {
+            let (a_side, a_slot) = battler_at(a);
+            let (b_side, b_slot) = battler_at(b);
+            (self.eff_speed(a_side, a_slot), self.eff_speed(b_side, b_slot))
+        };
+        if sa == sb {
+            // `Random() & 1` hands the tie to the second argument.
+            self.rng.next(2) == 1
+        } else {
+            sb > sa
+        }
     }
 
     /// The side-condition timers: the ROM's field-pass REFLECT / LIGHT_SCREEN
@@ -5922,7 +5970,11 @@ impl DoubleBattle {
     }
 
     /// One battler's slice of DoBattlerEndTurnEffects: the whole chain, in the
-    /// ROM's order, for the battler that is up.
+    /// ROM's order, for the battler that is up. ITEMS1 / ITEMS2 are the ROM's
+    /// two `ItemBattleEffects(ITEMEFFECT_NORMAL, battler, moveTurn)` passes
+    /// (battle_util.c:780-788): the second one has moveTurn set, which turns
+    /// off the pinch-berry branch and leaves the status berries the only items
+    /// it can fire.
     fn ent_battler_chain(&mut self, side: Side, slot: usize) {
         if !self.battler(side, slot).alive() {
             return;
@@ -5931,7 +5983,7 @@ impl DoubleBattle {
         self.ent_rain_dish(side, slot); // ENDTURN_ABILITIES
         self.ent_shed_skin(side, slot); // ENDTURN_ABILITIES
         self.ent_leftovers(side, slot); // ENDTURN_ITEMS1
-        self.ent_berries(side, slot); // ENDTURN_ITEMS1
+        self.ent_items(side, slot, false); // ENDTURN_ITEMS1
         self.ent_leech_seed(side, slot); // ENDTURN_LEECH_SEED
         self.ent_poison_burn(side, slot); // ENDTURN_POISON / BAD_POISON / BURN
         self.ent_nightmares(side, slot); // ENDTURN_NIGHTMARES
@@ -5945,7 +5997,7 @@ impl DoubleBattle {
         self.ent_charge(side, slot); // ENDTURN_CHARGE
         self.ent_taunt(side, slot); // ENDTURN_TAUNT
         self.ent_yawn(side, slot); // ENDTURN_YAWN
-        // ENDTURN_ITEMS2 — the port has a single item batch
+        self.ent_items(side, slot, true); // ENDTURN_ITEMS2
     }
 
     /// ENDTURN_INGRAIN (battle_util.c:760-771).
@@ -6012,19 +6064,59 @@ impl DoubleBattle {
             .push(format!("{name} restored a little HP with its LEFTOVERS!"));
     }
 
-    /// ENDTURN_ITEMS1 — the pinch berries (ORAN / SITRUS at half health).
-    fn ent_berries(&mut self, side: Side, slot: usize) {
-        let b = self.battler_mut(side, slot);
-        let crisis = b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32;
-        let heal = match b.mon.held_item.as_deref() {
-            Some("ORAN_BERRY") if crisis => 10,
-            Some("SITRUS_BERRY") if crisis => 30,
-            _ => return,
+    /// ENDTURN_ITEMS1 / ENDTURN_ITEMS2 — `ItemBattleEffects(ITEMEFFECT_NORMAL,
+    /// battler, moveTurn)` (battle_util.c:780-788). The pinch berries sit
+    /// behind the ROM's `&& !moveTurn` gate, so only the first pass eats them;
+    /// the status berries carry no such gate and get their second chance in
+    /// ITEMS2 (the pass that runs after YAWN).
+    fn ent_items(&mut self, side: Side, slot: usize, move_turn: bool) {
+        let (item, status, crisis) = {
+            let b = self.battler(side, slot);
+            (
+                b.mon.held_item.clone(),
+                b.status.clone(),
+                b.mon.hp > 0 && b.mon.hp as u32 * 2 <= b.mon.max_hp as u32,
+            )
         };
+        let Some(item) = item else { return };
+        let status_cure = match item.as_str() {
+            "CHERI_BERRY" => matches!(status, StatusCondition::Paralysis),
+            "CHESTO_BERRY" => matches!(status, StatusCondition::Sleep(_)),
+            "PECHA_BERRY" => matches!(status, StatusCondition::Poison),
+            "RAWST_BERRY" => matches!(status, StatusCondition::Burn),
+            "ASPEAR_BERRY" => matches!(status, StatusCondition::Freeze),
+            "PERSIM_BERRY" => matches!(status, StatusCondition::Confusion(_)),
+            "LUM_BERRY" => !status.is_none(),
+            _ => false,
+        };
+        let heal = if crisis && !move_turn {
+            match item.as_str() {
+                "ORAN_BERRY" => 10,
+                "SITRUS_BERRY" => 30,
+                _ => 0,
+            }
+        } else {
+            0
+        };
+        if !status_cure && heal == 0 {
+            return;
+        }
+        let b = self.battler_mut(side, slot);
+        if status_cure {
+            b.status = StatusCondition::None;
+        }
+        if heal > 0 {
+            b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
+        }
         b.last_consumed = b.mon.held_item.take();
-        b.mon.hp = (b.mon.hp + heal).min(b.mon.max_hp);
         let name = b.mon.display_name().to_string();
-        self.messages.push(format!("{name} regained health with its berry!"));
+        if heal > 0 {
+            self.messages
+                .push(format!("{name} regained health with its berry!"));
+        } else {
+            // The singles engine's line for the status berries.
+            self.messages.push(format!("{name} ate its {item}!"));
+        }
     }
 
     /// ENDTURN_LEECH_SEED (battle_util.c:789-804): the seeded battler hands
@@ -16017,6 +16109,126 @@ mod tests570 {
             ok.messages.iter().any(|m| m.contains("used TACKLE!")),
             "the partner's TACKLE was called: {:?}",
             ok.messages
+        );
+    }
+}
+
+/// M581 — the doubles half of the end-turn work: the ITEMS1 / ITEMS2 split
+/// and ENDTURN_ORDER's fresh tie coin.
+#[cfg(test)]
+mod tests581 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["TACKLE"], 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    /// ENDTURN_ITEMS1 / ENDTURN_ITEMS2 (battle_util.c:780-788): the second item
+    /// pass runs with moveTurn set, which switches off the pinch berries but
+    /// leaves the status berries — the pass after YAWN is what cures a mon
+    /// slept at the end of the turn.
+    #[test]
+    fn items2_cures_the_yawn_sleep() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(41);
+        b.player[0].mon.held_item = Some("CHESTO_BERRY".into());
+        b.player[0].yawn = 1;
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.player[0].status.is_none(), "the berry woke it again");
+        assert_eq!(b.player[0].mon.held_item, None, "berry eaten");
+        assert_eq!(b.player[0].last_consumed.as_deref(), Some("CHESTO_BERRY"));
+        let asleep = b.messages.iter().position(|m| m.contains("fell asleep!"));
+        let ate = b
+            .messages
+            .iter()
+            .position(|m| m.contains("ate its CHESTO_BERRY!"));
+        assert!(
+            asleep.is_some() && ate.is_some(),
+            "{}",
+            b.messages.join(" | ")
+        );
+        assert!(
+            asleep < ate,
+            "YAWN should come before the ITEMS2 berry: {}",
+            b.messages.join(" | ")
+        );
+    }
+
+    /// ENDTURN_ORDER (battle_util.c:485-509) rebuilds the chain order with a
+    /// fresh coin per tied pair, so two same-speed LEFTOVERS holders swap
+    /// places across seeds.
+    #[test]
+    fn endturn_order_rerolls_a_speed_tie() {
+        let d = dex();
+        let c = chart();
+        let (mut player_first, mut enemy_first) = (0usize, 0usize);
+        for seed in 0..30u32 {
+            let mut b = session(seed);
+            for (side, slot) in [(Side::Player, 0), (Side::Enemy, 0)] {
+                let mon = &mut b.battler_mut(side, slot).mon;
+                mon.held_item = Some("LEFTOVERS".into());
+                mon.speed = 50;
+                mon.hp = mon.max_hp / 2;
+            }
+            b.choose_action(&d, &c, 0, "TACKLE", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 1);
+            let p_at = b
+                .messages
+                .iter()
+                .position(|m| m.contains("CHARMANDER") && m.contains("LEFTOVERS"));
+            let e_at = b
+                .messages
+                .iter()
+                .position(|m| m.contains("MEOWTH") && m.contains("LEFTOVERS"));
+            match (p_at, e_at) {
+                (Some(p), Some(e)) if p < e => player_first += 1,
+                (Some(_), Some(_)) => enemy_first += 1,
+                other => panic!(
+                    "both should eat their LEFTOVERS: {other:?} ({})",
+                    b.messages.join(" | ")
+                ),
+            }
+        }
+        assert!(
+            player_first > 0 && enemy_first > 0,
+            "the tie really flips ({player_first} vs {enemy_first})"
         );
     }
 }
