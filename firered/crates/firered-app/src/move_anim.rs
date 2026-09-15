@@ -323,6 +323,10 @@ struct AnimCtx<'a> {
     fade: &'a mut Option<PaletteFade>,
     battlers: &'a mut [BattlerAnchor; 2],
     spawned: &'a mut Vec<AnimSprite>,
+    /// Sprites a task is waiting on (the decomp's per-task counters):
+    /// `AnimEruptionLaunchRock` and `AnimVoltTackleBolt` decrement it as they
+    /// go (decomp `gTasks[..].data[idx]--`).  One such task runs at a time.
+    awaited: &'a mut i32,
     /// Where the script's attacker / target live in `battlers`.
     attacker_slot: usize,
     target_slot: usize,
@@ -407,6 +411,13 @@ enum SpriteMachine {
     /// AnimComplexPaletteBlend: args[1] frames between args[2] palette
     /// toggles, then Step2 waits for the fade singleton to go idle.
     ComplexBlend { wait: i32, blends: i32, delay: i32 },
+    /// AnimEruptionLaunchRock: the launched rock, destroyed once it leaves
+    /// the screen (battle_anim_fire.c:862-970).  EruptionLaunchRocks spawns
+    /// these from its task.
+    EruptionRock(EruptionRock),
+    /// AnimVoltTackleBolt (battle_anim_electric.c:1078-1086): the bolt lives
+    /// thirteen callbacks and then frees its slot in the task's live count.
+    VoltBolt { left: u32 },
 }
 
 impl SpriteMachine {
@@ -478,6 +489,24 @@ impl SpriteMachine {
                     && sy >= -16
                     && sy <= DISPLAY_HEIGHT - 32
             }
+            SpriteMachine::EruptionRock(rock) => {
+                let alive = rock.step();
+                if !alive {
+                    *ctx.awaited -= 1;
+                }
+                alive
+            }
+            SpriteMachine::VoltBolt { left } => {
+                if *left > 0 {
+                    *left -= 1;
+                }
+                if *left == 0 {
+                    *ctx.awaited -= 1;
+                    false
+                } else {
+                    true
+                }
+            }
         }
     }
 }
@@ -524,6 +553,178 @@ impl ShakeMon {
     }
 }
 
+/// `BattleAnimHelper_SetSpriteSquashParams` / `RunSpriteSquash`
+/// (src/battle_anim_mons.c:1831-1866): the sprite's x/y scale ramps linearly
+/// from (x, y) to (x_end, y_end) over `duration` frames — the last frame
+/// snaps to the end values — and `run` reports the remaining frames, so a
+/// leg of `duration` ends on its duration-th call.
+#[derive(Debug, Clone, Copy, Default)]
+struct Squash {
+    /// data[8]: frames left in the current leg.
+    left: u32,
+    x: i32,
+    y: i32,
+    dx: i32,
+    dy: i32,
+    x_end: i32,
+    y_end: i32,
+}
+
+impl Squash {
+    /// SetSpriteSquashParams: data[11]/data[12] are the per-frame steps.
+    fn set(&mut self, x: i32, y: i32, x_end: i32, y_end: i32, duration: u32) {
+        self.left = duration;
+        self.x = x;
+        self.y = y;
+        self.x_end = x_end;
+        self.y_end = y_end;
+        self.dx = (x_end - x) / duration as i32;
+        self.dy = (y_end - y) / duration as i32;
+    }
+
+    /// RunSpriteSquash; true while the leg is still running.
+    fn run(&mut self) -> bool {
+        if self.left == 0 {
+            return false;
+        }
+        self.left -= 1;
+        if self.left != 0 {
+            self.x += self.dx;
+            self.y += self.dy;
+        } else {
+            self.x = self.x_end;
+            self.y = self.y_end;
+        }
+        self.left != 0
+    }
+}
+
+/// CreateEruptionLaunchRocks (src/battle_anim_fire.c:877-916): seven rocks
+/// leave the attacker's picture top — 74px below it for the player's back
+/// picture, 44 for the enemy's front — along sEruptionLaunchRockSpeeds, the
+/// player's side mirrored (x - 12 and sign +1 vs x + 16 and sign -1).
+fn spawn_eruption_rocks(ctx: &mut AnimCtx, attacker_is_player: bool) {
+    let a = *ctx.anchor(ANIM_ATTACKER);
+    let y = a.pic_top_y() + if attacker_is_player { 74 } else { 44 };
+    let (x, sign) = if attacker_is_player {
+        (a.x - 12, 1)
+    } else {
+        (a.x + 16, -1)
+    };
+    for (vx, vy) in ERUPTION_ROCK_SPEEDS {
+        let rock = EruptionRock::new(x, y, vx * sign, vy);
+        *ctx.awaited += 1;
+        ctx.spawned.push(AnimSprite {
+            template: "gEruptionLaunchRockSpriteTemplate".to_string(),
+            kind: SpriteKind::Particle,
+            side: ANIM_ATTACKER,
+            x: x as i16,
+            y: y as i16,
+            anchor_override: None,
+            tag: 0,
+            age: 0,
+            machine: SpriteMachine::EruptionRock(rock),
+            default_lifetime: false,
+        });
+    }
+}
+
+/// CreateVoltTackleBolt (src/battle_anim_electric.c:1058-1076): a bolt
+/// sprite at the head's current x, the head advanced 16px along `sign`, the
+/// animation phase cycling 0..3, and the task's live-bolt count bumped.
+/// Returns TRUE once the head has crossed the target.
+fn create_volt_tackle_bolt(
+    ctx: &mut AnimCtx,
+    sign: i32,
+    x3: &mut i32,
+    x4: i32,
+    y: i32,
+    phase: &mut i32,
+) -> bool {
+    let x = *x3;
+    *ctx.awaited += 1;
+    ctx.spawned.push(AnimSprite {
+        template: "gVoltTackleBoltSpriteTemplate".to_string(),
+        kind: SpriteKind::Particle,
+        side: ANIM_ATTACKER,
+        x: x as i16,
+        y: y as i16,
+        anchor_override: None,
+        tag: 0,
+        age: 0,
+        machine: SpriteMachine::VoltBolt { left: 13 },
+        default_lifetime: false,
+    });
+    *phase += sign;
+    if *phase < 0 {
+        *phase = 3;
+    } else if *phase > 3 {
+        *phase = 0;
+    }
+    *x3 += sign * 16;
+    (sign == 1 && *x3 >= x4) || (sign == -1 && *x3 <= x4)
+}
+
+/// `AnimEruptionLaunchRock` / `UpdateEruptionLaunchRockPos`
+/// (src/battle_anim_fire.c:862-970): the rock flies on its speed-table entry
+/// with a squared "extra launch speed" every third frame, and goes invisible
+/// once it leaves x ∉ [-8, DISPLAY_WIDTH + 8] or y ∉ [-8, 120].  Positions
+/// are kept in eighths of a pixel (the decomp's `sX`/`sY`).
+#[derive(Debug, Clone, Copy, Default)]
+struct EruptionRock {
+    x: i32,
+    y: i32,
+    sx: i32,
+    sy: i32,
+    vx: i32,
+    vy: i32,
+    speed_delay: i32,
+    stage: i32,
+}
+
+impl EruptionRock {
+    /// InitEruptionLaunchRockCoordData + the sEruptionLaunchRockSpeeds entry.
+    fn new(x: i32, y: i32, vx: i32, vy: i32) -> EruptionRock {
+        EruptionRock {
+            x,
+            y,
+            sx: x * 8,
+            sy: y * 8,
+            vx: vx * 8,
+            vy: vy * 8,
+            speed_delay: 0,
+            stage: 0,
+        }
+    }
+
+    /// UpdateEruptionLaunchRockPos; false once the sprite went invisible.
+    fn step(&mut self) -> bool {
+        self.speed_delay += 1;
+        if self.speed_delay > 2 {
+            self.speed_delay = 0;
+            self.stage += 1;
+            self.sy += self.stage * self.stage;
+        }
+        self.sx += self.vx;
+        self.x = self.sx >> 3;
+        self.sy += self.vy;
+        self.y = self.sy >> 3;
+        !(self.x < -8 || self.x > DISPLAY_WIDTH + 8 || self.y < -8 || self.y > 120)
+    }
+}
+
+/// `sEruptionLaunchRockSpeeds` (src/battle_anim_fire.c:355-364): seven rocks,
+/// (x, y) px a frame.
+const ERUPTION_ROCK_SPEEDS: [(i32, i32); 7] = [
+    (-2, -5),
+    (-1, -1),
+    (3, -6),
+    (4, -2),
+    (2, -8),
+    (-5, -5),
+    (4, -7),
+];
+
 /// Visual-task machines.  `Fixed` covers args-derived counters whose whole
 /// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
 /// RotateMonSpriteToSide, TranslateMonElliptical, BlendMonInAndOut) plus the
@@ -546,6 +747,34 @@ enum TaskMachine {
     /// the screen — x + x2 outside [-32, DISPLAY_WIDTH + 32]
     /// (battle_anim_mon_movement.c:626-672).
     SlideOffScreen { side: i32, speed: i32 },
+    /// AnimTask_EruptionLaunchRocks (src/battle_anim_fire.c:754-875): the
+    /// attacker squashes up (32 frames), holds (5), narrows (6), launches
+    /// seven rocks, shakes (24) and squashes back (8), then waits for every
+    /// rock to leave the screen.  `side` is the attacker's B_SIDE_PLAYER.
+    EruptionLaunchRocks {
+        state: u8,
+        t1: i32,
+        t2: i32,
+        t3: i32,
+        attacker_is_player: bool,
+        squash: Squash,
+    },
+    /// AnimTask_VoltTackleBolt (battle_anim_electric.c:985-1056): fires a
+    /// pair of bolts a frame along the attacker→target axis until the head
+    /// crosses the target, then waits for the live bolts to die.
+    VoltTackleBolt {
+        state: u8,
+        /// data[1]: +1 / -1, which way the head advances.
+        sign: i32,
+        /// data[2]: the "one pair a frame" gate.
+        gate: i32,
+        /// data[3]: the bolt head's x, data[4] the target x, data[5] the y.
+        x3: i32,
+        x4: i32,
+        x5: i32,
+        /// data[6]: the bolt's animation phase, cycling 0..3.
+        x6: i32,
+    },
 }
 
 impl TaskMachine {
@@ -553,6 +782,101 @@ impl TaskMachine {
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             TaskMachine::Shake(shake) => shake.step(),
+            TaskMachine::EruptionLaunchRocks {
+                state,
+                t1,
+                t2,
+                t3,
+                attacker_is_player,
+                squash,
+            } => {
+                if *state == 0 {
+                    // case 0 falls through into case 1 on the same call.
+                    squash.set(0x100, 0x100, 0xE0, 0x200, 32);
+                    *state = 1;
+                }
+                if *state == 1 {
+                    *t1 += 1;
+                    if *t1 > 1 {
+                        *t1 = 0;
+                        *t2 += 1;
+                    }
+                    if !*attacker_is_player {
+                        *t3 += 1;
+                        if *t3 > 4 {
+                            *t3 = 0;
+                            ctx.anchor_mut(ANIM_ATTACKER).y += 1;
+                        }
+                    }
+                    if !squash.run() {
+                        *t1 = 0;
+                        *t2 = 0;
+                        *t3 = 0;
+                        *state = 2;
+                    }
+                } else if *state == 2 {
+                    *t1 += 1;
+                    if *t1 > 4 {
+                        let y_end = if *attacker_is_player { 0xF0 } else { 0xC0 };
+                        squash.set(0xE0, 0x200, 0x180, y_end, 6);
+                        *t1 = 0;
+                        *state = 3;
+                    }
+                } else if *state == 3 {
+                    if !squash.run() {
+                        *state = 4;
+                        spawn_eruption_rocks(ctx, *attacker_is_player);
+                    }
+                } else if *state == 4 {
+                    *t1 += 1;
+                    if *t1 > 1 {
+                        *t1 = 0;
+                        *t2 += 1;
+                    }
+                    *t3 += 1;
+                    if *t3 > 24 {
+                        let y_start = if *attacker_is_player { 0xF0 } else { 0xC0 };
+                        squash.set(0x180, y_start, 0x100, 0x100, 8);
+                        *t1 = 0;
+                        *t2 = 0;
+                        *t3 = 0;
+                        *state = 5;
+                    }
+                } else if *state == 5 {
+                    if !squash.run() {
+                        *state = 6;
+                    }
+                } else if *ctx.awaited == 0 {
+                    return false;
+                }
+                true
+            }
+            TaskMachine::VoltTackleBolt {
+                state,
+                sign,
+                gate,
+                x3,
+                x4,
+                x5,
+                x6,
+            } => {
+                if *state == 1 {
+                    *gate += 1;
+                    if *gate > 0 {
+                        *gate = 0;
+                        // CreateVoltTackleBolt twice: the head advances 16px
+                        // a call and the pair stops as soon as it crosses.
+                        if create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, x6) {
+                            *state = 2;
+                        } else {
+                            create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, x6);
+                        }
+                    }
+                } else if *ctx.awaited == 0 {
+                    return false;
+                }
+                true
+            }
             TaskMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
@@ -675,6 +999,9 @@ pub struct MoveAnim<'a> {
     /// M572 anchor model: the two battler sprites' geometry, indexed
     /// [player, enemy].  Single-battle `sBattlerCoords` only.
     pub battlers: [BattlerAnchor; 2],
+    /// Sprites a task spawned and is waiting on (Eruption's
+    /// tActiveSprites, Volt Tackle's live-bolt count).
+    awaited: i32,
     /// The effect background `changebg`/`fadetobg` switched to (an index into
     /// gBattleAnimBackgroundTable); None while the field's own background is
     /// up (also after `restorebg`).
@@ -744,6 +1071,7 @@ impl<'a> MoveAnim<'a> {
                 },
             ],
             bg: None,
+            awaited: 0,
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
@@ -930,11 +1258,13 @@ impl<'a> MoveAnim<'a> {
         let mut fade = self.palette_fade.take();
         let mut battlers = self.battlers;
         let mut spawned: Vec<AnimSprite> = Vec::new();
+        let mut awaited = self.awaited;
         {
             let mut ctx = AnimCtx {
                 fade: &mut fade,
                 battlers: &mut battlers,
                 spawned: &mut spawned,
+                awaited: &mut awaited,
                 attacker_slot,
                 target_slot,
             };
@@ -971,6 +1301,7 @@ impl<'a> MoveAnim<'a> {
         }
         self.palette_fade = fade;
         self.battlers = battlers;
+        self.awaited = awaited;
         // Sprites a task created this frame first step next frame.
         self.sprites.append(&mut spawned);
 
@@ -1496,6 +1827,9 @@ impl<'a> MoveAnim<'a> {
                     target_side: side,
                 }
             }
+            // AnimVoltTackleBolt: spawned by AnimTask_VoltTackleBolt, not by
+            // a script, but registered so the audit never calls it a guess.
+            "gVoltTackleBoltSpriteTemplate" => SpriteMachine::VoltBolt { left: 13 },
             // AnimWavyMusicNotes (battle_anim_effects_1.c:5336-5383): the
             // note starts on the attacker's anchor and flies at the velocity
             // CalcVelocity derives from the target's anchor (x-offset factor
@@ -1762,6 +2096,67 @@ impl<'a> MoveAnim<'a> {
                     return;
                 }
             }
+        } else if name == "AnimTask_VoltTackleBolt" {
+            // src/battle_anim_electric.c:985-1010 (case 0): the head starts
+            // at the attacker's (or by args[0], the target's) anchor edge and
+            // runs to the far side of the other one.
+            let sign = if self.attacker_is_player { 1 } else { -1 };
+            let (a, t) = (
+                *self.anchor(ANIM_ATTACKER),
+                *self.anchor(ANIM_TARGET),
+            );
+            let (x3, x4, x5, x6) = match arg(0) {
+                0 => (
+                    a.coord_x(),
+                    sign * 128 + 120,
+                    a.pic_offset_y(self.attacker_is_player),
+                    0,
+                ),
+                4 => (
+                    120 - sign * 128,
+                    t.coord_x() - sign * 32,
+                    t.pic_offset_y(self.target_is_player),
+                    0,
+                ),
+                n => {
+                    let mut p = if n & 1 != 0 { 256 } else { -16 };
+                    let mut q = if n & 1 != 0 { -16 } else { 256 };
+                    let y = if sign == 1 {
+                        80 - n * 10
+                    } else {
+                        std::mem::swap(&mut p, &mut q);
+                        n * 10 + 40
+                    };
+                    (p, q, y, 0)
+                }
+            };
+            let (sign, x6) = if x3 < x4 { (1, x6) } else { (-1, 3) };
+            (
+                TaskMachine::VoltTackleBolt {
+                    state: 1,
+                    sign,
+                    gate: 0,
+                    x3,
+                    x4,
+                    x5,
+                    x6,
+                },
+                0,
+            )
+        } else if name == "AnimTask_EruptionLaunchRocks" {
+            // src/battle_anim_fire.c:754-875: squash chain + the seven rocks
+            // the task then waits out (its own tActiveSprites counter).
+            (
+                TaskMachine::EruptionLaunchRocks {
+                    state: 0,
+                    t1: 0,
+                    t2: 0,
+                    t3: 0,
+                    attacker_is_player: self.attacker_is_player,
+                    squash: Squash::default(),
+                },
+                0,
+            )
         } else if name == "AnimTask_ScaleMonAndRestore" {
             // data[2] steps down, reversed, data[2] steps up, destroyed.
             let steps = arg(2).max(0) as u32;
@@ -2656,5 +3051,79 @@ mod tests {
             anim.sprites.is_empty(),
             "every note must have flown off screen"
         );
+    }
+
+    /// M572 squash framework: BattleAnimHelper_SetSpriteSquashParams /
+    /// RunSpriteSquash (battle_anim_mons.c:1831-1866) ramp a scale leg over
+    /// exactly `duration` frames and snap to the end values on the last one.
+    #[test]
+    fn squash_ramp_runs_its_duration() {
+        let mut s = Squash::default();
+        s.set(0x100, 0x100, 0xE0, 0x200, 32);
+        assert_eq!((s.dx, s.dy), (-1, 8));
+        let mut calls = 0;
+        while s.run() {
+            calls += 1;
+        }
+        assert_eq!(calls, 31, "the 32nd call ends the leg");
+        assert_eq!((s.x, s.y), (0xE0, 0x200), "the last frame snaps");
+        assert!(!s.run(), "a finished squash reports done");
+    }
+
+    /// M572 / AnimTask_EruptionLaunchRocks (src/battle_anim_fire.c:754-875):
+    /// the squash chain (32 + 5 + 6 + 24 + 8 frames) launches the seven
+    /// sEruptionLaunchRockSpeeds rocks and the task then waits them out —
+    /// 79 steps before the trailing SE can play.
+    #[test]
+    fn eruption_launch_rocks_releases_seven_rocks() {
+        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_EruptionLaunchRocks",2],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#;
+        let d: MoveAnimsDb = serde_json::from_str(text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut most = 0;
+        while !a.is_done() && a.frame < 400 {
+            a.tick();
+            most = most.max(
+                a.sprites
+                    .iter()
+                    .filter(|s| s.template == "gEruptionLaunchRockSpriteTemplate")
+                    .count(),
+            );
+        }
+        assert_eq!(most, 7, "one rock per sEruptionLaunchRockSpeeds entry");
+        assert_eq!(a.frame, 80, "75 squash frames, then the rocks fly out");
+        assert!(a.sprites.is_empty(), "and every rock is gone");
+    }
+    /// M572 bolt framework: AnimTask_VoltTackleBolt (battle_anim_electric.c:
+    /// 985-1076) fires a pair of bolts a frame, the head advancing 16px a
+    /// call, until it crosses the target — 72 → 248 is eleven calls, six
+    /// frames — and the task then holds until the last of the eleven bolts
+    /// has lived its thirteen callbacks.
+    #[test]
+    fn volt_tackle_bolt_pairs_fly_until_the_last_one_dies() {
+        let text = r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_VoltTackleBolt",5,0],["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}"#;
+        let d: MoveAnimsDb = serde_json::from_str(text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut most = 0;
+        while !a.is_done() && a.frame < 400 {
+            a.tick();
+            most = most.max(
+                a.sprites
+                    .iter()
+                    .filter(|s| s.template == "gVoltTackleBoltSpriteTemplate")
+                    .count(),
+            );
+        }
+        assert_eq!(most, 11, "eleven 16px steps from 72 to 248");
+        assert_eq!(a.frame, 20, "six frames of pairs + thirteen bolt frames");
+        assert!(a.sprites.is_empty(), "every bolt is gone");
+    }
+
+    /// The default branch of the head's start/end pair: args[0] = 1 starts at
+    /// x = 256 and runs to -16 (seventeen calls), so the pairs fly for nine
+    /// frames and the last of the seventeen bolts outlives them.
+    #[test]
+    fn volt_tackle_bolt_off_screen_variant() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_VoltTackleBolt",5,1]"#);
+        assert_eq!(frames, 23, "seventeen calls = nine frames, + thirteen");
     }
 }
