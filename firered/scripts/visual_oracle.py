@@ -69,7 +69,7 @@ REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
-SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip"]
+SCENES = ["bedroom", "house_1f", "pallet_outdoor", "battle_intro", "battle_oaks_lab_rival", "battle_moves", "battle_sendout", "menu_start", "bag_open", "mail_read", "mail_read_text", "field_party", "field_party_menu", "summary_info", "summary_skills", "summary_moves", "summary_moves_info", "summary_flip", "double_battle"]
 # Scenes whose camera window contains a wandering NPC: the diff inside this
 # rectangle (x0, y0, x1, y1) is reported but not gated (the wanderer's frame
 # is RNG-driven on both sides; the title screen's ember band set the precedent).
@@ -85,7 +85,7 @@ SCENE_EXCLUDE = {"pallet_outdoor": [
 # Scenes whose tiles animate: the Rust side captures one frame per animation
 # phase (16-frame cycles, per src/tileset_anims.c) and the comparison docks the
 # phase, so the animated tiles are compared like the rest of the scene.
-ANIMATED_SCENES = {"pallet_outdoor"}
+ANIMATED_SCENES = {"pallet_outdoor", "double_battle"}
 # Scenes captured as a per-frame sequence (the page flip's own frames): each
 # frame i is compared against the ROM's frame i in order, and the worst frame
 # is what gates — the animation must line up frame by frame, not just end up
@@ -142,6 +142,59 @@ ROM_SETUP_BATTLE = [
     *[x for _ in range(10) for x in ("hold A 4", "wait 60")],
     "wait 300",
 ]
+
+
+def rom_setup_double_lines(work, shots):
+    """The double battle's own savestate: the lab chain's starter duplicated
+    into party slot 1 (`party_copy` — trainerbattle_double refuses a one-mon
+    party), then a warp the ROM never planned.
+
+    Route 12's young couple is the game's only two-on-two trainer battle and
+    it sits ten maps and a Poké Flute past Pallet Town, so the drive does not
+    walk there: it walks into the lab's *own* exit mat and rewrites the pending
+    warp record (`stamp_warp`, sWarpDestination) while the door consumes it.
+    `ApplyCurrentWarp()` copies that struct into gSaveBlock1Ptr->location, so
+    the load that follows is the engine's own — tilesets, layout, object
+    events and all — just aimed at (18,64) beside Gia instead of Pallet Town.
+
+    The last leg is the talk: Gia's intro pages, the transition, the send-out
+    pages, and the press that opens the action menu on "What will CHARMANDER
+    do?" with both sides' healthboxes up. One shuffle west and back first — the
+    interaction matches on elevation, and a freshly warped player carries the
+    elevation of the tile they landed on, not of the one they walk onto."""
+    return [
+        "load " + str(work / "states" / "battle_oaks_lab_rival.ss1"),
+        "wait 30",
+        # the rival battle, the same drive rom_mail_text_scene_lines uses
+        "hold DOWN 32", "wait 30",
+        "hold LEFT 64", "wait 30",
+        "hold DOWN 16", "wait 90",
+        *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
+        *[x for _ in range(90) for x in ("hold A 4", "wait 70")],
+        "wait 60",
+        "party_copy",
+        # down onto the lab's exit mat (6,12), stamping Route 12's record
+        "stamp_warp DOWN 160 3 30 18 64",
+        "wait 500",
+        # onto the pier beside Gia and back (the elevation refresh), then east
+        "hold LEFT 30", "wait 20",
+        "hold RIGHT 30", "wait 20",
+        "hold RIGHT 24", "wait 20",
+        # talk to Gia, page her intro and the battle transition
+        "hold A 4",
+        *[x for _ in range(14) for x in ("wait 40", "hold A 4")],
+        "wait 300",
+        # the intro's own pages: the trays, both throws, the foes' line
+        *[x for _ in range(10) for x in ("hold A 4", "wait 45")],
+        "wait 120",
+        # the press that clears the send-out line and opens the action menu
+        "hold A 4",
+        "wait 60",
+        f"shot {shots / 'setup_double.png'}",
+        "save " + str(work / "states" / "double.ss1"),
+        "wait 30",
+        f"shot {shots / 'setup_double_stability.png'}",
+    ]
 
 
 def quantize5(img):
@@ -344,6 +397,7 @@ def rom_setup_states(work, shots, mgba):
         f"shot {shots / 'setup_mail_read_text_stability.png'}",
         "save " + str(work / "states" / "mail_text.ss1"),
     ]
+    lines += rom_setup_double_lines(work, shots)
     return run_rom_script(work, lines, "rom_setup", mgba)
 
 
@@ -680,6 +734,18 @@ def rom_scene(work, shots, scene, mgba):
         run_rom_script(work, rom_sendout_scene_lines(
             work / "states" / "battle_oaks_lab_rival.ss1", png,
             shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
+    elif scene == "double_battle":
+        # The DOUBLE BATTLE scene's savestate is `states/double.ss1` (the
+        # setup saves it under the battle's name, not the scene's): the action
+        # menu is up over a settled board, so a plain load + settle is the
+        # whole drive. Everything on this screen idles — the healthbox bounce
+        # and Charmander's flame — which is why the scene docks the animation
+        # phase instead of comparing one fixed frame (ANIMATED_SCENES).
+        run_rom_script(work, [
+            "load " + str(work / "states" / "double.ss1"),
+            f"wait {SETTLE_FRAMES}",
+            "shot " + str(png),
+        ], f"rom_{scene}", mgba)
     elif scene == "battle_oaks_lab_rival":
         run_rom_script(work, rom_battle_scene_lines(
             state, png, shots / f"rom_{scene}_stability.png"), f"rom_{scene}", mgba)
@@ -790,6 +856,46 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs.setdefault("pallet_outdoor", png)
                 pngs[f"pallet_outdoor_f{i:02d}"] = png
+                g.step(1)
+        if "double_battle" in scenes:
+            # Route 12's young couple, the game's only two-on-two trainer
+            # battle. The ROM's savestate carries the lab starter (Lv6, 22/22
+            # HP, male, 205 EXP) duplicated into party slot 1, because
+            # `trainerbattle_double` refuses a one-mon party; ours is handed
+            # the same pair with the parameters docs/regression-m454 pinned
+            # for that starter, so the diff measures the battle screen and not
+            # two different mons.
+            # The ROM's player stands on the pier tile west of Gia (18,64);
+            # ours lands on the same tile, so the battle's terrain comes from
+            # the same metatile on both sides.
+            g.cmd(cmd="warp", map="Route12", x=18, y=64)
+            g.step(20)
+            for _ in range(2):
+                g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
+                      ivs=[22, 13, 14, 20, 6, 22], exp=205,
+                      ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
+                      ot_id=11291)
+            g.step(6)
+            g.tap("right")           # face Gia (19,64): the tile is hers, so
+            g.tap("a")               # the tap only turns; trainerbattle_double
+            g.wait("battle", 600)
+            # The intro's pages: both parties' trays, the two throws and the
+            # foes' line. The ROM drive spends ten presses on the same pages,
+            # then one more that clears the line and opens the action menu.
+            for _ in range(3):
+                g.tap("a", gap=4)
+                g.step(50)
+            # The press that opens the action menu. The ROM's capture is 60
+            # frames past its own such press; the phase window below starts 63
+            # past ours, and the comparison docks the phase (ANIMATED_SCENES)
+            # so the healthbox bounce and the flame line up.
+            g.tap("a", gap=4)
+            g.step(50)
+            for i in range(16):
+                png = shots / f"ours_double_battle_f{i:02d}.png"
+                g.cmd(cmd="capture_frame", path=str(png))
+                pngs.setdefault("double_battle", png)
+                pngs[f"double_battle_f{i:02d}"] = png
                 g.step(1)
         if ("field_party" in scenes or "field_party_menu" in scenes
                 or "summary_info" in scenes or "summary_skills" in scenes
@@ -1297,7 +1403,8 @@ def main():
     #                    sensitive — running it in the shared server moved the
     #                    three battle scenes by 74px (docs/regression-m509).
     # Each gets its own server/save.
-    own_run = [sc for sc in ("battle_intro", "mail_read_text") if sc in scenes]
+    own_run = [sc for sc in ("battle_intro", "mail_read_text", "double_battle")
+               if sc in scenes]
     other = [sc for sc in scenes if sc not in own_run]
     ours_pngs = rust_scenes(work, shots, other) if other else {}
     for sc in own_run:

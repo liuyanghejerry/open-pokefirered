@@ -3,14 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M536：双打进 oracle——ROM 侧前置卡住，如实记录）**：
+**当前状态（M536：双打进 oracle——改写飞行中的 warp + 第 19 个场景）**：
 471 个里程碑小节、536 轮迭代；本机测试 1050 全绿（app 822 + data 228；开
 `--features audio` 时 app 830），另有三个电池：内容回归 13/13、playthrough m01–m05、
-visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（178 行台词
-0 diff、注入故障校准 3/3）。
+visual oracle **十九**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、最差
+26px = 0.07% + 新场景 `double_battle` **3179px = 8.28%**（如实报，不是 0；构成见
+`docs/regression-m536/notes.md` §4），校准 3/3），外加 `scripts/verify_story_text.py`
+（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M535）把双打的**战斗画面**按原作量齐并补上缺口。M428/M429 已经把双打
+最近一轮（M536）把 M535 留下的「双打没有 oracle 场景」补上。ROM 侧到不了 Route 12
+（十张图 + Poké Flute），于是不搬玩家、搬目的地：`sWarpDestination`
+（`overworld.c:97` 的 EWRAM 静态，实测 `0x02031DBC`）在走出实验室出口垫子时被新命令
+`stamp_warp` 每帧改成 Route 12 `(18,64)`，引擎按自己的路装载地图（tileset、layout、
+object events 全是真的），再 `party_copy` 把 starter 复制成两只（`trainerbattle_double`
+要两只可用），面向 Gia 按 A 打完整场开场存 `states/double.ss1`。端口侧同场同相位构造，
+`ANIMATED_SCENES` 负责对接框摆动/尾焰的相位。顺带修掉双打血条框缺的**性别符号**
+（`double_battle.rs`，`UpdateNickInHealthbox` 的 CHAR_MALE/CHAR_FEMALE 分支），
+以及端口侧落点选水格导致战斗地形调色板整屏错（17516px → 3179px）的驱动问题。
+
+上一轮（M535）的账（历史）：M428/M429 已经把双打
 场地和两片 doubles 血条框美术接上，这轮逐条量坐标时发现**玩家侧两个框的内容整体
 错位 8px**：原作 `UpdateNickInHealthbox` 给玩家框贴昵称是主精灵 tile 2（美术 x16）、
 给敌人框是 tile 1（x8，battle_interface.c:1536/1546），等级域同样是玩家 x72..95
@@ -11572,42 +11583,57 @@ M428/M429 已经把双打的场地与两片 doubles 血条框美术接上（`dou
   把 Route 12 双打开场驱到位，再逐像素比四框与球条）——这是把这轮"照行号量"的分
   变成"逐像素证明"的唯一途径；顺带把目标选择的四格循环与框摆动补上。
 
-## 里程碑（第五百三十六轮：双打进 oracle——ROM 侧前置卡住）
+## 里程碑（第五百三十六轮：双打进 oracle——改写飞行中的 warp + 第 19 个场景）
 
-目标是把 M535 的双打画面做成第 19 个 oracle 场景。Rust 侧本来就通（M535 的驱动：
-warp Route 12 (19,65) → 两只 → 面向 Young Couple Gia 按 A → `trainerbattle_double`），
-**卡点在 ROM 侧**：双打训练家最靠前的就是 Route 12 的 Young Couple，而 mGBA 输入
-脚本从 Pallet Town 打不到那儿，必须让游戏自己传送，逐个试过：
+M535 §4 第一条是「双打没有 oracle 场景」，本轮把它接上：第 **19** 个场景
+`double_battle` 进 `visual_oracle.py`，ROM 侧把一场真的双打驱动到「行动菜单已开」
+存 savestate，端口侧构造同一场，逐像素比对。选的是本作唯一一场二对二训练家战
+——Route 12 的 **Young Couple Gia & Jes**（`trainerbattle_double`，
+`data/maps/Route12/scripts.inc:913`，Gia (19,64)、Jes (19,63)、`TRAINER_TYPE_NORMAL`
+按 A 触发）。
 
-- **直改存档 + SAVE + CONTINUE（走得最远）**：把存档块的 `location`/WarpData/`pos`
-  改成 Route 12 + (19,65)（`pos` 是**格**不是像素——按像素写会黑屏）、`mapLayoutId`
-  改 `LAYOUT_ROUTE12`、队伍补第二只，再游戏内 SAVE。存档本身成功（`rom.sav`
-  56539/131072 非 0xFF），标题处 CONTINUE 出现，载入画面亲口念出
-  `"saved the game at this location: ROUTE 12."`（`location` 生效），**但载入最后
-  一步黑屏**（等 4000+ 帧不变）：存档里其余逐地图状态（objectEvents / tileset /
-  对象模板）还是实验室的，地图装载走不通；同一流程**不改 location** 时 CONTINUE
-  正常回实验室，所以是"跨地图改存档"本身的问题。
-- **毒发白屏传送**：队伍改成 1 HP + 中毒 + `lastHealLocation` = Route 12，靠
-  场地毒发→全灭→白屏（ROM 自己的传送路径）——走位 40 格没触发（毒发每 4 格一跳，
-  需要全队倒下，轮次内没等到；`status` 字段写法也可能不对）。
-- **队伍/存档块的定位**（可复用的方法，本轮验证）：中局 savestate 里 trace.lua 的
-  指针槽不可用，改按内容定位队伍首只（未加密尾巴：等级 / `0xFF` 邮件字节 /
-  hp=maxHP 连续，位于 `SB1 + 0x38 + 0x54`）；**正确性有直接证据**——把该处等级改成
-  50，队伍页立刻显示 Lv50（`party-poke-verified.png`）；`location` 的字节对是
-  区域内唯一的 `(4,3)`（实验室），在存档块 `+0x04`。
+**ROM 侧怎么到 Route 12**：输入脚本走不到（十张图 + 一支 Poké Flute），于是让引擎
+自己 warp、只把目的地换掉——`sWarpDestination`（`overworld.c:97` 的 EWRAM 静态）
+定位到 **`0x02031DBC`**（扫 EWRAM 找上一次 warp 留下的记录，再写候选地址试门），
+走出实验室出口垫子时用新命令 `stamp_warp` **每帧覆盖**那条记录（`SetupWarp` 与
+`WarpIntoMap()` 之间隔着几十帧淡出，窗口足够宽）；`ApplyCurrentWarp()` →
+`LoadCurrentMapData()` → `SetPlayerCoordsFromWarp()` 全走引擎自己的路，地图头、
+tileset、object events（Gia 的脚本指针等）都是真的。配套新命令 `party_copy` 把
+starter 复制进 2 号位（`trainerbattle_double` 要两只可用；`gPlayerParty` 是
+`field_player_avatar.c:32` 的独立 EWRAM 静态 `0x02024284`，不是 SaveBlock1 里那份
+只在存档时写的拷贝）。
 
-- [x] **1050 测试全绿**（app 822 + data 228）；内容回归 13/13、playthrough m01–m05；
-      本轮未改引擎代码，改动只在 `docs/regression-m536/`（探针脚本 + 证据）。
-- [x] 探针脚本与证据落盘 `docs/regression-m536/`（`probe_save.lua` 存档+CONTINUE 全链、
-      `probe_warp_poke.lua` 多块覆盖写法、`probe_whiteout.lua` 毒发白屏、
-      `party-poke-verified.png`、`blocked-load-black.png`）。
-- [ ] 未做：**第 19 个场景没注册**（oracle 仍 18 场景）——ROM 侧拿不到双打开场帧。
-      下一步：改 `location` 时把 `objectEvents`（`SB1 + 0x6A0`）一并重建/清零、
-      或把毒发白屏走足轮次、或把 `gMapHeader`（EWRAM 里的地图头副本）整块换成
-      Route 12 的、或干脆从 `pallet_outdoor.ss1` 铺长驱动（Cut/Flash 路线）走到
-      Route 12；其它双打（Route 8 的 Twins Eli & Anne、Route 14 的 Twins Kiri &
-      Jan 等）都在游戏更后面，换哪一场都要先解决"传送"这一步。
-- [] 下一刀：按上一条里的任一路线把 ROM 侧送到 Route 12（推荐先试 `objectEvents`
-  重建），拿到"四框 + 两侧球条 + 行动菜单"的帧后照 M507/M509 的做法注册第 19 个
-  场景 `double_battle`；顺带把 M535 §4 记的双打缺口（目标选择四格循环、框摆动、
-  START 的血条↔数字、换人球条、性别符号）继续补。
+**两处修到一致**：① 双打血条框补**性别符号**（`UpdateNickInHealthbox` 的
+CHAR_MALE/CHAR_FEMALE 分支，`battle_interface.c:1518-1529`；`double_battle.rs`）；
+② 端口侧玩家的落点从 `(19,65)`（水格）改成 `(18,64)`（码头格）——同一张地图
+不同 metatile ⇒ 战斗地形调色板不同，整屏 17516px 全错，改完掉到 **3179px**。
+
+**结果**：19 场景，十七个 0px、`summary_flip` 26px = 0.0677%、新场景
+`double_battle` **3179px = 8.28%**（`needs_review`，不是 0）；校准三态 0/0/64px
+全 ok，**其余 18 个场景一个像素都没动**。3179px 的构成与原因逐条写在
+`docs/regression-m536/notes.md` §4（立绘/框摆动 1824px —— 双打的
+`DoBounceEffect(BOUNCE_HEALTHBOX)` 端口没做，M535 §4.3 已记；对手框 781px ——
+端口把 Nidoran 印成 `NIDORAN M/F`、ROM 印 `NIDORAN♂/♀`；行动菜单 574px ——
+端口双打是 FIGHT/SWITCH 两项、ROM 是 FIGHT/BAG/POKéMON/RUN 四格；消息框 0px）。
+
+- [x] **1050 测试全绿**（app 822 + data 228；`--features audio` app 830）；内容回归
+      13/13、playthrough m01–m05。
+- [x] **visual oracle 19 场景**：十七个 0px、`summary_flip` 26px、新场景
+      `double_battle` 3179px（8.28%，如实报，不是 0）；校准 3/3。
+- [x] ROM 侧 savestate `states/double.ss1` 与两侧驱动落进 `tools/mgba/visual.lua`
+      （`party_copy` / `stamp_warp`）与 `scripts/visual_oracle.py`
+      （`ROM_SETUP_DOUBLE`、`rom_scene` 分支、`rust_scenes` 的双打驱动、
+      `ANIMATED_SCENES` 相位对接）；证据与报告在 `docs/regression-m536/`。
+- [ ] 未做：`double_battle` 的 **3179px 还差三块**——(a) 双打的框摆动
+      `DoBounceEffect(…, BOUNCE_HEALTHBOX, 15, 1)`（`battle_main.c:2091-2130`）
+      **端口完全没做**，ROM 抓的那一帧框与立绘在正弦上、端口是静止位，占 1824px；
+      (b) 端口双打行动表是 **FIGHT / SWITCH** 两项，ROM 是 `FIGHT / BAG / POKéMON /
+      RUN` 四格（同一扇 2×2 窗），差 574px；(c) Nidoran 的**名字**：端口印
+      `NIDORAN M/F`，ROM 的物种名自带 `♂/♀` 字形（781px，玩家框另 668px 同源）；
+      另外 `summary_flip` 的 26px 仍在（M465 记的 EXP 条相位，非本轮引入）。
+- [] 下一刀：把双打的框摆动按 `DoBounceEffect` 接上（血条框与立绘同一条
+  `Sin(index, 1) + 1`、index 从 128 每帧 +15，单打 `battle.rs` 已有同款实现可抄），
+  再把双打行动表补成 ROM 的四格（BAG 与 RUN 在双打引擎里还没有落点：RUN 只需
+  「训练家战不能逃」的原文，BAG 要接线）；之后物种名的 `♂/♀`（数据管线里
+  Nidoran 的两个名字）与 `summary_flip` 的 26px 各自收一刀。
+

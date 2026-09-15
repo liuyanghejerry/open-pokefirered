@@ -5901,6 +5901,22 @@ impl DoubleBattle {
                 mon.display_name().to_string()
             };
             crate::battle::draw_text_small(fb, ox + nick_x, oy + 3, &label, ink, shadow);
+            if let Some(code) = crate::battle::gender_symbol(mon) {
+                // `UpdateNickInHealthbox` appends the gender character to the
+                // nickname run before pasting it (battle_interface.c:1518-1529
+                // for the CHAR_MALE/CHAR_FEMALE branch, drawn by both the
+                // player's :1536 and the foe's :1546 call), so the symbol sits
+                // one small-font advance past the name.
+                let w = firered_data::SmallFont::text_width(&label);
+                crate::battle::draw_glyph_small(
+                    fb,
+                    ox + nick_x + w,
+                    oy + 3,
+                    code,
+                    crate::battle::gender_ink(code),
+                    shadow,
+                );
+            }
             let lv = mon.level.to_string();
             let lv_x = ox + lv_field_x + 5 * (3 - lv.len() as i32);
             crate::battle::draw_glyph_small(
