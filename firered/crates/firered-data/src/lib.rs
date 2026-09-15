@@ -16,6 +16,7 @@ pub mod cries;
 pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
+pub mod emotes;
 pub mod encounters;
 pub mod fan_club;
 pub mod easy_chat;

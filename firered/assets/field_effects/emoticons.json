@@ -1,0 +1,38 @@
+{
+ "source": "graphics/misc/emoticons.png",
+ "frame_px": 16,
+ "frames": 15,
+ "bytes": 15360,
+ "emotes": {
+  "exclamation": [
+   0,
+   1,
+   2
+  ],
+  "x": [
+   3,
+   4,
+   5
+  ],
+  "double_exclamation": [
+   6,
+   7,
+   8
+  ],
+  "smile": [
+   9,
+   10,
+   11
+  ],
+  "question": [
+   12,
+   13,
+   14
+  ]
+ },
+ "anim_frames": [
+  4,
+  4,
+  52
+ ]
+}

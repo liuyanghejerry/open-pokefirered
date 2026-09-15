@@ -474,6 +474,10 @@ struct Npc {
     /// Walk-rhythm leg parity (SetStepAnimHandleAlternation, same rule as the
     /// player): toggles per completed step so chained walks alternate legs.
     walk_parity: bool,
+    /// A scripted `applymovement` step is in flight (`NpcTakeStep`): the
+    /// object wears the step frames while its task walks it. Kept apart from
+    /// [`Npc::walking_to`] so the wander AI does not drive the same tile.
+    script_step: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4292,6 +4296,12 @@ impl MovementTask {
             return;
         };
         self.timer = instr.frames();
+        if let Some(i) = self.target {
+            if let Some(n) = game.npcs.get_mut(i) {
+                // Only a step instruction leaves the step frames on.
+                n.script_step = false;
+            }
+        }
         let facing = |d: Dir| match d {
             Dir::Down => Direction::Down,
             Dir::Up => Direction::Up,
@@ -4301,7 +4311,13 @@ impl MovementTask {
         match instr {
             Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
             Instruction::WalkInPlace { dir, .. } => {
-                Self::set_facing(game, self.target, facing(dir))
+                Self::set_facing(game, self.target, facing(dir));
+                if let Some(i) = self.target {
+                    if let Some(n) = game.npcs.get_mut(i) {
+                        n.script_step = true;
+                        n.walk_parity = !n.walk_parity;
+                    }
+                }
             }
             Instruction::FacePlayer => {
                 let (px, py) = game.actor.tile();
@@ -4337,10 +4353,21 @@ impl MovementTask {
                     game.npcs[i].facing = f;
                 }
             }
-            Instruction::Emote(_) => {
-                // `MovementAction_Emote*` starts an emotion sprite over the
-                // object and lets the sequence run straight on.
-                game.npc_emote = Some((self.target, 48));
+            Instruction::Emote(kind) => {
+                // `MovementAction_Emote*` starts the `FLDEFF_*_ICON` field
+                // effect over the object and lets the sequence run straight
+                // on (`src/event_object_movement.c:7068-7100`).
+                use firered_data::movement::Emote as Kind;
+                let bubble = match kind {
+                    Kind::Exclamation => firered_data::emotes::Emote::Exclamation,
+                    Kind::Question => firered_data::emotes::Emote::Question,
+                    Kind::X => firered_data::emotes::Emote::X,
+                    Kind::DoubleExclamation => {
+                        firered_data::emotes::Emote::DoubleExclamation
+                    }
+                    Kind::Smile => firered_data::emotes::Emote::Smile,
+                };
+                game.npc_emote = Some((self.target, bubble, 0));
             }
             Instruction::SetVisible(v) => {
                 if let Some(i) = self.target {
@@ -4359,6 +4386,15 @@ impl MovementTask {
                             Dir::Left => (-1, 0),
                             Dir::Right => (1, 0),
                         };
+                        // The step frames: `NpcTakeStep`'s own sprite anim
+                        // (`SetSpriteDataForNormalStep` + the walk anims,
+                        // src/event_object_movement.c:8857-8946) — `npc_frame`
+                        // wears them while `script_step` is up, and the parity
+                        // flip alternates the legs on chained steps.
+                        if let Some(n) = game.npcs.get_mut(i) {
+                            n.script_step = true;
+                            n.walk_parity = !n.walk_parity;
+                        }
                         self.lerp = Some((
                             (x * MT) as f32,
                             (y * MT) as f32,
@@ -4377,6 +4413,20 @@ impl MovementTask {
 
     /// One frame. Returns false once `step_end` is reached.
     fn tick(&mut self, game: &mut FireRedGame) -> bool {
+        let alive = self.advance(game);
+        if !alive {
+            // The sequence is over: the object is back on its standing frame.
+            if let Some(i) = self.target {
+                if let Some(n) = game.npcs.get_mut(i) {
+                    n.script_step = false;
+                }
+            }
+        }
+        alive
+    }
+
+    /// The frame's own work; [`MovementTask::tick`] cleans up after it.
+    fn advance(&mut self, game: &mut FireRedGame) -> bool {
         use firered_data::movement::Instruction;
         if !self.started {
             self.started = true;
@@ -4424,6 +4474,7 @@ impl MovementTask {
                         n.px = tx;
                         n.py = ty;
                         n.home = ((tx / MT as f32) as i32, (ty / MT as f32) as i32);
+                        n.script_step = false; // back to the still frame
                     }
                 }
             }
@@ -5197,10 +5248,9 @@ pub struct FireRedGame {
     /// The player's forced step direction while a cutscene walk runs (the
     /// actor's own step animation; cleared on arrival).
     pub player_script_dir: Option<Direction>,
-    /// An object's emote bubble: (which NPC, frames left). The port does not
-    /// draw the bubble yet (M560 notes), but the ROM's scenes time their
-    /// pauses around it.
-    pub npc_emote: Option<(Option<usize>, u32)>,
+    /// An object's emote bubble: who, which emote, and how far into its
+    /// 60-frame animation it is (`firered_data::emotes::Emote::LIFETIME`).
+    pub npc_emote: Option<(Option<usize>, firered_data::emotes::Emote, u32)>,
     /// The rooftop's thirsty girl and her "give her which drink?" list.
     pub thirsty_girl: Option<ThirstyGirl>,
     /// The fan club's first-fans scene is playing: its closing box is what
@@ -12234,6 +12284,7 @@ impl FireRedGame {
                 walking_to: None,
                 cooldown: (o.x * 7 + o.y * 13) as u32 % 24 + 4,
                 walk_parity: false,
+                script_step: false,
             });
         }
         (sprites, npcs)
@@ -14083,12 +14134,17 @@ impl FireRedGame {
     /// (the sight-ritual approach). Standing NPCs show the facing still frame.
     fn npc_frame(&self, npc: &Npc) -> (usize, bool) {
         let (idle, walk_a, walk_b, hflip) = facing_frames(npc.facing);
+        let step = if npc.walk_parity { walk_b } else { walk_a };
+        if npc.script_step {
+            // A scripted `applymovement` step (`NpcTakeStep`) wears the step
+            // frames for the whole tile.
+            return (step, hflip);
+        }
         match npc.walking_to {
             None => (idle, hflip),
             Some((tx, ty)) => {
                 let dist = ((tx * MT) as f32 - npc.px).abs()
                     + ((ty * MT) as f32 - npc.py).abs();
-                let step = if npc.walk_parity { walk_b } else { walk_a };
                 ((dist >= MT as f32 / 2.0).then_some(step).unwrap_or(idle), hflip)
             }
         }
@@ -27955,6 +28011,93 @@ mod tests {
         assert!(g.movements.is_empty());
     }
 
+    /// M561：`emote_exclamation_mark` 那一族的走位指令会把 ROM 自己的气泡
+    /// （`graphics/misc/emoticons.png` → `FLDEFF_EXCLAMATION_MARK_ICON`）挂在
+    /// 对象头上，按 4 / 4 / 52 播完 60 帧（src/trainer_see.c:604-638）。
+    #[test]
+    fn an_emote_bubble_runs_its_sixty_frame_animation() {
+        use firered_data::emotes::Emote as Bubble;
+        use firered_data::movement::{Dir, Emote as Kind, Instruction, Speed};
+        let mut g = game_on("PewterCity", 33, 18);
+        let guide = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide");
+        g.movements.push(MovementTask::new(
+            Some(guide),
+            vec![
+                Instruction::Emote(Kind::Question),
+                Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 1); // the emote is begun on the task's first tick
+        let (who, emote, t) = g.npc_emote.expect("the bubble went up");
+        assert_eq!(who, Some(guide), "it hangs over the object it was raised for");
+        assert_eq!(emote, Bubble::Question);
+        assert_eq!(t, 1, "the bubble's own clock ticks the same frame");
+        let sheet = emote.frames();
+        assert_eq!(emote.frame_at(t), sheet[0], "the first frame for 4 ticks");
+        idle_frames(&mut g, 3); // t = 4
+        let (_, emote, t) = g.npc_emote.expect("still up");
+        assert_eq!(t, 4);
+        assert_eq!(emote.frame_at(t), sheet[1], "the second frame for 4 more");
+        idle_frames(&mut g, 4); // t = 8
+        let (_, emote, t) = g.npc_emote.expect("still up");
+        assert_eq!(t, 8);
+        assert_eq!(emote.frame_at(t), sheet[2], "then the third is held 52 ticks");
+        idle_frames(&mut g, 52); // t would be 60
+        assert!(g.npc_emote.is_none(), "a bubble is a 60-frame effect");
+    }
+
+    /// M561：走位期间 NPC 真的迈腿——`script_step` 让 `npc_frame` 换成步帧
+    /// （`NpcTakeStep` 的 sprite 动画，src/event_object_movement.c:8857-8946），
+    /// 落格后回到站立帧。
+    #[test]
+    fn a_walking_object_takes_step_frames() {
+        use firered_data::movement::{Dir, Instruction, Speed};
+        let mut g = game_on("PewterCity", 33, 18);
+        let guide = g
+            .npcs
+            .iter()
+            .position(|n| n.script.contains("GymGuide"))
+            .expect("the gym guide");
+        let start = (g.npcs[guide].home.0, g.npcs[guide].home.1);
+        assert_eq!(g.npcs[guide].facing, Direction::Down);
+        let standing = {
+            let npc = &g.npcs[guide];
+            g.npc_frame(npc).0
+        };
+        assert_eq!(standing, 0, "facing down, on the still frame");
+        g.movements.push(MovementTask::new(
+            Some(guide),
+            vec![
+                Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+                Instruction::StepEnd,
+            ],
+        ));
+        idle_frames(&mut g, 1);
+        assert!(g.npcs[guide].script_step, "the task took the object off its tile");
+        // The legs move from the first frame of the step: the second leg's
+        // frame (the parity flips as the step begins).
+        let (frame, hflip) = {
+            let npc = &g.npcs[guide];
+            g.npc_frame(npc)
+        };
+        assert_eq!((frame, hflip), (8, false), "left's walk-b frame");
+        // …and the step lands on the next tile, standing again.
+        idle_frames(&mut g, 16);
+        assert!(!g.npcs[guide].script_step, "the step frames come off");
+        assert_eq!((g.npcs[guide].home.0, g.npcs[guide].home.1), (start.0 - 1, start.1));
+        let (frame, _) = {
+            let npc = &g.npcs[guide];
+            g.npc_frame(npc)
+        };
+        assert_eq!(frame, 2, "left's standing frame");
+        assert!(g.movements.is_empty());
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -31169,10 +31312,11 @@ impl GameLoop for FireRedGame {
             self.movements = running;
         }
         self.tick_cutscene();
-        // The emote bubble's own clock (`MovementAction_Emote*`).
-        if let Some((who, frames)) = self.npc_emote.take() {
-            if frames > 1 {
-                self.npc_emote = Some((who, frames - 1));
+        // The emote bubble's own clock (`MovementAction_Emote*`: the field
+        // effect's 4/4/52 animation, `src/trainer_see.c:604-638`).
+        if let Some((who, emote, t)) = self.npc_emote.take() {
+            if t + 1 < firered_data::emotes::Emote::LIFETIME {
+                self.npc_emote = Some((who, emote, t + 1));
             }
         }
         // The save's play clock (play_time.c): whole hours are what the fan
@@ -35209,13 +35353,49 @@ impl GameLoop for FireRedGame {
         }
 
         // Trainer sight: the exclamation hangs over the trainer while the
-        // ritual runs (trainer_see.c FLDEFF_EXCLAMATION_MARK_ICON).
+        // ritual runs (trainer_see.c FLDEFF_EXCLAMATION_MARK_ICON — the same
+        // icon the emote bubbles use, with the sight ritual's own 32-frame
+        // approximation; see the notes).
         if let Some(sa) = &self.sight_anim {
             if let Some(n) = self.npcs.get(sa.npc) {
                 let sx = (n.px as i32 - cam_x).max(0);
                 let sy = (n.py as i32 - cam_y).max(0) - 14;
                 if sy >= 0 {
                     crate::battle::draw_text(fb, sx + 4, sy, "!", Rgba::rgb(0xF8, 0xF8, 0xF8));
+                }
+            }
+        }
+
+        // An emote bubble (`MovementAction_Emote*` → `FLDEFF_*_ICON`): the
+        // ROM's own 16x16 icon over the object, following its 4/4/52
+        // animation (`src/trainer_see.c:604-638`). The field effect hovers
+        // 16 px above the object's tile (`SpriteCB_TrainerIcons`), and the
+        // trainer sight ritual's "!" is the same bubble.
+        if let Some((who, emote, t)) = &self.npc_emote {
+            let owner = match who {
+                Some(i) => self.npcs.get(*i).map(|n| (n.px, n.py)),
+                None => Some((self.actor.px(), self.actor.py())),
+            };
+            if let Some((px, py)) = owner {
+                if let Some(art) = firered_data::emotes::EmoteSheet::shared().frame(emote.frame_at(*t)) {
+                    let sx = px as i32 - cam_x + MT as i32 / 2 - 8;
+                    let sy = py as i32 - cam_y - 16;
+                    for gy in 0..16i32 {
+                        for gx in 0..16i32 {
+                            let o = ((gy * 16 + gx) * 4) as usize;
+                            if art[o + 3] == 0 {
+                                continue;
+                            }
+                            let (x, y) = (sx + gx, sy + gy);
+                            if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+                                fb.set_pixel(
+                                    x as u32,
+                                    y as u32,
+                                    Rgba::rgb(art[o], art[o + 1], art[o + 2]),
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }
