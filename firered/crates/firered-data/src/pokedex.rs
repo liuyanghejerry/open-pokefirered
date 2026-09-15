@@ -216,6 +216,17 @@ impl Pokedex {
         self.moves.iter()
     }
 
+    /// `MOVES_COUNT`: the table's length, NONE dummy included — the bound
+    /// `Cmd_metronome` re-rolls against (`battle_script_commands.c:7526`).
+    pub fn moves_count(&self) -> u32 {
+        self.moves.len() as u32
+    }
+
+    /// A move by its numeric id, which is the table index (`MOVE_POUND` = 1).
+    pub fn move_by_id(&self, id: u32) -> Option<&MoveData> {
+        self.moves.get(id as usize)
+    }
+
     /// Numeric id of a `TYPE_*` name (None if unknown).
     pub fn type_id(&self, type_name: &str) -> Option<u8> {
         self.types.get(type_name).copied()

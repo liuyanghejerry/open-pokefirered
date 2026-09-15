@@ -420,6 +420,9 @@ pub enum MoveEffect {
     Ingrain,
     /// SLEEP_TALK: while asleep, use a random other move (no cost).
     SleepTalk,
+    /// ASSIST: calls a random move from a *party* member's moveset
+    /// (Cmd_assistattackselect, battle_script_commands.c:9091-9140).
+    Assist,
     /// PERISH_SONG: both sides faint in three turns (SOUNDPROOF immune).
     PerishSong,
     /// UPROAR: lock the user into the move for 3 turns.
@@ -637,6 +640,7 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         "EFFECT_PSYCH_UP" => MoveEffect::PsychUp,
         "EFFECT_TORMENT" => MoveEffect::Torment,
         "EFFECT_METRONOME" => MoveEffect::Metronome,
+        "EFFECT_ASSIST" => MoveEffect::Assist,
         "EFFECT_REFRESH" => MoveEffect::Refresh,
         "EFFECT_PERISH_SONG" => MoveEffect::PerishSong,
         "EFFECT_UPROAR" => MoveEffect::Uproar,
@@ -1160,6 +1164,70 @@ pub fn wonder_guard_blocks(dex: &crate::pokedex::Pokedex, chart: &TypeChart, mv:
     // (battle_script_commands.c:1554-1556): a status move walks right past
     // WONDER_GUARD's line.
     mv.power != 0 && chart.effectiveness(dex, mv.type_id, defender) <= 10
+}
+
+/// `sMovesForbiddenToCopy` (src/battle_script_commands.c:707-729). The ROM
+/// keeps one table with two sentinels: the first four names are the MIMIC /
+/// SKETCH segment (`MIMIC_FORBIDDEN_END` = 0xFFFE) and the rest extend the
+/// list for METRONOME / ASSIST (`METRONOME_FORBIDDEN_END` ==
+/// `ASSIST_FORBIDDEN_END` = 0xFFFF).
+pub const MIMIC_FORBIDDEN: &[&str] = &["METRONOME", "STRUGGLE", "SKETCH", "MIMIC"];
+
+/// The full list — METRONOME and ASSIST scan all the way to the second
+/// sentinel.
+pub const METRONOME_FORBIDDEN: &[&str] = &[
+    "METRONOME",
+    "STRUGGLE",
+    "SKETCH",
+    "MIMIC",
+    "COUNTER",
+    "MIRROR_COAT",
+    "PROTECT",
+    "DETECT",
+    "ENDURE",
+    "DESTINY_BOND",
+    "SLEEP_TALK",
+    "THIEF",
+    "FOLLOW_ME",
+    "SNATCH",
+    "HELPING_HAND",
+    "COVET",
+    "TRICK",
+    "FOCUS_PUNCH",
+];
+
+/// `IsMoveUncopyableByMimic` (:7469-7476): the scan stops at the first
+/// sentinel, so only the four-name segment gates MIMIC / SKETCH.
+pub fn mimic_forbidden(move_name: &str) -> bool {
+    MIMIC_FORBIDDEN.contains(&move_name)
+}
+
+/// METRONOME's and ASSIST's scan (:7527-7541, :9116).
+pub fn metronome_forbidden(move_name: &str) -> bool {
+    METRONOME_FORBIDDEN.contains(&move_name)
+}
+
+/// `IsTwoTurnsMove` (src/battle_util.c): the charge-up family Sleep Talk
+/// refuses to call — SOLAR_BEAM, the semi-invulnerable pairs, SKULL_BASH,
+/// RAZOR_WIND and SKY_ATTACK all carry one of these effect ids.
+pub fn is_two_turn_move(effect: &str) -> bool {
+    matches!(
+        effect,
+        "EFFECT_SOLAR_BEAM"
+            | "EFFECT_SEMI_INVULNERABLE"
+            | "EFFECT_SKULL_BASH"
+            | "EFFECT_RAZOR_WIND"
+            | "EFFECT_SKY_ATTACK"
+    )
+}
+
+/// `IsInvalidForSleepTalkOrAssist` (:7834-7844): the moves neither the
+/// sleeper nor the assister may call for themselves.
+pub fn invalid_for_sleep_talk_or_assist(move_name: &str) -> bool {
+    matches!(
+        move_name,
+        "NONE" | "SLEEP_TALK" | "ASSIST" | "MIRROR_MOVE" | "METRONOME"
+    )
 }
 
 /// The switch-in SPIKES bill's gate (Cmd_switchineffects,
