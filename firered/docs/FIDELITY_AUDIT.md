@@ -271,11 +271,12 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
 - **M565：线性对象脚本执行器**（不是完整 VM，但不再是"零解释器"）：
   `scripts/extract_object_scripts.py` 把 decomp 的 `scripts.inc` 编译成语句表
   （`assets/scripts/objects.json`：**1250** 个带脚本的对象 → 编译 **1250**（M566
-  全部进表）、**1043 runnable**（M566），支持 **67** 个命令），
+  全部进表）、**1043 runnable**（M566），支持 **67** 个命令；**M575 后：1104 runnable
+  / 86 个命令**），
   `firered-data::object_scripts` 加载，
   `game.rs` 的 `ScriptRun` 在运行时按栈执行（`call`/`return`/`goto`/
   `goto_if_*`/`msgbox`(含 YES/NO)/`applymovement`/`trainerbattle_*`/`setvar`/
-  `setflag`/`playse` 族/`special` 那五个…）。**只有闭包里每条命令都支持才接管**，
+  `setflag`/`playse` 族/`special` 那九个…）。**只有闭包里每条命令都支持才接管**，
   其余整条回退到手写那句（不半执行）；`goto_if_questlog` 恒不跳（火红没有
   Quest Log）。覆盖数字与自检见 `scripts/verify_script_coverage.py`（0 problems、
   注错校准 3/3）、`docs/regression-m565/notes.md` 与 `docs/regression-m566/notes.md`。
@@ -300,12 +301,31 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   秘传技字段效果族的 `checkpartymove`/`setfieldeffectargument` 与三种障碍
   `dofieldeffect`（其余字段效果整体停下）。**runnable 1049 → 1080**、命令 69 → **85**。
   见 `docs/regression-m574/notes.md`。
-- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`multichoice`（44 条脚本，含整个
-  Pokémon Center 护士族）、`givemon`（10）、`case`（20）、`goto_if_lt`（13）、
-  `getpartysize`（9）、`removeitem`（9）、`additem`（8）、`setmetatile`（8）、
-  `checkcoins`（7）；
-  `special`/`specialvar` 只认 5 个名字（其余名字让整条脚本停下，不半执行）——这是
-  **最大的一族**（126/90 条脚本）；
+- **M575 的 `multichoice`**（挡路榜第一名，含整个 Pokémon Center 护士族）：
+  ✅ **已支持**。列表资产（`scripts/extract_multichoice.py` → `assets/multichoice.json`：
+  `sMultichoiceLists` 的 **65 张表 / 217 行**，`src/script_menu.c:505-570`）、数据层
+  （`firered-data::multichoice` + `SCR_MENU_CANCEL`/`SCR_MENU_UNSET`）、运行时窗口
+  **复用端口既有的 `MultichoiceMenu`**（几何照 `DrawVerticalMultichoiceMenu`，
+  `src/script_menu.c:713-751`：宽度 `(最宽行 + 9) / 8 + 1`、超 28 格往左拉、
+  `GetMCWindowHeight` 高度表、行距 14px、光标在窗口 x 0），脚本侧只加
+  `ScriptMultichoice`（`ignoreBPress` 低 bit、`count > 3` 环绕、B → `SCR_MENU_CANCEL`、
+  A → 行下标 → `VAR_RESULT`）与 `ScriptWait::Multichoice`（`ScriptContext_Stop` /
+  `ScriptContext_Enable`）。护士链的四个 `special`（`HealPlayerParty` 治队伍 + 重设
+  白屏点、`IsPlayerNotInTrainerTowerLobby`、`BufferUnionRoomPlayerName`、
+  `SetUsedPkmnCenterQuestLogEvent`）与 `dofieldeffect FLDEFF_POKECENTER_HEAL` 一并接上，
+  **护士交互以脚本为权威**（跑不动才回退手写治疗）。**runnable 1080 → 1104**、
+  命令 85 → **86**；44 条带 `multichoice` 的脚本里 21 条转由执行器接管
+  （20 条护士脚本全在内），剩 23 条卡在别的族。见 `docs/regression-m575/notes.md`。
+- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`goto_if_lt`（13 条脚本）、
+  `givemon`（10）、`getpartysize`（9）、`removeitem`（9）、`additem`（8）、
+  `setmetatile`（8）、`checkcoins`（7）、`hidemonpic`/`showmonpic`（各 6）、
+  `checkitem`（5）、`msgreceiveditem`（5）、`warp`（5）；渡船那 10 条卡在
+  `DrawSeagallopDestinationMenu`/`GetSelectedSeagallopDestination`/
+  `DoSeagallopFerryScene`/`GetSeagallopNumber`/`IsPlayerLeftOfVermilionSailor`
+  五个 special 上；
+  `special`/`specialvar` 只认 9 个名字（其余名字让整条脚本停下，不半执行）——这是
+  **最大的一族**（128 个未实现名字、**76 条脚本只差它**）；
+  `case` 只收 ≥2 参的形态（1 参的 `case 2:` 仍让脚本停在 runnable 之外）；
   `setwildbattle` 的第三参（持有物）被忽略、`GetBattleOutcome` 没实现（所以
   `dowildbattle` 之后那条脚本干净结束，不走 `B_OUTCOME_*` 分支）；Fame Checker 屏
   自己的 pick-state（`UpdatePickStateFromSpecialVar8005` 的剪影/彩色图标）没建模；
