@@ -3194,6 +3194,9 @@ pub(crate) enum ScriptOverlay {
     /// `ChangePokemonNickname` / `ChangeBoxPokemonNickname`
     /// (`src/field_specials.c:1626-1666`): the naming screen for one mon (M577).
     Naming { target: NameTarget, entry: Option<NameEntry> },
+    /// `ShowResultsBoard` (`src/trainer_tower.c:896-922`, M579): the TIME
+    /// BOARD window, up until `CloseResultsBoard`.
+    TowerBoard,
 }
 
 /// Whose nickname the naming screen is editing (M577).
@@ -5719,8 +5722,17 @@ pub struct FireRedGame {
     pub double_battle: Option<DoubleBattle>,
     /// Trainer Tower run in progress (challenge/floor/clock).
     pub tower: Option<firered_data::trainer_tower::TowerChallenge>,
-    /// Best clear time (seconds) per challenge mode index.
+    /// Best clear time (frames, 60 fps — `TRAINER_TOWER.bestTime`) per
+    /// challenge mode index (`gSaveBlock1Ptr->trainerTower[]`).
     pub tower_records: Vec<(usize, u32)>,
+    /// `ttower_showresults`'s TIME BOARD window (M579): the ROM's two
+    /// functions `ShowResultsBoard` / `CloseResultsBoard` bracket it, and the
+    /// script's `waitstate` holds while it is up.
+    pub tower_board: bool,
+    /// `gStringVar4` (M579): the buffer `BufferTowerOpponentSpeech` and the
+    /// other tower specials fill; `msgbox gStringVar4` prints it. The
+    /// reference keeps it apart from `gStringVar1..3`, so the port does too.
+    string_var4: String,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
     pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
@@ -6004,6 +6016,8 @@ impl FireRedGame {
             battle_outcome: 0,
             script_overlay: None,
             trade_mon: None,
+            tower_board: false,
+            string_var4: String::new(),
             #[cfg(test)]
             stub_stmt: None,
             fame_pick_state: Default::default(),
@@ -8379,6 +8393,18 @@ impl FireRedGame {
                 }
                 true
             }
+            // `ShowResultsBoard` (M579): the board stays up until a
+            // `CloseResultsBoard` (or the script it belongs to ends). The ROM
+            // has no input of its own here — the window is chrome.
+            ScriptOverlay::TowerBoard => {
+                if !self.tower_board || self.script_run.is_none() {
+                    self.tower_board = false;
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::TowerBoard);
+                }
+                true
+            }
         }
     }
 
@@ -9580,7 +9606,21 @@ impl FireRedGame {
     /// hand-written line: a half-executed scene would be worse than the one
     /// line the port shows today.
     fn start_object_script(&mut self, label: &str, owner: Option<usize>) -> bool {
-        if self.script_run.is_some() || !firered_data::object_scripts::is_runnable(label) {
+        if !firered_data::object_scripts::is_runnable(label) {
+            return false;
+        }
+        self.start_script(label, owner)
+    }
+
+    /// Start any compiled script — object event or coord/bg trigger (M579).
+    /// The runner resolves whichever table carries the label
+    /// (`script_for`), so the tower's entry trigger and battle rows run the
+    /// same way an object's script does.
+    fn start_script(&mut self, label: &str, owner: Option<usize>) -> bool {
+        if self.script_run.is_some()
+            || (firered_data::object_scripts::get(label).is_none()
+                && firered_data::object_scripts::get_trigger(label).is_none())
+        {
             return false;
         }
         self.script_run = Some(ScriptRun {
@@ -9740,7 +9780,9 @@ impl FireRedGame {
         let Some((label, pc)) = run.frames.last().cloned() else {
             return ScriptFlow::Done;
         };
-        let Some(script) = firered_data::object_scripts::get(&run.label) else {
+        let Some(script) = firered_data::object_scripts::get(&run.label)
+            .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
+        else {
             return ScriptFlow::Done;
         };
         let Some(stmts) = script.stmts.get(label.as_str()) else {
@@ -9808,7 +9850,16 @@ impl FireRedGame {
                 }
             }
             "msgbox" | "message" => {
-                let Some(raw) = firered_data::text_lines::line(arg(0)) else {
+                // `gStringVar4` (M579) is the buffer the tower's `special`s
+                // fill; the rest of the labels come from the corpus.
+                let owned;
+                let raw = if arg(0) == "gStringVar4" {
+                    owned = self.string_var4.clone();
+                    Some(owned.as_str())
+                } else {
+                    firered_data::text_lines::line(arg(0))
+                };
+                let Some(raw) = raw else {
                     return ScriptFlow::Done;
                 };
                 // `{STR_VAR_n}` is the script string buffer the `buffer*`
@@ -10107,6 +10158,19 @@ impl FireRedGame {
                     let v = u16::from(self.map.name() != "TrainerTower_Lobby");
                     self.vars.set("VAR_RESULT", v);
                 }
+                // M579: the whole Trainer Tower is this one special. VAR_0x8004
+                // picks the function out of `sTrainerTowerFunctions`
+                // (src/trainer_tower.c:328-349); the `ttower_*` macros the map
+                // scripts call are their `setvar` plus this call
+                // (`asm/macros/trainer_tower.inc`).
+                "CallTrainerTowerFunc" => {
+                    return self.call_trainer_tower_func(run);
+                }
+                // `src/cereader_tool.c:93-116`: the e-Reader trainer-tower set.
+                // The port has no e-Reader, so the scan finds no set and the
+                // built-in `gTrainerTowerFloors` table stands in — the answer
+                // the callers branch on is FALSE.
+                "ReadTrainerTowerAndValidate" => self.vars.set("VAR_RESULT", 0),
                 "BufferUnionRoomPlayerName" => self.vars.set("VAR_RESULT", 0),
                 "SetUsedPkmnCenterQuestLogEvent" => {}
                 // `famechecker PERSON, INDEX` (asm/macros/event.inc:1824-1829)
@@ -10905,6 +10969,25 @@ impl FireRedGame {
             "B_OUTCOME_NO_SAFARI_BALLS" => 8,
             "B_OUTCOME_FORFEITED" => 9,
             "B_OUTCOME_MON_TELEPORTED" => 10,
+            // `CHALLENGE_TYPE_*` and `CHALLENGE_STATUS_*`
+            // (include/constants/trainer_tower.h:4-14) — the tower's scripts
+            // switch on both (M579).
+            "CHALLENGE_TYPE_SINGLE" => 0,
+            "CHALLENGE_TYPE_DOUBLE" => 1,
+            "CHALLENGE_TYPE_KNOCKOUT" => 2,
+            "CHALLENGE_TYPE_MIXED" => 3,
+            "CHALLENGE_STATUS_LOST" => 0,
+            "CHALLENGE_STATUS_UNK" => 1,
+            "CHALLENGE_STATUS_NORMAL" => 2,
+            // `TRAINER_TOWER_TEXT_*` (:58-61): the `ttower_getspeech` kinds.
+            "TRAINER_TOWER_TEXT_INTRO" => 2,
+            "TRAINER_TOWER_TEXT_PLAYER_LOST" => 3,
+            "TRAINER_TOWER_TEXT_PLAYER_WON" => 4,
+            "TRAINER_TOWER_TEXT_AFTER" => 5,
+            // `PLAYER_HAS_*` (include/constants/pokemon.h:197-199): what
+            // `GetMonsStateToDoubles` answers with (`ttower_checkdoubles`).
+            "PLAYER_HAS_TWO_USABLE_MONS" => 0,
+            "PLAYER_HAS_ONE_USABLE_MON" => 2,
             // `SEAGALLOP_*` (`include/constants/seagallop.h:4-16`): the
             // harbor scripts' own ids (M576).
             "SEAGALLOP_VERMILION_CITY" => firered_data::seagallop::dest::VERMILION_CITY,
@@ -11456,6 +11539,17 @@ impl FireRedGame {
     /// carries the label; the scene itself is written here). Returns true when
     /// the tile takes over the step.
     fn run_coord_script(&mut self, script: &str) -> bool {
+        // M579: the Trainer Tower's own rows — the lobby's entry trigger (the
+        // counter tile that asks for the challenge) and the floors' battle
+        // rows — run straight off the compiled trigger table
+        // (`assets/scripts/triggers.json`), which is what makes the tower's
+        // scenes the scripts' own. The rest of the maps keep their
+        // hand-written branches below.
+        if self.map.name().starts_with("TrainerTower_")
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         // Cycling Road: entering/leaving the downhill course flips
         // VAR_MAP_SCENE_ROUTE16 (data/event_scripts.s:1145-1156
         // EventScript_Set{Entering,Exiting}CyclingRoad), which Route16/18's
@@ -13325,7 +13419,7 @@ impl FireRedGame {
     }
 
     /// What the running script's overlay is, for tests (and the debug dump):
-    /// "party", "seagallop", "ferry", "trade" or "naming".
+    /// "party", "seagallop", "ferry", "trade", "naming" or "tower_board".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
@@ -13333,6 +13427,7 @@ impl FireRedGame {
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
             Some(ScriptOverlay::Trade { .. }) => Some("trade"),
             Some(ScriptOverlay::Naming { .. }) => Some("naming"),
+            Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
             None => None,
         }
     }
@@ -14117,6 +14212,10 @@ impl FireRedGame {
             Some(crate::battle::BattleOutcome::Ran) => 4,
             None => 0,
         };
+        // `ReturnFromBattleToOverworld` (src/battle_main.c:3921-3924) leaves
+        // the outcome in `gSpecialVar_Result` = VAR_RESULT for the script's
+        // own switch (M579).
+        self.vars.set("VAR_RESULT", self.battle_outcome as u16);
         // The whole party first — bag items reach the bench too (a potion on
         // a benched mon, a REVIVE), and each member's row already holds the
         // battle's own bookkeeping for those (spent PP included, M547) — then
@@ -14170,7 +14269,10 @@ impl FireRedGame {
             if tid.starts_with("TOWER_") {
                 if won {
                     self.settle_tower_victory(tid);
-                } else {
+                } else if self.script_run.is_none() {
+                    // Without the script the port still has to put the player
+                    // back on their feet; the script's own
+                    // `…_WarpToLobbyLost` heals and warps when it is running.
                     self.whiteout();
                 }
                 return;
@@ -14201,53 +14303,398 @@ impl FireRedGame {
         }
     }
 
-    /// Trainer Tower floor wiring (M324): while a run is active, mark the
-    /// floor's trainer NPC with the current floor's opponent so talking
-    /// starts the set battle. Called on every map load.
+    /// The Trainer Tower floor index a map is (`TrainerTower_1F` -> 0, the
+    /// ROM's `gMapHeader.mapLayoutId - LAYOUT_TRAINER_TOWER_1F`), or `None`
+    /// when the map is not one of the eight floors.
+    fn tower_floor_index(&self) -> Option<usize> {
+        let digits = self
+            .map
+            .name()
+            .strip_prefix("TrainerTower_")?
+            .strip_suffix('F')?;
+        digits
+            .parse::<usize>()
+            .ok()
+            .filter(|f| (1..=firered_data::trainer_tower::FLOORS).contains(f))
+            .map(|f| f - 1)
+    }
+
+    /// Trainer Tower floor wiring (M324, M579): the tower's map scripts
+    /// (`data/scripts/trainer_tower.inc`'s `TrainerTower_OnTransition` +
+    /// `SetObjects*`) run here, on every map load — only the challenge's own
+    /// trainer stands on the floor, the rest are off the field, and the one
+    /// that fights is marked with the floor's opponent.
     fn apply_tower_floor_npcs(&mut self) {
         for n in &mut self.npcs {
             n.tower_opponent = None;
         }
-        let Some(tw) = &self.tower else { return };
-        let Some(digits) = self
-            .map
-            .name()
-            .strip_prefix("TrainerTower_")
-            .and_then(|s| s.strip_suffix('F'))
-        else {
+        let Some(floor_idx) = self.tower_floor_index() else {
             return;
         };
-        let Ok(floor) = digits.parse::<usize>() else {
+        let floor = floor_idx + 1;
+        let Some(tw) = &self.tower else {
+            // No run: every trainer stays off the field (the map script's
+            // "skip past usable challenge types" arm, which hides all four).
+            for n in &mut self.npcs {
+                if n.script.starts_with("TrainerTower_EventScript_") {
+                    n.hidden = n.script == "TrainerTower_EventScript_Owner";
+                }
+            }
             return;
         };
-        if floor != tw.floor as usize {
-            return; // a floor above the current one is locked
-        }
         let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, floor) else {
             return;
         };
-        // The set's challenge type picks which floor NPC slot fights.
-        let script = match set.challenge.as_str() {
-            "DOUBLE" => "TrainerTower_EventScript_DoublesTrainer1",
-            "KNOCKOUT" => "TrainerTower_EventScript_KnockoutTrainer",
-            _ => "TrainerTower_EventScript_SinglesTrainer",
+        // The set's challenge type picks which floor NPC slot fights
+        // (`SetObjectsSingles` / `SetObjectsDoubles` / `SetObjectsKnockout`);
+        // the other two/three are `setflag HIDE_*`d.
+        let (script, hide): (&str, &[&str]) = match set.challenge.as_str() {
+            "DOUBLE" => (
+                "TrainerTower_EventScript_DoublesTrainer1",
+                &[
+                    "TrainerTower_EventScript_SinglesTrainer",
+                    "TrainerTower_EventScript_KnockoutTrainer",
+                ],
+            ),
+            "KNOCKOUT" => (
+                "TrainerTower_EventScript_KnockoutTrainer",
+                &[
+                    "TrainerTower_EventScript_DoublesTrainer2",
+                    "TrainerTower_EventScript_DoublesTrainer1",
+                    "TrainerTower_EventScript_SinglesTrainer",
+                ],
+            ),
+            _ => (
+                "TrainerTower_EventScript_SinglesTrainer",
+                &[
+                    "TrainerTower_EventScript_DoublesTrainer1",
+                    "TrainerTower_EventScript_KnockoutTrainer",
+                    "TrainerTower_EventScript_DoublesTrainer2",
+                ],
+            ),
         };
+        // `GetFloorAlreadyCleared` (:752-761) against the port's own model:
+        // the floor the run still has to clear is `floors_cleared`, and one
+        // the player walked back through answers TRUE (nothing fights there).
+        let cleared = floor_idx != tw.floors_cleared as usize
+            || floor_idx > set.floor_idx as usize
+            || floor != tw.floor.max(1) as usize;
         for n in &mut self.npcs {
             if n.script == script {
                 n.tower_opponent = Some(0);
+                n.hidden = false;
+            } else if hide.contains(&n.script.as_str()) {
+                n.hidden = true;
+            }
+        }
+        // A floor the player already walked past keeps its trainers standing
+        // where the "already beaten" arm puts them and nothing to fight.
+        if cleared {
+            for n in &mut self.npcs {
+                if n.tower_opponent.is_some() {
+                    n.tower_opponent = None;
+                }
             }
         }
     }
 
-    /// Start the marked floor battle: the set team built at the player's
-    /// highest level, flagged TOWER_* so victory routes to the tower.
+    /// `CallTrainerTowerFunc` (`src/trainer_tower.c:441-446`): look VAR_0x8004
+    /// up in `sTrainerTowerFunctions` and run it. `SetUpTrainerTowerDataStruct`
+    /// / `FreeTrainerTowerDataStruct` bracket it in the ROM; here the run
+    /// (`self.tower`) is that state, and the two floor sets are the port's own
+    /// tables, so there is nothing to set up.
+    fn call_trainer_tower_func(&mut self, run: &mut ScriptRun) -> ScriptFlow {
+        use firered_data::trainer_tower as tt;
+        let func = self.vars.get("VAR_0x8004");
+        let floor = self.tower_floor_index();
+        match func {
+            // `InitTrainerTowerFloor` (:540-555): the floor's challenge type
+            // into VAR_RESULT, or 3 for "past the usable challenge types".
+            tt::FUNC_INIT_FLOOR => {
+                let mode = self.tower.as_ref().map(|t| t.mode);
+                match (floor, mode) {
+                    (Some(idx), Some(mode)) => {
+                        let floor = idx + 1;
+                        let challenge = tt::floor_set(mode, floor)
+                            .map(|s| s.challenge.clone())
+                            .unwrap_or_else(|| "SINGLE".into());
+                        let code = match challenge.as_str() {
+                            "DOUBLE" => 1,
+                            "KNOCKOUT" => 2,
+                            _ => 0,
+                        };
+                        self.vars.set("VAR_RESULT", code);
+                    }
+                    _ => self.vars.set("VAR_RESULT", 3),
+                }
+                self.apply_tower_floor_npcs();
+            }
+            // `BufferTowerOpponentSpeech` (:626-663): the floor trainer's own
+            // six-word line into gStringVar4 (`VAR_0x8005` picks which of the
+            // four, `VAR_0x8006` the trainer).
+            tt::FUNC_GET_SPEECH => {
+                let kind = self.vars.get("VAR_0x8005");
+                let trainer = self.vars.get("VAR_0x8006") as usize;
+                let text = self
+                    .tower
+                    .as_ref()
+                    .and_then(|tw| {
+                        let floor = tw.floor.max(1);
+                        tt::floor_speeches(tw.mode, floor as usize).map(|s| (s, tw.mode))
+                    })
+                    .and_then(|(speeches, _)| speeches.get(trainer))
+                    .map(|s| match kind {
+                        tt::TEXT_PLAYER_LOST => s.win.clone(),
+                        tt::TEXT_PLAYER_WON => s.lose.clone(),
+                        tt::TEXT_AFTER => s.after.clone(),
+                        _ => s.before.clone(),
+                    })
+                    .unwrap_or_default();
+                self.string_var4 = text;
+            }
+            // `DoTrainerTowerBattle` (:733-745): the floor battle. The port
+            // opens it here and the script's `waitstate` holds until it
+            // resolves (`CreateTask(Task_DoTrainerTowerBattle)` +
+            // `ScriptContext_Stop` in the ROM).
+            tt::FUNC_DO_BATTLE => {
+                let idx = self
+                    .tower
+                    .as_ref()
+                    .and_then(|tw| {
+                        let set = tt::floor_set(tw.mode, tw.floor.max(1) as usize)?;
+                        Some(if set.challenge == "KNOCKOUT" {
+                            self.vars.get("VAR_TEMP_1") as usize
+                        } else {
+                            0
+                        })
+                    })
+                    .unwrap_or(0);
+                self.start_tower_battle(idx);
+                run.wait = ScriptWait::Battle(String::new());
+                return ScriptFlow::Wait;
+            }
+            // `TrainerTowerGetChallengeType` (:752-757): `VAR_0x8005` is the
+            // "already answered" guard the macro writes FALSE into.
+            tt::FUNC_GET_CHALLENGE_TYPE => {
+                if self.vars.get("VAR_0x8005") == 0 {
+                    let code = match (floor, self.tower.as_ref().map(|t| t.mode)) {
+                        (Some(idx), Some(mode)) => {
+                            match tt::floor_set(mode, idx + 1).map(|s| s.challenge.as_str()) {
+                                Some("DOUBLE") => 1,
+                                Some("KNOCKOUT") => 2,
+                                _ => 0,
+                            }
+                        }
+                        _ => 0,
+                    };
+                    self.vars.set("VAR_RESULT", code);
+                }
+            }
+            // `TrainerTowerAddFloorCleared` (:747-750).
+            tt::FUNC_CLEARED_FLOOR => {
+                if let Some(tw) = self.tower.as_mut() {
+                    tw.clear_floor();
+                }
+            }
+            // `GetFloorAlreadyCleared` (:752-761): TRUE on a floor the player
+            // is only walking back through.
+            tt::FUNC_GET_FLOOR_CLEARED => {
+                let cleared = match (floor, self.tower.as_ref()) {
+                    (Some(idx), Some(tw)) => {
+                        let set_idx = tt::floor_set(tw.mode, idx + 1)
+                            .map(|s| s.floor_idx)
+                            .unwrap_or(0);
+                        idx as u8 != tw.floors_cleared || (idx as u8) > set_idx
+                    }
+                    _ => true,
+                };
+                self.vars.set("VAR_RESULT", u16::from(cleared));
+            }
+            // `StartTrainerTowerChallenge` (:770-782): `VAR_0x8005` is the
+            // mode the lobby's multichoice answered with.
+            tt::FUNC_START_CHALLENGE => {
+                let mode = self.vars.get("VAR_0x8005") as usize;
+                let mut tw = tt::TowerChallenge::start(mode);
+                tw.validated = true;
+                self.tower = Some(tw);
+                self.tower_board = false;
+            }
+            // `GetOwnerState` (:786-800): 0 not spoken to yet, 1 spoken to
+            // without a prize, 2 with one.
+            tt::FUNC_GET_OWNER_STATE => {
+                let mut result = 0;
+                if let Some(tw) = self.tower.as_mut() {
+                    if tw.spoke_to_owner {
+                        result += 1;
+                    }
+                    if tw.received_prize && tw.checked_final_time {
+                        result += 1;
+                    }
+                    tw.spoke_to_owner = true;
+                }
+                self.vars.set("VAR_RESULT", result);
+            }
+            // `GiveChallengePrize` (:802-820): the set's own prize, once.
+            tt::FUNC_GIVE_PRIZE => {
+                let mode = self.tower.as_ref().map(|t| t.mode);
+                let prize = mode.and_then(|m| tt::prize_item(m, 1));
+                let mut result = 1;
+                let mut name = String::new();
+                if let Some(tw) = self.tower.as_mut() {
+                    if tw.received_prize {
+                        result = 2;
+                    } else if let Some(prize) = prize {
+                        self.bag.add(prize, 1);
+                        name = self
+                            .items
+                            .iter()
+                            .find(|i| i.name == prize)
+                            .map(|i| self.items.display_name(&i.name))
+                            .unwrap_or_else(|| prize.to_string());
+                        tw.received_prize = true;
+                        result = 0;
+                    }
+                }
+                if !name.is_empty() {
+                    self.script_strings[1] = name;
+                }
+                self.vars.set("VAR_RESULT", result);
+            }
+            // `CheckFinalTime` (:822-838): 0 a new record, 1 not, 2 already
+            // checked. The record is keyed by the challenge mode
+            // (`gSaveBlock1Ptr->trainerTower[i].bestTime`).
+            tt::FUNC_CHECK_FINAL_TIME => {
+                let Some(tw) = self.tower.as_mut() else {
+                    self.vars.set("VAR_RESULT", 2);
+                    return ScriptFlow::Continue;
+                };
+                if tw.checked_final_time {
+                    self.vars.set("VAR_RESULT", 2);
+                } else {
+                    let mode = tw.mode;
+                    let time = tw.clock_frames;
+                    let best = self
+                        .tower_records
+                        .iter()
+                        .find(|(m, _)| *m == mode)
+                        .map(|&(_, t)| t);
+                    if best.map(|b| time < b).unwrap_or(true) {
+                        self.tower_records.retain(|(m, _)| *m != mode);
+                        self.tower_records.push((mode, time));
+                        self.vars.set("VAR_RESULT", 0);
+                    } else {
+                        self.vars.set("VAR_RESULT", 1);
+                    }
+                    if let Some(tw) = self.tower.as_mut() {
+                        tw.checked_final_time = true;
+                    }
+                }
+            }
+            // `TrainerTowerResumeTimer` (:846-857): the clock runs while the
+            // challenge is not parked at the owner (the port ticks it on every
+            // frame of play, so this is the ROM's own no-op arm).
+            tt::FUNC_RESUME_TIMER => {}
+            // `TrainerTowerSetPlayerLost` (:859-862).
+            tt::FUNC_SET_LOST => {
+                if let Some(tw) = self.tower.as_mut() {
+                    tw.has_lost = true;
+                }
+            }
+            // `GetTrainerTowerChallengeStatus` (:864-880): the lobby reads
+            // LOST(0) once after a loss, NORMAL(2) otherwise.
+            tt::FUNC_GET_CHALLENGE_STATUS => {
+                let mut result = 2; // CHALLENGE_STATUS_NORMAL
+                if let Some(tw) = self.tower.as_mut() {
+                    if tw.has_lost {
+                        tw.has_lost = false;
+                        result = 0; // CHALLENGE_STATUS_LOST
+                    }
+                }
+                self.vars.set("VAR_RESULT", result);
+            }
+            // `GetCurrentTime` (:882-894) with `PRINT_TOWER_TIME`: minutes,
+            // seconds and hundredths into gStringVar1..3.
+            tt::FUNC_GET_TIME => {
+                let (min, sec, centi) = self
+                    .tower
+                    .as_ref()
+                    .map(|tw| tt::tower_time(tw.clock_frames))
+                    .unwrap_or((0, 0, 0));
+                self.script_strings[0] = format!("{min:02}");
+                self.script_strings[1] = format!("{sec:02}");
+                self.script_strings[2] = format!("{centi:02}");
+            }
+            // `ShowResultsBoard` (:896-922): the TIME BOARD window. The ROM's
+            // own loop reads `gTrainerTowerChallengeTypeTexts[i - 1]` and
+            // always prints `TRAINER_TOWER.bestTime`; this one prints each
+            // mode's own row (see `docs/regression-m579/notes.md`).
+            tt::FUNC_SHOW_RESULTS => {
+                self.tower_board = true;
+                run.wait = ScriptWait::Overlay;
+                self.script_overlay = Some(ScriptOverlay::TowerBoard);
+                return ScriptFlow::Wait;
+            }
+            // `CloseResultsBoard` (:924-929).
+            tt::FUNC_CLOSE_RESULTS => {
+                self.tower_board = false;
+                self.script_overlay = None;
+            }
+            // `TrainerTowerGetDoublesEligiblity` (:931-934) with
+            // `GetMonsStateToDoubles` (src/pokemon.c:3769-3789).
+            tt::FUNC_CHECK_DOUBLES => {
+                let alive = self.party.iter().filter(|m| m.hp > 0).count();
+                let result = if self.party.len() == 1 {
+                    1 // PLAYER_HAS_ONE_MON
+                } else if alive > 1 {
+                    0 // PLAYER_HAS_TWO_USABLE_MONS
+                } else {
+                    2 // PLAYER_HAS_ONE_USABLE_MON
+                };
+                self.vars.set("VAR_RESULT", result);
+            }
+            // `TrainerTowerGetNumFloors` (:937-947): FALSE for the built-in
+            // set — every floor is used (only an e-Reader set shortens it).
+            tt::FUNC_GET_NUM_FLOORS => self.vars.set("VAR_RESULT", 0),
+            // `ShouldWarpToCounter` (:952-958): dummied, always FALSE.
+            tt::FUNC_SHOULD_WARP_TO_COUNTER => self.vars.set("VAR_RESULT", 0),
+            // `PlayTrainerTowerEncounterMusic` (:958-980): the floor trainer's
+            // encounter theme (`sTrainerEncounterMusicLUT` +
+            // `sTrainerTowerEncounterMusic`), keyed on their facility class.
+            tt::FUNC_ENCOUNTER_MUSIC => {
+                let idx = self.vars.get("VAR_TEMP_1") as usize;
+                let music = self
+                    .tower
+                    .as_ref()
+                    .and_then(|tw| tt::floor_set(tw.mode, tw.floor.max(1) as usize))
+                    .and_then(|set| set.trainers.get(idx))
+                    .map(|t| tt::encounter_music(&t.class))
+                    .unwrap_or("MUS_ENCOUNTER_BOY");
+                if let Some(id) = firered_data::sfx::id_of(music) {
+                    self.sfx.bgm(id);
+                }
+            }
+            // `HasSpokenToOwner` (:982-985).
+            tt::FUNC_GET_BEAT_CHALLENGE => {
+                let spoken = self.tower.as_ref().map(|t| t.spoke_to_owner).unwrap_or(false);
+                self.vars.set("VAR_RESULT", u16::from(spoken));
+            }
+            _ => {}
+        }
+        ScriptFlow::Continue
+    }
+
+    /// Start the marked floor battle: `BuildEnemyParty`'s own pick
+    /// (`src/trainer_tower.c:1000-1040` — two mons on a SINGLE floor, one a
+    /// trainer on DOUBLE, one for the trainer fought on KNOCKOUT), at the
+    /// player's highest level (`GetPartyMaxLevel`), flagged TOWER_* so
+    /// victory routes to the tower.
     fn start_tower_battle(&mut self, trainer_idx: usize) {
         let Some(tw) = self.tower.clone() else { return };
         let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, tw.floor as usize)
         else {
             return;
         };
-        let Some(trainer) = set.trainers.get(trainer_idx) else {
+        let Some(trainer) = set.trainers.get(trainer_idx).or_else(|| set.trainers.first()) else {
             return;
         };
         let level = self
@@ -14256,14 +14703,26 @@ impl FireRedGame {
             .map(|m| m.level)
             .max()
             .unwrap_or(30);
-        let mons = firered_data::trainer_tower::build_floor_mons(trainer, level, &self.pokedex);
+        // The battle uses `TRAINER_TOWER.floorsCleared` for the mon pick
+        // (`BuildEnemyParty`'s own `floorIdx`), not the map's floor index.
+        let pick_floor = (tw.floors_cleared as usize + 1).min(firered_data::trainer_tower::FLOORS);
+        let mons = firered_data::trainer_tower::enemy_party(
+            tw.mode,
+            pick_floor,
+            trainer_idx,
+            level,
+            &self.pokedex,
+        );
+        if mons.is_empty() {
+            return;
+        }
         for m in &mons {
             self.dex_see(&m.species);
         }
         let seed = self.rng.next(0xFFFF_FFFF);
         let marker = format!("TOWER_{}_{}_{}", tw.mode, tw.floor, trainer.name);
-        // DOUBLE floors fight in the doubles engine (M319): the set team
-        // splits into two actives + bench, the settle path is shared.
+        // DOUBLE floors fight in the doubles engine (M319): the two picked
+        // mons are the opponents' actives, the settle path is shared.
         if set.challenge == "DOUBLE" && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
             let mut db = DoubleBattle::new_trainer(
                 &self.pokedex,
@@ -14295,38 +14754,13 @@ impl FireRedGame {
         self.battle = Some(b);
     }
 
-    /// Victory/defeat settlement for a tower floor battle. Clearing
-    /// floor 8 also records the best clear time for the mode (M327).
+    /// A tower floor battle resolved. The floor count and the prize belong to
+    /// the scripts (`ttower_clearedfloor` on a win, `ttower_giveprize` at the
+    /// owner), so all the port does here is keep the run's own bookkeeping —
+    /// the ROM's `ReturnFromBattleToOverworld` hands the outcome to VAR_RESULT,
+    /// which is what the script's `switch` reads after `waitstate`.
     fn settle_tower_victory(&mut self, _tid: &str) {
-        let Some(tw) = self.tower.as_mut() else { return };
-        if tw.finished() {
-            return;
-        }
-        let Some(prize) = tw.claim_floor() else { return; };
-        self.bag.add(prize, 1);
-        let finished = tw.finished();
-        let mode = tw.mode;
-        let floor_done = tw.floor - 1;
-        let secs = tw.seconds();
-        let mut extra = String::new();
-        if finished {
-            let prev = self
-                .tower_records
-                .iter()
-                .find(|(m, _)| *m == mode)
-                .map(|&(_, t)| t);
-            let is_record = prev.map(|best| secs < best).unwrap_or(true);
-            if is_record {
-                self.tower_records.retain(|(m, _)| *m != mode);
-                self.tower_records.push((mode, secs));
-                extra = format!("\nNew personal best: {secs}s!");
-            }
-        }
-        self.notice = Some(if finished {
-            format!("You cleared the TRAINER TOWER in {secs}s!\nReceived {prize}!{extra}")
-        } else {
-            format!("Floor {floor_done} cleared! Received {prize}!\nTime {secs}s")
-        });
+        self.vars.set("VAR_RESULT", self.battle_outcome as u16);
     }
 
     /// The name the battle text prints for a trainer: `{class} {name}`
@@ -18420,6 +18854,22 @@ mod tests {
         pump_menu(g); // a menu open waits out the progressive draw (M269)
         pump_encounter(g); // an encounter press waits out the blink (M270)
         pump_sight(g); // a sight press waits out the "!" + walk (M273)
+    }
+
+    /// Drive one Trainer Tower function through the real dispatch: a
+    /// `ttower_*` macro is a `setvar VAR_0x8004` plus the `special`, so this
+    /// is exactly what the tower's scripts do (M579).
+    fn tower_call(g: &mut FireRedGame, func: u16) {
+        g.vars.set("VAR_0x8004", func);
+        let mut run = ScriptRun {
+            label: "TrainerTower_EventScript_Owner".to_string(),
+            owner: None,
+            frames: vec![("TrainerTower_EventScript_Owner".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let _ = g.call_trainer_tower_func(&mut run);
     }
 
     /// Test helper: weaken and auto-win the active battle, if any
@@ -23489,6 +23939,10 @@ mod tests {
             "UpdatePickStateFromSpecialVar8005",
             "ShouldTryRematchBattle",
             "Script_GetNumFansOfPlayerInTrainerFanClub",
+            // M579: the tower's dispatcher and the e-Reader scan (the latter
+            // writes its answer straight into VAR_RESULT).
+            "CallTrainerTowerFunc",
+            "ReadTrainerTowerAndValidate",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -27661,6 +28115,362 @@ mod tests {
 
     }
 
+    /// M579: `CallTrainerTowerFunc` dispatches on VAR_0x8004 — one case per
+    /// function the port wired (`sTrainerTowerFunctions`,
+    /// src/trainer_tower.c:328-349). The tower's whole script surface is this
+    /// one special, so the ids are the API.
+    #[test]
+    fn trainer_tower_dispatcher_runs_each_function() {
+        use firered_data::trainer_tower as tt;
+        let mut g = game_on("TrainerTower_1F", 14, 13);
+        // `StartTrainerTowerChallenge` (:770-782) with the mode in VAR_0x8005.
+        g.vars.set("VAR_0x8005", tt::CHALLENGE_SINGLE as u16);
+        tower_call(&mut g, tt::FUNC_START_CHALLENGE);
+        let tw = g.tower.as_ref().expect("the run is created");
+        assert_eq!(tw.mode, tt::CHALLENGE_SINGLE);
+        assert_eq!(tw.clock_frames, 0, "the clock starts at zero");
+        assert!(tw.validated, "`StartTrainerTowerChallenge`'s own validated flag");
+
+        // `InitTrainerTowerFloor` (:540-555): the floor's challenge type.
+        tower_call(&mut g, tt::FUNC_INIT_FLOOR);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "1F is a SINGLE floor");
+        // `TrainerTowerGetChallengeType` (:752-757): guarded by VAR_0x8005.
+        g.vars.set("VAR_0x8005", 0);
+        tower_call(&mut g, tt::FUNC_GET_CHALLENGE_TYPE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0);
+        g.vars.set("VAR_RESULT", 77);
+        g.vars.set("VAR_0x8005", 1);
+        tower_call(&mut g, tt::FUNC_GET_CHALLENGE_TYPE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 77, "answered already: left alone");
+
+        // `TrainerTowerAddFloorCleared` (:747-750) + `GetFloorAlreadyCleared`.
+        tower_call(&mut g, tt::FUNC_CLEARED_FLOOR);
+        assert_eq!(g.tower.as_ref().unwrap().floor, 2, "the floor advances");
+        tower_call(&mut g, tt::FUNC_GET_FLOOR_CLEARED);
+        assert_eq!(
+            g.vars.get("VAR_RESULT"),
+            1,
+            "1F is behind the run now (TRUE = already cleared)"
+        );
+
+        // `GetCurrentTime` (:882-894): minutes/seconds/hundredths buffers.
+        let tw = g.tower.as_mut().unwrap();
+        tw.clock_frames = 60 * 60 + 3 * 60 + 30; // 1:03.84 (30 frames = 84)
+        tower_call(&mut g, tt::FUNC_GET_TIME);
+        assert_eq!(g.script_strings[0], "01");
+        assert_eq!(g.script_strings[1], "03");
+        assert_eq!(g.script_strings[2], "50", "30 frames is half a second");
+
+        // `GiveChallengePrize` (:802-820) hands over the set's prize once.
+        g.tower.as_mut().unwrap().spoke_to_owner = false;
+        tower_call(&mut g, tt::FUNC_GET_OWNER_STATE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "not spoken to before");
+        tower_call(&mut g, tt::FUNC_GET_OWNER_STATE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "spoken to, no prize yet");
+        tower_call(&mut g, tt::FUNC_GIVE_PRIZE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "given");
+        assert_eq!(
+            g.script_strings[1], "UP-GRADE",
+            "`CopyItemName` into gStringVar2"
+        );
+        tower_call(&mut g, tt::FUNC_GIVE_PRIZE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "only once");
+        // `HasSpokenToOwner` (:982-985).
+        tower_call(&mut g, tt::FUNC_GET_BEAT_CHALLENGE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1);
+        // `CheckFinalTime` (:822-838): a new record, then "already checked".
+        tower_call(&mut g, tt::FUNC_CHECK_FINAL_TIME);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "first run is a record");
+        assert_eq!(
+            g.tower_records,
+            vec![(tt::CHALLENGE_SINGLE, 60 * 60 + 3 * 60 + 30)],
+            "the record is kept in frames, per mode"
+        );
+        tower_call(&mut g, tt::FUNC_CHECK_FINAL_TIME);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "already checked");
+        tower_call(&mut g, tt::FUNC_GET_OWNER_STATE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "prize + final time behind him");
+
+        // `TrainerTowerSetPlayerLost` (:859-862) + the status read.
+        tower_call(&mut g, tt::FUNC_GET_CHALLENGE_STATUS);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "CHALLENGE_STATUS_NORMAL");
+        tower_call(&mut g, tt::FUNC_SET_LOST);
+        tower_call(&mut g, tt::FUNC_GET_CHALLENGE_STATUS);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "CHALLENGE_STATUS_LOST");
+        tower_call(&mut g, tt::FUNC_GET_CHALLENGE_STATUS);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "read once");
+
+        // `TrainerTowerGetNumFloors` (:937-947) + the dummied
+        // `ShouldWarpToCounter` (:952-958): both FALSE in the built-in game.
+        g.vars.set("VAR_RESULT", 9);
+        tower_call(&mut g, tt::FUNC_GET_NUM_FLOORS);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "every floor is used");
+        g.vars.set("VAR_RESULT", 9);
+        tower_call(&mut g, tt::FUNC_SHOULD_WARP_TO_COUNTER);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "dummied: never warps the player");
+
+        // `Bugger`… `TrainerTowerGetDoublesEligiblity` (:931-934).
+        g.party.push(firered_data::Mon::new(
+            &g.pokedex,
+            "RATTATA",
+            20,
+            &["TACKLE"],
+        ));
+        tower_call(&mut g, tt::FUNC_CHECK_DOUBLES);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "PLAYER_HAS_TWO_USABLE_MONS");
+        g.party[1].hp = 0;
+        tower_call(&mut g, tt::FUNC_CHECK_DOUBLES);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "PLAYER_HAS_ONE_USABLE_MON");
+        g.party.truncate(1);
+        tower_call(&mut g, tt::FUNC_CHECK_DOUBLES);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "PLAYER_HAS_ONE_MON");
+
+        // `BufferTowerOpponentSpeech` (:626-663): the floor trainer's own line
+        // into gStringVar4, one per kind.
+        g.tower = Some(tt::TowerChallenge::start(tt::CHALLENGE_SINGLE));
+        g.vars.set("VAR_0x8006", 0);
+        g.vars.set("VAR_0x8005", tt::TEXT_INTRO);
+        tower_call(&mut g, tt::FUNC_GET_SPEECH);
+        assert!(
+            g.string_var4.contains("LET'S GET WITH"),
+            "the floor-1 trainer's intro: {:?}",
+            g.string_var4
+        );
+        g.vars.set("VAR_0x8005", tt::TEXT_AFTER);
+        tower_call(&mut g, tt::FUNC_GET_SPEECH);
+        assert!(!g.string_var4.is_empty(), "the after line is its own");
+
+        // `PlayTrainerTowerEncounterMusic` (:958-980): the facility class
+        // through the LUT to a MUS_ENCOUNTER_*.
+        g.vars.set("VAR_TEMP_1", 0);
+        tower_call(&mut g, tt::FUNC_ENCOUNTER_MUSIC);
+        assert!(
+            g.sfx
+                .recent()
+                .iter()
+                .any(|e| e.name.starts_with("MUS_ENCOUNTER_")),
+            "an encounter theme played: {:?}",
+            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+        );
+    }
+
+    /// M579: the challenge's own clock and floor chain, plus
+    /// `ShowResultsBoard` / `CloseResultsBoard` and the two semantic specials
+    /// the port already had (`IsPlayerNotInTrainerTowerLobby`) and the tower
+    /// function that stands in for `ReadTrainerTowerAndValidate`.
+    #[test]
+    fn trainer_tower_clock_board_and_semantics() {
+        use firered_data::trainer_tower as tt;
+        let mut g = game_on("TrainerTower_Lobby", 9, 8);
+        // `ReadTrainerTowerAndValidate` (src/cereader_tool.c:93-116): no
+        // e-Reader set, so the built-in floors stand in and the answer is 0.
+        g.run_stmt_stub("special", vec!["ReadTrainerTowerAndValidate"]);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "no e-Reader set");
+        // `IsPlayerNotInTrainerTowerLobby` (src/field_specials.c:2470).
+        g.run_stmt_stub("special", vec!["IsPlayerNotInTrainerTowerLobby"]);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "we are in the lobby");
+        g.vars.set("VAR_0x8005", tt::CHALLENGE_DOUBLE as u16);
+        tower_call(&mut g, tt::FUNC_START_CHALLENGE);
+        assert_eq!(g.tower.as_ref().unwrap().mode, tt::CHALLENGE_DOUBLE);
+        // The clock ticks with play.
+        for _ in 0..5 {
+            press(&mut g, GbButton::B);
+        }
+        assert!(g.tower.as_ref().unwrap().clock_frames >= 5, "the run clock ticks");
+        // `ShowResultsBoard` / `CloseResultsBoard` (:896-929): the TIME BOARD
+        // window, up until it is closed.
+        g.start_object_script("TrainerTower_EventScript_Owner", None);
+        tower_call(&mut g, tt::FUNC_SHOW_RESULTS);
+        assert!(g.tower_board, "the board is up");
+        tower_call(&mut g, tt::FUNC_CLOSE_RESULTS);
+        assert!(!g.tower_board, "and put away");
+        // The lobby's own yardstick: not in the lobby any more.
+        g.enter_map("TrainerTower_1F", 14, 13);
+        g.run_stmt_stub("special", vec!["IsPlayerNotInTrainerTowerLobby"]);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "Upstairs is not the lobby");
+    }
+
+    /// M579: one floor, end to end, driven by the map's own scripts — the
+    /// floor's approach row (`TrainerTower_EventScript_SingleBattleTrigger`)
+    /// walks the trainer in, prints their easy-chat intro, starts the battle,
+    /// and `ttower_clearedfloor` counts it once the win reaches VAR_RESULT.
+    #[test]
+    fn trainer_tower_single_floor_runs_from_the_trigger_row() {
+        use firered_data::trainer_tower as tt;
+        let mut g = game_on("TrainerTower_1F", 11, 13);
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 60, &["SCRATCH"]);
+        lead.speed = 250;
+        lead.max_hp = 300;
+        lead.hp = 300;
+        lead.attack = 250;
+        g.party[0] = lead;
+        g.vars.set("VAR_0x8005", tt::CHALLENGE_SINGLE as u16);
+        tower_call(&mut g, tt::FUNC_START_CHALLENGE);
+        g.apply_tower_floor_npcs();
+        // Walk onto the row at (10,13): the trainer's own trigger script runs.
+        step(&mut g, GbButton::Left, STEP);
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("TrainerTower_EventScript_SingleBattleTrigger"),
+            "the floor's approach row takes over"
+        );
+        // Page the intro box through; the script's `ttower_dobattle` opens the
+        // battle and the `waitstate` holds until it resolves.
+        // The approach is `Common_Movement_ExclamationMark` + `Delay48`
+        // (48 frames) + the walk-in, then the intro box: page it all through.
+        for _ in 0..200 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_mut().expect("the floor battle opens");
+        let picks = firered_data::trainer_tower::enemy_party(
+            tt::CHALLENGE_SINGLE,
+            1,
+            0,
+            60,
+            &g.pokedex,
+        );
+        assert_eq!(b.trainer_name, "ALBERTO", "the set's own trainer");
+        assert_eq!(
+            b.enemy.species, picks[0].species,
+            "`BuildEnemyParty`'s own pick leads"
+        );
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..3000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() && g.script_run.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the floor is won");
+        let tw = g.tower.as_ref().expect("the run is still on");
+        assert_eq!(tw.floors_cleared, 1, "`ttower_clearedfloor` counted it");
+        assert_eq!(tw.floor, 2, "the run moved to 2F");
+    }
+
+    /// M579: the DOUBLE and KNOCKOUT arms of the same floor — the doubles row
+    /// fights the two trainers as a pair (`BATTLE_TYPE_DOUBLE`), the knockout
+    /// row runs the floor's three trainers back to back off one approach
+    /// (`TrainerTower_EventScript_CheckNextKnockoutBattle`).
+    #[test]
+    fn trainer_tower_double_and_knockout_arms() {
+        use firered_data::trainer_tower as tt;
+        // DOUBLE: `TrainerTower_EventScript_DoubleBattleTriggerBottom` asks
+        // `ttower_checkdoubles` first and opens the doubles engine.
+        let mut g = game_on("TrainerTower_1F", 10, 13);
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 60, &["SCRATCH"]);
+        lead.speed = 250;
+        lead.max_hp = 300;
+        lead.hp = 300;
+        lead.attack = 250;
+        g.party[0] = lead;
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 50, &["TACKLE"]));
+        g.vars.set("VAR_0x8005", tt::CHALLENGE_DOUBLE as u16);
+        tower_call(&mut g, tt::FUNC_START_CHALLENGE);
+        g.apply_tower_floor_npcs();
+        step(&mut g, GbButton::Left, STEP); // onto (9,13): the doubles row
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("TrainerTower_EventScript_DoubleBattleTriggerBottom"),
+            "the doubles row takes over"
+        );
+        for _ in 0..240 {
+            if g.double_battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.double_battle.is_some(), "the doubles battle opens");
+        // Win it headlessly: the two enemies at 1 HP, no bench.
+        for _ in 0..4 {
+            press(&mut g, GbButton::A);
+        }
+        {
+            let db = g.double_battle.as_mut().unwrap();
+            for e in db.enemy.iter_mut() {
+                e.mon.hp = 1;
+            }
+            db.enemy_bench.clear();
+        }
+        {
+            let d = &g.pokedex;
+            let c = firered_data::TypeChart::load();
+            let db = g.double_battle.as_mut().unwrap();
+            db.choose_action(d, &c, 0, "SCRATCH", 0);
+            db.choose_action(d, &c, 1, "TACKLE", 1);
+        }
+        let db = g.double_battle.take().unwrap();
+        g.finish_double(db);
+        // The script's own `switch VAR_RESULT` -> MoveDoublesTrainers ->
+        // SetFloorCleared.
+        for _ in 0..60 {
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert_eq!(
+            g.tower.as_ref().unwrap().floors_cleared,
+            1,
+            "the doubles floor counts"
+        );
+
+        // KNOCKOUT: one approach, three battles, then the floor is cleared.
+        let mut g = game_on("TrainerTower_1F", 11, 13);
+        let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 70, &["SCRATCH"]);
+        lead.speed = 250;
+        lead.max_hp = 400;
+        lead.hp = 400;
+        lead.attack = 320;
+        g.party[0] = lead;
+        g.vars.set("VAR_0x8005", tt::CHALLENGE_KNOCKOUT as u16);
+        tower_call(&mut g, tt::FUNC_START_CHALLENGE);
+        g.apply_tower_floor_npcs();
+        // The knockout arm rides the same row the singles one does
+        // (`TrainerTower_EventScript_SingleBattleTrigger`), which then
+        // switches on the challenge type.
+        step(&mut g, GbButton::Left, STEP);
+        let mut battles = 0;
+        for _ in 0..900 {
+            if g.battle.is_some() {
+                if let Some(b) = g.battle.as_mut() {
+                    b.debug_weaken_enemies(1);
+                }
+                battles += 1;
+                // Fight it out with A.
+                let mut input = InputState::new();
+                for _ in 0..3000 {
+                    input.begin_frame();
+                    input.press(GbButton::A);
+                    g.update(&input);
+                    input.release(GbButton::A);
+                    if g.battle.is_none() {
+                        break;
+                    }
+                }
+                continue;
+            }
+            if g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(battles >= 2, "the knockout floor chains its trainers: {battles}");
+        assert_eq!(
+            g.tower.as_ref().unwrap().floors_cleared,
+            1,
+            "the last knockout trainer clears the floor"
+        );
+    }
+
     /// Dynamic warp round-trip: entering the elevator records the origin; the
     /// elevator's MAP_DYNAMIC warp returns the player there (decomp
     /// SetWarpDestinationToDynamicWarp).
@@ -30220,8 +31030,9 @@ mod tests {
         );
     }
 
-    /// M326: a Trainer Tower DOUBLE floor routes into the doubles engine
-    /// and victory settles the tower (prize + floor advance).
+    /// M326 + M579: a Trainer Tower DOUBLE floor routes into the doubles
+    /// engine, and the two mons are `BuildEnemyParty`'s own pick — one from
+    /// each of the floor set's first two trainers (`sDoubleBattleChallengeMonIdxs`).
     #[test]
     fn tower_double_floor_uses_doubles_engine() {
         let mut g = game_on("TrainerTower_1F", 14, 13);
@@ -30251,12 +31062,15 @@ mod tests {
             1,
         )
         .unwrap();
+        // `sDoubleBattleChallengeMonIdxs[0]` = {0, 1}: trainer 0's mon 0 is
+        // one active, trainer 1's mon 1 the other (src/trainer_tower.c:1000-1040).
         assert_eq!(
             db.enemy[0].mon.species, set.trainers[0].mons[0].species,
-            "floor set team leads"
+            "the first trainer's own pick leads"
         );
         assert_eq!(
-            db.enemy[1].mon.species, set.trainers[0].mons[1].species
+            db.enemy[1].mon.species, set.trainers[1].mons[1].species,
+            "the second trainer's own pick is the partner"
         );
         // Page the send-out through (A skips a line), then win headlessly.
         for _ in 0..4 {
@@ -30280,19 +31094,22 @@ mod tests {
         }
         let db = g.double_battle.take().unwrap();
         g.finish_double(db);
-        let tw = g.tower.as_ref().unwrap();
-        assert_eq!(tw.floor, 2, "tower floor advanced");
-        let prize = firered_data::trainer_tower::prize_item(
-            firered_data::trainer_tower::CHALLENGE_DOUBLE,
+        // The floor count belongs to the scripts (`ttower_clearedfloor`), not
+        // to the battle's settlement: the win only hands the outcome to
+        // VAR_RESULT for the script's `switch` to read.
+        assert_eq!(
+            g.vars.get("VAR_RESULT"),
             1,
-        )
-        .unwrap();
-        assert!(g.bag.count(prize) > 0, "floor prize in the bag");
+            "B_OUTCOME_WON for the script (`ReturnFromBattleToOverworld`)"
+        );
+        let tw = g.tower.as_ref().unwrap();
+        assert_eq!(tw.floors_cleared, 0, "the script counts the floor");
     }
 
-    /// M324: the Trainer Tower loop end-to-end — the receptionist opens
-    /// a SINGLE run, the floor NPC appears on the matching floor map,
-    /// winning hands out the set prize, and eight floors finish the run.
+    /// M324 + M579: the Trainer Tower loop end-to-end, driven by the scripts —
+    /// the lobby's entry trigger opens a SINGLE run, the floor's approach row
+    /// starts the battle, `ttower_clearedfloor` advances the run, and the roof
+    /// owner hands over the set's prize.
     #[test]
     fn trainer_tower_eight_floor_loop() {
         let mut g = game_on("TrainerTower_Lobby", 11, 8);
@@ -30304,9 +31121,16 @@ mod tests {
         lead.attack = 250;
         g.party[0] = lead;
         assert!(g.tower.is_none());
-        // Receptionist (11,7): face up, talk.
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        // The lobby's entry tile (9,7) asks for the challenge: walk onto it,
+        // then YES to the welcome and SINGLE off the mode list.
+        g.teleport(10, 7);
+        step(&mut g, GbButton::Left, STEP);
+        for _ in 0..40 {
+            if g.tower.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         let tw = g.tower.as_ref().expect("run starts");
         assert_eq!(tw.floor, 1);
         assert_eq!(tw.mode, firered_data::trainer_tower::CHALLENGE_SINGLE);
@@ -30323,7 +31147,7 @@ mod tests {
             .find(|n| n.tower_opponent.is_some())
             .expect("floor trainer marked");
         assert_eq!(marked.script, "TrainerTower_EventScript_SinglesTrainer");
-        let mut prizes: Vec<String> = Vec::new();
+        let mut floors = Vec::new();
         for floor in 1..=8u8 {
             g.enter_map(&format!("TrainerTower_{floor}F"), 14, 13);
             // Fight the floor trainer (slot 0 of the set).
@@ -30350,20 +31174,33 @@ mod tests {
                 }
             }
             assert!(g.battle.is_none(), "floor {floor} won");
+            // The script's own `ttower_clearedfloor` after the win's
+            // `switch VAR_RESULT` (the battle handed it B_OUTCOME_WON).
+            assert_eq!(g.vars.get("VAR_RESULT"), 1, "the win reaches the script");
+            tower_call(
+                &mut g,
+                firered_data::trainer_tower::FUNC_CLEARED_FLOOR,
+            );
             let tw = g.tower.as_ref().unwrap();
-            assert_eq!(tw.floor, floor + 1, "floor advanced by victory");
-            // The prize for the cleared floor is in the bag.
-            let prize = firered_data::trainer_tower::prize_item(
-                firered_data::trainer_tower::CHALLENGE_SINGLE,
-                floor as usize,
-            )
-            .unwrap();
-            prizes.push(prize.to_string());
-            assert!(g.bag.count(prize) > 0, "{prize} granted for floor {floor}");
+            assert_eq!(tw.floor, floor + 1, "floor advanced by `ttower_clearedfloor`");
+            floors.push(tw.floors_cleared);
         }
         let tw = g.tower.as_ref().unwrap();
         assert!(tw.finished(), "eight floors done");
-        assert_eq!(prizes.len(), 8);
+        assert_eq!(floors, (1..=8).collect::<Vec<u8>>());
+        // The roof: the owner's `ttower_giveprize` hands out the set's prize.
+        g.enter_map("TrainerTower_Roof", 9, 8);
+        tower_call(&mut g, firered_data::trainer_tower::FUNC_GET_OWNER_STATE);
+        tower_call(&mut g, firered_data::trainer_tower::FUNC_GIVE_PRIZE);
+        let prize = firered_data::trainer_tower::prize_item(
+            firered_data::trainer_tower::CHALLENGE_SINGLE,
+            1,
+        )
+        .unwrap();
+        assert!(g.bag.count(prize) > 0, "the set's prize is in the bag");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "given, the first time");
+        tower_call(&mut g, firered_data::trainer_tower::FUNC_GIVE_PRIZE);
+        assert_eq!(g.vars.get("VAR_RESULT"), 2, "a second ask is skipped");
     }
 
     /// Tanoby Key (§4.6): the seven stones are switches; pressing all
@@ -31669,16 +32506,24 @@ mod tests {
     /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
     /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
     /// M575 起支持），再是御三家的球（`givemon`）与富士老人（`warp`，M577/M578
-    /// 起支持），现在是训练家塔的播音——`CallTrainerTowerFunc` 是整张函数表
-    /// （楼层/对手/计时/奖品），端口还没接。
+    /// 起支持），`ttower_*`（M579 起支持），现在是**连线房的 `hideobjectat` 一族**
+    /// ——`CableClub_EventScript_*` 整片都还挂着它（连同 `messageautoscroll` 与
+    /// `special CloseLink`），最挡路的命令就是它。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
-        let mut g = game_on("TrainerTower_Lobby", 10, 8);
+        let mut g = game_on("TwoIsland_JoyfulGameCorner", 12, 8);
         assert!(
-            !g.start_object_script("TrainerTower_EventScript_SinglesTrainer", None),
+            !g.start_object_script(
+                "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy",
+                None
+            ),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
+        assert!(
+            !firered_data::object_scripts::supported().contains(&"hideobjectat"),
+            "the standing blocker is still unsupported"
+        );
 
         // The fat man, taken over since M566: the script's own line, and the
         // page it records while running.
@@ -38155,9 +39000,14 @@ impl GameLoop for FireRedGame {
         // club's decay reads.
         self.play_frames = self.play_frames.saturating_add(1);
 
-        // Tower run clock: every frame of play advances the timer.
+        // Tower run clock: every frame of play advances the timer, except
+        // while the run is parked at the owner (`GetOwnerState` disables the
+        // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while
+        // `spokeToOwner` is FALSE — src/trainer_tower.c:786-800, :846-857).
         if let Some(tw) = &mut self.tower {
-            tw.tick(1);
+            if !tw.spoke_to_owner {
+                tw.tick(1);
+            }
         }
 
         // New-game cut-scene owns the screen until it finishes; the world
@@ -38356,6 +39206,13 @@ impl GameLoop for FireRedGame {
                         None => 0,
                     }
                 };
+                // `ReturnFromBattleToOverworld` (src/battle_main.c:3921-3924)
+                // hands the same value to `gSpecialVar_Result` — which *is*
+                // VAR_RESULT (`GetVarPointer`, src/event_data.c:185-214, reads
+                // 0x800D out of `gSpecialVars`) — so a script that switches on
+                // VAR_RESULT right after a battle sees the outcome (M579's
+                // tower scripts do).
+                self.vars.set("VAR_RESULT", self.battle_outcome as u16);
                 let before = self.party.len();
                 b.finish(&mut self.party, &mut self.bag);
                 // A caught mon joins the party with the same bookkeeping as
@@ -38389,14 +39246,22 @@ impl GameLoop for FireRedGame {
                     }
                 }
                 // A lost battle whites out: money loss + warp to the last
-                // heal point (DoWhiteOut). No exp / story progress.
+                // heal point (DoWhiteOut). No exp / story progress. A lost
+                // *tower* battle is the script's own scene instead
+                // (`TrainerTower_EventScript_WarpToLobbyLost` heals the party
+                // and warps to the lobby counter), so the port leaves the
+                // field alone and lets the run's `waitstate` carry on (M579).
                 if matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost)) {
-                    #[cfg(test)]
-                    eprintln!(
-                        "LOST BATTLE vs {} (trainer={:?}) on {}",
-                        b.enemy.species, b.trainer_id, self.map.name()
-                    );
-                    self.whiteout();
+                    let tower_scene = self.map.name().starts_with("TrainerTower_")
+                        && self.script_run.is_some();
+                    if !tower_scene {
+                        #[cfg(test)]
+                        eprintln!(
+                            "LOST BATTLE vs {} (trainer={:?}) on {}",
+                            b.enemy.species, b.trainer_id, self.map.name()
+                        );
+                        self.whiteout();
+                    }
                     return;
                 }
                 if let Some(sp) = &caught_species {
@@ -41189,61 +42054,14 @@ impl GameLoop for FireRedGame {
                     }
                     return;
                 }
-                // Trainer Tower floor opponent (M324): the marked floor
-                // NPC battles with the current floor set team.
-                if self.npcs[i].tower_opponent.is_some() {
-                    self.start_tower_battle(self.npcs[i].tower_opponent.unwrap());
-                    return;
-                }
-                // Tower receptionist: starts (or restarts a finished)
-                // SINGLE run, then keeps the usual welcome dialogue.
-                if self.npcs[i].script == "TrainerTower_Lobby_EventScript_Receptionist" {
-                    let needs_run = self
-                        .tower
-                        .as_ref()
-                        .map(|t| t.finished())
-                        .unwrap_or(true);
-                    if needs_run {
-                        self.tower = Some(
-                            firered_data::trainer_tower::TowerChallenge::start(
-                                firered_data::trainer_tower::CHALLENGE_SINGLE,
-                            ),
-                        );
-                        self.notice = Some(
-                            "Welcome to the TRAINER TOWER!\nChallenge the eight floors!".into(),
-                        );
-                    }
-                    if let Some(text) = self.npcs[i].text.clone() {
-                        self.dialogue = Some(Dialogue::new(&text));
-                    }
-                    return;
-                }
-                // Tower owner: run status.
-                if self.npcs[i].script == "TrainerTower_EventScript_Owner" {
-                    let mode_names = ["SINGLE", "DOUBLE", "KNOCKOUT", "MIXED"];
-                    let status = match &self.tower {
-                        Some(tw) => format!(
-                            "Floor {} of 8 — time {}s.\nBeat the floor trainer and\nthe prize is yours!",
-                            tw.floor, tw.seconds()
-                        ),
-                        None => "The TRAINER TOWER awaits!\nSee the receptionist to enter.".to_string(),
-                    };
-                    let mut records: Vec<String> = Vec::new();
-                    for &(m, secs) in &self.tower_records {
-                        let name = mode_names
-                            .get(m)
-                            .copied()
-                            .unwrap_or("???");
-                        records.push(format!("{name}: {secs}s"));
-                    }
-                    let text = if records.is_empty() {
-                        status
-                    } else {
-                        format!("{status}\nBEST — {}", records.join(" / "))
-                    };
-                    self.dialogue = Some(Dialogue::new(&text));
-                    return;
-                }
+                // Trainer Tower (M579): the floor trainers, the receptionist
+                // and the owner are all scripts of their own now — the floor
+                // battle comes from the floor's approach row
+                // (`TrainerTower_EventScript_SingleBattleTrigger`), the
+                // receptionist only says her line, and the owner runs
+                // `ttower_getownerstate` / `ttower_giveprize` /
+                // `ttower_checkfinaltime` themselves. The compiled scripts run
+                // through `start_object_script` below.
                 // Day-Care man: deposit / pick up the boarded mon.
                 if self.npcs[i].is_daycare_man {
                     self.daycare_interact();
@@ -42483,6 +43301,37 @@ impl GameLoop for FireRedGame {
         // dialogue — the reference's window layer.
         if let Some(mc) = &self.multichoice {
             mc.draw(fb);
+        }
+
+        // `ShowResultsBoard` (M579): the TIME BOARD window
+        // (`sTimeBoardWindowTemplate`, src/trainer_tower.c:314-325: BG0,
+        // 27x18 tiles at (3, 1), palette 15). One row per challenge type with
+        // that mode's best clear time, the way the ROM prints the board.
+        if self.tower_board {
+            let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            let border = Rgba::rgb(0x40, 0x40, 0x40);
+            let ink = Rgba::rgb(0x58, 0x58, 0x58);
+            let (px, py) = (3 * 8, 1 * 8);
+            crate::battle::draw_panel(fb, px, py, 27 * 8, 18 * 8, panel, border);
+            crate::battle::draw_text(fb, px + 74, py, "TIME BOARD", ink);
+            let names = ["SINGLE", "DOUBLE", "KNOCKOUT", "MIXED"];
+            for (i, name) in names.iter().enumerate() {
+                let frames = self
+                    .tower_records
+                    .iter()
+                    .find(|(m, _)| *m == i)
+                    .map(|&(_, t)| t);
+                let time = match frames {
+                    Some(f) => {
+                        let (m, s, c) = firered_data::trainer_tower::tower_time(f);
+                        format!("{m}MIN. {s}.{c:02}SEC.")
+                    }
+                    None => "--MIN. --.--SEC.".to_string(),
+                };
+                let y = py + 36 + 20 * i as i32;
+                crate::battle::draw_text(fb, px + 24, y, name, ink);
+                crate::battle::draw_text(fb, px + 96, y + 10, &time, ink);
+            }
         }
 
         // `showmoneybox`/`showcoinsbox` (M578): the 8x3-tile windows the
