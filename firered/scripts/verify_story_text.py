@@ -36,6 +36,10 @@ BRANCH_OF = {
     "CeladonCity_GameCorner_EventScript_Fisher": ("FLAG_GOT_10_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_FisherAlreadyGotCoins"),
     # …and the same three scripts' coin-case-full branch.
     "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins": ("VAR_TEMP_1", "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins", "goto_if_ge"),
+    # Berry-powder man (`CeruleanCity_House5/scripts.inc:3-29`).
+    "CeruleanCity_House5_EventScript_BerryPowderMan": ("FLAG_GOT_POWDER_JAR", "CeruleanCity_House5_EventScript_AskToExchangePowder", "goto_if_set"),
+    "CeruleanCity_House5_EventScript_NoBerries": ("FLAG_SYS_GOT_BERRY_POUCH", "CeruleanCity_House5_EventScript_NoBerries", "goto_if_unset"),
+    "CeruleanCity_House5_EventScript_NoInterestInBerries": ("VAR_RESULT", "CeruleanCity_House5_EventScript_NoInterestInBerries", "goto_if_eq"),
     # The Saffron trainer fan club's eight members: each line is its own
     # label, reached by the member's own branch (scripts.inc:96-330).
     "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayerNotChampion": ("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayerNotChampion", "goto_if_eq"),
@@ -185,6 +189,9 @@ RUST_COND = {
     "CeladonCity_GameCorner_EventScript_Fisher": 'Cond::FlagSet("got_10_coins_from_gambler")',
     "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins": 'Cond::VarGe("VAR_TEMP_1", 9990)',
     "PokemonTower_1F_EventScript_Woman2": 'Cond::PlayerMale',
+    "CeruleanCity_House5_EventScript_BerryPowderMan": 'Cond::FlagSet("got_powder_jar")',
+    "CeruleanCity_House5_EventScript_NoBerries": 'Cond::LacksItem("BERRY_POUCH")',
+    "CeruleanCity_House5_EventScript_NoInterestInBerries": 'Cond::VarEq("VAR_RESULT", 2)',
     "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayerNotChampion": 'Cond::VarEq("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 0)',
     "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlPlayersFan": 'Cond::VarGe("VAR_TEMP_2", 2)',
     "SaffronCity_PokemonTrainerFanClub_EventScript_CrushGirlOnlyFan": 'Cond::VarEq("VAR_TEMP_2", 1)',

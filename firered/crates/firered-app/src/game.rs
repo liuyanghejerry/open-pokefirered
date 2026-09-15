@@ -4232,6 +4232,10 @@ enum ChoiceAction {
     /// POKéMON?" — YES runs his story and the BIKE VOUCHER comes out of it
     /// (`VermilionCity_PokemonFanClub_EventScript_Chairman`).
     FanClubChairman,
+    /// The Cerulean berry-powder man asks whether the player cares about
+    /// BERRIES (`CeruleanCity_House5_EventScript_BerryPowderMan`): YES with a
+    /// BERRY POUCH earns the POWDER JAR, NO and no-pouch have their own lines.
+    BerryPowderMan,
     /// The S.S. ANNE room 6 lady offers a short rest
     /// (`SSAnne_1F_Room6_EventScript_Woman`): YES heals the party, NO reaches
     /// her gender-picked refusal.
@@ -7413,6 +7417,31 @@ impl FireRedGame {
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
+            Some(ChoiceAction::BerryPowderMan) => {
+                if !yes {
+                    // `goto_if_eq VAR_RESULT, NO, …_NoInterestInBerries`.
+                    self.vars.set("VAR_RESULT", 2);
+                    self.say_branch_line(
+                        "CeruleanCity_House5_EventScript_NoInterestInBerries",
+                    );
+                    return;
+                }
+                // `goto_if_unset FLAG_SYS_GOT_BERRY_POUCH, …_NoBerries` — the
+                // port's pouch is the BERRY_POUCH item.
+                if self.bag.count("BERRY_POUCH") == 0 {
+                    self.say_branch_line("CeruleanCity_House5_EventScript_NoBerries");
+                    return;
+                }
+                // `msgbox …_Text_HaveJustTheThing` + `setflag FLAG_GOT_POWDER_
+                // JAR` + `giveitem ITEM_POWDER_JAR` + the DIRECT CORNER speech.
+                self.story_flags.push("got_powder_jar".into());
+                self.bag.add("POWDER_JAR", 1);
+                self.notice = Some("Obtained the POWDER JAR!".into());
+                self.dialogue = Some(Dialogue::new(&format!(
+                    "Ah, good! For you, then, I have\\njust the thing.\\p{P} received the POWDER JAR\\nfrom the man.\\pThere's something new on the second\\nfloor of POKéMON CENTERS, at the\\lDIRECT CORNER.\\pThey installed a Wireless Adapter\\nmachine for crushing BERRIES.\\pThis is where you come in.\\pI have a favor to ask, one that\\nI can entrust only to you.\\pCould you make BERRY POWDER for\\nme using that machine?\\pDon't forget, the machine is at the\\nDIRECT CORNER of POKéMON CENTERS.\\pI'll concoct medicine for you if\\nyou bring me some BERRY POWDER.\\pDon't forget, crush BERRIES into\\nBERRY POWDER and bring it to me.",
+                    P = self.player_name,
+                )));
+            }
             Some(ChoiceAction::SsnRestAsk) => {
                 if yes {
                     self.heal_party();
@@ -25424,6 +25453,51 @@ mod tests {
         assert_eq!(g.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR), 36);
     }
 
+    /// The berry-powder man (`CeruleanCity_House5/scripts.inc:3-29`): the
+    /// POWDER JAR needs a BERRY POUCH and a YES, the other two answers have
+    /// their own lines, and after the jar every visit greets with the
+    /// exchange counter's line.
+    #[test]
+    fn berry_powder_man_lends_his_jar_once() {
+        let mut g = game_on("CeruleanCity_House5", 7, 5);
+        press(&mut g, GbButton::Up); // the man at (7,4)
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()));
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        let no = g.dialogue.as_ref().unwrap().text();
+        assert!(no.contains("important to take an interest"), "{no}");
+        assert_eq!(g.bag.count("POWDER_JAR"), 0, "a NO gives nothing");
+        close_dialogue(&mut g);
+
+        // YES without the pouch: he calls the bluff.
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        let liar = g.dialogue.as_ref().unwrap().text();
+        assert!(liar.contains("Why must you lie to me?"), "{liar}");
+        assert_eq!(g.bag.count("POWDER_JAR"), 0);
+        close_dialogue(&mut g);
+
+        // …and with one he hands the jar over.
+        g.bag.add("BERRY_POUCH", 1);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        assert_eq!(g.bag.count("POWDER_JAR"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "got_powder_jar"));
+        let jar = g.dialogue.as_ref().unwrap().text();
+        assert!(jar.contains("RED received the POWDER JAR"), "{jar}");
+        assert!(jar.contains("DIRECT CORNER"), "{jar}");
+        close_dialogue(&mut g);
+
+        // From then on he opens with the counter's own line.
+        press(&mut g, GbButton::A);
+        let greet = g.dialogue.as_ref().unwrap().text();
+        assert!(greet.contains("Have you brought me some"), "{greet}");
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -29738,8 +29812,10 @@ impl GameLoop for FireRedGame {
                         || self.npcs[i].script.contains("MrFuji")
                         || self.npcs[i].script.contains("TeaWoman")
                         // MR. PSYCHIC's TM29 is his own scene (he explains
-                        // it on every later visit).
+                        // it on every later visit), and so is the berry
+                        // powder man's POWDER JAR (his pouch check gates it).
                         || self.npcs[i].script.contains("MrPsychic")
+                        || self.npcs[i].script.contains("BerryPowderMan")
                         // Berry Forest Lostelle: her IAPAPA BERRY is the
                         // post-battle rescue reward, not a ground pick.
                         || self
@@ -31258,7 +31334,7 @@ impl GameLoop for FireRedGame {
                 if self.npcs[i].script == "SSAnne_1F_Room6_EventScript_Woman" {
                     self.pending_choice = Some(ChoiceAction::SsnRestAsk);
                     self.dialogue = Some(Dialogue::with_choice(
-                        "You look tired. Would you like to\ntake a short rest?",
+                        "You look tired. Would you like to\\ntake a short rest?",
                         &["YES", "NO"],
                     ));
                     return;
@@ -31268,6 +31344,25 @@ impl GameLoop for FireRedGame {
                 // one flow, eight talkers.
                 if let Some(member) = firered_data::fan_club::member_of(&self.npcs[i].script) {
                     self.fan_club_member(member);
+                    return;
+                }
+                // The Cerulean berry-powder man
+                // (`CeruleanCity_House5/scripts.inc:3-29`): he lends the
+                // POWDER JAR to a player carrying a BERRY POUCH, and every
+                // later visit opens on the exchange counter's line. BERRY
+                // POWDER itself only comes out of the DIRECT CORNER's Berry
+                // Crusher (src/berry_crush.c), which is wireless play — out of
+                // this port's reach, so the counter has nothing to trade.
+                if self.npcs[i].script == "CeruleanCity_House5_EventScript_BerryPowderMan" {
+                    if self.story_flags.iter().any(|f| f == "got_powder_jar") {
+                        self.say_branch_line("CeruleanCity_House5_EventScript_BerryPowderMan");
+                    } else {
+                        self.pending_choice = Some(ChoiceAction::BerryPowderMan);
+                        self.dialogue = Some(Dialogue::with_choice(
+                            "I concoct a variety of medicine\\nfrom BERRY POWDER.\\pUsing good BERRY POWDER, I can\\nmake any kind of medicine.\\pNow tell me, have you any interest\\nin BERRIES?",
+                            &["YES", "NO"],
+                        ));
+                    }
                     return;
                 }
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
