@@ -113,6 +113,12 @@ def statements(path: Path):
             continue
         if cur is None:
             continue
+        # Inline comments ride the same line as the statement
+        # (`call Foo  @ Player only has starter`): drop them before splitting.
+        if " @" in s:
+            s = s.split(" @", 1)[0].rstrip()
+            if not s:
+                continue
         if s in local:
             for sub in local[s]:
                 parts = sub.split(None, 1)
@@ -145,6 +151,11 @@ def main():
         scripts.update(statements(path))
     for path in sorted((decomp / "data" / "scripts").glob("*.inc")):
         scripts.update(statements(path))
+    # `data/event_scripts.s` holds the shared fragments the maps `call`
+    # (`EventScript_ReleaseEnd`, the message-box helpers, …).
+    shared = decomp / "data" / "event_scripts.s"
+    if shared.exists():
+        scripts.update(statements(shared))
 
     # Object event scripts (the decomp's own map.json).
     objects = []
@@ -155,15 +166,23 @@ def main():
             if label and label not in ("0", "0x0"):
                 objects.append(label)
 
-    def closed(label: str, seen: set):
-        """The labels reachable from `label` through the control flow."""
+    # M566: a control target that is **not** in the table would be silently
+    # dropped by the runtime, i.e. a half-executed scene. Count those scripts
+    # out here, at extraction time.
+    missing_targets: dict[str, set] = {}
+
+    def closed(label: str, seen: set, missing: set):
+        """The labels reachable from `label` through the control flow; any
+        target the table does not carry lands in `missing`."""
         if label in seen:
             return seen
         seen.add(label)
         for cmd, cargs in scripts.get(label, []):
             for target in control_targets(cmd, cargs):
                 if target in scripts:
-                    closed(target, seen)
+                    closed(target, seen, missing)
+                elif target:
+                    missing.add(target)
         return seen
 
     kept = {}
@@ -171,8 +190,11 @@ def main():
     for label in sorted(set(objects)):
         if label not in scripts:
             continue
-        reach = closed(label, set())
-        ok = True
+        missing: set = set()
+        reach = closed(label, set(), missing)
+        if missing:
+            missing_targets[label] = missing
+        ok = not missing
         for r in reach:
             for cmd, cargs in scripts[r]:
                 if cmd not in SUPPORTED:
@@ -190,6 +212,7 @@ def main():
 
     data = {
         "source": "pret/pokefirered data/maps/*/scripts.inc + data/scripts/*.inc",
+        "out_of_table_calls": {k: sorted(v) for k, v in sorted(missing_targets.items())},
         "supported": sorted(SUPPORTED),
         "objects": len(set(objects)),
         "compiled": len(kept),
@@ -207,8 +230,15 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     INDEX.write_text(text + "\n", encoding="utf-8")
     print(
-        "wrote %s: %d object scripts, %d runnable (%d compiled labels)"
-        % (INDEX.name, len(kept), runnable, sum(len(v["stmts"]) for v in kept.values()))
+        "wrote %s: %d object scripts, %d runnable (%d compiled labels, "
+        "%d scripts declined for out-of-table call/goto targets)"
+        % (
+            INDEX.name,
+            len(kept),
+            runnable,
+            sum(len(v["stmts"]) for v in kept.values()),
+            len(missing_targets),
+        )
     )
     return 0
 
