@@ -119,3 +119,12 @@ CountDigits(v))`）、`bufferitemname`（`CopyItemName`）、`bufferpartymonnick
 - 秘传技字段效果只映射了三种障碍；SURF/WATERFALL/DIVE/FLASH 等脚本仍停下。
 - 字符串缓冲不进存档（原作是暂存，一致）；`bufferstring`（字面文本标签）没做。
 - 语料仍缺 `src/**/*.c` 里的其它系统串（本轮只补了 `gStdStringPtrs` 那 29 条）。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `75f4946`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1001 通过 /
+0 失败**、`-p firered-data` **264 通过**、`verify_script_coverage.py`
+**1080 runnable / 85 命令 / 0 problems + 注错 3/3**、`verify_story_text.py`
+**192 行两相位 0 diff**。
