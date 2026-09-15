@@ -3,14 +3,31 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M551：控制码全表 + `{COLOR}` 一族 + NPC 台词颜色 + 键盘列位）**：
-479 个里程碑小节、551 轮迭代；本机测试 1110 全绿（app 871 + data 239；开
-`--features audio` 时 app 879），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M552：窗口像素缓冲 —— 控制码真生效）**：
+480 个里程碑小节、552 轮迭代；本机测试 1114 全绿（app 875 + data 239；开
+`--features audio` 时 app 883），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M551）把 M550 notes 里剩下的三块一次做完。①**控制码**：照
+最近一轮（M552）补上 M551 表里那 15 条"解析并携带"缺的前置——**窗口自己的像素
+缓冲**。原作打印机不是往屏幕画，是往 `gWindows[id].tileData` 画再拷 VRAM：
+`CopyGlyphToWindow`（`src/text_printer.c:186-200`）按
+`sFontHalfRowLookupTable`（`:156-173`，`colors[] = {bg, fg, shadow}`）写整格，
+**0/3 shade 出来就是背景色**（`sFontHalfRowOffsets`，`:16-30` 把 3 折到 0），
+`FillWindowPixelRect`（`window.c:349-367`）供 `CLEAR`/`CLEAR_TO`/补白抹除。
+端口新增 `TextWindow`（调色板索引缓冲），`draw_dialogue` 改成"先把整页重放进
+窗口缓冲、再按对话窗调色板一次性 blit"。于是 `HIGHLIGHT`（格底=文字底色）、
+`CLEAR`/`CLEAR_TO`（抹 span 并推笔）、`SHIFT_RIGHT`/`SHIFT_DOWN`/`SKIP`（笔位）、
+`MIN_LETTER_SPACING`（每字至少 n 像素）全都能看见了；顺手接上
+`PAUSE_UNTIL_PRESS`（等按下、不画箭头）、`ESCAPE`（下一字符印 0x100+n 的扩展
+字形）、`WAIT_SE`（按 SE 自己的长度等）。**端到端生效 7 → 17 条**，仍是
+Partial 的 5 条（`FONT`/`RESET_FONT`/`PALETTE`/`PAUSE_MUSIC`/`RESUME_MUSIC`）
+各自缺什么写在表与 notes 里。副产品：对话盒内部改成窗口调色板的
+`TEXT_COLOR_WHITE`（255）与 `TEXT_COLOR_DARK_GRAY`（98），与真机同源。
+详见 `docs/regression-m552/notes.md`。
+
+上一轮（M551）把 M550 notes 里剩下的三块一次做完。①**控制码**：照
 `src/text.c:638-800` 的字节流语义把 24 个 `EXT_CTRL_CODE_*` 全解出来
 （`text_codes::CODE_TABLE` 就是那张全表：参数个数、ROM 行号、端口状态），
 端到端生效的 7 条（`COLOR`/`SHADOW`/`COLOR_HIGHLIGHT_SHADOW`/`PAUSE`/
@@ -25,7 +42,7 @@ visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方
 条），对话盒逐字上色。③**命名键盘列位**按 `sPageColumnXPos` 接上（字母页
 三三 + 五、符号页六键 22px）。详见 `docs/regression-m551/notes.md`。
 
-上一轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
+上上轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
 `CHAR_PROMPT_SCROLL`（`0xFA`，`characters.h:177` 原注释 "waits for button press
 and scrolls dialog"），端口此前当字面量打印（`\` 无字形画 8px 空档 + 一个 `l`）。
 现在照 `src/text.c` 的状态机：停靠 ↓ 等新按下（`RENDER_STATE_SCROLL_START`，
@@ -12672,3 +12689,63 @@ M550 的 notes 留了三块：`\f`/`\c` 一族控制码、命名键盘的列位�
       `AI_CheckViability` 余下的 52 个入口、双打敌方用道具、`hpNumbersNoBars`。
 - [] 下一刀：给控制码补"需要状态"的那几条（先做窗口像素缓冲的 `CLEAR`/
       `SHIFT_*`，或音频后端的 pause/resume），或推进剧情脚本覆盖率 / 音频曲目。
+
+## 里程碑（第五百五十二轮：窗口像素缓冲 —— 控制码真生效）
+
+M551 的表里 24 个控制码只有 7 条端到端生效，其余是"解析并携带"。缺的前置就
+两块：**窗口自己的像素缓冲**与**字形格的格底**。两块都补上，生效条数 7 → 17。
+
+- **原作那一层（行号）**：`CopyGlyphToWindow`（src/text_printer.c:186-200）把字形
+  格按 `sFontHalfRowLookupTable`（:156-173，`colors[] = {bg, fg, shadow}`）写进
+  窗口缓冲，而 `sFontHalfRowOffsets`（:16-30）把像素值 3 折到 0 —— **一个格子的
+  0/3 就是背景色**、1 是字身、2 是影子；缓冲里存**调色板索引**，
+  `CopyWindowToVram` 才按窗口调色板出 RGB。`FillWindowPixelBuffer`
+  （window.c:369）与 `FillWindowPixelRect`（:349-367）供 `CLEAR`/`CLEAR_TO`
+  （text.c:757-784）和 `MIN_LETTER_SPACING` 的补白（:841-850）抹除。
+- **端口**：新增 `TextWindow`（调色板索引缓冲：`fill`/`fill_rect`/`set`/`at`/
+  `put_glyph`）；`draw_dialogue` 改成"先把整页按打字机前缀重放进窗口缓冲、
+  再按 `WINDOW_PALETTE`（`graphics/text_window/stdpal_0.pal`）一次性 blit、
+  最后画框线"，帧帧幂等。
+- **新生效的码**：`HIGHLIGHT`（格底 = 文字底色，真会变色）、
+  `CLEAR n`/`CLEAR_TO x`（抹 span 并推进/对齐笔位）、`SHIFT_RIGHT`/`SKIP`/
+  `SHIFT_DOWN`（笔位）、`MIN_LETTER_SPACING n`（每字至少 n 像素、补白被抹）、
+  `FILL_WINDOW`（抹整窗——M551 的"跳过已印字"近似删掉了）。
+  顺手还接了三条：`PAUSE_UNTIL_PRESS`（`RENDER_STATE_WAIT` 等 A/B、不画箭头）、
+  `ESCAPE n`（下一字符改印字形 `0x100+n`，与 `{LV_2}` 同属扩展字形）、
+  `WAIT_SE`（游戏用该 SE 在 `gSongTable` 里的 `frames` 填等待帧数）。
+- **状态**：`CODE_TABLE` 三档 **17 / 5 / 2** 并由单测钉死。仍是 Partial 的 5 条：
+  `FONT`/`RESET_FONT`（端口只有一套拉丁字模，切了看不见；`{FONT_SMALL}` 要真
+  生效得让打印机切 8×16 小字体）、`PALETTE`（**原作自己就丢参数**，:699-701）、
+  `PAUSE_MUSIC`/`RESUME_MUSIC`（缺音频后端的暂停/续播 API）。JPN/ENG 无意义。
+- **副产品（与真机同源）**：对话盒内部从端口写死的 0xF8 灰 / 0x58 字身，换成
+  窗口调色板的 `TEXT_COLOR_WHITE`（255）与 `TEXT_COLOR_DARK_GRAY`（98）——
+  因为整块框内部现在**就是**窗口缓冲。
+- **测试 +4**（app；data 的表计数更新）：几何码（`SHIFT_RIGHT` 把第二个字放到
+  窗口 x=60、`SHIFT_DOWN` 整格下移、`CLEAR` 抹掉 ABCDE 并把 F 打在抹除区之后、
+  `MIN_LETTER_SPACING 20` 让两字隔 20px）、格底（`{HIGHLIGHT RED}` 后 A 的格底
+  WHITE、B 的 [230,8,8]）、`{ESCAPE}` 换成 `{LV_2}` 连字使后面的 `Q` 位移、
+  `{WAIT_SE}` 按帧数等待。**撤销即红**：`fill_rect` 空实现 / `put_glyph` 跳过
+  0-3 shade / 去掉等待分支，对应测试即 FAILED。
+- **证据帧**（`docs/regression-m552/`）：`1-lady`、`2-sign` 的前后对比
+  （`before/` 是 M551 末的二进制），两屏各 ~9900/11520 像素变化——整块框内部
+  换成窗口调色板的颜色；并排图 `side-by-side.png`。
+- **回归**：app **875 全绿**（871 + 4）、data **239 全绿**、`--features audio`
+  **883 全绿**；内容回归 **13/13**；playthrough **m01–m05**；visual oracle
+  **十九场景全部 pass**（十八个 0px + `summary_flip` 26px = 0.0677%）、
+  校准 3/3——与本轮前逐场景一致（那十九屏没有对话盒）。
+
+- [x] **1114 测试全绿**（app 875 + data 239；开 `--features audio` 时 app 883 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m552/`（notes + 两张现场帧 + `before/` + 并排图 +
+      `shots.py`/`compare.py`）。
+- [ ] 未做：控制码仍"解析并携带"的 5 条各自缺的前置写在 notes 里——`FONT` 需要
+      对话盒能切小字体（`{FONT_SMALL}` 在对话文本里没出现，游戏城那几屏各自的
+      渲染器已实现）；`RESET_FONT` 同源；`PALETTE` 是原作自己的空操作（想要
+      底色该用 `HIGHLIGHT`，本轮已生效）；`PAUSE_MUSIC`/`RESUME_MUSIC` 要音频
+      后端的 `m4aMPlayStop`/`m4aMPlayContinue` 等价 API（`SfxBus` 现在只有
+      `bgm`/`fade_music`/`music_playing`）。另外 `gSpecialVar_TextColor`
+      （脚本显式指定发言者颜色）仍未接；命名键盘没有键位美术；其余缺口照旧
+      （`AI_CheckViability` 余下的 52 个入口、双打敌方用道具、`hpNumbersNoBars`）。
+- [] 下一刀：给 `SfxBus` 补暂停/续播（一次解锁 `PAUSE_MUSIC`/`RESUME_MUSIC`
+      两条，徽章台词那三拍就完整了），或让对话盒能切小字体（解锁 `FONT`），
+      或推进剧情脚本覆盖率 / 音频曲目。
