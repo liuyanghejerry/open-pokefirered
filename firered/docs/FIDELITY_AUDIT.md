@@ -332,6 +332,28 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   只差 special 名字的脚本 76 → **30**。两处按原作勘误：`specialvar VAR, X` 真的写
   `VAR`（原先写死 `VAR_RESULT`）；`gSpecialVars`（0x8000+）不再随换图清零
   （`GetVarPointer` 给的是独立 EWRAM 数组）。见 `docs/regression-m576/notes.md`。
+- **M577 的命令长尾与 special 第二批**：✅ 命令 +15（`goto_if_lt`/`goto_if_gt`、
+  `givemon`（队伍→PC 箱两级 + 图鉴登记）、`getpartysize`、`additem`/`removeitem`
+  （单堆要够）、`setmonmove`、`setmetatile`（elevation 保留 + 碰撞位）、
+  `checkcoins`/`addcoins`/`removecoins`（**反向答复**）、`showmonpic`/`hidemonpic`、
+  `getplayerxy`、`fadedefaultbgm`），special +13（昵称两名、粉丝俱乐部三连、
+  `ShouldShowBoxWasFullMessage`、`GetPCBoxToSendMon`、`StartLegendaryBattle`、
+  `IsNationalPokedexEnabled`、`GetPokedexCount`、`CountPartyNonEggMons`、
+  `DoesPlayerPartyContainSpecies`、`CalculatePlayerPartyCount`）。
+  ⚪ no-op（有依据）：`DrawWholeMapView`（`src/field_camera.c:93-97` 是相机重画 BG
+  缓冲，端口每帧从地图网格画整屏）。**runnable 1150 → 1190**、命令 86 → **101**、
+  special 名字 24 → **37**、可引台词 1190 → **1341**；非 runnable 100 → **60**，
+  只差 special 的脚本 30 → **21**。抽取器三处口径：`.equ`/`.set` 解析、算术折叠、
+  `METATILE_*` 常量池。见 `docs/regression-m577/notes.md`。
+- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`checkitem`（5 条脚本）、
+  `msgreceiveditem`（5）、`warp`（5，各版本语义不同）、
+  `showmoneybox`/`hidemoneybox`（各 4）、`showcoinsbox`/`hidecoinsbox`/
+  `updatecoinsbox`（各 4）、`goto_if_defeated`（4）、`ttower_getspeech`（4）、
+  `updatemoneybox`（3）、`waitdooranim`/`opendoor`/`closedoor`（3/3/2）、
+  `ListMenu`（special，2 条且只差它）；
+  `special`/`specialvar` 还缺 **100 个名字**（21 条脚本只差它），余下多为联机与
+  帮助系统族（`Field_AskSaveTheGame` 4、`CloseLink`/`HelpSystem_*`/
+  `IsWirelessAdapterConnected` 各 3）。
 - **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`goto_if_lt`（13 条脚本）、
   `givemon`（10）、`getpartysize`（9）、`removeitem`（9）、`additem`（8）、
   `setmetatile`（8）、`checkcoins`（7）、`hidemonpic`/`showmonpic`（各 6）、
