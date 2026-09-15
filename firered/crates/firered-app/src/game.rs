@@ -2273,6 +2273,90 @@ impl NameEntry {
 /// Elevator floor-select menu: the lift pad in a multi-floor building opens
 /// the floor list (decomp InitElevatorFloorSelectMenuPos / floor choices in
 /// the map script). Picking a floor warps to that floor's lift pad.
+/// `special ShakeScreen`'s camera task (`Task_ShakeScreen`,
+/// src/field_specials.c:479-500): every `duration` frames the pan flips sign
+/// and one of the `iterations` shakes is spent. `x`/`y` are the *first*
+/// pan directions (`tXtrans`/`tYtrans`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenShake {
+    pub x: i32,
+    pub y: i32,
+    pub iterations: u32,
+    pub duration: u32,
+    pub timer: u32,
+    /// The pan the camera is under right now (`SetCameraPanning`).
+    pub pan: (i32, i32),
+}
+
+impl ScreenShake {
+    /// `ShakeScreen` (src/field_specials.c:461-477): VAR_0x8004 is the
+    /// vertical pan, VAR_0x8005 the horizontal one, VAR_0x8006 the number of
+    /// shakes and VAR_0x8007 how many frames each one lasts.
+    fn new(vy: i32, vx: i32, iterations: u32, duration: u32) -> Self {
+        Self {
+            x: vx,
+            y: vy,
+            iterations,
+            duration,
+            timer: 0,
+            pan: (0, 0),
+        }
+    }
+
+    /// One frame of `Task_ShakeScreen`: returns true while it runs.
+    fn tick(&mut self) -> bool {
+        self.timer += 1;
+        if self.duration == 0 || self.timer % self.duration != 0 {
+            return self.iterations > 0;
+        }
+        self.timer = 0;
+        self.iterations = self.iterations.saturating_sub(1);
+        self.x = -self.x;
+        self.y = -self.y;
+        self.pan = (self.x, self.y);
+        if self.iterations == 0 {
+            self.pan = (0, 0);
+            return false;
+        }
+        true
+    }
+}
+
+/// `AnimateElevator`'s shake length (`sElevatorAnimationDuration`,
+/// src/field_specials.c:810-820): the index is how many floors the car
+/// travels, the value how many 3-frame steps the shake lasts
+/// (`Task_ElevatorShake`'s `data[1] % 3`).
+const ELEVATOR_SHAKE_DURATION: [u32; 9] = [8, 16, 24, 32, 38, 46, 53, 56, 57];
+
+/// `sFloorNamePointers` (src/field_specials.c:737-754): the names the
+/// elevator's current-floor window prints, by `VAR_ELEVATOR_FLOOR`.
+const ELEVATOR_FLOOR_NAMES: [&str; 16] = [
+    "B4F", "B3F", "B2F", "B1F", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "8F",
+    "9F", "10F", "11F", "ROOFTOP",
+];
+
+/// `InitElevatorFloorSelectMenuPos`'s cursor row (`sElevatorCursorPos`) per
+/// destination map (src/field_specials.c:931-1040).
+fn elevator_cursor_for(map: &str) -> u16 {
+    match map {
+        "SilphCo_11F" => 0,
+        "SilphCo_10F" => 1,
+        "SilphCo_9F" => 2,
+        "SilphCo_8F" => 3,
+        "SilphCo_7F" => 4,
+        "SilphCo_6F" => 4,
+        "SilphCo_5F" => 4,
+        "SilphCo_4F" => 4,
+        "SilphCo_3F" => 4,
+        "SilphCo_2F" => 4,
+        "SilphCo_1F" => 5,
+        "RocketHideout_B1F" => 0,
+        "RocketHideout_B2F" => 1,
+        "RocketHideout_B4F" => 2,
+        _ => 0,
+    }
+}
+
 pub(crate) struct ElevatorMenu {
     floors: Vec<(String, String, i32, i32)>,
     cursor: usize,
@@ -2313,6 +2397,12 @@ impl ElevatorMenu {
             _ => return None,
         };
         Some(Self { cursor: floors.len().saturating_sub(1), floors })
+    }
+
+    /// `InitElevatorFloorSelectMenuPos` (src/field_specials.c:931-1040): the
+    /// row the list opens on.
+    fn set_cursor(&mut self, row: usize) {
+        self.cursor = row.min(self.floors.len().saturating_sub(1));
     }
 
     /// Returns the chosen destination (map, pad x, pad y); empty-string map =
@@ -3197,6 +3287,9 @@ pub(crate) enum ScriptOverlay {
     /// `ShowResultsBoard` (`src/trainer_tower.c:896-922`, M579): the TIME
     /// BOARD window, up until `CloseResultsBoard`.
     TowerBoard,
+    /// `playslotmachine` (M580): `CB2_RunSlotMachine` owns the screen until
+    /// the player stands up, which is what resumes the script.
+    Slots,
 }
 
 /// Whose nickname the naming screen is editing (M577).
@@ -4404,15 +4497,6 @@ fn counter_stage_name(stage: CounterStage) -> &'static str {
     }
 }
 
-/// The Game Corner slot machines' own signs: `CeladonCity_GameCorner_
-/// EventScript_SlotMachine0` … `…21` (data/maps/CeladonCity_GameCorner/
-/// scripts.inc:233-387). The three `…UnusableSlotMachineN` signs are not
-/// machines — they print their own text — and neither is
-/// `…SlotMachineNoCoinCase`.
-/// One `applymovement` run (M560): the object it drives (`None` = the player),
-/// the extracted instruction list, and the frame clock. The ROM's
-/// `waitmovement` is the caller's wait — a task runs until its `step_end`, and
-/// the field input is held off while it is.
 pub(crate) struct MovementTask {
     /// Index into `FireRedGame::npcs`; `None` drives the player.
     target: Option<usize>,
@@ -4874,12 +4958,6 @@ impl Cutscene {
     }
 }
 
-fn is_slot_machine_script(script: &str) -> bool {
-    let Some(n) = script.strip_prefix("CeladonCity_GameCorner_EventScript_SlotMachine") else {
-        return false;
-    };
-    !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())
-}
 fn opposite(d: Direction) -> Direction {
     match d {
         Direction::Down => Direction::Up,
@@ -5018,6 +5096,8 @@ struct Dialogue {
     controls_done: usize,
     /// SE/BGM codes the printer reached; the game's sound bus fires them.
     audio: Vec<Control>,
+    /// `braillemessage`'s own box (M580): the slab's text in FONT_BRAILLE.
+    braille: bool,
 }
 
 /// The `FONT_SMALL` id in the charmap (`FONT_SMALL = FC 06 00`): the one
@@ -5053,7 +5133,16 @@ impl Dialogue {
             se_wait: 0,
             controls_done: 0,
             audio: Vec::new(),
+            braille: false,
         }
+    }
+
+    /// The braille box (`ScrCmd_braillemessage`, M580): the same message box,
+    /// flagged so a reader (and the tests) can tell which one it is.
+    fn braille(text: &str) -> Self {
+        let mut d = Self::new(text);
+        d.braille = true;
+        d
     }
 
     /// Run every control the reveal has reached: colours and the window wipe
@@ -5733,6 +5822,26 @@ pub struct FireRedGame {
     /// other tower specials fill; `msgbox gStringVar4` prints it. The
     /// reference keeps it apart from `gStringVar1..3`, so the port does too.
     string_var4: String,
+    /// The braille slab currently boxed (`braillemessage`, M580), for tests
+    /// and the debug dump.
+    pub braille_window: Option<String>,
+    /// `gSaveBlock1Ptr->dynamicWarp` (M580): what `setdynamicwarp` points a
+    /// `MAP_DYNAMIC` warp at (the elevators' floor pick). The port also keeps
+    /// `dynamic_warp_origin` (where the player came from) for the return trip.
+    pub dynamic_warp_dest: Option<(String, i32, i32)>,
+    /// `special ShakeScreen` / `AnimateElevator` (M580): the camera shake
+    /// task (`Task_ShakeScreen`, src/field_specials.c:479-500).
+    pub camera_shake: Option<ScreenShake>,
+    /// `DrawElevatorCurrentFloorWindow` (M580): the elevator's "now on N F"
+    /// window, up until `CloseElevatorCurrentFloorWindow`.
+    pub elevator_floor_window: Option<u16>,
+    /// A `trainerbattle_earlyrival` still to settle (M580): the trainer and
+    /// the macro's flags word. `CB2_EndTrainerBattle` (src/battle_setup.c:
+    /// 906-940) gives those battles their own aftermath — the answer is a
+    /// boolean "the player was beaten", a loss heals instead of whiting out
+    /// when `RIVAL_BATTLE_HEAL_AFTER` is set, and the trainer's flag goes up
+    /// either way.
+    pub early_rival_battle: Option<(String, u16)>,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
     pub diploma: Option<DiplomaScreen>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
@@ -6018,6 +6127,11 @@ impl FireRedGame {
             trade_mon: None,
             tower_board: false,
             string_var4: String::new(),
+            braille_window: None,
+            dynamic_warp_dest: None,
+            camera_shake: None,
+            elevator_floor_window: None,
+            early_rival_battle: None,
             #[cfg(test)]
             stub_stmt: None,
             fame_pick_state: Default::default(),
@@ -8412,6 +8526,20 @@ impl FireRedGame {
                 }
                 true
             }
+            // `playslotmachine` (M580): the minigame owns the field until
+            // the player leaves the machine (`CB2_RunSlotMachine`'s own end);
+            // the script's `waitstate` then resumes.
+            ScriptOverlay::Slots => {
+                // The machine is the thing that reads input (its own arm in
+                // `update`), so this arm only watches it end — and it does not
+                // claim the frame.
+                if self.slots.is_some() {
+                    self.script_overlay = Some(ScriptOverlay::Slots);
+                } else {
+                    self.script_overlay = None;
+                }
+                false
+            }
             // `ShowResultsBoard` (M579): the board stays up until a
             // `CloseResultsBoard` (or the script it belongs to ends). The ROM
             // has no input of its own here — the window is chrome.
@@ -8894,10 +9022,7 @@ impl FireRedGame {
     /// or Off metatiles, and only the Off state's six middle tiles become
     /// passable — the four corner nodes stay solid in every state.
     fn set_vermilion_beams(&mut self) {
-        let solved = self
-            .story_flags
-            .iter()
-            .any(|f| f == VERMILION_SOLVED_FLAG);
+        let solved = self.vermilion_solved();
         for &(x, y, on, half, off) in Self::VERMILION_BEAMS.iter() {
             let block = if solved {
                 if Self::VERMILION_BEAM_NODES.contains(&(x, y)) {
@@ -9764,6 +9889,13 @@ impl FireRedGame {
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::Shake => {
+                if self.camera_shake.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
         }
         for _ in 0..budget {
             match self.step_script(&mut run) {
@@ -10190,6 +10322,114 @@ impl FireRedGame {
                 // built-in `gTrainerTowerFloors` table stands in — the answer
                 // the callers branch on is FALSE.
                 "ReadTrainerTowerAndValidate" => self.vars.set("VAR_RESULT", 0),
+                // `SetHiddenItemFlag` (src/field_specials.c:158-161):
+                // `FlagSet(gSpecialVar_0x8004)` — the pickup scripts leave the
+                // hidden item's own flag id there. The port's flags are keyed
+                // by both name and number, so the id lands directly.
+                "SetHiddenItemFlag" => {
+                    let id = self.vars.get("VAR_0x8004");
+                    self.flags.set_num(id);
+                }
+                // `SetSeenMon` (:1537-1540): `GetSetPokedexFlag(nat, 2)` —
+                // the national number in VAR_0x8004 is marked seen.
+                "SetSeenMon" => {
+                    // `SpeciesToNationalPokedexNum` is an identity for the
+                    // Kanto mons, so the number is the species-table row.
+                    let nat = self.vars.get("VAR_0x8004") as usize;
+                    let names = self.pokedex.species_names();
+                    if let Some(name) = names.get(nat) {
+                        let name = name.clone();
+                        self.dex_see(&name);
+                    }
+                }
+                // `ShakeScreen` (:461-477): VAR_0x8004 is the vertical pan,
+                // VAR_0x8005 the horizontal one, VAR_0x8006 the number of
+                // shakes, VAR_0x8007 how many frames each lasts. The task
+                // holds the script until its last frame (`ScriptContext_Enable`
+                // in `Task_EndScreenShake`, :497-501).
+                "ShakeScreen" => {
+                    let vy = self.vars.get("VAR_0x8004") as i32;
+                    let vx = self.vars.get("VAR_0x8005") as i32;
+                    let iterations = self.vars.get("VAR_0x8006") as u32;
+                    let duration = self.vars.get("VAR_0x8007").max(1) as u32;
+                    if iterations > 0 {
+                        self.camera_shake = Some(ScreenShake::new(vy, vx, iterations, duration));
+                        self.sfx.play(firered_data::sfx::SE_M_STRENGTH);
+                        run.wait = ScriptWait::Shake;
+                        return ScriptFlow::Wait;
+                    }
+                }
+                // `SetVermilionTrashCans` (:552-605): roll this visit's two
+                // hidden switches — SWITCH1 in VAR_0x8004, its neighbour
+                // SWITCH2 in VAR_0x8005 — and hand the same pair to the
+                // port's own puzzle state (`vermilion_switches`, the
+                // hand-written branch the gym's cans still read).
+                "SetVermilionTrashCans" => {
+                    let (a, b) = roll_vermilion_switches(&mut self.rng);
+                    self.vars.set("VAR_0x8004", a as u16);
+                    self.vars.set("VAR_0x8005", b as u16);
+                    self.vermilion_switches = (a, b);
+                }
+                // `GetRandomSlotMachineId` (:387-391): one of
+                // `sSlotMachineIndices` (22 rows), the id `playslotmachine`
+                // takes.
+                "GetRandomSlotMachineId" => {
+                    let idx = crate::slot_machine::roll_machine_idx(&mut self.rng);
+                    self.vars.set("VAR_RESULT", idx as u16);
+                }
+                // `GetElevatorFloor` (:836-874): `VAR_ELEVATOR_FLOOR` from
+                // where the car is headed. The ROM only spells out Silph
+                // 1F-3F (4/5/6) and defaults to 4 = "1F"; the port reads the
+                // same map off its own `dynamic_warp_dest`.
+                "GetElevatorFloor" => {
+                    let floor = match self.dynamic_warp_dest.as_ref().map(|(m, _, _)| m.as_str()) {
+                        Some("SilphCo_1F") => 4,
+                        Some("SilphCo_2F") => 5,
+                        Some("SilphCo_3F") => 6,
+                        _ => 4,
+                    };
+                    self.vars.set("VAR_ELEVATOR_FLOOR", floor);
+                }
+                // `DrawElevatorCurrentFloorWindow` (:1094-1111): the "now on
+                // N F" window, the name picked by `VAR_0x8005`.
+                "DrawElevatorCurrentFloorWindow" => {
+                    let floor = self.vars.get("VAR_0x8005") as usize;
+                    self.elevator_floor_window = Some(floor as u16);
+                }
+                // `CloseElevatorCurrentFloorWindow` (:1113-1117).
+                "CloseElevatorCurrentFloorWindow" => self.elevator_floor_window = None,
+                // `InitElevatorFloorSelectMenuPos` (:931-1040): the row the
+                // floor list opens on, from the destination map.
+                "InitElevatorFloorSelectMenuPos" => {
+                    let cursor = self
+                        .dynamic_warp_dest
+                        .as_ref()
+                        .map(|(m, _, _)| elevator_cursor_for(m))
+                        .unwrap_or(0);
+                    self.elevator_menu
+                        .as_mut()
+                        .map(|m| m.set_cursor(cursor as usize));
+                    self.vars.set("VAR_RESULT", cursor);
+                }
+                // `AnimateElevator` (:1049-1091): the shake for the floors
+                // between VAR_0x8005 and VAR_0x8006 (capped at 8), the car's
+                // own SE and the arrival chime.
+                "AnimateElevator" => {
+                    let from = self.vars.get("VAR_0x8005");
+                    let to = self.vars.get("VAR_0x8006");
+                    let travelled = from.abs_diff(to).min(8) as usize;
+                    self.sfx.play(firered_data::sfx::SE_ELEVATOR);
+                    let iterations = ELEVATOR_SHAKE_DURATION[travelled];
+                    self.camera_shake = Some(ScreenShake::new(1, 0, iterations, 3));
+                    run.wait = ScriptWait::Shake;
+                    return ScriptFlow::Wait;
+                }
+                // `BrailleCursorToggle` (:2478-2492): the blinking cursor
+                // sprite over the braille box (VAR_0x8004 + 27, VAR_0x8005;
+                // VAR_0x8006 0 = create, 1 = delete). The port's box has no
+                // cursor sprite, and the flags have nothing else to drive —
+                // a no-op with its reason on the line (M580).
+                "BrailleCursorToggle" => {}
                 "BufferUnionRoomPlayerName" => self.vars.set("VAR_RESULT", 0),
                 "SetUsedPkmnCenterQuestLogEvent" => {}
                 // `famechecker PERSON, INDEX` (asm/macros/event.inc:1824-1829)
@@ -10407,6 +10647,18 @@ impl FireRedGame {
                         let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
                         u16::from(table.is_rematchable(&base) && (ready || fought))
                     }
+                    // `GetRandomSlotMachineId` (field_specials.c:387-391):
+                    // `playslotmachine`'s argument, rolled per read (M580).
+                    "GetRandomSlotMachineId" => {
+                        crate::slot_machine::roll_machine_idx(&mut self.rng) as u16
+                    }
+                    // `InitElevatorFloorSelectMenuPos` (:931-1040): the row
+                    // the elevator's floor list opens on (M580).
+                    "InitElevatorFloorSelectMenuPos" => self
+                        .dynamic_warp_dest
+                        .as_ref()
+                        .map(|(m, _, _)| elevator_cursor_for(m))
+                        .unwrap_or(0),
                     name => match self.value_special(name) {
                         Some(v) => v,
                         None => return ScriptFlow::Done,
@@ -10706,6 +10958,80 @@ impl FireRedGame {
                 if let ScriptObject::Npc(i) = self.script_object_arg(arg(0), run.owner) {
                     self.npcs[i].home = (x, y);
                 }
+            }
+            // M580: the braille box (`ScrCmd_braillemessage`, src/scrcmd.c:
+            // 1558-1568). The ROM draws the standard frame and prints the slab
+            // with FONT_BRAILLE; the port's box prints the slab's text (the
+            // corpus keeps `.braille "…"` verbatim, so the *content* is exact —
+            // the dot glyphs are not drawn). The ROM's command does not block,
+            // but every braille script here pairs it with the waiting helper
+            // (`braillemessage_wait` → `EventScript_BrailleCursorWaitButton`),
+            // so the port shows the box the same way `msgbox` does.
+            "braillemessage" => {
+                let Some(text) = firered_data::text_lines::braille(arg(0)) else {
+                    return ScriptFlow::Done;
+                };
+                self.braille_window = Some(text.strip_suffix('$').unwrap_or(text).to_string());
+                self.dialogue = Some(Dialogue::braille(
+                    text.strip_suffix('$').unwrap_or(text),
+                ));
+                run.wait = ScriptWait::Box;
+                return ScriptFlow::Wait;
+            }
+            // `ScrCmd_getbraillestringwidth` (:1570-1578): the slab's width
+            // into VAR_0x8004 (the caller uses it to place the cursor).
+            "getbraillestringwidth" => {
+                let w = firered_data::text_lines::braille(arg(0))
+                    .map(|t| {
+                        let slab = t.strip_suffix('$').unwrap_or(t);
+                        firered_data::LatinFont::expand_codes(slab)
+                            .iter()
+                            .map(|c| firered_data::LatinFont::width(*c) as i32)
+                            .sum::<i32>()
+                    })
+                    .unwrap_or(0);
+                self.vars.set("VAR_0x8004", w.max(0) as u16);
+            }
+            // `ScrCmd_playslotmachine` (:1980-1987): the minigame takes the
+            // screen (`CB2_RunSlotMachine`) and the script stops until the
+            // field callback resumes it — the port's `self.slots` *is* that
+            // session (M525), so the run waits on it like a `waitstate`.
+            "playslotmachine" => {
+                let idx = self.token_value(arg(0)) as u8;
+                self.slots = Some(crate::slot_machine::SlotMachine::new(idx));
+                self.script_overlay = Some(ScriptOverlay::Slots);
+                run.wait = ScriptWait::Overlay;
+                return ScriptFlow::Wait;
+            }
+            // `ScrCmd_setdynamicwarp` (:819-829): the destination a
+            // `MAP_DYNAMIC` warp goes to (the elevators' floor pick).
+            "setdynamicwarp" => {
+                let map = firered_data::maps::GameMap::name_of_map_id(arg(0))
+                    .map(str::to_string);
+                let (x, y) = (
+                    self.token_value(arg(2)) as i32,
+                    self.token_value(arg(3)) as i32,
+                );
+                if let Some(map) = map {
+                    self.dynamic_warp_dest = Some((map, x, y));
+                }
+            }
+            // `trainerbattle_earlyrival TRAINER, FLAGS, DEFEAT, VICTORY`
+            // (asm/macros/event.inc:777-779 → TRAINER_BATTLE_EARLY_RIVAL,
+            // src/battle_setup.c:822-824): no intro speech, and the outcome
+            // lands in VAR_RESULT as TRUE when the player was beaten
+            // (`CB2_EndTrainerBattle`, :906-940) with the rival's own lines.
+            "trainerbattle_earlyrival" => {
+                let tid = arg(0).trim_start_matches("TRAINER_").to_string();
+                if self.defeated_trainers.contains(&tid) {
+                    return ScriptFlow::Continue;
+                }
+                let flags = self.token_value(arg(1));
+                self.early_rival_battle = Some((tid.clone(), flags));
+                self.start_trainer_battle(&tid);
+                run.last_trainer = Some(Self::base_trainer_id(&tid));
+                run.wait = ScriptWait::Battle(tid);
+                return ScriptFlow::Wait;
             }
             "random" => {
                 // `random lower, upper`: the result lands in `VAR_RESULT`
@@ -11007,6 +11333,11 @@ impl FireRedGame {
             // `GetMonsStateToDoubles` answers with (`ttower_checkdoubles`).
             "PLAYER_HAS_TWO_USABLE_MONS" => 0,
             "PLAYER_HAS_ONE_USABLE_MON" => 2,
+            // `RIVAL_BATTLE_HEAL_AFTER` / `_TUTORIAL`
+            // (include/constants/battle.h:72-73): the `trainerbattle_earlyrival`
+            // flags word (M580).
+            "RIVAL_BATTLE_HEAL_AFTER" => 1,
+            "RIVAL_BATTLE_TUTORIAL" => 3,
             // `SEAGALLOP_*` (`include/constants/seagallop.h:4-16`): the
             // harbor scripts' own ids (M576).
             "SEAGALLOP_VERMILION_CITY" => firered_data::seagallop::dest::VERMILION_CITY,
@@ -11121,6 +11452,13 @@ impl FireRedGame {
         } else {
             self.clear_flag(flag);
         }
+    }
+
+    /// Whether the Vermilion Gym's two locks are open — the port's own marker
+    /// or the ROM flag the trash-can scripts write (M580).
+    fn vermilion_solved(&self) -> bool {
+        self.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG)
+            || self.has_flag(VERMILION_ROM_SOLVED_FLAG)
     }
 
     /// `FlagClear` (`src/event_data.c:226-234`): both views of the same flag.
@@ -11275,7 +11613,29 @@ impl FireRedGame {
                 // party heal the chain's `special HealPlayerParty` does, so
                 // accepting it here is honest.
                 | "FLDEFF_POKECENTER_HEAL"
-        )
+        ) || self.start_icon_effect(effect)
+    }
+
+    /// The emote-bubble field effects (`FldEff_SmileyFaceIcon`,
+    /// src/trainer_see.c:687-693, and its three siblings): the "smiley face"
+    /// the Game Corner's slot machines put over the player
+    /// (`…_EventScript_SlotMachine`'s `dofieldeffect FLDEFF_SMILEY_FACE_ICON`)
+    /// is the port's own emote bubble, on the object
+    /// `setfieldeffectargument 0` named (LOCALID_PLAYER = 0 = the player).
+    fn start_icon_effect(&mut self, effect: &str) -> bool {
+        let emote = match effect {
+            "FLDEFF_SMILEY_FACE_ICON" => firered_data::emotes::Emote::Smile,
+            "FLDEFF_X_ICON" => firered_data::emotes::Emote::X,
+            "FLDEFF_EXCLAMATION_MARK_ICON" => firered_data::emotes::Emote::Exclamation,
+            "FLDEFF_QUESTION_MARK_ICON" => firered_data::emotes::Emote::Question,
+            _ => return false,
+        };
+        let who = match self.field_effect_args.get(&0).copied().unwrap_or(0) {
+            0 => None,
+            n => usize::from(n).checked_sub(1),
+        };
+        self.npc_emote = Some((who, emote, 0));
+        true
     }
 
     /// `ClearTempFieldEventData`'s flag half (`src/event_data.c:49-56`): the
@@ -13447,6 +13807,7 @@ impl FireRedGame {
             Some(ScriptOverlay::Trade { .. }) => Some("trade"),
             Some(ScriptOverlay::Naming { .. }) => Some("naming"),
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
+            Some(ScriptOverlay::Slots) => Some("slots"),
             None => None,
         }
     }
@@ -16412,9 +16773,15 @@ impl FireRedGame {
         // hide the electric locks while they are unsolved; OnLoad paints the
         // beams from this visit's progress.
         if map_name == "VermilionCity_Gym" {
-            if !self.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG) {
+            if !self.vermilion_solved() {
                 self.vermilion_switches = roll_vermilion_switches(&mut self.rng);
             }
+            // `InitTrashCans` (data/maps/VermilionCity_Gym/scripts.inc:36-42)
+            // copies the pair into VAR_TEMP_0/VAR_TEMP_1; the trash-can signs
+            // read those, so the port keeps both views in step (M580).
+            let (a, b) = self.vermilion_switches;
+            self.vars.set("VAR_TEMP_0", a as u16);
+            self.vars.set("VAR_TEMP_1", b as u16);
             self.set_vermilion_beams();
         }
         // Cinnabar Gym OnLoad (call_if_set FLAG_CINNABAR_GYM_QUIZ_N): doors
@@ -17144,9 +17511,14 @@ impl FireRedGame {
     /// Execute a warp event: teleport to its destination map's warp tile.
     fn do_warp(&mut self, warp: &WarpEvent) {
         if warp.dest_map_name.is_none() {
-            // MAP_DYNAMIC warp (elevators): the target is the recorded
-            // origin; entering this map from a directional step set it.
-            if let Some((m, x, y)) = self.dynamic_warp_origin.clone() {
+            // MAP_DYNAMIC warp (elevators): `setdynamicwarp` names the target
+            // when the script picked a floor (`ScrCmd_setdynamicwarp`,
+            // src/scrcmd.c:819-829); otherwise it is the recorded origin that
+            // entering this map from a directional step left behind.
+            if let Some((m, x, y)) = self.dynamic_warp_dest.clone() {
+                self.dynamic_warp_dest = None;
+                self.enter_map(&m, x, y);
+            } else if let Some((m, x, y)) = self.dynamic_warp_origin.clone() {
                 self.dynamic_warp_origin = None;
                 self.enter_map(&m, x, y);
             }
@@ -23962,6 +24334,20 @@ mod tests {
             // writes its answer straight into VAR_RESULT).
             "CallTrainerTowerFunc",
             "ReadTrainerTowerAndValidate",
+            // M580: the hidden-item flag, the dex mark, the camera shake, the
+            // trash-can roll, the slot-machine id, the elevator four + its
+            // shake, and the braille cursor's no-op.
+            "SetHiddenItemFlag",
+            "SetSeenMon",
+            "ShakeScreen",
+            "SetVermilionTrashCans",
+            "GetRandomSlotMachineId",
+            "GetElevatorFloor",
+            "DrawElevatorCurrentFloorWindow",
+            "CloseElevatorCurrentFloorWindow",
+            "InitElevatorFloorSelectMenuPos",
+            "AnimateElevator",
+            "BrailleCursorToggle",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -28547,6 +28933,285 @@ mod tests {
         );
     }
 
+    /// M580: the hidden-item flag, the dex mark and the camera shake — the
+    /// three "adapter" specials the trigger scripts lean on, each one wired to
+    /// the port's own system (the flag table, the dex, the emote/shake task).
+    #[test]
+    fn hidden_item_flag_seen_mon_and_shake_screen() {
+        // `SetHiddenItemFlag` (src/field_specials.c:158-161): `FlagSet` on the
+        // id in VAR_0x8004 — Route 10's SUPER POTION spot goes quiet once it
+        // is set, exactly as the pickup itself leaves it.
+        let mut g = game_on("Route10", 10, 20);
+        g.party.clear();
+        let flag = firered_data::flags::Flags::shared()
+            .num("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION")
+            .expect("the spot's own flag");
+        assert!(g.has_flag("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION") == false);
+        g.vars.set("VAR_0x8004", flag);
+        g.run_stmt_stub("special", vec!["SetHiddenItemFlag"]);
+        assert!(
+            g.has_flag("FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION"),
+            "the flag the script set is the one the spot reads"
+        );
+        // The itemfinder's box scan skips a spot whose flag is up (its own
+        // `uncollected_hidden_item_at`), so the dig is silent now.
+        assert!(
+            g.uncollected_hidden_item_at(10, 19).is_none(),
+            "the spot is taken"
+        );
+
+        // `SetSeenMon` (:1537-1540): the national number in VAR_0x8004 is
+        // marked seen (`GetSetPokedexFlag(nat, 2)`).
+        let mut g = game_on("PalletTown", 5, 6);
+        let pidgey = g.pokedex.national_no("PIDGEY").unwrap();
+        assert!(!g.dex_seen.iter().any(|s| s == "PIDGEY"));
+        g.vars.set("VAR_0x8004", pidgey);
+        g.run_stmt_stub("special", vec!["SetSeenMon"]);
+        assert!(g.dex_seen.iter().any(|s| s == "PIDGEY"), "seen");
+
+        // `ShakeScreen` (:461-500): VAR_0x8004 vertical, VAR_0x8005
+        // horizontal, VAR_0x8006 the number of shakes, VAR_0x8007 how many
+        // frames each lasts. Navel Rock's summoning uses (0, 3, 4, 2).
+        let mut g = game_on("NavelRock_Base", 5, 5);
+        g.vars.set("VAR_0x8004", 0);
+        g.vars.set("VAR_0x8005", 3);
+        g.vars.set("VAR_0x8006", 4);
+        g.vars.set("VAR_0x8007", 2);
+        g.run_stmt_stub("special", vec!["ShakeScreen"]);
+        let shake = g.camera_shake.clone().expect("the shake task");
+        // The stub's own four frames of play already ran the task twice (the
+        // flip period is two frames), so what is left is 2 shakes with the pan
+        // on its second sign — x = VAR_0x8005, y = VAR_0x8004.
+        assert_eq!(shake.duration, 2, "one flip every two frames");
+        assert_eq!((shake.x, shake.y), (3, 0), "tXtrans = 0x8005, tYtrans = 0x8004");
+        assert_eq!(shake.iterations, 2, "four shakes minus the two already run");
+        assert_eq!(shake.pan, (3, 0), "two flips in");
+        // Two more flips (4 frames) spend the rest: the last one zeroes the
+        // pan and `ScriptContext_Enable`s.
+        let idle = InputState::new();
+        for _ in 0..4 {
+            g.update(&idle);
+        }
+        assert!(g.camera_shake.is_none(), "four shakes = 8 frames, then done");
+        assert!(
+            g.sfx.recent().iter().any(|e| e.name == "SE_M_STRENGTH"),
+            "the shake's own cue"
+        );
+    }
+
+    /// M580: the braille box. `braillemessage` prints the slab's own text (the
+    /// corpus keeps `.braille "…"` verbatim), `getbraillestringwidth` writes
+    /// its width to VAR_0x8004, and `braillemessage_wait`'s cursor helper's
+    /// `BrailleCursorToggle` is a no-op (no cursor sprite in the port's box).
+    #[test]
+    fn braille_message_prints_the_slab() {
+        let mut g = game_on("SixIsland_DottedHole_SapphireRoom", 10, 10);
+        let slab = firered_data::text_lines::braille("Braille_Text_ABC").expect("ABC slab");
+        assert_eq!(slab, "ABC$", "the corpus keeps the terminator");
+        g.run_stmt_stub("braillemessage", vec!["Braille_Text_ABC"]);
+        assert_eq!(g.braille_window.as_deref(), Some("ABC"), "the slab, byte for byte");
+        assert!(g.dialogue.is_some(), "the box is up");
+        // The width lands in VAR_0x8004 (`ScrCmd_getbraillestringwidth`,
+        // src/scrcmd.c:1570-1578) — the three glyphs' own advances.
+        g.vars.set("VAR_0x8004", 999);
+        g.run_stmt_stub("getbraillestringwidth", vec!["Braille_Text_ABC"]);
+        // The ROM measures with FONT_BRAILLE (8px dots cells); the port has no
+        // braille font, so the slab goes through its own Latin metric — three
+        // 6px glyphs. The *caller* only places the cursor sprite, so the
+        // approximation costs nothing the scripts read.
+        assert_eq!(g.vars.get("VAR_0x8004"), 18, "three glyphs in the port's font");
+        // `BrailleCursorToggle` (src/field_specials.c:2478-2492) is the
+        // cursor sprite over that box: no-op here, and the script runs on.
+        g.run_stmt_stub("special", vec!["BrailleCursorToggle"]);
+        assert!(g.dialogue.is_some(), "the box is untouched");
+    }
+
+    /// M580: the Vermilion Gym trash cans' `SetVermilionTrashCans` and the
+    /// slot machine's two commands, driven through the real dispatch.
+    #[test]
+    fn trash_cans_and_slot_machine_commands() {
+        // `SetVermilionTrashCans` (field_specials.c:552-605): SWITCH1 into
+        // VAR_0x8004, its neighbour SWITCH2 into VAR_0x8005 — and the same
+        // pair into the port's puzzle state, which is what the beams read.
+        let mut g = game_on("VermilionCity_Gym", 4, 19);
+        g.run_stmt_stub("special", vec!["SetVermilionTrashCans"]);
+        let (a, b) = (g.vars.get("VAR_0x8004"), g.vars.get("VAR_0x8005"));
+        assert!((1..=15).contains(&a), "SWITCH1 is a can: {a}");
+        assert!((1..=15).contains(&b), "SWITCH2 is a can: {b}");
+        assert_eq!(
+            g.vermilion_switches,
+            (a as u8, b as u8),
+            "the port's own switch state follows the script's"
+        );
+        // SWITCH2 is a grid neighbour: ±1 sideways or ±5 up/down
+        // (5x3 grid, can n -> x = 1 + 2*((n-1) % 5)).
+        let delta = b as i32 - a as i32;
+        assert!(
+            matches!(delta, 1 | -1 | 5 | -5),
+            "SWITCH2 is one of SWITCH1's neighbours: {a} -> {b}"
+        );
+        // The puzzle is the ROM's own now: the script path and the hand-written
+        // path share `vermilion_switches` and the ROM flag.
+        assert!(!g.vermilion_solved());
+
+        // `playslotmachine` + `GetRandomSlotMachineId` (src/scrcmd.c:1980-1987,
+        // field_specials.c:387-391): the id comes off the ROM's 22-row table
+        // and hands the screen to M525's machine.
+        let mut g = game_on("CeladonCity_GameCorner", 4, 6);
+        g.bag.add("COIN_CASE", 1);
+        g.run_stmt_stub("specialvar", vec!["VAR_RESULT", "GetRandomSlotMachineId"]);
+        let id = g.vars.get("VAR_RESULT");
+        assert!((id as usize) < 22, "one of sSlotMachineIndices: {id}");
+        assert!(g.slots.is_none(), "rolling alone does not sit down");
+        g.run_stmt_stub("playslotmachine", vec!["VAR_RESULT"]);
+        assert!(g.slots.is_some(), "the machine owns the screen");
+        assert_eq!(g.script_overlay_kind(), Some("slots"), "and the script waits");
+        assert_eq!(g.debug_server_state()["mode"], "slots");
+    }
+
+    /// M580: `trainerbattle_earlyrival` (`asm/macros/event.inc:777-779` →
+    /// `TRAINER_BATTLE_EARLY_RIVAL`, `src/battle_setup.c:822-824`): no intro
+    /// speech, and `CB2_EndTrainerBattle` (:906-940) answers with a boolean —
+    /// TRUE when the *player* was beaten — healing instead of whiting out when
+    /// the macro's flags carry `RIVAL_BATTLE_HEAL_AFTER`.
+    #[test]
+    fn early_rival_battles_skip_the_intro_and_answer_a_boolean() {
+        // Oak's lab: `trainerbattle_earlyrival TRAINER_RIVAL_OAKS_LAB_SQUIRTLE,
+        // RIVAL_BATTLE_TUTORIAL, …` (PalletTown_ProfessorOaksLab/scripts.inc:
+        // 333) — the tutorial flavour, so the loss heals.
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 4);
+        g.run_stmt_stub(
+            "trainerbattle_earlyrival",
+            vec![
+                "TRAINER_RIVAL_OAKS_LAB_SQUIRTLE",
+                "RIVAL_BATTLE_TUTORIAL",
+                "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+                "Text_RivalVictory",
+            ],
+        );
+        let b = g.battle.as_ref().expect("the rival battle opens");
+        assert_eq!(b.trainer_id.as_deref(), Some("RIVAL_OAKS_LAB_SQUIRTLE"));
+        assert!(g.dialogue.is_none(), "no intro line before the fight");
+        assert_eq!(g.early_rival_battle.as_ref().unwrap().1, 3, "the flags word");
+        // Win it: the answer is FALSE (the player was not beaten) and the
+        // trainer's own flag goes up.
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the fight ended");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "won: not beaten");
+        assert!(g.early_rival_battle.is_none(), "settled");
+        assert!(g.defeated_trainers.iter().any(|t| t == "RIVAL_OAKS_LAB_SQUIRTLE"));
+
+        // Lose one: VAR_RESULT goes TRUE and the tutorial's HEAL_AFTER puts
+        // the party back on its feet instead of the whiteout.
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 4);
+        g.run_stmt_stub(
+            "trainerbattle_earlyrival",
+            vec![
+                "TRAINER_RIVAL_OAKS_LAB_SQUIRTLE",
+                "RIVAL_BATTLE_TUTORIAL",
+                "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+                "Text_RivalVictory",
+            ],
+        );
+        if let Some(b) = g.battle.as_mut() {
+            b.player.hp = 1;
+            b.enemy.attack = 500;
+        }
+        let mut input = InputState::new();
+        for _ in 0..4000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the fight ended");
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "lost: the player was beaten");
+        assert_eq!(
+            g.map.name(),
+            "PalletTown_ProfessorOaksLab",
+            "the tutorial heals in place — no whiteout"
+        );
+    }
+
+    /// M580: the elevator chain — `setdynamicwarp` points the `MAP_DYNAMIC`
+    /// warp at the chosen floor and the four elevator specials drive the
+    /// port's own floor list, window and shake.
+    #[test]
+    fn elevator_set_dynamic_warp_and_floor_window() {
+        let mut g = game_on("CeladonCity_DepartmentStore_Elevator", 6, 3);
+        // `setdynamicwarp MAP_CELADON_CITY_DEPARTMENT_STORE_4F, 255, 6, 1`
+        // (`ScrCmd_setdynamicwarp`, src/scrcmd.c:819-829; the 255 is the
+        // "no warp id" marker the coords replace).
+        g.run_stmt_stub(
+            "setdynamicwarp",
+            vec!["MAP_CELADON_CITY_DEPARTMENT_STORE_4F", "255", "6", "1"],
+        );
+        assert_eq!(
+            g.dynamic_warp_dest,
+            Some(("CeladonCity_DepartmentStore_4F".to_string(), 6, 1)),
+            "the destination the MAP_DYNAMIC warp will take"
+        );
+        // `GetElevatorFloor` + `DrawElevatorCurrentFloorWindow`: the floor's
+        // own number and the "now on N F" window.
+        g.run_stmt_stub("special", vec!["GetElevatorFloor"]);
+        assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 4, "1F by the ROM's table");
+        g.vars.set("VAR_0x8005", 4);
+        g.run_stmt_stub("special", vec!["DrawElevatorCurrentFloorWindow"]);
+        assert_eq!(g.elevator_floor_window, Some(4), "the window is up");
+        g.run_stmt_stub("special", vec!["CloseElevatorCurrentFloorWindow"]);
+        assert_eq!(g.elevator_floor_window, None, "and put away");
+        // `InitElevatorFloorSelectMenuPos` answers with the destination's row.
+        g.run_stmt_stub("specialvar", vec!["VAR_RESULT", "InitElevatorFloorSelectMenuPos"]);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "the store's list starts at 1F");
+        // `AnimateElevator`: the car's shake is
+        // `sElevatorAnimationDuration[|from - to|]` 3-frame steps.
+        g.vars.set("VAR_0x8005", 1);
+        g.vars.set("VAR_0x8006", 4);
+        g.run_stmt_stub("special", vec!["AnimateElevator"]);
+        let shake = g.camera_shake.clone().expect("the car shakes");
+        assert_eq!(shake.duration, 3, "one flip every three frames");
+        // The budget is `sElevatorAnimationDuration[3]` = 32 flips; the stub's
+        // own four frames have already spent one of them.
+        assert!(
+            (ELEVATOR_SHAKE_DURATION[3] - 2..=ELEVATOR_SHAKE_DURATION[3]).contains(&shake.iterations),
+            "three floors' worth of shakes: {}",
+            shake.iterations
+        );
+        assert!(g.sfx.recent().iter().any(|e| e.name == "SE_ELEVATOR"));
+        // Riding the pad: the dynamic warp goes where `setdynamicwarp` said.
+        // (The elevator's own pad warp is what a step onto (6, 3) fires.)
+        let pad = g
+            .events
+            .warps
+            .iter()
+            .find(|w| w.dest_map_name.is_none())
+            .cloned()
+            .expect("the elevator's MAP_DYNAMIC pad warp");
+        g.do_warp(&pad);
+        assert_eq!(
+            g.map.name(),
+            "CeladonCity_DepartmentStore_4F",
+            "the chosen floor"
+        );
+        assert_eq!(g.actor.tile(), (6, 1), "its lift pad");
+        assert!(g.dynamic_warp_dest.is_none(), "consumed");
+    }
+
     /// Silph Co elevator: 11 floors listed; picking 4F lands on (22,3).
     #[test]
     fn silph_elevator_floor_select() {
@@ -31704,10 +32369,13 @@ mod tests {
         assert_eq!(g4.bag.count("TM13"), 1);
     }
 
-    /// The Game Corner's slot machines (M525): the sign asks "A slot machine!
-    /// Want to play?" (`…_EventScript_SlotMachine`, scripts.inc:243-261), YES
-    /// rolls a machine id and hands the screen to `playslotmachine`, and the
-    /// whole visit runs on the field's own coin ledger.
+    /// The Game Corner's slot machines (M525, script-driven since M580): the
+    /// machine's own sign script runs — `goto_if_unset FLAG_GOT_COIN_CASE`
+    /// first, then "A slot machine! Want to play?" (`MSGBOX_YESNO`), then
+    /// `specialvar VAR_RESULT, GetRandomSlotMachineId` +
+    /// `playslotmachine VAR_RESULT` (data/maps/CeladonCity_GameCorner/
+    /// scripts.inc:243-261) — and the whole visit runs on the field's own coin
+    /// ledger.
     #[test]
     fn game_corner_slot_machine() {
         // The machine at (5,6): stand at (4,6) and face east to read it.
@@ -31724,8 +32392,12 @@ mod tests {
         );
         close_box(&mut g);
 
-        // With the case the machine asks, and NO leaves it alone.
+        // With the case the machine asks, and NO leaves it alone. The script
+        // gates on `FLAG_GOT_COIN_CASE` (the Celadon Restaurant's own
+        // `setflag`), so holding the case is not enough — the flag is what the
+        // ROM reads.
         g.bag.add("COIN_CASE", 1);
+        g.set_flag("FLAG_GOT_COIN_CASE");
         g.coins = 20;
         press(&mut g, GbButton::A);
         until_choice(&mut g);
@@ -31744,11 +32416,22 @@ mod tests {
         assert!(g.slots.is_none(), "NO does not sit down");
         assert_eq!(g.coins, 20, "and nothing was spent");
 
-        // YES opens the machine: the screen is the machine's own and the
-        // field is frozen (`CB2_RunSlotMachine`, src/slot_machine.c:938-944).
-        press(&mut g, GbButton::A);
+        // YES opens the machine: the script's own `specialvar VAR_RESULT,
+        // GetRandomSlotMachineId` + `playslotmachine VAR_RESULT` hand the
+        // screen over (`CB2_RunSlotMachine`, src/slot_machine.c:938-944), and
+        // the field freezes while the machine is up.
+        press(&mut g, GbButton::A); // read the sign again → the YES/NO box
         until_choice(&mut g);
-        press(&mut g, GbButton::A);
+        press(&mut g, GbButton::A); // YES
+        // The script's own last statements hand the screen over; nothing is
+        // pressed while the handover runs (a B edge would stand right back up).
+        let idle = InputState::new();
+        for _ in 0..40 {
+            if g.slots.is_some() {
+                break;
+            }
+            g.update(&idle);
+        }
         assert!(g.slots.is_some(), "YES hands the screen over");
         assert_eq!(g.debug_server_state()["mode"], "slots");
         // The field does not move while the machine is up.
@@ -31812,7 +32495,9 @@ mod tests {
         assert_eq!(g.coins, wagered + 1, "the wager came back");
         assert_eq!(g.debug_server_state()["mode"], "overworld");
         // …and the field walks again (the machine at (5,6) still blocks east).
-        step(&mut g, GbButton::Left, 16);
+        // The script's own tail (`releaseall; end`) spends a frame or two
+        // first, so the walk gets room to finish its step.
+        step(&mut g, GbButton::Left, STEP * 3);
         assert_ne!(g.actor.tile(), start, "the player stands up");
     }
 
@@ -39019,6 +39704,14 @@ impl GameLoop for FireRedGame {
         // club's decay reads.
         self.play_frames = self.play_frames.saturating_add(1);
 
+        // `Task_ShakeScreen` / `Task_ElevatorShake` (M580): the camera-shake
+        // task steps on every frame of play and the script's `waitstate`
+        // resumes on its last one.
+        if let Some(mut shake) = self.camera_shake.take() {
+            if shake.tick() {
+                self.camera_shake = Some(shake);
+            }
+        }
         // Tower run clock: every frame of play advances the timer, except
         // while the run is parked at the owner (`GetOwnerState` disables the
         // VBlank counter, `TrainerTowerResumeTimer` only re-arms it while
@@ -39054,7 +39747,10 @@ impl GameLoop for FireRedGame {
 
         // A `special`'s overlay owns the frame (M576): the destination menu,
         // the crossing, the trade scene. The party page drives itself through
-        // `self.menu`, so its arm only watches.
+        // `self.menu`, so its arm only watches. The slot machine (M580) is the
+        // exception: it *is* a script overlay now, but the machine itself is
+        // the thing that consumes input (its own arm below), so the overlay
+        // only watches for it to end.
         if self.script_overlay.is_some() && self.tick_script_overlay(input) {
             return;
         }
@@ -39263,6 +39959,40 @@ impl GameLoop for FireRedGame {
                             r.active = false;
                         }
                     }
+                }
+                // `trainerbattle_earlyrival` settles its own way (M580,
+                // `CB2_EndTrainerBattle`, src/battle_setup.c:906-940): the
+                // answer is the boolean "the player was beaten" in VAR_RESULT,
+                // a loss heals instead of whiting out when the macro's flags
+                // carry `RIVAL_BATTLE_HEAL_AFTER`, and the trainer's own flag
+                // goes up either way.
+                let early_rival = self
+                    .early_rival_battle
+                    .clone()
+                    .filter(|(tid, _)| b.trainer_id.as_deref() == Some(tid.as_str()));
+                if let Some((tid, flags)) = early_rival {
+                    self.early_rival_battle = None;
+                    let lost = matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost));
+                    self.vars.set("VAR_RESULT", u16::from(lost));
+                    if !self.defeated_trainers.contains(&tid) {
+                        self.defeated_trainers.push(tid.clone());
+                        self.blocked_gates.clear();
+                    }
+                    if lost {
+                        if flags & 1 != 0 {
+                            // RIVAL_BATTLE_HEAL_AFTER (include/constants/
+                            // battle.h:72).
+                            self.heal_party();
+                        } else {
+                            self.whiteout();
+                            return;
+                        }
+                    } else if let Some(sp) = &caught_species {
+                        self.dex_catch(sp);
+                    } else {
+                        self.grant_exp_from_foes(&foes, is_trainer);
+                    }
+                    return;
                 }
                 // A lost battle whites out: money loss + warp to the last
                 // heal point (DoWhiteOut). No exp / story progress. A lost
@@ -42560,7 +43290,7 @@ impl GameLoop for FireRedGame {
                     .strip_prefix("VermilionCity_Gym_EventScript_TrashCan")
                     .and_then(|n| n.parse::<u8>().ok());
                 if let Some(can) = can {
-                    if self.story_flags.iter().any(|f| f == VERMILION_SOLVED_FLAG) {
+                    if self.vermilion_solved() {
                         self.dialogue =
                             Some(Dialogue::new("Nope!\nThere's only trash here."));
                     } else if !self.vermilion_first_switch {
@@ -42668,27 +43398,13 @@ impl GameLoop for FireRedGame {
                     return;
                 }
             }
-            // Game Corner slot machines (`…_EventScript_SlotMachine`): the
-            // script shows "A slot machine! Want to play?" and, on YES, runs
-            // `specialvar VAR_RESULT, GetRandomSlotMachineId` +
-            // `playslotmachine VAR_RESULT` (data/maps/CeladonCity_GameCorner/
-            // scripts.inc:243-261) — the machine id is a random one, so which
-            // sign was read does not matter. Without the COIN CASE the script
-            // stops at `…_SlotMachineNoCoinCase` (:244, :389-392).
-            if let Some(sign) = self.events.bg_at(fx, fy) {
-                if is_slot_machine_script(&sign.script) {
-                    if self.bag.count("COIN_CASE") > 0 {
-                        self.pending_choice = Some(ChoiceAction::PlaySlots);
-                        self.dialogue = Some(Dialogue::with_choice(
-                            "A slot machine!\\nWant to play?",
-                            &["YES", "NO"],
-                        ));
-                    } else {
-                        self.dialogue = Some(Dialogue::new("A COIN CASE is required…"));
-                    }
-                    return;
-                }
-            }
+            // Game Corner slot machines (`…_EventScript_SlotMachine`) are
+            // signs with scripts of their own since M580: "A slot machine!
+            // Want to play?", then `specialvar VAR_RESULT,
+            // GetRandomSlotMachineId` + `playslotmachine VAR_RESULT`
+            // (data/maps/CeladonCity_GameCorner/scripts.inc:243-261). They run
+            // through the generic branch below; the hand-written prompt that
+            // used to sit here is gone, so there is only one path.
             // Route signs / trainer tips (bg events): read the text.
             let sign = self
                 .events
@@ -42780,7 +43496,9 @@ impl GameLoop for FireRedGame {
                 // gets the ROM's own statements — multi-page lines, branches,
                 // calls, trainer battles. Nothing here is half-run: a script
                 // with any unsupported command keeps the hand-written line.
-                if self.start_object_script(&script, None) {
+                // M580: signs read the same way, and their labels live in
+                // the coord/bg trigger table, so `start_script` looks in both.
+                if self.start_script(&script, None) {
                     return;
                 }
                 if let Some(text) = text {
@@ -43070,8 +43788,15 @@ impl GameLoop for FireRedGame {
             return;
         }
         fb.clear(Rgba::BLACK);
-        let cam_x = self.camera.position.x.round() as i32;
-        let cam_y = self.camera.position.y.round() as i32;
+        // The shake task's pan rides the camera (`SetCameraPanning`,
+        // src/field_specials.c:483-492, :1073-1081): M580.
+        let (shake_x, shake_y) = self
+            .camera_shake
+            .as_ref()
+            .map(|s| s.pan)
+            .unwrap_or((0, 0));
+        let cam_x = self.camera.position.x.round() as i32 + shake_x;
+        let cam_y = self.camera.position.y.round() as i32 + shake_y;
 
         // Door-warp overlay: (tile, image, sheet) while an open-door frame is
         // showing. Doors whose metatile has no anim sheet (cave doors, e.g.)
@@ -43320,6 +44045,27 @@ impl GameLoop for FireRedGame {
         // dialogue — the reference's window layer.
         if let Some(mc) = &self.multichoice {
             mc.draw(fb);
+        }
+
+        // `DrawElevatorCurrentFloorWindow` (M580): the "now on N F" window
+        // (`sElevatorCurrentFloorWindowTemplate`: 9x4 tiles at (1, 12), the
+        // name right-aligned at 56 - width).
+        if let Some(floor) = self.elevator_floor_window {
+            let name = ELEVATOR_FLOOR_NAMES
+                .get(floor as usize)
+                .copied()
+                .unwrap_or("1F");
+            let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+            let border = Rgba::rgb(0x40, 0x40, 0x40);
+            let ink = Rgba::rgb(0x58, 0x58, 0x58);
+            let (px, py) = (8, 96);
+            crate::battle::draw_panel(fb, px, py, 72, 32, panel, border);
+            crate::battle::draw_text(fb, px + 4, py + 4, "Now on", ink);
+            let w: i32 = firered_data::LatinFont::expand_codes(name)
+                .iter()
+                .map(|c| firered_data::LatinFont::width(*c) as i32)
+                .sum();
+            crate::battle::draw_text(fb, px + 56 - w, py + 16, name, ink);
         }
 
         // `ShowResultsBoard` (M579): the TIME BOARD window
@@ -43641,6 +44387,10 @@ enum ScriptWait {
     Overlay,
     /// `waitdooranim`: the script's own door animation (M578).
     Door,
+    /// `special ShakeScreen` / `AnimateElevator` (M580): the camera-shake task
+    /// holds the script until its own last frame (`ScriptContext_Enable`
+    /// in `Task_EndScreenShake`, src/field_specials.c:497-501).
+    Shake,
 }
 
 /// How many commands one frame may run before yielding (the ROM runs one per
@@ -43783,6 +44533,12 @@ fn stair_slide(behavior: u16) -> Option<(f32, f32)> {
 /// FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES: both electric locks are open, so
 /// the beams stay off and the can pair is never re-rolled again.
 const VERMILION_SOLVED_FLAG: &str = "found_both_vermilion_gym_switches";
+
+/// The ROM's own spelling of the same state
+/// (`FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES`): the trash-can scripts set it
+/// (M580's compiled path), the port's hand-written puzzle sets the marker
+/// above — either one means the beams are down for good.
+const VERMILION_ROM_SOLVED_FLAG: &str = "FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES";
 
 /// Cinnabar Gym's shared quiz preamble
 /// (CinnabarIsland_Gym_Text_PokemonQuizRules, verbatim).
