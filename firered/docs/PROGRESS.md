@@ -3,14 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M554：铺开音频覆盖面 —— BGM 29 首 / 叫声全表 / 三处缺口接线）**：
-490 个里程碑小节、554 轮迭代；本机测试 **1120** 全绿（app 881 + data 239；开
-`--features audio` 时 app 890），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M555：继续铺开音频 —— BGM 55 首 / SE 76 条 / 野外中毒接线）**：
+491 个里程碑小节、555 轮迭代；本机测试 **1122** 全绿（app 883 + data 239；开
+`--features audio` 时 app 892），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M554）铺开音频覆盖面并还清 M529 记的三处调用点缺口。
+最近一轮（M555）把音频库继续铺开：①**BGM 29 → 55 首**（标题/开场、大木与
+研究所、11/24 号道路、自行车道、冲浪、紫苑镇、宝可梦屋、学校、捕获成功、五个
+"训练家看见你"的短曲、馆主胜利、超梦/传说、徽章/招式机/关键道具、名人堂、
+老虎机），仍是"每首一个循环 + 单曲 1 MB 闸门 + 采样率阶梯"，本轮新增 14.0 MB、
+整集 34.8 MB；425 张图的 `music` 字段里 24 个不同 id 因此真能出声。
+②**SE 7 → 76 条**：先把 app 自己会请求的每个 `SE_*` 渲出来（此前只有 7 条，
+其余全是"日志有、耳朵没有"），再按 356 个招式脚本 `playse` 的出现频率补
+39 个招式音；新增 `assets/sfx/index.json` 与生成的 `sfx_gen.rs`，
+`rendered_se_labels()/wav()` 改读它。③**野外中毒接上 `SE_FIELD_POISON`**
+（src/fldeff_poison.c:33-37）。渲染器顺带支持了 `voice_keysplit`。
+详见 `docs/regression-m555/notes.md`（含**未能验证的部分**：听感）。
+
+上一轮（M554）铺开音频覆盖面并还清 M529 记的三处调用点缺口。
 ①**BGM 4 → 29 首**：按玩家实际遇到的顺序（七座城、1/3 号道路系、森林、月见山、
 道馆、馆主战、训练家战、四天王/冠军、Game Corner、宝可梦中心、进化/升级/回复…），
 每首只渲一个循环；`BGM_RATE_LADDER` 从 8000 Hz 往下取**满足单首 ≤ 1 MB 的最高档**，
@@ -12906,3 +12918,66 @@ M528/M529 把音频管道接上了，但曲库只有 4 首、叫声只覆盖 188
       双打敌方用道具、`hpNumbersNoBars`。
 - [] 下一刀：继续渲曲库（把听感与体积一起量出来，或改用更省的编码），
       或回到别处的缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 / 剩余 248 个 SE）。
+
+## 里程碑（第五百五十五轮：继续铺开音频 —— BGM 55 首 + SE 76 条 + 野外中毒接线）
+
+M554 把音管道铺到 29 首曲 / 386 个叫声 / 7 条 SE。这一轮把曲库与音效库都往前
+推一大步，并把新渲的东西接到真实请求点上。
+
+- **BGM 29 → 55 首**（`convert.py` 的 `BGM_SONGS` 追加 26 首，按旅程顺序）：
+  标题/开场（`mus_title`/`mus_new_game_intro`）、大木与研究所、11/24 号道路、
+  自行车道、冲浪、紫苑镇、宝可梦屋、学校、捕获成功、五个"训练家看见你"的短曲
+  （男孩/女孩/对手/火箭队/馆主）、馆主胜利、超梦与传说、徽章/招式机/关键道具、
+  名人堂、老虎机 jackpot/win。**本轮新增 14.0 MB**，整集 **55 首 / 34.8 MB**，
+  单曲仍走 M554 的 1 MB 闸门（比里程碑的 1.5 MB 更严），单首最大 1 018 224 B；
+  降采样的是紫苑镇（75 s → 3 kHz）、宝可梦屋（50.9 s → 5 kHz）、馆主胜利/
+  标题/自行车道/学校（→ 6 kHz）。**请求点本来就在**（没有的新写）：
+  进图 `game.rs:11966-11973` 的 `PlayBgm(GameMap::music(map))`——425 张图的
+  `music` 字段里 **24 个不同 id** 现在有循环（本轮点亮紫苑镇/大木研究所/
+  11 号道路/24 号道路/宝可梦屋）、标题 `main.rs:633`、捕获成功
+  `ball_anim.rs:182-183`（`{PLAY_BGM MUS_CAUGHT}`）、名人堂 `game.rs:30685`、
+  徽章台词 `{PLAY_BGM}{MUS_OBTAIN_BADGE}`。
+- **SE 7 → 76 条**（`SFX_LABELS` + `assets/sfx/index.json` + 生成的
+  `crates/firered-data/src/sfx_gen.rs`，本轮新增 69 条 / 0.79 MB）：选法是两条
+  并集——**app 自己会请求的每个 `SE_*`**（此前只有 7 条有样本，其余全是
+  "日志有、耳朵没有"）与**招式脚本里最常用的 39 个音**（按 `assets/move_anims.json`
+  里 356 个脚本的 `playse` 频率：`SE_M_BUBBLE2` 16 次、`SE_M_TAIL_WHIP` 11、
+  `SE_M_HORN_ATTACK` 8…）。渲染器顺带补上 `voice_keysplit`（`se_contest_place`
+  用它，原先直接报错）。
+- **新写的调用点只有一个，但它是缺的**：野外中毒。原作 `FldEffPoison_Start`
+  闪一下时 `PlaySE(SE_FIELD_POISON)`（src/fldeff_poison.c:33-37），端口原先
+  只扣血不出声，现在每步中毒都发（`game.rs:12889-12893`，
+  `firered-data/src/sfx.rs` 补 `SE_FIELD_POISON = 72`）。其余 35 个 SE 本来就有
+  调用点（菜单 `game.rs:644/648/651`、背包 `:3421`、商店 `:2500`、PC `:660/:775`、
+  存档 `:31013`、购买 `battle.rs:4574`、效果音 `battle.rs:2722-2724`、
+  球 `ball_anim.rs:173-180`、老虎机 `slot_machine.rs:1007/1146/1054`…），
+  样本一渲就出声；招式音走动画层的 `playse`（`move_anim.rs`）→
+  `battle.rs:2148-2166` 每帧 diff → 总线。
+- **测试 +2（app）+ data 断言扩写**：`every_maps_music_id_has_a_rendered_loop`
+  （425 张图的 35 个 music id 里 24 个有循环，其余 11 个是 Sevii/连线/塔/慢板/
+  `MUS_NONE` 白名单）、`the_ses_the_port_plays_have_samples`（真按菜单/背包换
+  口袋/开门三个动作，把总线上的 `PlaySe` 事件逐条查样本）；旧的
+  `field_poison_and_whiteout_chain` 补断言中毒那步真的发了 `SE_FIELD_POISON`、
+  `the_move_anims_sound_cues_reach_the_bus` 补断言 `SE_M_SCRATCH` 有样本；
+  data 的 SE 测试扩到 76 条（WAV 格式/长度/峰值/索引/名表一致 + 15 个必在 id），
+  BGM 测试扩到 55 首。撤销即红（删标签 → 样本缺失断言立刻失败）。
+- **回归**：app **883 全绿**（881 + 2）、data **239 全绿**、`--features audio`
+  **892 全绿**（890 + 2）；内容回归 **13/13**；playthrough **m01–m05**；
+  visual oracle **十九场景全部 pass**（十八个 0px + `summary_flip` 26px）、
+  校准 3/3。证据 `docs/regression-m555/notes.md`。
+
+- [x] **1122 测试全绿**（app 883 + data 239；开 `--features audio` 时 app 892 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m555/notes.md`（含清单与体积、行号、听感未验证、缺口）。
+- [ ] 未做：**听感**（本机没有音频设备，这一轮扩了一大截却一首没听过：只证明
+      WAV 能解析、索引与生成表一致、请求点真发事件）；BGM 仍 55/92（`mus_credits`
+      249 s 在 1 MB 闸门下要 2 kHz，故意留着；`mus_sevii_*` 六首、连线房间、
+      教学电视在端口里也没有请求点）；SE 仍 76/255（`SE_LEDGE`/`SE_BIKE_HOP`
+      已渲但端口没有 `MB_JUMP_*` 台阶机制可接；`SE_LOW_HEALTH` 需要"循环 SE +
+      `m4aSongNumStop`"语义，总线未建模）；野外中毒不画原作的马赛克效果。
+      既有缺口照旧：`AI_CheckViability` 余下的 52 个入口、双打敌方用道具、
+      `hpNumbersNoBars`。
+- [] 下一刀：把曲库推到最后一段（`mus_credits`/Sevii/连线，顺带看看体积换
+      采样率还是换编码），或给总线补 `m4aSongNumStop` 的循环 SE 语义把
+      `SE_LOW_HEALTH` 接上；也可以转回非音频的缺口（AI 的 52 个 CV 入口 /
+      双打敌方用道具 / `MB_JUMP_*` 台阶）。
