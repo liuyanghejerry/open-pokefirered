@@ -97,6 +97,30 @@ pub static BRANCHES: &[Branch] = &[
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
     },
     Branch {
+        // The gamblers' `checkcoins` guard comes first: a coin case near
+        // MAX_COINS (9,999) turns them away (`goto_if_ge VAR_TEMP_1,
+        // (MAX_COINS + 1) - <amount>, …_*NoRoomForCoins`, scripts.inc:12-13,
+        // 53-54, 77-78). These rows sit above the "already got" ones: the
+        // table takes the first match and VAR_TEMP_1 only carries a count
+        // while the coins have not been handed over yet.
+        script: "CeladonCity_GameCorner_EventScript_FisherNoRoomForCoins",
+        cond: Cond::VarGe("VAR_TEMP_1", 9990),
+        label: "CeladonCity_GameCorner_Text_DontNeedMyCoins",
+        text: "You don't need my COINS!$",
+    },
+    Branch {
+        script: "CeladonCity_GameCorner_EventScript_ScientistNoRoomForCoins",
+        cond: Cond::VarGe("VAR_TEMP_1", 9980),
+        label: "CeladonCity_GameCorner_Text_YouHaveLotsOfCoins",
+        text: "You have lots of COINS!$",
+    },
+    Branch {
+        script: "CeladonCity_GameCorner_EventScript_GentlemanNoRoomForCoins",
+        cond: Cond::VarGe("VAR_TEMP_1", 9980),
+        label: "CeladonCity_GameCorner_Text_YouveGotPlentyCoins",
+        text: "You've got plenty of your own\\nCOINS!$",
+    },
+    Branch {
         // The three Game Corner gamblers hand coins over once each
         // (`CeladonCity_GameCorner/scripts.inc`: Fisher 4-26, Scientist
         // 45-67, Gentleman 69-91).
@@ -116,6 +140,75 @@ pub static BRANCHES: &[Branch] = &[
         cond: Cond::FlagSet("got_20_coins_from_gambler_2"),
         label: "CeladonCity_GameCorner_Text_WatchReelsClosely",
         text: "The trick is to watch the reels\\nclosely.$",
+    },
+    Branch {
+        // The rooftop's thirsty girl (`CeladonCity_DepartmentStore_Roof/
+        // scripts.inc:3-19`): `CheckPlayerHasDrinks` packs what the player
+        // carries into VAR_TEMP_1, and 0 means she just complains.
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_ThirstyGirl",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "CeladonCity_DepartmentStore_Roof_Text_ImThirstyIWantDrink",
+        text: "I'm thirsty!\\nI want something to drink!$",
+    },
+    Branch {
+        // Each drink is worth one TM, handed over once: the next time that
+        // drink is offered she changes her mind
+        // (`goto_if_set FLAG_GOT_TM16_FROM_THIRSTY_GIRL, …_NotThirstyAfterAll`,
+        // scripts.inc:117-124 and its two siblings).
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_GiveFreshWater",
+        cond: Cond::FlagSet("got_tm16_from_thirsty_girl"),
+        label: "CeladonCity_DepartmentStore_Roof_Text_ImNotThirstyAfterAll",
+        text: "No, thank you!\\nI'm not thirsty after all!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_GiveSodaPop",
+        cond: Cond::FlagSet("got_tm20_from_thirsty_girl"),
+        label: "CeladonCity_DepartmentStore_Roof_Text_ImNotThirstyAfterAll",
+        text: "No, thank you!\\nI'm not thirsty after all!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_GiveLemonade",
+        cond: Cond::FlagSet("got_tm33_from_thirsty_girl"),
+        label: "CeladonCity_DepartmentStore_Roof_Text_ImNotThirstyAfterAll",
+        text: "No, thank you!\\nI'm not thirsty after all!$",
+    },
+    Branch {
+        // The rooftop vending machines (`CeladonCity_DepartmentStore_Roof/
+        // scripts.inc:200-283`): `copyvar VAR_TEMP_1, VAR_RESULT` leaves the
+        // menu pick (127 on EXIT/cancel) in VAR_TEMP_1, and EXIT prints
+        // `…_Text_NotThirsty`.
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_VendingMachine",
+        cond: Cond::VarEq("VAR_TEMP_1", 127),
+        label: "CeladonCity_DepartmentStore_Roof_Text_NotThirsty",
+        text: "Not thirsty!$",
+    },
+    Branch {
+        // `checkmoney` writes VAR_RESULT (FALSE = short): the machine says so
+        // and puts the money box away (`…_TryBuyDrink`, scripts.inc:246-257).
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_TryBuyDrink",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "CeladonCity_DepartmentStore_Roof_Text_NotEnoughMoney",
+        text: "Oops, not enough money!$",
+    },
+    Branch {
+        // A bought can (`bufferitemname STR_VAR_1, VAR_TEMP_0` +
+        // `msgbox …_Text_DrinkCanPoppedOut`; VAR_TEMP_1 holds the menu pick).
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_BuyFreshWater",
+        cond: Cond::VarEq("VAR_TEMP_1", 0),
+        label: "CeladonCity_DepartmentStore_Roof_Text_DrinkCanPoppedOut",
+        text: "A can of {STR_VAR_1} popped out!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_BuySodaPop",
+        cond: Cond::VarEq("VAR_TEMP_1", 1),
+        label: "CeladonCity_DepartmentStore_Roof_Text_DrinkCanPoppedOut",
+        text: "A can of {STR_VAR_1} popped out!$",
+    },
+    Branch {
+        script: "CeladonCity_DepartmentStore_Roof_EventScript_BuyLemonade",
+        cond: Cond::VarEq("VAR_TEMP_1", 2),
+        label: "CeladonCity_DepartmentStore_Roof_Text_DrinkCanPoppedOut",
+        text: "A can of {STR_VAR_1} popped out!$",
     },
     Branch {
         // The Silph employee who gives LAPRAS: once the player has it, he
