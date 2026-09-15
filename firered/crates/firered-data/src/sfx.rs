@@ -306,6 +306,11 @@ pub const MUS_OBTAIN_TMHM: u16 = 261;
 pub const MUS_EVOLUTION_INTRO: u16 = 263;
 pub const MUS_EVOLUTION: u16 = 264;
 pub const MUS_VS_WILD: u16 = 298;
+/// The legendary wild themes `GetBattleBGM` / `StartLegendaryBattle` pick.
+pub const MUS_VS_MEWTWO: u16 = 340;
+pub const MUS_VS_LEGEND: u16 = 341;
+pub const MUS_VS_DEOXYS: u16 = 339;
+pub const MUS_RS_VS_TRAINER: u16 = 266;
 pub const MUS_VS_TRAINER: u16 = 297;
 pub const MUS_VS_GYM_LEADER: u16 = 296;
 pub const MUS_VS_CHAMPION: u16 = 299;

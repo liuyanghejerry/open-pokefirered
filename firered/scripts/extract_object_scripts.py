@@ -67,6 +67,13 @@ SUPPORTED = frozenset(
     incrementgamestat getgamestat
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
     multichoice
+    goto_if_lt goto_if_gt
+    givemon getpartysize additem removeitem setmonmove
+    setmetatile
+    checkcoins addcoins removecoins
+    showmonpic hidemonpic
+    getplayerxy
+    fadedefaultbgm
     """.split()
 )
 
@@ -98,6 +105,20 @@ SPECIALS = frozenset(
     IsPlayerLeftOfVermilionSailor
     DoSeagallopFerryScene
     UpdatePickStateFromSpecialVar8005
+    ChangePokemonNickname
+    ChangeBoxPokemonNickname
+    DrawWholeMapView
+    Script_IsFanClubMemberFanOfPlayer
+    Script_BufferFanClubTrainerName
+    Script_GetNumFansOfPlayerInTrainerFanClub
+    GetPokedexCount
+    CountPartyNonEggMons
+    DoesPlayerPartyContainSpecies
+    CalculatePlayerPartyCount
+    ShouldShowBoxWasFullMessage
+    GetPCBoxToSendMon
+    StartLegendaryBattle
+    IsNationalPokedexEnabled
     """.split()
 )
 
@@ -189,6 +210,45 @@ def expand_global(name, args, consts={}):
     return f(args) if f else None
 
 
+# `include/constants/coins.h:4` — the coin scripts branch on
+# `(MAX_COINS + 1) - 10` style expressions, which the assembler folds.
+ARITHMETIC_CONSTS = {"MAX_COINS": 9999, "PARTY_SIZE": 6, "NUM_TRAINER_FAN_CLUB_MEMBERS": 8}
+
+
+def fold(token: str, equ: dict) -> str:
+    """Constant-fold an argument the way the assembler does: `.equ`/.set names
+    first, then the `MAX_COINS + 1` arithmetic some scripts spell out."""
+    token = equ.get(token, token)
+    if not any(op in token for op in "+-*/") or not token:
+        return token
+    expr = token
+    for name, value in {**ARITHMETIC_CONSTS, **equ}.items():
+        expr = re.sub(r"\b%s\b" % re.escape(name), str(value), expr)
+    if not re.fullmatch(r"[0-9\s()+\-*/]+", expr):
+        return token
+    try:
+        return str(int(eval(expr, {"__builtins__": {}}, {})))  # noqa: S307
+    except Exception:
+        return token
+
+
+def load_metatile_labels(decomp: Path) -> dict:
+    """`METATILE_*` (`include/constants/metatile_labels.h`) — `setmetatile`
+    takes these numbers (M577)."""
+    out = {}
+    path = decomp / "include" / "constants" / "metatile_labels.h"
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        m = re.match(r"#define\s+(METATILE_\w+)\s+(0x[0-9A-Fa-f]+|\d+)", line)
+        if m:
+            out[m.group(1)] = str(int(m.group(2), 0))
+    return out
+
+
+METATILE_LABELS: dict = {}
+
+
 def macros(path: Path):
     out = {}
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
@@ -233,6 +293,26 @@ def statements(path: Path, consts: dict = {}):
     data: set = set()
     local = macros(path)
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    # `.equ NAME, VALUE` is the assembler's own constant table, per file: the
+    # map scripts use it for things like `PLAYER_STARTER_SPECIES  VAR_TEMP_2`
+    # (PalletTown_ProfessorOaksLab/scripts.inc:2), and the token has to resolve
+    # to what the assembler would emit (M577).
+    equ: dict[str, str] = dict(METATILE_LABELS)
+    for line in lines:
+        m = re.match(r"\s*\.(?:equ|set)\s+(\w+)\s*,\s*(\S+)", line)
+        if m:
+            equ[m.group(1)] = m.group(2)
+    for _ in range(4):  # an .equ may name another one
+        changed = False
+        for k, v in list(equ.items()):
+            if v in equ and equ[v] != v:
+                equ[k] = equ[v]
+                changed = True
+        if not changed:
+            break
+
+    def resolve(args):
+        return [fold(a, equ) for a in args]
     cur = None
     in_macro = False
     for line in lines:
@@ -269,7 +349,7 @@ def statements(path: Path, consts: dict = {}):
         if s in local:
             for sub in local[s]:
                 parts = sub.split(None, 1)
-                sub_args = split_args(parts[1] if len(parts) > 1 else "")
+                sub_args = resolve(split_args(parts[1] if len(parts) > 1 else ""))
                 expanded = expand_global(parts[0], sub_args, consts)
                 if expanded:
                     blocks[cur].extend(expanded)
@@ -279,7 +359,7 @@ def statements(path: Path, consts: dict = {}):
         parts = s.split(None, 1)
         if not parts:
             continue
-        args = split_args(parts[1] if len(parts) > 1 else "")
+        args = resolve(split_args(parts[1] if len(parts) > 1 else ""))
         expanded = expand_global(parts[0], args, consts)
         if expanded:
             blocks[cur].extend(expanded)
@@ -329,6 +409,8 @@ def main():
     # Every script label of every map and shared file, last one wins (the
     # decomp has no duplicates across these files).
     consts = fame_constants(decomp)
+    global METATILE_LABELS
+    METATILE_LABELS = load_metatile_labels(decomp)
     scripts: dict[str, list] = {}
     for path in sorted((decomp / "data" / "maps").glob("*/scripts.inc")):
         scripts.update(statements(path, consts))
