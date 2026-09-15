@@ -300,7 +300,7 @@ fn hatch_nick_prompt(name: &str) -> String {
 fn clip_to_window_line(text: &str, width_px: i32) -> &str {
     let mut pen = 0i32;
     for (i, ch) in text.char_indices() {
-        let Some(code) = LatinFont::code(ch as u8) else {
+        let Some(code) = LatinFont::code_char(ch) else {
             continue;
         };
         pen += LatinFont::width(code) as i32 + 1;
@@ -1705,7 +1705,7 @@ impl CreditsScreen {
     fn line_px(s: &str) -> i32 {
         use firered_data::font::LatinFont;
         s.chars()
-            .map(|ch| match LatinFont::code(ch as u8) {
+            .map(|ch| match LatinFont::code_char(ch) {
                 Some(code) => LatinFont::width(code) as i32 + 1,
                 None => 8,
             })
@@ -13286,7 +13286,7 @@ impl FireRedGame {
                     break;
                 }
                 budget -= 1;
-                let Some(code) = LatinFont::code(ch as u8) else {
+                let Some(code) = LatinFont::code_char(ch) else {
                     pen_x += 8;
                     continue;
                 };
@@ -32901,7 +32901,7 @@ const SIGHT_EXCL_FRAMES: u32 = 32;
 fn draw_latin_text(fb: &mut FrameBuffer, text: &str, x: i32, y: i32) {
     let mut pen_x = x;
     for ch in text.chars() {
-        let Some(code) = LatinFont::code(ch as u8) else {
+        let Some(code) = LatinFont::code_char(ch) else {
             pen_x += 8;
             continue;
         };

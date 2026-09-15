@@ -301,6 +301,66 @@ mod tests {
         }
     }
 
+    /// The dialogue corpus itself — every NPC line, sign and story branch the
+    /// port can put on screen — must be printable: each character the printer
+    /// looks up has a glyph code. This is the net the apostrophe slipped
+    /// through (645 lines), and it catches the non-ASCII family too (`é` 474,
+    /// `…` 288, `“ ”`), all of which the overworld box used to drop or draw as
+    /// the wrong glyph.
+    #[test]
+    fn every_dialogue_character_has_a_glyph() {
+        /// The characters that reach the font: `{TOKEN}` placeholders are
+        /// stripped (GameText) and `\x` escapes are control codes, not glyphs.
+        fn showable(text: &str) -> Vec<char> {
+            let mut out = Vec::new();
+            let mut chars = text.chars().peekable();
+            while let Some(c) = chars.next() {
+                match c {
+                    '{' => {
+                        for c2 in chars.by_ref() {
+                            if c2 == '}' {
+                                break;
+                            }
+                        }
+                    }
+                    '\\' => {
+                        chars.next();
+                    }
+                    _ => out.push(c),
+                }
+            }
+            out
+        }
+
+        let mut corpus: Vec<String> = Vec::new();
+        let registry = crate::maps::MapRegistry::load_all();
+        for name in registry.names() {
+            let map = registry.get(name);
+            let events = crate::events::MapEvents::parse(map.events_json())
+                .expect("embedded events parse");
+            for text in events
+                .objects
+                .iter()
+                .filter_map(|o| o.text.as_ref())
+                .chain(events.bg_events.iter().filter_map(|b| b.text.as_ref()))
+            {
+                corpus.push(text.clone());
+            }
+        }
+        corpus.extend(crate::story_text::BRANCHES.iter().map(|b| b.line().to_string()));
+        assert!(corpus.len() > 1000, "corpus went missing ({} texts)", corpus.len());
+
+        let mut missing = std::collections::BTreeMap::new();
+        for text in &corpus {
+            for ch in showable(text) {
+                if LatinFont::code_char(ch).is_none() {
+                    *missing.entry(ch).or_insert(0usize) += 1;
+                }
+            }
+        }
+        assert!(missing.is_empty(), "no glyph for {missing:?}");
+    }
+
     #[test]
     fn widths_match_ink() {
         // For a sample of ASCII, the glyph's ink extent must fit the declared
