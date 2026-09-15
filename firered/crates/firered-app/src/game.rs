@@ -4695,8 +4695,24 @@ pub(crate) enum CutsceneStep {
     Se(&'static str),
     /// `playbgm` (the follow-me jingles).
     Bgm(&'static str),
-    /// `removeobject` (by the object's script label).
+    /// `delay N` — exactly N frames (`ScrCmd_delay`). The credits scene's
+    /// beats are timed to the music this way (105, 100, 160, …).
+    Delay(u32),
+    /// `opendoor x, y` / `closedoor x, y` **plus** its `waitdooranim`
+    /// (src/scrcmd.c:2119-2160): a door animation with no warp behind it, and
+    /// the queue holds until the 16-frame stage is over.
+    Door { x: i32, y: i32, open: bool },
+    /// `special SpawnCameraObject` / `RemoveCameraObject`: park / release the
+    /// field camera for the rest of the scene.
+    CameraLock(bool),
+    /// `addobject <object>`: put an object that the map spawns hidden onto the
+    /// field (the credits rival / Oak appear at the door this way).
+    Add(String),
+    /// `removeobject` (by the object's script label or localId).
     Remove(String),
+    /// `special DoCredits` (src/credits.c): start the staff roll. The scene
+    /// ends here — the credits screen owns the frame from the next tick.
+    Credits,
     /// `setflag`.
     Flag(String),
     /// `setvar`.
@@ -5448,6 +5464,13 @@ pub struct FireRedGame {
     /// A ledge hop in flight (`PlayerJumpLedge`): pixels + the `sJumpY_High`
     /// arc, with the buttons off until it lands.
     pub ledge_hop: Option<LedgeHop>,
+    /// A scene's own door animation (`opendoor`/`closedoor` without a warp).
+    pub scene_door: Option<SceneDoor>,
+    /// `special SpawnCameraObject` (src/overworld.c): the field camera stops
+    /// following the player for the rest of the scene.
+    pub camera_locked: bool,
+    /// Frames a `CutsceneStep::Delay` still owes.
+    pub cutscene_delay: u32,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5761,6 +5784,9 @@ impl FireRedGame {
             pending_cape_brink: None,
             player_script_run: false,
             ledge_hop: None,
+            scene_door: None,
+            camera_locked: false,
+            cutscene_delay: 0,
             ledges_hopped: 0,
             player_jump_z: 0,
             npc_emote: None,
@@ -9611,7 +9637,11 @@ impl FireRedGame {
         // The queue holds while a *waited-on* walk runs or a box is up — the
         // ROM's `waitmovement` only waits for the object it names, so an
         // un-waited `applymovement` does not stop the next step.
-        if self.movements.iter().any(|t| t.waited) || self.dialogue.is_some() {
+        if self.movements.iter().any(|t| t.waited)
+            || self.dialogue.is_some()
+            || self.scene_door.is_some()
+            || self.cutscene_delay > 0
+        {
             return;
         }
         let Some(mut cs) = self.cutscene.take() else {
@@ -9668,6 +9698,25 @@ impl FireRedGame {
                     }
                 }
             }
+            CutsceneStep::Delay(n) => self.cutscene_delay = n,
+            CutsceneStep::Door { x, y, open } => {
+                self.scene_door = Some(SceneDoor { x, y, opening: open, frame: 0 });
+            }
+            CutsceneStep::CameraLock(on) => self.camera_locked = on,
+            CutsceneStep::Add(handle) => {
+                if let Some(i) = self.scene_object(&handle) {
+                    // `addobject` spawns the object on its own template tile
+                    // (the League door for both credits walkers).
+                    let (hx, hy) = self.npcs[i].home;
+                    let dir = self.npcs[i].facing;
+                    self.npcs[i].hidden = false;
+                    self.npcs[i].px = (hx * MT) as f32;
+                    self.npcs[i].py = (hy * MT) as f32;
+                    self.npcs[i].facing = dir;
+                    self.center_camera();
+                }
+            }
+            CutsceneStep::Credits => self.credits = Some(CreditsScreen::new()),
             CutsceneStep::Ask(text, action) => {
                 self.pending_choice = Some(action);
                 self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
@@ -14370,6 +14419,13 @@ impl FireRedGame {
     }
 
     fn center_camera(&mut self) {
+        // `SpawnCameraObject` parks the field camera for the scene: the
+        // credits push the player out of the doorway without the map
+        // scrolling (`special SpawnCameraObject` / `RemoveCameraObject`,
+        // src/overworld.c).
+        if self.camera_locked {
+            return;
+        }
         // Centre the player's foot-tile centre on the screen.
         let cx = self.actor.px() + (MT / 2) as f32;
         let cy = self.actor.py() + (MT / 2) as f32;
@@ -20732,6 +20788,40 @@ mod tests {
             .collect();
         assert_eq!(ledges.len(), 61, "Route1's MB_JUMP_SOUTH tiles");
         assert!(ledges.contains(&(2, 5)), "the ledge row at y=5");
+    }
+
+    /// M564：`opendoor`/`closedoor` 是不带 warp 的门动画（src/scrcmd.c:
+    /// 2119-2160，`field_door.c` 的 16 帧表：四拍各 4 帧），`waitdooranim`
+    /// 就是队列等这 16 帧；`special SpawnCameraObject` 期间镜头不跟人。
+    #[test]
+    fn a_scene_door_opens_and_closes_without_warping() {
+        let mut g = game_on("IndigoPlateau_Exterior", 11, 7);
+        let start = g.actor.tile();
+        g.start_cutscene(vec![
+            CutsceneStep::Door { x: 11, y: 6, open: true },
+            CutsceneStep::Delay(3),
+            CutsceneStep::CameraLock(true),
+            CutsceneStep::Door { x: 11, y: 6, open: false },
+            CutsceneStep::CameraLock(false),
+        ]);
+        idle_frames(&mut g, 1);
+        let d = g.scene_door.as_ref().expect("the door is opening");
+        assert!(d.opening && d.frame == 1);
+        assert!(scene_door_frame(d).is_none(), "quarter 0 is the closed tile");
+        idle_frames(&mut g, 7); // frame 8 = the third quarter → img 1
+        let d = g.scene_door.as_ref().unwrap();
+        assert_eq!(scene_door_frame(d), Some((11, 6, 1)));
+        idle_frames(&mut g, 8); // the 16-frame stage is over
+        assert!(g.scene_door.is_none(), "waitdooranim releases the queue");
+        assert_eq!(g.actor.tile(), start, "no warp: the player stayed put");
+        idle_frames(&mut g, 4); // the delay and the camera step
+        assert!(g.camera_locked, "SpawnCameraObject parks the camera");
+        idle_frames(&mut g, 1);
+        assert!(!g.scene_door.as_ref().unwrap().opening, "now it closes");
+        idle_frames(&mut g, 16);
+        assert!(g.scene_door.is_none() && !g.camera_locked);
+        assert!(g.cutscene.is_none(), "the scene ran out of steps");
+        assert_eq!(g.actor.tile(), start);
     }
 
     /// M563：全国台阶格数与审计对上——东 0x38 = 39 格 / 9 图、西 0x39 = 41 / 8、
@@ -32429,6 +32519,15 @@ impl GameLoop for FireRedGame {
             self.movements = running;
         }
         self.tick_cutscene();
+        // A scene's own door (`opendoor`/`closedoor`, no warp): 16 frames.
+        if let Some(mut d) = self.scene_door.take() {
+            d.frame += 1;
+            if d.frame < SCENE_DOOR_FRAMES {
+                self.scene_door = Some(d);
+            }
+        }
+        // The cutscene queue's `delay N` clock.
+        self.cutscene_delay = self.cutscene_delay.saturating_sub(1);
         // The emote bubble's own clock (`MovementAction_Emote*`: the field
         // effect's 4/4/52 animation, `src/trainer_see.c:604-638`).
         if let Some((who, emote, t)) = self.npc_emote.take() {
@@ -36357,13 +36456,16 @@ impl GameLoop for FireRedGame {
         // Door-warp overlay: (tile, image, sheet) while an open-door frame is
         // showing. Doors whose metatile has no anim sheet (cave doors, e.g.)
         // keep their static tile — the decomp's door anim declines them too.
-        let door_anim = self.warp_anim.as_ref().and_then(|w| {
-            door_anim_frame(Some(w)).and_then(|(dx, dy, img)| {
+        let door_anim = self
+            .warp_anim
+            .as_ref()
+            .and_then(|w| door_anim_frame(Some(w)))
+            .or_else(|| self.scene_door.as_ref().and_then(scene_door_frame))
+            .and_then(|(dx, dy, img)| {
                 let block = self.map.block_at(dx, dy);
                 let metatile = GameMap::block_metatile_id(block);
                 firered_data::door_anim(metatile).map(|sheet| (dx, dy, img, sheet))
-            })
-        });
+            });
         // The overlay replaces both layers of the door tile (and the tile
         // above for 1x2 doors): suppress them in the over-pass too.
         let door_tiles: Vec<(i32, i32)> = match &door_anim {
@@ -36756,6 +36858,37 @@ fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
         _ => None,
     }
 }
+
+/// A door animation with **no warp** behind it: `opendoor` / `closedoor` /
+/// `waitdooranim` (src/scrcmd.c:2119-2160) run the same `field_door.c` frame
+/// table the door warps use, and the credits scene opens the League door
+/// twice (the rival, then Oak) while the player stays outside.
+struct SceneDoor {
+    x: i32,
+    y: i32,
+    /// Opening (closed → img2) or closing (img2 → closed).
+    opening: bool,
+    /// Frames into the 16-frame stage: four 4-frame quarters.
+    frame: u32,
+}
+
+/// The image the scene's door shows this instant: `field_door.c`'s
+/// `sDoorAnimFrames_Open` walks closed → img0 → img1 → img2 over the four
+/// quarters, `…_CloseSmall` walks img2 → img1 → img0 → closed.
+fn scene_door_frame(d: &SceneDoor) -> Option<(i32, i32, usize)> {
+    let quarter = d.frame as usize / 4;
+    match (d.opening, quarter) {
+        // Open: closed, then img0, img1, img2.
+        (true, 1..=3) => Some((d.x, d.y, quarter - 1)),
+        // Close: img2, img1, img0, then closed.
+        (false, 0..=2) => Some((d.x, d.y, 2 - quarter)),
+        _ => None,
+    }
+}
+
+/// `waitdooranim`'s own clock: `Task_AnimateDoor` runs 16 frames
+/// (src/field_door.c `sDoorAnimFrames_*` per 4-frame quarter).
+const SCENE_DOOR_FRAMES: u32 = 16;
 
 /// One ledge hop in flight (`PlayerJumpLedge`, src/field_player_avatar.c:
 /// 905-909): `PlaySE(SE_LEDGE)` + `PlayerSetAnimId(GetJump2MovementAction(dir))`

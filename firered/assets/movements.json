@@ -97,6 +97,110 @@
   ]
  },
  "maps": {
+  "IndigoPlateau_Exterior": {
+   "IndigoPlateau_Exterior_Movement_OakExitBuilding": [
+    "walk_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_OakLeave": [
+    "walk_in_place_faster_left",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "delay_16",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerBeginLeave": [
+    "walk_right",
+    "delay_16",
+    "walk_down",
+    "walk_down",
+    "delay_16",
+    "delay_16",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerExitBuilding": [
+    "walk_down",
+    "walk_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerFaceLeague": [
+    "walk_in_place_faster_up",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerLeave": [
+    "player_run_down",
+    "player_run_down",
+    "player_run_down",
+    "player_run_down",
+    "player_run_down",
+    "player_run_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerTurnAround": [
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerWatchOakLeave": [
+    "delay_8",
+    "walk_in_place_faster_right",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "delay_16",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PlayerWatchRivalLeave": [
+    "delay_16",
+    "delay_4",
+    "walk_in_place_faster_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_PushPlayerOutOfWay": [
+    "face_right",
+    "lock_facing_direction",
+    "walk_left",
+    "unlock_facing_direction",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_RivalExitBuilding": [
+    "walk_fast_down",
+    "step_end"
+   ],
+   "IndigoPlateau_Exterior_Movement_RivalLeave": [
+    "walk_fast_down",
+    "walk_fast_down",
+    "walk_fast_down",
+    "walk_fast_down",
+    "walk_fast_down",
+    "walk_fast_down",
+    "walk_fast_down",
+    "step_end"
+   ]
+  },
   "PalletTown": {
    "PalletTown_Movement_OakEnterLab": [
     "walk_up",

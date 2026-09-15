@@ -34,6 +34,7 @@ MAPS = [
     "PalletTown",
     "Route22",
     "SixIsland_DottedHole_SapphireRoom",
+    "IndigoPlateau_Exterior",
 ]
 
 # The shared script files that define movement labels outside
