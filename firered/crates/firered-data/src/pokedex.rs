@@ -761,6 +761,23 @@ mod tests {
         m.nickname = "SPARKY".to_string();
         assert_eq!(m.display_name(), "SPARKY", "nickname wins");
     }
+
+    /// The Nidoran pair print the ROM's own names, glyph and all
+    /// (`gSpeciesNames`, src/data/text/species_names.h:31/34) — this port's
+    /// species keys are the SPECIES_* constants, so `species_display_name`
+    /// maps the two back. Every healthbox and message goes through
+    /// `display_name`, so a nickname still wins over the glyph name.
+    #[test]
+    fn the_nidoran_species_print_their_gender_glyphs() {
+        assert_eq!(species_display_name("NIDORAN_M"), "NIDORAN♂");
+        assert_eq!(species_display_name("NIDORAN_F"), "NIDORAN♀");
+        assert_eq!(species_display_name("CHARMANDER"), "CHARMANDER");
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "NIDORAN_M", 24, &["TACKLE"]);
+        assert_eq!(m.display_name(), "NIDORAN♂", "the printed name carries the glyph");
+        m.nickname = "SPIKE".to_string();
+        assert_eq!(m.display_name(), "SPIKE", "a nickname still wins");
+    }
 }
 
 #[cfg(test)]
