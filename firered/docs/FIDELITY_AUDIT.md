@@ -14,11 +14,11 @@
 |---|---|---|
 | 数据表（道具/招式/物种/训练家/地图） | **~100%** | 5 处提取缺陷已全部修复（M367/M374），现有两个数据审计脚本逐字段守门（0 diffs） |
 | 地图/世界结构 | **100%** | 425 图全嵌入，warp/object/bg/coord 事件数量与内容全对 |
-| 文本 | **对白逐字节忠实，但覆盖率仅 38.6%** | 已存在的 922/922 NPC 对白与原作完全相同；缺招式说明 354/354、道具说明 375/375 |
-| 单打战斗 | **~80%** | 200/203 在用效果有处理；公式抽样 3 准 3 偏；AI 与几处语义有实偏差 |
-| 双打 | **~45% → ~55% → ~65% → ~70% → ~75% → ~80% → ~85% → ~87%**（M515 第一刀 + M516 状态招 + M517/M518 特性两刀 + M526/M527 受击钩子与状态招收尾；**画面 M535**；**AI 换人与道具 M557/M558**） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **0/138**（训练家状态招槽 **0/580**；最后一族 MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST + 单打 ASSIST 见 M570）；特性从 3 个（显式接线，含共用核心 17）补到 **27 个显式 / 45 个可达**、单打 42 → **59 → 70**（M517 第一刀 + M518 天气族/挡招反伤族/每目标 PP，见 `regression-m517/notes.md`、`regression-m518/notes.md`）；**受击钩子**（COLOR_CHANGE / ROUGH_SKIN / 接触异常族 / CUTE_CHARM）已接（M526），另一半（SYNCHRONIZE / TRUANT / SHED_SKIN + KING’S ROCK / SHELL BELL）与 FORESIGHT 类型半场、TOXIC 剧毒计数见 `regression-m527/notes.md`；**画面**（M535，`regression-m535/notes.md`）：四个血条框按 `InitBattlerHealthboxCoords` 的双打档落位、玩家侧槽位内缩 8px 的勘误、两侧队伍球条、四个立绘锚点；仍未接 START 的血条↔数字切换。**目标四格循环已接（M544）**：控制器吐回给引擎的本来就是**四只里的一只**（`gMultiUsePlayerCursor`，`battle_controller_player.c:339-346`），不是"对手 0/1"——端口给 `Action` 加 `target_side`（`Action.target` 仍是槽位，但归哪一侧由它定）、`pick_target` 改返回 `(Side, usize)`、30 处效果/伤害分支改用交回的那一侧（伤害 `strike` 的目标侧、状态与能力变化、PSYCH_UP/TRICK/PAIN_SPLIT/ENCORE/TAUNT/BIND… 逐条行号见 `regression-m544/notes.md`）；光标改成 `sTargetIdentities`（`:171`）的四格环（LEFT/UP 往前、RIGHT/DOWN 往后，跳过被指挥的那只（`MOVE_TARGET_USER_OR_SELECTED` 例外）与缺席/倒下的，`:381`），选中者眨眼（`SpriteCB_ShowAsMoveTarget`，`battle_main.c:2020`）外，其血条框接上 `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`（`:326`）的 ±1px 摆动、其余框停摆（`:331-337`）。**BAG 槽已接（M545）**：行动菜单按 BAG → `PlayerHandleChooseItem` 交背包（`battle_controller_player.c:2456-2461`），端口复用单打那条列表（抽成 `battle.rs:draw_bag_list`，两边同一块面板）；道具目标按 `battleUseFunc` 分三档——球（训练家战 `BattleScript_TrainerBallBlock`，`battle_scripts_2.s:116-122`）、`BattleUseFunc_StatBooster` 的 X 系/DIRE HIT/GUARD SPEC **落在正在被指挥的那只**（`item_use.c:757` 读 `gBattlerPartyIndexes[gBattlerInMenuId]`，不开队伍界面）、`ITEM_TYPE_PARTY_MENU` 的药系开**双打队伍界面**（`GetPartyLayoutFromBattleType`，`party_menu.c:5823-5830`；提示 `PARTY_MSG_USE_ON_WHICH_MON`）——搭档与后备都能选，原作对搭档无额外限制；药效整条走单打的 `crate::bag_use::apply_item_to_pokemon`，消息用原作自己的行。**回合归属**：用道具不立刻交棒，关背包时才把这一只的动作落成 `B_ACTION_USE_ITEM`（`battle_main.c:3295-3306`），轮到它时什么都不做只吃回合（`BattleScript_PlayerUseItem` = `moveendcase 15; end`，`battle_scripts_2.s:130-132`）。顺带修掉"live battler 与队伍行不同步"的旧账（换人/倒下时 `store_battler` 回写、`finish_double` 写回整份队伍）。九条单测（`tests545`），见 `regression-m545/notes.md`。**战斗背包已换原作画面（M546）**：背包与野外是同一个菜单（`InitBagWindows` 只在 ITEMPC 位置换窗口组，`bag.c:199-203`），端口把野外那张页抽成共用的 `draw_bag_page`，战斗侧只改 A 菜单的行（USE/CANCEL，`item_menu.c:1344-1358`）与结果行的落点（消息窗 5）；PP 类道具的"选哪一招"（队伍界面 → `ShowMoveSelectWindow`）同轮接上，PP UP/PP MAX 因 `battleUsage=0` 照原作禁掉——见 `regression-m546/notes.md`。**PP 与携带道具的写回已接（M547）**：收尾时按招式名把战斗里花的 PP 写回队伍行（夹在队伍行自己的 PP UP 上限内），`held_item` 一并写回；MIMIC/TRANSFORM 这类临时改动按名匹配 + `transformed` 显式跳过，不落回队伍——见 `regression-m547/notes.md`。**换人球条已接（M543）**：`CreatePartyStatusSummarySprites`（`battle_interface.c:1078-1135`）按 battler 建，双打换人时对手那条的 y = 16（开场 40，`:1103-1113`）、没换人的一侧根本不建——端口的 `PartyTray` 加 `foe_bar_y` + 双打 `show_switch_tray(side)`（玩家换人 40 / 对手换人 16），两条单测，见 `regression-m543/notes.md`。**双打已进 oracle（M536）并收到 343px（M537）**：第 19 个场景 `double_battle` 把 Route 12 的 Young Couple Gia & Jes（本作唯一一场二对二）驱动到行动菜单帧逐像素比对——ROM 侧不搬玩家、改写飞行中的 `sWarpDestination`（EWRAM `0x02031DBC`）让实验室出口垫子的门把目的地换成 Route 12，引擎自己装载地图；M537 再逐块收：框摆动 `DoBounceEffect`（`y2 = Sin(index,1)+1`，框 128 起/立绘 192 起、每帧 +7，只在被指挥的那一格）、框内文字改回 healthbox.pal 的 `color[]={2,1,3}`（并修 `HP` 标签玩家侧错 8px）、行动菜单补成 ROM 四格 FIGHT/BAG/POKéMON/RUN（光标走 2×2，RUN 按原作拒绝）、Nidoran 名字带 `♂/♀` 字形；**3179px = 8.28% → 343px = 0.89%（M537）→ 253px = 0.66%（M538）**（十七个场景 0px、`summary_flip` 26px 不变，校准 3/3），每块配单测（`tests537` 六条 + data 一条）。M538 修掉双打玩家框左缘 4px 的框线（`convert.py` 把玩家的昵称/等级窗口按对手的 tile 号清字，吃掉了 tile 1 的框线——改成 `((2,6),(32,4))` 重新生成素材）。M540 **归零（0px = 0.0%，过门限）**：根因是伙伴位少了 ROM 的 `y2 = 0` 抬升——原作 `DoBounceEffect` 的 `y2 = Sin(index,1)+1`，没有 bounce 跑时钉在 0（比美术标定位 `y2 = 1` 高一像素）；单打的 `bounce_off` 早就有这条，双打只把它给了被指挥的那一格，伙伴那格写死 0 ⇒ 恒低 1px（被指挥的那只被该帧 bounce −1 抵消，所以一直 0px）。一行修 + `tests540` 撤销即红单测；血条框不吃这条抬升。十九个 oracle 场景现全部 0px（除 `summary_flip` 的带排除 26px；M541 拆帧确认拿掉排除带后最差帧是 f11 的 380px = 0.99% —— EXP 条滑入比原作早约一帧，端口 `summary.rs:1180-1190` 是逐帧近似而非原作的逐片 60px 滑入；M542 把原作的初始 x 读了出来（`PokeSum_SetHpExpBarCoordsFullRight` `pokemon_summary_screen.c:1534/1539`：EXP `396+8i`、HP `412+8i`，到位 `156+8i`/`172+8i` ⇒ 两串同距 240px），但按它实现的三版实测都比现状差（f10 由 1px 变 195–681px）⇒ 回退，说明条子的帧计数与页面 task 的 case 不同源（见 `regression-m541/notes.md`、`regression-m542/notes.md`））——见 `regression-m540/notes.md`（M539 的 OAM/仿射 dump 与逐条排除在 `regression-m539/notes.md`）。**M536 修掉**：双打血条框缺的性别符号与端口落点选水格导致战斗地形调色板整屏错（17516px → 3179px）。**敌方 AI 会用道具（M557）与会换人（M558）**：`AI_TrySwitchOrUseItem` 的两半场都进了双打——判定与单打共享（`should_use_item` / `best_switch_in` / `mon_has_se_move` / `stats_raised`），换人按 `ShouldSwitch` 的双打读法（整侧 SHADOW_TAG·ARENA_TRAP 门、搭档已挑行互斥、`GetMostSuitableMonToSwitchInto` 的 `Random() & BIT_FLANK` 随机对手），换人 / 用道具各吃该 battler 的整个回合（`B_ACTION_SWITCH` / `B_ACTION_USE_ITEM`，换人优先），消息走原作 `STRINGID_RETURNMON`/`STRINGID_SWITCHINMON` 的对手侧两行——见 `regression-m557/notes.md`、`regression-m558/notes.md` |
+| 文本 | **对白逐字节忠实；语料 4445 条可打印台词**（口径：`assets/text/lines.json`——`data/**/*.inc` 的全部文本标签，`scripts/verify_story_text.py` 逐字节校验 192 行分支台词 0 diff、注错 3/3） | 已存在的 922/922 NPC 对白与原作完全相同；对象脚本能引到的 **1430** 条（`scripts/verify_script_coverage.py` 实跑）；**招式说明 354 条与道具说明 375 条仍不在语料里**（住在 `src/strings.c` 的 C 源码，M574 只补了 `STDSTRING_*` 那 29 条）——这是文本层的真实缺口 |
+| 单打战斗 | **~80% → ~85%**（M569 起） | 200/203 在用效果有处理；**回合末顺序已按原作两张表驱动（`battle_util.c:451-463` 场地段 + `:722-741` 逐只段 + `:1063` 灭亡歌），三条勘误已修（HIDDEN_POWER 按个体值算威力与属性 / Spikes 跳过飞行系与 LEVITATE / 奇迹守护补回 `&& power`）**；公式抽样 3 准 3 偏；AI 见下 |
+| 双打 | **~45% → ~55% → ~65% → ~70% → ~75% → ~80% → ~85% → ~87%**（M515 第一刀 + M516 状态招 + M517/M518 特性两刀 + M526/M527 受击钩子与状态招收尾；**画面 M535**；**AI 换人与道具 M557/M558**） | 目标选择 / 扩散伤害 / FOLLOW_ME / LIGHTNING_ROD / RANDOM 招 / AI 目标已对齐原作；状态招空转从 68/138 降到 **0/138**（训练家状态招槽 **0/580**；最后一族 MIMIC / METRONOME / SKETCH / SLEEP_TALK / ASSIST + 单打 ASSIST 见 M570）；特性从 3 个（显式接线，含共用核心 17）补到 **27 个显式 / 45 个可达**、单打 42 → **59 → 70**（M517 第一刀 + M518 天气族/挡招反伤族/每目标 PP，见 `regression-m517/notes.md`、`regression-m518/notes.md`）；**受击钩子**（COLOR_CHANGE / ROUGH_SKIN / 接触异常族 / CUTE_CHARM）已接（M526），另一半（SYNCHRONIZE / TRUANT / SHED_SKIN + KING’S ROCK / SHELL BELL）与 FORESIGHT 类型半场、TOXIC 剧毒计数见 `regression-m527/notes.md`；**画面**（M535，`regression-m535/notes.md`）：四个血条框按 `InitBattlerHealthboxCoords` 的双打档落位、玩家侧槽位内缩 8px 的勘误、两侧队伍球条、四个立绘锚点；仍未接 START 的血条↔数字切换。**目标四格循环已接（M544）**：控制器吐回给引擎的本来就是**四只里的一只**（`gMultiUsePlayerCursor`，`battle_controller_player.c:339-346`），不是"对手 0/1"——端口给 `Action` 加 `target_side`（`Action.target` 仍是槽位，但归哪一侧由它定）、`pick_target` 改返回 `(Side, usize)`、30 处效果/伤害分支改用交回的那一侧（伤害 `strike` 的目标侧、状态与能力变化、PSYCH_UP/TRICK/PAIN_SPLIT/ENCORE/TAUNT/BIND… 逐条行号见 `regression-m544/notes.md`）；光标改成 `sTargetIdentities`（`:171`）的四格环（LEFT/UP 往前、RIGHT/DOWN 往后，跳过被指挥的那只（`MOVE_TARGET_USER_OR_SELECTED` 例外）与缺席/倒下的，`:381`），选中者眨眼（`SpriteCB_ShowAsMoveTarget`，`battle_main.c:2020`）外，其血条框接上 `DoBounceEffect(cursor, BOUNCE_HEALTHBOX, 15, 1)`（`:326`）的 ±1px 摆动、其余框停摆（`:331-337`）。**BAG 槽已接（M545）**：行动菜单按 BAG → `PlayerHandleChooseItem` 交背包（`battle_controller_player.c:2456-2461`），端口复用单打那条列表（抽成 `battle.rs:draw_bag_list`，两边同一块面板）；道具目标按 `battleUseFunc` 分三档——球（训练家战 `BattleScript_TrainerBallBlock`，`battle_scripts_2.s:116-122`）、`BattleUseFunc_StatBooster` 的 X 系/DIRE HIT/GUARD SPEC **落在正在被指挥的那只**（`item_use.c:757` 读 `gBattlerPartyIndexes[gBattlerInMenuId]`，不开队伍界面）、`ITEM_TYPE_PARTY_MENU` 的药系开**双打队伍界面**（`GetPartyLayoutFromBattleType`，`party_menu.c:5823-5830`；提示 `PARTY_MSG_USE_ON_WHICH_MON`）——搭档与后备都能选，原作对搭档无额外限制；药效整条走单打的 `crate::bag_use::apply_item_to_pokemon`，消息用原作自己的行。**回合归属**：用道具不立刻交棒，关背包时才把这一只的动作落成 `B_ACTION_USE_ITEM`（`battle_main.c:3295-3306`），轮到它时什么都不做只吃回合（`BattleScript_PlayerUseItem` = `moveendcase 15; end`，`battle_scripts_2.s:130-132`）。顺带修掉"live battler 与队伍行不同步"的旧账（换人/倒下时 `store_battler` 回写、`finish_double` 写回整份队伍）。九条单测（`tests545`），见 `regression-m545/notes.md`。**战斗背包已换原作画面（M546）**：背包与野外是同一个菜单（`InitBagWindows` 只在 ITEMPC 位置换窗口组，`bag.c:199-203`），端口把野外那张页抽成共用的 `draw_bag_page`，战斗侧只改 A 菜单的行（USE/CANCEL，`item_menu.c:1344-1358`）与结果行的落点（消息窗 5）；PP 类道具的"选哪一招"（队伍界面 → `ShowMoveSelectWindow`）同轮接上，PP UP/PP MAX 因 `battleUsage=0` 照原作禁掉——见 `regression-m546/notes.md`。**PP 与携带道具的写回已接（M547）**：收尾时按招式名把战斗里花的 PP 写回队伍行（夹在队伍行自己的 PP UP 上限内），`held_item` 一并写回；MIMIC/TRANSFORM 这类临时改动按名匹配 + `transformed` 显式跳过，不落回队伍——见 `regression-m547/notes.md`。**换人球条已接（M543）**：`CreatePartyStatusSummarySprites`（`battle_interface.c:1078-1135`）按 battler 建，双打换人时对手那条的 y = 16（开场 40，`:1103-1113`）、没换人的一侧根本不建——端口的 `PartyTray` 加 `foe_bar_y` + 双打 `show_switch_tray(side)`（玩家换人 40 / 对手换人 16），两条单测，见 `regression-m543/notes.md`。**双打已进 oracle（M536）并收到 343px（M537）**：第 19 个场景 `double_battle` 把 Route 12 的 Young Couple Gia & Jes（本作唯一一场二对二）驱动到行动菜单帧逐像素比对——ROM 侧不搬玩家、改写飞行中的 `sWarpDestination`（EWRAM `0x02031DBC`）让实验室出口垫子的门把目的地换成 Route 12，引擎自己装载地图；M537 再逐块收：框摆动 `DoBounceEffect`（`y2 = Sin(index,1)+1`，框 128 起/立绘 192 起、每帧 +7，只在被指挥的那一格）、框内文字改回 healthbox.pal 的 `color[]={2,1,3}`（并修 `HP` 标签玩家侧错 8px）、行动菜单补成 ROM 四格 FIGHT/BAG/POKéMON/RUN（光标走 2×2，RUN 按原作拒绝）、Nidoran 名字带 `♂/♀` 字形；**3179px = 8.28% → 343px = 0.89%（M537）→ 253px = 0.66%（M538）**（十七个场景 0px、`summary_flip` 26px 不变，校准 3/3），每块配单测（`tests537` 六条 + data 一条）。M538 修掉双打玩家框左缘 4px 的框线（`convert.py` 把玩家的昵称/等级窗口按对手的 tile 号清字，吃掉了 tile 1 的框线——改成 `((2,6),(32,4))` 重新生成素材）。M540 **归零（0px = 0.0%，过门限）**：根因是伙伴位少了 ROM 的 `y2 = 0` 抬升——原作 `DoBounceEffect` 的 `y2 = Sin(index,1)+1`，没有 bounce 跑时钉在 0（比美术标定位 `y2 = 1` 高一像素）；单打的 `bounce_off` 早就有这条，双打只把它给了被指挥的那一格，伙伴那格写死 0 ⇒ 恒低 1px（被指挥的那只被该帧 bounce −1 抵消，所以一直 0px）。一行修 + `tests540` 撤销即红单测；血条框不吃这条抬升。十九个 oracle 场景现全部 0px（除 `summary_flip` 的带排除 26px；M541 拆帧确认拿掉排除带后最差帧是 f11 的 380px = 0.99% —— EXP 条滑入比原作早约一帧，端口 `summary.rs:1180-1190` 是逐帧近似而非原作的逐片 60px 滑入；M542 把原作的初始 x 读了出来（`PokeSum_SetHpExpBarCoordsFullRight` `pokemon_summary_screen.c:1534/1539`：EXP `396+8i`、HP `412+8i`，到位 `156+8i`/`172+8i` ⇒ 两串同距 240px），但按它实现的三版实测都比现状差（f10 由 1px 变 195–681px）⇒ 回退，说明条子的帧计数与页面 task 的 case 不同源（见 `regression-m541/notes.md`、`regression-m542/notes.md`））——见 `regression-m540/notes.md`（M539 的 OAM/仿射 dump 与逐条排除在 `regression-m539/notes.md`）。**M536 修掉**：双打血条框缺的性别符号与端口落点选水格导致战斗地形调色板整屏错（17516px → 3179px）。**敌方 AI 会用道具（M557）与会换人（M558）**：`AI_TrySwitchOrUseItem` 的两半场都进了双打——判定与单打共享（`should_use_item` / `best_switch_in` / `mon_has_se_move` / `stats_raised`），换人按 `ShouldSwitch` 的双打读法（整侧 SHADOW_TAG·ARENA_TRAP 门、搭档已挑行互斥、`GetMostSuitableMonToSwitchInto` 的 `Random() & BIT_FLANK` 随机对手），换人 / 用道具各吃该 battler 的整个回合（`B_ACTION_SWITCH` / `B_ACTION_USE_ITEM`，换人优先），消息走原作 `STRINGID_RETURNMON`/`STRINGID_SWITCHINMON` 的对手侧两行；**回合末顺序与单打共用 M569 的两张表**，状态招空转 M570 收口到 **0/138**——见 `regression-m557/notes.md`、`regression-m558/notes.md`、`regression-m569/notes.md` |
 | AI | **~95% → ~97%**（估算，依据见 §3.3） | 分数模型 = 原作"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 判据、**CV 89/89 入口**（非伤害招槽覆盖 88.3%，其余 68 槽原作无入口）、换人 `ShouldSwitch` 五条链**（单打 + 双打）**、道具 `ShouldUseItem` 全规则（单打 + 双打）；余项是 `AI_CBM_*` 的 -12 分支因相性表折进吸收特性而不可达、`MAGNET_PULL` 钢判定（端口无该场效果）、CLEAR_BODY 族与 IMPRISON 的引擎侧旧账 |
-| 剧情脚本 | **~39%**（M519-M523 五刀 + M530–M534 + M559/M560；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **440** 条（M559 补了 14 个带逻辑标签；该数字按 M519 分类增量记账）；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 192 行 / 184 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）；M559 复测：可交谈且「有分支无台词」的脚本剩 89 条，其中 49 条已被端口处理器遮蔽、约 40 条按模式处理（游戏中心机器/垃圾桶/答题门），真正缺口是树果新闻人等零星几条。M560 起有 **applymovement 执行器**（`assets/movements.json`：M562 后共享 **21** 条 + 各图 **84** 条走位；逐帧 16/8/6/2 帧一格），已解锁皮特市道馆向导带路、博物馆讲解员带路、粉丝俱乐部欢迎三场过场；M561 补上 **NPC 踏步帧**（`Npc::script_step` → `NpcTakeStep` 的 Step 帧）与 **emote 气泡**（`assets/field_effects/emoticons.bin`：15 帧 ×16×16 RGBA，4/4/52 = 60 帧动画，`firered-data::emotes`），并把 **`waitmovement` 精确到对象**（`CutsceneStep::Wait`），又解锁真新镇标志牌女士转身念牌、皮特市博物馆柜台上/退场走位、常磐市路障推回三场；M562 补上 **`jump_*` 三档**（原地/一格/两格 = 16/16/32 帧 + 弧线，`Npc::jump_z`/`player_jump_z`）、**`slide_*`**（2 帧一格）、**`player_run_*`**（8 帧一格，玩家真的跑）与 `disable_anim`/`restore_anim`，解锁常磐市道馆门口的两格跳下台阶、DottedHole 蓝宝石房间小偷的 9 格滑落、Two Island 教招老人的原地跳 + 学终极招三场，并补掉博物馆"先转向柜台"与视力仪式 "!" 的 60 帧真气泡；仍缺 `jump_special_*`/`sJumpY_Low`、`acro_*`/水流/affine 与 `nurse_joy_bow`（护士精灵的 bow 帧）。口径与差距清单见 `regression-m519/notes.md` … `regression-m562/notes.md` |
+| 剧情脚本 | **对象脚本 runnable 1207/1250（96.6%）**（M565 起的线性执行器；口径一 = 对象脚本：每条命令都被执行器认账才接管，`scripts/verify_script_coverage.py` 报 **122 个命令 / 40 个 special 名字 / 0 problems / 注错校准 3/3**；口径二 = 台词：runnable 脚本能引到 语料 4445 条里的 **1430** 条；手写回退 91 条 = 脚本跑不动时端口自己的那句） | 主线关键场景 85%+：八徽章链条与终局链端到端跑通（§1）；M576 起护士族/交换/渡船、M577 命令长尾与 special 第二批、M578 金钱/代币框与 `warp`/门动画都由脚本自己驱动；**历史口径**（M519：手写标签 97 vs 资产 1741、可达图 70.9%、坐标触发器 155/161）见 `docs/regression-m519/notes.md`；仍未支持清单见 §3.5 |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
 | 音频 | **起步（M510–M512/M528/M529/M554–M556/M573）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ **255 个 SE（整库）**、**91 首 BGM 循环（整表）**、**388 个叫声（整表）** 离线渲染；招式/双打放出叫声、叫声压 BGM、野外中毒、PC 开机、蛋孵化、球条、残血提示音（唯一会循环的 SE，单打与双打都有）都已接，结局曲 `MUS_CREDITS` 也进库并接在通关过场上；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
 
@@ -271,12 +271,12 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
 - **M565：线性对象脚本执行器**（不是完整 VM，但不再是"零解释器"）：
   `scripts/extract_object_scripts.py` 把 decomp 的 `scripts.inc` 编译成语句表
   （`assets/scripts/objects.json`：**1250** 个带脚本的对象 → 编译 **1250**（M566
-  全部进表）、**1043 runnable**（M566），支持 **67** 个命令；**M575 后：1104 runnable
-  / 86 个命令**），
+  全部进表）、**1043 runnable**（M566），支持 **67** 个命令；**M578 后：1207 runnable
+  / 122 个命令 / 40 个 special 名字**），
   `firered-data::object_scripts` 加载，
   `game.rs` 的 `ScriptRun` 在运行时按栈执行（`call`/`return`/`goto`/
   `goto_if_*`/`msgbox`(含 YES/NO)/`applymovement`/`trainerbattle_*`/`setvar`/
-  `setflag`/`playse` 族/`special` 那九个…）。**只有闭包里每条命令都支持才接管**，
+  `setflag`/`playse` 族/`special` 那 40 个名字…）。**只有闭包里每条命令都支持才接管**，
   其余整条回退到手写那句（不半执行）；`goto_if_questlog` 恒不跳（火红没有
   Quest Log）。覆盖数字与自检见 `scripts/verify_script_coverage.py`（0 problems、
   注错校准 3/3）、`docs/regression-m565/notes.md` 与 `docs/regression-m566/notes.md`。
@@ -345,31 +345,26 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   special 名字 24 → **37**、可引台词 1190 → **1341**；非 runnable 100 → **60**，
   只差 special 的脚本 30 → **21**。抽取器三处口径：`.equ`/`.set` 解析、算术折叠、
   `METATILE_*` 常量池。见 `docs/regression-m577/notes.md`。
-- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`checkitem`（5 条脚本）、
-  `msgreceiveditem`（5）、`warp`（5，各版本语义不同）、
-  `showmoneybox`/`hidemoneybox`（各 4）、`showcoinsbox`/`hidecoinsbox`/
-  `updatecoinsbox`（各 4）、`goto_if_defeated`（4）、`ttower_getspeech`（4）、
-  `updatemoneybox`（3）、`waitdooranim`/`opendoor`/`closedoor`（3/3/2）、
-  `ListMenu`（special，2 条且只差它）；
-  `special`/`specialvar` 还缺 **100 个名字**（21 条脚本只差它），余下多为联机与
-  帮助系统族（`Field_AskSaveTheGame` 4、`CloseLink`/`HelpSystem_*`/
-  `IsWirelessAdapterConnected` 各 3）。
-- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`goto_if_lt`（13 条脚本）、
-  `givemon`（10）、`getpartysize`（9）、`removeitem`（9）、`additem`（8）、
-  `setmetatile`（8）、`checkcoins`（7）、`hidemonpic`/`showmonpic`（各 6）、
-  `checkitem`（5）；
-  `special`/`specialvar` 还缺 **114 个名字**（**30 条脚本只差它**），最大的是
-  训练家粉丝俱乐部三连（`Script_GetNumFansOfPlayerInTrainerFanClub` /
-  `Script_BufferFanClubTrainerName` / `Script_IsFanClubMemberFanOfPlayer`，
-  各 8 条）、`ChangePokemonNickname`(11) / `ChangeBoxPokemonNickname`(7) /
-  `GetPCBoxToSendMon`(7) / `ShouldShowBoxWasFullMessage`(7) 的箱子/昵称族、
-  `DrawWholeMapView`(8)、`StartLegendaryBattle`(6)；
-  `case` 只收 ≥2 参的形态（1 参的 `case 2:` 仍让脚本停在 runnable 之外）；
-  `setwildbattle` 的第三参（持有物）被忽略；渡船/交易的场景只做到"内容对"——
-  原作渡船的窗（WIN0）遮罩与靠岸过场、交易的两怪仿射交叉与精灵球来往没建模；
-  `CreateInGameTradePokemon` 不建 MAIL、也没有选美词条；Fame Checker 屏幕本身
-  仍未建模（只有状态记录）；隐藏的"杂志架"对象（`FLAG_HIDE_POSTGAME_GOSSIPERS`
-  那批，`graphics_id 0`）在端口没生成，它们的 `famechecker` 脚本跑不到。
+- **M578 的第三批**：✅ 命令 +21（`checkitem`/`msgreceiveditem`/`putitemaway`、
+  金钱六连（`addmoney`/`removemoney`/`checkmoney`/`showmoneybox`/`hidemoneybox`/
+  `updatemoneybox`）、代币箱三连、`warp`/`warpsilent`、门动画三连
+  （`opendoor`/`closedoor`/`waitdooranim`）、`goto_if_defeated`/`_not_defeated`、
+  `setobjectxyperm`），special +3（`CloseLink`/`HelpSystem_Enable`/`HelpSystem_Disable`
+  ——**都是有依据的 no-op**：端口没有联机与帮助系统，`src/link.c:419` 与
+  `src/help_system.c:1905-1917` 要动的状态在端口不存在）。**runnable 1190 → 1207**、
+  命令 101 → **122**、special 名字 37 → **40**、可引台词 1341 → **1430**；
+  非 runnable 60 → **43**。那一批的 top10 挡路清单（下一刀）见
+  `docs/regression-m578/notes.md`。同轮还把 §5 的十处过时 ❌/⚠️ 逐行复核改成 ✅
+  （每处带测试/回归场景证据）并把 §0 的四行数字重算（口径写明）。
+- **仍未支持**（M578 后实测的挡路 top10，按脚本条数；`scripts/verify_script_coverage.py`
+  同口径）：`ttower_getspeech` 4（训练家塔播音，`CallTrainerTowerFunc` 的整张函数表）、
+  `hideobjectat` 3、`seteventmon` 2、`messageautoscroll` 2、`ttower_getchallengetype` 2、
+  `trywondercardscript` 1、`savebgm` 1、`setwarp` 1、`warpspinenter` 1、`giveegg` 1；
+  special 侧：`Field_AskSaveTheGame` 4（只差它 1）、`IsWirelessAdapterConnected` 3、
+  `ListMenu` 2（**只差它 2**）、`IsBadEggInParty` 2、`SetCableClubWarp` 2、
+  `SavePlayerParty` 2、`DoesPartyHaveEnigmaBerry` 2、`TryJoinLinkGroup` 2；
+  `special`/`specialvar` 还缺 **97 个名字**（**只差 special 的脚本 28 条**），
+  余下多为联机与帮助系统族（`Field_AskSaveTheGame` 4、`IsWirelessAdapterConnected` 3…）。
 - 原作靠 `src/script.c` 字节码解释器驱动 24850 行 `data/maps/*/scripts.inc`；
   本仓库**没有完整 VM**（`scr_cmd`/ScriptContext 零命中），上面这条是它的线性替代。
 - **以下是 M565 之前记的根因，保留作背景；过时的数字已就地更新**：
@@ -652,35 +647,41 @@ M379/M380 之后战斗视觉的已知缺口：
 
 ## 5. 分域剧本覆盖（抽样核实）
 
-| 区域 | 状态 | 说明 |
+| 区域 | 状态 | 说明（M578 逐行复核，证据列见括号） |
 |---|---|---|
-| 真新镇：开场→命名→大木拦截→选御三家→对手战→妈妈治疗→包裹→图鉴 | ✅ | 通关基线 m01-m05 实测通过 |
-| 常磐 / 常磐森林 / 2 号路 / 尼比（Brock） | ✅ | ✅ **TM 已修（M519）**：Brock 现在发 TM39（`PewterCity_Gym/scripts.inc:23-32`），并补上 "Take this with you." / "{PLAYER} received TM39\nfrom BROCK." 两句台词 |
-| 月见山 | ✅ | ✅ **化石二选一已修（M519）**：YES/NO → 拿一块、另一块归 MIGUEL 并双方退场（`MtMoon_B2F/scripts.inc:53-111`） |
-| 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ✅ | |
-| 24-25 号路 / 金钩桥 | ✅ | |
-| **海边小屋 Bill** | ❌ | 空房间，船票断链 |
-| S.S. Anne / CUT | ⚠️ | 船长能教 CUT，但船票闸口是死代码 |
-| **枯叶道馆** | ❌ **封死** | 见 §1 |
-| 岩山隧道（闪光） | ✅ | |
-| 紫苑 / 宝可梦塔（笛子 / Marowak / 富士老人） | ✅ | |
-| 玉虹（Erika / 火箭基地 / 海报开关 / 兑换所 / 老虎机） | ✅ | 老虎机 M525 接通（规则照 `slot_machine.c`，演出简化） |
-| 浅红（Koga / Safari 600 步 / HM03） | ✅ | |
-| **园长家 HM04** | ❌ | 怪力断链 |
-| 金黄（Silph 卡钥匙门/传送垫/拉普拉斯/社长/对手、道场、Sabrina） | ✅ | |
-| 12-15 号路 | ⚠️ | 训练家/双打组合正常，两只卡比兽死 NPC |
-| 双子岛（水流/推石/急冻鸟） | ✅ | |
-| 红莲（宅邸钥匙 / 化石复活） | ✅ | |
-| **红莲道馆** | ❌ **封死** | 见 §1 |
-| 常磐道馆 + Giovanni | ⚠️ 已实现但**不可达** | 门禁 §1.3 |
-| 冠军之路 / 联盟 / 四天王 / 名人堂 / 滚屏 | ⚠️ 已实现但**不可达** | 有测试（teleport 进入） |
-| 七之岛 1-5（Celio / 红宝石 / Lostelle / 自行车帮 / 冰瀑洞） | ✅ | |
-| 五岛仓库→蓝宝石 | ❌ 封死 | 口令只在六岛场景给出，而六岛航线不通 |
-| 七之岛 6-7（DottedHole/RuinValley/三神岛/Trainer Tower） | ❌ 不可达（代码在） | 渡轮网只到五岛 |
-| 华蓝洞窟 / 三鸟 / 超梦 / 洛奇亚 / 凤王 / 代欧奇希斯 / 游走圣兽 | ✅ | |
-| 训练家塔 | ❌ 不可达（已实现） | `trainer_tower.rs` + 32 层数据齐 |
+| 真新镇：开场→命名→大木拦截→选御三家→对手战→妈妈治疗→包裹→图鉴 | ✅ | 通关基线 m01-m05 实测通过（`playthrough_frlg.py`） |
+| 常磐 / 常磐森林 / 2 号路 / 尼比（Brock） | ✅ | TM39 已修（M519）；（回归场景 `pewter-nidoran-call`、`game::tests::gym_leaders_explain_the_badge_after_the_tm`） |
+| 月见山 | ✅ | 化石二选一已修（M519）；（`content_regression` 的月见山化石路径 + `game.rs` 化石二选一测试） |
+| 华蓝（Misty / 对手伏击 / 被抢民宅→TM28 / 自行车店） | ✅ | （`game::tests::cerulean_grunt_returns_tm28`、回归场景 `bike-shop-flag-branch`） |
+| 24-25 号路 / 金钩桥 | ✅ | （`playthrough_frlg` 的西线 + gold bridge 测试） |
+| **海边小屋 Bill** | ✅ **（M578 复核改判）** | 空房间是 M373 之前的事：`game::tests::bill_hands_over_the_ss_ticket` 走完"宝可梦形态的 BILL → 同意 → 开细胞分离装置 → 人类 BILL 出现 → 拿到 S.S. TICKET"；`Route25_SeaCottage` 的 script 也在 runnable 集里 |
+| S.S. Anne / CUT | ✅ **（M578 复核改判）** | "船票闸口是死代码"不成立：`game::tests::vermilion_ticket_check` 证明无票被挡+推回、有票放行；`game::tests::ssanne_captain_teaches_cut` 走完上船→走廊→对手→船长→HM01→学 CUT |
+| **枯叶道馆** | ✅ **（M578 复核改判）** | M368 已修；回归场景 `vermilion-gym-trash-can-puzzle`（12 次真按键解开） |
+| 岩山隧道（闪光） | ✅ | （HM05 发放点 + FLASH 字段效果测试） |
+| 紫苑 / 宝可梦塔（笛子 / Marowak / 富士老人） | ✅ | （`game.rs` 的 Marowak 战 + `PokemonTower_7F_EventScript_MrFuji` 的 `warp` 测试：M578 起它由脚本自己驱动，见 `the_warp_command_moves_the_player_to_the_named_map`） |
+| 玉虹（Erika / 火箭基地 / 海报开关 / 兑换所 / 老虎机） | ✅ | 老虎机 M525 接通；兑换所/代币台 M577/M578 补上代币箱命令（回归场景 `game-corner-prize-counters`、`game-corner-coin-counter`） |
+| 浅红（Koga / Safari 600 步 / HM03） | ✅ | （回归场景 `warden-hm04-gold-teeth-chain` 顺带覆盖 safari 西侧） |
+| **园长家 HM04** | ✅ **（M578 复核改判）** | 怪力不再断链：回归场景 `warden-hm04-gold-teeth-chain`（金牙 → HM04）+ `game::tests::additem_and_removeitem_move_the_bag_and_report` |
+| 金黄（Silph 卡钥匙门/传送垫/拉普拉斯/社长/对手、道场、Sabrina） | ✅ | （M2xx 的 Silph 全套测试） |
+| **12-15 号路** | ✅ **（M578 复核改判）** | 两只卡比兽不是死 NPC：`game::tests::snorlax_wakes_to_the_flute`（笛子→唤醒→Lv30 特殊野生战→赢或逃后"回山里"），M577 起 `Route12/16_EventScript_Snorlax` 两条脚本也进 runnable 集 |
+| 双子岛（水流/推石/急冻鸟） | ✅ | （M5xx 的推石/水流测试） |
+| 红莲（宅邸钥匙 / 化石复活） | ✅ | （secret key + 化石复活测试） |
+| **红莲道馆** | ✅ **（M578 复核改判）** | M369 已修；回归场景 `cinnabar-gym-quiz-door`（答题门真按键打开） |
+| **常磐道馆 + Giovanni** | ✅ **（M578 复核改判）** | 门禁不再是问题：回归场景 `league-endgame-ladder` 用真按键走"七枚徽章 → 常磐道馆门开 → GIOVANNI → 八枚" |
+| **冠军之路 / 联盟 / 四天王 / 名人堂 / 滚屏** | ✅ **（M578 复核改判）** | 不可达的说法已被取代：`league-endgame-ladder`（冠军 → 名人堂）+ `credits-cutscene`（滚字幕 → `skip_credits` 回地面）都是回归场景 |
+| 七之岛 1-5（Celio / 红宝石 / Lostelle / 自行车帮 / 冰瀑洞） | ✅ | （`ruby_path_gate_and_pickup`、Lostelle 救援、自行车帮测试） |
+| **五岛仓库→蓝宝石** | ✅ **（M578 复核改判）** | 口令链通了：`game::tests::dotted_hole_sapphire_and_warehouse_door`（六岛 Ruin Valley 的 CUT 门 → Dotted Hole → 小偷给口令 → 五岛仓库门开）+ `warehouse_sapphire_and_move_tutor`（Gideon 掉蓝宝石、Celio 的两步宝石任务） |
+| **七之岛 6-7（DottedHole/RuinValley/三神岛）** | ✅ **（M578 复核改判）** | "渡轮网只到五岛"不成立：`game::tests::the_sevii_ferries_reach_six_and_seven_island` 从 Five Island 经 OTHER 页到 **Six Island**、再从 Six Island 到 **Seven Island**（`sSeag` 坞口）；三神岛（Navel Rock/Birth Island）走 Vermilion 的 MYSTIC/AURORA 票（`story_warp_refusal` 的两道闸） |
+| 华蓝洞窟 / 三鸟 / 超梦 / 洛奇亚 / 凤王 / 代欧奇希斯 / 游走圣兽 | ✅ | （M5xx：三鸟/超梦/游走兽测试；M578 起 `StartLegendaryBattle` 也由脚本驱动，`game::tests::start_legendary_battle_really_starts_the_battle`） |
+| **训练家塔** | ❌ **仍不可达**（**保留**） | `firered-data::trainer_tower` 只是**无头挑战核心**（八层 × 四模式的数据 + `TowerChallenge`），它自己的文档就写着 "Map/NPC wiring … is a follow-up"；脚本侧的 `ttower_*` 宏展开成 `special CallTrainerTowerFunc`（`sTrainerTowerFunctions` 一整张函数表），端口没接 ⇒ 上塔的脚本仍不在 runnable 集里（`TrainerTower_EventScript_*` 的 blocker 就是 `ttower_getspeech` 一族）。**没能证**：没有任何测试/回归场景能走到塔里，所以不改判 |
 
-**量级**：对象级环境内容（单句对白/训练家战/道具球/商店/告示牌）覆盖约 **71%（1172/1648 对象）**；**定制化多步剧情约 8-10%**（150 个手写交互点 vs 1611 脚本标签 + 228 触发 + 533 setmetatile）——主线关键路径是例外，约 85%。
+**量级（M578 重算，口径写明）**：对象脚本 **1207/1250 runnable（96.6%）**——口径是
+`assets/scripts/objects.json` 的"带脚本对象"，每条命令都被执行器认账才接管，跑不动的
+91 条仍走端口自己的手写句（`scripts/verify_script_coverage.py` 实跑：122 个命令、
+40 个 special 名字、0 problems、注错 3/3）；脚本能引到的台词 **1430/4445**（语料口径）；
+坐标触发器 **155/161**（M521 起，余 4 条推石压板 + 2 条联机）。M519 那版"手写标签 97 vs
+资产 1741、可达图 70.9%"是**旧口径**（按手写 `if` 链点数），保留在
+`docs/regression-m519/notes.md` 里做历史对照。
 
 **M519 复测（剧情脚本层）**：改用"可达图 × 资产脚本引用"的口径重测（255 张
 warp/connection 可达图、1688 条 `objects`/`coord_events`/`bg_events` 脚本引用）：
@@ -786,12 +787,12 @@ M522 notes 的记法作废）；`MB_SLIDE_*`（0x44-0x47）在火红**全库 0 �
 
 **P3 — 结构性（大工程）**
 
-14. 通用脚本解释器（把 `scripts.inc` 编成字节码 + VM），替代手写 `if` 链——这是把剧情覆盖从 30% 抬上去的唯一现实路径。
-    ⏳ **M519 起了个头**：`coord_events` 从裸 JSON 变成有类型 `CoordEvent`
-    （`firered-data/src/events.rs`）+ 首个通用"按 `var_value` 武装"的触发器派发
-    （Route 23 的徽章哨卡，`game.rs:badge_guard_trigger`）。下面的短板依次是
-    `setvar`/`VAR_TEMP_*` 的最小变量层、`msgbox` 的第二条文本抽取通道（57 条旗标分支台词待接）、
-    余下的 118 条可达坐标触发器。
+14. 通用脚本解释器（把 `scripts.inc` 编成字节码 + VM），替代手写 `if` 链。
+    ✅ **已落地（M565 起，口径见 §3.5）**：不是字节码 VM，而是**线性语句表执行器**——
+    `scripts/extract_object_scripts.py` 把 1250 个带脚本对象编成语句表（3281 条标签），
+    `game.rs` 的 `ScriptRun` 按栈执行；**M578 口径：1207/1250 runnable（96.6%）**，
+    手写 `if` 链退为 91 条脚本的回退路径。这条 P3 已从"结构性大工程"变成"逐族补命令"。
+    M519 的触发器派发（`CoordEvent` + Route 23 徽章哨卡）仍是坐标事件那一半的入口。
 
 ---
 
