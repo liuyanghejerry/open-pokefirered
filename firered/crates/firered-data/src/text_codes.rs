@@ -79,6 +79,9 @@ pub enum Status {
     /// letter-spacing floor — and the Latin glyph sets a `{FONT …}` can switch
     /// between are the same art, so switching is invisible by construction.
     Partial,
+    /// The ROM itself does nothing with it: the code is read, its argument is
+    /// thrown away, and that is the whole of its behaviour.
+    Noop,
     /// Nothing to do in this port at all (no Japanese font).
     Na,
 }
@@ -106,9 +109,9 @@ pub static CODE_TABLE: &[CodeInfo] = &[
     CodeInfo { name: "HIGHLIGHT", byte: 0x02, args: "1 colour", rom: "bgColor = arg (:680-684); it is the glyph cell's own background (`sFontHalfRowLookupTable`, text_printer.c:156-173)", status: Status::Done },
     CodeInfo { name: "SHADOW", byte: 0x03, args: "1 colour", rom: "shadowColor = arg (:685-689)", status: Status::Done },
     CodeInfo { name: "COLOR_HIGHLIGHT_SHADOW", byte: 0x04, args: "3 colours", rom: "all three at once (:690-698)", status: Status::Done },
-    CodeInfo { name: "PALETTE", byte: 0x05, args: "1 byte", rom: "reads and throws the argument away (:699-701)", status: Status::Partial },
-    CodeInfo { name: "FONT", byte: 0x06, args: "1 font id", rom: "glyphId = arg (:702-705) — FONT_NORMAL/COPY_1/COPY_2/MALE/FEMALE/SMALL", status: Status::Partial },
-    CodeInfo { name: "RESET_FONT", byte: 0x07, args: "none", rom: "back to the printer's own font (:706-707)", status: Status::Partial },
+    CodeInfo { name: "PALETTE", byte: 0x05, args: "1 byte", rom: "reads the argument and throws it away (:699-701) — the port does exactly that, and `{HIGHLIGHT}` is what moves a cell background", status: Status::Noop },
+    CodeInfo { name: "FONT", byte: 0x06, args: "1 font id", rom: "glyphId = arg (:702-705) — FONT_NORMAL/COPY_1/COPY_2/MALE/FEMALE/SMALL", status: Status::Done },
+    CodeInfo { name: "RESET_FONT", byte: 0x07, args: "none", rom: "back to the printer's own font (:706-707)", status: Status::Done },
     CodeInfo { name: "PAUSE", byte: 0x08, args: "1 frame count", rom: "delayCounter = arg, RENDER_STATE_PAUSE (:708-712, :906-911)", status: Status::Done },
     CodeInfo { name: "PAUSE_UNTIL_PRESS", byte: 0x09, args: "none", rom: "RENDER_STATE_WAIT (:713-717) — TextPrinterWait reads A/B, no arrow", status: Status::Done },
     CodeInfo { name: "WAIT_SE", byte: 0x0A, args: "none", rom: "RENDER_STATE_WAIT_SE until !IsSEPlaying (:718-720, :902-905)", status: Status::Done },
@@ -124,8 +127,8 @@ pub static CODE_TABLE: &[CodeInfo] = &[
     CodeInfo { name: "MIN_LETTER_SPACING", byte: 0x14, args: "1 spacing", rom: "minLetterSpacing = arg (:785-787)", status: Status::Done },
     CodeInfo { name: "JPN", byte: 0x15, args: "none", rom: "japanese = TRUE (:788-790) — the Japanese glyph widths", status: Status::Na },
     CodeInfo { name: "ENG", byte: 0x16, args: "none", rom: "japanese = FALSE (:791-793)", status: Status::Na },
-    CodeInfo { name: "PAUSE_MUSIC", byte: 0x17, args: "none", rom: "m4aMPlayStop(&gMPlayInfo_BGM) (:751-753)", status: Status::Partial },
-    CodeInfo { name: "RESUME_MUSIC", byte: 0x18, args: "none", rom: "m4aMPlayContinue(&gMPlayInfo_BGM) (:754-756)", status: Status::Partial },
+    CodeInfo { name: "PAUSE_MUSIC", byte: 0x17, args: "none", rom: "m4aMPlayStop(&gMPlayInfo_BGM) (:751-753)", status: Status::Done },
+    CodeInfo { name: "RESUME_MUSIC", byte: 0x18, args: "none", rom: "m4aMPlayContinue(&gMPlayInfo_BGM) (:754-756)", status: Status::Done },
 ];
 
 /// The code byte -> row, for the parser.

@@ -12,7 +12,7 @@ use crate::battle::Battle;
 use firered_data::text_codes::Control;
 use firered_data::TextWindow;
 use firered_data::{
-    resolve_connection, EncounterRng, EncounterTables, GameMap, GameText, LayerType, LatinFont,
+    resolve_connection, EncounterRng, EncounterTables, GameMap, GameText, LayerType, LatinFont, SmallFont,
     MapEvents, MapRegistry, Mon, Page, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
     GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, METATILE, PLAYER_FRAME_H, PLAYER_FRAME_W,
 };
@@ -4357,6 +4357,13 @@ struct Dialogue {
     /// SE/BGM codes the printer reached; the game's sound bus fires them.
     audio: Vec<Control>,
 }
+
+/// The `FONT_SMALL` id in the charmap (`FONT_SMALL = FC 06 00`): the one
+/// `{FONT …}` id whose glyphs really differ (8x16 cells). Everything else in
+/// the family (`FONT_NORMAL_COPY_1` = 1, `FONT_NORMAL` = 2,
+/// `FONT_NORMAL_COPY_2` = 3, `FONT_MALE` = 4, `FONT_FEMALE` = 5) is the same
+/// Latin art (M551).
+const FONT_SMALL: u8 = 0;
 
 /// One text line's worth of pixels — the `\l` scroll's distance. The decomp
 /// moves `maxLetterHeight + lineSpacing` = 14 px (FONT_NORMAL,
@@ -13586,6 +13593,12 @@ impl FireRedGame {
         // `{ESCAPE n}`: the *next* glyph is 0x100 + n rather than a character
         // (src/text.c:736-739).
         let mut escaped: Option<u16> = None;
+        // `{FONT id}` switches the glyph set mid-text (`subStruct->glyphId`,
+        // src/text.c:702-705). The printer opens on the window's own font —
+        // the dialogue box's is FONT_NORMAL — and the small font is the one
+        // set that really differs here: 8x16 cells, harsher advance, no letter
+        // spacing (`gFonts[FONT_SMALL]`, new_menu_helpers.c:63-71).
+        let mut small_font = false;
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
@@ -13624,30 +13637,59 @@ impl FireRedGame {
                         Control::ShiftDown(y) => pen_y = y as i32 - d.scroll_px,
                         Control::MinLetterSpacing(n) => min_spacing = n as i32,
                         Control::Escape(n) => escaped = Some(0x100 | n as u16),
+                        Control::Font(id) => small_font = id == FONT_SMALL,
+                        Control::ResetFont => small_font = false,
                         _ => {}
                     }
                 }
                 let code = match escaped.take() {
                     Some(code) => code,
-                    None => match LatinFont::code_char(ch) {
-                        Some(code) => code,
-                        None => {
-                            pen_x += 8;
-                            continue;
+                    None => {
+                        let found = if small_font {
+                            SmallFont::code_char(ch)
+                        } else {
+                            LatinFont::code_char(ch)
+                        };
+                        match found {
+                            Some(code) => code,
+                            None => {
+                                pen_x += if small_font { 6 } else { 8 };
+                                continue;
+                            }
                         }
-                    },
+                    }
                 };
-                win.put_glyph(
-                    pen_x,
-                    pen_y,
-                    firered_data::font::GLYPH_W,
-                    firered_data::font::GLYPH_H,
-                    fg,
-                    bgc,
-                    shadow,
-                    |gx, gy| LatinFont::shade(code, gx, gy),
-                );
-                let advance = LatinFont::width(code) as i32;
+                if small_font {
+                    win.put_glyph(
+                        pen_x,
+                        pen_y,
+                        firered_data::font::SMALL_GLYPH_W,
+                        firered_data::font::SMALL_GLYPH_H,
+                        fg,
+                        bgc,
+                        shadow,
+                        |gx, gy| SmallFont::shade(code, gx, gy),
+                    );
+                } else {
+                    win.put_glyph(
+                        pen_x,
+                        pen_y,
+                        firered_data::font::GLYPH_W,
+                        firered_data::font::GLYPH_H,
+                        fg,
+                        bgc,
+                        shadow,
+                        |gx, gy| LatinFont::shade(code, gx, gy),
+                    );
+                }
+                // The advance is the set's own width: FONT_SMALL's glyphs are
+                // 8px cells with letterSpacing 0 (`gFonts`, new_menu_helpers.c:
+                // 63-71), FONT_NORMAL's are 10px cells with spacing 1.
+                let (advance, spacing) = if small_font {
+                    (SmallFont::width(code) as i32, 0)
+                } else {
+                    (LatinFont::width(code) as i32, 1)
+                };
                 if min_spacing > 0 {
                     // `EXT_CTRL_CODE_MIN_LETTER_SPACING` (`src/text.c:841-850`):
                     // the glyph takes `minSpacing` pixels, the padding wiped.
@@ -13658,7 +13700,7 @@ impl FireRedGame {
                         pen_x += pad;
                     }
                 } else {
-                    pen_x += advance + 1;
+                    pen_x += advance + spacing;
                 }
             }
         }
@@ -17381,6 +17423,51 @@ mod tests {
         assert_eq!(d.revealed, 2, "the wait holds the printer");
         d.tick(1);
         assert!(d.revealed > 2, "and then it prints on");
+    }
+
+    /// `{FONT …}` switches the glyph set mid-text (`subStruct->glyphId`,
+    /// src/text.c:702-705): the dialogue opens on FONT_NORMAL and the small
+    /// set is the one that really differs (8px cells, no letter spacing), so
+    /// `{FONT_SMALL}` shrinks what follows and `{RESET_FONT}` brings the big
+    /// set back (`src/text.c:706-707`).
+    #[test]
+    fn the_font_code_switches_the_glyph_set() {
+        let g = game_on("PalletTown", 8, 9);
+        // The ink the box ends at, in window x: the last inked column.
+        let rightmost = |text: &str| -> i32 {
+            let mut d = Dialogue::new(text);
+            for _ in 0..80 {
+                d.tick(1);
+            }
+            let mut fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(
+                    SCREEN_W as u32,
+                    SCREEN_H as u32,
+                ),
+                Rgba::rgb(0, 0, 0),
+            );
+            g.draw_dialogue(&mut fb, &d);
+            let box_y = SCREEN_H - 2 * 16 - 12;
+            let mut right = 0;
+            for y in box_y + 1..SCREEN_H - 1 {
+                for x in 1..SCREEN_W - 1 {
+                    let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+                    if [fb.data[i], fb.data[i + 1], fb.data[i + 2]] == [98, 98, 98] {
+                        right = right.max(x);
+                    }
+                }
+            }
+            right
+        };
+        let big = rightmost("WELCOME");
+        let small = rightmost("{FONT_SMALL}WELCOME");
+        assert!(
+            small < big - 8,
+            "the small set is narrower: {small} vs {big}"
+        );
+        // `{RESET_FONT}` puts the printer's own font back.
+        let back = rightmost("{FONT_SMALL}WE{RESET_FONT}LCOME");
+        assert!(back > small, "the reset widens it again: {back} vs {small}");
     }
 
     /// The badge text's fanfare, end to end: a box whose text carries
