@@ -97,6 +97,72 @@ pub static BRANCHES: &[Branch] = &[
         text: "They offer rare POKéMON that can\\nbe exchanged for your COINS.\\pBut, I just can't seem to win!$",
     },
     Branch {
+        // The three Game Corner gamblers hand coins over once each
+        // (`CeladonCity_GameCorner/scripts.inc`: Fisher 4-26, Scientist
+        // 45-67, Gentleman 69-91).
+        script: "CeladonCity_GameCorner_EventScript_Fisher",
+        cond: Cond::FlagSet("got_10_coins_from_gambler"),
+        label: "CeladonCity_GameCorner_Text_WinsComeAndGo",
+        text: "Wins seem to come and go.\\nNothing's a sure thing.$",
+    },
+    Branch {
+        script: "CeladonCity_GameCorner_EventScript_Scientist",
+        cond: Cond::FlagSet("got_20_coins_from_gambler"),
+        label: "CeladonCity_GameCorner_Text_NeedMoreCoinsForMonIWant",
+        text: "Darn! I need more COINS for the\\nPOKéMON I want!$",
+    },
+    Branch {
+        script: "CeladonCity_GameCorner_EventScript_Gentleman",
+        cond: Cond::FlagSet("got_20_coins_from_gambler_2"),
+        label: "CeladonCity_GameCorner_Text_WatchReelsClosely",
+        text: "The trick is to watch the reels\\nclosely.$",
+    },
+    Branch {
+        // The Silph employee who gives LAPRAS: once the player has it, he
+        // only wonders about the PRESIDENT (`SilphCo_7F/scripts.inc:6-43`).
+        script: "SilphCo_7F_EventScript_LaprasGuy",
+        cond: Cond::FlagSet("lapras_given"),
+        label: "SilphCo_7F_Text_RocketBossWentToBoardroom",
+        text: "TEAM ROCKET's BOSS went to the\\nboardroom!\\pIs our PRESIDENT okay?\\nI'm worried.$",
+    },
+    Branch {
+        // Viridian's TEACHY TV man, BOULDER BADGE in hand: the ask
+        // (`…_AskIfTeachyTVHelpful`, reached by `goto_if_set
+        // FLAG_BADGE01_GET`, ViridianCity/scripts.inc:262-267) and its two
+        // replies. The replies come first: the table takes the first match,
+        // and only a live `VAR_RESULT` picks one of them.
+        script: "ViridianCity_EventScript_TutorialOldMan",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "ViridianCity_Text_MyGrandsonOnTheShow",
+        text: "Wahaha!\\nIt's my grandson on the show!\\pSince he's the one doing the\\nteaching, you're bound to learn.$",
+    },
+    Branch {
+        script: "ViridianCity_EventScript_TutorialOldMan",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "ViridianCity_Text_TooBusyForTeachyTV",
+        text: "Hm… You're too busy to not even\\nhave the time for TEACHY TV…\\pTime is money, and neither should\\nbe ill spent…$",
+    },
+    Branch {
+        script: "ViridianCity_EventScript_TutorialOldMan",
+        cond: Cond::TrainerDefeated("LEADER_BROCK"),
+        label: "ViridianCity_Text_HowsTeachyTVHelping",
+        text: "Well, now, I've had my coffee, and\\nthat's what I need to get going!\\pBut I made it too strong.\\nIt gave me a headache…\\pIncidentally, is my old TEACHY TV\\nhelping you?$",
+    },
+    Branch {
+        // BILL's PC once the S.S. TICKET has been handed over: the machine
+        // opens his favorite-mon list (`Route25_SeaCottage/scripts.inc:97-105`).
+        script: "Route25_SeaCottage_EventScript_Computer",
+        cond: Cond::FlagSet("got_ss_ticket"),
+        label: "Route25_SeaCottage_Text_BillsFavoriteMonList",
+        text: "BILL's favorite POKéMON list!$",
+    },
+    Branch {
+        script: "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic",
+        cond: Cond::FlagSet("got_tm29"),
+        label: "SaffronCity_MrPsychicsHouse_Text_ExplainTM29",
+        text: "You already know, don't you?\\nTM29 is PSYCHIC.\\pIt's an attack that may also lower\\nthe target's special stats.$",
+    },
+    Branch {
         script: "FuchsiaCity_Gym_EventScript_GymGuy",
         cond: Cond::TrainerDefeated("LEADER_KOGA"),
         label: "FuchsiaCity_Gym_Text_GymGuyPostVictory",

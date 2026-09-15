@@ -33,6 +33,13 @@ BRANCH_OF = {
     "CeruleanCity_Gym_EventScript_GymGuy": ("FLAG_DEFEATED_MISTY", "CeruleanCity_Gym_EventScript_GymGuyPostVictory"),
     "VermilionCity_Gym_EventScript_GymGuy": ("FLAG_DEFEATED_LT_SURGE", "VermilionCity_Gym_EventScript_GymGuyPostVictory"),
     "CeladonCity_GameCorner_EventScript_GymGuy": ("FLAG_DEFEATED_ERIKA", "CeladonCity_GameCorner_EventScript_GymGuyPostVictory"),
+    "CeladonCity_GameCorner_EventScript_Fisher": ("FLAG_GOT_10_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_FisherAlreadyGotCoins"),
+    "CeladonCity_GameCorner_EventScript_Scientist": ("FLAG_GOT_20_COINS_FROM_GAMBLER", "CeladonCity_GameCorner_EventScript_ScientistAlreadyGotCoins"),
+    "CeladonCity_GameCorner_EventScript_Gentleman": ("FLAG_GOT_20_COINS_FROM_GAMBLER_2", "CeladonCity_GameCorner_EventScript_GentlemanAlreadyGotCoins"),
+    "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic": ("FLAG_GOT_TM29_FROM_MR_PSYCHIC", "SaffronCity_MrPsychicsHouse_EventScript_AlreadyGotTM29", "goto_if_set"),
+    "SilphCo_7F_EventScript_LaprasGuy": ("FLAG_GOT_LAPRAS_FROM_SILPH", "SilphCo_7F_EventScript_AlreadyGotLapras", "goto_if_set"),
+    "ViridianCity_EventScript_TutorialOldMan": ("FLAG_BADGE01_GET", "ViridianCity_EventScript_AskIfTeachyTVHelpful", "goto_if_set"),
+    "Route25_SeaCottage_EventScript_Computer": ("RETURN_AFTER_SS_TICKET", "Route25_SeaCottage_EventScript_OpenBillsMonList", "goto_if_set"),
     "FuchsiaCity_Gym_EventScript_GymGuy": ("FLAG_DEFEATED_KOGA", "FuchsiaCity_Gym_EventScript_GymGuyPostVictory"),
     "SaffronCity_Gym_EventScript_GymGuy": ("FLAG_DEFEATED_SABRINA", "SaffronCity_Gym_EventScript_GymGuyPostVictory"),
     "CinnabarIsland_Gym_EventScript_GymGuy": ("FLAG_DEFEATED_BLAINE", "CinnabarIsland_Gym_EventScript_GymGuyPostVictory"),
@@ -117,6 +124,13 @@ RUST_COND = {
     "CeruleanCity_Gym_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_MISTY")',
     "VermilionCity_Gym_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_LT_SURGE")',
     "CeladonCity_GameCorner_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_ERIKA")',
+    "CeladonCity_GameCorner_EventScript_Fisher": 'Cond::FlagSet("got_10_coins_from_gambler")',
+    "CeladonCity_GameCorner_EventScript_Scientist": 'Cond::FlagSet("got_20_coins_from_gambler")',
+    "CeladonCity_GameCorner_EventScript_Gentleman": 'Cond::FlagSet("got_20_coins_from_gambler_2")',
+    "SaffronCity_MrPsychicsHouse_EventScript_MrPsychic": 'Cond::FlagSet("got_tm29")',
+    "SilphCo_7F_EventScript_LaprasGuy": 'Cond::FlagSet("lapras_given")',
+    "ViridianCity_EventScript_TutorialOldMan": ('Cond::VarEq("VAR_RESULT", 1)', 'Cond::VarEq("VAR_RESULT", 2)', 'Cond::TrainerDefeated("LEADER_BROCK")'),
+    "Route25_SeaCottage_EventScript_Computer": 'Cond::FlagSet("got_ss_ticket")',
     "FuchsiaCity_Gym_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_KOGA")',
     "SaffronCity_Gym_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_SABRINA")',
     "CinnabarIsland_Gym_EventScript_GymGuy": 'Cond::TrainerDefeated("LEADER_BLAINE")',
@@ -193,6 +207,20 @@ RUST_COND = {
     "SilphCo_7F_EventScript_WorkerM1": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
     "SilphCo_7F_EventScript_WorkerF": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
     "SilphCo_10F_EventScript_WorkerF": 'Cond::VarGe("VAR_MAP_SCENE_SILPH_CO_11F", 1)',
+}
+
+
+# Texts that belong to a script's own branch chain but sit in a sibling label
+# the branch walk cannot reach by following one target: the rows below are
+# still checked byte-for-byte, only the label list is spelled out.
+EXTRA_TEXT_LABELS = {
+    # The TEACHY TV man's badge ask is its own label (…_AskIfTeachyTVHelpful):
+    # the ask and its two replies all hang off the one NPC script.
+    "ViridianCity_EventScript_TutorialOldMan": (
+        "ViridianCity_Text_HowsTeachyTVHelping",
+        "ViridianCity_Text_MyGrandsonOnTheShow",
+        "ViridianCity_Text_TooBusyForTeachyTV",
+    ),
 }
 
 SCRIPT_RE = re.compile(r'script:\s*"(?P<script>[^"]+)",')
@@ -321,6 +349,9 @@ def check(decomp, rows=None):
         # rows for the same label, so accept either (and the row's own text
         # label must be one of them).
         acceptable = {want}
+        for extra_label in EXTRA_TEXT_LABELS.get(script, ()):
+            if texts.get(extra_label):
+                acceptable.add(texts[extra_label])
         for line in scripts_of_script:
             m2 = re.match(r"\s*msgbox\s+(\S+?)(?:,|$)", line)
             if m2 and texts.get(m2.group(1)):
