@@ -1,0 +1,19 @@
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.303}
+Report: /tmp/m570-content/report.json
+=== playthrough
+[ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.9s
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=7.8s
+[ok] m04 at ViridianCity_Mart (4,7) t=8.4s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.5s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05"]}
+=== oracle
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+Report: /tmp/m570-vo/report.json
