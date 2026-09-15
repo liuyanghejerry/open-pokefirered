@@ -1265,6 +1265,99 @@ pub fn ai_item_effect_page(
     }
 }
 
+/// `TypeCalc(move, foe) & MOVE_RESULT_SUPER_EFFECTIVE`: one of `mon`'s moves
+/// is super effective against `foe` — the check both
+/// `GetMostSuitableMonToSwitchInto` (:497) and
+/// `FindMonWithFlagsAndSuperEffective` (:290) run on a bench candidate.
+pub fn mon_has_se_move(pokedex: &Pokedex, chart: &TypeChart, mon: &Mon, foe: &Mon) -> bool {
+    mon.moves.iter().any(|(n, _)| {
+        pokedex
+            .move_(n)
+            .is_some_and(|mv| matches!(chart.effectiveness(pokedex, mv.type_id, foe), 20 | 40))
+    })
+}
+
+/// `AreStatsRaised` (:223-234): more than three stages above neutral, the
+/// decomp's stages being 0..12 with 6 neutral.
+pub fn stats_raised(stages: &StatStages) -> bool {
+    (0..7)
+        .map(|k| stage_of(stages, stat_kind(k)) as i32)
+        .filter(|s| *s > 0)
+        .sum::<i32>()
+        > 3
+}
+
+/// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544) over a
+/// candidate list: first by defensive typing (the `foe`'s own types against
+/// each candidate, `ModulateByTypeEffectiveness` :404-427), requiring a
+/// super-effective move in return (:491-504), then by raw damage (:515-543).
+/// The two engines differ only in what they hand in: the single battle passes
+/// its whole queue with the player's active as `foe`, the double battle the
+/// bench minus the mons already spoken for, with `foe` being one of the
+/// player's two battlers drawn at random (:440-450).
+pub fn best_switch_in(
+    pokedex: &Pokedex,
+    chart: &TypeChart,
+    bench: &[Mon],
+    foe: &Mon,
+    foe_stages: &StatStages,
+) -> Option<usize> {
+    if bench.is_empty() {
+        return None;
+    }
+    let mut invalid = vec![false; bench.len()];
+    loop {
+        let mut best: Option<usize> = None;
+        let mut best_dmg = 0u32;
+        for (i, m) in bench.iter().enumerate() {
+            if invalid[i] {
+                continue;
+            }
+            // ModulateByTypeEffectiveness (:404-427): the foe's own two
+            // types, multiplied into a 10 base in integer steps.
+            let mut type_dmg = 10u32;
+            for t in &foe.type_ids {
+                type_dmg = type_dmg * chart.effectiveness(pokedex, *t, m) as u32 / 10;
+            }
+            if best_dmg < type_dmg {
+                best_dmg = type_dmg;
+                best = Some(i);
+            }
+        }
+        let Some(i) = best else { break };
+        if mon_has_se_move(pokedex, chart, &bench[i], foe) {
+            return Some(i);
+        }
+        invalid[i] = true;
+    }
+    // The fallback (:517-543): whoever deals the most damage with any move.
+    let mut best: Option<usize> = None;
+    let mut best_dmg = 0u16;
+    for (i, m) in bench.iter().enumerate() {
+        for (n, _) in &m.moves {
+            let Some(mv) = pokedex.move_(n) else { continue };
+            if mv.power <= 1 {
+                continue;
+            }
+            let (dmg, _) = calc_damage_ctx(
+                pokedex,
+                chart,
+                m,
+                &StatStages::default(),
+                m.status.unwrap_or(StatusCondition::None),
+                foe,
+                foe_stages,
+                mv,
+            );
+            if best_dmg < dmg {
+                best_dmg = dmg;
+                best = Some(i);
+            }
+        }
+    }
+    best
+}
+
 /// `gBattleStruct->AI_itemFlags` (battle_ai_switch_items.c:599-654) — which
 /// status/stat the chosen item is about; `HandleAction_UseItem`
 /// (battle_main.c:4178-4214) turns the lowest set bit into the message.
@@ -5940,21 +6033,12 @@ impl Battle {
 
     /// Is one of this mon's moves super effective against the player's active?
     fn ai_mon_has_se_move(&self, pokedex: &Pokedex, chart: &TypeChart, mon: &Mon) -> bool {
-        mon.moves.iter().any(|(n, _)| {
-            pokedex
-                .move_(n)
-                .is_some_and(|mv| matches!(chart.effectiveness(pokedex, mv.type_id, &self.player), 20 | 40))
-        })
+        mon_has_se_move(pokedex, chart, mon, &self.player)
     }
 
-    /// `AreStatsRaised` (:223-234): more than three stages above neutral, the
-    /// decomp's stages being 0..12 with 6 neutral.
+    /// `AreStatsRaised` (:223-234) over the foe's own stat line.
     fn ai_stats_raised(&self) -> bool {
-        (0..7)
-            .map(|k| stage_of(&self.enemy_stages, stat_kind(k)) as i32)
-            .filter(|s| *s > 0)
-            .sum::<i32>()
-            > 3
+        stats_raised(&self.enemy_stages)
     }
 
     /// `FindMonThatAbsorbsOpponentsMove` (:82-144): the player's last landed
@@ -6052,60 +6136,16 @@ impl Battle {
         None
     }
 
-    /// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544):
-    /// first by defensive typing (the player's types against each candidate),
-    /// requiring a super-effective move in return, then by raw damage.
+    /// `GetMostSuitableMonToSwitchInto` (battle_ai_switch_items.c:428-544) over
+    /// the whole queue, with the player's active as the mon to answer.
     fn ai_best_switch_in(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
-        let bench = self.enemy_queue.clone();
-        if bench.is_empty() {
-            return None;
-        }
-        let mut invalid = vec![false; bench.len()];
-        loop {
-            let mut best: Option<usize> = None;
-            let mut best_dmg = 0u32;
-            for (i, m) in bench.iter().enumerate() {
-                if invalid[i] {
-                    continue;
-                }
-                // ModulateByTypeEffectiveness (:404-427): the player's own two
-                // types, multiplied into a 10 base in integer steps.
-                let mut type_dmg = 10u32;
-                for t in &self.player.type_ids {
-                    type_dmg = type_dmg * chart.effectiveness(pokedex, *t, m) as u32 / 10;
-                }
-                if best_dmg < type_dmg {
-                    best_dmg = type_dmg;
-                    best = Some(i);
-                }
-            }
-            let Some(i) = best else { break };
-            if self.ai_mon_has_se_move(pokedex, chart, &bench[i]) {
-                return Some(i);
-            }
-            invalid[i] = true;
-        }
-        // The fallback (:520-540): whoever deals the most damage with any move.
-        let mut best: Option<usize> = None;
-        let mut best_dmg = 0u16;
-        for (i, m) in bench.iter().enumerate() {
-            for (n, _) in &m.moves {
-                let Some(mv) = pokedex.move_(n) else { continue };
-                if mv.power <= 1 {
-                    continue;
-                }
-                let (dmg, _) = calc_damage_ctx(
-                    pokedex, chart, m, &StatStages::default(),
-                    m.status.unwrap_or(StatusCondition::None), &self.player,
-                    &self.player_stages, mv,
-                );
-                if best_dmg < dmg {
-                    best_dmg = dmg;
-                    best = Some(i);
-                }
-            }
-        }
-        best
+        best_switch_in(
+            pokedex,
+            chart,
+            &self.enemy_queue,
+            &self.player,
+            &self.player_stages,
+        )
     }
 
     pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
