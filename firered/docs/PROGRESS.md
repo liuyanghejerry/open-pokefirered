@@ -3,14 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M549：修掉缺失的撇号 `'` 字形 —— 跨屏字体缺口）**：
-477 个里程碑小节、549 轮迭代；本机测试 1094 全绿（app 861 + data 233；开
-`--features audio` 时 app 869），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M550：`\l` 的窗口上滚 + 命名键盘符号页 —— 文本系统的两块老账）**：
+478 个里程碑小节、550 轮迭代；本机测试 1100 全绿（app 866 + data 234；开
+`--features audio` 时 app 874），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M549）修掉**跨屏的字体缺口：ASCII 撇号 `'` 一直没有字形**。根因不在
+最近一轮（M550）把 M549 notes 里剩下的两块做掉。①**`\l` 的窗口上滚**：它是
+`CHAR_PROMPT_SCROLL`（`0xFA`，`characters.h:177` 原注释 "waits for button press
+and scrolls dialog"），端口此前当字面量打印（`\` 无字形画 8px 空档 + 一个 `l`）。
+现在照 `src/text.c` 的状态机：停靠 ↓ 等新按下（`RENDER_STATE_SCROLL_START`，
+`scrollDistance = maxLetterHeight + lineSpacing`、`currentX` 回左边而 `currentY`
+不动）→ 每帧 `ScrollWindow` 上移 1/2/4px（`sWindowVerticalScrollSpeeds`
+[textSpeed]）直到一行，被顶出窗口的那行**裁剪**（`ScrollWindow` 只搬窗口自己的
+像素）。数据层 `GameText::pages()` 改返回 `Vec<Page>`（`lines` + `scrolls`，
+字符计数）；语料只有两种形状（74 页一个 `\l` 落在第 1 行后、2 页两个），都被
+通用式覆盖。②**命名键盘 SYMBOLS 页**按 `sKeyboardChars` 补齐成原作那 24 个键
+（`!?♂♀/-`、`…“”‘'`，列数按 `sPageColumnCounts` 是 6），取键从字节索引改成
+字符索引。详见 `docs/regression-m550/notes.md`。
+
+上一轮（M549）修掉**跨屏的字体缺口：ASCII 撇号 `'` 一直没有字形**。根因不在
 字模、也不在宽度表，而在抽取器的 charmap 解析：`charmap.txt` 把撇号写成转义形式
 `'\'' = B4`（同一个码就是弯引号 `’`），`convert.py` 剥完引号后键长 2、被"单字符
 键"判定丢掉；同一段代码里的 `'=' = 35`（键本身就是分隔符）一起丢。读取器改成
@@ -22,7 +35,7 @@ ASCII 里真无字形的只剩原作 charmap 本来就没有的 14 个，已钉�
 `every_dialogue_character_has_a_glyph` 拿整条对话语料（>1000 条）当网。详见
 `docs/regression-m549/notes.md`。
 
-上一轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
+上上轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
 `itemsNo`（`BattleAI_HandleItemUseBeforeAISetup`）、`ShouldUseItem` 的全套判据
 （1/4 血线 / "伤口大于药量" / ITEM3 位比对 / isFirstTurn / **队伍还大就不动靠后的
 槽**的预算规则 / `AI_ITEM_NOT_RECOGNIZABLE` 中止扫描）、`GetAI_ItemType` 的五类
@@ -32,7 +45,7 @@ ASCII 里真无字形的只剩原作 charmap 本来就没有的 14 个，已钉�
 战斗内异常只活在镜像里导致道具表误判"无异常"）。详见
 `docs/regression-m548/notes.md`。
 
-上上轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
+更前一轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
 **就是**队伍记录：`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完立刻
 `BtlController_EmitSetMonData`，控制器落到
 `SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`
@@ -12493,3 +12506,82 @@ M513 的临时实现（名字表 + 自己算的药量 + 一条消息）。这一
 - [] 下一刀：把 `KB_PAGES` 改成 `char` 网格以恢复原作的符号页（字形已齐，纯数据
       模型改动，配三条撤销即红），或回去补 `\l` 的窗口上滚，或推进剧情脚本覆盖率 /
       音频曲目。
+
+## 里程碑（第五百五十轮：`\l` 的窗口上滚 + 命名键盘符号页）
+
+M549 的 notes 留了两条老账：`\l`（71 处告示/台词用它，端口按字面量打印成
+`\` 空档 + 一个 `l`）与命名键盘被裁过的 SYMBOLS 页。这一轮两条都做完。
+
+- **`\l` 是什么（原作行号）**：`charmap.txt` 的 `'\l' = FA @ scroll up window
+  text`；`include/characters.h:177` 的 `CHAR_PROMPT_SCROLL 0xFA` 注释写着
+  "waits for button press and scrolls dialog"。状态机在 `src/text.c`：
+  `case CHAR_PROMPT_SCROLL: state = RENDER_STATE_SCROLL_START`（:800-801）→
+  `TextPrinterWaitWithDownArrow` 画 ↓ 并等 A/B 的**新按下**（:872-880），
+  `scrollDistance = maxLetterHeight + lineSpacing`、`currentX` 回窗口左边、
+  **`currentY` 不动** → `RENDER_STATE_SCROLL` 每帧
+  `ScrollWindow(win, 0, sWindowVerticalScrollSpeeds[textSpeed], bg)` 直到走满
+  一行（:881-899，速度 SLOW 1 / MID 2 / FAST 4 px，:36-40）。
+  `ScrollWindow` 只搬**窗口自己**的像素、框线不在窗口里（`window.c:400-430`），
+  所以被顶出去的那行是裁掉而不是画到框外。要点：`\l` **不是换行**——它把当前行
+  顶到窗口第一行，后续文字接着打在第二行。
+- **行高**：原作 14px（FONT_NORMAL `maxLetterHeight 14 + lineSpacing 0`，
+  `new_menu_helpers.c:82-88`）；端口的对话盒本来就把两行画在相隔 16px 处
+  （16px 字形格），所以滚动距离取它自己的一行 16px，落点才对齐。
+- **数据层**：`GameText::pages()` 现在返回 `Vec<Page>`，
+  `Page { lines, scrolls }`——`l` 结束当前行并记下它的行号；附带
+  `char_len()`/`chars_before(i)`/`top_line(scrolls_done)`/
+  `scroll_pending(done, revealed)` 四个查询（**字符**计数：`é` 占一帧，与
+  原作的字形计数一致）。`Page` 对 `Vec<String>` 做 `Deref` + `IntoIterator`，
+  只读文本的老读者（开场子页、调试 dump、测试的 `flatten()`）不用改。
+- **UI 层**：`Dialogue` 加 `scrolls_done`/`scroll_px`/`scroll_running` 与
+  `tick_scroll(speed)`——**每帧都跑**（原作这一状态不读手柄），
+  `advance()` 在停靠时启动滚动、滚动中吞掉按键（也不放 SE_SELECT）、平时只把
+  当前段打到下一个 `\l`（`canABSpeedUpPrint` 的近似：下一个 `\l` 仍要自己那
+  一次按下）；`waiting_press()` 让 ↓ 光标在"页打完"与"停在 `\l`"两种状态都亮。
+  `draw_dialogue` 按 `top_line()` 画窗口那两行、减去抬升量，并把绘制**裁到框内**
+  （此前只在屏幕边界裁）。调试协议加 `dscroll`（`done`/`px`/`running`/`wait`/
+  `top`），证据帧按它抓。
+- **语料普查**（为什么这个模型够用）：全部地图 NPC/告示 + 分支行里带 `\l` 的页
+  只有两种形状——74 页 `…\n…\l…`（`\l` 落在第 1 行后，全页一个）与 2 页
+  `…\n…\l…\l…`（两个，各在行尾）。两种都被通用式覆盖。
+- **命名键盘 SYMBOLS 页**：照 `sKeyboardChars`（`naming_screen.c:378-392`）补齐
+  成原作那 24 个键——`01234`/`56789`/`!?♂♀/-`/`…“”‘'`，列数按
+  `sPageColumnCounts`（:396-403）是 `[8, 8, 6]`（符号页 6 列，光标的行宽按页
+  取）；取键从 `as_bytes()[col] as char` 改成 `chars().nth(col)`，多字节字形
+  （`♂ ♀ … “ ” ‘ '`）才拿得到。`=`（0x35）有字形但原作键盘表里没有它，故不加键。
+- **测试**：data 1 条（`\l` 解析 + 停靠边界）；app 5 条——`\l` 的状态机逐帧
+  （停靠→按下→8 帧 × 2px→`top_line()` 变 1→打完才算完页→再按关框）、真告示的
+  像素比对（滚动前 == 只印那两行的框；滚动后 == 印 `LEADER: ERIKA` + 公主行的
+  框）、滚动半行时框以上一个像素都没被画到、键盘页表与"每键都有字形"、符号页
+  真打字得到 `…`/`'`/`♂`。**撤销即红已验证**：`l` 改回字面量 ⇒ 4 条 FAILED；
+  键盘改回字节索引 ⇒ 符号页那条 FAILED（打出 `â`）。
+- **证据帧**（`docs/regression-m550/`，`shots.py` 一趟驱动三屏、`before/` 是修前
+  二进制跑同一脚本）：`1-sign`（字面量 `\l` 的乱码 vs 停靠 + ↓）、`2-scrolling`
+  （修前无此帧；修后整块内容上移 4px，墨水行带 125..133→121..129）、
+  `2-scrolled`（修前框已关只剩地图 vs `LEADER: ERIKA` / `The Nature-Loving
+  Princess!`）、`3-symbols`（裁过的页 vs 原作 24 键）、`4-typed`（按撇号键后姓名
+  行多一个 `'`）；`compare.py` 出并排图 `side-by-side.png` 并打印差值。
+- **回归**：app **866 全绿**（861 + 3 `\l` + 2 键盘）、data **234 全绿**（229 +
+  M549 四条 + 本轮一条）、`--features audio` **874 全绿**；内容回归 **13/13**；
+  playthrough **m01–m05 全过**；visual oracle **十九场景全部 pass**（十八个 0px +
+  `summary_flip` 26px = 0.0677%，与本轮前完全一致）、校准 3/3。
+- **既有测试助手相应放宽**：`close_dialogue` 40→200、`until_choice` 48→200 次按键
+  （每个 `\l` 要一次按下 + 它自己的动画帧，而测试的 `press` 就是 1 帧）。**不给
+  助手插空闲帧**——那会让游荡 NPC 在测试里走开（本轮踩过：屋顶卖饮料的女孩走到
+  两格外，`thirsty_girl` 那条因此误判）。
+
+- [x] **1100 测试全绿**（app 866 + data 234；开 `--features audio` 时 app 874 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m550/`（notes + 五张现场帧 + `before/` 修前帧 + 并排图 +
+      `shots.py`/`compare.py`）。
+- [ ] 未做：**`\f` 的分页语义**（操作指南那 6 屏，端口现在自己在 `INTRO_PAGES` 里
+      切开，没走文本打印机）；`\c`/`\v`/`\x` 等其余 EXT_CTRL_CODE 仍按字面量
+      （语料里没有，但 `\l` 之后它们是同类）；**命名键盘的下半部分**——原作键盘是
+      精灵画的键位（`sPageColumnXPos` 字母页 `{0,12,24,56,68,80,92,123}`、符号页
+      `{0,22,44,66,88,110}`），端口还是一律 24px 的字符网格，所以列**数**对了、
+      列**位**没对；`FONT_MALE`/`FONT_FEMALE`（`FC 06 04/05`）两套整段字体仍未实现；
+      对话盒的 `\l` 滚动用的是端口的 16px 行距而不是原作的 14px（见上）；其余既有
+      缺口照旧：`AI_CheckViability` 余下的 52 个入口、双打敌方用道具、
+      `hpNumbersNoBars`。
+- [] 下一刀：把命名键盘的列位换成 `sPageColumnXPos` 的逐页表（纯数据 + 绘制），
+      或补 `\f`/`\c` 一族控制码，或推进剧情脚本覆盖率 / 音频曲目。
