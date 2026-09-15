@@ -2966,6 +2966,36 @@ impl MultichoiceRow {
         }
     }
 
+    /// The decomp's own row string, escapes and all — the script `multichoice`
+    /// lists carry them verbatim ("ABRA{CLEAR_TO 0x55}{FONT_SMALL} 180 COINS",
+    /// and the coin counter's "{FONT_SMALL} 50 COINS{CLEAR_TO 0x45}¥1,000").
+    fn from_text(text: &str) -> Self {
+        let mut small_label = false;
+        let mut rest = text;
+        loop {
+            if let Some(r) = rest.strip_prefix("{FONT_SMALL}") {
+                small_label = true;
+                rest = r;
+            } else if let Some(r) = rest.strip_prefix("{FONT_NORMAL}") {
+                small_label = false;
+                rest = r;
+            } else {
+                break;
+            }
+        }
+        match rest.find("{CLEAR_TO ") {
+            Some(at) => {
+                let label = rest[..at].to_string();
+                let after = &rest[at + "{CLEAR_TO ".len()..];
+                let (value, after) = after.split_once('}').unwrap_or((after, ""));
+                let clear_to = i32::from_str_radix(value.trim_start_matches("0x"), 16).unwrap_or(0);
+                let tail = after.strip_prefix("{FONT_SMALL}").unwrap_or(after).to_string();
+                Self { label, small_label, clear_to, tail }
+            }
+            None => Self { label: rest.to_string(), small_label, clear_to: 0, tail: String::new() },
+        }
+    }
+
     /// The row's printed width: the label (its `{CLEAR_TO}` column only ever
     /// pushes the pen *forward*) plus the tail.
     fn width(&self) -> i32 {
@@ -3075,6 +3105,68 @@ impl MultichoiceMenu {
                 crate::battle::draw_text_small(fb, tail_x, y, &row.tail, ink, ink);
             }
         }
+    }
+}
+
+/// The script's own `multichoice` (M575): the port's window above, driven by
+/// `ScrCmd_multichoice`'s arguments. `Task_MultichoiceMenu_HandleInput`
+/// (src/script_menu.c:781-810) adds the three things the hand-written counters
+/// do by hand: the `ignoreBPress` flag, the `count > 3` cursor wrap, and the
+/// `SCR_MENU_CANCEL` answer a B press hands back.
+pub(crate) struct ScriptMultichoice {
+    menu: MultichoiceMenu,
+    /// `ignoreBPress`'s low bit: B is swallowed instead of cancelling.
+    ignore_b: bool,
+    /// `count > 3` wraps the cursor at either end.
+    wrap: bool,
+}
+
+impl ScriptMultichoice {
+    /// The window `multichoice left, top, MULTICHOICE_X, …` builds.
+    pub(crate) fn new(items: &[String], left: i32, top: i32, ignore_b: bool) -> Self {
+        let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
+        Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3 }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn window(&self) -> (i32, i32, i32, i32) {
+        self.menu.window()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rows(&self) -> Vec<&str> {
+        self.menu.rows.iter().map(|r| r.label.as_str()).collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cursor(&self) -> usize {
+        self.menu.cursor
+    }
+
+    /// One frame of input: `None` while the window stays up, `Some(answer)`
+    /// once it closes — the row index, or `SCR_MENU_CANCEL` when B backed out.
+    pub(crate) fn update(&mut self, pressed: &[GbButton]) -> Option<u16> {
+        let has = |b: GbButton| pressed.contains(&b);
+        if has(GbButton::B) {
+            if self.ignore_b {
+                return None; // swallowed: keep waiting
+            }
+            return Some(firered_data::multichoice::SCR_MENU_CANCEL);
+        }
+        if has(GbButton::A) {
+            return Some(self.menu.cursor as u16);
+        }
+        let last = self.menu.rows.len().saturating_sub(1);
+        if has(GbButton::Down) {
+            self.menu.cursor = if self.menu.cursor >= last && self.wrap { 0 } else { (self.menu.cursor + 1).min(last) };
+        } else if has(GbButton::Up) {
+            self.menu.cursor = if self.menu.cursor == 0 && self.wrap { last } else { self.menu.cursor.saturating_sub(1) };
+        }
+        None
+    }
+
+    pub(crate) fn draw(&self, fb: &mut FrameBuffer) {
+        self.menu.draw(fb);
     }
 }
 
@@ -5525,6 +5617,11 @@ pub struct FireRedGame {
     field_effect_args: std::collections::BTreeMap<u16, u16>,
     /// A button went down this frame (`waitbuttonpress`).
     frame_button_pressed: bool,
+    /// This frame's just-pressed buttons (the `multichoice` menu reads the
+    /// edges itself, M575).
+    frame_buttons: Vec<GbButton>,
+    /// The script's `multichoice` menu while it is up (M575).
+    pub multichoice: Option<ScriptMultichoice>,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5829,6 +5926,8 @@ impl FireRedGame {
             game_stats: firered_data::game_stats::GameStats::new(),
             field_effect_args: Default::default(),
             frame_button_pressed: false,
+            frame_buttons: Vec::new(),
+            multichoice: None,
             flags,
             vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
@@ -9091,6 +9190,27 @@ impl FireRedGame {
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::Multichoice => {
+                let pressed = self.frame_buttons.clone();
+                let Some(menu) = self.multichoice.as_mut() else {
+                    run.wait = ScriptWait::None;
+                    self.script_run = Some(run);
+                    return;
+                };
+                match menu.update(&pressed) {
+                    None => {
+                        self.script_run = Some(run);
+                        return;
+                    }
+                    Some(answer) => {
+                        // `gSpecialVar_Result`: the row index, or 127 for a
+                        // cancelled menu; the script context comes back.
+                        self.multichoice = None;
+                        self.vars.set("VAR_RESULT", answer);
+                        run.wait = ScriptWait::None;
+                    }
+                }
+            }
             ScriptWait::Shop => {
                 // The mart owns the frames until the player walks out.
                 if self.shop.is_some() {
@@ -9333,6 +9453,23 @@ impl FireRedGame {
                 let v = self.game_stats.get(arg(1)).min(u16::MAX as u32) as u16;
                 self.vars.set(arg(0), v);
             }
+            "multichoice" => {
+                // `ScrCmd_multichoice` (src/scrcmd.c): left, top, a
+                // `MULTICHOICE_*` id and the ignore-B flag; the menu owns the
+                // field until the player answers (`ScriptMenu_Multichoice`).
+                let left: i32 = arg(0).parse().unwrap_or(0);
+                let top: i32 = arg(1).parse().unwrap_or(0);
+                let items = self.multichoice_items(arg(2));
+                if items.is_empty() {
+                    return ScriptFlow::Done; // nothing to show: do not half-run
+                }
+                let ignore_b = Self::ignore_b_press(arg(3));
+                // `ScriptMenu_Multichoice` clears the answer before it draws.
+                self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+                self.multichoice = Some(ScriptMultichoice::new(&items, left, top, ignore_b));
+                run.wait = ScriptWait::Multichoice;
+                return ScriptFlow::Wait;
+            }
             "pokemart" => {
                 // `ScrCmd_pokemart`: the macro's argument names the item list
                 // (`…_Items::` + `.2byte ITEM_*`, the converter's own table).
@@ -9451,6 +9588,24 @@ impl FireRedGame {
                     }
                 }
                 "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
+                // The Pokémon Center chain (M575): `HealPlayerParty` heals the
+                // team and re-arms the whiteout point, exactly what the port's
+                // hand-written nurse used to do — the script is the authority
+                // now and this is its own hook.
+                "HealPlayerParty" => {
+                    self.heal_party();
+                    let (tx, ty) = self.actor.tile();
+                    self.last_heal = Some((self.map.name().to_string(), tx, ty));
+                }
+                // The reference asks whether the player is away from the
+                // Trainer Tower's lobby (the Union Room branch is unreachable
+                // in this port: no Union Room, so its name buffer is empty).
+                "IsPlayerNotInTrainerTowerLobby" => {
+                    let v = u16::from(self.map.name() != "TrainerTower_Lobby");
+                    self.vars.set("VAR_RESULT", v);
+                }
+                "BufferUnionRoomPlayerName" => self.vars.set("VAR_RESULT", 0),
+                "SetUsedPkmnCenterQuestLogEvent" => {}
                 // `famechecker PERSON, INDEX` (asm/macros/event.inc:1824-1829)
                 // puts the person in VAR_0x8004 and the page in VAR_0x8005 and
                 // calls this (fame_checker.c:1222-1230). The port's own Fame
@@ -9655,6 +9810,10 @@ impl FireRedGame {
             // TRUE/FALSE pair and the YES/NO the choice boxes leave there).
             "TRUE" | "YES" | "FEMALE" => 1,
             "FALSE" | "NO" | "MALE" => 0,
+            // `multichoice`'s cancel answer (`SCR_MENU_CANCEL`,
+            // include/constants/menu.h:4) — the nurses' `switch` compares it.
+            "SCR_MENU_CANCEL" => firered_data::multichoice::SCR_MENU_CANCEL,
+            "SCR_MENU_UNSET" => firered_data::multichoice::SCR_MENU_UNSET,
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).
             "PARTY_SIZE" => 6,
@@ -9741,6 +9900,30 @@ impl FireRedGame {
         self.flags.clear(flag);
         let marker = format!("hidden:{flag}");
         self.story_flags.retain(|f| f != flag && *f != marker);
+    }
+
+    /// A `multichoice` list's rows: the argument is a `MULTICHOICE_*`
+    /// constant (`MULTICHOICE_YES_NO`), or a plain id.
+    fn multichoice_items(&self, token: &str) -> Vec<String> {
+        let items = match firered_data::multichoice::id_of(token) {
+            Some(id) => firered_data::multichoice::items_of_id(id),
+            None => match token.parse::<usize>() {
+                Ok(id) => firered_data::multichoice::items_of_id(id),
+                Err(_) => &[],
+            },
+        };
+        items.iter().map(|t| t.to_string()).collect()
+    }
+
+    /// `multichoice`'s fourth argument: the macro writes `TRUE`/`FALSE`, the
+    /// quest-log flag adds `| (TRUE << 1)` (only the low bit is the
+    /// ignore-B flag, `DrawVerticalMultichoiceMenu`, src/script_menu.c:724-726).
+    fn ignore_b_press(token: &str) -> bool {
+        token
+            .split('|')
+            .next()
+            .map(|t| t.trim() == "TRUE" || t.trim() == "1")
+            .unwrap_or(false)
     }
 
     /// The script string buffer a `buffer*` command names: `STR_VAR_1` is
@@ -9860,6 +10043,10 @@ impl FireRedGame {
             // port only has on its button paths, so they stop the run here
             // instead of silently doing nothing.
             "FLDEFF_USE_CUT_ON_TREE" | "FLDEFF_USE_ROCK_SMASH" | "FLDEFF_USE_STRENGTH"
+                // The Center's healing animation (M575): the work is the
+                // party heal the chain's `special HealPlayerParty` does, so
+                // accepting it here is honest.
+                | "FLDEFF_POKECENTER_HEAL"
         )
     }
 
@@ -18856,16 +19043,39 @@ mod tests {
         if let Some((_, pp)) = g.party[0].moves.get_mut(0) {
             *pp = 0;
         }
-        // Nurse at (7,2) behind the counter: interact from (7,4).
+        // Nurse at (7,2) behind the counter: interact from (7,4). Since M575
+        // her own script runs (`EventScript_PkmnCenterNurse`): the greeting,
+        // the YES/NO `multichoice`, then the heal.
         g.teleport(7, 4);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        close_box(&mut g); // the greeting ("Welcome! Shall we heal…")
+        idle_frames(&mut g, 6);
+        assert!(
+            g.multichoice.is_some(),
+            "the nurse's own list menu is up"
+        );
+        assert_eq!(g.multichoice.as_ref().unwrap().rows(), ["YES", "NO"]);
+        press(&mut g, GbButton::A); // YES
+        // The chain pages through its own lines ("Take your POKéMON for a few
+        // seconds", the heal, "We hope to see you again!").
+        for _ in 0..8 {
+            if g.dialogue.is_some() {
+                close_box(&mut g);
+            }
+            idle_frames(&mut g, 6);
+        }
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "hp healed");
         assert!(g.party[0].status.is_none(), "status cured");
         let pp_max = g.pokedex.move_(&g.party[0].moves[0].0).unwrap().pp;
         assert_eq!(g.party[0].moves[0].1, pp_max, "pp restored");
         assert_eq!(pp_before, 35, "SCRATCH has 35 pp in Gen 3");
-        assert!(g.notice.as_deref().unwrap_or("").contains("healed"));
+        assert_eq!(
+            g.game_stats.get("GAME_STAT_USED_POKECENTER"),
+            1,
+            "the chain counts the visit (incrementgamestat)"
+        );
+        assert_eq!(g.last_heal.as_ref().map(|(m, ..)| m.as_str()), Some("Route4_PokemonCenter_1F"));
         // Out the door: stand on the mat (7,8) and hold Down.
         g.teleport(7, 8);
         step(&mut g, GbButton::Down, STEP);
@@ -21264,6 +21474,116 @@ mod tests {
         g.step_script(&mut r);
         assert_eq!(g.vars.get("VAR_RESULT"), 6, "PARTY_SIZE");
     }
+    /// M575：`multichoice` 窗口照 `DrawVerticalMultichoiceMenu`
+    /// （src/script_menu.c:713-751）：宽度 = (最宽一行像素 + 9) / 8 + 1 格、高度取
+    /// `GetMCWindowHeight` 的表、超出 28 格宽会被往左拉。窗口本体就是端口既有的
+    /// `MultichoiceMenu`（标准窗框、行距 14px、光标在窗口自身 x 0），脚本路径不另造画法。
+    #[test]
+    fn the_multichoice_window_uses_the_references_geometry() {
+        // Two rows ("YES"/"NO"): the widest is 3 glyphs ≈ 19px -> (19+9)/8+1 = 4
+        // tiles wide; two rows -> the height table's 4.
+        let rows = ["YES".to_string(), "NO".to_string()];
+        let menu = ScriptMultichoice::new(&rows, 19, 8, false);
+        assert_eq!(menu.window(), (19 * 8, 8 * 8, 4 * 8, 4 * 8));
+        // Pulled left when it would run off the 28-tile screen.
+        let rows = ["A VERY LONG ROW".to_string(), "SHORT".to_string()];
+        let menu = ScriptMultichoice::new(&rows, 24, 0, false);
+        let (x, _, w, _) = menu.window();
+        assert!(x + w <= 28 * 8, "the window is pulled in: {x}+{w}");
+        assert_eq!(x, (28 - w / 8) * 8);
+        // The height table (`GetMCWindowHeight`).
+        for (rows, tiles) in [(1usize, 2i32), (2, 4), (3, 6), (4, 7), (5, 9), (8, 14)] {
+            let items: Vec<String> = (0..rows).map(|i| format!("R{i}")).collect();
+            let menu = ScriptMultichoice::new(&items, 0, 0, false);
+            assert_eq!(menu.window().3, tiles * 8, "{rows} rows");
+        }
+        // The rows keep the decomp's own escapes: "ABRA{CLEAR_TO 0x55}
+        // {FONT_SMALL} 180 COINS" is a normal-font label, a `{CLEAR_TO}` column
+        // and a small-font tail (`MultichoiceRow::from_text`).
+        let prize = MultichoiceRow::from_text("ABRA{CLEAR_TO 0x55}{FONT_SMALL} 180 COINS");
+        assert_eq!((prize.label.as_str(), prize.clear_to, prize.tail.as_str()), ("ABRA", 0x55, " 180 COINS"));
+        assert!(!prize.small_label);
+        let coins = MultichoiceRow::from_text("{FONT_SMALL} 50 COINS{CLEAR_TO 0x45}¥1,000");
+        assert_eq!(
+            (coins.label.as_str(), coins.small_label, coins.clear_to, coins.tail.as_str()),
+            (" 50 COINS", true, 0x45, "¥1,000")
+        );
+    }
+
+    /// M575：脚本开菜单、光标上下走、A 确认写 `VAR_RESULT`（行下标），脚本从下一条
+    /// 继续（`ScriptContext_Enable` 那一半）。
+    #[test]
+    fn a_multichoice_answer_lands_in_var_result() {
+        const NURSE: &str = "ViridianCity_PokemonCenter_1F_EventScript_Nurse";
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 10, 4);
+        // The nurse's own script drives the command end to end through the
+        // frame loop below; its `multichoice` statement is the frame this run
+        // stands on (the greeting has already been paged by the caller).
+        let script = firered_data::object_scripts::get(NURSE).expect("the nurse's script");
+        let (label, stmts) = script
+            .stmts
+            .iter()
+            .find(|(_, st)| st.iter().any(|s| s.cmd == "multichoice"))
+            .map(|(l, st)| (l.to_string(), st.clone()))
+            .expect("a multichoice statement");
+        let at = stmts.iter().position(|s| s.cmd == "multichoice").unwrap();
+        // `run.label` is the *object*'s label (the table key), the frame is the
+        // one carrying the statement.
+        let mut run = ScriptRun {
+            label: "ViridianCity_PokemonCenter_1F_EventScript_Nurse".to_string(),
+            owner: None,
+            frames: vec![(label, at)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        g.vars.set("VAR_RESULT", 0);
+        // Installing the run lets the frame loop drive it (the menu's input
+        // comes from the script tick, like the reference's task).
+        g.script_run = Some(run);
+        idle_frames(&mut g, 2);
+        let menu = g.multichoice.as_ref().expect("the window is up");
+        assert_eq!(menu.rows(), ["YES", "NO"]);
+        assert_eq!(menu.cursor(), 0);
+        // Down moves to the second row (two rows do not wrap: `count > 3`).
+        press(&mut g, GbButton::Down);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 1);
+        // A confirms: VAR_RESULT is the row, the menu closes, the script runs
+        // on to its next statement (the `switch` on VAR_RESULT).
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 4);
+        assert!(g.multichoice.is_none(), "the menu closed");
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "the row index is the answer");
+        // The script context came back (`ScriptContext_Enable`) and ran on:
+        // `copyvar VAR_0x8000, VAR_RESULT` -> the `goto_if_eq` for row 1 ->
+        // `EventScript_PkmnCenterNurse_Goodbye`'s own line.
+        assert!(
+            g.dialogue.is_some(),
+            "the script ran on past the menu to its next statement"
+        );
+    }
+
+    /// M575：B 取消写 `SCR_MENU_CANCEL`（127）；`ignoreBPress` 为真时**吞掉**这次
+    /// 按下、菜单继续等（`Task_MultichoiceMenu_HandleInput`）。
+    #[test]
+    fn multichoice_cancel_and_ignore_b() {
+        let rows = ["A".to_string(), "B".to_string()];
+        let mut menu = ScriptMultichoice::new(&rows, 0, 0, false);
+        assert_eq!(
+            menu.update(&[GbButton::B]),
+            Some(firered_data::multichoice::SCR_MENU_CANCEL),
+            "a plain B cancels"
+        );
+        let mut menu = ScriptMultichoice::new(&rows, 0, 0, true);
+        assert_eq!(menu.update(&[GbButton::B]), None, "ignoreBPress swallows it");
+        assert_eq!(menu.update(&[GbButton::A]), Some(0), "and A still answers");
+        // The nurses' macro argument is `FALSE | (TRUE << 1)`: the low bit is
+        // FALSE there, so B cancels.
+        assert!(!FireRedGame::ignore_b_press("FALSE | (TRUE << 1)"));
+        assert!(FireRedGame::ignore_b_press("TRUE"));
+        assert!(!FireRedGame::ignore_b_press("FALSE"));
+    }
+
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
     #[test]
     fn vermilion_lavender_south_loop() {
@@ -28581,16 +28901,18 @@ mod tests {
         assert!(g.script_run.is_none(), "the script finished");
     }
 
-    /// M565：不支持的命令 → **整条**回退，不是半执行。原来拿胖男人当例子（他的
-    /// 脚本里有 `famechecker`）；M566 起 `famechecker` 编译成宏自己的三条语句，
-    /// 他的脚本由执行器接管（原作那句话照说，外加记下 Fame Checker 那一页），
-    /// 所以例子换成仍然不支持的一家——Pokémon Center 护士的脚本用
-    /// `multichoice`（下一刀），执行器不碰它，端口照旧走自己的治疗流程。
+    /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
+    /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
+    /// M575 起支持），现在是 `givemon` 一家——执行器不碰它们，端口照旧走自己的
+    /// 处理器（这里没有处理器，所以就只是不接管）。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
-        let mut g = game_on("ViridianCity_PokemonCenter_1F", 10, 4);
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 4);
         assert!(
-            !g.start_object_script("ViridianCity_PokemonCenter_1F_EventScript_Nurse", None),
+            !g.start_object_script(
+                "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall",
+                None
+            ),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
@@ -35006,6 +35328,18 @@ impl GameLoop for FireRedGame {
         self.frame_button_pressed = [GbButton::A, GbButton::B, GbButton::Start]
             .iter()
             .any(|b| input.is_just_pressed(*b));
+        self.frame_buttons = [
+            GbButton::A,
+            GbButton::B,
+            GbButton::Up,
+            GbButton::Down,
+            GbButton::Left,
+            GbButton::Right,
+            GbButton::Start,
+        ]
+        .into_iter()
+        .filter(|b| input.is_just_pressed(*b))
+        .collect();
         if !self.movements.is_empty() {
             let mut running = std::mem::take(&mut self.movements);
             running.retain_mut(|task| task.tick(self));
@@ -38432,9 +38766,26 @@ impl GameLoop for FireRedGame {
                 .position(|n| n.is_nurse && n.tile() == (tx + dx * 2, ty + dy * 2))
             {
                 self.npcs[i].facing = opposite(facing);
+                self.vars.set(
+                    "VAR_FACING",
+                    match facing {
+                        Direction::Down => 1,
+                        Direction::Up => 2,
+                        Direction::Left => 3,
+                        Direction::Right => 4,
+                    },
+                );
+                // The nurse's own script is runnable since M575, so it is the
+                // authority: `multichoice` YES/NO -> `dofieldeffect
+                // FLDEFF_POKECENTER_HEAL` -> `special HealPlayerParty` (which
+                // heals and re-arms the whiteout point, heal_location.c's
+                // SetHealLocation). The direct heal below is the fallback for
+                // a center whose script is not in the runnable set.
+                let script = self.npcs[i].script.clone();
+                if self.start_object_script(&script, Some(i)) {
+                    return;
+                }
                 self.heal_party();
-                // The center you healed at becomes the whiteout respawn
-                // point (heal_location.c SetHealLocation on nurse heals).
                 self.last_heal = Some((self.map.name().to_string(), tx, ty));
                 return;
             }
@@ -39297,6 +39648,12 @@ impl GameLoop for FireRedGame {
             tg.draw(fb);
         }
 
+        // The script's `multichoice` window (M575): over the field, under the
+        // dialogue — the reference's window layer.
+        if let Some(mc) = &self.multichoice {
+            mc.draw(fb);
+        }
+
         // The slot machine screen (M525): the ROM's CB2 owns the whole screen,
         // so it paints over the field and under the dialogue.
         if let Some(slots) = &self.slots {
@@ -39529,6 +39886,8 @@ enum ScriptWait {
     Button,
     /// `pokemart`: the shop menu owns the field until it closes (M574).
     Shop,
+    /// `multichoice`: the script's list menu owns the field (M575).
+    Multichoice,
 }
 
 /// How many commands one frame may run before yielding (the ROM runs one per
