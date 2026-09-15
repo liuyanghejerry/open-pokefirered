@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M558：AI 线收尾 —— 双打敌方换人）**：
-494 个里程碑小节、558 轮迭代；本机测试 **1142** 全绿（app 902 + data 240；开
-`--features audio` 时 app 912），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M559：剧情长尾 —— 明确不做的三类 + 一批常见点位的条件台词）**：
+495 个里程碑小节、559 轮迭代；本机测试 **1147** 全绿（app 907 + data 240；开
+`--features audio` 时 app 917），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
-`scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
+`scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M559）回到剧情长尾：**先把三块"看着能做、其实是联机依赖"的东西测出
+依据并明确记为不做**——①树果粉末的 12 项兑换表（粉末的唯一写入者是粉碎小游戏
+`src/berry_crush.c:1094`，而它只能从联机房间进 `src/union_room.c:1962`，单机恒为
+0）；②粉丝俱乐部的**联机粉丝增减**（`src/cable_club.c:782`）；③TradeCenter 两张
+椅子的联机坐标触发器（`data/scripts/cable_club.inc:637-648` 的
+`special EnterTradeSeat`）。**再做掉能做的另一半**：粉丝俱乐部非粉丝成员的
+**换桌**（`setobjectxyperm` 八组坐标）、以及一批玩家最常撞见的条件台词——皮特市
+博物馆讲解员与琥珀研究员、12 号路闸门小女孩的 TM27、联盟门口守卫的三段、24 号路
+火箭队员的完整劝诱词（原来内联版漏了最后一行）、红莲实验室的"你又来了"、通关后
+Daisy 的**按摩**（500 步冷却 + `FRIENDSHIP_EVENT_MASSAGE` + 亲密度分档评语）。
+台词表 **178 → 192 行**（覆盖 170 → 184 个标签）。
 
 最近一轮（M558）把 AI 线最后一条结构性缺口收掉：**双打敌方的换人**。
 `ShouldSwitch`（`battle_ai_switch_items.c:302-356`）的双打读法整条接进
@@ -13207,3 +13219,53 @@ M557 记的"AI 线只剩双打换人"这一条。原作 `ShouldSwitch`
       CV 那 68 个无入口的槽位原作就没有。
 - [] 下一刀：FIDELITY_AUDIT 的下一大块（剧情脚本覆盖率 / 音频曲目 / 双打招式语义），
       或收"被击倒者动作丢弃"这条与玩家侧共用的旧账。
+
+## 里程碑（第五百五十九轮：剧情长尾）
+
+M519 的口径是"可达图 × 资产脚本引用"（255 图 1688 条引用，带逻辑仍缺 454 条），
+M530–M534 把枯叶/黄金/体型/背包那几簇做掉后，剩下的是长尾。这轮先**测量并明确
+记为不做**三块，再补一批常见点位。
+
+- **明确不做（附依据）**：
+  1. **树果粉末的 12 项兑换表**（5 条台词）：粉末只存在
+     `berryCrush.berryPowderAmount`（include/global.h:234，新游戏清零
+     src/new_game.c:157），唯一写入者 `GiveBerryPowder`（src/berry_powder.c:48-68）
+     只有**一个调用点**——粉碎小游戏结算（src/berry_crush.c:1094），而小游戏只能
+     从联机房间进（src/union_room.c:1962）。单机粉末恒为 0，兑换永远答"不够"。
+     M532 已把粉末罐链做完，兑换表不做。
+  2. **粉丝俱乐部的联机粉丝增减**：`Special_UpdateTrainerFansAfterLinkBattle`
+     （src/cable_club.c:782 → trainer_fan_club.c:317-327）。单机那半（名人堂送
+     三个粉丝、计数器、12 小时衰减、成员答话）M532 已完成。
+  3. **TradeCenter 的 2 条联机坐标触发器**：data/scripts/cable_club.inc:637-648
+     的 `special EnterTradeSeat` 座位状态机，只在联机交换时出现（SetCableClubWarp
+     / DoCableClubWarp，data/specials.inc:12-13）。不做。
+- **能做的另一半做掉**：粉丝俱乐部**换桌**——非粉丝成员按
+  `…_UpdateFanMemberPositions`（SaffronCity_PokemonTrainerFanClub/scripts.inc:
+  76-152）的八组 `setobjectxyperm` 坐远桌，进图时按粉丝位重排；首遇场景（1）时
+  4-8 号先过去（:39-49）。**走位**（`Movement_FanApproachPlayer` 那串
+  applymovement）仍不做（端口没有逐脚本走位系统）。
+- **台词表 178 → 192 行**（覆盖 170 → 184 个标签）：博物馆讲解员 YES/NO、
+  琥珀研究员、12 号路闸门 TM27、联盟守卫三段、华蓝民宅换怪后的台词、24 号路火箭
+  队员的完整劝诱词（原来内联版漏了末行）、红莲实验室"你又来了"、Daisy 按摩三行，
+  外加 M534 漏掉的两条 `checkitemspace` 拒绝行。
+- **顺带的功能**：通关后 **Daisy 的按摩**——500 步冷却
+  （`RunMassageCooldownStepCounter`，src/field_specials.c:2067-2072）、
+  `DaisyMassageServices`（:2075-2079，`FRIENDSHIP_EVENT_MASSAGE` = {3,3,3}，
+  src/pokemon.c:1626）、冷却中的亲密度分档评语。
+- **测试**：app 902 → **907**（博物馆/琥珀、TM27、联盟守卫、Daisy 按摩、换桌），
+  data 240 不变；`verify_story_text.py` 192 行 0 diff。
+- **统计**：扫描口径（`/tmp/m559_scan.py`，255 张可达图）"有分支但表里没有"的脚本
+  276 → 273，其中可交谈的 NPC/牌子 91 → 89（49 条已被端口处理器遮蔽，其余按模式
+  处理：游戏中心机器 18、枯叶垃圾桶 14、红莲答题门 7、树果新闻人 1）。
+
+- [x] **1147 测试全绿**（app 907 + data 240；开 `--features audio` 时 app 917）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m559/`。
+- [ ] 未做：**树果新闻人**（华蓝民宅，需要"树果新闻"系统，1 条）；**走位类场景**
+      （讲解员带你走、粉丝欢迎走位、`applymovement` 系列——端口没有逐脚本走位系统，
+      结构性缺口）；**联机三件套**（粉末兑换表、联机粉丝增减、TradeCenter 椅子）；
+      长尾扫描还剩 273 个"有分支无台词"的脚本（多数是被处理器遮蔽或按模式处理的
+      点位，真正的缺口见 notes §5）。
+- [] 下一刀：继续剧情长尾——**走位系统**（把 `applymovement` 的常用动作接进来，
+  一次能解锁讲解员带路/粉丝欢迎/多个 NPC 的招呼场景），或**树果新闻**，或按
+  `/tmp/m559_scan.py` 的候选再挑一批高分点位（优先城镇中心的 NPC）。
