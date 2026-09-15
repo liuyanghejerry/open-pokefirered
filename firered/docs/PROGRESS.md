@@ -3,14 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M541：`summary_flip` 的 26px 已拆到帧，未修）**：
-471 个里程碑小节、541 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
+**当前状态（M542：`summary_flip` 的初始 x 已读到，按它实现反而更差，已回退）**：
+471 个里程碑小节、542 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
 `--features audio` 时 app 837），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M541）只做测量：`summary_flip` 是唯一还非零的场景，报告值 26px 是在
+最近一轮（M542）去原作里找条子的**初始 x**并落成端口的逐片绘制：位置找到了——
+`PokeSum_SetHpExpBarCoordsFullRight`（`pokemon_summary_screen.c:1529-1543`）给 EXP
+`(8*i)+396`、HP `(8*i)+412`，到位位置在 `…FullLeft`（`:1545-1557`）是 `156+8i`/`172+8i`
+⇒ 两串都从**目标 +240** 出发、`SlideHpExpBarsIn`（`:3027-3055`）每帧 −60、逐片 clamp。
+但把这条规则实现出来**三轮实测都比现状差**（f11 最差 380px 分别变成 880/380/380px，
+f10 从 1px 变成 195–681px），**全部回退**——原因是 ROM 自己的帧里**两串并不共享相位**：
+f10 的 HP 行几乎就位、EXP 行整行未到；f11 的 EXP 还差 60px。一个可能机制是
+`PokeSum_FlipPages_HandleHpExpBarSprites`（`:3109-3117`）从**每帧都跑**的回调里调，
+而页面滑动跑在翻页 task 的 case 里，两者对「一帧」的计数起点不同。详见
+`docs/regression-m542/notes.md`。
+
+上一轮（M541）的账（历史）：只做测量：`summary_flip` 是唯一还非零的场景，报告值 26px 是在
 `SCENE_EXCLUDE` 的带 (150,126)-(240,138) 之外统计的；本轮不过滤该带逐帧量了 40 帧，
 最差帧是 **f11 = 380px = 0.99%**（x 180..234、行 128..134 —— EXP 条那一行），另有
 f09 26px、f10 1px、f29 2px、f30/f31 各 16px。f11 的成因：按「与稳态帧不同的到达范围」
@@ -11925,3 +11936,50 @@ data 229；`--features audio` 837）与三个电池与 M540 相同。
   拿到每片滑入前的初始 x，照 `SlideHpExpBarsIn` 把端口的近似换成逐片 60px 滑入
   （先拿 f11 对齐），再收 f09/f30/f31，最后把 `visual_oracle.py` 的
   `SCENE_EXCLUDE["summary_flip"]` 一行删掉，让十九场景全部 0px。
+
+## 里程碑（第五百四十二轮：summary_flip 滑入相位——初始 x 读到了，但按它做更差）
+
+M541 把 26px 拆到帧（f11 的 380px = EXP 条滑入相位，端口比原作早约一帧）。本轮按
+线索去原作读**初始 x**，读到了，也落成了端口的逐片绘制——但**三轮实测都比现状差，
+全部回退**，本轮无代码改动、排除带也没移除。
+
+**读到的规则（行号）**：`PokeSum_SetHpExpBarCoordsFullRight`
+（`src/pokemon_summary_screen.c:1529-1543`）——EXP `xpos[i] = (8 * i) + 396`（`:1534`）、
+HP `xpos[i] = (8 * i) + 412`（`:1539`）；到位位置在 `PokeSum_SetHpExpBarCoordsFullLeft`
+（`:1545-1557`）——EXP `156 + 8i`（`:1549`）、HP `172 + 8i`（`:1553`）⇒ **两串都从
+「目标 + 240」出发**；`PokeSum_FlipPages_SlideHpExpBarsIn`（`:3027-3055`）每帧
+`xpos[i] -= 60`、每片 clamp 到自己的终点；调用点 `PokeSum_FlipPages_HandleHpExpBarSprites`
+（`:3109-3117`，条件 SKILLS 页 + 正向翻页）。
+
+**实测（逐帧差，不过滤排除带）**：
+
+| 版本 | f10 | f11（最差） |
+|---|---|---|
+| 现状（按帧计数近似） | **1px** | **380px** |
+| A：两串都用 `d = max(0, 240 − 60k)` | 452px | 880px |
+| B：同上整体提前一帧（`180 − 60k`） | 681px | 380px |
+| C：HP 保留现状、EXP 用 `180 − 60k` | 195px | 380px |
+
+**为什么反而更差**：原作给两串相同的 240px 距离，但 ROM 自己的帧里两串**不共享相位**
+——M541 量的到达范围是：f10 的 HP 行只差 1px（几乎就位）而 EXP 行整行未到；f11 的
+EXP 还差 60px、f12 才齐。一个可能机制：条子的滑动是从**每帧都跑**的回调
+（`VBlankCB_PokemonSummaryScreen` 一带）里调的，而**页面**滑动跑在翻页 task 的 case
+里，两者对「一帧」的计数起点不同，所以条子的 d 与端口的 `k` 不是一一对应。要往下
+走，得先确认 `HandleHpExpBarSprites` 的调用点（谁、每帧还是每 case）与
+`curPageIndex` / `pageFlipDirection` 在翻页中的翻转时点。
+
+**oracle**：`summary_flip` 报告值不变（26px = 0.0677%，带排除；不过滤时最差仍
+f11 = 380px = 0.99%），其余 18 场景仍 0px（含四个 `summary_*` 场景）、校准 3/3。
+本轮无代码改动，测试 1058（app 829 + data 229；`--features audio` 837）与三个电池
+与 M540/M541 相同。
+
+- [x] **1058 测试全绿**（app 829 + data 229；`--features audio` 837）；内容回归
+      13/13、playthrough m01–m05。
+- [x] 初始 x 读到并留档（`…FullRight` / `…FullLeft` / `SlideHpExpBarsIn` 三处行号），
+      三版实现与逐帧实测表进 `docs/regression-m542/notes.md`。
+- [ ] 未做：`summary_flip` 仍未归零——按原作的「两串同距」实现反而更差，说明
+      条子的帧计数与页面 task 的 case 不同源；`SCENE_EXCLUDE` 的那条还去不掉。
+- [] 下一刀：先把 `PokeSum_FlipPages_HandleHpExpBarSprites` 的调用点钉死（每帧的
+  回调还是 task 的 case、`curPageIndex`/`pageFlipDirection` 何时翻转），据此把
+  「条子的第 n 帧」与端口的 `k` 对齐；再用 M541 的「与稳态帧不同的到达范围」量法
+  逐帧复核 f09/f10/f11，最后删掉 `SCENE_EXCLUDE["summary_flip"]`。
