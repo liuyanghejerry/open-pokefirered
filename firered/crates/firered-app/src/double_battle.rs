@@ -1983,7 +1983,7 @@ impl DoubleBattle {
                     let d = self.battler_mut(action.side.other(), t);
                     d.mon.hp = d.mon.hp.saturating_sub(dmg.min(u16::MAX as u32) as u16);
                 }
-                self.faint_pass();
+                self.faint_pass(dex);
                 if self.outcome.is_some() {
                     return;
                 }
@@ -2004,7 +2004,7 @@ impl DoubleBattle {
                         .map(|it| crate::battle::ai_item_type_of(&name, &it))
                         .unwrap_or(crate::battle::AiItemType::NotRecognizable);
                     self.apply_enemy_item(action.slot, &name, kind, flags);
-                    self.faint_pass();
+                    self.faint_pass(dex);
                     if self.outcome.is_some() {
                         return;
                     }
@@ -2029,7 +2029,7 @@ impl DoubleBattle {
                     self.slot_party_index[action.slot] = idx;
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
-                    self.spikes_bill(Side::Player, action.slot);
+                    self.spikes_bill(Side::Player, action.slot, dex);
                     self.entry_intimidate(Side::Player, action.slot);
                     self.show_switch_tray(Side::Player);
                 } else if action.side == Side::Enemy && !self.enemy[action.slot].fainted {
@@ -2057,7 +2057,7 @@ impl DoubleBattle {
                         .push(format!("{} withdrew {old}!", self.trainer_name));
                     self.messages
                         .push(format!("{} sent out {name}!", self.trainer_name));
-                    self.spikes_bill(Side::Enemy, slot);
+                    self.spikes_bill(Side::Enemy, slot, dex);
                     self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                     self.show_switch_tray(Side::Enemy);
@@ -2140,20 +2140,20 @@ impl DoubleBattle {
                     .display_name()
                     .to_string();
                 self.messages.push(format!("{name} is loafing around!"));
-                self.faint_pass();
+                self.faint_pass(dex);
                 continue;
             }
             if !self.immobile(&action) {
                 self.execute_action(dex, chart, &action);
             }
-            self.faint_pass();
+            self.faint_pass(dex);
             if self.outcome.is_some() {
                 break;
             }
         }
         if self.outcome.is_none() {
             self.residual(dex);
-            self.faint_pass();
+            self.faint_pass(dex);
             self.turn += 1;
             if !self.any_player_alive() {
                 self.outcome = Some(BattleOutcome::Lost);
@@ -2758,7 +2758,7 @@ impl DoubleBattle {
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             self.messages.push(format!("{dname} was dragged out!"));
-            self.force_switch(foe_side, target);
+            self.force_switch(foe_side, target, dex);
             return;
         }
 
@@ -3342,7 +3342,7 @@ impl DoubleBattle {
         if let MoveEffect::BatonPass = move_effect(mv) {
             let stages = self.battler(action.side, action.slot).stages.clone();
             let side = action.side;
-            let passed = self.baton_pass_switch(side, action.slot);
+            let passed = self.baton_pass_switch(side, action.slot, dex);
             if passed {
                 let b = self.battler_mut(side, action.slot);
                 b.stages = stages;
@@ -4215,7 +4215,7 @@ impl DoubleBattle {
     /// never the battler itself nor its partner — the doubles-only clause
     /// (`gBattlePartyIndexes[gBattlerTarget ^ 2]`). The dragged-out battler
     /// goes back to the bench so it can be sent out again.
-    fn force_switch(&mut self, side: Side, slot: usize) {
+    fn force_switch(&mut self, side: Side, slot: usize, dex: &Pokedex) {
         match side {
             Side::Player => {
                 let taken = self.slot_party_index;
@@ -4232,7 +4232,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = pick;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot);
+                self.spikes_bill(Side::Player, slot, dex);
                 self.entry_intimidate(Side::Player, slot);
                 self.show_switch_tray(Side::Player);
             }
@@ -4251,7 +4251,7 @@ impl DoubleBattle {
                 self.enemy_bench.push(out.mon);
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
-                self.spikes_bill(Side::Enemy, slot);
+                self.spikes_bill(Side::Enemy, slot, dex);
                 self.entry_intimidate(Side::Enemy, slot);
                 self.show_switch_tray(Side::Enemy);
             }
@@ -4293,7 +4293,7 @@ impl DoubleBattle {
     /// next battler that can still fight on its side — the caller copies the
     /// stat stages over, which is the whole point of the move (the ROM lets
     /// the player pick the receiver; the skeleton takes the first one).
-    fn baton_pass_switch(&mut self, side: Side, slot: usize) -> bool {
+    fn baton_pass_switch(&mut self, side: Side, slot: usize, dex: &Pokedex) -> bool {
         match side {
             Side::Player => {
                 let taken = self.slot_party_index;
@@ -4307,7 +4307,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot);
+                self.spikes_bill(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
                 true
@@ -4323,7 +4323,7 @@ impl DoubleBattle {
                 self.enemy_bench.push(out.mon);
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
-                self.spikes_bill(Side::Enemy, slot);
+                self.spikes_bill(Side::Enemy, slot, dex);
                 self.entry_abilities(Side::Enemy, slot);
                 self.entry_intimidate(Side::Enemy, slot);
                 true
@@ -4334,9 +4334,22 @@ impl DoubleBattle {
     /// The switch-in SPIKES bill (battle_script_commands.c:4984-4990):
     /// `maxHP / ((5 - layers) * 2)` — 1/8, 1/6, 1/4 for one, two, three
     /// layers — charged to every battler that lands on that side.
-    fn spikes_bill(&mut self, side: Side, slot: usize) {
+    fn spikes_bill(&mut self, side: Side, slot: usize, dex: &Pokedex) {
         let layers = self.spikes[side_index(side)];
         if layers == 0 {
+            return;
+        }
+        // Cmd_switchineffects' gate (battle_script_commands.c:4971-4975): a
+        // Flying-type or a LEVITATE holder walks over the spikes untouched.
+        if !firered_data::battle::spikes_catch(
+            dex,
+            self.battler(side, slot).mon.ability.as_deref(),
+            &self.battler(side, slot).mon.type_ids,
+        ) {
+            self.messages.push(format!(
+                "{} is unaffected by SPIKES!",
+                self.battler(side, slot).mon.display_name()
+            ));
             return;
         }
         let max = self.battler(side, slot).mon.max_hp;
@@ -4773,9 +4786,22 @@ impl DoubleBattle {
         // (×4 cap), FURY_CUTTER doubles per consecutive use (power cap
         // 255), FLAIL scales with the attacker's remaining HP
         // (remaininghptopower: 48 fractions → 200/150/100/80/40/20).
+        // HIDDEN_POWER's power and type come from the attacker's IVs
+        // (Cmd_hiddenpowercalc, battle_script_commands.c:8503-8535) — the
+        // doubles reads them here so both engines share the data-layer helper.
+        let mut mv_use = mv.clone();
+        if let MoveEffect::HiddenPower = effect {
+            let (power, type_id) = firered_data::battle::hidden_power(
+                &self.battler(action.side, action.slot).mon.ivs,
+            );
+            mv_use.power = power;
+            mv_use.type_id = type_id;
+            if let Some(name) = dex.type_name(type_id) {
+                mv_use.move_type = name.to_string();
+            }
+        }
         // SPIT_UP's power is `stockpile × count` (Cmd_stockpiletobasedamage,
         // battle_script_commands.c:6586-6610): the counter drains on release.
-        let mut mv_use = mv.clone();
         if let MoveEffect::SpitUp = effect {
             let count = self.battler(action.side, action.slot).stockpile;
             if count == 0 {
@@ -5355,7 +5381,7 @@ impl DoubleBattle {
 
     /// After each action: mark fainted actives, pull replacements from the
     /// benches, and end the battle when a side is exhausted.
-    fn faint_pass(&mut self) {
+    fn faint_pass(&mut self, dex: &Pokedex) {
         for slot in 0..2 {
             let down = !self.enemy[slot].alive() && !self.enemy[slot].fainted;
             if !down {
@@ -5376,7 +5402,7 @@ impl DoubleBattle {
                     self.enemy[slot] = DoubleBattler::new(m);
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
-                    self.spikes_bill(Side::Enemy, slot);
+                    self.spikes_bill(Side::Enemy, slot, dex);
                     self.entry_abilities(Side::Enemy, slot);
                     self.entry_intimidate(Side::Enemy, slot);
                 }
@@ -5403,7 +5429,7 @@ impl DoubleBattle {
                 self.slot_party_index[slot] = i;
                 self.player[slot] = DoubleBattler::new(mon);
                 self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill(Side::Player, slot);
+                self.spikes_bill(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
             }

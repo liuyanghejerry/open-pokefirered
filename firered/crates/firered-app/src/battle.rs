@@ -10,8 +10,8 @@
 
 use firered_data::abilities;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_hits,
-    move_high_crit, residual_damage, roll_sleep_duration, secondary_triggers,
+    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, hidden_power, move_effect,
+    move_hits, move_high_crit, residual_damage, roll_sleep_duration, secondary_triggers,
     try_run, MoveEffect, StatKind, StatStages, StatusCondition, TypeChart,
 };
 use firered_data::pokedex::{Mon, Pokedex};
@@ -6843,8 +6843,15 @@ impl Battle {
                     b.enemy_status = StatusCondition::None;
                     b.enemy_focus = false;
                     b.enemy.hp = b.enemy.max_hp;
-                    // SPIKES: the fresh switch-in is pricked.
-                    if b.player_spikes > 0 {
+                    // SPIKES: the fresh switch-in is pricked unless it floats
+                    // (Cmd_switchineffects :4971-4975).
+                    if b.player_spikes > 0
+                        && firered_data::battle::spikes_catch(
+                            pokedex,
+                            b.enemy.ability.as_deref(),
+                            &b.enemy.type_ids,
+                        )
+                    {
                         b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
                     }
                     #[cfg(test)]
@@ -7404,11 +7411,19 @@ impl Battle {
                     steps.push(Step::Faint { enemy_fainted: false });
                     if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                 // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -8158,11 +8173,19 @@ impl Battle {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                             // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -8198,11 +8221,19 @@ impl Battle {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                             // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -8398,11 +8429,19 @@ impl Battle {
                                     steps.push(Step::Faint { enemy_fainted: false });
                                     if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                                 // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -8629,9 +8668,17 @@ impl Battle {
                                                 def_mon, d_stages, &mv2)
                             }
                             MoveEffect::HiddenPower => {
-                                // IV-derived type is not modelled: fixed 60.
+                                // Cmd_hiddenpowercalc (battle_script_commands.c:
+                                // 8503-8535): both the power (30..70) and the
+                                // type come from the attacker's IVs — bit 1 of
+                                // each IV for the power, bit 0 for the type.
+                                let (power, type_id) = hidden_power(&atk_mon.ivs);
                                 let mut mv2 = mv.clone();
-                                mv2.power = 60;
+                                mv2.power = power;
+                                mv2.type_id = type_id;
+                                if let Some(name) = pokedex.type_name(type_id) {
+                                    mv2.move_type = name.to_string();
+                                }
                                 calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
                                                 def_mon, d_stages, &mv2)
                             }
@@ -9211,11 +9258,19 @@ impl Battle {
                         steps.push(Step::Faint { enemy_fainted: false });
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                     // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -9239,8 +9294,15 @@ impl Battle {
                             if let Some(hp) = b.weaken_to {
                                 b.enemy.hp = hp.max(1);
                             }
-                            // SPIKES: the fresh switch-in is pricked.
-                            if b.player_spikes > 0 {
+                            // SPIKES: the fresh switch-in is pricked unless it
+                            // floats (Cmd_switchineffects :4971-4975).
+                            if b.player_spikes > 0
+                                && firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    b.enemy.ability.as_deref(),
+                                    &b.enemy.type_ids,
+                                )
+                            {
                                 b.enemy.hp = b.enemy.hp.saturating_sub((b.enemy.max_hp / 8).max(1));
                             }
                             steps.push(Step::ShowText(format!(
@@ -9354,11 +9416,19 @@ impl Battle {
                         // (FRLG: the next party mon is sent out).
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                     // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -9395,11 +9465,19 @@ impl Battle {
                         steps.push(Step::Faint { enemy_fainted: false });
                         if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                     // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -9438,11 +9516,19 @@ impl Battle {
                             steps.push(Step::Faint { enemy_fainted: false });
                             if b.party.iter().skip(1).any(|m| m.hp > 0) {
                                                         // SPIKES: the incoming backup takes 1/8 (ground
-                        // simplification; flying immunity not modelled).
+                        // (Cmd_switchineffects, battle_script_commands.c:
+                        // 4971-4975 — Flying-types and LEVITATE holders walk
+                        // over the spikes untouched).
                         if b.enemy_spikes > 0 {
                             if let Some(m) = b.party.iter_mut().skip(1).find(|m| m.hp > 0) {
-                                let dmg = (m.max_hp / 8).max(1);
-                                m.hp = m.hp.saturating_sub(dmg);
+                                if firered_data::battle::spikes_catch(
+                                    pokedex,
+                                    m.ability.as_deref(),
+                                    &m.type_ids,
+                                ) {
+                                    let dmg = (m.max_hp / 8).max(1);
+                                    m.hp = m.hp.saturating_sub(dmg);
+                                }
                             }
                         }
                         steps.push(Step::AutoSwitchBackup);
@@ -24492,5 +24578,130 @@ mod tests569 {
         let steps = b.plan_turn(&dex(), &chart(), "TACKLE");
         let (w, l) = (at(&steps, "wish came true"), at(&steps, "LEFTOVERS"));
         assert!(w < l, "wish at {w} should beat leftovers at {l}");
+    }
+}
+
+/// M569 — the three small errata: HIDDEN_POWER's IVs, SPIKES' floaters and
+/// WONDER_GUARD's `&& power` gate.
+#[cfg(test)]
+mod tests569errata {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    /// HIDDEN_POWER is the IV-derived move it is in the ROM — the damage it
+    /// deals follows the attacker's IVs, and the type does too (a mixed spread
+    /// that lands on FIRE hits a Grass foe for ×2 where the old fixed-NORMAL
+    /// version would have been neutral).
+    #[test]
+    fn hidden_power_uses_the_attackers_ivs() {
+        let d = dex();
+        let c = chart();
+        let probe = |ivs: [u8; 6]| -> (u32, Pokedex) {
+            let db = Pokedex::load();
+            let mut party = vec![Mon::new(&db, "CHARMANDER", 40, &["HIDDEN_POWER"])];
+            party[0].ivs = ivs;
+            // Give the attacker room to swing: a plain foe, no stages.
+            let mut b = Battle::new(&db, party, "RATTATA", 40, 7);
+            b.enemy.hp = 400;
+            b.enemy.max_hp = 400;
+            let steps = b.plan_turn(&db, &c, "HIDDEN_POWER");
+            let dmg = steps
+                .iter()
+                .filter_map(|s| match s {
+                    Step::Attack { damage, .. } => Some(*damage as u32),
+                    _ => None,
+                })
+                .sum::<u32>();
+            (dmg, db)
+        };
+        // All 31s: power 70, type 17 (DARK).
+        let (dmg_high, _db) = probe([31; 6]);
+        assert_eq!(firered_data::battle::hidden_power(&[31; 6]), (70, 17));
+        assert!(dmg_high > 0, "the max-power roll lands");
+        // All 0s: power 30, type 1 (FIGHTING) — the weakest roll.
+        let (dmg_low, _) = probe([0; 6]);
+        assert_eq!(firered_data::battle::hidden_power(&[0; 6]), (30, 1));
+        assert!(
+            dmg_high > dmg_low,
+            "more IVs, more damage ({dmg_high} vs {dmg_low})"
+        );
+    }
+
+    /// SPIKES skip anything that floats (Cmd_switchineffects,
+    /// battle_script_commands.c:4971-4975): a Flying-type and a LEVITATE
+    /// holder walk over them, a grounded mon is pricked.
+    #[test]
+    fn spikes_skip_flying_and_levitate() {
+        let d = dex();
+        let c = chart();
+        let prick = |species: &str, ability: Option<&str>| -> u16 {
+            let db = Pokedex::load();
+            let mut party = vec![Mon::new(&db, "CHARMANDER", 30, &["TACKLE"])];
+            party.push(Mon::new(&db, species, 30, &["TACKLE"]));
+            party.push(Mon::new(&db, species, 30, &["TACKLE"]));
+            if let Some(a) = ability {
+                party[1].ability = Some(a.to_string());
+                party[2].ability = Some(a.to_string());
+            }
+            let mut b = Battle::new(&db, party, "RATTATA", 30, 5);
+            b.enemy_spikes = 1; // one layer, the switch-in takes 1/8
+            b.player.hp = 1;
+            let _steps = b.plan_turn(&db, &c, "TACKLE");
+            // The backup (party slot 1) came in: how much did it lose?
+            b.party[1].max_hp.saturating_sub(b.party[1].hp)
+        };
+        // PIDGEY is Flying: untouched. RATTATA is Normal: pricked.
+        assert_eq!(prick("PIDGEY", None), 0, "a Flying-type floats over");
+        assert!(prick("RATTATA", None) > 0, "a grounded mon is pricked");
+        // A LEVITATE holder is untouched even without the Flying type.
+        assert_eq!(
+            prick("GEODUDE", Some("LEVITATE")),
+            0,
+            "LEVITATE floats over too"
+        );
+    }
+
+    /// WONDER_GUARD only stops *damaging* moves (the ROM's `&& power`): a
+    /// status move walks past it, a non-super-effective damaging one doesn't.
+    #[test]
+    fn wonder_guard_lets_status_moves_through() {
+        let d = dex();
+        let c = chart();
+        let mut shed = dex_mon("SHEDINJA", 50);
+        shed.ability = Some("WONDER_GUARD".into());
+        let tackle = d.move_("TACKLE").unwrap().clone();
+        assert!(
+            firered_data::battle::wonder_guard_blocks(&d, &c, &tackle, &shed),
+            "TACKLE is stopped"
+        );
+        let growl = d.move_("GROWL").unwrap().clone();
+        assert_eq!(growl.power, 0, "GROWL is a status move");
+        assert!(
+            !firered_data::battle::wonder_guard_blocks(&d, &c, &growl, &shed),
+            "the status move goes through"
+        );
+        // The engine path honours it too: GROWL's Attack drop lands.
+        let mut party = vec![Mon::new(&dex(), "CHARMANDER", 40, &["GROWL"])];
+        party[0].ivs = [0; 6];
+        let mut b = Battle::new(&dex(), party, "RATTATA", 40, 3);
+        b.enemy.ability = Some("WONDER_GUARD".into());
+        b.enemy.species = "SHEDINJA".into();
+        b.enemy.type_ids = shed.type_ids.clone();
+        let steps = b.plan_turn(&dex(), &c, "GROWL");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::StatChange { .. })),
+            "the drop is not blocked ({} steps)", steps.len()
+        );
+    }
+
+    fn dex_mon(species: &str, level: u8) -> Mon {
+        Mon::new(&dex(), species, level, &[])
     }
 }
