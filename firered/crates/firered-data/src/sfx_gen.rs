@@ -153,6 +153,10 @@ pub static SE_FILES: &[SeFile] = &[
         wav: include_bytes!("../../../assets/sfx/se_shop.wav"),
     },
     SeFile {
+        label: "se_field_poison",
+        wav: include_bytes!("../../../assets/sfx/se_field_poison.wav"),
+    },
+    SeFile {
         label: "se_m_bubble2",
         wav: include_bytes!("../../../assets/sfx/se_m_bubble2.wav"),
     },

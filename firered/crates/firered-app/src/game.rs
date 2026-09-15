@@ -12878,11 +12878,18 @@ impl FireRedGame {
         // Field poison (DoPoisonFieldEffect): each poisoned mon loses 1 HP
         // per step; the last faint triggers the whiteout chain.
         let mut poison_fainted = false;
+        let mut poisoned = false;
         for m in &mut self.party {
             if m.hp > 0 && m.status == Some(firered_data::StatusCondition::Poison) {
                 m.hp -= 1;
+                poisoned = true;
                 poison_fainted |= m.hp == 0;
             }
+        }
+        if poisoned {
+            // `FldEffPoison_Start` plays its cue as the effect begins
+            // (src/fldeff_poison.c:33-37).
+            self.sfx.play(firered_data::sfx::SE_FIELD_POISON);
         }
         if poison_fainted {
             if self.party.iter().all(|m| m.hp == 0) {
@@ -25697,8 +25704,23 @@ mod tests {
         // center (right, then back left).
         g.party[0].status = Some(firered_data::StatusCondition::Poison);
         g.party[0].hp = 2;
+        let before = g.sfx.frame();
         step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.party[0].hp, 1, "1 HP lost per step");
+        // `FldEffPoison_Start` plays its cue on the step that hurts
+        // (src/fldeff_poison.c:33-37), and M555 rendered it.
+        let cue = g
+            .sfx
+            .recent()
+            .iter()
+            .find(|e| e.frame >= before && e.name == "SE_FIELD_POISON")
+            .unwrap_or_else(|| {
+                panic!(
+                    "the poison step's cue: {:?}",
+                    g.sfx.recent().iter().map(|e| (e.frame, e.name)).collect::<Vec<_>>()
+                )
+            });
+        assert!(firered_data::sfx::se_for(cue.id).is_some(), "it has a sample");
         // The next step faints the mon — the whole party wipes: whiteout.
         step(&mut g, GbButton::Left, STEP);
         assert_eq!(g.map.name(), heal_point.0, "warped to the heal point");
@@ -29937,6 +29959,12 @@ mod tests {
         assert_eq!(cue.name, "SE_M_SCRATCH");
         assert_eq!(cue.pan, crate::sfx::SOUND_PAN_TARGET);
         assert_eq!(cue.volume, 110, "se_m_scratch's own -V110");
+        // M555 rendered the move scripts' own sounds, so the cue has a sample
+        // behind it (`AudioOut::play_id` finds it by the same id).
+        assert!(
+            firered_data::sfx::se_for(cue.id).is_some(),
+            "SE_M_SCRATCH should have a rendered sample"
+        );
     }
 
     /// M554: the move animations' own cries (`SoundTask_PlayCry*`,
