@@ -729,7 +729,12 @@ mod tests {
                 let o = (oy * HEALTHBOX_W + ox) * 4;
                 [art[o], art[o + 1], art[o + 2]]
             };
-            for tile in 1..8usize {
+            // The player's box keeps tile 1: that is its frame's left edge,
+            // and the *player's* runtime windows sit one tile on (nickname at
+            // tile 2, level at 33 — battle_interface.c:1536/:779), so tile 1
+            // is real art for the player and scratch only for the foe.
+            let first_scratch = if name.contains("player") { 2 } else { 1 };
+            for tile in first_scratch..8usize {
                 for y in 5..8 {
                     for x in 0..8 {
                         assert_eq!(px(tile, y, x), fill, "{name}: tile {tile} row {y}");
