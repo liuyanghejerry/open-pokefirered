@@ -315,6 +315,11 @@ struct Action {
     /// the effect already ran in the bag (`BattleScript_PlayerUseItem` is
     /// `moveendcase 15; end`, battle_scripts_2.s:130-132).
     is_item: bool,
+    /// The foe's AI item still to be applied at its turn-order slot: the item
+    /// name and its `AI_itemFlags` (both decided during action selection, like
+    /// `gBattleStruct->chosenItem` / `AI_itemFlags`; the effect + page run
+    /// when the action comes round, `HandleAction_UseItem`).
+    item: Option<(String, u8)>,
 }
 
 impl Action {
@@ -347,6 +352,11 @@ pub struct DoubleBattle {
     pub slot_party_index: [usize; 2],
     pub trainer_name: String,
     pub trainer_id: Option<String>,
+    /// The trainer's battle item tray (`gTrainers[].items` →
+    /// `BATTLE_HISTORY->trainerItems`, battle_ai_script_commands.c:262-286):
+    /// the doubles AI spends it exactly like the single-battle one
+    /// (`ShouldUseItem`), one battler at a time.
+    pub trainer_items: crate::battle::TrainerItems,
     pub money_mult: u8,
     pub turn: u32,
     /// Frames since the battle's screen came up: drives the four healthboxes'
@@ -541,6 +551,12 @@ impl DoubleBattle {
             slot_party_index: [0, 1],
             trainer_name: trainer_name.to_string(),
             trainer_id: Some(trainer_id.to_string()),
+            // The roster's own `.items` list (the ROM copies it at battle
+            // start, BattleAI_HandleItemUseBeforeAISetup).
+            trainer_items: firered_data::TrainerDb::load()
+                .get(trainer_id)
+                .map(|t| crate::battle::TrainerItems::from_list(&t.items))
+                .unwrap_or_default(),
             money_mult,
             turn: 0,
             box_entry_t: 0,
@@ -858,6 +874,7 @@ impl DoubleBattle {
             target_side,
             is_switch: false,
             is_item: false,
+            item: None,
         });
         self.after_action(dex, chart, slot);
     }
@@ -893,6 +910,7 @@ impl DoubleBattle {
             target_side: Side::Player,
             is_switch: false,
             is_item: true,
+            item: None,
         });
         self.after_action(dex, chart, slot);
     }
@@ -1008,6 +1026,102 @@ impl DoubleBattle {
     /// battler is emitted as the action's target
     /// (battle_controller_opponent.c:1377-1382). The scoring below runs
     /// against it, not against both foes.
+    /// `AI_TrySwitchOrUseItem`'s item half for one doubles battler
+    /// (battle_ai_switch_items.c:358-400 over `ShouldUseItem`): the decision
+    /// runs at action selection, the effect + page at the action's
+    /// turn-order slot. The ROM runs the same function for each active
+    /// battler — doubles changes *which* mons are on the field, not the item
+    /// rules (the tray is the trainer's, the triggers read the battler). `ShouldUseItem` over this engine's battler
+    /// state, with the ROM's per-battler frame (its own HP/status, the side's
+    /// MIST timer, the whole party as `validMons`).
+    /// The foe's `B_ACTION_USE_ITEM` pending action: the item itself is
+    /// applied when its turn comes (see `apply_enemy_item`).
+    fn item_action(
+        &self,
+        slot: usize,
+        name: String,
+        _kind: crate::battle::AiItemType,
+        flags: u8,
+    ) -> Action {
+        Action {
+            side: Side::Enemy,
+            slot,
+            move_name: name.clone(),
+            target: slot,
+            target_side: Side::Enemy,
+            is_switch: false,
+            is_item: true,
+            item: Some((name, flags)),
+        }
+    }
+
+    fn pick_enemy_item(&mut self, slot: usize) -> Option<(usize, crate::battle::AiItemType, u8)> {
+        if !self.enemy[slot].alive() {
+            return None;
+        }
+        let valid_mons = self.enemy.iter().filter(|b| b.alive()).count()
+            + self.enemy_bench.iter().filter(|m| m.hp > 0).count();
+        let ctx = crate::battle::AiItemContext {
+            mon: &self.enemy[slot].mon,
+            status: self.enemy[slot].status.clone(),
+            valid_mons,
+            first_turn: self.turn == 0,
+            mist: self.mist[side_index(Side::Enemy)],
+            slots: &self.trainer_items,
+        };
+        let (index, kind) = crate::battle::should_use_item(&ctx)?;
+        let name = self.trainer_items.name(index)?.to_string();
+        let flags = match kind {
+            crate::battle::AiItemType::CureCondition => {
+                crate::battle::ai_cure_flags(&name, self.enemy[slot].status.clone())
+            }
+            crate::battle::AiItemType::XStat => crate::battle::ai_x_stat_flags(&name),
+            _ => 0,
+        };
+        Some((index, kind, flags))
+    }
+
+    /// Apply a decided item to the battler and push the ROM's page
+    /// (`BattleScript_AIUse*`, data/battle_scripts_2.s:134-169): it runs when
+    /// the action comes round, `HandleAction_UseItem` → `useitemonopponent`.
+    fn apply_enemy_item(&mut self, slot: usize, name: &str, kind: crate::battle::AiItemType, flags: u8) {
+        use crate::battle::AiItemType;
+        match kind {
+            AiItemType::FullRestore | AiItemType::HealHp | AiItemType::CureCondition => {
+                let mon = self.enemy[slot].mon.clone();
+                let status = self.enemy[slot].status.clone();
+                let Some(after) = crate::battle::apply_ai_medicine(name, &mon, status) else {
+                    return;
+                };
+                self.enemy[slot].mon = after;
+                self.enemy[slot].status =
+                    self.enemy[slot].mon.status.clone().unwrap_or(StatusCondition::None);
+                let live = self.enemy[slot].mon.moves.clone();
+                crate::battle::sync_battle_pp(&mut self.enemy[slot].mon, &live);
+            }
+            AiItemType::XStat => {
+                if name == "DIRE_HIT" {
+                    self.enemy[slot].focus_energy = true;
+                } else if let Some(stat) = crate::bag_use::x_stat_kind(name) {
+                    self.enemy[slot].stages.modify(stat, 1);
+                }
+            }
+            // ITEM3_GUARD_SPEC rides the side's MIST timer,
+            // gSideTimers[side].mistTimer = 5.
+            AiItemType::GuardSpec => self.mist[side_index(Side::Enemy)] = 5,
+            AiItemType::NotRecognizable => return,
+        }
+        let display = firered_data::ItemDb::load().display_name(name);
+        let mon_name = self.enemy[slot].mon.display_name().to_string();
+        // SE_USE_ITEM — the scripts' own `playse`.
+        self.pending_sfx
+            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_USE_ITEM));
+        self.messages.push(format!("{} used {}!", self.trainer_name, display));
+        let (l1, l2) = crate::battle::ai_item_effect_page(&mon_name, &display, kind, flags);
+        self.messages.push(l1);
+        self.messages.push(l2);
+    }
+
     fn enemy_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) -> Action {
         let alive = self.alive_foes(Side::Enemy);
         let target = if alive.len() > 1 {
@@ -1093,6 +1207,7 @@ impl DoubleBattle {
             target_side: Side::Enemy.other(),
             is_switch: false,
             is_item: false,
+            item: None,
         }
     }
 
@@ -1130,6 +1245,7 @@ impl DoubleBattle {
             target_side: Side::Player,
             is_switch: true,
             is_item: false,
+            item: None,
         });
         self.bench_picking = false;
         self.after_action(dex, chart, slot);
@@ -1457,8 +1573,25 @@ impl DoubleBattle {
     // ── turn resolution ──────────────────────────────────────────────────
 
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
-        let enemy0 = self.enemy_action(dex, chart, 0);
-        let enemy1 = self.enemy_action(dex, chart, 1);
+        // AI_TrySwitchOrUseItem runs first at action selection for each of
+        // the foe's battlers (battle_ai_switch_items.c:358-400): a battler
+        // that drinks something spends the turn on `B_ACTION_USE_ITEM`.
+        let enemy0 = match self.pick_enemy_item(0) {
+            Some((index, kind, flags)) => {
+                let name = self.trainer_items.name(index).unwrap_or_default().to_string();
+                self.trainer_items.spend(index);
+                self.item_action(0, name, kind, flags)
+            }
+            None => self.enemy_action(dex, chart, 0),
+        };
+        let enemy1 = match self.pick_enemy_item(1) {
+            Some((index, kind, flags)) => {
+                let name = self.trainer_items.name(index).unwrap_or_default().to_string();
+                self.trainer_items.spend(index);
+                self.item_action(1, name, kind, flags)
+            }
+            None => self.enemy_action(dex, chart, 1),
+        };
         let p0 = self.pending[0].take().expect("slot 0 action");
         let p1 = self.pending[1].take().expect("slot 1 action");
         let actions = [p0, p1, enemy0, enemy1];
@@ -1565,11 +1698,24 @@ impl DoubleBattle {
             }
 
             if action.is_item {
-                // HandleAction_UseItem ran the item's script when the bag
-                // handed it over; at its turn-order slot the action does
-                // nothing but spend the turn (BattleScript_PlayerUseItem:
-                // `moveendcase 15; end`, battle_scripts_2.s:130-132) — the
-                // effect itself already landed in the bag.
+                // HandleAction_UseItem (battle_main.c:4150-4227): the foe's
+                // item applies *here*, at its turn-order slot, through
+                // `gBattlescriptsForUsingItem` (:36-42) → `useitemonopponent`
+                // (battle_script_commands.c:6050-6056). The player's own item
+                // ran in the bag instead, so its action only spends the turn
+                // (`BattleScript_PlayerUseItem` is `moveendcase 15; end`,
+                // battle_scripts_2.s:130-132).
+                if let Some((name, flags)) = action.item.clone() {
+                    let kind = firered_data::ItemDb::load()
+                        .get(&name)
+                        .map(|it| crate::battle::ai_item_type_of(&name, &it))
+                        .unwrap_or(crate::battle::AiItemType::NotRecognizable);
+                    self.apply_enemy_item(action.slot, &name, kind, flags);
+                    self.faint_pass();
+                    if self.outcome.is_some() {
+                        return;
+                    }
+                }
                 continue;
             }
 
@@ -1859,6 +2005,7 @@ impl DoubleBattle {
                     target_side: action.side,
                     is_switch: false,
                     is_item: false,
+                    item: None,
                 };
                 // Rebound channel: straight to the move effect (no gates, no
                 // PP, no last_move — gLastMoves stays the snatcher's own).
@@ -1888,6 +2035,7 @@ impl DoubleBattle {
                     target_side: action.side,
                     is_switch: false,
                     is_item: false,
+                    item: None,
                 };
                 self.execute_action_inner(dex, chart, &bounced, true);
                 return;
@@ -1975,6 +2123,7 @@ impl DoubleBattle {
                 target_side: action.target_side,
                 is_switch: false,
                 is_item: false,
+                item: None,
             };
             return self.execute_action_inner(dex, chart, &called_action, rebound);
         }
@@ -2758,6 +2907,7 @@ impl DoubleBattle {
                 target_side: action.target_side,
                 is_switch: false,
                 is_item: false,
+                item: None,
             };
             self.execute_action_inner(dex, chart, &echoed, true);
             return;
@@ -8664,6 +8814,7 @@ mod tests328 {
             target_side: Side::Player,
             is_switch: false,
             is_item: false,
+            item: None,
         };
         for _ in 0..40 {
             b.enemy[0].confusion = 2;
@@ -13984,5 +14135,168 @@ mod tests546 {
             })
             .count();
         assert_eq!(outside, 0, "{outside} px changed outside the window");
+    }
+}
+
+#[cfg(test)]
+mod tests557 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn mon(species: &str, level: u8, moves: &[&str]) -> Mon {
+        let mut m = Mon::new(&dex(), species, level, moves);
+        m.speed = 50;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    /// A doubles board whose foe side carries the tray under test.
+    fn board(items: &[&str], foe_hp: u16, foe_status: StatusCondition) -> DoubleBattle {
+        let d = dex();
+        let c = chart();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                mon("CHARMANDER", 20, &["SCRATCH", "GROWL"]),
+                mon("SQUIRTLE", 20, &["TACKLE", "TAIL_WHIP"]),
+            ],
+            "COOLTRAINER_GEORGE",
+            "COOLTRAINER GEORGE",
+            20,
+            vec![
+                mon("SANDSLASH", 20, &["SCRATCH"]),
+                mon("CLOYSTER", 20, &["TACKLE"]),
+            ],
+            7,
+        );
+        settle_intro(&mut b, &d, &c);
+        b.trainer_items = crate::battle::TrainerItems::from_names(items);
+        b.enemy[0].mon.hp = foe_hp;
+        b.enemy[0].status = foe_status;
+        b.enemy[0].mon.status = match b.enemy[0].status {
+            StatusCondition::None => None,
+            ref s => Some(s.clone()),
+        };
+        b
+    }
+
+    fn resolve(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart) {
+        b.choose_action(dex, chart, 0, "SCRATCH", 0);
+        b.choose_action(dex, chart, 1, "TACKLE", 0);
+    }
+
+    /// M557: the foe's doubles battler drinks from the same tray the
+    /// single-battle AI uses (`ShouldUseItem`, battle_ai_switch_items.c:
+    /// 562-674) — `AI_TrySwitchOrUseItem` runs for every active battler
+    /// (:358-400), and the item is its action for the turn
+    /// (`B_ACTION_USE_ITEM`).
+    #[test]
+    fn a_hurt_foe_drinks_in_doubles() {
+        let d = dex();
+        let c = chart();
+        // 200 max HP, 40 left: the AI_ITEM_HEAL_HP trigger (`hp < maxHP/4`).
+        let mut b = board(&["HYPER_POTION"], 40, StatusCondition::None);
+        assert_eq!(b.trainer_items.len(), 1);
+        resolve(&mut b, &d, &c);
+        assert!(
+            b.messages.iter().any(|m| m.contains("used HYPER POTION!")),
+            "the trainer page ({:?})",
+            b.messages
+        );
+        assert!(
+            b.messages.iter().any(|m| m.contains("restored health!")),
+            "the effect page ({:?})",
+            b.messages
+        );
+        assert_eq!(b.trainer_items.len(), 0, "the slot is spent");
+        // 40 + 200 capped at 200, minus whatever the player's own strike took
+        // afterwards in the same turn.
+        assert!(
+            b.enemy[0].mon.hp > 150,
+            "…and it topped up (40 → {} of 200)",
+            b.enemy[0].mon.hp
+        );
+        // The item is that battler's action: it never struck the player.
+        assert_eq!(b.player[0].mon.hp, b.player[0].mon.max_hp, "the foe spent its turn");
+    }
+
+    /// The triggers are the single-battle ones: nothing happens while the
+    /// battler is healthy, and a statused one drinks the cure instead.
+    #[test]
+    fn healthy_foes_keep_their_items() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(&["HYPER_POTION"], 200, StatusCondition::None);
+        resolve(&mut b, &d, &c);
+        assert!(
+            !b.messages.iter().any(|m| m.contains("HYPER POTION")),
+            "no potion on a healthy battler ({:?})",
+            b.messages
+        );
+        assert_eq!(b.trainer_items.len(), 1, "kept");
+        // A poisoned battler drinks the FULL_HEAL (AI_ITEM_CURE_CONDITION).
+        let mut b = board(&["FULL_HEAL"], 200, StatusCondition::Poison);
+        resolve(&mut b, &d, &c);
+        assert!(
+            b.messages.iter().any(|m| m.contains("cured poison!")),
+            "the cure page ({:?})",
+            b.messages
+        );
+        assert_eq!(b.enemy[0].status, StatusCondition::None, "cured");
+        assert_eq!(b.trainer_items.len(), 0);
+    }
+
+    /// The budget rule (`battle_ai_switch_items.c:578`) counts the living
+    /// party, and a spent slot never comes back.
+    #[test]
+    fn the_budget_rule_and_the_spent_slot_hold_in_doubles() {
+        let d = dex();
+        let c = chart();
+        // Two items, two living foe battlers: `validMons(2) > (2-1)+1` is
+        // false, so the second slot is reachable…
+        let mut b = board(&["ANTIDOTE", "HYPER_POTION"], 40, StatusCondition::None);
+        resolve(&mut b, &d, &c);
+        assert!(
+            b.messages.iter().any(|m| m.contains("HYPER POTION")),
+            "slot 1 fires with a two-mon side ({:?})",
+            b.messages
+        );
+        // …and once both are spent nothing more happens (the tray is empty).
+        let mut b = board(&["POTION"], 40, StatusCondition::None);
+        resolve(&mut b, &d, &c);
+        assert_eq!(b.trainer_items.len(), 0);
+        b.enemy[0].mon.hp = 10;
+        b.messages.clear();
+        resolve(&mut b, &d, &c);
+        assert!(
+            !b.messages.iter().any(|m| m.contains("POTION")),
+            "an empty tray stays empty ({:?})",
+            b.messages
+        );
+    }
+
+    /// Each battler decides for itself: the hurt one drinks while its partner
+    /// keeps attacking.
+    #[test]
+    fn the_other_battler_still_acts() {
+        let d = dex();
+        let c = chart();
+        let mut b = board(&["HYPER_POTION"], 40, StatusCondition::None);
+        resolve(&mut b, &d, &c);
+        // Slot 1 (the healthy partner) used its TACKLE — the doubles AI aims
+        // at either living player battler, so either side may have taken it.
+        let (h0, h1) = (b.player[0].mon.hp, b.player[1].mon.hp);
+        assert!(
+            h0 < b.player[0].mon.max_hp || h1 < b.player[1].mon.max_hp,
+            "the partner's own action still landed ({h0}/{h1})"
+        );
     }
 }
