@@ -3,13 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M574：挡路榜清扫第一批——缓冲族 / waitbuttonpress / pokemart / gamestat / 秘传技字段效果）**：
-510 个里程碑小节、574 轮迭代；本机测试 **1265** 全绿（app 1001 + data 264；开
-`--features audio` 时 app 1011），另有三个电池：内容回归 **21/21**、playthrough
+**当前状态（M575：脚本 `multichoice` 与 Pokémon Center 护士族）**：
+511 个里程碑小节、575 轮迭代；本机测试 **1269** 全绿（app 1004 + data 265；开
+`--features audio` 时 app 1014），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
-与`scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+与`scripts/verify_script_coverage.py`（覆盖数字 **1104 runnable / 86 命令**、
+0 problems、注错校准 3/3）。
+
+最近一轮（M575）把脚本 `multichoice` 做真、把卡在它后面的 Pokémon Center 护士族
+放出来：**runnable 1080 → 1104**、支持命令 85 → **86**、runnable 能引到的台词
+1034 → **1056**；44 条带 `multichoice` 的脚本里 **21 条**转由执行器接管
+（**20 条护士脚本全在内**，另加双岛的游戏角信息男），剩 23 条各有别的挡路命令
+（渡船 special 族、代币箱族、`givemon`…）。列表资产
+（`scripts/extract_multichoice.py` → `assets/multichoice.json`：65 张表 / 217 行）+
+数据层（`firered-data::multichoice`）+ 运行时窗口（复用端口既有的 `MultichoiceMenu`，
+新写的只有 `ScriptMultichoice` 那层输入/取消逻辑）+ 护士链的四个 `special`
+（`HealPlayerParty`、`IsPlayerNotInTrainerTowerLobby`、`BufferUnionRoomPlayerName`、
+`SetUsedPkmnCenterQuestLogEvent`）与 `FLDEFF_POKECENTER_HEAL`。护士交互现在
+**脚本是权威**（跑不动才回退旧手写治疗）。顺带修掉 decomp 里 `case 1 Dest` 少逗号的
+一行（汇编器本来就按空白切参）。详见 `docs/regression-m575/notes.md`。
 
 最近一轮（M573）把音频的最后一截收干净：
 ①**结局曲 `MUS_CREDITS` 进库**（在此之前通关是无声的）。它 249.2 s 的"一个循环"
@@ -14332,3 +14346,66 @@ M565–M568 把执行器立起来、接上对象显隐之后，非 runnable 的�
   `multichoice` 上，配套 `dofieldeffect FLDEFF_POKECENTER_HEAL` 与治疗流程），
   顺手把长尾里便宜的几个（`goto_if_lt`/`getpartysize`/`additem`/`removeitem`）一起收；
   或者转去补 `special`/`specialvar` 的实现清单（126/90 条脚本的最大一族）。
+
+## 里程碑（第五百七十五轮：脚本 `multichoice` 与 Pokémon Center 护士族）
+
+M574 之后非 runnable 的对象脚本剩 **178** 条，`multichoice`（44 条，含整个护士族）
+是最挡路的一族。这轮把它做真，顺带把卡在它后面的护士族端到端放出来。
+
+- **列表资产**（`scripts/extract_multichoice.py` → `assets/multichoice.json`）：
+  decomp `src/script_menu.c` 的 `sMultichoiceLists`（id 0..64 的 `MULTICHOICE_*` →
+  行文本，文本实体在 `src/strings.c`）**65 张表 / 217 行**；带 `--check`。
+  `firered-data::multichoice` 给 `id_of`/`items_of_id`/`items_of_name`/`count`
+  与 `SCR_MENU_CANCEL`(127)/`SCR_MENU_UNSET`(255)（`include/constants/menu.h:4-5`）。
+- **菜单本体**：端口早有这个构造（奖金柜台/自动贩卖机/代币台的 `MultichoiceMenu`），
+  这轮不再另造画法——脚本路径用同一个窗口，几何照 `DrawVerticalMultichoiceMenu`
+  （`src/script_menu.c:713-751`）：宽度 `(最宽行 + 9) / 8 + 1` 格、`left + width > 28`
+  往左拉、高度查 `GetMCWindowHeight` 的表、行距 14px、文本在窗口 (8, 2)、光标在窗口
+  x 0。新写的只有 `ScriptMultichoice` 那层：`ignoreBPress` 低 bit、`count > 3` 的上下
+  环绕（`tWrapAround`）、B 回 `SCR_MENU_CANCEL`、A 回行下标。
+  （**勘误**：原作 `SetStdWindowBorderStyle(windowId, FALSE)` 的第二参是 `copyToVram`
+  ——窗框是画的，紧接着的 `ScheduleBgCopyTilemapToVram(0)` 就是给它补的延迟拷贝。）
+- **执行器接线**：`ScriptWait::Multichoice` —— 脚本停下（`ScriptContext_Stop`），
+  窗口吃每帧按钮边沿，答案写 `VAR_RESULT` 后脚本从下一条继续（`ScriptContext_Enable`）；
+  开窗先写 `SCR_MENU_UNSET`。列表行原样收 decomp 的转义（`{CLEAR_TO}`/`{FONT_SMALL}`，
+  新 `MultichoiceRow::from_text`）。抽取器侧新增 `case` 的**空白切参**
+  （decomp `data/scripts/pkmn_center_nurse.inc` 的 `case 1 EventScript_…` 少个逗号，
+  汇编器本来就按空白切）。
+- **护士族**：`special HealPlayerParty`（治队伍 + 重设白屏点）、
+  `IsPlayerNotInTrainerTowerLobby`、`BufferUnionRoomPlayerName`、
+  `SetUsedPkmnCenterQuestLogEvent`；`dofieldeffect FLDEFF_POKECENTER_HEAL` 进可接受集。
+  护士交互**脚本是权威**（跑不动才回退旧的手写治疗 + 白屏点）。
+  **20 条护士脚本全部可跑**；44 条带 `multichoice` 的里 21 条转由执行器接管，
+  剩 23 条卡在别的族（渡船 5 个 special、代币箱 10 个命令、`givemon`、联机 special 等）。
+- **数字**（`scripts/verify_script_coverage.py`）：runnable 1080 → **1104**（+24）、
+  支持命令 85 → **86**、runnable 引到的台词 1034 → **1056**；非 runnable 178 → 146
+  （只剩 76 条是纯 `special` 名字挡的，未实现名字 128 个）。
+- **测试**：app 1001 → **1004**、data 264 → **265**（窗口几何含窗口矩形与行转义、
+  光标与确认写 `VAR_RESULT` 并继续脚本、B 取消与 `ignoreBPress` 吞掉；护士治疗
+  端到端改写为走脚本链）。两条旧断言随支持面改写（护士例子 → `givemon` 的
+  `BulbasaurBall`；`--calibrate` 的注入故障同理换 `givemon`）。
+- **电池**：三电池全跑（先 `rm -rf` 输出目录），报告归档 `docs/regression-m575/`
+  （含 `battery.log`）：content **21/21**、playthrough m01–m05、visual oracle
+  十九场景（18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1269 测试全绿**（app 1004 + data 265；开 `--features audio` 时 app 1014）
+      + 三电池：内容回归 21/21、playthrough m01–m05、visual oracle 19 场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m575/`。
+- [ ] 未做：**44 条 `multichoice` 脚本里还有 23 条跑不动**——渡船 10 条卡在
+  `DrawSeagallopDestinationMenu`/`GetSelectedSeagallopDestination`/`DoSeagallopFerryScene`/
+  `GetSeagallopNumber`/`IsPlayerLeftOfVermilionSailor` 五个 special 上，代币箱/奖金
+  柜台卡在 `showcoinsbox`/`updatecoinsbox`/`checkcoins`/`addcoins`/`removecoins` 与
+  `givemon`、`getpartysize`、`goto_if_lt` 上，自行车店/化石研究员卡在
+  `additem`/`removeitem`/`showmoneybox`/`msgreceiveditem` 与 `givemon` 上，Direct
+  Corner/Union Room 两位卡在联机 special 上（端口没有无线链路）；`special`/`specialvar`
+  的未实现名字仍是最大一族（128 个名字点名、**76 条脚本只差它**）；护士链上
+  `applymovement` 的 `Movement_Bow`/`Common_Movement_WalkInPlaceFaster*` 端口 movement
+  表里没有（鞠躬与转身是已知缺口，效果不致命）；`case` 只收 ≥2 参的形态，
+  1 参的 `case 2:` 仍挡脚本；长尾 `goto_if_lt`(13)/`getpartysize`(9)/`removeitem`(9)/
+  `additem`(8)/`setmetatile`(8)/`checkcoins`(7) 未动；窗口几何沿用端口既有柜台的
+  1px 窗框近似（原作的窗框是 1 格厚的标准窗框、内容从 `(left+1, top+1)` 起，
+  端口画在 `(left, top)` 且框线 1px——既有约定，本轮未改）。
+- [] 下一刀：**渡船 special 五连 + 代币箱族**（渡船 10 条 + 奖金柜台 3 条 + 代币台，
+  一条线把 `multichoice` 的剩余 23 条再收一半），或先补 `additem`/`removeitem`/
+  `getpartysize`/`goto_if_lt` 这四族（26 条脚本，命令实现短）；也可以转去啃
+  `special`/`specialvar` 的实现清单（128 个名字、76 条脚本只差它）。
