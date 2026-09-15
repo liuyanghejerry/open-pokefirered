@@ -8,7 +8,7 @@
 
 ## 0. 结论速览
 
-**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，M565 开出**批量文本通道**（`assets/text/lines.json`：4401 → **4445** 条可打印台词逐字节）与**线性对象脚本执行器**（1250 个带脚本对象里 754 → **1043** 条 runnable 由脚本自己驱动），M566 先把"静默半执行"的口子堵上（表外目标在抽取阶段就判不可跑、运行时整体中止）再收 rematch 族（+234）、`famechecker` 与 `switch`/`case`、`checkplayergender`、`copyobjectxytoperm`、`setwildbattle`+`dowildbattle`（+55），音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
+**数据层满分（审计守门 0 diffs），世界结构 100%，单打玩法约九成；剧情脚本层约三成半（M530–M534 + M559：枯叶市粉丝俱乐部、屋顶售货机、黄金市训练家粉丝俱乐部与粉末罐、个体体型与两处记录牌、背包容量模型、剧情长尾一批，分支台词表 192 行；联机三件套已明确记为不做；M560 补上 applymovement 走位执行器，三场带路/欢迎过场开始按原作走位播放；M561 补上 NPC 踏步帧与 emote 气泡（emoticons 资产 + 4/4/52 动画）并把 `waitmovement` 精确到对象，解锁三场过场；M562 补上 jump/slide/player_run/disable_anim 指令族，再解锁三场过场（道馆门口两格跳、蓝宝石房间小偷滑落、教招老人原地跳），并补掉博物馆转向与视力仪式 60 帧真气泡；M563 把 0x38-0x3B 的 1042 格台阶从硬墙做成原作的两格跳下（32 帧 + 弧线 + SE_LEDGE + 计数）；M564 把终局链补成原作的样子——冠军战之后先 warp 到联盟门口跑完对手/大木离场的过场（门动画 + 镜头锁 + `player_run_down` ×6）再滚字幕，并把皮特市跑鞋助手做成真过场，M565 开出**批量文本通道**（`assets/text/lines.json`：4401 → **4445** 条可打印台词逐字节）与**线性对象脚本执行器**（1250 个带脚本对象里 754 → **1049** 条 runnable 由脚本自己驱动），M566 先把"静默半执行"的口子堵上（表外目标在抽取阶段就判不可跑、运行时整体中止）再收 rematch 族（+234）、`famechecker` 与 `switch`/`case`、`checkplayergender`、`copyobjectxytoperm`、`setwildbattle`+`dowildbattle`（+55），M567 补上**通用对象显隐系统**（`assets/flags.json` 1469 个旗标名 + TEMP 语义 + 南缘障碍特例 + `addobject`/`removeobject`，`spawn_npcs` 的手写特例 21 → 6 条），音频从零起（M510–M529 音效与管道、M554 铺开覆盖面：8 个音效 + 29 首 BGM 循环 + 386 个叫声已渲染并可播，招式/双打叫声与叫声压 BGM 已接，默认关的 `audio` feature）；八徽章链条已解锁（M368/M369），终局链 M564 起端到端跑通（冠军战 → 联盟门口过场 → 滚字幕，回归场景 `credits-cutscene`）。**
 
 | 层 | 还原度 | 一句话依据 |
 |---|---|---|
@@ -288,10 +288,14 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   988 → **1043**。③ 顺带修掉三处**解析级**半执行：`data/scripts/*.inc` 的单冒号
   标签 `Foo:`、地图 `.macro` 体被当成上一段的语句、**落穿**（一段末尾继续执行下
   一个标签，尾巴现在抄进表里）。
+- **M567 的显隐刀**：对象在场改由模板的 `flag` 决定（`assets/flags.json` 1469 个
+  名字 + 区间、TEMP 语义、南缘障碍特例、`addobject`/`removeobject` 进执行器），
+  1043 → **1049** runnable、69 个命令；`spawn_npcs` 的手写在场特例 21 → 6 条。
+  见 `docs/regression-m567/notes.md`。
 - **仍未支持**（挡路最多的几族，对应脚本仍走手写）：秘传技字段效果
   `dofieldeffect`（24 条脚本）/`waitfieldeffect`（21）/`setfieldeffectargument`
   （4）/`checkpartymove`（3）——**只补这一族只多 1 条 runnable**；`multichoice`
-  （44）、`removeobject`（35）、`bufferspeciesname`（26）、`incrementgamestat`
+  （44）、`bufferspeciesname`（26）、`incrementgamestat`
   （22）、`pokemart`（20）、`waitbuttonpress`（19）与 buffered 名字族；
   `special`/`specialvar` 只认 5 个名字（其余名字让整条脚本停下，不半执行）；
   `setwildbattle` 的第三参（持有物）被忽略、`GetBattleOutcome` 没实现（所以
@@ -309,11 +313,19 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
     ——**M565 起另有 `assets/scripts/objects.json` 的完整语句表**，执行器读它。
   - 剧情原先全靠 `game.rs` 的 2315 行手写 `if` 链、**67 个脚本标签** vs 资产里 1611 个
     ——**M566 起 1043 条对象脚本由执行器接管**，手写链退为回退路径。
-  - 旗标现为 **97 个 `FLAG_*`**（原作 320 个，多为 `FLAG_HIDE_*`）；`set_block`
-    **14 处**（原作 `setmetatile` 533 处，两个数字都随每轮生长）。
-  - 无对象显隐系统 → 曾记"476 个对象（29%）无任何交互"：M560/M565/M566 起逐步接管
-    （M566 把 `trainerbattle_rematch` 与 `famechecker` 两族收进执行器），剩下的多是
-    **碎岩/推石/砍树**这类秘传技字段效果与 `multichoice` 菜单型脚本。
+  - 旗标现为 **97 个手写 `FLAG_*` 名字 + 1469 个名字的旗标层**（原作 `flags.h`
+    就是 1469 个）；`set_block` **14 处**（原作 `setmetatile` 533 处，两个数字都
+    随每轮生长）。
+  - **无对象显隐系统 → ✅ 已补（M567）**：曾记"476 个对象（29%）无任何交互"。
+    现在对象在场由它模板自带的 `flag` 决定（原作 `TrySpawnObjectEvents`，
+    src/event_object_movement.c:1792-1813），`assets/flags.json` 带 1469 个名字
+    与区间、TEMP 语义照 `ClearTempFieldEventData`（换图清零 → HM 障碍重新长出来）、
+    南缘障碍特例照 `TemplateIsObstacleAndVisibleFromConnectingMap` + `SetHideObstacleFlag`
+    （:1428-1471），脚本侧有 `addobject`（不看旗标放人）/`removeobject`（拿走 + 立
+    旗标）。`spawn_npcs` 的手写在场特例 **21 → 6 条**（删 17、留 4、新增 2 条一般
+    规则），细节与保留理由见 `docs/regression-m567/notes.md`。剩下的缺口：新游戏的
+    49 条 `FLAG_HIDE_*` 只应用了 16 条（其余要每个场景补 `addobject`）、174 个道具球
+    仍走端口自己的账、`FLAG_DEFEATED_*`/`FLAG_HIDDEN_ITEM_*` 没接进数值层。
 
 ### 3.6 其它可玩性断路（已逐个确认）
 
