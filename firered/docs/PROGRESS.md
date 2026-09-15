@@ -3,12 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M553：控制码清零 —— FONT / BGM 暂停 / PALETTE 归位）**：
-481 个里程碑小节、553 轮迭代；本机测试 **1116** 全绿（app 877 + data 239；开
-`--features audio` 时 app 885），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M554：铺开音频覆盖面 —— BGM 29 首 / 叫声全表 / 三处缺口接线）**：
+490 个里程碑小节、554 轮迭代；本机测试 **1120** 全绿（app 881 + data 239；开
+`--features audio` 时 app 890），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M554）铺开音频覆盖面并还清 M529 记的三处调用点缺口。
+①**BGM 4 → 29 首**：按玩家实际遇到的顺序（七座城、1/3 号道路系、森林、月见山、
+道馆、馆主战、训练家战、四天王/冠军、Game Corner、宝可梦中心、进化/升级/回复…），
+每首只渲一个循环；`BGM_RATE_LADDER` 从 8000 Hz 往下取**满足单首 ≤ 1 MB 的最高档**，
+整集 21.5 MiB 闸门——实际 **20.9 MiB**，最长的常磐森林（105 s）压到 2000 Hz。
+②**叫声 188 → 386 个物种**：按原作三段算 `gCryTable` 下标（全国图鉴恒等、
+`251..=275` 是未知图腾段、其上是 `sHoennSpeciesIdToCryId`），Hoenn 段因此全有；
+3.01 MiB。③**招式动画里的叫声**：`SoundTask_PlayCryHighPitch`/`PlayDoubleCry`/
+`PlayCryWithEcho`/`WaitForCry` 四个任务进动画层（Howl 高音、Roar/Growl 两声、
+Hyper Voice 倒放+尾音），battle 侧按 side 解析物种与 ±64/63 声像。④**双打放出**：
+`PlayCry_ReleaseDouble` 的 `doubles`/`weak-doubles` 两声 + 等第一声完了再来的
+`normal`/`weak`。⑤**叫声压 BGM**：85/256，叫声结束后恢复。详见
+`docs/regression-m554/notes.md`（含**未能验证的部分**：听感）。
 
 最近一轮（M553）把 M552 表里仍是 Partial 的 5 条清干净，三档计数变成
 **Done 21 / Partial 0 / Noop 1 / Na 2**。①**`{FONT id}`/`{RESET_FONT}`**：照
@@ -12818,3 +12832,77 @@ M552 的表里还剩 5 条 Partial：`FONT`/`RESET_FONT`、`PAUSE_MUSIC`/
       `hpNumbersNoBars`。
 - [] 下一刀：把 `textcolor` 这条脚本命令接进转换器与运行时（NPC 颜色的变量路径），
       或回到别处的缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 / 音频曲目）。
+
+## 里程碑（第五百五十四轮：铺开音频覆盖面 —— BGM 29 首 + 叫声全表 + 三处缺口接线）
+
+M528/M529 把音频管道接上了，但曲库只有 4 首、叫声只覆盖 188 个物种，招式动画
+叫声 / 双打放出叫声 / 叫声压 BGM 三处一直记在缺口里。这一轮铺开覆盖面并还清
+这三处。
+
+- **BGM 4 → 29 首，按旅程顺序**（`tools/firered-asset-converter/convert.py`）：
+  `BGM_SONGS` 列 25 首新曲（常磐/深灰/华蓝/玉虹/浅红/金黄/枯叶各城、1 号/3 号
+  道路系、常磐森林、月见山、道馆、馆主战、训练家战、四天王/冠军、Game Corner、
+  宝可梦中心、进化/升级/回复/获得道具…），加上 M528 的 4 首。每首只用
+  `midi_parse` 算一次循环长度、只渲**一个循环**；采样率从
+  `BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]` 里取**满足
+  单首 ≤ 1 MB 的最高档**，整集过了 21.5 MiB 闸门就直接 `ValueError`（不悄悄
+  写盘）。实际 **29 首 / 20.9 MiB**（21 905 104 B），最大单首 1 047 316 B；
+  常磐森林 105 s → 2000 Hz、月见山 92 s → 2500 Hz、训练家战 82 s → 3000 Hz
+  （都是长度压着 1 MB 上限，取到能收下的最低档）。`write_music_gen` 把表生成成
+  `crates/firered-data/src/music_gen.rs`，`sfx.rs` 里写死的 4 项数组删掉改读它。
+- **叫声 188 → 386 个物种（含 Hoenn）**：新的 `cry_id_map` 按原作三段算
+  **`gCryTable` 下标** —— `internal = i if i <= 251 else i + 25`、`id0 = internal - 1`；
+  `id0 < 251` 恒等；`251..=275`（OLD_UNOWN 段）全指向 **200**；其上是
+  `sHoennSpeciesIdToCryId`（`src/data/pokemon/cry_ids.h`）→ `CRY_*` 常量。
+  抽查 BULBASAUR 0 / UNOWN 200 / CELEBI 250 / KECLEON 251 / TREECKO 273 /
+  CHIMECHO 387 / DEOXYS 386，无重复。整表 **386 个物种 / 3.01 MiB**；
+  表外物种的叫声请求用 `NO_CRY = u16::MAX` 记账，不伪装成真实物种。
+- **招式动画里的叫声**（`crates/firered-app/src/move_anim.rs`）：新增
+  `CryCue { frame, mode, side }` 与 `cry_log`，`cmd_createvisualtask` 里四个任务
+  ——`PlayCryHighPitch`（Howl，高音）、`PlayDoubleCry`（Roar/Growl，第二声等
+  `CRY_HOLD_FRAMES = 45`）、`PlayCryWithEcho`（Hyper Voice，倒放 + 尾音）、
+  `WaitForCry`（等叫声结束）。`DOUBLE_CRY_ROAR = 2` / `DOUBLE_CRY_GROWL = 255`
+  是第二个参数的取值（include/constants/sound.h:34-35）。battle 侧每帧 diff
+  `cry_log`，按 cue 的 side 解析成 `player.species`/`enemy.species` 与
+  `SOUND_PAN_ATTACKER`(-64)/`SOUND_PAN_TARGET`(63)。
+  **本轮修过的坑**：这四个分支最初忘了 `self.pc += 1`，脚本指针不动，
+  `RunAnimScriptCommand` 的 do-while 会在同一帧里空转（三条测试挂死）；
+  `WaitForCry` 现在也照原作语义收敛——本动画没请求过叫声就只等 2 帧
+  （`IsCryPlaying()` 按构造就是假），有叫声才等 45 帧。
+- **双打放出时的叫声**（`crates/firered-app/src/double_battle.rs`）：
+  `queue_sendout_cries` 在 intro 第 1/2 页各放一对（player −25 / enemy +25），
+  模式按 `ShouldPlayNormalMonCry` 取 `doubles`/`weak-doubles`；
+  `pending_second_cry` 在 `SECOND_CRY_FRAMES = 54`（原作 6 帧 + 一声叫 + 3 帧）
+  后补第二声 `normal`/`weak`（`Task_PlayCryWhenReleasedFromBall` state 32）。
+  请求经 `take_sfx_requests` 由 `game.rs` 每帧灌进总线。
+- **叫声压 BGM**（`crates/firered-app/src/audio.rs`）：`Mixer` 加
+  `bgm_duck`/`duck_hold`（`Default` 手写，derive 会给 0.0 把 BGM 哑掉），
+  `play_cry` 压到 `85/256` 并持有 2 帧，帧末按"还有叫声在响吗"恢复 1.0
+  （`Task_DuckBGMForPokemonCry`，src/sound.c:311-345/547-562）；观察面
+  `bgm_duck()`。
+- **测试 +4（app）+1（`--features audio`）+ data 断言更新**：
+  `cry_tasks_log_their_side_and_mode`、`the_sound_moves_emit_their_cries`
+  （HOWL/ROAR/GROWL/HYPER_VOICE 跑真脚本）、
+  `the_move_anims_own_cries_reach_the_bus`（总线里 `high-pitch` 的 CHARMANDER、
+  pan −64；`growl-1`/`growl-2` 相隔 ≥ 45 帧）、
+  `doubles_sendout_plays_each_released_mons_cry`（4 声 `doubles` ±25 + 随后
+  4 声 `normal`）、`a_cry_ducks_the_bgm_and_restores_it`（85/256 → 1.0）；
+  data 的 `the_rendered_music_is_one_real_loop_each` 扩到 29 首 / 单首上限 /
+  采样率区间 / 整集上限 / 23 个必须存在的标签。撤销即红。
+- **回归**：app **881 全绿**（877 + 4）、data **239 全绿**、`--features audio`
+  **890 全绿**（885 + 5）；内容回归 **13/13**；playthrough **m01–m05**；
+  visual oracle **十九场景全部 pass**（十八个 0px + `summary_flip` 26px）、
+  校准 3/3。证据 `docs/regression-m554/notes.md`。
+
+- [x] **1120 测试全绿**（app 881 + data 239；开 `--features audio` 时 app 890 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m554/notes.md`。
+- [ ] 未做：**听感**（本机没有音频设备，只证明设备能开/优雅降级、参数逐值与 ROM
+      对表；降采样后的森林曲、叫声第二声的间隔都是估值）；BGM 仍只渲 29/92
+      （`mus_lavender`/`mus_poke_mansion`/`mus_sevii_*` 等约 63 首未渲）；
+      `PlayCry_ReleaseDouble` 的 `BATTLE_TYPE_MULTI` 分支未建模；招式叫声在
+      多打里把 `ANIM_ATK_PARTNER`/`ANIM_DEF_PARTNER` 退化成攻击/目标方；
+      其余既有缺口照旧：SE 只渲了 7/255、`AI_CheckViability` 余下的 52 个入口、
+      双打敌方用道具、`hpNumbersNoBars`。
+- [] 下一刀：继续渲曲库（把听感与体积一起量出来，或改用更省的编码），
+      或回到别处的缺口（AI 的 52 个 CV 入口 / 双打敌方用道具 / 剩余 248 个 SE）。
