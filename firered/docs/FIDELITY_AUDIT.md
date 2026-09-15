@@ -293,12 +293,19 @@ Pursuit 等原作 quirk；**双打敌方会用道具**——`AI_TrySwitchOrUseIt
   名字 + 区间、TEMP 语义、南缘障碍特例、`addobject`/`removeobject` 进执行器），
   1043 → **1049** runnable、69 个命令；`spawn_npcs` 的手写在场特例 21 → 6 条。
   见 `docs/regression-m567/notes.md`。
-- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：秘传技字段效果
-  `dofieldeffect`（24 条脚本）/`waitfieldeffect`（21）/`setfieldeffectargument`
-  （4）/`checkpartymove`（3）——**只补这一族只多 1 条 runnable**；`multichoice`
-  （44）、`bufferspeciesname`（26）、`incrementgamestat`
-  （22）、`pokemart`（20）、`waitbuttonpress`（19）与 buffered 名字族；
-  `special`/`specialvar` 只认 5 个名字（其余名字让整条脚本停下，不半执行）；
+- **M574 的五族**（把挡路榜第一批扫掉）：字符串缓冲族（七个 `buffer*` +
+  `{STR_VAR_n}` 打印替换，含 `src/strings.c` 里那 29 条 `STDSTRING_*`）、
+  `waitbuttonpress`、`pokemart`（开 `events.marts` 的表）、
+  `incrementgamestat`/`getgamestat`（`game_stat.h` 的 52 个计数建通用表 + 进存档）、
+  秘传技字段效果族的 `checkpartymove`/`setfieldeffectargument` 与三种障碍
+  `dofieldeffect`（其余字段效果整体停下）。**runnable 1049 → 1080**、命令 69 → **85**。
+  见 `docs/regression-m574/notes.md`。
+- **仍未支持**（挡路最多的几族，对应脚本仍走手写）：`multichoice`（44 条脚本，含整个
+  Pokémon Center 护士族）、`givemon`（10）、`case`（20）、`goto_if_lt`（13）、
+  `getpartysize`（9）、`removeitem`（9）、`additem`（8）、`setmetatile`（8）、
+  `checkcoins`（7）；
+  `special`/`specialvar` 只认 5 个名字（其余名字让整条脚本停下，不半执行）——这是
+  **最大的一族**（126/90 条脚本）；
   `setwildbattle` 的第三参（持有物）被忽略、`GetBattleOutcome` 没实现（所以
   `dowildbattle` 之后那条脚本干净结束，不走 `B_OUTCOME_*` 分支）；Fame Checker 屏
   自己的 pick-state（`UpdatePickStateFromSpecialVar8005` 的剪影/彩色图标）没建模；

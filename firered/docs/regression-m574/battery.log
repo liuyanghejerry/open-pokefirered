@@ -1,0 +1,68 @@
+== M574 batteries (6c0538d) ==
+-- content_regression.py
+== pewter-nidoran-call attempt 1
+{"id": "pewter-nidoran-call", "attempt": 1, "status": "pass", "wall_seconds": 0.366}
+== bike-shop-flag-branch attempt 1
+{"id": "bike-shop-flag-branch", "attempt": 1, "status": "pass", "wall_seconds": 0.35}
+== credits-cutscene attempt 1
+{"id": "credits-cutscene", "attempt": 1, "status": "pass", "wall_seconds": 1.032}
+== route1-ledge-hop attempt 1
+{"id": "route1-ledge-hop", "attempt": 1, "status": "pass", "wall_seconds": 0.313}
+== route1-clerk-sample-potion attempt 1
+{"id": "route1-clerk-sample-potion", "attempt": 1, "status": "pass", "wall_seconds": 0.987}
+== route14-twins-double-battle attempt 1
+{"id": "route14-twins-double-battle", "attempt": 1, "status": "pass", "wall_seconds": 0.732}
+== game-corner-prize-counters attempt 1
+{"id": "game-corner-prize-counters", "attempt": 1, "status": "pass", "wall_seconds": 0.766}
+== game-corner-coin-counter attempt 1
+{"id": "game-corner-coin-counter", "attempt": 1, "status": "pass", "wall_seconds": 0.669}
+== pewter-fatman-famechecker-page attempt 1
+{"id": "pewter-fatman-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.364}
+== mt-moon-famechecker-page attempt 1
+{"id": "mt-moon-famechecker-page", "attempt": 1, "status": "pass", "wall_seconds": 0.337}
+== flag-driven-object-visibility attempt 1
+{"id": "flag-driven-object-visibility", "attempt": 1, "status": "pass", "wall_seconds": 0.295}
+== cut-tree-grows-back-with-the-map attempt 1
+{"id": "cut-tree-grows-back-with-the-map", "attempt": 1, "status": "pass", "wall_seconds": 0.343}
+Report: /tmp/m574-content/report.json
+-- playthrough_frlg.py
+[ok] m02 at PalletTown_ProfessorOaksLab (5,5) t=1.9s
+  [cross] whiteout 1/4 — retrying
+  [cross] whiteout 2/4 — retrying
+[ok] m03 at ViridianCity (24,39) t=8.1s
+[ok] m04 at ViridianCity_Mart (4,7) t=8.7s
+  [cross] whiteout 1/4 — retrying
+[ok] m05 at PalletTown_ProfessorOaksLab (6,4) t=11.9s
+{"status": "pass", "error": null, "reached": ["m01", "m02", "m03", "m04", "m05"]}
+-- visual_oracle.py
+[compare] bedroom: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] house_1f: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] pallet_outdoor: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_intro: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_oaks_lab_rival: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] battle_sendout: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] menu_start: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] bag_open: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] mail_read_text: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] field_party_menu: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_skills: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_moves_info: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[compare] summary_flip: 0.0677% (26px) offset=[0, 0] bbox=[60, 32, 184, 160] -> pass
+[compare] double_battle: 0.0% (0px) offset=[0, 0] bbox=None -> pass
+[calibration] running...
+-- verify_script_coverage.py
+object scripts: 1250 seen, 1250 compiled, 1080 runnable (85 supported commands)
+text labels in the corpus: 4445
+runnable scripts reach 1034 text labels; 35 of the runnable scripts are already answered by hand in game.rs
+scripts declined for out-of-table call/goto targets: 0 (0 targets)
+story_text rows reproducible from the corpus: 192 (0 problems)
+-- verify_script_coverage.py --calibrate
+calibration: 3/3 injected faults detected
+-- verify_story_text.py
+story_text rows checked: 192, diffs: 0
+corpus rows checked: 192, diffs: 0
