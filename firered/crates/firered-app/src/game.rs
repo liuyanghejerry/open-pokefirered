@@ -12208,6 +12208,17 @@ impl FireRedGame {
             // keeps its own moveset).
             if !live.transformed {
                 crate::battle::sync_battle_pp(&mut self.party[idx], &live.mon.moves);
+                // SKETCH is the permanent copy (`copymovepermanently` writes
+                // MON_DATA_MOVE1 + pos): the battle records the slot it took
+                // and the party row takes the move — a MIMIC copy stays in the
+                // battle only.
+                if let Some((slot, name, pp)) = &live.sketched {
+                    if let Some(row) = self.party.get_mut(idx) {
+                        if *slot < row.moves.len() {
+                            row.moves[*slot] = (name.clone(), *pp);
+                        }
+                    }
+                }
             }
         }
         // Item consumption is visible to the outer state (the single battle

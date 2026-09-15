@@ -1363,6 +1363,37 @@ mod tests {
 
     /// HIDDEN_POWER reads bit 1 of every IV for the power and bit 0 for the
     /// type (Cmd_hiddenpowercalc, src/battle_script_commands.c:8503-8535).
+    /// `sMovesForbiddenToCopy`'s two segments (battle_script_commands.c:
+    /// 707-729): the four-name MIMIC block, then the rest up to the second
+    /// sentinel that METRONOME and ASSIST scan.
+    #[test]
+    fn forbidden_tables_keep_their_two_segments() {
+        assert_eq!(
+            MIMIC_FORBIDDEN,
+            &["METRONOME", "STRUGGLE", "SKETCH", "MIMIC"],
+            "the first segment ends at MIMIC_FORBIDDEN_END"
+        );
+        assert_eq!(METRONOME_FORBIDDEN.len(), 18, "the full table");
+        for name in MIMIC_FORBIDDEN {
+            assert!(
+                METRONOME_FORBIDDEN.contains(name),
+                "{name} opens both segments"
+            );
+        }
+        // The segment boundary is what MIMIC and METRONOME disagree about.
+        for name in ["COUNTER", "PROTECT", "SLEEP_TALK", "FOCUS_PUNCH"] {
+            assert!(!mimic_forbidden(name), "{name} is copyable by MIMIC");
+            assert!(metronome_forbidden(name), "{name} is barred to METRONOME");
+        }
+        // IsInvalidForSleepTalkOrAssist (:7834-7844).
+        for name in ["NONE", "SLEEP_TALK", "ASSIST", "MIRROR_MOVE", "METRONOME"] {
+            assert!(invalid_for_sleep_talk_or_assist(name), "{name} is out");
+        }
+        for name in ["TACKLE", "SURF", "STRUGGLE"] {
+            assert!(!invalid_for_sleep_talk_or_assist(name), "{name} is fine");
+        }
+    }
+
     #[test]
     fn hidden_power_follows_the_ivs() {
         // All 31s: every power bit and every type bit is set → the maximum
