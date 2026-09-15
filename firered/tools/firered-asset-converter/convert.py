@@ -4433,6 +4433,154 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
     (dest / "index.json").write_text(json.dumps({"songs": index}, indent=1) + "\n")
 
 
+# ── Pokémon cries (M529) ───────────────────────────────────────────────
+#
+# A cry is not a sequence: it is one DPCM sample (`cry Cry_Bulbasaur` in
+# sound/cry_tables.inc -> `.incbin sound/direct_sound_samples/cries/*.bin`)
+# played by m4a's *cry player*, whose parameters come from `PlayCryInternal`
+# (src/sound.c:374-482): the CRY_MODE_* table sets pitch/length/release/
+# chorus/volume, `SetPokemonCryPitch` (src/m4a.c:1711-1718) turns the pitch
+# into a key plus a 1/64-semitone tune, and the cry's own song template
+# (src/m4a_tables.c:259-287) is a single held `TIE` note.
+#
+# So the asset is the sample itself and the *mode* rides on the play call:
+# one WAV per species serves every mode (the mixer applies the mode's
+# pitch/volume/length/release/reverse/chorus). The checkout's samples are
+# already 8-bit mono 10512 Hz -- the GBA plays them at that rate -- so this
+# keeps them 8-bit: half the size of a 16-bit copy, bit-identical to the
+# ROM's own data.
+#
+# Which species: the port's own roster (wild encounter tables + trainer
+# teams + the fixtures its scenes name), not all 386 (the index this writes
+# records both counts). The cry id is `SpeciesToCryId`, which is the
+# identity below the OLD_UNOWN block (src/pokemon.c:5234-5243) -- the whole
+# roster is in that range.
+
+CRY_WAV_RATE = 10512
+
+
+def cry_roster(ref: Path, out_root: Path) -> list[str]:
+    """The species the port's data actually uses, in dex order."""
+    species = [s["name"] for s in json.loads((out_root / "pokedex.json").read_text())["species"]]
+    order = {n: i for i, n in enumerate(species)}
+    used: set[str] = set()
+
+    def collect(obj):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k == "species" and isinstance(v, str) and v in order:
+                    used.add(v)
+                else:
+                    collect(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                collect(v)
+
+    for name in ("encounters.json", "trainers.json"):
+        collect(json.loads((out_root / name).read_text()))
+    for fixture in (
+        "BULBASAUR", "CHARMANDER", "SQUIRTLE",
+        "RAIKOU", "ENTEI", "SUICUNE",
+        "TOGEPI", "PIDGEY", "RATTATA",
+    ):
+        if fixture in order:
+            used.add(fixture)
+    return sorted(used, key=lambda n: order[n])
+
+
+def extract_cry_wavs(ref: Path, out_root: Path) -> None:
+    """The roster's cries -> assets/cries/<SPECIES>.wav (+ index.json)."""
+    dest = out_root / "cries"
+    dest.mkdir(parents=True, exist_ok=True)
+    src_dir = ref / "sound" / "direct_sound_samples" / "cries"
+    full_table = len(list(src_dir.glob("*.wav")))
+    species = [s["name"] for s in json.loads((out_root / "pokedex.json").read_text())["species"]]
+    index = []
+    total = 0
+    for name in cry_roster(ref, out_root):
+        src = src_dir / f"{name.lower()}.wav"
+        if not src.exists():
+            raise ValueError(f"{name}: {src.name} is not in the checkout")
+        with wave.open(str(src), "rb") as w:
+            if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 1, CRY_WAV_RATE):
+                raise ValueError(f"{src.name}: expected 8-bit mono {CRY_WAV_RATE} Hz")
+            frames = w.getnframes()
+            pcm = w.readframes(frames)
+        path = dest / f"{name}.wav"
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(1)
+            w.setframerate(CRY_WAV_RATE)
+            w.writeframes(pcm)
+        peak = max(abs(b - 128) for b in pcm) if pcm else 0
+        if peak < 4:
+            raise ValueError(f"{name}: the sample is (nearly) silent")
+        index.append(
+            {
+                "species": name,
+                # `SpeciesToCryId` is the identity in the Kanto range, which
+                # is all the roster uses (src/pokemon.c:5234).
+                "cry_id": species.index(name),
+                "rate": CRY_WAV_RATE,
+                "bits": 8,
+                "channels": 1,
+                "frames": frames,
+                "seconds": round(frames / CRY_WAV_RATE, 3),
+                "bytes": path.stat().st_size,
+                "peak": peak,
+                "source": f"cries/{name.lower()}.wav",
+            }
+        )
+        total += path.stat().st_size
+    (dest / "index.json").write_text(
+        json.dumps(
+            {"total_species": full_table, "roster": len(index), "cries": index}, indent=1
+        )
+        + "\n"
+    )
+    print(
+        f"cries: {len(index)} species rendered ({total / 1024 / 1024:.2f} MB) "
+        f"of the full table's {full_table} samples"
+    )
+
+
+def write_cry_gen(gen_dir: Path, out_root: Path) -> None:
+    """cries_gen.rs — the rendered cries embedded as Rust (one WAV per roster
+    species, 8-bit mono at the GBA's own 10512 Hz cry rate)."""
+    rel = os.path.relpath(out_root / "cries", gen_dir).replace(os.sep, "/")
+    cries = json.loads((out_root / "cries" / "index.json").read_text())["cries"]
+    lines = [
+        "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "",
+        "/// One rendered cry: the species' own DPCM sample, 8-bit mono at",
+        "/// `rate` (the GBA's cry rate — `sound/direct_sound_samples/cries`).",
+        "pub struct CryFile {",
+        "    pub species: &'static str,",
+        "    /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.",
+        "    pub cry_id: u16,",
+        "    pub rate: u32,",
+        "    pub frames: u32,",
+        "    pub bytes: u32,",
+        "    pub wav: &'static [u8],",
+        "}",
+        "",
+        "pub static CRY_FILES: &[CryFile] = &[",
+    ]
+    for c in cries:
+        lines += [
+            "    CryFile {",
+            f"        species: \"{c['species']}\",",
+            f"        cry_id: {c['cry_id']},",
+            f"        rate: {c['rate']},",
+            f"        frames: {c['frames']},",
+            f"        bytes: {c['bytes']},",
+            f"        wav: include_bytes!(\"{rel}/{c['species']}.wav\"),",
+            "    },",
+        ]
+    lines += ["];", ""]
+    (gen_dir / "cries_gen.rs").write_text("\n".join(lines))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
@@ -4501,12 +4649,14 @@ def main() -> None:
     extract_song_names(args.ref, args.out)
     extract_sfx_wavs(args.ref, args.out)
     extract_bgm_wavs(args.ref, args.out)
+    extract_cry_wavs(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)
         write_font_gen(args.gen_src.parent, args.out)
         write_door_gen(args.gen_src.parent, args.out)
         write_sprites_gen(args.gen_src.parent, args.out)
         write_battle_gen(args.gen_src.parent, args.out)
+        write_cry_gen(args.gen_src.parent, args.out)
     print(f"converted {len(metas)} maps -> {args.out / 'maps'}")
     for m in metas:
         print(f"  {m['map_name']}: {m['map_width']}x{m['map_height']} "
