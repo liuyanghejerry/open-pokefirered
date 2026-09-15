@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1049,
+ "runnable": 1080,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -1752,7 +1752,7 @@
    }
   },
   "CeladonCity_DepartmentStore_2F_EventScript_ClerkItems": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_2F_EventScript_ClerkItems": [
      [
@@ -1813,7 +1813,7 @@
    }
   },
   "CeladonCity_DepartmentStore_2F_EventScript_ClerkTMs": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_2F_EventScript_ClerkTMs": [
      [
@@ -2227,7 +2227,7 @@
    }
   },
   "CeladonCity_DepartmentStore_4F_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_4F_EventScript_Clerk": [
      [
@@ -2324,7 +2324,7 @@
    }
   },
   "CeladonCity_DepartmentStore_5F_EventScript_ClerkVitamins": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_5F_EventScript_ClerkVitamins": [
      [
@@ -2385,7 +2385,7 @@
    }
   },
   "CeladonCity_DepartmentStore_5F_EventScript_ClerkXItems": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_DepartmentStore_5F_EventScript_ClerkXItems": [
      [
@@ -11966,7 +11966,7 @@
    }
   },
   "CeruleanCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_Mart_EventScript_Clerk": [
      [
@@ -13012,7 +13012,7 @@
    }
   },
   "CinnabarIsland_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_Mart_EventScript_Clerk": [
      [
@@ -19736,7 +19736,7 @@
    }
   },
   "EventScript_CutTree": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_CantCutTree": [
      [
@@ -20108,7 +20108,7 @@
    }
   },
   "EventScript_StrengthBoulder": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_AlreadyUsedStrength": [
      [
@@ -26835,7 +26835,7 @@
    }
   },
   "FourIsland_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -29230,7 +29230,7 @@
    }
   },
   "FuchsiaCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -30219,7 +30219,7 @@
    }
   },
   "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -31336,7 +31336,7 @@
    }
   },
   "LavenderTown_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -46221,7 +46221,7 @@
    }
   },
   "PewterCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -62460,7 +62460,7 @@
    }
   },
   "Route22_NorthEntrance_EventScript_BoulderBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route22_NorthEntrance_EventScript_BadgeGuard": [
      [
@@ -62900,7 +62900,7 @@
    }
   },
   "Route23_EventScript_CascadeBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -63322,7 +63322,7 @@
    }
   },
   "Route23_EventScript_EarthBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -63744,7 +63744,7 @@
    }
   },
   "Route23_EventScript_MarshBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -64166,7 +64166,7 @@
    }
   },
   "Route23_EventScript_RainbowBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -64588,7 +64588,7 @@
    }
   },
   "Route23_EventScript_SoulBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -65010,7 +65010,7 @@
    }
   },
   "Route23_EventScript_ThunderBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -65432,7 +65432,7 @@
    }
   },
   "Route23_EventScript_VolcanoBadgeGuard": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route23_EventScript_AlreadyRecognizedBadge": [
      [
@@ -66119,7 +66119,7 @@
    }
   },
   "Route24_EventScript_Rocket": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "Route24_EventScript_BattleRocket": [
      [
@@ -77456,7 +77456,7 @@
    }
   },
   "SaffronCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -81053,7 +81053,7 @@
    }
   },
   "SevenIsland_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -87774,7 +87774,7 @@
    }
   },
   "SixIsland_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -93175,7 +93175,7 @@
    }
   },
   "ThreeIsland_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -94779,7 +94779,7 @@
    }
   },
   "TrainerTower_Lobby_EventScript_MartClerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -95789,7 +95789,7 @@
    }
   },
   "TwoIsland_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -101961,7 +101961,7 @@
    }
   },
   "VermilionCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -104952,7 +104952,7 @@
    }
   },
   "ViridianCity_Mart_EventScript_Clerk": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -105799,6 +105799,14 @@
   "addobject",
   "addvar",
   "applymovement",
+  "bufferboxname",
+  "bufferitemname",
+  "bufferleadmonspeciesname",
+  "buffermovename",
+  "buffernumberstring",
+  "bufferpartymonnick",
+  "bufferspeciesname",
+  "bufferstdstring",
   "call",
   "call_if_eq",
   "call_if_ge",
@@ -105808,6 +105816,7 @@
   "call_if_unset",
   "checkflag",
   "checkitemspace",
+  "checkpartymove",
   "checkplayergender",
   "clearflag",
   "closemessage",
@@ -105815,12 +105824,14 @@
   "copyvar",
   "delay",
   "delayvar",
+  "dofieldeffect",
   "dowildbattle",
   "end",
   "faceplayer",
   "fadeout",
   "fadescreen",
   "finditem",
+  "getgamestat",
   "giveitem",
   "giveitem_msg",
   "goto",
@@ -105831,6 +105842,7 @@
   "goto_if_questlog",
   "goto_if_set",
   "goto_if_unset",
+  "incrementgamestat",
   "lock",
   "lockall",
   "message",
@@ -105840,11 +105852,13 @@
   "playfanfare",
   "playmoncry",
   "playse",
+  "pokemart",
   "random",
   "release",
   "releaseall",
   "removeobject",
   "return",
+  "setfieldeffectargument",
   "setflag",
   "setorcopyvar",
   "setvar",
@@ -105859,7 +105873,9 @@
   "trainerbattle_rematch",
   "trainerbattle_rematch_double",
   "trainerbattle_single",
+  "waitbuttonpress",
   "waitfanfare",
+  "waitfieldeffect",
   "waitmessage",
   "waitmoncry",
   "waitmovement",

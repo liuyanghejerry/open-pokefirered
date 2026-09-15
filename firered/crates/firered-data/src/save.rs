@@ -107,6 +107,10 @@ pub struct SaveState {
     /// One-time story flags ("master_ball", "lapras_given", ...).
     #[serde(default)]
     pub story_flags: Vec<String>,
+    /// `gSaveBlock2Ptr->gameStats` (M574): `(GAME_STAT_* name, count)` for the
+    /// counters that are not zero — `incrementgamestat`'s table.
+    #[serde(default)]
+    pub game_stats: Vec<(String, u32)>,
     /// The decomp flag layer (`gSaveBlock1Ptr->flags`, M567): the `FLAG_*`
     /// names that are set, sorted. Stored as names rather than numbers so a
     /// save survives a flag-table reshuffle; the temp block never gets here
@@ -282,6 +286,7 @@ mod tests {
             dex_caught: Vec::new(),
             story_flags: vec!["master_ball".into()],
             flags: vec!["FLAG_HIDE_MEWTWO".into()],
+            game_stats: vec![("GAME_STAT_USED_CUT".into(), 2)],
             cut_trees: vec![],
             smashed_rocks: vec![],
             repel_steps: 0,

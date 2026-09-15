@@ -61,6 +61,11 @@ SUPPORTED = frozenset(
     random
     checkplayergender copyobjectxytoperm setwildbattle dowildbattle
     addobject removeobject
+    bufferspeciesname buffernumberstring bufferitemname bufferpartymonnick
+    bufferboxname buffermovename bufferleadmonspeciesname bufferstdstring
+    waitbuttonpress pokemart
+    incrementgamestat getgamestat
+    checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
     """.split()
 )
 
