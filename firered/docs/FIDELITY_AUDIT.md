@@ -20,7 +20,7 @@
 | AI | **~85%**（估算，依据见 §3.3） | 分数模型 = 原作"100 基线 + 脚本 nudge + 同分随机"；CHECK_BAD_MOVE 51 判据、CV 38/90 入口（非伤害招槽覆盖 87.5%）、换人走 `ShouldSwitch` 五条链、**道具走 `ShouldUseItem` 全规则**（托盘/预算/类型分类/原作页面）；余项集中在 CV 边角与双打敌方道具 |
 | 剧情脚本 | **~37%**（M519-M523 五刀 + M530–M534；主线关键场景 ~85%） | 无字节码解释器，全手写；源码点名的脚本标签 **97** vs 资产 **1741**；可达图（255 图 1688 条脚本引用）覆盖 **70.9%**（含只看得到第一条台词的情形）、带逻辑的引用仍缺 **454** 条；可达坐标触发器 **155/161** 由派发规则认领（余 4 条是推石压板直接触发、2 条联机）；**分支台词表 178 行 / 170 个脚本标签**（`scripts/verify_story_text.py` 逐字节校验 0 diff、注错校准 3/3）。口径与差距清单见 `regression-m519/notes.md` … `regression-m534/notes.md` |
 | 图形 | 地图/精灵/图鉴图/战斗背景/训练家立绘/战斗界面元素 = 真资产；UI 与 HP 框美术 = 程序化绘制 | 缺闪光调色板/道具图标/HP 框贴图/菜单贴图/入场动画 |
-| 音频 | **起步（M510–M512/M528/M529/M554）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ 7 个 SE、29 首 BGM 循环、386 个叫声离线渲染；招式动画/双打放出叫声与叫声压 BGM 已接；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
+| 音频 | **起步（M510–M512/M528/M529/M554/M555）** | 347 个 id 的名表 + 事件总线（`SfxBus`）+ 76 个 SE、55 首 BGM 循环、386 个叫声离线渲染；招式动画/双打放出叫声、叫声压 BGM、野外中毒音已接；`audio` feature（默认关）用 cpal 出声；见 §4.3 |
 
 **三条最重要结论**
 
@@ -399,7 +399,7 @@ M379/M380 之后战斗视觉的已知缺口：
   battler 与 BG 层的滚动耦合（跟背景一起晃的招式）。
 - 时长：**227/356 招（64%）的动画时长 >50% 由模型常量决定**（项目自己的 `docs/audits/2026-09-12/.../model_sensitivity.json`），即"待真机校准清单"。
 
-### 4.3 音频：起步（M510–M512 音效 + M528 BGM + M529 叫声 + M554 铺开）——**默认构建仍然不发声**
+### 4.3 音频：起步（M510–M512 音效 + M528 BGM + M529 叫声 + M554/M555 铺开）——**默认构建仍然不发声**
 
 - **数据**：`include/constants/songs.h` 的 347 个 id（256 SE + 91 音乐）已抽成
   `assets/sfx/songs.json`（含常量名、`gSongTable` 标签、RS 期旧名、player 槽、
@@ -411,28 +411,32 @@ M379/M380 之后战斗视觉的已知缺口：
   `MUS_NONE`/`gDisableMusic`。
 - **渲染**：`tools/firered-asset-converter/convert.py` 的 `extract_sfx_wavs` /
   `extract_bgm_wavs` 从 decomp 自己的 MIDI + voicegroup + 采样离线渲出
-  **7 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz）与 **29 首 BGM 循环**
+  **76 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，0.79 MB）与 **55 首 BGM 循环**
   （`assets/bgm/`，立体声；全部 multi-track + CC7/CC10 + keysplit +
   programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
   BGM 按玩家实际遇到的顺序选曲，每首只渲一个循环：先用 `midi_parse` 算长度，
   再从 `BGM_RATE_LADDER`（8000→2000 Hz）里取**满足单首 ≤ 1 MB 的最高采样率**，
-  整集闸门 21.5 MiB——29 首合计 **20.9 MiB**，最长的常磐森林（105 s）压到
-  2000 Hz、月见山 2500 Hz、训练家战 3000 Hz（取舍见
-  `docs/regression-m554/notes.md` §1）。
+  整集闸门 40 MB——55 首合计 **34.8 MB**（M555 新增 26 首 / 14.0 MB），
+  最长的常磐森林（105 s）压到 2000 Hz、月见山 2500 Hz、训练家战 3000 Hz、
+  紫苑镇 3000 Hz（取舍见 `docs/regression-m554/notes.md` §1 与
+  `regression-m555/notes.md` §1）。
+  SE 的集合是"app 的每个 `SE_*` 调用点 + 招式脚本里最常用的 39 个"，
+  索引在 `assets/sfx/index.json`、表由 `write_sfx_gen` 生成。
 - **出声**：`audio` feature（**默认关**）用 cpal 打开默认输出设备，把 SE/循环
   混音播出（音量/声像/循环/淡出）。默认构建的依赖树里**没有**音频 crate
   （`Cargo.lock` 只在开 feature 时用到 cpal），回归脚本与截图路径也从不打开设备。
-- **覆盖**：SE 7/255（`SE_SELECT`/`SE_WALL_HIT`/`SE_BALL_THROW`/`SE_BAG_CURSOR`/
-  `SE_DOOR`/`SE_EXP`/`SE_FAINT`）、**BGM 29/92**（七座城、1/3 号道路系、森林、
+- **覆盖**：SE **76/255**（菜单/背包/PC/商店/精灵球的调用点，加招式脚本最常用的
+  39 个 `SE_M_*`）、**BGM 55/92**（七座城、1/3 号道路系、森林、
   月见山、道馆、馆主战、训练家战、四天王/冠军、Game Corner、宝可梦中心、
-  进化/升级/回复等；另有 **62 首真曲子 + `mus_dummy` 静音占位**未渲，含
-  `mus_lavender`/`mus_poke_mansion`/`mus_surf`/`mus_title`/`mus_credits`/
-  `mus_vs_mewtwo`/`mus_sevii_*`）、**叫声 386/388**（整张全国图鉴，`cry_id` 是
+  进化/升级/回复、标题/开场、各城与道路、五个 encounter、名人堂、老虎机等；
+  另有 **36 首真曲子 + `mus_dummy` 静音占位**未渲，含 `mus_credits`（249 s）、
+  `mus_sevii_*` 六首、连线房间、教学电视）、**叫声 386/388**（整张全国图鉴，`cry_id` 是
   `gCryTable` 下标，Hoenn 段走 `sHoennSpeciesIdToCryId`；8-bit 10512 Hz 原样拷贝 +
   `PlayCryInternal` 的 13 种模式参数在播放时施加，见
-  `docs/regression-m529/notes.md` 与 `regression-m554/notes.md` §2）；其余 248 个
+  `docs/regression-m529/notes.md` 与 `regression-m554/notes.md` §2）；其余 179 个
   音效没有渲染（请求会进总线日志，但不出声）。
-- **调用点（M554 补的三处）**：招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
+- **调用点（M554/M555 补的四处）**：野外中毒的 `SE_FIELD_POISON`
+  （`FldEffPoison_Start`，src/fldeff_poison.c:33-37 → `game.rs` 的每步中毒循环）、招式动画自己的叫声（`SoundTask_PlayCryHighPitch` /
   `PlayDoubleCry` / `PlayCryWithEcho` / `WaitForCry` 四个任务 → `move_anim.rs` 的
   `cry_log` → `battle.rs` 解析成物种与 ±64/63 声像）、双打放出时的
   `PlayCry_ReleaseDouble`（`double_battle.rs`：`doubles`/`weak-doubles` 两声、
