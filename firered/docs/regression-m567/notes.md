@@ -146,6 +146,10 @@ python3 scripts/verify_story_text.py                             → 192 行两�
 `verify_story_text.py` 两相位 0 diff；两个抽取器 `--check` 都是 up to date。
 报告抄在 `docs/regression-m567/{content,playthrough,visual}_report.json`，并在本轮
 最后一个提交上又整跑过一遍（`engine_commit` 字段就是那次的 HEAD）。
+主代理随后在**推送前提交 `1d14035` 上又复跑一遍**（`engine_commit` 现即该提交）：
+content **21/21**、playthrough m01–m05、visual 19 场景（18×0px + `summary_flip`
+26px）+ 校准 3/3、`verify_script_coverage.py` **1049 runnable / 69 命令 / 0
+problems** + 注错 3/3、`verify_story_text.py` 192 行两相位 0 diff——逐项一致。
 
 ## 九、仍未做 / 有差的地方
 
