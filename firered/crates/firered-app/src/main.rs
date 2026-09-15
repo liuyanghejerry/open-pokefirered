@@ -631,8 +631,12 @@ const FLAME_X_POSITIONS: [u32; 15] = [4, 16, 26, 32, 48, 200, 216, 224, 232, 60,
 impl TitleScreen {
     fn new(mut game: FireRedGame) -> Self {
         // `m4aSongNumStart(MUS_TITLE)` when the title screen is set up
-        // (src/title_screen.c:389).
+        // (src/title_screen.c:389), and the set piece's own monster cry
+        // (`PlayCry_Normal(TITLE_SPECIES, 0)`, src/title_screen.c:708-716;
+        // `TITLE_SPECIES` is CHARIZARD in FireRed, src/title_screen.c:31).
         game.sfx.bgm(firered_data::sfx::MUS_TITLE);
+        game.sfx
+            .cry("CHARIZARD", firered_data::cries::CryMode::Normal, 0);
         let has_save = std::path::Path::new("save.json").is_file();
         Self {
             game,

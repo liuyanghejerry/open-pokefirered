@@ -805,6 +805,8 @@ pub struct Battle {
     /// The intro's own clock: the lead-in (the pictures slide in) runs to
     /// INTRO_LEAD_FRAMES, then the tray/greeting appear. A press skips it.
     pub intro_frame: u32,
+    /// A wild battle's foe cried once its intro slide landed (M529).
+    wild_intro_cry: bool,
     /// Frames into the healthbox entry slide (StartHealthboxSlideIn): None
     /// while the intro message holds the boxes off-screen, then 0..23 for the
     /// 115-px slide at 5 px/frame. Each side slides in with its own send-out.
@@ -1259,6 +1261,7 @@ impl Battle {
             party_tray: None,
             tray_pending: None,
             intro_frame: 0,
+            wild_intro_cry: false,
             box_entry: None,
             foe_box_entry: None,
             bounce_t: None,
@@ -1444,6 +1447,14 @@ impl Battle {
     /// game's own event shape (M511) — the game feeds them to its `SfxBus`.
     pub fn take_sfx_requests(&mut self) -> Vec<crate::sfx::SfxRequest> {
         std::mem::take(&mut self.pending_sfx)
+    }
+
+    /// `PlayCry_ByMode(species, pan, mode)` for the mon that side sent out
+    /// (or lost): pushed onto the same queue the game drains into its bus.
+    fn queue_cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) {
+        let id = firered_data::cries::cry(species).map(|c| c.cry_id).unwrap_or(0);
+        self.pending_sfx
+            .push(crate::sfx::SfxRequest::cry(id, mode, pan));
     }
 
     /// `PlaySE12WithPanning(SE_FAINT, …)`: the faint cue pans to the side
@@ -1791,6 +1802,7 @@ impl Battle {
                         id: cue.se_id(),
                         pan,
                         source: crate::sfx::SfxSource::BallAnim,
+                        cry_mode: None,
                     },
                 };
                 self.pending_sfx.push(req);
@@ -1811,6 +1823,23 @@ impl Battle {
         if self.intro_frame >= INTRO_LEAD_FRAMES {
             if let Some((player, enemy)) = self.tray_pending.take() {
                 self.party_tray = Some(PartyTray::new(player, enemy));
+            }
+            // A wild battle's foe is never thrown (no `foe_sendout_t`): its
+            // sprite slides in over the intro's lead-in instead, and the cry
+            // plays when it lands — `PlayCry_Normal(species, 25)` at the end
+            // of `SpriteCB_MoveWildMonToRight` (src/battle_main.c:1891-1902).
+            // (The lead-in can also be *skipped* by a press, which jumps
+            // `intro_frame` straight to the end, so this is a one-shot flag
+            // rather than an equality test.)
+            if !self.is_trainer && !self.wild_intro_cry {
+                self.wild_intro_cry = true;
+                let mode = firered_data::cries::mode_for(
+                    self.enemy.hp,
+                    self.enemy.max_hp,
+                    !matches!(self.enemy_status, StatusCondition::None),
+                );
+                let species = self.enemy.species.clone();
+                self.queue_cry(&species, mode, 25);
             }
         }
         // Party tray: one timeline frame per update, dropped once its fade
@@ -1861,6 +1890,21 @@ impl Battle {
             if *t == FOE_BOX_IN {
                 self.foe_box_entry = Some(0);
             }
+            // The released mon cries as it appears out of its ball
+            // (`Task_PlayCryWhenReleasedFromBall`, src/pokeball.c:680-702):
+            // NORMAL for a healthy mon, WEAK otherwise
+            // (`ShouldPlayNormalMonCry`, src/battle_gfx_sfx_util.c:1045-1061).
+            // The foe sits on the target's side, so the ROM's own +25 pan
+            // (battle_main.c:1899) applies.
+            if *t == FOE_BALL_OPEN {
+                let mode = firered_data::cries::mode_for(
+                    self.enemy.hp,
+                    self.enemy.max_hp,
+                    !matches!(self.enemy_status, StatusCondition::None),
+                );
+                let species = self.enemy.species.clone();
+                self.queue_cry(&species, mode, 25);
+            }
         }
         if let Some(t) = &mut self.sendout_t {
             *t += 1;
@@ -1871,6 +1915,18 @@ impl Battle {
                     // the player's.
                     self.foe_box_entry = Some(0);
                 }
+                // The player's mon cries as it is released too
+                // (`Task_PlayCryWhenReleasedFromBall` runs for every
+                // send-out, src/pokeball.c:680-702); the player's side pans
+                // the other way (−25, the same sign the player's faint cry
+                // uses in src/battle_controller_player.c:2698).
+                let mode = firered_data::cries::mode_for(
+                    self.player.hp,
+                    self.player.max_hp,
+                    !matches!(self.player_status, StatusCondition::None),
+                );
+                let species = self.player.species.clone();
+                self.queue_cry(&species, mode, -25);
             }
         }
         // The player's-side bounce runs while a menu is up (the ROM stops it
@@ -2448,6 +2504,18 @@ impl Battle {
                 // Cmd_…Faint handlers).
                 let enemy_fainted = *enemy_fainted;
                 self.queue_faint_se(!enemy_fainted);
+                // The fainting mon's own cry: `playfaintcry` →
+                // `PlayCry_ByMode(species, ±25, CRY_MODE_FAINT)`
+                // (data/battle_scripts_1.s:2801-2812,
+                // src/battle_script_commands.c:5075-5083,
+                // src/battle_controller_player.c:2696-2699 for the player's
+                // mon and …opponent.c:1611-1616 for the foe's).
+                let species = if enemy_fainted {
+                    self.enemy.species.clone()
+                } else {
+                    self.player.species.clone()
+                };
+                self.queue_cry(&species, firered_data::cries::CryMode::Faint, if enemy_fainted { 25 } else { -25 });
             }
             Step::AutoSwitchBackup => {
                 // Sync the fallen lead, then send out the first healthy mon.
@@ -12172,7 +12240,22 @@ impl StartMenu {
                     match rows.get(self.sub_cursor).map(|(_, kind)| *kind) {
                         Some(PartyAction::Summary) => {
                             // The mon's summary page (the first page is built,
-                            // docs/regression-m453).
+                            // docs/regression-m453) — and the page's own cry:
+                            // `PlayCry_ByMode(…, CRY_MODE_NORMAL/WEAK)` behind
+                            // `ShouldPlayNormalMonCry`
+                            // (src/pokemon_summary_screen.c:5183-5188).
+                            let mon = party.get(self.party_cursor).copied();
+                            if let Some(mon) = mon {
+                                let mode = firered_data::cries::mode_for(
+                                    mon.hp,
+                                    mon.max_hp,
+                                    mon.status.is_some(),
+                                );
+                                // The bus is handed to this screen, so the cry
+                                // goes straight in (pan 0: the page's own
+                                // `PlayCry_ByMode(…, 0, …)`).
+                                sfx.cry(&mon.species, mode, 0);
+                            }
                             self.state = MenuState::Summary;
                         }
                         Some(PartyAction::FieldMove) => {
