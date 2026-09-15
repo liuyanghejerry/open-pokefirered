@@ -187,3 +187,12 @@ FALSE | (TRUE << 1)` → `switch VAR_RESULT`（0 → 治疗、1 与 `SCR_MENU_CA
 - 窗口落位仍是端口既有的近似：原作把窗口放在 `(left+1, top+1)` 并画 1 格厚的标准
   窗框（`CreateWindowFromRect` + `DrawStdFrameWithCustomTileAndPalette`），端口画在
   `(left, top)`、框线 1px（既有约定，奖金柜台等一直如此）；本轮没动它。
+
+## 主代理复跑（推送前）
+
+三份报告由主代理在**推送前 HEAD `a6cb9dc`** 上重跑并覆盖（`engine_commit` 现即该
+提交）：content **21/21**、playthrough **m01–m05**、visual **19 场景**（18×0px +
+`summary_flip` 26px）+ **校准 3/3**；另跑 `cargo test -p firered-app` **1004 通过 /
+0 失败**、`-p firered-data` **265 通过**、`verify_script_coverage.py`
+**1104 runnable / 86 命令 / 0 problems + 注错 3/3**、`verify_story_text.py`
+**192 行两相位 0 diff**。
