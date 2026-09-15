@@ -3170,6 +3170,29 @@ impl ScriptMultichoice {
     }
 }
 
+/// A field overlay a `special` opened for the running script (M576). The ROM's
+/// specials end by handing the field to a task or a new main callback and
+/// calling `ScriptContext_Stop` (the script's own `waitstate` does that on its
+/// side); the callback that returns to the field calls `ScriptContext_Enable`.
+/// The port models the pair with this enum: `waitstate` holds the script while
+/// one is up, and the overlay clears it when its own scene ends.
+pub(crate) enum ScriptOverlay {
+    /// `ChoosePartyMon` / `ChooseMonForMoveTutor` (`src/party_menu_specials.c`
+    /// + `src/party_menu.c:5793`): the party page is up, and the answer lands
+    /// in `VAR_0x8004` (the slot, or `PARTY_SIZE` when B backed out).
+    PartyPick,
+    /// `DrawSeagallopDestinationMenu` (`src/script_menu.c:1234-1288`): the
+    /// destination list, its answer in `gSpecialVar_Result` (the row).
+    Seagallop { page: u8, cursor: usize },
+    /// `DoSeagallopFerryScene` (`src/seagallop.c:174-247`): the crossing.
+    /// 140 frames of scrolling sea, then the fade and the warp to the
+    /// destination's dock (`sSeag`, :62-73).
+    Ferry { frame: u16 },
+    /// `DoInGameTradeScene` (`src/trade_scene.c:2774-2790`): the trade
+    /// animation, then the party swap the scene ends with.
+    Trade { id: u16, slot: usize, frame: u16 },
+}
+
 /// The red-arrow cursor sprite (`red_arrow.png`) with its top-left at (x, y).
 fn blit_red_arrow(fb: &mut FrameBuffer, x: i32, y: i32) {
     let art = firered_data::battle_bg::red_arrow();
@@ -5622,6 +5645,23 @@ pub struct FireRedGame {
     frame_buttons: Vec<GbButton>,
     /// The script's `multichoice` menu while it is up (M575).
     pub multichoice: Option<ScriptMultichoice>,
+    /// `gBattleOutcome` (M576): what the last battle ended as. `GetBattleOutcome`
+    /// reads it back for the scripts' `B_OUTCOME_*` switches
+    /// (`src/field_specials.c:153`).
+    pub battle_outcome: u8,
+    /// The overlay a `special` opened for the running script (M576): the
+    /// script's `waitstate` holds until it closes (`ScriptContext_Stop` +
+    /// the overlay's exit callback calling `ScriptContext_Enable`).
+    script_overlay: Option<ScriptOverlay>,
+    /// `CreateInGameTradePokemon`'s build (M576) — the mon the trade scene
+    /// hands over at its end (`gEnemyParty[0]` in the ROM).
+    pub trade_mon: Option<firered_data::Mon>,
+    /// The Fame Checker's per-person pick state (M576,
+    /// `gSaveBlock1Ptr->fameChecker[].pickState`): 1 silhouette, 2 coloured.
+    pub fame_pick_state: std::collections::BTreeMap<String, u16>,
+    /// The move-tutor lesson riding through the summary's select-move page
+    /// (M576): its answer goes back to the script's `VAR_RESULT`.
+    pending_tutor_learn: bool,
     /// `GAME_STAT_JUMPED_DOWN_LEDGES` (include/constants/game_stat.h:47,
     /// id 43): bumped in `CheckForObjectEventCollision` where the collision
     /// resolves to `COLLISION_LEDGE_JUMP` (src/field_player_avatar.c:573-576).
@@ -5928,6 +5968,11 @@ impl FireRedGame {
             frame_button_pressed: false,
             frame_buttons: Vec::new(),
             multichoice: None,
+            battle_outcome: 0,
+            script_overlay: None,
+            trade_mon: None,
+            fame_pick_state: Default::default(),
+            pending_tutor_learn: false,
             flags,
             vars: firered_data::vars::VarStore::new(),
             repel_steps: 0,
@@ -8201,6 +8246,351 @@ impl FireRedGame {
         }
     }
 
+    /// One frame of a `special`'s overlay (M576). Returns true while the
+    /// overlay owns the frame; the party page's arm returns false so the menu
+    /// branch goes on to feed it input (it clears the overlay itself when the
+    /// pick lands).
+    fn tick_script_overlay(&mut self, input: &InputState) -> bool {
+        let Some(overlay) = self.script_overlay.take() else {
+            return false;
+        };
+        match overlay {
+            ScriptOverlay::PartyPick => {
+                // The party page owns the frames through `self.menu`; the
+                // pick's handler clears this overlay.
+                self.script_overlay = Some(ScriptOverlay::PartyPick);
+                false
+            }
+            ScriptOverlay::Seagallop { page, mut cursor } => {
+                let rows = self.seagallop_rows(page);
+                let last = rows.len().saturating_sub(1);
+                // The same handler the `multichoice` windows use
+                // (`CreateMCMenuInputHandlerTask`): up/down, wrapping (5-6
+                // rows > 3), A answers with the row, B with the cancel
+                // (`Task_MultichoiceMenu_HandleInput`, src/script_menu.c:808).
+                let mut answer = None;
+                if input.is_just_pressed(GbButton::B) {
+                    answer = Some(firered_data::multichoice::SCR_MENU_CANCEL);
+                } else if input.is_just_pressed(GbButton::A) {
+                    answer = Some(cursor as u16);
+                } else if input.is_just_pressed(GbButton::Down) {
+                    cursor = if cursor >= last { 0 } else { cursor + 1 };
+                } else if input.is_just_pressed(GbButton::Up) {
+                    cursor = if cursor == 0 { last } else { cursor - 1 };
+                }
+                if let Some(v) = answer {
+                    self.vars.set("VAR_RESULT", v);
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::Seagallop { page, cursor });
+                }
+                true
+            }
+            ScriptOverlay::Ferry { mut frame } => {
+                frame += 1;
+                // `Task_Seagallop_1` (:281-295): 140 frames of scrolling
+                // sea, then the music fades and the screen goes black.
+                if frame == 140 {
+                    self.sfx.bgm(firered_data::sfx::MUS_NONE);
+                }
+                if frame >= 160 {
+                    // `Task_Seagallop_3` (:298-320): `sSeag`'s warp.
+                    let id = self.vars.get("VAR_0x8006");
+                    if let Some((map, x, y)) = firered_data::seagallop::dock(id) {
+                        self.enter_map(map, x, y);
+                    }
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::Ferry { frame });
+                }
+                true
+            }
+            ScriptOverlay::Trade { id, slot, mut frame } => {
+                frame += 1;
+                // `CB2_InGameTrade`'s own length is the trade animation; the
+                // port's scene is the same span at the ROM's cadence (see the
+                // notes for what is simplified).
+                if frame >= TRADE_SCENE_FRAMES {
+                    self.finish_in_game_trade(id, slot);
+                    self.script_overlay = None;
+                } else {
+                    self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame });
+                }
+                true
+            }
+        }
+    }
+
+    /// The rows `DrawSeagallopDestinationMenu` prints (`src/script_menu.c:
+    /// 1255-1286`): the islands in order, skipping the one the ship is at,
+    /// then "OTHER" (page 1 → page 2) and "EXIT". Page 1 covers Four..Seven,
+    /// page 0 Vermilion..Four (the origin decides which).
+    fn seagallop_rows(&self, page: u8) -> Vec<String> {
+        use firered_data::seagallop::{destination_name, exit_label, other_label, dest};
+        let origin = self.vars.get("VAR_0x8004");
+        let (mut id, count) = if page == 1 {
+            (if origin < dest::FIVE_ISLAND { dest::FIVE_ISLAND } else { dest::FOUR_ISLAND }, 3usize)
+        } else {
+            (dest::VERMILION_CITY, 4usize)
+        };
+        let mut rows = Vec::new();
+        while rows.len() < count {
+            if id != origin {
+                if let Some(name) = destination_name(id) {
+                    rows.push(name.to_string());
+                }
+            }
+            id += 1;
+            if id == dest::SEVEN_ISLAND + 1 {
+                id = dest::VERMILION_CITY;
+            }
+        }
+        rows.push(other_label().to_string());
+        rows.push(exit_label().to_string());
+        rows
+    }
+
+    /// `CreateInGameTradePokemon` built the partner's mon; the scene's end
+    /// swaps it for the one the player offered (`CB2_InGameTrade`'s trade
+    /// itself does the party edit in the ROM: the offered mon leaves, the
+    /// partner's joins, met at `METLOC_IN_GAME_TRADE`).
+    fn finish_in_game_trade(&mut self, id: u16, slot: usize) {
+        let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() else {
+            return;
+        };
+        let Some(received) = self.trade_mon.take() else {
+            return;
+        };
+        if slot >= self.party.len() {
+            return;
+        }
+        let offered = self.party[slot].display_name().to_string();
+        self.party[slot] = received;
+        let name = self.party[slot].display_name().to_string();
+        let ot = trade.ot_name.clone();
+        let species = trade.species.clone();
+        self.dex_catch(&species);
+        self.notice = Some(format!("{ot} sent over {name}!"));
+        let _ = offered;
+    }
+
+    /// The destination list's window (`DrawSeagallopDestinationMenu`,
+    /// `src/script_menu.c:1271-1287`): `CreateWindowFromRect(17, top, 11,
+    /// numItems * 2)` — 11 tiles wide, two per row — rows at the window's
+    /// (cursorWidth, 2) on a 16-px pitch, the ▶ at x 0.
+    fn draw_seagallop_menu(&self, fb: &mut FrameBuffer, page: u8, cursor: usize) {
+        let rows = self.seagallop_rows(page);
+        let top = if page == 1 { 2 } else { 0 };
+        let (wx, wy) = (17 * 8, top * 8);
+        let (ww, wh) = (11 * 8, rows.len() as i32 * 16);
+        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
+        let border = Rgba::rgb(0x40, 0x40, 0x40);
+        let ink = Rgba::rgb(0x58, 0x58, 0x58);
+        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
+        for (i, row) in rows.iter().enumerate() {
+            let y = wy + 2 + i as i32 * 16;
+            crate::battle::draw_text_shadow_ls(fb, wx + 8, y, row, ink, ink, 0);
+            if i == cursor {
+                crate::battle::draw_cursor(fb, wx, y);
+            }
+        }
+    }
+
+    /// The crossing (`src/seagallop.c:174-247` + the two sprite callbacks
+    /// :403-441): BG3's water scrolling 6 px a frame, the 64x64 ferry riding
+    /// across at y 92 three pixels a frame, and a wake puff spawned every
+    /// five frames behind it.
+    fn draw_seagallop_scene(&self, fb: &mut FrameBuffer, frame: u16) {
+        let origin = self.vars.get("VAR_0x8004");
+        let destination = self.vars.get("VAR_0x8006");
+        let westbound = !firered_data::seagallop::eastbound(origin, destination);
+        let scroll = frame as i32 * 6;
+        for ty in 0..SCREEN_H as usize / 8 {
+            for tx in 0..SCREEN_W as usize / 8 {
+                let sx = (tx * 8 + scroll as usize) % 256;
+                let entry = firered_data::seagallop::sea_map_entry(westbound, sx / 8, ty);
+                let index = (entry & 0x3FF) as usize;
+                let Some(tile) = firered_data::seagallop::water_tile(index) else {
+                    continue;
+                };
+                let bank = ((entry >> 12) & 0xF) as usize;
+                for y in 0..8usize {
+                    for x in 0..8usize {
+                        let nibble = tile[y * 8 + x] as usize;
+                        let c = firered_data::seagallop::water_colour(bank * 16 + nibble);
+                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
+                    }
+                }
+            }
+        }
+        // The wake: one puff every five frames, each living the ROM's
+        // 20/20/15-frame animation (`sSpriteAnims_Wake_WB`).
+        let alive = |s: i32| s >= 0 && s <= 100; // `SpriteCB_Ferry`'s own end
+        let mut spawn = (frame as i32 / 5) * 5;
+        while spawn > frame as i32 - 55 && spawn >= 0 {
+            let age = frame as i32 - spawn;
+            if alive(spawn) {
+                let stage = if age < 20 { 0 } else if age < 40 { 1 } else { 2 };
+                let x = if westbound { 240 - spawn * 3 } else { spawn * 3 };
+                self.blit_wake(fb, x, stage, westbound);
+            }
+            spawn -= 5;
+        }
+        if alive(frame as i32) {
+            let x = if westbound { 240 - frame as i32 * 3 } else { frame as i32 * 3 };
+            self.blit_ferry(fb, x, westbound);
+        }
+    }
+
+    /// One ferry sprite (64x40 of art in a 64x64 cell, top-left at `x`, 92).
+    fn blit_ferry(&self, fb: &mut FrameBuffer, x: i32, flip: bool) {
+        for ty in 0..5usize {
+            for tx in 0..8usize {
+                let Some(tile) = firered_data::seagallop::ferry_tile(ty * 8 + tx) else {
+                    continue;
+                };
+                for y in 0..8usize {
+                    for px in 0..8usize {
+                        let nibble = tile[y * 8 + (if flip { 7 - px } else { px })] as usize;
+                        if nibble == 0 {
+                            continue;
+                        }
+                        hatch_put(
+                            fb,
+                            x + (tx * 8 + px) as i32,
+                            92 + (ty * 8 + y) as i32,
+                            firered_data::seagallop::ferry_colour(nibble),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// One wake puff (`CreateWakeSprite`: 32x32, at the ferry's x, y 92).
+    fn blit_wake(&self, fb: &mut FrameBuffer, x: i32, stage: usize, flip: bool) {
+        for ty in 0..4usize {
+            for tx in 0..4usize {
+                let Some(tile) = firered_data::seagallop::wake_tile(stage * 16 + ty * 4 + tx)
+                else {
+                    continue;
+                };
+                for y in 0..8usize {
+                    for px in 0..8usize {
+                        let nibble = tile[y * 8 + (if flip { 7 - px } else { px })] as usize;
+                        if nibble == 0 {
+                            continue;
+                        }
+                        hatch_put(
+                            fb,
+                            x + (tx * 8 + px) as i32,
+                            92 + (ty * 8 + y) as i32,
+                            firered_data::seagallop::ferry_colour(nibble),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// The in-game trade's scene (`CB2_InitInGameTrade` + `DoTradeAnim`):
+    /// the shared trade backdrop the hatch scene also uses, the two mons on
+    /// the ROM's own sprite coordinates (the player's at x 60, the partner's
+    /// at x 180, y 92), and the four lines the ROM prints in turn
+    /// (`gText_XWillBeSentToY` → `gText_ByeByeVar1` → `gText_XSentOverY` →
+    /// `gText_TakeGoodCareOfX`). The affine "mons cross the link" tween is
+    /// not modelled — see the notes.
+    fn draw_trade_scene(&self, fb: &mut FrameBuffer, id: u16, slot: usize, frame: u16) {
+        // BG1: the trade backdrop (gTradeGba_Gfx over gTradeOrHatchMonShadow
+        // Tilemap), the same draw the hatch scene does.
+        for ty in 0..20usize {
+            for tx in 0..30usize {
+                let entry = firered_data::hatch::trade_map_entry(tx, ty);
+                let index = (entry & 0x3FF) as usize;
+                let bank = ((entry >> 12) & 0xF) as usize;
+                let Some(tile) = firered_data::hatch::trade_tile(index) else {
+                    continue;
+                };
+                for y in 0..8usize {
+                    for x in 0..8usize {
+                        let nibble = tile[y * 8 + x] as usize;
+                        let c = if bank == 0 {
+                            firered_data::battle_bg::textbox_color(nibble)
+                        } else {
+                            firered_data::hatch::trade_colour(bank, nibble).unwrap_or([0, 0, 0])
+                        };
+                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
+                    }
+                }
+            }
+        }
+        // The player's own mon, sliding in from the left over the first 60
+        // frames (`x2 = -180` → 0 in 3-px steps) and staying put afterwards.
+        if let Some(m) = self.party.get(slot) {
+            let pid = m.personality;
+            let species = m.species.clone();
+            let shift = if frame < 60 { -(60 - frame as i32) * 3 } else { 0 };
+            if let Some(art) = firered_data::icons::IconDb::shared().front_for(&species, pid) {
+                blit_hatch_mon(fb, art, 60 + shift, 92, 256);
+            }
+        }
+        // The partner's mon arrives at x 180 once the "sent over" line is
+        // due.
+        if frame >= TRADE_PARTNER_AT {
+            if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() {
+                if let Some(art) = firered_data::icons::IconDb::shared()
+                    .front_for(&trade.species, trade.personality)
+                {
+                    let rise = (frame - TRADE_PARTNER_AT).min(12) as i32 * 2;
+                    blit_hatch_mon(fb, art, 180, 92 + 12 - rise, 256);
+                }
+            }
+        }
+        // The caption window: the battle textbox art at the screen's bottom
+        // (the ROM draws its own window 0 with the same palette).
+        let text_frame = firered_data::battle_bg::textbox_frame();
+        for y in 0..SCREEN_H as usize {
+            for x in 0..SCREEN_W as usize {
+                let i = (y * SCREEN_W as usize + x) * 4;
+                if text_frame[i + 3] == 0 {
+                    continue;
+                }
+                hatch_put(fb, x as i32, y as i32, [text_frame[i], text_frame[i + 1], text_frame[i + 2]]);
+            }
+        }
+        let ink = firered_data::battle_bg::textbox_color(5);
+        let name = self
+            .script_strings
+            .get(1)
+            .cloned()
+            .unwrap_or_default();
+        let ot = self.script_strings.first().cloned().unwrap_or_default();
+        let partner = self.script_strings.get(2).cloned().unwrap_or_default();
+        let line = if frame < TRADE_PARTNER_AT {
+            format!("{name} will be\nsent to {ot}.")
+        } else if frame < TRADE_PARTNER_AT + 80 {
+            format!("{ot} sent over {partner}!")
+        } else {
+            format!("Take good care of {partner}!")
+        };
+        // The ROM prints through `AddTextPrinterParameterized4(windowId,
+        // FONT_NORMAL, 0, 2, …)` on the box's own window (17, 12 in tiles,
+        // 26x4), so the rows sit at (8, 121) and (8, 135) on screen.
+        let mut row = 0;
+        for part in line.split('\n') {
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                8,
+                121 + row * 14,
+                part,
+                Rgba::rgb(ink[0], ink[1], ink[2]),
+                Rgba::rgb(ink[0], ink[1], ink[2]),
+                0,
+            );
+            row += 1;
+        }
+    }
+
     /// Render the egg-hatch cutscene: BG1's trade backdrop, BG0's message
     /// box, the shards/egg/mon sprites, the hatched message and the scene's
     /// palette fade.
@@ -9236,6 +9626,15 @@ impl FireRedGame {
             ScriptWait::Cue => {
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::Overlay => {
+                // The overlay's own exit callback is what resumes the script
+                // (`ScriptContext_Enable`, M576).
+                if self.script_overlay.is_some() || self.menu.is_some() {
+                    self.script_run = Some(run);
+                    return;
+                }
+                run.wait = ScriptWait::None;
+            }
         }
         for _ in 0..budget {
             match self.step_script(&mut run) {
@@ -9332,11 +9731,20 @@ impl FireRedGame {
                 return ScriptFlow::Wait;
             }
             "waitmessage" | "closemessage" | "normalmsg" | "signmsg" | "textcolor" => {}
-            "waitstate" | "waitse" | "waitfanfare" | "waitmoncry" => {
-                run.delay = if stmt.cmd == "waitstate" { 0 } else { SCRIPT_CUE_FRAMES };
-                if run.delay > 0 {
+            "waitstate" => {
+                // `ScrCmd_waitstate` stops the script context (src/scrcmd.c:
+                // 127-131); the overlay's exit callback starts it again. With
+                // no overlay pending the wait is a no-op, exactly like the
+                // ROM's (a special that finished inline restarts the script
+                // before it gets here).
+                if self.script_overlay.is_some() {
+                    run.wait = ScriptWait::Overlay;
                     return ScriptFlow::Wait;
                 }
+            }
+            "waitse" | "waitfanfare" | "waitmoncry" => {
+                run.delay = SCRIPT_CUE_FRAMES;
+                return ScriptFlow::Wait;
             }
             "end" => return ScriptFlow::Done,
             "return" => {
@@ -9626,25 +10034,113 @@ impl FireRedGame {
                         }
                     }
                 }
-                _ => return ScriptFlow::Done,
-            },
-            "specialvar" => match arg(1) {
-                // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer, or
-                // its rematch was already fought.
-                "ShouldTryRematchBattle" => {
-                    let base = run.last_trainer.clone().unwrap_or_default();
-                    let table = firered_data::rematches::RematchTable::load();
-                    let ready = self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base);
-                    let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
-                    let v = u16::from(table.is_rematchable(&base) && (ready || fought));
-                    self.vars.set("VAR_RESULT", v);
+                // ── M576: the special whitelist's first batch ──
+                // `src/script.c:245-248`: the ROM's message box stops
+                // "walking away" when the player presses a direction. The
+                // port's boxes never walk the player away (M564's notes: the
+                // walk-away animation is one of the things the port's message
+                // boxes do not have), so the switch has nothing to flip.
+                "DisableMsgBoxWalkaway" => {}
+                // `src/party_menu_specials.c:14-22`: hand the field to the
+                // party page in "choose one" mode; the pick lands in
+                // `gSpecialVar_0x8004` (the slot, `PARTY_SIZE` on cancel).
+                "ChoosePartyMon" => {
+                    self.open_party_pick(
+                        crate::battle::PartyPick::ScriptChooseMon,
+                        "Choose a POKéMON.",
+                    );
+                    self.script_overlay = Some(ScriptOverlay::PartyPick);
                 }
-                "Script_GetNumFansOfPlayerInTrainerFanClub" => {
-                    let n = firered_data::fan_club::num_fans(self.fan_counter());
-                    self.vars.set("VAR_RESULT", n as u16);
+                // `src/party_menu.c:5793-5812` with `VAR_0x8005` = the tutor
+                // id: the same page tells the chosen mon the move.
+                "ChooseMonForMoveTutor" => {
+                    let tutor = self.vars.get("VAR_0x8005") as u8;
+                    self.open_party_pick(
+                        crate::battle::PartyPick::ScriptTutor(tutor),
+                        "Teach which POKéMON?",
+                    );
+                    self.script_overlay = Some(ScriptOverlay::PartyPick);
                 }
-                _ => return ScriptFlow::Done,
+                // `src/trade_scene.c:2522-2525`: build the partner's mon from
+                // the trade table (the level follows the mon you offer).
+                "CreateInGameTradePokemon" => {
+                    let id = self.vars.get("VAR_0x8004");
+                    let slot = self.vars.get("VAR_0x8005") as usize;
+                    self.create_in_game_trade_mon(id, slot);
+                }
+                // `src/trade_scene.c:2774-2790`: the trade animation, then
+                // the party swap (`CB2_InGameTrade`'s own end). The caption
+                // buffers come from `TradeBufferOTnameAndNicknames`
+                // (:1230-1253): `STR_VAR_1` the partner's OT, `STR_VAR_2` the
+                // mon being sent, `STR_VAR_3` the one being received.
+                "DoInGameTradeScene" => {
+                    let id = self.vars.get("VAR_0x8004");
+                    let slot = self.vars.get("VAR_0x8005") as usize;
+                    if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id) {
+                        let offered = self
+                            .party
+                            .get(slot)
+                            .map(|m| m.display_name().to_string())
+                            .unwrap_or_default();
+                        self.script_strings[0] = trade.ot_name.clone();
+                        self.script_strings[1] = offered;
+                        self.script_strings[2] = trade.nickname.clone();
+                    }
+                    self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame: 0 });
+                }
+                // `src/script_menu.c:1234-1288`: the destination list.
+                "DrawSeagallopDestinationMenu" => {
+                    let page = self.vars.get("VAR_0x8005") as u8;
+                    self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+                    self.script_overlay = Some(ScriptOverlay::Seagallop { page, cursor: 0 });
+                }
+                // `src/seagallop.c:174-177`: the crossing, `sSeag`'s warp at
+                // its end.
+                "DoSeagallopFerryScene" => {
+                    self.script_overlay = Some(ScriptOverlay::Ferry { frame: 0 });
+                }
+                // `src/fame_checker.c:1232-1246`: the page's pick state
+                // (silhouette / coloured). The port has no Fame Checker
+                // *screen*; the state is recorded for its own sake and the
+                // notes say so.
+                "UpdatePickStateFromSpecialVar8005" => {
+                    self.update_fame_pick_state();
+                }
+                // The names that only answer a value (M576): `special X`
+                // runs them too, the value is just thrown away.
+                name => {
+                    if self.value_special(name).is_none() {
+                        return ScriptFlow::Done;
+                    }
+                }
             },
+            "specialvar" => {
+                // `specialvar VAR, X` stores the special's return value in
+                // **VAR** (`ScrCmd_specialvar`, src/scrcmd.c) — the harbor
+                // scripts write `VAR_0x8006` this way (M576); older ones use
+                // `VAR_RESULT`, which is what most of them still read.
+                let target = arg(0);
+                let value = match arg(1) {
+                    // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer,
+                    // or its rematch was already fought.
+                    "ShouldTryRematchBattle" => {
+                        let base = run.last_trainer.clone().unwrap_or_default();
+                        let table = firered_data::rematches::RematchTable::load();
+                        let ready =
+                            self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base);
+                        let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
+                        u16::from(table.is_rematchable(&base) && (ready || fought))
+                    }
+                    "Script_GetNumFansOfPlayerInTrainerFanClub" => {
+                        firered_data::fan_club::num_fans(self.fan_counter()) as u16
+                    }
+                    name => match self.value_special(name) {
+                        Some(v) => v,
+                        None => return ScriptFlow::Done,
+                    },
+                };
+                self.vars.set(target, value);
+            }
             "giveitem" | "giveitem_msg" => {
                 let item = stmt
                     .args
@@ -9821,6 +10317,61 @@ impl FireRedGame {
             "DIR_NORTH" => 2,
             "DIR_WEST" => 3,
             "DIR_EAST" => 4,
+            // `gBattleOutcome`'s answers (`include/constants/battle.h:76-86`):
+            // `GetBattleOutcome` writes one of these and the scripts switch on
+            // it (`PowerPlant/scripts.inc:49-53` and friends, M576).
+            "B_OUTCOME_WON" => 1,
+            "B_OUTCOME_LOST" => 2,
+            "B_OUTCOME_DREW" => 3,
+            "B_OUTCOME_RAN" => 4,
+            "B_OUTCOME_PLAYER_TELEPORTED" => 5,
+            "B_OUTCOME_MON_FLED" => 6,
+            "B_OUTCOME_CAUGHT" => 7,
+            "B_OUTCOME_NO_SAFARI_BALLS" => 8,
+            "B_OUTCOME_FORFEITED" => 9,
+            "B_OUTCOME_MON_TELEPORTED" => 10,
+            // `SEAGALLOP_*` (`include/constants/seagallop.h:4-16`): the
+            // harbor scripts' own ids (M576).
+            "SEAGALLOP_VERMILION_CITY" => firered_data::seagallop::dest::VERMILION_CITY,
+            "SEAGALLOP_ONE_ISLAND" => firered_data::seagallop::dest::ONE_ISLAND,
+            "SEAGALLOP_TWO_ISLAND" => firered_data::seagallop::dest::TWO_ISLAND,
+            "SEAGALLOP_THREE_ISLAND" => firered_data::seagallop::dest::THREE_ISLAND,
+            "SEAGALLOP_FOUR_ISLAND" => firered_data::seagallop::dest::FOUR_ISLAND,
+            "SEAGALLOP_FIVE_ISLAND" => firered_data::seagallop::dest::FIVE_ISLAND,
+            "SEAGALLOP_SIX_ISLAND" => firered_data::seagallop::dest::SIX_ISLAND,
+            "SEAGALLOP_SEVEN_ISLAND" => firered_data::seagallop::dest::SEVEN_ISLAND,
+            "SEAGALLOP_CINNABAR_ISLAND" => firered_data::seagallop::dest::CINNABAR_ISLAND,
+            "SEAGALLOP_NAVEL_ROCK" => firered_data::seagallop::dest::NAVEL_ROCK,
+            "SEAGALLOP_BIRTH_ISLAND" => firered_data::seagallop::dest::BIRTH_ISLAND,
+            "SEAGALLOP_MORE" => firered_data::seagallop::dest::MORE,
+            // `INGAME_TRADE_*` (`include/constants/trade.h:13-21`) and
+            // `MOVETUTOR_*` (`include/constants/party_menu.h:16-34`, the
+            // regular 15 only — the three starter tutors are the macro
+            // `MOVETUTOR_FRENZY_PLANT` family, which no script sets here).
+            "INGAME_TRADE_MR_MIME" => 0,
+            "INGAME_TRADE_JYNX" => 1,
+            "INGAME_TRADE_NIDORAN" => 2,
+            "INGAME_TRADE_FARFETCHD" => 3,
+            "INGAME_TRADE_NIDORINOA" => 4,
+            "INGAME_TRADE_LICKITUNG" => 5,
+            "INGAME_TRADE_ELECTRODE" => 6,
+            "INGAME_TRADE_TANGELA" => 7,
+            "INGAME_TRADE_SEEL" => 8,
+            "MOVETUTOR_MEGA_PUNCH" => 0,
+            "MOVETUTOR_SWORDS_DANCE" => 1,
+            "MOVETUTOR_MEGA_KICK" => 2,
+            "MOVETUTOR_BODY_SLAM" => 3,
+            "MOVETUTOR_DOUBLE_EDGE" => 4,
+            "MOVETUTOR_COUNTER" => 5,
+            "MOVETUTOR_SEISMIC_TOSS" => 6,
+            "MOVETUTOR_MIMIC" => 7,
+            "MOVETUTOR_METRONOME" => 8,
+            "MOVETUTOR_SOFT_BOILED" => 9,
+            "MOVETUTOR_DREAM_EATER" => 10,
+            "MOVETUTOR_THUNDER_WAVE" => 11,
+            "MOVETUTOR_EXPLOSION" => 12,
+            "MOVETUTOR_ROCK_SLIDE" => 13,
+            "MOVETUTOR_SUBSTITUTE" => 14,
             // A `VAR_*` or a number; anything else reads as the var's value
             // (0 when the port does not model it).
             other => other.parse().unwrap_or_else(|_| self.vars.get(other)),
@@ -11925,11 +12476,231 @@ impl FireRedGame {
         None
     }
 
+    /// `special ChoosePartyMon`'s answer (M576): the slot lands in
+    /// `VAR_0x8004`, `PARTY_SIZE` when the player backed out
+    /// (`HandleChooseMonSelection`'s `PARTY_ACTION_CHOOSE_AND_CLOSE` and
+    /// `HandleChooseMonCancel`'s `SLOT_CANCEL` — `SLOT_CANCEL` is
+    /// `PARTY_SIZE`, `include/constants/party_menu.h:42`). Closing the menu
+    /// ends the overlay, which is what resumes the script.
+    fn script_choose_mon(&mut self, mon: usize) -> Option<String> {
+        self.menu = None;
+        self.script_overlay = None;
+        let slot = if mon == usize::MAX { 6 } else { mon as u16 };
+        self.vars.set("VAR_0x8004", slot);
+        None
+    }
+
+    /// `special ChooseMonForMoveTutor`'s answer (M576). `TryTutorSelectedMon`
+    /// (`src/party_menu.c:5391-5423`) teaches the tutor move and answers in
+    /// `gSpecialVar_Result`: TRUE once the mon has learned it, FALSE when the
+    /// lesson fell through (can't learn it, already knows it, backed out).
+    /// A mon with four moves goes through the port's own "which move leaves?"
+    /// page (`ShowSelectMovePokemonSummaryScreen`), the same screen the ROM
+    /// opens for the replacement prompt.
+    fn script_tutor_pick(&mut self, mon: usize, tutor: u8) -> Option<String> {
+        const CANT: &str = "It can't learn that move!";
+        if mon == usize::MAX {
+            // `HandleChooseMonCancel`'s default: the slot is `SLOT_CANCEL`,
+            // the answer stays FALSE (the party menu never set it).
+            self.menu = None;
+            self.script_overlay = None;
+            self.vars.set("VAR_0x8004", 6);
+            self.vars.set("VAR_RESULT", 0);
+            return None;
+        }
+        let db = firered_data::tutor_learnsets::TutorDb::load();
+        let move_name = db.move_for(tutor).unwrap_or_default().to_string();
+        let Some(member) = self.party.get(mon) else {
+            return None;
+        };
+        let species = member.species.clone();
+        let is_egg = member.is_egg;
+        let knows = member.moves.iter().any(|(n, _)| *n == move_name);
+        let full = member.moves.len() >= 4;
+        let name = member.display_name().to_string();
+        if is_egg || !db.can_learn(&species, tutor) || move_name.is_empty() {
+            // `DisplayLearnMoveMessageAndClose(CANNOT_LEARN_MOVE)` — the menu
+            // stays up, so the script keeps waiting.
+            self.open_party_pick(
+                crate::battle::PartyPick::ScriptTutor(tutor),
+                "Teach which POKéMON?",
+            );
+            self.dialogue = Some(Dialogue::new(CANT));
+            return None;
+        }
+        if knows {
+            self.open_party_pick(
+                crate::battle::PartyPick::ScriptTutor(tutor),
+                "Teach which POKéMON?",
+            );
+            self.dialogue =
+                Some(Dialogue::new(&format!("{name} already knows\n{move_name}!")));
+            return None;
+        }
+        if !full {
+            let pp = self.pokedex.move_(&move_name).map(|m| m.pp).unwrap_or(0);
+            if let Some(m) = self.party.get_mut(mon) {
+                m.moves.push((move_name.clone(), pp));
+                if !m.known_moves.iter().any(|k| *k == move_name) {
+                    m.known_moves.push(move_name.clone());
+                }
+            }
+            self.menu = None;
+            self.script_overlay = None;
+            self.vars.set("VAR_RESULT", 1);
+            self.notice = Some(format!("{name} learned {move_name}!"));
+            return None;
+        }
+        // Four moves: the summary's select-move page picks the one that
+        // leaves (`Task_ReplaceMoveYesNo` → the move list).
+        self.pending_learns.push((mon, move_name.clone()));
+        self.pending_tutor_learn = true;
+        self.menu = None;
+        self.open_select_move_summary(mon, move_name);
+        None
+    }
+
+    /// `CreateInGameTradePokemon` (`src/trade_scene.c:2456-2512`): build the
+    /// partner's mon from the trade table into the port's trade slot
+    /// (`gEnemyParty[0]` in the ROM — the scene's own staging ground). The
+    /// level follows the mon being offered; IVs, the ability slot, OT
+    /// name/id, held item, nickname and personality are the table's.
+    fn create_in_game_trade_mon(&mut self, id: u16, slot: usize) {
+        let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() else {
+            return;
+        };
+        let level = self.party.get(slot).map(|m| m.level).unwrap_or(5);
+        let growth = firered_data::Growth::load();
+        let moves = growth.moves_at_level(&trade.species, level);
+        let mut mon =
+            firered_data::Mon::new(&self.pokedex, &trade.species, level, &moves);
+        let mut ivs = [0u8; 6];
+        for (dst, src) in ivs.iter_mut().zip(trade.ivs.iter()) {
+            *dst = *src;
+        }
+        mon.ivs = ivs;
+        mon.nickname = trade.nickname.clone();
+        mon.ot_name = trade.ot_name.clone();
+        mon.ot_id = trade.ot_id;
+        mon.personality = trade.personality;
+        mon.held_item = if trade.held_item == "NONE" {
+            None
+        } else {
+            Some(trade.held_item.clone())
+        };
+        mon.met_place = "IN_GAME_TRADE".to_string();
+        // Another trainer's OT: `IsTradedMon` true, so its exp gains carry
+        // the ×1.5 traded boost (src/pokemon.c).
+        mon.traded = true;
+        firered_data::Growth::load().recalc_stats(&mut mon, &self.pokedex);
+        self.trade_mon = Some(mon);
+    }
+
+    /// The `special`/`specialvar` names that only answer a value (M576):
+    /// `special X` and `specialvar VAR, X` both come through here, so the two
+    /// spellings cannot drift apart. `None` = a name the port does not carry
+    /// (the caller stops the run rather than half-run it).
+    fn value_special(&mut self, name: &str) -> Option<u16> {
+        Some(match name {
+            // `src/field_specials.c:153-156`: `gBattleOutcome`.
+            "GetBattleOutcome" => self.battle_outcome as u16,
+            // `src/trade_scene.c:2434-2441`: the asked-for species comes back
+            // as the return value, the two names land in the string buffers
+            // (`GetInGameTradeSpeciesInfo`).
+            "GetInGameTradeSpeciesInfo" => {
+                let id = self.vars.get("VAR_0x8004");
+                match firered_data::ingame_trades::TradeDb::load().get(id) {
+                    Some(t) => {
+                        self.script_strings[0] = t.requested_species.clone();
+                        self.script_strings[1] = t.species.clone();
+                        self.pokedex.national_no(&t.requested_species).unwrap_or(0)
+                    }
+                    None => 0,
+                }
+            }
+            // `src/trade_scene.c:2514-2520`: the offered mon's species
+            // (`SPECIES_NONE` for an EGG).
+            "GetTradeSpecies" => {
+                let slot = self.vars.get("VAR_0x8005") as usize;
+                match self.party.get(slot) {
+                    Some(m) if m.is_egg => 0,
+                    Some(m) => self.pokedex.national_no(&m.species).unwrap_or(0),
+                    None => 0,
+                }
+            }
+            // `src/script_menu.c:1291-1330`: the row (or the page's own
+            // meaning for it) as a `SEAGALLOP_*` id.
+            "GetSelectedSeagallopDestination" => firered_data::seagallop::selected_destination(
+                self.vars.get("VAR_0x8005") as u8,
+                self.vars.get("VAR_0x8004"),
+                self.vars.get("VAR_RESULT"),
+            ),
+            // `src/seagallop.c:454-491`: which HI-SPEED number the departure
+            // line names.
+            "GetSeagallopNumber" => firered_data::seagallop::ferry_number(
+                self.vars.get("VAR_0x8004"),
+                self.vars.get("VAR_0x8006"),
+            ) as u16,
+            // `src/seagallop.c:496-504`: the Vermilion pier's own test.
+            "IsPlayerLeftOfVermilionSailor" => {
+                let (x, _) = self.actor.tile();
+                u16::from(self.map.name() == "VermilionCity" && x < 24)
+            }
+            _ => return None,
+        })
+    }
+
+    /// `UpdatePickStateFromSpecialVar8005` (`src/fame_checker.c:1232-1246`):
+    /// the page's own pick state, with the ROM's two gates — a NO_DRAW (0)
+    /// picks nothing, and a SILHOUETTE (1) never downgrades a COLOURED (2)
+    /// page. The port has no Fame Checker screen (the notes say so); the state
+    /// is recorded per person like the ROM's `gSaveBlock1Ptr->fameChecker[]`.
+    fn update_fame_pick_state(&mut self) {
+        const FCPICKSTATE_COLORED: u16 = 2;
+        let person = self.vars.get("VAR_0x8004") as usize;
+        let state = self.vars.get("VAR_0x8005");
+        if person >= firered_data::fame_checker::PEOPLE.len() || state >= 3 {
+            return;
+        }
+        if state == 0 {
+            return;
+        }
+        let key = firered_data::fame_checker::PEOPLE[person].0;
+        let current = self.fame_pick_state.get(key).copied().unwrap_or(0);
+        if state == 1 && current == FCPICKSTATE_COLORED {
+            return;
+        }
+        self.fame_pick_state.insert(key.to_string(), state);
+    }
+
+    /// What the running script's overlay is, for tests (and the debug dump):
+    /// "party", "seagallop", "ferry" or "trade".
+    pub fn script_overlay_kind(&self) -> Option<&'static str> {
+        match &self.script_overlay {
+            Some(ScriptOverlay::PartyPick) => Some("party"),
+            Some(ScriptOverlay::Seagallop { .. }) => Some("seagallop"),
+            Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
+            Some(ScriptOverlay::Trade { .. }) => Some("trade"),
+            None => None,
+        }
+    }
+
+    /// The rows the destination list would print, for tests.
+    #[cfg(test)]
+    fn seagallop_rows_for_test(&self, page: u8) -> Vec<String> {
+        self.seagallop_rows(page)
+    }
+
+    /// `UpdatePickStateFromSpecialVar8005`, for tests.
+    #[cfg(test)]
+    fn run_fame_pick_for_test(&mut self) {
+        self.update_fame_pick_state();
+    }
+
     /// The list's answer: a row opens the summary's select-move page with the
     /// relearned move (`ShowSelectMovePokemonSummaryScreen`), backing out
     /// returns to the party page.
-    fn maniac_choose(&mut self, mon: usize, row: usize) -> Option<String> {
-        // The list's trailing CANCEL row (`MoveRelearnerMenuHandleInput`'s
+    fn maniac_choose(&mut self, mon: usize, row: usize) -> Option<String> {        // The list's trailing CANCEL row (`MoveRelearnerMenuHandleInput`'s
         // `selectedIndex == 0xFE`): the player gives up
         // (`gText_GiveUpTryingToTeachNewMove`) and the maniac asks which
         // POKéMON again.
@@ -12613,6 +13384,14 @@ impl FireRedGame {
     /// victory/loss bookkeeping (defeat record, exp per fainted foe with
     /// the two actives as participants, prize money or whiteout).
     fn finish_double(&mut self, db: DoubleBattle) {
+        // `gBattleOutcome` for the doubles session too (M576): the trainer
+        // script behind it reads `GetBattleOutcome` after the battle.
+        self.battle_outcome = match db.outcome {
+            Some(crate::battle::BattleOutcome::Won) => 1,
+            Some(crate::battle::BattleOutcome::Lost) => 2,
+            Some(crate::battle::BattleOutcome::Ran) => 4,
+            None => 0,
+        };
         // The whole party first — bag items reach the bench too (a potion on
         // a benched mon, a REVIVE), and each member's row already holds the
         // battle's own bookkeeping for those (spent PP included, M547) — then
@@ -21584,6 +22363,394 @@ mod tests {
         assert!(!FireRedGame::ignore_b_press("FALSE"));
     }
 
+    /// M576：`ChoosePartyMon` —— 脚本停下（`special` + `waitstate`）等队伍页，
+    /// 选中的槽位进 `VAR_0x8004`，B 退出写 `PARTY_SIZE`（`SLOT_CANCEL`）。
+    /// 用 Route 2 的 REYLEY（阿伯蛇换 MR. MIME）的真实脚本走。
+    #[test]
+    fn choose_party_mon_hands_the_slot_to_the_script() {
+        let run = |g: &mut FireRedGame, label: &str| {
+            g.script_run = Some(ScriptRun {
+                label: label.to_string(),
+                owner: None,
+                frames: vec![(label.to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+        };
+        const REYLEY: &str = "Route2_House_EventScript_Reyley";
+        let mut g = game_on("Route2_House", 5, 6);
+        run(&mut g, REYLEY);
+        // "Do you have an ABRA? …" YES, then the party page.
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        for _ in 0..40 {
+            if g.menu.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        assert!(g.menu.is_some(), "the script's party page is up");
+        assert_eq!(g.script_overlay_kind(), Some("party"));
+        assert_eq!(g.vars.get("VAR_0x8004"), 0, "the pick has not landed yet");
+        // Pick the lead.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 4);
+        assert_eq!(g.vars.get("VAR_0x8004"), 0, "slot 0 is the pick");
+        assert!(g.script_overlay_kind().is_none(), "the page closed");
+        // Backing out instead (B) writes `SLOT_CANCEL` = `PARTY_SIZE`.
+        let mut g = game_on("Route2_House", 5, 6);
+        run(&mut g, REYLEY);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        for _ in 0..40 {
+            if g.menu.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        assert!(g.menu.is_some());
+        press(&mut g, GbButton::B);
+        idle_frames(&mut g, 4);
+        assert_eq!(g.vars.get("VAR_0x8004"), 6, "PARTY_SIZE on cancel");
+    }
+
+    /// M576：`ChooseMonForMoveTutor` —— 真正的教招流程（Route 4 的 MEGA PUNCH
+    /// 教学点）：队伍页选中一只，`VAR_RESULT` 回 TRUE，招到手。
+    #[test]
+    fn the_move_tutor_teaches_the_tutor_move() {
+        let mut g = game_on("Route4", 5, 6);
+        g.script_run = Some(ScriptRun {
+            label: "Route4_EventScript_MegaPunchTutor".to_string(),
+            owner: None,
+            frames: vec![("Route4_EventScript_MegaPunchTutor".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // "I can teach MEGA PUNCH!" YES → the once-only sign box YES → the
+        // "which POKéMON?" box → the party page.
+        for _ in 0..80 {
+            if g.menu.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert!(g.menu.is_some(), "the tutor's party page is up");
+        assert_eq!(g.vars.get("VAR_0x8005"), 0, "MOVETUTOR_MEGA_PUNCH");
+        // Pick the lead CHARMANDER: it is on MEGA PUNCH's learnset
+        // (tutor_learnsets.h) and knows two moves, so it learns it outright.
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 6);
+        assert!(
+            g.party[0].moves.iter().any(|(n, _)| n == "MEGA_PUNCH"),
+            "the lead learned it: {:?}",
+            g.party[0].moves
+        );
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "the lesson answers TRUE");
+        assert!(g.menu.is_none(), "the page closed");
+    }
+
+    /// M576：交换族端到端 —— Cinnabar 实验室的 GARETT（`INGAME_TRADE_SEEL`，
+    /// PONYTA 换 SEELOR）。四个 special 全走：物种信息、队伍选择、物种核对、
+    /// 建怪 + 交易场景，最后队伍里真的换成 SEELOR（表里的昵称/OT/个体值/等级
+    /// 跟着走的那只）。
+    #[test]
+    fn an_in_game_trade_swaps_the_mons_the_table_asks_for() {
+        let mut g = game_on("CinnabarIsland_PokemonLab_ExperimentRoom", 5, 6);
+        let dex = firered_data::Pokedex::load();
+        g.party.push(firered_data::Mon::new(&dex, "PONYTA", 22, &["EMBER", "TAIL_WHIP"]));
+        g.script_run = Some(ScriptRun {
+            label: "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett".to_string(),
+            owner: None,
+            frames: vec![(
+                "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett".to_string(),
+                0,
+            )],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // The ask box ("Do you have a PONYTA…?") is a YES/NO.
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        // The party page: pick the PONYTA (slot 1).
+        for _ in 0..40 {
+            if g.menu.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 2);
+        }
+        assert!(g.menu.is_some(), "the party page is up");
+        press(&mut g, GbButton::Down);
+        press(&mut g, GbButton::A);
+        idle_frames(&mut g, 4);
+        // `EventScript_ChooseMonForInGameTrade` copies the slot into
+        // `VAR_0x800A`; `VAR_0x8004` is later reused for the trade id.
+        assert_eq!(g.vars.get("VAR_0x800A"), 1, "the PONYTA's slot");
+        assert_eq!(
+            g.vars.get("VAR_0x8009"),
+            dex.national_no("PONYTA").unwrap(),
+            "the table asked for PONYTA"
+        );
+        // The trade scene owns the field until it ends (260 frames).
+        let mut saw_scene = false;
+        for _ in 0..600 {
+            if g.script_overlay_kind() == Some("trade") {
+                saw_scene = true;
+            }
+            if saw_scene && g.script_overlay_kind().is_none() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(saw_scene, "the trade scene ran");
+        assert_eq!(g.party.len(), 2);
+        let traded = g.party.last().unwrap();
+        assert_eq!(traded.species, "SEEL");
+        assert_eq!(traded.nickname, "SEELOR");
+        assert_eq!(traded.ot_name, "GARETT");
+        assert_eq!(traded.level, 22, "the level follows the mon offered");
+        assert_eq!(traded.ivs, [24, 15, 22, 16, 23, 22], "the table's IVs");
+        assert!(traded.traded, "another trainer's mon");
+        assert!(
+            !g.party.iter().any(|m| m.species == "PONYTA"),
+            "the PONYTA is gone: {:?}",
+            g.party.iter().map(|m| m.species.clone()).collect::<Vec<_>>()
+        );
+    }
+
+    /// M576：`GetBattleOutcome` 三档，走真正的脚本 —— Power Plant 的
+    /// ELECTRODE（`setwildbattle` + `dowildbattle` + `specialvar
+    /// VAR_RESULT, GetBattleOutcome` + 三个 `goto_if_eq`）：打赢 / 逃跑 /
+    /// 捕获之后脚本读到的值分别是 `B_OUTCOME_WON`(1) / `RAN`(4) / `CAUGHT`(7)。
+    #[test]
+    fn get_battle_outcome_reports_the_three_answers() {
+        let mut g = game_on("PowerPlant", 5, 6);
+        g.bag.add("POKE_DOLL", 1);
+        g.bag.add("POKE_BALL", 5);
+        let drive = |g: &mut FireRedGame| {
+            g.script_run = Some(ScriptRun {
+                label: "PowerPlant_EventScript_Electrode1".to_string(),
+                owner: None,
+                frames: vec![("PowerPlant_EventScript_Electrode1".to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+            for _ in 0..300 {
+                if g.battle.is_some() {
+                    break;
+                }
+                idle_frames(g, 1);
+            }
+            assert!(g.battle.is_some(), "`dowildbattle` opened the battle");
+        };
+        let settle = |g: &mut FireRedGame| {
+            for _ in 0..80 {
+                if g.script_run.is_none() {
+                    break;
+                }
+                idle_frames(g, 1);
+            }
+        };
+        // 1) A win (the script's ELECTRODE is Lv34 against the test's Lv5
+        // lead, so the test drops the foe to a one-hit Lv2).
+        drive(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_weaken_enemies(1);
+            b.debug_set_enemy_level(2);
+        }
+        choose_move(&mut g, 0);
+        finish_turn(&mut g);
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.battle_outcome, 1, "a win is B_OUTCOME_WON");
+        settle(&mut g);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "the script read the win");
+        // 2) A flee: a POKé DOLL ends a wild battle at once.
+        g.party.iter_mut().for_each(|m| m.hp = m.max_hp);
+        drive(&mut g);
+        battle_bag_use(&mut g, "POKE_DOLL");
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.battle_outcome, 4, "a doll flee is B_OUTCOME_RAN");
+        settle(&mut g);
+        assert_eq!(g.vars.get("VAR_RESULT"), 4, "the script read the flee");
+        // 3) A catch. The ball choreography needs the repo's own catch
+        // pattern (a plain wild encounter; the wild-battle plumbing is the
+        // same one `dowildbattle` uses).
+        g.party.iter_mut().for_each(|m| m.hp = m.max_hp);
+        g.pending_encounter = Some(("RATTATA".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.enemy.hp = 2;
+        }
+        battle_bag_use(&mut g, "POKE_BALL");
+        finish_turn(&mut g);
+        if g.battle.is_some() {
+            run_battle_to_completion(&mut g);
+        }
+        assert_eq!(g.battle_outcome, 7, "a catch is B_OUTCOME_CAUGHT");
+        // The catch takes the script's fall-through branch: the static mon's
+        // own flag is set with no removal (`OnResume`'s `TryRemoveStaticMon`
+        // reads the same outcome on the next map load).
+        assert!(g.has_flag("FLAG_FOUGHT_POWER_PLANT_ELECTRODE_1"));
+    }
+
+    /// M576：两个 no-op 的依据 —— `DisableMsgBoxWalkaway`（端口的对话框不会把人
+    /// 带走，src/script.c:245 只是立个标志）与
+    /// `UpdatePickStateFromSpecialVar8005`（端口没有 Fame Checker 屏幕，状态照
+    /// 存档层记）。跑一条真实脚本，断言"脚本继续跑、世界没变"。
+    #[test]
+    fn the_no_op_specials_let_the_script_run_on() {
+        let mut g = game_on("ViridianCity", 5, 6);
+        // `EventScript_CanOnlyBeLearnedOnce` (move_tutors.inc:493-500) is a
+        // frame of a tutor's script: textcolor + DisableMsgBoxWalkaway +
+        // signmsg + msgbox + normalmsg.
+        g.script_run = Some(ScriptRun {
+            label: "Route4_EventScript_MegaPunchTutor".to_string(),
+            owner: None,
+            frames: vec![("EventScript_CanOnlyBeLearnedOnce".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        idle_frames(&mut g, 6);
+        assert!(g.dialogue.is_some(), "the box is up, the run went on");
+        close_box(&mut g);
+        idle_frames(&mut g, 4);
+        assert!(g.script_run.is_none(), "the script ran to its end");
+        assert_eq!(g.map.name(), "ViridianCity", "nothing moved the player");
+        // The Fame Checker's pick state: person 0 (`fame_checker.h`'s PEOPLE),
+        // silhouette (1) then coloured (2); a later silhouette must not
+        // downgrade the coloured page, and NO_DRAW (0) does nothing.
+        g.vars.set("VAR_0x8004", 0);
+        g.vars.set("VAR_0x8005", 1);
+        g.run_fame_pick_for_test();
+        assert_eq!(g.fame_pick_state.get("OAK").copied(), Some(1));
+        g.vars.set("VAR_0x8005", 2);
+        g.run_fame_pick_for_test();
+        assert_eq!(g.fame_pick_state.get("OAK").copied(), Some(2));
+        g.vars.set("VAR_0x8005", 1);
+        g.run_fame_pick_for_test();
+        assert_eq!(g.fame_pick_state.get("OAK").copied(), Some(2), "no downgrade");
+        g.vars.set("VAR_0x8005", 0);
+        g.run_fame_pick_for_test();
+        assert_eq!(g.fame_pick_state.get("OAK").copied(), Some(2), "NO_DRAW draws nothing");
+    }
+
+    /// M576：Sevii 航线端到端 —— Five Island 的船夫：message → 目的地列表
+    /// （`DrawSeagallopDestinationMenu`）→ 选 THREE ISLAND → 报船名 → 开船场景
+    /// （`DoSeagallopFerryScene`）→ `sSeag` 的坞口。
+    #[test]
+    fn a_harbor_sailor_sails_to_the_port_you_pick() {
+        let mut g = game_on("FiveIsland_Harbor", 8, 6);
+        // The Rainbow Pass path (`EventScript_SeviiDestinationsPage1`): the
+        // menu the ROM's own `DrawSeagallopDestinationMenu` paints.
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+        g.script_run = Some(ScriptRun {
+            label: "FiveIsland_Harbor_EventScript_Sailor".to_string(),
+            owner: None,
+            frames: vec![("FiveIsland_Harbor_EventScript_Sailor".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        // "Where do you want to sail?" (a plain box: A closes it), then the
+        // list.
+        for _ in 0..60 {
+            if g.script_overlay_kind() == Some("seagallop") {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.script_overlay_kind(), Some("seagallop"), "the list is up");
+        assert_eq!(g.vars.get("VAR_0x8004"), 5, "SEAGALLOP_FIVE_ISLAND");
+        let rows = g.seagallop_rows_for_test(0);
+        assert_eq!(
+            rows,
+            ["VERMILION", "ONE ISLAND", "TWO ISLAND", "THREE ISLAND", "OTHER", "EXIT"],
+            "the origin's own row is skipped"
+        );
+        // Pick THREE ISLAND (row 3): the departure line, the fade, then the
+        // crossing.
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+        }
+        press(&mut g, GbButton::A);
+        for _ in 0..600 {
+            if g.map.name() == "ThreeIsland_Harbor" {
+                break;
+            }
+            // The departure line ("All aboard SEAGALLOP HI-SPEED 6!") is a
+            // plain box; the crossing itself takes the scene's own frames.
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.vars.get("VAR_0x8006"), 3, "the pick became THREE ISLAND");
+        assert_eq!(g.map.name(), "ThreeIsland_Harbor", "the ship docked");
+        assert_eq!(g.actor.tile(), (8, 5), "at `sSeag`'s own dock tile");
+    }
+
+    /// M576：白名单与执行器不许漂移——凡是让脚本进 runnable 集的 `special`/
+    /// `specialvar` 名字，运行时都必须真的认（否则脚本跑到一半停下，正是
+    /// "不许半执行"要挡的事）。这条逐个 runnable 脚本点名，覆盖面跟随资产。
+    #[test]
+    fn every_whitelisted_special_has_an_implementation() {
+        // The names the executor handles inline (the rest must answer through
+        // `value_special`).
+        const INLINE: &[&str] = &[
+            "Script_FacePlayer",
+            "Script_ClearHeldMovement",
+            "QuestLog_CutRecording",
+            "SetFlavorTextFlagFromSpecialVars",
+            "HealPlayerParty",
+            "SetUsedPkmnCenterQuestLogEvent",
+            "IsPlayerNotInTrainerTowerLobby",
+            "BufferUnionRoomPlayerName",
+            "DisableMsgBoxWalkaway",
+            "ChoosePartyMon",
+            "ChooseMonForMoveTutor",
+            "CreateInGameTradePokemon",
+            "DoInGameTradeScene",
+            "DrawSeagallopDestinationMenu",
+            "DoSeagallopFerryScene",
+            "UpdatePickStateFromSpecialVar8005",
+            "ShouldTryRematchBattle",
+            "Script_GetNumFansOfPlayerInTrainerFanClub",
+        ];
+        let mut g = game_on("PalletTown", 5, 6);
+        for label in firered_data::object_scripts::runnable_labels() {
+            let Some(script) = firered_data::object_scripts::get(label) else {
+                continue;
+            };
+            for stmts in script.stmts.values() {
+                for s in stmts {
+                    if s.cmd != "special" && s.cmd != "specialvar" {
+                        continue;
+                    }
+                    let Some(name) = s.args.last() else { continue };
+                    let known = INLINE.contains(name) || g.value_special(name).is_some();
+                    assert!(known, "{label}: `{name}` is whitelisted but unknown");
+                }
+            }
+        }
+    }
+
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
     #[test]
     fn vermilion_lavender_south_loop() {
@@ -29624,17 +30791,42 @@ mod tests {
         // Picnicker Diana watches the aisle; only Misty matters here.
         g.defeated_trainers.push("LEADER_MISTY".into());
         g.defeated_trainers.push("PICNICKER_DIANA".into());
+        // M576: the leader's own script is runnable now, so a talk after the
+        // battle is her post-battle branch — `goto_if_unset
+        // FLAG_GOT_TM03_FROM_MISTY, …_GiveTM03`: the badge explanation, then
+        // the TM and its own note (`CeruleanCity_Gym/scripts.inc:29-52`).
         press(&mut g, GbButton::Up); // Misty at (8,6)
         press(&mut g, GbButton::A);
-        // Before the TM is awarded the leader has nothing more to say (his
-        // object carries no plain line in the assets).
-        let before = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        g.dialogue = None;
-        g.story_flags.push("TM03".into());
-        press(&mut g, GbButton::A);
-        let after = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(after.contains("Lv. 30"), "badge explanation: {after}");
-        assert_ne!(before, after, "the TM flag switches the line");
+        let first = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(first.contains("CASCADEBADGE"), "badge explanation: {first}");
+        let mut seen: Vec<String> = Vec::new();
+        for _ in 0..40 {
+            if let Some(d) = &g.dialogue {
+                let text = d.text();
+                if seen.last().map(|s| s != &text).unwrap_or(true) {
+                    seen.push(text);
+                }
+            }
+            if g.bag.count("TM03") > 0 && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 2);
+            }
+        }
+        assert_eq!(g.bag.count("TM03"), 1, "the TM is handed over");
+        assert!(
+            g.has_flag("FLAG_GOT_TM03_FROM_MISTY"),
+            "the script's own flag for the hand-over"
+        );
+        // The script's tail: the TM's own note (`…_ExplainTM03`).
+        let all = seen.join("\n");
+        assert!(
+            all.contains("WATER PULSE"),
+            "the TM note shows: {all}"
+        );
     }
 
     /// The rod/HM givers and the shop keepers branch the same way: the repeat
@@ -35395,6 +36587,13 @@ impl GameLoop for FireRedGame {
             return;
         }
 
+        // A `special`'s overlay owns the frame (M576): the destination menu,
+        // the crossing, the trade scene. The party page drives itself through
+        // `self.menu`, so its arm only watches.
+        if self.script_overlay.is_some() && self.tick_script_overlay(input) {
+            return;
+        }
+
         // Evolution cutscene owns the frame (evolution_scene.c).
         if self.evolution_scene.is_some() && self.tick_evolution(input) {
             return;
@@ -35547,6 +36746,20 @@ impl GameLoop for FireRedGame {
                 let caught_species = b.caught.as_ref().map(|c| c.species.clone());
                 let foes = b.fainted_enemies.clone();
                 let is_trainer = b.trainer_id.is_some();
+                // `gBattleOutcome` (battle_main.c: `gBattleOutcome = B_OUTCOME_*`
+                // when the battle resolves): the scripts' `GetBattleOutcome`
+                // reads it back, so a catch counts as `B_OUTCOME_CAUGHT` and a
+                // flee as `B_OUTCOME_RAN`, not as a win.
+                self.battle_outcome = if caught_species.is_some() {
+                    7 // B_OUTCOME_CAUGHT
+                } else {
+                    match b.outcome {
+                        Some(crate::battle::BattleOutcome::Won) => 1,
+                        Some(crate::battle::BattleOutcome::Lost) => 2,
+                        Some(crate::battle::BattleOutcome::Ran) => 4,
+                        None => 0,
+                    }
+                };
                 let before = self.party.len();
                 b.finish(&mut self.party, &mut self.bag);
                 // A caught mon joins the party with the same bookkeeping as
@@ -36349,6 +37562,12 @@ impl GameLoop for FireRedGame {
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
                                 }
+                                crate::battle::PartyPick::ScriptChooseMon => {
+                                    self.script_choose_mon(mon)
+                                }
+                                crate::battle::PartyPick::ScriptTutor(tutor) => {
+                                    self.script_tutor_pick(mon, tutor)
+                                }
                                 crate::battle::PartyPick::RegisteredUse(name, _slot) => {
                                     if mon != usize::MAX {
                                         let msg = self.use_bag_item_on_mon(&name, mon);
@@ -36472,6 +37691,14 @@ impl GameLoop for FireRedGame {
                                 let msg = self.place_pending_learn(mon, Some(slot));
                                 if self.pending_learns.is_empty() {
                                     self.menu = None;
+                                    if self.pending_tutor_learn {
+                                        // The tutor's lesson went through
+                                        // (`Task_LearnNextMoveOrClosePartyMenu`
+                                        // sets `gSpecialVar_Result = TRUE`).
+                                        self.pending_tutor_learn = false;
+                                        self.script_overlay = None;
+                                        self.vars.set("VAR_RESULT", 1);
+                                    }
                                 }
                                 msg
                             }
@@ -36484,6 +37711,14 @@ impl GameLoop for FireRedGame {
                                 self.advance_pending_learns();
                                 if self.pending_learns.is_empty() {
                                     self.menu = None;
+                                    if self.pending_tutor_learn {
+                                        // Backing out of the replace prompt
+                                        // answers FALSE (`Task_ReplaceMoveYesNo`
+                                        // → `Task_ClosePartyMenuAfterText`).
+                                        self.pending_tutor_learn = false;
+                                        self.script_overlay = None;
+                                        self.vars.set("VAR_RESULT", 0);
+                                    }
                                 }
                                 None
                             }
@@ -39654,6 +40889,21 @@ impl GameLoop for FireRedGame {
             mc.draw(fb);
         }
 
+        // A `special`'s own screen (M576): the destination list sits over the
+        // field like the multichoice windows, while the crossing and the
+        // trade scene own the whole screen (both are new main callbacks in
+        // the ROM).
+        match &self.script_overlay {
+            Some(ScriptOverlay::Seagallop { page, cursor }) => {
+                self.draw_seagallop_menu(fb, *page, *cursor);
+            }
+            Some(ScriptOverlay::Ferry { frame }) => self.draw_seagallop_scene(fb, *frame),
+            Some(ScriptOverlay::Trade { id, slot, frame }) => {
+                self.draw_trade_scene(fb, *id, *slot, *frame);
+            }
+            _ => {}
+        }
+
         // The slot machine screen (M525): the ROM's CB2 owns the whole screen,
         // so it paints over the field and under the dialogue.
         if let Some(slots) = &self.slots {
@@ -39888,6 +41138,8 @@ enum ScriptWait {
     Shop,
     /// `multichoice`: the script's list menu owns the field (M575).
     Multichoice,
+    /// `waitstate`: a `special`'s overlay owns the field (M576).
+    Overlay,
 }
 
 /// How many commands one frame may run before yielding (the ROM runs one per
@@ -39902,6 +41154,13 @@ const SCRIPT_START_CMDS: usize = 32;
 /// A `waitse`/`waitfanfare` holds this many frames (the jingles' own length is
 /// not modelled; see the notes).
 const SCRIPT_CUE_FRAMES: u32 = 24;
+
+/// The in-game trade scene's length and the frame its second caption starts
+/// (M576): the port's own timing, pinned to the ROM's caption order — "…will
+/// be sent to…" while the player's mon is alone, then "{OT} sent over …" and
+/// "Take good care of …" once the partner's has arrived.
+const TRADE_SCENE_FRAMES: u16 = 260;
+const TRADE_PARTNER_AT: u16 = 120;
 
 /// A door animation with **no warp** behind it: `opendoor` / `closedoor` /
 /// `waitdooranim` (src/scrcmd.c:2119-2160) run the same `field_door.c` frame
