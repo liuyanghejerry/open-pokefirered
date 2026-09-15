@@ -108,10 +108,12 @@ oracle 的 report 抄在本目录 `report.json`。
 
 两点读图提示：
 - `OPPONENT_LEFT` 的**正面画在屏幕右上**（`OPPONENT_LEFT_CENTER_DOUBLES = (200, 40)`），
-  所以"开在对面 LEFT"在图上是被打的那只粉 Nidoran♂（右侧那只）；
-- `shots.py` 的按键序列比 M543 那份多按了一次 A——M543 的 `5-target-lit`/`6-target-dark`
-  其实停在招式页（那两张与本目录的 `left-foe-lit`/`-dark` 同 MD5，但当时没有第三者作对照）。
-  本目录这份靠 `partner-*` 三张（搭档背影消失 → 选择器确实开着）与 `right-foe` 的位移自证。
+  所以"开在对面 LEFT"在图上被眨眼的是右侧那只粉 Nidoran♂（`left-foe-*` 两张的差值只在
+  它的立绘与它的框上）；
+- 与 M543 那三张（`double-5/6/7-*`）是同一场、同一个选择器：那次光标只有两格，
+  `7-target-right` 停在对面 RIGHT（差值落在 (135,32)-(167,60)，即 `OPPONENT_RIGHT_CENTER_DOUBLES
+  = (152,32)` 那只）；本目录的 `right-foe` 是走完"搭档"之后按到的同一格，`partner-*`
+  三张则是 M544 新增的那一格。
 
 ## 7. 未做
 
