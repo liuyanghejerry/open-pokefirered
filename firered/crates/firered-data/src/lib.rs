@@ -53,6 +53,8 @@ pub mod silph_doors;
 pub mod flags;
 /// The decomp's `GAME_STAT_*` counters (M574).
 pub mod game_stats;
+/// The decomp's `multichoice` lists (M575).
+pub mod multichoice;
 /// The decomp's `STDSTRING_*` script strings (M574) — the `gText_*` literals
 /// that live in C source rather than the text corpus.
 pub mod std_strings;

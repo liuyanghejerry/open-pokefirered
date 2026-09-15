@@ -1,0 +1,548 @@
+{
+ "count": 65,
+ "lists": {
+  "0": {
+   "items": [
+    "YES",
+    "NO"
+   ],
+   "name": "MULTICHOICE_YES_NO"
+  },
+  "1": {
+   "items": [
+    "EEVEE",
+    "FLAREON",
+    "JOLTEON",
+    "VAPOREON",
+    "Quit looking."
+   ],
+   "name": "MULTICHOICE_EEVEELUTIONS"
+  },
+  "10": {
+   "items": [
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_EXIT"
+  },
+  "11": {
+   "items": [
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_EXIT_2"
+  },
+  "12": {
+   "items": [
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_EXIT_3"
+  },
+  "13": {
+   "items": [
+    "BICYCLE{CLEAR_TO 0x49}{FONT_SMALL}¥1,000,000",
+    "NO THANKS"
+   ],
+   "name": "MULTICHOICE_BIKE_SHOP"
+  },
+  "14": {
+   "items": [
+    "ABRA{CLEAR_TO 0x55}{FONT_SMALL} 180 COINS",
+    "CLEFAIRY{CLEAR_TO 0x55}{FONT_SMALL} 500 COINS",
+    "DRATINI{CLEAR_TO 0x4B}{FONT_SMALL} 2,800 COINS",
+    "SCYTHER{CLEAR_TO 0x4B}{FONT_SMALL} 5,500 COINS",
+    "PORYGON{CLEAR_TO 0x4B}{FONT_SMALL} 9,999 COINS",
+    "ABRA{CLEAR_TO 0x55}{FONT_SMALL} 120 COINS",
+    "CLEFAIRY{CLEAR_TO 0x55}{FONT_SMALL} 750 COINS",
+    "PINSIR{CLEAR_TO 0x4B}{FONT_SMALL} 2,500 COINS",
+    "DRATINI{CLEAR_TO 0x4B}{FONT_SMALL} 4,600 COINS",
+    "PORYGON{CLEAR_TO 0x4B}{FONT_SMALL} 6,500 COINS",
+    "NO THANKS"
+   ],
+   "name": "MULTICHOICE_GAME_CORNER_POKEMON_PRIZES"
+  },
+  "15": {
+   "items": [
+    "SLP",
+    "PSN",
+    "PAR",
+    "BRN",
+    "FRZ",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD"
+  },
+  "16": {
+   "items": [
+    "YES",
+    "NO",
+    "INFO"
+   ],
+   "name": "MULTICHOICE_YES_NO_INFO"
+  },
+  "17": {
+   "items": [
+    "SINGLE BATTLE",
+    "DOUBLE BATTLE",
+    "MULTI BATTLE",
+    "INFO",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SINGLE_DOUBLE_MULTI_INFO_EXIT"
+  },
+  "18": {
+   "items": [
+    "YES",
+    "NO",
+    "INFO"
+   ],
+   "name": "MULTICHOICE_YES_NO_INFO_2"
+  },
+  "19": {
+   "items": [
+    "Make a challenge.",
+    "INFO",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_CHALLENGE_INFO_EXIT"
+  },
+  "2": {
+   "items": [
+    "NORMAL",
+    "BLACK",
+    "PINK",
+    "SEPIA"
+   ],
+   "name": "MULTICHOICE_TRAINER_CARD_ICON_TINT"
+  },
+  "20": {
+   "items": [
+    "ROOFTOP",
+    "B1F",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_ROOFTOP_B1F"
+  },
+  "21": {
+   "items": [
+    "HELIX FOSSIL",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_HELIX"
+  },
+  "22": {
+   "items": [
+    "DOME FOSSIL",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_DOME"
+  },
+  "23": {
+   "items": [
+    "OLD AMBER",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_AMBER"
+  },
+  "24": {
+   "items": [
+    "HELIX FOSSIL",
+    "OLD AMBER",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_HELIX_AMBER"
+  },
+  "25": {
+   "items": [
+    "DOME FOSSIL",
+    "OLD AMBER",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_DOME_AMBER"
+  },
+  "26": {
+   "items": [
+    "FRESH WATER{CLEAR_TO 0x57}{FONT_SMALL}¥200",
+    "SODA POP{CLEAR_TO 0x57}{FONT_SMALL}¥300",
+    "LEMONADE{CLEAR_TO 0x57}{FONT_SMALL}¥350",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_CELADON_VENDING_MACHINE"
+  },
+  "27": {
+   "items": [
+    "{FONT_SMALL} 50 COINS{CLEAR_TO 0x45}¥1,000",
+    "{FONT_SMALL}500 COINS{CLEAR_TO 0x40}¥10,000",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_GAME_CORNER_COIN_PURCHASE_COUNTER"
+  },
+  "28": {
+   "items": [
+    "Excellent",
+    "Not so bad"
+   ],
+   "name": "MULTICHOICE_EXCELLENT_NOT_SO_BAD"
+  },
+  "29": {
+   "items": [
+    "Right",
+    "Left"
+   ],
+   "name": "MULTICHOICE_RIGHT_LEFT"
+  },
+  "3": {
+   "items": [
+    "HALL OF FAME",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_HOF_QUIT"
+  },
+  "30": {
+   "items": [
+    "TM13{CLEAR_TO 0x48}{FONT_SMALL}4,000 COINS",
+    "TM23{CLEAR_TO 0x48}{FONT_SMALL}3,500 COINS",
+    "TM24{CLEAR_TO 0x48}{FONT_SMALL}4,000 COINS",
+    "TM30{CLEAR_TO 0x48}{FONT_SMALL}4,500 COINS",
+    "TM35{CLEAR_TO 0x48}{FONT_SMALL}4,000 COINS",
+    "NO THANKS"
+   ],
+   "name": "MULTICHOICE_GAME_CORNER_TMPRIZES"
+  },
+  "31": {
+   "items": [
+    "5F",
+    "4F",
+    "3F",
+    "2F",
+    "1F",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_DEPT_STORE_ELEVATOR"
+  },
+  "32": {
+   "items": [
+    "FRESH WATER",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_FRESH_WATER"
+  },
+  "33": {
+   "items": [
+    "SODA POP",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_SODA_POP"
+  },
+  "34": {
+   "items": [
+    "FRESH WATER",
+    "SODA POP",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_FRESH_WATER_SODA_POP"
+  },
+  "35": {
+   "items": [
+    "LEMONADE",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_LEMONADE"
+  },
+  "36": {
+   "items": [
+    "FRESH WATER",
+    "LEMONADE",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_FRESH_WATER_LEMONADE"
+  },
+  "37": {
+   "items": [
+    "SODA POP",
+    "LEMONADE",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_SODA_POP_LEMONADE"
+  },
+  "38": {
+   "items": [
+    "FRESH WATER",
+    "SODA POP",
+    "LEMONADE",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_THIRSTY_GIRL_FRESH_WATER_SODA_POP_LEMONADE"
+  },
+  "39": {
+   "items": [
+    "TRADE CENTER",
+    "COLOSSEUM",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRADE_CENTER_COLOSSEUM"
+  },
+  "4": {
+   "items": [
+    "EGGS",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_EGGS_QUIT"
+  },
+  "40": {
+   "items": [
+    "Wireless",
+    "Game Link cable",
+    "Game Link cable",
+    "Wireless",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_LINK_WIRELESS"
+  },
+  "41": {
+   "items": [
+    "SMOKE BALL{CLEAR_TO 0x5A}{FONT_SMALL}800 COINS",
+    "MIRACLE SEED{CLEAR_TO 0x50}{FONT_SMALL}1,000 COINS",
+    "CHARCOAL{CLEAR_TO 0x50}{FONT_SMALL}1,000 COINS",
+    "MYSTIC WATER{CLEAR_TO 0x50}{FONT_SMALL}1,000 COINS",
+    "YELLOW FLUTE{CLEAR_TO 0x50}{FONT_SMALL}1,600 COINS",
+    "NO THANKS"
+   ],
+   "name": "MULTICHOICE_GAME_CORNER_BATTLE_ITEM_PRIZES"
+  },
+  "42": {
+   "items": [
+    "B1F",
+    "B2F",
+    "B4F",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_ROCKET_HIDEOUT_ELEVATOR"
+  },
+  "43": {
+   "items": [
+    "LINKED GAME PLAY",
+    "DIRECT CORNER",
+    "UNION ROOM",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_LINKED_DIRECT_UNION"
+  },
+  "44": {
+   "items": [
+    "TWO ISLAND",
+    "THREE ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_ISLAND_23"
+  },
+  "45": {
+   "items": [
+    "ONE ISLAND",
+    "THREE ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_ISLAND_13"
+  },
+  "46": {
+   "items": [
+    "ONE ISLAND",
+    "TWO ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_ISLAND_12"
+  },
+  "47": {
+   "items": [
+    "TRADE CENTER",
+    "COLOSSEUM",
+    "BERRY CRUSH",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRADE_COLOSSEUM_CRUSH"
+  },
+  "48": {
+   "items": [
+    "",
+    "",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_48"
+  },
+  "49": {
+   "items": [
+    "POKéMON JUMP",
+    "DODRIO BERRY-PICKING",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_POKEJUMP_DODRIO"
+  },
+  "5": {
+   "items": [
+    "VICTORIES",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_VICTORIES_QUIT"
+  },
+  "50": {
+   "items": [
+    "TRADE CENTER",
+    "COLOSSEUM",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRADE_COLOSSEUM_2"
+  },
+  "51": {
+   "items": [
+    "2 TINYMUSHROOMS",
+    "1 BIG MUSHROOM"
+   ],
+   "name": "MULTICHOICE_MUSHROOMS"
+  },
+  "52": {
+   "items": [
+    "TRADE CENTER",
+    "COLOSSEUM",
+    "",
+    "BERRY CRUSH",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRADE_COLOSSEUM_BLANK_CRUSH"
+  },
+  "53": {
+   "items": [
+    "TRADE CENTER",
+    "COLOSSEUM",
+    "",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRADE_COLOSSEUM_BLANK"
+  },
+  "54": {
+   "items": [
+    "SEVII ISLANDS",
+    "NAVEL ROCK",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEVII_NAVEL"
+  },
+  "55": {
+   "items": [
+    "SEVII ISLANDS",
+    "BIRTH ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEVII_BIRTH"
+  },
+  "56": {
+   "items": [
+    "SEVII ISLANDS",
+    "NAVEL ROCK",
+    "BIRTH ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEVII_NAVEL_BIRTH"
+  },
+  "57": {
+   "items": [
+    "ONE ISLAND",
+    "TWO ISLAND",
+    "THREE ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEAGALLOP_123"
+  },
+  "58": {
+   "items": [
+    "VERMILION",
+    "TWO ISLAND",
+    "THREE ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEAGALLOP_V23"
+  },
+  "59": {
+   "items": [
+    "VERMILION",
+    "ONE ISLAND",
+    "THREE ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEAGALLOP_V13"
+  },
+  "6": {
+   "items": [
+    "HALL OF FAME",
+    "EGGS",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_HOF_EGGS_QUIT"
+  },
+  "60": {
+   "items": [
+    "VERMILION",
+    "ONE ISLAND",
+    "TWO ISLAND",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEAGALLOP_V12"
+  },
+  "61": {
+   "items": [
+    "VERMILION",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_SEAGALLOP_VERMILION"
+  },
+  "62": {
+   "items": [
+    "",
+    "",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_62"
+  },
+  "63": {
+   "items": [
+    "JOIN GROUP",
+    "BECOME LEADER",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_JOIN_OR_LEAD"
+  },
+  "64": {
+   "items": [
+    "SINGLE",
+    "DOUBLE",
+    "KNOCKOUT",
+    "MIXED",
+    "EXIT"
+   ],
+   "name": "MULTICHOICE_TRAINER_TOWER_MODE"
+  },
+  "7": {
+   "items": [
+    "HALL OF FAME",
+    "VICTORIES",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_HOF_VICTORIES_QUIT"
+  },
+  "8": {
+   "items": [
+    "EGGS",
+    "VICTORIES",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_EGGS_VICTORIES_QUIT"
+  },
+  "9": {
+   "items": [
+    "HALL OF FAME",
+    "EGGS",
+    "VICTORIES",
+    "QUIT"
+   ],
+   "name": "MULTICHOICE_HOF_EGGS_VICTORIES_QUIT"
+  }
+ },
+ "source": "pret/pokefirered src/script_menu.c sMultichoiceLists + include/constants/menu.h"
+}

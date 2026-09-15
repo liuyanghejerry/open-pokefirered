@@ -116,10 +116,10 @@ def main():
     if "--calibrate" in sys.argv:
         hits = 0
         # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (`multichoice` is the
-        # standing example since M574 took the rest of the list), or the
-        # injection proves nothing.
-        fault = "multichoice"
+        # name one the runtime really does not carry (`givemon` is the
+        # standing example since M575 took the list menus), or the injection
+        # proves nothing.
+        fault = "givemon"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"

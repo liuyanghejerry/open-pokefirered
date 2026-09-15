@@ -2,7 +2,7 @@
  "compiled": 1250,
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1080,
+ "runnable": 1104,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "runnable": true,
@@ -7858,7 +7858,7 @@
    }
   },
   "CeladonCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeladonCity_PokemonCenter_1F_EventScript_Nurse": [
      [
@@ -7926,9 +7926,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -12099,7 +12101,7 @@
    }
   },
   "CeruleanCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CeruleanCity_PokemonCenter_1F_EventScript_Nurse": [
      [
@@ -12167,9 +12169,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -13373,7 +13377,7 @@
    }
   },
   "CinnabarIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CinnabarIsland_PokemonCenter_1F_EventScript_Nurse": [
      [
@@ -13441,9 +13445,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -21766,7 +21772,7 @@
    }
   },
   "FiveIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -21810,9 +21816,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -26981,7 +26989,7 @@
    }
   },
   "FourIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -27025,9 +27033,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -29363,7 +29373,7 @@
    }
   },
   "FuchsiaCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -29407,9 +29417,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -30430,7 +30442,7 @@
    }
   },
   "IndigoPlateau_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -30474,9 +30486,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -31518,7 +31532,7 @@
    }
   },
   "LavenderTown_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -31562,9 +31576,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -38193,7 +38209,7 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -38237,9 +38253,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -39005,7 +39023,7 @@
    }
   },
   "PalletTown_PlayersHouse_1F_EventScript_Mom": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_OutOfCenterPartyHeal": [
      [
@@ -47009,7 +47027,7 @@
    }
   },
   "PewterCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -47053,9 +47071,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -52670,7 +52690,7 @@
    }
   },
   "Route10_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -52714,9 +52734,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -69940,7 +69962,7 @@
    }
   },
   "Route4_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -69984,9 +70006,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -73003,7 +73027,7 @@
    }
   },
   "SSAnne_1F_Room6_EventScript_Woman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_OutOfCenterPartyHeal": [
      [
@@ -77672,7 +77696,7 @@
    }
   },
   "SaffronCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -77716,9 +77740,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -81186,7 +81212,7 @@
    }
   },
   "SevenIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -81230,9 +81256,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -86077,7 +86105,7 @@
    }
   },
   "SilphCo_9F_EventScript_HealWoman": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_OutOfCenterPartyHeal": [
      [
@@ -88589,7 +88617,7 @@
    }
   },
   "SixIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -88633,9 +88661,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -93290,7 +93320,7 @@
    }
   },
   "ThreeIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -93334,9 +93364,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -94840,7 +94872,7 @@
    }
   },
   "TrainerTower_Lobby_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -94884,9 +94916,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -97498,7 +97532,7 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_EventScript_InfoMan": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "CableClub_EventScript_DodrioBerryPickingInfo": [
      [
@@ -98732,7 +98766,7 @@
    }
   },
   "TwoIsland_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -98776,9 +98810,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -102076,7 +102112,7 @@
    }
   },
   "VermilionCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -102120,9 +102156,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -105109,7 +105147,7 @@
    }
   },
   "ViridianCity_PokemonCenter_1F_EventScript_Nurse": {
-   "runnable": false,
+   "runnable": true,
    "stmts": {
     "EventScript_PkmnCenterNurse": [
      [
@@ -105153,9 +105191,11 @@
       ]
      ],
      [
-      "case",
+      "goto_if_eq",
       [
-       "1 EventScript_PkmnCenterNurse_Goodbye"
+       "VAR_0x8000",
+       "1",
+       "EventScript_PkmnCenterNurse_Goodbye"
       ]
      ],
      [
@@ -105847,6 +105887,7 @@
   "lockall",
   "message",
   "msgbox",
+  "multichoice",
   "normalmsg",
   "playbgm",
   "playfanfare",

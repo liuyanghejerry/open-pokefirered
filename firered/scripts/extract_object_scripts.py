@@ -66,6 +66,7 @@ SUPPORTED = frozenset(
     waitbuttonpress pokemart
     incrementgamestat getgamestat
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
+    multichoice
     """.split()
 )
 
@@ -79,6 +80,10 @@ SPECIALS = frozenset(
     QuestLog_CutRecording
     ShouldTryRematchBattle
     SetFlavorTextFlagFromSpecialVars
+    HealPlayerParty
+    SetUsedPkmnCenterQuestLogEvent
+    IsPlayerNotInTrainerTowerLobby
+    BufferUnionRoomPlayerName
     """.split()
 )
 
@@ -106,7 +111,7 @@ def split_args(rest: str):
 #     tokens the map files use, so the compare is folded in.
 GLOBAL_MACROS = {
     "switch": lambda a: [["copyvar", ["VAR_0x8000", a[0]]]],
-    "case": lambda a: [["goto_if_eq", ["VAR_0x8000", a[0], a[1]]]] if len(a) >= 2 else [],
+    "case": lambda a: case_macro(a),
 }
 
 
@@ -120,6 +125,30 @@ def fame_constants(decomp: Path):
         m = re.match(r"\s*#define\s+((?:FAMECHECKER|FCPICKSTATE)_\w+)\s+(\d+)\s*$", line)
         if m:
             out[m.group(1)] = m.group(2)
+    return out
+
+
+def case_macro(args):
+    """`case COND, DEST` (the reference's `compare` + `goto_if_eq` pair, folded
+    into the port's three-token form). A malformed line (fewer than two
+    arguments even after the whitespace split) is left alone, so the script
+    stays out of the runnable set instead of jumping somewhere wrong."""
+    parts = split_arity(args, 2)
+    if len(parts) < 2:
+        return []
+    return [["goto_if_eq", ["VAR_0x8000", parts[0], parts[1]]]]
+
+
+def split_arity(args, want: int):
+    """The assembler reads a macro invocation's arguments split on commas *and*
+    whitespace, so `case 1 EventScript_X` (a missing comma in the decomp, e.g.
+    `data/scripts/pkmn_center_nurse.inc:8`) is two arguments, not one."""
+    out = []
+    for a in args:
+        parts = a.split(None, 1)
+        out.extend(parts if len(parts) == 2 else [a])
+    if len(out) > want:
+        out = out[: want - 1] + [" ".join(out[want - 1 :])]
     return out
 
 
