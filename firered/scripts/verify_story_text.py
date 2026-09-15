@@ -48,6 +48,8 @@ BRANCH_OF = {
     "PalletTown_ProfessorOaksLab_EventScript_Aide1": ("FLAG_SYS_GAME_CLEAR", "PalletTown_ProfessorOaksLab_EventScript_Aide1GameClear"),
     "PalletTown_ProfessorOaksLab_EventScript_Aide2": ("FLAG_SYS_GAME_CLEAR", "PalletTown_ProfessorOaksLab_EventScript_Aide2GameClear"),
     "VermilionCity_PokemonFanClub_EventScript_WorkerF": ("FLAG_SYS_GAME_CLEAR", "VermilionCity_PokemonFanClub_EventScript_WorkerFGameClear"),
+    "VermilionCity_PokemonFanClub_EventScript_Woman": ("SPOKE_TO_FAT_MAN_LAST", "VermilionCity_PokemonFanClub_EventScript_WomanSpokeToFatMan"),
+    "VermilionCity_PokemonFanClub_EventScript_FatMan": ("SPOKE_TO_WOMAN_LAST", "VermilionCity_PokemonFanClub_EventScript_FatManSpokeToWoman"),
     "Route11_EastEntrance_2F_EventScript_LeftBinoculars": ("FLAG_WOKE_UP_ROUTE_12_SNORLAX", "Route11_EastEntrance_2F_EventScript_LeftBinocularsSnorlaxGone"),
     "SaffronCity_PokemonCenter_1F_EventScript_Youngster": ("VAR_MAP_SCENE_SILPH_CO_11F", "SaffronCity_PokemonCenter_1F_EventScript_YoungsterRocketsGone"),
     "PewterCity_Museum_1F_EventScript_Scientist1": ("VAR_FACING", "PewterCity_Museum_1F_EventScript_Scientist1BehindCounter"),
@@ -130,6 +132,8 @@ RUST_COND = {
     "PalletTown_ProfessorOaksLab_EventScript_Aide1": 'Cond::FlagSet("national_dex_ready")',
     "PalletTown_ProfessorOaksLab_EventScript_Aide2": 'Cond::FlagSet("national_dex_ready")',
     "VermilionCity_PokemonFanClub_EventScript_WorkerF": 'Cond::FlagSet("national_dex_ready")',
+    "VermilionCity_PokemonFanClub_EventScript_Woman": 'Cond::VarEq("FLAG_TEMP_3", 1)',
+    "VermilionCity_PokemonFanClub_EventScript_FatMan": 'Cond::VarEq("FLAG_TEMP_2", 1)',
     "Route11_EastEntrance_2F_EventScript_LeftBinoculars": 'Cond::FlagSet("woke_up_route12_snorlax")',
     "SaffronCity_PokemonCenter_1F_EventScript_Youngster": 'Cond::FlagSet("saffron_rockets_gone")',
     # the three "behind the counter" facings (DIR_SOUTH/NORTH/WEST) all share
