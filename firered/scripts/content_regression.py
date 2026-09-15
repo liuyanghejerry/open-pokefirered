@@ -641,6 +641,44 @@ def vermilion_trash_can_puzzle(s):
           f"first lock at press {first + 1}, {len(texts)} messages)")
 
 
+@case("credits-cutscene")
+def credits_cutscene(s):
+    """The ending chain runs end to end (M564): beating the champion warps
+    the player to the League door (`SetWarpsToRollCredits`, hall_of_fame.c:
+    699-707), the rival and Oak walk out and away, the player is pushed out
+    of the doorway and runs off six tiles — and only then do the credits
+    start (`special DoCredits`). Skipping the roll returns to the field."""
+    g = s.g
+    # A party that can actually take the champion down (his mons are ~lv60).
+    for species in ("CHARIZARD", "BLASTOISE", "VENUSAUR"):
+        g.cmd(cmd="give_pokemon", species=species, level=100,
+              moves=["FLAMETHROWER", "SURF", "RAZOR_LEAF", "BODY_SLAM"])
+    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=9)
+    g.step(20)
+    # Blue has a sight line: standing in his row starts the ritual (the "!"
+    # then the walk-up), which is what starts the fight.
+    g.wait("battle", 900)
+    s.observe("champion battle")
+    g.battle_loop(max_iters=400)
+    require(g.st()["mode"] == "overworld", f"stuck in {g.st()['mode']}")
+    s.observe("champion beaten")
+    # The ending scene: ~1560 frames of beats and delays, then the roll.
+    st = g.wait("screen=credits", 8000)
+    require(st["reached"], "the credits never started")
+    state = g.st()
+    require(state["map"] == "IndigoPlateau_Exterior",
+            f"credits rolled on {state['map']}")
+    require((state["x"], state["y"]) == (11, 14),
+            f"the player did not run off the plateau: {(state['x'], state['y'])}")
+    s.observe("credits rolling")
+    # Skipping the roll hands the field back.
+    g.cmd(cmd="skip_credits")
+    g.wait("control_ready", 300)
+    require(g.st()["mode"] == "overworld", "the field did not come back")
+    require(g.st()["map"] == "IndigoPlateau_Exterior", "still at the plateau")
+    s.observe("back on the field")
+
+
 @case("route1-ledge-hop")
 def route1_ledge_hop(s):
     """Route 1's ledge row (y=5, `MB_JUMP_SOUTH` 0x3B — 61 tiles on this map,
