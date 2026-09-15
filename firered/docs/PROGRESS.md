@@ -3,12 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M561：NPC 踏步帧 / emote 气泡 / `waitmovement` 精确化）**：
-497 个里程碑小节、561 轮迭代；本机测试 **1159** 全绿（app 913 + data 246；开
-`--features audio` 时 app 923），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M562：走位指令族补齐 jump / slide / player_run）**：
+498 个里程碑小节、562 轮迭代；本机测试 **1164** 全绿（app 916 + data 248；开
+`--features audio` 时 app 926），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、注入故障校准 3/3）。
+
+最近一轮（M562）把 M560/M561 notes 点名的**指令族欠账**补上：三档 `jump_*`
+（原地/一格/两格 = 16/16/32 帧，弧线 `sJumpY_High`/`sJumpY_Normal`，半程推 FAR 的
+第二格）、`slide_*`（`MOVE_SPEED_FASTEST` 2 帧一格、滑行不迈腿）、`player_run_*`
+（`MOVE_SPEED_FAST_1` 8 帧一格、actor 真的跑起来）、`disable_anim`/`restore_anim`
+（冻/恢复精灵动画）。抽表多读了 `data/scripts/move_tutors.inc`（教招的原地跳）。
+用它解锁三场过场：常磐市道馆门口的 `jump_2_down` 跳下台阶（替掉瞬移一格）、
+SixIsland DottedHole 蓝宝石房间小偷从洞顶滑落 9 格再走掉（`addobject` +
+`disable_anim` 夹 `slide_down`）、Two Island 教招老人对着玩家原地跳再问要不要学
+终极招。顺带补掉 M561 的两处小差：博物馆三个门口现在先转向柜台再开 ¥50 的框
+（新的 `CutsceneStep::Ask` 步骤），视力仪式的 "!" 改挂真的 60 帧气泡
+（原作的 `FLDEFF_EXCLAMATION_MARK_ICON` 就是它，golden trace 重放）。
 
 最近一轮（M561）把 M560 notes 里点名的三条欠账补上。**气泡**：抽
 `graphics/misc/emoticons.png` 成 `assets/field_effects/emoticons.bin`（15 帧
@@ -13388,3 +13400,54 @@ M560 的 notes 把三条欠账写在"没能验证"里：气泡不画、NPC 走�
   与自行车坡），或继续剧情长尾——皮特市 Oak 助手的招呼场景
   （`PewterCity/scripts.inc:660-720`：他先冒感叹号再走过来，端口现在是一句话
   了事），或 M559 记的**树果新闻人**。
+
+## 里程碑（第五百六十二轮：走位指令族补齐 jump / slide / player_run）
+
+M560 抽表时把 `jump_*`/`slide_*`/`player_run_*` 记成"未支持"，`disable_anim`/
+`restore_anim` 直接丢弃，M561 notes 又点名"常磐道馆门口还是瞬移一格"。这轮按原作
+把这几族补上，并用它们解锁三场过场。
+
+- **`jump_*` 三档**（`DoJumpSpriteMovement` + `InitJumpRegular`，
+  src/event_object_movement.c:9089-9121、5716-5775）：`distanceToTime` 里
+  IN_PLACE/NORMAL = **16 帧**、FAR = **32 帧**（`:9091-9095`），
+  `sJumpInitDisplacements` 在起跳那一帧推一格、`sJumpDisplacements`
+  （src/data/object_events/movement_action_func_tables.h:763-773）在半程再推 FAR
+  的第二格；弧线 `sJumpY_High`/`sJumpY_Normal`（`:9050-9070`）落在
+  `Npc::jump_z` / `player_jump_z` 上（绘制时从 y 减）。玩家一侧的跳由任务自己推
+  像素（跳要跨台阶，actor 的走路会拒绝那一格）。
+- **`slide_*`**：`InitMovementNormal(…, MOVE_SPEED_FASTEST)` = **2 帧一格**
+  （`MovementAction_Slide*`，`:6385-6448`），滑行不迈腿。
+- **`player_run_*`**：`StartRunningAnim` = `MOVE_SPEED_FAST_1` = **8 帧一格**
+  （`:5333-5337`），`player_script_run` 让 actor 真的跑。
+- **`disable_anim`/`restore_anim`**：冻/恢复精灵动画（`:7020-7031` 一带）。
+- **抽表**：`SHARED_FILES` 多读 `data/scripts/move_tutors.inc`（标签是单冒号
+  `Foo:`），`MAPS` 加 DottedHole SapphireRoom；资产 17+74 → **21 + 84**。
+- **解锁三场过场**：常磐市道馆门口 `jump_2_down` 两格跳下台阶
+  （`ViridianCity/scripts.inc:43-53`，替掉瞬移）；DottedHole 蓝宝石房间小偷从洞顶
+  滑落 9 格再走掉（`…SapphireRoom/scripts.inc:4-55`，`addobject` +
+  `setobjectxyperm …, 5, 0` + `disable_anim` 夹 `slide_down`×9 + `…_ThiefExit*`，
+  台词用 decomp 原文）；Two Island 教招老人对着玩家原地跳
+  （`data/scripts/move_tutors.inc:405-447`，按玩家朝向选四条 `Movement_JumpInPlace*`）
+  再问 "Will you allow your … to learn my …?"。
+- **M561 两处小差**：博物馆三个门口先转向柜台再开框（新步骤
+  `CutsceneStep::Ask`），视力仪式的 "!" 从 32 帧近似改成真的 60 帧气泡
+  （`FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON)`，src/trainer_see.c:298-310；
+  golden sight trace 重放，`pump_sight` 预算 120 → 240）。
+- **测试**：data 246 → **248**（三档跳的计时/弧线、资产里的新族），app 913 → **916**
+  （32 帧两格跳、2 帧滑行与玩家跑、博物馆"先转身后开框"；改写道馆门口、蓝宝石
+  小偷、教招老人、视力仪式与 golden trace 五处旧测试）。
+
+- [x] **1164 测试全绿**（app 916 + data 248；开 `--features audio` 时 app 926）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m562/`。
+- [ ] 未做：**`player_run_*` 还没有可演的过场**（原作只用一次：联盟门口的冠军
+  离场 `IndigoPlateau_Exterior/scripts.inc:85-92`，那一整场没接）；
+  `jump_special_*`（时长 0x20/0x20/0x40，`:9122-9150`）与 `sJumpY_Low` 仍未做；
+  `acro_*`/水流/affine 仍是丢弃族；`nurse_joy_bow` 需要护士精灵表的 bow 帧
+  （端口只切了朝向帧）；Cape Brink 仍是"教首发"而不是选怪页；跳的中途"格子归属"
+  端口按连续插值（落点与帧数一致，`home` 只在落格更新）。
+- [] 下一刀：**接联盟门口的冠军离场**（`IndigoPlateau_Exterior` 的
+  `…_EventScript_Credits` 一整场：对手/大木走出、玩家被推开、`player_run_down`
+  ×6 再滚字幕），把 `player_run_*` 用上；或继续剧情长尾——皮特市 Oak 助手的
+  招呼场景（`PewterCity/scripts.inc:660-720`，他先冒感叹号再走过来），
+  或 M559 记的**树果新闻人**。
