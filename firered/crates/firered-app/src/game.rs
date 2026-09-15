@@ -26908,16 +26908,17 @@ mod tests {
         // A member who is *not* a fan, with three fans around (neither the
         // lone-hold-out case nor a fan): her own line, with the buffered name
         // (`Script_BufferFanClubTrainerName`: the rival here).
-        g.teleport(9, 10);
-        press(&mut g, GbButton::Down); // the WOMAN at (9,11)
+        // (Both sit at the far table: they are not the player's fans.)
+        g.teleport(10, 4);
+        press(&mut g, GbButton::Up); // the WOMAN at (10,3)
         press(&mut g, GbButton::A);
         let middle = g.dialogue.as_ref().unwrap().text();
         assert!(middle.contains("Recently, BLUE has been on fire."), "{middle}");
         close_dialogue(&mut g);
 
         // The Rocker buffers LT. SURGE instead of the rival.
-        g.teleport(7, 13);
-        press(&mut g, GbButton::Up); // the ROCKER at (7,12)
+        g.teleport(4, 7);
+        press(&mut g, GbButton::Up); // the ROCKER at (4,6)
         press(&mut g, GbButton::A);
         let rocker = g.dialogue.as_ref().unwrap().text();
         assert!(rocker.contains("LT. SURGE's cool, huh?"), "{rocker}");
@@ -26927,8 +26928,8 @@ mod tests {
         let mut counter = 1 << (8 + 5);
         g.set_fan_counter(counter);
         assert_eq!(firered_data::fan_club::num_fans(g.fan_counter()), 1);
-        g.teleport(9, 10);
-        press(&mut g, GbButton::Down); // the WOMAN again
+        g.teleport(10, 4);
+        press(&mut g, GbButton::Up); // the WOMAN again
         press(&mut g, GbButton::A);
         let only = g.dialogue.as_ref().unwrap().text();
         assert!(only.contains("If it isn't RED!"), "{only}");
