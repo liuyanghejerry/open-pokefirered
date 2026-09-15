@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M547：战斗的 PP 与携带道具写回队伍）**：
-475 个里程碑小节、547 轮迭代；本机测试 1084 全绿（app 855 + data 229；开
-`--features audio` 时 app 863），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M548：敌方 AI 使用道具 —— AI 线的最后一块）**：
+476 个里程碑小节、548 轮迭代；本机测试 1090 全绿（app 861 + data 229；开
+`--features audio` 时 app 869），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
+最近一轮（M548）把 **AI 线的最后一块 —— 敌方用道具** 接上原作：4 槽托盘 +
+`itemsNo`（`BattleAI_HandleItemUseBeforeAISetup`）、`ShouldUseItem` 的全套判据
+（1/4 血线 / "伤口大于药量" / ITEM3 位比对 / isFirstTurn / **队伍还大就不动靠后的
+槽**的预算规则 / `AI_ITEM_NOT_RECOGNIZABLE` 中止扫描）、`GetAI_ItemType` 的五类
+分类、原作的三拍页面（空行 → `{训练家} used {道具}!` → 效果行），效果走玩家侧
+**同一张表**（`bag_use::apply_item_to_pokemon` = 原作的 `PokemonUseItemEffects`）。
+顺带修掉三处老偏差（用道具那回合敌人照样出招、HYPER_POTION 药量 120→200、
+战斗内异常只活在镜像里导致道具表误判"无异常"）。详见
+`docs/regression-m548/notes.md`。
+
+上一轮（M547）补上**战斗结束把 PP 写回队伍**这条正确性缺口。原作里战斗读写的
 **就是**队伍记录：`Cmd_ppreduce`（`battle_script_commands.c:1147-1162`）扣完立刻
 `BtlController_EmitSetMonData`，控制器落到
 `SetMonData(&gPlayerParty[monId], MON_DATA_PP1 + slot, …)`
@@ -12342,3 +12352,64 @@ battler 另外显式跳过（原作战斗副本在收场时丢弃）。
 - [] 下一刀：接敌方 AI 的道具使用（`AI_ITEM_FULL_RESTORE`/`HEAL_HP`/
       `CURE_CONDITION`/`X_STAT`/`GUARD_SPEC`，`battle_main.c:4173-4224`）到双打引擎
       的回合流程；顺带把 MIMIC 那一槽的 PP 细活补上。
+
+## 里程碑（第五百四十八轮：敌方 AI 使用道具）
+
+M513/M514 把出招与换人做到了 ~75%，`battle_ai_switch_items.c` 里还剩**道具**：
+`ShouldUseItem`（:562-674）与 `GetAI_ItemType`（:546-560），而本端口只有一条
+M513 的临时实现（名字表 + 自己算的药量 + 一条消息）。这一轮把它接到原作规则上，
+并复用玩家侧 M545/M546 刚做完的道具效果表。
+
+- **测量**：`OpponentHandleChooseAction`（`battle_controller_opponent.c:1339-1343`）
+  第一件事就是 `AI_TrySwitchOrUseItem`（:358-400）——每回合的**行动选择阶段**，
+  先判换人再判道具，用道具就没有招式行动（`B_ACTION_USE_ITEM`）。道具来自
+  `gTrainers[].items[]`，开战时抄进 `BATTLE_HISTORY->trainerItems` + `itemsNo`
+  （`battle_ai_script_commands.c:262-286`，只对普通训练家战）。**实测 742 行训练家
+  只有 60 行带道具**，种类只有四种：FULL_RESTORE 65、HYPER_POTION 23、FULL_HEAL 6、
+  SUPER_POTION 4 —— 也就是火红只会走到 FULL_RESTORE / HEAL_HP / CURE_CONDITION 三类，
+  X 道具与护身符没有任何训练家携带（代码仍按原作实现，测试用构造战斗覆盖）。
+- **实现**：`TrainerItems`（4 槽托盘 + `itemsNo`，用掉的槽清零不压缩——预算规则
+  `:580` 数的是"剩余槽位"对队伍大小）；`ai_item_type` 按原作顺序落到端口数据字段
+  （`hp_heal` = ITEM4_HEAL_HP、`cure_spec` = ITEM3_STATUS_ALL、`x_stat_kind` /
+  DIRE_HIT = ITEM0/1/2、`GUARD_SPEC` = ITEM3_GUARD_SPEC、其余 NotRecognizable
+  **中止整轮扫描**）；逐类判据照抄（`hp < max/4`、"伤口大于药量"、
+  ITEM3 位与身上异常比对并记 `AI_itemFlags`、X 道具/护身符只在 isFirstTurn）；
+  效果**不另写一套**，走 `bag_use::apply_item_to_pokemon`（= 原作的
+  `Cmd_useitemonopponent` → `PokemonUseItemEffects`），X 道具的"哪个属性"表抽成
+  `bag_use::x_stat_kind` 给单打/双打/敌方 AI 三处共用；消息照原作三条一页
+  （空行 → `{训练家} / used {道具}!` → 效果行，`data/battle_scripts_2.s:134-169`），
+  新增 `Step::ShowTextPage` 让两行同屏，`SE_USE_ITEM` 进同一 sfx 总线，
+  治疗时血条从旧值滚到新值。
+- **顺带修掉三处接线时暴露的老偏差**：①"用道具/换人那回合不出招"一直是坏的
+  （旗标在 plan_turn 后半段被回合开始的清旗块抹掉，敌人喝完药照样再打一拳）——
+  清旗提到函数最前面，并新增 `enemy_action_spent`（连 "flinched!" 都不打）；
+  ②HYPER_POTION 药量 120 → **200**（ROM 的 `sItemEffect_HyperPotion` 第 6 字节
+  就是 200）；③战斗中的异常只活在 battle 侧镜像里（队伍行要到换人/战斗结束才回写），
+  共用表读 `mon.status` 会误判"没异常"→ 玩家在战斗中中毒后喝 FULL_HEAL 会不消耗
+  也不治病；现在两条路径都先把镜像写进副本（新增 `status_option`）。
+- **测试**：新增 6 条（battle.rs）+ 改写 1 条（game.rs）：治疗两档阈值、异常六种
+  后缀与最低位取位、预算规则、NOT_RECOGNIZABLE 中止、X 道具/护身符只在第一回合、
+  用掉即清槽且当回合不出招。**撤销实现 FAIL 已验证**：关掉预算规则/中止/标志捕获/
+  回合归属 → 4 条 FAILED；关掉"伤口大于药量"与 isFirstTurn 门 → 另 2 条 FAILED。
+- **证据帧**（`docs/regression-m548/shots.py` 现场驱动 Misty 战，10 级 SNORLAX +
+  SEISMIC_TOSS 每次整 10 点把 STARYU 削到 8/38）：`1-foe-low.png`（触发条件成立）、
+  `2-trainer-used.png`（`LEADER MISTY / used SUPER POTION!`）、
+  `3-restored.png`（`STARYU's SUPER POTION / restored health!`）。
+- **回归**：app **861 全绿**（基线 855 + 6）、data **229 全绿**、
+  `--features audio` **869 全绿**；内容回归 **13/13**；playthrough **m01–m05 全过**；
+  visual oracle **十九场景全部 pass**、校准 3/3、排除区未动（本轮不新增 RNG 抽取：
+  `ShouldUseItem` 全是阈值）。
+
+- [x] **1090 测试全绿**（app 861 + data 229；开 `--features audio` 时 app 869 全绿）；
+      内容回归 13/13、playthrough m01–m05、visual oracle 十九场景 pass + 校准 3/3。
+      证据 `docs/regression-m548/`（notes + 三张现场帧 + shots.py）。
+- [ ] 未做：**双打敌方不会用道具**（`double_battle.rs` 的 AI 自成一套，没有道具
+      行动相位；玩家侧 M545 已可用于双打，敌方侧要动 `Action` 与行动结算）；
+      `AI_itemFlags` 的多状态同时命中分支在本端口不可达（`StatusCondition` 一次只
+      一个状态 + 混乱同槽），代码写了通用取位但只有单状态测试；REVIVE 家族按 ROM
+      字节归 HEAL_HP，共享表对活着的宝可梦无事可做故永不触发（火红无训练家携带）；
+      `GetAI_ItemType` 走端口的数据字段而非 ITEM0..4 原始字节（X 道具的位细分靠
+      名字表）；`AI_CheckViability` 的 52 个 CV 入口仍缺；新消息页里的撇号
+      （`STARYU's`）按老问题不显示（字体字表缺 `'` 字形，与本轮无关）。
+- [] 下一刀：把道具相位接进**双打**敌方 AI（与 M545 玩家侧对称），或回去补
+      `AI_CheckViability` 余下的 52 个入口，或推进剧情脚本覆盖率 / 音频曲目。
