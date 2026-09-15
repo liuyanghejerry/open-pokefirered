@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M530：枯叶市粉丝俱乐部 + 分支台词表 80 → 91 行）**：
-465 个里程碑小节、530 轮迭代；本机测试 1017 全绿（app 804 + data 213；开
-`--features audio` 时 app 812），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M531：屋顶售货机 + 口渴女孩，分支台词表 91 → 105 行）**：
+466 个里程碑小节、531 轮迭代；本机测试 1022 全绿（app 809 + data 213；开
+`--features audio` 时 app 817），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十八**场景（十七场景 0px + `summary_flip` 两个方向共 40 帧、
-最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（91 行台词
+最差 26px = 0.07%，校准 3/3），外加 `scripts/verify_story_text.py`（105 行台词
 0 diff、注入故障校准 3/3）。
 
-最近一轮（M530）先补**枯叶市宝可梦粉丝俱乐部**（原作唯一给自行车券的剧情点）：
+最近一轮（M531）把 M530 记下的"卡住台词的两个小系统"做掉：**百货楼顶的自动
+售货机**（`…_VendingMachine`：三罐 ¥200/300/350、`multichoice 12, 0`、钱箱
+`showmoneybox 0, 0` 整段挂着、`SE_VEND`（id 99）与"罐子出现"那句、EXIT 的
+"Not thirsty!"）与**口渴女孩**（`CheckPlayerHasDrinks` 的 VAR_TEMP_1 位掩码、
+按持有组合列的 "Give her which drink?" 列表、三种饮料各换一张 TM16/20/33 且
+每种只给一次）。顺带做了赌徒的**币满**三条（`checkcoins` + MAX_COINS）与
+**`checkplayergender`** 分支（新增 `Cond::PlayerMale`；宝可梦塔那位原来一直念
+"girl."，本轮改成男性分支的 "son."，并给圣安奴号房间 6 补上"短休息"回血台）。
+台词表因此 **91 → 105 行**：售货机 5 行、女孩 4 行、赌徒币满 3 行、性别 2 行。
+
+上一轮（M530）补**枯叶市宝可梦粉丝俱乐部**（原作唯一给自行车券的剧情点）：
 会长从"对话即发券"改成脚本自己的 `MSGBOX_YESNO`（YES 讲故事 + 发券，NO
 `ComeBackToHearStory`，重访 `DidntComeToSeeAboutMonsAgain`），女 / 胖男用
 `SPOKE_TO_WOMAN_LAST` / `SPOKE_TO_FAT_MAN_LAST` = `FLAG_TEMP_2` / `FLAG_TEMP_3`
@@ -11270,3 +11280,56 @@ PokemonFanClub/scripts.inc:1-119` 补齐，并把 M521/M522 留下的"第二条�
 - [] 下一刀：继续剧情/世界线——**百货楼顶的售货机 + 口渴女孩**（最便宜的一大块，
   11 条台词、含三张 TM）、或**训练家粉丝俱乐部**（16 条，但要先做粉丝计数与
   成员位置），或把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`。
+
+## 里程碑（第五百三十一轮：屋顶售货机 + 口渴女孩）
+
+M530 的 notes 把"第二条台词还剩约 30 条"归因到几个没做的小系统。这轮把其中
+两个做掉（外加两个顺带的），让那批台词真的能落地：**台词表 91 → 105 行**。
+
+- **自动售货机**（`CeladonCity_DepartmentStore_Roof/scripts.inc:200-283`）：
+  照 `sMultichoiceList_CeladonVendingMachine`（**src/script_menu.c:162-167**）
+  与 `gText_FreshWater_200` / `gText_SodaPop_300` / `gText_Lemonade_350`
+  （**src/strings.c:422-424**）做 `multichoice 12, 0` 的三罐 + EXIT，价格
+  ¥200 / ¥300 / ¥350；`checkmoney` → `checkitemspace` → `removemoney` →
+  `updatemoneybox` → `playse SE_VEND`（**id 99，include/constants/songs.h:103**，
+  本轮把它登记进端口常量）→ "A can of … popped out!" → `additem`，然后
+  `…_ChooseNewDrink` 把列表开回来；EXIT / 取消是 `VAR_RESULT` 127 →
+  `…_Text_NotThirsty`。端口新增 `VendingMachine`（复用 M525 的
+  `MultichoiceMenu` + 钱箱绘制），台词走**子脚本键**（`…_BuyFreshWater` /
+  `…_BuySodaPop` / `…_BuyLemonade` / `…_TryBuyDrink` / `…_VendingMachine`）；
+  `{STR_VAR_1}` 这种 decomp 自己的缓冲占位由新的
+  `FireRedGame::say_branch_line_buffers` 填。
+- **口渴的女孩**（`…/scripts.inc:3-190`）：`CheckPlayerHasDrinks` 把身上的
+  饮料打包进 VAR_TEMP_1（水 1 / 汽水 2 / 柠檬水 4），0 就只喊渴；有饮料时
+  问一句，YES 后是**只列持有饮料**的 "Give her which drink?"
+  （`MULTICHOICE_THIRSTY_GIRL_*` 七张表，**src/script_menu.c:211-248**）。
+  三种饮料各换一张 TM（水 → TM16、汽水 → TM20、柠檬水 → TM33），每种只给
+  一次（`FLAG_GOT_TM*_FROM_THIRSTY_GIRL`），再给就改口
+  `…_NotThirstyAfterAll`。端口新增 `ThirstyGirl` + `ChoiceAction::ThirstyGirlAsk`，
+  领奖那段（`Yay!…` + 收到 TM + TM 说明）按 decomp 的三条消息合并，并放
+  `MUS_LEVEL_UP`。
+- **赌徒的币满**（`CeladonCity_GameCorner/scripts.inc:12-13、53-54、77-78`）：
+  `checkcoins VAR_TEMP_1` + `goto_if_ge …, (MAX_COINS + 1) - <币数>` 三条
+  （"You don't need my COINS!" 等），端口把金币数写进 VAR_TEMP_1 再查表。
+- **`checkplayergender`**（新增 `Cond::PlayerMale`，取 `!player_female`，端口
+  开场不问性别所以恒为男）：宝可梦塔 1F 那位原来一直念资产里的 "girl." 版，
+  本轮按 `PokemonTower_1F/scripts.inc:21-33` 改成 "son."；圣安奴号房间 6
+  （`SSAnne_1F_Room6/scripts.inc:4-28`）补上"短休息"回血台与男性分支的
+  "little brother…"。
+- **测试**：app 804 → **809**（售货机 2 条、口渴女孩 1 条、赌徒币满 1 条、
+  性别分支 1 条）；data 213（`SE_VEND` 对表进既有断言）。
+  `scripts/verify_story_text.py` → **105 行 0 diff**、校准 3/3。
+
+- [x] **1022 测试全绿**（app 809 + data 213；开 `--features audio` 时 app 817）
+      + 三电池：内容回归 13/13、playthrough m01–m05、visual oracle 十八场景
+      全 pass、校准 3/3。证据 `docs/regression-m531/`。
+- [ ] 未做：**训练家粉丝俱乐部**（16 条：需要粉丝计数、8 个成员的位置表与
+  `Script_TryLoseFansFromPlayTime` 的游玩时间衰减）、**树果粉末男**（需要
+  粉末计数与 12 项兑换表）、**Route 12 巨鲤记录牌**（需要个体体型）、背包
+  容量类台词（端口无容量模型，售货机/女孩/会长各有 1 条走不到）、道馆雕像与
+  奖品兑换员那批（已被端口专门实现遮蔽、文本相同）；女性专用的 `checkplayer
+  gender` 行没登记。
+- [] 下一刀：继续剧情/世界线——**训练家粉丝俱乐部**（16 条，要先把粉丝计数与
+  成员位置做出来）或**树果粉末**（顺带能把树果袋用起来），也可以换个方向：
+  把 `Cond` 扩到 `switch`/`goto_if_lt` 再扫一遍 `text_fallback`，或做百货楼顶
+  剩下的 `CooltrainerM`、楼层的电梯小姐那类点位。
