@@ -312,4 +312,592 @@ pub static SE_FILES: &[SeFile] = &[
         label: "se_m_bite",
         wav: include_bytes!("../../../assets/sfx/se_m_bite.wav"),
     },
+    SeFile {
+        label: "se_contest_curtain_fall",
+        wav: include_bytes!("../../../assets/sfx/se_contest_curtain_fall.wav"),
+    },
+    SeFile {
+        label: "se_m_absorb",
+        wav: include_bytes!("../../../assets/sfx/se_m_absorb.wav"),
+    },
+    SeFile {
+        label: "se_m_absorb_2",
+        wav: include_bytes!("../../../assets/sfx/se_m_absorb_2.wav"),
+    },
+    SeFile {
+        label: "se_m_acid_armor",
+        wav: include_bytes!("../../../assets/sfx/se_m_acid_armor.wav"),
+    },
+    SeFile {
+        label: "se_m_attract",
+        wav: include_bytes!("../../../assets/sfx/se_m_attract.wav"),
+    },
+    SeFile {
+        label: "se_m_baton_pass",
+        wav: include_bytes!("../../../assets/sfx/se_m_baton_pass.wav"),
+    },
+    SeFile {
+        label: "se_m_belly_drum",
+        wav: include_bytes!("../../../assets/sfx/se_m_belly_drum.wav"),
+    },
+    SeFile {
+        label: "se_m_bonemerang",
+        wav: include_bytes!("../../../assets/sfx/se_m_bonemerang.wav"),
+    },
+    SeFile {
+        label: "se_m_brick_break",
+        wav: include_bytes!("../../../assets/sfx/se_m_brick_break.wav"),
+    },
+    SeFile {
+        label: "se_m_bubble",
+        wav: include_bytes!("../../../assets/sfx/se_m_bubble.wav"),
+    },
+    SeFile {
+        label: "se_m_bubble3",
+        wav: include_bytes!("../../../assets/sfx/se_m_bubble3.wav"),
+    },
+    SeFile {
+        label: "se_m_cosmic_power",
+        wav: include_bytes!("../../../assets/sfx/se_m_cosmic_power.wav"),
+    },
+    SeFile {
+        label: "se_m_earthquake",
+        wav: include_bytes!("../../../assets/sfx/se_m_earthquake.wav"),
+    },
+    SeFile {
+        label: "se_m_faint_attack",
+        wav: include_bytes!("../../../assets/sfx/se_m_faint_attack.wav"),
+    },
+    SeFile {
+        label: "se_m_fire_punch",
+        wav: include_bytes!("../../../assets/sfx/se_m_fire_punch.wav"),
+    },
+    SeFile {
+        label: "se_m_flatter",
+        wav: include_bytes!("../../../assets/sfx/se_m_flatter.wav"),
+    },
+    SeFile {
+        label: "se_m_giga_drain",
+        wav: include_bytes!("../../../assets/sfx/se_m_giga_drain.wav"),
+    },
+    SeFile {
+        label: "se_m_gust2",
+        wav: include_bytes!("../../../assets/sfx/se_m_gust2.wav"),
+    },
+    SeFile {
+        label: "se_m_haze",
+        wav: include_bytes!("../../../assets/sfx/se_m_haze.wav"),
+    },
+    SeFile {
+        label: "se_m_hyper_beam",
+        wav: include_bytes!("../../../assets/sfx/se_m_hyper_beam.wav"),
+    },
+    SeFile {
+        label: "se_m_lick",
+        wav: include_bytes!("../../../assets/sfx/se_m_lick.wav"),
+    },
+    SeFile {
+        label: "se_m_moonlight",
+        wav: include_bytes!("../../../assets/sfx/se_m_moonlight.wav"),
+    },
+    SeFile {
+        label: "se_m_nightmare",
+        wav: include_bytes!("../../../assets/sfx/se_m_nightmare.wav"),
+    },
+    SeFile {
+        label: "se_m_pay_day",
+        wav: include_bytes!("../../../assets/sfx/se_m_pay_day.wav"),
+    },
+    SeFile {
+        label: "se_m_rain_dance",
+        wav: include_bytes!("../../../assets/sfx/se_m_rain_dance.wav"),
+    },
+    SeFile {
+        label: "se_m_razor_wind",
+        wav: include_bytes!("../../../assets/sfx/se_m_razor_wind.wav"),
+    },
+    SeFile {
+        label: "se_m_sacred_fire2",
+        wav: include_bytes!("../../../assets/sfx/se_m_sacred_fire2.wav"),
+    },
+    SeFile {
+        label: "se_m_sandstorm",
+        wav: include_bytes!("../../../assets/sfx/se_m_sandstorm.wav"),
+    },
+    SeFile {
+        label: "se_m_sand_tomb",
+        wav: include_bytes!("../../../assets/sfx/se_m_sand_tomb.wav"),
+    },
+    SeFile {
+        label: "se_m_self_destruct",
+        wav: include_bytes!("../../../assets/sfx/se_m_self_destruct.wav"),
+    },
+    SeFile {
+        label: "se_m_sky_uppercut",
+        wav: include_bytes!("../../../assets/sfx/se_m_sky_uppercut.wav"),
+    },
+    SeFile {
+        label: "se_m_snore",
+        wav: include_bytes!("../../../assets/sfx/se_m_snore.wav"),
+    },
+    SeFile {
+        label: "se_m_string_shot2",
+        wav: include_bytes!("../../../assets/sfx/se_m_string_shot2.wav"),
+    },
+    SeFile {
+        label: "se_m_swords_dance",
+        wav: include_bytes!("../../../assets/sfx/se_m_swords_dance.wav"),
+    },
+    SeFile {
+        label: "se_m_teeter_dance",
+        wav: include_bytes!("../../../assets/sfx/se_m_teeter_dance.wav"),
+    },
+    SeFile {
+        label: "se_m_thunder_wave",
+        wav: include_bytes!("../../../assets/sfx/se_m_thunder_wave.wav"),
+    },
+    SeFile {
+        label: "se_m_tri_attack2",
+        wav: include_bytes!("../../../assets/sfx/se_m_tri_attack2.wav"),
+    },
+    SeFile {
+        label: "se_m_twister",
+        wav: include_bytes!("../../../assets/sfx/se_m_twister.wav"),
+    },
+    SeFile {
+        label: "se_m_uproar",
+        wav: include_bytes!("../../../assets/sfx/se_m_uproar.wav"),
+    },
+    SeFile {
+        label: "se_m_vicegrip",
+        wav: include_bytes!("../../../assets/sfx/se_m_vicegrip.wav"),
+    },
+    SeFile {
+        label: "se_m_vital_throw2",
+        wav: include_bytes!("../../../assets/sfx/se_m_vital_throw2.wav"),
+    },
+    SeFile {
+        label: "se_m_waterfall",
+        wav: include_bytes!("../../../assets/sfx/se_m_waterfall.wav"),
+    },
+    SeFile {
+        label: "se_m_yawn",
+        wav: include_bytes!("../../../assets/sfx/se_m_yawn.wav"),
+    },
+    SeFile {
+        label: "se_pc_on",
+        wav: include_bytes!("../../../assets/sfx/se_pc_on.wav"),
+    },
+    SeFile {
+        label: "se_rs_door",
+        wav: include_bytes!("../../../assets/sfx/se_rs_door.wav"),
+    },
+    SeFile {
+        label: "se_truck_move",
+        wav: include_bytes!("../../../assets/sfx/se_truck_move.wav"),
+    },
+    SeFile {
+        label: "se_unlock",
+        wav: include_bytes!("../../../assets/sfx/se_unlock.wav"),
+    },
+    SeFile {
+        label: "se_applause",
+        wav: include_bytes!("../../../assets/sfx/se_applause.wav"),
+    },
+    SeFile {
+        label: "se_balloon_red",
+        wav: include_bytes!("../../../assets/sfx/se_balloon_red.wav"),
+    },
+    SeFile {
+        label: "se_ball_click",
+        wav: include_bytes!("../../../assets/sfx/se_ball_click.wav"),
+    },
+    SeFile {
+        label: "se_ball_tray_ball",
+        wav: include_bytes!("../../../assets/sfx/se_ball_tray_ball.wav"),
+    },
+    SeFile {
+        label: "se_ball_tray_enter",
+        wav: include_bytes!("../../../assets/sfx/se_ball_tray_enter.wav"),
+    },
+    SeFile {
+        label: "se_ball_tray_exit",
+        wav: include_bytes!("../../../assets/sfx/se_ball_tray_exit.wav"),
+    },
+    SeFile {
+        label: "se_bike_hop",
+        wav: include_bytes!("../../../assets/sfx/se_bike_hop.wav"),
+    },
+    SeFile {
+        label: "se_breakable_door",
+        wav: include_bytes!("../../../assets/sfx/se_breakable_door.wav"),
+    },
+    SeFile {
+        label: "se_card_flip",
+        wav: include_bytes!("../../../assets/sfx/se_card_flip.wav"),
+    },
+    SeFile {
+        label: "se_card_flipping",
+        wav: include_bytes!("../../../assets/sfx/se_card_flipping.wav"),
+    },
+    SeFile {
+        label: "se_card_open",
+        wav: include_bytes!("../../../assets/sfx/se_card_open.wav"),
+    },
+    SeFile {
+        label: "se_click",
+        wav: include_bytes!("../../../assets/sfx/se_click.wav"),
+    },
+    SeFile {
+        label: "se_contest_mons_turn",
+        wav: include_bytes!("../../../assets/sfx/se_contest_mons_turn.wav"),
+    },
+    SeFile {
+        label: "se_deoxys_move",
+        wav: include_bytes!("../../../assets/sfx/se_deoxys_move.wav"),
+    },
+    SeFile {
+        label: "se_dex_page",
+        wav: include_bytes!("../../../assets/sfx/se_dex_page.wav"),
+    },
+    SeFile {
+        label: "se_dex_scroll",
+        wav: include_bytes!("../../../assets/sfx/se_dex_scroll.wav"),
+    },
+    SeFile {
+        label: "se_ding_dong",
+        wav: include_bytes!("../../../assets/sfx/se_ding_dong.wav"),
+    },
+    SeFile {
+        label: "se_downpour_stop",
+        wav: include_bytes!("../../../assets/sfx/se_downpour_stop.wav"),
+    },
+    SeFile {
+        label: "se_egg_hatch",
+        wav: include_bytes!("../../../assets/sfx/se_egg_hatch.wav"),
+    },
+    SeFile {
+        label: "se_elevator",
+        wav: include_bytes!("../../../assets/sfx/se_elevator.wav"),
+    },
+    SeFile {
+        label: "se_exp_max",
+        wav: include_bytes!("../../../assets/sfx/se_exp_max.wav"),
+    },
+    SeFile {
+        label: "se_glass_flute",
+        wav: include_bytes!("../../../assets/sfx/se_glass_flute.wav"),
+    },
+    SeFile {
+        label: "se_help_close",
+        wav: include_bytes!("../../../assets/sfx/se_help_close.wav"),
+    },
+    SeFile {
+        label: "se_help_error",
+        wav: include_bytes!("../../../assets/sfx/se_help_error.wav"),
+    },
+    SeFile {
+        label: "se_help_open",
+        wav: include_bytes!("../../../assets/sfx/se_help_open.wav"),
+    },
+    SeFile {
+        label: "se_ice_break",
+        wav: include_bytes!("../../../assets/sfx/se_ice_break.wav"),
+    },
+    SeFile {
+        label: "se_ice_crack",
+        wav: include_bytes!("../../../assets/sfx/se_ice_crack.wav"),
+    },
+    SeFile {
+        label: "se_itemfinder",
+        wav: include_bytes!("../../../assets/sfx/se_itemfinder.wav"),
+    },
+    SeFile {
+        label: "se_lavaridge_fall_warp",
+        wav: include_bytes!("../../../assets/sfx/se_lavaridge_fall_warp.wav"),
+    },
+    SeFile {
+        label: "se_ledge",
+        wav: include_bytes!("../../../assets/sfx/se_ledge.wav"),
+    },
+    SeFile {
+        label: "se_low_health",
+        wav: include_bytes!("../../../assets/sfx/se_low_health.wav"),
+    },
+    SeFile {
+        label: "se_mud_ball",
+        wav: include_bytes!("../../../assets/sfx/se_mud_ball.wav"),
+    },
+    SeFile {
+        label: "se_mugshot",
+        wav: include_bytes!("../../../assets/sfx/se_mugshot.wav"),
+    },
+    SeFile {
+        label: "se_m_blizzard2",
+        wav: include_bytes!("../../../assets/sfx/se_m_blizzard2.wav"),
+    },
+    SeFile {
+        label: "se_m_bubble_beam2",
+        wav: include_bytes!("../../../assets/sfx/se_m_bubble_beam2.wav"),
+    },
+    SeFile {
+        label: "se_m_charm",
+        wav: include_bytes!("../../../assets/sfx/se_m_charm.wav"),
+    },
+    SeFile {
+        label: "se_m_cut",
+        wav: include_bytes!("../../../assets/sfx/se_m_cut.wav"),
+    },
+    SeFile {
+        label: "se_m_dig",
+        wav: include_bytes!("../../../assets/sfx/se_m_dig.wav"),
+    },
+    SeFile {
+        label: "se_m_dive",
+        wav: include_bytes!("../../../assets/sfx/se_m_dive.wav"),
+    },
+    SeFile {
+        label: "se_m_encore",
+        wav: include_bytes!("../../../assets/sfx/se_m_encore.wav"),
+    },
+    SeFile {
+        label: "se_m_flame_wheel",
+        wav: include_bytes!("../../../assets/sfx/se_m_flame_wheel.wav"),
+    },
+    SeFile {
+        label: "se_m_fly",
+        wav: include_bytes!("../../../assets/sfx/se_m_fly.wav"),
+    },
+    SeFile {
+        label: "se_m_heal_bell",
+        wav: include_bytes!("../../../assets/sfx/se_m_heal_bell.wav"),
+    },
+    SeFile {
+        label: "se_m_hyper_beam2",
+        wav: include_bytes!("../../../assets/sfx/se_m_hyper_beam2.wav"),
+    },
+    SeFile {
+        label: "se_m_leer",
+        wav: include_bytes!("../../../assets/sfx/se_m_leer.wav"),
+    },
+    SeFile {
+        label: "se_m_lock_on",
+        wav: include_bytes!("../../../assets/sfx/se_m_lock_on.wav"),
+    },
+    SeFile {
+        label: "se_m_mega_kick",
+        wav: include_bytes!("../../../assets/sfx/se_m_mega_kick.wav"),
+    },
+    SeFile {
+        label: "se_m_metronome",
+        wav: include_bytes!("../../../assets/sfx/se_m_metronome.wav"),
+    },
+    SeFile {
+        label: "se_m_milk_drink",
+        wav: include_bytes!("../../../assets/sfx/se_m_milk_drink.wav"),
+    },
+    SeFile {
+        label: "se_m_morning_sun",
+        wav: include_bytes!("../../../assets/sfx/se_m_morning_sun.wav"),
+    },
+    SeFile {
+        label: "se_m_petal_dance",
+        wav: include_bytes!("../../../assets/sfx/se_m_petal_dance.wav"),
+    },
+    SeFile {
+        label: "se_m_reversal",
+        wav: include_bytes!("../../../assets/sfx/se_m_reversal.wav"),
+    },
+    SeFile {
+        label: "se_m_rock_throw",
+        wav: include_bytes!("../../../assets/sfx/se_m_rock_throw.wav"),
+    },
+    SeFile {
+        label: "se_m_sand_attack",
+        wav: include_bytes!("../../../assets/sfx/se_m_sand_attack.wav"),
+    },
+    SeFile {
+        label: "se_m_sketch",
+        wav: include_bytes!("../../../assets/sfx/se_m_sketch.wav"),
+    },
+    SeFile {
+        label: "se_m_spit_up",
+        wav: include_bytes!("../../../assets/sfx/se_m_spit_up.wav"),
+    },
+    SeFile {
+        label: "se_m_stat_decrease",
+        wav: include_bytes!("../../../assets/sfx/se_m_stat_decrease.wav"),
+    },
+    SeFile {
+        label: "se_m_stat_increase",
+        wav: include_bytes!("../../../assets/sfx/se_m_stat_increase.wav"),
+    },
+    SeFile {
+        label: "se_m_swagger2",
+        wav: include_bytes!("../../../assets/sfx/se_m_swagger2.wav"),
+    },
+    SeFile {
+        label: "se_m_sweet_scent",
+        wav: include_bytes!("../../../assets/sfx/se_m_sweet_scent.wav"),
+    },
+    SeFile {
+        label: "se_m_swift",
+        wav: include_bytes!("../../../assets/sfx/se_m_swift.wav"),
+    },
+    SeFile {
+        label: "se_m_teleport",
+        wav: include_bytes!("../../../assets/sfx/se_m_teleport.wav"),
+    },
+    SeFile {
+        label: "se_m_thunderbolt",
+        wav: include_bytes!("../../../assets/sfx/se_m_thunderbolt.wav"),
+    },
+    SeFile {
+        label: "se_m_vital_throw",
+        wav: include_bytes!("../../../assets/sfx/se_m_vital_throw.wav"),
+    },
+    SeFile {
+        label: "se_note_c",
+        wav: include_bytes!("../../../assets/sfx/se_note_c.wav"),
+    },
+    SeFile {
+        label: "se_pokenav_on",
+        wav: include_bytes!("../../../assets/sfx/se_pokenav_on.wav"),
+    },
+    SeFile {
+        label: "se_poke_jump_failure",
+        wav: include_bytes!("../../../assets/sfx/se_poke_jump_failure.wav"),
+    },
+    SeFile {
+        label: "se_puddle",
+        wav: include_bytes!("../../../assets/sfx/se_puddle.wav"),
+    },
+    SeFile {
+        label: "se_rain_stop",
+        wav: include_bytes!("../../../assets/sfx/se_rain_stop.wav"),
+    },
+    SeFile {
+        label: "se_repel",
+        wav: include_bytes!("../../../assets/sfx/se_repel.wav"),
+    },
+    SeFile {
+        label: "se_rotating_gate",
+        wav: include_bytes!("../../../assets/sfx/se_rotating_gate.wav"),
+    },
+    SeFile {
+        label: "se_shiny",
+        wav: include_bytes!("../../../assets/sfx/se_shiny.wav"),
+    },
+    SeFile {
+        label: "se_ship",
+        wav: include_bytes!("../../../assets/sfx/se_ship.wav"),
+    },
+    SeFile {
+        label: "se_ss_anne_horn",
+        wav: include_bytes!("../../../assets/sfx/se_ss_anne_horn.wav"),
+    },
+    SeFile {
+        label: "se_success",
+        wav: include_bytes!("../../../assets/sfx/se_success.wav"),
+    },
+    SeFile {
+        label: "se_switch",
+        wav: include_bytes!("../../../assets/sfx/se_switch.wav"),
+    },
+    SeFile {
+        label: "se_thunder",
+        wav: include_bytes!("../../../assets/sfx/se_thunder.wav"),
+    },
+    SeFile {
+        label: "se_thunder2",
+        wav: include_bytes!("../../../assets/sfx/se_thunder2.wav"),
+    },
+    SeFile {
+        label: "se_thunderstorm_stop",
+        wav: include_bytes!("../../../assets/sfx/se_thunderstorm_stop.wav"),
+    },
+    SeFile {
+        label: "se_warp_in",
+        wav: include_bytes!("../../../assets/sfx/se_warp_in.wav"),
+    },
+    SeFile {
+        label: "se_warp_out",
+        wav: include_bytes!("../../../assets/sfx/se_warp_out.wav"),
+    },
+    SeFile {
+        label: "se_win_open",
+        wav: include_bytes!("../../../assets/sfx/se_win_open.wav"),
+    },
+    SeFile {
+        label: "se_m_crabhammer",
+        wav: include_bytes!("../../../assets/sfx/se_m_crabhammer.wav"),
+    },
+    SeFile {
+        label: "se_m_flame_wheel2",
+        wav: include_bytes!("../../../assets/sfx/se_m_flame_wheel2.wav"),
+    },
+    SeFile {
+        label: "se_m_flamethrower",
+        wav: include_bytes!("../../../assets/sfx/se_m_flamethrower.wav"),
+    },
+    SeFile {
+        label: "se_m_sacred_fire",
+        wav: include_bytes!("../../../assets/sfx/se_m_sacred_fire.wav"),
+    },
+    SeFile {
+        label: "se_m_blizzard",
+        wav: include_bytes!("../../../assets/sfx/se_m_blizzard.wav"),
+    },
+    SeFile {
+        label: "se_m_bind",
+        wav: include_bytes!("../../../assets/sfx/se_m_bind.wav"),
+    },
+    SeFile {
+        label: "se_m_dragon_rage",
+        wav: include_bytes!("../../../assets/sfx/se_m_dragon_rage.wav"),
+    },
+    SeFile {
+        label: "se_m_sing",
+        wav: include_bytes!("../../../assets/sfx/se_m_sing.wav"),
+    },
+    SeFile {
+        label: "se_m_perish_song",
+        wav: include_bytes!("../../../assets/sfx/se_m_perish_song.wav"),
+    },
+    SeFile {
+        label: "se_m_screech",
+        wav: include_bytes!("../../../assets/sfx/se_m_screech.wav"),
+    },
+    SeFile {
+        label: "se_m_bubble_beam",
+        wav: include_bytes!("../../../assets/sfx/se_m_bubble_beam.wav"),
+    },
+    SeFile {
+        label: "se_m_solar_beam",
+        wav: include_bytes!("../../../assets/sfx/se_m_solar_beam.wav"),
+    },
+    SeFile {
+        label: "se_m_detect",
+        wav: include_bytes!("../../../assets/sfx/se_m_detect.wav"),
+    },
+    SeFile {
+        label: "se_m_charge",
+        wav: include_bytes!("../../../assets/sfx/se_m_charge.wav"),
+    },
+    SeFile {
+        label: "se_m_tri_attack",
+        wav: include_bytes!("../../../assets/sfx/se_m_tri_attack.wav"),
+    },
+    SeFile {
+        label: "se_m_attract2",
+        wav: include_bytes!("../../../assets/sfx/se_m_attract2.wav"),
+    },
+    SeFile {
+        label: "se_m_grasswhistle",
+        wav: include_bytes!("../../../assets/sfx/se_m_grasswhistle.wav"),
+    },
+    SeFile {
+        label: "se_m_heat_wave",
+        wav: include_bytes!("../../../assets/sfx/se_m_heat_wave.wav"),
+    },
 ];

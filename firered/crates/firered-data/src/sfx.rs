@@ -254,6 +254,10 @@ pub const SE_SHOP: u16 = 248;
 /// DepartmentStore_Roof/scripts.inc:255).
 pub const SE_VEND: u16 = 99;
 pub const SE_WALL_HIT: u16 = 7;
+/// `SE_LOW_HEALTH` (include/constants/songs.h:87): the battle's low-HP beep.
+/// It *loops* until `m4aSongNumStop` (`HandleLowHpMusicChange`,
+/// src/battle_gfx_sfx_util.c:811-832; src/battle_controller_player.c:803-840).
+pub const SE_LOW_HEALTH: u16 = 83;
 pub const SE_BIKE_BELL: u16 = 11;
 pub const SE_NOT_EFFECTIVE: u16 = 12;
 pub const SE_EFFECTIVE: u16 = 13;
@@ -337,6 +341,12 @@ pub struct RenderedSe {
     pub seconds: f32,
     /// The render's own peak sample: 0 would mean "silent".
     pub peak: u16,
+    /// Whether the cue plays *looping* until the game stops it
+    /// (`m4aSongNumStop`; the battle's low-HP beep is the one such SE).
+    pub loops: bool,
+    /// The loop's own length for a looping SE (0 otherwise): the WAV is
+    /// padded to exactly this, so rewinding it is the ROM's own loop.
+    pub loop_seconds: f32,
 }
 
 fn se_index() -> &'static Vec<RenderedSe> {
@@ -361,6 +371,14 @@ pub fn se_files() -> &'static [RenderedSe] {
 /// The rendered SE with the table's `id` — what a `PlaySE` request can sound.
 pub fn se_for(id: u16) -> Option<&'static RenderedSe> {
     se_files().iter().find(|s| s.id == id)
+}
+
+/// Whether `id`'s cue loops until stopped (M556): `PlaySE(SE_LOW_HEALTH)`
+/// keeps beeping until `m4aSongNumStop(SE_LOW_HEALTH)`
+/// (src/battle_gfx_sfx_util.c:811-832, src/battle_controller_player.c:803-840),
+/// every other rendered SE rings once.
+pub fn loops(id: u16) -> bool {
+    se_for(id).is_some_and(|s| s.loops)
 }
 
 /// The sample rate the converter renders SEs at: the GBA's own mixing rate
@@ -454,6 +472,36 @@ pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
 /// One rendered loop's WAV bytes.
 pub fn music_wav(label: &str) -> Option<&'static [u8]> {
     MUSIC_FILES.iter().find(|m| m.label == label).map(|m| m.wav)
+}
+
+/// The songs the size guardrail could not hold, with the converter's reason
+/// (`assets/bgm/index.json`'s `skipped`: M556's `mus_credits`).
+pub fn skipped_songs() -> Vec<(&'static str, &'static str)> {
+    #[derive(Deserialize)]
+    struct Row {
+        label: String,
+        reason: String,
+    }
+    #[derive(Deserialize)]
+    struct File {
+        skipped: Vec<Row>,
+    }
+    static INDEX: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
+    INDEX
+        .get_or_init(|| {
+            serde_json::from_str::<File>(include_str!("../../../assets/bgm/index.json"))
+                .expect("assets/bgm/index.json is generated")
+                .skipped
+                .into_iter()
+                .map(|r| {
+                    (
+                        Box::leak(r.label.into_boxed_str()) as &'static str,
+                        Box::leak(r.reason.into_boxed_str()) as &'static str,
+                    )
+                })
+                .collect()
+        })
+        .clone()
 }
 
 /// The rendered songs' labels, in converter (journey) order.
@@ -714,7 +762,7 @@ mod tests {
             se_files().iter().map(|s| s.label.as_str()).collect::<Vec<_>>(),
             "sfx_gen.rs follows assets/sfx/index.json"
         );
-        assert!(labels.len() >= 76, "only {} SEs rendered", labels.len());
+        assert!(labels.len() >= 223, "only {} SEs rendered", labels.len());
         let mut total = 0u64;
         for e in se_files() {
             let label = e.label.as_str();
@@ -728,16 +776,19 @@ mod tests {
             let pcm = w.i16_samples();
             assert_eq!(pcm.len() as u32, w.samples, "{label}: index samples");
             let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
-            // The floor is "not silence": a few cues are genuinely soft
-            // (SE_BIKE_BELL's render peaks at 367 of 32767 — the sequence's
-            // own low velocities), the table's ids are what matters.
-            assert!(peak > 200, "{label}: peak {peak} is silence");
+            // The floor is "not silence": a few cues are genuinely soft —
+            // SE_SHINY's sparkle peaks at 137 of 32767, SE_M_DETECT at 270,
+            // SE_BIKE_BELL at 367 (their sequences' own low velocities) — so
+            // the table's ids and the index's peak are what matter.
+            assert!(peak > 100, "{label}: peak {peak} is silence");
             assert_eq!(peak, e.peak, "{label}: index peak");
             let quiet = pcm.iter().filter(|s| **s == 0).count();
             assert!(quiet < pcm.len(), "{label}: the whole frame is zero");
-            // The sequence's own length is tens of frames, not seconds.
+            // The sequence's own length: from a couple of frames (the bag
+            // cursor's 0.03 s blip) to the longest cue in the set — the truck
+            // moving is 6.3 s, the elevator's ride and the SS Anne's horn 3.6 s.
             let secs = w.samples as f32 / w.sample_rate as f32;
-            assert!((0.02..2.0).contains(&secs), "{label}: {secs} s");
+            assert!((0.02..7.0).contains(&secs), "{label}: {secs} s");
             assert!((secs - e.seconds).abs() < 0.01, "{label}: index seconds");
             // Every rendered SE is one of the table's ids, and the id/name in
             // the index is the table's own.
@@ -747,15 +798,47 @@ mod tests {
             assert_eq!(se_for(id).map(|s| s.label.as_str()), Some(label));
         }
         assert!(wav("se_missing").is_none());
+        // M556: exactly one rendered SE loops — the battle's low-HP beep —
+        // and its file is exactly one loop of it.
+        let looping: Vec<&str> = se_files()
+            .iter()
+            .filter(|s| s.loops)
+            .map(|s| s.label.as_str())
+            .collect();
+        assert_eq!(looping, vec!["se_low_health"], "who loops");
+        let lh = se_for(83).expect("SE_LOW_HEALTH is rendered");
+        assert_eq!(lh.name, "SE_LOW_HEALTH");
+        assert!(loops(83), "the beep loops");
+        assert!(!loops(SE_SELECT), "the menu blip does not");
+        assert!((lh.loop_seconds - 0.6).abs() < 0.02, "its loop is 0.6 s");
+        assert!(
+            (lh.seconds - lh.loop_seconds).abs() < 0.001,
+            "the file is exactly one loop ({} vs {})",
+            lh.seconds,
+            lh.loop_seconds
+        );
         assert!(se_for(SE_COUNT).is_none(), "the SE bank ends at 255");
-        assert!(total < 2 * 1024 * 1024, "the SE set is {} bytes", total);
+        assert!(total < 5 * 1024 * 1024, "the SE set is {} bytes", total);
         // The cues the port asks for most (and the move scripts' own sounds)
         // are all in the set: without them a battle or a menu is silent.
         for name in [
-            "SE_SELECT", "SE_DOOR", "SE_PC_LOGIN", "SE_RS_SHOP", "SE_USE_ITEM",
-            "SE_SAVE", "SE_BALL_OPEN", "SE_BALL_BOUNCE_1", "SE_SUPER_EFFECTIVE",
-            "SE_M_BUBBLE2", "SE_M_TAIL_WHIP", "SE_M_SCRATCH", "SE_M_EMBER",
-            "SE_M_HYDRO_PUMP", "SE_M_THUNDERBOLT2",
+            // the menus, the bag and the PC
+            "SE_SELECT", "SE_BAG_CURSOR", "SE_BAG_POCKET", "SE_WIN_OPEN",
+            "SE_EXIT", "SE_PC_ON", "SE_PC_OFF", "SE_PC_LOGIN", "SE_SAVE",
+            "SE_HELP_OPEN", "SE_DEX_PAGE", "SE_DEX_SCROLL",
+            // the overworld
+            "SE_DOOR", "SE_SLIDING_DOOR", "SE_LEDGE", "SE_BIKE_BELL",
+            "SE_BIKE_HOP", "SE_FIELD_POISON", "SE_ESCALATOR", "SE_FALL",
+            "SE_EGG_HATCH", "SE_ITEMFINDER",
+            // the shops and the Game Corner
+            "SE_SHOP", "SE_RS_SHOP", "SE_VEND", "SE_USE_ITEM", "SE_CARD_FLIP",
+            // the battle's own cues
+            "SE_FAINT", "SE_LOW_HEALTH", "SE_SUPER_EFFECTIVE", "SE_NOT_EFFECTIVE",
+            "SE_BALL_OPEN", "SE_BALL_BOUNCE_1", "SE_BALL_TRADE", "SE_BALL_THROW",
+            // the move animations' sounds
+            "SE_M_BUBBLE2", "SE_M_TAIL_WHIP", "SE_M_HORN_ATTACK", "SE_M_SCRATCH",
+            "SE_M_EMBER", "SE_M_HYDRO_PUMP", "SE_M_THUNDERBOLT2", "SE_M_SURF",
+            "SE_M_ICY_WIND", "SE_M_EXPLOSION", "SE_M_SING", "SE_M_PETAL_DANCE",
         ] {
             let id = id_of(name).unwrap_or_else(|| panic!("{name} is a table name"));
             assert!(se_for(id).is_some(), "{name} has no sample");
@@ -770,7 +853,7 @@ mod tests {
         // the four M528 songs to the journey's tracks; M555 added the
         // title/intro, the roads and buildings between them, the "trainer saw
         // you" stings, the endgame and the remaining cues.
-        assert_eq!(music_loops().len(), 55);
+        assert_eq!(music_loops().len(), 90, "the whole table bar one");
         assert_eq!(music_loops().len(), rendered_music_labels().len());
         assert_eq!(
             music_loops().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
@@ -780,7 +863,7 @@ mod tests {
         // The size guardrails: each loop under ~1.5 MB and the set under the
         // converter's own cap (M554's brief: ≤1.5 MB a song).
         let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
-        assert!(total <= 40 * 1024 * 1024, "the set is {total} bytes");
+        assert!(total <= 55 * 1024 * 1024, "the set is {total} bytes");
         for m in music_loops() {
             assert!(m.bytes <= 1_100_000, "{}: {} bytes", m.label, m.bytes);
             assert!((2000..=8000).contains(&m.rate), "{} rate {}", m.label, m.rate);
@@ -803,6 +886,16 @@ mod tests {
             "mus_victory_gym_leader", "mus_vs_mewtwo", "mus_vs_legend",
             "mus_obtain_badge", "mus_obtain_tmhm", "mus_obtain_key_item",
             "mus_hall_of_fame", "mus_slots_jackpot", "mus_slots_win",
+            // M556's own picks: the rest of the table.
+            "mus_new_game_instruct", "mus_rival_exit", "mus_caught_intro",
+            "mus_intro_fight", "mus_follow_me", "mus_jigglypuff",
+            "mus_poke_flute", "mus_berry_pick", "mus_mystery_gift",
+            "mus_poke_jump", "mus_teachy_tv_show", "mus_slow_pallet",
+            "mus_trainer_tower", "mus_union_room", "mus_net_center",
+            "mus_sevii_route", "mus_sevii_123", "mus_sevii_45",
+            "mus_sevii_67", "mus_sevii_cave", "mus_sevii_dungeon",
+            "mus_vs_deoxys", "mus_encounter_deoxys", "mus_rs_vs_trainer",
+            "mus_rs_vs_gym_leader",
         ] {
             assert!(music_loop_of(label).is_some(), "{label} is rendered");
         }
@@ -849,13 +942,23 @@ mod tests {
             // Music, not an SE, and a track the port can request by id.
             assert!(m.id >= SE_COUNT, "{} is music (id {})", m.label, m.id);
             assert_eq!(name_of(m.id), m.name);
-            // The short cues (fanfares) are small pieces; the songs are not.
+            // The short cues (fanfares) are small pieces; the songs are not
+            // (`mus_new_game_exit` is a 1.5 s jingle: 17 notes over 5 tracks).
             assert!(m.tracks >= 2, "{}: {} tracks", m.label, m.tracks);
-            assert!(m.notes >= 20, "{}: {} notes", m.label, m.notes);
+            assert!(m.notes >= 10, "{}: {} notes", m.label, m.notes);
             assert!(music_for(m.id).is_some());
         }
         assert!(music_for(SE_SELECT).is_none(), "an SE id is not a loop");
         assert!(music_loop_of("mus_missing").is_none());
+        // The one song the size guardrail cannot hold is recorded by name
+        // (M556): `mus_credits` loops for 249 s — 1.90 MB even at the rate
+        // ladder's 2000 Hz floor, over the 1 MB per-song cap.
+        assert!(music_loop_of("mus_credits").is_none());
+        assert!(
+            skipped_songs().iter().any(|(l, _)| *l == "mus_credits"),
+            "the index names what it skipped: {:?}",
+            skipped_songs()
+        );
         // What the port's own map/battle music constants resolve to.
         assert_eq!(music_for(id_of("MUS_PALLET").unwrap()).unwrap().label, "mus_pallet");
         assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");
