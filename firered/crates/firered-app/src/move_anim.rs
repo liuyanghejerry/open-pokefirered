@@ -2165,4 +2165,193 @@ mod tests {
             assert!(a.cry_log.iter().all(|c| c.side == 0 || c.side == 1), "{name}");
         }
     }
+
+    /// M571: spawn one sprite/task by itself, wait it out, and report the
+    /// frame the trailing SE lands on — the ported lifetime plus the spawn
+    /// frame.  Reverting a template to the declared default (`Fixed { total:
+    /// 25 }`) moves this number, so every assertion below doubles as an
+    /// undo-tripwire for that one port.
+    fn spawn_end_frame(spawn: &str) -> u32 {
+        let text = format!(
+            r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[{spawn},["waitforvisualfinish"],["playsewithpan",100,63],["end"]]}}}}"#
+        );
+        let d: MoveAnimsDb = serde_json::from_str(&text).expect("test db");
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let (frames, sfx) = run(&mut a, 400);
+        assert_eq!(sfx.len(), 1, "the trailing SE still plays");
+        assert_eq!(frames, sfx[0].0, "the SE lands on the last frame");
+        frames
+    }
+
+    /// AnimBowMon (src/battle_anim_effects_1.c:4451-4556): args[0] picks the
+    /// phase chain — Step1's data[0]=6 TranslateSpriteLinearById leg plus
+    /// Step1_Callback's four rotation frames, Step2's four linear frames,
+    /// Step3 counting data[0] past 8 plus Step3_Callback's three rotation
+    /// frames, and Step4 (destroy on its first step) for anything else.
+    #[test]
+    fn bow_mon_variant_lifetimes() {
+        for (variant, end_frame) in [(0, 14), (1, 8), (2, 14), (3, 2)] {
+            let got = spawn_end_frame(&format!(
+                r#"["createsprite","gBowMonSpriteTemplate",0,2,{variant}]"#
+            ));
+            assert_eq!(got, end_frame, "BowMon variant {variant}");
+        }
+    }
+
+    /// AnimAbsorptionOrb_Step (src/battle_anim_effects_1.c:2357-2373): the
+    /// orb counts args[3] down in data[0] and dies on the step after it
+    /// reaches 0.
+    #[test]
+    fn absorption_orb_counts_down_args3() {
+        let long = spawn_end_frame(
+            r#"["createsprite","gAbsorptionOrbSpriteTemplate",0,2,0,0,0,30]"#,
+        );
+        let short = spawn_end_frame(
+            r#"["createsprite","gAbsorptionOrbSpriteTemplate",0,2,0,0,0,10]"#,
+        );
+        assert_eq!((short, long), (12, 32), "args[3] sets the orb's life");
+    }
+
+    /// AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step
+    /// (src/battle_anim_mon_movement.c:872-940): one mirror every args[1]+1
+    /// frames, destroyed on the args[2]th one.
+    #[test]
+    fn shake_target_based_on_move_power_or_dmg_is_args_driven() {
+        let spaced = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_ShakeTargetBasedOnMovePowerOrDmg",2,0,1,10,1,0]"#,
+        );
+        // args[1] = 0 packs the mirrors back to back: 4 mirrors of one frame.
+        let packed = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_ShakeTargetBasedOnMovePowerOrDmg",2,0,0,4,1,0]"#,
+        );
+        assert_eq!((spaced, packed), (21, 5));
+    }
+
+    /// AnimTask_MetallicShine_Step (src/battle_anim_dark.c:833-862):
+    /// data[10] sweeps +4 a frame to 128 (a 32-frame pass) and the task dies
+    /// at the end of the third pass.
+    #[test]
+    fn metallic_shine_is_three_sweeps() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_MetallicShine",2,0,0,0,0]"#);
+        assert_eq!(frames, 97, "3 x 32 frames");
+    }
+
+    /// AnimTask_BlendSpriteColor_Step2 (src/battle_anim_utility_funcs.c:184-215):
+    /// AnimTask_BlendBattleAnimPalExclude and AnimTask_BlendParticle both
+    /// enter through `StartBlendAnimSpriteColor`, so the already-ported
+    /// delay + |args[3]-args[2]|*(delay+1) formula covers all three.
+    #[test]
+    fn blend_exclude_and_blend_particle_share_the_step2_formula() {
+        // delay 2, start 0, end 4: 2 + 4*3 = 14 frames.
+        let exclude = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_BlendBattleAnimPalExclude",2,1,2,0,4,0]"#,
+        );
+        let particle =
+            spawn_end_frame(r#"["createvisualtask","AnimTask_BlendParticle",2,1,2,0,4,0]"#);
+        assert_eq!((exclude, particle), (15, 15));
+    }
+
+    /// sGrowAndShrinkAffineAnimCmds (src/battle_anim_effects_2.c:533-539):
+    /// 12 + 24 + 12 frames of affine anim, destroyed by the end-observing
+    /// RunAffineAnimFromTaskData step.
+    #[test]
+    fn grow_and_shrink_runs_its_affine_table() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_GrowAndShrink",2]"#);
+        assert_eq!(frames, 50, "12 + 24 + 12 affine frames");
+    }
+
+    /// sDeepInhaleAffineAnimCmds (src/battle_anim_effects_3.c:768-776):
+    /// 4 + 16 + 4 + 24 + 16 frames, then the end-observing step.
+    #[test]
+    fn deep_inhale_runs_its_affine_table() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_DeepInhale",2,0]"#);
+        assert_eq!(frames, 66, "4 + 16 + 4 + 24 + 16 affine frames");
+    }
+
+    /// AnimTask_StretchTargetUp (src/battle_anim_effects_2.c): the first step
+    /// prepares sAffineAnims_StretchBattlerUp (10 + 10 frames), the ones
+    /// after it run the anim out.
+    #[test]
+    fn stretch_target_up_runs_its_affine_table() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_StretchTargetUp",2]"#);
+        assert_eq!(frames, 23, "1 prep frame + 20 affine frames + 1");
+    }
+
+    /// AnimTask_WindUpLunge_Step1/Step2 (src/battle_anim_mon_movement.c:579-620):
+    /// args[3] wind-up frames, then args[4] held frames, then args[6] lunge
+    /// frames.
+    #[test]
+    fn wind_up_lunge_sums_its_three_legs() {
+        let legs_3_4_6 = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_WindUpLunge",2,0,1,2,3,4,5,6]"#,
+        );
+        let held_only = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_WindUpLunge",2,0,1,2,10,0,0,7]"#,
+        );
+        assert_eq!((legs_3_4_6, held_only), (14, 18));
+    }
+
+    /// AnimTask_PainSplitMovement (src/battle_anim_effects_3.c:2914-2969):
+    /// the first step faces the mon, then data[1] counts to 13.
+    #[test]
+    fn pain_split_movement_counts_to_thirteen() {
+        let frames =
+            spawn_end_frame(r#"["createvisualtask","AnimTask_PainSplitMovement",2,0,0]"#);
+        assert_eq!(frames, 15, "1 facing frame + 13 counted frames");
+    }
+
+    /// StartMonScrollingBgMask / UpdateMonScrollingBgMask
+    /// (src/battle_anim_utility_funcs.c:729-830) as AnimTask_StatusClearedEffect
+    /// calls it: numFadeSteps 10, fadeStepDelay 2, duration 30 — three frames
+    /// per fade step up (30), the 30-frame hold, three per step down (30).
+    #[test]
+    fn status_cleared_effect_runs_the_scrolling_mask() {
+        let frames =
+            spawn_end_frame(r#"["createvisualtask","AnimTask_StatusClearedEffect",2,0]"#);
+        assert_eq!(frames, 91, "30 + 30 + 30 mask frames");
+    }
+
+    /// AnimTask_MoveSeismicTossBg (src/battle_anim_rock.c): data[0] counts to
+    /// 120 before the task toggles the bg mode back and dies.
+    #[test]
+    fn move_seismic_toss_bg_counts_to_120() {
+        let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_MoveSeismicTossBg",2]"#);
+        assert_eq!(frames, 122, "120 counted frames + the call that sees 120");
+    }
+
+    /// AnimTask_ShakeTargetInPattern (src/battle_anim_fire.c:1254-1286):
+    /// tShakeNum counts one shake per frame and the args[0]th destroys it.
+    #[test]
+    fn shake_target_in_pattern_is_args_driven() {
+        let seven = spawn_end_frame(
+            r#"["createvisualtask","AnimTask_ShakeTargetInPattern",2,7,3,0,0]"#,
+        );
+        let one =
+            spawn_end_frame(r#"["createvisualtask","AnimTask_ShakeTargetInPattern",2,1,3,0,0]"#);
+        assert_eq!((seven, one), (8, 2));
+    }
+
+    /// The tasks whose decomp init does its side effect and then calls
+    /// DestroyAnimVisualTask itself — the grayscale swap, the rainbow note
+    /// palettes, the window reset, the palette-buffer copies, the screen
+    /// invert — must not hold the animation for the 25-frame default.
+    #[test]
+    fn m571_instant_tasks_never_block() {
+        for (name, operands) in [
+            ("AnimTask_SetGrayscaleOrOriginalPal", "2,0,0"),
+            ("AnimTask_MusicNotesRainbowBlend", "2"),
+            ("AnimTask_MusicNotesClearRainbowBlend", "2"),
+            ("AnimTask_RemoveSpotlight", "2"),
+            ("AnimTask_SetAllNonAttackersInvisiblity", "2,0"),
+            ("AnimTask_CopyPalUnfadedFromBackup", "2,0,0"),
+            ("AnimTask_InvertScreenColor", "2,0,0,0"),
+            ("AnimTask_AllocBackupPalBuffer", "2"),
+            ("AnimTask_FreeBackupPalBuffer", "2"),
+            ("AnimTask_FreeMusicNotesPals", "2"),
+        ] {
+            let got = spawn_end_frame(&format!(r#"["createvisualtask","{name}",{operands}]"#));
+            assert_eq!(got, 1, "{name} must be gone on its spawn frame");
+        }
+    }
+
 }
