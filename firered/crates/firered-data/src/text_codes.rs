@@ -103,7 +103,7 @@ pub struct CodeInfo {
 /// here as well.
 pub static CODE_TABLE: &[CodeInfo] = &[
     CodeInfo { name: "COLOR", byte: 0x01, args: "1 colour", rom: "fgColor = arg (:675-679), regenerates the half-row lookup", status: Status::Done },
-    CodeInfo { name: "HIGHLIGHT", byte: 0x02, args: "1 colour", rom: "bgColor = arg (:680-684), same table rebuild", status: Status::Done },
+    CodeInfo { name: "HIGHLIGHT", byte: 0x02, args: "1 colour", rom: "bgColor = arg (:680-684), same table rebuild", status: Status::Partial },
     CodeInfo { name: "SHADOW", byte: 0x03, args: "1 colour", rom: "shadowColor = arg (:685-689)", status: Status::Done },
     CodeInfo { name: "COLOR_HIGHLIGHT_SHADOW", byte: 0x04, args: "3 colours", rom: "all three at once (:690-698)", status: Status::Done },
     CodeInfo { name: "PALETTE", byte: 0x05, args: "1 byte", rom: "reads and throws the argument away (:699-701)", status: Status::Partial },
@@ -124,8 +124,8 @@ pub static CODE_TABLE: &[CodeInfo] = &[
     CodeInfo { name: "MIN_LETTER_SPACING", byte: 0x14, args: "1 spacing", rom: "minLetterSpacing = arg (:785-787)", status: Status::Partial },
     CodeInfo { name: "JPN", byte: 0x15, args: "none", rom: "japanese = TRUE (:788-790) — the Japanese glyph widths", status: Status::Na },
     CodeInfo { name: "ENG", byte: 0x16, args: "none", rom: "japanese = FALSE (:791-793)", status: Status::Na },
-    CodeInfo { name: "PAUSE_MUSIC", byte: 0x17, args: "none", rom: "m4aMPlayStop(&gMPlayInfo_BGM) (:751-753)", status: Status::Done },
-    CodeInfo { name: "RESUME_MUSIC", byte: 0x18, args: "none", rom: "m4aMPlayContinue(&gMPlayInfo_BGM) (:754-756)", status: Status::Done },
+    CodeInfo { name: "PAUSE_MUSIC", byte: 0x17, args: "none", rom: "m4aMPlayStop(&gMPlayInfo_BGM) (:751-753)", status: Status::Partial },
+    CodeInfo { name: "RESUME_MUSIC", byte: 0x18, args: "none", rom: "m4aMPlayContinue(&gMPlayInfo_BGM) (:754-756)", status: Status::Partial },
 ];
 
 /// The code byte -> row, for the parser.

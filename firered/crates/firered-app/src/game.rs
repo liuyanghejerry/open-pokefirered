@@ -9,6 +9,7 @@
 use std::time::Instant;
 
 use crate::battle::Battle;
+use firered_data::text_codes::Control;
 use firered_data::{
     resolve_connection, EncounterRng, EncounterTables, GameMap, GameText, LayerType, LatinFont,
     MapEvents, MapRegistry, Mon, Page, Pokedex, SaveState, SpriteSheet, TileEntry, WarpEvent,
@@ -4331,6 +4332,25 @@ struct Dialogue {
     choice: Option<Vec<String>>,
     /// Highlighted choice row.
     cursor: usize,
+    /// The printer's opening colours — `TEXT_COLOR_*` indices into the dialog
+    /// window's own palette (`text_codes::WINDOW_PALETTE`). An NPC line opens
+    /// with the speaker's colour (`AddTextPrinterDiffStyle`,
+    /// new_menu_helpers.c:422-437: BLUE for male NPCs, RED for female,
+    /// DARK_GRAY for mons/neutral), a LIGHT_GRAY shadow and a WHITE
+    /// background; `{COLOR}`/`{SHADOW}`/`{HIGHLIGHT}` move them mid-text
+    /// ([`Self::colors_at`] replays them per glyph).
+    base_ink: u8,
+    base_highlight: u8,
+    base_shadow: u8,
+    /// `{PAUSE n}` frames the printer still owes (src/text.c:708-712, :906-911).
+    pause: u8,
+    /// `{FILL_WINDOW}` wiped the window: glyphs printed before this count are
+    /// gone (src/text.c:748-750).
+    cleared: usize,
+    /// How many of the page's control codes have run.
+    controls_done: usize,
+    /// SE/BGM codes the printer reached; the game's sound bus fires them.
+    audio: Vec<Control>,
 }
 
 /// One text line's worth of pixels — the `\l` scroll's distance. The decomp
@@ -4341,6 +4361,12 @@ const SCROLL_LINE_PX: i32 = 16;
 
 impl Dialogue {
     fn new(text: &str) -> Self {
+        Self::with_speaker(text, firered_data::SpeakerColor::Neutral)
+    }
+
+    /// The same, with the speaker's own text colour — the port's half of the
+    /// gender fonts (`AddTextPrinterDiffStyle`, new_menu_helpers.c:422-437).
+    fn with_speaker(text: &str, speaker: firered_data::SpeakerColor) -> Self {
         let pages = GameText::new(text).pages();
         let page_len = pages.first().map(|p| p.char_len()).unwrap_or(0);
         Self {
@@ -4354,7 +4380,85 @@ impl Dialogue {
             scroll_running: false,
             choice: None,
             cursor: 0,
+            base_ink: speaker.color(),
+            base_highlight: firered_data::text_codes::color::WHITE,
+            base_shadow: firered_data::text_codes::color::LIGHT_GRAY,
+            pause: 0,
+            cleared: 0,
+            controls_done: 0,
+            audio: Vec::new(),
         }
+    }
+
+    /// Run every control the reveal has reached: colours and the window wipe
+    /// land on the printer, the sound codes go to the game's bus.
+    fn apply_controls(&mut self) {
+        loop {
+            let (at, control) = match self.pages[self.page].events.get(self.controls_done) {
+                Some(&event) => event,
+                None => return,
+            };
+            if at > self.revealed {
+                return;
+            }
+            self.controls_done += 1;
+            match control {
+                // The colours are replayed per glyph at draw time
+                // ([`Self::colors_at`]), so the printer only tracks what the
+                // *rendering* has to act on.
+                Control::Color(_) | Control::Highlight(_) | Control::Shadow(_)
+                | Control::ColorHighlightShadow(..) => {}
+                Control::FillWindow => self.cleared = self.revealed,
+                Control::Pause(n) => self.pause = self.pause.max(n),
+                // The glyph sets this port can switch between are the same art
+                // (docs/regression-m551), and the rest has no window buffer to
+                // act on: parsed, carried, and deliberately inert.
+                Control::Font(_)
+                | Control::ResetFont
+                | Control::Palette(_)
+                | Control::MinLetterSpacing(_)
+                | Control::Escape(_)
+                | Control::ShiftRight(_)
+                | Control::ShiftDown(_)
+                | Control::Skip(_)
+                | Control::Clear(_)
+                | Control::ClearTo(_)
+                | Control::Jpn
+                | Control::Eng
+                | Control::PauseUntilPress
+                | Control::WaitSe => {}
+                Control::PlayBgm(_) | Control::PlaySe(_) | Control::PauseMusic | Control::ResumeMusic => {
+                    self.audio.push(control);
+                }
+            }
+        }
+    }
+
+    /// The sound codes the printer has reached since the last call.
+    fn take_audio(&mut self) -> Vec<Control> {
+        std::mem::take(&mut self.audio)
+    }
+
+    /// `(body, shadow)` in force after every control up to glyph `at`: the
+    /// ROM paints each glyph as it prints, so a `{COLOR …}` halfway along a
+    /// line only recolours what follows it (src/text.c:675-698).
+    fn colors_at(&self, at: usize) -> (u8, u8) {
+        let (mut ink, mut shadow) = (self.base_ink, self.base_shadow);
+        for (offset, control) in &self.pages[self.page].events {
+            if *offset > at {
+                break;
+            }
+            match control {
+                Control::Color(c) => ink = *c,
+                Control::Shadow(s) => shadow = *s,
+                Control::ColorHighlightShadow(c, _, s) => {
+                    ink = *c;
+                    shadow = *s;
+                }
+                _ => {}
+            }
+        }
+        (ink, shadow)
     }
 
     /// A YES/NO question (decomp `msgbox …, MSGBOX_YESNO`): the last page
@@ -4434,6 +4538,12 @@ impl Dialogue {
     /// sTextSpeedFrameDelays (SLOW 8 / MID 4 / FAST 1 frames per character —
     /// M267 alignment; the game ticked 1-3 *chars per frame* before).
     fn tick(&mut self, frames_per_char: usize) -> bool {
+        if self.pause > 0 {
+            // RENDER_STATE_PAUSE: `{PAUSE n}` counts down and the printer does
+            // nothing else (src/text.c:708-712, :906-911).
+            self.pause -= 1;
+            return false;
+        }
         if self.scroll_running || self.scroll_wait().is_some() {
             // RENDER_STATE_SCROLL(_START): the printer is not on a glyph —
             // the scroll runs, or the printer waits for the player's press
@@ -4446,6 +4556,7 @@ impl Dialogue {
             if self.frame_acc >= per {
                 self.frame_acc = 0;
                 self.revealed += 1;
+                self.apply_controls();
             }
             true
         } else {
@@ -4479,6 +4590,7 @@ impl Dialogue {
                 .get(self.scrolls_done)
                 .map(|k| page.chars_before(k + 1))
                 .unwrap_or(self.page_len);
+            self.apply_controls();
             return true;
         }
         if self.page + 1 < self.pages.len() {
@@ -4489,6 +4601,8 @@ impl Dialogue {
             self.scrolls_done = 0;
             self.scroll_px = 0;
             self.scroll_running = false;
+            self.controls_done = 0;
+            self.cleared = 0;
             true
         } else {
             false
@@ -13412,29 +13526,42 @@ impl FireRedGame {
         // clipped rather than drawn over the frame.
         let page = d.current();
         let top = d.top_line();
+        // The printer's own colours: `TEXT_COLOR_*` indices into the dialog
+        // window's palette (`text_codes::WINDOW_PALETTE`), replayed per glyph
+        // so a `{COLOR …}` only recolours what follows it.
+        let rgb = |c: u8| {
+            let v = firered_data::text_codes::text_color_rgb(c);
+            Rgba::rgb(v[0], v[1], v[2])
+        };
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
-            let shown = d
-                .revealed
-                .saturating_sub(page.chars_before(top + row))
-                .min(line.chars().count());
+            let before = page.chars_before(top + row);
+            let shown = d.revealed.saturating_sub(before).min(line.chars().count());
             let mut pen_x = 8i32;
             let pen_y = box_y + 6 + row as i32 * 16 - d.scroll_px;
-            for ch in line.chars().take(shown) {
+            for (i, ch) in line.chars().take(shown).enumerate() {
+                if before + i < d.cleared {
+                    // `{FILL_WINDOW}` wiped these glyphs off the window
+                    // (src/text.c:748-750); only what printed after it shows.
+                    continue;
+                }
                 let Some(code) = LatinFont::code_char(ch) else {
                     pen_x += 8;
                     continue;
                 };
+                let colors = d.colors_at(before + i);
                 for gy in 0..firered_data::font::GLYPH_H {
                     for gx in 0..firered_data::font::GLYPH_W {
                         let shade = LatinFont::shade(code, gx, gy);
-                        // 1 = dark body, 2 = light drop shadow; 0 and 3 are
-                        // background (see battle::draw_text).
-                        if shade != 1 && shade != 2 {
-                            continue;
-                        }
-                        let g = firered_data::font::INK_SHADES[shade as usize];
-                        let c = Rgba::rgb(g, g, g);
+                        // 1 = the body, 2 the drop shadow; 0 and 3 are the
+                        // glyph cell's own background, which this port's box
+                        // paints itself (M551: `{HIGHLIGHT}` is read but the
+                        // box art is not made of glyph cells).
+                        let c = match shade {
+                            1 => rgb(colors.0),
+                            2 => rgb(colors.1),
+                            _ => continue,
+                        };
                         let (px, py) = (pen_x + gx as i32, pen_y + gy as i32);
                         if (0..SCREEN_W).contains(&px) && (box_y + 1..SCREEN_H - 1).contains(&py) {
                             fb.set_pixel(px as u32, py as u32, c);
@@ -16856,6 +16983,98 @@ mod tests {
             })
             .count();
         assert_eq!(over, 0, "the lifted line stays inside the box");
+    }
+
+    /// M551: `{COLOR …}` moves the body, `{SHADOW …}` the drop shadow — the
+    /// LIGHT_GRAY default landing from `AddTextPrinterDiffStyle`
+    /// (new_menu_helpers.c:422-437), then the text's own codes.
+    #[test]
+    fn the_color_codes_paint_the_box() {
+        let mut g = game_on("PalletTown", 8, 9);
+        g.dialogue = Some(Dialogue::new("plain{COLOR RED}red{SHADOW GREEN}!"));
+        press(&mut g, GbButton::A); // reveal the line
+        let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        let has = |rgb: [u8; 3]| pixels.iter().any(|p| *p == rgb);
+        assert!(has([98, 98, 98]), "DARK_GRAY opens the box");
+        assert!(has([230, 8, 8]), "`{{COLOR RED}}` is the palette's red");
+        assert!(has([32, 156, 8]), "`{{SHADOW GREEN}}` moves the shadow");
+        assert!(has([213, 213, 205]), "the opening LIGHT_GRAY shadow is still there");
+        // The colour codes are not printed as glyphs.
+        assert!(pixels.iter().filter(|p| **p == [230, 8, 8]).count() > 20);
+        // A speaker's own colour is what the box opens with.
+        g.dialogue = Some(Dialogue::with_speaker(
+            "hello",
+            firered_data::SpeakerColor::Female,
+        ));
+        press(&mut g, GbButton::A);
+        let pixels = box_pixels(&g, g.dialogue.as_ref().unwrap());
+        assert!(pixels.iter().any(|p| *p == [230, 8, 8]), "a female NPC speaks red");
+    }
+
+    /// `{PAUSE n}` holds the typewriter for n frames (src/text.c:708-712,
+    /// :906-911) and `{FILL_WINDOW}` wipes what printed before it.
+    #[test]
+    fn the_pause_and_fill_codes_hold_the_printer() {
+        let mut d = Dialogue::new("AB{PAUSE 5}CD");
+        for _ in 0..2 {
+            d.tick(1);
+        }
+        assert_eq!(d.revealed, 2, "AB printed");
+        for _ in 0..4 {
+            d.tick(1);
+        }
+        assert_eq!(d.revealed, 2, "the pause holds the printer");
+        d.tick(1); // the fifth frame only brings the counter to zero
+        assert_eq!(d.revealed, 2, "still holding on the fifth frame");
+        d.tick(1);
+        assert_eq!(d.revealed, 3, "and printing again on the sixth");
+
+        let mut d = Dialogue::new("first{FILL_WINDOW}second");
+        for _ in 0..40 {
+            d.tick(1);
+        }
+        assert!(d.finished_page());
+        assert_eq!(d.cleared, 5, "the wipe lands after `first`");
+        let g = game_on("PalletTown", 8, 9);
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(
+                SCREEN_W as u32,
+                SCREEN_H as u32,
+            ),
+            Rgba::rgb(1, 2, 3),
+        );
+        g.draw_dialogue(&mut fb, &d);
+        let box_y = SCREEN_H - 2 * 16 - 12;
+        let ink_of = |x: i32, y: i32| {
+            let i = (y as usize * SCREEN_W as usize + x as usize) * 4;
+            [fb.data[i], fb.data[i + 1], fb.data[i + 2]]
+        };
+        // `second` starts at x = 8 + 5 glyph advances; `first`'s own pixels
+        // are gone from the row.
+        assert_eq!(ink_of(8, box_y + 10), [248, 248, 248], "the wiped line is empty");
+    }
+
+    /// The badge text's fanfare, end to end: a box whose text carries
+    /// `{PAUSE_MUSIC}{PLAY_BGM}{MUS_OBTAIN_BADGE}` fires the song on the game's
+    /// own sound bus while it prints (src/text.c:721-728; the Pewter Gym line
+    /// spells exactly this after "from BROCK!", data/maps/PewterCity_Gym/text.inc:26-27).
+    #[test]
+    fn the_badge_text_fires_its_fanfare() {
+        let mut g = game_on("PewterCity_Gym", 20, 20);
+        g.dialogue = Some(Dialogue::new(
+            "{PLAYER} received the BOULDERBADGE\\nfrom BROCK!{PAUSE_MUSIC}{PLAY_BGM}\
+{MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}",
+        ));
+        press(&mut g, GbButton::A); // print the page: the codes run with it
+        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name).collect();
+        assert!(
+            fired.contains(&"MUS_OBTAIN_BADGE"),
+            "the badge fanfare comes off the text: {fired:?}"
+        );
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.pause > 0),
+            "and `{{PAUSE 0xFE}}` holds the printer afterwards"
+        );
     }
 
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
@@ -30569,6 +30788,25 @@ impl GameLoop for FireRedGame {
                 // decomp sTextSpeedFrameDelays: SLOW 8 / MID 4 / FAST 1
                 // frames per character (M267).
                 d.tick(match self.text_speed { 0 => 8, 1 => 4, _ => 1 });
+            }
+            // `{PLAY_BGM}` / `{PLAY_SE}` / `{PAUSE_MUSIC}` / `{RESUME_MUSIC}`
+            // (src/text.c:721-756) run on the game's own sound bus, the moment
+            // the printer reached them — the same frame, after the input ran.
+            let codes: Vec<Control> = self
+                .dialogue
+                .as_mut()
+                .map(|d| d.take_audio())
+                .unwrap_or_default();
+            for code in codes {
+                match code {
+                    Control::PlayBgm(id) => {
+                        self.sfx.bgm(id);
+                    }
+                    Control::PlaySe(id) => {
+                        self.sfx.play(id);
+                    }
+                    _ => {}
+                }
             }
             // The prize counter watches its own lines: the greeting hands over
             // to the list ("Which prize would you like?"), and the last line
