@@ -13857,6 +13857,14 @@ pub(crate) enum PartyPick {
     /// Island Water Path's HERACROSS, `false` the Route 12 fishing house's
     /// MAGIKARP.
     SizeRecord(bool),
+    /// `special ChoosePartyMon` (M576): the pick lands in `VAR_0x8004` — the
+    /// slot, or `PARTY_SIZE` when the player backs out
+    /// (`HandleChooseMonCancel`'s `SLOT_CANCEL`).
+    ScriptChooseMon,
+    /// `special ChooseMonForMoveTutor` (M576): the tutor id from `VAR_0x8005`
+    /// rides along, and the lesson answers in `VAR_RESULT` (`TRUE` taught,
+    /// `FALSE` declined/cancelled).
+    ScriptTutor(u8),
 }
 
 /// The summary opened in `PSS_MODE_SELECT_MOVE`
