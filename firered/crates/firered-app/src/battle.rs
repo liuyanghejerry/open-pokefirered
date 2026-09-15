@@ -212,6 +212,30 @@ fn is_physical_type(type_name: &str) -> bool {
     )
 }
 
+/// `GetAI_ItemType` (battle_ai_switch_items.c:546-560) — the ROM tests
+/// FULL_RESTORE, then ITEM4_HEAL_HP, then ITEM3_STATUS_ALL, then the
+/// ITEM0/1/2 stat bits, then ITEM3_GUARD_SPEC, in that order. The port's item
+/// table carries those effects as derived fields (heal amount / cure mask /
+/// the X-item names), so the same order is expressed over them.
+fn ai_item_type(name: &str, _item: &firered_data::items::ItemData) -> AiItemType {
+    if name == "FULL_RESTORE" {
+        return AiItemType::FullRestore;
+    }
+    if crate::bag_use::hp_heal(name).is_some() {
+        return AiItemType::HealHp;
+    }
+    if crate::bag_use::cure_spec(name).is_some() {
+        return AiItemType::CureCondition;
+    }
+    if crate::bag_use::x_stat_kind(name).is_some() || name == "DIRE_HIT" {
+        return AiItemType::XStat;
+    }
+    if name == "GUARD_SPEC" {
+        return AiItemType::GuardSpec;
+    }
+    AiItemType::NotRecognizable
+}
+
 /// `sDiscouragedPowerfulMoveEffects` (battle_ai_script_commands.c:245-260):
 /// the moves `Cmd_get_how_powerful_move_is` refuses to rank.
 fn is_discouraged_effect(effect: &str) -> bool {
@@ -308,6 +332,15 @@ fn secondary_fires(b: &mut Battle, attacker_is_player: bool, chance: u8, rolls: 
     let chance = (chance as u32 * abilities::secondary_chance_percent(atk_ability.as_deref()) / 100)
         .min(100) as u8;
     (0..rolls).any(|_| secondary_triggers(chance, b.rng.next(100)))
+}
+
+/// The party row's status slot for a battle-side mirror (`None` stays `None`
+/// instead of `Some(None)`).
+pub(crate) fn status_option(s: StatusCondition) -> Option<StatusCondition> {
+    match s {
+        StatusCondition::None => None,
+        s => Some(s),
+    }
 }
 
 /// Display name for a stat stage (battle messages).
@@ -739,8 +772,124 @@ pub enum Step {
     AutoSwitchBackup,
     /// Plain message line.
     ShowText(String),
+    /// A two-row message page — the ROM's `printstring` of a string that
+    /// carries its own line break (`{TRAINER}\nused {ITEM}!`, the item-use
+    /// pages: data/battle_scripts_2.s:134-172). Both rows print together.
+    ShowTextPage(String, String),
     /// Battle ends.
     End(BattleOutcome),
+}
+
+/// `MAX_TRAINER_ITEMS` (include/constants/battle.h): the trainer's battle
+/// item tray is four slots wide.
+pub const MAX_TRAINER_ITEMS: usize = 4;
+
+/// The trainer's battle item tray — `BATTLE_HISTORY->trainerItems` plus the
+/// `itemsNo` it was filled with (battle_ai_script_commands.c:262-286, only
+/// filled for ordinary trainer battles).
+///
+/// The ROM zeroes a spent slot instead of compacting the list: `ShouldUseItem`'s
+/// budget rule (battle_ai_switch_items.c:578) counts *remaining slots* against
+/// the number of living party mons (`validMons > (itemsNo - i) + 1`), so the
+/// slot positions and the original count both matter.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TrainerItems {
+    slots: [Option<String>; MAX_TRAINER_ITEMS],
+    /// `itemsNo`: how many items the battle started with (never recomputed).
+    no: u8,
+}
+
+impl TrainerItems {
+    /// Fill the tray from the trainer's `.items` list (`BattleAI_HandleItemUse
+    /// BeforeAISetup`: at most four, `ITEM_NONE` entries dropped).
+    pub fn from_list(list: &[String]) -> Self {
+        let mut slots: [Option<String>; MAX_TRAINER_ITEMS] = Default::default();
+        let mut no = 0u8;
+        for (i, name) in list.iter().take(MAX_TRAINER_ITEMS).enumerate() {
+            if name.is_empty() {
+                continue;
+            }
+            slots[i] = Some(name.clone());
+            no += 1;
+        }
+        Self { slots, no }
+    }
+
+    /// Convenience for tests and fixtures.
+    pub fn from_names(names: &[&str]) -> Self {
+        Self::from_list(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>())
+    }
+
+    /// The `itemsNo` the tray was filled with.
+    pub fn no(&self) -> u8 {
+        self.no
+    }
+
+    /// The item still sitting in `slot`, if any.
+    pub fn name(&self, slot: usize) -> Option<&str> {
+        self.slots.get(slot)?.as_deref()
+    }
+
+    /// `BATTLE_HISTORY->trainerItems[i] = 0` (battle_ai_switch_items.c:669):
+    /// the slot is spent.
+    pub fn spend(&mut self, slot: usize) {
+        if let Some(s) = self.slots.get_mut(slot) {
+            *s = None;
+        }
+    }
+
+    /// How many items are left.
+    pub fn len(&self) -> usize {
+        self.slots.iter().flatten().count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The remaining items in slot order.
+    pub fn names(&self) -> Vec<String> {
+        self.slots.iter().flatten().cloned().collect()
+    }
+
+    pub fn clear(&mut self) {
+        self.slots = Default::default();
+        self.no = 0;
+    }
+}
+
+/// `GetAI_ItemType` (battle_ai_switch_items.c:546-560): what an item does,
+/// tested in the ROM's own order. The port's item table carries the derived
+/// effect fields (heal amount, cure mask) rather than the raw `ITEM0..4`
+/// bytes, so the classification reads those — see docs/regression-m548.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiItemType {
+    FullRestore,
+    HealHp,
+    CureCondition,
+    XStat,
+    GuardSpec,
+    /// No AI use case: `ShouldUseItem` aborts the whole scan on one of these
+    /// (:655-656) — the ROM returns FALSE immediately.
+    NotRecognizable,
+}
+
+/// `gBattleStruct->AI_itemFlags` (battle_ai_switch_items.c:599-654) — which
+/// status/stat the chosen item is about; `HandleAction_UseItem`
+/// (battle_main.c:4178-4214) turns the lowest set bit into the message.
+pub mod ai_item_flags {
+    pub const CONFUSION: u8 = 0x1;
+    pub const PARALYSIS: u8 = 0x2;
+    pub const FREEZE: u8 = 0x4;
+    pub const BURN: u8 = 0x8;
+    pub const POISON: u8 = 0x10;
+    pub const SLEEP: u8 = 0x20;
+    pub const X_ATTACK: u8 = 0x1;
+    pub const X_DEFEND: u8 = 0x2;
+    pub const X_SPEED: u8 = 0x4;
+    pub const X_SPATK: u8 = 0x8;
+    pub const X_ACCURACY: u8 = 0x20;
+    pub const DIRE_HIT: u8 = 0x80;
 }
 
 pub struct Battle {
@@ -769,10 +918,10 @@ pub struct Battle {
     /// BADGE01 lifts his Attack, BADGE05 his Defense and BADGE07 both special
     /// stats, each by 110/100.
     pub badges: firered_data::BadgeBoosts,
-    /// The trainer's usable battle items (decomp .items, max 4) — the AI
-    /// drinks a potion below 1/4 HP and a FULL_HEAL on status
-    /// (battle_ai_switch_items.c ShouldUseItem).
-    pub trainer_items: Vec<String>,
+    /// The trainer's battle item tray (decomp `.items`, four slots) — the AI
+    /// spends one on the rules in `ShouldUseItem`
+    /// (battle_ai_switch_items.c:562-674).
+    pub trainer_items: TrainerItems,
     /// Safari Zone mode: no FIGHT/SWITCH — THROW BALL / RUN only.
     pub safari: bool,
     /// Safari Zone bounce-escape chance (%) — per species
@@ -1265,7 +1414,7 @@ impl Battle {
             trainer_last_level: 0,
             ai_flags: 0,
             badges: firered_data::BadgeBoosts::default(),
-            trainer_items: Vec::new(),
+            trainer_items: TrainerItems::default(),
             safari: false,
             safari_flee_pct: 20,
             safari_steps_left: 0,
@@ -2659,6 +2808,9 @@ impl Battle {
             }
             Step::ShowText(text) => {
                 self.message = vec![text.clone(), String::new()];
+            }
+            Step::ShowTextPage(first, second) => {
+                self.message = vec![first.clone(), second.clone()];
             }
             Step::End(o) => {
                 self.outcome = Some(match o {
@@ -4162,49 +4314,265 @@ impl Battle {
         }
     }
 
-    /// ShouldUseItem (battle_ai_switch_items.c:562): the trainer drinks a
-    /// HEAL_HP item (potion family) when the active mon is below 1/4 HP,
-    /// and a FULL_HEAL when it has a status condition. Consumes the item
-    /// and consumes the enemy's turn.
-    fn try_enemy_item(&mut self) -> Option<Step> {
-        if !self.is_trainer || self.enemy.hp == 0 {
+    /// `ShouldUseItem` (battle_ai_switch_items.c:562-674): walk the tray in
+    /// slot order and decide whether to spend one. Returns the slot, the
+    /// item's `GetAI_ItemType` class and the `AI_itemFlags` bits the message
+    /// needs. No RNG: every branch is a threshold.
+    fn ai_should_use_item(&mut self) -> Option<(usize, AiItemType)> {
+        if !self.is_trainer {
             return None;
         }
-        let quarter = (self.enemy.max_hp / 4).max(1);
-        let item = self.trainer_items.iter().position(|it| {
-            let name = it.as_str();
-            // AI_ITEM_HEAL_HP: potions; AI_ITEM_FULL_RESTORE doubles as one.
-            (matches!(
-                name,
-                "POTION" | "SUPER_POTION" | "HYPER_POTION" | "MAX_POTION" | "FULL_RESTORE"
-            ) && self.enemy.hp < quarter)
-                // AI_ITEM_CURE_CONDITION: FULL_HEAL cures any status.
-                || (name == "FULL_HEAL"
-                    && !matches!(self.enemy_status, StatusCondition::None))
-        })?;
-        let item = self.trainer_items.remove(item);
-        let mut step = String::new();
-        if matches!(
-            item.as_str(),
-            "POTION" | "SUPER_POTION" | "HYPER_POTION" | "MAX_POTION" | "FULL_RESTORE"
-        ) {
-            let heal = match item.as_str() {
-                "POTION" => 20,
-                "SUPER_POTION" => 50,
-                "HYPER_POTION" => 120,
-                // MAX_POTION / FULL_RESTORE: to full (Gen3 amounts).
-                _ => self.enemy.max_hp,
-            };
-            self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
-            if item == "FULL_RESTORE" {
-                self.enemy_status = StatusCondition::None;
+        let db = firered_data::ItemDb::load();
+        // :568-573 — the living party count (the ROM walks gEnemyParty; the
+        // port's active mon is outside the queue).
+        let valid_mons =
+            1 + self.enemy_queue.iter().filter(|m| m.hp > 0).count();
+        let items_no = self.trainer_items.no() as i32;
+        for i in 0..MAX_TRAINER_ITEMS {
+            // :578 — later slots are only worth spending while the party is
+            // small: `if (i && validMons > (itemsNo - i) + 1) continue;`
+            if i > 0 && valid_mons as i32 > (items_no - i as i32) + 1 {
+                continue;
             }
-            step = format!("{} used its {}!", self.trainer_name, item);
-        } else if item == "FULL_HEAL" {
-            self.enemy_status = StatusCondition::None;
-            step = format!("{} used its FULL_HEAL!", self.trainer_name);
+            let Some(name) = self.trainer_items.name(i).map(|n| n.to_string()) else { continue };
+            let Some(item) = db.get(&name) else { continue };
+            let kind = ai_item_type(&name, &item);
+            let hp = self.enemy.hp;
+            let max_hp = self.enemy.max_hp.max(1);
+            let should_use = match kind {
+                // :587-593 — AI_ITEM_FULL_RESTORE.
+                AiItemType::FullRestore => hp != 0 && hp < max_hp / 4,
+                // :594-601 — AI_ITEM_HEAL_HP: below a quarter, or the wound
+                // is bigger than the potion (the ROM's own, backwards-looking
+                // test: `maxHP - hp > itemEffects[paramOffset]`).
+                AiItemType::HealHp => match crate::bag_use::hp_heal(&name) {
+                    None => false,
+                    Some(spec) => {
+                        let healed = match spec {
+                            crate::bag_use::HealSpec::Fixed(n) => n,
+                            crate::bag_use::HealSpec::Full => u16::MAX,
+                        };
+                        hp != 0 && (hp < max_hp / 4 || max_hp - hp > healed)
+                    }
+                },
+                // :602-631 — AI_ITEM_CURE_CONDITION: any status the item's
+                // ITEM3 bits cover (the flags below pick the message).
+                AiItemType::CureCondition => self.ai_cure_flags(&name) != 0,
+                // :632-654 — AI_ITEM_X_STAT / GUARD_SPEC only on the user's
+                // first turn (`gDisableStructs.isFirstTurn`; this port's
+                // stand-in is battle turn 1, the same one Fake Out uses).
+                AiItemType::XStat => self.battle_turn == 1,
+                AiItemType::GuardSpec => self.battle_turn == 1 && self.enemy_mist == 0,
+                // :655-656 — the ROM aborts the whole scan here.
+                AiItemType::NotRecognizable => return None,
+            };
+            if should_use {
+                return Some((i, kind));
+            }
         }
-        Some(Step::ShowText(step))
+        None
+    }
+
+    /// The `AI_itemFlags` bits for the tray's cure items
+    /// (battle_ai_switch_items.c:602-631): which statuses the item covers that
+    /// the active mon actually has.
+    fn ai_cure_flags(&self, name: &str) -> u8 {
+        use crate::bag_use::CureSpec;
+        let Some(spec) = crate::bag_use::cure_spec(name) else { return 0 };
+        let covers = |kind: &str| match spec {
+            CureSpec::All => true,
+            CureSpec::Single(k) => k == kind,
+        };
+        let mut bits = 0u8;
+        match self.enemy_status {
+            StatusCondition::Sleep(_) if covers("SLEEP") => {
+                bits |= ai_item_flags::SLEEP;
+            }
+            StatusCondition::Poison if covers("POISON") => {
+                bits |= ai_item_flags::POISON;
+            }
+            StatusCondition::Burn if covers("BURN") => bits |= ai_item_flags::BURN,
+            StatusCondition::Freeze if covers("FREEZE") => bits |= ai_item_flags::FREEZE,
+            StatusCondition::Paralysis if covers("PARALYSIS") => {
+                bits |= ai_item_flags::PARALYSIS;
+            }
+            StatusCondition::Confusion(_) if covers("CONFUSION") => {
+                bits |= ai_item_flags::CONFUSION;
+            }
+            _ => {}
+        }
+        bits
+    }
+
+    /// The `AI_itemFlags` for the tray's X items (battle_ai_switch_items.c:
+    /// 632-654) — the LOWEST set bit is the stat the message names.
+    fn ai_x_stat_flags(&self, name: &str) -> u8 {
+        if name == "DIRE_HIT" {
+            return ai_item_flags::DIRE_HIT;
+        }
+        match crate::bag_use::x_stat_kind(name) {
+            Some(StatKind::Attack) => ai_item_flags::X_ATTACK,
+            Some(StatKind::Defense) => ai_item_flags::X_DEFEND,
+            Some(StatKind::Speed) => ai_item_flags::X_SPEED,
+            Some(StatKind::SpAtk) => ai_item_flags::X_SPATK,
+            Some(StatKind::Accuracy) => ai_item_flags::X_ACCURACY,
+            _ => 0,
+        }
+    }
+
+    /// `HandleAction_UseItem`'s `MULTISTRING_CHOOSER` for a cured status
+    /// (battle_main.c:4178-4193) over `gTrainerItemCuredStatusStringIds`
+    /// (battle_message.c:1195-1203): confusion is reported alone when it is
+    /// the only thing cured, and otherwise the flags shift down to their
+    /// lowest set bit.
+    fn ai_cure_message_line(flags: u8, mon: &str, item: &str) -> (String, String) {
+        const SUFFIX: [&str; 6] = [
+            "snapped it out of confusion!",
+            "cured paralysis!",
+            "defrosted it!",
+            "healed its burn!",
+            "cured poison!",
+            "woke it from its sleep!",
+        ];
+        let mut shift = 0usize;
+        let mut bits = flags;
+        if bits & ai_item_flags::CONFUSION != 0 {
+            if bits & 0x3E == 0 {
+                shift = 0;
+            } else {
+                shift = 5;
+            }
+        } else {
+            while bits & 1 == 0 && shift < 7 {
+                bits >>= 1;
+                shift += 1;
+            }
+        }
+        let suffix = SUFFIX.get(shift).copied().unwrap_or(SUFFIX[0]);
+        (format!("{mon}'s {item}"), suffix.to_string())
+    }
+
+    /// `ShouldUseItem`'s effect half: `Cmd_useitemonopponent`
+    /// (battle_script_commands.c:6050-6056) runs `PokemonUseItemEffects` on
+    /// the *party row*, so this port runs the same shared table the bag uses
+    /// (`crate::bag_use::apply_item_to_pokemon`) on a copy of the active mon.
+    fn ai_apply_item(&mut self, name: &str, kind: AiItemType) -> Option<u16> {
+        match kind {
+            AiItemType::FullRestore | AiItemType::HealHp | AiItemType::CureCondition => {
+                let growth = firered_data::Growth::load();
+                let dex = Pokedex::load();
+                let mut mon = self.enemy.clone();
+                // Mid-battle the *mirror* is the live status (a party row only
+                // learns about it on the way out), so it is written onto the
+                // copy before the shared table reads it.
+                mon.status = status_option(self.enemy_status);
+                let old_hp = mon.hp;
+                match crate::bag_use::apply_item_to_pokemon(name, &mut mon, &growth, &dex) {
+                    // A refused item (nothing to do) stays in the tray: the
+                    // ROM never reaches the consume step.
+                    crate::bag_use::ItemApplyOutcome::Used { .. } => {
+                        self.enemy = mon;
+                        // The party row stays the source of truth for the
+                        // battle-side status mirror, as on the player's own
+                        // item path (`use_item`).
+                        self.enemy_status =
+                            self.enemy.status.clone().unwrap_or(StatusCondition::None);
+                        Some(old_hp)
+                    }
+                    _ => None,
+                }
+            }
+            AiItemType::XStat => {
+                if name == "DIRE_HIT" {
+                    self.enemy_focus = true;
+                    return Some(0);
+                }
+                let stat = crate::bag_use::x_stat_kind(name)?;
+                if self.enemy_stages.modify(stat, 1) {
+                    Some(0)
+                } else {
+                    None
+                }
+            }
+            // ITEM3_GUARD_SPEC rides the side's MIST timer
+            // (gSideTimers[side].mistTimer = 5).
+            AiItemType::GuardSpec => {
+                self.enemy_mist = 5;
+                Some(0)
+            }
+            AiItemType::NotRecognizable => None,
+        }
+    }
+
+    /// `AI_TrySwitchOrUseItem`'s item half (battle_ai_switch_items.c:358-400
+    /// over `ShouldUseItem`) with `HandleAction_UseItem`'s page for the
+    /// opponent (battle_main.c:4150-4227 → `gBattlescriptsForUsingItem`,
+    /// data/battle_scripts_2.s:134-169): an empty box, "{class} {name} /
+    /// used {item}!", then the effect's own line. Using an item spends the
+    /// turn (`B_ACTION_USE_ITEM`), which `plan_turn` turns into the flinch
+    /// flag.
+    fn try_enemy_item(&mut self) -> Vec<Step> {
+        let Some((slot, kind)) = self.ai_should_use_item() else { return Vec::new() };
+        let Some(name) = self.trainer_items.name(slot).map(|n| n.to_string()) else {
+            return Vec::new();
+        };
+        // `AI_itemFlags` are set during the *decision* (battle_ai_switch_items.c:
+        // 599-654) and only read back by the battle script, so they are
+        // captured before the effect clears the status they describe.
+        let flags = match kind {
+            AiItemType::CureCondition => self.ai_cure_flags(&name),
+            AiItemType::XStat => self.ai_x_stat_flags(&name),
+            _ => 0,
+        };
+        let Some(old_hp) = self.ai_apply_item(&name, kind) else { return Vec::new() };
+        // The item is gone either way once it was used (the ROM zeroes the
+        // slot before the battle script runs: battle_ai_switch_items.c:669).
+        self.trainer_items.spend(slot);
+        // SE_USE_ITEM — the scripts' own `playse` (data/battle_scripts_2.s:138).
+        self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_USE_ITEM));
+        let display = firered_data::ItemDb::load().display_name(&name);
+        let trainer = self.trainer_name.clone();
+        let mon = self.enemy.display_name().to_string();
+        let mut steps = vec![
+            // `printstring STRINGID_EMPTYSTRING3` + `pause B_WAIT_TIME_MED`.
+            Step::ShowText(String::new()),
+            Step::ShowTextPage(trainer, format!("used {display}!")),
+        ];
+        let effect = match kind {
+            AiItemType::FullRestore | AiItemType::HealHp => {
+                (format!("{mon}'s {display}"), "restored health!".to_string())
+            }
+            AiItemType::CureCondition => Self::ai_cure_message_line(flags, &mon, &display),
+            AiItemType::XStat => {
+                if flags & ai_item_flags::DIRE_HIT != 0 {
+                    // gText_PkmnUsedXToGetPumped ("to hustle!").
+                    (format!("{mon} used"), format!("{display} to hustle!"))
+                } else {
+                    let stat = match flags {
+                        ai_item_flags::X_ATTACK => StatKind::Attack,
+                        ai_item_flags::X_DEFEND => StatKind::Defense,
+                        ai_item_flags::X_SPEED => StatKind::Speed,
+                        ai_item_flags::X_SPATK => StatKind::SpAtk,
+                        _ => StatKind::Accuracy,
+                    };
+                    (
+                        format!("Using {display}, the {}", crate::bag_use::x_stat_label(stat)),
+                        format!("of {mon} rose!"),
+                    )
+                }
+            }
+            AiItemType::GuardSpec => (
+                format!("{mon} became"),
+                "shrouded in MIST!".to_string(),
+            ),
+            AiItemType::NotRecognizable => return Vec::new(),
+        };
+        steps.push(Step::ShowTextPage(effect.0, effect.1));
+        // The heal's HP bar crawls from where it was (healthbarupdate).
+        if old_hp != self.enemy.hp {
+            self.hp_anim = Some((true, old_hp as i32, self.enemy.hp));
+        }
+        steps
     }
 
     /// `AI_TrySwitchOrUseItem` (battle_ai_switch_items.c:358-400): a trainer
@@ -4484,8 +4852,8 @@ impl Battle {
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
         let switch_step = self.try_enemy_switch(pokedex, chart);
-        let item_step = self.try_enemy_item();
-        if item_step.is_some() || switch_step.is_some() {
+        let item_steps = self.try_enemy_item();
+        if !item_steps.is_empty() || switch_step.is_some() {
             // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe skips its attack
             // this turn.
             self.enemy_flinched = true;
@@ -4587,9 +4955,7 @@ impl Battle {
             }
         };
         let mut steps: Vec<Step> = Vec::new();
-        if let Some(item_step) = item_step {
-            steps.push(item_step);
-        }
+        steps.extend(item_steps);
         if let Some(switch_step) = switch_step {
             steps.push(switch_step);
         }
@@ -8569,14 +8935,7 @@ impl Battle {
         // ---- X stat items + DIRE_HIT (BattleScript_AIUseXstat shape:
         // "{mon} used X!" then the stat message; refusals keep the
         // item). ----
-        let x_boost = match name {
-            "X_ATTACK" => Some(StatKind::Attack),
-            "X_DEFENSE" => Some(StatKind::Defense),
-            "X_SPEED" => Some(StatKind::Speed),
-            "X_SPECIAL" => Some(StatKind::SpAtk),
-            "X_ACCURACY" => Some(StatKind::Accuracy),
-            _ => None,
-        };
+        let x_boost = crate::bag_use::x_stat_kind(name);
         if let Some(stat) = x_boost {
             let applied = self.player_stages.modify(stat, 1);
             if !applied {
@@ -8658,6 +9017,11 @@ impl Battle {
         let growth = firered_data::Growth::load();
         let dex = Pokedex::load();
         let mut mon = self.player.clone();
+        // The battle mirror carries the live status (a status caught mid-fight
+        // never reaches the party row until the mon switches out), so it is
+        // written onto the copy before the shared table reads it — otherwise a
+        // FULL_HEAL would refuse to cure what the battle itself inflicted.
+        mon.status = status_option(self.player_status);
         let old_hp = mon.hp;
         let outcome = crate::bag_use::apply_item_to_pokemon(name, &mut mon, &growth, &dex);
         match outcome {

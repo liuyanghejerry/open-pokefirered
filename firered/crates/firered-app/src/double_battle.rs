@@ -1130,14 +1130,7 @@ impl DoubleBattle {
         }
         // ---- The battler being commanded takes the item (no target pick):
         // X stat items, DIRE HIT and GUARD SPEC ----
-        let x_boost = match name {
-            "X_ATTACK" => Some(firered_data::battle::StatKind::Attack),
-            "X_DEFENSE" => Some(firered_data::battle::StatKind::Defense),
-            "X_SPEED" => Some(firered_data::battle::StatKind::Speed),
-            "X_SPECIAL" => Some(firered_data::battle::StatKind::SpAtk),
-            "X_ACCURACY" => Some(firered_data::battle::StatKind::Accuracy),
-            _ => None,
-        };
+        let x_boost = crate::bag_use::x_stat_kind(name);
         if let Some(stat) = x_boost {
             if !self.player[slot].stages.modify(stat, 1) {
                 // The stat is already at +6: the item is kept.
