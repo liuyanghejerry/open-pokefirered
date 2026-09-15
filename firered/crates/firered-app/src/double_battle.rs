@@ -86,8 +86,11 @@ pub struct DoubleBattler {
     pub wrap_move: Option<String>,
     /// MEAN_LOOK-style escape prevention.
     pub trapped: bool,
-    /// CHARGE consumed by the next electric move (damage ×2).
-    pub charge: bool,
+    /// CHARGE (STATUS3_CHARGED_UP + gDisableStructs.chargeTimer, Cmd_setcharge
+    /// battle_script_commands.c:8709-8714): while the two-turn counter runs,
+    /// every electric strike doubles (Cmd_damagecalc :1217). The flag is never
+    /// spent by the strike — only ENDTURN_CHARGE clears it (:1022-1026).
+    pub charge: u8,
     /// FLINCH_HIT landed: the action is skipped this turn.
     pub flinched: bool,
     /// Hyper Beam class: must recharge instead of acting.
@@ -196,8 +199,11 @@ pub struct DoubleBattler {
     /// `maxHP / (1 << (3 - count))`, both draining it to zero
     /// (battle_script_commands.c:6586-6640).
     pub stockpile: u8,
-    /// LOCK_ON / MIND_READER (STATUS3_ALWAYS_HITS): the next strike can't miss.
-    pub always_hit: bool,
+    /// LOCK_ON / MIND_READER (STATUS3_ALWAYS_HITS_TURN(2), Cmd_setalwayshitflag
+    /// battle_script_commands.c:7758-7765): the next strike can't miss. Two
+    /// turns of clock, ticked down by ENDTURN_LOCK_ON (battle_util.c:1017-1021)
+    /// and never spent by the strike itself.
+    pub always_hit: u8,
     /// TOXIC's stage (`STATUS1_TOXIC_COUNTER`, ENDTURN_BAD_POISON
     /// battle_util.c:817-828): 0 = ordinary poison, n = `maxHP * n / 16` at
     /// the turn's end, +1 each turn, capped at 15. A switch-in builds a fresh
@@ -246,7 +252,7 @@ impl DoubleBattler {
             bound: 0,
             wrap_move: None,
             trapped: false,
-            charge: false,
+            charge: 0,
             flinched: false,
             recharging: false,
             charging: false,
@@ -287,7 +293,7 @@ impl DoubleBattler {
             grudge: false,
             destiny_bond: false,
             stockpile: 0,
-            always_hit: false,
+            always_hit: 0,
             toxic: 0,
             uproar: 0,
             couldnt_move: false,
@@ -3242,7 +3248,7 @@ impl DoubleBattle {
         }
 
         // LOCK_ON / MIND_READER (Cmd_setalwayshitflag): the next strike is
-        // sure to land (STATUS3_ALWAYS_HITS).
+        // sure to land for the mark's two turns of clock (STATUS3_ALWAYS_HITS).
         if let MoveEffect::LockOn = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
@@ -3253,7 +3259,7 @@ impl DoubleBattle {
                 .mon
                 .display_name()
                 .to_string();
-            self.battler_mut(action.side, action.slot).always_hit = true;
+            self.battler_mut(action.side, action.slot).always_hit = 2;
             self.messages
                 .push(format!("{actor_name} took aim at {dname}!"));
             return;
@@ -3876,10 +3882,12 @@ impl DoubleBattle {
                     }
                 }
                 "EFFECT_CHARGE" => {
+                    // Cmd_setcharge: the two-turn timer is re-armed and the ROM
+                    // script has no failure path — no "already charged" case.
                     let a = self.battler_mut(action.side, action.slot);
-                    a.charge = true;
+                    a.charge = 2;
                     self.messages
-                        .push(format!("{actor_name} charged itself with power!"));
+                        .push(format!("{actor_name} began charging power!"));
                 }
                 // IMPRISON: this battler's moveset is barred to the foe
                 // side (persists until switch-out).
@@ -5313,9 +5321,10 @@ impl DoubleBattle {
             return false;
         }
         // Always-hit class (SWIFT family) skips the accuracy roll, and so
-        // does a LOCK_ON / MIND_READER mark (STATUS3_ALWAYS_HITS).
+        // does a LOCK_ON / MIND_READER mark (STATUS3_ALWAYS_HITS). The mark
+        // itself is never spent here — ENDTURN_LOCK_ON runs it down.
         let always = mv.effect == "EFFECT_ALWAYS_HIT"
-            || self.battler(action.side, action.slot).always_hit;
+            || self.battler(action.side, action.slot).always_hit > 0;
         if !always && !move_hits(acc, self.rng.next(100)) {
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
@@ -5326,23 +5335,19 @@ impl DoubleBattle {
             }
             return false;
         }
-        if self.battler(action.side, action.slot).always_hit {
-            self.battler_mut(action.side, action.slot).always_hit = false;
-        }
         let mut dmg = dmg as u32;
         // Damage spread (battle_script_commands.c Cmd_damagecalc: the
         // 85..=100% roll) — the singles engine applies it in the same place,
         // right after the accuracy roll and before crits.
         dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
-        // CHARGE consumed by the next electric move.
+        // CHARGE (Cmd_damagecalc:1217): an electric strike doubles while the
+        // STATUS3_CHARGED_UP timer runs; ENDTURN_CHARGE is what clears it.
         let charged = {
             let a = self.battler(action.side, action.slot);
-            a.charge && Some(mv.move_type.as_str()) == Some("TYPE_ELECTRIC")
+            a.charge > 0 && Some(mv.move_type.as_str()) == Some("TYPE_ELECTRIC")
         };
         if charged {
             dmg *= 2;
-            let a = self.battler_mut(action.side, action.slot);
-            a.charge = false;
         }
         // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8).
         let stage = crit_stage(
@@ -5766,8 +5771,9 @@ impl DoubleBattle {
     ///   then HandleWishPerishSongOnTurnEnd (:1063), which walks the battlers
     ///   in *index* order rather than strike order.
     ///
-    /// The chain slots with no body yet keep their place with a comment:
-    /// UPROAR / THRASH / WRAP / LOCK_ON / CHARGE and ITEMS2.
+    /// The only chain slot still without a body is ITEMS2 (the port keeps one
+    /// item batch); LOCK_ON / CHARGE / TAUNT tick silently inside their own
+    /// slot functions — the ROM prints nothing for any of the three.
     fn residual(&mut self, dex: &Pokedex) {
         let order = self.endturn_order();
         // ── ENDTURN_ORDER: `order` is the strike order ──
@@ -5933,8 +5939,11 @@ impl DoubleBattle {
         self.ent_wrap(side, slot); // ENDTURN_WRAP
         self.ent_uproar(side, slot); // ENDTURN_UPROAR
         self.ent_thrash(side, slot); // ENDTURN_THRASH
-        self.ent_volatile_timers(side, slot); // ENDTURN_DISABLE / ENCORE / TAUNT
-        // ENDTURN_LOCK_ON / CHARGE — no body yet
+        self.ent_disable(side, slot); // ENDTURN_DISABLE
+        self.ent_encore(side, slot); // ENDTURN_ENCORE
+        self.ent_lock_on(side, slot); // ENDTURN_LOCK_ON
+        self.ent_charge(side, slot); // ENDTURN_CHARGE
+        self.ent_taunt(side, slot); // ENDTURN_TAUNT
         self.ent_yawn(side, slot); // ENDTURN_YAWN
         // ENDTURN_ITEMS2 — the port has a single item batch
     }
@@ -6207,23 +6216,79 @@ impl DoubleBattle {
             .push(format!("{name} became confused due to fatigue!"));
     }
 
-    /// ENDTURN_DISABLE / ENDTURN_ENCORE / ENDTURN_TAUNT: the volatile timers.
-    /// The ROM announces their expiry; the port's counters are silent.
-    fn ent_volatile_timers(&mut self, side: Side, slot: usize) {
+    /// ENDTURN_DISABLE (battle_util.c:975-1007): the lock ticks down. Losing
+    /// the move drops it silently (the ROM matches `disabledMove` against the
+    /// moveset first); the zero tick clears it and prints the script's line.
+    fn ent_disable(&mut self, side: Side, slot: usize) {
+        let Some((mv_name, turns)) = self.battler(side, slot).disabled.clone() else {
+            return;
+        };
+        let known = self
+            .battler(side, slot)
+            .mon
+            .moves
+            .iter()
+            .any(|(n, _)| n == &mv_name);
+        if !known {
+            self.battler_mut(side, slot).disabled = None;
+            return;
+        }
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        if turns <= 1 {
+            self.battler_mut(side, slot).disabled = None;
+            // STRINGID_PKMNMOVEDISABLEDNOMORE = "{X} is disabled no more!"
+            self.messages.push(format!("{name} is disabled no more!"));
+        } else {
+            self.battler_mut(side, slot).disabled = Some((mv_name, turns - 1));
+        }
+    }
+
+    /// ENDTURN_ENCORE (battle_util.c:1008-1016): the same tick, with the ROM's
+    /// second escape — the encored move running out of PP ends the lock too.
+    fn ent_encore(&mut self, side: Side, slot: usize) {
+        let Some((mv_name, turns)) = self.battler(side, slot).encored.clone() else {
+            return;
+        };
+        let pp = self
+            .battler(side, slot)
+            .mon
+            .moves
+            .iter()
+            .find(|(n, _)| n == &mv_name)
+            .map(|(_, pp)| *pp);
+        if pp.unwrap_or(0) == 0 {
+            self.battler_mut(side, slot).encored = None;
+            return;
+        }
+        let name = self.battler(side, slot).mon.display_name().to_string();
+        if turns <= 1 {
+            self.battler_mut(side, slot).encored = None;
+            // STRINGID_PKMNENCOREENDED = "{X}'s ENCORE ended!"
+            self.messages.push(format!("{name}'s ENCORE ended!"));
+        } else {
+            self.battler_mut(side, slot).encored = Some((mv_name, turns - 1));
+        }
+    }
+
+    /// ENDTURN_LOCK_ON (battle_util.c:1017-1021): the sure-hit mark runs down;
+    /// the ROM prints nothing when it lapses.
+    fn ent_lock_on(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        b.always_hit = b.always_hit.saturating_sub(1);
+    }
+
+    /// ENDTURN_CHARGE (battle_util.c:1022-1026): the charge counter runs down
+    /// and clears STATUS3_CHARGED_UP at zero — silently, like the ROM.
+    fn ent_charge(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        b.charge = b.charge.saturating_sub(1);
+    }
+
+    /// ENDTURN_TAUNT (battle_util.c:1027-1031): the taunt timer runs down and
+    /// nothing is printed — the ROM has no "taunt ended" message at all.
+    fn ent_taunt(&mut self, side: Side, slot: usize) {
         let b = self.battler_mut(side, slot);
         b.taunted = b.taunted.saturating_sub(1);
-        if let Some((_, t)) = &mut b.disabled {
-            *t = t.saturating_sub(1);
-            if *t == 0 {
-                b.disabled = None;
-            }
-        }
-        if let Some((_, t)) = &mut b.encored {
-            *t = t.saturating_sub(1);
-            if *t == 0 {
-                b.encored = None;
-            }
-        }
     }
 
     /// ENDTURN_YAWN (battle_util.c:1032-1047).
@@ -10201,6 +10266,43 @@ mod tests343 {
         // 2 turns set on infliction (FRLG tauntTimer), 1 after the same
         // turn's ENDTURN tick.
         assert_eq!(b.enemy[0].taunted, 1, "taunt set");
+    }
+
+    /// ENDTURN_DISABLE / ENDTURN_ENCORE (battle_util.c:975-1016): the zero tick
+    /// clears the lock and prints the ROM's line; ENDTURN_TAUNT is silent.
+    #[test]
+    fn volatile_timers_announce_their_expiry() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("TACKLE".to_string(), 35), ("ENCORE".to_string(), 5)];
+        b.player[0].disabled = Some(("ENCORE".to_string(), 1));
+        b.player[0].encored = Some(("TACKLE".to_string(), 1));
+        b.player[0].taunted = 1;
+        b.choose_action(&d, &c, 0, "TACKLE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(b.player[0].disabled.is_none(), "disable cleared");
+        assert!(b.player[0].encored.is_none(), "encore cleared");
+        assert_eq!(b.player[0].taunted, 0, "taunt ran out");
+        // STRINGID_PKMNMOVEDISABLEDNOMORE = "{X} is disabled no more!"
+        assert!(
+            b.messages.iter().any(|m| m.contains("is disabled no more!")),
+            "the disable line is printed ({:?})",
+            b.messages
+        );
+        // STRINGID_PKMNENCOREENDED = "{X}'s ENCORE ended!"
+        assert!(
+            b.messages.iter().any(|m| m.contains("'s ENCORE ended!")),
+            "the encore line is printed ({:?})",
+            b.messages
+        );
+        assert!(
+            !b.messages
+                .iter()
+                .any(|m| m.to_lowercase().contains("taunt")),
+            "the taunt lapse has no line ({:?})",
+            b.messages
+        );
     }
 
     /// DISABLE blocks the target's last used move.

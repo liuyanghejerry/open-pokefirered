@@ -1544,10 +1544,13 @@ pub struct Battle {
     enemy_locked: bool,
     /// FORESIGHT: the enemy cannot evade (player side marker).
     foresight_enemy: bool,
-    /// MIND_READER/LOCK_ON: the player's next strike never misses.
-    player_lock_enemy: bool,
+    /// MIND_READER/LOCK_ON (STATUS3_ALWAYS_HITS_TURN(2), Cmd_setalwayshitflag):
+    /// the player's next strike never misses. A two-turn counter ticked by
+    /// ENDTURN_LOCK_ON, not a one-shot flag — the ROM spends it on the clock,
+    /// so a lock whose strike never came still lapses on schedule.
+    player_lock_enemy: u8,
     /// MIND_READER/LOCK_ON: the enemy's next strike never misses.
-    enemy_lock_player: bool,
+    enemy_lock_player: u8,
     /// MIST turns left (stat-drop protection) per side.
     player_mist: u8,
     enemy_mist: u8,
@@ -1607,9 +1610,13 @@ pub struct Battle {
     enemy_cursed: bool,
     player_wish: u8,
     enemy_wish: u8,
-    /// CHARGE flag per side (next electric hit doubles) + battle turn tap.
-    player_charged: bool,
-    enemy_charged: bool,
+    /// CHARGE per side (STATUS3_CHARGED_UP + chargeTimer, Cmd_setcharge
+    /// battle_script_commands.c:8709-8714): while the two-turn counter runs,
+    /// every electric strike doubles (Cmd_damagecalc :1217) and the flag is
+    /// never spent by the strike — only ENDTURN_CHARGE clears it.
+    player_charged: u8,
+    enemy_charged: u8,
+    /// The battle's turn tap (bumped once per resolved turn).
     battle_turn: u32,
     /// Enemy species already in the Pokédex's caught list (REPEAT_BALL
     /// ×3). Wired from the overworld at wild-battle creation.
@@ -1995,8 +2002,8 @@ impl Battle {
             rollout_count: 0,
             player_locked: false,
             enemy_locked: false,
-            player_lock_enemy: false,
-            enemy_lock_player: false,
+            player_lock_enemy: 0,
+            enemy_lock_player: 0,
             player_mist: 0,
             enemy_mist: 0,
             player_safeguard: 0,
@@ -2036,8 +2043,8 @@ impl Battle {
             enemy_cursed: false,
             player_wish: 0,
             enemy_wish: 0,
-            player_charged: false,
-            enemy_charged: false,
+            player_charged: 0,
+            enemy_charged: 0,
             battle_turn: 1,
             enemy_already_caught: false,
             weaken_to: None,
@@ -3513,10 +3520,10 @@ impl Battle {
         self.player_disabled = None;
         self.player_tormented = false;
         self.player_chargeup = None;
-        self.player_charged = false;
+        self.player_charged = 0;
         self.player_magic_coat = false;
         self.player_snatch = false;
-        self.player_lock_enemy = false;
+        self.player_lock_enemy = 0;
         self.player_imprison = false;
         self.player_protect = false;
         self.player_endure = false;
@@ -7269,16 +7276,23 @@ impl Battle {
                 mv = talked;
                 // fall through: the chosen move plays out normally
             }
-            // CHARGE: the next electric attack is doubled (setcharge).
+            // CHARGE (Cmd_setcharge, battle_script_commands.c:8709-8714): the
+            // two-turn STATUS3_CHARGED_UP timer is re-armed; the ROM's script
+            // has no failure path, so a second CHARGE just resets it.
             if matches!(move_effect(&mv), MoveEffect::Charge) {
-                let c = if attacker_is_player { &mut b.player_charged } else { &mut b.enemy_charged };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
-                if !*c {
-                    *c = true;
-                    steps.push(Step::ShowText("It is charging power!".into()));
+                let name = if attacker_is_player {
+                    b.player.display_name().to_string()
                 } else {
-                    steps.push(Step::ShowText("But it failed!".into()));
+                    b.enemy.display_name().to_string()
+                };
+                if attacker_is_player {
+                    b.player_charged = 2;
+                } else {
+                    b.enemy_charged = 2;
                 }
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
+                // STRINGID_PKMNCHARGINGPOWER = "{X} began charging power!"
+                steps.push(Step::ShowText(format!("{name} began charging power!")));
                 return;
             }
             // FAKE_OUT: first turn only (any later use fails).
@@ -7626,12 +7640,13 @@ impl Battle {
                 }
                 return;
             }
-            // MIND_READER/LOCK_ON: the user's next strike never misses.
+            // MIND_READER/LOCK_ON (Cmd_setalwayshitflag): the user's next
+            // strike never misses — a two-turn mark, ticked by ENDTURN_LOCK_ON.
             if matches!(move_effect(&mv), MoveEffect::LockOn) {
                 if attacker_is_player {
-                    b.player_lock_enemy = true;
+                    b.player_lock_enemy = 2;
                 } else {
-                    b.enemy_lock_player = true;
+                    b.enemy_lock_player = 2;
                 }
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false });
                 steps.push(Step::ShowText("It took aim!".into()));
@@ -7995,17 +8010,13 @@ impl Battle {
             } else {
                 accuracy_eff(mv.accuracy, attacker_acc, attacker_eva)
             };
-            // MIND_READER/LOCK_ON: the locked-in strike never misses; the
-            // lock is consumed once the user's strike has resolved.
-            let locked = (attacker_is_player && b.player_lock_enemy)
-                || (!attacker_is_player && b.enemy_lock_player);
+            // MIND_READER/LOCK_ON (STATUS3_ALWAYS_HITS): the locked-in strike
+            // never misses. The mark is a timer, not a one-shot — the ROM
+            // never spends it on the hit, ENDTURN_LOCK_ON does.
+            let locked = (attacker_is_player && b.player_lock_enemy > 0)
+                || (!attacker_is_player && b.enemy_lock_player > 0);
             if locked {
                 acc_pct = 100;
-            }
-            if attacker_is_player {
-                b.player_lock_enemy = false;
-            } else {
-                b.enemy_lock_player = false;
             }
             // Weather accuracy: THUNDER is perfect in rain and shaky in
             // harsh sunlight (Gen3).
@@ -8648,18 +8659,13 @@ impl Battle {
                                 if attacker_is_player { b.player_flash_fire } else { b.enemy_flash_fire },
                                 &mv.move_type,
                             ) / 100;
-                        // CHARGE: doubled electric damage (consumed by any
-                        // strike). REVENGE: doubled when hit this turn.
+                        // CHARGE (Cmd_damagecalc:1217): an electric strike
+                        // doubles while the STATUS3_CHARGED_UP timer runs; the
+                        // timer is not spent here — ENDTURN_CHARGE clears it.
+                        // REVENGE: doubled when hit this turn.
                         let charged = if attacker_is_player { b.player_charged } else { b.enemy_charged };
-                        if charged {
-                            if mv.move_type == "TYPE_ELECTRIC" {
-                                boost *= 2;
-                            }
-                            if attacker_is_player {
-                                b.player_charged = false;
-                            } else {
-                                b.enemy_charged = false;
-                            }
+                        if charged > 0 && mv.move_type == "TYPE_ELECTRIC" {
+                            boost *= 2;
                         }
                         if matches!(move_effect(&mv), MoveEffect::Revenge)
                             && (if attacker_is_player { b.player_hurt_this_turn } else { b.enemy_hurt_this_turn })
@@ -10283,6 +10289,119 @@ if !matches!(status, StatusCondition::None) && self.rng.next(3) == 0 {
         }
     }
 
+    /// ENDTURN_DISABLE (battle_util.c:975-1007): the lock ticks down. Losing
+    /// the move drops it silently (the ROM matches `disabledMove` against the
+    /// moveset first); reaching zero clears it and prints the script's line.
+    fn ent_disable(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let Some((mv_name, turns)) = (if is_player { self.player_disabled.clone() } else { self.enemy_disabled.clone() }) else {
+            return;
+        };
+        let known = {
+            let mon = if is_player { &self.player } else { &self.enemy };
+            mon.moves.iter().any(|(n, _)| n == &mv_name)
+        };
+        if !known {
+            if is_player {
+                self.player_disabled = None;
+            } else {
+                self.enemy_disabled = None;
+            }
+            return;
+        }
+        let name = if is_player {
+            self.player.display_name().to_string()
+        } else {
+            self.enemy.display_name().to_string()
+        };
+        if turns <= 1 {
+            if is_player {
+                self.player_disabled = None;
+            } else {
+                self.enemy_disabled = None;
+            }
+            // STRINGID_PKMNMOVEDISABLEDNOMORE = "{X} is disabled no more!"
+            steps.push(Step::ShowText(format!("{name} is disabled no more!")));
+        } else if is_player {
+            self.player_disabled = Some((mv_name, turns - 1));
+        } else {
+            self.enemy_disabled = Some((mv_name, turns - 1));
+        }
+    }
+
+    /// ENDTURN_ENCORE (battle_util.c:1008-1016): the same tick, with the ROM's
+    /// second escape — the encored move running out of PP ends the lock too.
+    fn ent_encore(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let Some((mv_name, turns)) = (if is_player { self.player_encore.clone() } else { self.enemy_encore.clone() }) else {
+            return;
+        };
+        let pp = {
+            let mon = if is_player { &self.player } else { &self.enemy };
+            mon.moves
+                .iter()
+                .find(|(n, _)| n == &mv_name)
+                .map(|(_, pp)| *pp)
+        };
+        if pp.unwrap_or(0) == 0 {
+            if is_player {
+                self.player_encore = None;
+            } else {
+                self.enemy_encore = None;
+            }
+            return;
+        }
+        let name = if is_player {
+            self.player.display_name().to_string()
+        } else {
+            self.enemy.display_name().to_string()
+        };
+        if turns <= 1 {
+            if is_player {
+                self.player_encore = None;
+            } else {
+                self.enemy_encore = None;
+            }
+            // STRINGID_PKMNENCOREENDED = "{X}'s ENCORE ended!"
+            steps.push(Step::ShowText(format!("{name}'s ENCORE ended!")));
+        } else if is_player {
+            self.player_encore = Some((mv_name, turns - 1));
+        } else {
+            self.enemy_encore = Some((mv_name, turns - 1));
+        }
+    }
+
+    /// ENDTURN_LOCK_ON (battle_util.c:1017-1021): the sure-hit mark runs down;
+    /// the ROM prints nothing when it lapses.
+    fn ent_lock_on(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let _ = steps;
+        if is_player {
+            self.player_lock_enemy = self.player_lock_enemy.saturating_sub(1);
+        } else {
+            self.enemy_lock_player = self.enemy_lock_player.saturating_sub(1);
+        }
+    }
+
+    /// ENDTURN_CHARGE (battle_util.c:1022-1026): the charge counter runs down
+    /// and clears STATUS3_CHARGED_UP at zero — silently, like the ROM.
+    fn ent_charge(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let _ = steps;
+        if is_player {
+            self.player_charged = self.player_charged.saturating_sub(1);
+        } else {
+            self.enemy_charged = self.enemy_charged.saturating_sub(1);
+        }
+    }
+
+    /// ENDTURN_TAUNT (battle_util.c:1027-1031): the taunt timer runs down and
+    /// nothing is printed — the ROM has no "taunt ended" message at all.
+    fn ent_taunt(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let _ = steps;
+        if is_player {
+            self.player_taunted = self.player_taunted.saturating_sub(1);
+        } else {
+            self.enemy_taunted = self.enemy_taunted.saturating_sub(1);
+        }
+    }
+
     /// ENDTURN_WRAP — the trapping moves bite (battle_util.c:860-880).
     fn ent_wrap(&mut self, is_player: bool, steps: &mut Vec<Step>) {
 let trapped = if is_player { self.player_trapped } else { self.enemy_trapped };
@@ -10451,9 +10570,10 @@ if self.weather_turns > 0 && !self.weather_permanent {
     }
 
     /// The side-condition timers, the ROM's field-pass REFLECT / LIGHT_SCREEN /
-    /// MIST / SAFEGUARD (`gSideTimers`, battle_util.c:505-590) plus the chain's
-    /// silent counters (DISABLE / ENCORE / TAUNT / UPROAR / the sports). The
-    /// port ticks them without the ROM's "wore off" lines.
+    /// MIST / SAFEGUARD (`gSideTimers`, battle_util.c:505-590) plus the silent
+    /// per-side counters (the sports). The per-battler volatiles (DISABLE /
+    /// ENCORE / TAUNT / LOCK_ON / CHARGE) tick in their own chain slots, in
+    /// strike order, further down.
     fn ent_side_timers(&mut self, steps: &mut Vec<Step>) {
 // Weather timer + sandstorm/hail residual (1/16; non-immune types).
 // MIST/SAFEGUARD timers tick down each turn (simplified: both
@@ -10462,24 +10582,6 @@ self.player_mist = self.player_mist.saturating_sub(1);
 self.enemy_mist = self.enemy_mist.saturating_sub(1);
 self.player_safeguard = self.player_safeguard.saturating_sub(1);
 self.enemy_safeguard = self.enemy_safeguard.saturating_sub(1);
-self.player_taunted = self.player_taunted.saturating_sub(1);
-self.enemy_taunted = self.enemy_taunted.saturating_sub(1);
-for (slot, _) in [(&mut self.player_disabled, ()), (&mut self.enemy_disabled, ())] {
-    if let Some((_, t)) = slot {
-        *t = t.saturating_sub(1);
-        if *t == 0 {
-            *slot = None;
-        }
-    }
-}
-for (slot, _) in [(&mut self.player_encore, ()), (&mut self.enemy_encore, ())] {
-    if let Some((_, t)) = slot {
-        *t = t.saturating_sub(1);
-        if *t == 0 {
-            *slot = None;
-        }
-    }
-}
 self.player_mud_sport = self.player_mud_sport.saturating_sub(1);
 self.enemy_mud_sport = self.enemy_mud_sport.saturating_sub(1);
 self.player_water_sport = self.player_water_sport.saturating_sub(1);
@@ -10516,10 +10618,9 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
     ///           YAWN → ITEMS2
     ///   then HandleWishPerishSongOnTurnEnd (:1063).
     ///
-    /// The chain slots with no body yet keep their place with a comment: UPROAR,
-    /// DISABLE, ENCORE, LOCK_ON, CHARGE (their counters tick silently inside
-    /// `ent_side_timers`, so nothing is observable until the port emits the
-    /// "wore off" lines) and ITEMS2 (the port has one item batch).
+    /// The only chain slot still without a body is ITEMS2 (the port keeps one
+    /// item batch); LOCK_ON / CHARGE / TAUNT tick silently inside their own
+    /// slot functions — the ROM prints nothing for any of the three.
     fn endturn_tables(&mut self, pokedex: &Pokedex, steps: &mut Vec<Step>) {
         let order = self.endturn_order();
         // ── ENDTURN_ORDER: `order` is the strike order ──
@@ -10549,8 +10650,11 @@ self.enemy_light_screen = self.enemy_light_screen.saturating_sub(1);
             self.ent_wrap(is_player, steps); // ENDTURN_WRAP
             self.ent_uproar(is_player, steps); // ENDTURN_UPROAR
             self.ent_thrash(is_player, steps); // ENDTURN_THRASH
-            // ENDTURN_DISABLE / ENCORE / LOCK_ON / CHARGE — no body yet
-            // ENDTURN_TAUNT — no body yet (silent counter)
+            self.ent_disable(is_player, steps); // ENDTURN_DISABLE
+            self.ent_encore(is_player, steps); // ENDTURN_ENCORE
+            self.ent_lock_on(is_player, steps); // ENDTURN_LOCK_ON
+            self.ent_charge(is_player, steps); // ENDTURN_CHARGE
+            self.ent_taunt(is_player, steps); // ENDTURN_TAUNT
             self.ent_yawn(is_player, steps); // ENDTURN_YAWN
             // ENDTURN_ITEMS2 — the port has a single item batch
         }
@@ -20246,12 +20350,15 @@ mod tests {
             b.enemy.max_hp = 500;
             b.enemy_status = StatusCondition::Sleep(3);
             b.plan_turn(&d, &c, "MIND_READER");
+            // Cmd_setalwayshitflag arms two turns of clock; the setting turn's
+            // own end-turn pass ticks it down to 1 (battle_util.c:1017-1021).
+            assert_eq!(b.player_lock_enemy, 1, "armed at 2, one tick spent");
             b.enemy_stages.evasion = 6;
             let steps = b.plan_turn(&d, &c, "TACKLE");
             if steps.iter().any(|st| matches!(st, Step::Attack { move_name, missed, .. } if move_name == "TACKLE" && !*missed)) {
                 locked_hits += 1;
             }
-            assert!(!b.player_lock_enemy, "lock consumed after the strike");
+            assert_eq!(b.player_lock_enemy, 0, "ENDTURN_LOCK_ON runs the mark out");
             let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
             let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
             b.enemy.hp = 500;
@@ -21258,7 +21365,9 @@ mod tests {
         b.enemy_status = StatusCondition::Sleep(3);
         b.player.speed = 200;
         b.plan_turn(&d, &c, "CHARGE");
-        assert!(b.player_charged, "charged");
+        // Cmd_setcharge arms a 2-turn timer; the setting turn's own end-turn
+        // pass ticks it to 1 (battle_util.c:1022-1026).
+        assert_eq!(b.player_charged, 1, "charged, one tick spent");
         let steps = b.plan_turn(&d, &c, "THUNDERBOLT");
         // 对照：同 seed 无 charge 的伤害
         let party = vec![Mon::new(&d, "PIKACHU", 30, &["THUNDERBOLT"])];
@@ -21277,7 +21386,8 @@ mod tests {
             _ => None,
         }).unwrap_or(0);
         assert!(d1 >= d0 * 2 - 4 && d1 <= d0 * 2 + 4, "charge doubles ({d0} -> {d1})");
-        assert!(!b.player_charged, "charge consumed");
+        // The strike does not spend the timer — the next end-turn pass does.
+        assert_eq!(b.player_charged, 0, "ENDTURN_CHARGE clears the flag");
         // REVENGE: doubled after being hit.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["REVENGE"])];
         let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
@@ -25173,6 +25283,138 @@ mod tests570 {
         assert!(
             steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE")),
             "the bench TACKLE was called ({} steps)", steps.len()
+        );
+    }
+}
+
+/// M581 — the ENDTURN slots that used to be comment-only: LOCK_ON / CHARGE
+/// run on the clock, DISABLE / ENCORE announce their expiry, TAUNT stays
+/// silent.
+#[cfg(test)]
+mod tests581 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn says(steps: &[Step], needle: &str) -> bool {
+        steps
+            .iter()
+            .any(|s| matches!(s, Step::ShowText(t) if t.contains(needle)))
+    }
+
+    fn at(steps: &[Step], needle: &str) -> usize {
+        steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowText(t) if t.contains(needle)))
+            .unwrap_or_else(|| panic!("no {needle:?} among {} steps", steps.len()))
+    }
+
+    fn test_battle(seed: u32) -> Battle {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH", "TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEOT", 28, seed);
+        b.player.hp = 400;
+        b.player.max_hp = 400;
+        b.enemy.hp = 400;
+        b.enemy.max_hp = 400;
+        b.player.speed = 999;
+        b
+    }
+
+    /// ENDTURN_LOCK_ON / ENDTURN_CHARGE (battle_util.c:1017-1026): both marks
+    /// are two-turn clocks the end-turn pass runs down. Neither is spent by a
+    /// strike — the ROM only ever clears them on the clock — and neither
+    /// prints anything when it lapses.
+    #[test]
+    fn lock_on_and_charge_run_down_on_the_clock() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(21);
+        b.player_lock_enemy = 2;
+        b.player_charged = 2;
+        // TACKLE is neither electric nor the locked strike: nothing consumes
+        // the marks, but the turn's own end ticks both.
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(
+            (b.player_lock_enemy, b.player_charged),
+            (1, 1),
+            "one end-turn tick each"
+        );
+        assert!(
+            !says(&steps, "took aim") && !says(&steps, "charging power"),
+            "the marks lapse without a line"
+        );
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(
+            (b.player_lock_enemy, b.player_charged),
+            (0, 0),
+            "both lapse on the clock even though no move spent them"
+        );
+        assert!(
+            !says(&steps, "disabled no more") && !says(&steps, "ENCORE ended"),
+            "and still no expiry line — the ROM prints nothing here"
+        );
+    }
+
+    /// ENDTURN_DISABLE / ENDTURN_ENCORE (battle_util.c:975-1016): the tick
+    /// before zero is silent, the zero tick clears the lock and prints the
+    /// script's line — DISABLE before ENCORE, in chain order.
+    #[test]
+    fn disable_and_encore_announce_their_expiry() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(22);
+        b.player_disabled = Some(("TACKLE".into(), 2));
+        b.player_encore = Some(("SLASH".into(), 2));
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert_eq!(
+            b.player_disabled.as_ref().map(|(_, t)| *t),
+            Some(1),
+            "disable ticked"
+        );
+        assert_eq!(
+            b.player_encore.as_ref().map(|(_, t)| *t),
+            Some(1),
+            "encore ticked"
+        );
+        assert!(
+            !says(&steps, "disabled no more") && !says(&steps, "ENCORE ended"),
+            "a lock that still runs says nothing"
+        );
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert!(b.player_disabled.is_none(), "disable cleared");
+        assert!(b.player_encore.is_none(), "encore cleared");
+        // STRINGID_PKMNMOVEDISABLEDNOMORE = "{X} is disabled no more!"
+        // STRINGID_PKMNENCOREENDED = "{X}'s ENCORE ended!"
+        let disabled_at = at(&steps, "CHARMELEON is disabled no more!");
+        let encore_at = at(&steps, "CHARMELEON's ENCORE ended!");
+        assert!(
+            disabled_at < encore_at,
+            "DISABLE at {disabled_at} should beat ENCORE at {encore_at}"
+        );
+    }
+
+    /// ENDTURN_TAUNT (battle_util.c:1027-1031): the timer runs down with no
+    /// line at all — the ROM has no "taunt ended" message.
+    #[test]
+    fn taunt_lapses_in_silence() {
+        let d = dex();
+        let c = chart();
+        let mut b = test_battle(23);
+        b.player_taunted = 1;
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert_eq!(b.player_taunted, 0, "taunt ran out");
+        assert!(
+            !steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.to_lowercase().contains("taunt"))),
+            "no taunt line anywhere"
         );
     }
 }
