@@ -9566,6 +9566,16 @@ impl FireRedGame {
         }
     }
 
+    /// The debug channel's flag write (`{"cmd":"set_flag","name":…}`): the same
+    /// pair the scripts use, so a harness can drive object visibility.
+    pub fn set_flag_value(&mut self, flag: &str, value: bool) {
+        if value {
+            self.set_flag(flag);
+        } else {
+            self.clear_flag(flag);
+        }
+    }
+
     /// `FlagClear` (`src/event_data.c:226-234`): both views of the same flag.
     fn clear_flag(&mut self, flag: &str) {
         self.flags.clear(flag);

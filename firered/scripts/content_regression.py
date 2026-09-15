@@ -1093,6 +1093,76 @@ def mt_moon_famechecker_page(s):
     s.observe("fame checker page")
 
 
+@case("flag-driven-object-visibility")
+def flag_driven_object_visibility(s):
+    """Objects are on the map unless their own flag is set (M567): the map
+    data's `flag` field is the rule (`TrySpawnObjectEvents`,
+    src/event_object_movement.c:1792-1813). Vermilion's Oak AIDE is the live
+    case — his flag is one of the reference's new-game ones, so he is absent
+    until LT. SURGE falls and the gym script's `clearflag` runs."""
+    g = s.g
+    g.cmd(cmd="warp", map="VermilionCity", x=25, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    aide = lambda: [n for n in g.d.npcs()
+                    if n["script"] == "VermilionCity_EventScript_OaksAide"]
+    require(not aide(), "the AIDE is off the map while his flag is up")
+    # The gym's own `clearflag` (VermilionCity_Gym/scripts.inc:225).
+    g.cmd(cmd="set_flag", name="FLAG_HIDE_VERMILION_CITY_OAKS_AIDE", value=False)
+    g.cmd(cmd="warp", map="VermilionCity", x=25, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(aide(), "clearing the flag puts him on the map")
+    s.observe("aides' own flag")
+    # …and setting it again takes him away.
+    g.cmd(cmd="set_flag", name="FLAG_HIDE_VERMILION_CITY_OAKS_AIDE", value=True)
+    g.cmd(cmd="warp", map="VermilionCity", x=25, y=8)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(not aide(), "the flag keeps him away")
+
+
+@case("cut-tree-grows-back-with-the-map")
+def cut_tree_grows_back(s):
+    """HM obstacles are `FLAG_TEMP_1x` objects (M567): cutting one sets its own
+    flag, and every map load wipes the temp block
+    (`ClearTempFieldEventData`, src/event_data.c:49-56) — so the tree is back
+    the next visit, the way the ROM regrows them."""
+    g = s.g
+    g.cmd(cmd="warp", map="CeruleanCity", x=26, y=33)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20, moves=["CUT", "SCRATCH"])
+    g.step(4)
+    # Without CUT the tree refuses; with it, the tree falls.
+    g.face("up")
+    g.d.press("a")
+    g.step(6)
+    notice = g.st().get("notice", "")
+    require("cut down" in notice, f"the tree did not fall: {notice!r}")
+    s.observe("tree cut")
+    # Walk through the tile it used to hold.
+    g.d.drive(["up"], frames=24)
+    st = g.st()
+    require((st["x"], st["y"]) == (26, 32), f"the tree still blocks: {st['x']},{st['y']}")
+    # Leave and come back: the temp flag was wiped, the tree is back.
+    away = "CeruleanCity_Gym"
+    g.cmd(cmd="warp", map=away, x=5, y=13)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="warp", map="CeruleanCity", x=26, y=33)
+    g.step(20)
+    g.wait("control_ready", 300)
+    tree = [n for n in g.d.npcs()
+            if n["sprite"] == "cut_tree" and (n["x"], n["y"]) == (26, 32)]
+    require(tree, "the tree grows back with the map (its temp flag was wiped)")
+    # …and the tile blocks again.
+    g.d.drive(["up"], frames=24)
+    st = g.st()
+    require((st["x"], st["y"]) == (26, 33), f"the regrown tree blocks: {st['x']},{st['y']}")
+    s.observe("tree back")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

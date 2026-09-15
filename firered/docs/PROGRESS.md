@@ -3,13 +3,27 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M566：脚本执行器——rematch / famechecker / 小族 + "绝不半执行"加固）**：
-502 个里程碑小节、566 轮迭代；本机测试 **1196** 全绿（app 939 + data 257；开
-`--features audio` 时 app 949），另有三个电池：内容回归 **19/19**、playthrough
+**当前状态（M567：通用对象显隐系统——旗标驱动的在场）**：
+503 个里程碑小节、567 轮迭代；本机测试 **1204** 全绿（app 945 + data 259；开
+`--features audio` 时 app 955），另有三个电池：内容回归 **21/21**、playthrough
 m01–m05、visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共
 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
 与 `scripts/verify_script_coverage.py`（覆盖数字 0 problems、注错校准 3/3）。
+
+最近一轮（M567）打 §3.5 的另一处结构缺口"**引擎没有对象显隐系统**"：资产里 **1648**
+个对象事件有 **605** 个（36%）带非零 `flag`（**320** 个唯一旗标），原来只有一串手写
+if 加 `hidden:FLAG_*` 约定。现在：**旗标表**（`scripts/extract_flags.py` →
+`assets/flags.json`：`include/constants/flags.h` 的 1469 个名字逐行求值 + 四段区间 +
+TEMP 段 + 新游戏脚本的 49 条 `FLAG_HIDE_*`）、**旗标层**
+（`firered-data::flags::FlagSet` = `gSaveBlock1Ptr->flags` 的位集，与 `story_flags`
+打通成"一份状态两种写法"）、**生成规则**（模板的 `flag` 未置位才在场，原作
+`TrySpawnObjectEvents`）、**TEMP 语义**（每次换图照 `ClearTempFieldEventData` 清
+TEMP 段 + 5 个 `FLAG_SYS_*`，砍树/碎岩因此会重新长出来）、**南缘障碍特例**
+（`TemplateIsObstacleAndVisibleFromConnectingMap` + `SetHideObstacleFlag`）、
+**`addobject`/`removeobject` 进执行器**（前者不看旗标放人、后者拿走并立起对象旗标）
+→ runnable 1043 → **1049**、命令 67 → **69**，`spawn_npcs` 的**手写在场特例 21 →
+6 条**（删 17、留 4、新增 2 条一般规则）。
 
 最近一轮（M566）把执行器从 **754 拉到 1043 runnable**（命令 61 → 67），并先把
 "静默半执行"的口子堵上。**①加固**：`call`/`goto`/`goto_if_*` 指向**表外**标签的
@@ -13739,3 +13753,74 @@ VS SEEKER 再战、`famechecker`（连 `switch`/`case`、`checkplayergender`、
   **`multichoice` + `removeobject`** 让护士/商店/人物显隐这类脚本接管（`switch`/
   `case` 已经展开好了，护士族就卡在 `multichoice` 那一步），或继续剧情长尾
   （树果新闻人、更多 `!`+靠近场景）。
+
+## 里程碑（第五百六十七轮：通用对象显隐系统——旗标驱动的在场）
+
+`§3.5` 的另一处结构缺口：**引擎没有对象显隐系统**。资产里 1648 个对象事件有
+**605** 个（36%）带非零 `flag`（320 个唯一旗标），端口原来只有一串手写 if 加
+`hidden:FLAG_*` 约定。这轮把数据、状态与规则补齐，把那串 if 换成一条规则。
+
+- **旗标表（数据）**：`scripts/extract_flags.py` → `assets/flags.json`。把
+  `include/constants/flags.h` 的 `#define` 链按 C 算术求值（`MAX_TRAINERS_COUNT`
+  从 `constants/opponents.h` 取），得到 **1469** 个名字→编号、四段区间
+  （TEMP `0x00-0x1F`、trainer `0x500-0x7FF`、sys `0x800-0x8FF`、
+  special `0x4000-0x407F`）、`ClearTempFieldEventData` 额外清掉的 5 个
+  `FLAG_SYS_*`，以及新游戏脚本 `EventScript_ResetAllMapFlags`
+  （`data/event_scripts.s:1012-1062`，`src/new_game.c:149` 调用）的 **49** 条。
+- **旗标层（状态）**：`firered-data::flags::{Flags, FlagSet}` —— 位集就是
+  `gSaveBlock1Ptr->flags`（名字或数字 token 都能问、`clear_temp` 照原作、存档视图
+  是名字表）。与 `story_flags` **打通成一份状态两种写法**：数值层权威，
+  `story_flags` 退回成"端口自己的状态表 + 可读镜像"，老存档里的 `hidden:FLAG_*`
+  读作"该旗标已置位"并被 `set_flag` 归一；存档新增 `flags`（TEMP 永不入档）。
+- **生成规则**：对象在场 = 模板自带的 `flag` 未置位（原作 `TrySpawnObjectEvents`，
+  src/event_object_movement.c:1792-1813）。各场景的离场改成在**结局点写对象自己的
+  真旗标**（`setflag`/`clearflag` 对、`removeobject` 自带），所以换图/读档之后也
+  不会回来。
+- **TEMP 语义**：每次换图 `clear_temp_flags` = `ClearTempFieldEventData`
+  （src/event_data.c:49-56）清 TEMP 段 + 5 个 `FLAG_SYS_*`。砍树/碎岩改成写对象
+  自己的 `FLAG_TEMP_1x`，因此**随换图重新长出来**（原作用 TEMP 旗标管 HM 障碍就是
+  这个意思），端口的 `cut_trees`/`smashed_rocks` 两套账退役（旧断言按原作改写）。
+- **南缘障碍特例**：`TemplateIsObstacleAndVisibleFromConnectingMap` +
+  `SetHideObstacleFlag`（:1428-1471）——从地图边缘的**连接路**走进来时，贴着那条边
+  的砍树/碎岩不生成，并把它自己的旗标立起来；传送进来或从别的边进来照旧生成。
+- **`addobject`/`removeobject` 进执行器**：前者不看旗标把人放出来
+  （`TrySpawnObjectEvent`），后者把人拿走**并立起他的对象旗标**
+  （`RemoveObjectEventByLocalIdAndMap`）——所以是永别。支持集 67 → **69**、
+  runnable 1043 → **1049**；`CutsceneStep::Add/Remove` 走同一对函数，`Npc` 多带
+  一个 `object_flag`（模板自带）。
+- **删特例报数**：`spawn_npcs` 的在场判断 **21 → 6 条 `continue`**——删掉 **17**
+  条（剧情训练家/野生传说/DottedHole 宝石/三角/Lostelle/三岛暴走族/Oak 实验室对手/
+  跑鞋助手/砍树/碎岩/`hidden:` 约定/Lorelei 娃娃/Saffron 火箭与市民/Nugget 火箭/
+  BILL 两形态/Vermilion 助手），**保留 4 条**（已打败的训练家[原作里他们留下，端口
+  另行处理]、已捡道具球[端口自己的账]、剧情门控的隐藏道具球[非旗标规则]、没有素材的
+  可变图形），**新增 2 条**一般规则（模板旗标、南缘障碍）。
+- **新游戏旗标只开 16/49**：原作的 49 条各由某个场景的 `addobject`/`clearflag`
+  收尾，端口的手写场景直接把对象摆在那儿；全开会让 Oak、博物馆向导、Selphy、
+  Lorelei、Mr. Fuji 这些先消失（实测红了 21 条测试）。所以 `new()` 只置
+  `NEW_GAME_HIDDEN` 的 **16** 条（老规则下本来就"起始不在场"的那批），整份 49 条
+  留在资产里等下一轮补场景。
+- **测试**：app 939 → **945**、data 257 → **259**（新增 6 条：旗标置位后不在场 +
+  存档、TEMP 随换图清零、南缘障碍不生成、`addobject` 无视旗标、`removeobject` 连
+  格子一起收、两层旗标互通；另按新模型改写 8 条旧断言）。`assets/golden/smoke.jsonl`
+  重放：PalletTown 开场少一个 OAK——那是原作新游戏就置起来的旗标。
+- **电池**：`content_regression.py` 新增 `flag-driven-object-visibility`
+  （Vermilion 的 Oak 助手随旗标出现/消失）与 `cut-tree-grows-back-with-the-map`
+  （砍掉的树随换图长回来、格子重新挡人）→ **21/21**；playthrough m01–m05、
+  visual oracle 十九场景与校准 3/3 照旧。证据 `docs/regression-m567/notes.md`。
+
+- [x] **1204 测试全绿**（app 945 + data 259；开 `--features audio` 时 app 955）
+      + 三电池：内容回归 **21/21**、playthrough m01–m05、visual oracle 十九场景
+      （18×0px + summary_flip 26px 带排除）、校准 3/3。证据 `docs/regression-m567/`。
+- [ ] 未做：**49 条新游戏旗标只应用了 16 条**（其余要每个场景补 `addobject` 才敢
+  开）；**`addobject` 只做"放出来"不新建对象**（模板都在地图装载时建好，三个
+  `addobject`-only 的 localID 是主路径上的例外）；**174 个道具球**仍走
+  `picked_items`（它们自带的 `FLAG_HIDE_*` 也认，但没整体搬进旗标层）；
+  **已打败的训练家仍然消失**（原作里他们留在原地，是行为差异）；`FLAG_DEFEATED_*`
+  （trainer 段）与 `FLAG_HIDDEN_ITEM_*` 没接进数值层；对象显隐之外，秘传技字段效果
+  族（`dofieldeffect` 等 24+21+4+3 行）、`multichoice`(44)、`pokemart`(20)、
+  `waitbuttonpress`(19)、buffered 名字族仍未支持；`special`/`specialvar` 只认 5 个
+  名字；Fame Checker 屏的 pick-state 没建模；文本通道的按键提示串仍未进语料。
+- [] 下一刀：**把 49 条新游戏旗标全开**（给每个场景补 `addobject`/`clearflag`，
+  这是显隐系统剩下的大头，也让剧情观感与原作一致），或把 **174 个道具球 +
+  `FLAG_DEFEATED_*`** 接进数值层（顺带让"打败的训练家留在原地"与原作对齐），或回到
+  执行器长尾（秘传技字段效果族 / `multichoice` / `pokemart`）。

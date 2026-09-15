@@ -271,13 +271,9 @@ impl FireRedGame {
                 None => DebugResponse::err("no --save path configured".to_string()),
             },
             DebugCommand::Core(CoreDebugCommand::SetFlag { name, value }) => {
-                if value {
-                    if !self.story_flags.iter().any(|f| f == &name) {
-                        self.story_flags.push(name);
-                    }
-                } else {
-                    self.story_flags.retain(|f| f != &name);
-                }
+                // The flag layer's own pair (M567), so a `FLAG_*` name lands in
+                // the numeric store the object-visibility rule reads.
+                self.set_flag_value(&name, value);
                 DebugResponse::ok()
             }
             DebugCommand::Core(CoreDebugCommand::GiveItem { item, qty }) => {
