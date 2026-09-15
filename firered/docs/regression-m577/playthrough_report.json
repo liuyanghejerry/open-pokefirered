@@ -2,7 +2,7 @@
   "milestones": [
     {
       "id": "m01",
-      "wall_seconds": 0.3,
+      "wall_seconds": 0.4,
       "snapshot": {
         "map": "PalletTown_PlayersHouse_2F",
         "x": 6,
@@ -73,7 +73,7 @@
     },
     {
       "id": "m02",
-      "wall_seconds": 1.9,
+      "wall_seconds": 2.2,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 5,
@@ -340,7 +340,7 @@
     },
     {
       "id": "m05",
-      "wall_seconds": 12.0,
+      "wall_seconds": 11.8,
       "snapshot": {
         "map": "PalletTown_ProfessorOaksLab",
         "x": 6,
@@ -432,8 +432,8 @@
       }
     }
   ],
-  "engine_commit": "99a369e8ef1440fd3489dbdfcccd7c09e31ebe9e",
+  "engine_commit": "be883400b734a5333d66dfd3bd6743362485a0fe",
   "status": "pass",
   "error": null,
-  "wall_seconds": 12.0
+  "wall_seconds": 11.8
 }
