@@ -367,4 +367,8 @@ pub static MUSIC_FILES: &[MusicFile] = &[
         label: "mus_rs_vs_gym_leader",
         wav: include_bytes!("../../../assets/bgm/mus_rs_vs_gym_leader.wav"),
     },
+    MusicFile {
+        label: "mus_credits",
+        wav: include_bytes!("../../../assets/bgm/mus_credits.wav"),
+    },
 ];

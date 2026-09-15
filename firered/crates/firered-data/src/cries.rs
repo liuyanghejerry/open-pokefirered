@@ -257,10 +257,12 @@ mod tests {
 
     #[test]
     fn the_roster_is_rendered_and_the_full_table_is_not() {
-        // M554 renders the whole national dex: every species with a sample
-        // (386 of the ROM's 388 files); the index records both counts.
+        // M554 rendered the whole national dex (386 species); M573 added the
+        // table's own two leftovers, so the bank is the ROM's 388 samples
+        // complete: `gCryTable`'s 265th and 268th are `Cry_Unused265/268`,
+        // which no species reaches (the OLD_UNOWN block maps to UNOWN's cry).
         let n = roster_len();
-        assert_eq!(n, 386, "the national dex minus NONE");
+        assert_eq!(n, 388, "the whole gCryTable");
         let idx: serde_json::Value =
             serde_json::from_str(include_str!("../../../assets/cries/index.json")).unwrap();
         assert_eq!(idx["roster"], n as u64);
@@ -279,6 +281,27 @@ mod tests {
         }
         assert!(cry("MISSINGNO").is_none());
         assert!(cry_of_id(500).is_none());
+        // The two unreachable entries: their cry ids resolve, their
+        // "species" names are the synthetic placeholders, and they are the
+        // only ones flagged that way.
+        let extras: Vec<&str> = cries()
+            .iter()
+            .filter(|c| c.species.starts_with("UNUSED_"))
+            .map(|c| c.species)
+            .collect();
+        assert_eq!(extras, vec!["UNUSED_265", "UNUSED_268"], "the two leftovers");
+        assert_eq!(cry_of_id(265).unwrap().species, "UNUSED_265");
+        assert_eq!(cry_of_id(268).unwrap().species, "UNUSED_268");
+        let idx: serde_json::Value =
+            serde_json::from_str(include_str!("../../../assets/cries/index.json")).unwrap();
+        let flagged: Vec<&str> = idx["cries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["unreachable"].as_bool() == Some(true))
+            .map(|c| c["species"].as_str().unwrap())
+            .collect();
+        assert_eq!(flagged, vec!["UNUSED_265", "UNUSED_268"], "the index flags them");
         // The cry ids are the ROM's own `gCryTable` indices (what
         // `PlayCryInternal` indexes after its `species--`):
         // `SpeciesToCryId` is the identity below the OLD_UNOWN block, the

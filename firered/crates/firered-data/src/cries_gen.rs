@@ -3101,4 +3101,20 @@ pub static CRY_FILES: &[CryFile] = &[
         bytes: 5002,
         wav: include_bytes!("../../../assets/cries/CHIMECHO.wav"),
     },
+    CryFile {
+        species: "UNUSED_265",
+        cry_id: 265,
+        rate: 10512,
+        frames: 4595,
+        bytes: 4639,
+        wav: include_bytes!("../../../assets/cries/UNUSED_265.wav"),
+    },
+    CryFile {
+        species: "UNUSED_268",
+        cry_id: 268,
+        rate: 10512,
+        frames: 8747,
+        bytes: 8791,
+        wav: include_bytes!("../../../assets/cries/UNUSED_268.wav"),
+    },
 ];

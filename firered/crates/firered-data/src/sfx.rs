@@ -773,7 +773,8 @@ mod tests {
             se_files().iter().map(|s| s.label.as_str()).collect::<Vec<_>>(),
             "sfx_gen.rs follows assets/sfx/index.json"
         );
-        assert!(labels.len() >= 223, "only {} SEs rendered", labels.len());
+        // M573 rendered the bank complete: every id 0..=254 has a sample.
+        assert_eq!(labels.len(), 255, "the whole SE bank");
         let mut total = 0u64;
         for e in se_files() {
             let label = e.label.as_str();
@@ -829,7 +830,16 @@ mod tests {
             lh.loop_seconds
         );
         assert!(se_for(SE_COUNT).is_none(), "the SE bank ends at 255");
-        assert!(total < 5 * 1024 * 1024, "the SE set is {} bytes", total);
+        // Every SE id resolves: the bank is complete from 1 (id 0 is
+        // `MUS_DUMMY`, the music bank's own dummy song), and `SE_COUNT` is the
+        // first id past it.
+        for id in 1..SE_COUNT {
+            assert!(
+                se_for(id).is_some(),
+                "id {id} has no sample — the bank renders complete"
+            );
+        }
+        assert!(total < 6 * 1024 * 1024, "the SE set is {} bytes", total);
         // The cues the port asks for most (and the move scripts' own sounds)
         // are all in the set: without them a battle or a menu is silent.
         for name in [
@@ -864,7 +874,7 @@ mod tests {
         // the four M528 songs to the journey's tracks; M555 added the
         // title/intro, the roads and buildings between them, the "trainer saw
         // you" stings, the endgame and the remaining cues.
-        assert_eq!(music_loops().len(), 90, "the whole table bar one");
+        assert_eq!(music_loops().len(), 91, "the whole song table");
         assert_eq!(music_loops().len(), rendered_music_labels().len());
         assert_eq!(
             music_loops().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
@@ -874,9 +884,13 @@ mod tests {
         // The size guardrails: each loop under ~1.5 MB and the set under the
         // converter's own cap (M554's brief: ≤1.5 MB a song).
         let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
-        assert!(total <= 55 * 1024 * 1024, "the set is {total} bytes");
+        assert!(total <= 64 * 1024 * 1024, "the set is {total} bytes");
+        // Every loop fits its own cap: 1 MB by default, with the credits
+        // alone on an 8 MB one (M573 — the 249 s finale keeps the ladder's
+        // top rung instead of being crushed to 1.5 kHz).
         for m in music_loops() {
-            assert!(m.bytes <= 1_100_000, "{}: {} bytes", m.label, m.bytes);
+            let cap = if m.label == "mus_credits" { 8 * 1024 * 1024 } else { 1_100_000 };
+            assert!(m.bytes <= cap, "{}: {} bytes", m.label, m.bytes);
             assert!((2000..=8000).contains(&m.rate), "{} rate {}", m.label, m.rate);
         }
         // The journey's set: the towns, routes, dungeons, battles and cues a
@@ -906,7 +920,7 @@ mod tests {
             "mus_sevii_route", "mus_sevii_123", "mus_sevii_45",
             "mus_sevii_67", "mus_sevii_cave", "mus_sevii_dungeon",
             "mus_vs_deoxys", "mus_encounter_deoxys", "mus_rs_vs_trainer",
-            "mus_rs_vs_gym_leader",
+            "mus_rs_vs_gym_leader", "mus_credits",
         ] {
             assert!(music_loop_of(label).is_some(), "{label} is rendered");
         }
@@ -961,15 +975,29 @@ mod tests {
         }
         assert!(music_for(SE_SELECT).is_none(), "an SE id is not a loop");
         assert!(music_loop_of("mus_missing").is_none());
-        // The one song the size guardrail cannot hold is recorded by name
-        // (M556): `mus_credits` loops for 249 s — 1.90 MB even at the rate
-        // ladder's 2000 Hz floor, over the 1 MB per-song cap.
-        assert!(music_loop_of("mus_credits").is_none());
+        // M573: nothing is skipped any more — `mus_credits` is in the set.
         assert!(
-            skipped_songs().iter().any(|(l, _)| *l == "mus_credits"),
-            "the index names what it skipped: {:?}",
+            skipped_songs().is_empty(),
+            "the index skips nothing: {:?}",
             skipped_songs()
         );
+        // The finale itself: the *whole* song is one loop (its `[`/`]` span
+        // covers every tick) at the ladder's top rung, stereo.
+        let credits = music_loop_of("mus_credits").expect("the credits rendered");
+        assert_eq!(credits.id, MUS_CREDITS);
+        assert_eq!((credits.rate, credits.channels), (8000, 2));
+        assert_eq!(credits.loop_start_tick, 0);
+        assert_eq!(
+            (credits.loop_end_tick, credits.seconds),
+            (11648, 249.181),
+            "one loop is the whole piece"
+        );
+        assert!(
+            (249.0..249.5).contains(&credits.loop_seconds),
+            "the loop is the piece's own length: {}",
+            credits.loop_seconds
+        );
+        assert_eq!(credits.bytes, 7_973_828, "its size (8 MB cap, 8 kHz stereo)");
         // What the port's own map/battle music constants resolve to.
         assert_eq!(music_for(id_of("MUS_PALLET").unwrap()).unwrap().label, "mus_pallet");
         assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");

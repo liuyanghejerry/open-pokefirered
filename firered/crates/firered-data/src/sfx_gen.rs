@@ -900,4 +900,132 @@ pub static SE_FILES: &[SeFile] = &[
         label: "se_m_heat_wave",
         wav: include_bytes!("../../../assets/sfx/se_m_heat_wave.wav"),
     },
+    SeFile {
+        label: "se_fu_zaku",
+        wav: include_bytes!("../../../assets/sfx/se_fu_zaku.wav"),
+    },
+    SeFile {
+        label: "se_contest_condition_lose",
+        wav: include_bytes!("../../../assets/sfx/se_contest_condition_lose.wav"),
+    },
+    SeFile {
+        label: "se_ice_stairs",
+        wav: include_bytes!("../../../assets/sfx/se_ice_stairs.wav"),
+    },
+    SeFile {
+        label: "se_truck_stop",
+        wav: include_bytes!("../../../assets/sfx/se_truck_stop.wav"),
+    },
+    SeFile {
+        label: "se_truck_unload",
+        wav: include_bytes!("../../../assets/sfx/se_truck_unload.wav"),
+    },
+    SeFile {
+        label: "se_truck_door",
+        wav: include_bytes!("../../../assets/sfx/se_truck_door.wav"),
+    },
+    SeFile {
+        label: "se_berry_blender",
+        wav: include_bytes!("../../../assets/sfx/se_berry_blender.wav"),
+    },
+    SeFile {
+        label: "se_note_d",
+        wav: include_bytes!("../../../assets/sfx/se_note_d.wav"),
+    },
+    SeFile {
+        label: "se_note_e",
+        wav: include_bytes!("../../../assets/sfx/se_note_e.wav"),
+    },
+    SeFile {
+        label: "se_note_f",
+        wav: include_bytes!("../../../assets/sfx/se_note_f.wav"),
+    },
+    SeFile {
+        label: "se_note_g",
+        wav: include_bytes!("../../../assets/sfx/se_note_g.wav"),
+    },
+    SeFile {
+        label: "se_note_a",
+        wav: include_bytes!("../../../assets/sfx/se_note_a.wav"),
+    },
+    SeFile {
+        label: "se_note_b",
+        wav: include_bytes!("../../../assets/sfx/se_note_b.wav"),
+    },
+    SeFile {
+        label: "se_note_c_high",
+        wav: include_bytes!("../../../assets/sfx/se_note_c_high.wav"),
+    },
+    SeFile {
+        label: "se_bridge_walk",
+        wav: include_bytes!("../../../assets/sfx/se_bridge_walk.wav"),
+    },
+    SeFile {
+        label: "se_balloon_blue",
+        wav: include_bytes!("../../../assets/sfx/se_balloon_blue.wav"),
+    },
+    SeFile {
+        label: "se_balloon_yellow",
+        wav: include_bytes!("../../../assets/sfx/se_balloon_yellow.wav"),
+    },
+    SeFile {
+        label: "se_thunderstorm",
+        wav: include_bytes!("../../../assets/sfx/se_thunderstorm.wav"),
+    },
+    SeFile {
+        label: "se_downpour",
+        wav: include_bytes!("../../../assets/sfx/se_downpour.wav"),
+    },
+    SeFile {
+        label: "se_roulette_ball",
+        wav: include_bytes!("../../../assets/sfx/se_roulette_ball.wav"),
+    },
+    SeFile {
+        label: "se_roulette_ball2",
+        wav: include_bytes!("../../../assets/sfx/se_roulette_ball2.wav"),
+    },
+    SeFile {
+        label: "se_taillow_wing_flap",
+        wav: include_bytes!("../../../assets/sfx/se_taillow_wing_flap.wav"),
+    },
+    SeFile {
+        label: "se_contest_heart",
+        wav: include_bytes!("../../../assets/sfx/se_contest_heart.wav"),
+    },
+    SeFile {
+        label: "se_contest_curtain_rise",
+        wav: include_bytes!("../../../assets/sfx/se_contest_curtain_rise.wav"),
+    },
+    SeFile {
+        label: "se_contest_icon_change",
+        wav: include_bytes!("../../../assets/sfx/se_contest_icon_change.wav"),
+    },
+    SeFile {
+        label: "se_contest_icon_clear",
+        wav: include_bytes!("../../../assets/sfx/se_contest_icon_clear.wav"),
+    },
+    SeFile {
+        label: "se_intro_blast",
+        wav: include_bytes!("../../../assets/sfx/se_intro_blast.wav"),
+    },
+    SeFile {
+        label: "se_orb",
+        wav: include_bytes!("../../../assets/sfx/se_orb.wav"),
+    },
+    SeFile {
+        label: "se_pokenav_off",
+        wav: include_bytes!("../../../assets/sfx/se_pokenav_off.wav"),
+    },
+    SeFile {
+        label: "se_dex_search",
+        wav: include_bytes!("../../../assets/sfx/se_dex_search.wav"),
+    },
+    SeFile {
+        label: "se_m_encore2",
+        wav: include_bytes!("../../../assets/sfx/se_m_encore2.wav"),
+    },
+    SeFile {
+        label: "se_poke_jump_success",
+        wav: include_bytes!("../../../assets/sfx/se_poke_jump_success.wav"),
+    },
 ];

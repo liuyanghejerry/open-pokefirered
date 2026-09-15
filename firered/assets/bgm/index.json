@@ -1,13 +1,14 @@
 {
- "total_bytes": 54057452,
+ "total_bytes": 62031280,
  "song_bytes_cap": 1048576,
- "total_bytes_cap": 57671680,
- "skipped": [
+ "song_cap_overrides": [
   {
    "label": "mus_credits",
-   "reason": "249 s loop: 1.90 MB at the 2000 Hz floor"
+   "bytes": 8388608
   }
  ],
+ "total_bytes_cap": 67108864,
+ "skipped": [],
  "songs": [
   {
    "label": "mus_pallet",
@@ -1718,6 +1719,26 @@
    "volume": 80,
    "bytes": 1018820,
    "rate_capped": true
+  },
+  {
+   "label": "mus_credits",
+   "rate": 8000,
+   "channels": 2,
+   "frames": 1993446,
+   "seconds": 249.181,
+   "loop_start_tick": 0,
+   "loop_end_tick": 11648,
+   "loop_seconds": 249.181,
+   "tracks": 10,
+   "notes": 4741,
+   "peak_before_scale": 2.5725,
+   "name": "MUS_CREDITS",
+   "id": 290,
+   "voicegroup": 149,
+   "volume": 90,
+   "bytes": 7973828,
+   "rate_capped": false,
+   "song_bytes_cap": 8388608
   }
  ]
 }
