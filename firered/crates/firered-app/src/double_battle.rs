@@ -11178,9 +11178,6 @@ mod tests535 {
     /// (`UpdateStatusIconInHealthbox` :1605-1617).
     #[test]
     fn the_player_and_foe_nickname_level_and_badge_slots_differ() {
-        let d = dex();
-        let c = chart();
-        let _ = (&d, &c);
         let mut b = session(3);
         // One name on both sides: SPARKY's first glyph then marks each slot.
         b.player[0].mon.nickname = "SPARKY".to_string();
