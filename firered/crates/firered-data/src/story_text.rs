@@ -134,6 +134,96 @@ pub static BRANCHES: &[Branch] = &[
         label: "CeruleanCity_House1_Text_TakeInterestInAllSortsOfThings",
         text: "You have no interest in BERRIES?\\pYoung one, it's important to take an\\ninterest in all sorts of things.$",
     },
+    Branch {
+        script: "Route12_NorthEntrance_2F_EventScript_NoRoomForTM27",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "Route12_NorthEntrance_2F_Text_DontHaveRoomForThis",
+        text: "You don't have room for this.$",
+    },
+    Branch {
+        script: "PewterCity_Museum_1F_EventScript_NoRoomForOldAmber",
+        cond: Cond::VarEq("VAR_RESULT", 0),
+        label: "PewterCity_Museum_1F_Text_DontHaveSpaceForThis",
+        text: "You don't have space for this.$",
+    },
+    // ── M559 长尾：城镇/道路/设施里按进度换词的点位 ──────────────────────
+    //
+    // 都是玩家最常撞见的那些：博物馆讲解员的自问自答、琥珀研究员的老台词、
+    // 火箭队电梯要钥匙、12 号路闸门的 TM27、联盟门口的守卫、华蓝民宅的换怪
+    // 台词、24 号路的火箭队员、红莲实验室的"你又来了"、以及大木博士家的
+    // Daisy（通关后能按摩）。
+    Branch {
+        script: "PewterCity_EventScript_MuseumGuide",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "PewterCity_Text_ReallyYouHaveToGo",
+        text: "Really?\\nYou absolutely have to go!$",
+    },
+    Branch {
+        script: "PewterCity_EventScript_CheckedOutMuseum",
+        cond: Cond::VarEq("VAR_RESULT", 1),
+        label: "PewterCity_Text_WerentThoseFossilsAmazing",
+        text: "Weren't those fossils from MT. MOON\\namazing?$",
+    },
+    Branch {
+        script: "PewterCity_Museum_1F_EventScript_AlreadyGotOldAmber",
+        cond: Cond::FlagSet("got_old_amber"),
+        label: "PewterCity_Museum_1F_Text_GetOldAmberChecked",
+        text: "Ssh!\\nGet the OLD AMBER checked!$",
+    },
+    Branch {
+        script: "RocketHideout_Elevator_EventScript_NeedKey",
+        cond: Cond::FlagUnset("got_lift_key"),
+        label: "RocketHideout_Elevator_Text_AppearsToNeedAKey",
+        text: "It appears to need a key.$",
+    },
+    Branch {
+        script: "Route12_NorthEntrance_2F_EventScript_ExplainTM27",
+        cond: Cond::FlagSet("got_tm27"),
+        label: "Route12_NorthEntrance_2F_Text_ExplainTM27",
+        text: "TM27 is a move called RETURN…\\pIf you treat your POKéMON good,\\nit will return your love by working\\lits hardest in battle.$",
+    },
+    Branch {
+        script: "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard",
+        cond: Cond::FlagSet("national_dex_ready"),
+        label: "IndigoPlateau_PokemonCenter_1F_Text_LoreleiIsAbsentClosedForTimeBeing",
+        text: "I am so sorry, but you've wasted\\nyour time coming here.\\pLORELEI of the ELITE FOUR is\\nabsent, you see.\\pAs a result, the POKéMON LEAGUE is\\nclosed for the time being.$",
+    },
+    Branch {
+        script: "VermilionCity_House2_EventScript_AlreadyTraded",
+        cond: Cond::FlagSet("elyssa_traded"),
+        label: "VermilionCity_House2_Text_HowIsMyOldMon",
+        text: "How is my old {STR_VAR_2}?\\pMy {STR_VAR_1} is doing great!$",
+    },
+    Branch {
+        script: "Route24_EventScript_RocketPostBattle",
+        cond: Cond::VarEq("VAR_MAP_SCENE_ROUTE24", 1),
+        label: "Route24_Text_YoudBecomeTopRocketLeader",
+        text: "With your ability, you'd become\\na top leader in TEAM ROCKET.\\pCome on, think of the opportunity!\\nDon't let this chance go to waste.$",
+    },
+    Branch {
+        script: "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_RevivedAllFossils",
+        cond: Cond::VarEq("VAR_TEMP_1", 1),
+        label: "CinnabarIsland_PokemonLab_ExperimentRoom_Text_YouComeAgain",
+        text: "Aiyah!\\nYou come again!$",
+    },
+    Branch {
+        script: "PalletTown_RivalsHouse_EventScript_GroomMon",
+        cond: Cond::FlagSet("national_dex_ready"),
+        label: "PalletTown_RivalsHouse_Text_LikeMeToGroomMon",
+        text: "DAISY: Hi, {PLAYER}!\\nGood timing.\\pI'm about to have some tea.\\nWould you like to join me?\\pOh, but look.\\nYour POKéMON are a little dirty.\\pWould you like me to groom one?$",
+    },
+    Branch {
+        script: "PalletTown_RivalsHouse_EventScript_DeclineGrooming",
+        cond: Cond::VarEq("VAR_RESULT", 2),
+        label: "PalletTown_RivalsHouse_Text_DontNeedAnyGrooming",
+        text: "You don't need any grooming done?\\nOkay, we'll just have tea.$",
+    },
+    Branch {
+        script: "PalletTown_RivalsHouse_EventScript_CantGroomEgg",
+        cond: Cond::VarEq("VAR_TEMP_1", 3),
+        label: "PalletTown_RivalsHouse_Text_CantGroomAnEgg",
+        text: "Oh, sorry. I honestly can't\\ngroom an EGG.$",
+    },
     // ── "There is no room in the BAG" ─────────────────────────────────────
     //
     // The scripts that hand an item over run `checkitemspace` first and jump

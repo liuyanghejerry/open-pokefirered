@@ -4298,6 +4298,13 @@ enum ChoiceAction {
     /// POKéMON?" — YES runs his story and the BIKE VOUCHER comes out of it
     /// (`VermilionCity_PokemonFanClub_EventScript_Chairman`).
     FanClubChairman,
+    /// The Pewter Museum's greeter asks whether the player has seen it
+    /// (`PewterCity/scripts.inc:63-100`): YES is his fossils line, NO has him
+    /// walk the player over (the port keeps the two lines, not the walk).
+    MuseumGuide,
+    /// DAISY asks whether to groom one of the party
+    /// (`PalletTown_RivalsHouse_EventScript_GroomMon`).
+    GroomAsk,
     /// The Cerulean berry-powder man asks whether the player cares about
     /// BERRIES (`CeruleanCity_House5_EventScript_BerryPowderMan`): YES with a
     /// BERRY POUCH earns the POWDER JAR, NO and no-pouch have their own lines.
@@ -5040,6 +5047,9 @@ pub struct FireRedGame {
     pub escape_warp: Option<(String, i32, i32)>,
     /// Step counter for the friendship walk bonus (mod 512).
     friendship_walk_steps: u32,
+    /// `VAR_MASSAGE_COOLDOWN_STEP_COUNTER`: DAISY's grooming waits for 500
+    /// steps (`RunMassageCooldownStepCounter`, src/field_specials.c:2067-2072).
+    massage_steps: u16,
     /// Oak's intercept dialogue finished: warp into his lab (starter scene).
     pending_oak_lab_warp: bool,
     /// Cerulean rival intro finished: start the pending rival battle.
@@ -5261,6 +5271,7 @@ impl FireRedGame {
             rematch_ready: Vec::new(),
             escape_warp: None,
             friendship_walk_steps: 0,
+            massage_steps: 500,
             pending_oak_lab_warp: false,
             pending_cerulean_rival: None,
             pending_cerulean_grunt: false,
@@ -7745,6 +7756,29 @@ impl FireRedGame {
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
             Some(ChoiceAction::SafariEntry) => self.safari_entry_answer(yes),
             Some(ChoiceAction::FanClubChairman) => self.fan_club_chairman_answer(yes),
+            Some(ChoiceAction::MuseumGuide) => {
+                // `goto_if_eq VAR_RESULT, YES, …_CheckedOutMuseum` and the
+                // fall-through box (the port answers NO with VAR_RESULT 2).
+                self.vars.set("VAR_RESULT", if yes { 1 } else { 2 });
+                if yes {
+                    self.say_branch_line("PewterCity_EventScript_CheckedOutMuseum");
+                } else {
+                    self.say_branch_line("PewterCity_EventScript_MuseumGuide");
+                }
+            }
+            Some(ChoiceAction::GroomAsk) => {
+                if !yes {
+                    // `…_DeclineGrooming` (scripts.inc:71-74).
+                    self.vars.set("VAR_RESULT", 2);
+                    self.say_branch_line("PalletTown_RivalsHouse_EventScript_DeclineGrooming");
+                    return;
+                }
+                // `msgbox …_Text_GroomWhichOne` + `special ChoosePartyMon`.
+                self.open_party_pick(
+                    crate::battle::PartyPick::Grooming,
+                    "DAISY: Which one should I groom?",
+                );
+            }
             Some(ChoiceAction::BerryPowderMan) => {
                 if !yes {
                     // `goto_if_eq VAR_RESULT, NO, …_NoInterestInBerries`.
@@ -8740,6 +8774,57 @@ impl FireRedGame {
     /// `{STR_VAR_2}` placeholders (`…_Text_DrinkCanPoppedOut` "A can of
     /// {STR_VAR_1} popped out!", `Text_ReceivedItemFromLittleGirl`), and the
     /// caller knows what the script buffered.
+    /// DAISY's mood line while the massage is on cooldown
+    /// (`…_RateMonFriendship`, scripts.inc:78-90): she asks to see the lead
+    /// and rates its friendship — the same four tiers the ROM uses.
+    fn daisy_friendship_line(&self) -> String {
+        let lead = self.party.first();
+        let friendship = lead.map(|m| m.friendship).unwrap_or(0);
+        let rating = if friendship >= 200 {
+            "DAISY: It couldn't love you more!\\nIt's seen you at your best and\\lworst, and it still adores you!"
+        } else if friendship >= 150 {
+            "DAISY: It looks very happy.\\nIt must be having a great time\\lwith you!"
+        } else if friendship >= 100 {
+            "DAISY: It's quite friendly to you.\\nYou must spend a lot of time\\ltogether."
+        } else if friendship >= 50 {
+            "DAISY: It's warming up to you.\\nKeep spending time together!"
+        } else {
+            "DAISY: It's still getting used to you.\\nPOKéMON need time and kindness."
+        };
+        format!(
+            "DAISY: Hi, {P}!\\nGood timing.\\pMay I see your first POKéMON?\\p{rating}",
+            P = self.player_name,
+        )
+    }
+
+    /// `special DaisyMassageServices` (src/field_specials.c:2075-2079): the
+    /// member gets `FRIENDSHIP_EVENT_MASSAGE` (src/pokemon.c:1626 — +3 in
+    /// every friendship tier) and the 500-step cooldown restarts.
+    fn grooming_done(&mut self, mon: usize) {
+        self.menu = None;
+        if mon == usize::MAX {
+            return;
+        }
+        let Some(member) = self.party.get_mut(mon) else {
+            return;
+        };
+        // `GetPartyMonSpecies` + `goto_if_eq SPECIES_EGG, …_CantGroomEgg`
+        // (scripts.inc:54-56): an egg has no fur to groom.
+        if member.is_egg {
+            self.vars.set("VAR_TEMP_1", 3);
+            self.say_branch_line("PalletTown_RivalsHouse_EventScript_CantGroomEgg");
+            return;
+        }
+        member.friendship = (member.friendship + 3).min(255);
+        let nickname = member.nickname.clone();
+        self.massage_steps = 0;
+        self.sfx.fanfare(firered_data::sfx::MUS_HEAL);
+        self.dialogue = Some(Dialogue::new(&format!(
+            "DAISY: Okay, I'll get it looking\\nnice in no time.\\p{nickname} looks dreamily content…\\pDAISY: There you go! All done.\\nLooking good!
+",
+        )));
+    }
+
     /// A record keeper measures the member the player picks
     /// (`Route12_FishingHouse/scripts.inc:30-53` for the MAGIKARP,
     /// `SixIsland_WaterPath_House1/scripts.inc:3-31` for the HERACROSS): the
@@ -12861,6 +12946,10 @@ impl FireRedGame {
         // above — party-wide +1 at each threshold crossing.
         self.friendship_walk_steps =
             (self.friendship_walk_steps + 1) % 512;
+        // `RunMassageCooldownStepCounter`: one per step, capped at 500.
+        if self.massage_steps < 500 {
+            self.massage_steps += 1;
+        }
         let step = self.friendship_walk_steps;
         for m in &mut self.party {
             let tier = if m.friendship < 100 {
@@ -27086,6 +27175,147 @@ mod tests {
         assert!(line.contains("There's no more room for stuff!"), "{line}");
     }
 
+    /// M559 长尾：博物馆讲解员的自问自答 + 琥珀研究员的一次性馈赠
+    /// (`PewterCity/scripts.inc:63-100`、`PewterCity_Museum_1F/scripts.inc:
+    /// 139-157`).
+    #[test]
+    fn museum_guide_and_the_old_amber() {
+        // The guide: NO is his own line, YES is the fossils line.
+        let mut g = game_on("PewterCity", 33, 18);
+        press(&mut g, GbButton::Up); // the guide at (33,17)
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::Down); // NO
+        press(&mut g, GbButton::A);
+        let no = g.dialogue.as_ref().unwrap().text();
+        assert!(no.contains("You absolutely have to go!"), "{no}");
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        let yes = g.dialogue.as_ref().unwrap().text();
+        assert!(yes.contains("Weren't those fossils from MT. MOON"), "{yes}");
+        close_dialogue(&mut g);
+
+        // The scientist hits the OLD AMBER over once and hides the display.
+        let mut g = game_on("PewterCity_Museum_1F", 21, 4);
+        let had_display = g
+            .npcs
+            .iter()
+            .any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber");
+        assert!(had_display, "the amber is on display first");
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("OLD_AMBER"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "got_old_amber"));
+        assert!(
+            !g.npcs
+                .iter()
+                .any(|n| n.script == "PewterCity_Museum_1F_EventScript_OldAmber"),
+            "the display is gone"
+        );
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("Get the OLD AMBER checked!"), "{again}");
+        assert_eq!(g.bag.count("OLD_AMBER"), 1, "only one");
+    }
+
+    /// M559 长尾：12 号路北闸门 2F 的小女孩给 TM27（`Route12_NorthEntrance_2F/
+    /// scripts.inc:3-23`），之后只剩说明词。
+    #[test]
+    fn route12_gate_lass_gives_tm27() {
+        let mut g = game_on("Route12_NorthEntrance_2F", 7, 6);
+        press(&mut g, GbButton::Up); // the girl at (7,5)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.bag.count("TM27"), 1);
+        assert!(g.story_flags.iter().any(|f| f == "got_tm27"));
+        let line = g.dialogue.as_ref().unwrap().text();
+        assert!(line.contains("received TM27"), "{line}");
+        assert!(line.contains("RETURN"), "{line}");
+        close_dialogue(&mut g);
+        press(&mut g, GbButton::A);
+        let again = g.dialogue.as_ref().unwrap().text();
+        assert!(again.contains("TM27 is a move called RETURN"), "{again}");
+        assert_eq!(g.bag.count("TM27"), 1, "no second TM");
+
+        // A stack already at 999 cannot take another (src/item.c:218), and
+        // her own refusal line comes up.
+        let mut g = game_on("Route12_NorthEntrance_2F", 7, 6);
+        assert!(g.bag.add("TM27", firered_data::items::MAX_ITEM_QUANTITY));
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert_eq!(
+            g.bag.count("TM27"),
+            firered_data::items::MAX_ITEM_QUANTITY,
+            "the stack is full"
+        );
+        assert!(!g.story_flags.iter().any(|f| f == "got_tm27"));
+        let refused = g.dialogue.as_ref().unwrap().text();
+        assert!(refused.contains("You don't have room for this."), "{refused}");
+    }
+
+    /// M559 长尾：联盟门口的守卫三段台词（`IndigoPlateau_PokemonCenter_1F/
+    /// scripts.inc:40-58`）。
+    #[test]
+    fn indigo_door_guard_three_states() {
+        let mut g = game_on("IndigoPlateau_PokemonCenter_1F", 5, 4);
+        press(&mut g, GbButton::Up); // the guard at (5,3)
+        press(&mut g, GbButton::A);
+        let before = g.dialogue.as_ref().unwrap().text();
+        assert!(before.contains("face the"), "pre-dex line: {before}");
+        close_dialogue(&mut g);
+        // National Dex, no Sevii link: LORELEI is away.
+        g.story_flags.push("national_dex_ready".into());
+        press(&mut g, GbButton::A);
+        let away = g.dialogue.as_ref().unwrap().text();
+        assert!(away.contains("LORELEI of the ELITE FOUR is"), "{away}");
+        close_dialogue(&mut g);
+        // With the Network Machine running he waves you through.
+        g.story_flags.push("sapphire_given".into());
+        press(&mut g, GbButton::A);
+        let done = g.dialogue.as_ref().unwrap().text();
+        assert!(done.contains("face the"), "{done}");
+    }
+
+    /// M559 长尾：通关后 Daisy 的按摩（`PalletTown_RivalsHouse/scripts.inc:
+    /// 42-70`，`DaisyMassageServices` src/field_specials.c:2075-2079）。
+    #[test]
+    fn daisy_grooms_a_party_member() {
+        // Before the champion run she is her usual self.
+        let mut before_run = game_on("PalletTown_RivalsHouse", 10, 7);
+        press(&mut before_run, GbButton::Up);
+        press(&mut before_run, GbButton::A);
+        let before = before_run.dialogue.as_ref().unwrap().text();
+        assert!(before.contains("TOWN MAP") || before.contains("LAB"), "{before}");
+        close_dialogue(&mut before_run);
+
+        let mut g = game_on("PalletTown_RivalsHouse", 10, 7);
+        g.party[0].friendship = 70;
+        g.story_flags.push("national_dex_ready".into());
+        // The 500-step cooldown: freshly booted (500) she offers the groom.
+        assert_eq!(g.massage_steps, 500);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        let ask = g.dialogue.as_ref().unwrap().text();
+        assert!(ask.contains("Would you like me to groom one?"), "{ask}");
+        press(&mut g, GbButton::A); // YES
+        assert!(g.menu.is_some(), "the party pick opens");
+        press(&mut g, GbButton::A); // the lead
+        assert_eq!(g.party[0].friendship, 73, "FRIENDSHIP_EVENT_MASSAGE is +3");
+        assert_eq!(g.massage_steps, 0, "the cooldown restarts");
+        let done = g.dialogue.as_ref().unwrap().text();
+        assert!(done.contains("There you go! All done."), "{done}");
+        close_dialogue(&mut g);
+
+        // Inside the cooldown she rates the lead instead.
+        press(&mut g, GbButton::A);
+        let rated = g.dialogue.as_ref().unwrap().text();
+        assert!(rated.contains("May I see your first POKéMON?"), "{rated}");
+        assert!(rated.contains("warming up"), "friendship 73: {rated}");
+    }
+
     /// A wallet short of the price gets `…_Text_NotEnoughMoney` and the can
     /// stays in the machine.
     #[test]
@@ -31190,6 +31420,10 @@ impl GameLoop for FireRedGame {
                                     self.size_record_talk(hera, mon);
                                     None
                                 }
+                                crate::battle::PartyPick::Grooming => {
+                                    self.grooming_done(mon);
+                                    None
+                                }
                                 crate::battle::PartyPick::MoveDeleter => {
                                     self.deleter_picked(mon)
                                 }
@@ -31814,6 +32048,10 @@ impl GameLoop for FireRedGame {
                         // powder man's POWDER JAR (his pouch check gates it).
                         || self.npcs[i].script.contains("MrPsychic")
                         || self.npcs[i].script.contains("BerryPowderMan")
+                        // …and so are the museum's OLD AMBER and Route 12's
+                        // gate girl's TM27 (their own scenes hand them over).
+                        || self.npcs[i].script.contains("OldAmberScientist")
+                        || self.npcs[i].script.contains("Route12_NorthEntrance_2F_EventScript_Lass")
                         // Berry Forest Lostelle: her IAPAPA BERRY is the
                         // post-battle rescue reward, not a ground pick.
                         || self
@@ -32049,8 +32287,21 @@ impl GameLoop for FireRedGame {
                             self.dex_catch(species);
                             self.notice = Some(format!("{} was revived!", species));
                         } else {
-                            self.notice =
-                                Some("You're not carrying any fossils to revive...".into());
+                            // `…_RevivedAllFossils` (CinnabarIsland_PokemonLab_
+                            // ExperimentRoom/scripts.inc:4-8): with every
+                            // fossil already revived the scientist only says
+                            // "Aiyah! You come again!".
+                            let all = ["revived_helix", "revived_dome", "revived_amber"]
+                                .iter()
+                                .all(|f| self.story_flags.iter().any(|g| g == f));
+                            self.vars.set("VAR_TEMP_1", if all { 1 } else { 0 });
+                            if !self.say_branch_line(
+                                "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_RevivedAllFossils",
+                            ) {
+                                self.notice = Some(
+                                    "You're not carrying any fossils to revive...".into(),
+                                );
+                            }
                         }
                     }
                     return;
@@ -32636,6 +32887,26 @@ impl GameLoop for FireRedGame {
                 if self.npcs[i].script == "PalletTown_RivalsHouse_EventScript_Daisy" {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
+                    // `goto_if_set FLAG_SYS_GAME_CLEAR, …_GroomMon`
+                    // (PalletTown_RivalsHouse/scripts.inc:25): after the
+                    // champion run she offers a massage instead. Its cooldown
+                    // is `VAR_MASSAGE_COOLDOWN_STEP_COUNTER` — 500 steps, one
+                    // per step (`RunMassageCooldownStepCounter`,
+                    // src/field_specials.c:2067-2072).
+                    if self.story_flags.iter().any(|f| f == "national_dex_ready") {
+                        if self.massage_steps < 500 {
+                            let line = self.daisy_friendship_line();
+                            self.dialogue =
+                                Some(Dialogue::with_names(&line, &p, &r));
+                        } else {
+                            self.pending_choice = Some(ChoiceAction::GroomAsk);
+                            let ask = "DAISY: Hi, {PLAYER}!\\nGood timing.\\pI'm about to have some tea.\\nWould you like to join me?\\pOh, but look.\\nYour POKéMON are a little dirty.\\pWould you like me to groom one?"
+                                .replace("{PLAYER}", &p);
+                            self.dialogue =
+                                Some(Dialogue::with_choice(&ask, &["YES", "NO"]));
+                        }
+                        return;
+                    }
                     if !self.story_flags.iter().any(|f| f == "got_town_map")
                         && self.story_flags.iter().any(|f| f == "parcel_delivered")
                     {
@@ -33122,12 +33393,14 @@ impl GameLoop for FireRedGame {
                 // (FRLG Route24_EventScript_Rocket: giveitem then battle).
                 if self.npcs[i].script == "Route24_EventScript_Rocket" {
                     if self.story_flags.iter().any(|f| f == "route24_nugget") {
-                        // Post-battle line (VAR_MAP_SCENE_ROUTE24=1 in the
-                        // decomp): the rocket stays but changes its pitch.
+                        // Post-battle line (`goto_if_eq VAR_MAP_SCENE_ROUTE24,
+                        // 1, …_RocketPostBattle`, Route24/scripts.inc:7 and
+                        // :20-22): the row in `story_text` carries the whole
+                        // four-line pitch (the old inline copy dropped its
+                        // last line).
                         if self.defeated_trainers.iter().any(|t| t == "TEAM_ROCKET_GRUNT_6") {
-                            self.dialogue = Some(Dialogue::new(
-                                "With your ability, you'd become\\na top leader in TEAM ROCKET.\\pCome on, think of the opportunity!",
-                            ));
+                            self.vars.set("VAR_MAP_SCENE_ROUTE24", 1);
+                            self.say_branch_line("Route24_EventScript_RocketPostBattle");
                         } else if let Some(text) = self.npcs[i].text.clone() {
                             self.dialogue = Some(Dialogue::new(&text));
                         }
@@ -33393,6 +33666,90 @@ impl GameLoop for FireRedGame {
                         "You look tired. Would you like to\\ntake a short rest?",
                         &["YES", "NO"],
                     ));
+                    return;
+                }
+                // The Pewter Museum's greeter (`PewterCity/scripts.inc:
+                // 63-100`): his own YES/NO, answered through the rows.
+                if self.npcs[i].script == "PewterCity_EventScript_MuseumGuide" {
+                    self.pending_choice = Some(ChoiceAction::MuseumGuide);
+                    self.dialogue = Some(Dialogue::with_choice(
+                        "Did you check out the MUSEUM?",
+                        &["YES", "NO"],
+                    ));
+                    return;
+                }
+                // The Pewter Museum's back room (`PewterCity_Museum_1F/
+                // scripts.inc:139-157`): the scientist hands the OLD AMBER
+                // over once, and the display object goes with it.
+                if self.npcs[i].script == "PewterCity_Museum_1F_EventScript_OldAmberScientist" {
+                    if self.story_flags.iter().any(|f| f == "got_old_amber") {
+                        self.say_branch_line(
+                            "PewterCity_Museum_1F_EventScript_AlreadyGotOldAmber",
+                        );
+                        return;
+                    }
+                    if !self.give_item_or(
+                        "OLD_AMBER",
+                        1,
+                        "PewterCity_Museum_1F_EventScript_NoRoomForOldAmber",
+                    ) {
+                        return;
+                    }
+                    self.story_flags.push("got_old_amber".into());
+                    self.npcs
+                        .retain(|n| n.script != "PewterCity_Museum_1F_EventScript_OldAmber");
+                    self.notice = Some("Obtained the OLD AMBER!".into());
+                    self.dialogue = Some(Dialogue::with_names(
+                        "This is a find from MT. MOON…\\pIt's OLD AMBER!\nTake it, please!\\p{PLAYER} received the OLD AMBER\nfrom the man.",
+                        &self.player_name,
+                        &self.rival_name,
+                    ));
+                    return;
+                }
+                // Route 12's north gate, 2F (`Route12_NorthEntrance_2F/
+                // scripts.inc:3-23`): the little girl gives TM27 once.
+                if self.npcs[i].script == "Route12_NorthEntrance_2F_EventScript_Lass" {
+                    if self.story_flags.iter().any(|f| f == "got_tm27") {
+                        self.say_branch_line(
+                            "Route12_NorthEntrance_2F_EventScript_ExplainTM27",
+                        );
+                        return;
+                    }
+                    if !self.give_item_or(
+                        "TM27",
+                        1,
+                        "Route12_NorthEntrance_2F_EventScript_NoRoomForTM27",
+                    ) {
+                        return;
+                    }
+                    self.story_flags.push("got_tm27".into());
+                    self.notice = Some("Obtained TM27!".into());
+                    self.dialogue = Some(Dialogue::with_names(
+                        "I got this TM at the DEPARTMENT\\nSTORE in CELADON CITY.\\pBut I can't use it. I don't have\\nany POKéMON that can learn it.\\pHere, you can have it!\\p{PLAYER} received TM27\\nfrom the little girl.\\pTM27 is a move called RETURN…\\pIf you treat your POKéMON good,\\nit will return your love by working\\lits hardest in battle.",
+                        &self.player_name,
+                        &self.rival_name,
+                    ));
+                    return;
+                }
+                // The Indigo Plateau Pokémon Center's door guard
+                // (`IndigoPlateau_PokemonCenter_1F/scripts.inc:40-58`):
+                // before the National Dex he wishes you luck; with it he
+                // explains LORELEI's absence until the Sevii chain is done;
+                // once the Network Machine runs he waves you through.
+                if self.npcs[i].script == "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard" {
+                    if self.story_flags.iter().any(|f| f == "national_dex_ready") {
+                        if self.story_flags.iter().any(|f| f == "sapphire_given") {
+                            self.say_branch_line(
+                                "IndigoPlateau_PokemonCenter_1F_EventScript_CheckSeviiIslandComplete",
+                            );
+                        } else {
+                            self.say_branch_line(
+                                "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard",
+                            );
+                        }
+                    } else if let Some(text) = self.npcs[i].text.clone() {
+                        self.dialogue = Some(Dialogue::new(&text));
+                    }
                     return;
                 }
                 // The Saffron trainer fan club's eight members
