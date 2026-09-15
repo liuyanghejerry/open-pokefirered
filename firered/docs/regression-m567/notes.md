@@ -140,6 +140,13 @@ python3 scripts/verify_script_coverage.py --calibrate            → 3/3
 python3 scripts/verify_story_text.py                             → 192 行两层都 0 diff
 ```
 
+实跑结果：content **21/21 pass**、playthrough `reached: [m01 … m05]`、visual 十九场景
+（`bedroom` … `double_battle` 全 0px，`summary_flip` 26px = 0.0677%，带排除带）、
+校准三态 **3/3**、`verify_script_coverage.py` 0 problems + 3/3、
+`verify_story_text.py` 两相位 0 diff；两个抽取器 `--check` 都是 up to date。
+报告抄在 `docs/regression-m567/{content,playthrough,visual}_report.json`，并在本轮
+最后一个提交上又整跑过一遍（`engine_commit` 字段就是那次的 HEAD）。
+
 ## 九、仍未做 / 有差的地方
 
 - **49 条新游戏旗标只应用了 16 条**（见上）；剩下的要每个场景补 `addobject`
