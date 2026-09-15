@@ -9086,8 +9086,19 @@ impl FireRedGame {
                     return ScriptFlow::Done;
                 }
             }
-            "call" => run.frames.push((arg(0).to_string(), 0)),
+            "call" => {
+                // A target the compiled table does not carry would be a silent
+                // skip — the extractor marks such scripts unrunnable (M566),
+                // and the runtime refuses to half-run one that slips through.
+                if !script.stmts.contains_key(arg(0)) {
+                    return ScriptFlow::Done;
+                }
+                run.frames.push((arg(0).to_string(), 0));
+            }
             "goto" => {
+                if !script.stmts.contains_key(arg(0)) {
+                    return ScriptFlow::Done;
+                }
                 if let Some(f) = run.frames.last_mut() {
                     *f = (arg(0).to_string(), 0);
                 }
@@ -9095,6 +9106,9 @@ impl FireRedGame {
             cmd if cmd.starts_with("goto_if_") || cmd.starts_with("call_if_") => {
                 if taken(self, cmd) {
                     let target = arg(stmt.args.len().saturating_sub(1)).to_string();
+                    if !script.stmts.contains_key(target.as_str()) {
+                        return ScriptFlow::Done;
+                    }
                     if cmd.starts_with("call_") {
                         run.frames.push((target, 0));
                     } else if let Some(f) = run.frames.last_mut() {
@@ -27038,6 +27052,28 @@ mod tests {
         g2.load_save(&save);
         assert_eq!(g2.vars.get("VAR_MAP_SCENE_ROUTE16"), 1);
         assert_eq!(g2.vars.get("VAR_TEMP_2"), 0);
+    }
+
+    /// M566：执行器碰到表外目标必须**整体停下**（干净结束），不许静默跳过。
+    #[test]
+    fn a_stray_jump_target_ends_the_run() {
+        let mut g = game_on("CeladonCity_Condominiums_3F", 2, 4);
+        assert!(g.start_object_script(
+            "CeladonCity_Condominiums_3F_EventScript_GraphicArtist",
+            None
+        ));
+        // Point the run at a label the compiled table does not carry (and
+        // clear the box it opened): the next tick must end it instead of
+        // half-running the rest.
+        g.dialogue = None;
+        if let Some(run) = g.script_run.as_mut() {
+            run.frames.clear();
+            run.frames.push(("No_Such_Label_At_All".into(), 0));
+            run.wait = ScriptWait::None;
+        }
+        idle_frames(&mut g, 2);
+        assert!(g.script_run.is_none(), "the run stopped cleanly");
+        assert!(g.dialogue.is_none(), "and nothing half-ran");
     }
 
     /// M565：可跑完的对象脚本由执行器接管——`call` 到共享脚本（小男孩的

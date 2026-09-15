@@ -36,6 +36,11 @@ def text_files(decomp: Path):
     # cable_club.inc`'s `Text_TakeSeatStartBattle`, …); they are scanned too,
     # and a label with no `.string` fragment of its own is dropped below.
     files += sorted(p for p in (decomp / "data" / "scripts").glob("*.inc"))
+    # …and `data/event_scripts.s` carries a few text labels of its own
+    # (`Text_WirelessClubUndergoingAdjustments`).
+    shared = decomp / "data" / "event_scripts.s"
+    if shared.exists():
+        files.append(shared)
     return files
 
 

@@ -168,6 +168,21 @@ mod tests {
         assert!(!fat.runnable, "famechecker is not supported");
     }
 
+    /// M566：`call`/`goto` 指向**表外**标签的脚本不许接管——运行时遇到表外目标
+    /// 会整体停下（不许静默跳过 = 半执行），所以抽取阶段就判它不可跑。
+    #[test]
+    fn scripts_with_out_of_table_targets_are_not_runnable() {
+        for label in [
+            "TrainerTower_EventScript_SinglesTrainer",
+            "TrainerTower_EventScript_KnockoutTrainer",
+            "TrainerTower_EventScript_Owner",
+            "MysteryEventClub_EventScript_Woman",
+        ] {
+            let s = get(label).unwrap_or_else(|| panic!("{label} is in the table"));
+            assert!(!s.runnable, "{label} calls a label the table does not carry");
+        }
+    }
+
     /// An unsupported command anywhere in the closure takes the whole script
     /// out (`trainerbattle_rematch` is the big one).
     #[test]

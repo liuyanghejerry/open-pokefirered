@@ -1,6 +1,30 @@
 {
- "compiled": 1246,
+ "compiled": 1250,
  "objects": 1250,
+ "out_of_table_calls": {
+  "MysteryEventClub_EventScript_Woman": [
+   "EventScript_AlreadyGaveProfile",
+   "EventScript_AskForNewProfile",
+   "EventScript_AskForProfile",
+   "EventScript_CancelGiveProfile",
+   "EventScript_GaveProfile",
+   "EventScript_GaveSpecialProfile",
+   "EventScript_GiveProfile",
+   "EventScript_GivenProfileBefore"
+  ],
+  "TrainerTower_EventScript_DoublesTrainer1": [
+   "TrainerTower_EventScript_DoPostBattleText"
+  ],
+  "TrainerTower_EventScript_KnockoutTrainer": [
+   "TrainerTower_EventScript_DoPostBattleText"
+  ],
+  "TrainerTower_EventScript_Owner": [
+   "TrainerTower_Roof_EventScript_OwnerEnd"
+  ],
+  "TrainerTower_EventScript_SinglesTrainer": [
+   "TrainerTower_EventScript_DoPostBattleText"
+  ]
+ },
  "runnable": 754,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
@@ -114,6 +138,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -207,6 +241,16 @@
      ],
      [
       "trywondercardscript",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ]
@@ -624,6 +668,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -930,6 +984,28 @@
       []
      ]
     ],
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GetGiftMonPartySlot": [
      [
       "getpartysize",
@@ -981,6 +1057,28 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "EventScript_NoMoreRoomForPokemon": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_NoMoreRoomForPokemon"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -1192,6 +1290,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -1235,6 +1343,16 @@
        "Text_PleaseComeAgain"
       ]
      ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
      [
       "release",
       []
@@ -1682,6 +1800,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -1769,6 +1897,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -1812,6 +1950,16 @@
        "Text_PleaseComeAgain"
       ]
      ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
      [
       "release",
       []
@@ -2138,6 +2286,16 @@
       [
        "CeladonCity_DepartmentStore_Roof_EventScript_AskGiveDrink"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -2832,6 +2990,16 @@
        "127",
        "CeladonCity_GameCorner_EventScript_ClerkDeclineBuy"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -3868,6 +4036,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -4021,6 +4199,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -4169,6 +4357,16 @@
       [
        "CeladonCity_GameCorner_PrizeRoom_EventScript_ChoosePrizeTM"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -4736,6 +4934,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -5270,6 +5478,16 @@
        "Text_MonFlewAway"
       ]
      ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
      [
       "release",
       []
@@ -6763,6 +6981,135 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
     ]
    }
   },
@@ -7165,6 +7512,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -7508,6 +7865,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -7661,6 +8028,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -8225,6 +8602,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -8606,6 +8993,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -9676,6 +10073,28 @@
       []
      ]
     ],
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GetGiftMonPartySlot": [
      [
       "getpartysize",
@@ -9727,6 +10146,28 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "EventScript_NoMoreRoomForPokemon": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_NoMoreRoomForPokemon"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -10028,6 +10469,135 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
     ]
    }
   },
@@ -10185,6 +10755,135 @@
      ],
      [
       "end",
+      []
+     ]
+    ],
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
       []
      ]
     ]
@@ -10712,6 +11411,675 @@
     ]
    }
   },
+  "Common_EventScript_DirectCornerAttendant": {
+   "runnable": false,
+   "stmts": {
+    "CableClub_EventScript_AbortLinkPlayerHasBadEgg": [
+     [
+      "special",
+      [
+       "CloseLink"
+      ]
+     ],
+     [
+      "special",
+      [
+       "HelpSystem_Enable"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "CableClub_Text_YouHaveAMonThatCantBeTaken"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_DirectCornerAttendant": [
+     [
+      "goto_if_questlog",
+      [
+       "EventScript_ReleaseEnd"
+      ]
+     ],
+     [
+      "special",
+      [
+       "QuestLog_CutRecording"
+      ]
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "goto_if_unset",
+      [
+       "FLAG_SYS_POKEDEX_GET",
+       "CableClub_EventScript_WirelessClubAdjustements"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "IsBadEggInParty"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "TRUE",
+       "CableClub_EventScript_AbortLinkPlayerHasBadEgg"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "IsWirelessAdapterConnected"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "FALSE",
+       "CableClub_EventScript_WelcomeToCableClub"
+      ]
+     ],
+     [
+      "message",
+      [
+       "CableClub_Text_WelcomeWhichDirectCornerRoom"
+      ]
+     ],
+     [
+      "waitmessage",
+      []
+     ],
+     [
+      "delay",
+      [
+       "15"
+      ]
+     ],
+     [
+      "goto",
+      [
+       "CableClub_EventScript_DirectCornerSelectService"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_DirectCornerNoBerry": [
+     [
+      "multichoice",
+      [
+       "0",
+       "0",
+       "MULTICHOICE_TRADE_COLOSSEUM_2",
+       "FALSE"
+      ]
+     ],
+     [
+      "switch",
+      [
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "case",
+      [
+       "0",
+       "CableClub_EventScript_WirelessTrade"
+      ]
+     ],
+     [
+      "case",
+      [
+       "1",
+       "CableClub_EventScript_WirelessBattleSelect"
+      ]
+     ],
+     [
+      "case",
+      [
+       "2",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "case",
+      [
+       "SCR_MENU_CANCEL",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_DirectCornerSelectService": [
+     [
+      "goto_if_unset",
+      [
+       "FLAG_GOT_POWDER_JAR",
+       "CableClub_EventScript_DirectCornerNoBerry"
+      ]
+     ],
+     [
+      "multichoice",
+      [
+       "0",
+       "0",
+       "MULTICHOICE_TRADE_COLOSSEUM_CRUSH",
+       "FALSE"
+      ]
+     ],
+     [
+      "switch",
+      [
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "case",
+      [
+       "0",
+       "CableClub_EventScript_WirelessTrade"
+      ]
+     ],
+     [
+      "case",
+      [
+       "1",
+       "CableClub_EventScript_WirelessBattleSelect"
+      ]
+     ],
+     [
+      "case",
+      [
+       "2",
+       "CableClub_EventScript_WirelessBerryCrush"
+      ]
+     ],
+     [
+      "case",
+      [
+       "3",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "case",
+      [
+       "SCR_MENU_CANCEL",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_SelectCableClubRoom": [
+     [
+      "setvar",
+      [
+       "VAR_0x8004",
+       "0"
+      ]
+     ],
+     [
+      "multichoice",
+      [
+       "0",
+       "0",
+       "MULTICHOICE_TRADE_CENTER_COLOSSEUM",
+       "FALSE"
+      ]
+     ],
+     [
+      "switch",
+      [
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "case",
+      [
+       "0",
+       "CableClub_EventScript_TradeCenter"
+      ]
+     ],
+     [
+      "case",
+      [
+       "1",
+       "CableClub_EventScript_Colosseum"
+      ]
+     ],
+     [
+      "case",
+      [
+       "2",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "case",
+      [
+       "SCR_MENU_CANCEL",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_WelcomeToCableClub": [
+     [
+      "message",
+      [
+       "CableClub_Text_WelcomeWhichCableClubService"
+      ]
+     ],
+     [
+      "waitmessage",
+      []
+     ],
+     [
+      "delay",
+      [
+       "15"
+      ]
+     ],
+     [
+      "goto",
+      [
+       "CableClub_EventScript_SelectCableClubRoom"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_WirelessClubAdjustements": [
+     [
+      "msgbox",
+      [
+       "Text_WirelessClubUndergoingAdjustments"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "Common_EventScript_DirectCornerAttendant": [
+     [
+      "call",
+      [
+       "CableClub_EventScript_DirectCornerAttendant"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ]
+   }
+  },
+  "Common_EventScript_UnionRoomAttendant": {
+   "runnable": false,
+   "stmts": {
+    "CableClub_EventScript_AbortLinkPlayerHasBadEgg": [
+     [
+      "special",
+      [
+       "CloseLink"
+      ]
+     ],
+     [
+      "special",
+      [
+       "HelpSystem_Enable"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "CableClub_Text_YouHaveAMonThatCantBeTaken"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_AskEnterUnionRoom": [
+     [
+      "multichoice",
+      [
+       "18",
+       "6",
+       "MULTICHOICE_YES_NO_INFO",
+       "FALSE"
+      ]
+     ],
+     [
+      "switch",
+      [
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "case",
+      [
+       "0",
+       "CableClub_EventScript_EnterUnionRoom"
+      ]
+     ],
+     [
+      "case",
+      [
+       "1",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "case",
+      [
+       "2",
+       "CableClub_EventScript_UnionRoomInfo"
+      ]
+     ],
+     [
+      "case",
+      [
+       "SCR_MENU_CANCEL",
+       "CableClub_EventScript_AbortLink"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_UnionRoomAdapterNotConnected": [
+     [
+      "msgbox",
+      [
+       "CableClub_Text_UnionRoomAdapterNotConnected"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "CableClub_EventScript_UnionRoomAttendant": [
+     [
+      "goto_if_questlog",
+      [
+       "EventScript_ReleaseEnd"
+      ]
+     ],
+     [
+      "special",
+      [
+       "QuestLog_CutRecording"
+      ]
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "goto_if_unset",
+      [
+       "FLAG_SYS_POKEDEX_GET",
+       "CableClub_EventScript_WirelessClubAdjustements"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "IsBadEggInParty"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "TRUE",
+       "CableClub_EventScript_AbortLinkPlayerHasBadEgg"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8007",
+       "VAR_LAST_TALKED"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "IsWirelessAdapterConnected"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "FALSE",
+       "CableClub_EventScript_UnionRoomAdapterNotConnected"
+      ]
+     ],
+     [
+      "message",
+      [
+       "CableClub_Text_WelcomeUnionRoomEnter"
+      ]
+     ],
+     [
+      "waitmessage",
+      []
+     ],
+     [
+      "goto",
+      [
+       "CableClub_EventScript_AskEnterUnionRoom"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_WirelessClubAdjustements": [
+     [
+      "msgbox",
+      [
+       "Text_WirelessClubUndergoingAdjustments"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "Common_EventScript_UnionRoomAttendant": [
+     [
+      "call",
+      [
+       "CableClub_EventScript_UnionRoomAttendant"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ]
+   }
+  },
+  "Common_EventScript_WirelessClubAttendant": {
+   "runnable": true,
+   "stmts": {
+    "CableClub_EventScript_DontAskAboutLinking": [
+     [
+      "msgbox",
+      [
+       "CableClub_Text_HopeYouEnjoyWirelessSystem"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "CableClub_EventScript_WirelessClubAdjustements": [
+     [
+      "msgbox",
+      [
+       "Text_WirelessClubUndergoingAdjustments"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "CableClub_EventScript_WirelessClubAttendant": [
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "goto_if_unset",
+      [
+       "FLAG_SYS_POKEDEX_GET",
+       "CableClub_EventScript_WirelessClubAdjustements"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "CableClub_Text_AskAboutLinking",
+       "MSGBOX_YESNO"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "NO",
+       "CableClub_EventScript_DontAskAboutLinking"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "CableClub_Text_ExplainWirelessClub"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "Common_EventScript_WirelessClubAttendant": [
+     [
+      "call",
+      [
+       "CableClub_EventScript_WirelessClubAttendant"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ]
+   }
+  },
   "DiglettsCave_NorthEntrance_EventScript_Hiker": {
    "runnable": true,
    "stmts": {
@@ -10909,6 +12277,16 @@
       "end",
       []
      ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
     ]
    }
   },
@@ -10935,6 +12313,16 @@
      ],
      [
       "releaseall",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
       []
      ],
      [
@@ -11136,6 +12524,16 @@
      ],
      [
       "releaseall",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
       []
      ],
      [
@@ -12310,6 +13708,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FiveIsland_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -12833,6 +14241,16 @@
   "FiveIsland_ResortGorgeous_House_EventScript_Selphy": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FiveIsland_ResortGorgeous_House_EventScript_ButlerApproachPlayerEast": [
      [
       "applymovement",
@@ -13646,6 +15064,16 @@
   "FiveIsland_WaterLabyrinth_EventScript_EggGentleman": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -13952,6 +15380,16 @@
   "FourIsland_EventScript_DaycareMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -14919,6 +16357,16 @@
   "FourIsland_House2_EventScript_StickerMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FourIsland_House2_EventScript_ChooseBrag": [
      [
       "switch",
@@ -15400,6 +16848,16 @@
   "FourIsland_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FourIsland_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -15580,6 +17038,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FourIsland_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -15627,6 +17095,16 @@
   "FourIsland_PokemonDayCare_EventScript_DaycareWoman": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -17504,6 +18982,16 @@
   "FuchsiaCity_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "FuchsiaCity_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -17678,6 +19166,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -18189,6 +19687,16 @@
   "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -18428,6 +19936,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -18697,6 +20215,28 @@
   "LavenderTown_House2_EventScript_NameRater": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "LavenderTown_House2_EventScript_CantNicknameEgg": [
      [
       "msgbox",
@@ -18993,6 +20533,16 @@
   "LavenderTown_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "LavenderTown_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -19203,6 +20753,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -20337,6 +21897,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RemoveStaticMon": [
      [
       "fadescreen",
@@ -21456,6 +23026,30 @@
   "MysteryEventClub_EventScript_Woman": {
    "runnable": false,
    "stmts": {
+    "Common_ShowEasyChatScreen": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ShowEasyChatScreen"
+      ]
+     ],
+     [
+      "fadescreen",
+      [
+       "FADE_FROM_BLACK"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "MysteryEventClub_EventScript_Woman": [
      [
       "lock",
@@ -22046,6 +23640,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "NavelRock_Base_EventScript_DefeatedLugia": [
      [
       "setflag",
@@ -22112,28 +23716,28 @@
       "setvar",
       [
        "VAR_0x8004",
-       "0  @ Vertical pan"
+       "0"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8005",
-       "3  @ Horizontal pan"
+       "3"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8006",
-       "4  @ Num shakes"
+       "4"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8007",
-       "2  @ Shake delay"
+       "2"
       ]
      ],
      [
@@ -22158,28 +23762,28 @@
       "setvar",
       [
        "VAR_0x8004",
-       "0  @ Vertical pan"
+       "0"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8005",
-       "3  @ Horizontal pan"
+       "3"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8006",
-       "4  @ Num shakes"
+       "4"
       ]
      ],
      [
       "setvar",
       [
        "VAR_0x8007",
-       "2  @ Shake delay"
+       "2"
       ]
      ],
      [
@@ -24919,6 +26523,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "OneIsland_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -25419,6 +27033,40 @@
   "PalletTown_PlayersHouse_1F_EventScript_Mom": {
    "runnable": false,
    "stmts": {
+    "EventScript_OutOfCenterPartyHeal": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "playfanfare",
+      [
+       "MUS_HEAL"
+      ]
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "special",
+      [
+       "HealPlayerParty"
+      ]
+     ],
+     [
+      "fadescreen",
+      [
+       "FADE_FROM_BLACK"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "PalletTown_PlayersHouse_1F_EventScript_Mom": [
      [
       "lock",
@@ -25696,6 +27344,28 @@
   "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GiveNicknameToStarter": [
      [
       "setvar",
@@ -26282,6 +27952,28 @@
   "PalletTown_ProfessorOaksLab_EventScript_CharmanderBall": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GiveNicknameToStarter": [
      [
       "setvar",
@@ -26886,6 +28578,16 @@
   "PalletTown_ProfessorOaksLab_EventScript_ProfOak": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -26896,6 +28598,58 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "PalletTown_ProfessorOaksLab_EventScript_CheckIfPlayerNeedsBalls": [
+     [
+      "goto_if_questlog",
+      [
+       "EventScript_ReleaseEnd"
+      ]
+     ],
+     [
+      "special",
+      [
+       "QuestLog_CutRecording"
+      ]
+     ],
+     [
+      "goto_if_set",
+      [
+       "FLAG_OAK_SKIP_22_RIVAL_CHECK",
+       "PalletTown_ProfessorOaksLab_EventScript_MonsAroundWorldWait"
+      ]
+     ],
+     [
+      "goto_if_set",
+      [
+       "FLAG_GOT_POKEBALLS_FROM_OAK_AFTER_22_RIVAL",
+       "PalletTown_ProfessorOaksLab_EventScript_PlayerAlreadyGotBalls"
+      ]
+     ],
+     [
+      "checkitem",
+      [
+       "ITEM_POKE_BALL"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "FALSE",
+       "PalletTown_ProfessorOaksLab_EventScript_PlayerOutOfBalls"
+      ]
+     ],
+     [
+      "goto",
+      [
+       "PalletTown_ProfessorOaksLab_EventScript_MonsAroundWorldWait"
+      ]
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -27446,6 +29200,36 @@
      ]
     ],
     "PalletTown_ProfessorOaksLab_EventScript_DontStartNationalDexScene": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "PalletTown_ProfessorOaksLab_EventScript_GivePlayerMoreBalls": [
+     [
+      "msgbox",
+      [
+       "PalletTown_ProfessorOaksLab_Text_OakAddedNothingToPokedex"
+      ]
+     ],
+     [
+      "giveitem_msg",
+      [
+       "PalletTown_ProfessorOaksLab_Text_ReceivedFivePokeBalls",
+       "ITEM_POKE_BALL",
+       "5"
+      ]
+     ],
+     [
+      "setflag",
+      [
+       "FLAG_GOT_POKEBALLS_FROM_OAK_AFTER_22_RIVAL"
+      ]
+     ],
      [
       "release",
       []
@@ -28249,6 +30033,22 @@
       []
      ]
     ],
+    "PalletTown_ProfessorOaksLab_EventScript_PlayerAlreadyGotBalls": [
+     [
+      "msgbox",
+      [
+       "PalletTown_ProfessorOaksLab_Text_OakComeSeeMeSometime"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "PalletTown_ProfessorOaksLab_EventScript_PlayerFaceOakNorth": [
      [
       "applymovement",
@@ -28284,6 +30084,26 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "PalletTown_ProfessorOaksLab_EventScript_PlayerOutOfBalls": [
+     [
+      "goto_if_ge",
+      [
+       "VAR_MAP_SCENE_ROUTE22",
+       "2",
+       "PalletTown_ProfessorOaksLab_EventScript_GivePlayerMoreBalls"
+      ]
+     ],
+     [
+      "goto",
+      [
+       "PalletTown_ProfessorOaksLab_EventScript_MonsAroundWorldWait"
+      ]
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -28452,7 +30272,7 @@
       [
        "VAR_0x8009",
        "1",
-       "PalletTown_ProfessorOaksLab_EventScript_CheckIfPlayerNeedsBalls  @ Player only has starter"
+       "PalletTown_ProfessorOaksLab_EventScript_CheckIfPlayerNeedsBalls"
       ]
      ],
      [
@@ -29273,14 +31093,14 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "VAR_0x8008 @ Num Kanto Seen"
+       "VAR_0x8008"
       ]
      ],
      [
       "buffernumberstring",
       [
        "STR_VAR_2",
-       "VAR_0x8009 @ Num Kanto Caught"
+       "VAR_0x8009"
       ]
      ],
      [
@@ -29307,7 +31127,7 @@
       [
        "VAR_0x800A",
        "FALSE",
-       "PokedexRating_EventScript_EndRating  @ National Dex not enabled"
+       "PokedexRating_EventScript_EndRating"
       ]
      ],
      [
@@ -29342,14 +31162,14 @@
       "buffernumberstring",
       [
        "STR_VAR_1",
-       "VAR_0x8008 @ Num National Seen"
+       "VAR_0x8008"
       ]
      ],
      [
       "buffernumberstring",
       [
        "STR_VAR_2",
-       "VAR_0x8009 @ Num National Caught"
+       "VAR_0x8009"
       ]
      ],
      [
@@ -29565,6 +31385,28 @@
   "PalletTown_ProfessorOaksLab_EventScript_SquirtleBall": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GiveNicknameToStarter": [
      [
       "setvar",
@@ -30151,6 +31993,16 @@
   "PalletTown_RivalsHouse_EventScript_Daisy": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "PalletTown_RivalsHouse_EventScript_CantGroomEgg": [
      [
       "msgbox",
@@ -32372,6 +34224,16 @@
   "PewterCity_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "PewterCity_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -33249,6 +35111,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -35664,6 +37536,16 @@
   "PowerPlant_EventScript_Electrode1": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RemoveStaticMon": [
      [
       "fadescreen",
@@ -35826,6 +37708,16 @@
   "PowerPlant_EventScript_Electrode2": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RemoveStaticMon": [
      [
       "fadescreen",
@@ -36105,6 +37997,16 @@
        "Text_MonFlewAway"
       ]
      ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
      [
       "release",
       []
@@ -38477,6 +40379,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "Route10_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -38769,6 +40681,135 @@
   "Route11_EastEntrance_2F_EventScript_Turner": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "Route11_EastEntrance_2F_EventScript_AlreadyTraded": [
      [
       "msgbox",
@@ -40227,6 +42268,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "Route12_EventScript_DontUsePokeFlute": [
      [
       "release",
@@ -40419,6 +42470,16 @@
   "Route12_FishingHouse_EventScript_FishingGuruBrother": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "Route12_FishingHouse_EventScript_CancelShowMon": [
      [
       "release",
@@ -43855,6 +45916,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "Route16_EventScript_DontUsePokeFlute": [
      [
       "release",
@@ -45105,6 +47176,135 @@
   "Route18_EastEntrance_2F_EventScript_Haden": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "Route18_EastEntrance_2F_EventScript_AlreadyTraded": [
      [
       "msgbox",
@@ -50613,6 +52813,135 @@
   "Route2_House_EventScript_Reyley": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "Route2_House_EventScript_AlreadyTraded": [
      [
       "msgbox",
@@ -52792,6 +55121,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "Route4_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -52839,6 +55178,16 @@
   "Route5_PokemonDayCare_EventScript_DaycareMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -55533,6 +57882,40 @@
   "SSAnne_1F_Room6_EventScript_Woman": {
    "runnable": false,
    "stmts": {
+    "EventScript_OutOfCenterPartyHeal": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "playfanfare",
+      [
+       "MUS_HEAL"
+      ]
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "special",
+      [
+       "HealPlayerParty"
+      ]
+     ],
+     [
+      "fadescreen",
+      [
+       "FADE_FROM_BLACK"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "SSAnne_1F_Room6_EventScript_DeclineHeal": [
      [
       "checkplayergender",
@@ -57657,6 +60040,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -57884,6 +60277,28 @@
   "SaffronCity_Dojo_EventScript_HitmonchanBall": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GetGiftMonPartySlot": [
      [
       "getpartysize",
@@ -57935,6 +60350,28 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "EventScript_NoMoreRoomForPokemon": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_NoMoreRoomForPokemon"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -58419,6 +60856,28 @@
   "SaffronCity_Dojo_EventScript_HitmonleeBall": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GetGiftMonPartySlot": [
      [
       "getpartysize",
@@ -58470,6 +60929,28 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "EventScript_NoMoreRoomForPokemon": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_NoMoreRoomForPokemon"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -59851,6 +62332,16 @@
   "SaffronCity_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "SaffronCity_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -60108,6 +62599,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -61583,6 +64084,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RemoveStaticMon": [
      [
       "fadescreen",
@@ -62697,6 +65208,16 @@
   "SevenIsland_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "SevenIsland_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -62871,6 +65392,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -63991,6 +66522,40 @@
   "SevenIsland_SevaultCanyon_House_EventScript_ChanseyDanceMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_OutOfCenterPartyHeal": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "playfanfare",
+      [
+       "MUS_HEAL"
+      ]
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "special",
+      [
+       "HealPlayerParty"
+      ]
+     ],
+     [
+      "fadescreen",
+      [
+       "FADE_FROM_BLACK"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -66485,6 +69050,28 @@
   "SilphCo_7F_EventScript_LaprasGuy": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChangePokemonNickname": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "special",
+      [
+       "ChangePokemonNickname"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_GetGiftMonPartySlot": [
      [
       "getpartysize",
@@ -66536,6 +69123,28 @@
      ],
      [
       "return",
+      []
+     ]
+    ],
+    "EventScript_NoMoreRoomForPokemon": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_NoMoreRoomForPokemon"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
       []
      ]
     ],
@@ -67372,8 +69981,42 @@
    }
   },
   "SilphCo_9F_EventScript_HealWoman": {
-   "runnable": true,
+   "runnable": false,
    "stmts": {
+    "EventScript_OutOfCenterPartyHeal": [
+     [
+      "fadescreen",
+      [
+       "FADE_TO_BLACK"
+      ]
+     ],
+     [
+      "playfanfare",
+      [
+       "MUS_HEAL"
+      ]
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "special",
+      [
+       "HealPlayerParty"
+      ]
+     ],
+     [
+      "fadescreen",
+      [
+       "FADE_FROM_BLACK"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "SilphCo_9F_EventScript_HealWoman": [
      [
       "lock",
@@ -68539,6 +71182,16 @@
   "SixIsland_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "SixIsland_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -69382,6 +72035,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -70325,6 +72988,16 @@
   "SixIsland_WaterPath_House1_EventScript_Beauty": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "SixIsland_WaterPath_House1_EventScript_Beauty": [
      [
       "lock",
@@ -70672,6 +73345,16 @@
   "ThreeIsland_BerryForest_EventScript_Lostelle": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "ThreeIsland_BerryForest_EventScript_Lostelle": [
      [
       "lock",
@@ -73131,6 +75814,16 @@
   "ThreeIsland_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "ThreeIsland_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -73287,6 +75980,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -73640,7 +76343,7 @@
    }
   },
   "TrainerTower_EventScript_KnockoutTrainer": {
-   "runnable": true,
+   "runnable": false,
    "stmts": {
     "TrainerTower_EventScript_KnockoutTrainer": [
      [
@@ -74003,6 +76706,16 @@
   "TrainerTower_Lobby_EventScript_MartClerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "TrainerTower_Lobby_EventScript_MartClerk": [
      [
       "goto_if_questlog",
@@ -74105,6 +76818,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
@@ -74540,6 +77263,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -74765,6 +77498,16 @@
   "TwoIsland_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "TwoIsland_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -75431,6 +78174,16 @@
   "TwoIsland_House_EventScript_MoveManiac": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -75953,6 +78706,16 @@
   "TwoIsland_JoyfulGameCorner_EventScript_InfoMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "JoyfulGameCorner_EventScript_InfoMan2": [
      [
       "goto_if_questlog",
@@ -76128,6 +78891,16 @@
        "Text_AdapterNotConnectedMinigame"
       ]
      ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
      [
       "release",
       []
@@ -76568,6 +79341,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "TwoIsland_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -76615,6 +79398,135 @@
   "UndergroundPath_NorthEntrance_EventScript_Saige": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "UndergroundPath_NorthEntrance_EventScript_AlreadyTraded": [
      [
       "msgbox",
@@ -77116,6 +80028,42 @@
   "VermilionCity_EventScript_FerrySailor": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_SetResultFalse": [
+     [
+      "setvar",
+      [
+       "VAR_RESULT",
+       "FALSE"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_SetResultTrue": [
+     [
+      "setvar",
+      [
+       "VAR_RESULT",
+       "TRUE"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_SeviiDestinationsPage1": [
      [
       "setvar",
@@ -78333,6 +81281,135 @@
   "VermilionCity_House2_EventScript_Elyssa": {
    "runnable": false,
    "stmts": {
+    "EventScript_ChooseMonForInGameTrade": [
+     [
+      "special",
+      [
+       "ChoosePartyMon"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800A",
+       "VAR_0x8004"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_DoInGameTrade": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "special",
+      [
+       "CreateInGameTradePokemon"
+      ]
+     ],
+     [
+      "special",
+      [
+       "DoInGameTradeScene"
+      ]
+     ],
+     [
+      "waitstate",
+      []
+     ],
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpecies": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8005",
+       "VAR_0x800A"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetTradeSpecies"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x800B",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_GetInGameTradeSpeciesInfo": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8004",
+       "VAR_0x8008"
+      ]
+     ],
+     [
+      "specialvar",
+      [
+       "VAR_RESULT",
+       "GetInGameTradeSpeciesInfo"
+      ]
+     ],
+     [
+      "copyvar",
+      [
+       "VAR_0x8009",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "VermilionCity_House2_EventScript_AlreadyTraded": [
      [
       "msgbox",
@@ -78590,6 +81667,16 @@
   "VermilionCity_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "VermilionCity_Mart_EventScript_Clerk": [
      [
       "goto_if_questlog",
@@ -78752,6 +81839,16 @@
       []
      ]
     ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "VermilionCity_PokemonCenter_1F_EventScript_Nurse": [
      [
       "lock",
@@ -78807,6 +81904,106 @@
      ],
      [
       "releaseall",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ]
+   }
+  },
+  "VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman": {
+   "runnable": true,
+   "stmts": {
+    "EventScript_BagIsFull": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_TooBadBagFull"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "VermilionCity_PokemonCenter_1F_EventScript_ExplainVSSeeker": [
+     [
+      "msgbox",
+      [
+       "VermilionCity_PokemonCenter_1F_Text_ExplainVSSeeker"
+      ]
+     ],
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman": [
+     [
+      "lock",
+      []
+     ],
+     [
+      "faceplayer",
+      []
+     ],
+     [
+      "goto_if_set",
+      [
+       "FLAG_GOT_VS_SEEKER",
+       "VermilionCity_PokemonCenter_1F_EventScript_ExplainVSSeeker"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "VermilionCity_PokemonCenter_1F_Text_UrgeToBattleSomeoneAgain"
+      ]
+     ],
+     [
+      "setflag",
+      [
+       "FLAG_GOT_VS_SEEKER"
+      ]
+     ],
+     [
+      "giveitem",
+      [
+       "ITEM_VS_SEEKER"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_RESULT",
+       "FALSE",
+       "EventScript_BagIsFull"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "VermilionCity_PokemonCenter_1F_Text_UseDeviceForRematches"
+      ]
+     ],
+     [
+      "release",
       []
      ],
      [
@@ -80407,6 +83604,16 @@
   "ViridianCity_EventScript_TutorialOldMan": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "ViridianCity_EventScript_AskIfTeachyTVHelpful": [
      [
       "msgbox",
@@ -81251,6 +84458,16 @@
   "ViridianCity_Mart_EventScript_Clerk": {
    "runnable": false,
    "stmts": {
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
     "ViridianCity_Mart_EventScript_Clerk": [
      [
       "lock",
@@ -81449,6 +84666,16 @@
        "SCR_MENU_CANCEL",
        "EventScript_PkmnCenterNurse_Goodbye"
       ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_ReleaseEnd": [
+     [
+      "release",
+      []
      ],
      [
       "end",
