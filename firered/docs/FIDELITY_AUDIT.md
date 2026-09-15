@@ -338,6 +338,21 @@ M379/M380 之后战斗视觉的已知缺口：
   补齐成原作那 24 个键（`!?♂♀/-` 与 `…“”‘'`，列数按 `sPageColumnCounts`
   6 列），取键从字节索引改成字符索引。见 `regression-m550/notes.md`。
 
+- ✅ **控制码全表 + 发言者颜色 + 键盘键位（M551）**：`EXT_CTRL_CODE_*`
+  （`include/characters.h:225-250`）24 个全部按 `src/text.c:638-800` 的字节流
+  解出来并存进 `text_codes::CODE_TABLE`（参数、ROM 行号、端口状态三档：
+  端到端生效 7 / 解析携带 15 / 端口无意义 2，notes 里有全表）。端到端的是
+  颜色一族（`COLOR`/`SHADOW`/`COLOR_HIGHLIGHT_SHADOW`，**逐字**换色，取自对话
+  窗自己的调色板 `graphics/text_window/stdpal_0.pal`）、`PAUSE`（卡帧）、
+  `FILL_WINDOW`（抹窗）、`PLAY_BGM`/`PLAY_SE`（同一帧进声音总线，徽章台词
+  `{PLAY_BGM}{MUS_OBTAIN_BADGE}` 已端到端验证）。**`FONT_MALE`/`FONT_FEMALE`
+  的真身是颜色**：三张字模 PNG 逐字节同 SHA、宽度表全等、fg/bg/shadow 都是
+  2/1/3，英文版靠 `AddTextPrinterDiffStyle`（`new_menu_helpers.c:422-437`）
+  按发言者精灵给色——男 NPC 蓝、女 NPC 红、宝可梦/中性深灰（`sTextColorTable`
+  已抽成 `assets/npc_text_colors.json`，152 条）。命名键盘的键位接上
+  `sPageColumnXPos`（字母页三三 + 五、符号页六键 22px）。见
+  `regression-m551/notes.md`。
+
 3. ✅ **战斗精灵锚点已按原作修（M381 24dc7cf）**：原作按精灵中心定位（单打敌左 `(176,40)`、我左 `(72,80)`，`battle_anim_mons.c sBattlerCoords`）并按物种 `MonCoords.y_offset` 微调；M381 visual oracle 实测本场景**敌正面图与我方背面图均 0 diffs**（§4.4），即锚点已无像素级偏差。✅ **战斗场景整帧收敛（M392）**：`battle_oaks_lab_rival` **0.0%（0px）**——240×160 与 ROM 逐像素相同（背景 / 双方精灵 / 血条框全部字段 / 消息框 / 行动菜单窗框与光标）。⏳ 训练家立绘的入场定格仍与真机差 31.2%（`docs/regression-m381/visual_oracle/intro_frame/`：入场动画时间线未做 + 本项目 intro 相位已提前画出精灵/HP 框）；
 4. `gym` 与 `leader` 两张背景的**可见屏幕完全相同**——它们的调色板差异只落在入场动画用的 bank 上（`verify_battle_art` 与 `battle_bg::tests` 都按此断言）；
 5. ✅ **双打战斗界面已接（M428/M429 场地与框美术 + M535 布局与球条）**：四个 battler 的坐标取 `battle_anim_mons.c sBattlerCoords[IS_DOUBLE_BATTLE]`（玩家左 (32,80)、对手左 (200,40)、玩家右 (90,88)、对手右 (152,32)）；血条框用 doubles 专用美术（`healthbox_doubles_{player,opponent}.png`，各 128×32 = 原作的
