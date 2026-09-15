@@ -486,6 +486,12 @@ pub(crate) fn tray_balls(party: &[firered_data::Mon]) -> Vec<TrayBall> {
 /// while sliding off (Task_HidePartyStatusSummary's BLDALPHA 16 -> 0 blend,
 /// SpriteCB_PartySummaryBall_Exit).
 pub struct PartyTray {
+    /// The foe's tray row: 40 normally, **16** for a double battle's
+    /// switch-in by the left foe (`CreatePartyStatusSummarySprites`,
+    /// battle_interface.c:1096-1113: `if (!isSwitchingMons || !IsDoubleBattle())
+    /// x = 104, y = 40; else x = 104, y = 16;` — the right-hand foe's own
+    /// tray stays at 40).
+    pub foe_bar_y: i32,
     /// Frames since the tray was created; the ROM's sprite timers count these.
     pub t: u32,
     /// Frame each side's hide started (the ROM hides a side's tray when that
@@ -585,7 +591,13 @@ pub(crate) const SEND_OUT_PINK: (u8, u8, u8) = (255, 181, 247);
 
 impl PartyTray {
     pub(crate) fn new(player: Vec<TrayBall>, enemy: Vec<TrayBall>) -> Self {
-        Self { t: 0, hide_at: [None, None], player, enemy }
+        Self::with_foe_row(player, enemy, 40)
+    }
+
+    /// A tray with the foe's row placed explicitly: the double battle's
+    /// switch-in puts it 24 px higher (`foe_bar_y`).
+    pub(crate) fn with_foe_row(player: Vec<TrayBall>, enemy: Vec<TrayBall>, foe_bar_y: i32) -> Self {
+        Self { t: 0, hide_at: [None, None], player, enemy, foe_bar_y }
     }
 
     /// Start one side's fade-out (idempotent): 0 = the player's tray, 1 = the
@@ -10085,7 +10097,7 @@ pub(crate) fn draw_party_tray(fb: &mut FrameBuffer, tray: &PartyTray, is_opponen
     // baseX - 96 and baseX + 32 — mirrored by the foe's H-flip, which lands
     // the art between baseX - 32 and baseX + 96.
     let bar_x2 = tray_bar_x2(tray.t, hide_at, is_opponent);
-    let (bar_x, bar_y) = if is_opponent { (8, 40) } else { (232, 96) };
+    let (bar_x, bar_y) = if is_opponent { (8, tray.foe_bar_y) } else { (232, 96) };
     let left = if is_opponent { bar_x + bar_x2 - 32 } else { bar_x + bar_x2 - 96 };
     let art = firered_data::battle_bg::party_summary_bar();
     let w = firered_data::battle_bg::PARTY_SUMMARY_BAR_W as i32;

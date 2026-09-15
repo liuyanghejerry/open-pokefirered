@@ -3,14 +3,24 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M542：`summary_flip` 的初始 x 已读到，按它实现反而更差，已回退）**：
-471 个里程碑小节、542 轮迭代；本机测试 1058 全绿（app 829 + data 229；开
-`--features audio` 时 app 837），另有三个电池：内容回归 13/13、playthrough m01–m05、
+**当前状态（M543：双打收尾——换人球条已接，目标四格循环/BAG 未做）**：
+471 个里程碑小节、543 轮迭代；本机测试 1060 全绿（app 831 + data 229；开
+`--features audio` 时 app 839），另有三个电池：内容回归 13/13、playthrough m01–m05、
 visual oracle **十九**场景全部 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差
 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（178 行台词 0 diff、注入故障校准 3/3）。
 
-最近一轮（M542）去原作里找条子的**初始 x**并落成端口的逐片绘制：位置找到了——
+最近一轮（M543）做双打画面的收尾：**换人时的球条**接上了——原作
+`CreatePartyStatusSummarySprites`（`battle_interface.c:1078-1135`）是按 battler 建的，
+双打的差别只有一处：换人时**对手那条的 y = 16**（开场是 40，`:1103-1113`），而**没换人
+的那一侧根本不建**；端口给 `PartyTray` 加了 `foe_bar_y` 与 `show_switch_tray(side)`
+（玩家换人 40、对手换人 16），补在玩家换人与强制换人两处。**目标选择的四格循环**与
+**BAG 槽**这两条没做：前者要把 `Action.target` 扩到"目标是己方"（引擎级），后者要把
+单打的背包流程移植进双打引擎并接双打的道具目标选择——两条的原作规则与行号都抄进了
+`docs/regression-m543/notes.md`。另把 M535 那七张证据帧在当前端口上重跑了一份
+（`3-boxes` 与 M535 差 3958px，差的就是 M538 的框线、M540 的抬升与 M536 的性别符号）。
+
+上一轮（M542）的账（历史）：去原作里找条子的**初始 x**并落成端口的逐片绘制：位置找到了——
 `PokeSum_SetHpExpBarCoordsFullRight`（`pokemon_summary_screen.c:1529-1543`）给 EXP
 `(8*i)+396`、HP `(8*i)+412`，到位位置在 `…FullLeft`（`:1545-1557`）是 `156+8i`/`172+8i`
 ⇒ 两串都从**目标 +240** 出发、`SlideHpExpBarsIn`（`:3027-3055`）每帧 −60、逐片 clamp。
@@ -11983,3 +11993,51 @@ f11 = 380px = 0.99%），其余 18 场景仍 0px（含四个 `summary_*` 场景�
   回调还是 task 的 case、`curPageIndex`/`pageFlipDirection` 何时翻转），据此把
   「条子的第 n 帧」与端口的 `k` 对齐；再用 M541 的「与稳态帧不同的到达范围」量法
   逐帧复核 f09/f10/f11，最后删掉 `SCENE_EXCLUDE["summary_flip"]`。
+
+## 里程碑（第五百四十三轮：双打收尾——换人球条已接，目标四格循环与 BAG 未做）
+
+**1. 换人时的球条（已实现，含 2 条撤销即红单测）**。原作
+`CreatePartyStatusSummarySprites`（`src/battle_interface.c:1078-1135`）是**按 battler
+建**的（谁换上来建谁那条），双打与单打的差别只有一处：**换人时对手那条的 y = 16**
+（开场是 40）——`if (!isSwitchingMons || !IsDoubleBattle()) x = 104, y = 40; else
+x = 104, y = 16;`（`:1103-1113`）；玩家侧仍 (136, 96)，而**没换人的那一侧根本不会
+被创建**。端口：`battle.rs` 的 `PartyTray` 增 `foe_bar_y` + `with_foe_row()`（绘制
+对手那条时用它，`:10088`）；`double_battle.rs` 增 `show_switch_tray(side)`——建一条
+按当前队伍算球的球条，让**没换人的那一侧立刻处于"已淡完"**（`hide` 记在 t=0，再把
+时钟推到 32 帧混合之上），换人侧从此刻起自己淡出；调用点在玩家换人
+（`HandleAction_Switch` 落地处）与 `force_switch`（强制/替补上场）两处。
+测试：`tests543::a_switch_in_puts_the_party_tray_back_up`、`tests543::a_foes_replacement_sits_its_tray_row_at_16`。
+
+**2. 目标选择的四格循环（未做，规则已抄）**。原作 `sTargetIdentities`
+（`battle_controller_player.c:171`）= {PLAYER_LEFT, PLAYER_RIGHT, OPPONENT_RIGHT,
+OPPONENT_LEFT}；LEFT/UP 往前、RIGHT/DOWN 往后（`:357-419`），跳过不存在/自己（除非
+招式带 `MOVE_TARGET_USER_OR_SELECTED`，`:378-390`）/缺席者；选中者眨眼
+（`SpriteCB_ShowAsMoveTarget`）且血条框按 delta 15 摆动（`:326`）。端口现在的
+`target_cursor` 只覆盖两只对手，要走到搭档得先让引擎的 `Action.target` 接受己方目标
+（M535 记过同一件事）——引擎级改动，未排进本轮。
+
+**3. BAG 槽（未做）**。双打引擎没有背包相位（单打的 `BattlePhase::BagMenu` 与双打的
+动作/目标管线不同），双打用道具还要接"道具的目标选择"（原作可以点在四只里任意一只）。
+要接通得把单打的背包流程移植进双打引擎——**不是超出端口范围**，只是没排进来。
+
+**4. 证据帧**：`docs/regression-m543/double-{1..7}-*.png` 用 M535 的 `shots.py`
+（拷到本目录）在当前端口上重跑；与 M535 当时那七张比 `1-tray`/`2-sendout` 0px、
+`3-boxes` **3958px**、`4-move-list`/`5-target-lit` **2613px**——差的就是 M538 的框线
+提取、M540 的 `y2=0` 抬升与 M536 的性别符号（这三张现在的 oracle 比对是 0px）。
+
+**oracle**：十九个场景保持原样（十八个 0px + `summary_flip` 26px 带排除），校准 3/3，
+`SCENE_EXCLUDE` 未动。**电池**：`cargo test` **831 / 229**（`--features audio` 839）
+全绿、内容回归 13/13、playthrough m01–m05。
+
+- [x] **1060 测试全绿**（app 831 + data 229；`--features audio` 839）；内容回归
+      13/13、playthrough m01–m05。
+- [x] 换人球条接上（含双打对手 y=16 与"没换人的一侧不建"），两条撤销即红单测。
+- [x] 目标循环与 BAG 的原作规则/行号抄进 `docs/regression-m543/notes.md`；
+      M535 的七帧证据在当前端口上重跑。
+- [ ] 未做：**目标选择的四格循环**（要先把 `Action.target` 扩到己方目标，含伤害/
+      效果派发）与 **BAG 槽**（要移植单打背包 + 双打道具目标选择）；`summary_flip`
+      的 26px 仍按 M542 的结论挂着。
+- [] 下一刀：先做目标四格循环——照 `sTargetIdentities` 把光标扩到四格（含搭档、
+      跳过自己/缺席），再把 `Action.target` 与伤害派发扩到"己方目标"，补一条
+      "光标能走到搭档、且打自己的招式被跳过"的单测；之后移植单打的背包流程给双打
+      的 BAG 槽。

@@ -1063,6 +1063,7 @@ impl DoubleBattle {
                     self.messages.push(format!("Go, {name}!"));
                     self.spikes_bill(Side::Player, action.slot);
                     self.entry_intimidate(Side::Player, action.slot);
+                    self.show_switch_tray(Side::Player);
                 }
                 continue;
             }
@@ -3223,6 +3224,7 @@ impl DoubleBattle {
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill(Side::Player, slot);
                 self.entry_intimidate(Side::Player, slot);
+                self.show_switch_tray(Side::Player);
             }
             Side::Enemy => {
                 let candidates: Vec<usize> = (0..self.enemy_bench.len())
@@ -3241,8 +3243,40 @@ impl DoubleBattle {
                     .push(format!("{} sent out {name}!", self.trainer_name));
                 self.spikes_bill(Side::Enemy, slot);
                 self.entry_intimidate(Side::Enemy, slot);
+                self.show_switch_tray(Side::Enemy);
             }
         }
+    }
+
+    /// A switch-in puts the party tray back up (`CreatePartyStatusSummarySprites`
+    /// with `isSwitchingMons`, battle_interface.c:1078-1135): the switching
+    /// side's row appears and leaves with its own throw, the other side's is
+    /// not created at all. In a double battle the *foe's* row sits 24 px
+    /// higher than at battle start (`:1103-1113`, y = 16 against 40) — the
+    /// port puts the whole tray up and hides the side that is not switching
+    /// (its alpha reaches 0 at once), so only one row shows.
+    fn show_switch_tray(&mut self, side: Side) {
+        let enemy_all: Vec<Mon> = self
+            .enemy
+            .iter()
+            .map(|b| b.mon.clone())
+            .chain(self.enemy_bench.iter().cloned())
+            .collect();
+        let foe_row = if side == Side::Enemy { 16 } else { 40 };
+        let mut tray = crate::battle::PartyTray::with_foe_row(
+            crate::battle::tray_balls(&self.player_party),
+            crate::battle::tray_balls(&enemy_all),
+            foe_row,
+        );
+        let switching = usize::from(side == Side::Enemy);
+        // The side that is *not* switching has no tray at all in the ROM: it
+        // is stamped as already faded (its hide started at t = 0 and the
+        // clock is set past the 32-frame blend) while the switching side's
+        // own fade runs from here.
+        tray.hide(1 - switching);
+        tray.t = 32;
+        tray.hide(switching);
+        self.party_tray = Some(tray);
     }
 
     /// BATON_PASS's hand-off (Cmd_batonpass): the user steps aside for the
@@ -12006,5 +12040,85 @@ mod tests540 {
             "the partner's sprite must match the commanded one translated by \
              (58, 8): both carry the y2 = 0 lift when nothing bounces"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests543 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn mon(species: &str, level: u8, moves: &[&str]) -> Mon {
+        let mut m = Mon::new(&dex(), species, level, moves);
+        m.speed = 50;
+        m.max_hp = 200;
+        m.hp = 200;
+        m
+    }
+
+    /// A board parked on slot 0's action menu with a third mon on the bench,
+    /// so a switch is possible.
+    fn at_menu() -> DoubleBattle {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &[
+                mon("CHARMANDER", 6, &["SCRATCH", "GROWL"]),
+                mon("SQUIRTLE", 6, &["TACKLE", "TAIL_WHIP"]),
+                mon("PIDGEY", 6, &["TACKLE", "SAND_ATTACK"]),
+            ],
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                mon("NIDORAN_M", 24, &["TACKLE"]),
+                mon("NIDORAN_F", 24, &["TACKLE"]),
+            ],
+            7,
+        );
+        settle_intro(&mut b, &d, &c);
+        for _ in 0..400 {
+            b.update_ui(&d, &c, &InputState::new());
+        }
+        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }), "the menu is up");
+        b
+    }
+
+    /// A switch-in puts the party tray back up — the ROM's
+    /// `CreatePartyStatusSummarySprites` with `isSwitchingMons`
+    /// (battle_interface.c:1078-1135) — with only the switching side's row:
+    /// the other side's tray is not created, and in a double battle the foe's
+    /// own switch-in sits its row 24 px higher (y = 16 against 40, `:1103`)
+    /// while a *player's* switch leaves the foe's row where it is.
+    #[test]
+    fn a_switch_in_puts_the_party_tray_back_up() {
+        let d = dex();
+        let c = TypeChart::load();
+        let mut b = at_menu();
+        // The battle-start tray has long faded.
+        assert!(b.party_tray.is_none(), "no tray at the menu");
+        b.choose_switch(&d, &c, 0, 2); // slot 0 steps aside for PIDGEY
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let tray = b.party_tray.as_ref().expect("the switch-in's tray is up");
+        assert_eq!(tray.alpha(0), 1.0, "the player's row shows");
+        assert_eq!(tray.alpha(1), 0.0, "the foe's row is not created at all");
+        assert_eq!(tray.foe_bar_y, 40, "a player's switch keeps the foe's row");
+        assert_eq!(b.player[0].mon.display_name(), "PIDGEY", "the switch landed");
+    }
+
+    /// The foe's own replacement puts its tray row 24 px higher: `x = 104,
+    /// y = 16` for a double battle's switch-in (battle_interface.c:1103-1113).
+    #[test]
+    fn a_foes_replacement_sits_its_tray_row_at_16() {
+        let mut b = at_menu();
+        b.show_switch_tray(Side::Enemy);
+        let tray = b.party_tray.as_ref().expect("the foe's tray is up");
+        assert_eq!(tray.foe_bar_y, 16, "the foe's switch-in row is 24 px higher");
+        assert_eq!(tray.alpha(1), 1.0, "the foe's row shows");
+        assert_eq!(tray.alpha(0), 0.0, "the player's row is not created at all");
     }
 }
