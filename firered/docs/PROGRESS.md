@@ -3,14 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M576：`special` 白名单第一批——队伍选择 / 战斗结果 / 交换 / 渡船 / Fame Checker）**：
-512 个里程碑小节、576 轮迭代；本机测试 **1281** 全绿（app 1011 + data 270；开
-`--features audio` 时 app **1021**），另有
+**当前状态（M577：挡路榜清扫第二批——命令长尾 + special 第二批）**：
+513 个里程碑小节、577 轮迭代；本机测试 **1292** 全绿（app 1022 + data 270；开
+`--features audio` 时 app **1032**），另有
 三个电池：内容回归 **21/21**、playthrough m01–m05、visual oracle **十九**场景全部
 **0px**（`summary_flip` 除外：两个方向共 40 帧、最差 26px = 0.07%），校准 3/3，外加
 `scripts/verify_story_text.py`（192 行台词 0 diff、两层校验、注入故障校准 3/3）
-与`scripts/verify_script_coverage.py`（覆盖数字 **1150 runnable / 86 命令 / 24 个
+与`scripts/verify_script_coverage.py`（覆盖数字 **1190 runnable / 101 命令 / 37 个
 special 名字**、0 problems、注错校准 3/3）。
+
+最近一轮（M577）把挡路榜第二批扫掉：**命令长尾 15 个 + special 第二批 13 个**。
+**runnable 1150 → 1190**、支持命令 86 → **101**、认的 special 名字 24 → **37**、
+可引台词 1190 → **1341**、非 runnable 100 → **60**（只差 special 的 30 → 21）。
+命令：`goto_if_lt`/`goto_if_gt`、`givemon`（队伍→PC 箱两级 + 图鉴登记）、
+`getpartysize`、`additem`/`removeitem`（单堆要够、宏的 quantity 缺省 1）、
+`setmonmove`、`setmetatile`（elevation 保留 + 碰撞位）、代币三连（**反向答复** +
+9999/9990 守卫）、`showmonpic`/`hidemonpic`（窗口 + 立绘 + 叫声）、`getplayerxy`、
+`fadedefaultbgm`。special：昵称两名（命名屏 overlay）、`DrawWholeMapView`（**no-op**，
+端口每帧从地图网格画）、粉丝俱乐部三连、`ShouldShowBoxWasFullMessage`/
+`GetPCBoxToSendMon`、`StartLegendaryBattle`（传说战 BGM 按物种）、
+`IsNationalPokedexEnabled`、`GetPokedexCount`、`CountPartyNonEggMons`、
+`DoesPlayerPartyContainSpecies`、`CalculatePlayerPartyCount`。抽取器三处口径：
+`.equ`/`.set` 解析、算术折叠（`(MAX_COINS + 1) - 10`）、`METATILE_*` 常量池。
+测试 +11（app 1011 → 1022），既有断言改写 1 条（回退例子 `givemon` → `warp`）。
+详见 `docs/regression-m577/notes.md`。
 
 最近一轮（M576）把挡路榜点名的 **15 个 `special` 名字**补进执行器：
 **runnable 1104 → 1150**、认的 special 名字 9 → **24**、可引台词 1056 → **1190**、
@@ -14479,3 +14495,56 @@ M575 之后非 runnable 的对象脚本剩 **146** 条，其中 **76 条只差 `
 - [] 下一刀：**粉丝俱乐部三连 + 箱子/昵称族**（一条线把"只差 special"的 30 条收掉
       大半），或先补命令长尾里便宜的四族（`additem`/`removeitem`/`getpartysize`/
       `goto_if_lt`）；渡船的窗遮罩与靠岸过场可以单独一刀。
+
+
+## 里程碑（第五百七十七轮：挡路榜清扫第二批——命令长尾 + special 第二批）
+
+M576 之后非 runnable 的对象脚本剩 **100** 条，挡路集中在命令长尾与 special 第二批。
+这轮两族都做。
+
+- **命令长尾（15 个）**：`goto_if_lt`/`goto_if_gt`（`trycompare` 的 0/2 号算子）、
+  `givemon`（`ScriptGiveMon` + `GiveMonToPlayer` + `SendMonToPC`：队伍第一个空位 →
+  满员进 PC 箱（14×30、从当前箱往后绕）→ 都满 `MON_CANT_GIVE`；图鉴记 seen+caught）、
+  `getpartysize`、`additem`/`removeitem`（`AddBagItem`/`RemoveBagItem`——**单堆要够**，
+  宏的 quantity 缺省 1）、`setmonmove`、`setmetatile`（id 换、elevation 保留、
+  `impassable` 立两个碰撞位）、`checkcoins`/`addcoins`/`removecoins`（**答复是反的**：
+  FALSE 才成功；MAX_COINS 9999 与 9990 守卫）、`showmonpic`/`hidemonpic`
+  （(x, y) 8×8 窗口 + 64×64 立绘 + 叫声）、`getplayerxy`、`fadedefaultbgm`。
+- **special 第二批（13 个）**：`ChangePokemonNickname` /
+  `ChangeBoxPokemonNickname`（命名屏 overlay，名字写回并填 `STR_VAR_2`/`STR_VAR_3`）、
+  `DrawWholeMapView`（**no-op**：端口每帧从地图网格画整屏，依据
+  `src/field_camera.c:93-97`）、粉丝俱乐部三连（读端口既有的
+  `VAR_FANCLUB_FAN_COUNTER`；名字走 NPC 分支：劲敌 / LT. SURGE / KOGA）、
+  `ShouldShowBoxWasFullMessage`、`GetPCBoxToSendMon`、`StartLegendaryBattle`
+  （传说战 BGM 按物种：超梦/代欧奇希斯/三鸟与洛奇亚凤王）、
+  `IsNationalPokedexEnabled`、`GetPokedexCount`（关都/全国 + `VAR_0x8005/6`）、
+  `CountPartyNonEggMons`、`DoesPlayerPartyContainSpecies`、
+  `CalculatePlayerPartyCount`。
+- **抽取器三处口径**：`.equ`/`.set` 解析（约 40 个名字）、算术折叠
+  （`(MAX_COINS + 1) - 10`）、`METATILE_*` 常量池；运行时 `token_value` 认
+  `SPECIES_*` 与 `FANCLUB_MEMBER*`/`NUM_TRAINER_FAN_CLUB_MEMBERS`。
+- **数字**：runnable 1150 → **1190**、命令 86 → **101**、special 名字 24 → **37**、
+  可引台词 1190 → **1341**、非 runnable 100 → **60**（只差 special 的 30 → 21）。
+- **测试**：app 1011 → **1022**、data 270（+11 条：图鉴数+`goto_if_lt`、
+  `givemon` 两档、箱子昵称、`additem`/`removeitem`、`setmetatile`+地图重画、
+  展示框、粉丝俱乐部、传说战、`getplayerxy`、代币三连、全国图鉴）。改写既有断言
+  1 条（回退例子 `givemon` → `warp`）。
+- **电池**：三电池全跑（先 `rm -rf`），报告归档 `docs/regression-m577/`（含
+  `battery.log`）：content **21/21**、playthrough m01–m05、visual oracle 十九场景
+  （18×0px + `summary_flip` 26px）、校准 3/3。
+
+- [x] **1292 测试全绿**（app 1022 + data 270），三电池：内容回归 21/21、
+      playthrough m01–m05、visual oracle 19 场景（18×0px + summary_flip 26px 带排除）、
+      校准 3/3。证据 `docs/regression-m577/`。
+- [ ] 未做：做完两族后剩 **60** 条非 runnable，最挡路的 top10 —— ① `checkitem` 5
+      ② `msgreceiveditem` 5 ③ `warp` 5（各版本语义不同）④ `showmoneybox` /
+      `hidemoneybox` 各 4 ⑤ `showcoinsbox` / `hidecoinsbox` / `updatecoinsbox` 各 4
+      ⑥ `goto_if_defeated` 4 ⑦ `ttower_getspeech` 4（训练家塔播音）
+      ⑧ `updatemoneybox` 3 ⑨ `waitdooranim`/`opendoor`/`closedoor` 3/3/2
+      ⑩ `ListMenu`（special，2 条且只差它）。`special` 名字还缺 **100 个**（21 条
+      脚本只差它，余下多为联机/帮助系统族）；粉丝俱乐部与 PC 箱子的**界面**仍未
+      建模（只有状态与数据）；渡船/交易场景的简化同 M576 记的。
+- [] 下一刀：**金钱/代币框四连 + `checkitem`/`msgreceiveditem`**（一条线把商店与
+      代币台的手写柜台并到脚本路径，顺便收 `vending`/`prize`/`coin counter` 的
+      重复实现），或先做 `warp` 与门的动画（`opendoor`/`waitdooranim`）解锁联盟
+      与训练家塔那批脚本。
