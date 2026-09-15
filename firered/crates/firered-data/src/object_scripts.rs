@@ -261,9 +261,8 @@ mod tests {
     }
 
     /// An unsupported command anywhere in the closure takes the whole script
-    /// out. M574 brought the string buffers, the shops, the counters and the
-    /// field-effect commands in, so the standing example is `multichoice` —
-    /// the list-menu family the next cut takes.
+    /// out. M575 brought the list menus in, so the standing example is
+    /// `givemon` — the mon-granting family the next cut takes.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -272,14 +271,13 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "multichoice") {
+                if stmts.iter().any(|s| s.cmd == "givemon") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the multichoice scripts are in the table");
-        assert!(!supported().contains(&"multichoice"));
+        assert!(found, "the givemon scripts are in the table");
         assert!(!supported().contains(&"givemon"));
         // The families M574 added *are* supported.
         for cmd in [
